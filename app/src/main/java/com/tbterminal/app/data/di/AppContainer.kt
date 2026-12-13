@@ -44,8 +44,6 @@ import com.tbterminal.app.data.repository.OfflineReportRepository
 import com.tbterminal.app.data.repository.RemoteAuthRepository
 import com.tbterminal.app.data.repository.RemoteCashReconciliationRepository
 import com.tbterminal.app.data.repository.RemoteCustomerRepository
-import com.tbterminal.app.data.repository.RemoteInventoryRepository
-import com.tbterminal.app.data.repository.RemotePurchasingRepository
 import com.tbterminal.app.data.repository.RemoteReceivableRepository
 import com.tbterminal.app.data.repository.RemoteSecurityLogRepository
 import com.tbterminal.app.data.repository.RemoteUserRepository

@@ -267,14 +267,6 @@ class NetworkModule(
         retrofit.create(SecurityApi::class.java)
     }
 
-    val inventoryApi: InventoryApi by lazy {
-        retrofit.create(InventoryApi::class.java)
-    }
-
-    val purchasingApi: PurchasingApi by lazy {
-        retrofit.create(PurchasingApi::class.java)
-    }
-
     val receivableApi: ReceivableApi by lazy {
         retrofit.create(ReceivableApi::class.java)
     }

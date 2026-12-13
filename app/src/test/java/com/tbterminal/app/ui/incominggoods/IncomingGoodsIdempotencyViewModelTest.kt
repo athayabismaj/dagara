@@ -28,11 +28,11 @@ import com.tbterminal.app.data.model.SupplierPaymentReceipt
 import com.tbterminal.app.data.model.UpdateProductCommand
 import com.tbterminal.app.data.numbering.DocumentNumberGenerator
 import com.tbterminal.app.data.numbering.DocumentNumberType
-import com.tbterminal.app.data.remote.PurchaseItemRequestDto
-import com.tbterminal.app.data.remote.PurchaseRequestDto
-import com.tbterminal.app.data.remote.PurchaseResponseDto
-import com.tbterminal.app.data.remote.SupplierPaymentRequestDto
-import com.tbterminal.app.data.remote.SupplierPaymentResponseDto
+import com.tbterminal.app.data.remote.v1.CreatePurchaseItemV1Request
+import com.tbterminal.app.data.remote.v1.CreatePurchaseV1Request
+import com.tbterminal.app.data.remote.v1.CreateSupplierPaymentV1Request
+import com.tbterminal.app.data.remote.v1.PurchaseDataV1Dto
+import com.tbterminal.app.data.remote.v1.SupplierPaymentV1Dto
 import com.tbterminal.app.data.repository.InventoryRepository
 import com.tbterminal.app.data.repository.PurchasingRepository
 import com.tbterminal.app.data.repository.RepositoryResult
@@ -254,78 +254,62 @@ class IncomingGoodsIdempotencyViewModelTest {
     }
 
     @Test
-    fun purchasingDtos_serializeIdempotencyKey_andDeserializeIdempotentReplay() {
-        val purchaseRequest = PurchaseRequestDto(
+    fun purchasingDtos_serializeIdempotencyKey_andDeserializeV1Payloads() {
+        val purchaseRequest = CreatePurchaseV1Request(
+            idempotencyKey = "purchase-abc-123",
             supplierId = "sup-1",
             invoiceNo = "INV-1",
-            paymentMethod = "tunai",
-            amountPaid = BigDecimal("100000"),
+            items = listOf(CreatePurchaseItemV1Request(productId = "prod-1", qty = "2", unitCost = 50_000L)),
+            amountPaid = 100_000L,
+            paymentMethod = "CASH",
             dueDays = 30,
-            items = listOf(PurchaseItemRequestDto("prod-1", BigDecimal("2"), BigDecimal("50000"))),
-            idempotencyKey = "purchase-abc-123"
         )
         val encodedPurchase = networkJson.encodeToString(purchaseRequest)
         assertTrue(encodedPurchase.contains("\"idempotencyKey\":\"purchase-abc-123\""))
 
-        val paymentRequest = SupplierPaymentRequestDto(
+        val paymentRequest = CreateSupplierPaymentV1Request(
+            idempotencyKey = "supplier-pay-xyz-9",
             payableId = "pay-1",
-            amount = BigDecimal("50000"),
-            method = "tunai",
-            idempotencyKey = "supplier-pay-xyz-9"
+            amount = 50_000L,
+            method = "CASH",
         )
         val encodedPayment = networkJson.encodeToString(paymentRequest)
         assertTrue(encodedPayment.contains("\"idempotencyKey\":\"supplier-pay-xyz-9\""))
 
-        val purchaseReplayJson = """
+        val purchaseJson = """
             {
               "id": "pur-1",
+              "purchaseNumber": "PO-20261213-0001",
+              "outletId": "out-1",
+              "outletName": "Toko Utama",
               "supplierId": "sup-1",
               "supplierName": "PT Semen Jaya",
-              "userId": "u-1",
               "invoiceNo": "INV-1",
-              "total": "100000",
-              "notes": null,
-              "receivedAt": "2026-11-26T10:00:00Z",
-              "createdAt": "2026-11-26T10:00:00Z",
-              "items": [],
-              "idempotentReplay": true
+              "total": 100000,
+              "amountPaid": 100000,
+              "occurredAt": "2026-12-13T10:00:00Z",
+              "createdAt": "2026-12-13T10:00:00Z",
+              "items": []
             }
         """.trimIndent()
-        val parsedPurchase = networkJson.decodeFromString<PurchaseResponseDto>(purchaseReplayJson)
-        assertTrue(parsedPurchase.idempotentReplay)
+        val parsedPurchase = networkJson.decodeFromString<PurchaseDataV1Dto>(purchaseJson)
+        assertEquals("PO-20261213-0001", parsedPurchase.purchaseNumber)
 
-        val paymentDefaultJson = """
+        val paymentJson = """
             {
               "id": "pmt-1",
+              "paymentNumber": "SPY-20261213-0001",
               "payableId": "pay-1",
-              "amount": "50000",
-              "method": "tunai",
-              "reference": null,
-              "notes": null,
-              "paidAt": "2026-11-26T10:00:00Z",
-              "payableStatus": "sebagian",
-              "payableRemainingAmount": "50000"
+              "amount": 50000,
+              "method": "CASH",
+              "paidAt": "2026-12-13T10:00:00Z",
+              "statusAfter": "PARTIAL",
+              "balanceAfter": 50000
             }
         """.trimIndent()
-        val parsedDefaultPayment = networkJson.decodeFromString<SupplierPaymentResponseDto>(paymentDefaultJson)
-        assertFalse(parsedDefaultPayment.idempotentReplay)
-
-        val paymentReplayJson = """
-            {
-              "id": "pmt-1",
-              "payableId": "pay-1",
-              "amount": "50000",
-              "method": "tunai",
-              "reference": null,
-              "notes": null,
-              "paidAt": "2026-11-26T10:00:00Z",
-              "payableStatus": "sebagian",
-              "payableRemainingAmount": "50000",
-              "idempotentReplay": true
-            }
-        """.trimIndent()
-        val parsedReplayPayment = networkJson.decodeFromString<SupplierPaymentResponseDto>(paymentReplayJson)
-        assertTrue(parsedReplayPayment.idempotentReplay)
+        val parsedPayment = networkJson.decodeFromString<SupplierPaymentV1Dto>(paymentJson)
+        assertEquals("SPY-20261213-0001", parsedPayment.paymentNumber)
+        assertFalse(parsedPayment.isReversed)
     }
 
     private class FakeDocNumberGenerator : DocumentNumberGenerator {
