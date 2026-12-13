@@ -32,6 +32,12 @@ interface TerminalV1Api {
     @GET("/api/v1/terminals")
     suspend fun listTerminals(): Response<ApiEnvelope<List<TerminalV1Dto>>>
 
+    @PUT("/api/v1/terminals/{code}")
+    suspend fun updateTerminal(
+        @Path("code") code: String,
+        @Body request: UpdateTerminalV1RequestDto,
+    ): Response<ApiEnvelope<TerminalV1Dto>>
+
     @PUT("/api/v1/terminals/{code}/reassign")
     suspend fun reassignTerminal(
         @Path("code") code: String,

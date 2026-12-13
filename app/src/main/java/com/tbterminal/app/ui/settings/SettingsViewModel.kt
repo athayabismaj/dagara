@@ -24,6 +24,7 @@ import com.tbterminal.app.data.repository.AuthRepository
 import com.tbterminal.app.data.repository.PinUnlockResult
 import com.tbterminal.app.data.repository.RepositoryResult
 import com.tbterminal.app.data.repository.SystemRepository
+import com.tbterminal.app.data.repository.v1.TerminalRepository
 import com.tbterminal.app.data.session.IdleLockTracker
 import com.tbterminal.app.data.validation.CredentialValidator
 import com.tbterminal.app.ui.common.parseWholeRupiahInput
@@ -98,6 +99,7 @@ class SettingsViewModel(
     private val idleLockTracker: IdleLockTracker? = null,
     private val isPinConfirmedProvider: (suspend () -> Boolean)? = null,
     private val markPinConfirmedAction: (suspend () -> Unit)? = null,
+    private val terminalRepository: TerminalRepository? = null,
 ) : ViewModel() {
     private val isOwnerRole: Boolean = userRole?.trim().equals("OWNER", ignoreCase = true)
     private var savedAutoLockMinutes: Int = AutoLockPolicy.defaultAutoLockMinutesForRole(userRole)
@@ -506,9 +508,12 @@ class SettingsViewModel(
 
             val syncResult = manager.syncFromServer()
             val refreshed = runCatching { manager.getCachedTerminalConfig() }.getOrNull()
-            val allTerminals = when (val listRes = manager.listAllTerminals()) {
-                is TerminalActionResult.Success -> listRes.data
-                is TerminalActionResult.Error -> _uiState.value.registeredTerminals
+            val allTerminals = when (val repoRes = terminalRepository?.getTerminals()) {
+                is RepositoryResult.Success -> repoRes.data
+                else -> when (val listRes = manager.listAllTerminals()) {
+                    is TerminalActionResult.Success -> listRes.data
+                    is TerminalActionResult.Error -> _uiState.value.registeredTerminals
+                }
             }
             val nextFreeCode = ReceiptNumberFormatter.nextAvailableTerminalCode(
                 allTerminals.map { it.terminalCode }.toSet()
@@ -638,6 +643,124 @@ class SettingsViewModel(
                 is TerminalActionResult.Error -> {
                     _uiState.update {
                         it.copy(isTerminalSubmitting = false, error = result.message)
+                    }
+                }
+            }
+        }
+    }
+
+    fun createTerminal(code: String, label: String?) {
+        val trimmedCode = code.trim()
+        val paddedCode = if (trimmedCode.length == 1 && trimmedCode[0].isDigit()) "0$trimmedCode" else trimmedCode
+        if (!ReceiptNumberFormatter.isValidTerminalCode(paddedCode)) {
+            _uiState.update {
+                it.copy(error = "Kode terminal harus 2 digit angka antara 01 dan 99.", message = null)
+            }
+            return
+        }
+        val cleanLabel = label?.trim()?.takeIf { it.isNotBlank() }
+        val manager = terminalReceiptSequenceManager
+        if (manager != null) {
+            _uiState.update {
+                it.copy(terminalCodeInput = paddedCode, terminalLabelInput = cleanLabel.orEmpty())
+            }
+            registerTerminal()
+            return
+        }
+        val repo = terminalRepository ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isTerminalSubmitting = true, error = null, message = null) }
+            when (val res = repo.registerTerminal(paddedCode, cleanLabel)) {
+                is RepositoryResult.Success -> {
+                    val list = (repo.getTerminals() as? RepositoryResult.Success)?.data
+                        ?: _uiState.value.registeredTerminals
+                    _uiState.update {
+                        it.copy(
+                            isTerminalSubmitting = false,
+                            terminalCode = res.data.terminalCode,
+                            terminalLabel = res.data.label,
+                            registeredTerminals = list,
+                            message = "Perangkat berhasil didaftarkan ke kode terminal ${res.data.terminalCode}.",
+                        )
+                    }
+                }
+                is RepositoryResult.Error -> {
+                    _uiState.update { it.copy(isTerminalSubmitting = false, error = res.message) }
+                }
+                is RepositoryResult.Exception -> {
+                    _uiState.update {
+                        it.copy(isTerminalSubmitting = false, error = "Terminal gagal didaftarkan karena koneksi bermasalah.")
+                    }
+                }
+            }
+        }
+    }
+
+    fun renameTerminal(code: String, label: String) {
+        val repo = terminalRepository ?: return
+        val cleanLabel = label.trim()
+        if (cleanLabel.isEmpty()) {
+            _uiState.update { it.copy(error = "Nama terminal wajib diisi.", message = null) }
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(isTerminalSubmitting = true, error = null, message = null) }
+            when (val res = repo.updateTerminal(terminalCode = code, label = cleanLabel)) {
+                is RepositoryResult.Success -> {
+                    val list = (repo.getTerminals() as? RepositoryResult.Success)?.data
+                        ?: _uiState.value.registeredTerminals.map { item ->
+                            if (item.terminalCode == code) res.data else item
+                        }
+                    _uiState.update { state ->
+                        val updatedSelfLabel = if (state.terminalCode == code) res.data.label else state.terminalLabel
+                        state.copy(
+                            isTerminalSubmitting = false,
+                            terminalLabel = updatedSelfLabel,
+                            registeredTerminals = list,
+                            message = "Nama terminal $code diperbarui.",
+                        )
+                    }
+                }
+                is RepositoryResult.Error -> {
+                    _uiState.update { it.copy(isTerminalSubmitting = false, error = res.message) }
+                }
+                is RepositoryResult.Exception -> {
+                    _uiState.update {
+                        it.copy(isTerminalSubmitting = false, error = "Nama terminal gagal diubah karena koneksi bermasalah.")
+                    }
+                }
+            }
+        }
+    }
+
+    fun setTerminalActive(code: String, isActive: Boolean) {
+        val repo = terminalRepository ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isTerminalSubmitting = true, error = null, message = null) }
+            when (val res = repo.updateTerminal(terminalCode = code, isActive = isActive)) {
+                is RepositoryResult.Success -> {
+                    val list = (repo.getTerminals() as? RepositoryResult.Success)?.data
+                        ?: _uiState.value.registeredTerminals.map { item ->
+                            if (item.terminalCode == code) res.data else item
+                        }
+                    _uiState.update { state ->
+                        state.copy(
+                            isTerminalSubmitting = false,
+                            registeredTerminals = list,
+                            message = if (isActive) {
+                                "Terminal $code berhasil diaktifkan."
+                            } else {
+                                "Terminal $code berhasil dinonaktifkan."
+                            },
+                        )
+                    }
+                }
+                is RepositoryResult.Error -> {
+                    _uiState.update { it.copy(isTerminalSubmitting = false, error = res.message) }
+                }
+                is RepositoryResult.Exception -> {
+                    _uiState.update {
+                        it.copy(isTerminalSubmitting = false, error = "Status terminal gagal diubah karena koneksi bermasalah.")
                     }
                 }
             }
@@ -832,6 +955,7 @@ class SettingsViewModel(
             idleLockTracker: IdleLockTracker? = null,
             isPinConfirmedProvider: (suspend () -> Boolean)? = null,
             markPinConfirmedAction: (suspend () -> Unit)? = null,
+            terminalRepository: TerminalRepository? = null,
         ): ViewModelProvider.Factory {
             return viewModelFactory {
                 SettingsViewModel(
@@ -845,6 +969,7 @@ class SettingsViewModel(
                     idleLockTracker = idleLockTracker,
                     isPinConfirmedProvider = isPinConfirmedProvider,
                     markPinConfirmedAction = markPinConfirmedAction,
+                    terminalRepository = terminalRepository,
                 )
             }
         }

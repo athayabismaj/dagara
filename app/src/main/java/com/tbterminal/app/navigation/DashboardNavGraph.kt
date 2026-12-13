@@ -717,6 +717,7 @@ internal fun NavGraphBuilder.dashboardGraph(navController: NavHostController, se
                     systemRepository = appContainer.systemRepository,
                     localAppSettingsDataSource = appContainer.localAppSettingsDataSource,
                     terminalReceiptSequenceManager = appContainer.terminalReceiptSequenceManager,
+                    terminalRepository = appContainer.terminalRepository,
                     pinLockDeps = SettingsPinLockDeps(
                         pinUnlockService = appContainer.pinUnlockService,
                         authRepository = appContainer.authRepository,

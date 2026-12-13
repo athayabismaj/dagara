@@ -81,6 +81,10 @@ data class TerminalCardActions(
     val onRegisterTerminal: () -> Unit,
     val onReassignTerminal: (targetCode: String, label: String?) -> Unit,
     val onDismissReassignWarning: () -> Unit,
+    val onCreateTerminal: (code: String, label: String?) -> Unit = { _, _ -> },
+    val onRenameTerminal: (code: String, label: String) -> Unit = { _, _ -> },
+    val onSetTerminalActive: (code: String, isActive: Boolean) -> Unit = { _, _ -> },
+    val onOpenAuditHistory: () -> Unit = {},
 )
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -100,6 +104,10 @@ fun TerminalRegistrationCard(
         onRegisterTerminal = actions.onRegisterTerminal,
         onReassignTerminal = actions.onReassignTerminal,
         onDismissReassignWarning = actions.onDismissReassignWarning,
+        onCreateTerminal = actions.onCreateTerminal,
+        onRenameTerminal = actions.onRenameTerminal,
+        onSetTerminalActive = actions.onSetTerminalActive,
+        onOpenAuditHistory = actions.onOpenAuditHistory,
         modifier = modifier,
     )
 }
@@ -116,6 +124,10 @@ fun TerminalRegistrationCard(
     onReassignTerminal: (targetCode: String, label: String?) -> Unit,
     onDismissReassignWarning: () -> Unit,
     modifier: Modifier = Modifier,
+    onCreateTerminal: (code: String, label: String?) -> Unit = { _, _ -> },
+    onRenameTerminal: (code: String, label: String) -> Unit = { _, _ -> },
+    onSetTerminalActive: (code: String, isActive: Boolean) -> Unit = { _, _ -> },
+    onOpenAuditHistory: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val appNotifier = LocalAppNotifier.current
@@ -440,6 +452,17 @@ fun TerminalRegistrationCard(
                         fontWeight = FontWeight.SemiBold,
                     )
                 }
+            }
+
+            if (canManageTerminals) {
+                OwnerTerminalManagementSection(
+                    uiState = uiState,
+                    onCreateTerminal = onCreateTerminal,
+                    onRenameTerminal = onRenameTerminal,
+                    onSetTerminalActive = onSetTerminalActive,
+                    onReassignTerminal = onReassignTerminal,
+                    onOpenAuditHistory = onOpenAuditHistory,
+                )
             }
         }
     }

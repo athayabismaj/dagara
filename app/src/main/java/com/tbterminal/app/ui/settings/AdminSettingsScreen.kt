@@ -14,6 +14,7 @@ import com.tbterminal.app.R
 import com.tbterminal.app.data.local.database.LocalAppSettingsDataSource
 import com.tbterminal.app.data.local.receipt.TerminalReceiptSequenceManager
 import com.tbterminal.app.data.repository.SystemRepository
+import com.tbterminal.app.data.repository.v1.TerminalRepository
 import com.tbterminal.app.ui.dashboard.admin.AdminDashboardShell
 import com.tbterminal.app.ui.dashboard.admin.AdminDestination
 
@@ -55,6 +56,7 @@ fun AdminSettingsScreen(
     onBackToPrevious: (() -> Unit)? = null,
     onLogout: () -> Unit = {},
     terminalReceiptSequenceManager: TerminalReceiptSequenceManager? = null,
+    terminalRepository: TerminalRepository? = null,
     pinLockDeps: SettingsPinLockDeps = SettingsPinLockDeps(),
     viewModel: SettingsViewModel = viewModel(
         factory = SettingsViewModel.factory(
@@ -67,6 +69,7 @@ fun AdminSettingsScreen(
             idleLockTracker = pinLockDeps.idleLockTracker,
             isPinConfirmedProvider = pinLockDeps.isPinConfirmedProvider,
             markPinConfirmedAction = pinLockDeps.markPinConfirmedAction,
+            terminalRepository = terminalRepository,
         )
     )
 ) {
@@ -170,6 +173,10 @@ fun AdminSettingsScreen(
                 onRegisterTerminal = viewModel::registerTerminal,
                 onReassignTerminal = viewModel::reassignTerminal,
                 onDismissReassignWarning = viewModel::dismissReassignWarning,
+                onCreateTerminal = viewModel::createTerminal,
+                onRenameTerminal = viewModel::renameTerminal,
+                onSetTerminalActive = viewModel::setTerminalActive,
+                onOpenAuditHistory = onOperationalAuditClick,
             ),
             modifier = contentModifier
         )

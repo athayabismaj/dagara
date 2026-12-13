@@ -82,6 +82,7 @@ import com.tbterminal.app.data.remote.v1.CreateTerminalRequestDto
 import com.tbterminal.app.data.remote.v1.ReassignTerminalV1Dto
 import com.tbterminal.app.data.remote.v1.ReceiptSequenceDto
 import com.tbterminal.app.data.remote.v1.TerminalV1Api
+import com.tbterminal.app.data.remote.v1.UpdateTerminalV1RequestDto
 import com.tbterminal.app.data.repository.CashReconciliationRepository
 import com.tbterminal.app.data.repository.CheckoutRepository
 import com.tbterminal.app.data.repository.CustomerRepository
@@ -1015,6 +1016,17 @@ class ReceiptTerminalSequenceTest {
 
         override suspend fun listTerminals(): Response<ApiEnvelope<List<TerminalV1Dto>>> =
             Response.success(ApiEnvelope(data = legacy.allTerminals.map { it.toV1() }))
+
+        override suspend fun updateTerminal(
+            code: String,
+            request: UpdateTerminalV1RequestDto,
+        ): Response<ApiEnvelope<TerminalV1Dto>> {
+            val body = legacy.updateTerminal(
+                code,
+                UpdateTerminalRequestDto(label = request.label, isActive = request.isActive),
+            ).body()!!.data!!
+            return Response.success(ApiEnvelope(data = body.toV1()))
+        }
 
         override suspend fun reassignTerminal(
             code: String,

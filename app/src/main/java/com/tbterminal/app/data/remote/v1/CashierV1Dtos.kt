@@ -20,6 +20,12 @@ data class CreateTerminalRequestDto(
 )
 
 @Serializable
+data class UpdateTerminalV1RequestDto(
+    val label: String? = null,
+    val isActive: Boolean? = null,
+)
+
+@Serializable
 data class ReassignTerminalV1Dto(
     val terminal: com.tbterminal.app.data.remote.dto.TerminalV1Dto,
     val previousDeviceId: String? = null,
