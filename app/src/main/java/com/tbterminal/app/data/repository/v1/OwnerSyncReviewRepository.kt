@@ -8,6 +8,9 @@ import com.tbterminal.app.data.remote.v1.SyncReviewCashImpactV1Dto
 import com.tbterminal.app.data.remote.v1.SyncV1Api
 import com.tbterminal.app.data.repository.RepositoryResult
 import com.tbterminal.app.data.repository.toRepositoryResult
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 data class OwnerSyncReviewItem(
     val id: String,
@@ -50,6 +53,8 @@ data class OwnerSyncReviewActionResult(
 )
 
 interface OwnerSyncReviewRepository {
+    val pendingCountFlow: StateFlow<Int?>
+
     suspend fun listReviews(
         page: Int = 1,
         limit: Int = 20,
@@ -78,6 +83,9 @@ class V1OwnerSyncReviewRepository(
     private val deviceIdProvider: () -> String,
 ) : OwnerSyncReviewRepository {
 
+    private val _pendingCountFlow = MutableStateFlow<Int?>(null)
+    override val pendingCountFlow: StateFlow<Int?> = _pendingCountFlow.asStateFlow()
+
     override suspend fun listReviews(
         page: Int,
         limit: Int,
@@ -102,10 +110,16 @@ class V1OwnerSyncReviewRepository(
         }.toRepositoryResult { envelope ->
             val meta = envelope.paginationMeta()
             val items = envelope.data.orEmpty().map { it.toDomain() }
+            val total = meta?.total ?: items.size.toLong()
+            if (status.equals("PENDING", ignoreCase = true) && kind.isNullOrBlank() &&
+                cashierId.isNullOrBlank() && startDate.isNullOrBlank() && endDate.isNullOrBlank()
+            ) {
+                _pendingCountFlow.value = total.toInt().coerceAtLeast(0)
+            }
             RepositoryResult.Success(
                 OwnerSyncReviewPage(
                     data = items,
-                    total = meta?.total ?: items.size.toLong(),
+                    total = total,
                     page = meta?.page ?: page,
                     limit = meta?.limit ?: safeLimit,
                     totalPages = meta?.totalPages?.coerceAtLeast(1) ?: 1,
@@ -116,7 +130,11 @@ class V1OwnerSyncReviewRepository(
 
     override suspend fun getPendingCount(): RepositoryResult<Int> {
         return when (val res = listReviews(page = 1, limit = 1, status = "PENDING")) {
-            is RepositoryResult.Success -> RepositoryResult.Success(res.data.total.toInt().coerceAtLeast(0))
+            is RepositoryResult.Success -> {
+                val count = res.data.total.toInt().coerceAtLeast(0)
+                _pendingCountFlow.value = count
+                RepositoryResult.Success(count)
+            }
             is RepositoryResult.Error -> res
             is RepositoryResult.Exception -> res
         }
@@ -133,7 +151,7 @@ class V1OwnerSyncReviewRepository(
     }
 
     override suspend fun retryReview(id: String): RepositoryResult<OwnerSyncReviewActionResult> {
-        return safeApiCall { syncApiProvider().retryReview(id) }.toRepositoryResult { envelope ->
+        val result = safeApiCall { syncApiProvider().retryReview(id) }.toRepositoryResult { envelope ->
             val dto = envelope.data
                 ?: return@toRepositoryResult RepositoryResult.Error("EMPTY_BODY", "Respons coba ulang kosong.")
             RepositoryResult.Success(
@@ -145,10 +163,14 @@ class V1OwnerSyncReviewRepository(
                 )
             )
         }
+        if (result is RepositoryResult.Success) {
+            getPendingCount()
+        }
+        return result
     }
 
     override suspend fun acceptClientValues(id: String, note: String): RepositoryResult<OwnerSyncReviewActionResult> {
-        return safeApiCall {
+        val result = safeApiCall {
             syncApiProvider().acceptClientValues(id, ResolveReviewNoteV1Request(note = note.trim()))
         }.toRepositoryResult { envelope ->
             val dto = envelope.data
@@ -162,10 +184,14 @@ class V1OwnerSyncReviewRepository(
                 )
             )
         }
+        if (result is RepositoryResult.Success) {
+            getPendingCount()
+        }
+        return result
     }
 
     override suspend fun acceptAdjustedTime(id: String, note: String): RepositoryResult<OwnerSyncReviewActionResult> {
-        return safeApiCall {
+        val result = safeApiCall {
             syncApiProvider().acceptAdjustedTime(id, ResolveReviewNoteV1Request(note = note.trim()))
         }.toRepositoryResult { envelope ->
             val dto = envelope.data
@@ -179,10 +205,14 @@ class V1OwnerSyncReviewRepository(
                 )
             )
         }
+        if (result is RepositoryResult.Success) {
+            getPendingCount()
+        }
+        return result
     }
 
     override suspend fun dismissReview(id: String, reason: String): RepositoryResult<OwnerSyncReviewActionResult> {
-        return safeApiCall {
+        val result = safeApiCall {
             syncApiProvider().dismissReview(id, DismissSyncReviewV1Request(reason = reason.trim()))
         }.toRepositoryResult { envelope ->
             val dto = envelope.data
@@ -196,6 +226,10 @@ class V1OwnerSyncReviewRepository(
                 )
             )
         }
+        if (result is RepositoryResult.Success) {
+            getPendingCount()
+        }
+        return result
     }
 }
 

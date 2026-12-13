@@ -9,6 +9,7 @@ import com.tbterminal.app.data.repository.v1.SyncReviewCashImpact
 import com.tbterminal.app.data.repository.v1.SyncReviewParsedSummary
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -67,6 +68,7 @@ class OwnerSyncReviewViewModelTest {
     private class FakeReviewRepo(
         private val items: List<OwnerSyncReviewItem>,
     ) : OwnerSyncReviewRepository {
+        override val pendingCountFlow = MutableStateFlow<Int?>(null)
         var lastListStatus: String? = null
         var lastListKind: String? = null
         var dismissCalls = 0

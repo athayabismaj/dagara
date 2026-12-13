@@ -20,6 +20,7 @@ import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -51,7 +52,30 @@ class AdminDashboardViewModel(
     val uiState: StateFlow<AdminDashboardUiState> = _uiState.asStateFlow()
 
     init {
+        if (ownerSyncReviewRepository != null) {
+            viewModelScope.launch {
+                ownerSyncReviewRepository.pendingCountFlow
+                    .filterNotNull()
+                    .collect { count ->
+                        _uiState.update { it.copy(pendingSyncReviewCount = count) }
+                    }
+            }
+        }
         loadMetrics()
+    }
+
+    fun refreshPendingSyncReviewCount() {
+        val repo = ownerSyncReviewRepository ?: return
+        viewModelScope.launch {
+            runCatching {
+                when (val revRes = repo.getPendingCount()) {
+                    is RepositoryResult.Success -> _uiState.update {
+                        it.copy(pendingSyncReviewCount = revRes.data)
+                    }
+                    else -> {}
+                }
+            }
+        }
     }
 
     fun setPeriod(days: Int) {

@@ -471,11 +471,13 @@ private fun OwnerSyncReviewsNavRoute(
     OwnerSyncReviewRoute(
         ownerSyncReviewRepository = appContainer.ownerSyncReviewRepository,
         onBack = {
-            navController.returnToBackofficePage(AppRoute.BackofficeMore.route, sessionUser.role)
+            if (!navController.popBackStack()) {
+                navController.returnToBackofficePage(AppRoute.BackofficeMore.route, sessionUser.role)
+            }
         },
-        onDashboardClick = { navController.navigateAdminSingleTop(AppRoute.Dashboard.route) },
-        onTransactionsClick = { navController.navigateAdminSingleTop(AppRoute.BackofficeTransactions.route) },
-        onFinanceClick = { navController.navigateAdminSingleTop(AppRoute.BackofficeFinance.route) },
-        onStockClick = { navController.navigateAdminSingleTop(AppRoute.BackofficeStock.route) },
+        onDashboardClick = { navController.navigateBackofficePage(AppRoute.Dashboard.route, sessionUser.role) },
+        onTransactionsClick = { navController.navigateBackofficePage(AppRoute.BackofficeTransactions.route, sessionUser.role) },
+        onFinanceClick = { navController.navigateBackofficePage(AppRoute.BackofficeFinance.route, sessionUser.role) },
+        onStockClick = { navController.navigateBackofficePage(AppRoute.BackofficeStock.route, sessionUser.role) },
     )
 }

@@ -31,6 +31,7 @@ import java.io.OutputStream
 import java.math.BigDecimal
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -152,9 +153,13 @@ class AdminDashboardViewModelTest {
             override suspend fun exportCsv(type: ReportCsvType, filter: AnalyticsFilter, output: OutputStream) = Unit
         }
         val reviewRepo = object : OwnerSyncReviewRepository {
+            override val pendingCountFlow = MutableStateFlow<Int?>(null)
             override suspend fun listReviews(page: Int, limit: Int, status: String?, kind: String?, cashierId: String?, startDate: String?, endDate: String?) =
                 RepositoryResult.Success(OwnerSyncReviewPage(emptyList(), 2L, page, limit, 1))
-            override suspend fun getPendingCount() = RepositoryResult.Success(2)
+            override suspend fun getPendingCount(): RepositoryResult<Int> {
+                pendingCountFlow.value = 2
+                return RepositoryResult.Success(2)
+            }
             override suspend fun getReviewDetail(id: String): RepositoryResult<OwnerSyncReviewItem> = error("unused")
             override suspend fun retryReview(id: String): RepositoryResult<OwnerSyncReviewActionResult> = error("unused")
             override suspend fun acceptClientValues(id: String, note: String): RepositoryResult<OwnerSyncReviewActionResult> = error("unused")
