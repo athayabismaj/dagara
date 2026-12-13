@@ -5,48 +5,31 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.tbterminal.app.data.local.database.CustomerLocalDataSource
-import com.tbterminal.app.data.local.database.ProductLocalDataSource
 import com.tbterminal.app.data.local.database.TbTerminalDatabase
 import com.tbterminal.app.data.local.entity.LocalCustomerEntity
 import com.tbterminal.app.data.local.entity.LocalProductEntity
 import com.tbterminal.app.data.local.model.ScaledDecimal2
 import com.tbterminal.app.data.local.model.SyncStatus
+import com.tbterminal.app.data.remote.ApiEnvelope
 import com.tbterminal.app.data.remote.ApiResponse
-import com.tbterminal.app.data.remote.CategoryRequestDto
-import com.tbterminal.app.data.remote.CategoryResponseDto
 import com.tbterminal.app.data.remote.CreateStandaloneReceivableRequestDto
 import com.tbterminal.app.data.remote.CustomerRequestDto
 import com.tbterminal.app.data.remote.CustomerResponseDto
-import com.tbterminal.app.data.remote.InventoryApi
-import com.tbterminal.app.data.remote.OpeningStockRequestDto
-import com.tbterminal.app.data.remote.OpeningStockResponseDto
 import com.tbterminal.app.data.remote.PaginatedResponse
-import com.tbterminal.app.data.remote.ProductCreateRequestDto
-import com.tbterminal.app.data.remote.ProductCsvImportRequestDto
-import com.tbterminal.app.data.remote.ProductCsvImportResponseDto
-import com.tbterminal.app.data.remote.ProductCsvPreviewResponseDto
-import com.tbterminal.app.data.remote.ProductPhotoResponseDto
-import com.tbterminal.app.data.remote.ProductPriceTierDto
-import com.tbterminal.app.data.remote.ProductResponseDto
-import com.tbterminal.app.data.remote.ProductUpdateRequestDto
 import com.tbterminal.app.data.remote.ReceivableApi
 import com.tbterminal.app.data.remote.ReceivablePaymentResponseDto
 import com.tbterminal.app.data.remote.ReceivableResponseDto
 import com.tbterminal.app.data.remote.ReverseReceivablePaymentRequestDto
-import com.tbterminal.app.data.remote.StockAdjustmentResponseDto
-import com.tbterminal.app.data.remote.StockCardResponseDto
-import com.tbterminal.app.data.remote.StockDetailResponseDto
-import com.tbterminal.app.data.remote.StockOpnameRequestDto
-import com.tbterminal.app.data.remote.UnitRequestDto
-import com.tbterminal.app.data.remote.UnitResponseDto
-import com.tbterminal.app.data.remote.UpdateProductPriceTiersRequestDto
+import com.tbterminal.app.data.remote.v1.InventoryV1Api
+import com.tbterminal.app.data.remote.v1.StockLevelV1Dto
+import com.tbterminal.app.data.repository.v1.V1InventoryRepository
 import java.io.IOException
+import java.lang.reflect.Proxy
 import java.math.BigDecimal
 import java.net.ConnectException
 import java.net.SocketTimeoutException
 import kotlinx.coroutines.runBlocking
 import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.MultipartBody
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -95,23 +78,37 @@ class RepositoryCacheFallbackTest {
                 syncStatus = SyncStatus.SYNCED,
             )
         )
-        val localSource = ProductLocalDataSource(database.productDao())
-        val api = StubFallbackInventoryApi()
-        val repository = RemoteInventoryRepository(
-            inventoryApi = api,
-            productLocalDataSource = localSource,
+        var stockResponder: () -> Response<ApiEnvelope<List<StockLevelV1Dto>>> = {
+            error("responder not set")
+        }
+        val api = Proxy.newProxyInstance(
+            InventoryV1Api::class.java.classLoader,
+            arrayOf(InventoryV1Api::class.java),
+        ) { _, method, _ ->
+            if (method.name == "listStock") {
+                stockResponder()
+            } else {
+                throw UnsupportedOperationException("Unexpected call: ${method.name}")
+            }
+        } as InventoryV1Api
+
+        val repository = V1InventoryRepository(
+            inventoryApiProvider = { api },
+            productDao = database.productDao(),
+            categoryDao = database.categoryDao(),
+            unitDao = database.unitDao(),
         )
 
-        val transportErrors: List<() -> Response<ApiResponse<PaginatedResponse<StockDetailResponseDto>>>> = listOf(
+        val transportErrors: List<() -> Response<ApiEnvelope<List<StockLevelV1Dto>>>> = listOf(
             { throw ConnectException("Connection refused") },
             { throw IOException("Stream reset") },
             { throw SocketTimeoutException("Read timed out") },
-            { Response.error(502, """{"message":"bad gateway"}""".toResponseBody("application/json".toMediaType())) },
-            { Response.error(503, """{"message":"service unavailable"}""".toResponseBody("application/json".toMediaType())) },
-            { Response.error(504, """{"message":"gateway timeout"}""".toResponseBody("application/json".toMediaType())) },
+            { Response.error(502, """{"error":{"code":"BAD_GATEWAY","message":"bad gateway"}}""".toResponseBody("application/json".toMediaType())) },
+            { Response.error(503, """{"error":{"code":"SERVICE_UNAVAILABLE","message":"service unavailable"}}""".toResponseBody("application/json".toMediaType())) },
+            { Response.error(504, """{"error":{"code":"GATEWAY_TIMEOUT","message":"gateway timeout"}}""".toResponseBody("application/json".toMediaType())) },
         )
         transportErrors.forEach { responder ->
-            api.stockResponder = responder
+            stockResponder = responder
             val res = repository.getProductStocks(page = 1, limit = 20)
             assertTrue("Expected cache fallback Success", res is RepositoryResult.Success)
             val data = (res as RepositoryResult.Success).data
@@ -121,8 +118,11 @@ class RepositoryCacheFallbackTest {
 
         val nonFallbackHttp = listOf(500, 401, 403, 400)
         nonFallbackHttp.forEach { httpCode ->
-            api.stockResponder = {
-                Response.error(httpCode, """{"message":"server error $httpCode"}""".toResponseBody("application/json".toMediaType()))
+            stockResponder = {
+                Response.error(
+                    httpCode,
+                    """{"error":{"code":"HTTP_$httpCode","message":"server error $httpCode"}}""".toResponseBody("application/json".toMediaType()),
+                )
             }
             val res = repository.getProductStocks(page = 1, limit = 20)
             assertTrue("Expected Error (no cache fallback) for HTTP $httpCode", res is RepositoryResult.Error)
@@ -171,40 +171,6 @@ class RepositoryCacheFallbackTest {
             assertTrue("Expected Error (no cache fallback) for HTTP $httpCode", res is RepositoryResult.Error)
         }
     }
-}
-
-private class StubFallbackInventoryApi : InventoryApi {
-    var stockResponder: () -> Response<ApiResponse<PaginatedResponse<StockDetailResponseDto>>> = { unsupported() }
-
-    override suspend fun getStockDetails(page: Int, limit: Int, search: String?) = stockResponder()
-    override suspend fun getCategories(): Response<ApiResponse<List<CategoryResponseDto>>> = unsupported()
-    override suspend fun getCategoriesPage(page: Int, limit: Int, search: String?): Response<ApiResponse<PaginatedResponse<CategoryResponseDto>>> = unsupported()
-    override suspend fun createCategory(request: CategoryRequestDto): Response<ApiResponse<CategoryResponseDto>> = unsupported()
-    override suspend fun updateCategory(id: String, request: CategoryRequestDto): Response<ApiResponse<CategoryResponseDto>> = unsupported()
-    override suspend fun deleteCategory(id: String): Response<ApiResponse<Unit>> = unsupported()
-    override suspend fun getUnits(): Response<ApiResponse<List<UnitResponseDto>>> = unsupported()
-    override suspend fun getUnitsPage(page: Int, limit: Int, search: String?): Response<ApiResponse<PaginatedResponse<UnitResponseDto>>> = unsupported()
-    override suspend fun createUnit(request: UnitRequestDto): Response<ApiResponse<UnitResponseDto>> = unsupported()
-    override suspend fun updateUnit(id: String, request: UnitRequestDto): Response<ApiResponse<UnitResponseDto>> = unsupported()
-    override suspend fun deleteUnit(id: String): Response<ApiResponse<Unit>> = unsupported()
-    override suspend fun getProducts(page: Int, limit: Int, search: String?): Response<ApiResponse<PaginatedResponse<ProductResponseDto>>> = unsupported()
-    override suspend fun getProduct(id: String): Response<ApiResponse<ProductResponseDto>> = unsupported()
-    override suspend fun createProduct(request: ProductCreateRequestDto): Response<ApiResponse<ProductResponseDto>> = unsupported()
-    override suspend fun updateProduct(id: String, request: ProductUpdateRequestDto): Response<ApiResponse<ProductResponseDto>> = unsupported()
-    override suspend fun deleteProduct(id: String): Response<ApiResponse<Unit>> = unsupported()
-    override suspend fun activateProduct(id: String): Response<ApiResponse<ProductResponseDto>> = unsupported()
-    override suspend fun getProductPriceTiers(id: String): Response<ApiResponse<List<ProductPriceTierDto>>> = unsupported()
-    override suspend fun updateProductPriceTiers(id: String, request: UpdateProductPriceTiersRequestDto): Response<ApiResponse<List<ProductPriceTierDto>>> = unsupported()
-    override suspend fun uploadProductPhoto(id: String, photo: MultipartBody.Part): Response<ApiResponse<ProductPhotoResponseDto>> = unsupported()
-    override suspend fun deleteProductPhoto(id: String): Response<Unit> = unsupported()
-    override suspend fun getStockAdjustments(page: Int, limit: Int, search: String?, type: String?): Response<ApiResponse<PaginatedResponse<StockAdjustmentResponseDto>>> = unsupported()
-    override suspend fun getStockCard(page: Int, limit: Int, productId: String?, search: String?, type: String?, startDate: String?, endDate: String?): Response<ApiResponse<StockCardResponseDto>> = unsupported()
-    override suspend fun executeStockOpname(request: StockOpnameRequestDto): Response<ApiResponse<Unit>> = unsupported()
-    override suspend fun createOpeningStock(request: OpeningStockRequestDto): Response<ApiResponse<OpeningStockResponseDto>> = unsupported()
-    override suspend fun previewProductCsv(request: ProductCsvImportRequestDto): Response<ApiResponse<ProductCsvPreviewResponseDto>> = unsupported()
-    override suspend fun commitProductCsv(request: ProductCsvImportRequestDto): Response<ApiResponse<ProductCsvImportResponseDto>> = unsupported()
-
-    private fun unsupported(): Nothing = throw UnsupportedOperationException("unused")
 }
 
 private class StubFallbackReceivableApi : ReceivableApi {

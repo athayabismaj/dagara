@@ -17,6 +17,7 @@ data class StokUiState(
     val userName: String = "Pemilik Toko",
     val synced: Boolean = true,
     val totalAssetValuation: Double = 0.0,
+    val hasHppValuation: Boolean = true,
     val totalProductsCount: Int = 0,
     val lowStockCount: Int = 0,
     val totalCategoriesCount: Int = 0,

@@ -250,7 +250,7 @@ fun ShiftSettlementDialog(
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("Kasir", style = ownerTextStyle(13.sp, 18.sp, FontWeight.Normal, Muted))
                     Text(
-                        text = session.userName ?: session.userId,
+                        text = session.userName?.takeIf(String::isNotBlank) ?: "-",
                         style = ownerTextStyle(13.sp, 18.sp, FontWeight.SemiBold, Ink)
                     )
                 }

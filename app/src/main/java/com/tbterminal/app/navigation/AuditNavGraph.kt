@@ -10,11 +10,13 @@ import com.tbterminal.app.data.di.AppContainer
 import com.tbterminal.app.data.session.SessionManager
 import com.tbterminal.app.ui.audit.AdminOperationalAuditRoute
 import com.tbterminal.app.ui.audit.AdminOperationalAuditViewModel
+import com.tbterminal.app.ui.csvimport.OwnerDataImportRoute
 import com.tbterminal.app.ui.dashboard.owner.OwnerDataExportRoute
 import com.tbterminal.app.ui.dashboard.isOwnerPersona
 import com.tbterminal.app.ui.pricemanagement.AdminPriceManagementScreen
 import com.tbterminal.app.ui.reports.AdminReportsRoute
 import com.tbterminal.app.ui.sync.SyncCenterRoute
+import com.tbterminal.app.ui.syncreviews.OwnerSyncReviewRoute
 internal fun NavGraphBuilder.auditGraph(navController: NavHostController, sessionManager: SessionManager, appContainer: AppContainer) {
         composable(AppRoute.Reports.route) {
             AdminReportsNavRoute(
@@ -26,6 +28,22 @@ internal fun NavGraphBuilder.auditGraph(navController: NavHostController, sessio
 
         composable(AppRoute.DataExport.route) {
             DataExportNavRoute(
+                sessionManager = sessionManager,
+                navController = navController,
+                appContainer = appContainer,
+            )
+        }
+
+        composable(AppRoute.DataImport.route) {
+            DataImportNavRoute(
+                sessionManager = sessionManager,
+                navController = navController,
+                appContainer = appContainer,
+            )
+        }
+
+        composable(AppRoute.OwnerSyncReviews.route) {
+            OwnerSyncReviewsNavRoute(
                 sessionManager = sessionManager,
                 navController = navController,
                 appContainer = appContainer,
@@ -112,6 +130,11 @@ internal fun NavGraphBuilder.auditGraph(navController: NavHostController, sessio
                     },
                     onSettingsClick = {
                         navController.navigate(AppRoute.AdminSettings.route) { launchSingleTop = true }
+                    },
+                    onPriceHistoryClick = { targetProductId ->
+                        navController.navigate(AppRoute.ProductPriceHistory.createRoute(targetProductId)) {
+                            launchSingleTop = true
+                        }
                     },
                     onLogout = logout
                 )
@@ -372,5 +395,87 @@ private fun DataExportNavRoute(
         onBackToPrevious = {
             navController.returnToBackofficePage(AppRoute.BackofficeMore.route, sessionUser.role)
         },
+    )
+}
+
+@Composable
+private fun DataImportNavRoute(
+    sessionManager: SessionManager,
+    navController: NavHostController,
+    appContainer: AppContainer,
+) {
+    val sessionUser = sessionManager.readSessionUser()
+
+    if (sessionUser == null) {
+        LaunchedEffect(Unit) {
+            sessionManager.logout()
+            navController.navigate(AppRoute.Login.route) {
+                popUpTo(0)
+                launchSingleTop = true
+            }
+        }
+        return
+    }
+
+    if (!AppAccessPolicy.can(sessionUser.role, AppCapability.MANAGE_INVENTORY)) {
+        LaunchedEffect(Unit) {
+            navController.navigate(AppRoute.Dashboard.route) {
+                launchSingleTop = true
+            }
+        }
+        return
+    }
+
+    OwnerDataImportRoute(
+        importRepository = appContainer.importRepository,
+        inventoryRepository = appContainer.inventoryRepository,
+        onProductsCommitted = { appContainer.catalogSyncScheduler.syncNow() },
+        onBack = {
+            navController.returnToBackofficePage(AppRoute.BackofficeMore.route, sessionUser.role)
+        },
+        onDashboardClick = { navController.navigateAdminSingleTop(AppRoute.Dashboard.route) },
+        onTransactionsClick = { navController.navigateAdminSingleTop(AppRoute.BackofficeTransactions.route) },
+        onFinanceClick = { navController.navigateAdminSingleTop(AppRoute.BackofficeFinance.route) },
+        onStockClick = { navController.navigateAdminSingleTop(AppRoute.BackofficeStock.route) },
+    )
+}
+
+@Composable
+private fun OwnerSyncReviewsNavRoute(
+    sessionManager: SessionManager,
+    navController: NavHostController,
+    appContainer: AppContainer,
+) {
+    val sessionUser = sessionManager.readSessionUser()
+
+    if (sessionUser == null) {
+        LaunchedEffect(Unit) {
+            sessionManager.logout()
+            navController.navigate(AppRoute.Login.route) {
+                popUpTo(0)
+                launchSingleTop = true
+            }
+        }
+        return
+    }
+
+    if (!AppAccessPolicy.can(sessionUser.role, AppCapability.SYNC)) {
+        LaunchedEffect(Unit) {
+            navController.navigate(AppRoute.Dashboard.route) {
+                launchSingleTop = true
+            }
+        }
+        return
+    }
+
+    OwnerSyncReviewRoute(
+        ownerSyncReviewRepository = appContainer.ownerSyncReviewRepository,
+        onBack = {
+            navController.returnToBackofficePage(AppRoute.BackofficeMore.route, sessionUser.role)
+        },
+        onDashboardClick = { navController.navigateAdminSingleTop(AppRoute.Dashboard.route) },
+        onTransactionsClick = { navController.navigateAdminSingleTop(AppRoute.BackofficeTransactions.route) },
+        onFinanceClick = { navController.navigateAdminSingleTop(AppRoute.BackofficeFinance.route) },
+        onStockClick = { navController.navigateAdminSingleTop(AppRoute.BackofficeStock.route) },
     )
 }

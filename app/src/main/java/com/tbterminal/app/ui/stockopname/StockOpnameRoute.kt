@@ -96,7 +96,8 @@ fun AdminStockOpnameScreen(
         onBack = onStockClick,
         onStockClick = onStockClick,
         onDashboardClick = onDashboardClick,
-        onDismissMessage = viewModel::clearMessage
+        onDismissMessage = viewModel::clearMessage,
+        onOutletSelected = viewModel::onOutletSelected
     )
 }
 
@@ -147,6 +148,7 @@ fun AdminStockOpnameFormScreen(
         onDismissMessage = viewModel::clearMessage,
         onBack = onStockOpnameClick,
         onStockClick = onProductsClick,
-        onDashboardClick = onDashboardClick
+        onDashboardClick = onDashboardClick,
+        onUnitCostChanged = viewModel::onUnitCostChanged,
     )
 }

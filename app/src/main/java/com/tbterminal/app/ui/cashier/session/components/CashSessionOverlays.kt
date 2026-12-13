@@ -225,7 +225,7 @@ fun SuccessModalOverlay(
                             ) {
                                 Text("Kasir", style = ownerTextStyle(12.sp, 16.sp, FontWeight.Normal, Muted))
                                 Text(
-                                    session.userName ?: session.userId ?: "-",
+                                    session.userName?.takeIf(String::isNotBlank) ?: "-",
                                     style = ownerTextStyle(12.sp, 16.sp, FontWeight.SemiBold, Ink)
                                 )
                             }

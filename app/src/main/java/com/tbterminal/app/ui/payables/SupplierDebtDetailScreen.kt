@@ -8,6 +8,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.tbterminal.app.data.repository.PurchasingRepository
 import com.tbterminal.app.ui.dashboard.owner.OwnerDetailHutangRoute
+import com.tbterminal.app.ui.dashboard.owner.ReverseSupplierPaymentDialog
 
 private val SurfaceBg = Color(0xFFF8FAF8)
 private val Brand50 = Color(0xFFF2F7F4)
@@ -56,7 +57,8 @@ internal fun AdminSupplierDebtDetailScreen(
         onDismissMessage = viewModel::clearMessage,
         onBack = onBack,
         onDashboardClick = onDashboardClick,
-        onSupplierDebtsClick = onSupplierDebtsClick
+        onSupplierDebtsClick = onSupplierDebtsClick,
+        onReversePayment = viewModel::openReversePayment,
     )
 
     uiState.selectedPayable?.let { payable ->
@@ -69,6 +71,18 @@ internal fun AdminSupplierDebtDetailScreen(
             onNotesChanged = viewModel::onNotesChanged,
             onDismiss = viewModel::closePayment,
             onSubmit = viewModel::submitPayment
+        )
+    }
+
+    uiState.reversingPayment?.let { target ->
+        ReverseSupplierPaymentDialog(
+            payment = target,
+            reasonInput = uiState.reverseReasonInput,
+            isSubmitting = uiState.isReversingPayment,
+            errorMessage = uiState.reverseErrorMessage,
+            onReasonChange = viewModel::onReverseReasonChanged,
+            onDismiss = viewModel::dismissReversePayment,
+            onConfirm = viewModel::submitReversePayment,
         )
     }
 }

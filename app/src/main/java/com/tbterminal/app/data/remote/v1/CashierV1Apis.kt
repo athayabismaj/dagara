@@ -161,6 +161,7 @@ interface TransactionV1Api {
         @Query("startDate") startDate: String? = null,
         @Query("endDate") endDate: String? = null,
         @Query("includeItems") includeItems: Boolean? = null,
+        @Query("flags") flags: List<String>? = null,
     ): Response<ApiEnvelope<List<CashierTransactionDto>>>
 
     @GET("/api/v1/sales/transactions/{id}")

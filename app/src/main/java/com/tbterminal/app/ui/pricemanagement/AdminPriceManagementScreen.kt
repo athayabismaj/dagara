@@ -40,6 +40,7 @@ fun AdminPriceManagementScreen(
     onSettingsClick: () -> Unit,
     onLogout: () -> Unit,
     onBack: (() -> Unit)? = null,
+    onPriceHistoryClick: (String) -> Unit = {},
     viewModel: PriceManagementViewModel = viewModel(
         factory = PriceManagementViewModel.factory(inventoryRepository)
     )
@@ -52,13 +53,15 @@ fun AdminPriceManagementScreen(
 
     val ownerPriceSessionState = rememberOwnerHargaProdukSessionState(uiState)
     if (uiState.selectedProductStock != null) {
+        val selectedProductId = uiState.selectedProductStock?.productId
         OwnerEditHargaRoute(
             uiState = uiState,
             onSave = viewModel::updatePrice,
             onBack = viewModel::closePriceDialog,
             onStockClick = onDashboardClick,
             onDashboardClick = onDashboardClick,
-            onClearError = viewModel::clearError
+            onClearError = viewModel::clearError,
+            onPriceHistoryClick = selectedProductId?.let { id -> { onPriceHistoryClick(id) } }
         )
     } else {
         OwnerHargaProdukRoute(

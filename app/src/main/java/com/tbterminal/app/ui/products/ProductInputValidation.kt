@@ -13,16 +13,19 @@ internal fun normalizeProductSku(value: String): String = value.trim().uppercase
 
 internal fun validateProductFormInput(input: ProductFormInput, isEditMode: Boolean): String? {
     val sku = normalizeProductSku(input.sku)
-    val priceBuy = parseIdrDecimalInput(input.priceBuy)
+    val priceBuy = if (input.priceBuy.isBlank()) BigDecimal.ZERO else parseIdrDecimalInput(input.priceBuy)
     val priceRetail = parseWholeRupiahInput(input.priceRetail)
     val priceContractor = parseWholeRupiahInput(input.priceContractor)
-    val minStock = input.minStock.toProductDecimalOrNull()
+    val minStock = if (input.minStock.isBlank()) BigDecimal.ZERO else input.minStock.toProductDecimalOrNull()
     val secondaryUnitFactor = input.secondaryUnitFactor.toProductDecimalOrNull()
+    val discountType = input.catalogDiscountType?.trim()?.uppercase()?.takeIf { it == "PERCENTAGE" || it == "FIXED_AMOUNT" }
+    val discountValue = input.catalogDiscountValue.toProductDecimalOrNull()
     return when {
         input.name.isBlank() -> "Nama produk tidak boleh kosong."
         input.name.trim().length > 200 -> "Nama produk maksimal 200 karakter."
-        !isEditMode && sku.isBlank() -> "SKU produk tidak boleh kosong."
-        !isEditMode && !SKU_PATTERN.matches(sku) -> "SKU hanya boleh berisi huruf, angka, titik, garis bawah, atau tanda hubung."
+        !isEditMode && sku.isNotEmpty() && !SKU_PATTERN.matches(sku) ->
+            "SKU hanya boleh berisi huruf, angka, titik, garis bawah, atau tanda hubung."
+        isEditMode && sku.isBlank() -> "SKU produk tidak boleh kosong."
         input.categoryId.isBlank() -> "Kategori wajib dipilih."
         input.baseUnitId.isBlank() -> "Satuan wajib dipilih."
         input.usesSecondaryUnit && input.secondaryUnitId.isBlank() -> "Satuan kedua wajib dipilih."
@@ -43,6 +46,12 @@ internal fun validateProductFormInput(input: ProductFormInput, isEditMode: Boole
         minStock > MAX_STOCK -> "Stok minimum melebihi batas."
         priceBuy.scale() > 2 -> "Harga beli maksimal 2 angka desimal."
         minStock.scale() > 2 -> "Stok minimum maksimal 2 angka desimal."
+        discountType != null && (discountValue == null || discountValue < BigDecimal.ZERO) ->
+            "Nilai diskon katalog harus berupa angka valid."
+        discountType == "PERCENTAGE" && discountValue != null && discountValue > BigDecimal("100") ->
+            "Diskon persentase maksimal 100%."
+        discountType == "FIXED_AMOUNT" && discountValue != null && discountValue > priceRetail ->
+            "Diskon nominal tidak boleh melebihi harga retail."
         else -> null
     }
 }

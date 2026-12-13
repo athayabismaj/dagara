@@ -400,6 +400,12 @@ class SessionManager(
     private val _pinUnlockRequiredFlow = MutableStateFlow(requiresPinUnlock)
     val pinUnlockRequiredFlow: StateFlow<Boolean> = _pinUnlockRequiredFlow.asStateFlow()
 
+    init {
+        if (requiresPinUnlock) {
+            logPinStateTransition(source = "init", previous = false, next = true)
+        }
+    }
+
     private val _events = MutableSharedFlow<SessionEvent>(
         replay = 0,
         extraBufferCapacity = 4,
@@ -442,8 +448,10 @@ class SessionManager(
         tokenStore.saveSessionUser(user)
         _activeSessionFlow.value = tokenStore.readSessionUser() ?: user
         _activeUserIdFlow.value = nextIdentity
+        val previousPinLock = requiresPinUnlock
         requiresPinUnlock = false
         _pinUnlockRequiredFlow.value = false
+        logPinStateTransition(source = "login", previous = previousPinLock, next = false)
     }
 
     fun updateTokens(accessToken: String, refreshToken: String) {
@@ -478,22 +486,30 @@ class SessionManager(
 
     fun lockForResume() {
         if (hasAccessToken()) {
+            val previous = requiresPinUnlock
             requiresPinUnlock = true
             _pinUnlockRequiredFlow.value = true
+            logPinStateTransition(source = "lockForResume", previous = previous, next = true)
         }
     }
 
     fun markPinUnlocked() {
         if (hasAccessToken()) {
+            val previous = requiresPinUnlock
             requiresPinUnlock = false
             _pinUnlockRequiredFlow.value = false
+            logPinStateTransition(source = "markPinUnlocked", previous = previous, next = false)
         }
     }
 
     fun setPinUnlockRequired(required: Boolean) {
+        val previous = requiresPinUnlock
         val effective = hasAccessToken() && required
         requiresPinUnlock = effective
         _pinUnlockRequiredFlow.value = effective
+        if (previous != effective || effective) {
+            logPinStateTransition(source = "setPinUnlockRequired", previous = previous, next = effective)
+        }
     }
 
     fun requiresPinUnlock(): Boolean {
@@ -503,11 +519,24 @@ class SessionManager(
     fun clearSession() {
         notifyBeforeSessionClearedListeners()
         tokenStore.clearAccessToken()
+        val previous = requiresPinUnlock
         requiresPinUnlock = false
         _pinUnlockRequiredFlow.value = false
+        logPinStateTransition(source = "clearSession", previous = previous, next = false)
         _activeUserIdFlow.value = null
         _activeSessionFlow.value = null
         notifySessionClearedListeners()
+    }
+
+    private fun logPinStateTransition(source: String, previous: Boolean, next: Boolean) {
+        if (previous != next || next) {
+            runCatching {
+                android.util.Log.i(
+                    "SessionPinState",
+                    "pinUnlockRequired=$previous->$next source=$source hasToken=${hasAccessToken()}"
+                )
+            }
+        }
     }
 
     private fun notifyBeforeSessionClearedListeners() {

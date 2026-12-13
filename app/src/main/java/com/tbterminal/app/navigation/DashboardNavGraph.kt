@@ -70,6 +70,7 @@ internal fun NavGraphBuilder.dashboardGraph(navController: NavHostController, se
                             analyticsRepository = appContainer.analyticsRepository,
                             cashReconciliationRepository = appContainer.cashReconciliationRepository,
                             offlineDashboardRepository = appContainer.offlineDashboardRepository,
+                            ownerSyncReviewRepository = appContainer.ownerSyncReviewRepository,
                             onSalesTransactionsClick = {
                                 navController.navigate(AppRoute.SalesTransactions.route) { launchSingleTop = true }
                             },
@@ -86,6 +87,11 @@ internal fun NavGraphBuilder.dashboardGraph(navController: NavHostController, se
                             },
                             onSyncCenterClick = {
                                 navController.navigate(AppRoute.SyncCenter.route) {
+                                    launchSingleTop = true
+                                }
+                            },
+                            onSyncReviewsClick = {
+                                navController.navigate(AppRoute.OwnerSyncReviews.route) {
                                     launchSingleTop = true
                                 }
                             },

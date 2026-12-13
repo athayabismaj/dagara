@@ -149,17 +149,55 @@ class V1CashReconciliationRepository(
         status: String?,
         startDate: String?,
         endDate: String?,
+    ): RepositoryResult<CashTransactionPage> = getTransactions(
+        page = page,
+        limit = limit,
+        sessionId = sessionId,
+        search = search,
+        receiptNumber = receiptNumber,
+        cashierId = cashierId,
+        customerId = customerId,
+        paymentMethod = paymentMethod,
+        status = status,
+        startDate = startDate,
+        endDate = endDate,
+        flags = null,
+    )
+
+    override suspend fun getTransactions(
+        page: Int,
+        limit: Int,
+        sessionId: String?,
+        search: String?,
+        receiptNumber: String?,
+        cashierId: String?,
+        customerId: String?,
+        paymentMethod: String?,
+        status: String?,
+        startDate: String?,
+        endDate: String?,
+        flags: List<String>?,
     ): RepositoryResult<CashTransactionPage> {
         val api = transactionApiProvider?.invoke()
-            ?: return legacy.getTransactions(page, limit, sessionId, search, receiptNumber, cashierId, customerId, paymentMethod, status, startDate, endDate)
+            ?: return legacy.getTransactions(page, limit, sessionId, search, receiptNumber, cashierId, customerId, paymentMethod, status, startDate, endDate, flags)
         val serverSessionId = sessionId?.trim()?.takeUnless { it.isEmpty() || it.startsWith("LOCAL-", ignoreCase = true) }
         val query = (receiptNumber ?: search)?.trim()?.takeIf(String::isNotEmpty)
+        val selectedFlags = flags?.mapNotNull { it.trim().takeIf(String::isNotEmpty) }?.takeIf { it.isNotEmpty() }
         // Nomor nota lengkap: cari lewat by-receipt (lintas tanggal, satu outlet) agar nota lama bisa direfund.
-        if (page == 1 && query != null && FULL_RECEIPT_NUMBER.matches(query)) {
+        if (page == 1 && query != null && FULL_RECEIPT_NUMBER.matches(query) && selectedFlags == null) {
             return findByReceipt(api, query.uppercase(), limit)
         }
         return safeApiCall {
-            api.list(page, limit, search = query, status = status, sessionId = serverSessionId, startDate = startDate, endDate = endDate)
+            api.list(
+                page = page,
+                limit = limit,
+                search = query,
+                status = status,
+                sessionId = serverSessionId,
+                startDate = startDate,
+                endDate = endDate,
+                flags = selectedFlags,
+            )
         }.toRepositoryResult { envelope ->
             val meta = envelope.paginationMeta()
             val rows = envelope.data.orEmpty().map { it.toCashTransaction() }

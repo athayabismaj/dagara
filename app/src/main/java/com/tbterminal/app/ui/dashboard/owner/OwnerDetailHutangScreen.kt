@@ -82,8 +82,10 @@ private val DetailHutangWibZone = ZoneId.of("Asia/Jakarta")
 private val DetailHutangOverdueDotColor = Color(0xFFE11D48)
 
 internal fun resolveSupplierPayableDisplayTitle(payable: SupplierPayable): String {
+    payable.payableNumber?.trim()?.takeIf(String::isNotEmpty)?.let { return it }
+    payable.purchaseNumber?.trim()?.takeIf(String::isNotEmpty)?.let { return it }
     val purchaseRef = payable.purchaseId.trim()
-    if (purchaseRef.isNotEmpty()) return purchaseRef
+    if (purchaseRef.isNotEmpty() && !purchaseRef.matches(Regex("[0-9a-fA-F-]{32,}"))) return purchaseRef
     val shortId = payable.id.trim().takeLast(6).uppercase(Locale.ROOT)
     return if (shortId.isNotEmpty()) "NOTA-$shortId" else "Nota hutang"
 }
@@ -124,7 +126,8 @@ internal fun OwnerDetailHutangRoute(
     onSupplierDebtsClick: () -> Unit,
     modifier: Modifier = Modifier,
     today: LocalDate = LocalDate.now(DetailHutangWibZone),
-    listState: LazyListState = rememberLazyListState()
+    listState: LazyListState = rememberLazyListState(),
+    onReversePayment: ((com.tbterminal.app.data.model.SupplierPaymentEntry) -> Unit)? = null,
 ) {
     val destinationNavigator = LocalAdminDestinationNavigator.current
     val pageBack = LocalBackofficePageNavigation.current.onBack
@@ -154,7 +157,8 @@ internal fun OwnerDetailHutangRoute(
             onBack = navigateBack,
             onRetry = onRetry,
             onPayPayable = onPayPayable,
-            onNavSelect = handleNavSelect
+            onNavSelect = handleNavSelect,
+            onReversePayment = onReversePayment,
         )
 
         if (uiState.message != null) {
@@ -182,7 +186,8 @@ internal fun OwnerDetailHutangScreen(
     onPayPayable: (SupplierPayable) -> Unit,
     onNavSelect: (DashboardNavDestination) -> Unit,
     modifier: Modifier = Modifier,
-    listState: LazyListState = rememberLazyListState()
+    listState: LazyListState = rememberLazyListState(),
+    onReversePayment: ((com.tbterminal.app.data.model.SupplierPaymentEntry) -> Unit)? = null,
 ) {
     val showContent = !uiState.isLoading && (uiState.errorMessage == null || uiState.payables.isNotEmpty())
 
@@ -241,7 +246,8 @@ internal fun OwnerDetailHutangScreen(
                 uiState = uiState,
                 today = today,
                 horizontalPadding = horizontalPadding,
-                onPayPayable = onPayPayable
+                onPayPayable = onPayPayable,
+                onReversePayment = onReversePayment,
             )
         }
     }
@@ -531,7 +537,8 @@ private fun LazyListScope.detailHutangRecordItems(
     uiState: SupplierDebtDetailUiState,
     today: LocalDate,
     horizontalPadding: Dp,
-    onPayPayable: (SupplierPayable) -> Unit
+    onPayPayable: (SupplierPayable) -> Unit,
+    onReversePayment: ((com.tbterminal.app.data.model.SupplierPaymentEntry) -> Unit)? = null,
 ) {
     item(key = "supplier-debt-detail-invoices-header") {
         Column(
@@ -630,6 +637,41 @@ private fun LazyListScope.detailHutangRecordItems(
                     endText = "Semua nota hutang sudah ditampilkan",
                     footerTestTag = "supplier-debt-detail-footer",
                     retryTestTag = "supplier-debt-detail-footer-retry"
+                )
+            }
+        }
+    }
+
+    if (uiState.payments.isNotEmpty()) {
+        item(key = "supplier-debt-payments-header") {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(SurfaceWhite)
+                    .padding(horizontal = horizontalPadding)
+            ) {
+                Spacer(modifier = Modifier.height(20.dp))
+                Text(
+                    text = "Riwayat pembayaran (${uiState.payments.size})",
+                    style = ownerTextStyle(16.sp, 20.sp, FontWeight.SemiBold, Ink),
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+            }
+        }
+        itemsIndexed(
+            items = uiState.payments,
+            key = { _, entry -> "supplier-payment-history-${entry.id}" },
+        ) { _, entry ->
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(SurfaceWhite)
+                    .padding(horizontal = horizontalPadding, vertical = 5.dp),
+            ) {
+                SupplierPaymentEntryRow(
+                    entry = entry,
+                    isLatestReversible = onReversePayment != null && entry.id == uiState.latestReversiblePaymentId,
+                    onReverseClick = { onReversePayment?.invoke(entry) },
                 )
             }
         }

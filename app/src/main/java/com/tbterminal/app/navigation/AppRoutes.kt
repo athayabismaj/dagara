@@ -86,6 +86,10 @@ sealed interface AppRoute {
         override val route = "admin/data-export"
     }
 
+    data object DataImport : AppRoute {
+        override val route = "admin/data-import"
+    }
+
     data object StockReport : AppRoute {
         override val route = "admin/reports/stock"
     }
@@ -100,6 +104,10 @@ sealed interface AppRoute {
 
     data object SyncCenter : AppRoute {
         override val route = "admin/sync-center"
+    }
+
+    data object OwnerSyncReviews : AppRoute {
+        override val route = "admin/sync-reviews"
     }
 
     data object CashierProfile : AppRoute { override val route = "cashier_profile" }
@@ -187,6 +195,15 @@ sealed interface AppRoute {
 
         fun createRoute(productId: String): String {
             return "admin/products/detail/$productId"
+        }
+    }
+
+    data object ProductPriceHistory : AppRoute {
+        const val PRODUCT_ID_ARG = "productId"
+        override val route = "admin/products/price-history/{$PRODUCT_ID_ARG}"
+
+        fun createRoute(productId: String): String {
+            return "admin/products/price-history/${encodeRoutePathSegment(productId)}"
         }
     }
 

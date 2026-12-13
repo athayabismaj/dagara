@@ -36,6 +36,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 private data class PurchaseItemIntent(
     val productId: String,
+    val unitId: String? = null,
     val normalizedQty: String,
     val normalizedPrice: String
 )
@@ -43,6 +44,7 @@ private data class PurchaseItemIntent(
 @Serializable
 private data class PurchaseSubmissionIntent(
     val supplierId: String,
+    val outletId: String? = null,
     val invoiceNo: String?,
     val paymentMethod: String,
     val normalizedAmountPaid: String,
@@ -83,8 +85,72 @@ class IncomingGoodsViewModel(
     }
 
     fun refresh() {
+        loadOutlets()
         loadProducts()
         loadSuppliers()
+    }
+
+    private fun loadOutlets() {
+        viewModelScope.launch {
+            val result = runCatching { inventoryRepository.getOutlets() }.getOrNull()
+            if (result is RepositoryResult.Success) {
+                val active = result.data.filter { it.isActive }.ifEmpty { result.data }
+                _uiState.update { state ->
+                    val chosen = state.selectedOutletId?.takeIf { id -> active.any { it.id == id } }
+                        ?: active.firstOrNull()?.id
+                    state.copy(outlets = active, selectedOutletId = chosen)
+                }
+            }
+        }
+    }
+
+    fun onOutletSelected(outletId: String) {
+        if (_uiState.value.selectedOutletId == outletId) return
+        _uiState.update { it.copy(selectedOutletId = outletId) }
+        loadProducts()
+    }
+
+    fun onUnitSelected(unitId: String?) {
+        _uiState.update { it.copy(selectedUnitId = unitId) }
+    }
+
+    fun addDraftItem() {
+        val state = _uiState.value
+        val product = state.selectedProduct ?: return setActionError("Pilih produk terlebih dahulu.")
+        val qty = state.quantity ?: return setActionError("Jumlah masuk wajib diisi.")
+        val price = state.buyPrice ?: return setActionError("Harga beli wajib diisi.")
+        if (qty <= BigDecimal.ZERO) return setActionError("Jumlah masuk harus lebih dari nol.")
+        if (price <= BigDecimal.ZERO) return setActionError("Harga beli harus lebih dari nol.")
+        val unitId = state.selectedUnitId ?: product.baseUnitId
+        val unitLabel = if (unitId != null && unitId == product.secondaryUnitId) {
+            product.secondaryUnitName ?: product.unitName
+        } else {
+            product.unitName
+        }
+        val line = PurchaseDraftLine(
+            productId = product.productId,
+            productName = product.productName,
+            unitId = unitId,
+            unitLabel = unitLabel.ifBlank { "pcs" },
+            qty = qty,
+            unitCost = price,
+        )
+        _uiState.update { current ->
+            current.copy(
+                draftItems = current.draftItems + line,
+                quantityInput = "",
+                errorMessage = null,
+            ).withSyncedCashPayment()
+        }
+    }
+
+    fun removeDraftItem(index: Int) {
+        _uiState.update { state ->
+            if (index !in state.draftItems.indices) return@update state
+            state.copy(
+                draftItems = state.draftItems.toMutableList().apply { removeAt(index) }
+            ).withSyncedCashPayment()
+        }
     }
 
     fun loadProducts() {
@@ -95,7 +161,8 @@ class IncomingGoodsViewModel(
                 val result = inventoryRepository.getProductStocks(
                     page = 1,
                     limit = INCOMING_GOODS_PRODUCT_LIMIT,
-                    search = query
+                    search = query,
+                    outletId = _uiState.value.selectedOutletId,
                 )
             ) {
                 is RepositoryResult.Success -> applyProducts(result.data.data.filter(ProductStock::isActive))
@@ -171,6 +238,7 @@ class IncomingGoodsViewModel(
         _uiState.update { state ->
             val nextState = state.copy(
                 selectedProduct = product,
+                selectedUnitId = product.baseUnitId,
                 buyPriceInput = state.buyPriceInput.ifBlank { product.priceBuy.toIdrDecimalInputText() },
                 errorMessage = null,
                 message = null
@@ -343,16 +411,29 @@ class IncomingGoodsViewModel(
         notes: String?,
         onSuccess: () -> Unit
     ) {
+        submitOwnerIncomingGoods(
+            invoiceNo = invoiceNo,
+            paymentMethod = paymentMethod,
+            amountPaid = amountPaid,
+            dueDays = dueDays,
+            notes = notes,
+            onSuccessWithNumber = { onSuccess() },
+        )
+    }
+
+    fun submitOwnerIncomingGoods(
+        invoiceNo: String?,
+        paymentMethod: IncomingPaymentMethod,
+        amountPaid: BigDecimal,
+        dueDays: Int,
+        notes: String?,
+        onSuccessWithNumber: (String?) -> Unit,
+    ) {
         val state = _uiState.value
-        val product = state.selectedProduct ?: return setActionError("Pilih produk yang akan direstok.")
         val supplier = state.selectedSupplier ?: return setActionError("Pilih supplier terlebih dahulu.")
-        val quantity = state.quantity?.setScale(0, java.math.RoundingMode.HALF_UP)
-            ?: return setActionError("Jumlah masuk wajib diisi dengan bilangan bulat valid.")
-        val buyPrice = state.buyPrice ?: return setActionError("Harga beli wajib diisi dengan angka valid.")
+        val items = collectSubmissionItems(state) ?: return
         val total = state.total ?: return setActionError("Total pembelian tidak valid.")
 
-        if (quantity <= BigDecimal.ZERO) return setActionError("Jumlah masuk harus lebih dari nol.")
-        if (buyPrice <= BigDecimal.ZERO) return setActionError("Harga beli harus lebih dari nol.")
         if (amountPaid < BigDecimal.ZERO) return setActionError("Jumlah dibayar tidak boleh negatif.")
         if (amountPaid > total) return setActionError("Tidak boleh melebihi total pembelian.")
         if (state.isSubmitting) return
@@ -361,14 +442,13 @@ class IncomingGoodsViewModel(
             _uiState.update { it.copy(isSubmitting = true, errorMessage = null, message = null) }
             val command = buildPurchaseCommand(
                 supplierId = supplier.id,
-                productId = product.productId,
-                quantity = quantity,
-                buyPrice = buyPrice,
+                outletId = state.selectedOutletId,
+                items = items,
                 invoiceNo = invoiceNo,
                 paymentMethod = paymentMethod,
                 amountPaid = amountPaid,
                 dueDays = dueDays,
-                notes = notes
+                notes = notes,
             ) ?: run {
                 setActionError(UserFacingErrorMapper.message())
                 return@launch
@@ -377,8 +457,8 @@ class IncomingGoodsViewModel(
             when (val result = purchasingRepository.createPurchase(command)) {
                 is RepositoryResult.Success -> {
                     purchaseIdempotency.onSuccessAndPersist()
-                    _uiState.update { it.copy(isSubmitting = false, errorMessage = null, message = null) }
-                    onSuccess()
+                    _uiState.update { it.copy(isSubmitting = false, draftItems = emptyList(), errorMessage = null, message = null) }
+                    onSuccessWithNumber(result.data.purchaseNumber.takeIf(String::isNotBlank))
                 }
                 is RepositoryResult.Error -> {
                     purchaseIdempotency.onErrorAndPersist(result.code, result.message)
@@ -392,6 +472,73 @@ class IncomingGoodsViewModel(
         }
     }
 
+    private fun collectSubmissionItems(state: IncomingGoodsUiState): List<PurchaseItemCommand>? {
+        val list = state.draftItems.map {
+            PurchaseItemCommand(productId = it.productId, qty = it.qty, price = it.unitCost, unitId = it.unitId)
+        }.toMutableList()
+        val product = state.selectedProduct
+        val qty = state.quantity
+        val price = state.buyPrice
+        val hasActive = product != null && qty != null && qty > BigDecimal.ZERO && price != null && price > BigDecimal.ZERO
+        if (hasActive && product != null && qty != null && price != null) {
+            list += PurchaseItemCommand(
+                productId = product.productId,
+                qty = qty,
+                price = price,
+                unitId = state.selectedUnitId ?: product.baseUnitId,
+            )
+        }
+        if (list.isEmpty()) {
+            setActionError("Isi jumlah masuk dan harga beli minimal 1 produk.")
+            return null
+        }
+        return list
+    }
+
+    private suspend fun buildPurchaseCommand(
+        supplierId: String,
+        outletId: String?,
+        items: List<PurchaseItemCommand>,
+        invoiceNo: String?,
+        paymentMethod: IncomingPaymentMethod,
+        amountPaid: BigDecimal,
+        dueDays: Int,
+        notes: String?,
+    ): CreatePurchaseCommand? {
+        restoreJob.join()
+        val normalizedInvoiceNo = invoiceNo?.trim()?.takeIf(String::isNotBlank)
+        val normalizedNotes = notes?.trim()?.takeIf(String::isNotBlank)
+        val intent = PurchaseSubmissionIntent(
+            supplierId = supplierId,
+            outletId = outletId,
+            invoiceNo = normalizedInvoiceNo,
+            paymentMethod = paymentMethod.apiValue.uppercase(),
+            normalizedAmountPaid = amountPaid.toNormalizedIdempotencyNumber(),
+            notes = normalizedNotes,
+            dueDays = dueDays,
+            items = items.map {
+                PurchaseItemIntent(
+                    productId = it.productId,
+                    unitId = it.unitId,
+                    normalizedQty = it.qty.toNormalizedIdempotencyNumber(),
+                    normalizedPrice = it.price.toNormalizedIdempotencyNumber(),
+                )
+            },
+        )
+        val idempotencyKey = purchaseIdempotency.resolveKeyForSubmission(intent) ?: return null
+        return CreatePurchaseCommand(
+            supplierId = supplierId,
+            invoiceNo = normalizedInvoiceNo,
+            paymentMethod = paymentMethod.apiValue,
+            amountPaid = amountPaid,
+            notes = normalizedNotes,
+            dueDays = dueDays,
+            items = items,
+            idempotencyKey = idempotencyKey,
+            outletId = outletId,
+        )
+    }
+
     private suspend fun buildPurchaseCommand(
         supplierId: String,
         productId: String,
@@ -402,43 +549,23 @@ class IncomingGoodsViewModel(
         amountPaid: BigDecimal,
         dueDays: Int,
         notes: String?
-    ): CreatePurchaseCommand? {
-        restoreJob.join()
-        val normalizedInvoiceNo = invoiceNo?.trim()?.takeIf(String::isNotBlank)
-        val normalizedNotes = notes?.trim()?.takeIf(String::isNotBlank)
-        val intent = PurchaseSubmissionIntent(
-            supplierId = supplierId,
-            invoiceNo = normalizedInvoiceNo,
-            paymentMethod = paymentMethod.apiValue.uppercase(),
-            normalizedAmountPaid = amountPaid.toNormalizedIdempotencyNumber(),
-            notes = normalizedNotes,
-            dueDays = dueDays,
-            items = listOf(
-                PurchaseItemIntent(
-                    productId = productId,
-                    normalizedQty = quantity.toNormalizedIdempotencyNumber(),
-                    normalizedPrice = buyPrice.toNormalizedIdempotencyNumber()
-                )
+    ): CreatePurchaseCommand? = buildPurchaseCommand(
+        supplierId = supplierId,
+        outletId = _uiState.value.selectedOutletId,
+        items = listOf(
+            PurchaseItemCommand(
+                productId = productId,
+                qty = quantity,
+                price = buyPrice,
+                unitId = _uiState.value.selectedUnitId ?: _uiState.value.selectedProduct?.baseUnitId,
             )
-        )
-        val idempotencyKey = purchaseIdempotency.resolveKeyForSubmission(intent) ?: return null
-        return CreatePurchaseCommand(
-            supplierId = supplierId,
-            invoiceNo = normalizedInvoiceNo,
-            paymentMethod = paymentMethod.apiValue,
-            amountPaid = amountPaid,
-            notes = normalizedNotes,
-            dueDays = dueDays,
-            items = listOf(
-                PurchaseItemCommand(
-                    productId = productId,
-                    qty = quantity,
-                    price = buyPrice
-                )
-            ),
-            idempotencyKey = idempotencyKey
-        )
-    }
+        ),
+        invoiceNo = invoiceNo,
+        paymentMethod = paymentMethod,
+        amountPaid = amountPaid,
+        dueDays = dueDays,
+        notes = notes,
+    )
 
     fun clearMessage() {
         _uiState.update { it.copy(errorMessage = null, message = null) }
@@ -452,6 +579,7 @@ class IncomingGoodsViewModel(
             state.copy(
                 products = products,
                 selectedProduct = selectedProduct,
+                selectedUnitId = state.selectedUnitId ?: selectedProduct?.baseUnitId,
                 categoryFilter = categoryFilter,
                 currentPage = state.currentPage.coerceAtLeast(1),
                 buyPriceInput = state.buyPriceInput.ifBlank { selectedProduct?.priceBuy?.toIdrDecimalInputText().orEmpty() },

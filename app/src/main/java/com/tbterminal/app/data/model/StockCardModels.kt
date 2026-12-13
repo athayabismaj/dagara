@@ -15,7 +15,11 @@ data class StockMovement(
     val balanceAfter: BigDecimal,
     val referenceType: String,
     val referenceNumber: String?,
-    val occurredAt: String
+    val occurredAt: String,
+    val unitCost: BigDecimal? = null,
+    val avgCostAfter: BigDecimal? = null,
+    val notes: String? = null,
+    val createdByName: String? = null,
 )
 
 data class StockCard(
@@ -26,5 +30,8 @@ data class StockCard(
     val totalPages: Int,
     val currentStock: BigDecimal?,
     val ledgerBalance: BigDecimal?,
-    val reconciled: Boolean
+    val reconciled: Boolean,
+    val avgCost: BigDecimal? = null,
+    val version: Long? = null,
+    val outletId: String? = null,
 )

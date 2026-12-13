@@ -69,6 +69,8 @@ fun AdminStockReportScreen(
         onBack = onBack,
         onStockClick = onDashboardClick,
         onDashboardClick = onDashboardClick,
-        onDismissError = viewModel::clearError
+        onDismissError = viewModel::clearError,
+        onOutletSelected = viewModel::onOutletSelected,
+        onLowStockToggle = viewModel::onLowStockFilterChanged,
     )
 }

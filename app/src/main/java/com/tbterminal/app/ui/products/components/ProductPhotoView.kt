@@ -9,6 +9,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import coil.compose.SubcomposeAsyncImage
 import coil.request.ImageRequest
+import com.tbterminal.app.data.media.BackendMediaUrlResolver
 import com.tbterminal.app.data.media.CloudinaryImageUrl
 import com.tbterminal.app.data.media.ImageSize
 
@@ -22,11 +23,11 @@ fun ProductPhotoThumbnail(
     fallback: @Composable () -> Unit
 ) {
     val resolvedModel = remember(photoUrl, imageSize) {
-        val trimmed = photoUrl?.trim()?.takeIf(String::isNotEmpty) ?: return@remember null
-        if (trimmed.startsWith("http://", ignoreCase = true) || trimmed.startsWith("https://", ignoreCase = true)) {
-            CloudinaryImageUrl.transform(trimmed, imageSize)
+        val resolved = BackendMediaUrlResolver.resolveUrl(photoUrl) ?: return@remember null
+        if (resolved.startsWith("http://", ignoreCase = true) || resolved.startsWith("https://", ignoreCase = true)) {
+            CloudinaryImageUrl.transform(resolved, imageSize)
         } else {
-            trimmed
+            resolved
         }
     }
 

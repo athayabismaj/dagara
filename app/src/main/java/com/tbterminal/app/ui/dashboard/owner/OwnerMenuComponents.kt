@@ -66,7 +66,8 @@ internal data class OwnerMenuUiState(
     // TODO: Muat foto profil melingkar saat UserProfile menyediakan URL foto.
     val photoUrl: String? = null,
     val synced: Boolean = true,
-    val syncSubtitle: String = "Status sinkronisasi aktif"
+    val syncSubtitle: String = "Status sinkronisasi aktif",
+    val pendingSyncReviewCount: Int = 0,
 ) {
     val roleLabel: String
         get() = formatMenuRoleLabel(role)
@@ -102,6 +103,7 @@ internal fun formatMenuRoleLabel(role: String?): String {
 internal fun buildOwnerMenuGroups(
     role: String?,
     syncSubtitle: String,
+    pendingSyncReviewCount: Int = 0,
     onDestinationClick: (AdminDestination) -> Unit
 ): List<OwnerPlainMenuGroup> {
     val storeItems = buildList {
@@ -167,6 +169,20 @@ internal fun buildOwnerMenuGroups(
                     onClick = { onDestinationClick(AdminDestination.SyncCenter) }
                 )
             )
+            add(
+                OwnerPlainMenuItem(
+                    tag = "owner-menu-item-sync-reviews",
+                    title = "Perlu ditinjau",
+                    subtitle = if (pendingSyncReviewCount > 0) {
+                        "$pendingSyncReviewCount item menunggu keputusan owner"
+                    } else {
+                        "Tinjau konflik sinkronisasi kasir"
+                    },
+                    icon = OwnerIcons.Bell,
+                    iconTint = OwnerGreenInk,
+                    onClick = { onDestinationClick(AdminDestination.SyncReviews) }
+                )
+            )
         }
         if (AppAccessPolicy.can(role, AppCapability.FINANCIAL_ANALYTICS)) {
             add(
@@ -177,6 +193,18 @@ internal fun buildOwnerMenuGroups(
                     icon = OwnerIcons.Download,
                     iconTint = OwnerGreenInk,
                     onClick = { onDestinationClick(AdminDestination.ExportData) }
+                )
+            )
+        }
+        if (AppAccessPolicy.can(role, AppCapability.MANAGE_INVENTORY)) {
+            add(
+                OwnerPlainMenuItem(
+                    tag = "owner-menu-item-import",
+                    title = "Impor data",
+                    subtitle = "Impor produk, pelanggan, supplier & saldo awal CSV",
+                    icon = OwnerIcons.Plus,
+                    iconTint = OwnerGreenInk,
+                    onClick = { onDestinationClick(AdminDestination.ImportData) }
                 )
             )
         }

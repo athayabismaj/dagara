@@ -79,6 +79,7 @@ internal fun OwnerStokRoute(
             val unitRes = unitsDeferred.await().getOrNull()
 
             var assetValuation = uiState.totalAssetValuation
+            var hasHppValuation = uiState.hasHppValuation
             var totalProducts = uiState.totalProductsCount
             var lowStockCount = uiState.lowStockCount
             var totalCategories = uiState.totalCategoriesCount
@@ -89,6 +90,7 @@ internal fun OwnerStokRoute(
                 val products = aggregate.products
                 val valuation = MovingAverageCalculator.calculateInventoryValuation(products)
                 assetValuation = valuation.totalValuation.toDouble()
+                hasHppValuation = products.any { it.effectiveAvgCost != null }
                 lowStockCount = products.count { it.isActive && it.quantity <= it.minStock }
                 totalProducts = aggregate.totalProducts
             }
@@ -108,6 +110,7 @@ internal fun OwnerStokRoute(
 
             uiState = uiState.copy(
                 totalAssetValuation = assetValuation,
+                hasHppValuation = hasHppValuation,
                 totalProductsCount = totalProducts,
                 lowStockCount = lowStockCount,
                 totalCategoriesCount = totalCategories,
@@ -317,22 +320,30 @@ private fun PhoneStokLayout(
             )
         },
         summaryContent = {
-            GreenHeaderSummaryBlock(
-                label = "Total nilai aset (HPP)",
-                value = displayAssetText,
-                balanceHidden = state.balanceHidden,
-                onToggleHidden = onToggleHidden,
-                isLoading = state.loading,
-                isTablet = false,
-                valueTestTag = "stok-hero-valuation",
-                statusPill = {
-                    StokStatusPill(
-                        lowStockCount = state.lowStockCount,
-                        isTablet = false,
-                        modifier = Modifier.testTag("stok-status-pill")
-                    )
-                }
-            )
+            if (state.loading || state.hasHppValuation) {
+                GreenHeaderSummaryBlock(
+                    label = "Total nilai aset (HPP)",
+                    value = displayAssetText,
+                    balanceHidden = state.balanceHidden,
+                    onToggleHidden = onToggleHidden,
+                    isLoading = state.loading,
+                    isTablet = false,
+                    valueTestTag = "stok-hero-valuation",
+                    statusPill = {
+                        StokStatusPill(
+                            lowStockCount = state.lowStockCount,
+                            isTablet = false,
+                            modifier = Modifier.testTag("stok-status-pill")
+                        )
+                    }
+                )
+            } else {
+                StokStatusPill(
+                    lowStockCount = state.lowStockCount,
+                    isTablet = false,
+                    modifier = Modifier.testTag("stok-status-pill")
+                )
+            }
         },
         statsContent = {
             GreenHeaderStatsCard(
@@ -415,22 +426,30 @@ private fun TabletStokLayout(
         },
         summaryAtBottom = true,
         summaryContent = {
-            GreenHeaderSummaryBlock(
-                label = "Total nilai aset (HPP)",
-                value = displayAssetText,
-                balanceHidden = state.balanceHidden,
-                onToggleHidden = onToggleHidden,
-                isLoading = state.loading,
-                isTablet = true,
-                valueTestTag = "stok-hero-valuation",
-                statusPill = {
-                    StokStatusPill(
-                        lowStockCount = state.lowStockCount,
-                        isTablet = true,
-                        modifier = Modifier.testTag("stok-status-pill")
-                    )
-                }
-            )
+            if (state.loading || state.hasHppValuation) {
+                GreenHeaderSummaryBlock(
+                    label = "Total nilai aset (HPP)",
+                    value = displayAssetText,
+                    balanceHidden = state.balanceHidden,
+                    onToggleHidden = onToggleHidden,
+                    isLoading = state.loading,
+                    isTablet = true,
+                    valueTestTag = "stok-hero-valuation",
+                    statusPill = {
+                        StokStatusPill(
+                            lowStockCount = state.lowStockCount,
+                            isTablet = true,
+                            modifier = Modifier.testTag("stok-status-pill")
+                        )
+                    }
+                )
+            } else {
+                StokStatusPill(
+                    lowStockCount = state.lowStockCount,
+                    isTablet = true,
+                    modifier = Modifier.testTag("stok-status-pill")
+                )
+            }
         },
         statsContent = {
             GreenHeaderStatsCard(

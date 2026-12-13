@@ -199,3 +199,65 @@ object ApiErrorParser {
         return ((diffMillis + 999L) / 1000L).coerceAtLeast(1L)
     }
 }
+
+data class StockVersionConflictDetails(
+    val productId: String,
+    val expectedVersion: Long,
+    val currentVersion: Long,
+)
+
+data class CsvImportRowErrorDetail(
+    val row: Int,
+    val identifier: String,
+    val message: String,
+)
+
+data class PaymentExceedsBalanceDetails(
+    val remainingAmount: Long,
+    val requestedAmount: Long,
+)
+
+data class AmountPaidExceedsTotalDetails(
+    val total: Long,
+    val amountPaid: Long,
+)
+
+fun ParsedApiError.stockVersionConflict(): StockVersionConflictDetails? {
+    val obj = details ?: return null
+    val productId = obj["productId"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
+    val expected = obj["expectedVersion"]?.jsonPrimitive?.longOrNull ?: return null
+    val current = obj["currentVersion"]?.jsonPrimitive?.longOrNull ?: return null
+    return StockVersionConflictDetails(
+        productId = productId,
+        expectedVersion = expected,
+        currentVersion = current,
+    )
+}
+
+fun ParsedApiError.csvImportRowErrors(): List<CsvImportRowErrorDetail> {
+    val errors = details?.get("errors") as? JsonArray ?: return emptyList()
+    return errors.mapNotNull { element ->
+        val obj = runCatching { element.jsonObject }.getOrNull() ?: return@mapNotNull null
+        val row = obj["row"]?.jsonPrimitive?.intOrNull ?: 0
+        val identifier = obj["sku"]?.jsonPrimitive?.contentOrNull
+            ?: obj["identifier"]?.jsonPrimitive?.contentOrNull
+            ?: ""
+        val message = obj["message"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
+        if (message.isBlank()) return@mapNotNull null
+        CsvImportRowErrorDetail(row = row, identifier = identifier, message = message)
+    }
+}
+
+fun ParsedApiError.paymentExceedsBalance(): PaymentExceedsBalanceDetails? {
+    val obj = details ?: return null
+    val remaining = obj["remainingAmount"]?.jsonPrimitive?.longOrNull ?: return null
+    val requested = obj["requestedAmount"]?.jsonPrimitive?.longOrNull ?: return null
+    return PaymentExceedsBalanceDetails(remainingAmount = remaining, requestedAmount = requested)
+}
+
+fun ParsedApiError.amountPaidExceedsTotal(): AmountPaidExceedsTotalDetails? {
+    val obj = details ?: return null
+    val total = obj["total"]?.jsonPrimitive?.longOrNull ?: return null
+    val paid = obj["amountPaid"]?.jsonPrimitive?.longOrNull ?: return null
+    return AmountPaidExceedsTotalDetails(total = total, amountPaid = paid)
+}

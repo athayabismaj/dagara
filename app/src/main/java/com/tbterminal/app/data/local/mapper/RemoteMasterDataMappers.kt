@@ -10,85 +10,8 @@ import com.tbterminal.app.data.model.Customer
 import com.tbterminal.app.data.model.Product
 import com.tbterminal.app.data.model.ProductCategory
 import com.tbterminal.app.data.model.ProductUnit
-import com.tbterminal.app.data.remote.CategoryResponseDto
 import com.tbterminal.app.data.remote.CustomerResponseDto
-import com.tbterminal.app.data.remote.ProductResponseDto
-import com.tbterminal.app.data.remote.StockDetailResponseDto
-import com.tbterminal.app.data.remote.UnitResponseDto
 import java.math.BigDecimal
-
-fun ProductResponseDto.toLocalProductEntity(now: Long = System.currentTimeMillis()): LocalProductEntity {
-    return LocalProductEntity(
-        serverId = id,
-        clientGeneratedId = "server-product-$id",
-        name = name,
-        sku = sku,
-        categoryServerId = categoryId,
-        unitServerId = baseUnitId.trim().takeIf(String::isNotBlank),
-        secondaryUnitServerId = secondaryUnitId?.trim()?.takeIf(String::isNotBlank),
-        secondaryUnitFactor = secondaryUnitFactor?.trim()?.toBigDecimalOrNull(),
-        priceSell = ScaledDecimal2.ofExact(priceRetail),
-        priceBuy = ScaledDecimal2.ofExact(priceBuy),
-        priceRetail = ScaledDecimal2.ofExact(priceRetail),
-        priceContractor = ScaledDecimal2.ofExact(priceContractor),
-        discount = ScaledDecimal2.ofExact(discount),
-        minimumStock = ScaledDecimal2.ofExact(minStock),
-        photoFilename = photoUrl,
-        isActive = isActive,
-        syncStatus = SyncStatus.SYNCED,
-        updatedAt = now
-    )
-}
-
-fun StockDetailResponseDto.toLocalProductEntity(now: Long = System.currentTimeMillis()): LocalProductEntity {
-    val resolvedSecondaryId = secondaryUnitId?.trim()?.takeIf(String::isNotBlank)
-    return LocalProductEntity(
-        serverId = productId,
-        clientGeneratedId = "server-product-$productId",
-        name = productName,
-        sku = sku,
-        unitServerId = baseUnitId?.trim()?.takeIf(String::isNotBlank),
-        unitName = baseUnitName?.trim()?.takeIf(String::isNotBlank) ?: unitName.trim().takeIf(String::isNotBlank),
-        secondaryUnitServerId = resolvedSecondaryId,
-        secondaryUnitName = if (resolvedSecondaryId != null) secondaryUnitName?.trim()?.takeIf(String::isNotBlank) else null,
-        secondaryUnitFactor = if (resolvedSecondaryId != null) secondaryUnitFactor?.trim()?.toBigDecimalOrNull() else null,
-        priceSell = ScaledDecimal2.ofExact(priceRetail),
-        priceBuy = ScaledDecimal2.ofExact(priceBuy),
-        priceRetail = ScaledDecimal2.ofExact(priceRetail),
-        priceContractor = ScaledDecimal2.ofExact(priceContractor),
-        discount = ScaledDecimal2.ofExact(discount),
-        stock = ScaledDecimal2.ofExact(quantity),
-        minimumStock = ScaledDecimal2.ofExact(minStock),
-        photoFilename = photoUrl,
-        isActive = isActive,
-        syncStatus = SyncStatus.SYNCED,
-        updatedAt = now,
-        deletedAt = null
-    )
-}
-
-fun CategoryResponseDto.toLocalCategoryEntity(now: Long = System.currentTimeMillis()): LocalCategoryEntity {
-    return LocalCategoryEntity(
-        serverId = id,
-        clientGeneratedId = "server-category-$id",
-        name = name,
-        syncStatus = SyncStatus.SYNCED,
-        remoteCreatedAt = createdAt,
-        updatedAt = now
-    )
-}
-
-fun UnitResponseDto.toLocalUnitEntity(now: Long = System.currentTimeMillis()): LocalUnitEntity {
-    return LocalUnitEntity(
-        serverId = id,
-        clientGeneratedId = "server-unit-$id",
-        name = name,
-        symbol = symbol,
-        syncStatus = SyncStatus.SYNCED,
-        remoteCreatedAt = createdAt,
-        updatedAt = now
-    )
-}
 
 fun CustomerResponseDto.toLocalCustomerEntity(now: Long = System.currentTimeMillis()): LocalCustomerEntity {
     return LocalCustomerEntity(

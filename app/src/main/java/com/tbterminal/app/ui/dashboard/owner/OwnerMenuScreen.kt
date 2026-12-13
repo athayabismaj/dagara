@@ -30,6 +30,8 @@ import com.tbterminal.app.data.repository.RepositoryResult
 import com.tbterminal.app.data.repository.SyncMonitoringSnapshot
 import com.tbterminal.app.data.sync.BackendStatus
 import com.tbterminal.app.data.sync.OfflineStatus
+import com.tbterminal.app.navigation.AppAccessPolicy
+import com.tbterminal.app.navigation.AppCapability
 import com.tbterminal.app.ui.auth.AlertType
 import com.tbterminal.app.ui.auth.AppAlert
 import com.tbterminal.app.ui.common.LocalStoreIdentity
@@ -79,11 +81,19 @@ fun OwnerMenuScreen(
     var resolvedName by remember(name) { mutableStateOf(name.ifBlank { "Pemilik Toko" }) }
     var resolvedRole by remember(role) { mutableStateOf(role) }
     var storeName by remember(initialStoreName) { mutableStateOf(initialStoreName) }
+    var pendingSyncReviewCount by remember { mutableStateOf(0) }
 
     LaunchedEffect(authRepository, appContainer, name, role) {
         appContainer?.localAppSettingsDataSource?.let { settings ->
             val cachedName = runCatching { settings.getCachedStoreConfig().storeName }.getOrNull()
             resolveDisplayStoreName(cachedName)?.let { storeName = it }
+        }
+
+        if (AppAccessPolicy.can(role, AppCapability.SYNC)) {
+            val countRes = runCatching { appContainer?.ownerSyncReviewRepository?.getPendingCount() }.getOrNull()
+            if (countRes is RepositoryResult.Success) {
+                pendingSyncReviewCount = countRes.data
+            }
         }
 
         val profileRes = runCatching { authRepository.getProfile() }.getOrNull()
@@ -116,14 +126,15 @@ fun OwnerMenuScreen(
         )
     }
 
-    val uiState = remember(resolvedName, resolvedRole, storeName, isSynced, syncSubtitle) {
+    val uiState = remember(resolvedName, resolvedRole, storeName, isSynced, syncSubtitle, pendingSyncReviewCount) {
         OwnerMenuUiState(
             userName = resolvedName,
             role = resolvedRole,
             storeName = storeName,
             photoUrl = null,
             synced = isSynced,
-            syncSubtitle = syncSubtitle
+            syncSubtitle = syncSubtitle,
+            pendingSyncReviewCount = pendingSyncReviewCount,
         )
     }
 
@@ -292,10 +303,11 @@ private fun PhoneMenuLayout(
     scrollState: ScrollState = rememberScrollState(),
     initialHeaderCollapsed: Boolean = false
 ) {
-    val groups = remember(state.role, state.syncSubtitle, onDestinationClick) {
+    val groups = remember(state.role, state.syncSubtitle, state.pendingSyncReviewCount, onDestinationClick) {
         buildOwnerMenuGroups(
             role = state.role,
             syncSubtitle = state.syncSubtitle,
+            pendingSyncReviewCount = state.pendingSyncReviewCount,
             onDestinationClick = onDestinationClick
         )
     }
@@ -357,10 +369,11 @@ private fun TabletMenuLayout(
     onDestinationClick: (AdminDestination) -> Unit,
     onNavSelect: (DashboardNavDestination) -> Unit
 ) {
-    val groups = remember(state.role, state.syncSubtitle, onDestinationClick) {
+    val groups = remember(state.role, state.syncSubtitle, state.pendingSyncReviewCount, onDestinationClick) {
         buildOwnerMenuGroups(
             role = state.role,
             syncSubtitle = state.syncSubtitle,
+            pendingSyncReviewCount = state.pendingSyncReviewCount,
             onDestinationClick = onDestinationClick
         )
     }

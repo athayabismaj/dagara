@@ -52,6 +52,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.ui.zIndex
+import com.tbterminal.app.ui.components.AppConfirmDialog
+import com.tbterminal.app.ui.components.AppConfirmationSpec
+import com.tbterminal.app.ui.components.TopFloatingCapsule
 import androidx.compose.ui.window.DialogProperties
 import com.tbterminal.app.data.media.ImageSize
 import com.tbterminal.app.data.model.Product
@@ -93,11 +98,15 @@ internal fun OwnerDetailProdukRoute(
     onRetry: () -> Unit,
     onEditProductClick: (String) -> Unit,
     onStockClick: () -> Unit,
-    onDashboardClick: () -> Unit
+    onDashboardClick: () -> Unit,
+    onPriceHistoryClick: (() -> Unit)? = null,
+    onToggleActiveClick: (() -> Unit)? = null,
+    onDismissMessage: (() -> Unit)? = null,
 ) {
     val destinationNavigator = LocalAdminDestinationNavigator.current
     var showPriceTagDialog by remember { mutableStateOf(false) }
     var showFullPhoto by remember { mutableStateOf(false) }
+    var showToggleActiveConfirm by remember { mutableStateOf(false) }
 
     BackHandler(onBack = onBack)
 
@@ -116,19 +125,63 @@ internal fun OwnerDetailProdukRoute(
         }
     }
 
-    OwnerDetailProdukScreen(
-        uiState = uiState,
-        onBack = onBack,
-        onRetry = onRetry,
-        onEditClick = { uiState.detail?.product?.id?.let(onEditProductClick) },
-        onPrintTagClick = { showPriceTagDialog = true },
-        onPhotoClick = {
-            if (!uiState.detail?.product?.photoUrl.isNullOrBlank()) {
-                showFullPhoto = true
-            }
-        },
-        onNavSelect = ::handleNavSelect
-    )
+    Box(modifier = Modifier.fillMaxSize()) {
+        OwnerDetailProdukScreen(
+            uiState = uiState,
+            onBack = onBack,
+            onRetry = onRetry,
+            onEditClick = { uiState.detail?.product?.id?.let(onEditProductClick) },
+            onPrintTagClick = { showPriceTagDialog = true },
+            onPriceHistoryClick = onPriceHistoryClick,
+            onToggleActiveClick = if (onToggleActiveClick != null) {
+                { showToggleActiveConfirm = true }
+            } else null,
+            onPhotoClick = {
+                if (!uiState.detail?.product?.photoUrl.isNullOrBlank()) {
+                    showFullPhoto = true
+                }
+            },
+            onNavSelect = ::handleNavSelect
+        )
+
+        val actionMessage = uiState.actionMessage
+        if (!actionMessage.isNullOrBlank()) {
+            TopFloatingCapsule(
+                message = actionMessage,
+                error = null,
+                onDismiss = { onDismissMessage?.invoke() },
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .statusBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 20.dp)
+                    .zIndex(99f)
+            )
+        }
+    }
+
+    if (showToggleActiveConfirm && uiState.detail != null) {
+        val product = uiState.detail.product
+        val title = if (product.isActive) "Nonaktifkan produk?" else "Aktifkan produk?"
+        val message = if (product.isActive) {
+            "${product.name} tidak akan tampil di kasir selama dinonaktifkan."
+        } else {
+            "${product.name} akan diaktifkan kembali dan tersedia untuk transaksi."
+        }
+        AppConfirmDialog(
+            spec = AppConfirmationSpec(
+                title = title,
+                target = product.name,
+                consequence = message,
+                confirmLabel = if (product.isActive) "Nonaktifkan" else "Aktifkan",
+            ),
+            destructive = product.isActive,
+            onConfirm = {
+                showToggleActiveConfirm = false
+                onToggleActiveClick?.invoke()
+            },
+            onDismiss = { showToggleActiveConfirm = false }
+        )
+    }
 
     if (showPriceTagDialog && uiState.detail != null) {
         val product = uiState.detail.product
@@ -206,7 +259,9 @@ internal fun OwnerDetailProdukScreen(
     onPrintTagClick: () -> Unit,
     onPhotoClick: () -> Unit,
     onNavSelect: (DashboardNavDestination) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onPriceHistoryClick: (() -> Unit)? = null,
+    onToggleActiveClick: (() -> Unit)? = null,
 ) {
     OwnerSecondaryDetailScaffold(
         title = "Detail produk",
@@ -240,7 +295,9 @@ internal fun OwnerDetailProdukScreen(
         DetailProdukSheetContent(
             uiState = uiState,
             onRetry = onRetry,
-            onPrintTagClick = onPrintTagClick
+            onPrintTagClick = onPrintTagClick,
+            onPriceHistoryClick = onPriceHistoryClick,
+            onToggleActiveClick = onToggleActiveClick,
         )
     }
 }
@@ -450,7 +507,9 @@ private fun ProductHeroPill(
 private fun DetailProdukSheetContent(
     uiState: ProductDetailUiState,
     onRetry: () -> Unit,
-    onPrintTagClick: () -> Unit
+    onPrintTagClick: () -> Unit,
+    onPriceHistoryClick: (() -> Unit)? = null,
+    onToggleActiveClick: (() -> Unit)? = null,
 ) {
     when {
         uiState.isLoading && uiState.detail == null -> DetailProdukSkeleton()
@@ -460,7 +519,10 @@ private fun DetailProdukSheetContent(
         )
         uiState.detail != null -> DetailProdukBody(
             detail = uiState.detail,
-            onPrintTagClick = onPrintTagClick
+            isMutating = uiState.isMutating,
+            onPrintTagClick = onPrintTagClick,
+            onPriceHistoryClick = onPriceHistoryClick,
+            onToggleActiveClick = onToggleActiveClick,
         )
     }
 }
@@ -468,7 +530,10 @@ private fun DetailProdukSheetContent(
 @Composable
 private fun DetailProdukBody(
     detail: ProductDetail,
-    onPrintTagClick: () -> Unit
+    isMutating: Boolean = false,
+    onPrintTagClick: () -> Unit,
+    onPriceHistoryClick: (() -> Unit)? = null,
+    onToggleActiveClick: (() -> Unit)? = null,
 ) {
     val product = detail.product
     val stock = detail.stock
@@ -502,14 +567,17 @@ private fun DetailProdukBody(
             valueTestTag = "detail-produk-price-retail"
         )
 
-        SectionRowDivider()
+        val displayCost = stock?.effectiveAvgCost ?: product.priceBuy.takeIf { it > BigDecimal.ZERO }
+        if (displayCost != null) {
+            SectionRowDivider()
 
-        InfoRow(
-            label = "Harga beli",
-            value = formatRupiahWhole(product.priceBuy),
-            tabularValue = true,
-            valueTestTag = "detail-produk-price-buy"
-        )
+            InfoRow(
+                label = if (stock?.avgCost != null) "HPP rata-rata" else "Harga beli",
+                value = formatRupiahWhole(displayCost),
+                tabularValue = true,
+                valueTestTag = "detail-produk-price-buy"
+            )
+        }
 
         SectionRowDivider()
 
@@ -520,11 +588,12 @@ private fun DetailProdukBody(
             valueTestTag = "detail-produk-price-contractor"
         )
 
-        if (product.discount > BigDecimal.ZERO) {
+        val discountDisplay = formatCatalogDiscountDisplay(product)
+        if (discountDisplay != null) {
             SectionRowDivider()
             InfoRow(
                 label = "Diskon",
-                value = "-${formatRupiahWhole(product.discount)}",
+                value = discountDisplay,
                 valueColor = FieldErrorColor,
                 tabularValue = true,
                 valueTestTag = "detail-produk-discount"
@@ -651,7 +720,80 @@ private fun DetailProdukBody(
                 modifier = Modifier.cssLineBoxHeight(20.dp)
             )
         }
+
+        if (onPriceHistoryClick != null) {
+            Spacer(modifier = Modifier.height(12.dp))
+            DetailSecondaryActionButton(
+                label = "Riwayat harga",
+                textColor = Ink,
+                enabled = !isMutating,
+                testTag = "product-detail-price-history",
+                onClick = onPriceHistoryClick
+            )
+        }
+
+        if (onToggleActiveClick != null) {
+            Spacer(modifier = Modifier.height(12.dp))
+            DetailSecondaryActionButton(
+                label = if (product.isActive) "Nonaktifkan produk" else "Aktifkan produk",
+                textColor = if (product.isActive) FieldErrorColor else Brand,
+                enabled = !isMutating,
+                testTag = "product-detail-toggle-active",
+                onClick = onToggleActiveClick
+            )
+        }
     }
+}
+
+@Composable
+private fun DetailSecondaryActionButton(
+    label: String,
+    textColor: Color,
+    enabled: Boolean,
+    testTag: String,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(52.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(SurfaceWhite)
+            .border(1.dp, OwnerBorder, RoundedCornerShape(16.dp))
+            .clickable(
+                enabled = enabled,
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                role = Role.Button,
+                onClick = onClick
+            )
+            .testTag(testTag),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            style = ownerTextStyle(
+                fontSize = 16.sp,
+                lineHeight = 20.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = textColor
+            ),
+            maxLines = 1,
+            modifier = Modifier.cssLineBoxHeight(20.dp)
+        )
+    }
+}
+
+private fun formatCatalogDiscountDisplay(product: Product): String? {
+    val value = product.catalogDiscountValue
+    if (product.catalogDiscountType == "PERCENTAGE" && value != null && value > BigDecimal.ZERO) {
+        return "-${value.stripTrailingZeros().toPlainString()}%"
+    }
+    if (product.catalogDiscountType == "FIXED_AMOUNT" && value != null && value > BigDecimal.ZERO) {
+        return "-${formatRupiahWhole(value)}"
+    }
+    return product.discount.takeIf { it > BigDecimal.ZERO }?.let { "-${formatRupiahWhole(it)}" }
 }
 
 @Composable

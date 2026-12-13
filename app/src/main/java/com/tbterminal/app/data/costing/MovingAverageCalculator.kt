@@ -101,7 +101,7 @@ object MovingAverageCalculator {
             if (product.isActive) {
                 val stock = product.quantity.coerceAtLeast(BigDecimal.ZERO)
                 totalStockUnits = totalStockUnits.add(stock)
-                totalValuation = totalValuation.add(stock.multiply(product.priceBuy))
+                totalValuation = totalValuation.add(stock.multiply(product.effectiveAvgCost ?: BigDecimal.ZERO))
                 activeCount++
             }
         }

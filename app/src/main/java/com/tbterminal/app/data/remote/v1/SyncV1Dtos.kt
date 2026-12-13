@@ -10,6 +10,7 @@ import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.Header
 import retrofit2.http.POST
+import retrofit2.http.Path
 import retrofit2.http.Query
 
 /**
@@ -57,6 +58,48 @@ interface SyncV1Api {
         @Query("limit") limit: Int = 100,
         @Query("status") status: String? = null,
     ): Response<ApiEnvelope<List<CashierSyncReviewDto>>>
+
+    /** OWNER: daftar antrean peninjauan sinkronisasi dengan payload & detail selisih. */
+    @GET("/api/v1/sync/reviews")
+    suspend fun listOwnerReviews(
+        @Header("X-Device-Id") deviceId: String,
+        @Query("page") page: Int = 1,
+        @Query("limit") limit: Int = 20,
+        @Query("status") status: String? = null,
+        @Query("kind") kind: String? = null,
+        @Query("cashierId") cashierId: String? = null,
+        @Query("startDate") startDate: String? = null,
+        @Query("endDate") endDate: String? = null,
+    ): Response<ApiEnvelope<List<OwnerSyncReviewV1Dto>>>
+
+    @GET("/api/v1/sync/reviews/{id}")
+    suspend fun getOwnerReview(
+        @Header("X-Device-Id") deviceId: String,
+        @Path("id") id: String,
+    ): Response<ApiEnvelope<OwnerSyncReviewV1Dto>>
+
+    @POST("/api/v1/sync/reviews/{id}/retry")
+    suspend fun retryReview(
+        @Path("id") id: String,
+    ): Response<ApiEnvelope<SyncReviewActionV1Dto>>
+
+    @POST("/api/v1/sync/reviews/{id}/accept-client-values")
+    suspend fun acceptClientValues(
+        @Path("id") id: String,
+        @Body request: ResolveReviewNoteV1Request,
+    ): Response<ApiEnvelope<SyncReviewActionV1Dto>>
+
+    @POST("/api/v1/sync/reviews/{id}/accept-adjusted-time")
+    suspend fun acceptAdjustedTime(
+        @Path("id") id: String,
+        @Body request: ResolveReviewNoteV1Request,
+    ): Response<ApiEnvelope<SyncReviewActionV1Dto>>
+
+    @POST("/api/v1/sync/reviews/{id}/dismiss")
+    suspend fun dismissReview(
+        @Path("id") id: String,
+        @Body request: DismissSyncReviewV1Request,
+    ): Response<ApiEnvelope<SyncReviewActionV1Dto>>
 }
 
 @Serializable
@@ -167,4 +210,51 @@ data class CashierSyncReviewDto(
     val resolvedAt: String? = null,
     val resultingResourceId: String? = null,
     val createdAt: String = "",
+)
+
+@Serializable
+data class OwnerSyncReviewV1Dto(
+    val id: String,
+    val kind: String,
+    val deviceId: String = "",
+    val clientGeneratedId: String = "",
+    val cashierUserId: String = "",
+    val cashierName: String = "",
+    val cashSessionId: String? = null,
+    val reasonCode: String = "",
+    val details: JsonObject? = null,
+    val payload: JsonObject? = null,
+    val status: String = "PENDING",
+    val resolutionNote: String? = null,
+    val resolvedBy: String? = null,
+    val resolvedByName: String? = null,
+    val resolvedAt: String? = null,
+    val resultingResourceId: String? = null,
+    val createdAt: String = "",
+)
+
+@Serializable
+data class ResolveReviewNoteV1Request(
+    val note: String,
+)
+
+@Serializable
+data class DismissSyncReviewV1Request(
+    val reason: String,
+)
+
+@Serializable
+data class SyncReviewCashImpactV1Dto(
+    val cashSalesImpact: Long = 0L,
+    val cashExpenseImpact: Long = 0L,
+    val netCashImpact: Long = 0L,
+    val note: String = "",
+)
+
+@Serializable
+data class SyncReviewActionV1Dto(
+    val review: OwnerSyncReviewV1Dto,
+    val resultingResourceId: String? = null,
+    val flags: List<String> = emptyList(),
+    val cashImpact: SyncReviewCashImpactV1Dto? = null,
 )

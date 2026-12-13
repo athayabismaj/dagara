@@ -142,6 +142,7 @@ internal fun OwnerRiwayatPenjualanRoute(
     autoFocusSearch: Boolean = true,
     topActionContent: (@Composable () -> Unit)? = null,
     onQuotationsClick: (() -> Unit)? = null,
+    onApplyFilterWithFlags: ((String, String, String?, String?, String?, SalesSortOrder, List<String>) -> Unit)? = null,
 ) {
     val cashierChrome = LocalCashierScreenChrome.current
     val showBackButton = cashierChrome == null
@@ -186,7 +187,8 @@ internal fun OwnerRiwayatPenjualanRoute(
         uiState.selectedPreset,
         uiState.startDate,
         uiState.endDate,
-        uiState.sortOrder
+        uiState.sortOrder,
+        uiState.selectedFlags,
     ) {
         listOf(
             uiState.statusFilter,
@@ -194,7 +196,8 @@ internal fun OwnerRiwayatPenjualanRoute(
             uiState.selectedPreset,
             uiState.startDate,
             uiState.endDate,
-            uiState.sortOrder
+            uiState.sortOrder,
+            uiState.selectedFlags,
         )
     }
     var accumulatedTransactions by remember {
@@ -259,6 +262,7 @@ internal fun OwnerRiwayatPenjualanRoute(
     val hasActiveFilterOrSearch = uiState.query.isNotBlank() ||
         uiState.statusFilter != "Semua" ||
         uiState.paymentMethodFilter != "Semua" ||
+        uiState.selectedFlags.isNotEmpty() ||
         isNonDefaultDate
 
     val emptySpec = remember(hasActiveFilterOrSearch) {
@@ -391,7 +395,13 @@ internal fun OwnerRiwayatPenjualanRoute(
             onApplyFilter = { status, payment, start, end, preset, sortOrder ->
                 onApplyFilter(status, payment, start, end, preset, sortOrder)
                 onDismissFilter()
-            }
+            },
+            onApplyFilterWithFlags = onApplyFilterWithFlags?.let { handler ->
+                { status, payment, start, end, preset, sortOrder, flags ->
+                    handler(status, payment, start, end, preset, sortOrder, flags)
+                    onDismissFilter()
+                }
+            },
         )
     }
 }
@@ -577,9 +587,18 @@ internal fun SalesRow(
     modifier: Modifier = Modifier
 ) {
     val customerTitle = transaction.customerName?.trim()?.takeIf { it.isNotEmpty() } ?: "Pelanggan Umum"
-    val receiptLabel = transaction.receiptId.trim().takeIf { it.isNotEmpty() }
+    val baseReceiptLabel = transaction.receiptId.trim().takeIf { it.isNotEmpty() }
         ?: transaction.id.trim().takeIf { it.isNotEmpty() }
         ?: "Tanpa no. struk"
+    val flagSummary = transaction.flags
+        .map { ownerTransactionFlagLabel(it) }
+        .distinct()
+        .joinToString(", ")
+    val receiptLabel = if (flagSummary.isNotEmpty()) {
+        "$baseReceiptLabel · $flagSummary"
+    } else {
+        baseReceiptLabel
+    }
     val statusStyle = resolveOwnerSaleStatusStyle(transaction.status)
     val totalLabel = formatRupiahWhole(transaction.total)
     val dateLabel = formatSalesShortDateTime(transaction.createdAt)
@@ -599,6 +618,15 @@ internal fun SalesRow(
         onClick = onClick,
         modifier = modifier
     )
+}
+
+internal fun ownerTransactionFlagLabel(flag: String): String = when (flag.trim().uppercase(Locale.ROOT)) {
+    "CREDIT_LIMIT_EXCEEDED_OFFLINE" -> "Limit Kredit"
+    "CUSTOMER_INACTIVE_OFFLINE" -> "Pelanggan Nonaktif"
+    "PRODUCT_INACTIVE_OFFLINE" -> "Produk Nonaktif"
+    "CLIENT_VALUES_ACCEPTED_BY_OWNER" -> "Nilai Kasir"
+    "OCCURRED_AT_ADJUSTED_BY_OWNER" -> "Waktu Disesuaikan"
+    else -> flag
 }
 
 internal fun formatSalesShortDateTime(

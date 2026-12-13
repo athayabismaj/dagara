@@ -123,11 +123,13 @@ class ProductFormViewModel(
         }
         val input = state.input
 
-        val priceBuy = parseIdrDecimalInput(input.priceBuy)
+        val priceBuy = if (input.priceBuy.isBlank()) BigDecimal.ZERO else parseIdrDecimalInput(input.priceBuy)
         val priceRetail = parseWholeRupiahInput(input.priceRetail)
         val priceContractor = parseWholeRupiahInput(input.priceContractor)
-        val minStock = input.minStock.toProductDecimalOrNull()
+        val minStock = if (input.minStock.isBlank()) BigDecimal.ZERO else input.minStock.toProductDecimalOrNull()
         val secondaryUnitFactor = input.secondaryUnitFactor.toProductDecimalOrNull()
+        val discountType = input.catalogDiscountType?.trim()?.uppercase()?.takeIf { it == "PERCENTAGE" || it == "FIXED_AMOUNT" }
+        val discountValue = input.catalogDiscountValue.toProductDecimalOrNull()?.takeIf { discountType != null && it > BigDecimal.ZERO }
 
         val validationError = validateProductFormInput(input, state.isEditMode)
         when {
@@ -137,7 +139,9 @@ class ProductFormViewModel(
                 priceRetail = requireNotNull(priceRetail),
                 priceContractor = requireNotNull(priceContractor),
                 minStock = requireNotNull(minStock),
-                secondaryUnitFactor = secondaryUnitFactor
+                secondaryUnitFactor = secondaryUnitFactor,
+                catalogDiscountType = if (discountValue != null) discountType else null,
+                catalogDiscountValue = discountValue,
             )
         }
     }
@@ -193,7 +197,9 @@ class ProductFormViewModel(
         priceRetail: BigDecimal,
         priceContractor: BigDecimal,
         minStock: BigDecimal,
-        secondaryUnitFactor: BigDecimal?
+        secondaryUnitFactor: BigDecimal?,
+        catalogDiscountType: String?,
+        catalogDiscountValue: BigDecimal?,
     ) {
         viewModelScope.launch {
             val input = _uiState.value.input
@@ -212,7 +218,9 @@ class ProductFormViewModel(
                         discount = BigDecimal.ZERO,
                         minStock = minStock,
                         secondaryUnitId = input.secondaryUnitId.takeIf { input.usesSecondaryUnit },
-                        secondaryUnitFactor = secondaryUnitFactor.takeIf { input.usesSecondaryUnit }
+                        secondaryUnitFactor = secondaryUnitFactor.takeIf { input.usesSecondaryUnit },
+                        catalogDiscountType = catalogDiscountType,
+                        catalogDiscountValue = catalogDiscountValue,
                     )
                 )
             } else {
@@ -228,7 +236,10 @@ class ProductFormViewModel(
                         discount = BigDecimal.ZERO,
                         minStock = minStock,
                         secondaryUnitId = input.secondaryUnitId.takeIf { input.usesSecondaryUnit },
-                        secondaryUnitFactor = secondaryUnitFactor.takeIf { input.usesSecondaryUnit }
+                        secondaryUnitFactor = secondaryUnitFactor.takeIf { input.usesSecondaryUnit },
+                        sku = normalizeProductSku(input.sku),
+                        catalogDiscountType = catalogDiscountType,
+                        catalogDiscountValue = catalogDiscountValue,
                     )
                 )
             }
@@ -352,6 +363,8 @@ private fun Product.toFormInput(): ProductFormInput {
         priceBuy = priceBuy.toIdrDecimalInputText(),
         priceRetail = priceRetail.toWholeRupiahInputText(),
         priceContractor = priceContractor.toWholeRupiahInputText(),
-        minStock = minStock.toPlainString()
+        minStock = minStock.stripTrailingZeros().toPlainString(),
+        catalogDiscountType = catalogDiscountType,
+        catalogDiscountValue = catalogDiscountValue?.stripTrailingZeros()?.toPlainString().orEmpty(),
     )
 }

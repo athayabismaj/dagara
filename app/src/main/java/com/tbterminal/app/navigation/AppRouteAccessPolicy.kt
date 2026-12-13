@@ -251,8 +251,8 @@ internal object AppRouteAccessPolicy {
             value == AppRoute.CashierTransactionHistory.route ||
                 value.matchesRoute(AppRoute.CashierReceiptDetail.route) -> AppCapability.OWN_TRANSACTIONS
 
-            value == AppRoute.Products.route || value.matchesRoute(AppRoute.ProductDetail.route) ->
-                AppCapability.PRODUCTS
+            value == AppRoute.Products.route || value.matchesRoute(AppRoute.ProductDetail.route) ||
+                value.matchesRoute(AppRoute.ProductPriceHistory.route) -> AppCapability.PRODUCTS
             value == AppRoute.AddProduct.route || value.matchesRoute(AppRoute.EditProduct.route) ||
                 value == AppRoute.ProductCategories.route || value == AppRoute.ProductUnits.route ||
                 value == AppRoute.PriceManagement.route -> AppCapability.MANAGE_INVENTORY
@@ -290,8 +290,9 @@ internal object AppRouteAccessPolicy {
 
             value == AppRoute.Reports.route ||
                 value == AppRoute.DataExport.route -> AppCapability.FINANCIAL_ANALYTICS
+            value == AppRoute.DataImport.route -> AppCapability.MANAGE_INVENTORY
             value == AppRoute.OperationalAudit.route -> AppCapability.AUDIT
-            value == AppRoute.SyncCenter.route -> AppCapability.SYNC
+            value == AppRoute.SyncCenter.route || value == AppRoute.OwnerSyncReviews.route -> AppCapability.SYNC
 
             value == AppRoute.UserManagement.route || value == AppRoute.AddUser.route ||
                 value.matchesRoute(AppRoute.UserDetail.route) ||

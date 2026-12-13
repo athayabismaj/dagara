@@ -44,8 +44,6 @@ import com.tbterminal.app.data.repository.OfflineReportRepository
 import com.tbterminal.app.data.repository.RemoteAuthRepository
 import com.tbterminal.app.data.repository.RemoteCashReconciliationRepository
 import com.tbterminal.app.data.repository.RemoteCustomerRepository
-import com.tbterminal.app.data.repository.RemoteInventoryRepository
-import com.tbterminal.app.data.repository.RemotePurchasingRepository
 import com.tbterminal.app.data.repository.RemoteReceivableRepository
 import com.tbterminal.app.data.repository.RemoteSecurityLogRepository
 import com.tbterminal.app.data.repository.RemoteUserRepository
@@ -122,7 +120,9 @@ interface AppContainer {
     val userRepository: UserRepository
     val securityLogRepository: SecurityLogRepository
     val inventoryRepository: InventoryRepository
+    val importRepository: com.tbterminal.app.data.repository.v1.ImportRepository
     val purchasingRepository: PurchasingRepository
+    val ownerSyncReviewRepository: com.tbterminal.app.data.repository.v1.OwnerSyncReviewRepository
     val customerRepository: CustomerRepository
     val receivableRepository: ReceivableRepository
     val documentNumberGenerator: DocumentNumberGenerator
@@ -131,6 +131,8 @@ interface AppContainer {
     val systemRepository: com.tbterminal.app.data.repository.SystemRepository
     val thermalPrinterManager: com.tbterminal.app.data.printer.ThermalPrinterManager
     val posReorderBridge: com.tbterminal.app.ui.checkout.PosReorderBridge
+    val activeServerBaseUrlProvider: () -> String
+    val mediaAccessTokenProvider: () -> String?
     suspend fun isCurrentUserPinConfirmed(): Boolean
     suspend fun markCurrentUserPinConfirmed()
 }
@@ -601,19 +603,38 @@ class DefaultAppContainer(
 
     override val inventoryRepository: InventoryRepository by lazy {
         com.tbterminal.app.data.repository.v1.V1InventoryRepository(
-            catalogApiProvider = { networkModule.catalogV1Api },
-            legacy = RemoteInventoryRepository(
-                inventoryApi = networkModule.inventoryApi,
-                productLocalDataSource = productLocalDataSource,
-                categoryLocalDataSource = categoryLocalDataSource,
-                unitLocalDataSource = unitLocalDataSource
-            ),
+            inventoryApiProvider = { networkModule.inventoryV1Api },
+            outletApiProvider = { networkModule.outletV1Api },
+            importApiProvider = { networkModule.importV1Api },
             productDao = localDatabase.productDao(),
+            categoryDao = localDatabase.categoryDao(),
+            unitDao = localDatabase.unitDao(),
         )
     }
 
+    override val importRepository: com.tbterminal.app.data.repository.v1.ImportRepository by lazy {
+        com.tbterminal.app.data.repository.v1.V1ImportRepository(
+            importApiProvider = { networkModule.importV1Api },
+        )
+    }
+
+    override val activeServerBaseUrlProvider: () -> String
+        get() = { networkModule.activeBaseUrl() }
+
+    override val mediaAccessTokenProvider: () -> String?
+        get() = { networkModule.tokenStore.readAccessToken() }
+
     override val purchasingRepository: PurchasingRepository by lazy {
-        RemotePurchasingRepository(networkModule.purchasingApi)
+        com.tbterminal.app.data.repository.v1.V1PurchasingRepository(
+            purchasingApiProvider = { networkModule.purchasingV1Api },
+        )
+    }
+
+    override val ownerSyncReviewRepository: com.tbterminal.app.data.repository.v1.OwnerSyncReviewRepository by lazy {
+        com.tbterminal.app.data.repository.v1.V1OwnerSyncReviewRepository(
+            syncApiProvider = { networkModule.syncV1Api },
+            deviceIdProvider = { deviceIdProvider.deviceId },
+        )
     }
 
     override val customerRepository: CustomerRepository by lazy {

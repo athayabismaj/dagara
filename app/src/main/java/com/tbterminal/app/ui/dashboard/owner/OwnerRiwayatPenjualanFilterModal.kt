@@ -101,7 +101,8 @@ internal data class SalesFilterDraftState(
     val endDate: LocalDate?,
     val statusFilter: String,
     val paymentMethodFilter: String,
-    val sortOrder: SalesSortOrder
+    val sortOrder: SalesSortOrder,
+    val selectedFlags: List<String> = emptyList(),
 )
 
 internal fun AdminTransactionHistoryUiState.toSalesFilterDraftState(
@@ -124,7 +125,8 @@ internal fun AdminTransactionHistoryUiState.toSalesFilterDraftState(
         endDate = end,
         statusFilter = statusFilter,
         paymentMethodFilter = paymentMethodFilter,
-        sortOrder = sortOrder
+        sortOrder = sortOrder,
+        selectedFlags = selectedFlags,
     )
 }
 
@@ -134,7 +136,8 @@ internal fun resetSalesFilterDraft(): SalesFilterDraftState = SalesFilterDraftSt
     endDate = null,
     statusFilter = "Semua",
     paymentMethodFilter = "Semua",
-    sortOrder = SalesSortOrder.Newest
+    sortOrder = SalesSortOrder.Newest,
+    selectedFlags = emptyList(),
 )
 
 internal fun formatSalesFilterCustomDateLabel(
@@ -151,7 +154,8 @@ internal fun formatSalesFilterCustomDateLabel(
 internal fun OwnerSalesFilterModal(
     state: AdminTransactionHistoryUiState,
     onDismiss: () -> Unit,
-    onApplyFilter: (String, String, String?, String?, String?, SalesSortOrder) -> Unit
+    onApplyFilter: (String, String, String?, String?, String?, SalesSortOrder) -> Unit,
+    onApplyFilterWithFlags: ((String, String, String?, String?, String?, SalesSortOrder, List<String>) -> Unit)? = null,
 ) {
     val today = remember { LocalDate.now(FilterZoneWib) }
     var draft by remember(
@@ -160,7 +164,8 @@ internal fun OwnerSalesFilterModal(
         state.endDate,
         state.statusFilter,
         state.paymentMethodFilter,
-        state.sortOrder
+        state.sortOrder,
+        state.selectedFlags,
     ) {
         mutableStateOf(state.toSalesFilterDraftState(today))
     }
@@ -183,14 +188,26 @@ internal fun OwnerSalesFilterModal(
                     onApply = {
                         val startStr = if (draft.preset == "Semua") null else draft.startDate?.toString()
                         val endStr = if (draft.preset == "Semua") null else draft.endDate?.toString()
-                        onApplyFilter(
-                            draft.statusFilter,
-                            draft.paymentMethodFilter,
-                            startStr,
-                            endStr,
-                            draft.preset,
-                            draft.sortOrder
-                        )
+                        if (onApplyFilterWithFlags != null) {
+                            onApplyFilterWithFlags(
+                                draft.statusFilter,
+                                draft.paymentMethodFilter,
+                                startStr,
+                                endStr,
+                                draft.preset,
+                                draft.sortOrder,
+                                draft.selectedFlags,
+                            )
+                        } else {
+                            onApplyFilter(
+                                draft.statusFilter,
+                                draft.paymentMethodFilter,
+                                startStr,
+                                endStr,
+                                draft.preset,
+                                draft.sortOrder,
+                            )
+                        }
                     }
                 )
             }
@@ -200,7 +217,8 @@ internal fun OwnerSalesFilterModal(
                 isTablet = isTablet,
                 today = today,
                 onDraftChange = { draft = it },
-                onOpenDatePicker = { showDatePicker = true }
+                onOpenDatePicker = { showDatePicker = true },
+                showFlagFilter = onApplyFilterWithFlags != null,
             )
         }
     }
@@ -450,7 +468,8 @@ internal fun OwnerSalesFilterFormBody(
     isTablet: Boolean,
     today: LocalDate,
     onDraftChange: (SalesFilterDraftState) -> Unit,
-    onOpenDatePicker: () -> Unit
+    onOpenDatePicker: () -> Unit,
+    showFlagFilter: Boolean = false,
 ) {
     val sectionSpacing = if (isTablet) 24.dp else 28.dp
     val isCustomDate = draft.preset.equals("Kustom", ignoreCase = true)
@@ -643,6 +662,68 @@ internal fun OwnerSalesFilterFormBody(
             )
         )
     )
+
+    if (showFlagFilter) {
+        Spacer(modifier = Modifier.height(sectionSpacing))
+        val toggleFlag: (String) -> Unit = { flag ->
+            val updated = if (flag in draft.selectedFlags) {
+                draft.selectedFlags - flag
+            } else {
+                draft.selectedFlags + flag
+            }
+            onDraftChange(draft.copy(selectedFlags = updated))
+        }
+        FilterSection(
+            label = "Penanda tinjauan (Flags)",
+            columns = 2,
+            options = listOf(
+                SalesFilterChipOption(
+                    id = "ALL_FLAGS",
+                    label = "Semua",
+                    selected = draft.selectedFlags.isEmpty(),
+                    span = 2,
+                    testTag = "sales-filter-flag-all",
+                    onClick = { onDraftChange(draft.copy(selectedFlags = emptyList())) },
+                ),
+                SalesFilterChipOption(
+                    id = "CREDIT_LIMIT_EXCEEDED_OFFLINE",
+                    label = "Limit Kredit Offline",
+                    selected = "CREDIT_LIMIT_EXCEEDED_OFFLINE" in draft.selectedFlags,
+                    testTag = "sales-filter-flag-credit-limit",
+                    onClick = { toggleFlag("CREDIT_LIMIT_EXCEEDED_OFFLINE") },
+                ),
+                SalesFilterChipOption(
+                    id = "CUSTOMER_INACTIVE_OFFLINE",
+                    label = "Pelanggan Nonaktif",
+                    selected = "CUSTOMER_INACTIVE_OFFLINE" in draft.selectedFlags,
+                    testTag = "sales-filter-flag-customer-inactive",
+                    onClick = { toggleFlag("CUSTOMER_INACTIVE_OFFLINE") },
+                ),
+                SalesFilterChipOption(
+                    id = "PRODUCT_INACTIVE_OFFLINE",
+                    label = "Produk Nonaktif",
+                    selected = "PRODUCT_INACTIVE_OFFLINE" in draft.selectedFlags,
+                    testTag = "sales-filter-flag-product-inactive",
+                    onClick = { toggleFlag("PRODUCT_INACTIVE_OFFLINE") },
+                ),
+                SalesFilterChipOption(
+                    id = "CLIENT_VALUES_ACCEPTED_BY_OWNER",
+                    label = "Nilai Kasir Diterima",
+                    selected = "CLIENT_VALUES_ACCEPTED_BY_OWNER" in draft.selectedFlags,
+                    testTag = "sales-filter-flag-client-values",
+                    onClick = { toggleFlag("CLIENT_VALUES_ACCEPTED_BY_OWNER") },
+                ),
+                SalesFilterChipOption(
+                    id = "OCCURRED_AT_ADJUSTED_BY_OWNER",
+                    label = "Waktu Disesuaikan",
+                    selected = "OCCURRED_AT_ADJUSTED_BY_OWNER" in draft.selectedFlags,
+                    span = 2,
+                    testTag = "sales-filter-flag-adjusted-time",
+                    onClick = { toggleFlag("OCCURRED_AT_ADJUSTED_BY_OWNER") },
+                ),
+            ),
+        )
+    }
 }
 
 @Composable

@@ -12,6 +12,33 @@ class ProductInputValidationTest {
     )
 
     @Test
+    fun blankSkuIsAllowedOnCreateForAutoGeneration() {
+        assertNull(validateProductFormInput(valid.copy(sku = "   ", priceBuy = "", minStock = ""), isEditMode = false))
+    }
+
+    @Test
+    fun catalogDiscountValidationChecksBounds() {
+        assertNull(
+            validateProductFormInput(
+                valid.copy(catalogDiscountType = "PERCENTAGE", catalogDiscountValue = "10"),
+                isEditMode = false
+            )
+        )
+        assertNotNull(
+            validateProductFormInput(
+                valid.copy(catalogDiscountType = "PERCENTAGE", catalogDiscountValue = "101"),
+                isEditMode = false
+            )
+        )
+        assertNotNull(
+            validateProductFormInput(
+                valid.copy(catalogDiscountType = "FIXED_AMOUNT", catalogDiscountValue = "60001"),
+                isEditMode = false
+            )
+        )
+    }
+
+    @Test
     fun validInputUsesSameNormalizedSkuRuleAsBackend() {
         assertEquals("SKU-01", normalizeProductSku(valid.sku))
         assertNull(validateProductFormInput(valid, isEditMode = false))

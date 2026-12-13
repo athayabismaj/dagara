@@ -1,5 +1,6 @@
 package com.tbterminal.app.ui.incominggoods
 
+import com.tbterminal.app.data.model.OutletSummary
 import com.tbterminal.app.data.model.ProductStock
 import com.tbterminal.app.data.model.Supplier
 import com.tbterminal.app.ui.common.parseIdrDecimalInput
@@ -8,11 +9,26 @@ import com.tbterminal.app.ui.common.toIdrDecimalInputText
 import com.tbterminal.app.ui.common.toWholeRupiahInputText
 import java.math.BigDecimal
 
+data class PurchaseDraftLine(
+    val productId: String,
+    val productName: String,
+    val unitId: String?,
+    val unitLabel: String,
+    val qty: BigDecimal,
+    val unitCost: BigDecimal,
+) {
+    val subtotal: BigDecimal get() = qty.multiply(unitCost)
+}
+
 data class IncomingGoodsUiState(
     val products: List<ProductStock> = emptyList(),
     val suppliers: List<Supplier> = emptyList(),
+    val outlets: List<OutletSummary> = emptyList(),
+    val selectedOutletId: String? = null,
     val selectedProduct: ProductStock? = null,
+    val selectedUnitId: String? = null,
     val selectedSupplier: Supplier? = null,
+    val draftItems: List<PurchaseDraftLine> = emptyList(),
     val productSearchQuery: String = "",
     val categoryFilter: String? = null,
     val stockStatusFilter: IncomingStockStatusFilter = IncomingStockStatusFilter.ALL,
@@ -41,9 +57,19 @@ data class IncomingGoodsUiState(
 
     val total: BigDecimal?
         get() {
-            val currentQuantity = quantity ?: return null
-            val currentBuyPrice = buyPrice ?: return null
-            return currentQuantity.multiply(currentBuyPrice)
+            val draftTotal = draftItems.fold(BigDecimal.ZERO) { sum, line -> sum.add(line.subtotal) }
+            val currentQuantity = quantity
+            val currentBuyPrice = buyPrice
+            val currentSubtotal = if (currentQuantity != null && currentBuyPrice != null &&
+                currentQuantity > BigDecimal.ZERO && currentBuyPrice > BigDecimal.ZERO
+            ) {
+                currentQuantity.multiply(currentBuyPrice)
+            } else null
+            return when {
+                draftItems.isEmpty() -> currentSubtotal
+                currentSubtotal != null -> draftTotal.add(currentSubtotal)
+                else -> draftTotal
+            }
         }
 
     val dueDays: Int?

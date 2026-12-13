@@ -221,9 +221,7 @@ internal fun resolveOwnerStockOpnameRowSpec(
         }
     }
 
-    val reasonLabel = latestAdjustment.reason.trim()
-        .ifEmpty { latestAdjustment.adjustmentTypeLabel.trim() }
-        .ifEmpty { "\u2014" }
+    val reasonLabel = resolveOpnameReasonWithAdj(latestAdjustment)
 
     return OwnerStockOpnameRowSpec(
         systemQtyLabel = systemQtyLabel,
@@ -308,7 +306,8 @@ internal fun OwnerSesuaikanStokRoute(
     onDismissMessage: () -> Unit,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
-    autoFocusSearch: Boolean = true
+    autoFocusSearch: Boolean = true,
+    onOutletSelected: ((String) -> Unit)? = null,
 ) {
     val (navigateBack, handleNavSelect) = rememberCatalogBackHandler(
         onBack = onBack,
@@ -527,7 +526,10 @@ internal fun OwnerSesuaikanStokRoute(
                         onRetryLoadMore = { onRetryLoadMore((uiState.page + 1).coerceAtLeast(2)) },
                         onNavSelect = handleNavSelect,
                         listState = listState,
-                        autoFocusSearch = autoFocusSearch
+                        autoFocusSearch = autoFocusSearch,
+                        outlets = uiState.outlets,
+                        selectedOutletId = uiState.selectedOutletId,
+                        onOutletSelected = onOutletSelected,
                     )
                 }
             }
@@ -643,7 +645,10 @@ internal fun OwnerSesuaikanStokDataScreen(
     onNavSelect: (DashboardNavDestination) -> Unit,
     modifier: Modifier = Modifier,
     autoFocusSearch: Boolean = true,
-    listState: LazyListState = rememberLazyListState()
+    listState: LazyListState = rememberLazyListState(),
+    outlets: List<com.tbterminal.app.data.model.OutletSummary> = emptyList(),
+    selectedOutletId: String? = null,
+    onOutletSelected: ((String) -> Unit)? = null,
 ) {
     OwnerHistoryDataLayout(
         items = products,
@@ -683,6 +688,10 @@ internal fun OwnerSesuaikanStokDataScreen(
         onNavSelect = onNavSelect,
         heroSummary = { isTablet -> SesuaikanStokSummaryHero(summary = summary, isTablet = isTablet) },
         topActionContent = {
+            if (outlets.size > 1 && onOutletSelected != null) {
+                OwnerStockOutletChipStrip(outlets = outlets, selectedOutletId = selectedOutletId, onSelectOutlet = onOutletSelected)
+                Spacer(modifier = Modifier.height(12.dp))
+            }
             OwnerSecondaryPrimaryAddButton(
                 onClick = onOpenForm,
                 testTag = "stock-adjustment-header-add",
@@ -1009,7 +1018,8 @@ internal fun OwnerSesuaikanStokFormRoute(
     onBack: () -> Unit,
     onStockClick: () -> Unit,
     onDashboardClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onUnitCostChanged: (String) -> Unit = {},
 ) {
     val (navigateBack, handleNavSelect) = rememberCatalogBackHandler(
         onBack = onBack,
@@ -1035,7 +1045,8 @@ internal fun OwnerSesuaikanStokFormRoute(
             onOpeningDateFieldClick = { showDatePicker = true },
             onNotesChange = onNotesChanged,
             onSubmit = onSubmit,
-            onNavSelect = handleNavSelect
+            onNavSelect = handleNavSelect,
+            onUnitCostChange = onUnitCostChanged,
         )
 
         if (uiState.message != null || uiState.errorMessage != null) {
@@ -1102,7 +1113,8 @@ internal fun OwnerSesuaikanStokFormScreen(
     onNotesChange: (String) -> Unit,
     onSubmit: () -> Unit,
     onNavSelect: (DashboardNavDestination) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onUnitCostChange: (String) -> Unit = {},
 ) {
     val selectedProduct = uiState.selectedProduct
     val unitLabel = selectedProduct?.unitName?.trim().orEmpty()
@@ -1248,7 +1260,8 @@ internal fun OwnerSesuaikanStokFormScreen(
             onAdjustmentTypeSelect = onAdjustmentTypeSelect,
             onActualQtyChange = onActualQtyChange,
             onOpeningDateFieldClick = onOpeningDateFieldClick,
-            onNotesChange = onNotesChange
+            onNotesChange = onNotesChange,
+            onUnitCostChange = onUnitCostChange,
         )
     }
 }
@@ -1261,7 +1274,8 @@ private fun OpnameFormFieldsContent(
     onAdjustmentTypeSelect: (StockAdjustmentType) -> Unit,
     onActualQtyChange: (String) -> Unit,
     onOpeningDateFieldClick: () -> Unit,
-    onNotesChange: (String) -> Unit
+    onNotesChange: (String) -> Unit,
+    onUnitCostChange: (String) -> Unit = {},
 ) {
     val product = uiState.selectedProduct
     val unitLabel = product?.unitName?.trim()?.ifEmpty { "pcs" } ?: "pcs"
@@ -1363,33 +1377,11 @@ private fun OpnameFormFieldsContent(
             testTag = "stock-adjustment-qty-input"
         )
 
-        if (isOpeningBalance) {
-            Spacer(modifier = Modifier.height(20.dp))
-
-            val parsedDate = remember(uiState.openingDateInput) {
-                runCatching { LocalDate.parse(uiState.openingDateInput) }.getOrNull()
-            }
-            val dateError = if (parsedDate == null) {
-                "Tanggal saldo awal wajib dipilih."
-            } else {
-                null
-            }
-
-            DateReadOnlyField(
-                label = "Tanggal saldo awal",
-                displayValue = parsedDate?.let(::formatIndonesianDateShort)
-                    ?: uiState.openingDateInput.takeIf { it.isNotBlank() },
-                placeholder = "Pilih tanggal saldo awal",
-                helperText = if (dateError == null) {
-                    "Tanggal berlaku: ${uiState.openingDateInput}"
-                } else {
-                    null
-                },
-                errorText = dateError,
-                onClick = onOpeningDateFieldClick,
-                testTag = "stock-adjustment-opening-date"
-            )
-        }
+        OwnerOpnameV1FormExtras(
+            uiState = uiState,
+            onUnitCostChange = onUnitCostChange,
+            onOpeningDateFieldClick = onOpeningDateFieldClick,
+        )
 
         Spacer(modifier = Modifier.height(20.dp))
 

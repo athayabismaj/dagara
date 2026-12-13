@@ -1,9 +1,11 @@
 package com.tbterminal.app.ui.checkout
 
 import com.tbterminal.app.data.local.checkout.LocalCheckoutItemCommand
+import com.tbterminal.app.data.local.entity.LocalProductEntity
+import com.tbterminal.app.data.local.model.ScaledDecimal2
 import com.tbterminal.app.data.model.ProductStock
-import com.tbterminal.app.data.remote.StockDetailResponseDto
-import com.tbterminal.app.data.repository.toProductStock
+import com.tbterminal.app.data.remote.v1.StockLevelV1Dto
+import com.tbterminal.app.data.repository.v1.toProductStock
 import java.math.BigDecimal
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -13,25 +15,37 @@ import org.junit.Test
 class CheckoutMultiUnitTest {
 
     @Test
-    fun `stockDetailResponseDto maps secondary unit fields to ProductStock`() {
-        val dto = StockDetailResponseDto(
+    fun `stockLevelV1Dto and local cache maps secondary unit fields to ProductStock`() {
+        val dto = StockLevelV1Dto(
             productId = "prod-cement",
             sku = "CEM-50",
             productName = "Semen Padang 50kg",
             categoryName = "Semen & Mortar",
-            unitName = "Kg",
+            baseUnitId = "unit-kg",
+            baseUnitName = "Kg",
+            baseUnitSymbol = "kg",
             quantity = BigDecimal("500"),
             minStock = BigDecimal("50"),
-            priceBuy = BigDecimal("1200"),
-            priceRetail = BigDecimal("1500"),
-            priceContractor = BigDecimal("1400"),
+            priceRetail = 1500,
+            priceContractor = 1400,
+            avgCost = 1200,
             isActive = true,
-            secondaryUnitId = "unit-sak",
+        )
+        val local = LocalProductEntity(
+            serverId = "prod-cement",
+            clientGeneratedId = "prod-cement",
+            name = "Semen Padang 50kg",
+            sku = "CEM-50",
+            unitServerId = "unit-kg",
+            unitName = "Kg",
+            secondaryUnitServerId = "unit-sak",
             secondaryUnitName = "Sak",
-            secondaryUnitFactor = "50"
+            secondaryUnitFactor = BigDecimal("50"),
+            priceSell = ScaledDecimal2.ofExact(BigDecimal("1500")),
+            priceBuy = ScaledDecimal2.ofExact(BigDecimal("1200")),
         )
 
-        val productStock = dto.toProductStock()
+        val productStock = dto.toProductStock(local)
 
         assertEquals("unit-sak", productStock.secondaryUnitId)
         assertEquals("Sak", productStock.secondaryUnitName)

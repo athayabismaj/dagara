@@ -1,5 +1,6 @@
 package com.tbterminal.app.ui.stockopname
 
+import com.tbterminal.app.data.model.OutletSummary
 import com.tbterminal.app.data.model.ProductCategory
 import com.tbterminal.app.data.model.ProductStock
 import com.tbterminal.app.data.model.StockAdjustment
@@ -9,11 +10,14 @@ import java.time.LocalDate
 data class StockOpnameUiState(
     val products: List<ProductStock> = emptyList(),
     val categories: List<ProductCategory> = emptyList(),
+    val outlets: List<OutletSummary> = emptyList(),
+    val selectedOutletId: String? = null,
     val latestAdjustmentsByProductId: Map<String, StockAdjustment> = emptyMap(),
     val selectedProduct: ProductStock? = null,
     val searchQuery: String = "",
     val categoryFilter: String? = null,
     val actualQtyInput: String = "",
+    val unitCostInput: String = "",
     val notesInput: String = "",
     val openingDateInput: String = LocalDate.now().toString(),
     val adjustmentType: StockAdjustmentType = StockAdjustmentType.OPNAME,
@@ -25,6 +29,7 @@ data class StockOpnameUiState(
     val isLoadingMore: Boolean = false,
     val loadMoreError: String? = null,
     val isSubmitting: Boolean = false,
+    val versionConflictMessage: String? = null,
     val errorMessage: String? = null,
     val message: String? = null
 ) {
@@ -33,6 +38,13 @@ data class StockOpnameUiState(
 
     val difference: BigDecimal?
         get() = selectedProduct?.let { product -> actualQty?.subtract(product.quantity) }
+
+    val requiresUnitCostForOpening: Boolean
+        get() = adjustmentType == StockAdjustmentType.OPENING_BALANCE
+
+    val allowsOptionalUnitCost: Boolean
+        get() = (adjustmentType == StockAdjustmentType.OPNAME || adjustmentType == StockAdjustmentType.CORRECTION) &&
+            (difference?.compareTo(BigDecimal.ZERO) ?: 0) > 0
 
     val categoryOptions: List<String>
         get() = (categories.map(ProductCategory::name) + products.map(ProductStock::categoryName))
@@ -81,7 +93,7 @@ enum class StockAdjustmentType(
 
 internal const val STOCK_OPNAME_PAGE_SIZE = 50
 internal const val STOCK_OPNAME_TABLE_PAGE_SIZE = 10
-internal const val STOCK_OPNAME_ADJUSTMENT_LOOKUP_LIMIT = 200
+internal const val STOCK_OPNAME_ADJUSTMENT_LOOKUP_LIMIT = 100
 
 internal fun String.quantityInput(): String {
     return filter { char -> char.isDigit() || char == '.' || char == ',' }

@@ -152,7 +152,14 @@ class ProductLocalDataSource(
 
     suspend fun updateProductPhoto(serverId: String, photoUrl: String?) {
         val existing = productDao.getByServerId(serverId) ?: return
-        productDao.upsert(existing.copy(photoFilename = photoUrl, updatedAt = System.currentTimeMillis()))
+        val normalized = photoUrl?.trim()?.takeIf(String::isNotBlank)
+        productDao.upsert(
+            existing.copy(
+                photoUrl = normalized,
+                photoFilename = normalized,
+                updatedAt = System.currentTimeMillis()
+            )
+        )
     }
 
     private fun mergeProductMetadata(

@@ -43,6 +43,7 @@ import com.tbterminal.app.data.remote.DailySalesSummaryDto
 import com.tbterminal.app.data.repository.AnalyticsRepository
 import com.tbterminal.app.data.repository.CashReconciliationRepository
 import com.tbterminal.app.data.repository.OfflineDashboardRepository
+import com.tbterminal.app.data.repository.v1.OwnerSyncReviewRepository
 import com.tbterminal.app.ui.auth.AlertType
 import com.tbterminal.app.ui.auth.AppAlert
 import com.tbterminal.app.ui.components.RefreshableContent
@@ -85,13 +86,17 @@ fun OwnerDashboardScreen(
     onProductsClick: () -> Unit = onStockReportClick,
     onOperationalAuditClick: () -> Unit = {},
     onSyncCenterClick: () -> Unit = {},
+    onSyncReviewsClick: () -> Unit = {},
     onUserManagementClick: () -> Unit,
     onSettingsClick: () -> Unit = {},
+    ownerSyncReviewRepository: OwnerSyncReviewRepository? = null,
     dashboardViewModel: AdminDashboardViewModel = viewModel(
         factory = AdminDashboardViewModel.factory(
             analyticsRepository = analyticsRepository,
             cashReconciliationRepository = cashReconciliationRepository,
             includeFinancialSummary = true,
+            ownerSyncReviewRepository = ownerSyncReviewRepository
+                ?: (LocalContext.current.applicationContext as? TbTerminalApplication)?.appContainer?.ownerSyncReviewRepository,
         )
     ),
     offlineDashboardViewModel: OfflineDashboardViewModel = viewModel(
@@ -188,6 +193,9 @@ fun OwnerDashboardScreen(
                     }
                 },
                 onSeeAll = onSalesTransactionsClick,
+                onSyncReviewsClick = {
+                    navigateDestination(AdminDestination.SyncReviews, onSyncReviewsClick)
+                },
                 onNavSelect = { nav ->
                     when (nav) {
                         DashboardNavDestination.BERANDA -> Unit
@@ -222,7 +230,8 @@ fun DashboardScreen(
     onProfile: () -> Unit,
     modifier: Modifier = Modifier,
     onDismissError: () -> Unit = {},
-    onRetryError: () -> Unit = {}
+    onRetryError: () -> Unit = {},
+    onSyncReviewsClick: () -> Unit = {},
 ) {
     DashboardScreenContent(
         state = state,
@@ -235,7 +244,8 @@ fun DashboardScreen(
         onProfile = onProfile,
         modifier = modifier,
         onDismissError = onDismissError,
-        onRetryError = onRetryError
+        onRetryError = onRetryError,
+        onSyncReviewsClick = onSyncReviewsClick,
     )
 }
 
@@ -252,6 +262,7 @@ internal fun DashboardScreenContent(
     modifier: Modifier = Modifier,
     onDismissError: () -> Unit = {},
     onRetryError: () -> Unit = {},
+    onSyncReviewsClick: () -> Unit = {},
     initialPeriodSelectorExpanded: Boolean = false,
     renderPeriodSelectorInOverlay: Boolean = false,
     phoneScrollState: ScrollState? = null,
@@ -301,7 +312,8 @@ internal fun DashboardScreenContent(
                 onTileClick = onTileClick,
                 onSeeAll = onSeeAll,
                 onNavSelect = onNavSelect,
-                onProfile = onProfile
+                onProfile = onProfile,
+                onSyncReviewsClick = onSyncReviewsClick,
             )
         } else {
             PhoneOwnerDashboardLayout(
@@ -315,6 +327,7 @@ internal fun DashboardScreenContent(
                 onSeeAll = onSeeAll,
                 onNavSelect = onNavSelect,
                 onProfile = onProfile,
+                onSyncReviewsClick = onSyncReviewsClick,
                 scrollState = phoneScrollState ?: rememberScrollState(),
                 initialHeaderCollapsed = initialPhoneHeaderCollapsed
             )
@@ -411,6 +424,7 @@ private fun PhoneOwnerDashboardLayout(
     onSeeAll: () -> Unit,
     onNavSelect: (DashboardNavDestination) -> Unit,
     onProfile: () -> Unit,
+    onSyncReviewsClick: () -> Unit = {},
     scrollState: ScrollState = rememberScrollState(),
     initialHeaderCollapsed: Boolean = false
 ) {
@@ -510,6 +524,14 @@ private fun PhoneOwnerDashboardLayout(
                 modifier = Modifier.padding(bottom = 12.dp)
             )
 
+            if (state.pendingSyncReviewCount > 0) {
+                OwnerSyncReviewAttentionCard(
+                    pendingCount = state.pendingSyncReviewCount,
+                    onClick = onSyncReviewsClick,
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+            }
+
             OwnerAttentionTilesRow(
                 receivables = state.receivables,
                 stockStatus = state.stockStatus,
@@ -552,7 +574,8 @@ private fun TabletOwnerDashboardLayout(
     onTileClick: (DashboardTileType) -> Unit,
     onSeeAll: () -> Unit,
     onNavSelect: (DashboardNavDestination) -> Unit,
-    onProfile: () -> Unit
+    onProfile: () -> Unit,
+    onSyncReviewsClick: () -> Unit = {},
 ) {
     val statsItems = buildBerandaHeaderStats(state)
 
@@ -629,6 +652,14 @@ private fun TabletOwnerDashboardLayout(
             ),
             modifier = Modifier.padding(bottom = 12.dp)
         )
+
+        if (state.pendingSyncReviewCount > 0) {
+            OwnerSyncReviewAttentionCard(
+                pendingCount = state.pendingSyncReviewCount,
+                onClick = onSyncReviewsClick,
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+        }
 
         OwnerAttentionTilesRow(
             receivables = state.receivables,
@@ -800,6 +831,7 @@ internal fun AdminDashboardUiState.toDashboardUiState(
         // Display-only conversion for UI state; never used for calculations, storage, or server submission (see docs/BACKLOG.md).
         receivables = metrics?.totalActiveReceivables?.toDouble() ?: 0.0,
         stockStatus = stockStatus,
+        pendingSyncReviewCount = pendingSyncReviewCount,
         chart = chartPoints,
         recent = recentUi,
         synced = synced,

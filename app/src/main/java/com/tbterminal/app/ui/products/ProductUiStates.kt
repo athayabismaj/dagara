@@ -28,6 +28,7 @@ data class ProductListUiState(
     val categories: List<ProductCategory> = emptyList(),
     val searchQuery: String = "",
     val selectedCategory: String = ALL_PRODUCT_CATEGORIES,
+    val statusIsActive: Boolean? = null,
     val page: Int = 1,
     val totalPages: Int = 1,
     val totalProducts: Long = 0,
@@ -78,7 +79,9 @@ data class ProductFormInput(
     val priceBuy: String = "",
     val priceRetail: String = "",
     val priceContractor: String = "",
-    val minStock: String = ""
+    val minStock: String = "",
+    val catalogDiscountType: String? = null,
+    val catalogDiscountValue: String = "",
 )
 
 data class PendingProductPhoto(
@@ -127,6 +130,8 @@ data class ProductFormUiState(
 data class ProductDetailUiState(
     val detail: ProductDetail? = null,
     val isLoading: Boolean = true,
+    val isMutating: Boolean = false,
+    val actionMessage: String? = null,
     val errorMessage: String? = null
 )
 

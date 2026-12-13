@@ -69,6 +69,7 @@ data class DashboardUiState(
     val cashIn: Double = 0.0,
     val receivables: Double = 0.0,
     val stockStatus: StockStatus = StockStatus.Safe,
+    val pendingSyncReviewCount: Int = 0,
     val chart: List<DayPoint> = emptyList(),
     val recent: List<TransactionUi> = emptyList(),
     val synced: Boolean = true,

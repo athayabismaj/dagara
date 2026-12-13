@@ -26,7 +26,16 @@ class CatalogSyncWorker(
         val app = applicationContext as? TbTerminalApplication ?: return Result.failure()
         val container = app.appContainer
         val session = container.sessionManager
-        if (session.readSessionUser() == null || session.pinUnlockRequiredFlow.value) return Result.success()
+        val hasUser = session.readSessionUser() != null
+        val requiresPin = session.pinUnlockRequiredFlow.value
+        if (!hasUser || requiresPin) {
+            if (hasUser && requiresPin) {
+                runCatching {
+                    android.util.Log.i("CatalogSyncWorker", "Catalog sync skipped: reason=PIN_REQUIRED hasUser=true")
+                }
+            }
+            return Result.success()
+        }
         val report = container.catalogSyncRepository.syncAll()
         return decideCatalogWorkResult(report, runAttemptCount)
     }

@@ -437,8 +437,10 @@ internal fun AdminDestination.adminRouteOrNull(role: String?): String? {
         AdminDestination.AdjustmentReceivableForm -> AppRoute.AdjustmentReceivableForm.createRoute()
         AdminDestination.Reports -> AppRoute.Reports.route
         AdminDestination.ExportData -> AppRoute.DataExport.route
+        AdminDestination.ImportData -> AppRoute.DataImport.route
         AdminDestination.OperationalAudit -> AppRoute.OperationalAudit.route
         AdminDestination.SyncCenter -> AppRoute.SyncCenter.route
+        AdminDestination.SyncReviews -> AppRoute.OwnerSyncReviews.route
         AdminDestination.UserManagement -> AppRoute.UserManagement.route
         AdminDestination.Profile -> if (isCashier) AppRoute.CashierProfile.route else AppRoute.AdminProfile.route
         AdminDestination.Settings -> if (isCashier) AppRoute.CashierSettings.route else AppRoute.AdminSettings.route

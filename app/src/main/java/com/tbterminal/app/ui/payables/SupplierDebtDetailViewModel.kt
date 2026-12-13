@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.tbterminal.app.data.local.database.PendingSubmissionStore
 import com.tbterminal.app.data.model.CreateSupplierPaymentCommand
 import com.tbterminal.app.data.model.SupplierPayable
+import com.tbterminal.app.data.model.SupplierPaymentEntry
 import com.tbterminal.app.data.remote.UserFacingErrorMapper
 import com.tbterminal.app.data.repository.PurchasingRepository
 import com.tbterminal.app.data.repository.RepositoryResult
@@ -27,14 +28,23 @@ internal data class SupplierDebtDetailUiState(
     val isLoading: Boolean = true,
     val errorMessage: String? = null,
     val payables: List<SupplierPayable> = emptyList(),
+    val payments: List<SupplierPaymentEntry> = emptyList(),
     val selectedPayable: SupplierPayable? = null,
     val paymentAmountInput: String = "",
     val paymentMethod: SupplierPaymentMethod = SupplierPaymentMethod.Cash,
     val referenceInput: String = "",
     val notesInput: String = "",
     val isSubmittingPayment: Boolean = false,
+    val reversingPayment: SupplierPaymentEntry? = null,
+    val reverseReasonInput: String = "",
+    val isReversingPayment: Boolean = false,
+    val reverseErrorMessage: String? = null,
     val message: String? = null
 ) {
+    val latestReversiblePaymentId: String?
+        get() = payments.firstOrNull {
+            it.entryType.equals("PAYMENT", ignoreCase = true) && !it.isReversed
+        }?.id
     val supplierName: String
         get() = payables.firstOrNull()?.supplierName ?: "Supplier"
 
@@ -94,6 +104,12 @@ internal class SupplierDebtDetailViewModel(
                 limit = DETAIL_LIMIT,
                 supplierId = supplierId.takeIf(String::isNotBlank)
             )
+            val paymentsResult = purchasingRepository.getSupplierPayments(
+                page = 1,
+                limit = DETAIL_LIMIT,
+                supplierId = supplierId.takeIf(String::isNotBlank),
+            )
+            val fetchedPayments = (paymentsResult as? RepositoryResult.Success)?.data?.data.orEmpty()
 
             if (directResult is RepositoryResult.Success && directResult.data.data.isNotEmpty()) {
                 val sorted = directResult.data.data.sortedWith(
@@ -101,10 +117,14 @@ internal class SupplierDebtDetailViewModel(
                         .thenByDescending { it.createdAt }
                         .thenByDescending { it.id }
                 )
+                val combinedPayments = fetchedPayments.ifEmpty {
+                    sorted.flatMap { it.payments }.sortedByDescending { it.paidAt }
+                }
                 _uiState.update {
                     it.copy(
                         isLoading = false,
-                        payables = sorted
+                        payables = sorted,
+                        payments = combinedPayments,
                     )
                 }
             } else {
@@ -130,7 +150,8 @@ internal class SupplierDebtDetailViewModel(
                     _uiState.update {
                         it.copy(
                             isLoading = false,
-                            payables = if (filtered.isNotEmpty()) filtered else fallback
+                            payables = if (filtered.isNotEmpty()) filtered else fallback,
+                            payments = fetchedPayments,
                         )
                     }
                 } else {
@@ -285,6 +306,65 @@ internal class SupplierDebtDetailViewModel(
 
     fun clearMessage() {
         _uiState.update { it.copy(errorMessage = null, message = null) }
+    }
+
+    fun openReversePayment(entry: SupplierPaymentEntry) {
+        _uiState.update {
+            it.copy(
+                reversingPayment = entry,
+                reverseReasonInput = "",
+                reverseErrorMessage = null,
+            )
+        }
+    }
+
+    fun dismissReversePayment() {
+        if (_uiState.value.isReversingPayment) return
+        _uiState.update {
+            it.copy(reversingPayment = null, reverseReasonInput = "", reverseErrorMessage = null)
+        }
+    }
+
+    fun onReverseReasonChanged(value: String) {
+        _uiState.update { it.copy(reverseReasonInput = value, reverseErrorMessage = null) }
+    }
+
+    fun submitReversePayment() {
+        val state = _uiState.value
+        val target = state.reversingPayment ?: return
+        val reason = state.reverseReasonInput.trim()
+        if (reason.length < 5) {
+            _uiState.update { it.copy(reverseErrorMessage = "Alasan pembatalan minimal 5 karakter.") }
+            return
+        }
+        if (state.isReversingPayment) return
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(isReversingPayment = true, reverseErrorMessage = null) }
+            val key = "rev-${idempotencyKeyGenerator()}"
+            when (val res = purchasingRepository.reverseSupplierPayment(target.id, reason, key)) {
+                is RepositoryResult.Success -> {
+                    _uiState.update {
+                        it.copy(
+                            reversingPayment = null,
+                            reverseReasonInput = "",
+                            isReversingPayment = false,
+                            message = "Pembayaran ${target.paymentNumber.ifBlank { "terakhir" }} dibatalkan.",
+                        )
+                    }
+                    load()
+                }
+                is RepositoryResult.Error -> _uiState.update {
+                    it.copy(isReversingPayment = false, reverseErrorMessage = res.message)
+                }
+                is RepositoryResult.Exception -> _uiState.update {
+                    it.copy(
+                        isReversingPayment = false,
+                        reverseErrorMessage = "Pembatalan pembayaran gagal karena koneksi bermasalah.",
+                    )
+                }
+            }
+        }
     }
 
     private fun setActionError(message: String) {

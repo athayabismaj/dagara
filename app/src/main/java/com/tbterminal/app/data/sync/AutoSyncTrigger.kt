@@ -1,7 +1,6 @@
 package com.tbterminal.app.data.sync
 
 import android.util.Log
-import com.tbterminal.app.BuildConfig
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
@@ -18,6 +17,14 @@ internal const val DEFAULT_CONNECTED_RECALIBRATION_INTERVAL_MILLIS = 5L * 60_000
  * sync; sebelumnya clearSession (PIN dibuka paksa) membuat kondisi sudah "true" ketika belum login,
  * sehingga login berikutnya tidak lagi menjadi transisi dan antrean tertahan.
  */
+private data class AutoSyncGateSnapshot(
+    val isOnline: Boolean,
+    val backendStatus: BackendStatus,
+    val requiresPinUnlock: Boolean,
+    val hasActiveUser: Boolean,
+    val readyUserKey: String?,
+)
+
 internal suspend fun observeAutoSyncTriggers(
     onlineFlow: Flow<Boolean>,
     backendStatusFlow: Flow<BackendStatus>,
@@ -26,21 +33,49 @@ internal suspend fun observeAutoSyncTriggers(
     logger: (String) -> Unit = ::defaultAutoSyncDebugLog,
     onTriggerSyncNow: suspend () -> Unit,
 ) {
+    var previousSnapshot: AutoSyncGateSnapshot? = null
     combine(
         onlineFlow,
         backendStatusFlow,
         pinUnlockRequiredFlow,
         activeUserIdFlow,
     ) { isOnline, backendStatus, requiresPinUnlock, activeUserId ->
-        activeUserId?.takeIf {
-            it.isNotBlank() && isOnline && backendStatus == BackendStatus.CONNECTED && !requiresPinUnlock
+        val normalizedUser = activeUserId?.takeIf(String::isNotBlank)
+        val readyUserKey = normalizedUser?.takeIf {
+            isOnline && backendStatus == BackendStatus.CONNECTED && !requiresPinUnlock
         }
+        AutoSyncGateSnapshot(
+            isOnline = isOnline,
+            backendStatus = backendStatus,
+            requiresPinUnlock = requiresPinUnlock,
+            hasActiveUser = normalizedUser != null,
+            readyUserKey = readyUserKey,
+        )
     }
         .distinctUntilChanged()
-        .collect { readyUserId ->
-            if (readyUserId != null) {
-                logger("AutoSync transition -> connected & unlocked; scheduling immediate sync")
-                onTriggerSyncNow()
+        .collect { snapshot ->
+            val prev = previousSnapshot
+            previousSnapshot = snapshot
+
+            if (prev != null && prev.requiresPinUnlock && !snapshot.requiresPinUnlock) {
+                logger(
+                    "AutoSync PIN hold released; online=${snapshot.isOnline} " +
+                        "backend=${snapshot.backendStatus} hasUser=${snapshot.hasActiveUser}"
+                )
+            }
+
+            if (snapshot.readyUserKey != null) {
+                if (prev?.readyUserKey != snapshot.readyUserKey) {
+                    logger("AutoSync transition -> connected & unlocked; scheduling immediate sync")
+                    onTriggerSyncNow()
+                }
+            } else if (
+                snapshot.isOnline &&
+                snapshot.backendStatus == BackendStatus.CONNECTED &&
+                snapshot.hasActiveUser &&
+                snapshot.requiresPinUnlock
+            ) {
+                logger("AutoSync held: reason=PIN_REQUIRED online=true backend=CONNECTED hasUser=true")
             }
         }
 }
@@ -98,7 +133,5 @@ internal suspend fun observeConnectedClockRecalibration(
 }
 
 private fun defaultAutoSyncDebugLog(message: String) {
-    if (BuildConfig.DEBUG) {
-        runCatching { Log.d("AutoSync", message) }
-    }
+    runCatching { Log.i("AutoSync", message) }
 }

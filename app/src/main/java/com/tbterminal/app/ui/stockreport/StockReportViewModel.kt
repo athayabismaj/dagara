@@ -25,8 +25,23 @@ class StockReportViewModel(
     private var stockCardJob: Job? = null
 
     init {
+        loadOutlets()
         loadCategories()
         loadStocks()
+    }
+
+    private fun loadOutlets() {
+        viewModelScope.launch {
+            val result = runCatching { inventoryRepository.getOutlets() }.getOrNull()
+            if (result is RepositoryResult.Success) {
+                val active = result.data.filter { it.isActive }.ifEmpty { result.data }
+                _uiState.update { state ->
+                    val chosen = state.selectedOutletId?.takeIf { id -> active.any { it.id == id } }
+                        ?: active.firstOrNull()?.id
+                    state.copy(outlets = active, selectedOutletId = chosen)
+                }
+            }
+        }
     }
 
     private fun loadCategories() {
@@ -47,7 +62,9 @@ class StockReportViewModel(
                 val result = inventoryRepository.getProductStocks(
                     page = safePage,
                     limit = state.pageSize,
-                    search = state.searchQuery.trim().takeIf(String::isNotBlank)
+                    search = state.searchQuery.trim().takeIf(String::isNotBlank),
+                    outletId = state.selectedOutletId,
+                    lowStock = if (state.lowStockOnly) true else null,
                 )
             ) {
                 is RepositoryResult.Success -> {
@@ -81,6 +98,22 @@ class StockReportViewModel(
 
     fun onCategoryFilterChanged(categoryName: String?) {
         _uiState.update { it.copy(categoryFilter = categoryName) }
+    }
+
+    fun onOutletSelected(outletId: String) {
+        if (_uiState.value.selectedOutletId == outletId) return
+        val selectedProductId = _uiState.value.selectedProductId
+        _uiState.update { it.copy(selectedOutletId = outletId, page = 1) }
+        loadStocks(page = 1)
+        if (selectedProductId != null) {
+            loadStockCard(selectedProductId)
+        }
+    }
+
+    fun onLowStockFilterChanged(lowStockOnly: Boolean) {
+        if (_uiState.value.lowStockOnly == lowStockOnly) return
+        _uiState.update { it.copy(lowStockOnly = lowStockOnly, page = 1) }
+        loadStocks(page = 1)
     }
 
     fun selectProduct(productId: String) {
@@ -157,6 +190,7 @@ class StockReportViewModel(
                     limit = 100,
                     startDate = startDate,
                     endDate = endDate,
+                    outletId = filter.selectedOutletId,
                 )
             ) {
                 is RepositoryResult.Success -> _uiState.update { state ->
@@ -165,7 +199,10 @@ class StockReportViewModel(
                         isCardLoading = false,
                         cardReconciled = result.data.reconciled && stockCardBalancesReconciled(
                             result.data.currentStock, result.data.ledgerBalance
-                        )
+                        ),
+                        cardCurrentStock = result.data.currentStock,
+                        cardLedgerBalance = result.data.ledgerBalance,
+                        cardAvgCost = result.data.avgCost,
                     )
                 }
                 is RepositoryResult.Error -> _uiState.update { state ->

@@ -65,6 +65,7 @@ data class AdminTransactionHistoryUiState(
     val page: Int = 1,
     val totalPages: Int = 1,
     val hasMorePages: Boolean = false,
+    val selectedFlags: List<String> = emptyList(),
     val localSyncMessage: String? = null,
     val isBulkSyncing: Boolean = false,
     val bulkSyncProgressMessage: String? = null,
@@ -178,6 +179,7 @@ class AdminTransactionHistoryViewModel(
                 "cash" -> "tunai"
                 else -> _uiState.value.paymentMethodFilter
             }
+            val selectedFlagsParam = _uiState.value.selectedFlags.takeIf { it.isNotEmpty() }
 
             when (
                 val result = repository.getTransactions(
@@ -188,7 +190,8 @@ class AdminTransactionHistoryViewModel(
                     paymentMethod = paymentParam,
                     status = statusParam,
                     startDate = startOfDay,
-                    endDate = endOfDay
+                    endDate = endOfDay,
+                    flags = selectedFlagsParam,
                 )
             ) {
                 is RepositoryResult.Success -> {
@@ -339,6 +342,26 @@ class AdminTransactionHistoryViewModel(
         preset: String?,
         sortOrder: SalesSortOrder = _uiState.value.sortOrder
     ) {
+        applyFilters(
+            status = status,
+            paymentMethod = paymentMethod,
+            startDateStr = startDateStr,
+            endDateStr = endDateStr,
+            preset = preset,
+            sortOrder = sortOrder,
+            selectedFlags = _uiState.value.selectedFlags,
+        )
+    }
+
+    fun applyFilters(
+        status: String,
+        paymentMethod: String,
+        startDateStr: String?,
+        endDateStr: String?,
+        preset: String?,
+        sortOrder: SalesSortOrder,
+        selectedFlags: List<String>,
+    ) {
         val start = startDateStr?.take(10)
         val end = endDateStr?.take(10)
         _uiState.update {
@@ -350,6 +373,7 @@ class AdminTransactionHistoryViewModel(
                 selectedDate = end ?: it.selectedDate,
                 selectedPreset = preset,
                 sortOrder = sortOrder,
+                selectedFlags = selectedFlags.distinct(),
                 page = 1
             )
         }
@@ -471,6 +495,9 @@ class AdminTransactionHistoryViewModel(
                 if (start != null && transactionDate.isBefore(start)) return false
                 if (end != null && transactionDate.isAfter(end)) return false
             }
+        }
+        if (state.selectedFlags.isNotEmpty() && state.selectedFlags.none { flag -> flag in flags }) {
+            return false
         }
 
         return true

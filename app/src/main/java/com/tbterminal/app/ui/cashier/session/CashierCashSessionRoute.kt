@@ -14,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -95,10 +96,16 @@ fun CashierCashSessionRoute(
         }
     }
 
-    var showSuccessModal by remember { mutableStateOf(false) }
-    var lastHandledCloseSuccessEventId by remember { mutableLongStateOf(0L) }
+    var showSuccessModal by rememberSaveable { mutableStateOf(false) }
+    var lastHandledCloseSuccessEventId by rememberSaveable { mutableLongStateOf(0L) }
     var isPrinting by remember { mutableStateOf(false) }
     var feedbackNotice by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
+
+    LaunchedEffect(uiState.hasActiveSession) {
+        if (uiState.hasActiveSession) {
+            showSuccessModal = false
+        }
+    }
 
     LaunchedEffect(uiState.closeSessionSuccessEventId) {
         val eventId = uiState.closeSessionSuccessEventId

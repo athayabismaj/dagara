@@ -118,6 +118,72 @@ internal object UserFacingErrorMapper {
                 "ID perangkat wajib diisi."
             normalizedCode == ApiErrorCodes.RECEIPT_ISSUED_AT_REQUIRED || normalizedCode == ApiErrorCodes.INVALID_RECEIPT_ISSUED_AT ->
                 "Waktu penerbitan nomor nota tidak valid."
+            normalizedCode == ApiErrorCodes.DUPLICATE_NAME ->
+                backendMessage?.takeIf(String::isNotBlank)
+                    ?: "Nama sudah digunakan. Gunakan nama lain."
+            normalizedCode == ApiErrorCodes.RESOURCE_IN_USE ->
+                backendMessage?.takeIf(String::isNotBlank)
+                    ?: "Data sedang digunakan dan tidak dapat dihapus."
+            normalizedCode == ApiErrorCodes.SKU_TAKEN ->
+                "SKU sudah digunakan produk lain."
+            normalizedCode == ApiErrorCodes.CATEGORY_NOT_FOUND ->
+                "Kategori tidak ditemukan."
+            normalizedCode == ApiErrorCodes.UNIT_NOT_FOUND ->
+                "Satuan tidak ditemukan."
+            normalizedCode == ApiErrorCodes.PRODUCT_NOT_FOUND ->
+                "Produk tidak ditemukan."
+            normalizedCode == ApiErrorCodes.PRODUCT_INACTIVE ->
+                "Produk sedang nonaktif."
+            normalizedCode == ApiErrorCodes.OUTLET_NOT_FOUND ->
+                "Outlet tidak ditemukan."
+            normalizedCode == ApiErrorCodes.INVALID_FILE_TYPE ->
+                "Format berkas foto tidak didukung. Gunakan JPG, PNG, atau WebP."
+            normalizedCode == ApiErrorCodes.FEATURE_DISABLED ->
+                backendMessage?.takeIf(String::isNotBlank)
+                    ?: "Penyimpanan foto belum diaktifkan di server."
+            normalizedCode == ApiErrorCodes.PAYLOAD_TOO_LARGE || resolvedStatus == 413 ->
+                "Ukuran data terlalu besar untuk dikirim ke server."
+            normalizedCode == ApiErrorCodes.STOCK_VERSION_CONFLICT ->
+                "Stok produk berubah di server. Muat ulang data stok terbaru lalu coba lagi."
+            normalizedCode == ApiErrorCodes.OPENING_BALANCE_EXISTS ->
+                "Saldo awal stok untuk produk dan outlet ini sudah pernah dicatat."
+            normalizedCode == ApiErrorCodes.STOCK_INSUFFICIENT ->
+                backendMessage?.takeIf(String::isNotBlank)
+                    ?: "Stok tidak mencukupi untuk operasi ini."
+            normalizedCode == ApiErrorCodes.CSV_IMPORT_INVALID ->
+                backendMessage?.takeIf(String::isNotBlank)
+                    ?: "Beberapa baris CSV masih tidak valid. Periksa rincian error per baris."
+            normalizedCode == ApiErrorCodes.SUPPLIER_NOT_FOUND ->
+                "Supplier tidak ditemukan."
+            normalizedCode == ApiErrorCodes.SUPPLIER_INACTIVE ->
+                "Supplier sedang nonaktif."
+            normalizedCode == ApiErrorCodes.PURCHASE_NOT_FOUND ->
+                "Catatan pembelian tidak ditemukan."
+            normalizedCode == ApiErrorCodes.PAYABLE_NOT_FOUND ->
+                "Catatan hutang supplier tidak ditemukan."
+            normalizedCode == ApiErrorCodes.PAYABLE_ALREADY_PAID ->
+                "Hutang supplier ini sudah lunas."
+            normalizedCode == ApiErrorCodes.PAYABLE_INACTIVE ->
+                "Hutang supplier sedang nonaktif."
+            normalizedCode == ApiErrorCodes.SUPPLIER_PAYMENT_NOT_FOUND ->
+                "Pembayaran supplier tidak ditemukan."
+            normalizedCode == ApiErrorCodes.SUPPLIER_PAYMENT_EXCEEDS_BALANCE ->
+                "Nominal pembayaran melebihi sisa hutang supplier."
+            normalizedCode == ApiErrorCodes.SUPPLIER_PAYMENT_ALREADY_REVERSED ->
+                "Pembayaran ini sudah pernah dibatalkan."
+            normalizedCode == ApiErrorCodes.SUPPLIER_PAYMENT_NOT_LATEST ->
+                "Hanya pembayaran aktif terakhir yang dapat dibatalkan."
+            normalizedCode == ApiErrorCodes.SUPPLIER_PAYMENT_NOT_REVERSIBLE ->
+                "Entri ini tidak dapat dibatalkan."
+            normalizedCode == ApiErrorCodes.SYNC_REVIEW_NOT_FOUND ->
+                "Antrean tinjauan sync tidak ditemukan."
+            normalizedCode == ApiErrorCodes.SYNC_REVIEW_ALREADY_RESOLVED ->
+                "Item tinjauan sync ini sudah diselesaikan sebelumnya."
+            normalizedCode == ApiErrorCodes.SYNC_REVIEW_ACTION_NOT_ALLOWED ->
+                backendMessage?.takeIf(String::isNotBlank)
+                    ?: "Aksi ini tidak sesuai untuk jenis konflik tinjauan ini."
+            normalizedCode == ApiErrorCodes.IDEMPOTENCY_KEY_REUSED ->
+                "Permintaan berulang dengan data berbeda terdeteksi. Muat ulang form sebelum mengirim ulang."
             resolvedStatus == 400 || resolvedStatus == 422 -> {
                 backendMessage?.takeIf(String::isNotBlank)
                     ?: "Input tidak valid. Periksa kembali data yang diisi."
