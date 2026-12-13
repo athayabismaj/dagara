@@ -220,6 +220,18 @@ internal fun buildOwnerMenuGroups(
                 )
             )
         }
+        if (AppAccessPolicy.can(role, AppCapability.BACKOFFICE)) {
+            add(
+                OwnerPlainMenuItem(
+                    tag = "owner-menu-item-active-sessions",
+                    title = "Sesi login aktif",
+                    subtitle = "Kelola perangkat masuk & cabut akses",
+                    icon = OwnerIcons.SecurityShieldCheck,
+                    iconTint = OwnerGreenInk,
+                    onClick = { onDestinationClick(AdminDestination.ActiveSessions) }
+                )
+            )
+        }
     }
 
     return buildList {

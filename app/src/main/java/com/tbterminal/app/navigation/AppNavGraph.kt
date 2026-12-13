@@ -439,6 +439,7 @@ internal fun AdminDestination.adminRouteOrNull(role: String?): String? {
         AdminDestination.ExportData -> AppRoute.DataExport.route
         AdminDestination.ImportData -> AppRoute.DataImport.route
         AdminDestination.OperationalAudit -> AppRoute.OperationalAudit.route
+        AdminDestination.ActiveSessions -> AppRoute.ActiveSessions.route
         AdminDestination.SyncCenter -> AppRoute.SyncCenter.route
         AdminDestination.SyncReviews -> AppRoute.OwnerSyncReviews.route
         AdminDestination.UserManagement -> AppRoute.UserManagement.route

@@ -18,7 +18,12 @@ enum class OperationalAuditType(
     SupplierDebtPayment("Pembayaran utang supplier", "Utang"),
     CustomerReceivablePayment("Pembayaran piutang pelanggan", "Piutang"),
     CashSession("Buka/tutup kas harian", "Kas"),
-    CancelRefund("Transaksi dibatalkan/refund", "Transaksi")
+    CancelRefund("Transaksi dibatalkan/refund", "Transaksi"),
+    MemberAndAccess("Anggota & akses", "Akses"),
+    TerminalDevice("Perangkat terminal", "Terminal"),
+    StoreSettings("Pengaturan usaha & outlet", "Pengaturan"),
+    CustomerUpdated("Data pelanggan", "Pelanggan"),
+    GeneralActivity("Aktivitas sistem", "Umum")
 }
 
 fun AuditLogItem.operationalAuditType(): OperationalAuditType? {
@@ -80,6 +85,51 @@ fun AuditLogItem.operationalAuditType(): OperationalAuditType? {
 
         schema == "sales" && table == "transactions" && payload.containsAny(cancelRefundMarkers) ->
             OperationalAuditType.CancelRefund
+
+        schema == "v1" && table in setOf("product", "products") && action == "INSERT" ->
+            OperationalAuditType.ProductCreated
+
+        schema == "v1" && table in setOf("product", "products") && action == "DELETE" ->
+            OperationalAuditType.ProductDisabled
+
+        schema == "v1" && table in setOf("product", "products", "price_tier", "price_tiers") ->
+            OperationalAuditType.ProductUpdated
+
+        schema == "v1" && table in setOf("category", "categories", "unit", "units") ->
+            OperationalAuditType.CategoryUnitUpdated
+
+        schema == "v1" && table in setOf("stock", "stock_opname", "stock_adjustment", "stock_adjustments") ->
+            OperationalAuditType.StockOpname
+
+        schema == "v1" && table in setOf("purchase", "purchases") ->
+            OperationalAuditType.IncomingGoods
+
+        schema == "v1" && table in setOf("payable", "supplier_payable", "supplier_payment") ->
+            OperationalAuditType.SupplierDebtPayment
+
+        schema == "v1" && table in setOf("receivable", "receivable_payment") ->
+            OperationalAuditType.CustomerReceivablePayment
+
+        schema == "v1" && table in setOf("cash_session", "cash_sessions", "cash_expense", "cash_expenses") ->
+            OperationalAuditType.CashSession
+
+        schema == "v1" && table in setOf("sale", "sales", "transaction", "transactions") ->
+            OperationalAuditType.CancelRefund
+
+        schema == "v1" && table in setOf("member", "members") ->
+            OperationalAuditType.MemberAndAccess
+
+        schema == "v1" && table in setOf("terminal", "terminals") ->
+            OperationalAuditType.TerminalDevice
+
+        schema == "v1" && table in setOf("setting", "settings", "store_settings", "outlet", "outlets") ->
+            OperationalAuditType.StoreSettings
+
+        schema == "v1" && table in setOf("customer", "customers") ->
+            OperationalAuditType.CustomerUpdated
+
+        schema == "v1" ->
+            OperationalAuditType.GeneralActivity
 
         else -> null
     }

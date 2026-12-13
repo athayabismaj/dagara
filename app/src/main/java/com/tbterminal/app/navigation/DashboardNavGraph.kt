@@ -750,7 +750,9 @@ internal fun NavGraphBuilder.dashboardGraph(navController: NavHostController, se
                     onReceivablesClick = { navigate(AppRoute.Receivables.route) },
                     onReceivablePaymentsClick = { navigate(AppRoute.ReceivablePayments.route) },
                     onCustomersClick = { navigate(AppRoute.Customers.route) },
-                    onOperationalAuditClick = { navigate(AppRoute.OperationalAudit.route) },
+                    onOperationalAuditClick = {
+                        navigate(AppRoute.OperationalAudit.createRoute("TERMINAL"))
+                    },
                     onUserManagementClick = { navigate(AppRoute.UserManagement.route) },
                     onSecurityLogClick = {},
                     onProfileClick = { navigate(AppRoute.AdminProfile.route) },

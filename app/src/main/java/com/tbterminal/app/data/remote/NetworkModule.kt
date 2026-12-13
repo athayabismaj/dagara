@@ -4,6 +4,7 @@ import android.content.Context
 import com.tbterminal.app.BuildConfig
 import com.tbterminal.app.data.local.id.DeviceIdProvider
 import com.tbterminal.app.data.remote.dto.LogoutRequestDto
+import com.tbterminal.app.data.remote.v1.AuditV1Api
 import com.tbterminal.app.data.remote.v1.CashSessionV1Api
 import com.tbterminal.app.data.remote.v1.CatalogV1Api
 import com.tbterminal.app.data.remote.v1.CheckoutV1Api
@@ -221,6 +222,7 @@ class NetworkModule(
     val exportsV1Api: com.tbterminal.app.data.remote.v1.ExportsV1Api by lazy {
         retrofit.create(com.tbterminal.app.data.remote.v1.ExportsV1Api::class.java)
     }
+    val auditV1Api: AuditV1Api by lazy { retrofit.create(AuditV1Api::class.java) }
 
     init {
         sessionManager.configureRemoteLogout { accessToken, refreshToken ->

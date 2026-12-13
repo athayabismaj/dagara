@@ -95,6 +95,7 @@ internal fun OwnerRiwayatAktivitasRoute(
     onOpenFilter: () -> Unit,
     onDismissFilter: () -> Unit,
     onApplyFilter: (action: String?, startDate: String?, endDate: String?, preset: String?) -> Unit,
+    onApplyExtendedFilter: ((action: String?, entityType: String?, userId: String?, startDate: String?, endDate: String?, preset: String?) -> Unit)? = null,
     onRefresh: () -> Unit,
     onLoadNextPage: () -> Unit,
     onRetryLoadMore: (Int) -> Unit,
@@ -277,7 +278,17 @@ internal fun OwnerRiwayatAktivitasRoute(
                 sortOrderName = sort.name
                 onApplyFilter(action, startDate, endDate, preset)
                 onDismissFilter()
-            }
+            },
+            onApplyExtendedFilter = { action, entityType, userId, preset, startDate, endDate, module, sort ->
+                moduleFilterName = module.name
+                sortOrderName = sort.name
+                if (onApplyExtendedFilter != null) {
+                    onApplyExtendedFilter(action, entityType, userId, startDate, endDate, preset)
+                } else {
+                    onApplyFilter(action, startDate, endDate, preset)
+                }
+                onDismissFilter()
+            },
         )
     }
 

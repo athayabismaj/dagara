@@ -20,6 +20,7 @@ import com.tbterminal.app.data.remote.dto.AuthDtoMapper
 import com.tbterminal.app.data.remote.dto.CashierLoginRequestDto
 import com.tbterminal.app.data.remote.dto.ChangePasswordRequestDto
 import com.tbterminal.app.data.remote.dto.ChangePinRequestDto
+import com.tbterminal.app.data.remote.dto.DeviceSessionDto
 import com.tbterminal.app.data.remote.dto.ForgotPasswordRequestDto
 import com.tbterminal.app.data.remote.dto.LogoutRequestDto
 import com.tbterminal.app.data.remote.dto.OwnerLoginRequestDto
@@ -131,6 +132,12 @@ interface AuthRepository {
     suspend fun changeMyPassword(oldPassword: String, newPassword: String): RepositoryResult<Unit>
 
     suspend fun changeMyPin(oldPin: String, newPin: String): RepositoryResult<Unit>
+
+    suspend fun getActiveSessions(): RepositoryResult<List<DeviceSessionDto>> =
+        RepositoryResult.Success(emptyList())
+
+    suspend fun revokeSession(familyId: String): RepositoryResult<Unit> =
+        RepositoryResult.Error("UNSUPPORTED", "Cabut sesi tidak didukung.")
 }
 
 private fun RepositoryResult<AuthenticatedSession>.toLoginOutcome(): AuthLoginOutcome = when (this) {
@@ -830,6 +837,20 @@ class RemoteAuthRepository private constructor(
         }
         return result
     }
+
+    override suspend fun getActiveSessions(): RepositoryResult<List<DeviceSessionDto>> =
+        withContext(ioDispatcher) {
+            safeApiCall { authApi.getSessions() }.toRepositoryResult { envelope ->
+                RepositoryResult.Success(envelope.data.orEmpty())
+            }
+        }
+
+    override suspend fun revokeSession(familyId: String): RepositoryResult<Unit> =
+        withContext(ioDispatcher) {
+            safeApiCall { authApi.revokeSession(familyId) }.toRepositoryResult {
+                RepositoryResult.Success(Unit)
+            }
+        }
 
     private suspend fun applyAuthenticatedSession(auth: AuthDataDto): AuthLoginOutcome {
         if (!AppAccessPolicy.isSupportedRole(auth.membership.role)) {

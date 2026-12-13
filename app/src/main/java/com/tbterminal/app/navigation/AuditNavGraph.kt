@@ -5,7 +5,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
+import androidx.navigation.NavType
 import androidx.navigation.compose.composable
+import androidx.navigation.navArgument
 import com.tbterminal.app.data.di.AppContainer
 import com.tbterminal.app.data.session.SessionManager
 import com.tbterminal.app.ui.audit.AdminOperationalAuditRoute
@@ -15,6 +17,7 @@ import com.tbterminal.app.ui.dashboard.owner.OwnerDataExportRoute
 import com.tbterminal.app.ui.dashboard.isOwnerPersona
 import com.tbterminal.app.ui.pricemanagement.AdminPriceManagementScreen
 import com.tbterminal.app.ui.reports.AdminReportsRoute
+import com.tbterminal.app.ui.security.ActiveSessionsRoute
 import com.tbterminal.app.ui.sync.SyncCenterRoute
 import com.tbterminal.app.ui.syncreviews.OwnerSyncReviewRoute
 internal fun NavGraphBuilder.auditGraph(navController: NavHostController, sessionManager: SessionManager, appContainer: AppContainer) {
@@ -141,11 +144,35 @@ internal fun NavGraphBuilder.auditGraph(navController: NavHostController, sessio
             }
         }
 
-        composable(AppRoute.OperationalAudit.route) {
+        composable(
+            route = "${AppRoute.OperationalAudit.route}?entityType={entityType}",
+            arguments = listOf(
+                navArgument("entityType") {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                }
+            ),
+        ) { backStackEntry ->
+            val entityTypeArg = backStackEntry.arguments?.getString("entityType")
             AdminOperationalAuditNavRoute(
                 sessionManager = sessionManager,
                 navController = navController,
-                appContainer = appContainer
+                appContainer = appContainer,
+                initialEntityType = entityTypeArg,
+            )
+        }
+
+        composable(AppRoute.ActiveSessions.route) {
+            ActiveSessionsRoute(
+                authRepository = appContainer.authRepository,
+                onBack = { navController.popBackStack() },
+                onLoggedOutAll = {
+                    navController.navigate(AppRoute.Login.route) {
+                        popUpTo(0)
+                        launchSingleTop = true
+                    }
+                },
             )
         }
 
@@ -236,7 +263,8 @@ private fun AdminReportsNavRoute(
 private fun AdminOperationalAuditNavRoute(
     sessionManager: SessionManager,
     navController: NavHostController,
-    appContainer: AppContainer
+    appContainer: AppContainer,
+    initialEntityType: String? = null,
 ) {
     val sessionUser = sessionManager.readSessionUser()
 
@@ -252,7 +280,11 @@ private fun AdminOperationalAuditNavRoute(
     }
 
     val auditViewModel: AdminOperationalAuditViewModel = viewModel(
-        factory = AdminOperationalAuditViewModel.factory(appContainer.systemRepository)
+        factory = AdminOperationalAuditViewModel.factory(
+            repository = appContainer.auditLogRepository,
+            userRepository = appContainer.userRepository,
+            initialEntityType = initialEntityType,
+        )
     )
 
     AdminOperationalAuditRoute(

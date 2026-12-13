@@ -291,7 +291,8 @@ internal object AppRouteAccessPolicy {
             value == AppRoute.Reports.route ||
                 value == AppRoute.DataExport.route -> AppCapability.FINANCIAL_ANALYTICS
             value == AppRoute.DataImport.route -> AppCapability.MANAGE_INVENTORY
-            value == AppRoute.OperationalAudit.route -> AppCapability.AUDIT
+            value == AppRoute.OperationalAudit.route ||
+                value.startsWith("${AppRoute.OperationalAudit.route}?") -> AppCapability.AUDIT
             value == AppRoute.SyncCenter.route || value == AppRoute.OwnerSyncReviews.route -> AppCapability.SYNC
 
             value == AppRoute.UserManagement.route || value == AppRoute.AddUser.route ||
@@ -302,7 +303,8 @@ internal object AppRouteAccessPolicy {
             value == AppRoute.AdminSettings.route ||
                 value == AppRoute.AdminDeviceSettings.route ||
                 value == AppRoute.AdminProfile.route ||
-                value == AppRoute.AdminEditProfile.route -> AppCapability.BACKOFFICE
+                value == AppRoute.AdminEditProfile.route ||
+                value == AppRoute.ActiveSessions.route -> AppCapability.BACKOFFICE
             value == AppRoute.CashierSettings.route -> AppCapability.DEVICE_SETTINGS
             value == AppRoute.CashierProfile.route ||
                 value == AppRoute.CashierMenu.route -> AppCapability.ACCOUNT

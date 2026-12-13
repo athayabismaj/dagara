@@ -286,7 +286,7 @@ private class FakeLoginAuthApi : AuthApi {
         Response.success(ApiEnvelope(data = JsonObject(emptyMap())))
     override suspend fun forgotPassword(request: com.tbterminal.app.data.remote.dto.ForgotPasswordRequestDto): Response<ApiEnvelope<com.tbterminal.app.data.remote.dto.ForgotPasswordDataDto>> = error("unused")
     override suspend fun resetPasswordWithOtp(request: com.tbterminal.app.data.remote.dto.ResetPasswordOtpRequestDto): Response<ApiEnvelope<JsonObject>> = error("unused")
-    override suspend fun getSessions(): Response<ApiEnvelope<com.tbterminal.app.data.remote.dto.DeviceSessionListDataDto>> = error("unused")
+    override suspend fun getSessions(): Response<ApiEnvelope<List<com.tbterminal.app.data.remote.dto.DeviceSessionDto>>> = error("unused")
     override suspend fun revokeSession(familyId: String): Response<ApiEnvelope<JsonObject>> = error("unused")
     override suspend fun getMe(): Response<ApiEnvelope<MeDataDto>> =
         Response.success(

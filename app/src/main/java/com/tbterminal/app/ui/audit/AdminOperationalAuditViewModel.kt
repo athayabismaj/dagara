@@ -3,8 +3,9 @@ package com.tbterminal.app.ui.audit
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.tbterminal.app.data.model.AuditLogItem
-import com.tbterminal.app.data.remote.NetworkResult
-import com.tbterminal.app.data.repository.SystemRepository
+import com.tbterminal.app.data.repository.RepositoryResult
+import com.tbterminal.app.data.repository.UserRepository
+import com.tbterminal.app.data.repository.v1.AuditLogRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -19,6 +20,11 @@ import java.time.temporal.ChronoUnit
 
 private val AuditWibZone = ZoneId.of("Asia/Jakarta")
 
+data class AuditActorFilterOption(
+    val userId: String,
+    val label: String,
+)
+
 data class AdminOperationalAuditUiState(
     val isLoading: Boolean = false,
     val isLoadingMore: Boolean = false,
@@ -31,6 +37,9 @@ data class AdminOperationalAuditUiState(
     val limit: Int = 20,
     val searchQuery: String = "",
     val selectedAction: String? = null,
+    val selectedEntityType: String? = null,
+    val selectedUserId: String? = null,
+    val availableUsers: List<AuditActorFilterOption> = emptyList(),
     val selectedDate: String = todayIso(),
     val startDate: String = todayIso(),
     val endDate: String = todayIso(),
@@ -38,14 +47,41 @@ data class AdminOperationalAuditUiState(
 )
 
 class AdminOperationalAuditViewModel(
-    private val systemRepository: SystemRepository
+    private val auditLogRepository: AuditLogRepository,
+    private val userRepository: UserRepository? = null,
+    initialEntityType: String? = null,
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(AdminOperationalAuditUiState())
+    private val _uiState = MutableStateFlow(
+        AdminOperationalAuditUiState(
+            selectedEntityType = initialEntityType?.trim()?.takeIf { it.isNotEmpty() },
+            selectedPreset = if (!initialEntityType.isNullOrBlank()) "Semua" else "Hari ini",
+        )
+    )
     val uiState: StateFlow<AdminOperationalAuditUiState> = _uiState.asStateFlow()
 
     init {
+        loadUsersForFilter()
         loadLogs()
+    }
+
+    private fun loadUsersForFilter() {
+        val repo = userRepository ?: return
+        viewModelScope.launch {
+            val res = repo.getUsers(page = 1, limit = 100)
+            if (res is RepositoryResult.Success) {
+                val options = res.data.data
+                    .mapNotNull { user ->
+                        val uid = user.userId.ifBlank { user.id }.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                        AuditActorFilterOption(
+                            userId = uid,
+                            label = user.name.ifBlank { user.username },
+                        )
+                    }
+                    .distinctBy { it.userId }
+                _uiState.update { it.copy(availableUsers = options) }
+            }
+        }
     }
 
     fun loadLogs(page: Int = _uiState.value.currentPage, action: String? = _uiState.value.selectedAction) {
@@ -83,6 +119,22 @@ class AdminOperationalAuditViewModel(
         startDate: String?,
         endDate: String?,
         preset: String?
+    ) = applyFilter(
+        action = action,
+        entityType = _uiState.value.selectedEntityType,
+        userId = _uiState.value.selectedUserId,
+        startDate = startDate,
+        endDate = endDate,
+        preset = preset,
+    )
+
+    fun applyFilter(
+        action: String?,
+        entityType: String?,
+        userId: String?,
+        startDate: String?,
+        endDate: String?,
+        preset: String?,
     ) {
         val today = todayIso()
         val resolvedStart = startDate ?: today
@@ -90,6 +142,8 @@ class AdminOperationalAuditViewModel(
         _uiState.update {
             it.copy(
                 selectedAction = action,
+                selectedEntityType = entityType?.trim()?.takeIf { e -> e.isNotEmpty() },
+                selectedUserId = userId?.trim()?.takeIf { u -> u.isNotEmpty() },
                 selectedDate = resolvedEnd,
                 startDate = resolvedStart,
                 endDate = resolvedEnd,
@@ -151,21 +205,28 @@ class AdminOperationalAuditViewModel(
         }
         viewModelScope.launch {
             val state = _uiState.value
-            val result = systemRepository.getAuditLogs(
-                page = page,
-                limit = state.limit,
-                action = action,
-                range = state.selectedPreset.toAuditRangeQuery()
-            )
-            when (result) {
-                is NetworkResult.Success -> {
-                    val pageData = result.data.data
-                    val operationalLogs = pageData
-                        ?.data
-                        .orEmpty()
+            val queryAllDates = state.selectedPreset.equals("Semua", ignoreCase = true)
+            val queryStartDate = if (queryAllDates) null else state.startDate
+            val queryEndDate = if (queryAllDates) null else state.endDate
+            when (
+                val result = auditLogRepository.getAuditLogs(
+                    page = page,
+                    limit = state.limit,
+                    action = action,
+                    entityType = state.selectedEntityType,
+                    userId = state.selectedUserId,
+                    startDate = queryStartDate,
+                    endDate = queryEndDate,
+                )
+            ) {
+                is RepositoryResult.Success -> {
+                    val pageData = result.data
+                    val operationalLogs = pageData.data
                         .filter(AuditLogItem::isOperationalAudit)
                         .filter { log ->
-                            state.selectedPreset != null || log.isInsideDateRange(state.startDate, state.endDate)
+                            queryAllDates ||
+                                state.selectedPreset != null ||
+                                log.isInsideDateRange(state.startDate, state.endDate)
                         }
 
                     _uiState.update { current ->
@@ -174,13 +235,13 @@ class AdminOperationalAuditViewModel(
                         } else {
                             operationalLogs
                         }
-                        val serverTotal = pageData?.total ?: 0L
+                        val serverTotal = pageData.total
                         current.copy(
                             isLoading = false,
                             isLoadingMore = false,
                             logs = merged,
-                            currentPage = (pageData?.page ?: page).coerceAtLeast(1),
-                            totalPages = (pageData?.totalPages ?: 1).coerceAtLeast(1),
+                            currentPage = pageData.page.coerceAtLeast(1),
+                            totalPages = pageData.totalPages.coerceAtLeast(1),
                             totalLogs = if (merged.isEmpty()) 0L else maxOf(serverTotal, merged.size.toLong()),
                             selectedAction = action,
                             error = null,
@@ -188,8 +249,8 @@ class AdminOperationalAuditViewModel(
                         )
                     }
                 }
-                is NetworkResult.Error -> {
-                    val message = result.message ?: "Terjadi kesalahan saat memuat log audit"
+                is RepositoryResult.Error -> {
+                    val message = result.message.ifBlank { "Terjadi kesalahan saat memuat log audit" }
                     _uiState.update {
                         if (append) {
                             it.copy(isLoadingMore = false, loadMoreError = message)
@@ -198,8 +259,8 @@ class AdminOperationalAuditViewModel(
                         }
                     }
                 }
-                is NetworkResult.Exception -> {
-                    val message = result.e.message ?: "Terjadi kesalahan saat memuat log audit"
+                is RepositoryResult.Exception -> {
+                    val message = result.throwable.message ?: "Terjadi kesalahan saat memuat log audit"
                     _uiState.update {
                         if (append) {
                             it.copy(isLoadingMore = false, loadMoreError = message)
@@ -245,11 +306,19 @@ class AdminOperationalAuditViewModel(
     }
 
     companion object {
-        fun factory(repository: SystemRepository): androidx.lifecycle.ViewModelProvider.Factory = 
+        fun factory(
+            repository: AuditLogRepository,
+            userRepository: UserRepository? = null,
+            initialEntityType: String? = null,
+        ): androidx.lifecycle.ViewModelProvider.Factory =
             object : androidx.lifecycle.ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")
                 override fun <T : androidx.lifecycle.ViewModel> create(modelClass: Class<T>): T {
-                    return AdminOperationalAuditViewModel(repository) as T
+                    return AdminOperationalAuditViewModel(
+                        auditLogRepository = repository,
+                        userRepository = userRepository,
+                        initialEntityType = initialEntityType,
+                    ) as T
                 }
             }
     }
@@ -263,15 +332,6 @@ fun AdminOperationalAuditUiState.dateRangeLabel(): String {
         startDate.toDisplayDate()
     } else {
         "${startDate.toDisplayDate()} - ${endDate.toDisplayDate()}"
-    }
-}
-
-private fun String?.toAuditRangeQuery(): String? {
-    return when (this) {
-        "Hari ini", "today" -> "today"
-        "7 hari" -> "7d"
-        "30 hari" -> "30d"
-        else -> null
     }
 }
 
