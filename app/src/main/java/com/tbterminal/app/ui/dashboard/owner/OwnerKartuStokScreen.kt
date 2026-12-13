@@ -257,7 +257,9 @@ internal fun OwnerKartuStokRoute(
     onDismissError: () -> Unit,
     modifier: Modifier = Modifier,
     sessionState: OwnerKartuStokSessionState = rememberOwnerKartuStokSessionState(uiState),
-    autoFocusSearch: Boolean = true
+    autoFocusSearch: Boolean = true,
+    onOutletSelected: ((String) -> Unit)? = null,
+    onLowStockToggle: ((Boolean) -> Unit)? = null,
 ) {
     val (navigateBack, handleNavSelect) = rememberCatalogBackHandler(
         onBack = onBack,
@@ -333,7 +335,10 @@ internal fun OwnerKartuStokRoute(
             onMovementPeriodSelected = onMovementPeriodSelected,
             onMovementDateSelected = onMovementDateSelected,
             onNavSelect = handleNavSelect,
-            modifier = modifier
+            modifier = modifier,
+            cardCurrentStock = uiState.cardCurrentStock,
+            cardLedgerBalance = uiState.cardLedgerBalance,
+            cardAvgCost = uiState.cardAvgCost,
         )
         return
     }
@@ -530,7 +535,12 @@ internal fun OwnerKartuStokRoute(
                     },
                     onNavSelect = handleNavSelect,
                     autoFocusSearch = autoFocusSearch,
-                    listState = sessionState.listState
+                    listState = sessionState.listState,
+                    outlets = uiState.outlets,
+                    selectedOutletId = uiState.selectedOutletId,
+                    lowStockOnly = uiState.lowStockOnly,
+                    onOutletSelected = onOutletSelected,
+                    onLowStockToggle = onLowStockToggle,
                 )
             }
         }
@@ -650,7 +660,12 @@ internal fun OwnerKartuStokDataScreen(
     onNavSelect: (DashboardNavDestination) -> Unit,
     modifier: Modifier = Modifier,
     autoFocusSearch: Boolean = true,
-    listState: LazyListState = rememberLazyListState()
+    listState: LazyListState = rememberLazyListState(),
+    outlets: List<com.tbterminal.app.data.model.OutletSummary> = emptyList(),
+    selectedOutletId: String? = null,
+    lowStockOnly: Boolean = false,
+    onOutletSelected: ((String) -> Unit)? = null,
+    onLowStockToggle: ((Boolean) -> Unit)? = null,
 ) {
     OwnerHistoryDataLayout(
         items = stocks,
@@ -689,6 +704,12 @@ internal fun OwnerKartuStokDataScreen(
         onRetryLoadMore = onRetryLoadMore,
         onNavSelect = onNavSelect,
         heroSummary = { isTablet -> StockCardSummaryHero(summary = summary, isTablet = isTablet) },
+        topActionContent = if (outlets.size > 1 || onLowStockToggle != null) {
+            {
+                StockCardFilterControlsStrip(outlets = outlets, selectedOutletId = selectedOutletId, lowStockOnly = lowStockOnly, onOutletSelected = onOutletSelected, onLowStockToggle = onLowStockToggle)
+                Spacer(modifier = Modifier.height(12.dp))
+            }
+        } else null,
         itemContent = { stock ->
             StockCardProductRow(
                 stock = stock,
@@ -790,16 +811,12 @@ internal fun StockCardProductRow(
         val minQty = formatProductQtyDisplay(stock.minStock)
         if (unitLabel.isEmpty()) minQty else "$minQty $unitLabel"
     }
-    val hppLabel = remember(stock.priceBuy) {
-        if (stock.priceBuy.compareTo(BigDecimal.ZERO) > 0) {
-            formatRupiahWhole(stock.priceBuy)
-        } else {
-            "\u2014"
-        }
+    val hppLabel = remember(stock.avgCost, stock.priceBuy) {
+        stock.effectiveAvgCost?.let(::formatRupiahWhole) ?: "\u2014"
     }
-    val stockValueLabel = remember(stock.quantity, stock.priceBuy) {
+    val stockValueLabel = remember(stock.quantity, stock.avgCost, stock.priceBuy) {
         val positiveQty = stock.quantity.coerceAtLeast(BigDecimal.ZERO)
-        formatRupiahWhole(positiveQty.multiply(stock.priceBuy))
+        formatRupiahWhole(positiveQty.multiply(stock.effectiveAvgCost ?: BigDecimal.ZERO))
     }
 
     Column(
@@ -935,87 +952,7 @@ internal fun StockCardProductRow(
             }
         }
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 60.dp, end = 28.dp)
-                .testTag("stock-card-specs-${stock.productId}"),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.Top
-        ) {
-            StockCardSpecColumn(
-                label = "Stok min.",
-                value = minStockLabel,
-                valueColor = Ink,
-                valueWeight = FontWeight.Medium,
-                alignment = Alignment.Start,
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag("stock-card-min-${stock.productId}")
-            )
-            StockCardSpecColumn(
-                label = "HPP / unit",
-                value = hppLabel,
-                valueColor = if (stock.priceBuy.compareTo(BigDecimal.ZERO) > 0) Ink else Muted,
-                valueWeight = FontWeight.Medium,
-                alignment = Alignment.CenterHorizontally,
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag("stock-card-hpp-${stock.productId}")
-            )
-            StockCardSpecColumn(
-                label = "Nilai stok",
-                value = stockValueLabel,
-                valueColor = Ink,
-                valueWeight = FontWeight.SemiBold,
-                alignment = Alignment.End,
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag("stock-card-value-${stock.productId}")
-            )
-        }
-    }
-}
-
-@Composable
-private fun StockCardSpecColumn(
-    label: String,
-    value: String,
-    valueColor: Color,
-    valueWeight: FontWeight,
-    modifier: Modifier = Modifier,
-    alignment: Alignment.Horizontal = Alignment.Start
-) {
-    Column(
-        modifier = modifier,
-        horizontalAlignment = alignment
-    ) {
-        Text(
-            text = label,
-            style = ownerTextStyle(
-                fontSize = 12.sp,
-                lineHeight = 16.sp,
-                fontWeight = FontWeight.Normal,
-                color = Muted
-            ),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.cssLineBoxHeight(16.dp)
-        )
-        Spacer(modifier = Modifier.height(2.dp))
-        Text(
-            text = value,
-            style = ownerTextStyle(
-                fontSize = 13.sp,
-                lineHeight = 18.sp,
-                fontWeight = valueWeight,
-                color = valueColor,
-                tabularNumbers = true
-            ),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.cssLineBoxHeight(18.dp)
-        )
+        StockCardProductRowSpecs(stock = stock, minStockLabel = minStockLabel, hppLabel = hppLabel, stockValueLabel = stockValueLabel)
     }
 }
 
@@ -1033,7 +970,10 @@ internal fun OwnerKartuStokDetailScreen(
     onMovementPeriodSelected: (StockMovementPeriod) -> Unit,
     onMovementDateSelected: (String) -> Unit,
     onNavSelect: (DashboardNavDestination) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    cardCurrentStock: BigDecimal? = null,
+    cardLedgerBalance: BigDecimal? = null,
+    cardAvgCost: BigDecimal? = null,
 ) {
     var showDatePicker by remember { mutableStateOf(false) }
     val today = remember { LocalDate.now(StockCardDetailWibZone).toString() }
@@ -1057,10 +997,11 @@ internal fun OwnerKartuStokDetailScreen(
     ) { isTablet ->
         val sidePad = if (isTablet) 0.dp else 21.dp
         item(key = "detail-controls") {
-            Box(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = sidePad)
+                    .padding(horizontal = sidePad),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 StockCardDetailControls(
                     movementPeriod = movementPeriod,
@@ -1069,6 +1010,7 @@ internal fun OwnerKartuStokDetailScreen(
                     onMovementPeriodSelected = onMovementPeriodSelected,
                     onOpenDatePicker = { showDatePicker = true }
                 )
+                StockCardReconciliationSummaryBanner(reconciled = reconciled, currentStock = cardCurrentStock, ledgerBalance = cardLedgerBalance, avgCost = cardAvgCost, unitLabel = stock.unitName.trim())
             }
         }
         stockCardDetailBodyItems(
@@ -1225,9 +1167,9 @@ private fun StockCardDetailHeroSummary(
         val min = formatProductQtyDisplay(stock.minStock)
         if (unitLabel.isEmpty()) min else "$min $unitLabel"
     }
-    val valueText = remember(stock.quantity, stock.priceBuy) {
+    val valueText = remember(stock.quantity, stock.avgCost, stock.priceBuy) {
         val positiveQty = stock.quantity.coerceAtLeast(BigDecimal.ZERO)
-        formatRupiahCompact(positiveQty.multiply(stock.priceBuy).toDouble())
+        formatRupiahCompact(positiveQty.multiply(stock.effectiveAvgCost ?: BigDecimal.ZERO).toDouble())
     }
 
     Column(modifier = modifier.fillMaxWidth()) {
@@ -1325,21 +1267,19 @@ private fun StockCardDetailHeroSummary(
         Spacer(modifier = Modifier.height(20.dp))
 
         GreenHeaderStatsCard(
-            items = listOf(
-                GreenHeaderStatSpec(
-                    label = "Stok saat ini",
-                    value = qtyText,
-                    valueColor = if (isOutOfStock || isLowStock) StockCardWarningHeroText else OnBrand
-                ),
-                GreenHeaderStatSpec(
-                    label = "Stok min.",
-                    value = minText
-                ),
-                GreenHeaderStatSpec(
-                    label = "Nilai stok",
-                    value = valueText
+            items = buildList {
+                add(
+                    GreenHeaderStatSpec(
+                        label = "Stok saat ini",
+                        value = qtyText,
+                        valueColor = if (isOutOfStock || isLowStock) StockCardWarningHeroText else OnBrand
+                    )
                 )
-            ),
+                add(GreenHeaderStatSpec(label = "Stok min.", value = minText))
+                if (stock.effectiveAvgCost != null) {
+                    add(GreenHeaderStatSpec(label = "Nilai stok", value = valueText))
+                }
+            },
             verticalPadding = if (isTablet) 14.dp else 16.dp,
             columnHorizontalPadding = 12.dp
         )

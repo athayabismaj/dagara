@@ -4,8 +4,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.tbterminal.app.data.model.ProductStock
+import com.tbterminal.app.data.remote.ApiErrorCodes
 import com.tbterminal.app.data.repository.InventoryRepository
 import com.tbterminal.app.data.repository.RepositoryResult
+import com.tbterminal.app.ui.common.parseWholeRupiahInput
+import com.tbterminal.app.ui.common.sanitizeWholeRupiahInput
 import com.tbterminal.app.ui.common.viewModelFactory
 import java.math.BigDecimal
 import kotlinx.coroutines.Job
@@ -27,8 +30,23 @@ class StockOpnameViewModel(
     private var initialSelectionApplied = false
 
     init {
+        loadOutlets()
         loadCategories()
         loadProducts()
+    }
+
+    private fun loadOutlets() {
+        viewModelScope.launch {
+            val result = runCatching { inventoryRepository.getOutlets() }.getOrNull()
+            if (result is RepositoryResult.Success) {
+                val active = result.data.filter { it.isActive }.ifEmpty { result.data }
+                _uiState.update { state ->
+                    val chosen = state.selectedOutletId?.takeIf { id -> active.any { it.id == id } }
+                        ?: active.firstOrNull()?.id
+                    state.copy(outlets = active, selectedOutletId = chosen)
+                }
+            }
+        }
     }
 
     private fun loadCategories() {
@@ -83,7 +101,8 @@ class StockOpnameViewModel(
                 val result = inventoryRepository.getProductStocks(
                     page = safePage,
                     limit = STOCK_OPNAME_PAGE_SIZE,
-                    search = query
+                    search = query,
+                    outletId = _uiState.value.selectedOutletId,
                 )
             ) {
                 is RepositoryResult.Success -> {
@@ -138,6 +157,19 @@ class StockOpnameViewModel(
         _uiState.update { state -> state.copy(categoryFilter = categoryName, currentPage = 1) }
     }
 
+    fun onOutletSelected(outletId: String) {
+        if (_uiState.value.selectedOutletId == outletId) return
+        _uiState.update { state ->
+            state.copy(
+                selectedOutletId = outletId,
+                currentPage = 1,
+                page = 1,
+                versionConflictMessage = null,
+            )
+        }
+        loadProducts()
+    }
+
     fun nextPage() {
         _uiState.update { state ->
             state.copy(currentPage = (state.tablePage + 1).coerceAtMost(state.totalTablePages))
@@ -155,7 +187,9 @@ class StockOpnameViewModel(
             state.copy(
                 selectedProduct = product,
                 actualQtyInput = "",
+                unitCostInput = "",
                 notesInput = "",
+                versionConflictMessage = null,
                 errorMessage = null,
                 message = null
             )
@@ -163,7 +197,11 @@ class StockOpnameViewModel(
     }
 
     fun onActualQtyChanged(value: String) {
-        _uiState.update { state -> state.copy(actualQtyInput = value.quantityInput()) }
+        _uiState.update { state -> state.copy(actualQtyInput = value.quantityInput(), versionConflictMessage = null) }
+    }
+
+    fun onUnitCostChanged(value: String) {
+        _uiState.update { state -> state.copy(unitCostInput = sanitizeWholeRupiahInput(value)) }
     }
 
     fun onNotesChanged(value: String) {
@@ -187,53 +225,93 @@ class StockOpnameViewModel(
         if (state.adjustmentType == StockAdjustmentType.OPENING_BALANCE) {
             if (product.quantity.compareTo(BigDecimal.ZERO) != 0) return setActionError("Saldo awal hanya dapat dicatat saat stok masih nol.")
             if (actualQty <= BigDecimal.ZERO) return setActionError("Saldo awal harus lebih dari nol.")
+            if (parseWholeRupiahInput(state.unitCostInput) == null) {
+                return setActionError("HPP per unit wajib diisi dengan angka valid untuk saldo awal.")
+            }
             if (runCatching { java.time.LocalDate.parse(state.openingDateInput) }.getOrNull() == null) {
                 return setActionError("Tanggal saldo awal wajib berformat YYYY-MM-DD.")
             }
             if (state.notesInput.isBlank()) return setActionError("Catatan saldo awal wajib diisi.")
+        } else if (state.allowsOptionalUnitCost && state.unitCostInput.isNotBlank() &&
+            parseWholeRupiahInput(state.unitCostInput) == null
+        ) {
+            return setActionError("HPP per unit harus berupa angka rupiah valid.")
         }
         if (state.isSubmitting) return
 
         viewModelScope.launch {
-            _uiState.update { it.copy(isSubmitting = true, message = null, errorMessage = null) }
+            _uiState.update { it.copy(isSubmitting = true, message = null, errorMessage = null, versionConflictMessage = null) }
             val result = if (state.adjustmentType == StockAdjustmentType.OPENING_BALANCE) {
-                inventoryRepository.createOpeningStock(
+                val openingUnitCost = parseWholeRupiahInput(state.unitCostInput)!!.toLong()
+                inventoryRepository.createOpeningStockV1(
                     productId = product.productId,
                     date = state.openingDateInput,
                     quantity = actualQty,
-                    note = state.notesInput
+                    unitCost = openingUnitCost,
+                    note = state.notesInput,
+                    outletId = state.selectedOutletId,
                 )
             } else {
-                inventoryRepository.executeStockOpname(
+                val optionalUnitCost = if (state.allowsOptionalUnitCost && state.unitCostInput.isNotBlank()) {
+                    parseWholeRupiahInput(state.unitCostInput)?.toLong()
+                } else {
+                    null
+                }
+                inventoryRepository.executeStockOpnameV1(
                     productId = product.productId,
                     adjustmentType = state.adjustmentType.apiValue,
                     actualQty = actualQty,
-                    notes = state.notesInput
+                    expectedVersion = product.version,
+                    outletId = state.selectedOutletId,
+                    unitCost = optionalUnitCost,
+                    notes = state.notesInput,
                 )
             }
 
             when (result) {
                 is RepositoryResult.Success -> {
+                    val adjNumber = result.data.adjustmentNumber?.takeIf(String::isNotBlank)
                     _uiState.update {
                         it.copy(
                             isSubmitting = false,
                             actualQtyInput = "",
+                            unitCostInput = "",
                             notesInput = "",
-                            message = if (state.adjustmentType == StockAdjustmentType.OPENING_BALANCE) {
-                                "Saldo awal ${product.productName} berhasil dicatat."
-                            } else "Stok ${product.productName} berhasil disesuaikan."
+                            versionConflictMessage = null,
+                            message = buildString {
+                                if (state.adjustmentType == StockAdjustmentType.OPENING_BALANCE) {
+                                    append("Saldo awal ${product.productName} berhasil dicatat")
+                                } else {
+                                    append("Stok ${product.productName} berhasil disesuaikan")
+                                }
+                                if (adjNumber != null) append(" ($adjNumber)")
+                                append(".")
+                            }
                         )
                     }
                     loadProducts()
                 }
-                is RepositoryResult.Error -> setActionError(result.message)
+                is RepositoryResult.Error -> {
+                    if (result.code == ApiErrorCodes.STOCK_VERSION_CONFLICT) {
+                        _uiState.update {
+                            it.copy(
+                                isSubmitting = false,
+                                versionConflictMessage = result.message,
+                                errorMessage = result.message,
+                            )
+                        }
+                        loadProducts()
+                    } else {
+                        setActionError(result.message)
+                    }
+                }
                 is RepositoryResult.Exception -> setActionError("Stok opname gagal disimpan karena koneksi bermasalah.")
             }
         }
     }
 
     fun clearMessage() {
-        _uiState.update { state -> state.copy(message = null, errorMessage = null) }
+        _uiState.update { state -> state.copy(message = null, errorMessage = null, versionConflictMessage = null) }
     }
 
     private fun applyProducts(
@@ -277,7 +355,8 @@ class StockOpnameViewModel(
             val result = inventoryRepository.getStockAdjustments(
                 page = 1,
                 limit = STOCK_OPNAME_ADJUSTMENT_LOOKUP_LIMIT,
-                search = query
+                search = query,
+                outletId = _uiState.value.selectedOutletId,
             )
         ) {
             is RepositoryResult.Success -> {

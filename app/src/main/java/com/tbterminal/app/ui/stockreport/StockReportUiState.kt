@@ -1,5 +1,6 @@
 package com.tbterminal.app.ui.stockreport
 
+import com.tbterminal.app.data.model.OutletSummary
 import com.tbterminal.app.data.model.ProductCategory
 import com.tbterminal.app.data.model.ProductStock
 import com.tbterminal.app.data.model.StockMovement
@@ -9,6 +10,9 @@ data class StockReportUiState(
     val stocks: List<ProductStock> = emptyList(),
     val searchQuery: String = "",
     val categoryFilter: String? = null,
+    val outlets: List<OutletSummary> = emptyList(),
+    val selectedOutletId: String? = null,
+    val lowStockOnly: Boolean = false,
     val page: Int = 1,
     val totalPages: Int = 1,
     val totalProducts: Long = 0,
@@ -22,6 +26,9 @@ data class StockReportUiState(
     val isCardLoading: Boolean = false,
     val cardErrorMessage: String? = null,
     val cardReconciled: Boolean? = null,
+    val cardCurrentStock: BigDecimal? = null,
+    val cardLedgerBalance: BigDecimal? = null,
+    val cardAvgCost: BigDecimal? = null,
     val categories: List<ProductCategory> = emptyList()
 ) {
     val categoryOptions: List<String>
@@ -38,8 +45,11 @@ data class StockReportUiState(
 
     val pageStockValue: BigDecimal
         get() = visibleStocks.fold(BigDecimal.ZERO) { total, stock ->
-            total.add(stock.quantity.multiply(stock.priceBuy))
+            total.add(stock.quantity.coerceAtLeast(BigDecimal.ZERO).multiply(stock.effectiveAvgCost ?: BigDecimal.ZERO))
         }
+
+    val hasAnyHpp: Boolean
+        get() = visibleStocks.any { it.effectiveAvgCost != null }
 
     val pageLowStockCount: Int
         get() = visibleStocks.count { it.quantity > BigDecimal.ZERO && it.quantity <= it.minStock }
