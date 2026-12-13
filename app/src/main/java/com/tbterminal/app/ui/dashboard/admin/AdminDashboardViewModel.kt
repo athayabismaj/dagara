@@ -90,6 +90,16 @@ class AdminDashboardViewModel(
     ) {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
+            if (ownerSyncReviewRepository != null) {
+                runCatching {
+                    when (val revRes = ownerSyncReviewRepository.getPendingCount()) {
+                        is RepositoryResult.Success -> _uiState.update {
+                            it.copy(pendingSyncReviewCount = revRes.data)
+                        }
+                        else -> {}
+                    }
+                }
+            }
             try {
                 val data = analyticsRepository.getDashboardMetrics()
 
@@ -158,15 +168,6 @@ class AdminDashboardViewModel(
                 }
 
                 val report = fullReportResult?.getOrNull()
-                var pendingReviewCount = _uiState.value.pendingSyncReviewCount
-                if (ownerSyncReviewRepository != null) {
-                    runCatching {
-                        when (val revRes = ownerSyncReviewRepository.getPendingCount()) {
-                            is RepositoryResult.Success -> pendingReviewCount = revRes.data
-                            else -> {}
-                        }
-                    }
-                }
 
                 _uiState.update {
                     it.copy(
@@ -177,7 +178,6 @@ class AdminDashboardViewModel(
                         dailySalesTrend = trendResult,
                         recentTransactions = recentTrx,
                         activeCashierSession = activeSession,
-                        pendingSyncReviewCount = pendingReviewCount,
                         previousPeriodNetRevenue = previousPeriodNetRevenue,
                         financialError = fullReportResult?.exceptionOrNull()?.message,
                     )

@@ -88,7 +88,7 @@ internal object SyncReviewDetailsParser {
         val acceptClientByCode = code in CLIENT_VALUE_REASONS || priceDiffs.isNotEmpty() ||
             code.contains("PRICE") || code.contains("TAX") || code.contains("DISCOUNT") || code.contains("UNIT")
         val acceptTimeByCode = code in TIME_ADJUST_REASONS || code.contains("TIME") || code.contains("CLOCK") ||
-            details?.get("serverTime") != null || details?.get("adjustedAt") != null
+            details?.get("adjustedAt") != null
 
         return SyncReviewParsedSummary(
             reasonLabel = reasonLabel,

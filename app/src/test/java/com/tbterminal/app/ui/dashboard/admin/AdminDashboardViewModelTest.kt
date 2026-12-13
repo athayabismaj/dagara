@@ -23,6 +23,10 @@ import com.tbterminal.app.data.repository.AnalyticsRepository
 import com.tbterminal.app.data.repository.CashReconciliationRepository
 import com.tbterminal.app.data.repository.ReportCsvType
 import com.tbterminal.app.data.repository.RepositoryResult
+import com.tbterminal.app.data.repository.v1.OwnerSyncReviewActionResult
+import com.tbterminal.app.data.repository.v1.OwnerSyncReviewItem
+import com.tbterminal.app.data.repository.v1.OwnerSyncReviewPage
+import com.tbterminal.app.data.repository.v1.OwnerSyncReviewRepository
 import java.io.OutputStream
 import java.math.BigDecimal
 import kotlinx.coroutines.Dispatchers
@@ -126,6 +130,48 @@ class AdminDashboardViewModelTest {
 
         assertEquals(7, viewModel.uiState.value.selectedPeriodDays)
         assertNotNull(viewModel.uiState.value.fullSalesReport)
+    }
+
+    @Test
+    fun pendingSyncReviewCountLoadsIndependentlyWhenAnalyticsThrows() = runTest {
+        val failingAnalytics = object : AnalyticsRepository {
+            override suspend fun getDashboardMetrics(): DashboardMetricsDto = throw RuntimeException("HTTP 404")
+            override suspend fun getDailySales(startDate: String?, endDate: String?) = emptyList<DailySalesSummaryDto>()
+            override suspend fun getSalesReport(
+                startDate: String?,
+                endDate: String?,
+                cashierId: String?,
+                sessionId: String?,
+                customerId: String?,
+                productId: String?,
+                categoryId: String?,
+                paymentMethod: String?,
+                status: String?,
+                topProductsLimit: Int
+            ): SalesReportResponseDto = throw RuntimeException("HTTP 404")
+            override suspend fun exportCsv(type: ReportCsvType, filter: AnalyticsFilter, output: OutputStream) = Unit
+        }
+        val reviewRepo = object : OwnerSyncReviewRepository {
+            override suspend fun listReviews(page: Int, limit: Int, status: String?, kind: String?, cashierId: String?, startDate: String?, endDate: String?) =
+                RepositoryResult.Success(OwnerSyncReviewPage(emptyList(), 2L, page, limit, 1))
+            override suspend fun getPendingCount() = RepositoryResult.Success(2)
+            override suspend fun getReviewDetail(id: String): RepositoryResult<OwnerSyncReviewItem> = error("unused")
+            override suspend fun retryReview(id: String): RepositoryResult<OwnerSyncReviewActionResult> = error("unused")
+            override suspend fun acceptClientValues(id: String, note: String): RepositoryResult<OwnerSyncReviewActionResult> = error("unused")
+            override suspend fun acceptAdjustedTime(id: String, note: String): RepositoryResult<OwnerSyncReviewActionResult> = error("unused")
+            override suspend fun dismissReview(id: String, reason: String): RepositoryResult<OwnerSyncReviewActionResult> = error("unused")
+        }
+
+        val viewModel = AdminDashboardViewModel(
+            analyticsRepository = failingAnalytics,
+            cashReconciliationRepository = null,
+            includeFinancialSummary = true,
+            ownerSyncReviewRepository = reviewRepo,
+        )
+        advanceUntilIdle()
+
+        assertEquals(2, viewModel.uiState.value.pendingSyncReviewCount)
+        assertNotNull(viewModel.uiState.value.error)
     }
 }
 

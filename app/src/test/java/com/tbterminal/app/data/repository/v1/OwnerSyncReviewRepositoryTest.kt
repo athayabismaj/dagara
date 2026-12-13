@@ -183,6 +183,9 @@ class OwnerSyncReviewRepositoryTest {
                 kind = "CHECKOUT",
                 reasonCode = "OFFLINE_STOCK_INSUFFICIENT",
                 status = "PENDING",
+                details = buildJsonObject {
+                    put("serverTime", "2026-12-13T05:30:00Z")
+                },
             ),
         )
         assertFalse(stockConflict.canAcceptClientValues)
