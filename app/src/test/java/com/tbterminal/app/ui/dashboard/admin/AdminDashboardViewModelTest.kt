@@ -191,6 +191,15 @@ class AdminDashboardViewModelTest {
 
         assertEquals(2, viewModel.uiState.value.pendingSyncReviewCount)
         assertNotNull(viewModel.uiState.value.error)
+
+        reviewRepo.pendingCountFlow.value = 1
+        advanceUntilIdle()
+        assertEquals(1, viewModel.uiState.value.pendingSyncReviewCount)
+
+        reviewRepo.pendingCountFlow.value = 5
+        viewModel.refreshPendingSyncReviewCount()
+        advanceUntilIdle()
+        assertEquals(2, viewModel.uiState.value.pendingSyncReviewCount)
     }
 }
 

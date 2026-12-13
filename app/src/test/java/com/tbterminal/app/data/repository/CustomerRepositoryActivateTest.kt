@@ -5,6 +5,7 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.tbterminal.app.data.local.database.TbTerminalDatabase
+import com.tbterminal.app.data.model.CustomerCommand
 import com.tbterminal.app.data.remote.ApiEnvelope
 import com.tbterminal.app.data.remote.v1.CatalogV1Api
 import com.tbterminal.app.data.remote.v1.CreateCustomerRequestDto
@@ -12,7 +13,10 @@ import com.tbterminal.app.data.remote.v1.CustomerDataDto
 import com.tbterminal.app.data.remote.v1.UpdateCustomerV1RequestDto
 import com.tbterminal.app.data.repository.v1.V1CustomerRepository
 import java.io.IOException
+import java.math.BigDecimal
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.After
@@ -127,6 +131,43 @@ class CustomerRepositoryActivateTest {
         assertEquals(listOf("cust-01"), api.deactivateCalls)
     }
 
+    @Test
+    fun updateCustomerSerializesExplicitFalseAndZeroFieldsAndMapsCode() = runBlocking {
+        val api = FakeCatalogApi().apply {
+            updateHandler = { id, request ->
+                Response.success(
+                    ApiEnvelope(
+                        sampleCustomerDto(id = id, isActive = true).copy(
+                            name = request.name,
+                            isContractor = request.isContractor,
+                            creditLimit = request.creditLimit,
+                            paymentTermDays = request.paymentTermDays,
+                        ),
+                    ),
+                )
+            }
+        }
+        val result = repo(api).updateCustomer(
+            id = "cust-01",
+            command = CustomerCommand(
+                name = "Budi Baru",
+                phone = "08111",
+                address = "Jl. Baru",
+                isContractor = false,
+                creditLimit = BigDecimal.ZERO,
+                paymentTermDays = 0,
+            ),
+        ) as RepositoryResult.Success
+
+        assertEquals("CUS-0001", result.data.code)
+        val (sentId, sentReq) = api.updateCalls.single()
+        assertEquals("cust-01", sentId)
+        val rawJson = Json { encodeDefaults = false }.encodeToString(sentReq)
+        assertTrue(rawJson.contains(""""isContractor":false"""))
+        assertTrue(rawJson.contains(""""creditLimit":0"""))
+        assertTrue(rawJson.contains(""""paymentTermDays":0"""))
+    }
+
     private fun sampleCustomerDto(id: String, isActive: Boolean) = CustomerDataDto(
         id = id,
         code = "CUS-0001",
@@ -145,10 +186,14 @@ class CustomerRepositoryActivateTest {
         val activateCalls = mutableListOf<String>()
         val deactivateCalls = mutableListOf<String>()
         val detailCalls = mutableListOf<String>()
+        val updateCalls = mutableListOf<Pair<String, UpdateCustomerV1RequestDto>>()
         var activateHandler: suspend (String) -> Response<ApiEnvelope<CustomerDataDto>> = {
             Response.error(500, "unconfigured".toResponseBody())
         }
         var detailHandler: suspend (String) -> Response<ApiEnvelope<CustomerDataDto>> = {
+            Response.error(500, "unconfigured".toResponseBody())
+        }
+        var updateHandler: suspend (String, UpdateCustomerV1RequestDto) -> Response<ApiEnvelope<CustomerDataDto>> = { _, _ ->
             Response.error(500, "unconfigured".toResponseBody())
         }
 
@@ -158,7 +203,10 @@ class CustomerRepositoryActivateTest {
         override suspend fun listCustomers(page: Int, limit: Int, updatedSince: String?, isActive: Boolean?, search: String?) = error("unused")
         override suspend fun listStock(page: Int, limit: Int, search: String?, isActive: Boolean?) = error("unused")
         override suspend fun createCustomer(request: CreateCustomerRequestDto, deviceId: String?) = error("unused")
-        override suspend fun updateCustomer(id: String, request: UpdateCustomerV1RequestDto) = error("unused")
+        override suspend fun updateCustomer(id: String, request: UpdateCustomerV1RequestDto): Response<ApiEnvelope<CustomerDataDto>> {
+            updateCalls += id to request
+            return updateHandler(id, request)
+        }
 
         override suspend fun getCustomer(id: String): Response<ApiEnvelope<CustomerDataDto>> {
             detailCalls += id
