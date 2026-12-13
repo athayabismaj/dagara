@@ -5,6 +5,7 @@ import com.tbterminal.app.data.model.UpdateUserCommand
 import com.tbterminal.app.data.remote.ApiEnvelope
 import com.tbterminal.app.data.remote.dto.DeviceSessionDto
 import com.tbterminal.app.data.remote.v1.CreateMemberV1RequestDto
+import com.tbterminal.app.data.remote.v1.MemberOutletV1Dto
 import com.tbterminal.app.data.remote.v1.MemberResetResultV1Dto
 import com.tbterminal.app.data.remote.v1.MemberRevokeSessionResultV1Dto
 import com.tbterminal.app.data.remote.v1.MemberV1Dto
@@ -267,9 +268,12 @@ class V1MemberRepositoryTest {
                             username = "budi",
                             role = "KASIR",
                             status = "ACTIVE",
+                            outlet = MemberOutletV1Dto(
+                                id = "out-1",
+                                code = "OUT-1",
+                                name = "Outlet Pusat",
+                            ),
                             userActive = true,
-                            outletId = "out-1",
-                            outletName = "Outlet Pusat",
                         )
                     ),
                     meta = buildJsonObject {

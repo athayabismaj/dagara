@@ -3,6 +3,13 @@ package com.tbterminal.app.data.remote.v1
 import kotlinx.serialization.Serializable
 
 @Serializable
+data class MemberOutletV1Dto(
+    val id: String,
+    val code: String = "",
+    val name: String = "",
+)
+
+@Serializable
 data class MemberV1Dto(
     val id: String,
     val userId: String,
@@ -11,6 +18,7 @@ data class MemberV1Dto(
     val username: String? = null,
     val role: String = "",
     val status: String = "ACTIVE",
+    val outlet: MemberOutletV1Dto? = null,
     val userActive: Boolean = true,
     val outletId: String? = null,
     val outletName: String? = null,

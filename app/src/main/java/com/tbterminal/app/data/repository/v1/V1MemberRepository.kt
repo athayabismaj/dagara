@@ -207,7 +207,7 @@ class V1MemberRepository(
                         status = STATUS_SUSPENDED,
                         username = member.username?.takeIf { it.isNotBlank() },
                         email = member.email?.takeIf { it.isNotBlank() },
-                        outletId = member.outletId?.takeIf { it.isNotBlank() },
+                        outletId = (member.outlet?.id ?: member.outletId)?.takeIf { it.isNotBlank() },
                     )
                     safeApiCall { membersApi.updateMember(member.id, request) }
                         .mapMemberError("Anggota gagal dinonaktifkan.") {
@@ -384,8 +384,8 @@ private fun MemberV1Dto.toManagedUser(): ManagedUser {
         lastLogin = lastLoginAt,
         createdAt = createdAt,
         userId = userId,
-        outletId = outletId,
-        outletName = outletName,
+        outletId = outlet?.id ?: outletId,
+        outletName = outlet?.name ?: outletName,
         status = normalizedStatus,
     )
 }

@@ -116,13 +116,19 @@ class V1AuditLogRepository(
                 message = "Log keamanan gagal dimuat.",
             )
             val meta = envelope.paginationMeta()
+            val mapped = items.map { item ->
+                item.copy(
+                    actorName = item.actorName ?: item.userName,
+                    ipAddress = item.ipAddress ?: item.ip,
+                )
+            }
             val resolvedLimit = meta?.limit?.takeIf { it > 0 } ?: limit
-            val resolvedTotal = meta?.total ?: items.size.toLong()
+            val resolvedTotal = meta?.total ?: mapped.size.toLong()
             val resolvedPages = meta?.totalPages?.takeIf { it > 0 }
                 ?: if (resolvedTotal == 0L) 1 else ((resolvedTotal + resolvedLimit - 1) / resolvedLimit).toInt()
             RepositoryResult.Success(
                 SecurityEventPage(
-                    data = items,
+                    data = mapped,
                     total = resolvedTotal,
                     page = meta?.page?.takeIf { it > 0 } ?: page,
                     limit = resolvedLimit,
@@ -145,14 +151,14 @@ class V1AuditLogRepository(
             id = id,
             actorUserId = actorUserId ?: userId,
             actorName = actorName,
-            actorRole = actorRole,
+            actorRole = actorRole ?: actorType,
             action = resolvedAction,
             schemaName = resolvedSchema,
             tableName = resolvedTable,
             recordId = entityId ?: recordId,
-            ipAddress = ipAddress,
-            oldData = oldData?.toJsonStringOrNull(),
-            newData = newData?.toJsonStringOrNull(),
+            ipAddress = ip ?: ipAddress,
+            oldData = (before ?: oldData)?.toJsonStringOrNull(),
+            newData = (after ?: newData)?.toJsonStringOrNull(),
             activityLabel = resolvedLabel,
             createdAt = createdAt,
         )

@@ -687,7 +687,7 @@ class RemoteAuthRepository private constructor(
                             status = targetMember.status.ifBlank { "ACTIVE" },
                             username = trimmedUsername,
                             email = normalizedEmail,
-                            outletId = targetMember.outletId,
+                            outletId = targetMember.outlet?.id ?: targetMember.outletId,
                         ),
                     )
                 }.toRepositoryResult { response ->

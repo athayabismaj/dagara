@@ -44,7 +44,9 @@ class V1AuditLogRepositoryTest {
         assertEquals("log-1", item.id)
         assertEquals("v1", item.schemaName)
         assertEquals("terminal", item.tableName)
+        assertEquals("192.168.1.3", item.ipAddress)
         assertEquals("Ubah nama terminal 01", item.activityLabel)
+        assertTrue(item.oldData?.contains("Kasir Lama") == true)
         assertTrue(item.newData?.contains("Kasir Depan") == true)
     }
 
@@ -67,7 +69,10 @@ class V1AuditLogRepositoryTest {
         assertEquals("2026-12-10", api.lastSecStartDate)
         assertEquals("2026-12-13", api.lastSecEndDate)
         assertEquals(1, res.data.size)
-        assertEquals("LOGIN_FAILED", res.data.single().event)
+        val securityItem = res.data.single()
+        assertEquals("LOGIN_FAILED", securityItem.event)
+        assertEquals("Kasir Budi", securityItem.actorName)
+        assertEquals("192.168.1.9", securityItem.ipAddress)
     }
 
     private class FakeAuditV1Api : AuditV1Api {
@@ -107,12 +112,15 @@ class V1AuditLogRepositoryTest {
                             id = "log-1",
                             actorUserId = "usr-1",
                             actorName = "Owner",
+                            actorType = "OWNER",
                             actorRole = "OWNER",
                             action = "UPDATE",
                             entityType = "TERMINAL",
                             entityId = "term-1",
+                            ip = "192.168.1.3",
                             summary = "Ubah nama terminal 01",
-                            newData = buildJsonObject { put("label", "Kasir Depan") },
+                            before = buildJsonObject { put("label", "Kasir Lama") },
+                            after = buildJsonObject { put("label", "Kasir Depan") },
                             createdAt = "2026-12-12T10:00:00Z",
                         )
                     ),
@@ -144,7 +152,9 @@ class V1AuditLogRepositoryTest {
                         SecurityEventV1Dto(
                             id = "sec-1",
                             userId = "usr-1",
+                            userName = "Kasir Budi",
                             event = "LOGIN_FAILED",
+                            ip = "192.168.1.9",
                             createdAt = "2026-12-12T09:00:00Z",
                         )
                     ),
