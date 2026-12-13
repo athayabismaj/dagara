@@ -290,6 +290,7 @@ internal object AppRouteAccessPolicy {
 
             value == AppRoute.Reports.route ||
                 value == AppRoute.DataExport.route -> AppCapability.FINANCIAL_ANALYTICS
+            value == AppRoute.DataImport.route -> AppCapability.MANAGE_INVENTORY
             value == AppRoute.OperationalAudit.route -> AppCapability.AUDIT
             value == AppRoute.SyncCenter.route -> AppCapability.SYNC
 

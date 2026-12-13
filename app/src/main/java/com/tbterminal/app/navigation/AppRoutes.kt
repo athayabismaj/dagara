@@ -86,6 +86,10 @@ sealed interface AppRoute {
         override val route = "admin/data-export"
     }
 
+    data object DataImport : AppRoute {
+        override val route = "admin/data-import"
+    }
+
     data object StockReport : AppRoute {
         override val route = "admin/reports/stock"
     }

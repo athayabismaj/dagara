@@ -180,6 +180,18 @@ internal fun buildOwnerMenuGroups(
                 )
             )
         }
+        if (AppAccessPolicy.can(role, AppCapability.MANAGE_INVENTORY)) {
+            add(
+                OwnerPlainMenuItem(
+                    tag = "owner-menu-item-import",
+                    title = "Impor data",
+                    subtitle = "Impor produk, pelanggan, supplier & saldo awal CSV",
+                    icon = OwnerIcons.Plus,
+                    iconTint = OwnerGreenInk,
+                    onClick = { onDestinationClick(AdminDestination.ImportData) }
+                )
+            )
+        }
         if (AppAccessPolicy.can(role, AppCapability.AUDIT)) {
             add(
                 OwnerPlainMenuItem(

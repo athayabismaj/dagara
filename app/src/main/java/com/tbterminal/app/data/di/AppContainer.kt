@@ -122,6 +122,7 @@ interface AppContainer {
     val userRepository: UserRepository
     val securityLogRepository: SecurityLogRepository
     val inventoryRepository: InventoryRepository
+    val importRepository: com.tbterminal.app.data.repository.v1.ImportRepository
     val purchasingRepository: PurchasingRepository
     val customerRepository: CustomerRepository
     val receivableRepository: ReceivableRepository
@@ -609,6 +610,12 @@ class DefaultAppContainer(
             productDao = localDatabase.productDao(),
             categoryDao = localDatabase.categoryDao(),
             unitDao = localDatabase.unitDao(),
+        )
+    }
+
+    override val importRepository: com.tbterminal.app.data.repository.v1.ImportRepository by lazy {
+        com.tbterminal.app.data.repository.v1.V1ImportRepository(
+            importApiProvider = { networkModule.importV1Api },
         )
     }
 

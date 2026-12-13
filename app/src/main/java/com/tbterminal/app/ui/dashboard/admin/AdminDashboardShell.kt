@@ -193,6 +193,7 @@ enum class AdminDestination {
     SalesTransactions,
     Reports,
     ExportData,
+    ImportData,
     Products,
     AddProduct,
     ProductCategories,
@@ -236,6 +237,7 @@ private val ownerMenuDestinations = setOf(
     AdminDestination.Suppliers,
     AdminDestination.SupplierForm,
     AdminDestination.ExportData,
+    AdminDestination.ImportData,
     AdminDestination.Settings,
     AdminDestination.StoreSettings,
     AdminDestination.DeviceSettings,
@@ -314,6 +316,7 @@ internal fun AdminDestination.backofficePageTitle(): String? = when (this) {
     AdminDestination.CashExpenses -> "Pengeluaran kas"
     AdminDestination.Reports -> "Laporan"
     AdminDestination.ExportData -> "Ekspor data"
+    AdminDestination.ImportData -> "Impor data"
     AdminDestination.OperationalAudit -> "Riwayat aktivitas"
     AdminDestination.UserManagement -> "Pengguna & akses"
     AdminDestination.SyncCenter -> "Sinkronisasi"
