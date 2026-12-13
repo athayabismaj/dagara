@@ -6,6 +6,8 @@ import java.time.LocalDate
 data class CashSessionHistoryUiState(
     val sessions: List<CashSession> = emptyList(),
     val statusFilter: String = "Semua",
+    val cashierIdFilter: String? = null,
+    val terminalIdFilter: String? = null,
     val searchQuery: String = "",
     val selectedDate: String? = LocalDate.now().toString(),
     val startDate: String? = LocalDate.now().toString(),

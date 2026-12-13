@@ -672,9 +672,14 @@ internal fun OwnerKasHarianSessionRow(
     val cashierName = remember(session.userName, session.userId) {
         resolveSessionCashierLabel(session)
     }
-    val shiftWindow = remember(session.openedAt, session.closedAt, currentYear, isOpen) {
+    val shiftWindow = remember(session.sessionNumber, session.terminalCode, session.openedAt, session.closedAt, currentYear, isOpen) {
         val raw = formatCashShiftWindow(session.openedAt, session.closedAt, currentYear)
-        if (isOpen && raw.startsWith("Mulai ")) raw.replaceFirst("Mulai ", "Dibuka ") else raw
+        val timeText = if (isOpen && raw.startsWith("Mulai ")) raw.replaceFirst("Mulai ", "Dibuka ") else raw
+        listOfNotNull(
+            session.sessionNumber?.takeIf(String::isNotBlank),
+            session.terminalCode?.takeIf(String::isNotBlank),
+            timeText,
+        ).joinToString(" \u00B7 ")
     }
     val displayCash = session.closingCash ?: session.systemCash ?: session.openingCash
     val displayCashText = remember(displayCash) { formatRupiahWhole(displayCash) }

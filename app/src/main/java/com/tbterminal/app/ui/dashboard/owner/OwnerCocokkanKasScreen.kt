@@ -671,6 +671,7 @@ private fun CocokkanKasSummarySection(
                 valueTestTag = "cash-detail-notes"
             )
         }
+        OwnerCocokkanKasV1SummaryRows(session = session)
     }
 }
 

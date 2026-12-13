@@ -11,6 +11,7 @@ import com.tbterminal.app.data.remote.v1.CashSessionSummaryDto
 import com.tbterminal.app.data.remote.v1.CashSessionV1Api
 import com.tbterminal.app.data.remote.v1.CloseCashSessionRequestDto
 import com.tbterminal.app.data.remote.v1.CreateCashExpenseRequestDto
+import com.tbterminal.app.data.remote.v1.ForceCloseCashSessionV1RequestDto
 import com.tbterminal.app.data.remote.v1.OpenCashSessionRequestDto
 import com.tbterminal.app.data.model.RefundDisposition
 import com.tbterminal.app.data.remote.v1.CashierTransactionDto
@@ -75,6 +76,18 @@ class V1CashReconciliationRepositoryTest {
         val closeResponses = ArrayDeque<() -> Response<ApiEnvelope<CashSessionDto>>>()
         var summaryExpected = 350_000L
 
+        override suspend fun list(
+            page: Int,
+            limit: Int,
+            status: String?,
+            cashierId: String?,
+            terminalId: String?,
+            startDate: String?,
+            endDate: String?,
+            sessionNumber: String?,
+            search: String?,
+        ): Response<ApiEnvelope<List<CashSessionDto>>> = Response.success(ApiEnvelope(emptyList()))
+
         override suspend fun getActive(): Response<ApiEnvelope<CashSessionDto?>> = Response.success(ApiEnvelope(active))
         override suspend fun open(request: OpenCashSessionRequestDto, deviceId: String): Response<ApiEnvelope<CashSessionDto>> {
             openRequests += request
@@ -88,6 +101,9 @@ class V1CashReconciliationRepositoryTest {
             closeRequests += id to request
             return closeResponses.removeFirst().invoke()
         }
+
+        override suspend fun forceClose(id: String, request: ForceCloseCashSessionV1RequestDto): Response<ApiEnvelope<CashSessionDto>> =
+            Response.success(ApiEnvelope(CashSessionDto(id = id, status = "CLOSED", closingCash = request.closingCash)))
         override suspend fun createExpense(id: String, request: CreateCashExpenseRequestDto, deviceId: String): Response<ApiEnvelope<CashExpenseDto>> {
             expenseRequests += id to request
             return Response.success(ApiEnvelope(CashExpenseDto(id = "e-1", cashSessionId = id, amount = request.amount, category = request.category, description = request.description)))
@@ -219,7 +235,20 @@ class V1CashReconciliationRepositoryTest {
         val refundRequests = mutableListOf<Pair<String, RefundTransactionV1RequestDto>>()
         var voidResponse: () -> Response<ApiEnvelope<TransactionVoidV1Dto>> = { error("unused") }
         var refundResponse: () -> Response<ApiEnvelope<TransactionRefundV1Dto>> = { error("unused") }
-        override suspend fun list(page: Int, limit: Int, search: String?, status: String?, sessionId: String?, startDate: String?, endDate: String?, includeItems: Boolean?, flags: List<String>?) = error("unused")
+        override suspend fun list(
+            page: Int,
+            limit: Int,
+            search: String?,
+            status: String?,
+            paymentMethod: String?,
+            cashierId: String?,
+            customerId: String?,
+            sessionId: String?,
+            startDate: String?,
+            endDate: String?,
+            includeItems: Boolean?,
+            flags: List<String>?,
+        ) = error("unused")
         var details: ArrayDeque<CashierTransactionDto> = ArrayDeque()
         override suspend fun detail(id: String): Response<ApiEnvelope<CashierTransactionDto>> = Response.success(ApiEnvelope(details.removeFirst()))
         val receiptLookups = mutableListOf<String>()

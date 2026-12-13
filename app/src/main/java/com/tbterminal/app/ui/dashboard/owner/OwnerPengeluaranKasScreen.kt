@@ -653,11 +653,17 @@ internal fun OwnerPengeluaranKasRow(
         resolveExpenseCashierLabel(expense)
     }
     val dateText = remember(expense.createdAt) { formatCashExpenseDateTime(expense.createdAt) }
-    val subtitleText = remember(cashierText, dateText) {
-        if (dateText.isNotBlank()) "$cashierText \u00B7 $dateText" else cashierText
+    val subtitleText = remember(expense.expenseNumber, expense.category, cashierText, dateText) {
+        buildList {
+            expense.expenseNumber?.takeIf(String::isNotBlank)?.let(::add)
+            expense.category?.takeIf(String::isNotBlank)?.let(::add)
+            add(cashierText)
+            if (dateText.isNotBlank()) add(dateText)
+        }.joinToString(" \u00B7 ")
     }
-    val sessionShort = remember(expense.sessionId) {
-        expense.sessionId.trim().take(8).ifEmpty { "-" }
+    val sessionShort = remember(expense.sessionNumber, expense.sessionId) {
+        expense.sessionNumber?.takeIf(String::isNotBlank)
+            ?: expense.sessionId.trim().take(8).ifEmpty { "-" }
     }
 
     Row(

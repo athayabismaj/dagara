@@ -434,6 +434,7 @@ internal fun NavGraphBuilder.salesGraph(navController: NavHostController, sessio
                         offlineHistoryLoader = appContainer.offlineTransactionHistoryLoader,
                         offlineStatusRepository = appContainer.offlineStatusRepository,
                         ownerUserIdProvider = { sessionManager.resolveOwnerUserId() },
+                        includeActiveSessionMerge = !sessionUser.role.trim().equals("OWNER", ignoreCase = true),
                     )
                 )
                 AdminTransactionHistoryScreen(

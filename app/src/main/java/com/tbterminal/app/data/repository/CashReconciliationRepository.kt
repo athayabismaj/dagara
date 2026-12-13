@@ -26,6 +26,24 @@ interface CashReconciliationRepository {
         startDate: String? = null,
         endDate: String? = null
     ): RepositoryResult<CashSessionPage>
+
+    suspend fun getSessions(
+        page: Int,
+        limit: Int,
+        status: String? = null,
+        cashierId: String? = null,
+        terminalId: String? = null,
+        startDate: String? = null,
+        endDate: String? = null,
+        sessionNumber: String? = null,
+        search: String? = null,
+    ): RepositoryResult<CashSessionPage> = getSessions(
+        page = page,
+        limit = limit,
+        status = status,
+        startDate = startDate,
+        endDate = endDate,
+    )
     suspend fun getActiveSession(): RepositoryResult<CashSession?>
     suspend fun getSessionById(id: String): RepositoryResult<CashSession>
     suspend fun openSession(startingCash: BigDecimal): RepositoryResult<CashSession>

@@ -207,6 +207,12 @@ data class CloseCashSessionRequestDto(
 )
 
 @Serializable
+data class ForceCloseCashSessionV1RequestDto(
+    val closingCash: Long,
+    val note: String? = null,
+)
+
+@Serializable
 data class CreateCashExpenseRequestDto(
     val idempotencyKey: String,
     val amount: Long,
@@ -301,6 +307,9 @@ data class CheckoutPreviewItemDto(
     val discountAmount: Long = 0L,
     val subtotal: Long = 0L,
     val note: String? = null,
+    val unitCost: Long? = null,
+    val cogsSubtotal: Long? = null,
+    val grossProfit: Long? = null,
 )
 
 @Serializable
@@ -443,6 +452,9 @@ data class TransactionItemDto(
     val discountAmount: Long = 0L,
     val subtotal: Long = 0L,
     val note: String? = null,
+    val unitCost: Long? = null,
+    val cogsSubtotal: Long? = null,
+    val grossProfit: Long? = null,
 )
 
 @Serializable
@@ -514,8 +526,12 @@ data class CashierTransactionDto(
     val amountTendered: Long = 0L,
     val changeAmount: Long = 0L,
     val source: String? = null,
+    val totalCogs: Long? = null,
+    val grossProfit: Long? = null,
     val payments: List<TransactionPaymentDto> = emptyList(),
     val receivable: TransactionReceivableDto? = null,
+    val void: TransactionVoidV1Dto? = null,
+    val refund: TransactionRefundV1Dto? = null,
     val flags: List<String> = emptyList(),
 )
 
