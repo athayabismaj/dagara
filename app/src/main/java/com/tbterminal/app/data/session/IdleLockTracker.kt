@@ -1,5 +1,6 @@
 package com.tbterminal.app.data.session
 
+import android.util.Log
 import com.tbterminal.app.data.local.database.IdleActivitySnapshot
 import com.tbterminal.app.data.local.database.LocalAppSettingsDataSource
 import com.tbterminal.app.data.sync.defaultElapsedRealtimeMillis
@@ -145,7 +146,7 @@ class IdleLockTracker(
             val nowElapsed = elapsedRealtimeMillis()
             val currentBoot = bootCountProvider()
             val snapshot = resolveBestSnapshotLocked(currentBoot)
-            val shouldLock = shouldLockOnEvaluate(
+            val reason = evaluateLockReason(
                 timeoutMinutes = timeoutMinutes,
                 hasActiveSession = true,
                 isAlreadyLocked = false,
@@ -153,6 +154,16 @@ class IdleLockTracker(
                 nowElapsedMillis = nowElapsed,
                 currentBootCount = currentBoot,
             )
+            val shouldLock = reason != IdleLockReason.NONE
+            if (shouldLock) {
+                val idleElapsedSec = snapshot?.let { ((nowElapsed - it.elapsedMillis) / 1000L).coerceAtLeast(0L) }
+                runCatching {
+                    Log.i(
+                        "IdleLockTracker",
+                        "Lock required reason=$reason timeoutMin=$timeoutMinutes idleElapsedSec=${idleElapsedSec ?: -1L}"
+                    )
+                }
+            }
             if (!shouldLock && snapshot != null) {
                 synchronized(stateLock) {
                     if (lastActivityElapsedMillis == null) {
@@ -228,6 +239,39 @@ class IdleLockTracker(
     companion object {
         const val DEFAULT_PERSIST_THROTTLE_MILLIS = 15_000L
 
+        enum class IdleLockReason {
+            NONE,
+            NO_ACTIVE_SESSION,
+            ALREADY_LOCKED,
+            TIMEOUT_DISABLED,
+            NO_SNAPSHOT,
+            BOOT_CHANGED,
+            CLOCK_RESET,
+            IDLE_EXPIRED,
+        }
+
+        fun evaluateLockReason(
+            timeoutMinutes: Int,
+            hasActiveSession: Boolean,
+            isAlreadyLocked: Boolean,
+            snapshot: IdleActivitySnapshot?,
+            nowElapsedMillis: Long,
+            currentBootCount: Long?,
+        ): IdleLockReason {
+            if (!hasActiveSession) return IdleLockReason.NONE
+            if (isAlreadyLocked) return IdleLockReason.ALREADY_LOCKED
+            if (timeoutMinutes <= 0) return IdleLockReason.NONE
+            if (snapshot == null) return IdleLockReason.NO_SNAPSHOT
+            if (!isSameBootSession(snapshot.bootCount, currentBootCount)) return IdleLockReason.BOOT_CHANGED
+            if (nowElapsedMillis < snapshot.elapsedMillis) return IdleLockReason.CLOCK_RESET
+            val timeoutMillis = timeoutMinutes.toLong() * 60_000L
+            return if ((nowElapsedMillis - snapshot.elapsedMillis) >= timeoutMillis) {
+                IdleLockReason.IDLE_EXPIRED
+            } else {
+                IdleLockReason.NONE
+            }
+        }
+
         fun shouldLockOnEvaluate(
             timeoutMinutes: Int,
             hasActiveSession: Boolean,
@@ -235,16 +279,14 @@ class IdleLockTracker(
             snapshot: IdleActivitySnapshot?,
             nowElapsedMillis: Long,
             currentBootCount: Long?,
-        ): Boolean {
-            if (!hasActiveSession) return false
-            if (isAlreadyLocked) return true
-            if (timeoutMinutes <= 0) return false
-            if (snapshot == null) return true
-            if (!isSameBootSession(snapshot.bootCount, currentBootCount)) return true
-            if (nowElapsedMillis < snapshot.elapsedMillis) return true
-            val timeoutMillis = timeoutMinutes.toLong() * 60_000L
-            return (nowElapsedMillis - snapshot.elapsedMillis) >= timeoutMillis
-        }
+        ): Boolean = evaluateLockReason(
+            timeoutMinutes = timeoutMinutes,
+            hasActiveSession = hasActiveSession,
+            isAlreadyLocked = isAlreadyLocked,
+            snapshot = snapshot,
+            nowElapsedMillis = nowElapsedMillis,
+            currentBootCount = currentBootCount,
+        ) != IdleLockReason.NONE
 
         fun remainingMillisBeforeLock(
             timeoutMinutes: Int,

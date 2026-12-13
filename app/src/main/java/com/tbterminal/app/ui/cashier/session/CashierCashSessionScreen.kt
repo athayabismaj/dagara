@@ -21,6 +21,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -88,6 +89,13 @@ fun CashierCashSessionScreen(
     var isPrivacyHidden by rememberSaveable { mutableStateOf(false) }
     var showCloseShiftModal by rememberSaveable { mutableStateOf(false) }
     var showPaymentBreakdownSheet by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(uiState.hasActiveSession, uiState.closeSessionSuccessEventId) {
+        if (!uiState.hasActiveSession || uiState.closeSessionSuccessEventId > 0L) {
+            showCloseShiftModal = false
+            showPaymentBreakdownSheet = false
+        }
+    }
 
     val salesTransactions = remember(uiState.transactions) {
         uiState.transactions.filterNot {

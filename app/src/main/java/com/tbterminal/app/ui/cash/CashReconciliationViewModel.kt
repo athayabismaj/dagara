@@ -281,6 +281,7 @@ class CashReconciliationViewModel(
                             _uiState.update {
                                 it.copy(
                                     activeSession = existingRemote,
+                                    lastClosedSession = null,
                                     openingCashInput = "",
                                     isSubmitting = false,
                                     isUsingLocalActiveSession = false,
@@ -328,6 +329,7 @@ class CashReconciliationViewModel(
                     _uiState.update {
                         it.copy(
                             activeSession = result.data,
+                            lastClosedSession = null,
                             openingCashInput = "",
                             isSubmitting = false,
                             isUsingLocalActiveSession = false,
@@ -390,11 +392,16 @@ class CashReconciliationViewModel(
                 )
             ) {
                 is RepositoryResult.Success -> {
-                    mirrorRemoteSessionEntitySafely(result.data)
+                    val resolvedSession = if (result.data.userName.isNullOrBlank()) {
+                        result.data.copy(userName = resolveCashierDisplayName())
+                    } else {
+                        result.data
+                    }
+                    mirrorRemoteSessionEntitySafely(resolvedSession)
                     _uiState.update {
                         it.copy(
-                            activeSession = result.data,
-                            lastClosedSession = result.data,
+                            activeSession = resolvedSession,
+                            lastClosedSession = resolvedSession,
                             closingCashInput = "",
                             closingNotesInput = "",
                             isSubmitting = false,
@@ -444,11 +451,17 @@ class CashReconciliationViewModel(
             val totalCashIn = localExpenses.totalCashIn()
             val ageAlert = resolveOfflineSessionAgeAlert(existingOpenSession)
             val sales = localCashSessionService?.getSessionSales(existingOpenSession.localId)
-            val activeSession = existingOpenSession.toCashSession(totalExpenses, totalCashIn, sales?.cashSales ?: BigDecimal.ZERO)
+            val activeSession = existingOpenSession.toCashSession(
+                totalExpenses = totalExpenses,
+                totalCashIn = totalCashIn,
+                openCashSales = sales?.cashSales ?: BigDecimal.ZERO,
+                userName = resolveCashierDisplayName(),
+            )
             val localTransactions = sales?.transactions.orEmpty().map { tx -> tx.toCashTransaction(activeSession.id) }.reversed()
             _uiState.update {
                 it.copy(
                     activeSession = activeSession,
+                    lastClosedSession = null,
                     transactions = localTransactions,
                     cashMovements = localExpenses
                         .sortedByDescending { expense -> expense.occurredAt }
@@ -483,7 +496,8 @@ class CashReconciliationViewModel(
                 val ageAlert = resolveOfflineSessionAgeAlert(result.session)
                 _uiState.update {
                     it.copy(
-                        activeSession = result.session.toCashSession(),
+                        activeSession = result.session.toCashSession(userName = resolveCashierDisplayName()),
+                        lastClosedSession = null,
                         openingCashInput = "",
                         isSubmitting = false,
                         isUsingLocalActiveSession = true,
@@ -513,7 +527,7 @@ class CashReconciliationViewModel(
         ) {
             is LocalCashSessionResult.Success -> {
                 triggerAutoSyncAfterLocalSave()
-                val sessionModel = result.session.toCashSession()
+                val sessionModel = result.session.toCashSession(userName = resolveCashierDisplayName())
                 val ageAlert = resolveOfflineSessionAgeAlert(result.session)
                 _uiState.update {
                     it.copy(
@@ -844,7 +858,12 @@ class CashReconciliationViewModel(
         val totalCashIn = localExpenses.totalCashIn()
         val ageAlert = resolveOfflineSessionAgeAlert(localSession)
         val sales = localCashSessionService?.getSessionSales(localSession.localId)
-        val activeSession = localSession.toCashSession(totalExpenses, totalCashIn, sales?.cashSales ?: BigDecimal.ZERO)
+        val activeSession = localSession.toCashSession(
+            totalExpenses = totalExpenses,
+            totalCashIn = totalCashIn,
+            openCashSales = sales?.cashSales ?: BigDecimal.ZERO,
+            userName = resolveCashierDisplayName(),
+        )
         val localTransactions = sales?.transactions.orEmpty().map { tx -> tx.toCashTransaction(activeSession.id) }.reversed()
 
         _uiState.update {
@@ -985,6 +1004,11 @@ class CashReconciliationViewModel(
             ?.takeIf(String::isNotBlank)
     }
 
+    private fun resolveCashierDisplayName(): String? {
+        return resolveCashierNameFallback()
+            ?: _uiState.value.activeSession?.userName?.trim()?.takeIf(String::isNotBlank)
+    }
+
     companion object {
         fun factory(
             repository: CashReconciliationRepository,
@@ -1022,13 +1046,14 @@ private fun LocalCashSessionEntity.toCashSession(
     totalExpenses: BigDecimal = BigDecimal.ZERO,
     totalCashIn: BigDecimal = BigDecimal.ZERO,
     openCashSales: BigDecimal = BigDecimal.ZERO,
+    userName: String? = null,
 ): CashSession {
     // openCashSales hanya diisi untuk sesi OPEN (penjualan tunai lokal); expectedCash sesi CLOSED sudah memuatnya.
     val baseSystemCash = (expectedCash?.toBigDecimal() ?: startingCash.toBigDecimal()).add(openCashSales)
     return CashSession(
         id = serverId ?: "LOCAL-$localId",
         userId = cashierUserId,
-        userName = null,
+        userName = userName?.trim()?.takeIf(String::isNotBlank),
         openedAt = openedAt.toOffsetDateTimeString(),
         closedAt = closedAt?.toOffsetDateTimeString(),
         openingCash = startingCash.toBigDecimal(),
@@ -1037,7 +1062,7 @@ private fun LocalCashSessionEntity.toCashSession(
         difference = difference?.toBigDecimal(),
         totalExpenses = totalExpenses,
         totalCashIn = totalCashIn,
-        notes = openingNote,
+        notes = closingNote?.takeIf(String::isNotBlank) ?: openingNote,
         status = status,
         sessionNumber = displaySessionNumber(),
     )

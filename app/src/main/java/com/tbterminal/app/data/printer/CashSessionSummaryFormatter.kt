@@ -65,7 +65,7 @@ object CashSessionSummaryFormatter {
 
         // 2. Info Kasir & Waktu
         builder.align(EscPosBuilder.Alignment.LEFT)
-        builder.twoColumn("Kasir", session.userName ?: session.userId)
+        builder.twoColumn("Kasir", session.userName?.takeIf(String::isNotBlank) ?: "-")
         builder.twoColumn("ID Sesi", session.id.take(12))
         builder.twoColumn("Waktu Buka", formatTimestamp(session.openedAt))
         builder.twoColumn("Waktu Tutup", formatTimestamp(session.closedAt))
@@ -143,7 +143,7 @@ object CashSessionSummaryFormatter {
         session: CashSession,
         storeName: String = ""
     ): String {
-        val cashier = session.userName ?: session.userId
+        val cashier = session.userName?.takeIf(String::isNotBlank) ?: "-"
         val systemCash = session.systemCash ?: session.openingCash
         val cashSales = systemCash.subtract(session.openingCash).add(session.totalExpenses).subtract(session.totalCashIn).coerceAtLeast(BigDecimal.ZERO)
         val closingCash = session.closingCash ?: systemCash
