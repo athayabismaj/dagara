@@ -4,10 +4,13 @@ import android.content.Context
 import com.tbterminal.app.BuildConfig
 import com.tbterminal.app.data.local.id.DeviceIdProvider
 import com.tbterminal.app.data.remote.dto.LogoutRequestDto
+import com.tbterminal.app.data.remote.v1.AppConfigApi
 import com.tbterminal.app.data.remote.v1.AuditV1Api
+import com.tbterminal.app.data.remote.v1.AuthApi
 import com.tbterminal.app.data.remote.v1.CashSessionV1Api
 import com.tbterminal.app.data.remote.v1.CatalogV1Api
 import com.tbterminal.app.data.remote.v1.CheckoutV1Api
+import com.tbterminal.app.data.remote.v1.HealthApi
 import com.tbterminal.app.data.remote.v1.ImportV1Api
 import com.tbterminal.app.data.remote.v1.InventoryV1Api
 import com.tbterminal.app.data.remote.v1.MembersV1Api
@@ -17,6 +20,7 @@ import com.tbterminal.app.data.remote.v1.ReportsV1Api
 import com.tbterminal.app.data.remote.v1.SettingsV1Api
 import com.tbterminal.app.data.remote.v1.SyncV1Api
 import com.tbterminal.app.data.remote.v1.TerminalV1Api
+import com.tbterminal.app.data.remote.v1.TokenRefreshApi
 import com.tbterminal.app.data.remote.v1.TransactionV1Api
 import com.tbterminal.app.data.session.SessionManager
 import com.tbterminal.app.data.session.SharedPreferencesTokenStore
@@ -258,18 +262,6 @@ class NetworkModule(
     /** Preview v1 memakai klien preview (timeout ketat) agar fallback offline tetap cepat. */
     val checkoutV1PreviewApi: com.tbterminal.app.data.remote.v1.CheckoutV1Api by lazy {
         checkoutPreviewRetrofit.create(com.tbterminal.app.data.remote.v1.CheckoutV1Api::class.java)
-    }
-
-    val userApi: UserApi by lazy {
-        retrofit.create(UserApi::class.java)
-    }
-
-    val securityApi: SecurityApi by lazy {
-        retrofit.create(SecurityApi::class.java)
-    }
-
-    val systemApi: com.tbterminal.app.data.network.SystemApi by lazy {
-        retrofit.create(com.tbterminal.app.data.network.SystemApi::class.java)
     }
 
     val healthApi: HealthApi by lazy {

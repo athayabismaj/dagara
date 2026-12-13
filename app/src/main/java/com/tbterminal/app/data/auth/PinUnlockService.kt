@@ -4,7 +4,7 @@ import com.tbterminal.app.BuildConfig
 import com.tbterminal.app.data.remote.ApiEnvelope
 import com.tbterminal.app.data.remote.ApiErrorCodes
 import com.tbterminal.app.data.remote.ApiErrorParser
-import com.tbterminal.app.data.remote.AuthApi
+import com.tbterminal.app.data.remote.v1.AuthApi
 import com.tbterminal.app.data.remote.ServerUnavailabilityClassifier
 import com.tbterminal.app.data.remote.UserFacingErrorMapper
 import com.tbterminal.app.data.remote.dto.UnlockDataDto

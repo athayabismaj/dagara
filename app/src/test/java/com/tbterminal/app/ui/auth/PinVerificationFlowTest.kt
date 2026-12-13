@@ -3,7 +3,7 @@ package com.tbterminal.app.ui.auth
 import com.tbterminal.app.data.auth.DefaultPinUnlockService
 import com.tbterminal.app.data.auth.InMemoryOfflinePinVerifierStore
 import com.tbterminal.app.data.remote.ApiEnvelope
-import com.tbterminal.app.data.remote.AuthApi
+import com.tbterminal.app.data.remote.v1.AuthApi
 import com.tbterminal.app.data.remote.dto.AuthDataDto
 import com.tbterminal.app.data.remote.dto.AuthMembershipDto
 import com.tbterminal.app.data.remote.dto.AuthTenantDto

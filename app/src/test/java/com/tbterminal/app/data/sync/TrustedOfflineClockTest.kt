@@ -13,7 +13,7 @@ import com.tbterminal.app.data.local.checkout.LocalCheckoutResult
 import com.tbterminal.app.data.local.checkout.LocalCheckoutService
 import com.tbterminal.app.data.local.database.LocalAppSettingsDataSource
 import com.tbterminal.app.data.local.database.TbTerminalDatabase
-import com.tbterminal.app.data.remote.HealthApi
+import com.tbterminal.app.data.remote.v1.HealthApi
 import com.tbterminal.app.data.remote.ApiEnvelope
 import com.tbterminal.app.data.remote.dto.ReadinessDataDto
 import java.math.BigDecimal

@@ -1,5 +1,6 @@
-package com.tbterminal.app.data.remote
+package com.tbterminal.app.data.remote.v1
 
+import com.tbterminal.app.data.remote.ApiEnvelope
 import com.tbterminal.app.data.remote.dto.AuthDataDto
 import com.tbterminal.app.data.remote.dto.CashierLoginRequestDto
 import com.tbterminal.app.data.remote.dto.ChangePasswordRequestDto

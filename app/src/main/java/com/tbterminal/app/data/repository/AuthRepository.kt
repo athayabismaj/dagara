@@ -10,7 +10,7 @@ import com.tbterminal.app.data.model.AuthenticatedSession
 import com.tbterminal.app.data.model.AuthenticatedUser
 import com.tbterminal.app.data.model.UserProfile
 import com.tbterminal.app.data.remote.ApiErrorCodes
-import com.tbterminal.app.data.remote.AuthApi
+import com.tbterminal.app.data.remote.v1.AuthApi
 import com.tbterminal.app.data.remote.NetworkResult
 import com.tbterminal.app.data.remote.TenantOption
 import com.tbterminal.app.data.remote.v1.MembersV1Api

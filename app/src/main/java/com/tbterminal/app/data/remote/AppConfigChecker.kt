@@ -3,6 +3,7 @@ package com.tbterminal.app.data.remote
 import com.tbterminal.app.BuildConfig
 import com.tbterminal.app.data.remote.dto.AppConfigDataDto
 import com.tbterminal.app.data.remote.dto.AppVersionInfoDto
+import com.tbterminal.app.data.remote.v1.AppConfigApi
 import com.tbterminal.app.data.session.SessionManager
 import com.tbterminal.app.data.sync.TrustedOfflineClock
 import com.tbterminal.app.data.sync.defaultElapsedRealtimeMillis

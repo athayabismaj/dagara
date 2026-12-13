@@ -2,7 +2,7 @@ package com.tbterminal.app.data.sync
 
 import android.util.Log
 import com.tbterminal.app.BuildConfig
-import com.tbterminal.app.data.remote.HealthApi
+import com.tbterminal.app.data.remote.v1.HealthApi
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

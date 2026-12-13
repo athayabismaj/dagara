@@ -66,8 +66,8 @@ import com.tbterminal.app.data.model.TransactionVoidResult
 import com.tbterminal.app.data.model.UpdateProductCommand
 import com.tbterminal.app.data.remote.ApiEnvelope
 import com.tbterminal.app.data.remote.ApiResponse
-import com.tbterminal.app.data.remote.AuthApi
-import com.tbterminal.app.data.remote.HealthApi
+import com.tbterminal.app.data.remote.v1.AuthApi
+import com.tbterminal.app.data.remote.v1.HealthApi
 import com.tbterminal.app.data.remote.dto.ReadinessDataDto
 import com.tbterminal.app.data.remote.NetworkResult
 import com.tbterminal.app.data.remote.dto.UnlockDataDto

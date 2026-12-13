@@ -47,7 +47,7 @@ import com.tbterminal.app.data.model.TransactionVoidResult
 import com.tbterminal.app.data.model.UpdateProductCommand
 import com.tbterminal.app.data.model.UpdateStoreSettingsCommand
 import com.tbterminal.app.data.remote.ApiEnvelope
-import com.tbterminal.app.data.remote.HealthApi
+import com.tbterminal.app.data.remote.v1.HealthApi
 import com.tbterminal.app.data.remote.dto.ReceiptBankAccountDto
 import com.tbterminal.app.data.remote.dto.ReadinessDataDto
 import com.tbterminal.app.data.remote.dto.SettingsDataDto

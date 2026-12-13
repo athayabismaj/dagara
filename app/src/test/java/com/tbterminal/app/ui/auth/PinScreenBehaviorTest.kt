@@ -25,7 +25,7 @@ import com.tbterminal.app.data.auth.InMemoryOfflinePinVerifierStore
 import com.tbterminal.app.data.model.AuthenticatedSession
 import com.tbterminal.app.data.model.UserProfile
 import com.tbterminal.app.data.remote.ApiEnvelope
-import com.tbterminal.app.data.remote.AuthApi
+import com.tbterminal.app.data.remote.v1.AuthApi
 import com.tbterminal.app.data.remote.dto.UnlockDataDto
 import com.tbterminal.app.data.remote.dto.UnlockRequestDto
 import kotlinx.serialization.json.JsonElement

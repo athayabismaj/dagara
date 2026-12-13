@@ -1,7 +1,7 @@
 package com.tbterminal.app.data.repository
 
 import com.tbterminal.app.data.remote.ApiEnvelope
-import com.tbterminal.app.data.remote.AuthApi
+import com.tbterminal.app.data.remote.v1.AuthApi
 import com.tbterminal.app.data.remote.dto.DeviceSessionDto
 import com.tbterminal.app.data.remote.v1.CreateMemberV1RequestDto
 import com.tbterminal.app.data.remote.v1.MemberResetResultV1Dto

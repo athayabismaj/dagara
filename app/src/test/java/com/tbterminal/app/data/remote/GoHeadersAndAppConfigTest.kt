@@ -1,5 +1,6 @@
 package com.tbterminal.app.data.remote
 
+import com.tbterminal.app.data.remote.v1.AppConfigApi
 import com.tbterminal.app.data.session.SessionEvent
 import com.tbterminal.app.data.session.SessionManager
 import com.tbterminal.app.data.session.SessionUser

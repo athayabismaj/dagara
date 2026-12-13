@@ -2,6 +2,7 @@ package com.tbterminal.app.data.remote
 
 import com.tbterminal.app.BuildConfig
 import com.tbterminal.app.data.remote.dto.RefreshRequestDto
+import com.tbterminal.app.data.remote.v1.TokenRefreshApi
 import com.tbterminal.app.data.session.SessionManager
 import com.tbterminal.app.data.session.TokenStore
 import java.io.IOException

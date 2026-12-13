@@ -66,7 +66,7 @@ import com.tbterminal.app.data.model.TransactionRefundResult
 import com.tbterminal.app.data.model.TransactionVoidResult
 import com.tbterminal.app.data.model.UpdateProductCommand
 import com.tbterminal.app.data.model.UpdateStoreSettingsCommand
-import com.tbterminal.app.data.remote.HealthApi
+import com.tbterminal.app.data.remote.v1.HealthApi
 import com.tbterminal.app.data.remote.ApiEnvelope
 import com.tbterminal.app.data.remote.dto.ReadinessDataDto
 import com.tbterminal.app.data.remote.PreDispatchIOException
@@ -139,7 +139,7 @@ class ReceiptTerminalSequenceTest {
     private lateinit var database: TbTerminalDatabase
     private lateinit var settingsDataSource: LocalAppSettingsDataSource
     private lateinit var server: MockWebServer
-    private lateinit var fakeSystemApi: FakeSeqTerminalState
+    private lateinit var fakeTerminalState: FakeSeqTerminalState
     private lateinit var fakeSalesApi: FakeSeqSalesApi
     private lateinit var trustedClock: TrustedOfflineClock
     private lateinit var connectivity: FakeSeqConnectivity
@@ -168,7 +168,7 @@ class ReceiptTerminalSequenceTest {
             .baseUrl(server.url("/"))
             .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
             .build()
-        fakeSystemApi = FakeSeqTerminalState()
+        fakeTerminalState = FakeSeqTerminalState()
         fakeSalesApi = FakeSeqSalesApi()
         trustedClock = TrustedOfflineClock(
             localAppSettingsDataSource = settingsDataSource,
@@ -234,7 +234,7 @@ class ReceiptTerminalSequenceTest {
     fun onlineAndOfflineShareSingleTightSequence_001Online_002Offline_003Online() = runTest(dispatcher) {
         trustedClock.recordServerSample("2026-11-29T10:00:00+07:00", elapsedMillis, elapsedMillis)
         settingsDataSource.setTerminalConfig("01", "HP Kasir 1", elapsedMillis)
-        fakeSystemApi.myTerminal = PosTerminalDto("t1", "01", "android-test-device", "HP Kasir 1", isActive = true)
+        fakeTerminalState.myTerminal = PosTerminalDto("t1", "01", "android-test-device", "HP Kasir 1", isActive = true)
         fakeSalesApi.maxDate = "2026-11-29"
         fakeSalesApi.maxSequence = 0
         fakeSalesApi.serverTimeIso = "2026-11-29T10:00:00+07:00"
@@ -280,7 +280,7 @@ class ReceiptTerminalSequenceTest {
     fun retryAfterAmbiguousTimeout_reusesExactSameReceiptNumberIssuedAtAndKeys() = runTest(dispatcher) {
         trustedClock.recordServerSample("2026-11-29T14:00:00+07:00", elapsedMillis, elapsedMillis)
         settingsDataSource.setTerminalConfig("02", "HP Kasir 2", elapsedMillis)
-        fakeSystemApi.myTerminal = PosTerminalDto("t2", "02", "android-test-device", "HP Kasir 2", isActive = true)
+        fakeTerminalState.myTerminal = PosTerminalDto("t2", "02", "android-test-device", "HP Kasir 2", isActive = true)
         fakeSalesApi.maxDate = "2026-11-29"
         fakeSalesApi.maxSequence = 0
         fakeSalesApi.serverTimeIso = "2026-11-29T14:00:00+07:00"
@@ -325,7 +325,7 @@ class ReceiptTerminalSequenceTest {
     fun definite4xxNonConflictRollsBackCounterOnlyIfLatest_andDoesNotRollbackIfNewerAllocated() = runTest(dispatcher) {
         trustedClock.recordServerSample("2026-11-29T11:00:00+07:00", elapsedMillis, elapsedMillis)
         settingsDataSource.setTerminalConfig("01", "HP Kasir 1", elapsedMillis)
-        fakeSystemApi.myTerminal = PosTerminalDto("t1", "01", "android-test-device", "HP Kasir 1", isActive = true)
+        fakeTerminalState.myTerminal = PosTerminalDto("t1", "01", "android-test-device", "HP Kasir 1", isActive = true)
         fakeSalesApi.maxDate = "2026-11-29"
         fakeSalesApi.maxSequence = 0
         fakeSalesApi.serverTimeIso = "2026-11-29T11:00:00+07:00"
@@ -367,7 +367,7 @@ class ReceiptTerminalSequenceTest {
     fun receiptNumberConflict409_keepsCartAndDraftIntact_createsNoLocalTx_syncsServerAndNextTapGetsNewNumber() = runTest(dispatcher) {
         trustedClock.recordServerSample("2026-11-29T12:00:00+07:00", elapsedMillis, elapsedMillis)
         settingsDataSource.setTerminalConfig("01", "HP Kasir 1", elapsedMillis)
-        fakeSystemApi.myTerminal = PosTerminalDto("t1", "01", "android-test-device", "HP Kasir 1", isActive = true)
+        fakeTerminalState.myTerminal = PosTerminalDto("t1", "01", "android-test-device", "HP Kasir 1", isActive = true)
         fakeSalesApi.maxDate = "2026-11-29"
         fakeSalesApi.maxSequence = 0
         fakeSalesApi.serverTimeIso = "2026-11-29T12:00:00+07:00"
@@ -409,7 +409,7 @@ class ReceiptTerminalSequenceTest {
     fun twoUsersOnSameDeviceShareOneSequence() = runTest(dispatcher) {
         trustedClock.recordServerSample("2026-11-29T09:00:00+07:00", elapsedMillis, elapsedMillis)
         settingsDataSource.setTerminalConfig("03", "HP Bersama", elapsedMillis)
-        fakeSystemApi.myTerminal = PosTerminalDto("t3", "03", "android-test-device", "HP Bersama", isActive = true)
+        fakeTerminalState.myTerminal = PosTerminalDto("t3", "03", "android-test-device", "HP Bersama", isActive = true)
         fakeSalesApi.maxDate = "2026-11-29"
         fakeSalesApi.maxSequence = 0
         fakeSalesApi.serverTimeIso = "2026-11-29T09:00:00+07:00"
@@ -467,7 +467,7 @@ class ReceiptTerminalSequenceTest {
         )
 
         // Part A: Reinstall recovery with maxSequence = 999 -> next is 1000 (4 digits)
-        fakeSystemApi.myTerminal = PosTerminalDto("t1", "01", "android-test-device", "HP 1", isActive = true)
+        fakeTerminalState.myTerminal = PosTerminalDto("t1", "01", "android-test-device", "HP 1", isActive = true)
         fakeSalesApi.maxDate = "2026-11-29"
         fakeSalesApi.maxSequence = 999
         fakeSalesApi.serverTimeIso = "2026-11-29T15:00:00+07:00"
@@ -544,7 +544,7 @@ class ReceiptTerminalSequenceTest {
     @Test
     fun unregisteredDeviceBlocksBothOnlineAndOfflineCheckoutWithSettingsMessage() = runTest(dispatcher) {
         trustedClock.recordServerSample("2026-11-29T10:00:00+07:00", elapsedMillis, elapsedMillis)
-        fakeSystemApi.myTerminal = null
+        fakeTerminalState.myTerminal = null
         val manager = buildSequenceManager()
         seedProductAndOpenSession(cashierId = "kasir-A", serverSessionId = "sess-1")
         backendHealthMonitor.refresh(force = true)
@@ -575,8 +575,8 @@ class ReceiptTerminalSequenceTest {
 
     @Test
     fun settingsViewModel_autoFillsNextAvailableCodeAndSurfacesReassignWarning() = runTest(dispatcher) {
-        fakeSystemApi.myTerminal = null
-        fakeSystemApi.allTerminals = listOf(
+        fakeTerminalState.myTerminal = null
+        fakeTerminalState.allTerminals = listOf(
             PosTerminalDto("t1", "01", "dev-1", "Kasir 1", isActive = true),
             PosTerminalDto("t2", "02", "dev-2", "Kasir 2", isActive = true),
         )
@@ -672,7 +672,7 @@ class ReceiptTerminalSequenceTest {
             trustedOfflineClock = trustedClock,
             clockMillis = { trustedClock.readNowCached().millis },
             elapsedRealtimeMillis = { elapsedMillis },
-            terminalApiProvider = { FakeSeqTerminalV1Api(fakeSystemApi) },
+            terminalApiProvider = { FakeSeqTerminalV1Api(fakeTerminalState) },
             checkoutApiProvider = { FakeSeqCheckoutV1Api(fakeSalesApi) },
         )
     }
