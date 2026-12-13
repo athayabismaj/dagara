@@ -864,6 +864,22 @@ private fun OwnerAuditFilterFormBody(
     Spacer(modifier = Modifier.height(sectionSpacing))
 
     FilterSection(
+        label = "Urutkan",
+        columns = 2,
+        options = AuditSortOrder.entries.map { order ->
+            SalesFilterChipOption(
+                id = order.name,
+                label = order.label,
+                selected = draft.sortOrder == order,
+                testTag = "audit-filter-sort-${order.name}",
+                onClick = { onDraftChange(draft.copy(sortOrder = order)) }
+            )
+        }
+    )
+
+    Spacer(modifier = Modifier.height(sectionSpacing))
+
+    FilterSection(
         label = "Entitas server",
         columns = 3,
         options = listOf(
@@ -884,9 +900,9 @@ private fun OwnerAuditFilterFormBody(
         }
     )
 
-    Spacer(modifier = Modifier.height(sectionSpacing))
-
     if (availableUsers.isNotEmpty()) {
+        Spacer(modifier = Modifier.height(sectionSpacing))
+
         FilterSection(
             label = "Pengguna",
             columns = 2,
@@ -908,23 +924,7 @@ private fun OwnerAuditFilterFormBody(
                 )
             })
         )
-
-        Spacer(modifier = Modifier.height(sectionSpacing))
     }
-
-    FilterSection(
-        label = "Urutkan",
-        columns = 2,
-        options = AuditSortOrder.entries.map { order ->
-            SalesFilterChipOption(
-                id = order.name,
-                label = order.label,
-                selected = draft.sortOrder == order,
-                testTag = "audit-filter-sort-${order.name}",
-                onClick = { onDraftChange(draft.copy(sortOrder = order)) }
-            )
-        }
-    )
 }
 
 @Preview(
