@@ -3,11 +3,13 @@ package com.tbterminal.app.data.repository.v1
 import com.tbterminal.app.data.model.CreateReceivablePaymentCommand
 import com.tbterminal.app.data.remote.ApiEnvelope
 import com.tbterminal.app.data.remote.v1.CreateReceivablePaymentV1RequestDto
+import com.tbterminal.app.data.remote.v1.CreateStandaloneReceivableV1RequestDto
 import com.tbterminal.app.data.remote.v1.CustomerReceivableSummaryV1Dto
 import com.tbterminal.app.data.remote.v1.ReceivablePaymentReceiptV1Dto
 import com.tbterminal.app.data.remote.v1.ReceivablePaymentV1Dto
 import com.tbterminal.app.data.remote.v1.ReceivableV1Api
 import com.tbterminal.app.data.remote.v1.ReceivableV1Dto
+import com.tbterminal.app.data.remote.v1.ReverseReceivablePaymentV1RequestDto
 import com.tbterminal.app.data.repository.ReceivableRepository
 import com.tbterminal.app.data.repository.RepositoryResult
 import java.lang.reflect.Proxy
@@ -38,6 +40,9 @@ class V1ReceivableRepositoryTest {
         }
         override suspend fun customerSummaries() = Response.success(ApiEnvelope(summaries))
         override suspend fun detail(id: String): Response<ApiEnvelope<ReceivableV1Dto>> = error("unused")
+        override suspend fun createOpeningBalance(request: CreateStandaloneReceivableV1RequestDto): Response<ApiEnvelope<ReceivableV1Dto>> = error("unused")
+        override suspend fun createAdjustment(request: CreateStandaloneReceivableV1RequestDto): Response<ApiEnvelope<ReceivableV1Dto>> = error("unused")
+        override suspend fun reversePayment(id: String, request: ReverseReceivablePaymentV1RequestDto): Response<ApiEnvelope<ReceivablePaymentV1Dto>> = error("unused")
         override suspend fun createPayment(request: CreateReceivablePaymentV1RequestDto): Response<ApiEnvelope<ReceivablePaymentV1Dto>> {
             paymentRequests += request
             return paymentResponse()

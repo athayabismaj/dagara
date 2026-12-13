@@ -33,8 +33,24 @@ interface ReceivableV1Api {
     @GET("/api/v1/receivables/{id}")
     suspend fun detail(@Path("id") id: String): Response<ApiEnvelope<ReceivableV1Dto>>
 
+    @POST("/api/v1/receivables/opening-balance")
+    suspend fun createOpeningBalance(
+        @Body request: CreateStandaloneReceivableV1RequestDto,
+    ): Response<ApiEnvelope<ReceivableV1Dto>>
+
+    @POST("/api/v1/receivables/adjustment")
+    suspend fun createAdjustment(
+        @Body request: CreateStandaloneReceivableV1RequestDto,
+    ): Response<ApiEnvelope<ReceivableV1Dto>>
+
     @POST("/api/v1/receivable-payments")
     suspend fun createPayment(@Body request: CreateReceivablePaymentV1RequestDto): Response<ApiEnvelope<ReceivablePaymentV1Dto>>
+
+    @POST("/api/v1/receivable-payments/{id}/reversal")
+    suspend fun reversePayment(
+        @Path("id") id: String,
+        @Body request: ReverseReceivablePaymentV1RequestDto,
+    ): Response<ApiEnvelope<ReceivablePaymentV1Dto>>
 
     @GET("/api/v1/receivable-payments")
     suspend fun listPayments(
@@ -57,7 +73,9 @@ data class ReceivableV1Dto(
     val id: String,
     val receivableNumber: String? = null,
     val customerId: String = "",
+    val customerCode: String = "",
     val customerName: String = "",
+    val customerPhone: String? = null,
     val transactionId: String? = null,
     val receiptNumber: String? = null,
     val source: String = "SALE",
@@ -72,12 +90,17 @@ data class ReceivableV1Dto(
     val notes: String? = null,
     val isActive: Boolean = true,
     val createdAt: String = "",
+    val payments: List<ReceivablePaymentV1Dto> = emptyList(),
 )
 
 @Serializable
 data class CustomerReceivableSummaryV1Dto(
     val customerId: String,
+    val customerCode: String = "",
     val customerName: String = "",
+    val customerPhone: String? = null,
+    val isContractor: Boolean = false,
+    val creditLimit: Long = 0,
     val totalAmount: Long = 0,
     val totalPaid: Long = 0,
     val outstandingAmount: Long = 0,
@@ -85,6 +108,23 @@ data class CustomerReceivableSummaryV1Dto(
     val unpaidCount: Long = 0,
     val overdueCount: Long = 0,
     val earliestDueDate: String? = null,
+)
+
+@Serializable
+data class CreateStandaloneReceivableV1RequestDto(
+    val customerId: String,
+    val amount: Long,
+    val debtDate: String,
+    val dueDate: String,
+    val legacyInvoiceNumber: String? = null,
+    val reference: String? = null,
+    val notes: String? = null,
+)
+
+@Serializable
+data class ReverseReceivablePaymentV1RequestDto(
+    val idempotencyKey: String,
+    val reason: String,
 )
 
 @Serializable

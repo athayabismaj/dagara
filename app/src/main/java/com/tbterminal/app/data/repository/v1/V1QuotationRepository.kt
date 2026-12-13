@@ -142,6 +142,7 @@ internal fun QuotationV1Dto.toSummary() = QuotationSummary(
     itemCount = items.size,
     notes = notes,
     convertedTransactionId = convertedTransactionId,
+    convertedReceiptNumber = convertedReceiptNumber?.takeIf(String::isNotBlank),
     createdAt = createdAt,
 )
 
@@ -169,6 +170,7 @@ internal fun QuotationV1Dto.toDetail() = QuotationDetail(
     taxAmount = taxAmount.rp(),
     total = total.rp(),
     convertedTransactionId = convertedTransactionId,
+    convertedReceiptNumber = convertedReceiptNumber?.takeIf(String::isNotBlank),
     convertedAt = convertedAt,
     createdAt = createdAt,
     updatedAt = updatedAt,

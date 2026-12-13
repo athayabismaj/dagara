@@ -16,8 +16,11 @@ import com.tbterminal.app.data.remote.v1.OpenCashSessionRequestDto
 import com.tbterminal.app.data.model.RefundDisposition
 import com.tbterminal.app.data.remote.v1.CashierTransactionDto
 import com.tbterminal.app.data.remote.v1.CreateReceivablePaymentV1RequestDto
+import com.tbterminal.app.data.remote.v1.CreateStandaloneReceivableV1RequestDto
 import com.tbterminal.app.data.remote.v1.ReceivablePaymentV1Dto
 import com.tbterminal.app.data.remote.v1.ReceivableV1Api
+import com.tbterminal.app.data.remote.v1.ReceivableV1Dto
+import com.tbterminal.app.data.remote.v1.ReverseReceivablePaymentV1RequestDto
 import com.tbterminal.app.data.remote.v1.TransactionReceivableDto
 import com.tbterminal.app.data.remote.v1.RefundTransactionV1RequestDto
 import com.tbterminal.app.data.remote.v1.TransactionRefundV1Dto
@@ -272,6 +275,9 @@ class V1CashReconciliationRepositoryTest {
         override suspend fun list(page: Int, limit: Int, customerId: String?, status: String?, dueFilter: String?, dueFrom: String?, dueTo: String?, search: String?) = error("unused")
         override suspend fun customerSummaries() = error("unused")
         override suspend fun detail(id: String) = error("unused")
+        override suspend fun createOpeningBalance(request: CreateStandaloneReceivableV1RequestDto): Response<ApiEnvelope<ReceivableV1Dto>> = error("unused")
+        override suspend fun createAdjustment(request: CreateStandaloneReceivableV1RequestDto): Response<ApiEnvelope<ReceivableV1Dto>> = error("unused")
+        override suspend fun reversePayment(id: String, request: ReverseReceivablePaymentV1RequestDto): Response<ApiEnvelope<ReceivablePaymentV1Dto>> = error("unused")
         override suspend fun createPayment(request: CreateReceivablePaymentV1RequestDto): Response<ApiEnvelope<ReceivablePaymentV1Dto>> {
             paymentRequests += request
             return Response.success(ApiEnvelope(ReceivablePaymentV1Dto(id = "p-1", paymentNumber = "RCP-1")))

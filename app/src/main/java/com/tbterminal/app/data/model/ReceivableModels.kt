@@ -18,7 +18,10 @@ data class Receivable(
     val notes: String?,
     val createdBy: String,
     val isActive: Boolean,
-    val createdAt: String
+    val createdAt: String,
+    val receivableNumber: String? = null,
+    val customerCode: String? = null,
+    val customerPhone: String? = null,
 )
 
 data class CreateOpeningReceivableCommand(
@@ -47,7 +50,11 @@ data class CustomerReceivableSummary(
     val totalRemaining: BigDecimal,
     val unpaidCount: Long,
     val overdueCount: Long,
-    val nearestDueDate: String?
+    val nearestDueDate: String?,
+    val customerCode: String? = null,
+    val customerPhone: String? = null,
+    val isContractor: Boolean = false,
+    val creditLimit: BigDecimal = BigDecimal.ZERO,
 )
 
 data class CustomerReceivableSummaryPage(

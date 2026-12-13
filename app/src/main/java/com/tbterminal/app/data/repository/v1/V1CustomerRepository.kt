@@ -6,9 +6,11 @@ import com.tbterminal.app.data.model.Customer
 import com.tbterminal.app.data.model.CustomerCommand
 import com.tbterminal.app.data.model.CustomerPage
 import com.tbterminal.app.data.remote.safeApiCall
+import com.tbterminal.app.data.remote.safeUnitApiCall
 import com.tbterminal.app.data.remote.v1.CatalogV1Api
 import com.tbterminal.app.data.remote.v1.CreateCustomerRequestDto
 import com.tbterminal.app.data.remote.v1.CustomerDataDto
+import com.tbterminal.app.data.remote.v1.UpdateCustomerV1RequestDto
 import com.tbterminal.app.data.repository.CustomerRepository
 import com.tbterminal.app.data.repository.RepositoryResult
 import com.tbterminal.app.data.repository.toRepositoryResult
@@ -79,6 +81,44 @@ class V1CustomerRepository(
             RepositoryResult.Success(dto.toCustomer())
         }
 
+    override suspend fun updateCustomer(id: String, command: CustomerCommand): RepositoryResult<Customer> {
+        val request = UpdateCustomerV1RequestDto(
+            name = command.name.trim(),
+            phone = command.phone?.trim()?.takeIf(String::isNotEmpty),
+            address = command.address?.trim()?.takeIf(String::isNotEmpty),
+            isContractor = command.isContractor,
+            creditLimit = command.creditLimit.setScale(0, RoundingMode.DOWN).toLong().coerceAtLeast(0L),
+            paymentTermDays = command.paymentTermDays.coerceAtLeast(0),
+        )
+        return safeApiCall { catalogApiProvider().updateCustomer(id, request) }.toRepositoryResult { envelope ->
+            val dto = envelope.data ?: return@toRepositoryResult RepositoryResult.Error("EMPTY_BODY", "Respons pelanggan kosong.")
+            cacheBestEffort(dto)
+            RepositoryResult.Success(dto.toCustomer())
+        }
+    }
+
+    override suspend fun deactivateCustomer(id: String): RepositoryResult<Unit> {
+        val res = safeUnitApiCall { catalogApiProvider().deleteCustomer(id) }.toRepositoryResult {
+            RepositoryResult.Success(Unit)
+        }
+        if (res is RepositoryResult.Success) {
+            runSuspendCatching {
+                val existing = customerDao.getByServerId(id)
+                if (existing != null) {
+                    customerDao.upsert(existing.copy(isActive = false, updatedAt = existing.updatedAt))
+                }
+            }
+        }
+        return res
+    }
+
+    override suspend fun activateCustomer(id: String): RepositoryResult<Customer> =
+        safeApiCall { catalogApiProvider().activateCustomer(id) }.toRepositoryResult { envelope ->
+            val dto = envelope.data ?: return@toRepositoryResult RepositoryResult.Error("EMPTY_BODY", "Respons pelanggan kosong.")
+            cacheBestEffort(dto)
+            RepositoryResult.Success(dto.toCustomer())
+        }
+
     private suspend fun cacheBestEffort(dto: CustomerDataDto) {
         runSuspendCatching {
             val existing = customerDao.getByServerId(dto.id)
@@ -98,4 +138,5 @@ internal fun CustomerDataDto.toCustomer(): Customer = Customer(
     isActive = isActive,
     createdAt = createdAt,
     updatedAt = updatedAt,
+    code = code.takeIf(String::isNotBlank),
 )

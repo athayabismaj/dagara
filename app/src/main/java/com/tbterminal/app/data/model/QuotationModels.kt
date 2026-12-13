@@ -42,6 +42,7 @@ data class QuotationSummary(
     val itemCount: Int,
     val notes: String? = null,
     val convertedTransactionId: String? = null,
+    val convertedReceiptNumber: String? = null,
     val createdAt: String,
 )
 
@@ -77,6 +78,7 @@ data class QuotationDetail(
     val taxAmount: BigDecimal = BigDecimal.ZERO,
     val total: BigDecimal,
     val convertedTransactionId: String? = null,
+    val convertedReceiptNumber: String? = null,
     val convertedAt: String? = null,
     val createdAt: String,
     val updatedAt: String,

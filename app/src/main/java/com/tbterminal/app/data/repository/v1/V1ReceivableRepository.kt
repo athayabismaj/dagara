@@ -1,5 +1,7 @@
 package com.tbterminal.app.data.repository.v1
 
+import com.tbterminal.app.data.model.CreateOpeningReceivableCommand
+import com.tbterminal.app.data.model.CreateReceivableAdjustmentCommand
 import com.tbterminal.app.data.model.CreateReceivablePaymentCommand
 import com.tbterminal.app.data.model.CustomerReceivableSummary
 import com.tbterminal.app.data.model.CustomerReceivableSummaryPage
@@ -8,12 +10,15 @@ import com.tbterminal.app.data.model.ReceivablePage
 import com.tbterminal.app.data.model.ReceivablePaymentHistory
 import com.tbterminal.app.data.model.ReceivablePaymentHistoryPage
 import com.tbterminal.app.data.model.ReceivablePaymentReceipt
+import com.tbterminal.app.data.model.ReverseReceivablePaymentCommand
 import com.tbterminal.app.data.remote.safeApiCall
 import com.tbterminal.app.data.remote.v1.CreateReceivablePaymentV1RequestDto
+import com.tbterminal.app.data.remote.v1.CreateStandaloneReceivableV1RequestDto
 import com.tbterminal.app.data.remote.v1.CustomerReceivableSummaryV1Dto
 import com.tbterminal.app.data.remote.v1.ReceivablePaymentV1Dto
 import com.tbterminal.app.data.remote.v1.ReceivableV1Api
 import com.tbterminal.app.data.remote.v1.ReceivableV1Dto
+import com.tbterminal.app.data.remote.v1.ReverseReceivablePaymentV1RequestDto
 import com.tbterminal.app.data.repository.ReceivableRepository
 import com.tbterminal.app.data.repository.RepositoryResult
 import com.tbterminal.app.data.repository.toRepositoryResult
@@ -88,6 +93,64 @@ class V1ReceivableRepository(
             envelope.data?.let { RepositoryResult.Success(it.toReceivable()) }
                 ?: RepositoryResult.Error("RECEIVABLE_NOT_FOUND", "Piutang tidak ditemukan.")
         }
+
+    override suspend fun createOpeningBalance(
+        command: CreateOpeningReceivableCommand,
+    ): RepositoryResult<Receivable> {
+        val amount = command.amount.toWholeRupiahOrNull()?.takeIf { it > 0 }
+            ?: return RepositoryResult.Error("VALIDATION_ERROR", "Nominal saldo awal piutang harus rupiah bulat lebih dari 0.")
+        val request = CreateStandaloneReceivableV1RequestDto(
+            customerId = command.customerId.trim(),
+            amount = amount,
+            debtDate = command.debtDate.trim(),
+            dueDate = command.dueDate.trim(),
+            legacyInvoiceNumber = command.legacyInvoiceNumber.blankToNull(),
+            notes = command.notes.blankToNull(),
+        )
+        return safeApiCall { api.createOpeningBalance(request) }.toRepositoryResult { envelope ->
+            envelope.data?.let { RepositoryResult.Success(it.toReceivable()) }
+                ?: RepositoryResult.Error("CREATE_OPENING_RECEIVABLE_FAILED", "Saldo awal piutang gagal dicatat.")
+        }
+    }
+
+    override suspend fun createAdjustment(
+        command: CreateReceivableAdjustmentCommand,
+    ): RepositoryResult<Receivable> {
+        val amount = command.amount.toWholeRupiahOrNull()?.takeIf { it > 0 }
+            ?: return RepositoryResult.Error("VALIDATION_ERROR", "Nominal penyesuaian piutang harus rupiah bulat lebih dari 0.")
+        val request = CreateStandaloneReceivableV1RequestDto(
+            customerId = command.customerId.trim(),
+            amount = amount,
+            debtDate = command.debtDate.trim(),
+            dueDate = command.dueDate.trim(),
+            reference = command.reference.blankToNull(),
+            notes = command.reason.trim(),
+        )
+        return safeApiCall { api.createAdjustment(request) }.toRepositoryResult { envelope ->
+            envelope.data?.let { RepositoryResult.Success(it.toReceivable()) }
+                ?: RepositoryResult.Error("CREATE_RECEIVABLE_ADJUSTMENT_FAILED", "Penyesuaian piutang gagal dicatat.")
+        }
+    }
+
+    override suspend fun reverseReceivablePayment(
+        command: ReverseReceivablePaymentCommand,
+    ): RepositoryResult<ReceivablePaymentReceipt> {
+        val reason = command.reason.trim()
+        if (reason.length < 5) {
+            return RepositoryResult.Error("REVERSAL_REASON_TOO_SHORT", "Alasan reversal pembayaran minimal 5 karakter.")
+        }
+        val request = ReverseReceivablePaymentV1RequestDto(
+            idempotencyKey = command.idempotencyKey,
+            reason = reason,
+        )
+        return safeApiCall { api.reversePayment(command.paymentId, request) }.toRepositoryResult { envelope ->
+            val payment = envelope.data ?: return@toRepositoryResult RepositoryResult.Error(
+                "PAYMENT_REVERSAL_FAILED",
+                "Reversal pembayaran piutang gagal dicatat.",
+            )
+            RepositoryResult.Success(payment.toReceipt(replay = envelope.isIdempotentReplay()))
+        }.withReceivablePaymentMessage()
+    }
 
     override suspend fun createReceivablePayment(command: CreateReceivablePaymentCommand): RepositoryResult<ReceivablePaymentReceipt> {
         val amount = command.amount.toWholeRupiahOrNull()?.takeIf { it > 0 }
@@ -182,6 +245,10 @@ class V1ReceivableRepository(
             "RECEIVABLE_ALREADY_PAID" -> "Piutang ini sudah lunas."
             "RECEIVABLE_INACTIVE" -> "Piutang ini sudah tidak aktif."
             "RECEIVABLE_NOT_FOUND" -> "Piutang tidak ditemukan."
+            "RECEIVABLE_PAYMENT_NOT_FOUND" -> "Pembayaran piutang tidak ditemukan."
+            "RECEIVABLE_PAYMENT_ALREADY_REVERSED" -> "Pembayaran piutang ini sudah pernah direversal."
+            "PAYMENT_NOT_LATEST", "RECEIVABLE_PAYMENT_NOT_LATEST" -> "Hanya pembayaran terakhir pada piutang yang dapat direversal."
+            "REVERSAL_REASON_TOO_SHORT" -> "Alasan reversal minimal 5 karakter."
             "TRANSACTION_ALREADY_FINAL" -> "Transaksi asal sudah dibatalkan/direfund."
             "IDEMPOTENCY_KEY_REUSED" -> "Permintaan pembayaran berbeda dengan sebelumnya. Muat ulang lalu coba lagi."
             else -> fallback
@@ -225,6 +292,9 @@ internal fun ReceivableV1Dto.toReceivable() = Receivable(
     createdBy = "",
     isActive = isActive,
     createdAt = createdAt,
+    receivableNumber = receivableNumber?.takeIf(String::isNotBlank),
+    customerCode = customerCode.takeIf(String::isNotBlank),
+    customerPhone = customerPhone?.takeIf(String::isNotBlank),
 )
 
 private fun CustomerReceivableSummaryV1Dto.toSummary() = CustomerReceivableSummary(
@@ -236,6 +306,10 @@ private fun CustomerReceivableSummaryV1Dto.toSummary() = CustomerReceivableSumma
     unpaidCount = unpaidCount,
     overdueCount = overdueCount,
     nearestDueDate = earliestDueDate,
+    customerCode = customerCode.takeIf(String::isNotBlank),
+    customerPhone = customerPhone?.takeIf(String::isNotBlank),
+    isContractor = isContractor,
+    creditLimit = creditLimit.rp(),
 )
 
 internal fun ReceivablePaymentV1Dto.toReceipt(replay: Boolean) = ReceivablePaymentReceipt(

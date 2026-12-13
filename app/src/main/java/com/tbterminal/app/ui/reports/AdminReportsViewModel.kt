@@ -127,7 +127,7 @@ class AdminReportsViewModel(
             val products = (productsJob.await() as? RepositoryResult.Success)?.data?.data.orEmpty()
                 .map { ReportFilterOption(id = it.id, label = it.name, subtitle = it.sku) }
             val customers = (customersJob.await() as? RepositoryResult.Success)?.data?.data.orEmpty()
-                .map { ReportFilterOption(id = it.id, label = it.name, subtitle = it.phone?.takeIf(String::isNotBlank)) }
+                .map { ReportFilterOption(id = it.id, label = it.name, subtitle = it.code?.takeIf(String::isNotBlank) ?: it.phone?.takeIf(String::isNotBlank)) }
 
             _uiState.update { state ->
                 state.copy(

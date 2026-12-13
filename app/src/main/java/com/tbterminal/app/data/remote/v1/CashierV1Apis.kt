@@ -5,8 +5,10 @@ import com.tbterminal.app.data.remote.ApiEnvelope
 import com.tbterminal.app.data.remote.dto.TerminalV1Dto
 import retrofit2.Response
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.Header
+import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Path
@@ -80,6 +82,18 @@ interface CatalogV1Api {
         @Body request: CreateCustomerRequestDto,
         @Header("X-Device-Id") deviceId: String? = null,
     ): Response<ApiEnvelope<CustomerDataDto>>
+
+    @PUT("/api/v1/customers/{id}")
+    suspend fun updateCustomer(
+        @Path("id") id: String,
+        @Body request: UpdateCustomerV1RequestDto,
+    ): Response<ApiEnvelope<CustomerDataDto>>
+
+    @DELETE("/api/v1/customers/{id}")
+    suspend fun deleteCustomer(@Path("id") id: String): Response<Unit>
+
+    @PATCH("/api/v1/customers/{id}/activate")
+    suspend fun activateCustomer(@Path("id") id: String): Response<ApiEnvelope<CustomerDataDto>>
 
     @GET("/api/v1/inventory/stock")
     suspend fun listStock(

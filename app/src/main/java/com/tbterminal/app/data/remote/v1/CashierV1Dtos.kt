@@ -111,6 +111,16 @@ data class CreateCustomerRequestDto(
 )
 
 @Serializable
+data class UpdateCustomerV1RequestDto(
+    val name: String,
+    val phone: String? = null,
+    val address: String? = null,
+    val isContractor: Boolean,
+    val creditLimit: Long,
+    val paymentTermDays: Int,
+)
+
+@Serializable
 data class StockLevelCashierDto(
     val outletId: String = "",
     val productId: String,

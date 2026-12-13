@@ -115,7 +115,8 @@ internal fun OwnerPenawaranRoute(
     onDismissMessage: () -> Unit,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
-    autoFocusSearch: Boolean = true
+    autoFocusSearch: Boolean = true,
+    showOwnerConversionHint: Boolean = false,
 ) {
     val context = LocalContext.current
     val destinationNavigator = LocalAdminDestinationNavigator.current
@@ -300,6 +301,7 @@ internal fun OwnerPenawaranRoute(
             detail = detail,
             storeName = storeName,
             canConvertToPos = canConvertToPos,
+            showOwnerConversionHint = showOwnerConversionHint,
             isMutating = uiState.isMutating,
             onDismiss = onDismissDetail,
             onPrintPdf = { printQuotationPdf(context, detail, storeName) },
@@ -693,7 +695,8 @@ internal fun OwnerPenawaranDetailModal(
     onPrintPdf: () -> Unit,
     onShareText: () -> Unit,
     onCancel: () -> Unit,
-    onConvertToTransaction: () -> Unit
+    onConvertToTransaction: () -> Unit,
+    showOwnerConversionHint: Boolean = false,
 ) {
     val isEditable = detail.status == QuotationStatus.DRAFT || detail.status == QuotationStatus.SENT
     val isCancelled = detail.status == QuotationStatus.CANCELLED
@@ -718,6 +721,7 @@ internal fun OwnerPenawaranDetailModal(
                     isTablet = isTablet,
                     isEditable = isEditable,
                     canConvertToPos = canConvertToPos,
+                    showOwnerConversionHint = showOwnerConversionHint,
                     isMutating = isMutating,
                     onShareText = onShareText,
                     onPrintPdf = onPrintPdf,
@@ -836,6 +840,7 @@ internal fun OwnerPenawaranDetailModal(
             )
             QuotationDetailDivider()
             QuotationDetailKeyValueRow("Dibuat oleh", detail.cashierName?.takeIf { it.isNotBlank() } ?: "-")
+            OwnerPenawaranV1ConvertedReceiptRow(detail)
             QuotationDetailDivider()
             QuotationDetailKeyValueRow("Tanggal dibuat", formatQuotationDate(detail.createdAt))
             QuotationDetailDivider()
@@ -1036,6 +1041,7 @@ private fun OwnerPenawaranDetailFooter(
     isTablet: Boolean,
     isEditable: Boolean,
     canConvertToPos: Boolean,
+    showOwnerConversionHint: Boolean,
     isMutating: Boolean,
     onShareText: () -> Unit,
     onPrintPdf: () -> Unit,
@@ -1064,35 +1070,13 @@ private fun OwnerPenawaranDetailFooter(
                 .padding(start = startEndPadding, top = 12.dp, end = startEndPadding, bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            if (canConvertToPos && isEditable) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(52.dp)
-                        .clip(buttonShape)
-                        .background(if (isMutating) Muted else Brand)
-                        .clickable(
-                            enabled = !isMutating,
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            role = Role.Button,
-                            onClick = onConvertToTransaction
-                        )
-                        .testTag("quotation-detail-convert"),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "Proses transaksi kasir (POS)",
-                        style = ownerTextStyle(
-                            fontSize = 16.sp,
-                            lineHeight = 20.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = OnBrand
-                        ),
-                        maxLines = 1
-                    )
-                }
-            }
+            OwnerPenawaranV1DetailActionOrHint(
+                canConvertToPos = canConvertToPos,
+                showOwnerConversionHint = showOwnerConversionHint,
+                isEditable = isEditable,
+                isMutating = isMutating,
+                onConvertToTransaction = onConvertToTransaction,
+            )
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
