@@ -78,7 +78,7 @@ import com.tbterminal.app.data.remote.SalesReportTotalsDto
 import com.tbterminal.app.data.remote.StockLowSummaryDto
 import com.tbterminal.app.data.remote.TopProductSalesDto
 import com.tbterminal.app.data.remote.TransactionStatusSummaryDto
-import com.tbterminal.app.data.repository.ReportCsvType
+import com.tbterminal.app.data.model.ExportCsvType
 import com.tbterminal.app.ui.auth.AlertType
 import com.tbterminal.app.ui.auth.AppAlert
 import com.tbterminal.app.ui.auth.DotsPattern
@@ -111,7 +111,7 @@ internal fun OwnerLaporanBisnisScreen(
     onTransactionsRetry: () -> Unit,
     onPreviousTransactionPage: () -> Unit,
     onNextTransactionPage: () -> Unit,
-    onExportCsv: (ReportCsvType) -> Unit,
+    onExportCsv: (ExportCsvType) -> Unit,
     onDashboardClick: () -> Unit,
     onSalesTransactionsClick: () -> Unit,
     onBackToPrevious: (() -> Unit)? = null,

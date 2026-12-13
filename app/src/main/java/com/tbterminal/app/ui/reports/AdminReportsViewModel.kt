@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.tbterminal.app.data.model.CashTransaction
+import com.tbterminal.app.data.model.CsvDelimiterOption
+import com.tbterminal.app.data.model.ExportCsvType
 import com.tbterminal.app.data.remote.DailySalesSummaryDto
 import com.tbterminal.app.data.remote.DashboardMetricsDto
 import com.tbterminal.app.data.remote.SalesReportResponseDto
@@ -14,7 +16,9 @@ import com.tbterminal.app.data.repository.RepositoryResult
 import com.tbterminal.app.data.repository.v1.AgingReport
 import com.tbterminal.app.data.repository.v1.CashSessionReport
 import com.tbterminal.app.data.repository.v1.CashSessionReportFilter
+import com.tbterminal.app.data.repository.v1.CsvExportFilter
 import com.tbterminal.app.data.repository.v1.DashboardReport
+import com.tbterminal.app.data.repository.v1.ExportRepository
 import com.tbterminal.app.data.repository.v1.ReportFilterOption
 import com.tbterminal.app.data.repository.v1.ReportsRepository
 import com.tbterminal.app.data.repository.v1.SalesReport
@@ -22,6 +26,7 @@ import com.tbterminal.app.data.repository.v1.SalesReportFilter
 import com.tbterminal.app.data.repository.v1.StockValuationReport
 import com.tbterminal.app.ui.dashboard.admin.toLegacyMetricsDto
 import com.tbterminal.app.ui.dashboard.admin.toLegacySalesReportDto
+import java.io.OutputStream
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -94,6 +99,7 @@ class AdminReportsViewModel(
     private val cashReconciliationRepository: CashReconciliationRepository,
     private val inventoryRepository: InventoryRepository? = null,
     private val customerRepository: CustomerRepository? = null,
+    private val exportRepository: ExportRepository? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(AdminReportsUiState(isV1Enabled = true))
@@ -444,6 +450,53 @@ class AdminReportsViewModel(
         }
     }
 
+    fun exportCsv(type: ExportCsvType, output: OutputStream) {
+        val repo = exportRepository
+        if (repo == null) {
+            runCatching { output.close() }
+            _uiState.update { it.copy(exportMessage = "Layanan ekspor tidak tersedia") }
+            return
+        }
+        val state = _uiState.value
+        if (state.isExporting) {
+            runCatching { output.close() }
+            return
+        }
+        _uiState.update { it.copy(isExporting = true, exportMessage = null) }
+        viewModelScope.launch {
+            val res = repo.exportCsv(
+                type = type,
+                filter = CsvExportFilter(
+                    startDate = state.startDate,
+                    endDate = state.endDate,
+                    outletId = state.salesOutletId,
+                    cashierId = state.salesCashierId,
+                    customerId = state.salesCustomerId,
+                    productId = state.salesProductId,
+                    categoryId = state.salesCategoryId,
+                    paymentMethod = state.salesPaymentMethod,
+                ),
+                delimiter = CsvDelimiterOption.SEMICOLON,
+                output = output,
+            )
+            when (res) {
+                is RepositoryResult.Success -> _uiState.update {
+                    it.copy(isExporting = false, exportMessage = "Ekspor ${type.label} berhasil disimpan")
+                }
+                is RepositoryResult.Error -> _uiState.update {
+                    it.copy(isExporting = false, exportMessage = res.message)
+                }
+                is RepositoryResult.Exception -> _uiState.update {
+                    it.copy(isExporting = false, exportMessage = res.throwable.message ?: "Ekspor gagal")
+                }
+            }
+        }
+    }
+
+    fun notifyExportOpenFailed() {
+        _uiState.update { it.copy(exportMessage = "Lokasi penyimpanan berkas tidak bisa dibuka") }
+    }
+
     fun clearErrors() {
         _uiState.update { it.copy(error = null, exportMessage = null) }
     }
@@ -454,6 +507,7 @@ class AdminReportsViewModel(
             cashReconciliationRepository: CashReconciliationRepository,
             inventoryRepository: InventoryRepository? = null,
             customerRepository: CustomerRepository? = null,
+            exportRepository: ExportRepository? = null,
         ): ViewModelProvider.Factory =
             object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")
@@ -463,6 +517,7 @@ class AdminReportsViewModel(
                         cashReconciliationRepository = cashReconciliationRepository,
                         inventoryRepository = inventoryRepository,
                         customerRepository = customerRepository,
+                        exportRepository = exportRepository,
                     ) as T
                 }
             }

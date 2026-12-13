@@ -10,7 +10,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.dp
-import com.tbterminal.app.data.repository.ReportCsvType
+import com.tbterminal.app.data.model.CsvDelimiterOption
+import com.tbterminal.app.data.model.ExportCsvType
 import com.tbterminal.app.ui.export.DataExportUiState
 import com.tbterminal.app.ui.theme.TbterminalappTheme
 import java.time.LocalDate
@@ -34,7 +35,8 @@ class OwnerDataExportBehaviorTest {
     @Test
     @Config(qualifiers = "w390dp-h844dp")
     fun phoneRendersAllCsvTypesPeriodFilterAndBackCallback() {
-        val exportedTypes = mutableListOf<ReportCsvType>()
+        val exportedTypes = mutableListOf<ExportCsvType>()
+        var selectedDelimiter: CsvDelimiterOption? = null
         var pickedRange: Pair<LocalDate, LocalDate>? = null
         var backClicked = false
 
@@ -46,6 +48,7 @@ class OwnerDataExportBehaviorTest {
                         endDate = "2026-12-04",
                     ),
                     onDateRangeChanged = { s, e -> pickedRange = s to e },
+                    onDelimiterSelected = { selectedDelimiter = it },
                     onExportCsv = { exportedTypes += it },
                     onDismissFeedback = {},
                     onBack = { backClicked = true },
@@ -58,11 +61,13 @@ class OwnerDataExportBehaviorTest {
         composeRule.onNodeWithText("Ekspor data").assertIsDisplayed()
         composeRule.onNodeWithTag("data-export-hero-range").assertIsDisplayed()
         composeRule.onNodeWithText("Berkas CSV tersedia").assertIsDisplayed()
+        composeRule.onNodeWithTag("data-export-delimiter-comma").performClick()
+        assertEquals(CsvDelimiterOption.COMMA, selectedDelimiter)
 
-        ReportCsvType.entries.forEach { type ->
+        ExportCsvType.entries.forEach { type ->
             composeRule.onNodeWithTag("data-export-lazy-list")
-                .performScrollToNode(hasTestTag("data-export-item-${type.path}"))
-            composeRule.onNodeWithTag("data-export-item-${type.path}").assertIsDisplayed()
+                .performScrollToNode(hasTestTag("data-export-item-${type.slug}"))
+            composeRule.onNodeWithTag("data-export-item-${type.slug}").assertIsDisplayed()
         }
 
         composeRule.onNodeWithTag("data-export-lazy-list")
@@ -73,7 +78,11 @@ class OwnerDataExportBehaviorTest {
             .performScrollToNode(hasTestTag("data-export-item-stock"))
         composeRule.onNodeWithTag("data-export-item-stock").performClick()
 
-        assertEquals(listOf(ReportCsvType.TRANSACTIONS, ReportCsvType.STOCK), exportedTypes)
+        assertEquals(listOf(ExportCsvType.TRANSACTIONS, ExportCsvType.STOCK), exportedTypes)
+
+        composeRule.onNodeWithTag("data-export-lazy-list")
+            .performScrollToNode(hasTestTag("full-data-export-section"))
+        composeRule.onNodeWithTag("full-data-export-request-btn").assertIsDisplayed()
 
         composeRule.onNodeWithTag("data-export-open-filter").performClick()
         composeRule.waitForIdle()
@@ -91,7 +100,7 @@ class OwnerDataExportBehaviorTest {
     @Test
     @Config(qualifiers = "w390dp-h844dp")
     fun exportingStateShowsProgressBlocksOtherClicksAndDisplaysFeedback() {
-        val exportedTypes = mutableListOf<ReportCsvType>()
+        val exportedTypes = mutableListOf<ExportCsvType>()
 
         composeRule.setContent {
             TbterminalappTheme {
@@ -99,7 +108,7 @@ class OwnerDataExportBehaviorTest {
                     uiState = DataExportUiState(
                         startDate = "2026-11-05",
                         endDate = "2026-12-04",
-                        exportingType = ReportCsvType.PAYMENTS,
+                        exportingType = ExportCsvType.PAYMENTS,
                         exportMessage = "Ekspor Pembayaran berhasil disimpan",
                         isError = false,
                     ),

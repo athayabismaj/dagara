@@ -48,7 +48,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
-import com.tbterminal.app.data.repository.ReportCsvType
+import com.tbterminal.app.data.model.CsvDelimiterOption
+import com.tbterminal.app.data.model.DataExportJob
+import com.tbterminal.app.data.model.ExportCsvType
 import com.tbterminal.app.ui.auth.AlertType
 import com.tbterminal.app.ui.auth.AppAlert
 import com.tbterminal.app.ui.export.DataExportUiState
@@ -69,10 +71,14 @@ import java.time.LocalDate
 internal fun OwnerDataExportScreen(
     uiState: DataExportUiState,
     onDateRangeChanged: (LocalDate, LocalDate) -> Unit,
-    onExportCsv: (ReportCsvType) -> Unit,
+    onExportCsv: (ExportCsvType) -> Unit,
     onDismissFeedback: () -> Unit,
     onBack: () -> Unit,
     onNavSelect: (DashboardNavDestination) -> Unit,
+    onDelimiterSelected: (CsvDelimiterOption) -> Unit = {},
+    onRequestFullExport: () -> Unit = {},
+    onRefreshFullExportStatus: (String) -> Unit = {},
+    onDownloadFullExport: (DataExportJob) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var showFilterModal by rememberSaveable { mutableStateOf(false) }
@@ -146,6 +152,14 @@ internal fun OwnerDataExportScreen(
                 }
             }
 
+            item(key = "data-export-delimiter-card") {
+                CsvDelimiterSelectorCard(
+                    selectedDelimiter = uiState.delimiter,
+                    onSelectDelimiter = onDelimiterSelected,
+                    modifier = Modifier.padding(start = sidePad, end = sidePad, bottom = 14.dp),
+                )
+            }
+
             item(key = "data-export-list-card") {
                 Column(
                     modifier = Modifier
@@ -155,7 +169,7 @@ internal fun OwnerDataExportScreen(
                         .background(SurfaceWhite)
                         .border(1.dp, OwnerBorder, RoundedCornerShape(16.dp)),
                 ) {
-                    ReportCsvType.entries.forEachIndexed { index, type ->
+                    ExportCsvType.entries.forEachIndexed { index, type ->
                         if (index > 0) {
                             Box(
                                 modifier = Modifier
@@ -167,12 +181,29 @@ internal fun OwnerDataExportScreen(
                         }
                         DataExportCsvRow(
                             type = type,
+                            delimiter = uiState.delimiter,
                             isExportingThis = uiState.exportingType == type,
                             isAnyExporting = uiState.isExporting,
                             onClick = { onExportCsv(type) },
                         )
                     }
                 }
+            }
+
+            item(key = "full-data-export-card") {
+                Spacer(modifier = Modifier.height(16.dp))
+                OwnerFullDataExportSection(
+                    jobs = uiState.dataExports,
+                    isLoading = uiState.isLoadingFullExports,
+                    isRequesting = uiState.isRequestingFullExport,
+                    isPolling = uiState.isPollingStatus,
+                    downloadingExportId = uiState.downloadingExportId,
+                    featureDisabled = uiState.fullExportFeatureDisabled,
+                    onRequestExport = onRequestFullExport,
+                    onRefreshStatus = onRefreshFullExportStatus,
+                    onDownloadZip = onDownloadFullExport,
+                    modifier = Modifier.padding(horizontal = sidePad),
+                )
             }
 
             item(key = "data-export-info-footer") {
@@ -376,7 +407,7 @@ private fun DataExportHeroContent(
         )
         Spacer(modifier = Modifier.height(6.dp))
         Text(
-            text = "${ReportCsvType.entries.size} berkas CSV siap diunduh · Format kompatibel Excel",
+            text = "${ExportCsvType.entries.size} berkas CSV siap diunduh · Format kompatibel Excel",
             style = ownerTextStyle(
                 fontSize = 13.sp,
                 lineHeight = 18.sp,
@@ -391,15 +422,16 @@ private fun DataExportHeroContent(
 
 @Composable
 private fun DataExportCsvRow(
-    type: ReportCsvType,
+    type: ExportCsvType,
+    delimiter: CsvDelimiterOption,
     isExportingThis: Boolean,
     isAnyExporting: Boolean,
     onClick: () -> Unit,
 ) {
-    val scopeNote = if (type == ReportCsvType.STOCK) {
-        "Data stok saat ini"
+    val scopeNote = if (type.supportsDateRange) {
+        "Mengikuti periode · Pemisah ${delimiter.shortLabel}"
     } else {
-        "Mengikuti periode"
+        "Data master saat ini · Pemisah ${delimiter.shortLabel}"
     }
     Row(
         modifier = Modifier
@@ -407,7 +439,7 @@ private fun DataExportCsvRow(
             .heightIn(min = 68.dp)
             .clickable(enabled = !isAnyExporting, role = Role.Button, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 14.dp)
-            .testTag("data-export-item-${type.path}"),
+            .testTag("data-export-item-${type.slug}"),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -450,7 +482,7 @@ private fun DataExportCsvRow(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = csvTypeDescription(type),
+                text = type.description,
                 style = ownerTextStyle(
                     fontSize = 12.5.sp,
                     lineHeight = 17.sp,

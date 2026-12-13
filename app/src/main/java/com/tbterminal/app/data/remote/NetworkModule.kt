@@ -218,6 +218,9 @@ class NetworkModule(
     val syncV1Api: SyncV1Api by lazy { retrofit.create(SyncV1Api::class.java) }
     val purchasingV1Api: PurchasingV1Api by lazy { retrofit.create(PurchasingV1Api::class.java) }
     val reportsV1Api: ReportsV1Api by lazy { retrofit.create(ReportsV1Api::class.java) }
+    val exportsV1Api: com.tbterminal.app.data.remote.v1.ExportsV1Api by lazy {
+        retrofit.create(com.tbterminal.app.data.remote.v1.ExportsV1Api::class.java)
+    }
 
     init {
         sessionManager.configureRemoteLogout { accessToken, refreshToken ->

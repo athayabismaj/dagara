@@ -2,7 +2,7 @@ package com.tbterminal.app.ui.reports
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import com.tbterminal.app.data.repository.ReportCsvType
+import com.tbterminal.app.data.model.ExportCsvType
 import com.tbterminal.app.ui.dashboard.owner.OwnerLaporanBisnisScreen
 import java.time.LocalDate
 
@@ -19,7 +19,7 @@ fun AdminReportsScreen(
     onTransactionsRetry: () -> Unit,
     onPreviousTransactionPage: () -> Unit,
     onNextTransactionPage: () -> Unit,
-    onExportCsv: (ReportCsvType) -> Unit,
+    onExportCsv: (ExportCsvType) -> Unit,
     onDashboardClick: () -> Unit,
     onProductsClick: () -> Unit,
     onAddProductClick: () -> Unit,
@@ -96,7 +96,7 @@ fun AdminReportsContent(
     onTransactionsRetry: () -> Unit,
     onPreviousTransactionPage: () -> Unit,
     onNextTransactionPage: () -> Unit,
-    onExportCsv: (ReportCsvType) -> Unit,
+    onExportCsv: (ExportCsvType) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     OwnerLaporanBisnisScreen(

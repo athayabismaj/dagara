@@ -1,11 +1,20 @@
 package com.tbterminal.app.ui.reports
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.tbterminal.app.data.model.ExportCsvType
 import com.tbterminal.app.data.repository.CashReconciliationRepository
 import com.tbterminal.app.data.repository.CustomerRepository
 import com.tbterminal.app.data.repository.InventoryRepository
+import com.tbterminal.app.data.repository.v1.ExportRepository
 import com.tbterminal.app.data.repository.v1.ReportsRepository
 
 @Composable
@@ -16,6 +25,7 @@ fun AdminReportsRoute(
     cashReconciliationRepository: CashReconciliationRepository,
     inventoryRepository: InventoryRepository? = null,
     customerRepository: CustomerRepository? = null,
+    exportRepository: ExportRepository? = null,
     onDashboardClick: () -> Unit,
     onProductsClick: () -> Unit,
     onAddProductClick: () -> Unit,
@@ -48,9 +58,26 @@ fun AdminReportsRoute(
             cashReconciliationRepository = cashReconciliationRepository,
             inventoryRepository = inventoryRepository,
             customerRepository = customerRepository,
+            exportRepository = exportRepository,
         )
     )
     val uiState = viewModel.uiState.collectAsStateWithLifecycle().value
+    val context = LocalContext.current
+    var pendingCsvExport by remember { mutableStateOf<ExportCsvType?>(null) }
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/csv"),
+    ) { uri ->
+        val type = pendingCsvExport
+        pendingCsvExport = null
+        if (uri != null && type != null) {
+            val out = runCatching { context.contentResolver.openOutputStream(uri) }.getOrNull()
+            if (out != null) {
+                viewModel.exportCsv(type, out)
+            } else {
+                viewModel.notifyExportOpenFailed()
+            }
+        }
+    }
 
     AdminReportsScreen(
         name = name,
@@ -63,7 +90,12 @@ fun AdminReportsRoute(
         onTransactionsRetry = { viewModel.loadTransactions(uiState.transactionPage) },
         onPreviousTransactionPage = viewModel::previousTransactionPage,
         onNextTransactionPage = viewModel::nextTransactionPage,
-        onExportCsv = {},
+        onExportCsv = { type ->
+            if (!uiState.isExporting) {
+                pendingCsvExport = type
+                exportLauncher.launch("${type.slug}-${uiState.startDate}-${uiState.endDate}.csv")
+            }
+        },
         onLoadCashSessionsReport = viewModel::loadCashSessionsReport,
         onLoadStockValuationReport = viewModel::loadStockValuationReport,
         onLoadAgingReports = viewModel::loadAgingReports,

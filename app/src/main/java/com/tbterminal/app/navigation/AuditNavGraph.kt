@@ -185,6 +185,7 @@ private fun AdminReportsNavRoute(
         cashReconciliationRepository = appContainer.cashReconciliationRepository,
         inventoryRepository = appContainer.inventoryRepository,
         customerRepository = appContainer.customerRepository,
+        exportRepository = appContainer.exportRepository,
         onDashboardClick = { navController.navigateAdminSingleTop(AppRoute.Dashboard.route) },
         onProductsClick = { navController.navigateAdminSingleTop(AppRoute.Products.route) },
         onAddProductClick = { navController.navigateAdminSingleTop(AppRoute.AddProduct.route) },
@@ -394,7 +395,7 @@ private fun DataExportNavRoute(
     }
 
     OwnerDataExportRoute(
-        analyticsRepository = appContainer.analyticsRepository,
+        exportRepository = appContainer.exportRepository,
         onDashboardClick = { navController.navigateAdminSingleTop(AppRoute.Dashboard.route) },
         onSalesTransactionsClick = { navController.navigateAdminSingleTop(AppRoute.BackofficeTransactions.route) },
         onFinanceClick = { navController.navigateAdminSingleTop(AppRoute.BackofficeFinance.route) },

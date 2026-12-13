@@ -53,7 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import com.tbterminal.app.data.repository.ReportCsvType
+import com.tbterminal.app.data.model.ExportCsvType
 import com.tbterminal.app.ui.components.AppSheetModal
 import com.tbterminal.app.ui.theme.Brand
 import com.tbterminal.app.ui.theme.BrandTint
@@ -291,7 +291,7 @@ internal fun OwnerLaporanExportModal(
     endDate: String,
     isExporting: Boolean,
     isTablet: Boolean,
-    onExport: (ReportCsvType) -> Unit,
+    onExport: (ExportCsvType) -> Unit,
     onDismiss: () -> Unit
 ) {
     LaporanAdaptiveModal(
@@ -331,7 +331,7 @@ internal fun OwnerLaporanExportModal(
                 Spacer(modifier = Modifier.height(8.dp))
             }
 
-            ReportCsvType.entries.forEachIndexed { index, type ->
+            ExportCsvType.entries.forEachIndexed { index, type ->
                 if (index > 0) {
                     Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(OwnerDivider))
                 }
@@ -344,7 +344,7 @@ internal fun OwnerLaporanExportModal(
                             onDismiss()
                         }
                         .padding(horizontal = 4.dp, vertical = 12.dp)
-                        .testTag("reports-export-${type.path}"),
+                        .testTag("reports-export-${type.slug}"),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
@@ -397,14 +397,7 @@ internal fun OwnerLaporanExportModal(
     }
 }
 
-internal fun csvTypeDescription(type: ReportCsvType): String = when (type) {
-    ReportCsvType.TRANSACTIONS -> "Ringkasan nota penjualan pada periode terpilih"
-    ReportCsvType.SALES_DETAILS -> "Rincian barang terjual, jumlah, dan margin"
-    ReportCsvType.STOCK -> "Posisi stok dan nilai persediaan saat ini"
-    ReportCsvType.STOCK_CARD -> "Riwayat keluar masuk stok pada periode terpilih"
-    ReportCsvType.RECEIVABLES -> "Daftar tagihan piutang pelanggan"
-    ReportCsvType.PAYMENTS -> "Riwayat pembayaran dan pelunasan masuk"
-}
+internal fun csvTypeDescription(type: ExportCsvType): String = type.description
 
 @Suppress("UNUSED_PARAMETER")
 @Composable

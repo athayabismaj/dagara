@@ -128,6 +128,7 @@ interface AppContainer {
     val documentNumberGenerator: DocumentNumberGenerator
     val analyticsRepository: AnalyticsRepository
     val reportsRepository: com.tbterminal.app.data.repository.v1.ReportsRepository
+    val exportRepository: com.tbterminal.app.data.repository.v1.ExportRepository
     val managerApprovalRepository: ManagerApprovalRepository
     val systemRepository: com.tbterminal.app.data.repository.SystemRepository
     val thermalPrinterManager: com.tbterminal.app.data.printer.ThermalPrinterManager
@@ -673,6 +674,12 @@ class DefaultAppContainer(
             outletApiProvider = { networkModule.outletV1Api },
             membersApiProvider = { networkModule.membersV1Api },
             terminalApiProvider = { networkModule.terminalV1Api },
+        )
+    }
+
+    override val exportRepository: com.tbterminal.app.data.repository.v1.ExportRepository by lazy {
+        com.tbterminal.app.data.repository.v1.V1ExportRepository(
+            exportsApiProvider = { networkModule.exportsV1Api },
         )
     }
 
