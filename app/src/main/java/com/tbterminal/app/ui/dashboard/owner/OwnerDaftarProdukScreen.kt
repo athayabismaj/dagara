@@ -195,6 +195,7 @@ internal fun OwnerDaftarProdukRoute(
     onOpenFilter: () -> Unit,
     onDismissFilter: () -> Unit,
     onCategorySelected: (String) -> Unit,
+    onStatusFilterChanged: ((Boolean?) -> Unit)? = null,
     onAddProductClick: () -> Unit,
     onImportProductClick: () -> Unit,
     onBatchPrintClick: () -> Unit,
@@ -503,6 +504,13 @@ internal fun OwnerDaftarProdukRoute(
             onApplyFilter = { category, status, stock, sort ->
                 onCategorySelected(category)
                 statusFilterName = status.name
+                onStatusFilterChanged?.invoke(
+                    when (status) {
+                        ProductStatusFilter.ALL -> null
+                        ProductStatusFilter.ACTIVE -> true
+                        ProductStatusFilter.INACTIVE -> false
+                    }
+                )
                 stockFilterName = stock.name
                 sortOrderName = sort.name
                 onDismissFilter()

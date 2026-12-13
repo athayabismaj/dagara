@@ -39,6 +39,59 @@ class ProductDetailViewModel(
         }
     }
 
+    fun toggleActiveStatus() {
+        val current = _uiState.value.detail?.product ?: return
+        if (_uiState.value.isMutating) return
+        viewModelScope.launch {
+            _uiState.update { state -> state.copy(isMutating = true, actionMessage = null) }
+            val result = if (current.isActive) {
+                inventoryRepository.deleteProduct(current.id)
+            } else {
+                inventoryRepository.activateProduct(current.id)
+            }
+            when (result) {
+                is RepositoryResult.Success -> {
+                    val nextActive = !current.isActive
+                    _uiState.update { state ->
+                        val updatedDetail = state.detail?.let { detail ->
+                            detail.copy(
+                                product = detail.product.copy(isActive = nextActive),
+                                stock = detail.stock?.copy(isActive = nextActive)
+                            )
+                        }
+                        state.copy(
+                            detail = updatedDetail,
+                            isMutating = false,
+                            actionMessage = if (nextActive) {
+                                "Produk ${current.name} diaktifkan kembali."
+                            } else {
+                                "Produk ${current.name} dinonaktifkan."
+                            }
+                        )
+                    }
+                    loadDetail()
+                }
+                is RepositoryResult.Error -> {
+                    _uiState.update { state ->
+                        state.copy(isMutating = false, actionMessage = result.message)
+                    }
+                }
+                is RepositoryResult.Exception -> {
+                    _uiState.update { state ->
+                        state.copy(
+                            isMutating = false,
+                            actionMessage = "Status produk gagal diubah karena koneksi bermasalah."
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    fun clearActionMessage() {
+        _uiState.update { state -> state.copy(actionMessage = null) }
+    }
+
     private fun setError(message: String) {
         _uiState.update { state ->
             state.copy(isLoading = false, errorMessage = message)

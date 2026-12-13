@@ -57,7 +57,8 @@ class ProductListViewModel(
                 val result = inventoryRepository.getProductStocks(
                     page = page,
                     limit = PRODUCT_PAGE_SIZE,
-                    search = query
+                    search = query,
+                    isActive = _uiState.value.statusIsActive
                 )
             ) {
                 is RepositoryResult.Success -> {
@@ -138,6 +139,18 @@ class ProductListViewModel(
         _uiState.update { state ->
             state.copy(selectedCategory = category)
         }
+    }
+
+    fun onStatusFilterChanged(isActive: Boolean?) {
+        if (_uiState.value.statusIsActive == isActive) return
+        _uiState.update { state ->
+            state.copy(statusIsActive = isActive)
+        }
+        loadProducts(page = 1)
+    }
+
+    fun reportActionError(message: String) {
+        _uiState.update { state -> state.copy(actionMessage = message) }
     }
 
     fun clearActionMessage() {

@@ -113,6 +113,11 @@ internal fun NavGraphBuilder.auditGraph(navController: NavHostController, sessio
                     onSettingsClick = {
                         navController.navigate(AppRoute.AdminSettings.route) { launchSingleTop = true }
                     },
+                    onPriceHistoryClick = { targetProductId ->
+                        navController.navigate(AppRoute.ProductPriceHistory.createRoute(targetProductId)) {
+                            launchSingleTop = true
+                        }
+                    },
                     onLogout = logout
                 )
             }

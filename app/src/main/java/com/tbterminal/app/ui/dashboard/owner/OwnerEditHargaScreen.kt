@@ -101,7 +101,8 @@ internal fun OwnerEditHargaRoute(
     onStockClick: () -> Unit,
     onDashboardClick: () -> Unit,
     onClearError: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onPriceHistoryClick: (() -> Unit)? = null,
 ) {
     val stock = uiState.selectedProductStock ?: return
     val detail = uiState.selectedProductDetail
@@ -217,7 +218,8 @@ internal fun OwnerEditHargaRoute(
         },
         onBack = { navigateAway(onBack) },
         onNavSelect = handleNavSelect,
-        modifier = modifier
+        modifier = modifier,
+        onPriceHistoryClick = onPriceHistoryClick
     )
 
     if (showDiscardDialog) {
@@ -262,7 +264,8 @@ internal fun OwnerEditHargaScreen(
     onSave: (BigDecimal, BigDecimal, BigDecimal, BigDecimal, List<ProductPriceTier>) -> Unit,
     onBack: () -> Unit,
     onNavSelect: (DashboardNavDestination) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onPriceHistoryClick: (() -> Unit)? = null,
 ) {
     val tierValidation = remember(tierDrafts) { validatePriceTierDrafts(tierDrafts) }
     val parsedTiers = tierValidation.first
@@ -363,6 +366,28 @@ internal fun OwnerEditHargaScreen(
             if (!isTablet) {
                 EditHargaProductBanner(stock = stock)
                 Spacer(modifier = Modifier.height(24.dp))
+            }
+            if (onPriceHistoryClick != null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    Text(
+                        text = "Lihat riwayat harga",
+                        style = ownerTextStyle(
+                            fontSize = 14.sp,
+                            lineHeight = 20.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Brand
+                        ),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(role = Role.Button, onClick = onPriceHistoryClick)
+                            .padding(horizontal = 8.dp, vertical = 6.dp)
+                            .testTag("price-edit-history-btn")
+                    )
+                }
+                Spacer(modifier = Modifier.height(12.dp))
             }
 
             when {

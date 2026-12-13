@@ -205,6 +205,7 @@ class PriceManagementViewModel(
             _uiState.update { it.copy(isSaving = true, error = null) }
             
             val command = UpdateProductCommand(
+                sku = detail.sku,
                 categoryId = detail.categoryId,
                 baseUnitId = detail.baseUnitId,
                 name = detail.name,
@@ -212,6 +213,8 @@ class PriceManagementViewModel(
                 priceRetail = priceRetail,
                 priceContractor = priceContractor,
                 discount = discount,
+                catalogDiscountType = detail.catalogDiscountType,
+                catalogDiscountValue = detail.catalogDiscountValue,
                 minStock = detail.minStock,
                 secondaryUnitId = detail.secondaryUnitId,
                 secondaryUnitFactor = detail.secondaryUnitFactor,

@@ -12,6 +12,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.tbterminal.app.data.csv.CsvDecodeResult
+import com.tbterminal.app.data.csv.CsvEncodingDecoder
 import com.tbterminal.app.data.model.ProductStock
 import com.tbterminal.app.data.repository.InventoryRepository
 import com.tbterminal.app.navigation.LocalPendingProductSearch
@@ -77,10 +79,18 @@ fun AdminProductListScreen(
     val context = LocalContext.current
     val csvLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
-            val csv = runCatching {
-                context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+            val bytes = runCatching {
+                context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
             }.getOrNull()
-            if (!csv.isNullOrBlank()) viewModel.previewCsv(csv)
+            if (bytes != null) {
+                when (val decoded = CsvEncodingDecoder.decode(bytes)) {
+                    is CsvDecodeResult.Success -> {
+                        if (decoded.csv.isNotBlank()) viewModel.previewCsv(decoded.csv)
+                    }
+                    is CsvDecodeResult.TooLarge -> viewModel.reportActionError(decoded.message)
+                    is CsvDecodeResult.Invalid -> viewModel.reportActionError(decoded.message)
+                }
+            }
         }
     }
 
@@ -99,6 +109,7 @@ fun AdminProductListScreen(
         onOpenFilter = { showFilterPopup = true },
         onDismissFilter = { showFilterPopup = false },
         onCategorySelected = viewModel::onCategorySelected,
+        onStatusFilterChanged = viewModel::onStatusFilterChanged,
         onAddProductClick = onAddProductClick,
         onImportProductClick = {
             csvLauncher.launch(arrayOf("text/csv", "text/comma-separated-values", "text/plain"))

@@ -7,7 +7,10 @@ import com.tbterminal.app.data.remote.dto.LogoutRequestDto
 import com.tbterminal.app.data.remote.v1.CashSessionV1Api
 import com.tbterminal.app.data.remote.v1.CatalogV1Api
 import com.tbterminal.app.data.remote.v1.CheckoutV1Api
+import com.tbterminal.app.data.remote.v1.ImportV1Api
+import com.tbterminal.app.data.remote.v1.InventoryV1Api
 import com.tbterminal.app.data.remote.v1.MembersV1Api
+import com.tbterminal.app.data.remote.v1.OutletV1Api
 import com.tbterminal.app.data.remote.v1.PurchasingV1Api
 import com.tbterminal.app.data.remote.v1.ReportsV1Api
 import com.tbterminal.app.data.remote.v1.SettingsV1Api
@@ -44,6 +47,14 @@ class NetworkModule(
         Json {
             ignoreUnknownKeys = true
             explicitNulls = false
+        }
+    }
+
+    fun activeBaseUrl(): String {
+        return if (BuildConfig.DEBUG) {
+            devServerConfigStore.resolveBaseUrl(normalizedBaseUrl)
+        } else {
+            normalizedBaseUrl
         }
     }
 
@@ -192,6 +203,9 @@ class NetworkModule(
     val membersV1Api: MembersV1Api by lazy { retrofit.create(MembersV1Api::class.java) }
     val terminalV1Api: TerminalV1Api by lazy { retrofit.create(TerminalV1Api::class.java) }
     val catalogV1Api: CatalogV1Api by lazy { retrofit.create(CatalogV1Api::class.java) }
+    val inventoryV1Api: InventoryV1Api by lazy { retrofit.create(InventoryV1Api::class.java) }
+    val outletV1Api: OutletV1Api by lazy { retrofit.create(OutletV1Api::class.java) }
+    val importV1Api: ImportV1Api by lazy { retrofit.create(ImportV1Api::class.java) }
     val cashSessionV1Api: CashSessionV1Api by lazy { retrofit.create(CashSessionV1Api::class.java) }
     val checkoutV1Api: CheckoutV1Api by lazy { retrofit.create(CheckoutV1Api::class.java) }
     val transactionV1Api: TransactionV1Api by lazy { retrofit.create(TransactionV1Api::class.java) }

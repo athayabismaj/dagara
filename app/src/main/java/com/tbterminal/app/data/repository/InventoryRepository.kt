@@ -11,6 +11,8 @@ import com.tbterminal.app.data.local.mapper.toLocalUnitEntity
 import com.tbterminal.app.data.local.mapper.toProduct as toCachedProduct
 import com.tbterminal.app.data.local.mapper.toProductCategory as toCachedProductCategory
 import com.tbterminal.app.data.local.mapper.toProductUnit as toCachedProductUnit
+import com.tbterminal.app.data.model.OutletSummary
+import com.tbterminal.app.data.model.PriceHistoryPage
 import com.tbterminal.app.data.model.Product
 import com.tbterminal.app.data.model.ProductCategory
 import com.tbterminal.app.data.model.ProductCategoryPage
@@ -61,12 +63,43 @@ interface InventoryRepository {
         search: String? = null
     ): RepositoryResult<ProductStockPage>
 
+    suspend fun getProductStocks(
+        page: Int = 1,
+        limit: Int = 20,
+        search: String? = null,
+        outletId: String? = null,
+        categoryId: String? = null,
+        lowStock: Boolean? = null,
+        isActive: Boolean? = null,
+    ): RepositoryResult<ProductStockPage> = getProductStocks(page = page, limit = limit, search = search)
+
+    suspend fun getOutlets(): RepositoryResult<List<OutletSummary>> =
+        RepositoryResult.Success(emptyList())
+
     suspend fun getStockAdjustments(
         page: Int = 1,
         limit: Int = 20,
         search: String? = null,
         type: String? = null
     ): RepositoryResult<StockAdjustmentPage>
+
+    suspend fun getStockAdjustments(
+        page: Int = 1,
+        limit: Int = 20,
+        search: String? = null,
+        type: String? = null,
+        outletId: String? = null,
+        productId: String? = null,
+        number: String? = null,
+        startDate: String? = null,
+        endDate: String? = null,
+    ): RepositoryResult<StockAdjustmentPage> = getStockAdjustments(
+        page = page,
+        limit = limit,
+        search = search,
+        type = type,
+    )
+
     suspend fun getStockCard(
         page: Int = 1,
         limit: Int = 20,
@@ -76,6 +109,25 @@ interface InventoryRepository {
         startDate: String? = null,
         endDate: String? = null
     ): RepositoryResult<StockCard>
+
+    suspend fun getStockCard(
+        page: Int = 1,
+        limit: Int = 20,
+        productId: String? = null,
+        search: String? = null,
+        type: String? = null,
+        startDate: String? = null,
+        endDate: String? = null,
+        outletId: String? = null,
+    ): RepositoryResult<StockCard> = getStockCard(
+        page = page,
+        limit = limit,
+        productId = productId,
+        search = search,
+        type = type,
+        startDate = startDate,
+        endDate = endDate,
+    )
 
     suspend fun getProduct(id: String): RepositoryResult<Product>
 
@@ -107,6 +159,14 @@ interface InventoryRepository {
         tiers: List<ProductPriceTier>
     ): RepositoryResult<List<ProductPriceTier>> = RepositoryResult.Success(tiers)
 
+    suspend fun getProductPriceHistory(
+        productId: String,
+        field: String? = null,
+        page: Int = 1,
+        limit: Int = 20,
+    ): RepositoryResult<PriceHistoryPage> =
+        RepositoryResult.Success(PriceHistoryPage(emptyList(), 0L, page, limit, 1))
+
     suspend fun uploadProductPhoto(
         productId: String,
         bytes: ByteArray,
@@ -122,6 +182,41 @@ interface InventoryRepository {
         notes: String?
     ): RepositoryResult<Unit>
 
+    suspend fun executeStockOpnameV1(
+        productId: String,
+        adjustmentType: String,
+        actualQty: BigDecimal,
+        expectedVersion: Long,
+        outletId: String? = null,
+        unitCost: Long? = null,
+        notes: String? = null,
+    ): RepositoryResult<StockAdjustment> {
+        return when (val legacy = executeStockOpname(productId, adjustmentType, actualQty, notes)) {
+            is RepositoryResult.Success -> RepositoryResult.Success(
+                StockAdjustment(
+                    id = "",
+                    productId = productId,
+                    sku = "",
+                    productName = "",
+                    categoryName = "",
+                    unitName = "",
+                    adjustmentType = adjustmentType,
+                    adjustmentTypeLabel = adjustmentType,
+                    qtyBefore = BigDecimal.ZERO,
+                    qtyAfter = actualQty,
+                    difference = BigDecimal.ZERO,
+                    reason = notes.orEmpty(),
+                    userId = "",
+                    source = "MANUAL",
+                    occurredOn = "",
+                    createdAt = "",
+                )
+            )
+            is RepositoryResult.Error -> legacy
+            is RepositoryResult.Exception -> legacy
+        }
+    }
+
     suspend fun previewProductCsv(csv: String): RepositoryResult<ProductCsvPreview>
     suspend fun commitProductCsv(csv: String): RepositoryResult<ProductCsvImportResult>
     suspend fun createOpeningStock(
@@ -130,6 +225,40 @@ interface InventoryRepository {
         quantity: BigDecimal,
         note: String
     ): RepositoryResult<Unit>
+
+    suspend fun createOpeningStockV1(
+        productId: String,
+        date: String,
+        quantity: BigDecimal,
+        unitCost: Long,
+        note: String,
+        outletId: String? = null,
+    ): RepositoryResult<StockAdjustment> {
+        return when (val legacy = createOpeningStock(productId, date, quantity, note)) {
+            is RepositoryResult.Success -> RepositoryResult.Success(
+                StockAdjustment(
+                    id = "",
+                    productId = productId,
+                    sku = "",
+                    productName = "",
+                    categoryName = "",
+                    unitName = "",
+                    adjustmentType = "OPENING_BALANCE",
+                    adjustmentTypeLabel = "Saldo Awal",
+                    qtyBefore = BigDecimal.ZERO,
+                    qtyAfter = quantity,
+                    difference = quantity,
+                    reason = note,
+                    userId = "",
+                    source = "MANUAL",
+                    occurredOn = date,
+                    createdAt = "",
+                )
+            )
+            is RepositoryResult.Error -> legacy
+            is RepositoryResult.Exception -> legacy
+        }
+    }
 
     suspend fun getCategories(): RepositoryResult<List<ProductCategory>>
 

@@ -7,6 +7,7 @@ import coil.Coil
 import com.tbterminal.app.data.di.AppContainer
 import com.tbterminal.app.data.di.DefaultAppContainer
 import com.tbterminal.app.data.local.retention.LocalTempFileCleaner
+import com.tbterminal.app.data.media.BackendMediaUrlResolver
 import com.tbterminal.app.data.media.CoilImageLoaderFactory
 import com.tbterminal.app.data.worker.StockAlertScheduler
 import kotlinx.coroutines.CoroutineScope
@@ -20,8 +21,17 @@ class TbTerminalApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         enableDebugStrictModeIfApplicable()
-        Coil.setImageLoader(CoilImageLoaderFactory.create(this))
         appContainer = DefaultAppContainer(this)
+        BackendMediaUrlResolver.activeBaseUrlProvider = appContainer.activeServerBaseUrlProvider
+        Coil.setImageLoader(
+            CoilImageLoaderFactory.create(
+                context = this,
+                okHttpClient = CoilImageLoaderFactory.createCleanHttpClient(
+                    accessTokenProvider = appContainer.mediaAccessTokenProvider,
+                    activeBaseUrlProvider = appContainer.activeServerBaseUrlProvider,
+                ),
+            )
+        )
         CoroutineScope(Dispatchers.IO).launch {
             runCatching {
                 LocalTempFileCleaner.cleanLegacyBackupArtifacts(this@TbTerminalApplication)

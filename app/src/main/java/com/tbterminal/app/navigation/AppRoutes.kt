@@ -190,6 +190,15 @@ sealed interface AppRoute {
         }
     }
 
+    data object ProductPriceHistory : AppRoute {
+        const val PRODUCT_ID_ARG = "productId"
+        override val route = "admin/products/price-history/{$PRODUCT_ID_ARG}"
+
+        fun createRoute(productId: String): String {
+            return "admin/products/price-history/${encodeRoutePathSegment(productId)}"
+        }
+    }
+
     data object ProductCategories : AppRoute {
         override val route = "admin/products/categories"
     }

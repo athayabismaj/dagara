@@ -131,6 +131,8 @@ interface AppContainer {
     val systemRepository: com.tbterminal.app.data.repository.SystemRepository
     val thermalPrinterManager: com.tbterminal.app.data.printer.ThermalPrinterManager
     val posReorderBridge: com.tbterminal.app.ui.checkout.PosReorderBridge
+    val activeServerBaseUrlProvider: () -> String
+    val mediaAccessTokenProvider: () -> String?
     suspend fun isCurrentUserPinConfirmed(): Boolean
     suspend fun markCurrentUserPinConfirmed()
 }
@@ -601,16 +603,20 @@ class DefaultAppContainer(
 
     override val inventoryRepository: InventoryRepository by lazy {
         com.tbterminal.app.data.repository.v1.V1InventoryRepository(
-            catalogApiProvider = { networkModule.catalogV1Api },
-            legacy = RemoteInventoryRepository(
-                inventoryApi = networkModule.inventoryApi,
-                productLocalDataSource = productLocalDataSource,
-                categoryLocalDataSource = categoryLocalDataSource,
-                unitLocalDataSource = unitLocalDataSource
-            ),
+            inventoryApiProvider = { networkModule.inventoryV1Api },
+            outletApiProvider = { networkModule.outletV1Api },
+            importApiProvider = { networkModule.importV1Api },
             productDao = localDatabase.productDao(),
+            categoryDao = localDatabase.categoryDao(),
+            unitDao = localDatabase.unitDao(),
         )
     }
+
+    override val activeServerBaseUrlProvider: () -> String
+        get() = { networkModule.activeBaseUrl() }
+
+    override val mediaAccessTokenProvider: () -> String?
+        get() = { networkModule.tokenStore.readAccessToken() }
 
     override val purchasingRepository: PurchasingRepository by lazy {
         RemotePurchasingRepository(networkModule.purchasingApi)

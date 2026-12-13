@@ -142,7 +142,7 @@ internal fun classifyProductFormError(message: String?): TambahProdukErrorTarget
     }
 }
 
-private fun sanitizeOwnerProductDecimalInput(raw: String): String {
+internal fun sanitizeOwnerProductDecimalInput(raw: String): String {
     val sb = StringBuilder(raw.length)
     var seenDecimal = false
     for (ch in raw) {
@@ -549,10 +549,10 @@ private fun OwnerProductFormFields(
 
         val skuField: @Composable (Modifier) -> Unit = { mod ->
             FormField(
-                label = "SKU",
+                label = "SKU (opsional, kosong = otomatis)",
                 value = input.sku,
                 onValueChange = { value -> onInputChanged(input.copy(sku = value.uppercase())) },
-                placeholder = "SMN-001",
+                placeholder = "Kosongkan untuk PRD-…",
                 errorText = if (errorTarget == TambahProdukErrorTarget.SKU) errorText else null,
                 enabled = !isEditMode && !isBusy,
                 tabularNumbers = true,
@@ -836,6 +836,14 @@ private fun OwnerProductFormFields(
             Spacer(modifier = Modifier.height(16.dp))
             contractorField(Modifier.fillMaxWidth())
         }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        OwnerProductCatalogDiscountSection(
+            input = input,
+            isBusy = isBusy,
+            onInputChanged = onInputChanged,
+        )
 
         Spacer(modifier = Modifier.height(16.dp))
 

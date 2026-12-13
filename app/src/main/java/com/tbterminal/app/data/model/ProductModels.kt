@@ -5,7 +5,8 @@ import java.math.BigDecimal
 data class ProductCategory(
     val id: String,
     val name: String,
-    val createdAt: String
+    val createdAt: String,
+    val isActive: Boolean = true,
 )
 
 data class ProductCategoryPage(
@@ -20,7 +21,8 @@ data class ProductUnit(
     val id: String,
     val name: String,
     val symbol: String,
-    val createdAt: String
+    val createdAt: String,
+    val isActive: Boolean = true,
 )
 
 data class ProductUnitPage(
@@ -52,7 +54,9 @@ data class Product(
     val isActive: Boolean,
     val secondaryUnitId: String? = null,
     val secondaryUnitFactor: BigDecimal? = null,
-    val priceTiers: List<ProductPriceTier> = emptyList()
+    val priceTiers: List<ProductPriceTier> = emptyList(),
+    val catalogDiscountType: String? = null,
+    val catalogDiscountValue: BigDecimal? = null,
 )
 
 
@@ -85,7 +89,18 @@ data class ProductStock(
     val baseUnitId: String? = null,
     val catalogDiscountType: String? = null,
     val catalogDiscountValue: BigDecimal? = null,
-)
+    val avgCost: BigDecimal? = null,
+    val outletId: String? = null,
+    val version: Long = 0L,
+    val lowStock: Boolean = false,
+) {
+    val hasHpp: Boolean
+        get() = avgCost != null
+
+    /** Nilai HPP efektif untuk Owner (`avgCost` v1 atau `priceBuy > 0`), `null` bila tidak boleh/belum ada HPP. */
+    val effectiveAvgCost: BigDecimal?
+        get() = avgCost ?: priceBuy.takeIf { it > BigDecimal.ZERO }
+}
 
 data class ProductStockPage(
     val data: List<ProductStock>,
@@ -111,7 +126,10 @@ data class StockAdjustment(
     val userId: String,
     val source: String,
     val occurredOn: String,
-    val createdAt: String
+    val createdAt: String,
+    val adjustmentNumber: String? = null,
+    val unitCost: BigDecimal? = null,
+    val createdByName: String? = null,
 )
 
 data class StockAdjustmentPage(
@@ -139,7 +157,9 @@ data class CreateProductCommand(
     val minStock: BigDecimal,
     val secondaryUnitId: String? = null,
     val secondaryUnitFactor: BigDecimal? = null,
-    val priceTiers: List<ProductPriceTier>? = null
+    val priceTiers: List<ProductPriceTier>? = null,
+    val catalogDiscountType: String? = null,
+    val catalogDiscountValue: BigDecimal? = null,
 )
 
 data class UpdateProductCommand(
@@ -153,7 +173,37 @@ data class UpdateProductCommand(
     val minStock: BigDecimal,
     val secondaryUnitId: String? = null,
     val secondaryUnitFactor: BigDecimal? = null,
-    val priceTiers: List<ProductPriceTier>? = null
+    val priceTiers: List<ProductPriceTier>? = null,
+    val sku: String? = null,
+    val catalogDiscountType: String? = null,
+    val catalogDiscountValue: BigDecimal? = null,
+)
+
+data class OutletSummary(
+    val id: String,
+    val code: String,
+    val name: String,
+    val isActive: Boolean = true,
+)
+
+data class PriceHistoryEntry(
+    val id: String,
+    val productId: String,
+    val field: String,
+    val tierMinQty: BigDecimal? = null,
+    val oldValue: BigDecimal? = null,
+    val newValue: BigDecimal? = null,
+    val changedBy: String,
+    val changedByName: String,
+    val changedAt: String,
+)
+
+data class PriceHistoryPage(
+    val data: List<PriceHistoryEntry>,
+    val total: Long,
+    val page: Int,
+    val limit: Int,
+    val totalPages: Int,
 )
 
 data class ProductCsvRowPreview(

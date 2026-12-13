@@ -32,6 +32,7 @@ fun AdminProductDetailScreen(
     onIncomingGoodsFormClick: () -> Unit,
     onBackToProducts: () -> Unit,
     onEditProductClick: (String) -> Unit,
+    onPriceHistoryClick: (String) -> Unit = {},
     onSupplierDebtsClick: () -> Unit = {},
     onReceivablesClick: () -> Unit = {},
     onCustomersClick: () -> Unit = {},
@@ -64,6 +65,9 @@ fun AdminProductDetailScreen(
         onRetry = viewModel::loadDetail,
         onEditProductClick = onEditProductClick,
         onStockClick = onDashboardClick,
-        onDashboardClick = onDashboardClick
+        onDashboardClick = onDashboardClick,
+        onPriceHistoryClick = { onPriceHistoryClick(productId) },
+        onToggleActiveClick = viewModel::toggleActiveStatus,
+        onDismissMessage = viewModel::clearActionMessage
     )
 }
