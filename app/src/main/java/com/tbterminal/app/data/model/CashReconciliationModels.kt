@@ -19,6 +19,13 @@ data class CashSession(
     /** Nomor sesi server Go (`SHF-…`); null untuk sesi legacy/lokal. */
     val sessionNumber: String? = null,
     val terminalCode: String? = null,
+    val outletName: String? = null,
+    val totalCashSales: BigDecimal = BigDecimal.ZERO,
+    val totalCashOutReversal: BigDecimal = BigDecimal.ZERO,
+    val closedByUserId: String? = null,
+    val closedByName: String? = null,
+    val closeMode: String? = null,
+    val hasPendingReviews: Boolean = false,
 )
 
 data class CashSessionPage(
@@ -36,7 +43,10 @@ data class CashExpense(
     val userName: String? = null,
     val amount: BigDecimal,
     val description: String,
-    val createdAt: String
+    val createdAt: String,
+    val expenseNumber: String? = null,
+    val category: String? = null,
+    val sessionNumber: String? = null,
 )
 
 data class CashExpensePage(
@@ -73,7 +83,10 @@ data class TransactionPaymentDetail(
     val amount: BigDecimal,
     val reference: String? = null,
     val paymentSource: String = "CHECKOUT",
-    val paidAt: String
+    val paidAt: String,
+    val entryType: String = "SALE",
+    val cashLocation: String = "NONE",
+    val cashSessionId: String? = null,
 )
 
 data class CashTransactionDetail(
@@ -108,7 +121,22 @@ data class CashTransactionDetail(
     val voidedByName: String? = null,
     val voidReason: String? = null,
     val notes: String? = null,
-    val items: List<CashTransactionItem>
+    val items: List<CashTransactionItem>,
+    val totalCogs: BigDecimal? = null,
+    val grossProfit: BigDecimal? = null,
+    val flags: List<String> = emptyList(),
+    val receivableStatus: String? = null,
+    val receivableTotal: BigDecimal? = null,
+    val receivablePaidAmount: BigDecimal? = null,
+    val receivableRemainingAmount: BigDecimal? = null,
+    val receivableDueDate: String? = null,
+    val voidNumber: String? = null,
+    val refundNumber: String? = null,
+    val refundedAmount: BigDecimal? = null,
+    val refundDisposition: String? = null,
+    val refundReason: String? = null,
+    val refundRequestedByName: String? = null,
+    val refundedAt: String? = null,
 )
 
 fun CashTransactionDetail.remainingAmount(): BigDecimal =
@@ -157,7 +185,10 @@ data class CashTransactionItem(
     val quantity: BigDecimal,
     val priceAtTransaction: BigDecimal,
     val subtotal: BigDecimal,
-    val note: String? = null
+    val note: String? = null,
+    val unitCost: BigDecimal? = null,
+    val cogsSubtotal: BigDecimal? = null,
+    val grossProfit: BigDecimal? = null,
 )
 
 data class CashTransactionPage(

@@ -66,7 +66,19 @@ class CashSessionHistoryViewModel(
             val status = state.statusFilter.takeUnless { it == "Semua" }
             val startDate = state.startDate ?: state.selectedDate
             val endDate = state.endDate ?: state.selectedDate
-            when (val result = repository.getSessions(safePage, state.pageSize, status, startDate, endDate)) {
+            val query = state.searchQuery.trim().takeIf(String::isNotEmpty)
+            when (
+                val result = repository.getSessions(
+                    page = safePage,
+                    limit = state.pageSize,
+                    status = status,
+                    cashierId = state.cashierIdFilter,
+                    terminalId = state.terminalIdFilter,
+                    startDate = startDate,
+                    endDate = endDate,
+                    search = query,
+                )
+            ) {
                 is RepositoryResult.Success -> _uiState.update { current ->
                     val mergedSessions = if (append) {
                         (current.sessions + result.data.data).distinctBy { it.id }
@@ -105,6 +117,17 @@ class CashSessionHistoryViewModel(
 
     fun setStatusFilter(status: String) {
         _uiState.update { it.copy(statusFilter = status, page = 1) }
+        loadSessions()
+    }
+
+    fun setOwnerFilters(cashierId: String?, terminalId: String?) {
+        _uiState.update {
+            it.copy(
+                cashierIdFilter = cashierId?.takeIf(String::isNotBlank),
+                terminalIdFilter = terminalId?.takeIf(String::isNotBlank),
+                page = 1,
+            )
+        }
         loadSessions()
     }
 

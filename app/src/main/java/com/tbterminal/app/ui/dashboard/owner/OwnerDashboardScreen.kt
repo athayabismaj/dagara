@@ -18,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDateRangePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,15 +36,18 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.tbterminal.app.TbTerminalApplication
 import com.tbterminal.app.data.model.CashTransaction
 import com.tbterminal.app.data.remote.DailySalesSummaryDto
-import com.tbterminal.app.data.repository.AnalyticsRepository
 import com.tbterminal.app.data.repository.CashReconciliationRepository
 import com.tbterminal.app.data.repository.OfflineDashboardRepository
 import com.tbterminal.app.data.repository.v1.OwnerSyncReviewRepository
+import com.tbterminal.app.data.repository.v1.ReportsRepository
 import com.tbterminal.app.ui.auth.AlertType
 import com.tbterminal.app.ui.auth.AppAlert
 import com.tbterminal.app.ui.components.RefreshableContent
@@ -72,7 +76,7 @@ import kotlin.math.roundToLong
 fun OwnerDashboardScreen(
     name: String,
     role: String,
-    analyticsRepository: AnalyticsRepository,
+    reportsRepository: ReportsRepository,
     cashReconciliationRepository: CashReconciliationRepository? = null,
     offlineDashboardRepository: OfflineDashboardRepository,
     onLogout: () -> Unit,
@@ -92,7 +96,7 @@ fun OwnerDashboardScreen(
     ownerSyncReviewRepository: OwnerSyncReviewRepository? = null,
     dashboardViewModel: AdminDashboardViewModel = viewModel(
         factory = AdminDashboardViewModel.factory(
-            analyticsRepository = analyticsRepository,
+            reportsRepository = reportsRepository,
             cashReconciliationRepository = cashReconciliationRepository,
             includeFinancialSummary = true,
             ownerSyncReviewRepository = ownerSyncReviewRepository
@@ -118,6 +122,22 @@ fun OwnerDashboardScreen(
                 balanceHidden = persistedHidden
             }
         }
+    }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var hasResumedOnce by remember { mutableStateOf(false) }
+    DisposableEffect(lifecycleOwner, dashboardViewModel) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                if (hasResumedOnce) {
+                    dashboardViewModel.refreshPendingSyncReviewCount()
+                } else {
+                    hasResumedOnce = true
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     val accountContext = rememberOwnerAccountContextState()
@@ -196,6 +216,8 @@ fun OwnerDashboardScreen(
                 onSyncReviewsClick = {
                     navigateDestination(AdminDestination.SyncReviews, onSyncReviewsClick)
                 },
+                onPayablesClick = onSupplierDebtsClick,
+                onCashSessionsClick = onCashReconciliationClick,
                 onNavSelect = { nav ->
                     when (nav) {
                         DashboardNavDestination.BERANDA -> Unit
@@ -232,6 +254,8 @@ fun DashboardScreen(
     onDismissError: () -> Unit = {},
     onRetryError: () -> Unit = {},
     onSyncReviewsClick: () -> Unit = {},
+    onPayablesClick: () -> Unit = {},
+    onCashSessionsClick: () -> Unit = {},
 ) {
     DashboardScreenContent(
         state = state,
@@ -246,6 +270,8 @@ fun DashboardScreen(
         onDismissError = onDismissError,
         onRetryError = onRetryError,
         onSyncReviewsClick = onSyncReviewsClick,
+        onPayablesClick = onPayablesClick,
+        onCashSessionsClick = onCashSessionsClick,
     )
 }
 
@@ -263,6 +289,8 @@ internal fun DashboardScreenContent(
     onDismissError: () -> Unit = {},
     onRetryError: () -> Unit = {},
     onSyncReviewsClick: () -> Unit = {},
+    onPayablesClick: () -> Unit = {},
+    onCashSessionsClick: () -> Unit = {},
     initialPeriodSelectorExpanded: Boolean = false,
     renderPeriodSelectorInOverlay: Boolean = false,
     phoneScrollState: ScrollState? = null,
@@ -314,6 +342,8 @@ internal fun DashboardScreenContent(
                 onNavSelect = onNavSelect,
                 onProfile = onProfile,
                 onSyncReviewsClick = onSyncReviewsClick,
+                onPayablesClick = onPayablesClick,
+                onCashSessionsClick = onCashSessionsClick,
             )
         } else {
             PhoneOwnerDashboardLayout(
@@ -328,6 +358,8 @@ internal fun DashboardScreenContent(
                 onNavSelect = onNavSelect,
                 onProfile = onProfile,
                 onSyncReviewsClick = onSyncReviewsClick,
+                onPayablesClick = onPayablesClick,
+                onCashSessionsClick = onCashSessionsClick,
                 scrollState = phoneScrollState ?: rememberScrollState(),
                 initialHeaderCollapsed = initialPhoneHeaderCollapsed
             )
@@ -425,6 +457,8 @@ private fun PhoneOwnerDashboardLayout(
     onNavSelect: (DashboardNavDestination) -> Unit,
     onProfile: () -> Unit,
     onSyncReviewsClick: () -> Unit = {},
+    onPayablesClick: () -> Unit = {},
+    onCashSessionsClick: () -> Unit = {},
     scrollState: ScrollState = rememberScrollState(),
     initialHeaderCollapsed: Boolean = false
 ) {
@@ -541,6 +575,19 @@ private fun PhoneOwnerDashboardLayout(
                 isTablet = false
             )
 
+            state.v1Summary?.let { v1Summary ->
+                Spacer(modifier = Modifier.height(12.dp))
+                OwnerDashboardV1OverviewSection(
+                    summary = v1Summary,
+                    balanceHidden = state.balanceHidden,
+                    isTablet = false,
+                    onReceivablesClick = { onTileClick(DashboardTileType.PIUTANG_AKTIF) },
+                    onPayablesClick = onPayablesClick,
+                    onCashSessionsClick = onCashSessionsClick,
+                    onLowStockClick = { onTileClick(DashboardTileType.STOK_KRITIS) },
+                )
+            }
+
             Spacer(modifier = Modifier.height(32.dp))
 
             OwnerSalesTrendChart(
@@ -576,6 +623,8 @@ private fun TabletOwnerDashboardLayout(
     onNavSelect: (DashboardNavDestination) -> Unit,
     onProfile: () -> Unit,
     onSyncReviewsClick: () -> Unit = {},
+    onPayablesClick: () -> Unit = {},
+    onCashSessionsClick: () -> Unit = {},
 ) {
     val statsItems = buildBerandaHeaderStats(state)
 
@@ -669,6 +718,19 @@ private fun TabletOwnerDashboardLayout(
             onTileClick = onTileClick,
             isTablet = true
         )
+
+        state.v1Summary?.let { v1Summary ->
+            Spacer(modifier = Modifier.height(12.dp))
+            OwnerDashboardV1OverviewSection(
+                summary = v1Summary,
+                balanceHidden = state.balanceHidden,
+                isTablet = true,
+                onReceivablesClick = { onTileClick(DashboardTileType.PIUTANG_AKTIF) },
+                onPayablesClick = onPayablesClick,
+                onCashSessionsClick = onCashSessionsClick,
+                onLowStockClick = { onTileClick(DashboardTileType.STOK_KRITIS) },
+            )
+        }
 
         Spacer(modifier = Modifier.height(28.dp))
 
@@ -832,6 +894,7 @@ internal fun AdminDashboardUiState.toDashboardUiState(
         receivables = metrics?.totalActiveReceivables?.toDouble() ?: 0.0,
         stockStatus = stockStatus,
         pendingSyncReviewCount = pendingSyncReviewCount,
+        v1Summary = v1Dashboard,
         chart = chartPoints,
         recent = recentUi,
         synced = synced,

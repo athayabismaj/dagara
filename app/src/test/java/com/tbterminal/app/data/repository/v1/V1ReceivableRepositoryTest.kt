@@ -1,16 +1,20 @@
 package com.tbterminal.app.data.repository.v1
 
+import com.tbterminal.app.data.model.CreateOpeningReceivableCommand
+import com.tbterminal.app.data.model.CreateReceivableAdjustmentCommand
 import com.tbterminal.app.data.model.CreateReceivablePaymentCommand
+import com.tbterminal.app.data.model.ReverseReceivablePaymentCommand
 import com.tbterminal.app.data.remote.ApiEnvelope
 import com.tbterminal.app.data.remote.v1.CreateReceivablePaymentV1RequestDto
+import com.tbterminal.app.data.remote.v1.CreateStandaloneReceivableV1RequestDto
 import com.tbterminal.app.data.remote.v1.CustomerReceivableSummaryV1Dto
 import com.tbterminal.app.data.remote.v1.ReceivablePaymentReceiptV1Dto
 import com.tbterminal.app.data.remote.v1.ReceivablePaymentV1Dto
 import com.tbterminal.app.data.remote.v1.ReceivableV1Api
 import com.tbterminal.app.data.remote.v1.ReceivableV1Dto
+import com.tbterminal.app.data.remote.v1.ReverseReceivablePaymentV1RequestDto
 import com.tbterminal.app.data.repository.ReceivableRepository
 import com.tbterminal.app.data.repository.RepositoryResult
-import java.lang.reflect.Proxy
 import java.math.BigDecimal
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonPrimitive
@@ -26,6 +30,9 @@ class V1ReceivableRepositoryTest {
 
     private class FakeApi : ReceivableV1Api {
         val paymentRequests = mutableListOf<CreateReceivablePaymentV1RequestDto>()
+        val openingRequests = mutableListOf<CreateStandaloneReceivableV1RequestDto>()
+        val adjustmentRequests = mutableListOf<CreateStandaloneReceivableV1RequestDto>()
+        val reverseRequests = mutableListOf<Pair<String, ReverseReceivablePaymentV1RequestDto>>()
         var paymentResponse: () -> Response<ApiEnvelope<ReceivablePaymentV1Dto>> = { error("unused") }
         var payments: List<ReceivablePaymentV1Dto> = emptyList()
         var summaries: List<CustomerReceivableSummaryV1Dto> = emptyList()
@@ -38,6 +45,55 @@ class V1ReceivableRepositoryTest {
         }
         override suspend fun customerSummaries() = Response.success(ApiEnvelope(summaries))
         override suspend fun detail(id: String): Response<ApiEnvelope<ReceivableV1Dto>> = error("unused")
+        override suspend fun createOpeningBalance(request: CreateStandaloneReceivableV1RequestDto): Response<ApiEnvelope<ReceivableV1Dto>> {
+            openingRequests += request
+            return Response.success(
+                ApiEnvelope(
+                    ReceivableV1Dto(
+                        id = "r-open-1",
+                        receivableNumber = "OBR-13122026-01-001",
+                        customerId = request.customerId,
+                        customerCode = "CUS-0001",
+                        customerName = "Budi",
+                        source = "OPENING_BALANCE",
+                        amount = request.amount,
+                        remainingAmount = request.amount,
+                        status = "UNPAID",
+                    ),
+                ),
+            )
+        }
+        override suspend fun createAdjustment(request: CreateStandaloneReceivableV1RequestDto): Response<ApiEnvelope<ReceivableV1Dto>> {
+            adjustmentRequests += request
+            return Response.success(
+                ApiEnvelope(
+                    ReceivableV1Dto(
+                        id = "r-adj-1",
+                        receivableNumber = "OBR-13122026-01-002",
+                        customerId = request.customerId,
+                        customerCode = "CUS-0001",
+                        customerName = "Budi",
+                        source = "ADJUSTMENT",
+                        amount = request.amount,
+                        remainingAmount = request.amount,
+                        status = "UNPAID",
+                    ),
+                ),
+            )
+        }
+        override suspend fun reversePayment(id: String, request: ReverseReceivablePaymentV1RequestDto): Response<ApiEnvelope<ReceivablePaymentV1Dto>> {
+            reverseRequests += id to request
+            return Response.success(
+                ApiEnvelope(
+                    payment("p-rev-1", "Budi", "Owner Demo", statusAfter = "UNPAID").copy(
+                        entryType = "REVERSAL",
+                        reversesPaymentId = id,
+                        amount = -100_000L,
+                        balanceAfter = 300_000L,
+                    ),
+                ),
+            )
+        }
         override suspend fun createPayment(request: CreateReceivablePaymentV1RequestDto): Response<ApiEnvelope<ReceivablePaymentV1Dto>> {
             paymentRequests += request
             return paymentResponse()
@@ -50,12 +106,7 @@ class V1ReceivableRepositoryTest {
             Response.success(ApiEnvelope(ReceivablePaymentReceiptV1Dto(payment = payment(id, "Budi", "Kasir Satu"), receivableRemaining = 50_000)))
     }
 
-    private val unusedLegacy = Proxy.newProxyInstance(
-        ReceivableRepository::class.java.classLoader,
-        arrayOf(ReceivableRepository::class.java),
-    ) { _, method, _ -> error("legacy ${method.name} must not be called") } as ReceivableRepository
-
-    private fun repo(api: FakeApi) = V1ReceivableRepository(apiProvider = { api }, legacy = unusedLegacy)
+    private fun repo(api: FakeApi) = V1ReceivableRepository(apiProvider = { api })
 
     @Test
     fun payment_mapsUiMethodToContract_andReturnsRcpReceipt() = runBlocking {
@@ -130,6 +181,74 @@ class V1ReceivableRepositoryTest {
         assertEquals(0, BigDecimal("200000").compareTo(list.data.data.single().remainingAmount))
         val receipt = repository.getReceivablePaymentReceipt("p-9") as RepositoryResult.Success
         assertEquals(0, BigDecimal("50000").compareTo(receipt.data.receivableRemainingAmount))
+    }
+
+    @Test
+    fun openingBalanceAdjustmentAndReversal_mapObrAndCustomerCode() = runBlocking {
+        val api = FakeApi()
+        val repository = repo(api)
+
+        val opening = repository.createOpeningBalance(
+            CreateOpeningReceivableCommand(
+                customerId = "c-1",
+                amount = BigDecimal("500000"),
+                debtDate = "2026-12-01",
+                dueDate = "2026-12-31",
+                legacyInvoiceNumber = "INV-OLD-01",
+                notes = "Saldo awal migrasi",
+            ),
+        ) as RepositoryResult.Success
+        assertEquals("OBR-13122026-01-001", opening.data.receivableNumber)
+        assertEquals("CUS-0001", opening.data.customerCode)
+        assertEquals(500_000L, api.openingRequests.single().amount)
+
+        val adjusted = repository.createAdjustment(
+            CreateReceivableAdjustmentCommand(
+                customerId = "c-1",
+                amount = BigDecimal("75000"),
+                debtDate = "2026-12-13",
+                dueDate = "2026-12-31",
+                reference = "ADJ-001",
+                reason = "Selisih nota manual",
+            ),
+        ) as RepositoryResult.Success
+        assertEquals("OBR-13122026-01-002", adjusted.data.receivableNumber)
+        assertEquals("ADJ-001", api.adjustmentRequests.single().reference)
+
+        val invalidReverse = repository.reverseReceivablePayment(
+            ReverseReceivablePaymentCommand(paymentId = "p-1", reason = "abc", idempotencyKey = "rev-k1"),
+        ) as RepositoryResult.Error
+        assertEquals("REVERSAL_REASON_TOO_SHORT", invalidReverse.code)
+
+        val reversed = repository.reverseReceivablePayment(
+            ReverseReceivablePaymentCommand(paymentId = "p-1", reason = "Salah nominal input", idempotencyKey = "rev-k2"),
+        ) as RepositoryResult.Success
+        assertEquals("REVERSAL", reversed.data.entryType)
+        assertEquals("p-1", reversed.data.reversedPaymentId)
+        assertEquals("p-1" to ReverseReceivablePaymentV1RequestDto("rev-k2", "Salah nominal input"), api.reverseRequests.single())
+    }
+
+    @Test
+    fun customerSummaries_mapsCusCodeContractorAndCreditLimit() = runBlocking {
+        val api = FakeApi()
+        api.summaries = listOf(
+            CustomerReceivableSummaryV1Dto(
+                customerId = "c-1",
+                customerCode = "CUS-0042",
+                customerName = "CV Maju",
+                customerPhone = "08123",
+                isContractor = true,
+                creditLimit = 10_000_000L,
+                outstandingAmount = 3_500_000L,
+                overdueCount = 1L,
+                earliestDueDate = "2026-12-20",
+            ),
+        )
+        val summary = (repo(api).getCustomerSummaries() as RepositoryResult.Success).data.data.single()
+        assertEquals("CUS-0042", summary.customerCode)
+        assertEquals("08123", summary.customerPhone)
+        assertTrue(summary.isContractor)
+        assertEquals(0, BigDecimal("10000000").compareTo(summary.creditLimit))
     }
 }
 

@@ -6,6 +6,7 @@ import com.tbterminal.app.data.local.entity.LocalCustomerEntity
 import com.tbterminal.app.data.model.Customer
 import com.tbterminal.app.data.model.CustomerCommand
 import com.tbterminal.app.data.model.CustomerPage
+import com.tbterminal.app.data.remote.ServerUnavailabilityClassifier
 import com.tbterminal.app.data.repository.CustomerRepository
 import com.tbterminal.app.data.repository.RepositoryResult
 import com.tbterminal.app.data.sync.runSuspendCatching
@@ -26,8 +27,16 @@ class OfflineCapableCustomerRepository(
     override suspend fun getCustomers(page: Int, limit: Int, search: String?, status: String?): RepositoryResult<CustomerPage> {
         if (isOffline()) return cachedPage(page, limit, search, status)
         return when (val result = online.getCustomers(page, limit, search, status)) {
-            is RepositoryResult.Exception -> cachedPage(page, limit, search, status)
-            else -> result
+            is RepositoryResult.Exception ->
+                loadCachedPage(page, limit, search, status).takeIf { it.data.isNotEmpty() }?.let { RepositoryResult.Success(it) } ?: result
+            is RepositoryResult.Error -> {
+                if (ServerUnavailabilityClassifier.isServerUnavailable(result)) {
+                    loadCachedPage(page, limit, search, status).takeIf { it.data.isNotEmpty() }?.let { RepositoryResult.Success(it) } ?: result
+                } else {
+                    result
+                }
+            }
+            is RepositoryResult.Success -> result
         }
     }
 
@@ -35,7 +44,14 @@ class OfflineCapableCustomerRepository(
         if (isOffline()) return cachedById(id)
         return when (val result = online.getCustomerById(id)) {
             is RepositoryResult.Exception -> cachedById(id).takeIf { it is RepositoryResult.Success } ?: result
-            else -> result
+            is RepositoryResult.Error -> {
+                if (ServerUnavailabilityClassifier.isServerUnavailable(result)) {
+                    cachedById(id).takeIf { it is RepositoryResult.Success } ?: result
+                } else {
+                    result
+                }
+            }
+            is RepositoryResult.Success -> result
         }
     }
 
@@ -49,15 +65,18 @@ class OfflineCapableCustomerRepository(
     }
 
     private suspend fun cachedPage(page: Int, limit: Int, search: String?, status: String?): RepositoryResult<CustomerPage> {
+        val pageResult = loadCachedPage(page, limit, search, status)
+        return RepositoryResult.Success(pageResult)
+    }
+
+    private suspend fun loadCachedPage(page: Int, limit: Int, search: String?, status: String?): CustomerPage {
         val cached = customerLocalDataSource.getCachedCustomers(page, limit, search, status)
-        return RepositoryResult.Success(
-            CustomerPage(
-                data = cached.data.map { it.toOfflineCustomer() },
-                total = cached.total,
-                page = cached.page,
-                limit = cached.limit,
-                totalPages = cached.totalPages.coerceAtLeast(1),
-            )
+        return CustomerPage(
+            data = cached.data.map { it.toOfflineCustomer() },
+            total = cached.total,
+            page = cached.page,
+            limit = cached.limit,
+            totalPages = cached.totalPages.coerceAtLeast(1),
         )
     }
 

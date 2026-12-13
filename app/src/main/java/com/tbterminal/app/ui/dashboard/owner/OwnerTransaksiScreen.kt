@@ -32,10 +32,10 @@ import androidx.compose.ui.zIndex
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.tbterminal.app.data.repository.AnalyticsRepository
 import com.tbterminal.app.data.repository.CashReconciliationRepository
 import com.tbterminal.app.data.repository.PurchasingRepository
 import com.tbterminal.app.data.repository.RepositoryResult
+import com.tbterminal.app.data.repository.v1.ReportsRepository
 import com.tbterminal.app.navigation.AppAccessPolicy
 import com.tbterminal.app.navigation.AppCapability
 import com.tbterminal.app.ui.auth.AlertType
@@ -57,7 +57,7 @@ import kotlinx.coroutines.coroutineScope
 
 @Composable
 internal fun OwnerTransaksiRoute(
-    analyticsRepository: AnalyticsRepository,
+    reportsRepository: ReportsRepository,
     cashReconciliationRepository: CashReconciliationRepository,
     purchasingRepository: PurchasingRepository,
     name: String = "Owner",
@@ -89,8 +89,7 @@ internal fun OwnerTransaksiRoute(
         val todayIso = today.toString()
 
         coroutineScope {
-            val metricsDeferred = async { runCatching { analyticsRepository.getDashboardMetrics() } }
-            val dailyDeferred = async { runCatching { analyticsRepository.getDailySales(todayIso, todayIso) } }
+            val dashboardDeferred = async { reportsRepository.getDashboardReport() }
             val salesDeferred = async {
                 cashReconciliationRepository.getTransactions(page = 1, limit = 8, sessionId = null)
             }
@@ -109,8 +108,7 @@ internal fun OwnerTransaksiRoute(
                 purchasingRepository.getPayables(page = 1, limit = 50, status = "sebagian")
             }
 
-            val metricsResult = metricsDeferred.await()
-            val dailyResult = dailyDeferred.await()
+            val dashboardResult = dashboardDeferred.await()
             val salesResult = salesDeferred.await()
             val purchasesResult = purchasesDeferred.await()
             val unpaidResult = unpaidDeferred.await()
@@ -125,33 +123,31 @@ internal fun OwnerTransaksiRoute(
                 }
             }
 
-            val firstError = metricsResult.exceptionOrNull()?.message
-                ?: listOf(salesResult, purchasesResult)
-                    .filterIsInstance<RepositoryResult.Error>()
-                    .firstOrNull()
-                    ?.message
-                ?: listOf(salesResult, purchasesResult)
+            val firstError = listOf(dashboardResult, salesResult, purchasesResult)
+                .filterIsInstance<RepositoryResult.Error>()
+                .firstOrNull()
+                ?.message
+                ?: listOf(dashboardResult, salesResult, purchasesResult)
                     .filterIsInstance<RepositoryResult.Exception>()
                     .firstOrNull()
                     ?.let { "Gagal memuat data transaksi." }
 
-            val todayTxCount = dailyResult.getOrNull()?.sumOf { it.transactionCount }
-                ?: (salesResult as? RepositoryResult.Success)?.data?.total
-                ?: 0L
-
-            val salesSummary = metricsResult.getOrNull()?.let { metrics ->
+            val salesSummary = if (dashboardResult is RepositoryResult.Success) {
+                val todayMetrics = dashboardResult.data.today
                 TransaksiSummary(
                     label = "Ringkasan penjualan",
                     periodChip = "Hari ini",
-                    amount = metrics.totalRevenueToday.toLongAmount(),
+                    amount = todayMetrics.netSales,
                     footerLabel = "Total transaksi",
-                    footerValue = "$todayTxCount struk"
+                    footerValue = "${todayMetrics.transactionCount} struk"
                 )
-            } ?: uiState.sales
+            } else {
+                uiState.sales
+            }
 
             val mappedSales = when (salesResult) {
                 is RepositoryResult.Success -> salesResult.data.data.map { tx ->
-                    val shortCode = tx.receiptId.takeLast(4).padStart(4, '0')
+                    val shortCode = tx.receiptId.ifBlank { tx.id.takeLast(4).padStart(4, '0') }
                     val timePart = formatIsoTimeHm(tx.createdAt)
                     val method = tx.paymentMethods.firstOrNull()
                         ?.let(::formatPaymentMethodLabel)
@@ -159,7 +155,7 @@ internal fun OwnerTransaksiRoute(
                     val subtitle = if (timePart.isNotEmpty()) "$timePart · $method" else method
                     TransaksiItemUi(
                         id = tx.id,
-                        title = "Penjualan #$shortCode",
+                        title = shortCode,
                         subtitle = subtitle,
                         amount = tx.total.toLongAmount(),
                         kind = TransaksiItemKind.SALE,

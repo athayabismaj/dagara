@@ -94,7 +94,8 @@ internal data class OwnerCustomerReceivableGroup(
     val totalInvoiceCount: Int,
     val overdueCount: Int,
     val dueTodayCount: Int,
-    val nearestDueDate: String?
+    val nearestDueDate: String?,
+    val customerCode: String? = null,
 )
 
 @Immutable
@@ -145,7 +146,8 @@ internal fun buildOwnerCustomerReceivableGroups(
                 totalInvoiceCount = items.size,
                 overdueCount = overdueCount,
                 dueTodayCount = dueTodayCount,
-                nearestDueDate = nearestDueDate
+                nearestDueDate = nearestDueDate,
+                customerCode = items.firstNotNullOfOrNull { it.customerCode?.takeIf(String::isNotBlank) },
             )
         }
 
@@ -998,8 +1000,9 @@ internal fun OwnerPiutangPelangganCustomerRow(
             "Tempo ${formatReceivableShortDate(group.nearestDueDate, today)}"
         }
     }
-    val subtitleText = remember(invoiceCountLabel, dueLabel) {
-        "$invoiceCountLabel \u00B7 $dueLabel"
+    val subtitleText = remember(group.customerCode, invoiceCountLabel, dueLabel) {
+        val codePrefix = group.customerCode?.takeIf(String::isNotBlank)?.let { "$it \u00B7 " }.orEmpty()
+        "$codePrefix$invoiceCountLabel \u00B7 $dueLabel"
     }
     val statusLabel = when {
         group.overdueCount > 0 -> "Lewat tempo"

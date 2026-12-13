@@ -329,12 +329,14 @@ class ReceivableViewModel(
             )
             when (val result = receivableRepository.createAdjustment(command)) {
                 is RepositoryResult.Success -> {
+                    val docNo = result.data.receivableNumber?.takeIf(String::isNotBlank)
+                    val suffix = if (docNo != null) " ($docNo)" else ""
                     _uiState.update {
                         it.copy(
                             isAdjustmentOpen = false,
                             isSubmittingAdjustment = false,
                             isAdjustmentSaved = true,
-                            message = "Adjustment piutang ${result.data.customerName} berhasil dicatat."
+                            message = "Adjustment piutang ${result.data.customerName}$suffix berhasil dicatat."
                         )
                     }
                     loadReceivables(page = 1)
@@ -383,12 +385,14 @@ class ReceivableViewModel(
             )
             when (val result = receivableRepository.createOpeningBalance(command)) {
                 is RepositoryResult.Success -> {
+                    val docNo = result.data.receivableNumber?.takeIf(String::isNotBlank)
+                    val suffix = if (docNo != null) " ($docNo)" else ""
                     _uiState.update {
                         it.copy(
                             isOpeningBalanceOpen = false,
                             isSubmittingOpeningBalance = false,
                             isOpeningBalanceSaved = true,
-                            message = "Saldo awal piutang ${result.data.customerName} berhasil dicatat."
+                            message = "Saldo awal piutang ${result.data.customerName}$suffix berhasil dicatat."
                         )
                     }
                     loadReceivables(page = 1)

@@ -9,8 +9,8 @@ import java.math.BigDecimal
 import java.util.Locale
 
 /*
- * Transaksi kasir `/api/v1/sales/transactions` → model riwayat/struk yang sudah ada.
- * Semua angka (total, pajak, pembulatan, kembalian) diambil apa adanya dari server — tidak dihitung ulang.
+ * Transaksi kasir & owner `/api/v1/sales/transactions` → model riwayat/struk.
+ * Semua angka (total, pajak, pembulatan, HPP, laba, kembalian) diambil apa adanya dari server — tidak dihitung ulang.
  */
 
 private fun Long.rp(): BigDecimal = BigDecimal.valueOf(this)
@@ -57,6 +57,9 @@ internal fun CashierTransactionDto.toCashTransactionDetail(): CashTransactionDet
             reference = payment.reference,
             paymentSource = if (payment.entryType.equals("SALE", ignoreCase = true)) "CHECKOUT" else payment.entryType,
             paidAt = payment.createdAt.toDeviceOffsetIso(),
+            entryType = payment.entryType,
+            cashLocation = payment.cashLocation?.takeIf(String::isNotBlank) ?: "NONE",
+            cashSessionId = payment.cashSessionId,
         )
     },
     type = "SALE",
@@ -77,6 +80,9 @@ internal fun CashierTransactionDto.toCashTransactionDetail(): CashTransactionDet
     amountTendered = amountTendered.rp(),
     changeAmount = changeAmount.rp(),
     createdAt = occurredAt.ifBlank { createdAt }.toDeviceOffsetIso(),
+    voidedAt = void?.createdAt?.toDeviceOffsetIso(),
+    voidedByName = void?.voidedByName,
+    voidReason = void?.reason,
     notes = notes,
     items = items.map { item ->
         CashTransactionItem(
@@ -88,6 +94,24 @@ internal fun CashierTransactionDto.toCashTransactionDetail(): CashTransactionDet
             priceAtTransaction = item.unitPrice.rp(),
             subtotal = item.subtotal.rp(),
             note = item.note,
+            unitCost = item.unitCost?.rp(),
+            cogsSubtotal = item.cogsSubtotal?.rp(),
+            grossProfit = item.grossProfit?.rp(),
         )
     },
+    totalCogs = totalCogs?.rp(),
+    grossProfit = grossProfit?.rp(),
+    flags = flags,
+    receivableStatus = receivable?.status ?: receivableStatus,
+    receivableTotal = receivable?.amount?.rp(),
+    receivablePaidAmount = receivable?.paidAmount?.rp(),
+    receivableRemainingAmount = receivable?.remainingAmount?.rp(),
+    receivableDueDate = receivable?.dueDate,
+    voidNumber = void?.voidNumber,
+    refundNumber = refund?.refundNumber,
+    refundedAmount = refund?.refundedAmount?.rp(),
+    refundDisposition = refund?.returnDisposition,
+    refundReason = refund?.reason,
+    refundRequestedByName = refund?.requestedByName,
+    refundedAt = refund?.createdAt?.toDeviceOffsetIso(),
 )

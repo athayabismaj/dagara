@@ -5,8 +5,10 @@ import com.tbterminal.app.data.remote.ApiEnvelope
 import com.tbterminal.app.data.remote.dto.TerminalV1Dto
 import retrofit2.Response
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.Header
+import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Path
@@ -81,6 +83,18 @@ interface CatalogV1Api {
         @Header("X-Device-Id") deviceId: String? = null,
     ): Response<ApiEnvelope<CustomerDataDto>>
 
+    @PUT("/api/v1/customers/{id}")
+    suspend fun updateCustomer(
+        @Path("id") id: String,
+        @Body request: UpdateCustomerV1RequestDto,
+    ): Response<ApiEnvelope<CustomerDataDto>>
+
+    @DELETE("/api/v1/customers/{id}")
+    suspend fun deleteCustomer(@Path("id") id: String): Response<Unit>
+
+    @PATCH("/api/v1/customers/{id}/activate")
+    suspend fun activateCustomer(@Path("id") id: String): Response<ApiEnvelope<CustomerDataDto>>
+
     @GET("/api/v1/inventory/stock")
     suspend fun listStock(
         @Query("page") page: Int,
@@ -91,6 +105,19 @@ interface CatalogV1Api {
 }
 
 interface CashSessionV1Api {
+    @GET("/api/v1/sales/cash-sessions")
+    suspend fun list(
+        @Query("page") page: Int = 1,
+        @Query("limit") limit: Int = 20,
+        @Query("status") status: String? = null,
+        @Query("cashierId") cashierId: String? = null,
+        @Query("terminalId") terminalId: String? = null,
+        @Query("startDate") startDate: String? = null,
+        @Query("endDate") endDate: String? = null,
+        @Query("sessionNumber") sessionNumber: String? = null,
+        @Query("search") search: String? = null,
+    ): Response<ApiEnvelope<List<CashSessionDto>>>
+
     @GET("/api/v1/sales/cash-sessions/active")
     suspend fun getActive(): Response<ApiEnvelope<CashSessionDto?>>
 
@@ -111,6 +138,12 @@ interface CashSessionV1Api {
         @Path("id") id: String,
         @Body request: CloseCashSessionRequestDto,
         @Header("X-Device-Id") deviceId: String,
+    ): Response<ApiEnvelope<CashSessionDto>>
+
+    @POST("/api/v1/sales/cash-sessions/{id}/force-close")
+    suspend fun forceClose(
+        @Path("id") id: String,
+        @Body request: com.tbterminal.app.data.remote.v1.ForceCloseCashSessionV1RequestDto,
     ): Response<ApiEnvelope<CashSessionDto>>
 
     @POST("/api/v1/sales/cash-sessions/{id}/expenses")
@@ -157,6 +190,9 @@ interface TransactionV1Api {
         @Query("limit") limit: Int,
         @Query("search") search: String? = null,
         @Query("status") status: String? = null,
+        @Query("paymentMethod") paymentMethod: String? = null,
+        @Query("cashierId") cashierId: String? = null,
+        @Query("customerId") customerId: String? = null,
         @Query("sessionId") sessionId: String? = null,
         @Query("startDate") startDate: String? = null,
         @Query("endDate") endDate: String? = null,

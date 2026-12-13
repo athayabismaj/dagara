@@ -467,6 +467,29 @@ private fun CustomerIdentityHeader(
                         modifier = Modifier.cssLineBoxHeight(16.dp)
                     )
                 }
+                customer.code?.takeIf(String::isNotBlank)?.let { customerCode ->
+                    Box(
+                        modifier = Modifier
+                            .height(24.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(Color.White.copy(alpha = 0.22f))
+                            .padding(horizontal = 10.dp)
+                            .testTag("detail-pelanggan-code-badge"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = customerCode,
+                            style = ownerTextStyle(
+                                fontSize = 12.sp,
+                                lineHeight = 16.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = OnBrand
+                            ),
+                            maxLines = 1,
+                            modifier = Modifier.cssLineBoxHeight(16.dp)
+                        )
+                    }
+                }
             }
         }
     }

@@ -96,10 +96,11 @@ internal fun filterAndSortOwnerCustomers(
                 true
             } else {
                 val matchesName = customer.name.contains(trimmedQuery, ignoreCase = true)
+                val matchesCode = customer.code?.contains(trimmedQuery, ignoreCase = true) == true
                 val phoneRaw = customer.phone.orEmpty()
                 val matchesPhone = phoneRaw.contains(trimmedQuery, ignoreCase = true) ||
                     (queryDigits.isNotEmpty() && phoneRaw.filter(Char::isDigit).contains(queryDigits))
-                matchesName || matchesPhone
+                matchesName || matchesCode || matchesPhone
             }
         }
         .toList()

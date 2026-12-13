@@ -66,6 +66,8 @@ data class AdminTransactionHistoryUiState(
     val totalPages: Int = 1,
     val hasMorePages: Boolean = false,
     val selectedFlags: List<String> = emptyList(),
+    val cashierIdFilter: String? = null,
+    val customerIdFilter: String? = null,
     val localSyncMessage: String? = null,
     val isBulkSyncing: Boolean = false,
     val bulkSyncProgressMessage: String? = null,
@@ -80,6 +82,7 @@ class AdminTransactionHistoryViewModel(
     private val offlineHistoryLoader: OfflineTransactionHistoryLoader? = null,
     private val offlineStatusRepository: OfflineStatusRepository? = null,
     private val ownerUserIdProvider: (() -> String?)? = null,
+    private val includeActiveSessionMerge: Boolean = true,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(AdminTransactionHistoryUiState())
@@ -187,6 +190,8 @@ class AdminTransactionHistoryViewModel(
                     limit = 50,
                     sessionId = null,
                     search = searchParam,
+                    cashierId = _uiState.value.cashierIdFilter,
+                    customerId = _uiState.value.customerIdFilter,
                     paymentMethod = paymentParam,
                     status = statusParam,
                     startDate = startOfDay,
@@ -196,7 +201,7 @@ class AdminTransactionHistoryViewModel(
             ) {
                 is RepositoryResult.Success -> {
                     val data = result.data.data
-                    val mergedData = if (page == 1) {
+                    val mergedData = if (page == 1 && includeActiveSessionMerge) {
                         mergeActiveSessionTransactions(data)
                     } else {
                         data
@@ -687,6 +692,7 @@ class AdminTransactionHistoryViewModel(
             offlineHistoryLoader: OfflineTransactionHistoryLoader? = null,
             offlineStatusRepository: OfflineStatusRepository? = null,
             ownerUserIdProvider: (() -> String?)? = null,
+            includeActiveSessionMerge: Boolean = true,
         ): ViewModelProvider.Factory {
             return object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")
@@ -698,6 +704,7 @@ class AdminTransactionHistoryViewModel(
                         offlineHistoryLoader = offlineHistoryLoader,
                         offlineStatusRepository = offlineStatusRepository,
                         ownerUserIdProvider = ownerUserIdProvider,
+                        includeActiveSessionMerge = includeActiveSessionMerge,
                     ) as T
                 }
             }

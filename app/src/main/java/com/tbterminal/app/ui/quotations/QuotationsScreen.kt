@@ -153,6 +153,7 @@ fun QuotationsScreen(
             uiState = uiState,
             storeName = storeName,
             canConvertToPos = canConvertToPos,
+            showOwnerConversionHint = isOwnerPersona(role) && !canConvertToPos,
             isSearchExpanded = isSearchExpanded,
             showFilterPopup = showFilterPopup,
             onOpenSearch = { isSearchExpanded = true },

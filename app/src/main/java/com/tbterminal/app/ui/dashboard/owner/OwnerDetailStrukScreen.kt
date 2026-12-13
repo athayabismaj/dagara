@@ -456,36 +456,38 @@ internal fun OwnerDetailStrukScreen(
                         .verticalScroll(rememberScrollState())
                         .padding(contentPadding)
                 ) {
-                    DetailStrukSheetContent(
-                        transactionId = transactionId,
-                        uiState = uiState,
-                        breakdown = breakdown,
-                        actionState = actionState,
-                        onRetry = onRetry,
-                        onCustomerClick = onCustomerClick,
-                        onWhatsAppClick = onWhatsAppClick,
-                        onPrintPdfClick = onPrintPdfClick,
-                        onDeliveryOrderClick = onDeliveryOrderClick,
-                        onShareClick = onShareClick,
-                        onShowVoid = onShowVoid,
-                        onShowRefund = onShowRefund,
-                        onReorderClick = onReorderClick
-                    )
-                }
+                DetailStrukSheetContent(
+                    transactionId = transactionId,
+                    role = role,
+                    uiState = uiState,
+                    breakdown = breakdown,
+                    actionState = actionState,
+                    onRetry = onRetry,
+                    onCustomerClick = onCustomerClick,
+                    onWhatsAppClick = onWhatsAppClick,
+                    onPrintPdfClick = onPrintPdfClick,
+                    onDeliveryOrderClick = onDeliveryOrderClick,
+                    onShareClick = onShareClick,
+                    onShowVoid = onShowVoid,
+                    onShowRefund = onShowRefund,
+                    onReorderClick = onReorderClick
+                )
+            }
 
-                if (actionState.isReady) {
-                    DetailStrukBottomBar(
-                        actionState = actionState,
-                        onPrintClick = onPrintClick,
-                        onShowPayDebt = onShowPayDebt,
-                        contentPadding = PaddingValues(start = 40.dp, top = 12.dp, end = 32.dp, bottom = 20.dp)
-                    )
-                }
+            if (actionState.isReady) {
+                DetailStrukBottomBar(
+                    actionState = actionState,
+                    onPrintClick = onPrintClick,
+                    onShowPayDebt = onShowPayDebt,
+                    contentPadding = PaddingValues(start = 40.dp, top = 12.dp, end = 32.dp, bottom = 20.dp)
+                )
             }
         }
+    }
     ) {
         DetailStrukSheetContent(
             transactionId = transactionId,
+            role = role,
             uiState = uiState,
             breakdown = breakdown,
             actionState = actionState,
@@ -505,6 +507,7 @@ internal fun OwnerDetailStrukScreen(
 @Composable
 private fun DetailStrukSheetContent(
     transactionId: String,
+    role: String,
     uiState: CashierTransactionHistoryUiState,
     breakdown: OwnerReceiptBreakdown?,
     actionState: DetailStrukActionState,
@@ -609,6 +612,11 @@ private fun DetailStrukSheetContent(
             ReceiptPaymentBreakdownSection(
                 transaction = transaction,
                 breakdown = breakdown
+            )
+
+            OwnerDetailStrukV1Overview(
+                transaction = transaction,
+                isOwnerRole = role.trim().equals("OWNER", ignoreCase = true),
             )
 
             if (breakdown.statusStyle.isVoided || !transaction.voidReason.isNullOrBlank()) {

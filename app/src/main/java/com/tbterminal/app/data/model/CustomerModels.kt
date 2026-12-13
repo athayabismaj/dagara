@@ -12,7 +12,8 @@ data class Customer(
     val paymentTermDays: Int,
     val isActive: Boolean,
     val createdAt: String,
-    val updatedAt: String
+    val updatedAt: String,
+    val code: String? = null,
 )
 
 data class CustomerPage(

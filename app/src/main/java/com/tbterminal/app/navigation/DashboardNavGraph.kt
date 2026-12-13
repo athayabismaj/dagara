@@ -67,7 +67,7 @@ internal fun NavGraphBuilder.dashboardGraph(navController: NavHostController, se
                         OwnerDashboardScreen(
                             name = sessionUser.name,
                             role = sessionUser.role,
-                            analyticsRepository = appContainer.analyticsRepository,
+                            reportsRepository = appContainer.reportsRepository,
                             cashReconciliationRepository = appContainer.cashReconciliationRepository,
                             offlineDashboardRepository = appContainer.offlineDashboardRepository,
                             ownerSyncReviewRepository = appContainer.ownerSyncReviewRepository,
@@ -226,7 +226,7 @@ internal fun NavGraphBuilder.dashboardGraph(navController: NavHostController, se
                         }
                         BackofficeSection.TRANSACTIONS -> {
                         OwnerTransaksiRoute(
-                            analyticsRepository = appContainer.analyticsRepository,
+                            reportsRepository = appContainer.reportsRepository,
                             cashReconciliationRepository = appContainer.cashReconciliationRepository,
                             purchasingRepository = appContainer.purchasingRepository,
                             name = sessionUser.name,
@@ -266,7 +266,7 @@ internal fun NavGraphBuilder.dashboardGraph(navController: NavHostController, se
                         }
                         BackofficeSection.FINANCE -> {
                         OwnerKeuanganRoute(
-                            analyticsRepository = appContainer.analyticsRepository,
+                            reportsRepository = appContainer.reportsRepository,
                             cashReconciliationRepository = appContainer.cashReconciliationRepository,
                             receivableRepository = appContainer.receivableRepository,
                             purchasingRepository = appContainer.purchasingRepository,

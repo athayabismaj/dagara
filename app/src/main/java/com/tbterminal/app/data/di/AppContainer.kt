@@ -42,9 +42,6 @@ import com.tbterminal.app.data.repository.ManagerApprovalRepository
 import com.tbterminal.app.data.repository.OfflineDashboardRepository
 import com.tbterminal.app.data.repository.OfflineReportRepository
 import com.tbterminal.app.data.repository.RemoteAuthRepository
-import com.tbterminal.app.data.repository.RemoteCashReconciliationRepository
-import com.tbterminal.app.data.repository.RemoteCustomerRepository
-import com.tbterminal.app.data.repository.RemoteReceivableRepository
 import com.tbterminal.app.data.repository.RemoteSecurityLogRepository
 import com.tbterminal.app.data.repository.RemoteUserRepository
 import com.tbterminal.app.data.repository.SecurityLogRepository
@@ -52,9 +49,7 @@ import com.tbterminal.app.data.repository.SyncMonitoringRepository
 import com.tbterminal.app.data.repository.PurchasingRepository
 import com.tbterminal.app.data.repository.ReceivableRepository
 import com.tbterminal.app.data.repository.UserRepository
-import com.tbterminal.app.data.repository.AnalyticsRepository
 import com.tbterminal.app.data.repository.CashierSyncRepository
-import com.tbterminal.app.data.repository.RemoteAnalyticsRepository
 import com.tbterminal.app.data.session.IdleLockTracker
 import com.tbterminal.app.data.session.SessionManager
 import com.tbterminal.app.data.sync.BackendHealthMonitor
@@ -126,7 +121,8 @@ interface AppContainer {
     val customerRepository: CustomerRepository
     val receivableRepository: ReceivableRepository
     val documentNumberGenerator: DocumentNumberGenerator
-    val analyticsRepository: AnalyticsRepository
+    val reportsRepository: com.tbterminal.app.data.repository.v1.ReportsRepository
+    val exportRepository: com.tbterminal.app.data.repository.v1.ExportRepository
     val managerApprovalRepository: ManagerApprovalRepository
     val systemRepository: com.tbterminal.app.data.repository.SystemRepository
     val thermalPrinterManager: com.tbterminal.app.data.printer.ThermalPrinterManager
@@ -572,13 +568,9 @@ class DefaultAppContainer(
     override val cashReconciliationRepository: CashReconciliationRepository by lazy {
         com.tbterminal.app.data.repository.v1.V1CashReconciliationRepository(
             apiProvider = { networkModule.cashSessionV1Api },
-            legacy = RemoteCashReconciliationRepository(
-                salesApi = networkModule.salesApi,
-                backendHealthMonitor = backendHealthMonitor,
-            ),
             keyLedger = com.tbterminal.app.data.repository.v1.IdempotencyKeyLedger(pendingSubmissionStore),
             deviceIdProvider = { deviceIdProvider.deviceId },
-            currentUserIdProvider = { sessionManager.readSessionUser()?.userId },
+            currentUserIdProvider = { sessionManager.resolveOwnerUserId() },
             localTerminalCodeProvider = { terminalReceiptSequenceManager.getCachedTerminalConfig().terminalCode },
             backendHealthMonitor = backendHealthMonitor,
             transactionApiProvider = { networkModule.transactionV1Api },
@@ -641,10 +633,6 @@ class DefaultAppContainer(
         com.tbterminal.app.data.repository.v1.OfflineCapableCustomerRepository(
             online = com.tbterminal.app.data.repository.v1.V1CustomerRepository(
                 catalogApiProvider = { networkModule.catalogV1Api },
-                legacy = RemoteCustomerRepository(
-                    receivableApi = networkModule.receivableApi,
-                    customerLocalDataSource = customerLocalDataSource
-                ),
                 customerDao = localDatabase.customerDao(),
                 deviceIdProvider = { deviceIdProvider.deviceId },
             ),
@@ -658,12 +646,22 @@ class DefaultAppContainer(
     override val receivableRepository: ReceivableRepository by lazy {
         com.tbterminal.app.data.repository.v1.V1ReceivableRepository(
             apiProvider = { networkModule.receivableV1Api },
-            legacy = RemoteReceivableRepository(networkModule.receivableApi),
         )
     }
 
-    override val analyticsRepository: AnalyticsRepository by lazy {
-        RemoteAnalyticsRepository(networkModule.analyticsApi)
+    override val reportsRepository: com.tbterminal.app.data.repository.v1.ReportsRepository by lazy {
+        com.tbterminal.app.data.repository.v1.V1ReportsRepository(
+            reportsApiProvider = { networkModule.reportsV1Api },
+            outletApiProvider = { networkModule.outletV1Api },
+            membersApiProvider = { networkModule.membersV1Api },
+            terminalApiProvider = { networkModule.terminalV1Api },
+        )
+    }
+
+    override val exportRepository: com.tbterminal.app.data.repository.v1.ExportRepository by lazy {
+        com.tbterminal.app.data.repository.v1.V1ExportRepository(
+            exportsApiProvider = { networkModule.exportsV1Api },
+        )
     }
 
     override val managerApprovalRepository: ManagerApprovalRepository by lazy {

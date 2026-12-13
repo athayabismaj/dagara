@@ -2,7 +2,7 @@ package com.tbterminal.app.ui.reports
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import com.tbterminal.app.data.repository.ReportCsvType
+import com.tbterminal.app.data.model.ExportCsvType
 import com.tbterminal.app.ui.dashboard.owner.OwnerLaporanBisnisScreen
 import java.time.LocalDate
 
@@ -19,7 +19,7 @@ fun AdminReportsScreen(
     onTransactionsRetry: () -> Unit,
     onPreviousTransactionPage: () -> Unit,
     onNextTransactionPage: () -> Unit,
-    onExportCsv: (ReportCsvType) -> Unit,
+    onExportCsv: (ExportCsvType) -> Unit,
     onDashboardClick: () -> Unit,
     onProductsClick: () -> Unit,
     onAddProductClick: () -> Unit,
@@ -45,6 +45,15 @@ fun AdminReportsScreen(
     onLogout: () -> Unit,
     onDismissFeedback: () -> Unit = {},
     onTransactionClick: ((String) -> Unit)? = null,
+    onLoadCashSessionsReport: () -> Unit = {},
+    onLoadStockValuationReport: () -> Unit = {},
+    onLoadAgingReports: () -> Unit = {},
+    onApplySalesFilter: (String?, String?, String?, String?, String?, String?) -> Unit = { _, _, _, _, _, _ -> },
+    onApplyCashSessionFilter: (String?, String?, String?, String?) -> Unit = { _, _, _, _ -> },
+    onSelectValuationOutlet: (String?) -> Unit = {},
+    onValuationSearchChanged: (String) -> Unit = {},
+    onValuationIncludeZeroChanged: (Boolean) -> Unit = {},
+    onCashSessionClick: ((String) -> Unit)? = null,
 ) {
     OwnerLaporanBisnisScreen(
         uiState = uiState,
@@ -61,6 +70,15 @@ fun AdminReportsScreen(
         onBackToPrevious = onBackToPrevious,
         onTransactionClick = onTransactionClick,
         onDismissFeedback = onDismissFeedback,
+        onLoadCashSessionsReport = onLoadCashSessionsReport,
+        onLoadStockValuationReport = onLoadStockValuationReport,
+        onLoadAgingReports = onLoadAgingReports,
+        onApplySalesFilter = onApplySalesFilter,
+        onApplyCashSessionFilter = onApplyCashSessionFilter,
+        onSelectValuationOutlet = onSelectValuationOutlet,
+        onValuationSearchChanged = onValuationSearchChanged,
+        onValuationIncludeZeroChanged = onValuationIncludeZeroChanged,
+        onCashSessionClick = onCashSessionClick,
     )
 }
 
@@ -78,7 +96,7 @@ fun AdminReportsContent(
     onTransactionsRetry: () -> Unit,
     onPreviousTransactionPage: () -> Unit,
     onNextTransactionPage: () -> Unit,
-    onExportCsv: (ReportCsvType) -> Unit,
+    onExportCsv: (ExportCsvType) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     OwnerLaporanBisnisScreen(

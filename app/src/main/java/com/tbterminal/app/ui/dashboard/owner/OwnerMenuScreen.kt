@@ -9,11 +9,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -22,6 +24,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
 import com.tbterminal.app.TbTerminalApplication
 import com.tbterminal.app.data.local.model.SyncStatus
 import com.tbterminal.app.data.remote.NetworkResult
@@ -82,6 +89,40 @@ fun OwnerMenuScreen(
     var resolvedRole by remember(role) { mutableStateOf(role) }
     var storeName by remember(initialStoreName) { mutableStateOf(initialStoreName) }
     var pendingSyncReviewCount by remember { mutableStateOf(0) }
+    val observedReviewCountFlow = remember(appContainer) { appContainer?.ownerSyncReviewRepository?.pendingCountFlow }
+    val observedReviewCount by (
+        observedReviewCountFlow?.collectAsStateWithLifecycle()
+            ?: remember { mutableStateOf<Int?>(null) }
+        )
+    LaunchedEffect(observedReviewCount) {
+        observedReviewCount?.let { pendingSyncReviewCount = it }
+    }
+
+    val menuScope = rememberCoroutineScope()
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var hasResumedMenuOnce by remember { mutableStateOf(false) }
+    DisposableEffect(lifecycleOwner, appContainer, role) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                if (hasResumedMenuOnce) {
+                    if (AppAccessPolicy.can(role, AppCapability.SYNC)) {
+                        menuScope.launch {
+                            val countRes = runCatching {
+                                appContainer?.ownerSyncReviewRepository?.getPendingCount()
+                            }.getOrNull()
+                            if (countRes is RepositoryResult.Success) {
+                                pendingSyncReviewCount = countRes.data
+                            }
+                        }
+                    }
+                } else {
+                    hasResumedMenuOnce = true
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     LaunchedEffect(authRepository, appContainer, name, role) {
         appContainer?.localAppSettingsDataSource?.let { settings ->

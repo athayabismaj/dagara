@@ -181,8 +181,11 @@ private fun AdminReportsNavRoute(
     AdminReportsRoute(
         name = sessionUser.name,
         role = sessionUser.role,
-        analyticsRepository = appContainer.analyticsRepository,
+        reportsRepository = appContainer.reportsRepository,
         cashReconciliationRepository = appContainer.cashReconciliationRepository,
+        inventoryRepository = appContainer.inventoryRepository,
+        customerRepository = appContainer.customerRepository,
+        exportRepository = appContainer.exportRepository,
         onDashboardClick = { navController.navigateAdminSingleTop(AppRoute.Dashboard.route) },
         onProductsClick = { navController.navigateAdminSingleTop(AppRoute.Products.route) },
         onAddProductClick = { navController.navigateAdminSingleTop(AppRoute.AddProduct.route) },
@@ -211,6 +214,11 @@ private fun AdminReportsNavRoute(
         },
         onTransactionClick = { transactionId ->
             navController.navigate(AppRoute.AdminReceiptDetail.createRoute(transactionId)) {
+                launchSingleTop = true
+            }
+        },
+        onCashSessionClick = { sessionId ->
+            navController.navigate(AppRoute.CashReconciliationDetail.createRoute(sessionId)) {
                 launchSingleTop = true
             }
         },
@@ -387,7 +395,7 @@ private fun DataExportNavRoute(
     }
 
     OwnerDataExportRoute(
-        analyticsRepository = appContainer.analyticsRepository,
+        exportRepository = appContainer.exportRepository,
         onDashboardClick = { navController.navigateAdminSingleTop(AppRoute.Dashboard.route) },
         onSalesTransactionsClick = { navController.navigateAdminSingleTop(AppRoute.BackofficeTransactions.route) },
         onFinanceClick = { navController.navigateAdminSingleTop(AppRoute.BackofficeFinance.route) },
@@ -471,11 +479,13 @@ private fun OwnerSyncReviewsNavRoute(
     OwnerSyncReviewRoute(
         ownerSyncReviewRepository = appContainer.ownerSyncReviewRepository,
         onBack = {
-            navController.returnToBackofficePage(AppRoute.BackofficeMore.route, sessionUser.role)
+            if (!navController.popBackStack()) {
+                navController.returnToBackofficePage(AppRoute.BackofficeMore.route, sessionUser.role)
+            }
         },
-        onDashboardClick = { navController.navigateAdminSingleTop(AppRoute.Dashboard.route) },
-        onTransactionsClick = { navController.navigateAdminSingleTop(AppRoute.BackofficeTransactions.route) },
-        onFinanceClick = { navController.navigateAdminSingleTop(AppRoute.BackofficeFinance.route) },
-        onStockClick = { navController.navigateAdminSingleTop(AppRoute.BackofficeStock.route) },
+        onDashboardClick = { navController.navigateBackofficePage(AppRoute.Dashboard.route, sessionUser.role) },
+        onTransactionsClick = { navController.navigateBackofficePage(AppRoute.BackofficeTransactions.route, sessionUser.role) },
+        onFinanceClick = { navController.navigateBackofficePage(AppRoute.BackofficeFinance.route, sessionUser.role) },
+        onStockClick = { navController.navigateBackofficePage(AppRoute.BackofficeStock.route, sessionUser.role) },
     )
 }

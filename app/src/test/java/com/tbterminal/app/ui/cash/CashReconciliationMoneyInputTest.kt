@@ -41,7 +41,6 @@ import com.tbterminal.app.data.model.StockCard
 import com.tbterminal.app.data.model.TransactionRefundResult
 import com.tbterminal.app.data.model.TransactionVoidResult
 import com.tbterminal.app.data.model.UpdateProductCommand
-import com.tbterminal.app.data.remote.SalesApi
 import com.tbterminal.app.data.repository.CashReconciliationRepository
 import com.tbterminal.app.data.repository.CheckoutRepository
 import com.tbterminal.app.data.repository.CustomerRepository
@@ -89,7 +88,6 @@ class CashReconciliationMoneyInputTest {
     private val testDispatcher = StandardTestDispatcher()
     private lateinit var database: TbTerminalDatabase
     private lateinit var server: MockWebServer
-    private lateinit var salesApi: SalesApi
 
     @Before
     fun setUp() {
@@ -104,15 +102,6 @@ class CashReconciliationMoneyInputTest {
 
         server = MockWebServer()
         server.start()
-        val json = Json {
-            ignoreUnknownKeys = true
-            explicitNulls = false
-        }
-        salesApi = Retrofit.Builder()
-            .baseUrl(server.url("/"))
-            .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
-            .build()
-            .create(SalesApi::class.java)
     }
 
     @After

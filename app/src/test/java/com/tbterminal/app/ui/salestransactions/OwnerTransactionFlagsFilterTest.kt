@@ -59,11 +59,6 @@ class OwnerTransactionFlagsFilterTest {
                 .build()
                 .create(TransactionV1Api::class.java)
 
-            val legacyStub = Proxy.newProxyInstance(
-                CashReconciliationRepository::class.java.classLoader,
-                arrayOf(CashReconciliationRepository::class.java),
-            ) { _, _, _ -> throw AssertionError("Unexpected fallback to legacy") } as CashReconciliationRepository
-
             val cashSessionApiStub = Proxy.newProxyInstance(
                 CashSessionV1Api::class.java.classLoader,
                 arrayOf(CashSessionV1Api::class.java),
@@ -71,7 +66,6 @@ class OwnerTransactionFlagsFilterTest {
 
             val repo = V1CashReconciliationRepository(
                 apiProvider = { cashSessionApiStub },
-                legacy = legacyStub,
                 keyLedger = IdempotencyKeyLedger(null),
                 deviceIdProvider = { "dev-1" },
                 currentUserIdProvider = { "owner-1" },

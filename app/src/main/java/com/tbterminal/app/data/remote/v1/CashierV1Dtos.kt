@@ -111,6 +111,16 @@ data class CreateCustomerRequestDto(
 )
 
 @Serializable
+data class UpdateCustomerV1RequestDto(
+    val name: String,
+    val phone: String? = null,
+    val address: String? = null,
+    val isContractor: Boolean,
+    val creditLimit: Long,
+    val paymentTermDays: Int,
+)
+
+@Serializable
 data class StockLevelCashierDto(
     val outletId: String = "",
     val productId: String,
@@ -158,6 +168,8 @@ data class CashSessionDto(
     val totalCashOutReversal: Long = 0L,
     val openingNote: String? = null,
     val closingNote: String? = null,
+    val closedByUserId: String? = null,
+    val closedByName: String? = null,
     val closeMode: String? = null,
     val deviceId: String? = null,
     val hasPendingReviews: Boolean = false,
@@ -200,6 +212,12 @@ data class OpenCashSessionRequestDto(
 @Serializable
 data class CloseCashSessionRequestDto(
     val idempotencyKey: String,
+    val closingCash: Long,
+    val note: String? = null,
+)
+
+@Serializable
+data class ForceCloseCashSessionV1RequestDto(
     val closingCash: Long,
     val note: String? = null,
 )
@@ -299,6 +317,9 @@ data class CheckoutPreviewItemDto(
     val discountAmount: Long = 0L,
     val subtotal: Long = 0L,
     val note: String? = null,
+    val unitCost: Long? = null,
+    val cogsSubtotal: Long? = null,
+    val grossProfit: Long? = null,
 )
 
 @Serializable
@@ -441,6 +462,9 @@ data class TransactionItemDto(
     val discountAmount: Long = 0L,
     val subtotal: Long = 0L,
     val note: String? = null,
+    val unitCost: Long? = null,
+    val cogsSubtotal: Long? = null,
+    val grossProfit: Long? = null,
 )
 
 @Serializable
@@ -512,8 +536,12 @@ data class CashierTransactionDto(
     val amountTendered: Long = 0L,
     val changeAmount: Long = 0L,
     val source: String? = null,
+    val totalCogs: Long? = null,
+    val grossProfit: Long? = null,
     val payments: List<TransactionPaymentDto> = emptyList(),
     val receivable: TransactionReceivableDto? = null,
+    val void: TransactionVoidV1Dto? = null,
+    val refund: TransactionRefundV1Dto? = null,
     val flags: List<String> = emptyList(),
 )
 
