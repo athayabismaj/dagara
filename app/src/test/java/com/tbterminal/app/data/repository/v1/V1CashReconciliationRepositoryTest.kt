@@ -29,7 +29,6 @@ import com.tbterminal.app.data.remote.v1.TransactionVoidV1Dto
 import com.tbterminal.app.data.remote.v1.VoidTransactionV1RequestDto
 import com.tbterminal.app.data.repository.CashReconciliationRepository
 import com.tbterminal.app.data.repository.RepositoryResult
-import java.lang.reflect.Proxy
 import java.math.BigDecimal
 import java.net.SocketTimeoutException
 import kotlinx.coroutines.runBlocking
@@ -114,21 +113,9 @@ class V1CashReconciliationRepositoryTest {
         override suspend fun listExpenses(id: String) = Response.success(ApiEnvelope(emptyList<CashExpenseDto>()))
     }
 
-    private val unusedLegacy = Proxy.newProxyInstance(
-        CashReconciliationRepository::class.java.classLoader,
-        arrayOf(CashReconciliationRepository::class.java),
-    ) { _, method, _ -> error("legacy ${method.name} tidak boleh dipanggil") } as CashReconciliationRepository
-
-    private fun errorResponse(status: Int, code: String, details: String = "{}"): Response<ApiEnvelope<CashSessionDto>> =
-        Response.error(
-            status,
-            """{"error":{"code":"$code","message":"x","details":$details}}""".toResponseBody("application/json".toMediaType()),
-        )
-
     private fun repo(api: FakeApi, store: MemoryStore, localTerminal: String? = "01", keys: Iterator<String> = generateSequence(1) { it + 1 }.map { "key-$it" }.iterator()) =
         V1CashReconciliationRepository(
             apiProvider = { api },
-            legacy = unusedLegacy,
             keyLedger = IdempotencyKeyLedger(store, newKey = { keys.next() }),
             deviceIdProvider = { "android-test" },
             currentUserIdProvider = { "kasir-1" },
@@ -294,7 +281,6 @@ class V1CashReconciliationRepositoryTest {
         txApi.details += CashierTransactionDto(id = "tx-1", total = 300_000, paidAmount = 150_000, receivable = TransactionReceivableDto(id = "rcv-1", remainingAmount = 150_000))
         val repository = V1CashReconciliationRepository(
             apiProvider = { FakeApi() },
-            legacy = unusedLegacy,
             keyLedger = IdempotencyKeyLedger(MemoryStore()),
             deviceIdProvider = { "android-test" },
             currentUserIdProvider = { "kasir-1" },
@@ -314,7 +300,6 @@ class V1CashReconciliationRepositoryTest {
 
     private fun correctionRepo(txApi: FakeTransactionApi) = V1CashReconciliationRepository(
         apiProvider = { FakeApi() },
-        legacy = unusedLegacy,
         keyLedger = IdempotencyKeyLedger(MemoryStore()),
         deviceIdProvider = { "android-test" },
         currentUserIdProvider = { "kasir-1" },
@@ -391,5 +376,16 @@ class V1CashReconciliationRepositoryTest {
         }
         val missing = repository.getTransactions(page = 1, limit = 20, sessionId = null, search = "TRX-01122026-01-999") as RepositoryResult.Success
         assertTrue(missing.data.data.isEmpty())
+    }
+
+    private fun <T> errorResponse(
+        http: Int,
+        code: String,
+        detailsJson: String? = null,
+    ): Response<ApiEnvelope<T>> {
+        val detailsPart = detailsJson?.let { ""","details":$it""" } ?: ""
+        val body = """{"error":{"code":"$code","message":"$code"$detailsPart}}"""
+            .toResponseBody("application/json".toMediaType())
+        return Response.error(http, body)
     }
 }

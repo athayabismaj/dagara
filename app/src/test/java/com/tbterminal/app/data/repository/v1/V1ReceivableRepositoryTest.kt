@@ -12,7 +12,6 @@ import com.tbterminal.app.data.remote.v1.ReceivableV1Dto
 import com.tbterminal.app.data.remote.v1.ReverseReceivablePaymentV1RequestDto
 import com.tbterminal.app.data.repository.ReceivableRepository
 import com.tbterminal.app.data.repository.RepositoryResult
-import java.lang.reflect.Proxy
 import java.math.BigDecimal
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonPrimitive
@@ -55,12 +54,7 @@ class V1ReceivableRepositoryTest {
             Response.success(ApiEnvelope(ReceivablePaymentReceiptV1Dto(payment = payment(id, "Budi", "Kasir Satu"), receivableRemaining = 50_000)))
     }
 
-    private val unusedLegacy = Proxy.newProxyInstance(
-        ReceivableRepository::class.java.classLoader,
-        arrayOf(ReceivableRepository::class.java),
-    ) { _, method, _ -> error("legacy ${method.name} must not be called") } as ReceivableRepository
-
-    private fun repo(api: FakeApi) = V1ReceivableRepository(apiProvider = { api }, legacy = unusedLegacy)
+    private fun repo(api: FakeApi) = V1ReceivableRepository(apiProvider = { api })
 
     @Test
     fun payment_mapsUiMethodToContract_andReturnsRcpReceipt() = runBlocking {

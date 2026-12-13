@@ -11,6 +11,7 @@ import com.tbterminal.app.data.repository.toRepositoryResult
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
 data class OwnerSyncReviewItem(
     val id: String,
@@ -150,73 +151,31 @@ class V1OwnerSyncReviewRepository(
         }
     }
 
-    override suspend fun retryReview(id: String): RepositoryResult<OwnerSyncReviewActionResult> {
-        val result = safeApiCall { syncApiProvider().retryReview(id) }.toRepositoryResult { envelope ->
-            val dto = envelope.data
-                ?: return@toRepositoryResult RepositoryResult.Error("EMPTY_BODY", "Respons coba ulang kosong.")
-            RepositoryResult.Success(
-                OwnerSyncReviewActionResult(
-                    review = dto.review.toDomain(),
-                    resultingResourceId = dto.resultingResourceId,
-                    flags = dto.flags,
-                    cashImpact = dto.cashImpact?.toDomain(),
-                )
-            )
-        }
-        if (result is RepositoryResult.Success) {
-            getPendingCount()
-        }
-        return result
-    }
+    override suspend fun retryReview(id: String): RepositoryResult<OwnerSyncReviewActionResult> =
+        executeReviewAction("Respons coba ulang kosong.") { syncApiProvider().retryReview(id) }
 
-    override suspend fun acceptClientValues(id: String, note: String): RepositoryResult<OwnerSyncReviewActionResult> {
-        val result = safeApiCall {
+    override suspend fun acceptClientValues(id: String, note: String): RepositoryResult<OwnerSyncReviewActionResult> =
+        executeReviewAction("Respons persetujuan nilai kosong.") {
             syncApiProvider().acceptClientValues(id, ResolveReviewNoteV1Request(note = note.trim()))
-        }.toRepositoryResult { envelope ->
-            val dto = envelope.data
-                ?: return@toRepositoryResult RepositoryResult.Error("EMPTY_BODY", "Respons persetujuan nilai kosong.")
-            RepositoryResult.Success(
-                OwnerSyncReviewActionResult(
-                    review = dto.review.toDomain(),
-                    resultingResourceId = dto.resultingResourceId,
-                    flags = dto.flags,
-                    cashImpact = dto.cashImpact?.toDomain(),
-                )
-            )
         }
-        if (result is RepositoryResult.Success) {
-            getPendingCount()
-        }
-        return result
-    }
 
-    override suspend fun acceptAdjustedTime(id: String, note: String): RepositoryResult<OwnerSyncReviewActionResult> {
-        val result = safeApiCall {
+    override suspend fun acceptAdjustedTime(id: String, note: String): RepositoryResult<OwnerSyncReviewActionResult> =
+        executeReviewAction("Respons penyesuaian waktu kosong.") {
             syncApiProvider().acceptAdjustedTime(id, ResolveReviewNoteV1Request(note = note.trim()))
-        }.toRepositoryResult { envelope ->
-            val dto = envelope.data
-                ?: return@toRepositoryResult RepositoryResult.Error("EMPTY_BODY", "Respons penyesuaian waktu kosong.")
-            RepositoryResult.Success(
-                OwnerSyncReviewActionResult(
-                    review = dto.review.toDomain(),
-                    resultingResourceId = dto.resultingResourceId,
-                    flags = dto.flags,
-                    cashImpact = dto.cashImpact?.toDomain(),
-                )
-            )
         }
-        if (result is RepositoryResult.Success) {
-            getPendingCount()
-        }
-        return result
-    }
 
-    override suspend fun dismissReview(id: String, reason: String): RepositoryResult<OwnerSyncReviewActionResult> {
-        val result = safeApiCall {
+    override suspend fun dismissReview(id: String, reason: String): RepositoryResult<OwnerSyncReviewActionResult> =
+        executeReviewAction("Respons pengabaian tinjauan kosong.") {
             syncApiProvider().dismissReview(id, DismissSyncReviewV1Request(reason = reason.trim()))
-        }.toRepositoryResult { envelope ->
+        }
+
+    private suspend fun executeReviewAction(
+        emptyMessage: String,
+        call: suspend () -> retrofit2.Response<com.tbterminal.app.data.remote.ApiEnvelope<com.tbterminal.app.data.remote.v1.SyncReviewActionV1Dto>>,
+    ): RepositoryResult<OwnerSyncReviewActionResult> {
+        val result = safeApiCall(call).toRepositoryResult { envelope ->
             val dto = envelope.data
-                ?: return@toRepositoryResult RepositoryResult.Error("EMPTY_BODY", "Respons pengabaian tinjauan kosong.")
+                ?: return@toRepositoryResult RepositoryResult.Error("EMPTY_BODY", emptyMessage)
             RepositoryResult.Success(
                 OwnerSyncReviewActionResult(
                     review = dto.review.toDomain(),
@@ -226,8 +185,8 @@ class V1OwnerSyncReviewRepository(
                 )
             )
         }
-        if (result is RepositoryResult.Success) {
-            getPendingCount()
+        if (result is RepositoryResult.Success && !result.data.review.status.equals("PENDING", ignoreCase = true)) {
+            _pendingCountFlow.update { current -> current?.let { (it - 1).coerceAtLeast(0) } }
         }
         return result
     }

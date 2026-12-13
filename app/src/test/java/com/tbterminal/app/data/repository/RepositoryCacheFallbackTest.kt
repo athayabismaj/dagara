@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.tbterminal.app.data.local.customer.LocalCustomerService
 import com.tbterminal.app.data.local.database.CustomerLocalDataSource
 import com.tbterminal.app.data.local.database.TbTerminalDatabase
 import com.tbterminal.app.data.local.entity.LocalCustomerEntity
@@ -11,17 +12,12 @@ import com.tbterminal.app.data.local.entity.LocalProductEntity
 import com.tbterminal.app.data.local.model.ScaledDecimal2
 import com.tbterminal.app.data.local.model.SyncStatus
 import com.tbterminal.app.data.remote.ApiEnvelope
-import com.tbterminal.app.data.remote.ApiResponse
-import com.tbterminal.app.data.remote.CreateStandaloneReceivableRequestDto
-import com.tbterminal.app.data.remote.CustomerRequestDto
-import com.tbterminal.app.data.remote.CustomerResponseDto
-import com.tbterminal.app.data.remote.PaginatedResponse
-import com.tbterminal.app.data.remote.ReceivableApi
-import com.tbterminal.app.data.remote.ReceivablePaymentResponseDto
-import com.tbterminal.app.data.remote.ReceivableResponseDto
-import com.tbterminal.app.data.remote.ReverseReceivablePaymentRequestDto
+import com.tbterminal.app.data.remote.v1.CatalogV1Api
+import com.tbterminal.app.data.remote.v1.CustomerDataDto
 import com.tbterminal.app.data.remote.v1.InventoryV1Api
 import com.tbterminal.app.data.remote.v1.StockLevelV1Dto
+import com.tbterminal.app.data.repository.v1.OfflineCapableCustomerRepository
+import com.tbterminal.app.data.repository.v1.V1CustomerRepository
 import com.tbterminal.app.data.repository.v1.V1InventoryRepository
 import java.io.IOException
 import java.lang.reflect.Proxy
@@ -141,21 +137,40 @@ class RepositoryCacheFallbackTest {
             )
         )
         val localSource = CustomerLocalDataSource(database.customerDao())
-        val api = StubFallbackReceivableApi()
-        val repository = RemoteCustomerRepository(
-            receivableApi = api,
+        var customerResponder: () -> Response<ApiEnvelope<List<CustomerDataDto>>> = {
+            error("responder not set")
+        }
+        val catalogApi = Proxy.newProxyInstance(
+            CatalogV1Api::class.java.classLoader,
+            arrayOf(CatalogV1Api::class.java),
+        ) { _, method, _ ->
+            if (method.name == "listCustomers") {
+                customerResponder()
+            } else {
+                throw UnsupportedOperationException("Unexpected call: ${method.name}")
+            }
+        } as CatalogV1Api
+        val repository = OfflineCapableCustomerRepository(
+            online = V1CustomerRepository(
+                catalogApiProvider = { catalogApi },
+                customerDao = database.customerDao(),
+                deviceIdProvider = { "android-test" },
+            ),
+            localCustomerService = LocalCustomerService(database, deviceId = "android-test"),
             customerLocalDataSource = localSource,
+            isOffline = { false },
+            ownerUserIdProvider = { "owner-1" },
         )
 
-        val unavailableResponders: List<() -> Response<ApiResponse<PaginatedResponse<CustomerResponseDto>>>> = listOf(
+        val unavailableResponders: List<() -> Response<ApiEnvelope<List<CustomerDataDto>>>> = listOf(
             { throw ConnectException("Connection refused") },
             { throw IOException("Connection reset") },
-            { Response.error(502, """{"message":"bad gateway"}""".toResponseBody("application/json".toMediaType())) },
-            { Response.error(503, """{"message":"unavailable"}""".toResponseBody("application/json".toMediaType())) },
-            { Response.error(504, """{"message":"timeout"}""".toResponseBody("application/json".toMediaType())) },
+            { Response.error(502, """{"error":{"code":"BAD_GATEWAY","message":"bad gateway"}}""".toResponseBody("application/json".toMediaType())) },
+            { Response.error(503, """{"error":{"code":"SERVICE_UNAVAILABLE","message":"unavailable"}}""".toResponseBody("application/json".toMediaType())) },
+            { Response.error(504, """{"error":{"code":"GATEWAY_TIMEOUT","message":"timeout"}}""".toResponseBody("application/json".toMediaType())) },
         )
         unavailableResponders.forEach { responder ->
-            api.customersResponder = responder
+            customerResponder = responder
             val res = repository.getCustomers(page = 1, limit = 10)
             assertTrue("Expected customer cache fallback Success", res is RepositoryResult.Success)
             val data = (res as RepositoryResult.Success).data
@@ -164,27 +179,14 @@ class RepositoryCacheFallbackTest {
 
         val nonFallbackHttp = listOf(500, 401, 403)
         nonFallbackHttp.forEach { httpCode ->
-            api.customersResponder = {
-                Response.error(httpCode, """{"message":"err $httpCode"}""".toResponseBody("application/json".toMediaType()))
+            customerResponder = {
+                Response.error(
+                    httpCode,
+                    """{"error":{"code":"HTTP_$httpCode","message":"err $httpCode"}}""".toResponseBody("application/json".toMediaType()),
+                )
             }
             val res = repository.getCustomers(page = 1, limit = 10)
             assertTrue("Expected Error (no cache fallback) for HTTP $httpCode", res is RepositoryResult.Error)
         }
     }
-}
-
-private class StubFallbackReceivableApi : ReceivableApi {
-    var customersResponder: () -> Response<ApiResponse<PaginatedResponse<CustomerResponseDto>>> = { unsupported() }
-
-    override suspend fun getCustomers(page: Int, limit: Int, search: String?, status: String?) = customersResponder()
-    override suspend fun getCustomerById(id: String, includeInactive: Boolean?): Response<ApiResponse<CustomerResponseDto>> = unsupported()
-    override suspend fun createCustomer(request: CustomerRequestDto): Response<ApiResponse<CustomerResponseDto>> = unsupported()
-    override suspend fun updateCustomer(id: String, request: CustomerRequestDto): Response<ApiResponse<CustomerResponseDto>> = unsupported()
-    override suspend fun deactivateCustomer(id: String): Response<ApiResponse<Unit>> = unsupported()
-    override suspend fun activateCustomer(id: String): Response<ApiResponse<CustomerResponseDto>> = unsupported()
-    override suspend fun createOpeningBalance(request: CreateStandaloneReceivableRequestDto): Response<ApiResponse<ReceivableResponseDto>> = unsupported()
-    override suspend fun createAdjustment(request: CreateStandaloneReceivableRequestDto): Response<ApiResponse<ReceivableResponseDto>> = unsupported()
-    override suspend fun reverseReceivablePayment(id: String, request: ReverseReceivablePaymentRequestDto): Response<ApiResponse<ReceivablePaymentResponseDto>> = unsupported()
-
-    private fun unsupported(): Nothing = throw UnsupportedOperationException("unused")
 }

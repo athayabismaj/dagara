@@ -56,7 +56,6 @@ import kotlinx.coroutines.sync.withPermit
  */
 class V1CashReconciliationRepository(
     private val apiProvider: () -> CashSessionV1Api,
-    private val legacy: CashReconciliationRepository,
     private val keyLedger: IdempotencyKeyLedger,
     private val deviceIdProvider: () -> String,
     private val currentUserIdProvider: () -> String?,
@@ -65,7 +64,7 @@ class V1CashReconciliationRepository(
     private val transactionApiProvider: (() -> TransactionV1Api)? = null,
     private val transactionHistoryCacheStore: TransactionHistoryCacheStore? = null,
     private val receivableApiProvider: (() -> ReceivableV1Api)? = null,
-) : CashReconciliationRepository by legacy {
+) : CashReconciliationRepository {
 
     private val api: CashSessionV1Api get() = apiProvider()
 
@@ -267,7 +266,7 @@ class V1CashReconciliationRepository(
         flags: List<String>?,
     ): RepositoryResult<CashTransactionPage> {
         val api = transactionApiProvider?.invoke()
-            ?: return legacy.getTransactions(page, limit, sessionId, search, receiptNumber, cashierId, customerId, paymentMethod, status, startDate, endDate, flags)
+            ?: return RepositoryResult.Error("CONFIG_ERROR", "Layanan transaksi v1 belum dikonfigurasi.")
         val serverSessionId = sessionId?.trim()?.takeUnless { it.isEmpty() || it.startsWith("LOCAL-", ignoreCase = true) }
         val query = (receiptNumber ?: search)?.trim()?.takeIf(String::isNotEmpty)
         val selectedFlags = flags?.mapNotNull { it.trim().takeIf(String::isNotEmpty) }?.takeIf { it.isNotEmpty() }
@@ -318,7 +317,8 @@ class V1CashReconciliationRepository(
     }
 
     override suspend fun getTransactionById(id: String): RepositoryResult<CashTransactionDetail> {
-        val api = transactionApiProvider?.invoke() ?: return legacy.getTransactionById(id)
+        val api = transactionApiProvider?.invoke()
+            ?: return RepositoryResult.Error("CONFIG_ERROR", "Layanan transaksi v1 belum dikonfigurasi.")
         return safeApiCall { api.detail(id) }.toRepositoryResult { envelope ->
             envelope.data?.let { RepositoryResult.Success(it.toCashTransactionDetail()) } ?: emptyBody("TRANSACTION_DETAIL_FAILED")
         }.updateBackendHealth()
@@ -331,7 +331,8 @@ class V1CashReconciliationRepository(
         idempotencyKey: String,
         managerApprovalId: String?,
     ): RepositoryResult<TransactionVoidResult> {
-        val api = transactionApiProvider?.invoke() ?: return legacy.voidTransaction(id, reason, idempotencyKey, managerApprovalId)
+        val api = transactionApiProvider?.invoke()
+            ?: return RepositoryResult.Error("CONFIG_ERROR", "Layanan transaksi v1 belum dikonfigurasi.")
         val request = VoidTransactionV1RequestDto(idempotencyKey, reason.trim(), managerApprovalId)
         return safeApiCall { api.void(id, request) }.toRepositoryResult { envelope ->
             val data = envelope.data ?: return@toRepositoryResult emptyBody("VOID_TRANSACTION_FAILED")
@@ -355,7 +356,7 @@ class V1CashReconciliationRepository(
         managerApprovalId: String?,
     ): RepositoryResult<TransactionRefundResult> {
         val api = transactionApiProvider?.invoke()
-            ?: return legacy.refundTransaction(id, reason, disposition, idempotencyKey, managerApprovalId)
+            ?: return RepositoryResult.Error("CONFIG_ERROR", "Layanan transaksi v1 belum dikonfigurasi.")
         val request = RefundTransactionV1RequestDto(idempotencyKey, reason.trim(), disposition.apiValue, managerApprovalId)
         return safeApiCall { api.refund(id, request) }.toRepositoryResult { envelope ->
             val data = envelope.data ?: return@toRepositoryResult emptyBody("REFUND_TRANSACTION_FAILED")
@@ -377,7 +378,9 @@ class V1CashReconciliationRepository(
     ): RepositoryResult<CashTransactionDetail> {
         val txApi = transactionApiProvider?.invoke()
         val receivableApi = receivableApiProvider?.invoke()
-        if (txApi == null || receivableApi == null) return legacy.payTransactionDebt(transactionId, amount, method, idempotencyKey)
+        if (txApi == null || receivableApi == null) {
+            return RepositoryResult.Error("CONFIG_ERROR", "Layanan pembayaran piutang v1 belum dikonfigurasi.")
+        }
         val wholeAmount = amount.toWholeRupiahOrNull()?.takeIf { it > 0 }
             ?: return validationError("Nominal pembayaran harus rupiah bulat lebih dari 0.")
         val detail = safeApiCall { txApi.detail(transactionId) }.toRepositoryResult { envelope ->

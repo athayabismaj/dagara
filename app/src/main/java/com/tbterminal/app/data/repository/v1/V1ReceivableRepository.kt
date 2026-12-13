@@ -27,16 +27,11 @@ import java.util.Locale
 import kotlin.math.ceil
 
 /**
- * Piutang kasir & owner lewat `/api/v1` (Fase 11b-2). Bagian khusus owner (saldo awal, penyesuaian,
- * pembatalan pembayaran) tetap di [legacy] sesuai keputusan fase.
- *
- * Filter yang tidak dimiliki `/receivable-payments` v1 (pencarian pelanggan/penerima, status setelah
- * bayar) diterapkan di halaman yang sudah diambil; ringkasan pelanggan v1 tanpa paginasi & dueFilter.
+ * Piutang kasir & owner lewat `/api/v1` (Fase 11b-2 & 11c-2).
  */
 class V1ReceivableRepository(
     private val apiProvider: () -> ReceivableV1Api,
-    private val legacy: ReceivableRepository,
-) : ReceivableRepository by legacy {
+) : ReceivableRepository {
 
     private val api: ReceivableV1Api get() = apiProvider()
 

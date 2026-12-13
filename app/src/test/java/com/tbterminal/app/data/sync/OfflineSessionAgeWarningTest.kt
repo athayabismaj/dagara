@@ -19,7 +19,6 @@ import com.tbterminal.app.data.model.CashTransactionPage
 import com.tbterminal.app.data.model.RefundDisposition
 import com.tbterminal.app.data.model.TransactionRefundResult
 import com.tbterminal.app.data.model.TransactionVoidResult
-import com.tbterminal.app.data.remote.SalesApi
 import com.tbterminal.app.data.repository.CashReconciliationRepository
 import com.tbterminal.app.data.repository.RepositoryResult
 import com.tbterminal.app.data.repository.SyncMonitoringRepository
@@ -58,7 +57,6 @@ class OfflineSessionAgeWarningTest {
     private val testDispatcher = StandardTestDispatcher()
     private lateinit var database: TbTerminalDatabase
     private lateinit var server: MockWebServer
-    private lateinit var salesApi: SalesApi
 
     @Before
     fun setUp() {
@@ -73,15 +71,6 @@ class OfflineSessionAgeWarningTest {
 
         server = MockWebServer()
         server.start()
-        val json = Json {
-            ignoreUnknownKeys = true
-            explicitNulls = false
-        }
-        salesApi = Retrofit.Builder()
-            .baseUrl(server.url("/"))
-            .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
-            .build()
-            .create(SalesApi::class.java)
     }
 
     @After

@@ -258,24 +258,12 @@ class NetworkModule(
         checkoutPreviewRetrofit.create(com.tbterminal.app.data.remote.v1.CheckoutV1Api::class.java)
     }
 
-    val salesApi: SalesApi by lazy {
-        retrofit.create(SalesApi::class.java)
-    }
-
     val userApi: UserApi by lazy {
         retrofit.create(UserApi::class.java)
     }
 
     val securityApi: SecurityApi by lazy {
         retrofit.create(SecurityApi::class.java)
-    }
-
-    val receivableApi: ReceivableApi by lazy {
-        retrofit.create(ReceivableApi::class.java)
-    }
-
-    val analyticsApi: AnalyticsApi by lazy {
-        retrofit.create(AnalyticsApi::class.java)
     }
 
     val systemApi: com.tbterminal.app.data.network.SystemApi by lazy {

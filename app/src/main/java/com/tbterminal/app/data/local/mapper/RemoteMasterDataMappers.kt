@@ -4,33 +4,10 @@ import com.tbterminal.app.data.local.entity.LocalCategoryEntity
 import com.tbterminal.app.data.local.entity.LocalCustomerEntity
 import com.tbterminal.app.data.local.entity.LocalProductEntity
 import com.tbterminal.app.data.local.entity.LocalUnitEntity
-import com.tbterminal.app.data.local.model.ScaledDecimal2
-import com.tbterminal.app.data.local.model.SyncStatus
 import com.tbterminal.app.data.model.Customer
 import com.tbterminal.app.data.model.Product
 import com.tbterminal.app.data.model.ProductCategory
 import com.tbterminal.app.data.model.ProductUnit
-import com.tbterminal.app.data.remote.CustomerResponseDto
-import java.math.BigDecimal
-
-fun CustomerResponseDto.toLocalCustomerEntity(now: Long = System.currentTimeMillis()): LocalCustomerEntity {
-    return LocalCustomerEntity(
-        serverId = id,
-        clientGeneratedId = "server-customer-$id",
-        name = name,
-        phone = phone,
-        address = address,
-        isContractor = isContractor,
-        creditAllowed = creditLimit > BigDecimal.ZERO || paymentTermDays > 0,
-        creditLimit = ScaledDecimal2.ofExact(creditLimit),
-        paymentTermDays = paymentTermDays,
-        isActive = isActive,
-        syncStatus = SyncStatus.SYNCED,
-        remoteCreatedAt = createdAt,
-        remoteUpdatedAt = updatedAt,
-        updatedAt = now
-    )
-}
 
 fun LocalProductEntity.toProduct(): Product {
     return Product(

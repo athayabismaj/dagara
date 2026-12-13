@@ -70,7 +70,6 @@ import com.tbterminal.app.data.remote.AuthApi
 import com.tbterminal.app.data.remote.HealthApi
 import com.tbterminal.app.data.remote.dto.ReadinessDataDto
 import com.tbterminal.app.data.remote.NetworkResult
-import com.tbterminal.app.data.remote.SalesApi
 import com.tbterminal.app.data.remote.dto.UnlockDataDto
 import com.tbterminal.app.data.remote.dto.UnlockRequestDto
 import kotlinx.serialization.json.JsonElement

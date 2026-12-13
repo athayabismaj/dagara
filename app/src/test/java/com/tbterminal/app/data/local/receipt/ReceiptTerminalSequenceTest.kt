@@ -73,7 +73,6 @@ import com.tbterminal.app.data.remote.HealthApi
 import com.tbterminal.app.data.remote.ApiEnvelope
 import com.tbterminal.app.data.remote.dto.ReadinessDataDto
 import com.tbterminal.app.data.remote.PreDispatchIOException
-import com.tbterminal.app.data.remote.SalesApi
 import com.tbterminal.app.data.remote.dto.TerminalV1Dto
 import com.tbterminal.app.data.remote.v1.CheckoutPreviewRequestDto
 import com.tbterminal.app.data.remote.v1.CheckoutRequestDto
@@ -143,7 +142,6 @@ class ReceiptTerminalSequenceTest {
     private lateinit var settingsDataSource: LocalAppSettingsDataSource
     private lateinit var server: MockWebServer
     private lateinit var systemApi: SystemApi
-    private lateinit var salesApi: SalesApi
     private lateinit var fakeSystemApi: FakeSeqSystemApi
     private lateinit var fakeSalesApi: FakeSeqSalesApi
     private lateinit var trustedClock: TrustedOfflineClock
@@ -174,7 +172,6 @@ class ReceiptTerminalSequenceTest {
             .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
             .build()
         systemApi = retrofit.create(SystemApi::class.java)
-        salesApi = retrofit.create(SalesApi::class.java)
         fakeSystemApi = FakeSeqSystemApi()
         fakeSalesApi = FakeSeqSalesApi()
         trustedClock = TrustedOfflineClock(
