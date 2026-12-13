@@ -150,6 +150,7 @@ private fun List<UserRole>.toRoleRadioOptions(): List<RadioCardOption<String>> {
     return map { role ->
         val normalized = role.name.trim().uppercase()
         val (title, subtitle) = when (normalized) {
+            "OWNER" -> "Pemilik" to "Akses penuh pengaturan usaha"
             "KASIR" -> "Kasir" to "Transaksi kasir & cek stok"
             else -> role.name.lowercase().replaceFirstChar(Char::uppercase) to "Hak akses ${role.name.lowercase()}"
         }

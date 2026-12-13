@@ -191,7 +191,8 @@ class UserManagementViewModel(
                 roleId = input.roleId,
                 email = input.email.trim().takeIf(String::isNotBlank),
                 newPassword = input.newPassword.takeIf(String::isNotBlank),
-                newPin = input.newPin.takeIf(String::isNotBlank)
+                newPin = input.newPin.takeIf(String::isNotBlank),
+                outletId = staff.outletId,
             )
 
             when (val result = userRepository.updateUser(staff.id, command)) {

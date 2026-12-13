@@ -48,12 +48,8 @@ class NetworkModule(
     val tokenStore: TokenStore = SharedPreferencesTokenStore(context.applicationContext)
     val sessionManager: SessionManager = SessionManager(tokenStore)
 
-    private val json: Json by lazy {
-        Json {
-            ignoreUnknownKeys = true
-            explicitNulls = false
-        }
-    }
+    private val json: Json
+        get() = NETWORK_JSON
 
     fun activeBaseUrl(): String {
         return if (BuildConfig.DEBUG) {
@@ -268,17 +264,22 @@ class NetworkModule(
         healthRetrofit.create(HealthApi::class.java)
     }
 
-    private companion object {
-        val JSON_MEDIA_TYPE = "application/json".toMediaType()
-        const val HEALTH_TIMEOUT_SECONDS = 2L
-        const val PREVIEW_CONNECT_TIMEOUT_SECONDS = 3L
-        const val PREVIEW_READ_TIMEOUT_SECONDS = 5L
-        const val PREVIEW_WRITE_TIMEOUT_SECONDS = 5L
-        const val PREVIEW_CALL_TIMEOUT_SECONDS = 7L
-        const val CONNECT_TIMEOUT_SECONDS = 10L
-        const val READ_TIMEOUT_SECONDS = 30L
-        const val WRITE_TIMEOUT_SECONDS = 30L
-        const val CALL_TIMEOUT_SECONDS = 45L
+    companion object {
+        internal val NETWORK_JSON: Json = Json {
+            ignoreUnknownKeys = true
+            explicitNulls = false
+            encodeDefaults = true
+        }
+        private val JSON_MEDIA_TYPE = "application/json".toMediaType()
+        private const val HEALTH_TIMEOUT_SECONDS = 2L
+        private const val PREVIEW_CONNECT_TIMEOUT_SECONDS = 3L
+        private const val PREVIEW_READ_TIMEOUT_SECONDS = 5L
+        private const val PREVIEW_WRITE_TIMEOUT_SECONDS = 5L
+        private const val PREVIEW_CALL_TIMEOUT_SECONDS = 7L
+        private const val CONNECT_TIMEOUT_SECONDS = 10L
+        private const val READ_TIMEOUT_SECONDS = 30L
+        private const val WRITE_TIMEOUT_SECONDS = 30L
+        private const val CALL_TIMEOUT_SECONDS = 45L
     }
 
     private fun OkHttpClient.Builder.applyStandardTimeouts(): OkHttpClient.Builder {

@@ -697,8 +697,12 @@ class RemoteAuthRepository private constructor(
                 id = targetMember.id,
                 request = UpdateMemberV1RequestDto(
                     name = trimmedName,
-                    role = targetMember.role.ifBlank { "OWNER" },
-                    status = targetMember.status.ifBlank { "ACTIVE" },
+                    role = com.tbterminal.app.data.repository.v1.V1MemberRepository.normalizeMemberRole(
+                        targetMember.role.ifBlank { "OWNER" }
+                    ),
+                    status = com.tbterminal.app.data.repository.v1.V1MemberRepository.normalizeMemberStatus(
+                        targetMember.status
+                    ),
                     username = trimmedUsername,
                     email = normalizedEmail,
                     outletId = targetMember.outlet?.id ?: targetMember.outletId,

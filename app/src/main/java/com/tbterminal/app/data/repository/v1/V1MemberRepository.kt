@@ -104,7 +104,7 @@ class V1MemberRepository(
 
     override suspend fun createUser(command: CreateUserCommand): RepositoryResult<ManagedUser> =
         withContext(ioDispatcher) {
-            val normalizedRole = command.roleId.trim().uppercase().ifBlank { ROLE_KASIR }
+            val normalizedRole = normalizeMemberRole(command.roleId)
             val request = CreateMemberV1RequestDto(
                 name = command.name.trim(),
                 email = command.email?.trim()?.takeIf { it.isNotEmpty() },
@@ -135,8 +135,8 @@ class V1MemberRepository(
             )
         }
 
-        val normalizedRole = command.roleId.trim().uppercase().ifBlank { ROLE_KASIR }
-        val status = if (command.isActive) STATUS_ACTIVE else STATUS_SUSPENDED
+        val normalizedRole = normalizeMemberRole(command.roleId)
+        val status = if (command.isActive) STATUS_ACTIVE else STATUS_DISABLED
         val request = UpdateMemberV1RequestDto(
             name = command.name.trim(),
             role = normalizedRole,
@@ -205,8 +205,8 @@ class V1MemberRepository(
                     }
                     val request = UpdateMemberV1RequestDto(
                         name = member.name,
-                        role = member.role.ifBlank { ROLE_KASIR },
-                        status = STATUS_SUSPENDED,
+                        role = normalizeMemberRole(member.role),
+                        status = STATUS_DISABLED,
                         username = member.username?.takeIf { it.isNotBlank() },
                         email = member.email?.takeIf { it.isNotBlank() },
                         outletId = (member.outlet?.id ?: member.outletId)?.takeIf { it.isNotBlank() },
@@ -360,10 +360,25 @@ class V1MemberRepository(
         private const val ROLE_OWNER = "OWNER"
         private const val ROLE_KASIR = "KASIR"
         private const val STATUS_ACTIVE = "ACTIVE"
-        private const val STATUS_SUSPENDED = "SUSPENDED"
+        private const val STATUS_DISABLED = "DISABLED"
         private const val CODE_SELF_DEACTIVATE_FORBIDDEN = "SELF_DEACTIVATE_FORBIDDEN"
         private const val MSG_SELF_DEACTIVATE_FORBIDDEN = "Pemilik tidak dapat menonaktifkan akun sendiri."
         private const val CODE_HTTP_404 = "HTTP_404"
+
+        internal fun normalizeMemberRole(raw: String): String {
+            return when (raw.trim().uppercase()) {
+                ROLE_OWNER, "PEMILIK" -> ROLE_OWNER
+                ROLE_KASIR, "CASHIER" -> ROLE_KASIR
+                else -> ROLE_KASIR
+            }
+        }
+
+        internal fun normalizeMemberStatus(raw: String): String {
+            return when (raw.trim().uppercase()) {
+                STATUS_DISABLED, "INACTIVE", "SUSPENDED" -> STATUS_DISABLED
+                else -> STATUS_ACTIVE
+            }
+        }
 
         private val FIXED_V1_ROLES = listOf(
             UserRole(id = ROLE_OWNER, name = ROLE_OWNER),

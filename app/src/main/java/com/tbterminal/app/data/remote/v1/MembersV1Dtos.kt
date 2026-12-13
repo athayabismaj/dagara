@@ -34,7 +34,7 @@ data class CreateMemberV1RequestDto(
     val username: String? = null,
     val password: String,
     val pin: String,
-    val role: String = "KASIR",
+    val role: String,
     val outletId: String? = null,
 )
 

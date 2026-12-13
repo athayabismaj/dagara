@@ -90,14 +90,15 @@ class V1StoreSettingsRepository(
                 ?: BigDecimal.valueOf(currentDto.cashierDiscountLimitPct)).toDouble(),
             taxEnabled = command.taxEnabled ?: currentDto.taxEnabled,
             taxRate = (command.taxRate ?: BigDecimal.valueOf(currentDto.taxRate)).toDouble(),
-            taxMode = command.taxMode ?: currentDto.taxMode,
-            taxLabel = command.taxLabel ?: currentDto.taxLabel,
+            taxMode = normalizeTaxMode(command.taxMode ?: currentDto.taxMode),
+            taxLabel = (command.taxLabel ?: currentDto.taxLabel).trim().ifBlank { DEFAULT_TAX_LABEL },
             npwp = command.storeNpwp ?: currentDto.npwp,
             cashRoundingUnit = command.cashRoundingUnit ?: currentDto.cashRoundingUnit,
-            cashRoundingRule = command.cashRoundingRule ?: currentDto.cashRoundingRule,
+            cashRoundingRule = normalizeCashRoundingRule(command.cashRoundingRule ?: currentDto.cashRoundingRule),
             offlinePinValidDays = command.offlinePinValidDays ?: currentDto.offlinePinValidDays,
             managerApprovalTtlMinutes = command.managerApprovalTtlMinutes
-                ?: currentDto.managerApprovalTtlMinutes,
+                ?: currentDto.managerApprovalTtlMinutes
+                ?: DEFAULT_MANAGER_APPROVAL_TTL_MINUTES,
         )
 
         val updatedSettingsDto = when (
@@ -212,4 +213,18 @@ class V1StoreSettingsRepository(
                 qrisUrl = updated.qrisUrl ?: outlet.qrisUrl,
             )
         )
+
+    private companion object {
+        const val DEFAULT_TAX_LABEL = "PPN"
+        const val DEFAULT_MANAGER_APPROVAL_TTL_MINUTES = 5
+
+        fun normalizeTaxMode(raw: String?): String =
+            if (raw?.trim()?.uppercase() == "INCLUDE") "INCLUDE" else "EXCLUDE"
+
+        fun normalizeCashRoundingRule(raw: String?): String = when (raw?.trim()?.uppercase()) {
+            "DOWN" -> "DOWN"
+            "UP" -> "UP"
+            else -> "NEAREST"
+        }
+    }
 }
