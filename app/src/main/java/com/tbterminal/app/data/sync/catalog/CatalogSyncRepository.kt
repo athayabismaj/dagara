@@ -64,11 +64,13 @@ class CatalogSyncRepository(
     /** Sinkron semua sumber; berjalan serial (panggilan bersamaan menunggu yang berjalan). */
     suspend fun syncAll(): CatalogSyncReport = mutex.withLock {
         val settingsOk = syncSettings()
-        val outcomes = listOf(syncCategories(), syncUnits(), syncProducts(), syncCustomers())
+        val outcomes = listOf(syncCategories(), syncUnits(), syncProducts(), syncStock(), syncCustomers())
         CatalogSyncReport(outcomes, settingsOk)
     }
 
     suspend fun syncCustomersOnly(): DeltaSyncOutcome = mutex.withLock { syncCustomers() }
+
+    suspend fun syncStockOnly(): DeltaSyncOutcome = mutex.withLock { syncStock() }
 
     private suspend fun <T> page(
         call: suspend () -> Response<ApiEnvelope<List<T>>>,
@@ -157,6 +159,27 @@ class CatalogSyncRepository(
         },
     )
 
+    private suspend fun syncStock(): DeltaSyncOutcome = runner.run(
+        resource = RESOURCE_STOCK,
+        fetch = { p, l, since -> page { catalogApiProvider().listStock(page = p, limit = l, updatedSince = since) } },
+        idOf = { it.productId },
+        updatedAtOf = { it.updatedAt },
+        apply = { items ->
+            val now = clockMillis()
+            val dao = database.productDao()
+            database.withTransaction {
+                var changed = 0
+                for (dto in items) {
+                    val existing = dao.getByServerId(dto.productId)
+                    if (existing != null && !DeltaSyncPolicy.isNewerOrSame(dto.updatedAt, existing.stockUpdatedAt)) continue
+                    dao.upsert(dto.toLocalProductEntity(existing, now))
+                    changed++
+                }
+                changed
+            }
+        },
+    )
+
     private suspend fun syncCustomers(): DeltaSyncOutcome = runner.run(
         resource = RESOURCE_CUSTOMERS,
         fetch = { p, l, since -> page { catalogApiProvider().listCustomers(p, l, since) } },
@@ -208,6 +231,7 @@ class CatalogSyncRepository(
         const val RESOURCE_PRODUCTS = "products"
         const val RESOURCE_CATEGORIES = "categories"
         const val RESOURCE_UNITS = "units"
+        const val RESOURCE_STOCK = "stock"
         const val RESOURCE_CUSTOMERS = "customers"
 
         private val json = Json { ignoreUnknownKeys = true }

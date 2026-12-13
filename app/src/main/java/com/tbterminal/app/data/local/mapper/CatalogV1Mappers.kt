@@ -10,6 +10,7 @@ import com.tbterminal.app.data.remote.v1.CategoryDataDto
 import com.tbterminal.app.data.remote.v1.CustomerDataDto
 import com.tbterminal.app.data.remote.v1.ProductDataDto
 import com.tbterminal.app.data.remote.v1.ProductPriceTierDto
+import com.tbterminal.app.data.remote.v1.StockLevelCashierDto
 import com.tbterminal.app.data.remote.v1.UnitDataDto
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -145,5 +146,50 @@ fun CustomerDataDto.toLocalCustomerEntity(existing: LocalCustomerEntity?, now: L
         remoteUpdatedAt = updatedAt.blankToNull(),
         updatedAt = now,
         deletedAt = null,
+    )
+}
+
+/**
+ * Pemetaan delta `/api/v1/inventory/stock` (tanpa field HPP/biaya untuk kasir) → Room.
+ * Mempertahankan [LocalProductEntity.priceBuy] yang ada (atau 0 untuk entri baru).
+ */
+fun StockLevelCashierDto.toLocalProductEntity(existing: LocalProductEntity?, now: Long): LocalProductEntity {
+    val resolvedStockUpdatedAt = updatedAt.blankToNull() ?: existing?.stockUpdatedAt
+    if (existing != null) {
+        return existing.copy(
+            stock = quantity.toScaled2(),
+            minimumStock = minStock.toScaled2(),
+            priceSell = ScaledDecimal2.ofWhole(priceRetail),
+            priceRetail = ScaledDecimal2.ofWhole(priceRetail),
+            priceContractor = ScaledDecimal2.ofWhole(priceContractor),
+            isActive = isActive,
+            stockUpdatedAt = resolvedStockUpdatedAt,
+            syncStatus = SyncStatus.SYNCED,
+            updatedAt = now,
+            deletedAt = null,
+        )
+    }
+    return LocalProductEntity(
+        serverId = productId,
+        clientGeneratedId = "server-product-$productId",
+        name = productName.ifBlank { sku.ifBlank { productId } },
+        sku = sku.blankToNull(),
+        barcode = sku.blankToNull(),
+        categoryServerId = categoryId.blankToNull(),
+        categoryName = categoryName.blankToNull(),
+        unitServerId = baseUnitId.blankToNull(),
+        unitName = baseUnitName.blankToNull() ?: baseUnitSymbol.blankToNull(),
+        baseUnitSymbol = baseUnitSymbol.blankToNull(),
+        priceSell = ScaledDecimal2.ofWhole(priceRetail),
+        priceBuy = ScaledDecimal2.ZERO,
+        priceRetail = ScaledDecimal2.ofWhole(priceRetail),
+        priceContractor = ScaledDecimal2.ofWhole(priceContractor),
+        stock = quantity.toScaled2(),
+        minimumStock = minStock.toScaled2(),
+        isActive = isActive,
+        syncStatus = SyncStatus.SYNCED,
+        stockUpdatedAt = resolvedStockUpdatedAt,
+        createdAt = now,
+        updatedAt = now,
     )
 }

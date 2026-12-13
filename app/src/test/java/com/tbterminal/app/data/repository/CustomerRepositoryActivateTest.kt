@@ -201,7 +201,7 @@ class CustomerRepositoryActivateTest {
         override suspend fun listCategories(page: Int, limit: Int, updatedSince: String?, isActive: Boolean?) = error("unused")
         override suspend fun listUnits(page: Int, limit: Int, updatedSince: String?, isActive: Boolean?) = error("unused")
         override suspend fun listCustomers(page: Int, limit: Int, updatedSince: String?, isActive: Boolean?, search: String?) = error("unused")
-        override suspend fun listStock(page: Int, limit: Int, search: String?, isActive: Boolean?) = error("unused")
+        override suspend fun listStock(page: Int, limit: Int, search: String?, isActive: Boolean?, updatedSince: String?) = error("unused")
         override suspend fun createCustomer(request: CreateCustomerRequestDto, deviceId: String?) = error("unused")
         override suspend fun updateCustomer(id: String, request: UpdateCustomerV1RequestDto): Response<ApiEnvelope<CustomerDataDto>> {
             updateCalls += id to request

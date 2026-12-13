@@ -101,6 +101,7 @@ interface CatalogV1Api {
         @Query("limit") limit: Int,
         @Query("search") search: String? = null,
         @Query("isActive") isActive: Boolean? = null,
+        @Query("updatedSince") updatedSince: String? = null,
     ): Response<ApiEnvelope<List<StockLevelCashierDto>>>
 }
 

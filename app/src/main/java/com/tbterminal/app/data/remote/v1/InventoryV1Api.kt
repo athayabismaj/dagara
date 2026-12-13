@@ -139,6 +139,7 @@ interface InventoryV1Api {
         @Query("categoryId") categoryId: String? = null,
         @Query("lowStock") lowStock: Boolean? = null,
         @Query("isActive") isActive: Boolean? = null,
+        @Query("updatedSince") updatedSince: String? = null,
     ): Response<ApiEnvelope<List<StockLevelV1Dto>>>
 
     @GET("/api/v1/inventory/stock/card")
