@@ -191,6 +191,8 @@ fun SharedSettingsScreen(
     onCashierDiscountLimitChanged: (String) -> Unit = {},
     onCashRoundingUnitChanged: (Int) -> Unit = {},
     onCashRoundingRuleChanged: (String) -> Unit = {},
+    onOfflinePinValidDaysChanged: (String) -> Unit = {},
+    onManagerApprovalTtlChanged: (String) -> Unit = {},
     onPrinterSizeChanged: (String) -> Unit,
     onCashToleranceChanged: (String) -> Unit,
     onAutoLockMinutesChanged: (String) -> Unit,
@@ -294,6 +296,8 @@ fun SharedSettingsScreen(
                                 onCashierDiscountLimitChanged = onCashierDiscountLimitChanged,
                                 onCashRoundingUnitChanged = onCashRoundingUnitChanged,
                                 onCashRoundingRuleChanged = onCashRoundingRuleChanged,
+                                onOfflinePinValidDaysChanged = onOfflinePinValidDaysChanged,
+                                onManagerApprovalTtlChanged = onManagerApprovalTtlChanged,
                                 onSave = onSaveStoreSettings,
                             )
                             SettingsPage.RECEIPT -> ReceiptPanel(
@@ -419,14 +423,24 @@ private fun StoreIdentityPanel(
     onCashierDiscountLimitChanged: (String) -> Unit,
     onCashRoundingUnitChanged: (Int) -> Unit,
     onCashRoundingRuleChanged: (String) -> Unit,
+    onOfflinePinValidDaysChanged: (String) -> Unit = {},
+    onManagerApprovalTtlChanged: (String) -> Unit = {},
     onSave: () -> Unit,
 ) {
+    var showTaxConfirmDialog by remember { mutableStateOf(false) }
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("settings-section-store"),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+        BusinessProfileAndTimezoneReadOnlyCard(
+            tenantName = uiState.tenantName,
+            outletCode = uiState.outletCode,
+            timezone = uiState.timezone,
+        )
+
         // Header Store Profile Preview Banner
         Card(
             modifier = Modifier.fillMaxWidth(),
@@ -835,9 +849,22 @@ private fun StoreIdentityPanel(
                     )
                 }
 
+                SecurityPolicyFieldsSection(
+                    offlinePinValidDaysInput = uiState.offlinePinValidDaysInput,
+                    managerApprovalTtlInput = uiState.managerApprovalTtlInput,
+                    onOfflinePinValidDaysChanged = onOfflinePinValidDaysChanged,
+                    onManagerApprovalTtlChanged = onManagerApprovalTtlChanged,
+                )
+
                 // Submit Action CTA
                 Button(
-                    onClick = onSave,
+                    onClick = {
+                        if (uiState.hasTaxChanges) {
+                            showTaxConfirmDialog = true
+                        } else {
+                            onSave()
+                        }
+                    },
                     enabled = !uiState.isSaving,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = Brand500,
@@ -867,6 +894,16 @@ private fun StoreIdentityPanel(
                 }
             }
         }
+    }
+
+    if (showTaxConfirmDialog) {
+        TaxSettingsConfirmDialog(
+            onDismiss = { showTaxConfirmDialog = false },
+            onConfirm = {
+                showTaxConfirmDialog = false
+                onSave()
+            },
+        )
     }
 }
 

@@ -95,7 +95,7 @@ fun AppNavGraph(
 
     LaunchedEffect(sessionRole, sessionUser?.mustChangePassword) {
         if (!sessionRole.isNullOrBlank() && sessionUser?.mustChangePassword != true) {
-            runCatching { appContainer.systemRepository.getStoreSettings() }
+            runCatching { appContainer.storeSettingsRepository.getStoreSettings() }
         }
     }
 

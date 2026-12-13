@@ -14,6 +14,7 @@ import com.tbterminal.app.data.remote.v1.OutletV1Dto
 import com.tbterminal.app.data.remote.v1.ResetMemberPasswordV1RequestDto
 import com.tbterminal.app.data.remote.v1.ResetMemberPinV1RequestDto
 import com.tbterminal.app.data.remote.v1.UpdateMemberV1RequestDto
+import com.tbterminal.app.data.remote.v1.UpdateOutletV1RequestDto
 import com.tbterminal.app.data.repository.RepositoryResult
 import com.tbterminal.app.data.session.SessionManager
 import com.tbterminal.app.data.session.SessionUser
@@ -223,6 +224,11 @@ class V1MemberRepositoryTest {
             )
 
         override suspend fun getOutlet(id: String): Response<ApiEnvelope<OutletV1Dto>> = error("unused")
+
+        override suspend fun updateOutlet(
+            id: String,
+            request: UpdateOutletV1RequestDto,
+        ): Response<ApiEnvelope<OutletV1Dto>> = error("unused")
     }
 
     private class FakeMembersV1Api(

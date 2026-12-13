@@ -316,7 +316,7 @@ private fun cashierCheckoutViewModel(
             offlineStatusRepository = appContainer.offlineStatusRepository,
             offlineSyncScheduler = appContainer.offlineSyncScheduler,
             localAppSettingsDataSource = appContainer.localAppSettingsDataSource,
-            systemRepository = appContainer.systemRepository,
+            storeSettingsRepository = appContainer.storeSettingsRepository,
             quotationRepository = appContainer.quotationRepository,
             actorRole = appContainer.sessionManager.readSessionUser()?.role.orEmpty(),
             pinUnlockService = appContainer.pinUnlockService,

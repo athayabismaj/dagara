@@ -19,11 +19,10 @@ import com.tbterminal.app.data.printer.PrinterConnectionType
 import com.tbterminal.app.data.printer.PrinterDeviceItem
 import com.tbterminal.app.data.printer.PrinterResult
 import com.tbterminal.app.data.printer.ThermalPrinterManager
-import com.tbterminal.app.data.remote.NetworkResult
 import com.tbterminal.app.data.repository.AuthRepository
 import com.tbterminal.app.data.repository.PinUnlockResult
 import com.tbterminal.app.data.repository.RepositoryResult
-import com.tbterminal.app.data.repository.SystemRepository
+import com.tbterminal.app.data.repository.v1.StoreSettingsRepository
 import com.tbterminal.app.data.repository.v1.TerminalRepository
 import com.tbterminal.app.data.session.IdleLockTracker
 import com.tbterminal.app.data.validation.CredentialValidator
@@ -57,6 +56,14 @@ data class SettingsUiState(
     val cashierDiscountLimitInput: String = "10",
     val cashRoundingUnit: Int = 0,
     val cashRoundingRule: String = "NEAREST",
+    val tenantName: String = "",
+    val outletCode: String = "",
+    val timezone: String = "Asia/Jakarta",
+    val offlinePinValidDaysInput: String = "7",
+    val managerApprovalTtlInput: String = "",
+    val baselineTaxEnabled: Boolean = false,
+    val baselineTaxRateInput: String = "11",
+    val baselineTaxMode: String = "EXCLUDE",
     val printerSize: String = "58mm",
     val cashTolerance: String = "0",
     val autoLockMinutes: String = "5",
@@ -86,10 +93,15 @@ data class SettingsUiState(
     val terminalLabelInput: String = "",
     val registeredTerminals: List<PosTerminalDto> = emptyList(),
     val reassignWarningMessage: String? = null,
-)
+) {
+    val hasTaxChanges: Boolean
+        get() = taxEnabled != baselineTaxEnabled ||
+            taxRateInput.trim().replace(',', '.') != baselineTaxRateInput.trim().replace(',', '.') ||
+            taxMode != baselineTaxMode
+}
 
 class SettingsViewModel(
-    private val systemRepository: SystemRepository,
+    private val storeSettingsRepository: StoreSettingsRepository,
     private val localAppSettingsDataSource: LocalAppSettingsDataSource,
     private val loadRemoteSettings: Boolean = true,
     private val terminalReceiptSequenceManager: TerminalReceiptSequenceManager? = null,
@@ -128,29 +140,16 @@ class SettingsViewModel(
     fun loadSettings() {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null, message = null) }
-            when (val result = systemRepository.getStoreSettings()) {
-                is NetworkResult.Success -> {
-                    val response = result.data
-                    val settings = response.data
-                    if (response.success && settings != null) {
-                        applyStoreSettings(settings)
-                    } else {
-                        _uiState.update {
-                            it.copy(
-                                isLoading = false,
-                                error = response.message ?: response.error ?: "Pengaturan sistem gagal dimuat."
-                            )
-                        }
-                    }
-                }
-                is NetworkResult.Error -> {
+            when (val result = storeSettingsRepository.getStoreSettings()) {
+                is RepositoryResult.Success -> applyStoreSettings(result.data)
+                is RepositoryResult.Error -> {
                     _uiState.update { it.copy(isLoading = false, error = result.message) }
                 }
-                is NetworkResult.Exception -> {
+                is RepositoryResult.Exception -> {
                     _uiState.update {
                         it.copy(
                             isLoading = false,
-                            error = result.e.message ?: "Pengaturan sistem gagal dimuat karena koneksi bermasalah."
+                            error = result.throwable.message ?: "Pengaturan sistem gagal dimuat karena koneksi bermasalah."
                         )
                     }
                 }
@@ -185,6 +184,16 @@ class SettingsViewModel(
             _uiState.update { it.copy(error = "Batas diskon kasir harus antara 0 - 100 dan maksimal 2 desimal.", message = null) }
             return
         }
+        val parsedOfflinePinDays = state.offlinePinValidDaysInput.trim().toIntOrNull()
+        if (parsedOfflinePinDays == null || parsedOfflinePinDays !in 1..90) {
+            _uiState.update { it.copy(error = "Masa berlaku PIN offline harus antara 1 sampai 90 hari.", message = null) }
+            return
+        }
+        val parsedApprovalTtl = state.managerApprovalTtlInput.trim().takeIf { it.isNotEmpty() }?.toIntOrNull()
+        if (state.managerApprovalTtlInput.trim().isNotEmpty() && (parsedApprovalTtl == null || parsedApprovalTtl <= 0)) {
+            _uiState.update { it.copy(error = "TTL persetujuan manajer harus berupa angka menit lebih dari 0.", message = null) }
+            return
+        }
 
         viewModelScope.launch {
             _uiState.update { it.copy(isSaving = true, error = null, message = null) }
@@ -202,32 +211,23 @@ class SettingsViewModel(
                 taxLabel = cleanedTaxLabel,
                 storeNpwp = cleanedNpwp,
                 cashRoundingUnit = state.cashRoundingUnit,
-                cashRoundingRule = state.cashRoundingRule
+                cashRoundingRule = state.cashRoundingRule,
+                offlinePinValidDays = parsedOfflinePinDays,
+                managerApprovalTtlMinutes = parsedApprovalTtl,
             )
 
-            when (val result = systemRepository.updateStoreSettings(command)) {
-                is NetworkResult.Success -> {
-                    val response = result.data
-                    val settings = response.data
-                    if (response.success && settings != null) {
-                        applyStoreSettings(settings, "Pengaturan toko dan struk berhasil disimpan.")
-                    } else {
-                        _uiState.update {
-                            it.copy(
-                                isSaving = false,
-                                error = response.message ?: response.error ?: "Pengaturan gagal disimpan."
-                            )
-                        }
-                    }
+            when (val result = storeSettingsRepository.updateStoreSettings(command)) {
+                is RepositoryResult.Success -> {
+                    applyStoreSettings(result.data, "Pengaturan toko dan struk berhasil disimpan.")
                 }
-                is NetworkResult.Error -> {
+                is RepositoryResult.Error -> {
                     _uiState.update { it.copy(isSaving = false, error = result.message) }
                 }
-                is NetworkResult.Exception -> {
+                is RepositoryResult.Exception -> {
                     _uiState.update {
                         it.copy(
                             isSaving = false,
-                            error = result.e.message ?: "Pengaturan gagal disimpan karena koneksi bermasalah."
+                            error = result.throwable.message ?: "Pengaturan gagal disimpan karena koneksi bermasalah."
                         )
                     }
                 }
@@ -782,6 +782,12 @@ class SettingsViewModel(
     }
     fun onCashRoundingUnitChanged(value: Int) = _uiState.update { it.copy(cashRoundingUnit = value, error = null) }
     fun onCashRoundingRuleChanged(value: String) = _uiState.update { it.copy(cashRoundingRule = value, error = null) }
+    fun onOfflinePinValidDaysChanged(value: String) = _uiState.update {
+        it.copy(offlinePinValidDaysInput = value.filter(Char::isDigit).take(3), error = null)
+    }
+    fun onManagerApprovalTtlChanged(value: String) = _uiState.update {
+        it.copy(managerApprovalTtlInput = value.filter(Char::isDigit).take(4), error = null)
+    }
     fun onPrinterSizeChanged(value: String) = _uiState.update { it.copy(printerSize = value, error = null) }
     fun onCashToleranceChanged(value: String) = _uiState.update {
         it.copy(cashTolerance = sanitizeWholeRupiahInput(value), error = null)
@@ -919,6 +925,7 @@ class SettingsViewModel(
 
     private suspend fun applyStoreSettings(settings: StoreSettings, message: String? = null) {
         runCatching { localAppSettingsDataSource.setCachedStoreConfig(settings) }
+        val formattedRate = settings.taxRate.stripTrailingZeros().toPlainString()
         _uiState.update {
             it.copy(
                 isLoading = false,
@@ -931,13 +938,21 @@ class SettingsViewModel(
                 receiptHeader = settings.receiptHeader.orEmpty(),
                 receiptFooter = settings.receiptFooter.orEmpty(),
                 taxEnabled = settings.taxEnabled,
-                taxRateInput = settings.taxRate.stripTrailingZeros().toPlainString(),
+                taxRateInput = formattedRate,
                 taxMode = settings.taxMode,
                 taxLabel = settings.taxLabel,
                 storeNpwp = settings.storeNpwp.orEmpty(),
                 cashierDiscountLimitInput = settings.cashierDiscountLimitPercent.stripTrailingZeros().toPlainString(),
                 cashRoundingUnit = settings.cashRoundingUnit,
                 cashRoundingRule = settings.cashRoundingRule,
+                tenantName = settings.tenantName.ifBlank { settings.storeName },
+                outletCode = settings.outletCode,
+                timezone = settings.timezone.ifBlank { "Asia/Jakarta" },
+                offlinePinValidDaysInput = settings.offlinePinValidDays.toString(),
+                managerApprovalTtlInput = settings.managerApprovalTtlMinutes?.toString().orEmpty(),
+                baselineTaxEnabled = settings.taxEnabled,
+                baselineTaxRateInput = formattedRate,
+                baselineTaxMode = settings.taxMode,
                 printerSize = it.printerSize
             )
         }
@@ -945,7 +960,7 @@ class SettingsViewModel(
 
     companion object {
         fun factory(
-            systemRepository: SystemRepository,
+            storeSettingsRepository: StoreSettingsRepository,
             localAppSettingsDataSource: LocalAppSettingsDataSource,
             loadRemoteSettings: Boolean = true,
             terminalReceiptSequenceManager: TerminalReceiptSequenceManager? = null,
@@ -959,7 +974,7 @@ class SettingsViewModel(
         ): ViewModelProvider.Factory {
             return viewModelFactory {
                 SettingsViewModel(
-                    systemRepository = systemRepository,
+                    storeSettingsRepository = storeSettingsRepository,
                     localAppSettingsDataSource = localAppSettingsDataSource,
                     loadRemoteSettings = loadRemoteSettings,
                     terminalReceiptSequenceManager = terminalReceiptSequenceManager,

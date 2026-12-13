@@ -49,7 +49,14 @@ data class StoreSettings(
     val storeNpwp: String? = null,
     val cashRoundingUnit: Int = 0,
     val cashRoundingRule: String = "NEAREST",
-    val updatedAt: String = ""
+    val updatedAt: String = "",
+    val outletId: String? = null,
+    val outletCode: String = "",
+    val showLogoOnReceipt: Boolean = false,
+    val offlinePinValidDays: Int = 7,
+    val managerApprovalTtlMinutes: Int? = null,
+    val tenantName: String = "",
+    val timezone: String = "Asia/Jakarta",
 )
 
 @Serializable
@@ -69,5 +76,8 @@ data class UpdateStoreSettingsCommand(
     val taxLabel: String? = null,
     val storeNpwp: String? = null,
     val cashRoundingUnit: Int? = null,
-    val cashRoundingRule: String? = null
+    val cashRoundingRule: String? = null,
+    val offlinePinValidDays: Int? = null,
+    val managerApprovalTtlMinutes: Int? = null,
+    val showLogoOnReceipt: Boolean? = null,
 )

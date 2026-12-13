@@ -125,6 +125,7 @@ interface AppContainer {
     val exportRepository: com.tbterminal.app.data.repository.v1.ExportRepository
     val managerApprovalRepository: ManagerApprovalRepository
     val terminalRepository: com.tbterminal.app.data.repository.v1.TerminalRepository
+    val storeSettingsRepository: com.tbterminal.app.data.repository.v1.StoreSettingsRepository
     val systemRepository: com.tbterminal.app.data.repository.SystemRepository
     val thermalPrinterManager: com.tbterminal.app.data.printer.ThermalPrinterManager
     val posReorderBridge: com.tbterminal.app.ui.checkout.PosReorderBridge
@@ -680,6 +681,15 @@ class DefaultAppContainer(
         com.tbterminal.app.data.repository.v1.V1TerminalRepository(
             terminalApiProvider = { networkModule.terminalV1Api },
             deviceIdProvider = { deviceIdProvider.deviceId },
+        )
+    }
+
+    override val storeSettingsRepository: com.tbterminal.app.data.repository.v1.StoreSettingsRepository by lazy {
+        com.tbterminal.app.data.repository.v1.V1StoreSettingsRepository(
+            settingsApiProvider = { networkModule.settingsV1Api },
+            outletApiProvider = { networkModule.outletV1Api },
+            localAppSettingsDataSource = localAppSettingsDataSource,
+            sessionManager = sessionManager,
         )
     }
 

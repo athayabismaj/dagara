@@ -563,7 +563,7 @@ internal fun NavGraphBuilder.dashboardGraph(navController: NavHostController, se
                 CashierSettingsScreen(
                     userName = sessionUser.name,
                     role = sessionUser.role,
-                    systemRepository = appContainer.systemRepository,
+                    storeSettingsRepository = appContainer.storeSettingsRepository,
                     localAppSettingsDataSource = appContainer.localAppSettingsDataSource,
                     terminalReceiptSequenceManager = appContainer.terminalReceiptSequenceManager,
                     pinLockDeps = SettingsPinLockDeps(
@@ -714,7 +714,7 @@ internal fun NavGraphBuilder.dashboardGraph(navController: NavHostController, se
                 AdminSettingsScreen(
                     name = sessionUser.name,
                     role = sessionUser.role,
-                    systemRepository = appContainer.systemRepository,
+                    storeSettingsRepository = appContainer.storeSettingsRepository,
                     localAppSettingsDataSource = appContainer.localAppSettingsDataSource,
                     terminalReceiptSequenceManager = appContainer.terminalReceiptSequenceManager,
                     terminalRepository = appContainer.terminalRepository,

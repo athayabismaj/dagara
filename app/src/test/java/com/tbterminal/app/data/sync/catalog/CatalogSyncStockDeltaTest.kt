@@ -10,6 +10,7 @@ import com.tbterminal.app.data.local.model.ScaledDecimal2
 import com.tbterminal.app.data.remote.ApiEnvelope
 import com.tbterminal.app.data.remote.dto.SettingsDataDto
 import com.tbterminal.app.data.remote.dto.SettingsOutletDto
+import com.tbterminal.app.data.remote.dto.UpdateSettingsV1RequestDto
 import com.tbterminal.app.data.remote.v1.CatalogV1Api
 import com.tbterminal.app.data.remote.v1.CategoryDataDto
 import com.tbterminal.app.data.remote.v1.CreateCustomerRequestDto
@@ -90,6 +91,9 @@ class CatalogSyncStockDeltaTest {
                 )
             )
         )
+
+        override suspend fun updateSettings(request: UpdateSettingsV1RequestDto): Response<ApiEnvelope<SettingsDataDto>> =
+            error("unused")
 
         override suspend fun getMyTerminal(deviceId: String?) = error("unused")
     }
