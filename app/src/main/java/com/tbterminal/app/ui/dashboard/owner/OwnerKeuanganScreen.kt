@@ -24,11 +24,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.tbterminal.app.data.repository.AnalyticsRepository
 import com.tbterminal.app.data.repository.CashReconciliationRepository
 import com.tbterminal.app.data.repository.PurchasingRepository
 import com.tbterminal.app.data.repository.ReceivableRepository
 import com.tbterminal.app.data.repository.RepositoryResult
+import com.tbterminal.app.data.repository.v1.CashSessionReportFilter
+import com.tbterminal.app.data.repository.v1.ReportsRepository
 import com.tbterminal.app.ui.auth.AlertType
 import com.tbterminal.app.ui.auth.AppAlert
 import com.tbterminal.app.ui.components.RefreshableContent
@@ -46,7 +47,7 @@ import kotlinx.coroutines.coroutineScope
 
 @Composable
 internal fun OwnerKeuanganRoute(
-    analyticsRepository: AnalyticsRepository,
+    reportsRepository: ReportsRepository,
     cashReconciliationRepository: CashReconciliationRepository,
     receivableRepository: ReceivableRepository,
     purchasingRepository: PurchasingRepository,
@@ -76,14 +77,10 @@ internal fun OwnerKeuanganRoute(
         val todayStr = LocalDate.now().toString()
 
         coroutineScope {
-            val metricsDeferred = async { runCatching { analyticsRepository.getDashboardMetrics() } }
-            val sessionDeferred = async { cashReconciliationRepository.getActiveSession() }
-            val expensesDeferred = async {
-                cashReconciliationRepository.getExpenseHistory(
-                    page = 1,
-                    limit = 50,
-                    startDate = todayStr,
-                    endDate = todayStr
+            val dashboardDeferred = async { reportsRepository.getDashboardReport() }
+            val sessionReportDeferred = async {
+                reportsRepository.getCashSessionsReport(
+                    CashSessionReportFilter(startDate = todayStr, endDate = todayStr)
                 )
             }
             val receivablesUnpaidDeferred = async {
@@ -99,9 +96,8 @@ internal fun OwnerKeuanganRoute(
                 purchasingRepository.getPayables(page = 1, limit = 50, status = "sebagian")
             }
 
-            val metricsRes = metricsDeferred.await()
-            val sessionRes = sessionDeferred.await()
-            val expensesRes = expensesDeferred.await()
+            val dashboardRes = dashboardDeferred.await()
+            val sessionReportRes = sessionReportDeferred.await()
             val receivablesUnpaidRes = receivablesUnpaidDeferred.await()
             val receivablesPartialRes = receivablesPartialDeferred.await()
             val payablesUnpaidRes = payablesUnpaidDeferred.await()
@@ -116,39 +112,28 @@ internal fun OwnerKeuanganRoute(
             var loadedExpenses = 0.0
             var activeSession = false
 
-            metricsRes.getOrNull()?.let { metrics ->
-                // Display-only conversion for UI summary state; never used for calculations, storage, or server submission (see docs/BACKLOG.md).
-                loadedInflow = metrics.totalRevenueToday.toDouble()
-                loadedReceivables = metrics.totalActiveReceivables.toDouble()
-                loadedReceivablesCount = metrics.activeReceivableCount.toInt()
+            if (dashboardRes is RepositoryResult.Success) {
+                val metrics = dashboardRes.data
+                loadedInflow = metrics.today.totalBilled.toDouble()
+                loadedReceivables = metrics.receivables.outstandingAmount.toDouble()
+                loadedReceivablesCount = metrics.receivables.outstandingCount.toInt()
+                loadedPayables = metrics.payables.outstandingAmount.toDouble()
+                loadedPayablesCount = metrics.payables.outstandingCount.toInt()
+                activeSession = metrics.openCashSessionCount > 0L
             }
 
-            if (sessionRes is RepositoryResult.Success) {
-                val active = sessionRes.data
-                activeSession = active != null
-                if (active != null) {
-                    loadedBalance = (active.systemCash ?: active.openingCash).toDouble()
-                    val sessionInflow = active.systemCash?.subtract(active.openingCash)?.max(BigDecimal.ZERO)
-                    if (sessionInflow != null && sessionInflow > BigDecimal.ZERO) {
-                        loadedInflow = sessionInflow.toDouble()
-                    }
-                } else {
-                    when (val historyRes = cashReconciliationRepository.getSessions(page = 1, limit = 1)) {
-                        is RepositoryResult.Success -> {
-                            val last = historyRes.data.data.firstOrNull()
-                            if (last != null) {
-                                loadedBalance = (last.closingCash ?: last.systemCash ?: last.openingCash).toDouble()
-                            }
-                        }
-                        else -> Unit
-                    }
+            if (sessionReportRes is RepositoryResult.Success) {
+                val rep = sessionReportRes.data
+                loadedExpenses = rep.summary.totalExpenses.toDouble()
+                val latestOpen = rep.sessions.firstOrNull { it.status.equals("OPEN", ignoreCase = true) }
+                val latestAny = latestOpen ?: rep.sessions.firstOrNull()
+                if (latestAny != null) {
+                    loadedBalance = (latestAny.closingCash ?: latestAny.systemCash ?: latestAny.openingCash).toDouble()
                 }
-            }
-
-            if (expensesRes is RepositoryResult.Success) {
-                loadedExpenses = expensesRes.data.data.fold(BigDecimal.ZERO) { acc, item ->
-                    acc.add(item.amount)
-                }.toDouble()
+                if (rep.summary.totalCashSales > 0L) {
+                    loadedInflow = rep.summary.totalCashSales.toDouble()
+                }
+                activeSession = activeSession || rep.summary.openCount > 0L
             }
 
             val receivablePages = listOfNotNull(
@@ -174,15 +159,14 @@ internal fun OwnerKeuanganRoute(
             }
 
             val repoErrors = listOf(
-                sessionRes,
-                expensesRes,
+                dashboardRes,
+                sessionReportRes,
                 receivablesUnpaidRes,
                 receivablesPartialRes,
                 payablesUnpaidRes,
                 payablesPartialRes
             )
-            val firstError = metricsRes.exceptionOrNull()?.message
-                ?: repoErrors.filterIsInstance<RepositoryResult.Error>().firstOrNull()?.message
+            val firstError = repoErrors.filterIsInstance<RepositoryResult.Error>().firstOrNull()?.message
                 ?: repoErrors.filterIsInstance<RepositoryResult.Exception>().firstOrNull()
                     ?.let { "Gagal memuat data keuangan." }
 

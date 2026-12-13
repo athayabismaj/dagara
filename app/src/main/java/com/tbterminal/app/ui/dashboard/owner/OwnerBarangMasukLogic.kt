@@ -135,6 +135,14 @@ internal fun formatRupiahWhole(amount: BigDecimal): String {
     return "Rp ${formatThousandsDots(safe.toPlainString())}"
 }
 
+internal fun formatRupiahWhole(amount: Long): String {
+    if (amount < 0L) {
+        val positive = BigDecimal.valueOf(amount).abs().setScale(0, RoundingMode.HALF_UP)
+        return "-Rp ${formatThousandsDots(positive.toPlainString())}"
+    }
+    return formatRupiahWhole(BigDecimal.valueOf(amount))
+}
+
 internal fun formatBareWholeNumber(amount: BigDecimal): String {
     val safe = amount.coerceAtLeast(BigDecimal.ZERO).setScale(0, RoundingMode.HALF_UP)
     return formatThousandsDots(safe.toPlainString())

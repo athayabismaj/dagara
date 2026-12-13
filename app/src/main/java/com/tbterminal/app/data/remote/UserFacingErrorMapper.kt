@@ -182,6 +182,60 @@ internal object UserFacingErrorMapper {
             normalizedCode == ApiErrorCodes.SYNC_REVIEW_ACTION_NOT_ALLOWED ->
                 backendMessage?.takeIf(String::isNotBlank)
                     ?: "Aksi ini tidak sesuai untuk jenis konflik tinjauan ini."
+            normalizedCode == ApiErrorCodes.REPORT_DATE_RANGE_EXCEEDED ->
+                "Rentang tanggal laporan maksimal 366 hari."
+            normalizedCode == ApiErrorCodes.EXPORT_TYPE_INVALID ->
+                "Jenis ekspor CSV tidak dikenali server."
+            normalizedCode == ApiErrorCodes.EXPORT_IN_PROGRESS ->
+                "Ekspor data lengkap masih diproses. Tunggu hingga selesai."
+            normalizedCode == ApiErrorCodes.DATA_EXPORT_NOT_FOUND ->
+                "Permintaan ekspor data lengkap tidak ditemukan."
+            normalizedCode == ApiErrorCodes.DATA_EXPORT_NOT_READY ->
+                "Arsip ekspor data lengkap belum siap diunduh."
+            normalizedCode == ApiErrorCodes.DATA_EXPORT_EXPIRED || resolvedStatus == 410 ->
+                "Tautan arsip ekspor data lengkap sudah kedaluwarsa. Buat permintaan ekspor baru."
+            normalizedCode == ApiErrorCodes.VOID_REQUIRES_OWNER ->
+                "Pembatalan transaksi ini hanya dapat dilakukan oleh pemilik usaha."
+            normalizedCode == ApiErrorCodes.TRANSACTION_NOT_FOUND ->
+                "Transaksi tidak ditemukan."
+            normalizedCode == ApiErrorCodes.TRANSACTION_ALREADY_FINAL ->
+                "Transaksi sudah dibatalkan atau di-refund sebelumnya."
+            normalizedCode == ApiErrorCodes.TRANSACTION_HAS_RECEIVABLE_PAYMENTS ->
+                "Transaksi masih memiliki pembayaran piutang aktif. Batalkan pembayaran piutang lebih dulu."
+            normalizedCode == ApiErrorCodes.CASH_SESSION_NOT_FOUND ->
+                "Sesi kas tidak ditemukan."
+            normalizedCode == ApiErrorCodes.SESSION_ALREADY_CLOSED ->
+                "Sesi kas sudah ditutup sebelumnya."
+            normalizedCode == ApiErrorCodes.SESSION_NOT_OPEN ->
+                "Belum ada sesi kas terbuka untuk pembayaran tunai di laci."
+            normalizedCode == ApiErrorCodes.RECEIVABLE_NOT_FOUND ->
+                "Catatan piutang tidak ditemukan."
+            normalizedCode == ApiErrorCodes.RECEIVABLE_INACTIVE ->
+                "Catatan piutang sudah nonaktif."
+            normalizedCode == ApiErrorCodes.RECEIVABLE_ALREADY_PAID ->
+                "Piutang ini sudah lunas."
+            normalizedCode == ApiErrorCodes.RECEIVABLE_PAYMENT_EXCEEDS_BALANCE ->
+                "Nominal pembayaran melebihi sisa piutang."
+            normalizedCode == ApiErrorCodes.RECEIVABLE_PAYMENT_NOT_FOUND ->
+                "Catatan pembayaran piutang tidak ditemukan."
+            normalizedCode == ApiErrorCodes.RECEIVABLE_PAYMENT_NOT_REVERSIBLE ->
+                "Entri ini bukan pembayaran sehingga tidak dapat dibatalkan."
+            normalizedCode == ApiErrorCodes.RECEIVABLE_PAYMENT_ALREADY_REVERSED ->
+                "Pembayaran piutang ini sudah pernah dibatalkan."
+            normalizedCode == ApiErrorCodes.RECEIVABLE_PAYMENT_NOT_LATEST ->
+                "Hanya pembayaran aktif terakhir pada piutang ini yang dapat dibatalkan."
+            normalizedCode == ApiErrorCodes.CUSTOMER_NOT_FOUND ->
+                "Pelanggan tidak ditemukan."
+            normalizedCode == ApiErrorCodes.CUSTOMER_INACTIVE ->
+                "Pelanggan sedang nonaktif."
+            normalizedCode == ApiErrorCodes.QUOTATION_NOT_FOUND ->
+                "Penawaran (RAB) tidak ditemukan."
+            normalizedCode == ApiErrorCodes.QUOTATION_EXPIRED ->
+                "Masa berlaku penawaran (RAB) sudah habis."
+            normalizedCode == ApiErrorCodes.QUOTATION_INVALID_STATUS_TRANSITION ->
+                "Perubahan status penawaran (RAB) tidak diizinkan."
+            normalizedCode == ApiErrorCodes.QUOTATION_NOT_CONVERTIBLE ->
+                "Penawaran (RAB) ini sudah dikonversi atau dibatalkan."
             normalizedCode == ApiErrorCodes.IDEMPOTENCY_KEY_REUSED ->
                 "Permintaan berulang dengan data berbeda terdeteksi. Muat ulang form sebelum mengirim ulang."
             resolvedStatus == 400 || resolvedStatus == 422 -> {

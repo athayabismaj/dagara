@@ -1,25 +1,21 @@
 package com.tbterminal.app.ui.reports
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalContext
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.tbterminal.app.data.repository.AnalyticsRepository
 import com.tbterminal.app.data.repository.CashReconciliationRepository
-import com.tbterminal.app.data.repository.ReportCsvType
+import com.tbterminal.app.data.repository.CustomerRepository
+import com.tbterminal.app.data.repository.InventoryRepository
+import com.tbterminal.app.data.repository.v1.ReportsRepository
 
 @Composable
 fun AdminReportsRoute(
     name: String,
     role: String,
-    analyticsRepository: AnalyticsRepository,
+    reportsRepository: ReportsRepository,
     cashReconciliationRepository: CashReconciliationRepository,
+    inventoryRepository: InventoryRepository? = null,
+    customerRepository: CustomerRepository? = null,
     onDashboardClick: () -> Unit,
     onProductsClick: () -> Unit,
     onAddProductClick: () -> Unit,
@@ -44,24 +40,17 @@ fun AdminReportsRoute(
     onBackToPrevious: (() -> Unit)? = null,
     onLogout: () -> Unit,
     onTransactionClick: ((String) -> Unit)? = null,
+    onCashSessionClick: ((String) -> Unit)? = null,
 ) {
     val viewModel: AdminReportsViewModel = viewModel(
         factory = AdminReportsViewModel.factory(
-            analyticsRepository = analyticsRepository,
-            cashReconciliationRepository = cashReconciliationRepository
+            reportsRepository = reportsRepository,
+            cashReconciliationRepository = cashReconciliationRepository,
+            inventoryRepository = inventoryRepository,
+            customerRepository = customerRepository,
         )
     )
     val uiState = viewModel.uiState.collectAsStateWithLifecycle().value
-    val context = LocalContext.current
-    var pendingExport by remember { mutableStateOf<ReportCsvType?>(null) }
-    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
-        val type = pendingExport
-        pendingExport = null
-        if (uri != null && type != null) {
-            val output = context.contentResolver.openOutputStream(uri)
-            if (output != null) viewModel.exportCsv(type, output)
-        }
-    }
 
     AdminReportsScreen(
         name = name,
@@ -74,12 +63,16 @@ fun AdminReportsRoute(
         onTransactionsRetry = { viewModel.loadTransactions(uiState.transactionPage) },
         onPreviousTransactionPage = viewModel::previousTransactionPage,
         onNextTransactionPage = viewModel::nextTransactionPage,
-        onExportCsv = { type ->
-            if (!uiState.isExporting) {
-                pendingExport = type
-                exportLauncher.launch("${type.path}-${uiState.startDate}-${uiState.endDate}.csv")
-            }
-        },
+        onExportCsv = {},
+        onLoadCashSessionsReport = viewModel::loadCashSessionsReport,
+        onLoadStockValuationReport = viewModel::loadStockValuationReport,
+        onLoadAgingReports = viewModel::loadAgingReports,
+        onApplySalesFilter = viewModel::applySalesFilter,
+        onApplyCashSessionFilter = viewModel::applyCashSessionFilter,
+        onSelectValuationOutlet = viewModel::selectValuationOutlet,
+        onValuationSearchChanged = viewModel::setValuationSearch,
+        onValuationIncludeZeroChanged = viewModel::setValuationIncludeZero,
+        onCashSessionClick = onCashSessionClick,
         onDashboardClick = onDashboardClick,
         onProductsClick = onProductsClick,
         onAddProductClick = onAddProductClick,

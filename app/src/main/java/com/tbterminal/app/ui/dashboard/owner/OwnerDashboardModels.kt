@@ -1,6 +1,7 @@
 package com.tbterminal.app.ui.dashboard.owner
 
 import androidx.compose.runtime.Immutable
+import com.tbterminal.app.data.repository.v1.DashboardReport
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
 import java.time.Instant
@@ -70,6 +71,7 @@ data class DashboardUiState(
     val receivables: Double = 0.0,
     val stockStatus: StockStatus = StockStatus.Safe,
     val pendingSyncReviewCount: Int = 0,
+    val v1Summary: DashboardReport? = null,
     val chart: List<DayPoint> = emptyList(),
     val recent: List<TransactionUi> = emptyList(),
     val synced: Boolean = true,

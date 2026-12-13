@@ -10,24 +10,26 @@ import com.tbterminal.app.data.model.CashTransactionPage
 import com.tbterminal.app.data.model.RefundDisposition
 import com.tbterminal.app.data.model.TransactionRefundResult
 import com.tbterminal.app.data.model.TransactionVoidResult
-import com.tbterminal.app.data.remote.DailySalesSummaryDto
-import com.tbterminal.app.data.remote.DashboardMetricsDto
-import com.tbterminal.app.data.remote.SalesReportRangeDto
-import com.tbterminal.app.data.remote.SalesReportResponseDto
-import com.tbterminal.app.data.remote.SalesReportTotalsDto
-import com.tbterminal.app.data.remote.SalesReceivableSummaryDto
-import com.tbterminal.app.data.remote.TopProductSalesDto
-import com.tbterminal.app.data.remote.VoidedSalesSummaryDto
-import com.tbterminal.app.data.repository.AnalyticsFilter
-import com.tbterminal.app.data.repository.AnalyticsRepository
 import com.tbterminal.app.data.repository.CashReconciliationRepository
-import com.tbterminal.app.data.repository.ReportCsvType
 import com.tbterminal.app.data.repository.RepositoryResult
+import com.tbterminal.app.data.repository.v1.AgingReport
+import com.tbterminal.app.data.repository.v1.CashSessionReport
+import com.tbterminal.app.data.repository.v1.CashSessionReportFilter
+import com.tbterminal.app.data.repository.v1.CashSessionReportSummary
+import com.tbterminal.app.data.repository.v1.DailySalesMetrics
+import com.tbterminal.app.data.repository.v1.DashboardDebtSummary
+import com.tbterminal.app.data.repository.v1.DashboardReport
 import com.tbterminal.app.data.repository.v1.OwnerSyncReviewActionResult
 import com.tbterminal.app.data.repository.v1.OwnerSyncReviewItem
 import com.tbterminal.app.data.repository.v1.OwnerSyncReviewPage
 import com.tbterminal.app.data.repository.v1.OwnerSyncReviewRepository
-import java.io.OutputStream
+import com.tbterminal.app.data.repository.v1.ReportFilterOption
+import com.tbterminal.app.data.repository.v1.ReportsRepository
+import com.tbterminal.app.data.repository.v1.SalesPeriodMetrics
+import com.tbterminal.app.data.repository.v1.SalesReport
+import com.tbterminal.app.data.repository.v1.SalesReportFilter
+import com.tbterminal.app.data.repository.v1.StockValuationReport
+import com.tbterminal.app.data.repository.v1.TopProductReportItem
 import java.math.BigDecimal
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -49,7 +51,7 @@ import org.junit.Test
 class AdminDashboardViewModelTest {
 
     private val dispatcher = StandardTestDispatcher()
-    private val fakeAnalytics = FakeDashboardAnalyticsRepository()
+    private val fakeReports = FakeDashboardReportsRepository()
     private val fakeCashRepo = FakeDashboardCashReconciliationRepository()
 
     @Before
@@ -65,7 +67,7 @@ class AdminDashboardViewModelTest {
     @Test
     fun initialLoadFetchesDashboardMetrics() = runTest {
         val viewModel = AdminDashboardViewModel(
-            analyticsRepository = fakeAnalytics,
+            reportsRepository = fakeReports,
             cashReconciliationRepository = null,
             includeFinancialSummary = false
         )
@@ -73,8 +75,10 @@ class AdminDashboardViewModelTest {
 
         val state = viewModel.uiState.value
         assertFalse(state.isLoading)
+        assertNotNull(state.v1Dashboard)
         assertNotNull(state.metrics)
         assertEquals(0, BigDecimal("5000000").compareTo(state.metrics?.totalRevenueToday))
+        assertNull(state.v1SalesReport)
         assertNull(state.fullSalesReport)
         assertNull(state.financialTotals)
     }
@@ -82,7 +86,7 @@ class AdminDashboardViewModelTest {
     @Test
     fun ownerModeLoadsFinancialReportAndDailySalesTrend() = runTest {
         val viewModel = AdminDashboardViewModel(
-            analyticsRepository = fakeAnalytics,
+            reportsRepository = fakeReports,
             cashReconciliationRepository = null,
             includeFinancialSummary = true
         )
@@ -90,9 +94,11 @@ class AdminDashboardViewModelTest {
 
         val state = viewModel.uiState.value
         assertFalse(state.isLoading)
+        assertNotNull(state.v1Dashboard)
+        assertNotNull(state.v1SalesReport)
         assertNotNull(state.fullSalesReport)
         assertNotNull(state.financialTotals)
-        assertEquals(BigDecimal("4800000"), state.financialTotals?.netRevenue)
+        assertEquals(BigDecimal("5000000"), state.financialTotals?.netRevenue)
         assertEquals(BigDecimal("1200000"), state.financialTotals?.grossProfit)
         assertEquals(7, state.dailySalesTrend.size)
         assertEquals(1, state.fullSalesReport?.topProducts?.size)
@@ -101,7 +107,7 @@ class AdminDashboardViewModelTest {
     @Test
     fun reconciliationRepositoryLoadsActiveSessionAndRecentTransactions() = runTest {
         val viewModel = AdminDashboardViewModel(
-            analyticsRepository = fakeAnalytics,
+            reportsRepository = fakeReports,
             cashReconciliationRepository = fakeCashRepo,
             includeFinancialSummary = false
         )
@@ -119,7 +125,7 @@ class AdminDashboardViewModelTest {
     @Test
     fun setPeriodUpdatesPeriodAndReloadsMetrics() = runTest {
         val viewModel = AdminDashboardViewModel(
-            analyticsRepository = fakeAnalytics,
+            reportsRepository = fakeReports,
             cashReconciliationRepository = null,
             includeFinancialSummary = true
         )
@@ -131,26 +137,34 @@ class AdminDashboardViewModelTest {
 
         assertEquals(7, viewModel.uiState.value.selectedPeriodDays)
         assertNotNull(viewModel.uiState.value.fullSalesReport)
+        assertEquals(BigDecimal("4800000"), viewModel.uiState.value.financialTotals?.netRevenue)
     }
 
     @Test
-    fun pendingSyncReviewCountLoadsIndependentlyWhenAnalyticsThrows() = runTest {
-        val failingAnalytics = object : AnalyticsRepository {
-            override suspend fun getDashboardMetrics(): DashboardMetricsDto = throw RuntimeException("HTTP 404")
-            override suspend fun getDailySales(startDate: String?, endDate: String?) = emptyList<DailySalesSummaryDto>()
-            override suspend fun getSalesReport(
-                startDate: String?,
-                endDate: String?,
-                cashierId: String?,
-                sessionId: String?,
-                customerId: String?,
-                productId: String?,
+    fun pendingSyncReviewCountLoadsIndependentlyWhenReportsFail() = runTest {
+        val failingReports = object : ReportsRepository {
+            override suspend fun getDashboardReport(outletId: String?) =
+                RepositoryResult.Error(code = "HTTP_404", message = "HTTP 404")
+            override suspend fun getSalesReport(filter: SalesReportFilter) =
+                RepositoryResult.Error(code = "HTTP_404", message = "HTTP 404")
+            override suspend fun getCashSessionsReport(filter: CashSessionReportFilter) =
+                RepositoryResult.Error(code = "HTTP_404", message = "HTTP 404")
+            override suspend fun getStockValuationReport(
+                outletId: String?,
                 categoryId: String?,
-                paymentMethod: String?,
-                status: String?,
-                topProductsLimit: Int
-            ): SalesReportResponseDto = throw RuntimeException("HTTP 404")
-            override suspend fun exportCsv(type: ReportCsvType, filter: AnalyticsFilter, output: OutputStream) = Unit
+                search: String?,
+                includeZero: Boolean,
+            ) = RepositoryResult.Error(code = "HTTP_404", message = "HTTP 404")
+            override suspend fun getReceivablesAgingReport(asOfDate: String?, customerId: String?) =
+                RepositoryResult.Error(code = "HTTP_404", message = "HTTP 404")
+            override suspend fun getPayablesAgingReport(asOfDate: String?, supplierId: String?) =
+                RepositoryResult.Error(code = "HTTP_404", message = "HTTP 404")
+            override suspend fun listOutlets(): RepositoryResult<List<ReportFilterOption>> =
+                RepositoryResult.Success(emptyList())
+            override suspend fun listCashiers(): RepositoryResult<List<ReportFilterOption>> =
+                RepositoryResult.Success(emptyList())
+            override suspend fun listTerminals(): RepositoryResult<List<ReportFilterOption>> =
+                RepositoryResult.Success(emptyList())
         }
         val reviewRepo = object : OwnerSyncReviewRepository {
             override val pendingCountFlow = MutableStateFlow<Int?>(null)
@@ -168,7 +182,7 @@ class AdminDashboardViewModelTest {
         }
 
         val viewModel = AdminDashboardViewModel(
-            analyticsRepository = failingAnalytics,
+            reportsRepository = failingReports,
             cashReconciliationRepository = null,
             includeFinancialSummary = true,
             ownerSyncReviewRepository = reviewRepo,
@@ -184,72 +198,135 @@ class AdminDashboardViewModelTest {
 // FAKES
 // ═════════════════════════════════════════════════════════════════════════════
 
-private class FakeDashboardAnalyticsRepository : AnalyticsRepository {
-    override suspend fun getDashboardMetrics(): DashboardMetricsDto = DashboardMetricsDto(
-        totalRevenueToday = BigDecimal("5000000"),
-        totalRevenueThisMonth = BigDecimal("85000000"),
-        totalActiveReceivables = BigDecimal("12500000"),
-        activeReceivableCount = 4,
-        lowStockCount = 3,
-        lowStockItems = emptyList()
-    )
-
-    override suspend fun getDailySales(startDate: String?, endDate: String?): List<DailySalesSummaryDto> =
-        (0 until 7).map { index ->
-            DailySalesSummaryDto(
-                date = "2026-10-1$index",
-                transactionCount = 10L,
-                totalRevenue = BigDecimal("1500000"),
-                totalDp = BigDecimal.ZERO
+private class FakeDashboardReportsRepository : ReportsRepository {
+    override suspend fun getDashboardReport(outletId: String?): RepositoryResult<DashboardReport> =
+        RepositoryResult.Success(
+            DashboardReport(
+                businessDate = "2026-10-19",
+                timezone = "Asia/Jakarta",
+                today = SalesPeriodMetrics(
+                    transactionCount = 15L,
+                    grossSales = 5200000L,
+                    discounts = 200000L,
+                    netSales = 5000000L,
+                    tax = 0L,
+                    totalBilled = 5000000L,
+                    cogs = 3800000L,
+                    grossProfit = 1200000L,
+                ),
+                thisMonth = SalesPeriodMetrics(
+                    transactionCount = 240L,
+                    grossSales = 88000000L,
+                    discounts = 3000000L,
+                    netSales = 85000000L,
+                    totalBilled = 85000000L,
+                    cogs = 63000000L,
+                    grossProfit = 22000000L,
+                ),
+                receivables = DashboardDebtSummary(
+                    outstandingAmount = 12500000L,
+                    outstandingCount = 4L,
+                    overdueAmount = 2000000L,
+                    overdueCount = 1L,
+                ),
+                payables = DashboardDebtSummary(
+                    outstandingAmount = 5000000L,
+                    outstandingCount = 2L,
+                    overdueAmount = 0L,
+                    overdueCount = 0L,
+                ),
+                lowStockProductCount = 3L,
+                openCashSessionCount = 1L,
+                pendingSyncReviewCount = 0L,
             )
-        }
+        )
 
-    override suspend fun getSalesReport(
-        startDate: String?,
-        endDate: String?,
-        cashierId: String?,
-        sessionId: String?,
-        customerId: String?,
-        productId: String?,
+    override suspend fun getSalesReport(filter: SalesReportFilter): RepositoryResult<SalesReport> =
+        RepositoryResult.Success(
+            SalesReport(
+                startDate = filter.startDate ?: "2026-10-13",
+                endDate = filter.endDate ?: "2026-10-19",
+                timezone = "Asia/Jakarta",
+                summary = SalesPeriodMetrics(
+                    transactionCount = 15L,
+                    grossSales = 5000000L,
+                    discounts = 200000L,
+                    netSales = 4800000L,
+                    totalBilled = 4800000L,
+                    cogs = 3600000L,
+                    grossProfit = 1200000L,
+                ),
+                daily = (0 until 7).map { index ->
+                    DailySalesMetrics(
+                        date = "2026-10-1$index",
+                        metrics = SalesPeriodMetrics(
+                            transactionCount = 10L,
+                            netSales = 1500000L,
+                            totalBilled = 1500000L,
+                        ),
+                    )
+                },
+                byPaymentMethod = emptyList(),
+                byCashier = emptyList(),
+                topProducts = listOf(
+                    TopProductReportItem(
+                        productId = "prod-1",
+                        sku = "SMN-50",
+                        productName = "Semen Tiga Roda 50kg",
+                        categoryName = "Semen",
+                        baseUnitSymbol = "zak",
+                        quantitySold = BigDecimal("50"),
+                        sales = 3250000L,
+                        cogs = 2800000L,
+                        grossProfit = 450000L,
+                    )
+                ),
+                byCategory = emptyList(),
+            )
+        )
+
+    override suspend fun getCashSessionsReport(filter: CashSessionReportFilter) =
+        RepositoryResult.Success(
+            CashSessionReport(
+                startDate = filter.startDate ?: "",
+                endDate = filter.endDate ?: "",
+                timezone = "Asia/Jakarta",
+                summary = CashSessionReportSummary(),
+                byCashierTerminal = emptyList(),
+                sessions = emptyList(),
+            )
+        )
+
+    override suspend fun getStockValuationReport(
+        outletId: String?,
         categoryId: String?,
-        paymentMethod: String?,
-        status: String?,
-        topProductsLimit: Int
-    ): SalesReportResponseDto = SalesReportResponseDto(
-        range = SalesReportRangeDto(startDate = startDate ?: "", endDate = endDate ?: ""),
-        totals = SalesReportTotalsDto(
-            transactionCount = 15,
-            grossRevenue = BigDecimal("5000000"),
-            discountAmount = BigDecimal("200000"),
-            paidAmount = BigDecimal("4500000"),
-            outstandingAmount = BigDecimal("500000"),
-            grossProfit = BigDecimal("1200000"),
-            refundAmount = BigDecimal.ZERO,
-            netRevenue = BigDecimal("4800000")
-        ),
-        topProducts = listOf(
-            TopProductSalesDto(
-                productId = "prod-1",
-                productName = "Semen Tiga Roda 50kg",
-                qtySold = BigDecimal("50"),
-                revenue = BigDecimal("3250000"),
-                grossProfit = BigDecimal("450000")
-            )
-        ),
-        receivables = SalesReceivableSummaryDto(
-            createdReceivableAmount = BigDecimal("12500000"),
-            paidAmount = BigDecimal.ZERO,
-            remainingAmount = BigDecimal("12500000"),
-            receivableCount = 4L
-        ),
-        voided = VoidedSalesSummaryDto(
-            transactionCount = 1,
-            amount = BigDecimal("150000"),
-            paidAmount = BigDecimal("150000")
+        search: String?,
+        includeZero: Boolean,
+    ) = RepositoryResult.Success(
+        StockValuationReport(
+            outletId = outletId ?: "outlet-1",
+            outletName = "Toko Demo",
+            totalSkuCount = 0L,
+            totalQuantity = BigDecimal.ZERO,
+            totalValuation = 0L,
+            items = emptyList(),
         )
     )
 
-    override suspend fun exportCsv(type: ReportCsvType, filter: AnalyticsFilter, output: OutputStream) = Unit
+    override suspend fun getReceivablesAgingReport(asOfDate: String?, customerId: String?) =
+        RepositoryResult.Error(code = "UNUSED", message = "unused")
+
+    override suspend fun getPayablesAgingReport(asOfDate: String?, supplierId: String?) =
+        RepositoryResult.Error(code = "UNUSED", message = "unused")
+
+    override suspend fun listOutlets(): RepositoryResult<List<ReportFilterOption>> =
+        RepositoryResult.Success(emptyList())
+
+    override suspend fun listCashiers(): RepositoryResult<List<ReportFilterOption>> =
+        RepositoryResult.Success(emptyList())
+
+    override suspend fun listTerminals(): RepositoryResult<List<ReportFilterOption>> =
+        RepositoryResult.Success(emptyList())
 }
 
 private class FakeDashboardCashReconciliationRepository : CashReconciliationRepository {

@@ -117,6 +117,15 @@ internal fun OwnerLaporanBisnisScreen(
     onBackToPrevious: (() -> Unit)? = null,
     onTransactionClick: ((String) -> Unit)? = null,
     onDismissFeedback: () -> Unit = {},
+    onLoadCashSessionsReport: () -> Unit = {},
+    onLoadStockValuationReport: () -> Unit = {},
+    onLoadAgingReports: () -> Unit = {},
+    onApplySalesFilter: (String?, String?, String?, String?, String?, String?) -> Unit = { _, _, _, _, _, _ -> },
+    onApplyCashSessionFilter: (String?, String?, String?, String?) -> Unit = { _, _, _, _ -> },
+    onSelectValuationOutlet: (String?) -> Unit = {},
+    onValuationSearchChanged: (String) -> Unit = {},
+    onValuationIncludeZeroChanged: (Boolean) -> Unit = {},
+    onCashSessionClick: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val destinationNavigator = LocalAdminDestinationNavigator.current
@@ -125,8 +134,11 @@ internal fun OwnerLaporanBisnisScreen(
         destinationNavigator?.invoke(AdminDestination.FinanceHub) ?: onDashboardClick()
     }
 
+    var reportMode by rememberSaveable { mutableStateOf(LaporanReportMode.PENJUALAN) }
+    var agingKind by rememberSaveable { mutableStateOf(LaporanAgingKind.RECEIVABLES) }
     var selectedTab by rememberSaveable { mutableStateOf(LaporanBisnisTab.RINGKASAN) }
     var showFilterModal by rememberSaveable { mutableStateOf(false) }
+    var showAdvancedFilterModal by rememberSaveable { mutableStateOf(false) }
     var showMetricInfoModal by rememberSaveable { mutableStateOf(false) }
 
     val rangeKey = remember(uiState.startDate, uiState.endDate) {
@@ -280,23 +292,27 @@ internal fun OwnerLaporanBisnisScreen(
                     )
                 },
                 heroTopContent = {
-                    OwnerLaporanSegmentedTabs(
-                        selectedTab = selectedTab,
-                        transactionTotal = uiState.transactionTotal,
-                        onSelectTab = { selectedTab = it }
-                    )
-                },
-                pinnedSubHeader = {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = 16.dp, top = 8.dp, end = 16.dp)
-                    ) {
+                    if (reportMode == LaporanReportMode.PENJUALAN) {
                         OwnerLaporanSegmentedTabs(
                             selectedTab = selectedTab,
                             transactionTotal = uiState.transactionTotal,
                             onSelectTab = { selectedTab = it }
                         )
+                    }
+                },
+                pinnedSubHeader = {
+                    if (reportMode == LaporanReportMode.PENJUALAN) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 16.dp, top = 8.dp, end = 16.dp)
+                        ) {
+                            OwnerLaporanSegmentedTabs(
+                                selectedTab = selectedTab,
+                                transactionTotal = uiState.transactionTotal,
+                                onSelectTab = { selectedTab = it }
+                            )
+                        }
                     }
                 },
                 pinnedBottomPaddingCollapsed = 12.dp,
@@ -323,14 +339,46 @@ internal fun OwnerLaporanBisnisScreen(
                     isTablet = heroIsTablet,
                     accumulatedTransactions = accumulatedTransactions,
                     transactionFooterStatus = transactionFooterStatus,
+                    reportMode = reportMode,
+                    agingKind = agingKind,
                     selectedTab = selectedTab,
                     horizontalPadding = sidePad,
+                    onSelectMode = { nextMode ->
+                        reportMode = nextMode
+                        when (nextMode) {
+                            LaporanReportMode.SESI_KAS -> {
+                                if (uiState.cashSessionsReport == null && !uiState.isLoadingCashSessions) {
+                                    onLoadCashSessionsReport()
+                                }
+                            }
+                            LaporanReportMode.VALUASI_STOK -> {
+                                if (uiState.stockValuationReport == null && !uiState.isLoadingStockValuation) {
+                                    onLoadStockValuationReport()
+                                }
+                            }
+                            LaporanReportMode.AGING -> {
+                                if (uiState.receivablesAging == null && uiState.payablesAging == null && !uiState.isLoadingAging) {
+                                    onLoadAgingReports()
+                                }
+                            }
+                            LaporanReportMode.PENJUALAN -> Unit
+                        }
+                    },
+                    onOpenAdvancedFilter = { showAdvancedFilterModal = true },
+                    onSelectAgingKind = { agingKind = it },
                     onRetry = onRetry,
                     onSalesReportRetry = onSalesReportRetry,
                     onTransactionsRetry = onTransactionsRetry,
+                    onCashSessionsRetry = onLoadCashSessionsReport,
+                    onStockValuationRetry = onLoadStockValuationReport,
+                    onAgingRetry = onLoadAgingReports,
+                    onSelectValuationOutlet = onSelectValuationOutlet,
+                    onValuationSearchChanged = onValuationSearchChanged,
+                    onValuationIncludeZeroChanged = onValuationIncludeZeroChanged,
                     onRetryLoadMoreTransactions = handleRetryLoadMoreTransactions,
                     onOpenFilter = { showFilterModal = true },
-                    onTransactionClick = onTransactionClick
+                    onTransactionClick = onTransactionClick,
+                    onCashSessionClick = onCashSessionClick,
                 )
             }
         }
@@ -358,6 +406,29 @@ internal fun OwnerLaporanBisnisScreen(
             )
         }
 
+        if (showAdvancedFilterModal) {
+            OwnerLaporanAdvancedFilterSheet(
+                mode = reportMode,
+                outlets = uiState.outletOptions,
+                cashiers = uiState.cashierOptions,
+                terminals = uiState.terminalOptions,
+                customers = uiState.customerOptions,
+                categories = uiState.categoryOptions,
+                products = uiState.productOptions,
+                selectedOutletId = if (reportMode == LaporanReportMode.SESI_KAS) uiState.sessionOutletId else uiState.salesOutletId,
+                selectedCashierId = if (reportMode == LaporanReportMode.SESI_KAS) uiState.sessionCashierId else uiState.salesCashierId,
+                selectedTerminalId = uiState.sessionTerminalId,
+                selectedCustomerId = uiState.salesCustomerId,
+                selectedCategoryId = uiState.salesCategoryId,
+                selectedProductId = uiState.salesProductId,
+                selectedPaymentMethod = uiState.salesPaymentMethod,
+                selectedSessionStatus = uiState.sessionStatus,
+                onApplySalesFilter = onApplySalesFilter,
+                onApplyCashSessionFilter = onApplyCashSessionFilter,
+                onDismiss = { showAdvancedFilterModal = false },
+            )
+        }
+
         if (showMetricInfoModal) {
             OwnerLaporanMetricInfoModal(
                 isTablet = isTablet,
@@ -372,15 +443,111 @@ private fun LazyListScope.laporanBodyItems(
     isTablet: Boolean,
     accumulatedTransactions: List<CashTransaction>,
     transactionFooterStatus: PelangganFooterStatus,
+    reportMode: LaporanReportMode,
+    agingKind: LaporanAgingKind,
     selectedTab: LaporanBisnisTab,
     horizontalPadding: Dp,
+    onSelectMode: (LaporanReportMode) -> Unit,
+    onOpenAdvancedFilter: () -> Unit,
+    onSelectAgingKind: (LaporanAgingKind) -> Unit,
     onRetry: () -> Unit,
     onSalesReportRetry: () -> Unit,
     onTransactionsRetry: () -> Unit,
+    onCashSessionsRetry: () -> Unit,
+    onStockValuationRetry: () -> Unit,
+    onAgingRetry: () -> Unit,
+    onSelectValuationOutlet: (String?) -> Unit,
+    onValuationSearchChanged: (String) -> Unit,
+    onValuationIncludeZeroChanged: (Boolean) -> Unit,
     onRetryLoadMoreTransactions: () -> Unit,
     onOpenFilter: () -> Unit,
-    onTransactionClick: ((String) -> Unit)?
+    onTransactionClick: ((String) -> Unit)?,
+    onCashSessionClick: ((String) -> Unit)?,
 ) {
+    if (uiState.isV1Enabled) {
+        item(key = "reports-v1-mode-strip") {
+            val activeFilterCount = if (reportMode == LaporanReportMode.SESI_KAS) {
+                listOfNotNull(uiState.sessionOutletId, uiState.sessionCashierId, uiState.sessionTerminalId, uiState.sessionStatus).size
+            } else {
+                listOfNotNull(
+                    uiState.salesOutletId,
+                    uiState.salesCashierId,
+                    uiState.salesCustomerId,
+                    uiState.salesProductId,
+                    uiState.salesCategoryId,
+                    uiState.salesPaymentMethod,
+                ).size
+            }
+            Column(modifier = Modifier.padding(horizontal = horizontalPadding)) {
+                OwnerLaporanModeStrip(
+                    selectedMode = reportMode,
+                    activeFilterCount = activeFilterCount,
+                    onSelectMode = onSelectMode,
+                    onOpenAdvancedFilter = onOpenAdvancedFilter,
+                )
+                Spacer(modifier = Modifier.height(14.dp))
+            }
+        }
+    }
+
+    when (reportMode) {
+        LaporanReportMode.SESI_KAS -> {
+            item(key = "reports-v1-cash-sessions-body") {
+                Box(modifier = Modifier.padding(horizontal = horizontalPadding)) {
+                    LaporanCashSessionsReportSection(
+                        report = uiState.cashSessionsReport,
+                        isLoading = uiState.isLoadingCashSessions,
+                        error = uiState.cashSessionsError,
+                        onRetry = onCashSessionsRetry,
+                        onSessionClick = onCashSessionClick,
+                    )
+                }
+            }
+            return
+        }
+        LaporanReportMode.VALUASI_STOK -> {
+            item(key = "reports-v1-stock-valuation-body") {
+                Box(modifier = Modifier.padding(horizontal = horizontalPadding)) {
+                    LaporanStockValuationSection(
+                        report = uiState.stockValuationReport,
+                        isLoading = uiState.isLoadingStockValuation,
+                        error = uiState.stockValuationError,
+                        outlets = uiState.outletOptions,
+                        selectedOutletId = uiState.valuationOutletId,
+                        searchQuery = uiState.valuationSearch,
+                        includeZero = uiState.valuationIncludeZero,
+                        onSelectOutlet = onSelectValuationOutlet,
+                        onSearchChanged = onValuationSearchChanged,
+                        onToggleIncludeZero = onValuationIncludeZeroChanged,
+                        onRetry = onStockValuationRetry,
+                    )
+                }
+            }
+            return
+        }
+        LaporanReportMode.AGING -> {
+            item(key = "reports-v1-aging-body") {
+                val activeAging = if (agingKind == LaporanAgingKind.RECEIVABLES) {
+                    uiState.receivablesAging
+                } else {
+                    uiState.payablesAging
+                }
+                Box(modifier = Modifier.padding(horizontal = horizontalPadding)) {
+                    LaporanAgingSection(
+                        kind = agingKind,
+                        report = activeAging,
+                        isLoading = uiState.isLoadingAging,
+                        error = uiState.agingError,
+                        onSelectKind = onSelectAgingKind,
+                        onRetry = onAgingRetry,
+                    )
+                }
+            }
+            return
+        }
+        LaporanReportMode.PENJUALAN -> Unit
+    }
+
     val hasAnyReportData = uiState.salesReport != null ||
         uiState.dailySales.isNotEmpty() ||
         uiState.dashboardMetrics != null
@@ -451,6 +618,15 @@ private fun LazyListScope.laporanBodyItems(
                             }
                         }
 
+                        uiState.v1SalesReport?.let { v1Report ->
+                            item(key = "reports-v1-sales-breakdown") {
+                                Column(modifier = Modifier.padding(horizontal = horizontalPadding)) {
+                                    LaporanSalesV1BreakdownSection(report = v1Report)
+                                    Spacer(modifier = Modifier.height(26.dp))
+                                }
+                            }
+                        }
+
                         item(key = "reports-payment-methods") {
                             Column(modifier = Modifier.padding(horizontal = horizontalPadding)) {
                                 LaporanPaymentMethodsSection(paymentMethods = report.paymentMethods)
@@ -461,11 +637,20 @@ private fun LazyListScope.laporanBodyItems(
 
                     item(key = "reports-daily-sales") {
                         Box(modifier = Modifier.padding(horizontal = horizontalPadding)) {
-                            LaporanDailySalesSection(
-                                startDate = uiState.startDate,
-                                endDate = uiState.endDate,
-                                dailySales = uiState.dailySales
-                            )
+                            val v1Report = uiState.v1SalesReport
+                            if (v1Report != null) {
+                                LaporanDailySalesV1Section(
+                                    startDate = uiState.startDate,
+                                    endDate = uiState.endDate,
+                                    daily = v1Report.daily,
+                                )
+                            } else {
+                                LaporanDailySalesSection(
+                                    startDate = uiState.startDate,
+                                    endDate = uiState.endDate,
+                                    dailySales = uiState.dailySales
+                                )
+                            }
                         }
                     }
                 }
@@ -511,6 +696,15 @@ private fun LazyListScope.laporanBodyItems(
                         Column(modifier = Modifier.padding(horizontal = horizontalPadding)) {
                             LaporanTopProductsSection(products = report.topProducts)
                             Spacer(modifier = Modifier.height(26.dp))
+                        }
+                    }
+                    val v1Categories = uiState.v1SalesReport?.byCategory.orEmpty()
+                    if (v1Categories.isNotEmpty()) {
+                        item(key = "reports-v1-by-category") {
+                            Column(modifier = Modifier.padding(horizontal = horizontalPadding)) {
+                                LaporanByCategorySection(categories = v1Categories)
+                                Spacer(modifier = Modifier.height(26.dp))
+                            }
                         }
                     }
                     item(key = "reports-cashiers") {

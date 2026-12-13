@@ -158,6 +158,8 @@ data class CashSessionDto(
     val totalCashOutReversal: Long = 0L,
     val openingNote: String? = null,
     val closingNote: String? = null,
+    val closedByUserId: String? = null,
+    val closedByName: String? = null,
     val closeMode: String? = null,
     val deviceId: String? = null,
     val hasPendingReviews: Boolean = false,

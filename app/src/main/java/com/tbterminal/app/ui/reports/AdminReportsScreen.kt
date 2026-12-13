@@ -45,6 +45,15 @@ fun AdminReportsScreen(
     onLogout: () -> Unit,
     onDismissFeedback: () -> Unit = {},
     onTransactionClick: ((String) -> Unit)? = null,
+    onLoadCashSessionsReport: () -> Unit = {},
+    onLoadStockValuationReport: () -> Unit = {},
+    onLoadAgingReports: () -> Unit = {},
+    onApplySalesFilter: (String?, String?, String?, String?, String?, String?) -> Unit = { _, _, _, _, _, _ -> },
+    onApplyCashSessionFilter: (String?, String?, String?, String?) -> Unit = { _, _, _, _ -> },
+    onSelectValuationOutlet: (String?) -> Unit = {},
+    onValuationSearchChanged: (String) -> Unit = {},
+    onValuationIncludeZeroChanged: (Boolean) -> Unit = {},
+    onCashSessionClick: ((String) -> Unit)? = null,
 ) {
     OwnerLaporanBisnisScreen(
         uiState = uiState,
@@ -61,6 +70,15 @@ fun AdminReportsScreen(
         onBackToPrevious = onBackToPrevious,
         onTransactionClick = onTransactionClick,
         onDismissFeedback = onDismissFeedback,
+        onLoadCashSessionsReport = onLoadCashSessionsReport,
+        onLoadStockValuationReport = onLoadStockValuationReport,
+        onLoadAgingReports = onLoadAgingReports,
+        onApplySalesFilter = onApplySalesFilter,
+        onApplyCashSessionFilter = onApplyCashSessionFilter,
+        onSelectValuationOutlet = onSelectValuationOutlet,
+        onValuationSearchChanged = onValuationSearchChanged,
+        onValuationIncludeZeroChanged = onValuationIncludeZeroChanged,
+        onCashSessionClick = onCashSessionClick,
     )
 }
 

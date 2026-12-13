@@ -424,10 +424,10 @@ internal fun OwnerLaporanMetricInfoModal(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             listOf(
-                "Penjualan bersih" to "Total penjualan kotor dikurangi potongan/diskon dan retur/refund pada periode terpilih.",
-                "Laba kotor" to "Selisih penjualan terhadap harga pokok (HPP), sebelum biaya operasional seperti listrik, gaji, atau sewa.",
-                "Diterima" to "Total pembayaran yang sudah masuk (tunai, QRIS, transfer, dan uang muka/pelunasan).",
-                "Piutang" to "Sisa tagihan penjualan pada periode terpilih yang belum dilunasi.",
+                "Penjualan bersih (tanpa pajak)" to "Dasar pengenaan pajak (taxable base) penjualan pada tanggal transaksi (status VOIDED tidak dihitung; REFUNDED tetap di tanggal jual). Konsisten untuk mode pajak INCLUDE maupun EXCLUDE.",
+                "Total ditagih ke pembeli" to "Nilai total struk akhir termasuk pajak dan pembulatan tunai yang ditagih kepada pembeli.",
+                "Laba kotor" to "Selisih Penjualan bersih (tanpa pajak) dikurangi HPP (unit_cost × kuantitas dasar), sebelum biaya operasional.",
+                "Refund (tanggal refund)" to "Dihitung terpisah menurut tanggal kejadian refund agar laporan periode lampau tidak berubah retroaktif. Penjualan & laba setelah refund memperhitungkan pengurang refund dan HPP barang kembali ke stok.",
             ).forEach { (term, description) ->
                 Column(
                     modifier = Modifier

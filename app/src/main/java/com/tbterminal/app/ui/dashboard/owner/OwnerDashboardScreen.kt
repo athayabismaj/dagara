@@ -44,10 +44,10 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.tbterminal.app.TbTerminalApplication
 import com.tbterminal.app.data.model.CashTransaction
 import com.tbterminal.app.data.remote.DailySalesSummaryDto
-import com.tbterminal.app.data.repository.AnalyticsRepository
 import com.tbterminal.app.data.repository.CashReconciliationRepository
 import com.tbterminal.app.data.repository.OfflineDashboardRepository
 import com.tbterminal.app.data.repository.v1.OwnerSyncReviewRepository
+import com.tbterminal.app.data.repository.v1.ReportsRepository
 import com.tbterminal.app.ui.auth.AlertType
 import com.tbterminal.app.ui.auth.AppAlert
 import com.tbterminal.app.ui.components.RefreshableContent
@@ -76,7 +76,7 @@ import kotlin.math.roundToLong
 fun OwnerDashboardScreen(
     name: String,
     role: String,
-    analyticsRepository: AnalyticsRepository,
+    reportsRepository: ReportsRepository,
     cashReconciliationRepository: CashReconciliationRepository? = null,
     offlineDashboardRepository: OfflineDashboardRepository,
     onLogout: () -> Unit,
@@ -96,7 +96,7 @@ fun OwnerDashboardScreen(
     ownerSyncReviewRepository: OwnerSyncReviewRepository? = null,
     dashboardViewModel: AdminDashboardViewModel = viewModel(
         factory = AdminDashboardViewModel.factory(
-            analyticsRepository = analyticsRepository,
+            reportsRepository = reportsRepository,
             cashReconciliationRepository = cashReconciliationRepository,
             includeFinancialSummary = true,
             ownerSyncReviewRepository = ownerSyncReviewRepository
@@ -216,6 +216,8 @@ fun OwnerDashboardScreen(
                 onSyncReviewsClick = {
                     navigateDestination(AdminDestination.SyncReviews, onSyncReviewsClick)
                 },
+                onPayablesClick = onSupplierDebtsClick,
+                onCashSessionsClick = onCashReconciliationClick,
                 onNavSelect = { nav ->
                     when (nav) {
                         DashboardNavDestination.BERANDA -> Unit
@@ -252,6 +254,8 @@ fun DashboardScreen(
     onDismissError: () -> Unit = {},
     onRetryError: () -> Unit = {},
     onSyncReviewsClick: () -> Unit = {},
+    onPayablesClick: () -> Unit = {},
+    onCashSessionsClick: () -> Unit = {},
 ) {
     DashboardScreenContent(
         state = state,
@@ -266,6 +270,8 @@ fun DashboardScreen(
         onDismissError = onDismissError,
         onRetryError = onRetryError,
         onSyncReviewsClick = onSyncReviewsClick,
+        onPayablesClick = onPayablesClick,
+        onCashSessionsClick = onCashSessionsClick,
     )
 }
 
@@ -283,6 +289,8 @@ internal fun DashboardScreenContent(
     onDismissError: () -> Unit = {},
     onRetryError: () -> Unit = {},
     onSyncReviewsClick: () -> Unit = {},
+    onPayablesClick: () -> Unit = {},
+    onCashSessionsClick: () -> Unit = {},
     initialPeriodSelectorExpanded: Boolean = false,
     renderPeriodSelectorInOverlay: Boolean = false,
     phoneScrollState: ScrollState? = null,
@@ -334,6 +342,8 @@ internal fun DashboardScreenContent(
                 onNavSelect = onNavSelect,
                 onProfile = onProfile,
                 onSyncReviewsClick = onSyncReviewsClick,
+                onPayablesClick = onPayablesClick,
+                onCashSessionsClick = onCashSessionsClick,
             )
         } else {
             PhoneOwnerDashboardLayout(
@@ -348,6 +358,8 @@ internal fun DashboardScreenContent(
                 onNavSelect = onNavSelect,
                 onProfile = onProfile,
                 onSyncReviewsClick = onSyncReviewsClick,
+                onPayablesClick = onPayablesClick,
+                onCashSessionsClick = onCashSessionsClick,
                 scrollState = phoneScrollState ?: rememberScrollState(),
                 initialHeaderCollapsed = initialPhoneHeaderCollapsed
             )
@@ -445,6 +457,8 @@ private fun PhoneOwnerDashboardLayout(
     onNavSelect: (DashboardNavDestination) -> Unit,
     onProfile: () -> Unit,
     onSyncReviewsClick: () -> Unit = {},
+    onPayablesClick: () -> Unit = {},
+    onCashSessionsClick: () -> Unit = {},
     scrollState: ScrollState = rememberScrollState(),
     initialHeaderCollapsed: Boolean = false
 ) {
@@ -561,6 +575,19 @@ private fun PhoneOwnerDashboardLayout(
                 isTablet = false
             )
 
+            state.v1Summary?.let { v1Summary ->
+                Spacer(modifier = Modifier.height(12.dp))
+                OwnerDashboardV1OverviewSection(
+                    summary = v1Summary,
+                    balanceHidden = state.balanceHidden,
+                    isTablet = false,
+                    onReceivablesClick = { onTileClick(DashboardTileType.PIUTANG_AKTIF) },
+                    onPayablesClick = onPayablesClick,
+                    onCashSessionsClick = onCashSessionsClick,
+                    onLowStockClick = { onTileClick(DashboardTileType.STOK_KRITIS) },
+                )
+            }
+
             Spacer(modifier = Modifier.height(32.dp))
 
             OwnerSalesTrendChart(
@@ -596,6 +623,8 @@ private fun TabletOwnerDashboardLayout(
     onNavSelect: (DashboardNavDestination) -> Unit,
     onProfile: () -> Unit,
     onSyncReviewsClick: () -> Unit = {},
+    onPayablesClick: () -> Unit = {},
+    onCashSessionsClick: () -> Unit = {},
 ) {
     val statsItems = buildBerandaHeaderStats(state)
 
@@ -689,6 +718,19 @@ private fun TabletOwnerDashboardLayout(
             onTileClick = onTileClick,
             isTablet = true
         )
+
+        state.v1Summary?.let { v1Summary ->
+            Spacer(modifier = Modifier.height(12.dp))
+            OwnerDashboardV1OverviewSection(
+                summary = v1Summary,
+                balanceHidden = state.balanceHidden,
+                isTablet = true,
+                onReceivablesClick = { onTileClick(DashboardTileType.PIUTANG_AKTIF) },
+                onPayablesClick = onPayablesClick,
+                onCashSessionsClick = onCashSessionsClick,
+                onLowStockClick = { onTileClick(DashboardTileType.STOK_KRITIS) },
+            )
+        }
 
         Spacer(modifier = Modifier.height(28.dp))
 
@@ -852,6 +894,7 @@ internal fun AdminDashboardUiState.toDashboardUiState(
         receivables = metrics?.totalActiveReceivables?.toDouble() ?: 0.0,
         stockStatus = stockStatus,
         pendingSyncReviewCount = pendingSyncReviewCount,
+        v1Summary = v1Dashboard,
         chart = chartPoints,
         recent = recentUi,
         synced = synced,

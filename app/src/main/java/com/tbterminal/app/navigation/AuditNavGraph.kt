@@ -181,8 +181,10 @@ private fun AdminReportsNavRoute(
     AdminReportsRoute(
         name = sessionUser.name,
         role = sessionUser.role,
-        analyticsRepository = appContainer.analyticsRepository,
+        reportsRepository = appContainer.reportsRepository,
         cashReconciliationRepository = appContainer.cashReconciliationRepository,
+        inventoryRepository = appContainer.inventoryRepository,
+        customerRepository = appContainer.customerRepository,
         onDashboardClick = { navController.navigateAdminSingleTop(AppRoute.Dashboard.route) },
         onProductsClick = { navController.navigateAdminSingleTop(AppRoute.Products.route) },
         onAddProductClick = { navController.navigateAdminSingleTop(AppRoute.AddProduct.route) },
@@ -211,6 +213,11 @@ private fun AdminReportsNavRoute(
         },
         onTransactionClick = { transactionId ->
             navController.navigate(AppRoute.AdminReceiptDetail.createRoute(transactionId)) {
+                launchSingleTop = true
+            }
+        },
+        onCashSessionClick = { sessionId ->
+            navController.navigate(AppRoute.CashReconciliationDetail.createRoute(sessionId)) {
                 launchSingleTop = true
             }
         },

@@ -39,9 +39,27 @@ data class ProductV1Dto(
     val updatedAt: String = "",
 )
 
+@Serializable
+data class MemberV1Dto(
+    val id: String,
+    val userId: String,
+    val name: String,
+    val email: String? = null,
+    val username: String? = null,
+    val role: String = "",
+    val status: String = "ACTIVE",
+    val userActive: Boolean = true,
+)
+
 interface MembersV1Api {
     @GET("/api/v1/members")
     suspend fun listMembers(@Query("page") page: Int = 1, @Query("limit") limit: Int = 20): Response<ApiEnvelope<JsonElement>>
+
+    @GET("/api/v1/members")
+    suspend fun listMembersTyped(
+        @Query("page") page: Int = 1,
+        @Query("limit") limit: Int = 100,
+    ): Response<ApiEnvelope<List<MemberV1Dto>>>
 
     @GET("/api/v1/outlets")
     suspend fun listOutlets(): Response<ApiEnvelope<JsonElement>>
@@ -51,18 +69,4 @@ interface MembersV1Api {
 
     @GET("/api/v1/bank-accounts")
     suspend fun listBankAccounts(): Response<ApiEnvelope<JsonElement>>
-}
-
-interface ReportsV1Api {
-    @GET("/api/v1/reports/dashboard")
-    suspend fun getDashboardReport(): Response<ApiEnvelope<JsonElement>>
-
-    @GET("/api/v1/reports/sales")
-    suspend fun getSalesReport(): Response<ApiEnvelope<JsonElement>>
-
-    @GET("/api/v1/audit-logs")
-    suspend fun listAuditLogs(@Query("limit") limit: Int = 20, @Query("offset") offset: Int = 0): Response<ApiEnvelope<JsonElement>>
-
-    @GET("/api/v1/security-events")
-    suspend fun listSecurityEvents(@Query("limit") limit: Int = 20, @Query("offset") offset: Int = 0): Response<ApiEnvelope<JsonElement>>
 }
