@@ -245,6 +245,28 @@ data class CashExpenseDto(
     val createdAt: String = "",
 )
 
+@Serializable
+data class CashExpenseListItemDto(
+    val id: String,
+    val expenseNumber: String = "",
+    val cashSessionId: String = "",
+    val amount: Long = 0L,
+    val category: String = "",
+    val description: String = "",
+    val occurredAt: String = "",
+    val createdBy: String = "",
+    val createdByName: String = "",
+    val deviceId: String? = null,
+    val createdAt: String = "",
+    val sessionNumber: String = "",
+    val outletId: String = "",
+    val outletName: String = "",
+    val terminalId: String = "",
+    val terminalCode: String = "",
+    val cashierUserId: String = "",
+    val cashierName: String = "",
+)
+
 // endregion
 
 // region checkout

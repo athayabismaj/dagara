@@ -22,6 +22,7 @@ import com.tbterminal.app.data.remote.ApiEnvelope
 import com.tbterminal.app.data.remote.ServerUnavailabilityClassifier
 import com.tbterminal.app.data.remote.safeApiCall
 import com.tbterminal.app.data.remote.v1.CashExpenseDto
+import com.tbterminal.app.data.remote.v1.CashExpenseListItemDto
 import com.tbterminal.app.data.remote.v1.CashSessionDto
 import com.tbterminal.app.data.remote.v1.CashSessionSummaryDto
 import com.tbterminal.app.data.remote.v1.CashSessionV1Api
@@ -34,14 +35,7 @@ import com.tbterminal.app.data.repository.toRepositoryResult
 import com.tbterminal.app.data.sync.BackendHealthMonitor
 import java.math.BigDecimal
 import java.math.RoundingMode
-import java.time.LocalDate
-import java.time.temporal.ChronoUnit
 import java.util.Locale
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
 
 /**
  * Sesi kas kasir online lewat `/api/v1/sales/cash-sessions/…` (Fase 11b-1).
@@ -420,116 +414,32 @@ class V1CashReconciliationRepository(
         startDate: String?,
         endDate: String?,
     ): RepositoryResult<CashExpensePage> {
-        val singleSessionId = sessionId?.trim()?.takeIf(String::isNotEmpty)
-        if (singleSessionId != null) {
-            return when (val res = getExpenses(singleSessionId)) {
-                is RepositoryResult.Success -> {
-                    val items = res.data
-                    val total = items.size.toLong()
-                    val safeLimit = limit.coerceAtLeast(1)
-                    val totalPages = ((total + safeLimit - 1) / safeLimit).toInt().coerceAtLeast(1)
-                    val safePage = page.coerceIn(1, totalPages)
-                    val slice = items.drop((safePage - 1) * safeLimit).take(safeLimit)
-                    RepositoryResult.Success(
-                        CashExpensePage(
-                            data = slice,
-                            total = total,
-                            page = safePage,
-                            limit = safeLimit,
-                            totalPages = totalPages,
-                        )
-                    )
-                }
-                is RepositoryResult.Error -> res
-                is RepositoryResult.Exception -> res
-            }
-        }
-        return fetchCrossSessionExpensesAggregated(
-            page = page,
-            limit = limit,
-            startDate = startDate,
-            endDate = endDate,
-        )
-    }
-
-    // TODO: Ganti agregasi per-sesi ini ke GET /api/v1/sales/cash-expenses saat endpoint tersedia di backend.
-    private suspend fun fetchCrossSessionExpensesAggregated(
-        page: Int,
-        limit: Int,
-        startDate: String?,
-        endDate: String?,
-    ): RepositoryResult<CashExpensePage> {
-        val parsedEnd = endDate?.takeIf(String::isNotBlank)?.let {
-            runCatching { LocalDate.parse(it.take(10)) }.getOrNull()
-        } ?: LocalDate.now()
-        val parsedStart = startDate?.takeIf(String::isNotBlank)?.let {
-            runCatching { LocalDate.parse(it.take(10)) }.getOrNull()
-        } ?: parsedEnd.minusDays(MAX_CROSS_SESSION_EXPENSE_DAYS - 1L)
-
-        val (effectiveStart, effectiveEnd) = if (parsedStart.isAfter(parsedEnd)) {
-            parsedEnd to parsedStart
-        } else {
-            parsedStart to parsedEnd
-        }
-        val spanDays = ChronoUnit.DAYS.between(effectiveStart, effectiveEnd) + 1L
-        if (spanDays > MAX_CROSS_SESSION_EXPENSE_DAYS) {
-            return validationError(
-                "Rentang riwayat pengeluaran lintas sesi dibatasi maksimal $MAX_CROSS_SESSION_EXPENSE_DAYS hari ($spanDays hari diminta)."
-            )
-        }
-
-        val sessionsRes = getSessions(
-            page = 1,
-            limit = MAX_AGGREGATED_SESSIONS,
-            status = null,
-            startDate = effectiveStart.toString(),
-            endDate = effectiveEnd.toString(),
-        )
-        if (sessionsRes !is RepositoryResult.Success) {
-            return sessionsRes.castError()
-        }
-        val sessions = sessionsRes.data.data
-        if (sessions.isEmpty()) {
-            return RepositoryResult.Success(
-                CashExpensePage(data = emptyList(), total = 0L, page = page.coerceAtLeast(1), limit = limit, totalPages = 1)
-            )
-        }
-
-        val semaphore = Semaphore(CROSS_SESSION_EXPENSE_CONCURRENCY)
-        val aggregated = coroutineScope {
-            sessions.map { session ->
-                async {
-                    semaphore.withPermit {
-                        val expRes = safeApiCall { api.listExpenses(session.id) }.toRepositoryResult { envelope ->
-                            RepositoryResult.Success(
-                                envelope.data.orEmpty().map { dto ->
-                                    dto.toCashExpense(sessionNumber = session.sessionNumber)
-                                }
-                            )
-                        }
-                        when (expRes) {
-                            is RepositoryResult.Success -> expRes.data
-                            else -> emptyList()
-                        }
-                    }
-                }
-            }.awaitAll().flatten().sortedByDescending { it.createdAt }
-        }
-
-        val safeLimit = limit.coerceAtLeast(1)
-        val total = aggregated.size.toLong()
-        val totalPages = ((total + safeLimit - 1) / safeLimit).toInt().coerceAtLeast(1)
-        val safePage = page.coerceIn(1, totalPages)
-        val pageItems = aggregated.drop((safePage - 1) * safeLimit).take(safeLimit)
-        return RepositoryResult.Success(
-            CashExpensePage(
-                data = pageItems,
-                total = total,
+        val safePage = page.coerceAtLeast(1)
+        val safeLimit = limit.coerceIn(1, 100)
+        val normalizedSessionId = sessionId?.trim()?.takeIf(String::isNotEmpty)
+        val normalizedStart = startDate?.trim()?.takeIf(String::isNotEmpty)?.take(10)
+        val normalizedEnd = endDate?.trim()?.takeIf(String::isNotEmpty)?.take(10)
+        return safeApiCall {
+            api.listCrossSessionExpenses(
                 page = safePage,
                 limit = safeLimit,
-                totalPages = totalPages,
+                startDate = normalizedStart,
+                endDate = normalizedEnd,
+                sessionId = normalizedSessionId,
             )
-        )
+        }.toRepositoryResult { envelope ->
+            val meta = envelope.paginationMeta()
+            val items = envelope.data.orEmpty().map { it.toCashExpense() }
+            RepositoryResult.Success(
+                CashExpensePage(
+                    data = items,
+                    total = meta?.total ?: items.size.toLong(),
+                    page = (meta?.page ?: safePage).coerceAtLeast(1),
+                    limit = (meta?.limit ?: safeLimit).coerceAtLeast(1),
+                    totalPages = (meta?.totalPages ?: 1).coerceAtLeast(1),
+                )
+            )
+        }.updateBackendHealth()
     }
 
     private suspend fun fetchActive(): RepositoryResult<CashSession?> =
@@ -573,9 +483,6 @@ class V1CashReconciliationRepository(
         const val SCOPE_OPEN = "v1-cash-open:"
         const val SCOPE_CLOSE = "v1-cash-close:"
         const val SCOPE_EXPENSE = "v1-cash-expense:"
-        const val MAX_CROSS_SESSION_EXPENSE_DAYS = 31L
-        const val CROSS_SESSION_EXPENSE_CONCURRENCY = 4
-        const val MAX_AGGREGATED_SESSIONS = 50
 
         /** `TRX-DDMMYYYY-TT-NNN` (dagara-be ARCHITECTURE.md, penomoran dokumen). */
         val FULL_RECEIPT_NUMBER = Regex("^TRX-\\d{8}-[A-Za-z0-9]{1,10}-\\d{3,}$", RegexOption.IGNORE_CASE)
@@ -686,6 +593,19 @@ internal fun CashExpenseDto.toCashExpense(sessionNumber: String? = null): CashEx
     expenseNumber = expenseNumber.takeIf(String::isNotBlank),
     category = category.takeIf(String::isNotBlank),
     sessionNumber = sessionNumber?.takeIf(String::isNotBlank),
+)
+
+internal fun CashExpenseListItemDto.toCashExpense(): CashExpense = CashExpense(
+    id = id,
+    sessionId = cashSessionId,
+    userId = cashierUserId.ifBlank { createdBy },
+    userName = cashierName.ifBlank { createdByName }.takeIf(String::isNotBlank),
+    amount = BigDecimal.valueOf(amount),
+    description = description.ifBlank { category },
+    createdAt = occurredAt.ifBlank { createdAt }.toDeviceOffsetIso(),
+    expenseNumber = expenseNumber.takeIf(String::isNotBlank),
+    category = category.takeIf(String::isNotBlank),
+    sessionNumber = sessionNumber.takeIf(String::isNotBlank),
 )
 
 private fun normalizeCashSessionStatusParam(raw: String?): String? = when (raw?.trim()?.lowercase(Locale.ROOT)) {
