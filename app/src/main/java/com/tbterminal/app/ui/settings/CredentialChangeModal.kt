@@ -152,7 +152,7 @@ internal fun CredentialChangeDialog(
     var showForgotPasswordDialog by remember { mutableStateOf(false) }
     var showForgotPinResetModal by remember { mutableStateOf(false) }
 
-    if (showForgotPinResetModal && onResetPinWithPassword != null) {
+    if (requireCurrentCredential && showForgotPinResetModal && onResetPinWithPassword != null) {
         ResetPinViaPasswordSheet(
             isSaving = isSaving,
             errorMessage = errorMessage,
@@ -402,11 +402,13 @@ internal fun PasswordModalContent(
         evaluatePasswordChecklist(currentPassword = currentValue, newPassword = newValue)
     }
 
-    val currentError = errorMessage?.takeIf {
-        it.contains("saat ini", ignoreCase = true) ||
-            it.contains("lama", ignoreCase = true) ||
-            it.contains("salah", ignoreCase = true)
-    }
+    val currentError = if (requireCurrentCredential) {
+        errorMessage?.takeIf {
+            it.contains("saat ini", ignoreCase = true) ||
+                it.contains("lama", ignoreCase = true) ||
+                it.contains("salah", ignoreCase = true)
+        }
+    } else null
     val mismatchError = if (confirmTouched && confirmValue.isNotEmpty() && confirmValue != newValue) {
         "Kata sandi tidak sama"
     } else null
@@ -1151,7 +1153,7 @@ private fun ResetPinViaPasswordSheet(
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Spacer(modifier = Modifier.height(16.dp))
                     PasswordField(
-                        label = "Kata sandi saat ini",
+                        label = "Masukkan password akun Anda untuk konfirmasi",
                         value = currentPassword,
                         onValueChange = {
                             currentPassword = it

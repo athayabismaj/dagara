@@ -421,7 +421,9 @@ internal fun OwnerDetailUserScreen(
             onChangePasswordClick = onChangePasswordClick,
             onChangePinClick = onChangePinClick,
             onDeactivateClick = onDeactivateClick,
-            onActivateClick = onActivateClick
+            onActivateClick = onActivateClick,
+            onRetrySessions = onRetrySessions,
+            onRevokeMemberSession = onRevokeMemberSession
         )
     }
 }

@@ -10,8 +10,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -87,7 +85,6 @@ data class TerminalCardActions(
     val onOpenAuditHistory: () -> Unit = {},
 )
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TerminalRegistrationCard(
     role: String,
@@ -112,7 +109,6 @@ fun TerminalRegistrationCard(
     )
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TerminalRegistrationCard(
     role: String,
@@ -481,7 +477,6 @@ fun TerminalRegistrationCard(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ReassignTerminalDialog(
     registeredCodes: List<String>,
@@ -532,9 +527,9 @@ private fun ReassignTerminalDialog(
                     text = "Pilih kode terminal terdaftar:",
                     style = ownerTextStyle(fontSize = 12.sp, lineHeight = 16.sp, color = Muted)
                 )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                TerminalActionWrapRow(
+                    horizontalSpacing = 6.dp,
+                    verticalSpacing = 6.dp,
                 ) {
                     registeredCodes.forEach { code ->
                         val selected = targetCode == code

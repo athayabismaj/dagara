@@ -3,8 +3,6 @@ package com.tbterminal.app.ui.settings
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -31,10 +29,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tbterminal.app.data.local.receipt.ReceiptNumberFormatter
@@ -56,7 +57,6 @@ import com.tbterminal.app.ui.theme.TbSurfaceMuted
 import com.tbterminal.app.ui.theme.TbText
 import com.tbterminal.app.ui.theme.TbTextMuted
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun OwnerTerminalManagementSection(
     uiState: SettingsUiState,
@@ -180,9 +180,9 @@ internal fun OwnerTerminalManagementSection(
                             )
                         }
 
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        TerminalActionWrapRow(
+                            horizontalSpacing = 6.dp,
+                            verticalSpacing = 4.dp,
                         ) {
                             TextButton(
                                 onClick = { renameTarget = terminal },
@@ -385,6 +385,74 @@ internal fun OwnerTerminalManagementSection(
                         modifier = Modifier.padding(10.dp),
                     )
                 }
+            }
+        }
+    }
+}
+
+/**
+ * Stable left-to-right wrapping row built on [Layout] to avoid binary incompatibilities
+ * between Compose Foundation BOM versions of experimental FlowRow.
+ */
+@Composable
+internal fun TerminalActionWrapRow(
+    modifier: Modifier = Modifier,
+    horizontalSpacing: Dp = 6.dp,
+    verticalSpacing: Dp = 6.dp,
+    content: @Composable () -> Unit,
+) {
+    Layout(content = content, modifier = modifier) { measurables, constraints ->
+        val hGap = horizontalSpacing.roundToPx()
+        val vGap = verticalSpacing.roundToPx()
+        val maxWidth = if (constraints.hasBoundedWidth) constraints.maxWidth else Int.MAX_VALUE
+        val childConstraints = constraints.copy(minWidth = 0, minHeight = 0)
+
+        val rows = mutableListOf<List<Placeable>>()
+        var currentRow = mutableListOf<Placeable>()
+        var currentWidth = 0
+
+        measurables.forEach { measurable ->
+            val placeable = measurable.measure(childConstraints)
+            val needed = if (currentRow.isEmpty()) placeable.width else hGap + placeable.width
+            if (currentRow.isNotEmpty() && currentWidth + needed > maxWidth) {
+                rows.add(currentRow)
+                currentRow = mutableListOf(placeable)
+                currentWidth = placeable.width
+            } else {
+                currentRow.add(placeable)
+                currentWidth += needed
+            }
+        }
+        if (currentRow.isNotEmpty()) {
+            rows.add(currentRow)
+        }
+
+        val rowHeights = rows.map { row -> row.maxOfOrNull { it.height } ?: 0 }
+        val totalHeight = if (rowHeights.isEmpty()) {
+            0
+        } else {
+            rowHeights.sum() + vGap * (rowHeights.size - 1)
+        }
+        val widestRow = rows.maxOfOrNull { row ->
+            if (row.isEmpty()) 0 else row.sumOf { it.width } + hGap * (row.size - 1)
+        } ?: 0
+        val layoutWidth = if (constraints.hasBoundedWidth) {
+            maxOf(constraints.minWidth, minOf(constraints.maxWidth, widestRow))
+        } else {
+            maxOf(constraints.minWidth, widestRow)
+        }
+        val layoutHeight = totalHeight.coerceIn(constraints.minHeight, constraints.maxHeight)
+
+        layout(layoutWidth, layoutHeight) {
+            var y = 0
+            rows.forEachIndexed { index, row ->
+                var x = 0
+                val rowHeight = rowHeights[index]
+                row.forEach { placeable ->
+                    placeable.placeRelative(x, y)
+                    x += placeable.width + hGap
+                }
+                y += rowHeight + vGap
             }
         }
     }

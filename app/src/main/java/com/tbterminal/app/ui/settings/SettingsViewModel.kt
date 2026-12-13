@@ -30,6 +30,7 @@ import com.tbterminal.app.ui.common.parseWholeRupiahInput
 import com.tbterminal.app.ui.common.sanitizeWholeRupiahInput
 import com.tbterminal.app.ui.common.toWholeRupiahInputText
 import com.tbterminal.app.ui.common.viewModelFactory
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -506,15 +507,32 @@ class SettingsViewModel(
             }
             if (!syncRemote) return@launch
 
-            val syncResult = manager.syncFromServer()
-            val refreshed = runCatching { manager.getCachedTerminalConfig() }.getOrNull()
-            val allTerminals = when (val repoRes = terminalRepository?.getTerminals()) {
-                is RepositoryResult.Success -> repoRes.data
-                else -> when (val listRes = manager.listAllTerminals()) {
-                    is TerminalActionResult.Success -> listRes.data
-                    is TerminalActionResult.Error -> _uiState.value.registeredTerminals
+            val result = runCatching {
+                val syncResult = manager.syncFromServer()
+                val refreshed = runCatching { manager.getCachedTerminalConfig() }.getOrNull()
+                val allTerminals = when (val repoRes = runCatching { terminalRepository?.getTerminals() }.getOrNull()) {
+                    is RepositoryResult.Success -> repoRes.data
+                    else -> when (val listRes = runCatching { manager.listAllTerminals() }.getOrNull()) {
+                        is TerminalActionResult.Success -> listRes.data
+                        else -> _uiState.value.registeredTerminals
+                    }
                 }
-            }
+                Triple(syncResult, refreshed, allTerminals)
+            }.onFailure { err ->
+                if (err is CancellationException) throw err
+                _uiState.update { state ->
+                    state.copy(
+                        isTerminalSyncing = false,
+                        error = if (showSuccessMessage) {
+                            err.message ?: "Status terminal gagal dimuat."
+                        } else {
+                            state.error
+                        },
+                    )
+                }
+            }.getOrNull() ?: return@launch
+
+            val (syncResult, refreshed, allTerminals) = result
             val nextFreeCode = ReceiptNumberFormatter.nextAvailableTerminalCode(
                 allTerminals.map { it.terminalCode }.toSet()
             )
@@ -846,13 +864,24 @@ class SettingsViewModel(
     fun scanPrinters(context: Context) {
         viewModelScope.launch {
             _uiState.update { it.copy(isScanningPrinters = true, error = null) }
-            val devices = thermalPrinterManager.getAvailablePrinters(context, _uiState.value.printerConnectionType)
-            _uiState.update {
-                it.copy(
-                    availablePrinters = devices,
-                    isScanningPrinters = false,
-                    message = if (devices.isEmpty()) "Tidak ada perangkat printer yang ditemukan." else "Ditemukan ${devices.size} perangkat."
-                )
+            runCatching {
+                thermalPrinterManager.getAvailablePrinters(context, _uiState.value.printerConnectionType)
+            }.onSuccess { devices ->
+                _uiState.update {
+                    it.copy(
+                        availablePrinters = devices,
+                        isScanningPrinters = false,
+                        message = if (devices.isEmpty()) "Tidak ada perangkat printer yang ditemukan." else "Ditemukan ${devices.size} perangkat."
+                    )
+                }
+            }.onFailure { err ->
+                if (err is CancellationException) throw err
+                _uiState.update {
+                    it.copy(
+                        isScanningPrinters = false,
+                        error = err.message ?: "Gagal memindai perangkat printer."
+                    )
+                }
             }
         }
     }
@@ -878,16 +907,27 @@ class SettingsViewModel(
                 receiptFooter = state.receiptFooter,
                 printerSize = state.printerSize
             )
-            val result = thermalPrinterManager.printTestReceipt(context, store)
-            _uiState.update {
-                when (result) {
-                    is PrinterResult.Success -> it.copy(
+            runCatching {
+                thermalPrinterManager.printTestReceipt(context, store)
+            }.onSuccess { result ->
+                _uiState.update {
+                    when (result) {
+                        is PrinterResult.Success -> it.copy(
+                            isPrintingTest = false,
+                            message = "Struk uji coba berhasil dikirim ke printer!"
+                        )
+                        is PrinterResult.Error -> it.copy(
+                            isPrintingTest = false,
+                            error = result.message
+                        )
+                    }
+                }
+            }.onFailure { err ->
+                if (err is CancellationException) throw err
+                _uiState.update {
+                    it.copy(
                         isPrintingTest = false,
-                        message = "Struk uji coba berhasil dikirim ke printer!"
-                    )
-                    is PrinterResult.Error -> it.copy(
-                        isPrintingTest = false,
-                        error = result.message
+                        error = err.message ?: "Gagal mencetak struk uji coba."
                     )
                 }
             }
@@ -897,14 +937,24 @@ class SettingsViewModel(
     fun testCashDrawer(context: Context) {
         viewModelScope.launch {
             _uiState.update { it.copy(error = null, message = null) }
-            val result = thermalPrinterManager.testOpenCashDrawer(context)
-            _uiState.update {
-                when (result) {
-                    is PrinterResult.Success -> it.copy(
-                        message = "Perintah buka laci kasir berhasil dikirim!"
-                    )
-                    is PrinterResult.Error -> it.copy(
-                        error = result.message
+            runCatching {
+                thermalPrinterManager.testOpenCashDrawer(context)
+            }.onSuccess { result ->
+                _uiState.update {
+                    when (result) {
+                        is PrinterResult.Success -> it.copy(
+                            message = "Perintah buka laci kasir berhasil dikirim!"
+                        )
+                        is PrinterResult.Error -> it.copy(
+                            error = result.message
+                        )
+                    }
+                }
+            }.onFailure { err ->
+                if (err is CancellationException) throw err
+                _uiState.update {
+                    it.copy(
+                        error = err.message ?: "Gagal mengirim perintah buka laci kasir."
                     )
                 }
             }

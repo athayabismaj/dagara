@@ -163,7 +163,7 @@ fun ResetPinScreen(
                                         viewModel.resetResetPinState()
                                     }
                                 },
-                                label = { Text("Kata sandi saat ini") },
+                                label = { Text("Masukkan password akun Anda untuk konfirmasi") },
                                 singleLine = true,
                                 enabled = !isLoading,
                                 visualTransformation = PasswordVisualTransformation(),

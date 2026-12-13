@@ -83,11 +83,11 @@ data class UpdateSettingsV1RequestDto(
 
 @Serializable
 data class TerminalV1Dto(
-    val id: String,
-    val outletId: String,
-    val terminalCode: String,
-    val deviceId: String,
-    val label: String,
+    val id: String = "",
+    val outletId: String = "",
+    val terminalCode: String = "",
+    val deviceId: String = "",
+    val label: String = "",
     val isActive: Boolean = true,
     val lastSeenAt: String? = null,
     val appVersion: String? = null,

@@ -93,6 +93,8 @@ class NetworkModule(
         }
     }
 
+    internal val tokenRotationCoordinator = TokenRotationCoordinator()
+
     private val unauthenticatedHeadersInterceptor: StandardHeadersInterceptor by lazy {
         StandardHeadersInterceptor(
             tokenStore = null,
@@ -104,6 +106,15 @@ class NetworkModule(
         StandardHeadersInterceptor(
             tokenStore = tokenStore,
             deviceIdProvider = deviceIdProvider,
+            tokenRotationCoordinator = tokenRotationCoordinator,
+        )
+    }
+
+    private val passwordChangeTokenInterceptor: PasswordChangeTokenInterceptor by lazy {
+        PasswordChangeTokenInterceptor(
+            sessionManager = sessionManager,
+            coordinator = tokenRotationCoordinator,
+            json = json,
         )
     }
 
@@ -134,10 +145,18 @@ class NetworkModule(
             .eventListenerFactory(preDispatchTracker.eventListenerFactory)
             .addInterceptor(preDispatchTracker.interceptor)
             .apply { if (BuildConfig.DEBUG) addInterceptor(devDynamicBaseUrlInterceptor) }
+            .addInterceptor(passwordChangeTokenInterceptor)
             .addInterceptor(authenticatedHeadersInterceptor)
             .addInterceptor(GlobalPolicyInterceptor(sessionManager))
-            .authenticator(RefreshTokenAuthenticator(tokenStore, sessionManager, refreshApi))
-            .addInterceptor(UnauthorizedInterceptor(sessionManager))
+            .authenticator(
+                RefreshTokenAuthenticator(
+                    tokenStore = tokenStore,
+                    sessionManager = sessionManager,
+                    refreshApi = refreshApi,
+                    tokenRotationCoordinator = tokenRotationCoordinator,
+                )
+            )
+            .addInterceptor(UnauthorizedInterceptor(sessionManager, tokenRotationCoordinator))
             .build()
     }
 
@@ -162,8 +181,15 @@ class NetworkModule(
             .apply { if (BuildConfig.DEBUG) addInterceptor(devDynamicBaseUrlInterceptor) }
             .addInterceptor(authenticatedHeadersInterceptor)
             .addInterceptor(GlobalPolicyInterceptor(sessionManager))
-            .authenticator(RefreshTokenAuthenticator(tokenStore, sessionManager, refreshApi))
-            .addInterceptor(UnauthorizedInterceptor(sessionManager))
+            .authenticator(
+                RefreshTokenAuthenticator(
+                    tokenStore = tokenStore,
+                    sessionManager = sessionManager,
+                    refreshApi = refreshApi,
+                    tokenRotationCoordinator = tokenRotationCoordinator,
+                )
+            )
+            .addInterceptor(UnauthorizedInterceptor(sessionManager, tokenRotationCoordinator))
             .build()
     }
 
