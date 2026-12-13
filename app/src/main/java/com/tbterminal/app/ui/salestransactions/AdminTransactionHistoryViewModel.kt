@@ -436,7 +436,7 @@ class AdminTransactionHistoryViewModel(
         val activeTransactions = when (
             val sessionTransactions = repository.getTransactions(
                 page = 1,
-                limit = 200,
+                limit = 100,
                 sessionId = activeSession.id,
                 search = null,
                 status = null,

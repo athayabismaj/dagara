@@ -648,82 +648,93 @@ class RemoteAuthRepository private constructor(
             )
         }
 
-        val membersRes = safeApiCall { api.listMembers(page = 1, limit = 200) }
-            .toRepositoryResult { response ->
-                val list = response.data
-                if (list == null) {
-                    RepositoryResult.Error(
-                        "MEMBERS_FAILED",
-                        "Profil pengguna gagal dimuat dari server.",
-                    )
-                } else {
-                    RepositoryResult.Success(list)
-                }
-            }
-
-        return when (membersRes) {
-            is RepositoryResult.Error -> membersRes
-            is RepositoryResult.Exception -> membersRes
-            is RepositoryResult.Success -> {
-                val targetMember = membersRes.data.firstOrNull { dto ->
-                    (!sessionUser.membershipId.isNullOrBlank() && dto.id == sessionUser.membershipId) ||
-                        (!sessionUser.userId.isNullOrBlank() && dto.userId == sessionUser.userId) ||
-                        (!sessionUser.username.isNullOrBlank() &&
-                            dto.username.equals(sessionUser.username, ignoreCase = true))
-                } ?: membersRes.data.firstOrNull { dto ->
-                    dto.name.equals(sessionUser.name, ignoreCase = true) &&
-                        dto.role.equals(sessionUser.role, ignoreCase = true)
-                } ?: return RepositoryResult.Error(
-                    "PROFILE_NOT_FOUND",
-                    "Akun pengguna tidak ditemukan di daftar anggota.",
-                )
-
-                val updateRes = safeApiCall {
-                    api.updateMember(
-                        id = targetMember.id,
-                        request = UpdateMemberV1RequestDto(
-                            name = trimmedName,
-                            role = targetMember.role.ifBlank { "OWNER" },
-                            status = targetMember.status.ifBlank { "ACTIVE" },
-                            username = trimmedUsername,
-                            email = normalizedEmail,
-                            outletId = targetMember.outlet?.id ?: targetMember.outletId,
-                        ),
-                    )
-                }.toRepositoryResult { response ->
-                    val updated = response.data
-                    if (updated == null) {
+        val collectedMembers = mutableListOf<com.tbterminal.app.data.remote.v1.MemberV1Dto>()
+        var currentPage = 1
+        var totalPages = 1
+        var matchedEarly: com.tbterminal.app.data.remote.v1.MemberV1Dto? = null
+        while (currentPage <= totalPages && currentPage <= 50) {
+            val pageRes = safeApiCall { api.listMembers(page = currentPage, limit = 100) }
+                .toRepositoryResult { response ->
+                    val list = response.data
+                    if (list == null) {
                         RepositoryResult.Error(
-                            "UPDATE_PROFILE_FAILED",
-                            "Profil gagal diperbarui.",
+                            "MEMBERS_FAILED",
+                            "Profil pengguna gagal dimuat dari server.",
                         )
                     } else {
-                        RepositoryResult.Success(updated)
+                        RepositoryResult.Success(list to (response.paginationMeta()?.totalPages?.coerceAtLeast(1) ?: 1))
                     }
                 }
-
-                when (updateRes) {
-                    is RepositoryResult.Success -> {
-                        val updated = updateRes.data
-                        val resolvedUserId = updated.userId.ifBlank { sessionUser.userId }
-                        val resolvedActive = updated.status.equals("ACTIVE", ignoreCase = true) && updated.userActive
-                        val profile = saveProfileLocally(
-                            sessionUser = sessionUser.copy(membershipId = updated.id),
-                            id = resolvedUserId,
-                            name = updated.name,
-                            username = updated.username?.ifBlank { trimmedUsername } ?: trimmedUsername,
-                            role = updated.role.ifBlank { sessionUser.role },
-                            email = updated.email,
-                            isActive = resolvedActive,
-                            joinedAt = updated.createdAt.ifBlank { sessionUser.joinedAt },
-                            lastLoginAt = updated.lastLoginAt ?: sessionUser.lastLoginAt,
-                        )
-                        profile
+            when (pageRes) {
+                is RepositoryResult.Error -> return pageRes
+                is RepositoryResult.Exception -> return pageRes
+                is RepositoryResult.Success -> {
+                    val (list, pages) = pageRes.data
+                    totalPages = pages
+                    collectedMembers.addAll(list)
+                    matchedEarly = list.firstOrNull { dto ->
+                        (!sessionUser.membershipId.isNullOrBlank() && dto.id == sessionUser.membershipId) ||
+                            (!sessionUser.userId.isNullOrBlank() && dto.userId == sessionUser.userId) ||
+                            (!sessionUser.username.isNullOrBlank() &&
+                                dto.username.equals(sessionUser.username, ignoreCase = true))
                     }
-                    is RepositoryResult.Error -> updateRes
-                    is RepositoryResult.Exception -> updateRes
+                    if (matchedEarly != null || list.isEmpty()) break
+                    currentPage++
                 }
             }
+        }
+
+        val targetMember = matchedEarly ?: collectedMembers.firstOrNull { dto ->
+            dto.name.equals(sessionUser.name, ignoreCase = true) &&
+                dto.role.equals(sessionUser.role, ignoreCase = true)
+        } ?: return RepositoryResult.Error(
+            "PROFILE_NOT_FOUND",
+            "Akun pengguna tidak ditemukan di daftar anggota.",
+        )
+
+        val updateRes = safeApiCall {
+            api.updateMember(
+                id = targetMember.id,
+                request = UpdateMemberV1RequestDto(
+                    name = trimmedName,
+                    role = targetMember.role.ifBlank { "OWNER" },
+                    status = targetMember.status.ifBlank { "ACTIVE" },
+                    username = trimmedUsername,
+                    email = normalizedEmail,
+                    outletId = targetMember.outlet?.id ?: targetMember.outletId,
+                ),
+            )
+        }.toRepositoryResult { response ->
+            val updated = response.data
+            if (updated == null) {
+                RepositoryResult.Error(
+                    "UPDATE_PROFILE_FAILED",
+                    "Profil gagal diperbarui.",
+                )
+            } else {
+                RepositoryResult.Success(updated)
+            }
+        }
+
+        return when (updateRes) {
+            is RepositoryResult.Success -> {
+                val updated = updateRes.data
+                val resolvedUserId = updated.userId.ifBlank { sessionUser.userId }
+                val resolvedActive = updated.status.equals("ACTIVE", ignoreCase = true) && updated.userActive
+                saveProfileLocally(
+                    sessionUser = sessionUser.copy(membershipId = updated.id),
+                    id = resolvedUserId,
+                    name = updated.name,
+                    username = updated.username?.ifBlank { trimmedUsername } ?: trimmedUsername,
+                    role = updated.role.ifBlank { sessionUser.role },
+                    email = updated.email,
+                    isActive = resolvedActive,
+                    joinedAt = updated.createdAt.ifBlank { sessionUser.joinedAt },
+                    lastLoginAt = updated.lastLoginAt ?: sessionUser.lastLoginAt,
+                )
+            }
+            is RepositoryResult.Error -> updateRes
+            is RepositoryResult.Exception -> updateRes
         }
     }
 

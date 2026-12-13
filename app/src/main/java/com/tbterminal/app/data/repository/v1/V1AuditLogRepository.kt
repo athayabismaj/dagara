@@ -60,10 +60,12 @@ class V1AuditLogRepository(
         startDate: String?,
         endDate: String?,
     ): RepositoryResult<AuditLogPage> = withContext(ioDispatcher) {
+        val safePage = page.coerceAtLeast(1)
+        val safeLimit = limit.coerceIn(1, 100)
         safeApiCall {
             auditApi.getAuditLogs(
-                page = page,
-                limit = limit,
+                page = safePage,
+                limit = safeLimit,
                 action = action?.trim()?.takeIf { it.isNotEmpty() },
                 entityType = entityType?.trim()?.takeIf { it.isNotEmpty() },
                 userId = userId?.trim()?.takeIf { it.isNotEmpty() },
@@ -77,7 +79,7 @@ class V1AuditLogRepository(
             )
             val meta = envelope.paginationMeta()
             val mapped = items.map { it.toAuditLogItem() }
-            val resolvedLimit = meta?.limit?.takeIf { it > 0 } ?: limit
+            val resolvedLimit = meta?.limit?.takeIf { it > 0 } ?: safeLimit
             val resolvedTotal = meta?.total ?: mapped.size.toLong()
             val resolvedPages = meta?.totalPages?.takeIf { it > 0 }
                 ?: if (resolvedTotal == 0L) 1 else ((resolvedTotal + resolvedLimit - 1) / resolvedLimit).toInt()
@@ -85,7 +87,7 @@ class V1AuditLogRepository(
                 AuditLogPage(
                     data = mapped,
                     total = resolvedTotal,
-                    page = meta?.page?.takeIf { it > 0 } ?: page,
+                    page = meta?.page?.takeIf { it > 0 } ?: safePage,
                     limit = resolvedLimit,
                     totalPages = resolvedPages,
                 )
@@ -101,10 +103,12 @@ class V1AuditLogRepository(
         startDate: String?,
         endDate: String?,
     ): RepositoryResult<SecurityEventPage> = withContext(ioDispatcher) {
+        val safePage = page.coerceAtLeast(1)
+        val safeLimit = limit.coerceIn(1, 100)
         safeApiCall {
             auditApi.getSecurityEvents(
-                page = page,
-                limit = limit,
+                page = safePage,
+                limit = safeLimit,
                 event = event?.trim()?.takeIf { it.isNotEmpty() },
                 userId = userId?.trim()?.takeIf { it.isNotEmpty() },
                 startDate = startDate?.trim()?.takeIf { it.isNotEmpty() },
@@ -122,7 +126,7 @@ class V1AuditLogRepository(
                     ipAddress = item.ipAddress ?: item.ip,
                 )
             }
-            val resolvedLimit = meta?.limit?.takeIf { it > 0 } ?: limit
+            val resolvedLimit = meta?.limit?.takeIf { it > 0 } ?: safeLimit
             val resolvedTotal = meta?.total ?: mapped.size.toLong()
             val resolvedPages = meta?.totalPages?.takeIf { it > 0 }
                 ?: if (resolvedTotal == 0L) 1 else ((resolvedTotal + resolvedLimit - 1) / resolvedLimit).toInt()
@@ -130,7 +134,7 @@ class V1AuditLogRepository(
                 SecurityEventPage(
                     data = mapped,
                     total = resolvedTotal,
-                    page = meta?.page?.takeIf { it > 0 } ?: page,
+                    page = meta?.page?.takeIf { it > 0 } ?: safePage,
                     limit = resolvedLimit,
                     totalPages = resolvedPages,
                 )

@@ -118,8 +118,14 @@ class EditUserViewModel(
                 )
             }
 
-            when (val result = userRepository.getUsers(limit = USER_PAGE_LIMIT)) {
-                is RepositoryResult.Success -> handleUsers(userId = userId, page = result.data)
+            when (
+                val result = findUserAcrossPages(
+                    userRepository = userRepository,
+                    userId = userId,
+                    pageLimit = USER_PAGE_LIMIT,
+                )
+            ) {
+                is RepositoryResult.Success -> handleLoadedUser(result.data)
                 is RepositoryResult.Error -> setError(result.message, userFinished = true)
                 is RepositoryResult.Exception -> {
                     setError("Data user gagal dimuat karena koneksi ke server bermasalah.", userFinished = true)
@@ -207,11 +213,7 @@ class EditUserViewModel(
         }
     }
 
-    private fun handleUsers(
-        userId: String,
-        page: UserPage
-    ) {
-        val user = page.data.firstOrNull { candidate -> candidate.id == userId }
+    private fun handleLoadedUser(user: ManagedUser?) {
         when {
             user == null -> {
                 setError("User tidak ditemukan.", userFinished = true)
@@ -277,7 +279,7 @@ class EditUserViewModel(
     }
 
     companion object {
-        private const val USER_PAGE_LIMIT = 200
+        private const val USER_PAGE_LIMIT = 100
         private const val OWNER_ROLE_NAME = "OWNER"
         private const val ADMIN_ROLE_NAME = "ADMIN"
 

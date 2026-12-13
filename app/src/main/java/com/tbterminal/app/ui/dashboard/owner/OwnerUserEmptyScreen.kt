@@ -1,6 +1,7 @@
 package com.tbterminal.app.ui.dashboard.owner
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -18,6 +20,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -45,6 +48,7 @@ import com.tbterminal.app.ui.theme.OwnerDivider
 import com.tbterminal.app.ui.theme.OwnerGreenInk
 import com.tbterminal.app.ui.theme.OwnerQuickActionSurface
 import com.tbterminal.app.ui.theme.OwnerTextMuted
+import com.tbterminal.app.ui.theme.OwnerTextPrimary
 import com.tbterminal.app.ui.theme.SurfaceWhite
 import com.tbterminal.app.ui.theme.TbterminalappTheme
 import com.tbterminal.app.ui.users.StaffStatus
@@ -68,7 +72,8 @@ internal object OwnerUserToastBridge {
 internal data class UserEmptySummaryUiState(
     val totalUsers: Long = 0L,
     val activeCount: Int = 0,
-    val inactiveCount: Int = 0
+    val inactiveCount: Int = 0,
+    val isUnavailable: Boolean = false,
 )
 
 @Immutable
@@ -80,13 +85,16 @@ internal data class UserEmptySpec(
     val description: String
 )
 
-internal fun UserManagementUiState.toUserEmptySummary(): UserEmptySummaryUiState {
+internal fun UserManagementUiState.toUserEmptySummary(
+    isUnavailable: Boolean = false,
+): UserEmptySummaryUiState {
     val active = staffMembers.count { it.status == StaffStatus.Active }
     val inactive = staffMembers.count { it.status == StaffStatus.Inactive }
     return UserEmptySummaryUiState(
         totalUsers = totalStaff,
         activeCount = active,
-        inactiveCount = inactive
+        inactiveCount = inactive,
+        isUnavailable = isUnavailable,
     )
 }
 
@@ -134,6 +142,8 @@ internal fun OwnerUserEmptyScreen(
     onNavSelect: (DashboardNavDestination) -> Unit,
     panelContent: @Composable (isTablet: Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    onAddUserClick: () -> Unit = {},
+    showPhoneAddAction: Boolean = false,
     autoFocusSearch: Boolean = true,
     centerPanelContent: Boolean = true,
     initialPhoneHeaderCollapsed: Boolean = false
@@ -151,7 +161,7 @@ internal fun OwnerUserEmptyScreen(
                 onCloseSearch = onCloseSearch,
                 onSearchChanged = onSearchChanged,
                 onOpenFilter = onOpenFilter,
-                onAddUserClick = {},
+                onAddUserClick = onAddUserClick,
                 autoFocusSearch = autoFocusSearch
             )
         },
@@ -164,6 +174,21 @@ internal fun OwnerUserEmptyScreen(
         onNavSelect = onNavSelect,
         centerPanelContent = centerPanelContent,
         initialPhoneHeaderCollapsed = initialPhoneHeaderCollapsed,
+        phoneFloatingActions = if (showPhoneAddAction) {
+            listOf(
+                OwnerSpeedDialAction(
+                    label = "Tambah",
+                    icon = OwnerIcons.Plus,
+                    onClick = onAddUserClick,
+                    testTag = "user-floating-cta",
+                    contentDescription = "Tambah pengguna",
+                    isPrimary = true,
+                )
+            )
+        } else {
+            emptyList()
+        },
+        showPhoneFloatingActions = showPhoneAddAction && !isSearchExpanded,
         panelContent = panelContent,
         modifier = modifier
     )
@@ -223,9 +248,10 @@ internal fun UserSummaryStats(
         totalCount = summary.totalUsers,
         unitLabel = "orang",
         totalCountTestTag = "user-total-count",
-        activePillLabel = if (summary.totalUsers > 0L) "${summary.activeCount} aktif" else null,
+        activePillLabel = if (!summary.isUnavailable && summary.totalUsers > 0L) "${summary.activeCount} aktif" else null,
         activePillTestTag = "user-active-pill",
         isTablet = isTablet,
+        countOverride = if (summary.isUnavailable) "\u2013" else null,
         modifier = modifier
     )
 }
@@ -236,16 +262,16 @@ internal fun UserBreakdownCard(
     modifier: Modifier = Modifier,
     isTablet: Boolean = false
 ) {
-    val statsItems = remember(summary.activeCount, summary.inactiveCount) {
+    val statsItems = remember(summary.activeCount, summary.inactiveCount, summary.isUnavailable) {
         listOf(
             GreenHeaderStatSpec(
                 label = "Aktif",
-                value = summary.activeCount.toString(),
+                value = if (summary.isUnavailable) "\u2013" else summary.activeCount.toString(),
                 testTag = "user-stat-active"
             ),
             GreenHeaderStatSpec(
                 label = "Nonaktif",
-                value = summary.inactiveCount.toString(),
+                value = if (summary.isUnavailable) "\u2013" else summary.inactiveCount.toString(),
                 testTag = "user-stat-inactive"
             )
         )
@@ -323,8 +349,14 @@ internal fun OwnerUserLoadingSkeleton(compact: Boolean) {
 @Composable
 internal fun UserEmptyCenteredError(
     message: String,
-    onRetry: () -> Unit
+    onRetry: () -> Unit,
+    onAddUserClick: (() -> Unit)? = null,
+    showInlineAddButton: Boolean = false,
 ) {
+    val title = "Gagal memuat daftar pengguna"
+    val detail = message.trim().takeIf {
+        it.isNotEmpty() && !it.trimEnd('.').equals(title, ignoreCase = true)
+    }
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -334,20 +366,34 @@ internal fun UserEmptyCenteredError(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(
-            text = message,
+            text = title,
             style = ownerTextStyle(
-                fontSize = 14.sp,
-                lineHeight = 20.sp,
-                fontWeight = FontWeight.Medium,
-                color = Muted
+                fontSize = 16.sp,
+                lineHeight = 22.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = OwnerTextPrimary
             ),
             textAlign = TextAlign.Center
         )
+        if (detail != null) {
+            Text(
+                text = detail,
+                style = ownerTextStyle(
+                    fontSize = 14.sp,
+                    lineHeight = 20.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = Muted
+                ),
+                textAlign = TextAlign.Center
+            )
+        }
         Button(
             onClick = onRetry,
             shape = RoundedCornerShape(12.dp),
             colors = ButtonDefaults.buttonColors(containerColor = Brand, contentColor = OnBrand),
-            modifier = Modifier.testTag("user-retry-btn")
+            modifier = Modifier
+                .heightIn(min = 48.dp)
+                .testTag("user-retry-btn")
         ) {
             Text(
                 text = "Muat ulang",
@@ -358,6 +404,27 @@ internal fun UserEmptyCenteredError(
                     color = OnBrand
                 )
             )
+        }
+        if (showInlineAddButton && onAddUserClick != null) {
+            OutlinedButton(
+                onClick = onAddUserClick,
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.dp, OwnerDivider),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = OwnerGreenInk),
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag("add-user")
+            ) {
+                Text(
+                    text = "Tambah pengguna",
+                    style = ownerTextStyle(
+                        fontSize = 14.sp,
+                        lineHeight = 20.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = OwnerGreenInk
+                    )
+                )
+            }
         }
     }
 }

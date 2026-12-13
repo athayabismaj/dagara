@@ -116,7 +116,7 @@ class V1InventoryRepository(
         isActive: Boolean?,
     ): RepositoryResult<ProductStockPage> {
         val query = search?.trim()?.takeIf(String::isNotEmpty)
-        val safeLimit = limit.coerceIn(1, 200)
+        val safeLimit = limit.coerceIn(1, 100)
         val remote = safeApiCall {
             inventoryApiProvider().listStock(
                 page = page,
@@ -242,7 +242,7 @@ class V1InventoryRepository(
     ): RepositoryResult<StockCard> {
         val resolvedProductId = productId?.takeIf(String::isNotBlank)
             ?: return RepositoryResult.Error("VALIDATION_ERROR", "Produk wajib dipilih untuk melihat kartu stok.")
-        val safeLimit = limit.coerceIn(1, 200)
+        val safeLimit = limit.coerceIn(1, 100)
         return safeApiCall {
             inventoryApiProvider().getStockCard(
                 productId = resolvedProductId,
@@ -317,7 +317,7 @@ class V1InventoryRepository(
         search: String?,
     ): RepositoryResult<ProductPage> {
         val query = search?.trim()?.takeIf(String::isNotEmpty)
-        val safeLimit = limit.coerceIn(1, 200)
+        val safeLimit = limit.coerceIn(1, 100)
         return safeApiCall {
             inventoryApiProvider().listProducts(page = page, limit = safeLimit, search = query)
         }.toRepositoryResult { envelope ->

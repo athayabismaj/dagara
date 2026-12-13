@@ -264,14 +264,16 @@ class V1CashReconciliationRepository(
         val serverSessionId = sessionId?.trim()?.takeUnless { it.isEmpty() || it.startsWith("LOCAL-", ignoreCase = true) }
         val query = (receiptNumber ?: search)?.trim()?.takeIf(String::isNotEmpty)
         val selectedFlags = flags?.mapNotNull { it.trim().takeIf(String::isNotEmpty) }?.takeIf { it.isNotEmpty() }
+        val safePage = page.coerceAtLeast(1)
+        val safeLimit = limit.coerceIn(1, 100)
         // Nomor nota lengkap: cari lewat by-receipt (lintas tanggal, satu outlet) agar nota lama bisa direfund.
-        if (page == 1 && query != null && FULL_RECEIPT_NUMBER.matches(query) && selectedFlags == null) {
-            return findByReceipt(api, query.uppercase(), limit)
+        if (safePage == 1 && query != null && FULL_RECEIPT_NUMBER.matches(query) && selectedFlags == null) {
+            return findByReceipt(api, query.uppercase(), safeLimit)
         }
         return safeApiCall {
             api.list(
-                page = page,
-                limit = limit,
+                page = safePage,
+                limit = safeLimit,
                 search = query,
                 status = normalizeTransactionStatusParam(status),
                 paymentMethod = normalizePaymentMethodParam(paymentMethod),
@@ -289,8 +291,8 @@ class V1CashReconciliationRepository(
                 CashTransactionPage(
                     data = rows,
                     total = meta?.total ?: rows.size.toLong(),
-                    page = meta?.page ?: page,
-                    limit = meta?.limit ?: limit,
+                    page = meta?.page ?: safePage,
+                    limit = meta?.limit ?: safeLimit,
                     totalPages = meta?.totalPages?.coerceAtLeast(1) ?: 1,
                 )
             )

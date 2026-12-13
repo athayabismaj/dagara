@@ -30,13 +30,15 @@ class V1CustomerRepository(
 ) : CustomerRepository {
 
     override suspend fun getCustomers(page: Int, limit: Int, search: String?, status: String?): RepositoryResult<CustomerPage> {
+        val safePage = page.coerceAtLeast(1)
+        val safeLimit = limit.coerceIn(1, 100)
         val isActive = when (status?.trim()?.uppercase()) {
             "INACTIVE" -> false
             "ALL" -> null
             else -> true
         }
         return safeApiCall {
-            catalogApiProvider().listCustomers(page, limit, isActive = isActive, search = search?.trim()?.takeIf(String::isNotEmpty))
+            catalogApiProvider().listCustomers(safePage, safeLimit, isActive = isActive, search = search?.trim()?.takeIf(String::isNotEmpty))
         }.toRepositoryResult { envelope ->
             val meta = envelope.paginationMeta()
             val rows = envelope.data.orEmpty()
@@ -45,8 +47,8 @@ class V1CustomerRepository(
                 CustomerPage(
                     data = rows.map { it.toCustomer() },
                     total = meta?.total ?: rows.size.toLong(),
-                    page = meta?.page ?: page,
-                    limit = meta?.limit ?: limit,
+                    page = meta?.page ?: safePage,
+                    limit = meta?.limit ?: safeLimit,
                     totalPages = meta?.totalPages?.coerceAtLeast(1) ?: 1,
                 )
             )

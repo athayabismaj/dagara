@@ -47,29 +47,31 @@ class V1MemberRepository(
         limit: Int,
         search: String?,
     ): RepositoryResult<UserPage> = withContext(ioDispatcher) {
+        val safePage = page.coerceAtLeast(1)
+        val safeLimit = limit.coerceIn(1, MAX_PAGE_LIMIT)
         val normalizedSearch = search?.trim()?.takeIf { it.isNotEmpty() }
         safeApiCall {
             membersApi.listMembers(
-                page = page,
-                limit = limit,
+                page = safePage,
+                limit = safeLimit,
                 search = normalizedSearch,
             )
-        }.mapMemberError("Daftar anggota gagal dimuat.") { envelope ->
+        }.mapMemberError("Gagal memuat daftar pengguna.") { envelope ->
             val items = envelope.data ?: return@mapMemberError RepositoryResult.Error(
                 code = "MEMBERS_FAILED",
-                message = "Daftar anggota gagal dimuat.",
+                message = "Gagal memuat daftar pengguna.",
             )
             val meta = envelope.paginationMeta()
             val mapped = items.map { it.toManagedUser() }
             val resolvedTotal = meta?.total ?: mapped.size.toLong()
-            val resolvedLimit = meta?.limit?.takeIf { it > 0 } ?: limit
+            val resolvedLimit = meta?.limit?.takeIf { it > 0 } ?: safeLimit
             val resolvedTotalPages = meta?.totalPages?.takeIf { it > 0 }
                 ?: if (resolvedTotal == 0L) 1 else ((resolvedTotal + resolvedLimit - 1) / resolvedLimit).toInt()
             RepositoryResult.Success(
                 UserPage(
                     data = mapped,
                     total = resolvedTotal,
-                    page = meta?.page?.takeIf { it > 0 } ?: page,
+                    page = meta?.page?.takeIf { it > 0 } ?: safePage,
                     limit = resolvedLimit,
                     totalPages = resolvedTotalPages,
                 )
@@ -267,7 +269,7 @@ class V1MemberRepository(
         var page = 1
         while (true) {
             val res = safeApiCall {
-                membersApi.listMembers(page = page, limit = 100)
+                membersApi.listMembers(page = page, limit = MAX_PAGE_LIMIT)
             }.mapMemberError("Data anggota gagal dimuat.") { envelope ->
                 val list = envelope.data.orEmpty()
                 val match = list.firstOrNull { it.id == memberId || it.userId == memberId }
@@ -354,6 +356,7 @@ class V1MemberRepository(
     }
 
     companion object {
+        private const val MAX_PAGE_LIMIT = 100
         private const val ROLE_OWNER = "OWNER"
         private const val ROLE_KASIR = "KASIR"
         private const val STATUS_ACTIVE = "ACTIVE"

@@ -182,13 +182,12 @@ internal fun OwnerUserRoute(
         )
     }
 
-    val summary = remember(uiState.staffMembers, uiState.totalStaff) {
-        uiState.toUserEmptySummary()
-    }
-
     val isInitialLoading = uiState.isLoading && uiState.staffMembers.isEmpty()
     val isInitialError = uiState.errorMessage != null && uiState.staffMembers.isEmpty() && !uiState.isLoading
     val showEmptyState = !isInitialLoading && !isInitialError && displayedUsers.isEmpty()
+    val summary = remember(uiState.staffMembers, uiState.totalStaff, isInitialError) {
+        uiState.toUserEmptySummary(isUnavailable = isInitialError)
+    }
     val emptySpec = userEmptyStateSpecFor(
         searchQuery = searchQuery,
         isFiltered = isFiltered
@@ -219,13 +218,17 @@ internal fun OwnerUserRoute(
                     onSearchChanged = onSearchChanged,
                     onOpenFilter = onOpenFilter,
                     onNavSelect = ::handleNavSelect,
+                    onAddUserClick = onAddUserClick,
+                    showPhoneAddAction = isInitialError,
                     centerPanelContent = !isInitialLoading,
                     panelContent = { isTablet ->
                         when {
                             isInitialLoading -> OwnerUserLoadingSkeleton(compact = !isTablet)
                             isInitialError -> UserEmptyCenteredError(
                                 message = uiState.errorMessage.orEmpty(),
-                                onRetry = onRefresh
+                                onRetry = onRefresh,
+                                onAddUserClick = onAddUserClick,
+                                showInlineAddButton = isTablet,
                             )
                             else -> EmptyState(
                                 icon = emptySpec.icon,

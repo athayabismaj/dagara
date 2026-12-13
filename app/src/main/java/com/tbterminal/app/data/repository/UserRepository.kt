@@ -11,7 +11,7 @@ import com.tbterminal.app.data.remote.dto.DeviceSessionDto
 interface UserRepository {
     suspend fun getUsers(
         page: Int = 1,
-        limit: Int = 200,
+        limit: Int = 100,
         search: String? = null
     ): RepositoryResult<UserPage>
 

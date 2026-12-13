@@ -7,6 +7,7 @@ import com.tbterminal.app.data.model.ManagedUser
 import com.tbterminal.app.data.model.UpdateUserCommand
 import com.tbterminal.app.data.model.UserPage
 import com.tbterminal.app.data.model.UserRole
+import com.tbterminal.app.data.remote.UserFacingErrorMapper
 import com.tbterminal.app.data.remote.dto.DeviceSessionDto
 import com.tbterminal.app.data.repository.RepositoryResult
 import com.tbterminal.app.data.repository.UserRepository
@@ -64,11 +65,11 @@ class UserManagementViewModel(
                 state.copy(isLoading = true, errorMessage = null)
             }
 
-            when (val result = userRepository.getUsers()) {
+            when (val result = fetchAllUsersPages(userRepository)) {
                 is RepositoryResult.Success -> handleUsers(result.data)
-                is RepositoryResult.Error -> setLoadError(result.message)
+                is RepositoryResult.Error -> setLoadError(mapLoadUsersError(result))
                 is RepositoryResult.Exception -> {
-                    setLoadError("Koneksi ke server bermasalah. Coba muat ulang daftar pengguna.")
+                    setLoadError("Gagal memuat daftar pengguna. Periksa koneksi jaringan lalu coba lagi.")
                 }
             }
         }
@@ -270,6 +271,22 @@ class UserManagementViewModel(
         }
     }
 
+    private fun mapLoadUsersError(error: RepositoryResult.Error): String {
+        val status = error.httpStatus
+        val code = error.code.trim().uppercase()
+        return when {
+            UserFacingErrorMapper.isNetworkErrorCode(code) ->
+                error.message.ifBlank { "Koneksi ke server bermasalah. Coba muat ulang daftar pengguna." }
+            code == "FORBIDDEN" || status == 403 ->
+                "Anda tidak memiliki akses untuk melihat daftar pengguna."
+            status != null && status >= 500 ->
+                "Server sedang mengalami gangguan. Coba muat ulang beberapa saat lagi."
+            code == "VALIDATION_ERROR" || status == 400 || status == 422 ->
+                "Terjadi kesalahan saat memuat daftar pengguna. Coba muat ulang."
+            else -> error.message.ifBlank { "Gagal memuat daftar pengguna. Coba muat ulang." }
+        }
+    }
+
     private fun setRoleError(message: String) {
         _uiState.update { state ->
             state.copy(isLoadingRoles = false, actionErrorMessage = message)
@@ -331,11 +348,16 @@ class UserDetailViewModel(
         }
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
-            when (val result = userRepository.getUsers(limit = USER_DETAIL_PAGE_LIMIT)) {
+            when (
+                val result = findUserAcrossPages(
+                    userRepository = userRepository,
+                    userId = userId,
+                    pageLimit = USER_DETAIL_PAGE_LIMIT,
+                )
+            ) {
                 is RepositoryResult.Success -> {
-                    val user = result.data.data.firstOrNull { candidate ->
-                        candidate.id == userId &&
-                            !candidate.roleName.equals(OWNER_ROLE_NAME, ignoreCase = true)
+                    val user = result.data?.takeUnless { candidate ->
+                        candidate.roleName.equals(OWNER_ROLE_NAME, ignoreCase = true)
                     }
                     if (user != null) {
                         val isSelf = isCurrentOwnerMember(user)
@@ -687,7 +709,7 @@ class UserDetailViewModel(
     }
 
     companion object {
-        private const val USER_DETAIL_PAGE_LIMIT = 200
+        private const val USER_DETAIL_PAGE_LIMIT = 100
 
         fun factory(
             userRepository: UserRepository,
@@ -762,3 +784,79 @@ private const val HOUR_MINUTES = 60
 private const val DAY_HOURS = 24
 private const val OWNER_ROLE_NAME = "OWNER"
 private const val ADMIN_ROLE_NAME = "ADMIN"
+internal const val USERS_PAGE_LIMIT = 100
+internal const val MAX_USER_PAGES = 50
+
+internal suspend fun fetchAllUsersPages(
+    userRepository: UserRepository,
+    pageLimit: Int = USERS_PAGE_LIMIT,
+    maxPages: Int = MAX_USER_PAGES,
+): RepositoryResult<UserPage> {
+    val safeLimit = pageLimit.coerceIn(1, USERS_PAGE_LIMIT)
+    var currentPage = 1
+    var totalPages = 1
+    var totalReported = 0L
+    val collected = mutableListOf<ManagedUser>()
+
+    while (currentPage <= totalPages && currentPage <= maxPages) {
+        when (val result = userRepository.getUsers(page = currentPage, limit = safeLimit)) {
+            is RepositoryResult.Success -> {
+                val pageData = result.data
+                if (currentPage == 1) {
+                    totalReported = pageData.total
+                    totalPages = pageData.totalPages.coerceAtLeast(1)
+                }
+                if (pageData.data.isEmpty()) break
+                collected.addAll(pageData.data)
+                currentPage++
+            }
+            is RepositoryResult.Error -> {
+                if (collected.isEmpty()) return result
+                break
+            }
+            is RepositoryResult.Exception -> {
+                if (collected.isEmpty()) return result
+                break
+            }
+        }
+    }
+
+    val distinct = collected.distinctBy { it.id }
+    return RepositoryResult.Success(
+        UserPage(
+            data = distinct,
+            total = totalReported.coerceAtLeast(distinct.size.toLong()),
+            page = 1,
+            limit = safeLimit,
+            totalPages = 1,
+        )
+    )
+}
+
+internal suspend fun findUserAcrossPages(
+    userRepository: UserRepository,
+    userId: String,
+    pageLimit: Int = USERS_PAGE_LIMIT,
+    maxPages: Int = MAX_USER_PAGES,
+): RepositoryResult<ManagedUser?> {
+    val safeLimit = pageLimit.coerceIn(1, USERS_PAGE_LIMIT)
+    var currentPage = 1
+    var totalPages = 1
+
+    while (currentPage <= totalPages && currentPage <= maxPages) {
+        when (val result = userRepository.getUsers(page = currentPage, limit = safeLimit)) {
+            is RepositoryResult.Success -> {
+                val pageData = result.data
+                val match = pageData.data.firstOrNull { it.id == userId }
+                if (match != null) return RepositoryResult.Success(match)
+                if (pageData.data.isEmpty()) break
+                totalPages = pageData.totalPages.coerceAtLeast(1)
+                currentPage++
+            }
+            is RepositoryResult.Error -> return result
+            is RepositoryResult.Exception -> return result
+        }
+    }
+
+    return RepositoryResult.Success(null)
+}
