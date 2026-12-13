@@ -53,14 +53,6 @@ interface MembersV1Api {
     suspend fun listBankAccounts(): Response<ApiEnvelope<JsonElement>>
 }
 
-interface PurchasingV1Api {
-    @GET("/api/v1/purchasing/suppliers")
-    suspend fun listSuppliers(@Query("page") page: Int = 1, @Query("limit") limit: Int = 20): Response<ApiEnvelope<JsonElement>>
-
-    @GET("/api/v1/purchasing/purchases")
-    suspend fun listPurchases(@Query("page") page: Int = 1, @Query("limit") limit: Int = 20): Response<ApiEnvelope<JsonElement>>
-}
-
 interface ReportsV1Api {
     @GET("/api/v1/reports/dashboard")
     suspend fun getDashboardReport(): Response<ApiEnvelope<JsonElement>>

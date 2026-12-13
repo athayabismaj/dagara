@@ -141,6 +141,20 @@ class SupplierDebtViewModel(
 
     private fun fetchPayables(page: Int, append: Boolean) {
         viewModelScope.launch {
+            val result = runCatching { purchasingRepository.getPayableSupplierSummaries() }.getOrNull()
+            if (result is RepositoryResult.Success && result.data.isNotEmpty()) {
+                // Pre-loaded supplier summaries available for quick overview; payables remain primary list.
+                _uiState.update { it }
+            }
+        }
+        val state = _uiState.value
+        val dueApiFilter = when (state.dueFilter) {
+            SupplierDebtDueFilter.All -> "ALL"
+            SupplierDebtDueFilter.Overdue -> "OVERDUE"
+            SupplierDebtDueFilter.DueToday -> "DUE_TODAY"
+            SupplierDebtDueFilter.Upcoming -> "UPCOMING"
+        }
+        viewModelScope.launch {
             val safePage = page.coerceAtLeast(1)
             _uiState.update {
                 if (append) {
@@ -155,12 +169,12 @@ class SupplierDebtViewModel(
                     )
                 }
             }
-            val state = _uiState.value
             when (
                 val result = purchasingRepository.getPayables(
                     page = safePage,
                     limit = state.limit,
-                    status = state.statusFilter.apiValue
+                    status = state.statusFilter.apiValue,
+                    dueFilter = dueApiFilter,
                 )
             ) {
                 is RepositoryResult.Success -> {
@@ -227,7 +241,7 @@ class SupplierDebtViewModel(
         sort: SupplierDebtSortOrder
     ) {
         val current = _uiState.value
-        val needsReload = current.statusFilter != status
+        val needsReload = current.statusFilter != status || current.dueFilter != due
         _uiState.update {
             it.copy(
                 statusFilter = status,
@@ -247,7 +261,9 @@ class SupplierDebtViewModel(
     }
 
     fun onDueFilterChanged(filter: SupplierDebtDueFilter) {
-        _uiState.update { it.copy(dueFilter = filter) }
+        if (_uiState.value.dueFilter == filter) return
+        _uiState.update { it.copy(dueFilter = filter, page = 1) }
+        fetchPayables(page = 1, append = false)
     }
 
     fun onSortOrderChanged(order: SupplierDebtSortOrder) {

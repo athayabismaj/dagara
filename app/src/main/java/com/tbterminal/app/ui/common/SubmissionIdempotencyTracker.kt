@@ -3,6 +3,7 @@ package com.tbterminal.app.ui.common
 import com.tbterminal.app.data.local.database.PendingSubmissionRecord
 import com.tbterminal.app.data.local.database.PendingSubmissionStatus
 import com.tbterminal.app.data.local.database.PendingSubmissionStore
+import com.tbterminal.app.data.remote.ApiErrorCodes
 import com.tbterminal.app.data.sync.runSuspendCatching
 import java.math.BigDecimal
 import java.util.UUID
@@ -208,10 +209,10 @@ internal fun isAmbiguousSubmissionErrorCode(code: String): Boolean {
     return normalized.startsWith("HTTP_5") || normalized in AMBIGUOUS_SUBMISSION_ERROR_CODES
 }
 
+@Suppress("UNUSED_PARAMETER")
 internal fun isIdempotencyKeyConflict(code: String, message: String?): Boolean {
     val normalized = code.trim().uppercase()
-    return normalized in CONFLICT_ERROR_CODES &&
-        message?.contains("idempotency key", ignoreCase = true) == true
+    return normalized == ApiErrorCodes.IDEMPOTENCY_KEY_REUSED || normalized == "IDEMPOTENCY_CONFLICT"
 }
 
 private val AMBIGUOUS_SUBMISSION_ERROR_CODES = setOf(
@@ -222,10 +223,4 @@ private val AMBIGUOUS_SUBMISSION_ERROR_CODES = setOf(
     "CONNECTION_INTERRUPTED",
     "INVALID_RESPONSE",
     "EMPTY_BODY"
-)
-
-private val CONFLICT_ERROR_CODES = setOf(
-    "VALIDATION_ERROR",
-    "HTTP_400",
-    "IDEMPOTENCY_CONFLICT"
 )

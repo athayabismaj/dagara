@@ -749,7 +749,8 @@ internal fun SupplierRow(
 ) {
     val phoneLabel = formatCustomerPhoneDisplay(supplier.phone)
     val addressText = supplier.address?.trim()?.takeIf { it.isNotEmpty() }
-    val subtitle = if (addressText != null) "$phoneLabel \u00B7 $addressText" else phoneLabel
+    val codePrefix = supplier.code.trim().takeIf { it.isNotEmpty() }
+    val subtitle = listOfNotNull(codePrefix, phoneLabel, addressText).joinToString(" \u00B7 ")
     val termLabel = if (supplier.paymentTermDays > 0) "${supplier.paymentTermDays} hari" else "Tunai"
 
     Row(

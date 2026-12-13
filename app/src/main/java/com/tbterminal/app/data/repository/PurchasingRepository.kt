@@ -13,7 +13,10 @@ import com.tbterminal.app.data.model.PurchaseSummaryPage
 import com.tbterminal.app.data.model.Supplier
 import com.tbterminal.app.data.model.SupplierPayable
 import com.tbterminal.app.data.model.SupplierPayablePage
+import com.tbterminal.app.data.model.SupplierPayableSummary
 import com.tbterminal.app.data.model.SupplierPage
+import com.tbterminal.app.data.model.SupplierPaymentEntry
+import com.tbterminal.app.data.model.SupplierPaymentPage
 import com.tbterminal.app.data.model.SupplierPaymentReceipt
 import com.tbterminal.app.data.remote.PaginatedResponse
 import com.tbterminal.app.data.remote.PayableResponseDto
@@ -92,6 +95,41 @@ interface PurchasingRepository {
     suspend fun createAdjustment(
         command: CreatePayableAdjustmentCommand
     ): RepositoryResult<SupplierPayable>
+
+    suspend fun getPayables(
+        page: Int = 1,
+        limit: Int = 20,
+        supplierId: String? = null,
+        status: String? = null,
+        dueFilter: String? = null,
+        number: String? = null,
+        search: String? = null,
+    ): RepositoryResult<SupplierPayablePage> = getPayables(
+        page = page,
+        limit = limit,
+        supplierId = supplierId,
+        status = status,
+    )
+
+    suspend fun getPayableSupplierSummaries(): RepositoryResult<List<SupplierPayableSummary>> =
+        RepositoryResult.Success(emptyList())
+
+    suspend fun getSupplierPayments(
+        page: Int = 1,
+        limit: Int = 20,
+        supplierId: String? = null,
+        payableId: String? = null,
+        startDate: String? = null,
+        endDate: String? = null,
+    ): RepositoryResult<SupplierPaymentPage> =
+        RepositoryResult.Success(SupplierPaymentPage(emptyList(), 0L, page, limit, 1))
+
+    suspend fun reverseSupplierPayment(
+        paymentId: String,
+        reason: String,
+        idempotencyKey: String,
+    ): RepositoryResult<SupplierPaymentEntry> =
+        RepositoryResult.Error("UNSUPPORTED", "Pembatalan pembayaran supplier belum didukung.")
 }
 
 class RemotePurchasingRepository(

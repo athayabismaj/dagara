@@ -10,7 +10,9 @@ data class Supplier(
     val paymentTermDays: Int,
     val isActive: Boolean,
     val createdAt: String,
-    val updatedAt: String
+    val updatedAt: String,
+    val code: String = "",
+    val outstandingAmount: BigDecimal = BigDecimal.ZERO,
 )
 
 data class SupplierPage(
@@ -24,7 +26,8 @@ data class SupplierPage(
 data class PurchaseItemCommand(
     val productId: String,
     val qty: BigDecimal,
-    val price: BigDecimal
+    val price: BigDecimal,
+    val unitId: String? = null,
 )
 
 data class CreatePurchaseCommand(
@@ -35,7 +38,9 @@ data class CreatePurchaseCommand(
     val notes: String?,
     val dueDays: Int,
     val items: List<PurchaseItemCommand>,
-    val idempotencyKey: String? = null
+    val idempotencyKey: String? = null,
+    val outletId: String? = null,
+    val occurredAt: String? = null,
 )
 
 data class PurchaseReceipt(
@@ -45,7 +50,10 @@ data class PurchaseReceipt(
     val invoiceNo: String?,
     val total: BigDecimal,
     val receivedAt: String,
-    val idempotentReplay: Boolean = false
+    val idempotentReplay: Boolean = false,
+    val purchaseNumber: String = "",
+    val outletId: String? = null,
+    val outletName: String? = null,
 )
 
 data class PurchaseSummary(
@@ -55,7 +63,12 @@ data class PurchaseSummary(
     val invoiceNo: String?,
     val total: BigDecimal,
     val receivedAt: String,
-    val createdAt: String
+    val createdAt: String,
+    val purchaseNumber: String = "",
+    val outletName: String? = null,
+    val paymentMethod: String? = null,
+    val amountPaid: BigDecimal = BigDecimal.ZERO,
+    val payableStatus: String? = null,
 )
 
 data class PurchaseSummaryPage(
@@ -75,7 +88,13 @@ data class PurchaseDetail(
     val notes: String?,
     val receivedAt: String,
     val createdAt: String,
-    val items: List<PurchaseItemDetail>
+    val items: List<PurchaseItemDetail>,
+    val purchaseNumber: String = "",
+    val outletName: String? = null,
+    val paymentMethod: String? = null,
+    val amountPaid: BigDecimal = BigDecimal.ZERO,
+    val payableStatus: String? = null,
+    val payableRemaining: BigDecimal? = null,
 )
 
 data class PurchaseItemDetail(
@@ -83,7 +102,52 @@ data class PurchaseItemDetail(
     val productName: String,
     val quantity: BigDecimal,
     val priceAtTransaction: BigDecimal,
-    val subtotal: BigDecimal
+    val subtotal: BigDecimal,
+    val unitSymbol: String = "",
+    val baseQty: BigDecimal? = null,
+    val avgCostBefore: BigDecimal? = null,
+    val avgCostAfter: BigDecimal? = null,
+)
+
+data class SupplierPaymentEntry(
+    val id: String,
+    val paymentNumber: String,
+    val payableId: String,
+    val supplierId: String,
+    val supplierName: String,
+    val entryType: String,
+    val reversesPaymentId: String? = null,
+    val isReversed: Boolean = false,
+    val amount: BigDecimal,
+    val method: String,
+    val balanceBefore: BigDecimal,
+    val balanceAfter: BigDecimal,
+    val statusAfter: String,
+    val paidAt: String,
+    val createdByName: String = "",
+    val reference: String? = null,
+    val notes: String? = null,
+)
+
+data class SupplierPaymentPage(
+    val data: List<SupplierPaymentEntry>,
+    val total: Long,
+    val page: Int,
+    val limit: Int,
+    val totalPages: Int,
+)
+
+data class SupplierPayableSummary(
+    val supplierId: String,
+    val supplierName: String,
+    val supplierPhone: String?,
+    val totalAmount: BigDecimal,
+    val totalPaid: BigDecimal,
+    val outstandingAmount: BigDecimal,
+    val overdueAmount: BigDecimal,
+    val unpaidCount: Int,
+    val overdueCount: Int,
+    val earliestDueDate: String?,
 )
 
 data class SupplierPayable(
@@ -96,7 +160,16 @@ data class SupplierPayable(
     val remainingAmount: BigDecimal,
     val dueDate: String,
     val status: String,
-    val createdAt: String
+    val createdAt: String,
+    val payableNumber: String? = null,
+    val supplierCode: String = "",
+    val purchaseNumber: String? = null,
+    val source: String = "PURCHASE",
+    val debtDate: String = "",
+    val isOverdue: Boolean = false,
+    val reference: String? = null,
+    val notes: String? = null,
+    val payments: List<SupplierPaymentEntry> = emptyList(),
 )
 
 data class SupplierPayablePage(
@@ -144,5 +217,6 @@ data class SupplierPaymentReceipt(
     val paidAt: String,
     val payableStatus: String,
     val payableRemainingAmount: BigDecimal,
-    val idempotentReplay: Boolean = false
+    val idempotentReplay: Boolean = false,
+    val paymentNumber: String = "",
 )

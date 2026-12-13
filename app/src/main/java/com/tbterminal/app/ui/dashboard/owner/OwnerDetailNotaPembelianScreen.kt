@@ -135,11 +135,24 @@ internal fun resolvePurchasePaymentBreakdown(
 ): OwnerPurchasePaymentBreakdown {
     val safeTotal = purchase.total.coerceAtLeast(BigDecimal.ZERO)
     if (matchingPayable == null) {
+        val rem = purchase.payableRemaining
+        if (rem == null) {
+            return OwnerPurchasePaymentBreakdown(
+                total = safeTotal,
+                paidAmount = safeTotal,
+                remainingAmount = BigDecimal.ZERO,
+                isUnpaid = false,
+                dueDate = null,
+                isDueOverdue = false
+            )
+        }
+        val clampedRem = rem.coerceIn(BigDecimal.ZERO, safeTotal)
+        val paid = purchase.amountPaid.coerceIn(BigDecimal.ZERO, safeTotal)
         return OwnerPurchasePaymentBreakdown(
             total = safeTotal,
-            paidAmount = safeTotal,
-            remainingAmount = BigDecimal.ZERO,
-            isUnpaid = false,
+            paidAmount = paid,
+            remainingAmount = clampedRem,
+            isUnpaid = clampedRem > BigDecimal.ZERO,
             dueDate = null,
             isDueOverdue = false
         )
@@ -811,8 +824,14 @@ internal fun LineItemRow(
 ) {
     val itemTitle = item.productName.trim().ifEmpty { "Barang #${item.productId.takeLast(4)}" }
     val qtyText = item.quantity.stripTrailingZeros().toPlainString()
+    val unitSuffix = item.unitSymbol.trim().takeIf { it.isNotEmpty() }?.let { " $it" }.orEmpty()
     val unitPriceText = formatRupiahWhole(item.priceAtTransaction)
     val subtotalText = formatRupiahWhole(item.subtotal)
+    val avgCostNote = if (item.avgCostBefore != null && item.avgCostAfter != null) {
+        "HPP: ${formatRupiahWhole(item.avgCostBefore)} \u2192 ${formatRupiahWhole(item.avgCostAfter)}"
+    } else {
+        null
+    }
 
     Row(
         modifier = modifier
@@ -853,7 +872,7 @@ internal fun LineItemRow(
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
-                text = "$qtyText \u00D7 $unitPriceText",
+                text = "$qtyText$unitSuffix \u00D7 $unitPriceText",
                 style = ownerTextStyle(
                     fontSize = 13.sp,
                     lineHeight = 18.sp,
@@ -865,6 +884,21 @@ internal fun LineItemRow(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.cssLineBoxHeight(18.dp)
             )
+            if (avgCostNote != null) {
+                Text(
+                    text = avgCostNote,
+                    style = ownerTextStyle(
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = Brand,
+                        tabularNumbers = true
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.testTag("detail-purchase-item-avgcost-$index")
+                )
+            }
         }
 
         Text(

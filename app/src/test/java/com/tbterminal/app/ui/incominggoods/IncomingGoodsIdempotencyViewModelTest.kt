@@ -202,7 +202,7 @@ class IncomingGoodsIdempotencyViewModelTest {
 
         // 2. 400 Idempotency conflict clears key & stops without auto-retry
         purchasingRepo.nextPurchaseResult = RepositoryResult.Error(
-            code = "VALIDATION_ERROR",
+            code = com.tbterminal.app.data.remote.ApiErrorCodes.IDEMPOTENCY_KEY_REUSED,
             message = "Idempotency key sudah digunakan untuk request pembelian yang berbeda"
         )
         vm.submitOwnerIncomingGoods(

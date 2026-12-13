@@ -492,7 +492,7 @@ private fun SupplierIdentityHeader(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "Supplier",
+                        text = supplier.code.trim().ifEmpty { "Supplier" },
                         style = ownerTextStyle(
                             fontSize = 12.sp,
                             lineHeight = 16.sp,

@@ -626,7 +626,9 @@ class DefaultAppContainer(
         get() = { networkModule.tokenStore.readAccessToken() }
 
     override val purchasingRepository: PurchasingRepository by lazy {
-        RemotePurchasingRepository(networkModule.purchasingApi)
+        com.tbterminal.app.data.repository.v1.V1PurchasingRepository(
+            purchasingApiProvider = { networkModule.purchasingV1Api },
+        )
     }
 
     override val customerRepository: CustomerRepository by lazy {

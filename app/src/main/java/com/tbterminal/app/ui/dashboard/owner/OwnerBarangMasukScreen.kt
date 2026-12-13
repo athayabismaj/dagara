@@ -178,13 +178,28 @@ internal fun OwnerBarangMasukRoute(
     val quantityDigits = uiState.quantityInput.filter(Char::isDigit)
     val priceDigits = uiState.buyPriceInput.filter(Char::isDigit)
 
-    val previewCalculation = remember(uiState.selectedProduct, quantityDigits, priceDigits, amountPaidDigits) {
+    val activeCalc = remember(uiState.selectedProduct, quantityDigits, priceDigits, amountPaidDigits) {
         calculateOwnerBarangMasuk(
             selectedProduct = uiState.selectedProduct,
             quantityDigits = quantityDigits,
             unitPriceDigits = priceDigits,
             amountPaidDigits = amountPaidDigits
         )
+    }
+    val draftSum = remember(uiState.draftItems) {
+        uiState.draftItems.fold(BigDecimal.ZERO) { acc, line -> acc.add(line.subtotal) }
+    }
+    val previewCalculation = remember(activeCalc, draftSum, amountPaidDigits) {
+        if (draftSum <= BigDecimal.ZERO) activeCalc else {
+            val combinedTotal = activeCalc.total.add(draftSum)
+            val paid = amountPaidDigits.toBigDecimalOrNull() ?: BigDecimal.ZERO
+            activeCalc.copy(
+                total = combinedTotal,
+                amountPaid = paid,
+                remainingDebt = combinedTotal.subtract(paid).coerceAtLeast(BigDecimal.ZERO),
+                amountPaidExceedsTotal = paid > combinedTotal,
+            )
+        }
     }
 
     LaunchedEffect(previewCalculation.total, paymentMethod, hasManualAmountPaidEdit) {
@@ -193,21 +208,15 @@ internal fun OwnerBarangMasukRoute(
         }
     }
 
-    val finalCalculation = remember(uiState.selectedProduct, quantityDigits, priceDigits, amountPaidDigits) {
-        calculateOwnerBarangMasuk(
-            selectedProduct = uiState.selectedProduct,
-            quantityDigits = quantityDigits,
-            unitPriceDigits = priceDigits,
-            amountPaidDigits = amountPaidDigits
-        )
-    }
+    val finalCalculation = previewCalculation
 
     val dueDate = remember(dueDateIso) {
         dueDateIso?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
     }
 
-    val formValid = remember(uiState.selectedProduct, uiState.selectedSupplier, finalCalculation, dueDate) {
-        isOwnerBarangMasukFormValid(
+    val formValid = remember(uiState.selectedProduct, uiState.selectedSupplier, uiState.draftItems, finalCalculation, dueDate) {
+        val validDrafts = uiState.draftItems.isNotEmpty() && uiState.selectedSupplier != null && !finalCalculation.amountPaidExceedsTotal && (finalCalculation.remainingDebt <= BigDecimal.ZERO || dueDate != null)
+        validDrafts || isOwnerBarangMasukFormValid(
             selectedProduct = uiState.selectedProduct,
             selectedSupplier = uiState.selectedSupplier,
             calculation = finalCalculation,
@@ -326,13 +335,35 @@ internal fun OwnerBarangMasukRoute(
                     paymentMethod = paymentMethod,
                     amountPaid = finalCalculation.amountPaid,
                     dueDays = dueDays,
-                    notes = uiState.notesInput
-                ) {
-                    OwnerBarangMasukToastBridge.setPendingSuccess("Barang masuk tersimpan")
-                    onBack()
-                }
+                    notes = uiState.notesInput,
+                    onSuccessWithNumber = { poNumber ->
+                        val msg = if (!poNumber.isNullOrBlank()) {
+                            "Barang masuk tersimpan ($poNumber)"
+                        } else {
+                            "Barang masuk tersimpan"
+                        }
+                        OwnerBarangMasukToastBridge.setPendingSuccess(msg)
+                        onBack()
+                    }
+                )
             },
-            onNavSelect = ::handleNavSelect
+            onNavSelect = ::handleNavSelect,
+            v1Controls = {
+                OwnerBarangMasukV1Controls(
+                    outlets = uiState.outlets,
+                    selectedOutletId = uiState.selectedOutletId,
+                    selectedProduct = uiState.selectedProduct,
+                    selectedUnitId = uiState.selectedUnitId,
+                    draftItems = uiState.draftItems,
+                    canAddDraftLine = uiState.selectedProduct != null &&
+                        (uiState.quantity ?: BigDecimal.ZERO) > BigDecimal.ZERO &&
+                        (uiState.buyPrice ?: BigDecimal.ZERO) > BigDecimal.ZERO,
+                    onOutletSelected = viewModel::onOutletSelected,
+                    onUnitSelected = viewModel::onUnitSelected,
+                    onAddDraftLineClick = viewModel::addDraftItem,
+                    onRemoveDraftLineClick = viewModel::removeDraftItem,
+                )
+            },
         )
 
         AppAlert(
@@ -445,7 +476,8 @@ internal fun OwnerBarangMasukScreen(
     onNotesChange: (String) -> Unit,
     onSubmit: () -> Unit,
     onNavSelect: (DashboardNavDestination) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    v1Controls: (@Composable () -> Unit)? = null,
 ) {
     val unitLabel = selectedProduct?.unitName?.takeIf { it.isNotBlank() } ?: "Pieces"
 
@@ -555,6 +587,7 @@ internal fun OwnerBarangMasukScreen(
                             onQuantityChange = onQuantityChange,
                             onUnitPriceChange = onUnitPriceChange
                         )
+                        v1Controls?.invoke()
 
                         Spacer(modifier = Modifier.height(32.dp))
 
@@ -601,6 +634,7 @@ internal fun OwnerBarangMasukScreen(
                 onQuantityChange = onQuantityChange,
                 onUnitPriceChange = onUnitPriceChange
             )
+            v1Controls?.invoke()
 
             Spacer(modifier = Modifier.height(32.dp))
 
