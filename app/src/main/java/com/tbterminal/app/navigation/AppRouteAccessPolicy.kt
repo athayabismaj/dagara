@@ -292,7 +292,7 @@ internal object AppRouteAccessPolicy {
                 value == AppRoute.DataExport.route -> AppCapability.FINANCIAL_ANALYTICS
             value == AppRoute.DataImport.route -> AppCapability.MANAGE_INVENTORY
             value == AppRoute.OperationalAudit.route -> AppCapability.AUDIT
-            value == AppRoute.SyncCenter.route -> AppCapability.SYNC
+            value == AppRoute.SyncCenter.route || value == AppRoute.OwnerSyncReviews.route -> AppCapability.SYNC
 
             value == AppRoute.UserManagement.route || value == AppRoute.AddUser.route ||
                 value.matchesRoute(AppRoute.UserDetail.route) ||

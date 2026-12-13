@@ -219,7 +219,7 @@ class V1CashReconciliationRepositoryTest {
         val refundRequests = mutableListOf<Pair<String, RefundTransactionV1RequestDto>>()
         var voidResponse: () -> Response<ApiEnvelope<TransactionVoidV1Dto>> = { error("unused") }
         var refundResponse: () -> Response<ApiEnvelope<TransactionRefundV1Dto>> = { error("unused") }
-        override suspend fun list(page: Int, limit: Int, search: String?, status: String?, sessionId: String?, startDate: String?, endDate: String?, includeItems: Boolean?) = error("unused")
+        override suspend fun list(page: Int, limit: Int, search: String?, status: String?, sessionId: String?, startDate: String?, endDate: String?, includeItems: Boolean?, flags: List<String>?) = error("unused")
         var details: ArrayDeque<CashierTransactionDto> = ArrayDeque()
         override suspend fun detail(id: String): Response<ApiEnvelope<CashierTransactionDto>> = Response.success(ApiEnvelope(details.removeFirst()))
         val receiptLookups = mutableListOf<String>()

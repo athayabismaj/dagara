@@ -12,6 +12,7 @@ import com.tbterminal.app.data.remote.SalesReportTotalsDto
 import com.tbterminal.app.data.repository.AnalyticsRepository
 import com.tbterminal.app.data.repository.CashReconciliationRepository
 import com.tbterminal.app.data.repository.RepositoryResult
+import com.tbterminal.app.data.repository.v1.OwnerSyncReviewRepository
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -30,6 +31,7 @@ data class AdminDashboardUiState(
     val dailySalesTrend: List<DailySalesSummaryDto> = emptyList(),
     val recentTransactions: List<CashTransaction> = emptyList(),
     val activeCashierSession: CashSession? = null,
+    val pendingSyncReviewCount: Int = 0,
     val selectedPeriodDays: Int = 1, // 1 = Hari Ini, 7 = 7 Hari, 30 = Bulan Ini, 0 = Kustom
     val customStartDateMillis: Long? = null,
     val customEndDateMillis: Long? = null,
@@ -42,6 +44,7 @@ class AdminDashboardViewModel(
     private val analyticsRepository: AnalyticsRepository,
     private val cashReconciliationRepository: CashReconciliationRepository? = null,
     private val includeFinancialSummary: Boolean = false,
+    private val ownerSyncReviewRepository: OwnerSyncReviewRepository? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(AdminDashboardUiState())
@@ -155,6 +158,15 @@ class AdminDashboardViewModel(
                 }
 
                 val report = fullReportResult?.getOrNull()
+                var pendingReviewCount = _uiState.value.pendingSyncReviewCount
+                if (ownerSyncReviewRepository != null) {
+                    runCatching {
+                        when (val revRes = ownerSyncReviewRepository.getPendingCount()) {
+                            is RepositoryResult.Success -> pendingReviewCount = revRes.data
+                            else -> {}
+                        }
+                    }
+                }
 
                 _uiState.update {
                     it.copy(
@@ -165,6 +177,7 @@ class AdminDashboardViewModel(
                         dailySalesTrend = trendResult,
                         recentTransactions = recentTrx,
                         activeCashierSession = activeSession,
+                        pendingSyncReviewCount = pendingReviewCount,
                         previousPeriodNetRevenue = previousPeriodNetRevenue,
                         financialError = fullReportResult?.exceptionOrNull()?.message,
                     )
@@ -188,6 +201,7 @@ class AdminDashboardViewModel(
             analyticsRepository: AnalyticsRepository,
             cashReconciliationRepository: CashReconciliationRepository? = null,
             includeFinancialSummary: Boolean = false,
+            ownerSyncReviewRepository: OwnerSyncReviewRepository? = null,
         ): ViewModelProvider.Factory =
             object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")
@@ -195,7 +209,8 @@ class AdminDashboardViewModel(
                     return AdminDashboardViewModel(
                         analyticsRepository = analyticsRepository,
                         cashReconciliationRepository = cashReconciliationRepository,
-                        includeFinancialSummary = includeFinancialSummary
+                        includeFinancialSummary = includeFinancialSummary,
+                        ownerSyncReviewRepository = ownerSyncReviewRepository,
                     ) as T
                 }
             }

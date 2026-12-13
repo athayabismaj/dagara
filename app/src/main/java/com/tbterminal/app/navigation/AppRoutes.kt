@@ -106,6 +106,10 @@ sealed interface AppRoute {
         override val route = "admin/sync-center"
     }
 
+    data object OwnerSyncReviews : AppRoute {
+        override val route = "admin/sync-reviews"
+    }
+
     data object CashierProfile : AppRoute { override val route = "cashier_profile" }
     data object CashierSettings : AppRoute { override val route = "cashier_settings" }
     

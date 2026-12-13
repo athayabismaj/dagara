@@ -63,7 +63,8 @@ data class CashTransaction(
     val remainingAmount: BigDecimal? = null,
     val createdAt: String,
     val voidedAt: String? = null,
-    val voidReason: String? = null
+    val voidReason: String? = null,
+    val flags: List<String> = emptyList(),
 )
 
 data class TransactionPaymentDetail(

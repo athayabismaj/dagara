@@ -124,6 +124,7 @@ interface AppContainer {
     val inventoryRepository: InventoryRepository
     val importRepository: com.tbterminal.app.data.repository.v1.ImportRepository
     val purchasingRepository: PurchasingRepository
+    val ownerSyncReviewRepository: com.tbterminal.app.data.repository.v1.OwnerSyncReviewRepository
     val customerRepository: CustomerRepository
     val receivableRepository: ReceivableRepository
     val documentNumberGenerator: DocumentNumberGenerator
@@ -628,6 +629,13 @@ class DefaultAppContainer(
     override val purchasingRepository: PurchasingRepository by lazy {
         com.tbterminal.app.data.repository.v1.V1PurchasingRepository(
             purchasingApiProvider = { networkModule.purchasingV1Api },
+        )
+    }
+
+    override val ownerSyncReviewRepository: com.tbterminal.app.data.repository.v1.OwnerSyncReviewRepository by lazy {
+        com.tbterminal.app.data.repository.v1.V1OwnerSyncReviewRepository(
+            syncApiProvider = { networkModule.syncV1Api },
+            deviceIdProvider = { deviceIdProvider.deviceId },
         )
     }
 

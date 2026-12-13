@@ -16,6 +16,7 @@ import com.tbterminal.app.ui.dashboard.isOwnerPersona
 import com.tbterminal.app.ui.pricemanagement.AdminPriceManagementScreen
 import com.tbterminal.app.ui.reports.AdminReportsRoute
 import com.tbterminal.app.ui.sync.SyncCenterRoute
+import com.tbterminal.app.ui.syncreviews.OwnerSyncReviewRoute
 internal fun NavGraphBuilder.auditGraph(navController: NavHostController, sessionManager: SessionManager, appContainer: AppContainer) {
         composable(AppRoute.Reports.route) {
             AdminReportsNavRoute(
@@ -35,6 +36,14 @@ internal fun NavGraphBuilder.auditGraph(navController: NavHostController, sessio
 
         composable(AppRoute.DataImport.route) {
             DataImportNavRoute(
+                sessionManager = sessionManager,
+                navController = navController,
+                appContainer = appContainer,
+            )
+        }
+
+        composable(AppRoute.OwnerSyncReviews.route) {
+            OwnerSyncReviewsNavRoute(
                 sessionManager = sessionManager,
                 navController = navController,
                 appContainer = appContainer,
@@ -421,6 +430,46 @@ private fun DataImportNavRoute(
         importRepository = appContainer.importRepository,
         inventoryRepository = appContainer.inventoryRepository,
         onProductsCommitted = { appContainer.catalogSyncScheduler.syncNow() },
+        onBack = {
+            navController.returnToBackofficePage(AppRoute.BackofficeMore.route, sessionUser.role)
+        },
+        onDashboardClick = { navController.navigateAdminSingleTop(AppRoute.Dashboard.route) },
+        onTransactionsClick = { navController.navigateAdminSingleTop(AppRoute.BackofficeTransactions.route) },
+        onFinanceClick = { navController.navigateAdminSingleTop(AppRoute.BackofficeFinance.route) },
+        onStockClick = { navController.navigateAdminSingleTop(AppRoute.BackofficeStock.route) },
+    )
+}
+
+@Composable
+private fun OwnerSyncReviewsNavRoute(
+    sessionManager: SessionManager,
+    navController: NavHostController,
+    appContainer: AppContainer,
+) {
+    val sessionUser = sessionManager.readSessionUser()
+
+    if (sessionUser == null) {
+        LaunchedEffect(Unit) {
+            sessionManager.logout()
+            navController.navigate(AppRoute.Login.route) {
+                popUpTo(0)
+                launchSingleTop = true
+            }
+        }
+        return
+    }
+
+    if (!AppAccessPolicy.can(sessionUser.role, AppCapability.SYNC)) {
+        LaunchedEffect(Unit) {
+            navController.navigate(AppRoute.Dashboard.route) {
+                launchSingleTop = true
+            }
+        }
+        return
+    }
+
+    OwnerSyncReviewRoute(
+        ownerSyncReviewRepository = appContainer.ownerSyncReviewRepository,
         onBack = {
             navController.returnToBackofficePage(AppRoute.BackofficeMore.route, sessionUser.role)
         },

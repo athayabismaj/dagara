@@ -80,7 +80,8 @@ fun AdminTransactionHistoryScreen(
     val isStatusFiltered = uiState.statusFilter != "Semua"
     val isPaymentFiltered = uiState.paymentMethodFilter != "Semua"
     val isSortFiltered = uiState.sortOrder != SalesSortOrder.Newest
-    val isFiltered = isDateFiltered || isStatusFiltered || isPaymentFiltered || isSortFiltered
+    val isFlagFiltered = uiState.selectedFlags.isNotEmpty()
+    val isFiltered = isDateFiltered || isStatusFiltered || isPaymentFiltered || isSortFiltered || isFlagFiltered
 
     LaunchedEffect(Unit) { viewModel.loadTransactions(page = 1) }
 
@@ -99,6 +100,17 @@ fun AdminTransactionHistoryScreen(
         onOpenFilter = { showFilterPopup = true },
         onDismissFilter = { showFilterPopup = false },
         onApplyFilter = viewModel::applyFilters,
+        onApplyFilterWithFlags = { status, payment, start, end, preset, sortOrder, flags ->
+            viewModel.applyFilters(
+                status = status,
+                paymentMethod = payment,
+                startDateStr = start,
+                endDateStr = end,
+                preset = preset,
+                sortOrder = sortOrder,
+                selectedFlags = flags,
+            )
+        },
         onResetAllFilters = {
             val today = LocalDate.now(WIB_ZONE).toString()
             viewModel.updateSearchQuery("")
@@ -108,7 +120,8 @@ fun AdminTransactionHistoryScreen(
                 startDateStr = today,
                 endDateStr = today,
                 preset = "Hari ini",
-                sortOrder = SalesSortOrder.Newest
+                sortOrder = SalesSortOrder.Newest,
+                selectedFlags = emptyList(),
             )
         },
         onSyncClick = viewModel::syncLocalTransaction,

@@ -37,6 +37,7 @@ internal fun CashierTransactionDto.toCashTransaction(): CashTransaction = CashTr
     paidAmount = paidAmount.rp(),
     remainingAmount = remainingAmount.rp(),
     createdAt = occurredAt.ifBlank { createdAt }.toDeviceOffsetIso(),
+    flags = flags,
 )
 
 internal fun CashierTransactionDto.toCashTransactionDetail(): CashTransactionDetail = CashTransactionDetail(

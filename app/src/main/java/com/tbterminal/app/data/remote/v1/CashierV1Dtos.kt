@@ -514,6 +514,7 @@ data class CashierTransactionDto(
     val source: String? = null,
     val payments: List<TransactionPaymentDto> = emptyList(),
     val receivable: TransactionReceivableDto? = null,
+    val flags: List<String> = emptyList(),
 )
 
 // endregion
