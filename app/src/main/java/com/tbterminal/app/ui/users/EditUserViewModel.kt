@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.tbterminal.app.data.model.ManagedUser
+import com.tbterminal.app.data.model.OutletOption
 import com.tbterminal.app.data.model.UpdateUserCommand
 import com.tbterminal.app.data.model.UserPage
 import com.tbterminal.app.data.model.UserRole
@@ -26,10 +27,13 @@ data class EditUserUiState(
     val email: String = "",
     val username: String = "",
     val selectedRoleId: String? = null,
+    val outlets: List<OutletOption> = emptyList(),
+    val selectedOutletId: String? = null,
     val isActive: Boolean = true,
     val roles: List<UserRole> = emptyList(),
     val isLoadingUser: Boolean = false,
     val isLoadingRoles: Boolean = false,
+    val isLoadingOutlets: Boolean = false,
     val isSubmitting: Boolean = false,
     val errorMessage: String? = null
 ) {
@@ -60,7 +64,32 @@ class EditUserViewModel(
 
         loadedUserId = userId
         loadRoles()
+        loadOutlets()
         loadUser(userId)
+    }
+
+    fun loadOutlets() {
+        viewModelScope.launch {
+            _uiState.update { state -> state.copy(isLoadingOutlets = true) }
+            when (val result = userRepository.getOutlets()) {
+                is RepositoryResult.Success -> {
+                    val list = result.data
+                    _uiState.update { state ->
+                        state.copy(
+                            outlets = list,
+                            selectedOutletId = state.selectedOutletId?.takeIf { selected ->
+                                list.any { it.id == selected }
+                            } ?: list.firstOrNull()?.id,
+                            isLoadingOutlets = false,
+                        )
+                    }
+                }
+                is RepositoryResult.Error,
+                is RepositoryResult.Exception -> {
+                    _uiState.update { state -> state.copy(isLoadingOutlets = false) }
+                }
+            }
+        }
     }
 
     fun loadRoles() {
@@ -107,6 +136,8 @@ class EditUserViewModel(
 
     fun selectRole(roleId: String) = updateForm { state -> state.copy(selectedRoleId = roleId) }
 
+    fun selectOutlet(outletId: String) = updateForm { state -> state.copy(selectedOutletId = outletId) }
+
     fun updateActive(value: Boolean) = updateForm { state -> state.copy(isActive = value) }
 
     fun submit() {
@@ -139,7 +170,8 @@ class EditUserViewModel(
                 username = state.username.trim(),
                 isActive = state.isActive,
                 roleId = roleId,
-                email = state.email.trim().takeIf(String::isNotBlank)
+                email = state.email.trim().takeIf(String::isNotBlank),
+                outletId = state.selectedOutletId?.takeIf(String::isNotBlank),
             )
 
             when (val result = userRepository.updateUser(userId, command)) {
@@ -200,6 +232,7 @@ class EditUserViewModel(
                         email = user.email.orEmpty(),
                         username = user.username,
                         selectedRoleId = resolvedRoleId,
+                        selectedOutletId = user.outletId ?: state.selectedOutletId,
                         isActive = user.isActive,
                         isLoadingUser = false,
                         errorMessage = null

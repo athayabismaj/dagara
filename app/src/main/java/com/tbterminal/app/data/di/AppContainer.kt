@@ -43,12 +43,12 @@ import com.tbterminal.app.data.repository.OfflineDashboardRepository
 import com.tbterminal.app.data.repository.OfflineReportRepository
 import com.tbterminal.app.data.repository.RemoteAuthRepository
 import com.tbterminal.app.data.repository.RemoteSecurityLogRepository
-import com.tbterminal.app.data.repository.RemoteUserRepository
 import com.tbterminal.app.data.repository.SecurityLogRepository
 import com.tbterminal.app.data.repository.SyncMonitoringRepository
 import com.tbterminal.app.data.repository.PurchasingRepository
 import com.tbterminal.app.data.repository.ReceivableRepository
 import com.tbterminal.app.data.repository.UserRepository
+import com.tbterminal.app.data.repository.v1.V1MemberRepository
 import com.tbterminal.app.data.repository.CashierSyncRepository
 import com.tbterminal.app.data.session.IdleLockTracker
 import com.tbterminal.app.data.session.SessionManager
@@ -527,7 +527,7 @@ class DefaultAppContainer(
             sessionManager = networkModule.sessionManager,
             authApiProvider = { networkModule.authApi },
             deviceIdProvider = { deviceIdProvider.deviceId },
-            userApiProvider = { networkModule.userApi },
+            membersV1ApiProvider = { networkModule.membersV1Api },
             settingsV1ApiProvider = { networkModule.settingsV1Api },
             tenantLocalIsolationManager = tenantLocalIsolationManager,
             localAppSettingsDataSource = localAppSettingsDataSource,
@@ -586,7 +586,11 @@ class DefaultAppContainer(
     }
 
     override val userRepository: UserRepository by lazy {
-        RemoteUserRepository(networkModule.userApi)
+        V1MemberRepository(
+            membersApiProvider = { networkModule.membersV1Api },
+            outletApiProvider = { networkModule.outletV1Api },
+            sessionManager = sessionManager,
+        )
     }
 
     override val securityLogRepository: SecurityLogRepository by lazy {

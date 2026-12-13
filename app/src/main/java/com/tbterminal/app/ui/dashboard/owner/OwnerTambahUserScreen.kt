@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import com.tbterminal.app.data.model.OutletOption
 import com.tbterminal.app.data.model.UserRole
 import com.tbterminal.app.data.remote.UserFacingErrorMapper
 import com.tbterminal.app.data.validation.CredentialValidator
@@ -170,6 +171,7 @@ internal fun OwnerTambahUserRoute(
     onPasswordChanged: (String) -> Unit,
     onPinChanged: (String) -> Unit,
     onRoleSelected: (String) -> Unit,
+    onOutletSelected: (String) -> Unit = {},
     onSave: () -> Unit,
     onRetryRoles: () -> Unit,
     onBack: () -> Unit,
@@ -177,6 +179,7 @@ internal fun OwnerTambahUserRoute(
 ) {
     val destinationNavigator = LocalAdminDestinationNavigator.current
     val initialRoleId by rememberSaveable { mutableStateOf(uiState.selectedRoleId) }
+    val initialOutletId by rememberSaveable { mutableStateOf(uiState.selectedOutletId) }
 
     var nameErrorLocal by remember { mutableStateOf<String?>(null) }
     var usernameErrorLocal by remember { mutableStateOf<String?>(null) }
@@ -201,7 +204,8 @@ internal fun OwnerTambahUserRoute(
         uiState.email.isNotEmpty() ||
         uiState.password.isNotEmpty() ||
         uiState.pin.isNotEmpty() ||
-        (initialRoleId != null && uiState.selectedRoleId != initialRoleId)
+        (initialRoleId != null && uiState.selectedRoleId != initialRoleId) ||
+        (uiState.outlets.size > 1 && initialOutletId != null && uiState.selectedOutletId != initialOutletId)
 
     fun requestLeave(target: () -> Unit) {
         if (uiState.isSubmitting) return
@@ -262,6 +266,8 @@ internal fun OwnerTambahUserRoute(
             initialLoadError = if (isInitialRoleError) uiState.errorMessage else null,
             roles = uiState.roles,
             selectedRoleId = uiState.selectedRoleId,
+            outlets = uiState.outlets,
+            selectedOutletId = uiState.selectedOutletId,
             fullName = uiState.fullName,
             username = uiState.username,
             email = uiState.email,
@@ -275,6 +281,7 @@ internal fun OwnerTambahUserRoute(
             isSaving = uiState.isSubmitting,
             hasChanges = hasChanges,
             onRoleSelected = onRoleSelected,
+            onOutletSelected = onOutletSelected,
             onFullNameChange = { value ->
                 val clipped = value.take(120)
                 onFullNameChanged(clipped)
@@ -393,6 +400,7 @@ internal fun OwnerEditUserRoute(
     onUsernameChanged: (String) -> Unit,
     onEmailChanged: (String) -> Unit,
     onRoleSelected: (String) -> Unit,
+    onOutletSelected: (String) -> Unit = {},
     onSave: () -> Unit,
     onRetryLoad: () -> Unit,
     onBack: () -> Unit,
@@ -406,13 +414,15 @@ internal fun OwnerEditUserRoute(
 
     var hasLoadedInitial by rememberSaveable { mutableStateOf(preloaded) }
     var initialRoleId by rememberSaveable { mutableStateOf(if (preloaded) uiState.selectedRoleId else null) }
+    var initialOutletId by rememberSaveable { mutableStateOf(if (preloaded) uiState.selectedOutletId else null) }
     var initialFullName by rememberSaveable { mutableStateOf(if (preloaded) uiState.fullName else "") }
     var initialUsername by rememberSaveable { mutableStateOf(if (preloaded) uiState.username else "") }
     var initialEmail by rememberSaveable { mutableStateOf(if (preloaded) uiState.email else "") }
 
-    LaunchedEffect(uiState.isLoadingUser, uiState.isLoadingRoles, uiState.fullName, uiState.selectedRoleId) {
+    LaunchedEffect(uiState.isLoadingUser, uiState.isLoadingRoles, uiState.fullName, uiState.selectedRoleId, uiState.selectedOutletId) {
         if (!hasLoadedInitial && !uiState.isLoadingUser && !uiState.isLoadingRoles && uiState.fullName.isNotEmpty()) {
             initialRoleId = uiState.selectedRoleId
+            initialOutletId = uiState.selectedOutletId
             initialFullName = uiState.fullName
             initialUsername = uiState.username
             initialEmail = uiState.email
@@ -436,6 +446,7 @@ internal fun OwnerEditUserRoute(
 
     val hasChanges = hasLoadedInitial && (
         uiState.selectedRoleId != initialRoleId ||
+            (uiState.outlets.size > 1 && uiState.selectedOutletId != initialOutletId) ||
             uiState.fullName != initialFullName ||
             uiState.username != initialUsername ||
             uiState.email != initialEmail
@@ -501,6 +512,8 @@ internal fun OwnerEditUserRoute(
             initialLoadError = initialLoadError,
             roles = uiState.roles,
             selectedRoleId = uiState.selectedRoleId,
+            outlets = uiState.outlets,
+            selectedOutletId = uiState.selectedOutletId,
             fullName = uiState.fullName,
             username = uiState.username,
             email = uiState.email,
@@ -514,6 +527,7 @@ internal fun OwnerEditUserRoute(
             isSaving = uiState.isSubmitting,
             hasChanges = hasChanges,
             onRoleSelected = onRoleSelected,
+            onOutletSelected = onOutletSelected,
             onFullNameChange = { value ->
                 val clipped = value.take(120)
                 onFullNameChanged(clipped)
@@ -608,6 +622,8 @@ internal fun OwnerUserFormScreen(
     initialLoadError: String? = null,
     roles: List<UserRole>,
     selectedRoleId: String?,
+    outlets: List<OutletOption> = emptyList(),
+    selectedOutletId: String? = null,
     fullName: String,
     username: String,
     email: String,
@@ -621,6 +637,7 @@ internal fun OwnerUserFormScreen(
     isSaving: Boolean = false,
     hasChanges: Boolean = true,
     onRoleSelected: (String) -> Unit,
+    onOutletSelected: (String) -> Unit = {},
     onFullNameChange: (String) -> Unit,
     onFullNameBlur: () -> Unit = {},
     onUsernameChange: (String) -> Unit,
@@ -722,6 +739,8 @@ internal fun OwnerUserFormScreen(
             initialLoadError = initialLoadError,
             roles = roles,
             selectedRoleId = selectedRoleId,
+            outlets = outlets,
+            selectedOutletId = selectedOutletId,
             fullName = fullName,
             username = username,
             email = email,
@@ -734,6 +753,7 @@ internal fun OwnerUserFormScreen(
             pinError = pinError,
             isSaving = isSaving,
             onRoleSelected = onRoleSelected,
+            onOutletSelected = onOutletSelected,
             onFullNameChange = onFullNameChange,
             onFullNameBlur = onFullNameBlur,
             onUsernameChange = onUsernameChange,
@@ -757,6 +777,8 @@ private fun UserFormFieldsColumn(
     initialLoadError: String?,
     roles: List<UserRole>,
     selectedRoleId: String?,
+    outlets: List<OutletOption> = emptyList(),
+    selectedOutletId: String? = null,
     fullName: String,
     username: String,
     email: String,
@@ -769,6 +791,7 @@ private fun UserFormFieldsColumn(
     pinError: String?,
     isSaving: Boolean,
     onRoleSelected: (String) -> Unit,
+    onOutletSelected: (String) -> Unit = {},
     onFullNameChange: (String) -> Unit,
     onFullNameBlur: () -> Unit,
     onUsernameChange: (String) -> Unit,
@@ -815,6 +838,42 @@ private fun UserFormFieldsColumn(
                 enabled = !isSaving,
                 modifier = Modifier.fillMaxWidth()
             )
+
+            if (outlets.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(24.dp))
+
+                Text(
+                    text = "Outlet penugasan",
+                    style = ownerTextStyle(
+                        fontSize = 16.sp,
+                        lineHeight = 20.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Ink
+                    ),
+                    modifier = Modifier
+                        .padding(bottom = 12.dp)
+                        .cssLineBoxHeight(20.dp)
+                        .semantics { heading() }
+                )
+
+                val outletOptions = remember(outlets) {
+                    outlets.map { outlet ->
+                        RadioCardOption(
+                            value = outlet.id,
+                            title = outlet.name,
+                            subtitle = if (outlet.code.isNotBlank()) "Kode: ${outlet.code}" else "Outlet operasional",
+                            testTag = "user-outlet-${outlet.id}",
+                        )
+                    }
+                }
+                RadioCardGroup(
+                    options = outletOptions,
+                    selected = selectedOutletId.orEmpty(),
+                    onSelect = { if (!isSaving) onOutletSelected(it) },
+                    enabled = !isSaving && outlets.size > 1,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
 
             Spacer(modifier = Modifier.height(24.dp))
 

@@ -51,6 +51,7 @@ fun OwnerAddUserScreen(
         onPasswordChanged = viewModel::updatePassword,
         onPinChanged = viewModel::updatePin,
         onRoleSelected = viewModel::selectRole,
+        onOutletSelected = viewModel::selectOutlet,
         onSave = viewModel::submit,
         onRetryRoles = viewModel::loadRoles,
         onBack = onUserManagementClick,

@@ -128,6 +128,8 @@ fun OwnerUserDetailRouteScreen(
         onDashboardClick = onDashboardClick,
         onActivateClick = viewModel::activate,
         onUndoActivateClick = viewModel::undoActivate,
-        onReactivatedReset = viewModel::resetReactivatedState
+        onReactivatedReset = viewModel::resetReactivatedState,
+        onRetrySessions = viewModel::loadMemberSessions,
+        onRevokeMemberSession = viewModel::revokeMemberSession,
     )
 }

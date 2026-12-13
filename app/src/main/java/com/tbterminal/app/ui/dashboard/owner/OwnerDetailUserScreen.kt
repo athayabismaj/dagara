@@ -122,6 +122,8 @@ internal fun OwnerDetailUserRoute(
     onActivateClick: () -> Unit = {},
     onUndoActivateClick: () -> Unit = {},
     onReactivatedReset: () -> Unit = {},
+    onRetrySessions: () -> Unit = {},
+    onRevokeMemberSession: (String) -> Unit = {},
     reactivateEnabled: Boolean = USER_REACTIVATE_ENABLED,
     isOnlineOverride: Boolean? = null
 ) {
@@ -238,6 +240,8 @@ internal fun OwnerDetailUserRoute(
                 lastAction = DetailUserMutationAction.ACTIVATE
                 onActivateClick()
             },
+            onRetrySessions = onRetrySessions,
+            onRevokeMemberSession = onRevokeMemberSession,
             onNavSelect = ::handleNavSelect
         )
 
@@ -375,6 +379,8 @@ internal fun OwnerDetailUserScreen(
     onCopyUsername: (String) -> Unit,
     onDeactivateClick: () -> Unit,
     onActivateClick: () -> Unit = {},
+    onRetrySessions: () -> Unit = {},
+    onRevokeMemberSession: (String) -> Unit = {},
     onNavSelect: (DashboardNavDestination) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -572,7 +578,9 @@ private fun DetailUserSheetContent(
     onChangePasswordClick: () -> Unit,
     onChangePinClick: () -> Unit,
     onDeactivateClick: () -> Unit,
-    onActivateClick: () -> Unit
+    onActivateClick: () -> Unit,
+    onRetrySessions: () -> Unit = {},
+    onRevokeMemberSession: (String) -> Unit = {},
 ) {
     when {
         uiState.isLoading && uiState.staff == null -> DetailUserSkeleton()
@@ -585,11 +593,18 @@ private fun DetailUserSheetContent(
             reactivateEnabled = reactivateEnabled,
             isOnline = isOnline,
             isMutating = uiState.isMutating,
+            isCurrentOwnerSelf = uiState.isCurrentOwnerSelf,
+            memberSessions = uiState.memberSessions,
+            isLoadingSessions = uiState.isLoadingSessions,
+            sessionsErrorMessage = uiState.sessionsErrorMessage,
+            revokingFamilyId = uiState.revokingFamilyId,
             onCopyUsername = onCopyUsername,
             onChangePasswordClick = onChangePasswordClick,
             onChangePinClick = onChangePinClick,
             onDeactivateClick = onDeactivateClick,
-            onActivateClick = onActivateClick
+            onActivateClick = onActivateClick,
+            onRetrySessions = onRetrySessions,
+            onRevokeMemberSession = onRevokeMemberSession,
         )
     }
 }
@@ -600,11 +615,18 @@ private fun DetailUserBody(
     reactivateEnabled: Boolean,
     isOnline: Boolean,
     isMutating: Boolean,
+    isCurrentOwnerSelf: Boolean,
+    memberSessions: List<com.tbterminal.app.data.remote.dto.DeviceSessionDto>,
+    isLoadingSessions: Boolean,
+    sessionsErrorMessage: String?,
+    revokingFamilyId: String?,
     onCopyUsername: (String) -> Unit,
     onChangePasswordClick: () -> Unit,
     onChangePinClick: () -> Unit,
     onDeactivateClick: () -> Unit,
-    onActivateClick: () -> Unit
+    onActivateClick: () -> Unit,
+    onRetrySessions: () -> Unit,
+    onRevokeMemberSession: (String) -> Unit,
 ) {
     val isActive = staff.status == StaffStatus.Active
     val emailDisplay = staff.rawEmail?.trim()?.takeIf { it.isNotEmpty() } ?: "Belum diisi"
@@ -661,6 +683,21 @@ private fun DetailUserBody(
             tabularValue = false,
             valueTestTag = "detail-user-role"
         )
+
+        if (!staff.outletName.isNullOrBlank()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(OwnerDivider)
+            )
+            InfoRow(
+                label = "Outlet penugasan",
+                value = staff.outletName,
+                tabularValue = false,
+                valueTestTag = "detail-user-outlet"
+            )
+        }
 
         Spacer(modifier = Modifier.height(28.dp))
 
@@ -735,42 +772,65 @@ private fun DetailUserBody(
 
             OwnerPlainMenuSection(group = securityGroup)
 
-            Spacer(modifier = Modifier.height(32.dp))
+            Spacer(modifier = Modifier.height(24.dp))
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(SurfaceWhite)
-                    .border(1.dp, UserDangerBorderColor, RoundedCornerShape(16.dp))
-                    .clickable(
-                        enabled = !isMutating,
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        role = Role.Button,
-                        onClick = onDeactivateClick
-                    )
-                    .testTag("detail-user-deactivate-btn"),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                OwnerVectorIcon(
-                    imageVector = OwnerIcons.UserSlash,
-                    tint = UserDangerColor,
-                    size = 20.dp
-                )
+            OwnerUserSessionsSection(
+                sessions = memberSessions,
+                isLoading = isLoadingSessions,
+                errorMessage = sessionsErrorMessage,
+                revokingFamilyId = revokingFamilyId,
+                onRetrySessions = onRetrySessions,
+                onRevokeSession = onRevokeMemberSession,
+            )
+
+            Spacer(modifier = Modifier.height(28.dp))
+
+            if (isCurrentOwnerSelf) {
                 Text(
-                    text = if (isMutating) "Menonaktifkan..." else "Nonaktifkan pengguna",
+                    text = "Akun pemilik yang sedang aktif tidak dapat dinonaktifkan.",
                     style = ownerTextStyle(
-                        fontSize = 16.sp,
-                        lineHeight = 20.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = UserDangerColor
+                        fontSize = 13.sp,
+                        lineHeight = 18.sp,
+                        color = Muted,
                     ),
-                    maxLines = 1,
-                    modifier = Modifier.cssLineBoxHeight(20.dp)
+                    modifier = Modifier.testTag("detail-user-self-guard-note"),
                 )
+            } else {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(SurfaceWhite)
+                        .border(1.dp, UserDangerBorderColor, RoundedCornerShape(16.dp))
+                        .clickable(
+                            enabled = !isMutating,
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            role = Role.Button,
+                            onClick = onDeactivateClick
+                        )
+                        .testTag("detail-user-deactivate-btn"),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OwnerVectorIcon(
+                        imageVector = OwnerIcons.UserSlash,
+                        tint = UserDangerColor,
+                        size = 20.dp
+                    )
+                    Text(
+                        text = if (isMutating) "Menonaktifkan..." else "Nonaktifkan pengguna",
+                        style = ownerTextStyle(
+                            fontSize = 16.sp,
+                            lineHeight = 20.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = UserDangerColor
+                        ),
+                        maxLines = 1,
+                        modifier = Modifier.cssLineBoxHeight(20.dp)
+                    )
+                }
             }
         }
     }

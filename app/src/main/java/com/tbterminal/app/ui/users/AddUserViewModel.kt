@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.tbterminal.app.data.model.CreateUserCommand
 import com.tbterminal.app.data.model.ManagedUser
+import com.tbterminal.app.data.model.OutletOption
 import com.tbterminal.app.data.model.UserRole
 import com.tbterminal.app.data.repository.RepositoryResult
 import com.tbterminal.app.data.repository.UserRepository
@@ -28,7 +29,10 @@ data class AddUserUiState(
     val pin: String = "",
     val roles: List<UserRole> = emptyList(),
     val selectedRoleId: String? = null,
+    val outlets: List<OutletOption> = emptyList(),
+    val selectedOutletId: String? = null,
     val isLoadingRoles: Boolean = false,
+    val isLoadingOutlets: Boolean = false,
     val isSubmitting: Boolean = false,
     val errorMessage: String? = null
 )
@@ -51,6 +55,31 @@ class AddUserViewModel(
 
     init {
         loadRoles()
+        loadOutlets()
+    }
+
+    fun loadOutlets() {
+        viewModelScope.launch {
+            _uiState.update { state -> state.copy(isLoadingOutlets = true) }
+            when (val result = userRepository.getOutlets()) {
+                is RepositoryResult.Success -> {
+                    val list = result.data
+                    _uiState.update { state ->
+                        state.copy(
+                            outlets = list,
+                            selectedOutletId = state.selectedOutletId?.takeIf { selected ->
+                                list.any { it.id == selected }
+                            } ?: list.firstOrNull()?.id,
+                            isLoadingOutlets = false,
+                        )
+                    }
+                }
+                is RepositoryResult.Error,
+                is RepositoryResult.Exception -> {
+                    _uiState.update { state -> state.copy(isLoadingOutlets = false) }
+                }
+            }
+        }
     }
 
     fun loadRoles() {
@@ -82,6 +111,8 @@ class AddUserViewModel(
     }
 
     fun selectRole(roleId: String) = updateForm { state -> state.copy(selectedRoleId = roleId) }
+
+    fun selectOutlet(outletId: String) = updateForm { state -> state.copy(selectedOutletId = outletId) }
 
     fun submit() {
         val state = _uiState.value
@@ -125,7 +156,8 @@ class AddUserViewModel(
                 password = state.password,
                 pin = state.pin,
                 email = state.email.trim().takeIf(String::isNotBlank),
-                roleId = roleId
+                roleId = roleId,
+                outletId = state.selectedOutletId?.takeIf(String::isNotBlank),
             )
 
             when (val result = userRepository.createUser(command)) {
