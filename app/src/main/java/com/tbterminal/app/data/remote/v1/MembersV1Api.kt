@@ -27,6 +27,11 @@ interface MembersV1Api {
         @Query("limit") limit: Int = 100,
     ): Response<ApiEnvelope<List<MemberV1Dto>>>
 
+    @GET("/api/v1/members/{id}")
+    suspend fun getMember(
+        @Path("id") id: String,
+    ): Response<ApiEnvelope<MemberV1Dto>>
+
     @POST("/api/v1/members")
     suspend fun createMember(
         @Body request: CreateMemberV1RequestDto,

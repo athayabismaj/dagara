@@ -143,6 +143,9 @@ class UserCredentialAndAddUserValidationTest {
         override suspend fun getUsers(page: Int, limit: Int, search: String?): RepositoryResult<UserPage> =
             RepositoryResult.Success(UserPage(listOf(user), 1, 1, limit, 1))
 
+        override suspend fun getUserById(userId: String): RepositoryResult<ManagedUser?> =
+            RepositoryResult.Success(user.takeIf { it.id == userId })
+
         override suspend fun getRoles(): RepositoryResult<List<UserRole>> =
             RepositoryResult.Success(listOf(UserRole("r-kasir", "KASIR")))
 

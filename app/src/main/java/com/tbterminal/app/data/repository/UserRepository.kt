@@ -15,6 +15,8 @@ interface UserRepository {
         search: String? = null
     ): RepositoryResult<UserPage>
 
+    suspend fun getUserById(userId: String): RepositoryResult<ManagedUser?>
+
     suspend fun getRoles(): RepositoryResult<List<UserRole>>
 
     suspend fun getOutlets(): RepositoryResult<List<OutletOption>> =

@@ -164,8 +164,37 @@ class V1MemberRepositoryTest {
 
         val res = repo.deactivateUser("mbr-kasir-1")
         assertTrue(res is RepositoryResult.Success)
+        assertEquals(1, membersApi.getMemberCallCount)
+        assertEquals(0, membersApi.listMembersCallCount)
         assertEquals("mbr-kasir-1", membersApi.lastUpdatedId)
         assertEquals("DISABLED", membersApi.lastUpdateRequest?.status)
+    }
+
+    @Test
+    fun getUserById_fetchesMemberDirectlyWithoutListScan() = runTest {
+        val membersApi = FakeMembersV1Api()
+        val repo = V1MemberRepository({ membersApi }, { FakeOutletV1Api() }, ownerSessionManager())
+
+        val res = repo.getUserById("mbr-kasir-1") as RepositoryResult.Success
+
+        assertEquals(1, membersApi.getMemberCallCount)
+        assertEquals(0, membersApi.listMembersCallCount)
+        assertEquals("mbr-kasir-1", res.data?.id)
+        assertEquals("Budi Kasir", res.data?.name)
+    }
+
+    @Test
+    fun getUserById_whenMemberNotFound_returnsFriendlyNotFoundError() = runTest {
+        val errBody = """
+            {"error":{"code":"MEMBER_NOT_FOUND","message":"member not found"},"requestId":"req-404"}
+        """.trimIndent().toResponseBody("application/json".toMediaType())
+        val membersApi = FakeMembersV1Api(getMemberErrorResponse = Response.error(404, errBody))
+        val repo = V1MemberRepository({ membersApi }, { FakeOutletV1Api() }, ownerSessionManager())
+
+        val res = repo.getUserById("mbr-missing") as RepositoryResult.Error
+
+        assertEquals("HTTP_404", res.code)
+        assertEquals("Pengguna tidak ditemukan.", res.message)
     }
 
     @Test
@@ -238,11 +267,11 @@ class V1MemberRepositoryTest {
             val outletApi = retrofit.create(OutletV1Api::class.java)
 
             val memberJson = """
-                {"data":{"id":"mbr-kasir-1","userId":"usr-kasir-1","name":"Siti Kasir","username":"siti.kasir","role":"KASIR","status":"ACTIVE","userActive":true}}
+                {"data":{"id":"mbr-kasir-1","userId":"usr-kasir-1","name":"Siti Kasir","username":"siti.kasir","role":"KASIR","status":"ACTIVE","userActive":true,"outlet":{"id":"out-1","code":"OUT-1","name":"Pusat"}}}
             """.trimIndent()
             server.enqueue(MockResponse().setResponseCode(201).setBody(memberJson))
             server.enqueue(MockResponse().setResponseCode(200).setBody(memberJson))
-            server.enqueue(MockResponse().setResponseCode(200).setBody("""{"data":[{"id":"mbr-kasir-1","userId":"usr-kasir-1","name":"Siti Kasir","username":"siti.kasir","role":"KASIR","status":"ACTIVE","userActive":true,"outlet":{"id":"out-1","code":"OUT-1","name":"Pusat"}}],"meta":{"page":1,"limit":100,"total":1,"totalPages":1}}"""))
+            server.enqueue(MockResponse().setResponseCode(200).setBody(memberJson))
             server.enqueue(MockResponse().setResponseCode(200).setBody(memberJson))
 
             val memberRepo = V1MemberRepository({ membersApi }, { outletApi }, ownerSessionManager())
@@ -282,7 +311,9 @@ class V1MemberRepositoryTest {
             assertEquals("KASIR", activateBody["role"]?.jsonPrimitive?.content)
             assertEquals("ACTIVE", activateBody["status"]?.jsonPrimitive?.content)
 
-            server.takeRequest() // GET /api/v1/members for deactivateUser lookup
+            val getReq = server.takeRequest() // GET /api/v1/members/{id} for deactivateUser lookup
+            assertEquals("GET", getReq.method)
+            assertEquals("/api/v1/members/mbr-kasir-1", getReq.path)
             val deactivateBody = Json.parseToJsonElement(server.takeRequest().body.readUtf8()).jsonObject
             assertEquals("KASIR", deactivateBody["role"]?.jsonPrimitive?.content)
             assertEquals("DISABLED", deactivateBody["status"]?.jsonPrimitive?.content)
@@ -429,10 +460,13 @@ class V1MemberRepositoryTest {
     private class FakeMembersV1Api(
         private val sessions: List<DeviceSessionDto> = emptyList(),
         private val createErrorResponse: Response<ApiEnvelope<MemberV1Dto>>? = null,
+        private val getMemberErrorResponse: Response<ApiEnvelope<MemberV1Dto>>? = null,
     ) : MembersV1Api {
         var lastListPage: Int? = null
         var lastListLimit: Int? = null
         var lastListSearch: String? = null
+        var listMembersCallCount: Int = 0
+        var getMemberCallCount: Int = 0
         var lastCreateRequest: CreateMemberV1RequestDto? = null
         var lastUpdatedId: String? = null
         var lastUpdateRequest: UpdateMemberV1RequestDto? = null
@@ -448,6 +482,7 @@ class V1MemberRepositoryTest {
             role: String?,
             status: String?,
         ): Response<ApiEnvelope<List<MemberV1Dto>>> {
+            listMembersCallCount++
             lastListPage = page
             lastListLimit = limit
             lastListSearch = search
@@ -482,6 +517,30 @@ class V1MemberRepositoryTest {
 
         override suspend fun listMembersTyped(page: Int, limit: Int): Response<ApiEnvelope<List<MemberV1Dto>>> =
             listMembers(page = page, limit = limit)
+
+        override suspend fun getMember(id: String): Response<ApiEnvelope<MemberV1Dto>> {
+            getMemberCallCount++
+            getMemberErrorResponse?.let { return it }
+            return Response.success(
+                ApiEnvelope(
+                    data = MemberV1Dto(
+                        id = id,
+                        userId = "usr-kasir-1",
+                        name = "Budi Kasir",
+                        email = "budi@toko.id",
+                        username = "budi",
+                        role = "KASIR",
+                        status = "ACTIVE",
+                        outlet = MemberOutletV1Dto(
+                            id = "out-1",
+                            code = "OUT-1",
+                            name = "Outlet Pusat",
+                        ),
+                        userActive = true,
+                    )
+                )
+            )
+        }
 
         override suspend fun createMember(request: CreateMemberV1RequestDto): Response<ApiEnvelope<MemberV1Dto>> {
             lastCreateRequest = request

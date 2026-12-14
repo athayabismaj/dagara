@@ -280,7 +280,7 @@ class V1PaginationLimitEnforcementTest {
     }
 
     @Test
-    fun userDetailAndEditUserViewModels_useLimitAtMost100AndFindUserOnPage2() = runTest {
+    fun userDetailAndEditUserViewModels_fetchMemberDirectlyWithoutPageScan() = runTest {
         val repo = RecordingPagedUserRepository(
             pages = mapOf(
                 1 to UserPage(
@@ -303,16 +303,16 @@ class V1PaginationLimitEnforcementTest {
         val detailVm = UserDetailViewModel(repo, "mbr-target")
         advanceUntilIdle()
         assertEquals("Kasir Halaman Dua", detailVm.uiState.value.staff?.name)
-        assertTrue(repo.requests.all { (_, limit) -> limit <= 100 })
-        assertEquals(listOf(1 to 100, 2 to 100), repo.requests)
+        assertTrue(repo.requests.isEmpty())
+        assertEquals(listOf("mbr-target"), repo.requestedIds)
 
-        repo.requests.clear()
+        repo.requestedIds.clear()
         val editVm = EditUserViewModel(repo)
         editVm.load("mbr-target")
         advanceUntilIdle()
         assertEquals("Kasir Halaman Dua", editVm.uiState.value.fullName)
-        assertTrue(repo.requests.all { (_, limit) -> limit <= 100 })
-        assertEquals(listOf(1 to 100, 2 to 100), repo.requests)
+        assertTrue(repo.requests.isEmpty())
+        assertEquals(listOf("mbr-target"), repo.requestedIds)
     }
 
     @Test
@@ -429,12 +429,20 @@ class V1PaginationLimitEnforcementTest {
         private val pages: Map<Int, UserPage>,
     ) : UserRepository {
         val requests = mutableListOf<Pair<Int, Int>>()
+        val requestedIds = mutableListOf<String>()
         var forcedError: RepositoryResult<UserPage>? = null
 
         override suspend fun getUsers(page: Int, limit: Int, search: String?): RepositoryResult<UserPage> {
             requests += page to limit
             forcedError?.let { return it }
             return RepositoryResult.Success(pages[page] ?: UserPage(emptyList(), 0L, page, limit, 1))
+        }
+
+        override suspend fun getUserById(userId: String): RepositoryResult<ManagedUser?> {
+            requestedIds += userId
+            return RepositoryResult.Success(
+                pages.values.asSequence().flatMap { it.data.asSequence() }.firstOrNull { it.id == userId }
+            )
         }
 
         override suspend fun getRoles(): RepositoryResult<List<UserRole>> =

@@ -185,6 +185,9 @@ private class FakeProfileMembersV1Api : MembersV1Api {
     override suspend fun listMembersTyped(page: Int, limit: Int): Response<ApiEnvelope<List<MemberV1Dto>>> =
         listMembers(page = page, limit = limit)
 
+    override suspend fun getMember(id: String): Response<ApiEnvelope<MemberV1Dto>> =
+        error("not used")
+
     override suspend fun createMember(request: CreateMemberV1RequestDto): Response<ApiEnvelope<MemberV1Dto>> =
         error("not used")
 

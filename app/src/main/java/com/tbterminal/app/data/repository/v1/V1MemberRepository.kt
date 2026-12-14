@@ -79,6 +79,27 @@ class V1MemberRepository(
         }
     }
 
+    override suspend fun getUserById(userId: String): RepositoryResult<ManagedUser?> =
+        withContext(ioDispatcher) {
+            val cleanedId = userId.trim()
+            if (cleanedId.isEmpty()) {
+                return@withContext RepositoryResult.Error(
+                    code = CODE_HTTP_404,
+                    message = "Pengguna tidak ditemukan.",
+                    httpStatus = 404,
+                )
+            }
+            safeApiCall { membersApi.getMember(cleanedId) }
+                .mapMemberError("Data pengguna gagal dimuat.") { envelope ->
+                    val dto = envelope.data ?: return@mapMemberError RepositoryResult.Error(
+                        code = CODE_HTTP_404,
+                        message = "Pengguna tidak ditemukan.",
+                        httpStatus = 404,
+                    )
+                    RepositoryResult.Success(dto.toManagedUser())
+                }
+        }
+
     override suspend fun getRoles(): RepositoryResult<List<UserRole>> =
         RepositoryResult.Success(FIXED_V1_ROLES)
 
@@ -191,7 +212,15 @@ class V1MemberRepository(
                 )
             }
 
-            val existing = findMemberById(userId)
+            val existing = safeApiCall { membersApi.getMember(userId.trim()) }
+                .mapMemberError("Data anggota gagal dimuat.") { envelope ->
+                    val dto = envelope.data ?: return@mapMemberError RepositoryResult.Error(
+                        code = CODE_HTTP_404,
+                        message = "Pengguna tidak ditemukan.",
+                        httpStatus = 404,
+                    )
+                    RepositoryResult.Success(dto)
+                }
             when (existing) {
                 is RepositoryResult.Error -> return@withContext existing
                 is RepositoryResult.Exception -> return@withContext existing
@@ -265,41 +294,6 @@ class V1MemberRepository(
             }
     }
 
-    private suspend fun findMemberById(memberId: String): RepositoryResult<MemberV1Dto> {
-        var page = 1
-        while (true) {
-            val res = safeApiCall {
-                membersApi.listMembers(page = page, limit = MAX_PAGE_LIMIT)
-            }.mapMemberError("Data anggota gagal dimuat.") { envelope ->
-                val list = envelope.data.orEmpty()
-                val match = list.firstOrNull { it.id == memberId || it.userId == memberId }
-                if (match != null) {
-                    RepositoryResult.Success(MemberLookup.Found(match))
-                } else {
-                    val totalPages = envelope.paginationMeta()?.totalPages ?: 1
-                    if (page >= totalPages || list.isEmpty()) {
-                        RepositoryResult.Success(MemberLookup.Missing)
-                    } else {
-                        RepositoryResult.Success(MemberLookup.NextPage)
-                    }
-                }
-            }
-            when (res) {
-                is RepositoryResult.Error -> return res
-                is RepositoryResult.Exception -> return res
-                is RepositoryResult.Success -> when (val lookup = res.data) {
-                    is MemberLookup.Found -> return RepositoryResult.Success(lookup.member)
-                    MemberLookup.Missing -> return RepositoryResult.Error(
-                        code = CODE_HTTP_404,
-                        message = "Pengguna tidak ditemukan.",
-                        httpStatus = 404,
-                    )
-                    MemberLookup.NextPage -> page += 1
-                }
-            }
-        }
-    }
-
     private fun isSelfMemberId(
         memberId: String,
         targetUserId: String? = null,
@@ -347,12 +341,6 @@ class V1MemberRepository(
             else -> error.message.ifBlank { fallbackMessage }
         }
         return error.copy(message = friendly)
-    }
-
-    private sealed interface MemberLookup {
-        data class Found(val member: MemberV1Dto) : MemberLookup
-        data object Missing : MemberLookup
-        data object NextPage : MemberLookup
     }
 
     companion object {

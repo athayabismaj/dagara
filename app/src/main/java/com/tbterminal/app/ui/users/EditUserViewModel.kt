@@ -118,13 +118,7 @@ class EditUserViewModel(
                 )
             }
 
-            when (
-                val result = findUserAcrossPages(
-                    userRepository = userRepository,
-                    userId = userId,
-                    pageLimit = USER_PAGE_LIMIT,
-                )
-            ) {
+            when (val result = userRepository.getUserById(userId)) {
                 is RepositoryResult.Success -> handleLoadedUser(result.data)
                 is RepositoryResult.Error -> setError(result.message, userFinished = true)
                 is RepositoryResult.Exception -> {
