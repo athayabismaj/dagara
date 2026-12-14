@@ -228,5 +228,40 @@ class OwnerSyncReviewRepositoryTest {
         assertTrue(unitPriceConflict.canAcceptClientValues)
         assertEquals(1, unitPriceConflict.priceDiffs.size)
         assertEquals("Cat 5kg", unitPriceConflict.priceDiffs.single().label)
+
+        val inactiveSummary = SyncReviewDetailsParser.parse(
+            OwnerSyncReviewV1Dto(
+                id = "r4",
+                kind = "CHECKOUT",
+                reasonCode = "TERMINAL_INACTIVE",
+                status = "PENDING",
+                details = buildJsonObject {
+                    put("deactivatedAt", "2026-12-13T10:30:00Z")
+                },
+            ),
+            zoneId = java.time.ZoneId.of("Asia/Makassar"),
+        )
+        assertEquals("Terminal dinonaktifkan", inactiveSummary.reasonLabel)
+        assertFalse(inactiveSummary.canAcceptClientValues)
+        assertFalse(inactiveSummary.canAcceptAdjustedTime)
+        val tsLine = inactiveSummary.payloadSummary.firstOrNull { it.label == "Waktu dinonaktifkan" }
+        assertTrue("Expected formatted WIB/WITA timestamp, got ${inactiveSummary.payloadSummary}", tsLine != null && tsLine.value.contains("18:30"))
+    }
+
+    @Test
+    fun retryReview_when409TerminalInactive_returnsActivateFirstMessage() = runBlocking {
+        server.enqueue(
+            MockResponse().setResponseCode(409).setBody(
+                """{"error":{"code":"TERMINAL_INACTIVE","message":"terminal inactive"},"requestId":"req-t1"}""",
+            ),
+        )
+
+        val res = repository.retryReview("rev-inactive") as RepositoryResult.Error
+
+        assertEquals("TERMINAL_INACTIVE", res.code)
+        assertEquals(
+            "Aktifkan terminal dulu sebelum memproses ulang",
+            res.message,
+        )
     }
 }

@@ -32,6 +32,19 @@ data class ReassignTerminalV1Dto(
     val warning: String = "",
 )
 
+@Serializable
+data class TerminalDeviceHistoryV1Dto(
+    val id: String,
+    val terminalId: String,
+    val terminalCode: String,
+    val deviceId: String,
+    val validFrom: String,
+    val validTo: String? = null,
+    val changedBy: String? = null,
+    val changedByName: String? = null,
+    val createdAt: String,
+)
+
 // endregion
 
 // region catalog

@@ -103,6 +103,7 @@ import com.tbterminal.app.data.repository.CashReconciliationRepository
 import com.tbterminal.app.data.repository.ManagerApprovalRepository
 import com.tbterminal.app.ui.cashier.transactions.CashierTransactionHistoryViewModel
 import com.tbterminal.app.ui.cashier.transactions.transactionActionAccess
+import com.tbterminal.app.ui.common.LocalReceiptIdentity
 import com.tbterminal.app.ui.common.LocalStoreIdentity
 import com.tbterminal.app.ui.common.displayContactLine
 import com.tbterminal.app.ui.common.displayReceiptSubtitle
@@ -209,8 +210,13 @@ internal fun copyReceiptNumberToClipboard(
     notifier?.success("Nomor struk disalin: $receiptNumber", key = "copy_receipt")
 }
 
-internal fun shareReceiptText(context: Context, transaction: CashTransactionDetail, storeName: String = "") {
-    val text = buildReceiptShareText(transaction, storeName)
+internal fun shareReceiptText(
+    context: Context,
+    transaction: CashTransactionDetail,
+    storeName: String = "",
+    bankAccounts: List<com.tbterminal.app.data.remote.dto.ReceiptBankAccountDto> = emptyList(),
+) {
+    val text = buildReceiptShareText(transaction, storeName, bankAccounts)
     val sendIntent = Intent().apply {
         action = Intent.ACTION_SEND
         putExtra(Intent.EXTRA_TEXT, text)
@@ -253,7 +259,11 @@ internal fun CashTransactionDetail.taxRateLabel(): String {
     return "$label ${taxRate.stripTrailingZeros().toPlainString()}%"
 }
 
-internal fun buildReceiptShareText(transaction: CashTransactionDetail, storeName: String = ""): String {
+internal fun buildReceiptShareText(
+    transaction: CashTransactionDetail,
+    storeName: String = "",
+    bankAccounts: List<com.tbterminal.app.data.remote.dto.ReceiptBankAccountDto> = emptyList(),
+): String {
     val isVoided = transaction.status.equals("voided", true)
     val isRefunded = transaction.status.equals("refunded", true)
     val remaining = transaction.remainingAmount()
@@ -366,6 +376,13 @@ internal fun buildReceiptShareText(transaction: CashTransactionDetail, storeName
         sb.appendLine("Alasan Void: ${transaction.voidReason}")
     }
     sb.appendLine("================================")
+    if (bankAccounts.isNotEmpty()) {
+        sb.appendLine("Pembayaran transfer:")
+        bankAccounts.forEach { acc ->
+            sb.appendLine("• ${acc.bankName} ${acc.accountNumber} (a.n. ${acc.accountHolder})")
+        }
+        sb.appendLine("--------------------------------")
+    }
     if (storeName.isNotBlank()) {
         sb.appendLine("Terima kasih telah berbelanja di ${storeName.trim()}.")
     } else {
@@ -525,21 +542,23 @@ internal fun ReceiptSummaryCard(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
-                // Store Branding Emblem
-                Surface(
-                    shape = CircleShape,
-                    color = Color(0xFFF2F3FF),
-                    modifier = Modifier
-                        .size(48.dp)
-                        .padding(bottom = 4.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Outlined.Storefront,
-                            contentDescription = null,
-                            tint = Color(0xFF10533C),
-                            modifier = Modifier.size(24.dp)
-                        )
+                val receiptIdentity = LocalReceiptIdentity.current
+                ReceiptLogoOrEmblem(receiptIdentity = receiptIdentity) {
+                    Surface(
+                        shape = CircleShape,
+                        color = Color(0xFFF2F3FF),
+                        modifier = Modifier
+                            .size(48.dp)
+                            .padding(bottom = 4.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Outlined.Storefront,
+                                contentDescription = null,
+                                tint = Color(0xFF10533C),
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
                     }
                 }
 
@@ -1219,6 +1238,11 @@ internal fun ReceiptSummaryCard(
                         ReceiptInfoRow("Tanggal", refund.createdAt.formatReceiptDateTime())
                     }
                 }
+
+                ReceiptBankAndQrisFooter(
+                    receiptIdentity = LocalReceiptIdentity.current,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
 
                 // Catatan Kaki Struk (Receipt Footer with Simulated Barcode)
                 DashedDivider(color = Color(0xFFBFC9C2).copy(alpha = 0.4f), modifier = Modifier.padding(top = 4.dp))
@@ -2077,19 +2101,21 @@ private class TransactionReceiptPrintAdapter(
 
         var y = 28f
 
+        val pdfMedia = loadPdfReceiptMediaSnapshot(context)
         val storeTitle = storeConfig.displayReceiptTitle()
         val storeHeader = storeConfig.displayReceiptSubtitle()
         val storeContact = storeConfig.displayContactLine()
 
         // 1. Header Bagian Atas
+        val headerTextLeft = left + drawPdfHeaderLogoIfPresent(canvas, pdfMedia.logoBitmap, left, y - 12f)
         if (storeTitle.isNotBlank()) {
-            canvas.drawText(storeTitle, left, y, storeTitlePaint)
+            canvas.drawText(storeTitle, headerTextLeft, y, storeTitlePaint)
         }
         canvas.drawText(if (isVoided) "FAKTUR PENJUALAN (BATAL)" else "FAKTUR PENJUALAN", right, y, docTitlePaint)
         y += 11f
 
         if (storeHeader.isNotBlank()) {
-            canvas.drawText(storeHeader, left, y, storeSubPaint)
+            canvas.drawText(storeHeader, headerTextLeft, y, storeSubPaint)
         }
 
         // Status Badge di sebelah kanan
@@ -2136,7 +2162,7 @@ private class TransactionReceiptPrintAdapter(
         y += 10f
 
         if (storeContact.isNotBlank()) {
-            canvas.drawText(storeContact, left, y, storeSubPaint)
+            canvas.drawText(storeContact, headerTextLeft, y, storeSubPaint)
         }
         canvas.drawText("Dicetak: ${java.text.SimpleDateFormat("dd/MM/yyyy HH:mm", java.util.Locale("id", "ID")).format(java.util.Date())}", right, y, rightMutedPaint)
         y += 8f
@@ -2307,6 +2333,15 @@ private class TransactionReceiptPrintAdapter(
         yLeft += 9f
         val issuerSuffix = if (storeTitle.isNotBlank()) " dari $storeTitle" else ""
         canvas.drawText("3. Faktur ini merupakan bukti pembayaran resmi yang sah$issuerSuffix.", left, yLeft + 2f, policyTextPaint)
+        yLeft += 12f
+        yLeft = drawPdfPaymentTransferAndQris(
+            canvas = canvas,
+            snapshot = pdfMedia,
+            left = left,
+            startY = yLeft,
+            maxWidth = (summarySplitX - left - 12f).coerceAtLeast(60f),
+            maxY = pageHeight - 70f,
+        )
 
         // Sisi Kanan: Rincian Keuangan
         var yRight = y

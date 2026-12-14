@@ -95,6 +95,9 @@ class CatalogSyncStockDeltaTest {
         override suspend fun updateSettings(request: UpdateSettingsV1RequestDto): Response<ApiEnvelope<SettingsDataDto>> =
             error("unused")
 
+        override suspend fun updateTenantProfile(request: com.tbterminal.app.data.remote.v1.UpdateTenantProfileV1RequestDto) =
+            error("unused")
+
         override suspend fun getMyTerminal(deviceId: String?) = error("unused")
     }
 

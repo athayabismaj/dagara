@@ -19,6 +19,8 @@ import com.tbterminal.app.data.repository.v1.CashSessionReportSummary
 import com.tbterminal.app.data.repository.v1.DailySalesMetrics
 import com.tbterminal.app.data.repository.v1.DashboardDebtSummary
 import com.tbterminal.app.data.repository.v1.DashboardReport
+import com.tbterminal.app.data.repository.v1.OnboardingRepository
+import com.tbterminal.app.data.repository.v1.OnboardingStatus
 import com.tbterminal.app.data.repository.v1.OwnerSyncReviewActionResult
 import com.tbterminal.app.data.repository.v1.OwnerSyncReviewItem
 import com.tbterminal.app.data.repository.v1.OwnerSyncReviewPage
@@ -200,6 +202,35 @@ class AdminDashboardViewModelTest {
         viewModel.refreshPendingSyncReviewCount()
         advanceUntilIdle()
         assertEquals(2, viewModel.uiState.value.pendingSyncReviewCount)
+    }
+
+    @Test
+    fun onboardingStatus_populatesProgressBannerWhenNotReady() = runTest {
+        val onboardingRepo = object : OnboardingRepository {
+            override suspend fun getStatus(): RepositoryResult<OnboardingStatus> =
+                RepositoryResult.Success(
+                    OnboardingStatus(
+                        ready = false,
+                        completedRequired = 2,
+                        totalRequired = 4,
+                        items = emptyList(),
+                    )
+                )
+        }
+        val viewModel = AdminDashboardViewModel(
+            reportsRepository = fakeReports,
+            cashReconciliationRepository = null,
+            includeFinancialSummary = true,
+            onboardingRepository = onboardingRepo,
+            localAppSettingsDataSource = null,
+            tenantIdProvider = { "ten-1" },
+        )
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals(2, state.onboardingStatus?.completedRequired)
+        assertEquals(4, state.onboardingStatus?.totalRequired)
+        assertFalse(state.onboardingStatus?.ready ?: true)
     }
 }
 

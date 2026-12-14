@@ -199,7 +199,7 @@ class MemberCredentialResetAndOwnerPinContractTest {
             runBlocking {
                 server.enqueue(
                     MockResponse().setResponseCode(200).setBody(
-                        """{"data":[{"id":"mbr-kasir-1","userId":"usr-kasir-1","name":"Budi Kasir","username":"budi_kasir","role":"KASIR","status":"ACTIVE","userActive":true,"createdAt":"2026-01-01T00:00:00Z","updatedAt":"2026-01-01T00:00:00Z"}],"meta":{"page":1,"limit":100,"total":1,"totalPages":1}}"""
+                        """{"data":{"id":"mbr-kasir-1","userId":"usr-kasir-1","name":"Budi Kasir","username":"budi_kasir","role":"KASIR","status":"ACTIVE","userActive":true,"createdAt":"2026-01-01T00:00:00Z","updatedAt":"2026-01-01T00:00:00Z"},"meta":null}"""
                     )
                 )
                 server.enqueue(
@@ -237,8 +237,9 @@ class MemberCredentialResetAndOwnerPinContractTest {
                 withTimeout(5_000L) {
                     while (vm.uiState.value.staff == null) delay(10)
                 }
-                // Take list + sessions requests
-                server.takeRequest()
+                // Take GET /members/{id} + sessions requests
+                val detailReq = server.takeRequest()
+                assertEquals("/api/v1/members/mbr-kasir-1", detailReq.path)
                 server.takeRequest()
 
                 vm.changePin("258147", "258147")

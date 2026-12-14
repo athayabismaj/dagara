@@ -123,6 +123,9 @@ interface AppContainer {
     val managerApprovalRepository: ManagerApprovalRepository
     val terminalRepository: com.tbterminal.app.data.repository.v1.TerminalRepository
     val storeSettingsRepository: com.tbterminal.app.data.repository.v1.StoreSettingsRepository
+    val bankAccountRepository: com.tbterminal.app.data.repository.v1.BankAccountRepository
+    val onboardingRepository: com.tbterminal.app.data.repository.v1.OnboardingRepository
+    val receiptMediaLocalCache: com.tbterminal.app.data.media.ReceiptMediaLocalCache
     val auditLogRepository: com.tbterminal.app.data.repository.v1.AuditLogRepository
     val thermalPrinterManager: com.tbterminal.app.data.printer.ThermalPrinterManager
     val posReorderBridge: com.tbterminal.app.ui.checkout.PosReorderBridge
@@ -251,8 +254,18 @@ class DefaultAppContainer(
         LocalAppSettingsDataSource(localDatabase.appSettingDao())
     }
 
+    override val receiptMediaLocalCache: com.tbterminal.app.data.media.ReceiptMediaLocalCache by lazy {
+        com.tbterminal.app.data.media.ReceiptMediaLocalCache(
+            java.io.File(appContext.filesDir, com.tbterminal.app.data.media.ReceiptMediaLocalCache.DIR_NAME)
+        )
+    }
+
     override val thermalPrinterManager: com.tbterminal.app.data.printer.ThermalPrinterManager by lazy {
-        com.tbterminal.app.data.printer.ThermalPrinterManager(localAppSettingsDataSource)
+        com.tbterminal.app.data.printer.ThermalPrinterManager(
+            localAppSettingsDataSource = localAppSettingsDataSource,
+            receiptMediaLocalCache = receiptMediaLocalCache,
+            tenantIdProvider = { sessionManager.readSessionUser()?.tenantId },
+        )
     }
 
     override val productLocalDataSource: ProductLocalDataSource by lazy {
@@ -288,6 +301,8 @@ class DefaultAppContainer(
             localAppSettingsDataSource = localAppSettingsDataSource,
             trustedOfflineClock = trustedOfflineClock,
             elapsedRealtimeMillis = { SystemClock.elapsedRealtime() },
+            outletApiProvider = { networkModule.outletV1Api },
+            receiptMediaLocalCache = receiptMediaLocalCache,
         )
     }
 
@@ -494,6 +509,7 @@ class DefaultAppContainer(
             database = localDatabase,
             localAppSettingsDataSource = localAppSettingsDataSource,
             offlinePinVerifierStore = offlinePinVerifierStore,
+            clearReceiptMediaCacheAction = { receiptMediaLocalCache.clearAll() },
             ioDispatcher = Dispatchers.IO,
         )
     }
@@ -625,6 +641,12 @@ class DefaultAppContainer(
         com.tbterminal.app.data.repository.v1.V1OwnerSyncReviewRepository(
             syncApiProvider = { networkModule.syncV1Api },
             deviceIdProvider = { deviceIdProvider.deviceId },
+            zoneIdProvider = {
+                val tz = sessionManager.readSessionUser()?.tenantTimezone?.trim().orEmpty()
+                runCatching {
+                    if (tz.isEmpty()) java.time.ZoneId.of("Asia/Jakarta") else java.time.ZoneId.of(tz)
+                }.getOrElse { java.time.ZoneId.of("Asia/Jakarta") }
+            },
         )
     }
 
@@ -683,6 +705,20 @@ class DefaultAppContainer(
             outletApiProvider = { networkModule.outletV1Api },
             localAppSettingsDataSource = localAppSettingsDataSource,
             sessionManager = sessionManager,
+            receiptMediaLocalCache = receiptMediaLocalCache,
+        )
+    }
+
+    override val bankAccountRepository: com.tbterminal.app.data.repository.v1.BankAccountRepository by lazy {
+        com.tbterminal.app.data.repository.v1.V1BankAccountRepository(
+            apiProvider = { networkModule.bankAccountV1Api },
+            localAppSettingsDataSource = localAppSettingsDataSource,
+        )
+    }
+
+    override val onboardingRepository: com.tbterminal.app.data.repository.v1.OnboardingRepository by lazy {
+        com.tbterminal.app.data.repository.v1.V1OnboardingRepository(
+            onboardingApiProvider = { networkModule.onboardingV1Api },
         )
     }
 

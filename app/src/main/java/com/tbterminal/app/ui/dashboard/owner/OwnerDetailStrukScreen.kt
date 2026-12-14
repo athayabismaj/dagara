@@ -75,6 +75,7 @@ import com.tbterminal.app.ui.cashier.transactions.CashierPayDebtDialog
 import com.tbterminal.app.ui.cashier.transactions.CashierTransactionHistoryUiState
 import com.tbterminal.app.ui.cashier.transactions.TransactionActionDialogs
 import com.tbterminal.app.ui.cashier.transactions.transactionActionAccess
+import com.tbterminal.app.ui.common.LocalReceiptIdentity
 import com.tbterminal.app.ui.common.LocalStoreIdentity
 import com.tbterminal.app.ui.common.displayStoreName
 import com.tbterminal.app.ui.components.TopFloatingCapsule
@@ -255,6 +256,7 @@ internal fun OwnerDetailStrukHost(
 ) {
     val context = LocalContext.current
     val storeIdentity = LocalStoreIdentity.current
+    val receiptIdentity = LocalReceiptIdentity.current
     var copiedReceiptValue by remember { mutableStateOf<String?>(null) }
     var showPrintDialog by remember { mutableStateOf(false) }
     var showWhatsAppDialog by remember { mutableStateOf(false) }
@@ -317,7 +319,9 @@ internal fun OwnerDetailStrukHost(
             },
             onDeliveryOrderClick = { showDeliveryOrderPage = true },
             onShareClick = {
-                selectedTx?.let { shareReceiptText(context, it, storeIdentity.displayStoreName()) }
+                selectedTx?.let {
+                    shareReceiptText(context, it, storeIdentity.displayStoreName(), receiptIdentity.bankAccounts)
+                }
             },
             onShowPayDebt = onShowPayDebt,
             onShowVoid = onShowVoid,
@@ -371,7 +375,13 @@ internal fun OwnerDetailStrukHost(
             onDismissRequest = { showWhatsAppDialog = false },
             onSend = { phone ->
                 showWhatsAppDialog = false
-                WhatsAppReceiptHelper.sendViaWhatsApp(context, selectedTx, phone, storeName)
+                WhatsAppReceiptHelper.sendViaWhatsApp(
+                    context = context,
+                    transaction = selectedTx,
+                    targetPhoneNumber = phone,
+                    storeName = storeName,
+                    bankAccounts = receiptIdentity.bankAccounts,
+                )
             }
         )
     }

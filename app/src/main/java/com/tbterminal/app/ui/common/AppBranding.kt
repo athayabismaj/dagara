@@ -3,6 +3,8 @@ package com.tbterminal.app.ui.common
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.tbterminal.app.data.local.database.CachedStoreConfig
 import com.tbterminal.app.data.local.database.CachedTerminalConfig
+import com.tbterminal.app.data.remote.dto.ReceiptBankAccountDto
+import java.io.File
 
 /**
  * Single source of truth for app-level product branding and neutral fallback labels
@@ -13,8 +15,19 @@ object AppBranding {
     const val UNREGISTERED_TERMINAL_LABEL = "Belum terdaftar"
 }
 
+data class ReceiptIdentityUi(
+    val outletId: String? = null,
+    val showLogoOnReceipt: Boolean = false,
+    val logoFile: File? = null,
+    val receiptLogoUrl: String? = null,
+    val qrisFile: File? = null,
+    val qrisUrl: String? = null,
+    val bankAccounts: List<ReceiptBankAccountDto> = emptyList(),
+)
+
 val LocalStoreIdentity = staticCompositionLocalOf { CachedStoreConfig() }
 val LocalTerminalIdentity = staticCompositionLocalOf { CachedTerminalConfig() }
+val LocalReceiptIdentity = staticCompositionLocalOf { ReceiptIdentityUi() }
 
 fun CachedStoreConfig.displayStoreName(): String = storeName.trim()
 

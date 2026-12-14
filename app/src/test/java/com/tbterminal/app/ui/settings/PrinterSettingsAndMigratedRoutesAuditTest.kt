@@ -537,6 +537,9 @@ class PrinterSettingsAndMigratedRoutesAuditTest {
         override suspend fun getUsers(page: Int, limit: Int, search: String?): RepositoryResult<UserPage> =
             RepositoryResult.Success(UserPage(listOf(sampleUser), 1, 1, 100, 1))
 
+        override suspend fun getUserById(userId: String): RepositoryResult<ManagedUser?> =
+            RepositoryResult.Success(sampleUser.takeIf { it.id == userId })
+
         override suspend fun getRoles(): RepositoryResult<List<UserRole>> =
             RepositoryResult.Success(listOf(UserRole("KASIR", "Kasir")))
 

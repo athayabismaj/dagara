@@ -124,6 +124,7 @@ object SyncErrorClassifier {
         "OFFLINE_CLOSED_AT_INVALID",
         "FORBIDDEN_CASH_SESSION_ROLE",
         ApiErrorCodes.TERMINAL_NOT_REGISTERED,
+        ApiErrorCodes.TERMINAL_INACTIVE,
         ApiErrorCodes.TERMINAL_DEVICE_MISMATCH,
         ApiErrorCodes.RECEIPT_DATE_MISMATCH,
         ApiErrorCodes.RECEIPT_NUMBER_CONFLICT,
@@ -166,6 +167,10 @@ object SyncErrorClassifier {
         "TERMINAL_NOT_REGISTERED" to SyncConflictGuidance(
             title = "Terminal perangkat belum terdaftar",
             recommendation = "Perangkat ini belum terdaftar aktif atau kode terminal sudah dipindahkan ke HP lain. Buka Pengaturan Perangkat dan minta owner memeriksa terminal."
+        ),
+        "TERMINAL_INACTIVE" to SyncConflictGuidance(
+            title = "Terminal dinonaktifkan oleh pemilik",
+            recommendation = "Aktifkan kembali terminal terlebih dahulu di Pengaturan Perangkat, lalu proses ulang di menu Tinjauan Sinkronisasi."
         ),
         "TERMINAL_DEVICE_MISMATCH" to SyncConflictGuidance(
             title = "Kode terminal tidak cocok",

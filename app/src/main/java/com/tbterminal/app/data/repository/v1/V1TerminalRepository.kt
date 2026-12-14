@@ -6,6 +6,7 @@ import com.tbterminal.app.data.model.ReassignTerminalRequestDto
 import com.tbterminal.app.data.model.ReassignTerminalResponseDto
 import com.tbterminal.app.data.remote.safeApiCall
 import com.tbterminal.app.data.remote.v1.CreateTerminalRequestDto
+import com.tbterminal.app.data.remote.v1.TerminalDeviceHistoryV1Dto
 import com.tbterminal.app.data.remote.v1.TerminalV1Api
 import com.tbterminal.app.data.remote.v1.UpdateTerminalV1RequestDto
 import com.tbterminal.app.data.repository.RepositoryResult
@@ -13,6 +14,28 @@ import com.tbterminal.app.data.repository.toRepositoryResult
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+
+data class TerminalDeviceHistoryItem(
+    val id: String,
+    val terminalId: String,
+    val terminalCode: String,
+    val deviceId: String,
+    val validFrom: String,
+    val validTo: String? = null,
+    val changedBy: String? = null,
+    val changedByName: String? = null,
+    val createdAt: String,
+)
+
+data class TerminalDeviceHistoryPage(
+    val items: List<TerminalDeviceHistoryItem>,
+    val page: Int,
+    val limit: Int,
+    val total: Long,
+    val totalPages: Int,
+) {
+    val hasMore: Boolean get() = page < totalPages
+}
 
 interface TerminalRepository {
     suspend fun getTerminals(): RepositoryResult<List<PosTerminalDto>>
@@ -36,6 +59,12 @@ interface TerminalRepository {
         deviceId: String? = null,
         label: String? = null,
     ): RepositoryResult<ReassignTerminalResponseDto>
+
+    suspend fun getDeviceHistory(
+        terminalCode: String,
+        page: Int = 1,
+        limit: Int = 20,
+    ): RepositoryResult<TerminalDeviceHistoryPage>
 }
 
 class V1TerminalRepository(
@@ -136,4 +165,44 @@ class V1TerminalRepository(
             )
         }
     }
+
+    override suspend fun getDeviceHistory(
+        terminalCode: String,
+        page: Int,
+        limit: Int,
+    ): RepositoryResult<TerminalDeviceHistoryPage> = withContext(ioDispatcher) {
+        val safePage = page.coerceAtLeast(1)
+        val safeLimit = limit.coerceIn(1, 100)
+        safeApiCall {
+            terminalApi.getTerminalDeviceHistory(
+                code = terminalCode.trim(),
+                page = safePage,
+                limit = safeLimit,
+            )
+        }.toRepositoryResult { envelope ->
+            val meta = envelope.paginationMeta()
+            val items = envelope.data.orEmpty().map { it.toDomain() }
+            RepositoryResult.Success(
+                TerminalDeviceHistoryPage(
+                    items = items,
+                    page = meta?.page ?: safePage,
+                    limit = meta?.limit ?: safeLimit,
+                    total = meta?.total ?: items.size.toLong(),
+                    totalPages = meta?.totalPages ?: 1,
+                )
+            )
+        }
+    }
 }
+
+private fun TerminalDeviceHistoryV1Dto.toDomain() = TerminalDeviceHistoryItem(
+    id = id,
+    terminalId = terminalId,
+    terminalCode = terminalCode,
+    deviceId = deviceId,
+    validFrom = validFrom,
+    validTo = validTo,
+    changedBy = changedBy,
+    changedByName = changedByName,
+    createdAt = createdAt,
+)

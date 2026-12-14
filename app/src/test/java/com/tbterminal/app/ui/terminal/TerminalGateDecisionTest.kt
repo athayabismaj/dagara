@@ -30,6 +30,17 @@ class TerminalGateDecisionTest {
     }
 
     @Test
+    fun inactiveOnServer_blocksPos_withClearOwnerMessage() {
+        val msg = TerminalReceiptSequenceManager.TERMINAL_INACTIVE_MESSAGE
+        val state = resolveTerminalGate(
+            TerminalSyncResult.Inactive(msg),
+            cachedTerminalCode = "01",
+            deviceId = deviceId,
+        )
+        assertEquals(TerminalGateState.Inactive(msg, deviceId), state)
+    }
+
+    @Test
     fun serverUnreachable_withCachedCode_continuesOffline() {
         val state = resolveTerminalGate(
             TerminalSyncResult.Failed("NETWORK_UNAVAILABLE", "offline"),

@@ -574,6 +574,28 @@ class ReceiptTerminalSequenceTest {
     }
 
     @Test
+    fun inactiveTerminal_preservesCachedConfig_andReturnsInactiveError() = runTest(dispatcher) {
+        val manager = buildSequenceManager()
+        settingsDataSource.setTerminalConfig(
+            terminalCode = "01",
+            label = "Kasir 1",
+            syncedAtMillis = elapsedMillis,
+        )
+        fakeTerminalState.myTerminal = PosTerminalDto(
+            id = "t-01",
+            terminalCode = "01",
+            deviceId = "android-test-device",
+            label = "Kasir 1",
+            isActive = false,
+        )
+
+        val syncRes = manager.syncFromServer() as TerminalSyncResult.Inactive
+        assertEquals(TerminalReceiptSequenceManager.TERMINAL_INACTIVE_MESSAGE, syncRes.message)
+        // Cached terminal config must NOT be cleared on inactive terminal
+        assertEquals("01", settingsDataSource.getTerminalCode())
+    }
+
+    @Test
     fun settingsViewModel_autoFillsNextAvailableCodeAndSurfacesReassignWarning() = runTest(dispatcher) {
         fakeTerminalState.myTerminal = null
         fakeTerminalState.allTerminals = listOf(
@@ -931,8 +953,8 @@ class ReceiptTerminalSequenceTest {
         )
 
         override suspend fun getMyTerminal(deviceId: String, deviceIdQuery: String?): Response<ApiEnvelope<TerminalV1Dto?>> {
-            val active = state.myTerminal?.takeIf { it.deviceId == deviceId && it.isActive }
-            return Response.success(ApiEnvelope(data = active?.toV1()))
+            val match = state.myTerminal?.takeIf { it.deviceId == deviceId }
+            return Response.success(ApiEnvelope(data = match?.toV1()))
         }
 
         override suspend fun registerTerminal(request: CreateTerminalRequestDto): Response<ApiEnvelope<TerminalV1Dto>> {
@@ -993,6 +1015,13 @@ class ReceiptTerminalSequenceTest {
                 )
             )
         }
+
+        override suspend fun getTerminalDeviceHistory(
+            code: String,
+            page: Int,
+            limit: Int,
+        ): Response<ApiEnvelope<List<com.tbterminal.app.data.remote.v1.TerminalDeviceHistoryV1Dto>>> =
+            Response.success(ApiEnvelope(data = emptyList()))
     }
 
     /** Adapter v1 `GET /sales/receipt-sequence/next` di atas state [FakeSeqSalesApi]. */

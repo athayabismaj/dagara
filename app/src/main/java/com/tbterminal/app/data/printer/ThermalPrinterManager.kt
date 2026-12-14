@@ -2,13 +2,17 @@ package com.tbterminal.app.data.printer
 
 import android.content.Context
 import com.tbterminal.app.data.local.database.LocalAppSettingsDataSource
+import com.tbterminal.app.data.media.ReceiptMediaKind
+import com.tbterminal.app.data.media.ReceiptMediaLocalCache
 import com.tbterminal.app.data.model.CashTransactionDetail
 import com.tbterminal.app.data.model.StoreSettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 class ThermalPrinterManager(
-    private val localAppSettingsDataSource: LocalAppSettingsDataSource
+    private val localAppSettingsDataSource: LocalAppSettingsDataSource,
+    private val receiptMediaLocalCache: ReceiptMediaLocalCache? = null,
+    private val tenantIdProvider: () -> String? = { null },
 ) {
 
     suspend fun getAvailablePrinters(context: Context, type: PrinterConnectionType): List<PrinterDeviceItem> {
@@ -24,7 +28,16 @@ class ThermalPrinterManager(
     suspend fun printReceipt(
         context: Context,
         transaction: CashTransactionDetail,
-        storeSettings: StoreSettings? = null
+        storeSettings: StoreSettings? = null,
+    ): PrinterResult = printReceiptWithSender(context, transaction, storeSettings) { bytes, prefs ->
+        sendDataToConfiguredPrinter(context, prefs.printerConnectionType, prefs.printerBluetoothAddress, bytes)
+    }
+
+    internal suspend fun printReceiptWithSender(
+        context: Context,
+        transaction: CashTransactionDetail,
+        storeSettings: StoreSettings? = null,
+        sender: suspend (bytes: ByteArray, prefs: com.tbterminal.app.data.local.database.DevicePreferences) -> PrinterResult,
     ): PrinterResult = withContext(Dispatchers.IO) {
         val prefs = localAppSettingsDataSource.getDevicePreferences()
 
@@ -35,27 +48,69 @@ class ThermalPrinterManager(
 
         val cachedConfig = if (storeSettings == null) localAppSettingsDataSource.getCachedStoreConfig() else null
         val resolvedStoreName = storeSettings?.storeName ?: cachedConfig?.storeName.orEmpty()
+        val resolvedAddress = storeSettings?.address ?: cachedConfig?.address.orEmpty()
+        val resolvedPhone = storeSettings?.phone ?: cachedConfig?.phone.orEmpty()
+        val resolvedHeader = storeSettings?.receiptHeader ?: cachedConfig?.receiptHeader.orEmpty()
+        val resolvedFooter = (storeSettings?.receiptFooter ?: cachedConfig?.receiptFooter).orEmpty()
+            .ifBlank { "Terima kasih telah berbelanja." }
+
+        val extras = runCatching { localAppSettingsDataSource.getReceiptIdentityExtras() }.getOrNull()
+        val bankLines = com.tbterminal.app.data.sync.catalog.CatalogSyncRepository
+            .decodeBankAccounts(extras?.bankAccountsJson)
+            .map { ReceiptBankLine(it.bankName, it.accountNumber, it.accountHolder) }
+
+        val tenantId = tenantIdProvider() ?: runCatching { localAppSettingsDataSource.getActiveTenantId() }.getOrNull()
+        val outletId = storeSettings?.outletId?.takeIf(String::isNotBlank) ?: extras?.outletId
+
+        val logoImage = if (extras?.showLogoOnReceipt == true && receiptMediaLocalCache != null && !outletId.isNullOrBlank()) {
+            val file = receiptMediaLocalCache.getFile(tenantId, outletId, ReceiptMediaKind.LOGO)
+            runCatching { ReceiptBitmapRasterizer.rasterizeLogoFile(file, prefs.paperSize) }.getOrNull()
+        } else {
+            null
+        }
+        val qrisImage = if (receiptMediaLocalCache != null && !outletId.isNullOrBlank()) {
+            val file = receiptMediaLocalCache.getFile(tenantId, outletId, ReceiptMediaKind.QRIS)
+            runCatching { ReceiptBitmapRasterizer.rasterizeQrisFile(file, prefs.paperSize) }.getOrNull()
+        } else {
+            null
+        }
+
         val receiptBytes = ReceiptEscPosFormatter.buildReceiptBytes(
             transaction = transaction,
             storeName = resolvedStoreName,
-            storeAddress = storeSettings?.address ?: cachedConfig?.address.orEmpty(),
-            storePhone = storeSettings?.phone ?: cachedConfig?.phone.orEmpty(),
-            receiptHeader = storeSettings?.receiptHeader ?: cachedConfig?.receiptHeader.orEmpty(),
-            receiptFooter = (storeSettings?.receiptFooter ?: cachedConfig?.receiptFooter).orEmpty()
-                .ifBlank { "Terima kasih telah berbelanja." },
+            storeAddress = resolvedAddress,
+            storePhone = resolvedPhone,
+            receiptHeader = resolvedHeader,
+            receiptFooter = resolvedFooter,
             paperSize = prefs.paperSize,
             openDrawer = prefs.openCashDrawer,
             autoCut = prefs.autoCutPaper,
-            bankAccounts = receiptBankLines(),
+            bankAccounts = bankLines,
+            logoImage = logoImage,
+            qrisImage = qrisImage,
         )
 
-        sendDataToConfiguredPrinter(context, prefs.printerConnectionType, prefs.printerBluetoothAddress, receiptBytes)
-    }
-
-    private suspend fun receiptBankLines(): List<ReceiptBankLine> {
-        val extras = runCatching { localAppSettingsDataSource.getReceiptIdentityExtras() }.getOrNull() ?: return emptyList()
-        return com.tbterminal.app.data.sync.catalog.CatalogSyncRepository.decodeBankAccounts(extras.bankAccountsJson)
-            .map { ReceiptBankLine(it.bankName, it.accountNumber, it.accountHolder) }
+        val result = sender(receiptBytes, prefs)
+        if (result is PrinterResult.Error && (logoImage != null || qrisImage != null)) {
+            // Fallback aman: jika cetak dengan gambar gagal (printer tidak dukung GS v 0 dsb.),
+            // ulangi cetak dengan struk teks lengkap tanpa gambar.
+            val textOnlyBytes = ReceiptEscPosFormatter.buildReceiptBytes(
+                transaction = transaction,
+                storeName = resolvedStoreName,
+                storeAddress = resolvedAddress,
+                storePhone = resolvedPhone,
+                receiptHeader = resolvedHeader,
+                receiptFooter = resolvedFooter,
+                paperSize = prefs.paperSize,
+                openDrawer = prefs.openCashDrawer,
+                autoCut = prefs.autoCutPaper,
+                bankAccounts = bankLines,
+                logoImage = null,
+                qrisImage = null,
+            )
+            return@withContext sender(textOnlyBytes, prefs)
+        }
+        result
     }
 
     suspend fun printTestReceipt(

@@ -28,6 +28,8 @@ import com.tbterminal.app.data.model.CashTransactionDetail
 import com.tbterminal.app.data.model.receiptNumber
 import com.tbterminal.app.data.model.remainingAmount
 import com.tbterminal.app.data.printer.DeliveryOrderFormatter
+import com.tbterminal.app.data.remote.dto.ReceiptBankAccountDto
+import com.tbterminal.app.ui.common.LocalReceiptIdentity
 import com.tbterminal.app.ui.common.LocalStoreIdentity
 import com.tbterminal.app.ui.common.displayStoreName
 import com.tbterminal.app.ui.common.toDisplayDateTime
@@ -65,7 +67,8 @@ object WhatsAppReceiptHelper {
 
     fun buildWhatsAppReceiptText(
         transaction: CashTransactionDetail,
-        storeName: String = ""
+        storeName: String = "",
+        bankAccounts: List<ReceiptBankAccountDto> = emptyList(),
     ): String {
         val isVoided = transaction.status.equals("voided", true)
         val remaining = transaction.remainingAmount()
@@ -201,6 +204,13 @@ object WhatsAppReceiptHelper {
             sb.appendLine("Sisa Tagihan  : ${remaining.toRupiahText()}")
         }
         sb.appendLine("================================")
+        if (bankAccounts.isNotEmpty()) {
+            sb.appendLine("Pembayaran transfer:")
+            bankAccounts.forEach { acc ->
+                sb.appendLine("• ${acc.bankName} ${acc.accountNumber} (a.n. ${acc.accountHolder})")
+            }
+            sb.appendLine("--------------------------------")
+        }
         if (storeName.isNotBlank()) {
             sb.appendLine("Terima kasih telah berbelanja di *${storeName.trim()}*!")
         } else {
@@ -214,9 +224,10 @@ object WhatsAppReceiptHelper {
         context: Context,
         transaction: CashTransactionDetail,
         targetPhoneNumber: String? = null,
-        storeName: String = ""
+        storeName: String = "",
+        bankAccounts: List<ReceiptBankAccountDto> = emptyList(),
     ) {
-        val text = buildWhatsAppReceiptText(transaction, storeName)
+        val text = buildWhatsAppReceiptText(transaction, storeName, bankAccounts)
         val formattedPhone = targetPhoneNumber?.let { formatPhoneNumber(it) }.orEmpty()
 
         try {

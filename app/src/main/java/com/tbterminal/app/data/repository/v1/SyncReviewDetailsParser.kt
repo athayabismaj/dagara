@@ -8,6 +8,10 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 data class SyncReviewPriceDiffLine(
     val label: String,
@@ -58,13 +62,23 @@ internal object SyncReviewDetailsParser {
         "TIMESTAMP_OUT_OF_RANGE",
     )
 
-    fun parse(dto: OwnerSyncReviewV1Dto): SyncReviewParsedSummary {
+    fun parse(
+        dto: OwnerSyncReviewV1Dto,
+        zoneId: ZoneId = ZoneId.of("Asia/Jakarta"),
+    ): SyncReviewParsedSummary {
         val code = dto.reasonCode.trim().uppercase()
         val details = dto.details
         val payload = dto.payload
 
-        val explanation = details?.str("message") ?: details?.str("reason")
+        val deactivatedAtFormatted = details?.str("deactivatedAt")?.let { formatTimestamp(it, zoneId) }
+        val baseExplanation = details?.str("message") ?: details?.str("reason")
+        val explanation = when {
+            code == "TERMINAL_INACTIVE" && deactivatedAtFormatted != null && baseExplanation.isNullOrBlank() ->
+                "Dinonaktifkan pada $deactivatedAtFormatted"
+            else -> baseExplanation
+        }
         val reasonLabel = when (code) {
+            "TERMINAL_INACTIVE" -> "Terminal dinonaktifkan"
             "OFFLINE_STOCK_INSUFFICIENT", "INSUFFICIENT_STOCK", "OUT_OF_STOCK", "STOCK_INSUFFICIENT" ->
                 "Stok tidak mencukupi saat sinkronisasi"
             "OFFLINE_PRICE_CONFLICT", "OFFLINE_UNIT_CONFLICT", "PRICE_CHANGED_WHILE_OFFLINE", "OFFLINE_PRICE_MISMATCH", "UNIT_PRICE_MISMATCH" ->
@@ -83,7 +97,12 @@ internal object SyncReviewDetailsParser {
         }
 
         val priceDiffs = extractPriceDiffs(details)
-        val payloadSummary = extractPayloadSummary(dto.kind, payload)
+        val basePayloadSummary = extractPayloadSummary(dto.kind, payload)
+        val payloadSummary = if (deactivatedAtFormatted != null) {
+            listOf(SyncReviewPayloadSummaryLine("Waktu dinonaktifkan", deactivatedAtFormatted)) + basePayloadSummary
+        } else {
+            basePayloadSummary
+        }
 
         val acceptClientByCode = code in CLIENT_VALUE_REASONS || priceDiffs.isNotEmpty() ||
             code.contains("PRICE") || code.contains("TAX") || code.contains("DISCOUNT") || code.contains("UNIT")
@@ -154,6 +173,14 @@ internal object SyncReviewDetailsParser {
             )
         }
     }
+
+    private val TIMESTAMP_FORMATTER: DateTimeFormatter =
+        DateTimeFormatter.ofPattern("dd MMM yyyy, HH:mm", Locale.forLanguageTag("id-ID"))
+
+    private fun formatTimestamp(isoString: String, zoneId: ZoneId): String =
+        runCatching {
+            Instant.parse(isoString.trim()).atZone(zoneId).format(TIMESTAMP_FORMATTER)
+        }.getOrElse { isoString }
 
     private fun formatRupiahPlain(value: Long): String {
         return "Rp %,d".format(java.util.Locale.forLanguageTag("id-ID"), value).replace(',', '.')

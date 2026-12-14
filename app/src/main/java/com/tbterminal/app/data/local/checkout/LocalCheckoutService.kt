@@ -82,6 +82,8 @@ class LocalCheckoutService(
                             is ReceiptAllocationResult.Success -> alloc.allocation.receiptNumber
                             is ReceiptAllocationResult.TerminalNotRegistered ->
                                 return@withTransaction LocalCheckoutResult.Failed(alloc.message)
+                            is ReceiptAllocationResult.TerminalInactive ->
+                                return@withTransaction LocalCheckoutResult.Failed(alloc.message)
                             is ReceiptAllocationResult.Failed ->
                                 return@withTransaction LocalCheckoutResult.Failed(alloc.message)
                         }

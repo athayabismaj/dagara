@@ -1,6 +1,7 @@
 package com.tbterminal.app.ui.settings
 
 import android.content.Context
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -12,6 +13,8 @@ import com.tbterminal.app.data.local.receipt.ReceiptNumberFormatter
 import com.tbterminal.app.data.local.receipt.TerminalActionResult
 import com.tbterminal.app.data.local.receipt.TerminalReceiptSequenceManager
 import com.tbterminal.app.data.local.receipt.TerminalSyncResult
+import com.tbterminal.app.data.media.ReceiptMediaKind
+import com.tbterminal.app.data.media.ReceiptMediaLocalCache
 import com.tbterminal.app.data.model.PosTerminalDto
 import com.tbterminal.app.data.model.StoreSettings
 import com.tbterminal.app.data.model.UpdateStoreSettingsCommand
@@ -22,7 +25,11 @@ import com.tbterminal.app.data.printer.ThermalPrinterManager
 import com.tbterminal.app.data.repository.AuthRepository
 import com.tbterminal.app.data.repository.PinUnlockResult
 import com.tbterminal.app.data.repository.RepositoryResult
+import com.tbterminal.app.data.repository.v1.BankAccount
+import com.tbterminal.app.data.repository.v1.BankAccountRepository
+import com.tbterminal.app.data.repository.v1.BankAccountUpsertCommand
 import com.tbterminal.app.data.repository.v1.StoreSettingsRepository
+import com.tbterminal.app.data.repository.v1.TerminalDeviceHistoryItem
 import com.tbterminal.app.data.repository.v1.TerminalRepository
 import com.tbterminal.app.data.session.IdleLockTracker
 import com.tbterminal.app.data.validation.CredentialValidator
@@ -31,11 +38,13 @@ import com.tbterminal.app.ui.common.sanitizeWholeRupiahInput
 import com.tbterminal.app.ui.common.toWholeRupiahInputText
 import com.tbterminal.app.ui.common.viewModelFactory
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.math.BigDecimal
 import java.math.RoundingMode
 
@@ -58,8 +67,10 @@ data class SettingsUiState(
     val cashRoundingUnit: Int = 0,
     val cashRoundingRule: String = "NEAREST",
     val tenantName: String = "",
+    val tenantCode: String = "",
     val outletCode: String = "",
     val timezone: String = "Asia/Jakarta",
+    val isUpdatingTenantName: Boolean = false,
     val offlinePinValidDaysInput: String = "7",
     val managerApprovalTtlInput: String = "",
     val baselineTaxEnabled: Boolean = false,
@@ -94,6 +105,23 @@ data class SettingsUiState(
     val terminalLabelInput: String = "",
     val registeredTerminals: List<PosTerminalDto> = emptyList(),
     val reassignWarningMessage: String? = null,
+    val showLogoOnReceipt: Boolean = false,
+    val receiptLogoUrl: String? = null,
+    val receiptLogoFilePath: String? = null,
+    val qrisUrl: String? = null,
+    val qrisFilePath: String? = null,
+    val qrisWarnings: List<String> = emptyList(),
+    val isUploadingLogo: Boolean = false,
+    val isUploadingQris: Boolean = false,
+    val bankAccounts: List<BankAccount> = emptyList(),
+    val isBankAccountsLoading: Boolean = false,
+    val isBankAccountsMutating: Boolean = false,
+    val deviceHistoryTerminalCode: String? = null,
+    val deviceHistoryItems: List<TerminalDeviceHistoryItem> = emptyList(),
+    val deviceHistoryPage: Int = 1,
+    val deviceHistoryHasMore: Boolean = false,
+    val isDeviceHistoryLoading: Boolean = false,
+    val deviceHistoryError: String? = null,
 ) {
     val hasTaxChanges: Boolean
         get() = taxEnabled != baselineTaxEnabled ||
@@ -113,11 +141,18 @@ class SettingsViewModel(
     private val isPinConfirmedProvider: (suspend () -> Boolean)? = null,
     private val markPinConfirmedAction: (suspend () -> Unit)? = null,
     private val terminalRepository: TerminalRepository? = null,
+    private val receiptMediaLocalCache: ReceiptMediaLocalCache? = null,
+    private val tenantIdProvider: () -> String? = { null },
+    private val bankAccountRepository: BankAccountRepository? = null,
 ) : ViewModel() {
     private val isOwnerRole: Boolean = userRole?.trim().equals("OWNER", ignoreCase = true)
     private var savedAutoLockMinutes: Int = AutoLockPolicy.defaultAutoLockMinutesForRole(userRole)
     private var pendingPreferences: DevicePreferences? = null
-    private val thermalPrinterManager = ThermalPrinterManager(localAppSettingsDataSource)
+    private val thermalPrinterManager = ThermalPrinterManager(
+        localAppSettingsDataSource = localAppSettingsDataSource,
+        receiptMediaLocalCache = receiptMediaLocalCache,
+        tenantIdProvider = tenantIdProvider,
+    )
     private val _uiState = MutableStateFlow(
         SettingsUiState(
             isLoading = loadRemoteSettings,
@@ -128,13 +163,21 @@ class SettingsViewModel(
     val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
 
     init {
-        if (loadRemoteSettings) loadSettings()
+        if (loadRemoteSettings) {
+            loadSettings()
+            loadBankAccounts()
+        }
         loadLocalPreferences()
         loadTerminalStatus(syncRemote = true)
     }
 
     fun reload() {
-        if (loadRemoteSettings) loadSettings() else loadLocalPreferences()
+        if (loadRemoteSettings) {
+            loadSettings()
+            loadBankAccounts()
+        } else {
+            loadLocalPreferences()
+        }
         loadTerminalStatus(syncRemote = true)
     }
 
@@ -569,6 +612,16 @@ class SettingsViewModel(
                         message = if (showSuccessMessage) syncResult.message else state.message,
                         error = if (showSuccessMessage) null else state.error,
                     )
+                    is TerminalSyncResult.Inactive -> state.copy(
+                        deviceId = manager.getDeviceId(),
+                        terminalCode = refreshed?.terminalCode,
+                        terminalLabel = refreshed?.label,
+                        terminalSyncedAtMillis = refreshed?.syncedAtMillis,
+                        isTerminalSyncing = false,
+                        registeredTerminals = allTerminals,
+                        terminalCodeInput = resolvedCodeInput,
+                        error = syncResult.message,
+                    )
                     is TerminalSyncResult.Failed -> state.copy(
                         deviceId = manager.getDeviceId(),
                         terminalCode = refreshed?.terminalCode,
@@ -785,11 +838,443 @@ class SettingsViewModel(
         }
     }
 
+    fun openTerminalDeviceHistory(code: String) {
+        val repo = terminalRepository ?: return
+        _uiState.update {
+            it.copy(
+                deviceHistoryTerminalCode = code,
+                deviceHistoryItems = emptyList(),
+                deviceHistoryPage = 1,
+                deviceHistoryHasMore = false,
+                isDeviceHistoryLoading = true,
+                deviceHistoryError = null,
+            )
+        }
+        viewModelScope.launch {
+            when (val res = repo.getDeviceHistory(terminalCode = code, page = 1, limit = 20)) {
+                is RepositoryResult.Success -> _uiState.update { state ->
+                    if (state.deviceHistoryTerminalCode != code) state else state.copy(
+                        deviceHistoryItems = res.data.items,
+                        deviceHistoryPage = res.data.page,
+                        deviceHistoryHasMore = res.data.hasMore,
+                        isDeviceHistoryLoading = false,
+                        deviceHistoryError = null,
+                    )
+                }
+                is RepositoryResult.Error -> _uiState.update { state ->
+                    if (state.deviceHistoryTerminalCode != code) state else state.copy(
+                        isDeviceHistoryLoading = false,
+                        deviceHistoryError = res.message,
+                    )
+                }
+                is RepositoryResult.Exception -> _uiState.update { state ->
+                    if (state.deviceHistoryTerminalCode != code) state else state.copy(
+                        isDeviceHistoryLoading = false,
+                        deviceHistoryError = "Gagal memuat riwayat perangkat karena koneksi bermasalah.",
+                    )
+                }
+            }
+        }
+    }
+
+    fun loadMoreTerminalDeviceHistory() {
+        val repo = terminalRepository ?: return
+        val current = _uiState.value
+        val code = current.deviceHistoryTerminalCode ?: return
+        if (current.isDeviceHistoryLoading || !current.deviceHistoryHasMore) return
+        val nextPage = current.deviceHistoryPage + 1
+        viewModelScope.launch {
+            _uiState.update { it.copy(isDeviceHistoryLoading = true, deviceHistoryError = null) }
+            when (val res = repo.getDeviceHistory(terminalCode = code, page = nextPage, limit = 20)) {
+                is RepositoryResult.Success -> _uiState.update { state ->
+                    if (state.deviceHistoryTerminalCode != code) state else state.copy(
+                        deviceHistoryItems = (state.deviceHistoryItems + res.data.items).distinctBy { it.id },
+                        deviceHistoryPage = res.data.page,
+                        deviceHistoryHasMore = res.data.hasMore,
+                        isDeviceHistoryLoading = false,
+                        deviceHistoryError = null,
+                    )
+                }
+                is RepositoryResult.Error -> _uiState.update { state ->
+                    if (state.deviceHistoryTerminalCode != code) state else state.copy(
+                        isDeviceHistoryLoading = false,
+                        deviceHistoryError = res.message,
+                    )
+                }
+                is RepositoryResult.Exception -> _uiState.update { state ->
+                    if (state.deviceHistoryTerminalCode != code) state else state.copy(
+                        isDeviceHistoryLoading = false,
+                        deviceHistoryError = "Gagal memuat halaman berikutnya karena koneksi bermasalah.",
+                    )
+                }
+            }
+        }
+    }
+
+    fun dismissTerminalDeviceHistory() {
+        _uiState.update {
+            it.copy(
+                deviceHistoryTerminalCode = null,
+                deviceHistoryItems = emptyList(),
+                deviceHistoryPage = 1,
+                deviceHistoryHasMore = false,
+                isDeviceHistoryLoading = false,
+                deviceHistoryError = null,
+            )
+        }
+    }
+
     fun onStoreNameChanged(value: String) = _uiState.update { it.copy(storeName = value, error = null) }
     fun onAddressChanged(value: String) = _uiState.update { it.copy(address = value, error = null) }
     fun onPhoneChanged(value: String) = _uiState.update { it.copy(phone = value, error = null) }
     fun onReceiptHeaderChanged(value: String) = _uiState.update { it.copy(receiptHeader = value, error = null) }
     fun onReceiptFooterChanged(value: String) = _uiState.update { it.copy(receiptFooter = value, error = null) }
+
+    fun uploadReceiptLogo(context: Context, uri: Uri) {
+        if (_uiState.value.isUploadingLogo) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isUploadingLogo = true, error = null, message = null) }
+            val (bytes, name) = withContext(Dispatchers.IO) {
+                runCatching { readReceiptMediaUploadBytes(context, uri, ReceiptMediaKind.LOGO) }
+                    .getOrElse { ByteArray(0) to null }
+            }
+            when (val result = storeSettingsRepository.uploadReceiptLogo(bytes, name)) {
+                is RepositoryResult.Success -> {
+                    _uiState.update {
+                        it.copy(
+                            isUploadingLogo = false,
+                            receiptLogoUrl = result.data.url ?: it.receiptLogoUrl,
+                            receiptLogoFilePath = result.data.localFilePath ?: it.receiptLogoFilePath,
+                            message = "Logo struk berhasil diunggah.",
+                            error = null,
+                        )
+                    }
+                }
+                is RepositoryResult.Error -> {
+                    _uiState.update { it.copy(isUploadingLogo = false, error = result.message) }
+                }
+                is RepositoryResult.Exception -> {
+                    _uiState.update {
+                        it.copy(
+                            isUploadingLogo = false,
+                            error = result.throwable.message ?: "Logo struk gagal diunggah karena koneksi bermasalah.",
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    fun deleteReceiptLogo() {
+        if (_uiState.value.isUploadingLogo) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isUploadingLogo = true, error = null, message = null) }
+            when (val result = storeSettingsRepository.deleteReceiptLogo()) {
+                is RepositoryResult.Success -> {
+                    _uiState.update {
+                        it.copy(
+                            isUploadingLogo = false,
+                            receiptLogoUrl = null,
+                            receiptLogoFilePath = null,
+                            message = "Logo struk berhasil dihapus.",
+                            error = null,
+                        )
+                    }
+                }
+                is RepositoryResult.Error -> {
+                    _uiState.update { it.copy(isUploadingLogo = false, error = result.message) }
+                }
+                is RepositoryResult.Exception -> {
+                    _uiState.update {
+                        it.copy(
+                            isUploadingLogo = false,
+                            error = result.throwable.message ?: "Logo struk gagal dihapus karena koneksi bermasalah.",
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    fun onToggleShowLogoOnReceipt(show: Boolean) {
+        if (_uiState.value.isUploadingLogo || _uiState.value.isSaving) return
+        val previous = _uiState.value.showLogoOnReceipt
+        _uiState.update { it.copy(showLogoOnReceipt = show, isUploadingLogo = true, error = null, message = null) }
+        viewModelScope.launch {
+            when (val result = storeSettingsRepository.setShowLogoOnReceipt(show)) {
+                is RepositoryResult.Success -> applyStoreSettings(
+                    result.data,
+                    if (result.data.showLogoOnReceipt) "Logo akan ditampilkan di struk." else "Logo disembunyikan dari struk.",
+                )
+                is RepositoryResult.Error -> {
+                    _uiState.update { it.copy(showLogoOnReceipt = previous, isUploadingLogo = false, error = result.message) }
+                }
+                is RepositoryResult.Exception -> {
+                    _uiState.update {
+                        it.copy(
+                            showLogoOnReceipt = previous,
+                            isUploadingLogo = false,
+                            error = result.throwable.message ?: "Pengaturan logo struk gagal disimpan.",
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    fun uploadQris(context: Context, uri: Uri) {
+        if (_uiState.value.isUploadingQris) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isUploadingQris = true, error = null, message = null) }
+            val (bytes, name) = withContext(Dispatchers.IO) {
+                runCatching { readReceiptMediaUploadBytes(context, uri, ReceiptMediaKind.QRIS) }
+                    .getOrElse { ByteArray(0) to null }
+            }
+            when (val result = storeSettingsRepository.uploadQris(bytes, name)) {
+                is RepositoryResult.Success -> {
+                    val warnings = result.data.warnings
+                    _uiState.update {
+                        it.copy(
+                            isUploadingQris = false,
+                            qrisUrl = result.data.url ?: it.qrisUrl,
+                            qrisFilePath = result.data.localFilePath ?: it.qrisFilePath,
+                            qrisWarnings = warnings,
+                            message = if (warnings.any { w -> w.equals("QR_NOT_DETECTED", ignoreCase = true) }) {
+                                "QRIS tersimpan, namun kode QR EMVCo tidak terdeteksi."
+                            } else {
+                                "Gambar QRIS statis berhasil diunggah."
+                            },
+                            error = null,
+                        )
+                    }
+                }
+                is RepositoryResult.Error -> {
+                    _uiState.update { it.copy(isUploadingQris = false, error = result.message) }
+                }
+                is RepositoryResult.Exception -> {
+                    _uiState.update {
+                        it.copy(
+                            isUploadingQris = false,
+                            error = result.throwable.message ?: "Gambar QRIS gagal diunggah karena koneksi bermasalah.",
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    fun deleteQris() {
+        if (_uiState.value.isUploadingQris) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isUploadingQris = true, error = null, message = null) }
+            when (val result = storeSettingsRepository.deleteQris()) {
+                is RepositoryResult.Success -> {
+                    _uiState.update {
+                        it.copy(
+                            isUploadingQris = false,
+                            qrisUrl = null,
+                            qrisFilePath = null,
+                            qrisWarnings = emptyList(),
+                            message = "Gambar QRIS statis berhasil dihapus.",
+                            error = null,
+                        )
+                    }
+                }
+                is RepositoryResult.Error -> {
+                    _uiState.update { it.copy(isUploadingQris = false, error = result.message) }
+                }
+                is RepositoryResult.Exception -> {
+                    _uiState.update {
+                        it.copy(
+                            isUploadingQris = false,
+                            error = result.throwable.message ?: "Gambar QRIS gagal dihapus karena koneksi bermasalah.",
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    fun dismissQrisWarning() = _uiState.update { it.copy(qrisWarnings = emptyList()) }
+
+    fun updateTenantName(newName: String) {
+        if (_uiState.value.isUpdatingTenantName) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isUpdatingTenantName = true, error = null, message = null) }
+            when (val res = storeSettingsRepository.updateTenantProfile(newName)) {
+                is RepositoryResult.Success -> {
+                    _uiState.update {
+                        it.copy(
+                            isUpdatingTenantName = false,
+                            tenantName = res.data.name,
+                            tenantCode = res.data.code.ifBlank { it.tenantCode },
+                            timezone = res.data.timezone.ifBlank { it.timezone },
+                            message = "Nama usaha berhasil diperbarui.",
+                            error = null,
+                        )
+                    }
+                }
+                is RepositoryResult.Error -> {
+                    _uiState.update { it.copy(isUpdatingTenantName = false, error = res.message) }
+                }
+                is RepositoryResult.Exception -> {
+                    _uiState.update {
+                        it.copy(
+                            isUpdatingTenantName = false,
+                            error = res.throwable.message ?: "Nama usaha gagal diperbarui karena koneksi bermasalah.",
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    fun loadBankAccounts() {
+        val repo = bankAccountRepository ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isBankAccountsLoading = true) }
+            when (val res = repo.listBankAccounts()) {
+                is RepositoryResult.Success -> {
+                    _uiState.update { it.copy(isBankAccountsLoading = false, bankAccounts = res.data) }
+                }
+                is RepositoryResult.Error -> {
+                    _uiState.update { it.copy(isBankAccountsLoading = false, error = res.message) }
+                }
+                is RepositoryResult.Exception -> {
+                    _uiState.update {
+                        it.copy(
+                            isBankAccountsLoading = false,
+                            error = res.throwable.message ?: "Daftar rekening bank gagal dimuat.",
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    fun createBankAccount(command: BankAccountUpsertCommand) {
+        val repo = bankAccountRepository ?: return
+        if (_uiState.value.isBankAccountsMutating) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isBankAccountsMutating = true, error = null, message = null) }
+            when (val res = repo.createBankAccount(command)) {
+                is RepositoryResult.Success -> {
+                    _uiState.update { it.copy(isBankAccountsMutating = false, message = "Rekening bank berhasil ditambahkan.") }
+                    loadBankAccounts()
+                }
+                is RepositoryResult.Error -> {
+                    _uiState.update { it.copy(isBankAccountsMutating = false, error = res.message) }
+                }
+                is RepositoryResult.Exception -> {
+                    _uiState.update {
+                        it.copy(
+                            isBankAccountsMutating = false,
+                            error = res.throwable.message ?: "Rekening bank gagal ditambahkan.",
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    fun updateBankAccount(id: String, command: BankAccountUpsertCommand) {
+        val repo = bankAccountRepository ?: return
+        if (_uiState.value.isBankAccountsMutating) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isBankAccountsMutating = true, error = null, message = null) }
+            when (val res = repo.updateBankAccount(id, command)) {
+                is RepositoryResult.Success -> {
+                    _uiState.update { it.copy(isBankAccountsMutating = false, message = "Rekening bank berhasil diperbarui.") }
+                    loadBankAccounts()
+                }
+                is RepositoryResult.Error -> {
+                    _uiState.update { it.copy(isBankAccountsMutating = false, error = res.message) }
+                }
+                is RepositoryResult.Exception -> {
+                    _uiState.update {
+                        it.copy(
+                            isBankAccountsMutating = false,
+                            error = res.throwable.message ?: "Rekening bank gagal diperbarui.",
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    fun toggleBankAccountShowOnReceipt(account: BankAccount, show: Boolean) {
+        updateBankAccount(
+            id = account.id,
+            command = BankAccountUpsertCommand(
+                outletId = account.outletId,
+                bankName = account.bankName,
+                accountNumber = account.accountNumber,
+                accountHolder = account.accountHolder,
+                showOnReceipt = show,
+                sortOrder = account.sortOrder,
+                isActive = account.isActive,
+            ),
+        )
+    }
+
+    fun moveBankAccount(index: Int, delta: Int) {
+        val repo = bankAccountRepository ?: return
+        val list = _uiState.value.bankAccounts
+        val targetIndex = index + delta
+        if (index !in list.indices || targetIndex !in list.indices || _uiState.value.isBankAccountsMutating) return
+        val first = list[index]
+        val second = list[targetIndex]
+        viewModelScope.launch {
+            _uiState.update { it.copy(isBankAccountsMutating = true, error = null, message = null) }
+            when (val res = repo.swapSortOrder(first, second)) {
+                is RepositoryResult.Success -> {
+                    _uiState.update {
+                        it.copy(
+                            isBankAccountsMutating = false,
+                            bankAccounts = res.data,
+                            message = "Urutan rekening bank diperbarui.",
+                        )
+                    }
+                }
+                is RepositoryResult.Error -> {
+                    _uiState.update { it.copy(isBankAccountsMutating = false, error = res.message) }
+                }
+                is RepositoryResult.Exception -> {
+                    _uiState.update {
+                        it.copy(
+                            isBankAccountsMutating = false,
+                            error = res.throwable.message ?: "Urutan rekening gagal diperbarui.",
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    fun deleteBankAccount(id: String) {
+        val repo = bankAccountRepository ?: return
+        if (_uiState.value.isBankAccountsMutating) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isBankAccountsMutating = true, error = null, message = null) }
+            when (val res = repo.deleteBankAccount(id)) {
+                is RepositoryResult.Success -> {
+                    _uiState.update { it.copy(isBankAccountsMutating = false, message = "Rekening bank berhasil dihapus.") }
+                    loadBankAccounts()
+                }
+                is RepositoryResult.Error -> {
+                    _uiState.update { it.copy(isBankAccountsMutating = false, error = res.message) }
+                }
+                is RepositoryResult.Exception -> {
+                    _uiState.update {
+                        it.copy(
+                            isBankAccountsMutating = false,
+                            error = res.throwable.message ?: "Rekening bank gagal dihapus.",
+                        )
+                    }
+                }
+            }
+        }
+    }
     fun onTaxEnabledChanged(value: Boolean) = _uiState.update { it.copy(taxEnabled = value, error = null) }
     fun onTaxRateChanged(value: String) = _uiState.update { it.copy(taxRateInput = value.filter { c -> c.isDigit() || c == '.' || c == ',' }.take(6), error = null) }
     fun onTaxModeChanged(value: String) = _uiState.update { it.copy(taxMode = value, error = null) }
@@ -975,11 +1460,25 @@ class SettingsViewModel(
 
     private suspend fun applyStoreSettings(settings: StoreSettings, message: String? = null) {
         runCatching { localAppSettingsDataSource.setCachedStoreConfig(settings) }
+        val extras = runCatching { localAppSettingsDataSource.getReceiptIdentityExtras() }.getOrNull()
+        val tenantId = tenantIdProvider() ?: runCatching { localAppSettingsDataSource.getActiveTenantId() }.getOrNull()
+        val outletId = settings.outletId?.takeIf(String::isNotBlank) ?: extras?.outletId
+        val logoFile = if (!outletId.isNullOrBlank()) {
+            receiptMediaLocalCache?.getFile(tenantId, outletId, ReceiptMediaKind.LOGO)?.absolutePath
+        } else null
+        val qrisFile = if (!outletId.isNullOrBlank()) {
+            receiptMediaLocalCache?.getFile(tenantId, outletId, ReceiptMediaKind.QRIS)?.absolutePath
+        } else null
+        val resolvedTenantCode = settings.tenantCode.ifBlank {
+            runCatching { localAppSettingsDataSource.getActiveTenantCode().orEmpty() }.getOrDefault("")
+        }
         val formattedRate = settings.taxRate.stripTrailingZeros().toPlainString()
         _uiState.update {
             it.copy(
                 isLoading = false,
                 isSaving = false,
+                isUploadingLogo = false,
+                isUploadingQris = false,
                 error = null,
                 message = message,
                 storeName = settings.storeName,
@@ -996,6 +1495,7 @@ class SettingsViewModel(
                 cashRoundingUnit = settings.cashRoundingUnit,
                 cashRoundingRule = settings.cashRoundingRule,
                 tenantName = settings.tenantName.ifBlank { settings.storeName },
+                tenantCode = resolvedTenantCode.ifBlank { it.tenantCode },
                 outletCode = settings.outletCode,
                 timezone = settings.timezone.ifBlank { "Asia/Jakarta" },
                 offlinePinValidDaysInput = settings.offlinePinValidDays.toString(),
@@ -1003,7 +1503,12 @@ class SettingsViewModel(
                 baselineTaxEnabled = settings.taxEnabled,
                 baselineTaxRateInput = formattedRate,
                 baselineTaxMode = settings.taxMode,
-                printerSize = it.printerSize
+                printerSize = it.printerSize,
+                showLogoOnReceipt = settings.showLogoOnReceipt,
+                receiptLogoUrl = if (extras != null) extras.receiptLogoUrl else it.receiptLogoUrl,
+                receiptLogoFilePath = if (receiptMediaLocalCache != null) logoFile else it.receiptLogoFilePath,
+                qrisUrl = if (extras != null) extras.qrisUrl else it.qrisUrl,
+                qrisFilePath = if (receiptMediaLocalCache != null) qrisFile else it.qrisFilePath,
             )
         }
     }
@@ -1021,6 +1526,9 @@ class SettingsViewModel(
             isPinConfirmedProvider: (suspend () -> Boolean)? = null,
             markPinConfirmedAction: (suspend () -> Unit)? = null,
             terminalRepository: TerminalRepository? = null,
+            receiptMediaLocalCache: ReceiptMediaLocalCache? = null,
+            tenantIdProvider: () -> String? = { null },
+            bankAccountRepository: BankAccountRepository? = null,
         ): ViewModelProvider.Factory {
             return viewModelFactory {
                 SettingsViewModel(
@@ -1035,6 +1543,9 @@ class SettingsViewModel(
                     isPinConfirmedProvider = isPinConfirmedProvider,
                     markPinConfirmedAction = markPinConfirmedAction,
                     terminalRepository = terminalRepository,
+                    receiptMediaLocalCache = receiptMediaLocalCache,
+                    tenantIdProvider = tenantIdProvider,
+                    bankAccountRepository = bankAccountRepository,
                 )
             }
         }

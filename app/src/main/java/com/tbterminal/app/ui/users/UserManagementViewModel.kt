@@ -349,13 +349,7 @@ class UserDetailViewModel(
         }
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
-            when (
-                val result = findUserAcrossPages(
-                    userRepository = userRepository,
-                    userId = userId,
-                    pageLimit = USER_DETAIL_PAGE_LIMIT,
-                )
-            ) {
+            when (val result = userRepository.getUserById(userId)) {
                 is RepositoryResult.Success -> {
                     val user = result.data?.takeUnless { candidate ->
                         candidate.roleName.equals(OWNER_ROLE_NAME, ignoreCase = true)
@@ -832,32 +826,4 @@ internal suspend fun fetchAllUsersPages(
             totalPages = 1,
         )
     )
-}
-
-internal suspend fun findUserAcrossPages(
-    userRepository: UserRepository,
-    userId: String,
-    pageLimit: Int = USERS_PAGE_LIMIT,
-    maxPages: Int = MAX_USER_PAGES,
-): RepositoryResult<ManagedUser?> {
-    val safeLimit = pageLimit.coerceIn(1, USERS_PAGE_LIMIT)
-    var currentPage = 1
-    var totalPages = 1
-
-    while (currentPage <= totalPages && currentPage <= maxPages) {
-        when (val result = userRepository.getUsers(page = currentPage, limit = safeLimit)) {
-            is RepositoryResult.Success -> {
-                val pageData = result.data
-                val match = pageData.data.firstOrNull { it.id == userId }
-                if (match != null) return RepositoryResult.Success(match)
-                if (pageData.data.isEmpty()) break
-                totalPages = pageData.totalPages.coerceAtLeast(1)
-                currentPage++
-            }
-            is RepositoryResult.Error -> return result
-            is RepositoryResult.Exception -> return result
-        }
-    }
-
-    return RepositoryResult.Success(null)
 }

@@ -619,14 +619,49 @@ class LocalAppSettingsDataSource(
     }
 
     suspend fun getReceiptIdentityExtras(): ReceiptIdentityExtras {
+        return mapToReceiptIdentityExtras { key -> appSettingDao.getValue(key) }
+    }
+
+    fun observeReceiptIdentityExtras(): Flow<ReceiptIdentityExtras> {
+        return appSettingDao.observeSettings()
+            .map { settings ->
+                val byKey = settings.associate { it.key to it.value }
+                mapToReceiptIdentityExtras { key -> byKey[key] }
+            }
+            .distinctUntilChanged()
+    }
+
+    private inline fun mapToReceiptIdentityExtras(lookup: (String) -> String?): ReceiptIdentityExtras {
         return ReceiptIdentityExtras(
-            outletId = appSettingDao.getValue(AppSettingKeys.CACHED_OUTLET_ID)?.takeIf(String::isNotBlank),
-            cashierDiscountLimitPct = appSettingDao.getValue(AppSettingKeys.CACHED_CASHIER_DISCOUNT_LIMIT_PCT)
+            outletId = lookup(AppSettingKeys.CACHED_OUTLET_ID)?.takeIf(String::isNotBlank),
+            cashierDiscountLimitPct = lookup(AppSettingKeys.CACHED_CASHIER_DISCOUNT_LIMIT_PCT)
                 ?.toBigDecimalOrNull(),
-            showLogoOnReceipt = appSettingDao.getValue(AppSettingKeys.CACHED_SHOW_LOGO_ON_RECEIPT)?.toBooleanStrictOrNull() ?: false,
-            receiptLogoUrl = appSettingDao.getValue(AppSettingKeys.CACHED_RECEIPT_LOGO_URL)?.takeIf(String::isNotBlank),
-            qrisUrl = appSettingDao.getValue(AppSettingKeys.CACHED_QRIS_URL)?.takeIf(String::isNotBlank),
-            bankAccountsJson = appSettingDao.getValue(AppSettingKeys.CACHED_RECEIPT_BANK_ACCOUNTS_JSON)?.takeIf(String::isNotBlank),
+            showLogoOnReceipt = lookup(AppSettingKeys.CACHED_SHOW_LOGO_ON_RECEIPT)?.toBooleanStrictOrNull() ?: false,
+            receiptLogoUrl = lookup(AppSettingKeys.CACHED_RECEIPT_LOGO_URL)?.takeIf(String::isNotBlank),
+            qrisUrl = lookup(AppSettingKeys.CACHED_QRIS_URL)?.takeIf(String::isNotBlank),
+            bankAccountsJson = lookup(AppSettingKeys.CACHED_RECEIPT_BANK_ACCOUNTS_JSON)?.takeIf(String::isNotBlank),
+        )
+    }
+
+    suspend fun updateReceiptMediaState(
+        outletId: String? = null,
+        showLogoOnReceipt: Boolean? = null,
+        receiptLogoUrl: String? = null,
+        clearLogoUrl: Boolean = false,
+        qrisUrl: String? = null,
+        clearQrisUrl: Boolean = false,
+        bankAccountsJson: String? = null,
+        updateBankAccounts: Boolean = false,
+    ) {
+        val current = getReceiptIdentityExtras()
+        setReceiptIdentityExtras(
+            current.copy(
+                outletId = outletId?.takeIf(String::isNotBlank) ?: current.outletId,
+                showLogoOnReceipt = showLogoOnReceipt ?: current.showLogoOnReceipt,
+                receiptLogoUrl = if (clearLogoUrl) null else (receiptLogoUrl ?: current.receiptLogoUrl),
+                qrisUrl = if (clearQrisUrl) null else (qrisUrl ?: current.qrisUrl),
+                bankAccountsJson = if (updateBankAccounts) bankAccountsJson else current.bankAccountsJson,
+            )
         )
     }
 
@@ -693,6 +728,29 @@ class LocalAppSettingsDataSource(
         appSettingDao.deleteByKeyPrefix(AppSettingKeys.PIN_CONFIRMED_PREFIX)
         appSettingDao.deleteByKeyPrefix(AppSettingKeys.SYNC_LAST_SUCCESS_PREFIX)
         appSettingDao.deleteByKeyPrefix(AppSettingKeys.SYNC_TIME_CONFLICT_RECOVERED_PREFIX)
+    }
+
+    /**
+     * Sekali per tenant per perangkat: menandai onboarding layar penuh sudah pernah tampil.
+     * Sengaja tidak dihapus di [clearTenantScopedSettings].
+     */
+    suspend fun hasSeenOnboardingFullScreen(tenantId: String): Boolean {
+        val cleaned = tenantId.trim()
+        if (cleaned.isEmpty()) return false
+        return appSettingDao.getValue(AppSettingKeys.ONBOARDING_FULLSCREEN_SEEN_PREFIX + cleaned)
+            ?.equals("true", ignoreCase = true) == true
+    }
+
+    suspend fun markOnboardingFullScreenSeen(tenantId: String) {
+        val cleaned = tenantId.trim()
+        if (cleaned.isEmpty()) return
+        appSettingDao.upsert(
+            AppSettingEntity(
+                key = AppSettingKeys.ONBOARDING_FULLSCREEN_SEEN_PREFIX + cleaned,
+                value = "true",
+                updatedAt = System.currentTimeMillis(),
+            )
+        )
     }
 
     companion object {

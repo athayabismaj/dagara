@@ -69,4 +69,12 @@ class UserFacingErrorMapperTest {
             UserFacingErrorMapper.message(httpStatus = 429, code = "RATE_LIMITED", retryAfterSeconds = 120L),
         )
     }
+
+    @Test
+    fun mapsTerminalInactiveToClearOwnerContactMessage() {
+        assertEquals(
+            "Terminal ini dinonaktifkan oleh pemilik. Hubungi pemilik toko.",
+            UserFacingErrorMapper.message(httpStatus = 403, code = ApiErrorCodes.TERMINAL_INACTIVE),
+        )
+    }
 }

@@ -64,7 +64,9 @@ internal fun OwnerTerminalManagementSection(
     onRenameTerminal: (code: String, label: String) -> Unit,
     onSetTerminalActive: (code: String, isActive: Boolean) -> Unit,
     onReassignTerminal: (targetCode: String, label: String?) -> Unit,
-    onOpenAuditHistory: () -> Unit,
+    onOpenDeviceHistory: (code: String) -> Unit,
+    onLoadMoreDeviceHistory: () -> Unit,
+    onDismissDeviceHistory: () -> Unit,
 ) {
     var showAddDialog by remember { mutableStateOf(false) }
     var renameTarget by remember { mutableStateOf<PosTerminalDto?>(null) }
@@ -202,6 +204,20 @@ internal fun OwnerTerminalManagementSection(
                                     color = if (terminal.isActive) TbError else TbGreen,
                                 )
                             }
+                            TextButton(
+                                onClick = { onOpenDeviceHistory(terminal.terminalCode) },
+                                enabled = !busy,
+                                modifier = Modifier.testTag("terminal-device-history-${terminal.terminalCode}"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.History,
+                                    contentDescription = null,
+                                    tint = Brand,
+                                    modifier = Modifier.size(14.dp),
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text("Riwayat perangkat", fontSize = 12.sp, color = Brand)
+                            }
                             if (!isCurrentDevice) {
                                 TextButton(
                                     onClick = { reassignTarget = terminal },
@@ -218,25 +234,16 @@ internal fun OwnerTerminalManagementSection(
         }
     }
 
-    OutlinedButton(
-        onClick = onOpenAuditHistory,
-        shape = RoundedCornerShape(10.dp),
-        border = BorderStroke(1.dp, TbOutline),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = Brand),
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("terminal-audit-history-button"),
-    ) {
-        Icon(
-            imageVector = Icons.Outlined.History,
-            contentDescription = null,
-            modifier = Modifier.size(16.dp),
-        )
-        Spacer(Modifier.width(8.dp))
-        Text(
-            text = "Lihat riwayat perangkat di Log Audit",
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
+    uiState.deviceHistoryTerminalCode?.let { historyCode ->
+        TerminalDeviceHistoryDialog(
+            terminalCode = historyCode,
+            timezone = uiState.timezone,
+            items = uiState.deviceHistoryItems,
+            isLoading = uiState.isDeviceHistoryLoading,
+            errorMessage = uiState.deviceHistoryError,
+            hasMore = uiState.deviceHistoryHasMore,
+            onLoadMore = onLoadMoreDeviceHistory,
+            onDismiss = onDismissDeviceHistory,
         )
     }
 

@@ -193,6 +193,7 @@ fun SharedSettingsScreen(
     onCashRoundingRuleChanged: (String) -> Unit = {},
     onOfflinePinValidDaysChanged: (String) -> Unit = {},
     onManagerApprovalTtlChanged: (String) -> Unit = {},
+    onUpdateTenantName: ((String) -> Unit)? = null,
     onPrinterSizeChanged: (String) -> Unit,
     onCashToleranceChanged: (String) -> Unit,
     onAutoLockMinutesChanged: (String) -> Unit,
@@ -214,6 +215,8 @@ fun SharedSettingsScreen(
     onTestCashDrawer: () -> Unit = {},
     onDismissMessage: () -> Unit = {},
     terminalActions: TerminalCardActions? = null,
+    receiptMediaActions: ReceiptMediaActions? = null,
+    bankAccountActions: BankAccountActions? = null,
     showHeader: Boolean = false,
     headerTitle: String = "Pengaturan",
     onBack: (() -> Unit)? = null,
@@ -298,6 +301,7 @@ fun SharedSettingsScreen(
                                 onCashRoundingRuleChanged = onCashRoundingRuleChanged,
                                 onOfflinePinValidDaysChanged = onOfflinePinValidDaysChanged,
                                 onManagerApprovalTtlChanged = onManagerApprovalTtlChanged,
+                                onUpdateTenantName = onUpdateTenantName,
                                 onSave = onSaveStoreSettings,
                             )
                             SettingsPage.RECEIPT -> ReceiptPanel(
@@ -306,6 +310,8 @@ fun SharedSettingsScreen(
                                 onReceiptHeaderChanged = onReceiptHeaderChanged,
                                 onReceiptFooterChanged = onReceiptFooterChanged,
                                 onSave = onSaveStoreSettings,
+                                receiptMediaActions = receiptMediaActions,
+                                bankAccountActions = bankAccountActions,
                             )
                             SettingsPage.DEVICE -> DevicePanel(
                                 role = role,
@@ -425,6 +431,7 @@ private fun StoreIdentityPanel(
     onCashRoundingRuleChanged: (String) -> Unit,
     onOfflinePinValidDaysChanged: (String) -> Unit = {},
     onManagerApprovalTtlChanged: (String) -> Unit = {},
+    onUpdateTenantName: ((String) -> Unit)? = null,
     onSave: () -> Unit,
 ) {
     var showTaxConfirmDialog by remember { mutableStateOf(false) }
@@ -437,8 +444,11 @@ private fun StoreIdentityPanel(
     ) {
         BusinessProfileAndTimezoneReadOnlyCard(
             tenantName = uiState.tenantName,
+            tenantCode = uiState.tenantCode,
             outletCode = uiState.outletCode,
             timezone = uiState.timezone,
+            isUpdatingTenantName = uiState.isUpdatingTenantName,
+            onUpdateTenantName = onUpdateTenantName,
         )
 
         // Header Store Profile Preview Banner
@@ -1061,6 +1071,8 @@ private fun ReceiptPanel(
     onReceiptHeaderChanged: (String) -> Unit,
     onReceiptFooterChanged: (String) -> Unit,
     onSave: () -> Unit,
+    receiptMediaActions: ReceiptMediaActions? = null,
+    bankAccountActions: BankAccountActions? = null,
 ) {
     Column(
         modifier = Modifier
@@ -1080,6 +1092,12 @@ private fun ReceiptPanel(
                     modifier = Modifier.weight(1.1f),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
+                    if (receiptMediaActions != null) {
+                        ReceiptMediaSection(uiState = uiState, actions = receiptMediaActions)
+                    }
+                    if (bankAccountActions != null) {
+                        BankAccountsSection(uiState = uiState, actions = bankAccountActions)
+                    }
                     ReceiptEditorCard(
                         uiState = uiState,
                         onReceiptHeaderChanged = onReceiptHeaderChanged,
@@ -1097,6 +1115,12 @@ private fun ReceiptPanel(
                 )
             }
         } else {
+            if (receiptMediaActions != null) {
+                ReceiptMediaSection(uiState = uiState, actions = receiptMediaActions)
+            }
+            if (bankAccountActions != null) {
+                BankAccountsSection(uiState = uiState, actions = bankAccountActions)
+            }
             ReceiptEditorCard(
                 uiState = uiState,
                 onReceiptHeaderChanged = onReceiptHeaderChanged,
@@ -1291,6 +1315,7 @@ private fun ReceiptPreview(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
+                        ReceiptPreviewMediaHeader(uiState = uiState)
                         val previewTitle = (uiState.receiptHeader.ifBlank { uiState.storeName }).trim()
                         if (previewTitle.isNotBlank()) {
                             Text(
@@ -1366,6 +1391,8 @@ private fun ReceiptPreview(
                     }
 
                     DashedDivider(color = Slate300)
+
+                    ReceiptPreviewBankAndQrisFooter(uiState = uiState)
 
                     // Pesan Penutup / Footer Nota
                     Text(

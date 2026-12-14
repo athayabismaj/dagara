@@ -13,6 +13,8 @@ import androidx.compose.ui.res.stringResource
 import com.tbterminal.app.R
 import com.tbterminal.app.data.local.database.LocalAppSettingsDataSource
 import com.tbterminal.app.data.local.receipt.TerminalReceiptSequenceManager
+import com.tbterminal.app.data.media.ReceiptMediaLocalCache
+import com.tbterminal.app.data.repository.v1.BankAccountRepository
 import com.tbterminal.app.data.repository.v1.StoreSettingsRepository
 import com.tbterminal.app.data.repository.v1.TerminalRepository
 import com.tbterminal.app.ui.dashboard.admin.AdminDashboardShell
@@ -57,6 +59,9 @@ fun AdminSettingsScreen(
     onLogout: () -> Unit = {},
     terminalReceiptSequenceManager: TerminalReceiptSequenceManager? = null,
     terminalRepository: TerminalRepository? = null,
+    receiptMediaLocalCache: ReceiptMediaLocalCache? = null,
+    tenantIdProvider: () -> String? = { null },
+    bankAccountRepository: BankAccountRepository? = null,
     pinLockDeps: SettingsPinLockDeps = SettingsPinLockDeps(),
     viewModel: SettingsViewModel = viewModel(
         factory = SettingsViewModel.factory(
@@ -70,6 +75,9 @@ fun AdminSettingsScreen(
             isPinConfirmedProvider = pinLockDeps.isPinConfirmedProvider,
             markPinConfirmedAction = pinLockDeps.markPinConfirmedAction,
             terminalRepository = terminalRepository,
+            receiptMediaLocalCache = receiptMediaLocalCache,
+            tenantIdProvider = tenantIdProvider,
+            bankAccountRepository = bankAccountRepository,
         )
     )
 ) {
@@ -143,6 +151,7 @@ fun AdminSettingsScreen(
             onCashRoundingRuleChanged = viewModel::onCashRoundingRuleChanged,
             onOfflinePinValidDaysChanged = viewModel::onOfflinePinValidDaysChanged,
             onManagerApprovalTtlChanged = viewModel::onManagerApprovalTtlChanged,
+            onUpdateTenantName = viewModel::updateTenantName,
             onPrinterSizeChanged = viewModel::onPrinterSizeChanged,
             onCashToleranceChanged = viewModel::onCashToleranceChanged,
             onAutoLockMinutesChanged = viewModel::onAutoLockMinutesChanged,
@@ -178,7 +187,26 @@ fun AdminSettingsScreen(
                 onCreateTerminal = viewModel::createTerminal,
                 onRenameTerminal = viewModel::renameTerminal,
                 onSetTerminalActive = viewModel::setTerminalActive,
-                onOpenAuditHistory = onOperationalAuditClick,
+                onOpenDeviceHistory = viewModel::openTerminalDeviceHistory,
+                onLoadMoreDeviceHistory = viewModel::loadMoreTerminalDeviceHistory,
+                onDismissDeviceHistory = viewModel::dismissTerminalDeviceHistory,
+            ),
+            receiptMediaActions = ReceiptMediaActions(
+                onUploadLogo = { uri -> viewModel.uploadReceiptLogo(context, uri) },
+                onDeleteLogo = viewModel::deleteReceiptLogo,
+                onToggleShowLogoOnReceipt = viewModel::onToggleShowLogoOnReceipt,
+                onUploadQris = { uri -> viewModel.uploadQris(context, uri) },
+                onDeleteQris = viewModel::deleteQris,
+                onDismissQrisWarning = viewModel::dismissQrisWarning,
+            ),
+            bankAccountActions = BankAccountActions(
+                onRefresh = viewModel::loadBankAccounts,
+                onCreate = viewModel::createBankAccount,
+                onUpdate = viewModel::updateBankAccount,
+                onDelete = viewModel::deleteBankAccount,
+                onToggleShowOnReceipt = viewModel::toggleBankAccountShowOnReceipt,
+                onMoveUp = { index -> viewModel.moveBankAccount(index, -1) },
+                onMoveDown = { index -> viewModel.moveBankAccount(index, +1) },
             ),
             modifier = contentModifier
         )

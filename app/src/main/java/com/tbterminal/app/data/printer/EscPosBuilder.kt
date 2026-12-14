@@ -92,6 +92,28 @@ class EscPosBuilder(val paperSize: String = "58mm") {
         buffer.write(byteArrayOf(0x1B, 0x64, lines.coerceIn(1, 10).toByte())) // ESC d n
     }
 
+    /**
+     * Emits a monochrome raster bitmap using ESC/POS `GS v 0` (`m = 0` normal mode).
+     * [packedMonoBytes] must be MSB-first, 1 bit per pixel (1 = black, 0 = white),
+     * padded to whole bytes per row: `((widthPx + 7) / 8) * heightPx`.
+     */
+    fun rasterImage(
+        widthPx: Int,
+        heightPx: Int,
+        packedMonoBytes: ByteArray,
+    ): EscPosBuilder = apply {
+        if (widthPx <= 0 || heightPx <= 0) return@apply
+        val widthBytes = (widthPx + 7) / 8
+        val expectedBytes = widthBytes * heightPx
+        if (packedMonoBytes.size < expectedBytes) return@apply
+        val xL = (widthBytes and 0xFF).toByte()
+        val xH = ((widthBytes shr 8) and 0xFF).toByte()
+        val yL = (heightPx and 0xFF).toByte()
+        val yH = ((heightPx shr 8) and 0xFF).toByte()
+        buffer.write(byteArrayOf(0x1D, 0x76, 0x30, 0x00, xL, xH, yL, yH))
+        buffer.write(packedMonoBytes, 0, expectedBytes)
+    }
+
     fun cutPaper(fullCut: Boolean = false): EscPosBuilder = apply {
         // GS V m (0 for full cut, 1 for partial cut)
         buffer.write(byteArrayOf(0x1D, 0x56, if (fullCut) 0x00 else 0x01))

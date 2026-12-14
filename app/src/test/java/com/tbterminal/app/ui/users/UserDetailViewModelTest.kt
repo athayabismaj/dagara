@@ -177,6 +177,9 @@ class UserDetailViewModelTest {
         ): RepositoryResult<UserPage> =
             RepositoryResult.Success(UserPage(users, users.size.toLong(), 1, limit, 1))
 
+        override suspend fun getUserById(userId: String): RepositoryResult<ManagedUser?> =
+            RepositoryResult.Success(users.firstOrNull { it.id == userId })
+
         override suspend fun getRoles(): RepositoryResult<List<UserRole>> =
             RepositoryResult.Success(emptyList())
 
