@@ -730,6 +730,29 @@ class LocalAppSettingsDataSource(
         appSettingDao.deleteByKeyPrefix(AppSettingKeys.SYNC_TIME_CONFLICT_RECOVERED_PREFIX)
     }
 
+    /**
+     * Sekali per tenant per perangkat: menandai onboarding layar penuh sudah pernah tampil.
+     * Sengaja tidak dihapus di [clearTenantScopedSettings].
+     */
+    suspend fun hasSeenOnboardingFullScreen(tenantId: String): Boolean {
+        val cleaned = tenantId.trim()
+        if (cleaned.isEmpty()) return false
+        return appSettingDao.getValue(AppSettingKeys.ONBOARDING_FULLSCREEN_SEEN_PREFIX + cleaned)
+            ?.equals("true", ignoreCase = true) == true
+    }
+
+    suspend fun markOnboardingFullScreenSeen(tenantId: String) {
+        val cleaned = tenantId.trim()
+        if (cleaned.isEmpty()) return
+        appSettingDao.upsert(
+            AppSettingEntity(
+                key = AppSettingKeys.ONBOARDING_FULLSCREEN_SEEN_PREFIX + cleaned,
+                value = "true",
+                updatedAt = System.currentTimeMillis(),
+            )
+        )
+    }
+
     companion object {
         const val DEFAULT_OFFLINE_PIN_VALID_DAYS = 7
         const val MIN_OFFLINE_PIN_VALID_DAYS = 1

@@ -299,7 +299,8 @@ internal object AppRouteAccessPolicy {
                 value.matchesRoute(AppRoute.UserDetail.route) ||
                 value.matchesRoute(AppRoute.EditUser.route) -> AppCapability.USER_MANAGEMENT
             value == AppRoute.AdminStoreSettings.route ||
-                value == AppRoute.AdminReceiptSettings.route -> AppCapability.STORE_SETTINGS
+                value == AppRoute.AdminReceiptSettings.route ||
+                value == AppRoute.OwnerOnboarding.route -> AppCapability.STORE_SETTINGS
             value == AppRoute.AdminSettings.route ||
                 value == AppRoute.AdminDeviceSettings.route ||
                 value == AppRoute.AdminProfile.route ||

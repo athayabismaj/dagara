@@ -95,6 +95,11 @@ internal fun NavGraphBuilder.dashboardGraph(navController: NavHostController, se
                                     launchSingleTop = true
                                 }
                             },
+                            onOnboardingClick = {
+                                navController.navigate(AppRoute.OwnerOnboarding.route) {
+                                    launchSingleTop = true
+                                }
+                            },
                             onStockReportClick = {
                                 navController.navigate(AppRoute.StockReport.route) {
                                     launchSingleTop = true
@@ -785,6 +790,18 @@ internal fun NavGraphBuilder.dashboardGraph(navController: NavHostController, se
 
         composable(AppRoute.AdminReceiptSettings.route) {
             renderAdminSettings(SettingsPage.RECEIPT)
+        }
+
+        composable(AppRoute.OwnerOnboarding.route) {
+            com.tbterminal.app.ui.onboarding.OwnerOnboardingRoute(
+                appContainer = appContainer,
+                onClose = { navController.popBackStack() },
+                onOpenReceiptSettings = {
+                    navController.navigate(AppRoute.AdminReceiptSettings.route) {
+                        launchSingleTop = true
+                    }
+                },
+            )
         }
 
         composable(AppRoute.Suppliers.route) {

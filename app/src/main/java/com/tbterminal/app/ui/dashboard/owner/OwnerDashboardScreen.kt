@@ -91,9 +91,11 @@ fun OwnerDashboardScreen(
     onOperationalAuditClick: () -> Unit = {},
     onSyncCenterClick: () -> Unit = {},
     onSyncReviewsClick: () -> Unit = {},
+    onOnboardingClick: () -> Unit = {},
     onUserManagementClick: () -> Unit,
     onSettingsClick: () -> Unit = {},
     ownerSyncReviewRepository: OwnerSyncReviewRepository? = null,
+    onboardingRepository: com.tbterminal.app.data.repository.v1.OnboardingRepository? = null,
     dashboardViewModel: AdminDashboardViewModel = viewModel(
         factory = AdminDashboardViewModel.factory(
             reportsRepository = reportsRepository,
@@ -101,6 +103,11 @@ fun OwnerDashboardScreen(
             includeFinancialSummary = true,
             ownerSyncReviewRepository = ownerSyncReviewRepository
                 ?: (LocalContext.current.applicationContext as? TbTerminalApplication)?.appContainer?.ownerSyncReviewRepository,
+            onboardingRepository = onboardingRepository
+                ?: (LocalContext.current.applicationContext as? TbTerminalApplication)?.appContainer?.onboardingRepository,
+            localAppSettingsDataSource = (LocalContext.current.applicationContext as? TbTerminalApplication)?.appContainer?.localAppSettingsDataSource,
+            tenantIdProvider = (LocalContext.current.applicationContext as? TbTerminalApplication)
+                .let { app -> { app?.appContainer?.sessionManager?.readSessionUser()?.tenantId } },
         )
     ),
     offlineDashboardViewModel: OfflineDashboardViewModel = viewModel(
@@ -131,6 +138,7 @@ fun OwnerDashboardScreen(
             if (event == Lifecycle.Event.ON_RESUME) {
                 if (hasResumedOnce) {
                     dashboardViewModel.refreshPendingSyncReviewCount()
+                    dashboardViewModel.refreshOnboardingStatus(checkAutoLaunch = false)
                 } else {
                     hasResumedOnce = true
                 }
@@ -138,6 +146,13 @@ fun OwnerDashboardScreen(
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    LaunchedEffect(dashboardUiState.shouldAutoLaunchOnboarding) {
+        if (dashboardUiState.shouldAutoLaunchOnboarding) {
+            dashboardViewModel.consumeAutoLaunchOnboarding()
+            onOnboardingClick()
+        }
     }
 
     val accountContext = rememberOwnerAccountContextState()
@@ -216,6 +231,7 @@ fun OwnerDashboardScreen(
                 onSyncReviewsClick = {
                     navigateDestination(AdminDestination.SyncReviews, onSyncReviewsClick)
                 },
+                onOnboardingClick = onOnboardingClick,
                 onPayablesClick = onSupplierDebtsClick,
                 onCashSessionsClick = onCashReconciliationClick,
                 onNavSelect = { nav ->
@@ -254,6 +270,7 @@ fun DashboardScreen(
     onDismissError: () -> Unit = {},
     onRetryError: () -> Unit = {},
     onSyncReviewsClick: () -> Unit = {},
+    onOnboardingClick: () -> Unit = {},
     onPayablesClick: () -> Unit = {},
     onCashSessionsClick: () -> Unit = {},
 ) {
@@ -270,6 +287,7 @@ fun DashboardScreen(
         onDismissError = onDismissError,
         onRetryError = onRetryError,
         onSyncReviewsClick = onSyncReviewsClick,
+        onOnboardingClick = onOnboardingClick,
         onPayablesClick = onPayablesClick,
         onCashSessionsClick = onCashSessionsClick,
     )
@@ -289,6 +307,7 @@ internal fun DashboardScreenContent(
     onDismissError: () -> Unit = {},
     onRetryError: () -> Unit = {},
     onSyncReviewsClick: () -> Unit = {},
+    onOnboardingClick: () -> Unit = {},
     onPayablesClick: () -> Unit = {},
     onCashSessionsClick: () -> Unit = {},
     initialPeriodSelectorExpanded: Boolean = false,
@@ -342,6 +361,7 @@ internal fun DashboardScreenContent(
                 onNavSelect = onNavSelect,
                 onProfile = onProfile,
                 onSyncReviewsClick = onSyncReviewsClick,
+                onOnboardingClick = onOnboardingClick,
                 onPayablesClick = onPayablesClick,
                 onCashSessionsClick = onCashSessionsClick,
             )
@@ -358,6 +378,7 @@ internal fun DashboardScreenContent(
                 onNavSelect = onNavSelect,
                 onProfile = onProfile,
                 onSyncReviewsClick = onSyncReviewsClick,
+                onOnboardingClick = onOnboardingClick,
                 onPayablesClick = onPayablesClick,
                 onCashSessionsClick = onCashSessionsClick,
                 scrollState = phoneScrollState ?: rememberScrollState(),
@@ -457,6 +478,7 @@ private fun PhoneOwnerDashboardLayout(
     onNavSelect: (DashboardNavDestination) -> Unit,
     onProfile: () -> Unit,
     onSyncReviewsClick: () -> Unit = {},
+    onOnboardingClick: () -> Unit = {},
     onPayablesClick: () -> Unit = {},
     onCashSessionsClick: () -> Unit = {},
     scrollState: ScrollState = rememberScrollState(),
@@ -558,6 +580,15 @@ private fun PhoneOwnerDashboardLayout(
                 modifier = Modifier.padding(bottom = 12.dp)
             )
 
+            if (!state.onboardingReady && state.onboardingTotalRequired > 0) {
+                OwnerOnboardingBannerCard(
+                    completedRequired = state.onboardingCompletedRequired,
+                    totalRequired = state.onboardingTotalRequired,
+                    onClick = onOnboardingClick,
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+            }
+
             if (state.pendingSyncReviewCount > 0) {
                 OwnerSyncReviewAttentionCard(
                     pendingCount = state.pendingSyncReviewCount,
@@ -623,6 +654,7 @@ private fun TabletOwnerDashboardLayout(
     onNavSelect: (DashboardNavDestination) -> Unit,
     onProfile: () -> Unit,
     onSyncReviewsClick: () -> Unit = {},
+    onOnboardingClick: () -> Unit = {},
     onPayablesClick: () -> Unit = {},
     onCashSessionsClick: () -> Unit = {},
 ) {
@@ -701,6 +733,15 @@ private fun TabletOwnerDashboardLayout(
             ),
             modifier = Modifier.padding(bottom = 12.dp)
         )
+
+        if (!state.onboardingReady && state.onboardingTotalRequired > 0) {
+            OwnerOnboardingBannerCard(
+                completedRequired = state.onboardingCompletedRequired,
+                totalRequired = state.onboardingTotalRequired,
+                onClick = onOnboardingClick,
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+        }
 
         if (state.pendingSyncReviewCount > 0) {
             OwnerSyncReviewAttentionCard(
@@ -894,6 +935,9 @@ internal fun AdminDashboardUiState.toDashboardUiState(
         receivables = metrics?.totalActiveReceivables?.toDouble() ?: 0.0,
         stockStatus = stockStatus,
         pendingSyncReviewCount = pendingSyncReviewCount,
+        onboardingReady = onboardingStatus?.ready ?: true,
+        onboardingCompletedRequired = onboardingStatus?.completedRequired ?: 0,
+        onboardingTotalRequired = onboardingStatus?.totalRequired ?: 0,
         v1Summary = v1Dashboard,
         chart = chartPoints,
         recent = recentUi,

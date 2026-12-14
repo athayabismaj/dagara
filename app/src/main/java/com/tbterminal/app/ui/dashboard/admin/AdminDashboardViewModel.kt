@@ -3,6 +3,7 @@ package com.tbterminal.app.ui.dashboard.admin
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.tbterminal.app.data.local.database.LocalAppSettingsDataSource
 import com.tbterminal.app.data.model.CashSession
 import com.tbterminal.app.data.model.CashTransaction
 import com.tbterminal.app.data.remote.CashierSalesSummaryDto
@@ -17,6 +18,8 @@ import com.tbterminal.app.data.remote.TopProductSalesDto
 import com.tbterminal.app.data.repository.CashReconciliationRepository
 import com.tbterminal.app.data.repository.RepositoryResult
 import com.tbterminal.app.data.repository.v1.DashboardReport
+import com.tbterminal.app.data.repository.v1.OnboardingRepository
+import com.tbterminal.app.data.repository.v1.OnboardingStatus
 import com.tbterminal.app.data.repository.v1.OwnerSyncReviewRepository
 import com.tbterminal.app.data.repository.v1.ReportsRepository
 import com.tbterminal.app.data.repository.v1.SalesPeriodMetrics
@@ -45,6 +48,8 @@ data class AdminDashboardUiState(
     val recentTransactions: List<CashTransaction> = emptyList(),
     val activeCashierSession: CashSession? = null,
     val pendingSyncReviewCount: Int = 0,
+    val onboardingStatus: OnboardingStatus? = null,
+    val shouldAutoLaunchOnboarding: Boolean = false,
     val selectedPeriodDays: Int = 1, // 1 = Hari Ini, 7 = 7 Hari, 30 = Bulan Ini, 0 = Kustom
     val customStartDateMillis: Long? = null,
     val customEndDateMillis: Long? = null,
@@ -58,10 +63,14 @@ class AdminDashboardViewModel(
     private val cashReconciliationRepository: CashReconciliationRepository? = null,
     private val includeFinancialSummary: Boolean = false,
     private val ownerSyncReviewRepository: OwnerSyncReviewRepository? = null,
+    private val onboardingRepository: OnboardingRepository? = null,
+    private val localAppSettingsDataSource: LocalAppSettingsDataSource? = null,
+    private val tenantIdProvider: () -> String? = { null },
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(AdminDashboardUiState())
     val uiState: StateFlow<AdminDashboardUiState> = _uiState.asStateFlow()
+    private var onboardingCheckedAutoLaunch = false
 
     init {
         if (ownerSyncReviewRepository != null) {
@@ -74,6 +83,44 @@ class AdminDashboardViewModel(
             }
         }
         loadMetrics()
+    }
+
+    fun refreshOnboardingStatus(checkAutoLaunch: Boolean = false) {
+        val repo = onboardingRepository ?: return
+        viewModelScope.launch {
+            runCatching {
+                val res = repo.getStatus()
+                if (res is RepositoryResult.Success) {
+                    val status = res.data
+                    var triggerFullScreen = false
+                    if (checkAutoLaunch && !onboardingCheckedAutoLaunch && !status.ready) {
+                        onboardingCheckedAutoLaunch = true
+                        val tenantId = tenantIdProvider()?.trim().orEmpty()
+                        val alreadySeen = if (tenantId.isNotEmpty() && localAppSettingsDataSource != null) {
+                            localAppSettingsDataSource.hasSeenOnboardingFullScreen(tenantId)
+                        } else {
+                            true
+                        }
+                        if (!alreadySeen) {
+                            localAppSettingsDataSource?.markOnboardingFullScreenSeen(tenantId)
+                            triggerFullScreen = true
+                        }
+                    } else if (checkAutoLaunch) {
+                        onboardingCheckedAutoLaunch = true
+                    }
+                    _uiState.update {
+                        it.copy(
+                            onboardingStatus = status,
+                            shouldAutoLaunchOnboarding = it.shouldAutoLaunchOnboarding || triggerFullScreen,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    fun consumeAutoLaunchOnboarding() {
+        _uiState.update { it.copy(shouldAutoLaunchOnboarding = false) }
     }
 
     fun refreshPendingSyncReviewCount() {
@@ -126,6 +173,9 @@ class AdminDashboardViewModel(
     ) {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
+            if (onboardingRepository != null) {
+                refreshOnboardingStatus(checkAutoLaunch = !onboardingCheckedAutoLaunch)
+            }
             if (ownerSyncReviewRepository != null) {
                 runCatching {
                     when (val revRes = ownerSyncReviewRepository.getPendingCount()) {
@@ -296,6 +346,9 @@ class AdminDashboardViewModel(
             cashReconciliationRepository: CashReconciliationRepository? = null,
             includeFinancialSummary: Boolean = false,
             ownerSyncReviewRepository: OwnerSyncReviewRepository? = null,
+            onboardingRepository: OnboardingRepository? = null,
+            localAppSettingsDataSource: LocalAppSettingsDataSource? = null,
+            tenantIdProvider: () -> String? = { null },
         ): ViewModelProvider.Factory =
             object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")
@@ -305,6 +358,9 @@ class AdminDashboardViewModel(
                         cashReconciliationRepository = cashReconciliationRepository,
                         includeFinancialSummary = includeFinancialSummary,
                         ownerSyncReviewRepository = ownerSyncReviewRepository,
+                        onboardingRepository = onboardingRepository,
+                        localAppSettingsDataSource = localAppSettingsDataSource,
+                        tenantIdProvider = tenantIdProvider,
                     ) as T
                 }
             }

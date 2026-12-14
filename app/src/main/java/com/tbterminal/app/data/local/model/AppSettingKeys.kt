@@ -56,4 +56,5 @@ object AppSettingKeys {
     const val CACHED_QRIS_URL = "cached_qris_url"
     const val CACHED_RECEIPT_BANK_ACCOUNTS_JSON = "cached_receipt_bank_accounts_json"
     const val CACHED_OUTLET_ID = "cached_outlet_id"
+    const val ONBOARDING_FULLSCREEN_SEEN_PREFIX = "onboarding_fullscreen_seen_"
 }
