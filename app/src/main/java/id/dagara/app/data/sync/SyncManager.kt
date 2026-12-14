@@ -53,6 +53,7 @@ class SyncManager(
     private val engine: V1SyncEngine,
     private val clockMillis: () -> Long = { System.currentTimeMillis() },
     private val trustedOfflineClock: TrustedOfflineClock? = null,
+    private val onSyncCompleted: (suspend () -> Unit)? = null,
 ) {
     private val runCounter = AtomicLong(0L)
     private val _lastRunSummary = MutableStateFlow<SyncRunSummary?>(null)
@@ -145,6 +146,7 @@ class SyncManager(
                 if (run.synced > 0 || database.syncQueueDao().countByStatus(SyncStatus.PENDING) == 0) {
                     localAppSettingsDataSource.setLastSuccessfulSyncAt(activeUserId, now)
                 }
+                runSuspendCatching { onSyncCompleted?.invoke() }
                 val deferredSeconds = run.nextAttemptAtMillis?.let { ((it - now).coerceAtLeast(0L) + 999L) / 1000L }
                 recordSummary(activeUserId, includeFailed, run.synced, run.failed, SyncRunOutcome.SUCCESS, null) {
                     SyncResult.Success(

@@ -34,6 +34,8 @@ import id.dagara.app.data.sync.BackendStatus
 import id.dagara.app.data.sync.OfflineStatus
 import id.dagara.app.ui.auth.AuthViewModel
 import id.dagara.app.ui.auth.DevServerConfigDialog
+import id.dagara.app.ui.auth.LocalTenantRecoveryDependencies
+import id.dagara.app.ui.auth.TenantRecoveryDependencies
 import id.dagara.app.ui.auth.LocalDevServerConfigStore
 import id.dagara.app.ui.auth.LocalLogoutAllDevices
 import id.dagara.app.ui.auth.LocalOwnerSwitchTenant
@@ -245,6 +247,11 @@ fun AppNavGraph(
             } else null
         ),
         LocalDevServerConfigStore provides (if (BuildConfig.DEBUG) appContainer.devServerConfigStore else null),
+        LocalTenantRecoveryDependencies provides TenantRecoveryDependencies(
+            pinVerifier = appContainer.tenantRecoveryPinVerifier,
+            exporter = appContainer.localTenantEmergencyExporter,
+            isolationManager = appContainer.tenantLocalIsolationManager,
+        ),
         LocalOwnerPinSetupBridge provides OwnerPinSetupBridge(
             isActiveSessionOwner = sessionRole?.trim().equals("OWNER", ignoreCase = true),
             isCurrentUserPinConfirmed = { appContainer.isCurrentUserPinConfirmed() },

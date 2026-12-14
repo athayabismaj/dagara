@@ -141,6 +141,7 @@ fun LoginScreen(
     val loginNotice by viewModel.loginNotice.collectAsState()
     var showCashierForgotDialog by remember { mutableStateOf(false) }
     var showDevServerDialog by remember { mutableStateOf(false) }
+    var blockedForRecovery by remember { mutableStateOf<id.dagara.app.data.local.isolation.TenantIsolationResult.Blocked?>(null) }
     var lastSubmittedTenantCode by rememberSaveable { mutableStateOf("") }
     var lastSubmittedUsername by rememberSaveable { mutableStateOf("") }
     var lastSubmittedPassword by rememberSaveable { mutableStateOf("") }
@@ -273,11 +274,25 @@ fun LoginScreen(
     )
 
     val blockedState = (authState as? AuthState.IsolationBlocked)?.blocked
-    if (blockedState != null) {
+    if (blockedState != null && blockedForRecovery == null) {
         TenantIsolationBlockedDialog(
             blocked = blockedState,
             onSyncFirstClick = onSyncFirstForIsolation,
+            onExportAndClearClick = { blockedForRecovery = blockedState },
             onDismiss = { viewModel.resetState() },
+        )
+    }
+
+    blockedForRecovery?.let { targetBlocked ->
+        TenantRecoveryEscapeHatchDialog(
+            blocked = targetBlocked,
+            onCompleted = {
+                blockedForRecovery = null
+                viewModel.resetState()
+            },
+            onDismiss = {
+                blockedForRecovery = null
+            },
         )
     }
 

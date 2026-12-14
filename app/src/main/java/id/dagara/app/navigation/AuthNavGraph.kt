@@ -25,6 +25,9 @@ import id.dagara.app.ui.auth.ForgotPasswordScreen
 import id.dagara.app.ui.auth.LoginScreen
 import id.dagara.app.ui.auth.PinScreen
 import id.dagara.app.ui.auth.ResetPinScreen
+import id.dagara.app.data.local.isolation.TenantIsolationResult
+import id.dagara.app.ui.auth.TenantIsolationBlockedDialog
+import id.dagara.app.ui.auth.TenantRecoveryEscapeHatchDialog
 import id.dagara.app.ui.auth.TenantSelectionScreen
 import id.dagara.app.ui.auth.rememberOwnerBiometricPromptLauncher
 import id.dagara.app.ui.theme.Brand
@@ -74,6 +77,7 @@ internal fun NavGraphBuilder.authGraph(
     composable(AppRoute.TenantSelection.route) {
         val selection by authViewModel.pendingTenantSelection.collectAsState()
         val authState by authViewModel.authState.collectAsState()
+        var blockedForRecovery by remember { mutableStateOf<TenantIsolationResult.Blocked?>(null) }
 
         LaunchedEffect(authState) {
             if (authState is AuthState.Success) {
@@ -108,6 +112,28 @@ internal fun NavGraphBuilder.authGraph(
                 onCancel = {
                     authViewModel.cancelTenantSelection()
                     navController.popBackStack()
+                },
+            )
+        }
+
+        val blockedState = (authState as? AuthState.IsolationBlocked)?.blocked
+        if (blockedState != null && blockedForRecovery == null) {
+            TenantIsolationBlockedDialog(
+                blocked = blockedState,
+                onExportAndClearClick = { blockedForRecovery = blockedState },
+                onDismiss = { authViewModel.resetState() },
+            )
+        }
+
+        blockedForRecovery?.let { targetBlocked ->
+            TenantRecoveryEscapeHatchDialog(
+                blocked = targetBlocked,
+                onCompleted = {
+                    blockedForRecovery = null
+                    authViewModel.resetState()
+                },
+                onDismiss = {
+                    blockedForRecovery = null
                 },
             )
         }

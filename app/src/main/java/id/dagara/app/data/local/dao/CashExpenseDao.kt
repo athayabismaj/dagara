@@ -284,6 +284,9 @@ interface CashExpenseDao {
 
     @Query("DELETE FROM local_cash_expenses WHERE localId IN (:localIds)")
     suspend fun deleteByLocalIds(localIds: List<Long>): Int
+
+    @Query("SELECT * FROM local_cash_expenses WHERE syncStatus != :syncedStatus ORDER BY occurredAt ASC, localId ASC")
+    suspend fun getUnsyncedExpensesForExport(syncedStatus: SyncStatus = SyncStatus.SYNCED): List<LocalCashExpenseEntity>
 }
 
 data class RetentionCashExpenseCandidate(

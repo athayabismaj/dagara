@@ -245,5 +245,8 @@ interface SyncQueueDao {
     @Query("DELETE FROM sync_queue WHERE id = :id")
     suspend fun deleteById(id: Long): Int
 
+    @Query("SELECT * FROM sync_queue WHERE status != :syncedStatus ORDER BY eventAt ASC, id ASC")
+    suspend fun getAllNonSynced(syncedStatus: SyncStatus = SyncStatus.SYNCED): List<SyncQueueEntity>
+
     // endregion
 }

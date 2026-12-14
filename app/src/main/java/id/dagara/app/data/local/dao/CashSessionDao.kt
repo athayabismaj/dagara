@@ -525,4 +525,14 @@ interface CashSessionDao {
 
     @Query("SELECT COUNT(*) FROM local_cash_sessions WHERE UPPER(TRIM(status)) = 'OPEN' AND deletedAt IS NULL")
     suspend fun countOpenSessions(): Int
+
+    @Query(
+        """
+        SELECT * FROM local_cash_sessions
+        WHERE syncStatus != :syncedStatus
+           OR (UPPER(TRIM(status)) = 'OPEN' AND deletedAt IS NULL)
+        ORDER BY openedAt ASC, localId ASC
+        """
+    )
+    suspend fun getUnsyncedOrOpenSessions(syncedStatus: SyncStatus = SyncStatus.SYNCED): List<LocalCashSessionEntity>
 }

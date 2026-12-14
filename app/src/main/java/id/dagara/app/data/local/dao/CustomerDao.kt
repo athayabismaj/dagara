@@ -81,4 +81,7 @@ interface CustomerDao {
         deletedAt: Long,
         status: SyncStatus
     ): Unit
+
+    @Query("SELECT * FROM local_customers WHERE syncStatus != :syncedStatus ORDER BY createdAt ASC, localId ASC")
+    suspend fun getUnsyncedCustomersForExport(syncedStatus: SyncStatus = SyncStatus.SYNCED): List<LocalCustomerEntity>
 }
