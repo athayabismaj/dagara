@@ -86,6 +86,7 @@ object CashierSyncErrorFormatter {
         "TERMINAL_CODE_TAKEN" to "Kode terminal sudah dipakai oleh perangkat lain.",
         "TERMINAL_DEVICE_ALREADY_REGISTERED" to "Perangkat ini sudah terdaftar pada kode terminal lain.",
         "TERMINAL_NOT_REGISTERED" to "Perangkat belum terdaftar atau sudah dipindahkan ke HP lain. Buka Pengaturan Perangkat untuk cek status terminal.",
+        "TERMINAL_INACTIVE" to "Terminal dinonaktifkan oleh pemilik — menunggu tinjauan pemilik.",
         "TERMINAL_DEVICE_MISMATCH" to "Kode terminal pada nota tidak cocok dengan perangkat ini di server. Sinkronkan status terminal.",
         "RECEIPT_DATE_MISMATCH" to "Tanggal nomor nota tidak cocok dengan waktu transaksi di server. Periksa jam perangkat.",
         "RECEIPT_NUMBER_CONFLICT" to "Nomor nota sudah dipakai transaksi lain di server. Minta owner meninjau atau sinkronkan urutan terminal.",

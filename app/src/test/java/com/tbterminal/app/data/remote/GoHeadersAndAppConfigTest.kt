@@ -209,6 +209,38 @@ class GoHeadersAndAppConfigTest {
             server.shutdown()
         }
     }
+
+    @Test
+    fun policyInterceptor_doesNotLogoutOn403TerminalInactive() = runBlocking {
+        val server = MockWebServer()
+        server.enqueue(
+            MockResponse().setResponseCode(403).setBody(
+                """{"error":{"code":"TERMINAL_INACTIVE","message":"Terminal is inactive"}}"""
+            )
+        )
+        server.start()
+        try {
+            val store = FakeHeaderTokenStore().apply {
+                saveTokens("a-kasir", "r-kasir")
+                saveSessionUser(SessionUser("Budi Kasir", "KASIR", true))
+            }
+            val sessionManager = SessionManager(store)
+            val client = OkHttpClient.Builder()
+                .addInterceptor(GlobalPolicyInterceptor(sessionManager))
+                .build()
+
+            val resp = client.newCall(
+                Request.Builder().url(server.url("/api/v1/sales/checkout")).build()
+            ).execute()
+            assertEquals(403, resp.code)
+            resp.close()
+
+            assertTrue(sessionManager.hasAccessToken())
+            assertEquals("Budi Kasir", sessionManager.readSessionUser()?.name)
+        } finally {
+            server.shutdown()
+        }
+    }
 }
 
 private class FakeHeaderTokenStore : TokenStore {

@@ -308,6 +308,28 @@ class V1SyncEngineTest {
     }
 
     @Test
+    fun terminalInactive202InReview_staysInReviewWithoutDeletingOrFailing() = runBlocking {
+        val sessionId = openSession()
+        respond("/api/v1/sync/cash-sessions/open", ok(201, """{"syncStatus":"CREATED","serverId":"sess-srv","sessionNumber":"SHF-1"}"""))
+        engine.runOnce("kasir-1")
+        now += 1_000
+        val tx = checkout(sessionId)
+        respond(
+            "/api/v1/sync/checkouts",
+            ok(202, """{"syncStatus":"IN_REVIEW","reviewId":"rev-ti-1","reasonCode":"TERMINAL_INACTIVE"}"""),
+        )
+
+        val run = engine.runOnce("kasir-1")
+        assertEquals(1, run.inReview)
+        assertEquals(0, run.failed)
+
+        val queueRow = database.syncQueueDao().getLatestForEntity(tx.transactionLocalId, SyncEntityType.TRANSACTION)!!
+        assertEquals(SyncStatus.IN_REVIEW, queueRow.status)
+        assertEquals("rev-ti-1", queueRow.reviewId)
+        assertEquals("TERMINAL_INACTIVE", queueRow.reviewReasonCode)
+    }
+
+    @Test
     fun customerQueuedAfterCheckoutByWallClock_isStillSentFirst() = runBlocking {
         val sessionId = openSession()
         now += 1_000

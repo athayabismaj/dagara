@@ -8,6 +8,7 @@ import com.tbterminal.app.data.local.entity.LocalReceiptCounterEntity
 import com.tbterminal.app.data.model.PosTerminalDto
 import com.tbterminal.app.data.model.ReassignTerminalRequestDto
 import com.tbterminal.app.data.model.ReassignTerminalResponseDto
+import com.tbterminal.app.data.remote.ApiErrorCodes
 import com.tbterminal.app.data.remote.NetworkResult
 import com.tbterminal.app.data.remote.dto.TerminalV1Dto
 import com.tbterminal.app.data.remote.safeApiCall
@@ -31,6 +32,7 @@ data class AllocatedReceiptNumber(
 sealed interface ReceiptAllocationResult {
     data class Success(val allocation: AllocatedReceiptNumber) : ReceiptAllocationResult
     data class TerminalNotRegistered(val message: String) : ReceiptAllocationResult
+    data class TerminalInactive(val message: String) : ReceiptAllocationResult
     data class Failed(val message: String) : ReceiptAllocationResult
 }
 
@@ -42,6 +44,7 @@ sealed interface TerminalSyncResult {
     ) : TerminalSyncResult
 
     data class Unregistered(val message: String) : TerminalSyncResult
+    data class Inactive(val message: String) : TerminalSyncResult
     data class Failed(val code: String, val message: String) : TerminalSyncResult
 }
 
@@ -129,9 +132,12 @@ class TerminalReceiptSequenceManager(
     suspend fun allocateForOnlineCheckout(): ReceiptAllocationResult {
         val needsSync = !ReceiptNumberFormatter.isValidTerminalCode(localAppSettingsDataSource.getTerminalCode())
         if (needsSync) {
-            when (syncFromServer()) {
+            when (val res = syncFromServer()) {
                 is TerminalSyncResult.Unregistered -> {
                     return ReceiptAllocationResult.TerminalNotRegistered(TERMINAL_NOT_REGISTERED_MESSAGE)
+                }
+                is TerminalSyncResult.Inactive -> {
+                    return ReceiptAllocationResult.TerminalInactive(res.message)
                 }
                 is TerminalSyncResult.Failed -> {
                     if (!ReceiptNumberFormatter.isValidTerminalCode(localAppSettingsDataSource.getTerminalCode())) {
@@ -141,7 +147,10 @@ class TerminalReceiptSequenceManager(
                 is TerminalSyncResult.Synced -> Unit
             }
         } else {
-            ensureDailySequenceRecovered()
+            val seqSync = ensureDailySequenceRecovered()
+            if (seqSync is TerminalSyncResult.Inactive) {
+                return ReceiptAllocationResult.TerminalInactive(seqSync.message)
+            }
         }
         val issuedAtMillis = nowMillis()
         trustedOfflineClock?.advanceLastTrustedFloor(issuedAtMillis)
@@ -151,12 +160,12 @@ class TerminalReceiptSequenceManager(
     }
 
     /** Awal hari bisnis: bila counter hari ini belum ada, ambil `lastSequence` server (abaikan kegagalan). */
-    suspend fun ensureDailySequenceRecovered() {
+    suspend fun ensureDailySequenceRecovered(): TerminalSyncResult? {
         val code = localAppSettingsDataSource.getTerminalCode()
-        if (!ReceiptNumberFormatter.isValidTerminalCode(code)) return
+        if (!ReceiptNumberFormatter.isValidTerminalCode(code)) return null
         val dateWib = ReceiptNumberFormatter.isoDateWib(ReceiptNumberFormatter.dateWibFromMillis(nowMillis(), zone()))
-        if (database.receiptCounterDao().get(code!!, dateWib) != null) return
-        recoverSequenceFromServer(code, minimumSequence = 0)
+        if (database.receiptCounterDao().get(code!!, dateWib) != null) return null
+        return recoverSequenceFromServer(code, minimumSequence = 0)
     }
 
     /**
@@ -206,9 +215,11 @@ class TerminalReceiptSequenceManager(
             is NetworkResult.Success -> {
                 val terminal = result.data.data
                 val now = nowMillis()
-                if (terminal == null || !terminal.isActive) {
+                if (terminal == null) {
                     localAppSettingsDataSource.clearTerminalConfig(now)
                     TerminalSyncResult.Unregistered(TERMINAL_NOT_REGISTERED_MESSAGE)
+                } else if (!terminal.isActive) {
+                    TerminalSyncResult.Inactive(TERMINAL_INACTIVE_MESSAGE)
                 } else {
                     localAppSettingsDataSource.setTerminalConfig(
                         terminalCode = terminal.terminalCode,
@@ -217,6 +228,7 @@ class TerminalReceiptSequenceManager(
                     )
                     when (val recovered = recoverSequenceFromServer(terminal.terminalCode, minimumSequence = 0)) {
                         is TerminalSyncResult.Synced -> recovered.copy(terminal = terminal.toPosTerminal())
+                        is TerminalSyncResult.Inactive -> recovered
                         else -> TerminalSyncResult.Synced(
                             terminal = terminal.toPosTerminal(),
                             serverMaxSequence = 0,
@@ -225,7 +237,13 @@ class TerminalReceiptSequenceManager(
                     }
                 }
             }
-            is NetworkResult.Error -> TerminalSyncResult.Failed(result.code, result.message)
+            is NetworkResult.Error -> {
+                if (result.code.trim().uppercase() == ApiErrorCodes.TERMINAL_INACTIVE) {
+                    TerminalSyncResult.Inactive(TERMINAL_INACTIVE_MESSAGE)
+                } else {
+                    TerminalSyncResult.Failed(result.code, result.message)
+                }
+            }
             is NetworkResult.Exception -> TerminalSyncResult.Failed(
                 code = "NETWORK_UNAVAILABLE",
                 message = result.e.message ?: "Koneksi ke server bermasalah.",
@@ -291,7 +309,13 @@ class TerminalReceiptSequenceManager(
                     effectiveLocalSequence = effectiveSeq,
                 )
             }
-            is NetworkResult.Error -> TerminalSyncResult.Failed(result.code, result.message)
+            is NetworkResult.Error -> {
+                if (result.code.trim().uppercase() == ApiErrorCodes.TERMINAL_INACTIVE) {
+                    TerminalSyncResult.Inactive(TERMINAL_INACTIVE_MESSAGE)
+                } else {
+                    TerminalSyncResult.Failed(result.code, result.message)
+                }
+            }
             is NetworkResult.Exception -> TerminalSyncResult.Failed(
                 code = "NETWORK_UNAVAILABLE",
                 message = result.e.message ?: "Koneksi ke server bermasalah.",
@@ -405,11 +429,14 @@ class TerminalReceiptSequenceManager(
         const val MAX_DAILY_SEQUENCE = 999_999
         const val TERMINAL_NOT_REGISTERED_MESSAGE =
             "Perangkat belum terdaftar ke kode terminal. Minta pemilik mendaftarkan perangkat ini sebagai terminal."
+        const val TERMINAL_INACTIVE_MESSAGE =
+            "Terminal ini dinonaktifkan oleh pemilik. Hubungi pemilik toko."
 
         /** Pesan berdasarkan `error.code` backend; fallback ke pesan yang sudah dipetakan. */
         fun terminalErrorMessage(code: String, fallback: String): String = when (code.uppercase()) {
             "TERMINAL_CODE_TAKEN" -> "Kode terminal ini sudah dipakai perangkat lain. Pilih kode lain."
             "TERMINAL_DEVICE_ALREADY_REGISTERED" -> "Perangkat ini sudah terdaftar sebagai terminal lain."
+            "TERMINAL_INACTIVE" -> TERMINAL_INACTIVE_MESSAGE
             "PLAN_LIMIT_REACHED" -> "Batas jumlah terminal pada paket usaha sudah tercapai."
             else -> fallback
         }

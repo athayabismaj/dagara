@@ -85,6 +85,13 @@ fun TerminalGateScreen(
                     onRetry = onRetry,
                     onLogout = onLogout,
                 )
+                is TerminalGateState.Inactive -> UnregisteredDeviceContent(
+                    title = "Terminal dinonaktifkan",
+                    description = state.message,
+                    deviceId = state.deviceId,
+                    onRetry = onRetry,
+                    onLogout = onLogout,
+                )
                 is TerminalGateState.Error -> UnregisteredDeviceContent(
                     title = "Status terminal belum bisa diperiksa",
                     description = state.message.ifBlank { "Periksa koneksi ke server lalu coba lagi." },

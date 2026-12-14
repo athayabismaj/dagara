@@ -612,6 +612,16 @@ class SettingsViewModel(
                         message = if (showSuccessMessage) syncResult.message else state.message,
                         error = if (showSuccessMessage) null else state.error,
                     )
+                    is TerminalSyncResult.Inactive -> state.copy(
+                        deviceId = manager.getDeviceId(),
+                        terminalCode = refreshed?.terminalCode,
+                        terminalLabel = refreshed?.label,
+                        terminalSyncedAtMillis = refreshed?.syncedAtMillis,
+                        isTerminalSyncing = false,
+                        registeredTerminals = allTerminals,
+                        terminalCodeInput = resolvedCodeInput,
+                        error = syncResult.message,
+                    )
                     is TerminalSyncResult.Failed -> state.copy(
                         deviceId = manager.getDeviceId(),
                         terminalCode = refreshed?.terminalCode,

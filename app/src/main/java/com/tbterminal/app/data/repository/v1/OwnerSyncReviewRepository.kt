@@ -1,5 +1,6 @@
 package com.tbterminal.app.data.repository.v1
 
+import com.tbterminal.app.data.remote.ApiErrorCodes
 import com.tbterminal.app.data.remote.safeApiCall
 import com.tbterminal.app.data.remote.v1.DismissSyncReviewV1Request
 import com.tbterminal.app.data.remote.v1.OwnerSyncReviewV1Dto
@@ -12,6 +13,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import java.time.ZoneId
 
 data class OwnerSyncReviewItem(
     val id: String,
@@ -82,6 +84,7 @@ interface OwnerSyncReviewRepository {
 class V1OwnerSyncReviewRepository(
     private val syncApiProvider: () -> SyncV1Api,
     private val deviceIdProvider: () -> String,
+    private val zoneIdProvider: () -> ZoneId = { ZoneId.of("Asia/Jakarta") },
 ) : OwnerSyncReviewRepository {
 
     private val _pendingCountFlow = MutableStateFlow<Int?>(null)
@@ -110,7 +113,8 @@ class V1OwnerSyncReviewRepository(
             )
         }.toRepositoryResult { envelope ->
             val meta = envelope.paginationMeta()
-            val items = envelope.data.orEmpty().map { it.toDomain() }
+            val zoneId = zoneIdProvider()
+            val items = envelope.data.orEmpty().map { it.toDomain(zoneId) }
             val total = meta?.total ?: items.size.toLong()
             if (status.equals("PENDING", ignoreCase = true) && kind.isNullOrBlank() &&
                 cashierId.isNullOrBlank() && startDate.isNullOrBlank() && endDate.isNullOrBlank()
@@ -147,7 +151,7 @@ class V1OwnerSyncReviewRepository(
         }.toRepositoryResult { envelope ->
             val dto = envelope.data
                 ?: return@toRepositoryResult RepositoryResult.Error("EMPTY_BODY", "Detail tinjauan kosong.")
-            RepositoryResult.Success(dto.toDomain())
+            RepositoryResult.Success(dto.toDomain(zoneIdProvider()))
         }
     }
 
@@ -178,21 +182,28 @@ class V1OwnerSyncReviewRepository(
                 ?: return@toRepositoryResult RepositoryResult.Error("EMPTY_BODY", emptyMessage)
             RepositoryResult.Success(
                 OwnerSyncReviewActionResult(
-                    review = dto.review.toDomain(),
+                    review = dto.review.toDomain(zoneIdProvider()),
                     resultingResourceId = dto.resultingResourceId,
                     flags = dto.flags,
                     cashImpact = dto.cashImpact?.toDomain(),
                 )
             )
         }
+        if (result is RepositoryResult.Error && result.code.trim().uppercase() == ApiErrorCodes.TERMINAL_INACTIVE) {
+            return result.copy(message = MSG_RETRY_TERMINAL_INACTIVE)
+        }
         if (result is RepositoryResult.Success && !result.data.review.status.equals("PENDING", ignoreCase = true)) {
             _pendingCountFlow.update { current -> current?.let { (it - 1).coerceAtLeast(0) } }
         }
         return result
     }
+
+    companion object {
+        const val MSG_RETRY_TERMINAL_INACTIVE = "Aktifkan terminal dulu sebelum memproses ulang"
+    }
 }
 
-private fun OwnerSyncReviewV1Dto.toDomain() = OwnerSyncReviewItem(
+private fun OwnerSyncReviewV1Dto.toDomain(zoneId: ZoneId) = OwnerSyncReviewItem(
     id = id,
     kind = kind,
     deviceId = deviceId,
@@ -207,7 +218,7 @@ private fun OwnerSyncReviewV1Dto.toDomain() = OwnerSyncReviewItem(
     resolvedAt = resolvedAt,
     resultingResourceId = resultingResourceId,
     createdAt = createdAt,
-    summary = SyncReviewDetailsParser.parse(this),
+    summary = SyncReviewDetailsParser.parse(this, zoneId = zoneId),
 )
 
 private fun SyncReviewCashImpactV1Dto.toDomain() = SyncReviewCashImpact(

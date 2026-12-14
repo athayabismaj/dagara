@@ -5,6 +5,7 @@ import com.tbterminal.app.data.model.CheckoutPaymentLine
 import com.tbterminal.app.data.model.CheckoutPreview
 import com.tbterminal.app.data.model.CheckoutPreviewItem
 import com.tbterminal.app.data.model.DiscountType
+import com.tbterminal.app.data.remote.ApiErrorCodes
 import com.tbterminal.app.data.remote.v1.CheckoutDiscountDto
 import com.tbterminal.app.data.remote.v1.CheckoutPaymentRequestDto
 import com.tbterminal.app.data.remote.v1.CheckoutPreviewDto
@@ -204,6 +205,8 @@ object CheckoutV1Errors {
         "DISCOUNT_ATTEMPT_ALREADY_USED" -> "Persetujuan diskon ini sudah dipakai. Tekan bayar untuk membuat preview baru."
         "DISCOUNT_ATTEMPT_MISMATCH", "DISCOUNT_ATTEMPT_NOT_FOUND" ->
             "Keranjang berbeda dari preview yang disetujui. Tekan bayar untuk membuat preview baru."
+        ApiErrorCodes.TERMINAL_INACTIVE ->
+            "Terminal ini dinonaktifkan oleh pemilik. Hubungi pemilik toko."
         else -> fallback
     }
 

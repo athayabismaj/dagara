@@ -104,6 +104,8 @@ internal object UserFacingErrorMapper {
                 "Kode terminal tidak ditemukan di server."
             normalizedCode == ApiErrorCodes.TERMINAL_NOT_REGISTERED ->
                 "Perangkat belum terdaftar ke kode terminal. Daftarkan di Pengaturan Perangkat."
+            normalizedCode == ApiErrorCodes.TERMINAL_INACTIVE ->
+                "Terminal ini dinonaktifkan oleh pemilik. Hubungi pemilik toko."
             normalizedCode == ApiErrorCodes.TERMINAL_DEVICE_MISMATCH ->
                 "Kode terminal tidak cocok dengan perangkat ini di server."
             normalizedCode == ApiErrorCodes.RECEIPT_DATE_MISMATCH ->

@@ -15,13 +15,14 @@ sealed interface TerminalGateState {
     data object Checking : TerminalGateState
     data class Registered(val terminalCode: String) : TerminalGateState
     data class Unregistered(val deviceId: String) : TerminalGateState
+    data class Inactive(val message: String, val deviceId: String) : TerminalGateState
     data class Error(val message: String, val deviceId: String) : TerminalGateState
 }
 
 /**
  * Keputusan gate terminal (murni, bisa diuji):
  * - Server bilang terdaftar → lanjut.
- * - Server bilang belum terdaftar/nonaktif → POS diblokir.
+ * - Server bilang belum terdaftar/nonaktif → POS diblokir (tanpa logout).
  * - Server tidak terjangkau → lanjut HANYA bila kode terminal tersimpan dari verifikasi sebelumnya
  *   (alur offline lama tetap berjalan); selain itu tampilkan error + coba lagi.
  */
@@ -32,6 +33,7 @@ internal fun resolveTerminalGate(
 ): TerminalGateState = when (syncResult) {
     is TerminalSyncResult.Synced -> TerminalGateState.Registered(syncResult.terminal.terminalCode)
     is TerminalSyncResult.Unregistered -> TerminalGateState.Unregistered(deviceId)
+    is TerminalSyncResult.Inactive -> TerminalGateState.Inactive(syncResult.message, deviceId)
     is TerminalSyncResult.Failed -> if (ReceiptNumberFormatter.isValidTerminalCode(cachedTerminalCode)) {
         TerminalGateState.Registered(cachedTerminalCode!!.trim())
     } else {

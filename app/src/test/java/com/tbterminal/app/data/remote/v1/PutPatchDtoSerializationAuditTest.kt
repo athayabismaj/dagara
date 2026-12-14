@@ -239,25 +239,22 @@ class PutPatchDtoSerializationAuditTest {
                     """.trimIndent()
                 )
             )
-            // 2. GET /api/v1/members?page=1&limit=100
+            // 2. GET /api/v1/members/mem-kasir-2
             server.enqueue(
                 MockResponse().setResponseCode(200).setBody(
                     """
                     {
-                      "data": [
-                        {
-                          "id": "mem-kasir-2",
-                          "userId": "user-kasir-2",
-                          "name": "Budi Lama",
-                          "username": "kasir1",
-                          "email": null,
-                          "role": "KASIR",
-                          "status": "ACTIVE",
-                          "outlet": {"id": "out-2", "code": "02", "name": "Outlet Cabang"},
-                          "userActive": true
-                        }
-                      ],
-                      "meta": {"page": 1, "limit": 100, "total": 1, "totalPages": 1}
+                      "data": {
+                        "id": "mem-kasir-2",
+                        "userId": "user-kasir-2",
+                        "name": "Budi Lama",
+                        "username": "kasir1",
+                        "email": null,
+                        "role": "KASIR",
+                        "status": "ACTIVE",
+                        "outlet": {"id": "out-2", "code": "02", "name": "Outlet Cabang"},
+                        "userActive": true
+                      }
                     }
                     """.trimIndent()
                 )

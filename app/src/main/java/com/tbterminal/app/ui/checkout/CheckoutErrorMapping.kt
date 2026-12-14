@@ -26,6 +26,9 @@ internal fun RepositoryResult.Error.toCheckoutUiText(): UiText {
         "TERMINAL_NOT_REGISTERED" -> {
             "Perangkat belum terdaftar ke kode terminal. Buka Pengaturan Perangkat untuk mendaftarkan terminal terlebih dahulu."
         }
+        "TERMINAL_INACTIVE" -> {
+            "Terminal ini dinonaktifkan oleh pemilik. Hubungi pemilik toko."
+        }
         "TERMINAL_DEVICE_MISMATCH" -> {
             "Kode terminal pada perangkat tidak cocok dengan data server. Buka Pengaturan Perangkat lalu sinkronkan status terminal."
         }

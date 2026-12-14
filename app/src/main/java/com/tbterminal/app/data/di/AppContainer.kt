@@ -640,6 +640,12 @@ class DefaultAppContainer(
         com.tbterminal.app.data.repository.v1.V1OwnerSyncReviewRepository(
             syncApiProvider = { networkModule.syncV1Api },
             deviceIdProvider = { deviceIdProvider.deviceId },
+            zoneIdProvider = {
+                val tz = sessionManager.readSessionUser()?.tenantTimezone?.trim().orEmpty()
+                runCatching {
+                    if (tz.isEmpty()) java.time.ZoneId.of("Asia/Jakarta") else java.time.ZoneId.of(tz)
+                }.getOrElse { java.time.ZoneId.of("Asia/Jakarta") }
+            },
         )
     }
 

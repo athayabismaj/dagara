@@ -2540,6 +2540,16 @@ class CheckoutViewModel(
                     }
                     return
                 }
+                is ReceiptAllocationResult.TerminalInactive -> {
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            isPreviewLoading = false,
+                            errorEvent = UiText.DynamicString(res.message),
+                        )
+                    }
+                    return
+                }
                 is ReceiptAllocationResult.Failed -> {
                     _uiState.update {
                         it.copy(
@@ -3028,9 +3038,10 @@ class CheckoutViewModel(
         if (isOffline) {
             return TerminalReceiptSequenceManager.TERMINAL_NOT_REGISTERED_MESSAGE
         }
-        return when (manager.syncFromServer()) {
+        return when (val res = manager.syncFromServer()) {
             is TerminalSyncResult.Synced -> null
             is TerminalSyncResult.Unregistered -> TerminalReceiptSequenceManager.TERMINAL_NOT_REGISTERED_MESSAGE
+            is TerminalSyncResult.Inactive -> res.message
             is TerminalSyncResult.Failed -> {
                 if (!ReceiptNumberFormatter.isValidTerminalCode(manager.getCachedTerminalConfig().terminalCode)) {
                     TerminalReceiptSequenceManager.TERMINAL_NOT_REGISTERED_MESSAGE
