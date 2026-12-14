@@ -106,20 +106,63 @@ val productionBaseUrl = providers.gradleProperty("DAGARA_API_BASE_URL")
     .orNull
     ?.trim()
 val releaseRequested = gradle.startParameter.taskNames.any { it.contains("release", ignoreCase = true) }
-val releaseStorePath = providers.gradleProperty("RELEASE_STORE_FILE").orElse(providers.environmentVariable("RELEASE_STORE_FILE")).orNull
-val releaseStorePassword = providers.gradleProperty("RELEASE_STORE_PASSWORD").orElse(providers.environmentVariable("RELEASE_STORE_PASSWORD")).orNull
-val releaseKeyAlias = providers.gradleProperty("RELEASE_KEY_ALIAS").orElse(providers.environmentVariable("RELEASE_KEY_ALIAS")).orNull
-val releaseKeyPassword = providers.gradleProperty("RELEASE_KEY_PASSWORD").orElse(providers.environmentVariable("RELEASE_KEY_PASSWORD")).orNull
-val releaseSigningReady = listOf(releaseStorePath, releaseStorePassword, releaseKeyAlias, releaseKeyPassword).all { !it.isNullOrBlank() }
+fun isInsideDirectory(candidate: java.io.File, directory: java.io.File): Boolean {
+    val candidatePath = candidate.canonicalPath
+    val dirPath = directory.canonicalPath
+    return candidatePath == dirPath || candidatePath.startsWith(dirPath + java.io.File.separator)
+}
+
+val keystorePropertiesPath = providers.gradleProperty("DAGARA_KEYSTORE_PROPERTIES")
+    .orElse(providers.environmentVariable("DAGARA_KEYSTORE_PROPERTIES"))
+    .orNull
+    ?.trim()
+
+val keystorePropsFile = keystorePropertiesPath?.takeIf { it.isNotEmpty() }?.let { file(it).canonicalFile }
+val keystoreProperties = Properties().apply {
+    if (keystorePropsFile != null && keystorePropsFile.isFile) {
+        keystorePropsFile.inputStream().use { load(it) }
+    }
+}
+val releaseStorePathRaw = keystoreProperties.getProperty("storeFile")?.trim()
+val releaseStorePassword = keystoreProperties.getProperty("storePassword")?.trim()
+val releaseKeyAlias = keystoreProperties.getProperty("keyAlias")?.trim()
+val releaseKeyPassword = keystoreProperties.getProperty("keyPassword")?.trim()
+val resolvedReleaseStoreFile = releaseStorePathRaw?.takeIf { it.isNotEmpty() }?.let { rawPath ->
+    val candidate = java.io.File(rawPath)
+    if (candidate.isAbsolute) candidate.canonicalFile
+    else java.io.File(keystorePropsFile?.parentFile ?: rootDir, rawPath).canonicalFile
+}
+val releaseSigningReady = keystorePropsFile != null &&
+    keystorePropsFile.isFile &&
+    !isInsideDirectory(keystorePropsFile, rootDir) &&
+    resolvedReleaseStoreFile != null &&
+    resolvedReleaseStoreFile.isFile &&
+    !isInsideDirectory(resolvedReleaseStoreFile, rootDir) &&
+    listOf(releaseStorePassword, releaseKeyAlias, releaseKeyPassword).all { !it.isNullOrBlank() }
 
 if (releaseRequested) {
     require(isValidReleaseApiBaseUrl(productionBaseUrl)) {
         "DAGARA_API_BASE_URL wajib diisi dengan URL HTTPS publik non-lokal untuk build release (contoh: -PDAGARA_API_BASE_URL=https://api.dagara.id/)"
     }
-    require(releaseSigningReady) {
-        "RELEASE_STORE_FILE, RELEASE_STORE_PASSWORD, RELEASE_KEY_ALIAS, dan RELEASE_KEY_PASSWORD wajib untuk build release"
+    require(!keystorePropertiesPath.isNullOrBlank() && keystorePropsFile != null) {
+        "DAGARA_KEYSTORE_PROPERTIES wajib diisi path ke keystore.properties di LUAR repository"
     }
-    require(file(releaseStorePath!!).isFile) { "RELEASE_STORE_FILE tidak ditemukan" }
+    require(!isInsideDirectory(keystorePropsFile, rootDir)) {
+        "keystore.properties wajib disimpan di LUAR repository!"
+    }
+    require(keystorePropsFile.isFile) {
+        "File keystore.properties tidak ditemukan di: ${keystorePropsFile.path}"
+    }
+    require(!releaseStorePathRaw.isNullOrBlank() && !releaseStorePassword.isNullOrBlank() &&
+        !releaseKeyAlias.isNullOrBlank() && !releaseKeyPassword.isNullOrBlank()) {
+        "keystore.properties wajib berisi storeFile, storePassword, keyAlias, dan keyPassword yang tidak kosong"
+    }
+    require(resolvedReleaseStoreFile != null && !isInsideDirectory(resolvedReleaseStoreFile, rootDir)) {
+        "File keystore wajib disimpan di LUAR repository!"
+    }
+    require(resolvedReleaseStoreFile.isFile) {
+        "File keystore tidak ditemukan di: ${resolvedReleaseStoreFile.path}"
+    }
 }
 
 android {
@@ -141,7 +184,7 @@ android {
     signingConfigs {
         if (releaseSigningReady) {
             create("release") {
-                storeFile = file(releaseStorePath!!)
+                storeFile = resolvedReleaseStoreFile
                 storePassword = releaseStorePassword
                 keyAlias = releaseKeyAlias
                 keyPassword = releaseKeyPassword

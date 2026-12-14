@@ -18,6 +18,8 @@ local.properties
 *.p12
 *.pem
 *.key
+keystore.properties
+*.keystore.properties
 *.dump
 /.kotlin/
 /decompiled_main/
