@@ -123,7 +123,7 @@ class SharedPreferencesPinVerifierKeyValueStore(
         preferences.edit().clear().commit()
 
     private companion object {
-        const val PREFERENCES_NAME = "tb_terminal_pin_verifier_secure"
+        const val PREFERENCES_NAME = "dagara_pin_verifier_secure"
     }
 }
 
@@ -179,7 +179,7 @@ class AndroidKeyStorePinVerifierCrypto : PinVerifierCrypto {
 
     private companion object {
         const val ANDROID_KEY_STORE = "AndroidKeyStore"
-        const val KEY_ALIAS = "tb_terminal_pin_verifier_key_v1"
+        const val KEY_ALIAS = "dagara_pin_verifier_key_v1"
         const val TRANSFORMATION = "AES/GCM/NoPadding"
         const val ENCRYPTED_VALUE_VERSION = "v1"
         const val GCM_TAG_LENGTH_BITS = 128

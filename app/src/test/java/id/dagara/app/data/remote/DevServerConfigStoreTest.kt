@@ -24,7 +24,7 @@ class DevServerConfigStoreTest {
     @Before
     fun setUp() {
         context = ApplicationProvider.getApplicationContext()
-        context.getSharedPreferences("dev_server_config", Context.MODE_PRIVATE)
+        context.getSharedPreferences("dagara_dev_server_config", Context.MODE_PRIVATE)
             .edit()
             .clear()
             .commit()

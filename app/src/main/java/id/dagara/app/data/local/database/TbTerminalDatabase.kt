@@ -91,7 +91,7 @@ abstract class TbTerminalDatabase : RoomDatabase() {
 
     companion object {
         const val DATABASE_VERSION = 15
-        const val DATABASE_NAME = "tb_terminal_local.db"
+        const val DATABASE_NAME = "dagara_local.db"
 
         @Volatile
         private var instance: TbTerminalDatabase? = null

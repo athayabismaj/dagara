@@ -74,7 +74,7 @@ class LocalTempFileCleanerTest {
     @Test
     fun cleanLegacyBackupArtifacts_deletesPendingRestoreAndStagingFilesAndPreservesOtherData() {
         val pendingRestoreDir = File(filesDir, "pending_local_restore").apply { mkdirs() }
-        createSizedFile(File(pendingRestoreDir, "tb_terminal_local.db"), 1024, nowMillis)
+        createSizedFile(File(pendingRestoreDir, "dagara_local.db"), 1024, nowMillis)
         createSizedFile(File(pendingRestoreDir, "metadata.json"), 64, nowMillis)
 
         val keepFilesEntry = createSizedFile(File(filesDir, "store_logo.png"), 256, nowMillis)

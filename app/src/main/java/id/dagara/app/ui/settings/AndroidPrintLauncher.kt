@@ -19,7 +19,7 @@ fun launchAndroidPrintDialog(context: Context, paperSize: String, storeName: Str
     return runCatching {
         val widthMils = if (paperSize == "80mm") 3_150 else 2_283
         val mediaSize = PrintAttributes.MediaSize(
-            "TB_TERMINAL_$paperSize",
+            "DAGARA_$paperSize",
             "Struk $paperSize",
             widthMils,
             5_000
@@ -59,7 +59,7 @@ private class SettingsTestPrintAdapter(
         document?.close()
         document = PrintedPdfDocument(context, newAttributes)
         callback.onLayoutFinished(
-            PrintDocumentInfo.Builder("tb-terminal-printer-test.pdf")
+            PrintDocumentInfo.Builder("dagara-printer-test.pdf")
                 .setContentType(PrintDocumentInfo.CONTENT_TYPE_DOCUMENT)
                 .setPageCount(1)
                 .build(),

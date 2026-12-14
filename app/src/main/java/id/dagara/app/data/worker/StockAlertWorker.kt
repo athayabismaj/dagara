@@ -31,10 +31,10 @@ class StockAlertWorker(
 ) : CoroutineWorker(context, workerParams) {
 
     companion object {
-        const val CHANNEL_ID = "tbterminal_stock_alerts"
+        const val CHANNEL_ID = "dagara_stock_alerts"
         const val CHANNEL_NAME = "Peringatan Stok Kritis"
         const val NOTIFICATION_ID = 2001
-        const val UNIQUE_WORK_NAME = "TB_STOCK_ALERT_WORKER"
+        const val UNIQUE_WORK_NAME = "dagara_stock_alert_worker"
     }
 
     override suspend fun doWork(): Result {

@@ -384,7 +384,7 @@ class SharedPreferencesTokenStore(
 
     private companion object {
         val tenantJson = Json { ignoreUnknownKeys = true }
-        const val PREFERENCES_NAME = "session"
+        const val PREFERENCES_NAME = "dagara_session"
         const val ACCESS_TOKEN_KEY = "access_token"
         const val REFRESH_TOKEN_KEY = "refresh_token"
         const val USER_ID_KEY = "user_id"
@@ -410,7 +410,7 @@ class SharedPreferencesTokenStore(
         const val LAST_CASHIER_TENANT_CODE_KEY = "last_cashier_tenant_code"
         const val CACHED_OWNER_TENANTS_KEY = "cached_owner_tenants"
         const val ANDROID_KEY_STORE = "AndroidKeyStore"
-        const val KEY_ALIAS = "tb_terminal_session_key_v1"
+        const val KEY_ALIAS = "dagara_session_key_v1"
         const val TRANSFORMATION = "AES/GCM/NoPadding"
         const val ENCRYPTED_VALUE_VERSION = "v1"
     }

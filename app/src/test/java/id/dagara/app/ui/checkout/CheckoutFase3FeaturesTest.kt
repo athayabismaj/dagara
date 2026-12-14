@@ -105,9 +105,9 @@ class CheckoutFase3FeaturesTest {
 
     @Test
     fun stockAlertWorker_constantsAreDefined() {
-        assertEquals("tbterminal_stock_alerts", StockAlertWorker.CHANNEL_ID)
+        assertEquals("dagara_stock_alerts", StockAlertWorker.CHANNEL_ID)
         assertEquals("Peringatan Stok Kritis", StockAlertWorker.CHANNEL_NAME)
         assertEquals(2001, StockAlertWorker.NOTIFICATION_ID)
-        assertEquals("TB_STOCK_ALERT_WORKER", StockAlertWorker.UNIQUE_WORK_NAME)
+        assertEquals("dagara_stock_alert_worker", StockAlertWorker.UNIQUE_WORK_NAME)
     }
 }

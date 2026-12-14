@@ -75,7 +75,7 @@ class DevServerConfigStore(
     }
 
     companion object {
-        private const val PREFS_NAME = "dev_server_config"
+        private const val PREFS_NAME = "dagara_dev_server_config"
         private const val KEY_BASE_URL = "dev_base_url"
         private const val KEY_DEVICE_ID = "dev_device_id"
         private const val EMULATOR_HOST = "10.0.2.2"

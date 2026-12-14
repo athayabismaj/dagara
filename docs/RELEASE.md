@@ -98,3 +98,25 @@ APK hasil build berada di `app/build/outputs/apk/release/app-release.apk`. Verif
 ```bash
 apksigner verify --verbose --print-certs app/build/outputs/apk/release/app-release.apk
 ```
+
+---
+
+## 4. Identifier Penyimpanan Permanen (JANGAN DIGANTI TANPA MIGRASI)
+
+Sejak `applicationId` berubah ke `id.dagara.app`, seluruh identifier penyimpanan lokal telah diseragamkan ke nama Dagara:
+
+| Komponen | Identifier Final |
+| --- | --- |
+| Database Room (`DATABASE_NAME`) | `dagara_local.db` |
+| Preferensi sesi (`SharedPreferencesTokenStore.PREFERENCES_NAME`) | `dagara_session` |
+| KeyStore alias sesi (`SharedPreferencesTokenStore.KEY_ALIAS`) | `dagara_session_key_v1` |
+| Preferensi verifier PIN offline (`PREFERENCES_NAME`) | `dagara_pin_verifier_secure` |
+| KeyStore alias verifier PIN offline (`KEY_ALIAS`) | `dagara_pin_verifier_key_v1` |
+| Preferensi server dev (`DevServerConfigStore.PREFS_NAME`, debug only) | `dagara_dev_server_config` |
+| Unique work sync (`SyncWorker`) | `dagara_sync_worker`, `dagara_sync_worker_delayed`, `dagara_sync_now` |
+| Unique work delta sync katalog (`CatalogSyncWorker`) | `dagara_catalog_delta_sync_periodic`, `dagara_catalog_delta_sync_now` |
+| Unique work & channel notifikasi stok (`StockAlertWorker`) | `dagara_stock_alert_worker` / `dagara_stock_alerts` |
+| MediaSize & file PDF uji printer (`AndroidPrintLauncher`) | `DAGARA_<paperSize>` / `dagara-printer-test.pdf` |
+
+> **PERINGATAN:** Setelah rilis perdana `id.dagara.app`, seluruh identifier penyimpanan di atas (khususnya `dagara_local.db`, `dagara_session`, `dagara_session_key_v1`, `dagara_pin_verifier_secure`, `dagara_pin_verifier_key_v1`, dan unique work names) **TIDAK BOLEH diganti** tanpa kode migrasi eksplisit. Mengubahnya tanpa migrasi akan menyebabkan data transaksi/antrean lokal, sesi login, atau verifier PIN pengguna yang sudah terpasang tidak terbaca setelah update aplikasi.
+

@@ -26,9 +26,9 @@ class SyncWorker(
     }
 
     companion object {
-        const val WORK_NAME = "tb_terminal_sync_worker"
-        const val DELAYED_WORK_NAME = "tb_terminal_sync_worker_delayed"
-        const val SYNC_NOW_WORK_NAME = "tb_terminal_sync_now"
+        const val WORK_NAME = "dagara_sync_worker"
+        const val DELAYED_WORK_NAME = "dagara_sync_worker_delayed"
+        const val SYNC_NOW_WORK_NAME = "dagara_sync_now"
         const val KEY_IS_SYNC_NOW = "is_sync_now"
         const val KEY_INCLUDE_FAILED = "include_failed"
         const val KEY_OUTCOME = "outcome"
