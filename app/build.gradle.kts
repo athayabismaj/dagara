@@ -2,12 +2,20 @@ import java.net.Inet4Address
 import java.net.NetworkInterface
 import java.net.URI
 import java.util.Collections
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     id("com.google.devtools.ksp")
     id("org.jetbrains.kotlin.plugin.serialization") version "2.0.21"
+}
+
+val localProperties = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.isFile) {
+        file.inputStream().use { load(it) }
+    }
 }
 
 fun detectHostLanIp(): String? {
@@ -54,12 +62,49 @@ fun resolveDevelopmentBaseUrl(configured: String?): String {
     return "http://10.0.2.2:8081/"
 }
 
-val rawDevBaseUrl = providers.gradleProperty("DEV_BASE_URL").orNull
-val resolvedDevelopmentBaseUrl = resolveDevelopmentBaseUrl(rawDevBaseUrl)
-val resolvedDevLanBaseUrl = detectHostLanIp()?.let { ip -> "http://$ip:8081/" }.orEmpty()
+fun isValidReleaseApiBaseUrl(rawUrl: String?): Boolean {
+    val trimmed = rawUrl?.trim().orEmpty()
+    if (trimmed.isEmpty()) return false
+    val parsedUrl = runCatching { URI(trimmed) }.getOrNull() ?: return false
+    if (!parsedUrl.scheme.equals("https", ignoreCase = true)) return false
+    if (parsedUrl.userInfo != null) return false
+    val host = parsedUrl.host?.lowercase()?.trim('[', ']') ?: return false
+    if (host.isBlank()) return false
+    if (host == "localhost" ||
+        host == "127.0.0.1" ||
+        host == "::1" ||
+        host == "0.0.0.0" ||
+        host == "10.0.2.2" ||
+        host == "10.0.3.2" ||
+        host.startsWith("127.") ||
+        host.startsWith("10.") ||
+        host.startsWith("192.168.") ||
+        host.startsWith("169.254.") ||
+        host.matches(Regex("^172\\.(1[6-9]|2[0-9]|3[0-1])\\..*")) ||
+        host.endsWith(".localhost") ||
+        host.endsWith(".local") ||
+        host.endsWith(".invalid")
+    ) {
+        return false
+    }
+    return true
+}
 
-val productionBaseUrl = providers.gradleProperty("PROD_BASE_URL")
-    .orElse(providers.environmentVariable("PROD_BASE_URL"))
+val rawDevBaseUrl = localProperties.getProperty("DAGARA_DEV_BASE_URL")
+    ?.trim()
+    ?.takeIf { it.isNotEmpty() }
+    ?: providers.gradleProperty("DAGARA_DEV_BASE_URL").orNull
+val resolvedDevelopmentBaseUrl = resolveDevelopmentBaseUrl(rawDevBaseUrl)
+val resolvedDevLanBaseUrl = if (rawDevBaseUrl.isNullOrBlank() || rawDevBaseUrl.equals("auto", ignoreCase = true)) {
+    detectHostLanIp()?.let { ip -> "http://$ip:8081/" }.orEmpty()
+} else {
+    ""
+}
+
+val productionBaseUrl = providers.gradleProperty("DAGARA_API_BASE_URL")
+    .orElse(providers.environmentVariable("DAGARA_API_BASE_URL"))
+    .orNull
+    ?.trim()
 val releaseRequested = gradle.startParameter.taskNames.any { it.contains("release", ignoreCase = true) }
 val releaseStorePath = providers.gradleProperty("RELEASE_STORE_FILE").orElse(providers.environmentVariable("RELEASE_STORE_FILE")).orNull
 val releaseStorePassword = providers.gradleProperty("RELEASE_STORE_PASSWORD").orElse(providers.environmentVariable("RELEASE_STORE_PASSWORD")).orNull
@@ -68,14 +113,8 @@ val releaseKeyPassword = providers.gradleProperty("RELEASE_KEY_PASSWORD").orElse
 val releaseSigningReady = listOf(releaseStorePath, releaseStorePassword, releaseKeyAlias, releaseKeyPassword).all { !it.isNullOrBlank() }
 
 if (releaseRequested) {
-    val url = productionBaseUrl.orNull
-    val parsedUrl = url?.let { candidate -> runCatching { URI(candidate) }.getOrNull() }
-    val host = parsedUrl?.host?.lowercase()
-    require(!url.isNullOrBlank() && parsedUrl?.scheme.equals("https", ignoreCase = true) &&
-        !host.isNullOrBlank() && parsedUrl?.userInfo == null &&
-        host != "localhost" && host != "127.0.0.1" && host != "10.0.2.2" &&
-        !host.endsWith(".localhost") && !host.endsWith(".invalid")) {
-        "PROD_BASE_URL wajib berupa URL HTTPS production non-lokal"
+    require(isValidReleaseApiBaseUrl(productionBaseUrl)) {
+        "DAGARA_API_BASE_URL wajib diisi dengan URL HTTPS publik non-lokal untuk build release (contoh: -PDAGARA_API_BASE_URL=https://api.dagara.id/)"
     }
     require(releaseSigningReady) {
         "RELEASE_STORE_FILE, RELEASE_STORE_PASSWORD, RELEASE_KEY_ALIAS, dan RELEASE_KEY_PASSWORD wajib untuk build release"
@@ -117,7 +156,10 @@ android {
             buildConfigField("String", "DEV_LAN_BASE_URL", "\"${resolvedDevLanBaseUrl}\"")
         }
         release {
-            val releaseUrl = productionBaseUrl.orNull ?: "https://production-url-required.invalid/"
+            val releaseUrl = productionBaseUrl
+                ?.takeIf { it.isNotEmpty() }
+                ?.let { if (it.endsWith("/")) it else "$it/" }
+                ?: "https://production-url-required.invalid/"
             buildConfigField("String", "BASE_URL", "\"$releaseUrl\"")
             buildConfigField("String", "DEV_LAN_BASE_URL", "\"\"")
             isDebuggable = false

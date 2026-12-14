@@ -229,7 +229,7 @@ fun BackofficeAccountBottomSheet(
                     )
                 )
             }
-            if (BuildConfig.DEBUG && devServerStore != null) {
+            if (BuildConfig.DEBUG && devServerStore?.isRuntimeOverrideEnabled == true) {
                 add(
                     AccountMenuItem(
                         tag = "account-row-dev-server",
@@ -328,7 +328,7 @@ fun BackofficeAccountBottomSheet(
         )
     }
 
-    if (BuildConfig.DEBUG && showDevServerDialog && devServerStore != null) {
+    if (BuildConfig.DEBUG && showDevServerDialog && devServerStore?.isRuntimeOverrideEnabled == true) {
         DevServerConfigDialog(
             store = devServerStore,
             onDismiss = { showDevServerDialog = false },

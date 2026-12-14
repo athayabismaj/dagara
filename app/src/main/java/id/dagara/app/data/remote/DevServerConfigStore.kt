@@ -14,21 +14,25 @@ class DevServerConfigStore(
     context: Context,
     private val isPhysicalDeviceProvider: () -> Boolean = ::isPhysicalAndroidDevice,
     private val devLanBaseUrl: String = BuildConfig.DEV_LAN_BASE_URL,
+    private val isDebugBuild: Boolean = BuildConfig.DEBUG,
 ) {
-    private val preferences = if (BuildConfig.DEBUG) {
+    val isRuntimeOverrideEnabled: Boolean
+        get() = isDebugBuild
+
+    private val preferences = if (isDebugBuild) {
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     } else {
         null
     }
 
     fun getBaseUrlOverride(): String? {
-        if (!BuildConfig.DEBUG) return null
+        if (!isDebugBuild) return null
         return preferences?.getString(KEY_BASE_URL, null)
             ?.let(::normalizeHttpUrlOrNull)
     }
 
     fun setBaseUrlOverride(rawUrl: String?) {
-        if (!BuildConfig.DEBUG) return
+        if (!isDebugBuild) return
         val normalized = rawUrl?.let(::normalizeHttpUrlOrNull)
         preferences?.edit()?.apply {
             if (normalized == null) remove(KEY_BASE_URL) else putString(KEY_BASE_URL, normalized)
@@ -36,12 +40,12 @@ class DevServerConfigStore(
     }
 
     fun getDebugDeviceIdOverride(): String? {
-        if (!BuildConfig.DEBUG) return null
+        if (!isDebugBuild) return null
         return preferences?.getString(KEY_DEVICE_ID, null)?.trim()?.takeIf(String::isNotBlank)
     }
 
     fun setDebugDeviceIdOverride(deviceId: String?) {
-        if (!BuildConfig.DEBUG) return
+        if (!isDebugBuild) return
         val cleaned = deviceId?.trim()?.takeIf(String::isNotBlank)
         preferences?.edit()?.apply {
             if (cleaned == null) remove(KEY_DEVICE_ID) else putString(KEY_DEVICE_ID, cleaned)
@@ -50,7 +54,7 @@ class DevServerConfigStore(
 
     fun resolveDefaultDebugBaseUrl(defaultUrl: String = BuildConfig.BASE_URL): String {
         val defaultNormalized = ensureTrailingSlash(defaultUrl)
-        if (!BuildConfig.DEBUG) {
+        if (!isDebugBuild) {
             return defaultNormalized
         }
         val parsedHost = runCatching { java.net.URI(defaultNormalized).host?.lowercase() }.getOrNull()
@@ -64,7 +68,7 @@ class DevServerConfigStore(
     }
 
     fun resolveBaseUrl(defaultUrl: String = BuildConfig.BASE_URL): String {
-        if (!BuildConfig.DEBUG) {
+        if (!isDebugBuild) {
             return ensureTrailingSlash(defaultUrl)
         }
         return getBaseUrlOverride() ?: resolveDefaultDebugBaseUrl(defaultUrl)

@@ -44,6 +44,7 @@ class NetworkModule(
     private val deviceIdProvider: () -> String = {
         DeviceIdProvider(context.applicationContext, devServerConfigStore).deviceId
     },
+    private val isDebugBuild: Boolean = BuildConfig.DEBUG,
 ) {
     val tokenStore: TokenStore = SharedPreferencesTokenStore(context.applicationContext)
     val sessionManager: SessionManager = SessionManager(tokenStore)
@@ -52,14 +53,14 @@ class NetworkModule(
         get() = NETWORK_JSON
 
     fun activeBaseUrl(): String {
-        return if (BuildConfig.DEBUG) {
+        return if (isDebugBuild) {
             devServerConfigStore.resolveBaseUrl(normalizedBaseUrl)
         } else {
             normalizedBaseUrl
         }
     }
 
-    private val normalizedBaseUrl: String = if (BuildConfig.DEBUG) {
+    private val normalizedBaseUrl: String = if (isDebugBuild) {
         baseUrl.asRetrofitBaseUrl()
     } else {
         BuildConfig.BASE_URL.asRetrofitBaseUrl().also { url ->
@@ -72,7 +73,7 @@ class NetworkModule(
     private val devDynamicBaseUrlInterceptor: okhttp3.Interceptor by lazy {
         okhttp3.Interceptor { chain ->
             val originalRequest = chain.request()
-            if (!BuildConfig.DEBUG) {
+            if (!isDebugBuild) {
                 return@Interceptor chain.proceed(originalRequest)
             }
             val targetBase = devServerConfigStore.resolveBaseUrl(normalizedBaseUrl).toHttpUrlOrNull()
@@ -122,7 +123,7 @@ class NetworkModule(
         OkHttpClient.Builder()
             .applyStandardTimeouts()
             .retryOnConnectionFailure(false)
-            .apply { if (BuildConfig.DEBUG) addInterceptor(devDynamicBaseUrlInterceptor) }
+            .apply { if (isDebugBuild) addInterceptor(devDynamicBaseUrlInterceptor) }
             .addInterceptor(unauthenticatedHeadersInterceptor)
             .addInterceptor(GlobalPolicyInterceptor(sessionManager))
             .build()
@@ -144,7 +145,7 @@ class NetworkModule(
             .applyStandardTimeouts()
             .eventListenerFactory(preDispatchTracker.eventListenerFactory)
             .addInterceptor(preDispatchTracker.interceptor)
-            .apply { if (BuildConfig.DEBUG) addInterceptor(devDynamicBaseUrlInterceptor) }
+            .apply { if (isDebugBuild) addInterceptor(devDynamicBaseUrlInterceptor) }
             .addInterceptor(passwordChangeTokenInterceptor)
             .addInterceptor(authenticatedHeadersInterceptor)
             .addInterceptor(GlobalPolicyInterceptor(sessionManager))
@@ -165,7 +166,7 @@ class NetworkModule(
             .connectTimeout(HEALTH_TIMEOUT_SECONDS, TimeUnit.SECONDS)
             .readTimeout(HEALTH_TIMEOUT_SECONDS, TimeUnit.SECONDS)
             .callTimeout(HEALTH_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-            .apply { if (BuildConfig.DEBUG) addInterceptor(devDynamicBaseUrlInterceptor) }
+            .apply { if (isDebugBuild) addInterceptor(devDynamicBaseUrlInterceptor) }
             .addInterceptor(unauthenticatedHeadersInterceptor)
             .addInterceptor(GlobalPolicyInterceptor(sessionManager))
             .build()
@@ -178,7 +179,7 @@ class NetworkModule(
             .writeTimeout(PREVIEW_WRITE_TIMEOUT_SECONDS, TimeUnit.SECONDS)
             .callTimeout(PREVIEW_CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
             .retryOnConnectionFailure(false)
-            .apply { if (BuildConfig.DEBUG) addInterceptor(devDynamicBaseUrlInterceptor) }
+            .apply { if (isDebugBuild) addInterceptor(devDynamicBaseUrlInterceptor) }
             .addInterceptor(authenticatedHeadersInterceptor)
             .addInterceptor(GlobalPolicyInterceptor(sessionManager))
             .authenticator(
@@ -258,7 +259,7 @@ class NetworkModule(
 
     init {
         sessionManager.configureRemoteLogout { accessToken, refreshToken ->
-            val effectiveBaseUrl = if (BuildConfig.DEBUG) {
+            val effectiveBaseUrl = if (isDebugBuild) {
                 devServerConfigStore.resolveBaseUrl(normalizedBaseUrl)
             } else {
                 normalizedBaseUrl
