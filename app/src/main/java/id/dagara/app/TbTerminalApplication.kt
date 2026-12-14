@@ -9,9 +9,11 @@ import id.dagara.app.data.di.DefaultAppContainer
 import id.dagara.app.data.local.retention.LocalTempFileCleaner
 import id.dagara.app.data.media.BackendMediaUrlResolver
 import id.dagara.app.data.media.CoilImageLoaderFactory
+import id.dagara.app.data.telemetry.SentryCrashReporter
 import id.dagara.app.data.worker.StockAlertScheduler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 class TbTerminalApplication : Application() {
@@ -21,6 +23,7 @@ class TbTerminalApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         enableDebugStrictModeIfApplicable()
+        SentryCrashReporter.initIfEnabled(this)
         appContainer = DefaultAppContainer(this)
         BackendMediaUrlResolver.activeBaseUrlProvider = appContainer.activeServerBaseUrlProvider
         Coil.setImageLoader(
@@ -43,6 +46,11 @@ class TbTerminalApplication : Application() {
                 val prefs = appContainer.localAppSettingsDataSource.getDevicePreferences()
                 id.dagara.app.ui.barcode.BarcodeFeedbackHelper.isSoundEnabled = prefs.scannerSoundFeedback
                 id.dagara.app.ui.barcode.BarcodeFeedbackHelper.isVibrateEnabled = prefs.scannerVibrateFeedback
+            }
+            runCatching {
+                appContainer.localAppSettingsDataSource.observeTerminalConfig().collectLatest { cfg ->
+                    SentryCrashReporter.updateTerminalCode(cfg.terminalCode)
+                }
             }
         }
     }

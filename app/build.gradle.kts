@@ -120,6 +120,21 @@ val productionBaseUrl = providers.gradleProperty("DAGARA_API_BASE_URL")
     .orElse(providers.environmentVariable("DAGARA_API_BASE_URL"))
     .orNull
     ?.trim()
+val sentryDsn = providers.gradleProperty("DAGARA_SENTRY_DSN")
+    .orElse(providers.environmentVariable("DAGARA_SENTRY_DSN"))
+    .orNull
+    ?.trim()
+    .orEmpty()
+val sentryEnvironment = providers.gradleProperty("DAGARA_SENTRY_ENV")
+    .orElse(providers.environmentVariable("DAGARA_SENTRY_ENV"))
+    .orNull
+    ?.trim()
+    ?.takeIf { it.isNotEmpty() }
+    ?: "production"
+
+fun escapeBuildConfigString(value: String): String =
+    value.replace("\\", "\\\\").replace("\"", "\\\"")
+
 val releaseRequested = gradle.startParameter.taskNames.any { it.contains("release", ignoreCase = true) }
 fun isInsideDirectory(candidate: File, directory: File): Boolean {
     val candidatePath = candidate.canonicalPath
@@ -212,6 +227,8 @@ android {
             applicationIdSuffix = ".dev"
             buildConfigField("String", "BASE_URL", "\"${resolvedDevelopmentBaseUrl}\"")
             buildConfigField("String", "DEV_LAN_BASE_URL", "\"${resolvedDevLanBaseUrl}\"")
+            buildConfigField("String", "SENTRY_DSN", "\"\"")
+            buildConfigField("String", "SENTRY_ENV", "\"debug\"")
         }
         release {
             val releaseUrl = productionBaseUrl
@@ -220,6 +237,8 @@ android {
                 ?: "https://production-url-required.invalid/"
             buildConfigField("String", "BASE_URL", "\"$releaseUrl\"")
             buildConfigField("String", "DEV_LAN_BASE_URL", "\"\"")
+            buildConfigField("String", "SENTRY_DSN", "\"${escapeBuildConfigString(sentryDsn)}\"")
+            buildConfigField("String", "SENTRY_ENV", "\"${escapeBuildConfigString(sentryEnvironment)}\"")
             isDebuggable = false
             isMinifyEnabled = true
             isShrinkResources = true
@@ -299,4 +318,5 @@ dependencies {
     implementation("androidx.camera:camera-view:1.4.0")
     implementation("com.google.mlkit:barcode-scanning:17.3.0")
     implementation("com.google.zxing:core:3.5.3")
+    implementation("io.sentry:sentry-android-core:7.22.0")
 }
