@@ -293,7 +293,7 @@ class NetworkModule(
                     StandardHeadersInterceptor.HEADER_APP_NAME,
                     StandardHeadersInterceptor.APP_NAME_HEADER_VALUE,
                 )
-                .header(StandardHeadersInterceptor.HEADER_APP_VERSION, BuildConfig.VERSION_NAME)
+                .header(StandardHeadersInterceptor.HEADER_APP_VERSION, AppVersionInfo.versionName)
                 .post(payload.toRequestBody(JSON_MEDIA_TYPE))
             val deviceId = deviceIdProvider().trim()
             if (deviceId.isNotEmpty()) {

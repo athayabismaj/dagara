@@ -1,6 +1,7 @@
 package id.dagara.app.data.sync
 
 import android.util.Log
+import id.dagara.app.BuildConfig
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
@@ -133,7 +134,7 @@ internal suspend fun observeConnectedClockRecalibration(
 }
 
 private fun defaultAutoSyncDebugLog(message: String) {
-    if (id.dagara.app.BuildConfig.DEBUG) {
+    if (BuildConfig.DEBUG) {
         runCatching { Log.i("AutoSync", message) }
     }
 }

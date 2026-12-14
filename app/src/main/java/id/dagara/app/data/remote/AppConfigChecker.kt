@@ -1,6 +1,5 @@
 package id.dagara.app.data.remote
 
-import id.dagara.app.BuildConfig
 import id.dagara.app.data.remote.dto.AppConfigDataDto
 import id.dagara.app.data.remote.dto.AppVersionInfoDto
 import id.dagara.app.data.remote.v1.AppConfigApi
@@ -29,7 +28,7 @@ class AppConfigChecker(
     private val appConfigApiProvider: () -> AppConfigApi,
     private val sessionManager: SessionManager,
     private val trustedOfflineClock: TrustedOfflineClock? = null,
-    private val currentVersionProvider: () -> String = { BuildConfig.VERSION_NAME },
+    private val currentVersionProvider: () -> String = { AppVersionInfo.versionName },
     private val elapsedRealtimeMillis: () -> Long = { defaultElapsedRealtimeMillis() },
 ) {
     suspend fun checkOnStart(): AppConfigCheckOutcome {

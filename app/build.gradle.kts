@@ -1,3 +1,4 @@
+import java.io.File
 import java.net.Inet4Address
 import java.net.NetworkInterface
 import java.net.URI
@@ -16,6 +17,20 @@ val localProperties = Properties().apply {
     if (file.isFile) {
         file.inputStream().use { load(it) }
     }
+}
+
+val versionPropertiesFile = rootProject.file("version.properties")
+require(versionPropertiesFile.isFile) { "version.properties wajib ada di root repository" }
+val versionProperties = Properties().apply {
+    versionPropertiesFile.inputStream().use { load(it) }
+}
+val appVersionCode = versionProperties.getProperty("VERSION_CODE")?.trim()?.toIntOrNull()
+    ?: error("VERSION_CODE di version.properties wajib berupa bilangan bulat positif")
+require(appVersionCode > 0) { "VERSION_CODE harus lebih besar dari 0" }
+val appVersionName = versionProperties.getProperty("VERSION_NAME")?.trim()
+    ?: error("VERSION_NAME wajib diisi di version.properties")
+require(Regex("^\\d+\\.\\d+\\.\\d+$").matches(appVersionName)) {
+    "VERSION_NAME di version.properties wajib memakai format SemVer X.Y.Z (ditemukan: '$appVersionName')"
 }
 
 fun detectHostLanIp(): String? {
@@ -106,10 +121,10 @@ val productionBaseUrl = providers.gradleProperty("DAGARA_API_BASE_URL")
     .orNull
     ?.trim()
 val releaseRequested = gradle.startParameter.taskNames.any { it.contains("release", ignoreCase = true) }
-fun isInsideDirectory(candidate: java.io.File, directory: java.io.File): Boolean {
+fun isInsideDirectory(candidate: File, directory: File): Boolean {
     val candidatePath = candidate.canonicalPath
     val dirPath = directory.canonicalPath
-    return candidatePath == dirPath || candidatePath.startsWith(dirPath + java.io.File.separator)
+    return candidatePath == dirPath || candidatePath.startsWith(dirPath + File.separator)
 }
 
 val keystorePropertiesPath = providers.gradleProperty("DAGARA_KEYSTORE_PROPERTIES")
@@ -128,9 +143,9 @@ val releaseStorePassword = keystoreProperties.getProperty("storePassword")?.trim
 val releaseKeyAlias = keystoreProperties.getProperty("keyAlias")?.trim()
 val releaseKeyPassword = keystoreProperties.getProperty("keyPassword")?.trim()
 val resolvedReleaseStoreFile = releaseStorePathRaw?.takeIf { it.isNotEmpty() }?.let { rawPath ->
-    val candidate = java.io.File(rawPath)
+    val candidate = File(rawPath)
     if (candidate.isAbsolute) candidate.canonicalFile
-    else java.io.File(keystorePropsFile?.parentFile ?: rootDir, rawPath).canonicalFile
+    else File(keystorePropsFile?.parentFile ?: rootDir, rawPath).canonicalFile
 }
 val releaseSigningReady = keystorePropsFile != null &&
     keystorePropsFile.isFile &&
@@ -175,8 +190,8 @@ android {
         applicationId = "id.dagara.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 8
-        versionName = "1.0.8"
+        versionCode = appVersionCode
+        versionName = appVersionName
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

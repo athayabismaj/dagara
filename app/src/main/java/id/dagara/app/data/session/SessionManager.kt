@@ -4,6 +4,7 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import id.dagara.app.BuildConfig
 import id.dagara.app.data.remote.TenantOption
 import java.security.KeyStore
 import java.util.concurrent.CopyOnWriteArrayList
@@ -582,7 +583,7 @@ class SessionManager(
     }
 
     private fun logPinStateTransition(source: String, previous: Boolean, next: Boolean) {
-        if (!id.dagara.app.BuildConfig.DEBUG) return
+        if (!BuildConfig.DEBUG) return
         if (previous != next || next) {
             runCatching {
                 android.util.Log.i(
