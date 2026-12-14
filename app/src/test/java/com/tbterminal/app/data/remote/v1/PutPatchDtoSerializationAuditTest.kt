@@ -190,6 +190,11 @@ class PutPatchDtoSerializationAuditTest {
             )
         ).jsonObject
         assertEquals(setOf("bankName", "accountNumber", "accountHolder"), bankJson.keys)
+
+        val tenantProfileJson = networkJson.parseToJsonElement(
+            networkJson.encodeToString(UpdateTenantProfileV1RequestDto(name = "PT Dagara Baru"))
+        ).jsonObject
+        assertEquals(setOf("name"), tenantProfileJson.keys)
     }
 
     @Test

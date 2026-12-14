@@ -282,6 +282,7 @@ class CheckoutStoreSettingsRegressionTest {
         }
 
         override suspend fun updateSettings(request: UpdateSettingsV1RequestDto) = error("unused")
+        override suspend fun updateTenantProfile(request: com.tbterminal.app.data.remote.v1.UpdateTenantProfileV1RequestDto) = error("unused")
         override suspend fun getMyTerminal(deviceId: String?): Response<ApiEnvelope<TerminalV1Dto?>> =
             Response.success(ApiEnvelope(data = null))
     }

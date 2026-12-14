@@ -151,6 +151,7 @@ fun AdminSettingsScreen(
             onCashRoundingRuleChanged = viewModel::onCashRoundingRuleChanged,
             onOfflinePinValidDaysChanged = viewModel::onOfflinePinValidDaysChanged,
             onManagerApprovalTtlChanged = viewModel::onManagerApprovalTtlChanged,
+            onUpdateTenantName = viewModel::updateTenantName,
             onPrinterSizeChanged = viewModel::onPrinterSizeChanged,
             onCashToleranceChanged = viewModel::onCashToleranceChanged,
             onAutoLockMinutesChanged = viewModel::onAutoLockMinutesChanged,

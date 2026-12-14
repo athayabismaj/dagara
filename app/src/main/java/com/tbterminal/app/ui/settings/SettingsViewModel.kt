@@ -66,8 +66,10 @@ data class SettingsUiState(
     val cashRoundingUnit: Int = 0,
     val cashRoundingRule: String = "NEAREST",
     val tenantName: String = "",
+    val tenantCode: String = "",
     val outletCode: String = "",
     val timezone: String = "Asia/Jakarta",
+    val isUpdatingTenantName: Boolean = false,
     val offlinePinValidDaysInput: String = "7",
     val managerApprovalTtlInput: String = "",
     val baselineTaxEnabled: Boolean = false,
@@ -992,6 +994,38 @@ class SettingsViewModel(
 
     fun dismissQrisWarning() = _uiState.update { it.copy(qrisWarnings = emptyList()) }
 
+    fun updateTenantName(newName: String) {
+        if (_uiState.value.isUpdatingTenantName) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isUpdatingTenantName = true, error = null, message = null) }
+            when (val res = storeSettingsRepository.updateTenantProfile(newName)) {
+                is RepositoryResult.Success -> {
+                    _uiState.update {
+                        it.copy(
+                            isUpdatingTenantName = false,
+                            tenantName = res.data.name,
+                            tenantCode = res.data.code.ifBlank { it.tenantCode },
+                            timezone = res.data.timezone.ifBlank { it.timezone },
+                            message = "Nama usaha berhasil diperbarui.",
+                            error = null,
+                        )
+                    }
+                }
+                is RepositoryResult.Error -> {
+                    _uiState.update { it.copy(isUpdatingTenantName = false, error = res.message) }
+                }
+                is RepositoryResult.Exception -> {
+                    _uiState.update {
+                        it.copy(
+                            isUpdatingTenantName = false,
+                            error = res.throwable.message ?: "Nama usaha gagal diperbarui karena koneksi bermasalah.",
+                        )
+                    }
+                }
+            }
+        }
+    }
+
     fun loadBankAccounts() {
         val repo = bankAccountRepository ?: return
         viewModelScope.launch {
@@ -1332,6 +1366,9 @@ class SettingsViewModel(
         val qrisFile = if (!outletId.isNullOrBlank()) {
             receiptMediaLocalCache?.getFile(tenantId, outletId, ReceiptMediaKind.QRIS)?.absolutePath
         } else null
+        val resolvedTenantCode = settings.tenantCode.ifBlank {
+            runCatching { localAppSettingsDataSource.getActiveTenantCode().orEmpty() }.getOrDefault("")
+        }
         val formattedRate = settings.taxRate.stripTrailingZeros().toPlainString()
         _uiState.update {
             it.copy(
@@ -1355,6 +1392,7 @@ class SettingsViewModel(
                 cashRoundingUnit = settings.cashRoundingUnit,
                 cashRoundingRule = settings.cashRoundingRule,
                 tenantName = settings.tenantName.ifBlank { settings.storeName },
+                tenantCode = resolvedTenantCode.ifBlank { it.tenantCode },
                 outletCode = settings.outletCode,
                 timezone = settings.timezone.ifBlank { "Asia/Jakarta" },
                 offlinePinValidDaysInput = settings.offlinePinValidDays.toString(),

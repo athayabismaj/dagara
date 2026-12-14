@@ -193,6 +193,7 @@ fun SharedSettingsScreen(
     onCashRoundingRuleChanged: (String) -> Unit = {},
     onOfflinePinValidDaysChanged: (String) -> Unit = {},
     onManagerApprovalTtlChanged: (String) -> Unit = {},
+    onUpdateTenantName: ((String) -> Unit)? = null,
     onPrinterSizeChanged: (String) -> Unit,
     onCashToleranceChanged: (String) -> Unit,
     onAutoLockMinutesChanged: (String) -> Unit,
@@ -300,6 +301,7 @@ fun SharedSettingsScreen(
                                 onCashRoundingRuleChanged = onCashRoundingRuleChanged,
                                 onOfflinePinValidDaysChanged = onOfflinePinValidDaysChanged,
                                 onManagerApprovalTtlChanged = onManagerApprovalTtlChanged,
+                                onUpdateTenantName = onUpdateTenantName,
                                 onSave = onSaveStoreSettings,
                             )
                             SettingsPage.RECEIPT -> ReceiptPanel(
@@ -429,6 +431,7 @@ private fun StoreIdentityPanel(
     onCashRoundingRuleChanged: (String) -> Unit,
     onOfflinePinValidDaysChanged: (String) -> Unit = {},
     onManagerApprovalTtlChanged: (String) -> Unit = {},
+    onUpdateTenantName: ((String) -> Unit)? = null,
     onSave: () -> Unit,
 ) {
     var showTaxConfirmDialog by remember { mutableStateOf(false) }
@@ -441,8 +444,11 @@ private fun StoreIdentityPanel(
     ) {
         BusinessProfileAndTimezoneReadOnlyCard(
             tenantName = uiState.tenantName,
+            tenantCode = uiState.tenantCode,
             outletCode = uiState.outletCode,
             timezone = uiState.timezone,
+            isUpdatingTenantName = uiState.isUpdatingTenantName,
+            onUpdateTenantName = onUpdateTenantName,
         )
 
         // Header Store Profile Preview Banner

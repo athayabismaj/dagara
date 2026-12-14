@@ -18,6 +18,7 @@ import com.tbterminal.app.data.remote.v1.OutletV1Api
 import com.tbterminal.app.data.remote.v1.OutletV1Dto
 import com.tbterminal.app.data.remote.v1.SettingsV1Api
 import com.tbterminal.app.data.remote.v1.UpdateOutletV1RequestDto
+import com.tbterminal.app.data.remote.v1.UpdateTenantProfileV1RequestDto
 import com.tbterminal.app.data.repository.RepositoryResult
 import com.tbterminal.app.data.repository.toRepositoryResult
 import com.tbterminal.app.data.session.SessionManager
@@ -30,6 +31,14 @@ import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.toRequestBody
+
+data class TenantProfile(
+    val id: String,
+    val code: String,
+    val name: String,
+    val timezone: String,
+    val status: String,
+)
 
 data class ReceiptMediaUploadResult(
     val url: String? = null,
@@ -63,6 +72,9 @@ interface StoreSettingsRepository {
 
     suspend fun setShowLogoOnReceipt(show: Boolean): RepositoryResult<StoreSettings> =
         RepositoryResult.Error("UNSUPPORTED", "Pengaturan tampilan logo tidak didukung.")
+
+    suspend fun updateTenantProfile(name: String): RepositoryResult<TenantProfile> =
+        RepositoryResult.Error("UNSUPPORTED", "Pembaruan nama usaha tidak didukung.")
 }
 
 class V1StoreSettingsRepository(
@@ -261,6 +273,63 @@ class V1StoreSettingsRepository(
             RepositoryResult.Success(mapped)
         }
 
+    override suspend fun updateTenantProfile(name: String): RepositoryResult<TenantProfile> =
+        withContext(ioDispatcher) {
+            val cleanName = name.trim()
+            when {
+                cleanName.isEmpty() -> return@withContext RepositoryResult.Error(
+                    code = ApiErrorCodes.VALIDATION_ERROR,
+                    message = "Nama usaha tidak boleh kosong.",
+                )
+                cleanName.length > 150 -> return@withContext RepositoryResult.Error(
+                    code = ApiErrorCodes.VALIDATION_ERROR,
+                    message = "Nama usaha maksimal 150 karakter.",
+                )
+            }
+            safeApiCall {
+                settingsApi.updateTenantProfile(UpdateTenantProfileV1RequestDto(name = cleanName))
+            }.toRepositoryResult { envelope ->
+                val dto = envelope.data ?: return@toRepositoryResult RepositoryResult.Error(
+                    code = "TENANT_UPDATE_FAILED",
+                    message = "Profil usaha hasil pembaruan kosong.",
+                )
+                sessionManager?.readSessionUser()?.let { current ->
+                    sessionManager.updateSessionUser(
+                        current.copy(
+                            tenantId = dto.id.ifBlank { current.tenantId },
+                            tenantCode = dto.code.ifBlank { current.tenantCode },
+                            tenantName = dto.name,
+                            tenantTimezone = dto.timezone.ifBlank { current.tenantTimezone },
+                            tenantStatus = dto.status.ifBlank { current.tenantStatus },
+                        )
+                    )
+                }
+                val cachedTenants = sessionManager?.readCachedOwnerTenants().orEmpty()
+                if (cachedTenants.isNotEmpty()) {
+                    val updatedList = cachedTenants.map { item ->
+                        if (item.code.equals(dto.code, ignoreCase = true)) {
+                            item.copy(name = dto.name, status = dto.status)
+                        } else {
+                            item
+                        }
+                    }
+                    sessionManager?.saveCachedOwnerTenants(updatedList)
+                }
+                localAppSettingsDataSource?.let { ds ->
+                    runCatching { ds.setActiveTenant(dto.id, dto.code, dto.name) }
+                }
+                RepositoryResult.Success(
+                    TenantProfile(
+                        id = dto.id,
+                        code = dto.code,
+                        name = dto.name,
+                        timezone = dto.timezone,
+                        status = dto.status,
+                    )
+                )
+            }
+        }
+
     private suspend fun uploadOutletMedia(
         kind: ReceiptMediaKind,
         bytes: ByteArray,
@@ -438,6 +507,7 @@ class V1StoreSettingsRepository(
             offlinePinValidDays = offlinePinValidDays,
             managerApprovalTtlMinutes = managerApprovalTtlMinutes,
             tenantName = resolvedTenantName,
+            tenantCode = sessionUser?.tenantCode.orEmpty(),
             timezone = resolvedTimezone,
         )
     }

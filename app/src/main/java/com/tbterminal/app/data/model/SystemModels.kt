@@ -56,6 +56,7 @@ data class StoreSettings(
     val offlinePinValidDays: Int = 7,
     val managerApprovalTtlMinutes: Int? = null,
     val tenantName: String = "",
+    val tenantCode: String = "",
     val timezone: String = "Asia/Jakarta",
 )
 

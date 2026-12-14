@@ -8,6 +8,8 @@ import com.tbterminal.app.data.media.ReceiptMediaKind
 import com.tbterminal.app.data.media.ReceiptMediaLocalCache
 import com.tbterminal.app.data.model.UpdateStoreSettingsCommand
 import com.tbterminal.app.data.remote.ApiEnvelope
+import com.tbterminal.app.data.remote.TenantOption
+import com.tbterminal.app.data.remote.dto.AuthTenantDto
 import com.tbterminal.app.data.remote.dto.ReceiptBankAccountDto
 import com.tbterminal.app.data.remote.dto.SettingsDataDto
 import com.tbterminal.app.data.remote.dto.SettingsOutletDto
@@ -17,6 +19,7 @@ import com.tbterminal.app.data.remote.v1.OutletV1Api
 import com.tbterminal.app.data.remote.v1.OutletV1Dto
 import com.tbterminal.app.data.remote.v1.SettingsV1Api
 import com.tbterminal.app.data.remote.v1.UpdateOutletV1RequestDto
+import com.tbterminal.app.data.remote.v1.UpdateTenantProfileV1RequestDto
 import com.tbterminal.app.data.repository.RepositoryResult
 import com.tbterminal.app.data.session.SessionManager
 import com.tbterminal.app.data.session.SessionUser
@@ -61,8 +64,12 @@ class V1StoreSettingsRepositoryTest {
                 role = "OWNER",
                 isActive = true,
                 tenantId = "ten-1",
+                tenantCode = "DAGARA",
                 tenantName = "PT Dagara Jaya",
                 tenantTimezone = "Asia/Makassar",
+            )
+            private var tenants: List<TenantOption> = listOf(
+                TenantOption(id = "ten-1", code = "DAGARA", name = "PT Dagara Jaya", status = "ACTIVE")
             )
             override fun readAccessToken(): String? = "acc"
             override fun readRefreshToken(): String? = "ref"
@@ -71,6 +78,8 @@ class V1StoreSettingsRepositoryTest {
             override fun readSessionUser(): SessionUser? = user
             override fun saveSessionUser(user: SessionUser) { this.user = user }
             override fun clearAccessToken() { user = null }
+            override fun readCachedOwnerTenants(): List<TenantOption> = tenants
+            override fun saveCachedOwnerTenants(tenants: List<TenantOption>) { this.tenants = tenants }
         }
         sessionManager = SessionManager(tokenStore)
     }
@@ -200,8 +209,31 @@ class V1StoreSettingsRepositoryTest {
         assertNull(outletApi.lastLogoPart)
     }
 
+    @Test
+    fun updateTenantProfile_updatesSessionCachedTenantsAndLocalSettingsKeepingTimezoneReadOnly() = runTest {
+        val settingsApi = FakeSettingsV1Api()
+        val outletApi = FakeOutletV1Api()
+        val repo = V1StoreSettingsRepository({ settingsApi }, { outletApi }, localDataSource, sessionManager)
+
+        val updated = (repo.updateTenantProfile("  TB Dagara Mandiri  ") as RepositoryResult.Success).data
+        assertEquals("TB Dagara Mandiri", updated.name)
+        assertEquals("DAGARA", updated.code)
+        assertEquals("Asia/Makassar", updated.timezone)
+        assertEquals("TB Dagara Mandiri", settingsApi.lastTenantProfileRequest?.name)
+
+        assertEquals("TB Dagara Mandiri", sessionManager.readSessionUser()?.tenantName)
+        assertEquals("DAGARA", sessionManager.readSessionUser()?.tenantCode)
+        assertEquals("Asia/Makassar", sessionManager.readSessionUser()?.tenantTimezone)
+        assertEquals("TB Dagara Mandiri", sessionManager.readCachedOwnerTenants().first().name)
+        assertEquals("TB Dagara Mandiri", localDataSource.getActiveTenantName())
+
+        val blankErr = repo.updateTenantProfile("   ")
+        assertTrue(blankErr is RepositoryResult.Error)
+    }
+
     private class FakeSettingsV1Api : SettingsV1Api {
         var lastUpdateRequest: UpdateSettingsV1RequestDto? = null
+        var lastTenantProfileRequest: UpdateTenantProfileV1RequestDto? = null
         private var current = SettingsDataDto(
             tenantId = "ten-1",
             cashierDiscountLimitPct = 15.0,
@@ -247,6 +279,23 @@ class V1StoreSettingsRepositoryTest {
                 managerApprovalTtlMinutes = request.managerApprovalTtlMinutes,
             )
             return Response.success(ApiEnvelope(data = current))
+        }
+
+        override suspend fun updateTenantProfile(
+            request: UpdateTenantProfileV1RequestDto,
+        ): Response<ApiEnvelope<AuthTenantDto>> {
+            lastTenantProfileRequest = request
+            return Response.success(
+                ApiEnvelope(
+                    data = AuthTenantDto(
+                        id = "ten-1",
+                        code = "DAGARA",
+                        name = request.name,
+                        timezone = "Asia/Makassar",
+                        status = "ACTIVE",
+                    )
+                )
+            )
         }
 
         override suspend fun getMyTerminal(deviceId: String?): Response<ApiEnvelope<TerminalV1Dto?>> =

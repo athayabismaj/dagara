@@ -1,14 +1,21 @@
 package com.tbterminal.app.data.remote.v1
 
 import com.tbterminal.app.data.remote.ApiEnvelope
+import com.tbterminal.app.data.remote.dto.AuthTenantDto
 import com.tbterminal.app.data.remote.dto.SettingsDataDto
 import com.tbterminal.app.data.remote.dto.TerminalV1Dto
 import com.tbterminal.app.data.remote.dto.UpdateSettingsV1RequestDto
+import kotlinx.serialization.Serializable
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.PUT
 import retrofit2.http.Query
+
+@Serializable
+data class UpdateTenantProfileV1RequestDto(
+    val name: String,
+)
 
 interface SettingsV1Api {
     @GET("/api/v1/settings")
@@ -18,6 +25,11 @@ interface SettingsV1Api {
     suspend fun updateSettings(
         @Body request: UpdateSettingsV1RequestDto,
     ): Response<ApiEnvelope<SettingsDataDto>>
+
+    @PUT("/api/v1/tenant/profile")
+    suspend fun updateTenantProfile(
+        @Body request: UpdateTenantProfileV1RequestDto,
+    ): Response<ApiEnvelope<AuthTenantDto>>
 
     @GET("/api/v1/terminals/me")
     suspend fun getMyTerminal(
