@@ -13,6 +13,9 @@ data class PosTerminalDto(
     val updatedBy: String? = null,
     val createdAt: String = "",
     val updatedAt: String = "",
+    val outletId: String? = null,
+    val lastSeenAt: String? = null,
+    val appVersion: String? = null,
 )
 
 @Serializable

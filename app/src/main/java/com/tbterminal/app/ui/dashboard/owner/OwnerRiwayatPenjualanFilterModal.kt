@@ -156,8 +156,9 @@ internal fun OwnerSalesFilterModal(
     onDismiss: () -> Unit,
     onApplyFilter: (String, String, String?, String?, String?, SalesSortOrder) -> Unit,
     onApplyFilterWithFlags: ((String, String, String?, String?, String?, SalesSortOrder, List<String>) -> Unit)? = null,
+    businessZone: ZoneId = FilterZoneWib,
 ) {
-    val today = remember { LocalDate.now(FilterZoneWib) }
+    val today = remember(businessZone) { LocalDate.now(businessZone) }
     var draft by remember(
         state.selectedPreset,
         state.startDate,

@@ -90,7 +90,7 @@ abstract class TbTerminalDatabase : RoomDatabase() {
     abstract fun offlineExpenseReportDao(): OfflineExpenseReportDao
 
     companion object {
-        const val DATABASE_VERSION = 14
+        const val DATABASE_VERSION = 15
         const val DATABASE_NAME = "tb_terminal_local.db"
 
         @Volatile
@@ -103,8 +103,8 @@ abstract class TbTerminalDatabase : RoomDatabase() {
                     TbTerminalDatabase::class.java,
                     DATABASE_NAME
                 )
-                    // Pra-produksi: skema era Go boleh destruktif (v12→v13→v14, lihat CLAUDE.md).
-                    // v14 (Fase 11b-2) membuang antrean sync format lama (era Ktor).
+                    // Pra-produksi: skema era Go boleh destruktif (v12→v13→v14→v15, lihat CLAUDE.md).
+                    // v15 (Fase 11c-3a) menambah stockUpdatedAt untuk delta sync stok /inventory/stock.
                     // SETELAH go-live wajib Migration eksplisit tanpa fallback destruktif.
                     .fallbackToDestructiveMigration(dropAllTables = true)
                     .build()

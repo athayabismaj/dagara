@@ -27,7 +27,7 @@ import com.tbterminal.app.data.model.CashTransactionPage
 import com.tbterminal.app.data.model.RefundDisposition
 import com.tbterminal.app.data.model.TransactionRefundResult
 import com.tbterminal.app.data.model.TransactionVoidResult
-import com.tbterminal.app.data.remote.HealthApi
+import com.tbterminal.app.data.remote.v1.HealthApi
 import com.tbterminal.app.data.remote.ApiEnvelope
 import com.tbterminal.app.data.remote.dto.ReadinessDataDto
 import com.tbterminal.app.data.remote.PreDispatchIOException

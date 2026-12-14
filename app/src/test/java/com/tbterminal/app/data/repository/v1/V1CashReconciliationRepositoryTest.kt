@@ -6,6 +6,7 @@ import com.tbterminal.app.data.local.database.PendingSubmissionStore
 import com.tbterminal.app.data.model.CashSession
 import com.tbterminal.app.data.remote.ApiEnvelope
 import com.tbterminal.app.data.remote.v1.CashExpenseDto
+import com.tbterminal.app.data.remote.v1.CashExpenseListItemDto
 import com.tbterminal.app.data.remote.v1.CashSessionDto
 import com.tbterminal.app.data.remote.v1.CashSessionSummaryDto
 import com.tbterminal.app.data.remote.v1.CashSessionV1Api
@@ -33,11 +34,10 @@ import com.tbterminal.app.data.repository.CashReconciliationRepository
 import com.tbterminal.app.data.repository.RepositoryResult
 import java.math.BigDecimal
 import java.net.SocketTimeoutException
-import java.util.concurrent.atomic.AtomicInteger
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
@@ -80,8 +80,11 @@ class V1CashReconciliationRepositoryTest {
         val forceCloseRequests = mutableListOf<Pair<String, ForceCloseCashSessionV1RequestDto>>()
         val expenseRequests = mutableListOf<Pair<String, CreateCashExpenseRequestDto>>()
         val listQueries = mutableListOf<Map<String, String?>>()
+        val crossSessionExpenseQueries = mutableListOf<Map<String, String?>>()
         var listSessions: List<CashSessionDto> = emptyList()
         var listExpensesHandler: suspend (String) -> List<CashExpenseDto> = { emptyList() }
+        var crossSessionExpenseResponse: Response<ApiEnvelope<List<CashExpenseListItemDto>>> =
+            Response.success(ApiEnvelope(emptyList()))
         val openResponses = ArrayDeque<() -> Response<ApiEnvelope<CashSessionDto>>>()
         val closeResponses = ArrayDeque<() -> Response<ApiEnvelope<CashSessionDto>>>()
         var summaryExpected = 350_000L
@@ -142,6 +145,28 @@ class V1CashReconciliationRepositoryTest {
         }
         override suspend fun listExpenses(id: String): Response<ApiEnvelope<List<CashExpenseDto>>> =
             Response.success(ApiEnvelope(listExpensesHandler(id)))
+
+        override suspend fun listCrossSessionExpenses(
+            page: Int,
+            limit: Int,
+            startDate: String?,
+            endDate: String?,
+            cashierId: String?,
+            terminalId: String?,
+            sessionId: String?,
+            category: String?,
+            expenseNumber: String?,
+            search: String?,
+        ): Response<ApiEnvelope<List<CashExpenseListItemDto>>> {
+            crossSessionExpenseQueries += mapOf(
+                "page" to page.toString(),
+                "limit" to limit.toString(),
+                "startDate" to startDate,
+                "endDate" to endDate,
+                "sessionId" to sessionId,
+            )
+            return crossSessionExpenseResponse
+        }
     }
 
     private fun repo(api: FakeApi, store: MemoryStore, localTerminal: String? = "01", keys: Iterator<String> = generateSequence(1) { it + 1 }.map { "key-$it" }.iterator()) =
@@ -443,55 +468,67 @@ class V1CashReconciliationRepositoryTest {
     }
 
     @Test
-    fun getExpenseHistory_enforces31DayCap_andBoundsConcurrencyToFour() = runBlocking {
+    fun getExpenseHistory_usesServerPaginationWithout31DayCap() = runBlocking {
         val api = FakeApi()
+        api.crossSessionExpenseResponse = Response.success(
+            ApiEnvelope(
+                data = listOf(
+                    CashExpenseListItemDto(
+                        id = "exp-1",
+                        expenseNumber = "EXP-13122026-001",
+                        cashSessionId = "s-1",
+                        amount = 15_000L,
+                        category = "TRANSPORT",
+                        description = "Bensin",
+                        occurredAt = "2026-12-13T08:00:00Z",
+                        createdBy = "u-1",
+                        createdByName = "Kasir Satu",
+                        createdAt = "2026-12-13T08:00:00Z",
+                        sessionNumber = "SHF-13122026-01-001",
+                        cashierUserId = "u-1",
+                        cashierName = "Kasir Satu",
+                    )
+                ),
+                meta = buildJsonObject {
+                    put("page", 2)
+                    put("limit", 10)
+                    put("total", 25L)
+                    put("totalPages", 3)
+                },
+            )
+        )
         val repository = repo(api, MemoryStore())
 
-        val tooLong = repository.getExpenseHistory(
-            page = 1,
-            limit = 20,
-            sessionId = null,
-            startDate = "2026-11-01",
-            endDate = "2026-12-13",
-        ) as RepositoryResult.Error
-        assertEquals("VALIDATION_ERROR", tooLong.code)
-        assertTrue(api.listQueries.isEmpty())
-
-        api.listSessions = (1..7).map { idx ->
-            session(id = "s-$idx").copy(sessionNumber = "SHF-13122026-01-00$idx")
-        }
-        val activeCalls = AtomicInteger(0)
-        val maxConcurrent = AtomicInteger(0)
-        api.listExpensesHandler = { sid ->
-            val current = activeCalls.incrementAndGet()
-            maxConcurrent.updateAndGet { prev -> maxOf(prev, current) }
-            delay(25)
-            activeCalls.decrementAndGet()
-            listOf(
-                CashExpenseDto(
-                    id = "exp-$sid",
-                    expenseNumber = "EXP-$sid",
-                    cashSessionId = sid,
-                    amount = 15_000L,
-                    category = "TRANSPORT",
-                    description = "Bensin",
-                    createdAt = "2026-12-13T08:00:00Z",
-                ),
-            )
-        }
-
+        // Rentang > 31 hari diizinkan langsung lewat GET /api/v1/sales/cash-expenses
         val page = repository.getExpenseHistory(
-            page = 1,
-            limit = 20,
+            page = 2,
+            limit = 10,
             sessionId = null,
-            startDate = "2026-12-01",
+            startDate = "2026-09-01",
             endDate = "2026-12-13",
         ) as RepositoryResult.Success
-        assertEquals(7, page.data.data.size)
-        assertTrue("Concurrent listExpenses was ${maxConcurrent.get()}", maxConcurrent.get() in 1..4)
-        assertEquals("EXP-s-1", page.data.data.first { it.sessionId == "s-1" }.expenseNumber)
-        assertEquals("TRANSPORT", page.data.data.first { it.sessionId == "s-1" }.category)
-        assertEquals("SHF-13122026-01-001", page.data.data.first { it.sessionId == "s-1" }.sessionNumber)
+
+        assertTrue(api.listQueries.isEmpty())
+        val sentQuery = api.crossSessionExpenseQueries.single()
+        assertEquals("2", sentQuery["page"])
+        assertEquals("10", sentQuery["limit"])
+        assertEquals("2026-09-01", sentQuery["startDate"])
+        assertEquals("2026-12-13", sentQuery["endDate"])
+        assertEquals(null, sentQuery["sessionId"])
+        assertEquals(2, page.data.page)
+        assertEquals(10, page.data.limit)
+        assertEquals(25L, page.data.total)
+        assertEquals(3, page.data.totalPages)
+        assertEquals("EXP-13122026-001", page.data.data.single().expenseNumber)
+        assertEquals("SHF-13122026-01-001", page.data.data.single().sessionNumber)
+        assertEquals("Kasir Satu", page.data.data.single().userName)
+
+        // Preset "Semua" (startDate = null, endDate = null) dan filter sessionId
+        repository.getExpenseHistory(page = 1, limit = 20, sessionId = "s-9", startDate = null, endDate = null)
+        val allQuery = api.crossSessionExpenseQueries.last()
+        assertEquals(null, allQuery["startDate"])
+        assertEquals(null, allQuery["endDate"])
+        assertEquals("s-9", allQuery["sessionId"])
     }
 
     @Test

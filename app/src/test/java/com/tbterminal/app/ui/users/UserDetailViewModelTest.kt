@@ -120,7 +120,7 @@ class UserDetailViewModelTest {
         viewModel.changePassword("barokah25", "barokah25")
         advanceUntilIdle()
         assertEquals("Kata sandi berhasil diperbarui", viewModel.uiState.value.credentialSuccessMessage)
-        assertEquals("barokah25", repo.lastCommand?.newPassword)
+        assertEquals("barokah25", repo.lastResetPassword)
 
         viewModel.clearCredentialMessages()
         viewModel.changePassword("1234567", "1234567")
@@ -134,13 +134,13 @@ class UserDetailViewModelTest {
         viewModel.changePin("1234", "1234")
         advanceUntilIdle()
         assertEquals("PIN transaksi berhasil diperbarui", viewModel.uiState.value.credentialSuccessMessage)
-        assertEquals("1234", repo.lastCommand?.newPin)
+        assertEquals("1234", repo.lastResetPin)
 
         viewModel.clearCredentialMessages()
         viewModel.changePin("357924", "357924")
         advanceUntilIdle()
         assertEquals("PIN transaksi berhasil diperbarui", viewModel.uiState.value.credentialSuccessMessage)
-        assertEquals("357924", repo.lastCommand?.newPin)
+        assertEquals("357924", repo.lastResetPin)
     }
 
     private fun sampleManagedUser(
@@ -164,6 +164,10 @@ class UserDetailViewModelTest {
         private val updateResult: RepositoryResult<ManagedUser>? = null
     ) : UserRepository {
         var lastCommand: UpdateUserCommand? = null
+            private set
+        var lastResetPassword: String? = null
+            private set
+        var lastResetPin: String? = null
             private set
 
         override suspend fun getUsers(
@@ -199,5 +203,15 @@ class UserDetailViewModelTest {
 
         override suspend fun deactivateUser(userId: String): RepositoryResult<Unit> =
             RepositoryResult.Success(Unit)
+
+        override suspend fun resetMemberPassword(userId: String, newPassword: String): RepositoryResult<Unit> {
+            lastResetPassword = newPassword
+            return RepositoryResult.Success(Unit)
+        }
+
+        override suspend fun resetMemberPin(userId: String, newPin: String): RepositoryResult<Unit> {
+            lastResetPin = newPin
+            return RepositoryResult.Success(Unit)
+        }
     }
 }

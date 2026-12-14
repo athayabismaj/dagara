@@ -3,7 +3,7 @@ package com.tbterminal.app.data.repository
 import com.tbterminal.app.data.auth.DefaultPinUnlockService
 import com.tbterminal.app.data.auth.InMemoryOfflinePinVerifierStore
 import com.tbterminal.app.data.remote.ApiEnvelope
-import com.tbterminal.app.data.remote.AuthApi
+import com.tbterminal.app.data.remote.v1.AuthApi
 import com.tbterminal.app.data.remote.TenantOption
 import com.tbterminal.app.data.remote.dto.AuthDataDto
 import com.tbterminal.app.data.remote.dto.AuthMembershipDto
@@ -12,7 +12,7 @@ import com.tbterminal.app.data.remote.dto.AuthUserDto
 import com.tbterminal.app.data.remote.dto.CashierLoginRequestDto
 import com.tbterminal.app.data.remote.dto.ChangePasswordRequestDto
 import com.tbterminal.app.data.remote.dto.ChangePinRequestDto
-import com.tbterminal.app.data.remote.dto.DeviceSessionListDataDto
+import com.tbterminal.app.data.remote.dto.DeviceSessionDto
 import com.tbterminal.app.data.remote.dto.ForgotPasswordDataDto
 import com.tbterminal.app.data.remote.dto.ForgotPasswordRequestDto
 import com.tbterminal.app.data.remote.dto.LogoutRequestDto
@@ -213,12 +213,32 @@ class GoAuthFlowsTest {
         wallMillis += 1L
         assertTrue(ttlService.unlock("258014") is RepositoryResult.Error)
     }
+
+    @Test
+    fun activeSessionsUsesDirectArrayEnvelopeAndRevokesSession() = runTest {
+        val store = MemoryAuthTokenStore().apply {
+            saveTokens("acc-1", "ref-1")
+            saveSessionUser(SessionUser("Owner", "OWNER", true, userId = "o1", tenantId = "t1"))
+        }
+        val api = ProgrammableAuthApi()
+        val repo = RemoteAuthRepository(SessionManager(store), { api }, { "dev-1" }, dispatcher)
+
+        val sessions = (repo.getActiveSessions() as RepositoryResult.Success).data
+        assertEquals(2, sessions.size)
+        assertTrue(sessions.first().current)
+        assertEquals("fam-2", sessions[1].familyId)
+
+        val revoke = repo.revokeSession("fam-2")
+        assertTrue(revoke is RepositoryResult.Success)
+        assertEquals("fam-2", api.lastRevokedFamilyId)
+    }
 }
 
 private class ProgrammableAuthApi : AuthApi {
     var lastOwnerLogin: OwnerLoginRequestDto? = null
     var lastOtpReset: ResetPasswordOtpRequestDto? = null
     var lastResetOwnerPin: ResetOwnerPinRequestDto? = null
+    var lastRevokedFamilyId: String? = null
     var returnTokensOnPasswordChange: Boolean = true
     var failGetTenants: Boolean = false
     var throwOfflineOnUnlock: Boolean = false
@@ -359,11 +379,36 @@ private class ProgrammableAuthApi : AuthApi {
         return Response.success(ApiEnvelope(data = JsonObject(emptyMap())))
     }
 
-    override suspend fun getSessions(): Response<ApiEnvelope<DeviceSessionListDataDto>> =
-        Response.success(ApiEnvelope(data = DeviceSessionListDataDto()))
+    override suspend fun getSessions(): Response<ApiEnvelope<List<DeviceSessionDto>>> =
+        Response.success(
+            ApiEnvelope(
+                data = listOf(
+                    DeviceSessionDto(
+                        familyId = "fam-1",
+                        deviceId = "dev-1",
+                        clientType = "android",
+                        createdAt = "2026-12-10T00:00:00Z",
+                        lastUsedAt = "2026-12-13T00:00:00Z",
+                        expiresAt = "2026-12-20T00:00:00Z",
+                        current = true,
+                    ),
+                    DeviceSessionDto(
+                        familyId = "fam-2",
+                        deviceId = "dev-2",
+                        clientType = "android",
+                        createdAt = "2026-12-11T00:00:00Z",
+                        lastUsedAt = "2026-12-12T00:00:00Z",
+                        expiresAt = "2026-12-21T00:00:00Z",
+                        current = false,
+                    ),
+                )
+            )
+        )
 
-    override suspend fun revokeSession(familyId: String): Response<ApiEnvelope<JsonObject>> =
-        Response.success(ApiEnvelope(data = JsonObject(emptyMap())))
+    override suspend fun revokeSession(familyId: String): Response<ApiEnvelope<JsonObject>> {
+        lastRevokedFamilyId = familyId
+        return Response.success(ApiEnvelope(data = JsonObject(emptyMap())))
+    }
 }
 
 private class MemoryAuthTokenStore : TokenStore {

@@ -56,5 +56,7 @@ data class LocalProductEntity(
     val catalogDiscountValue: BigDecimal? = null,
     /** JSON `[{"minQty":"10.00","unitPrice":9000}]` (tier berbasis satuan dasar). */
     val priceTiersJson: String? = null,
-    val photoUrl: String? = null
+    val photoUrl: String? = null,
+    /** Timestamp `updatedAt` terakhir dari `/api/v1/inventory/stock` untuk delta sync stok. */
+    val stockUpdatedAt: String? = null,
 )

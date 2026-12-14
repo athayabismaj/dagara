@@ -143,6 +143,7 @@ internal fun OwnerRiwayatPenjualanRoute(
     topActionContent: (@Composable () -> Unit)? = null,
     onQuotationsClick: (() -> Unit)? = null,
     onApplyFilterWithFlags: ((String, String, String?, String?, String?, SalesSortOrder, List<String>) -> Unit)? = null,
+    businessZone: ZoneId = SALES_WIB_ZONE,
 ) {
     val cashierChrome = LocalCashierScreenChrome.current
     val showBackButton = cashierChrome == null
@@ -256,7 +257,7 @@ internal fun OwnerRiwayatPenjualanRoute(
         }
     }
 
-    val todayStr = remember { LocalDate.now(SALES_WIB_ZONE).toString() }
+    val todayStr = remember(businessZone) { LocalDate.now(businessZone).toString() }
     val isNonDefaultDate = (uiState.selectedPreset != "Hari ini" && uiState.selectedPreset != "Semua") ||
         (uiState.selectedPreset != "Semua" && ((uiState.startDate != null && uiState.startDate != todayStr) || (uiState.endDate != null && uiState.endDate != todayStr)))
     val hasActiveFilterOrSearch = uiState.query.isNotBlank() ||
@@ -402,6 +403,7 @@ internal fun OwnerRiwayatPenjualanRoute(
                     onDismissFilter()
                 }
             },
+            businessZone = businessZone,
         )
     }
 }

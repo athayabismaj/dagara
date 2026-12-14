@@ -200,9 +200,9 @@ fun OwnerProfileDetailRoute(
         }.getOrNull()
         resolveDisplayStoreName(cachedName)?.let { storeName = it }
 
-        val remoteRes = runCatching { appContainer?.systemRepository?.getStoreSettings() }.getOrNull()
-        if (remoteRes is com.tbterminal.app.data.remote.NetworkResult.Success) {
-            resolveDisplayStoreName(remoteRes.data.data?.storeName)?.let { storeName = it }
+        val remoteRes = runCatching { appContainer?.storeSettingsRepository?.getStoreSettings() }.getOrNull()
+        if (remoteRes is com.tbterminal.app.data.repository.RepositoryResult.Success) {
+            resolveDisplayStoreName(remoteRes.data.storeName)?.let { storeName = it }
         }
     }
 

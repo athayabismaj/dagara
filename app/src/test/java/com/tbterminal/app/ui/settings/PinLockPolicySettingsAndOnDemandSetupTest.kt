@@ -4,20 +4,12 @@ import com.tbterminal.app.data.auth.PinUnlockService
 import com.tbterminal.app.data.local.dao.AppSettingDao
 import com.tbterminal.app.data.local.database.LocalAppSettingsDataSource
 import com.tbterminal.app.data.local.entity.AppSettingEntity
-import com.tbterminal.app.data.model.AuditLogPage
 import com.tbterminal.app.data.model.AuthenticatedSession
-import com.tbterminal.app.data.model.PosTerminalDto
-import com.tbterminal.app.data.model.ReassignTerminalRequestDto
-import com.tbterminal.app.data.model.ReassignTerminalResponseDto
-import com.tbterminal.app.data.model.RegisterTerminalRequestDto
 import com.tbterminal.app.data.model.StoreSettings
 import com.tbterminal.app.data.model.UpdateStoreSettingsCommand
-import com.tbterminal.app.data.model.UpdateTerminalRequestDto
 import com.tbterminal.app.data.model.UserProfile
-import com.tbterminal.app.data.network.SystemApi
 import com.tbterminal.app.data.remote.ApiEnvelope
-import com.tbterminal.app.data.remote.ApiResponse
-import com.tbterminal.app.data.remote.AuthApi
+import com.tbterminal.app.data.remote.v1.AuthApi
 import com.tbterminal.app.data.remote.dto.AuthDataDto
 import com.tbterminal.app.data.remote.dto.AuthMembershipDto
 import com.tbterminal.app.data.remote.dto.AuthTenantDto
@@ -36,7 +28,7 @@ import com.tbterminal.app.data.repository.AuthRepository
 import com.tbterminal.app.data.repository.PinUnlockResult
 import com.tbterminal.app.data.repository.RemoteAuthRepository
 import com.tbterminal.app.data.repository.RepositoryResult
-import com.tbterminal.app.data.repository.SystemRepository
+import com.tbterminal.app.data.repository.v1.StoreSettingsRepository
 import com.tbterminal.app.data.session.IdleLockTracker
 import com.tbterminal.app.data.session.SessionManager
 import com.tbterminal.app.data.session.SessionUser
@@ -90,7 +82,7 @@ class PinLockPolicySettingsAndOnDemandSetupTest {
             ioDispatcher = testDispatcher,
         )
         val viewModel = SettingsViewModel(
-            systemRepository = SystemRepository(FakePolicySystemApi()),
+            storeSettingsRepository = FakePolicyStoreSettingsRepository(),
             localAppSettingsDataSource = dataSource,
             loadRemoteSettings = false,
             userRole = "OWNER",
@@ -145,7 +137,7 @@ class PinLockPolicySettingsAndOnDemandSetupTest {
             override fun clearOfflineState() = Unit
         }
         val viewModel = SettingsViewModel(
-            systemRepository = SystemRepository(FakePolicySystemApi()),
+            storeSettingsRepository = FakePolicyStoreSettingsRepository(),
             localAppSettingsDataSource = dataSource,
             loadRemoteSettings = false,
             userRole = "OWNER",
@@ -240,23 +232,12 @@ private class FakeSettingsAuthRepository(
         RepositoryResult.Success(Unit)
 }
 
-private class FakePolicySystemApi : SystemApi {
-    override suspend fun getAuditLogs(page: Int, limit: Int, action: String?, range: String?): Response<ApiResponse<AuditLogPage>> =
-        Response.success(ApiResponse(success = false, message = "unused"))
-    override suspend fun getStoreSettings(): Response<ApiResponse<StoreSettings>> =
-        Response.success(ApiResponse(success = false, message = "unused"))
-    override suspend fun updateStoreSettings(command: UpdateStoreSettingsCommand): Response<ApiResponse<StoreSettings>> =
-        Response.success(ApiResponse(success = false, message = "unused"))
-    override suspend fun getTerminals(): Response<ApiResponse<List<PosTerminalDto>>> =
-        Response.success(ApiResponse(success = true, data = emptyList()))
-    override suspend fun getMyTerminal(deviceId: String, headerDeviceId: String): Response<ApiResponse<PosTerminalDto?>> =
-        Response.success(ApiResponse(success = true, data = null))
-    override suspend fun registerTerminal(request: RegisterTerminalRequestDto): Response<ApiResponse<PosTerminalDto>> =
-        Response.success(ApiResponse(success = false, message = "unused"))
-    override suspend fun updateTerminal(terminalCode: String, request: UpdateTerminalRequestDto): Response<ApiResponse<PosTerminalDto>> =
-        Response.success(ApiResponse(success = false, message = "unused"))
-    override suspend fun reassignTerminal(terminalCode: String, request: ReassignTerminalRequestDto): Response<ApiResponse<ReassignTerminalResponseDto>> =
-        Response.success(ApiResponse(success = false, message = "unused"))
+private class FakePolicyStoreSettingsRepository : StoreSettingsRepository {
+    override suspend fun getStoreSettings(): RepositoryResult<StoreSettings> =
+        RepositoryResult.Error("UNUSED", "unused")
+
+    override suspend fun updateStoreSettings(command: UpdateStoreSettingsCommand): RepositoryResult<StoreSettings> =
+        RepositoryResult.Error("UNUSED", "unused")
 }
 
 private class FakePolicyTokenStore : TokenStore {
@@ -305,7 +286,7 @@ private class FakeLoginAuthApi : AuthApi {
         Response.success(ApiEnvelope(data = JsonObject(emptyMap())))
     override suspend fun forgotPassword(request: com.tbterminal.app.data.remote.dto.ForgotPasswordRequestDto): Response<ApiEnvelope<com.tbterminal.app.data.remote.dto.ForgotPasswordDataDto>> = error("unused")
     override suspend fun resetPasswordWithOtp(request: com.tbterminal.app.data.remote.dto.ResetPasswordOtpRequestDto): Response<ApiEnvelope<JsonObject>> = error("unused")
-    override suspend fun getSessions(): Response<ApiEnvelope<com.tbterminal.app.data.remote.dto.DeviceSessionListDataDto>> = error("unused")
+    override suspend fun getSessions(): Response<ApiEnvelope<List<com.tbterminal.app.data.remote.dto.DeviceSessionDto>>> = error("unused")
     override suspend fun revokeSession(familyId: String): Response<ApiEnvelope<JsonObject>> = error("unused")
     override suspend fun getMe(): Response<ApiEnvelope<MeDataDto>> =
         Response.success(

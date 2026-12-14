@@ -66,10 +66,7 @@ import com.tbterminal.app.data.model.TransactionRefundResult
 import com.tbterminal.app.data.model.TransactionVoidResult
 import com.tbterminal.app.data.model.UpdateProductCommand
 import com.tbterminal.app.data.model.UpdateStoreSettingsCommand
-import com.tbterminal.app.data.model.UpdateTerminalRequestDto
-import com.tbterminal.app.data.network.SystemApi
-import com.tbterminal.app.data.remote.ApiResponse
-import com.tbterminal.app.data.remote.HealthApi
+import com.tbterminal.app.data.remote.v1.HealthApi
 import com.tbterminal.app.data.remote.ApiEnvelope
 import com.tbterminal.app.data.remote.dto.ReadinessDataDto
 import com.tbterminal.app.data.remote.PreDispatchIOException
@@ -82,12 +79,13 @@ import com.tbterminal.app.data.remote.v1.CreateTerminalRequestDto
 import com.tbterminal.app.data.remote.v1.ReassignTerminalV1Dto
 import com.tbterminal.app.data.remote.v1.ReceiptSequenceDto
 import com.tbterminal.app.data.remote.v1.TerminalV1Api
+import com.tbterminal.app.data.remote.v1.UpdateTerminalV1RequestDto
 import com.tbterminal.app.data.repository.CashReconciliationRepository
 import com.tbterminal.app.data.repository.CheckoutRepository
 import com.tbterminal.app.data.repository.CustomerRepository
 import com.tbterminal.app.data.repository.InventoryRepository
 import com.tbterminal.app.data.repository.RepositoryResult
-import com.tbterminal.app.data.repository.SystemRepository
+import com.tbterminal.app.data.repository.v1.StoreSettingsRepository
 import com.tbterminal.app.data.sync.BackendHealthMonitor
 import com.tbterminal.app.data.sync.NetworkConnectivity
 import com.tbterminal.app.data.sync.OfflineStatusRepository
@@ -141,8 +139,7 @@ class ReceiptTerminalSequenceTest {
     private lateinit var database: TbTerminalDatabase
     private lateinit var settingsDataSource: LocalAppSettingsDataSource
     private lateinit var server: MockWebServer
-    private lateinit var systemApi: SystemApi
-    private lateinit var fakeSystemApi: FakeSeqSystemApi
+    private lateinit var fakeTerminalState: FakeSeqTerminalState
     private lateinit var fakeSalesApi: FakeSeqSalesApi
     private lateinit var trustedClock: TrustedOfflineClock
     private lateinit var connectivity: FakeSeqConnectivity
@@ -171,8 +168,7 @@ class ReceiptTerminalSequenceTest {
             .baseUrl(server.url("/"))
             .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
             .build()
-        systemApi = retrofit.create(SystemApi::class.java)
-        fakeSystemApi = FakeSeqSystemApi()
+        fakeTerminalState = FakeSeqTerminalState()
         fakeSalesApi = FakeSeqSalesApi()
         trustedClock = TrustedOfflineClock(
             localAppSettingsDataSource = settingsDataSource,
@@ -238,7 +234,7 @@ class ReceiptTerminalSequenceTest {
     fun onlineAndOfflineShareSingleTightSequence_001Online_002Offline_003Online() = runTest(dispatcher) {
         trustedClock.recordServerSample("2026-11-29T10:00:00+07:00", elapsedMillis, elapsedMillis)
         settingsDataSource.setTerminalConfig("01", "HP Kasir 1", elapsedMillis)
-        fakeSystemApi.myTerminal = PosTerminalDto("t1", "01", "android-test-device", "HP Kasir 1", isActive = true)
+        fakeTerminalState.myTerminal = PosTerminalDto("t1", "01", "android-test-device", "HP Kasir 1", isActive = true)
         fakeSalesApi.maxDate = "2026-11-29"
         fakeSalesApi.maxSequence = 0
         fakeSalesApi.serverTimeIso = "2026-11-29T10:00:00+07:00"
@@ -284,7 +280,7 @@ class ReceiptTerminalSequenceTest {
     fun retryAfterAmbiguousTimeout_reusesExactSameReceiptNumberIssuedAtAndKeys() = runTest(dispatcher) {
         trustedClock.recordServerSample("2026-11-29T14:00:00+07:00", elapsedMillis, elapsedMillis)
         settingsDataSource.setTerminalConfig("02", "HP Kasir 2", elapsedMillis)
-        fakeSystemApi.myTerminal = PosTerminalDto("t2", "02", "android-test-device", "HP Kasir 2", isActive = true)
+        fakeTerminalState.myTerminal = PosTerminalDto("t2", "02", "android-test-device", "HP Kasir 2", isActive = true)
         fakeSalesApi.maxDate = "2026-11-29"
         fakeSalesApi.maxSequence = 0
         fakeSalesApi.serverTimeIso = "2026-11-29T14:00:00+07:00"
@@ -329,7 +325,7 @@ class ReceiptTerminalSequenceTest {
     fun definite4xxNonConflictRollsBackCounterOnlyIfLatest_andDoesNotRollbackIfNewerAllocated() = runTest(dispatcher) {
         trustedClock.recordServerSample("2026-11-29T11:00:00+07:00", elapsedMillis, elapsedMillis)
         settingsDataSource.setTerminalConfig("01", "HP Kasir 1", elapsedMillis)
-        fakeSystemApi.myTerminal = PosTerminalDto("t1", "01", "android-test-device", "HP Kasir 1", isActive = true)
+        fakeTerminalState.myTerminal = PosTerminalDto("t1", "01", "android-test-device", "HP Kasir 1", isActive = true)
         fakeSalesApi.maxDate = "2026-11-29"
         fakeSalesApi.maxSequence = 0
         fakeSalesApi.serverTimeIso = "2026-11-29T11:00:00+07:00"
@@ -371,7 +367,7 @@ class ReceiptTerminalSequenceTest {
     fun receiptNumberConflict409_keepsCartAndDraftIntact_createsNoLocalTx_syncsServerAndNextTapGetsNewNumber() = runTest(dispatcher) {
         trustedClock.recordServerSample("2026-11-29T12:00:00+07:00", elapsedMillis, elapsedMillis)
         settingsDataSource.setTerminalConfig("01", "HP Kasir 1", elapsedMillis)
-        fakeSystemApi.myTerminal = PosTerminalDto("t1", "01", "android-test-device", "HP Kasir 1", isActive = true)
+        fakeTerminalState.myTerminal = PosTerminalDto("t1", "01", "android-test-device", "HP Kasir 1", isActive = true)
         fakeSalesApi.maxDate = "2026-11-29"
         fakeSalesApi.maxSequence = 0
         fakeSalesApi.serverTimeIso = "2026-11-29T12:00:00+07:00"
@@ -413,7 +409,7 @@ class ReceiptTerminalSequenceTest {
     fun twoUsersOnSameDeviceShareOneSequence() = runTest(dispatcher) {
         trustedClock.recordServerSample("2026-11-29T09:00:00+07:00", elapsedMillis, elapsedMillis)
         settingsDataSource.setTerminalConfig("03", "HP Bersama", elapsedMillis)
-        fakeSystemApi.myTerminal = PosTerminalDto("t3", "03", "android-test-device", "HP Bersama", isActive = true)
+        fakeTerminalState.myTerminal = PosTerminalDto("t3", "03", "android-test-device", "HP Bersama", isActive = true)
         fakeSalesApi.maxDate = "2026-11-29"
         fakeSalesApi.maxSequence = 0
         fakeSalesApi.serverTimeIso = "2026-11-29T09:00:00+07:00"
@@ -471,7 +467,7 @@ class ReceiptTerminalSequenceTest {
         )
 
         // Part A: Reinstall recovery with maxSequence = 999 -> next is 1000 (4 digits)
-        fakeSystemApi.myTerminal = PosTerminalDto("t1", "01", "android-test-device", "HP 1", isActive = true)
+        fakeTerminalState.myTerminal = PosTerminalDto("t1", "01", "android-test-device", "HP 1", isActive = true)
         fakeSalesApi.maxDate = "2026-11-29"
         fakeSalesApi.maxSequence = 999
         fakeSalesApi.serverTimeIso = "2026-11-29T15:00:00+07:00"
@@ -548,7 +544,7 @@ class ReceiptTerminalSequenceTest {
     @Test
     fun unregisteredDeviceBlocksBothOnlineAndOfflineCheckoutWithSettingsMessage() = runTest(dispatcher) {
         trustedClock.recordServerSample("2026-11-29T10:00:00+07:00", elapsedMillis, elapsedMillis)
-        fakeSystemApi.myTerminal = null
+        fakeTerminalState.myTerminal = null
         val manager = buildSequenceManager()
         seedProductAndOpenSession(cashierId = "kasir-A", serverSessionId = "sess-1")
         backendHealthMonitor.refresh(force = true)
@@ -579,8 +575,8 @@ class ReceiptTerminalSequenceTest {
 
     @Test
     fun settingsViewModel_autoFillsNextAvailableCodeAndSurfacesReassignWarning() = runTest(dispatcher) {
-        fakeSystemApi.myTerminal = null
-        fakeSystemApi.allTerminals = listOf(
+        fakeTerminalState.myTerminal = null
+        fakeTerminalState.allTerminals = listOf(
             PosTerminalDto("t1", "01", "dev-1", "Kasir 1", isActive = true),
             PosTerminalDto("t2", "02", "dev-2", "Kasir 2", isActive = true),
         )
@@ -590,7 +586,7 @@ class ReceiptTerminalSequenceTest {
         val manager = buildSequenceManager()
 
         val vm = SettingsViewModel(
-            systemRepository = SystemRepository(fakeSystemApi),
+            storeSettingsRepository = FakeSeqStoreSettingsRepository(),
             localAppSettingsDataSource = settingsDataSource,
             loadRemoteSettings = false,
             terminalReceiptSequenceManager = manager,
@@ -676,7 +672,7 @@ class ReceiptTerminalSequenceTest {
             trustedOfflineClock = trustedClock,
             clockMillis = { trustedClock.readNowCached().millis },
             elapsedRealtimeMillis = { elapsedMillis },
-            terminalApiProvider = { FakeSeqTerminalV1Api(fakeSystemApi) },
+            terminalApiProvider = { FakeSeqTerminalV1Api(fakeTerminalState) },
             checkoutApiProvider = { FakeSeqCheckoutV1Api(fakeSalesApi) },
         )
     }
@@ -906,81 +902,14 @@ class ReceiptTerminalSequenceTest {
         override suspend fun activateCustomer(id: String) = error("unused")
     }
 
-    private class FakeSeqSystemApi : SystemApi {
+    private class FakeSeqStoreSettingsRepository : StoreSettingsRepository {
+        override suspend fun getStoreSettings(): RepositoryResult<StoreSettings> = RepositoryResult.Error("UNUSED", "unused")
+        override suspend fun updateStoreSettings(command: UpdateStoreSettingsCommand): RepositoryResult<StoreSettings> = RepositoryResult.Error("UNUSED", "unused")
+    }
+
+    private class FakeSeqTerminalState {
         var myTerminal: PosTerminalDto? = null
         var allTerminals: List<PosTerminalDto> = emptyList()
-
-        override suspend fun getAuditLogs(page: Int, limit: Int, action: String?, range: String?) = error("unused")
-        override suspend fun getStoreSettings(): Response<ApiResponse<StoreSettings>> = error("unused")
-        override suspend fun updateStoreSettings(command: UpdateStoreSettingsCommand): Response<ApiResponse<StoreSettings>> = error("unused")
-
-        override suspend fun getTerminals(): Response<ApiResponse<List<PosTerminalDto>>> {
-            return Response.success(ApiResponse(success = true, data = allTerminals))
-        }
-
-        override suspend fun getMyTerminal(deviceId: String, headerDeviceId: String): Response<ApiResponse<PosTerminalDto?>> {
-            val active = myTerminal?.takeIf { it.deviceId == deviceId && it.isActive }
-            return Response.success(
-                ApiResponse(
-                    success = true,
-                    data = active,
-                    message = if (active == null) "Perangkat belum terdaftar ke kode terminal" else null,
-                )
-            )
-        }
-
-        override suspend fun registerTerminal(request: RegisterTerminalRequestDto): Response<ApiResponse<PosTerminalDto>> {
-            val created = PosTerminalDto(
-                id = "t-${request.terminalCode}",
-                terminalCode = request.terminalCode,
-                deviceId = request.deviceId,
-                label = request.label,
-                isActive = true,
-            )
-            myTerminal = created
-            allTerminals = (allTerminals.filterNot { it.terminalCode == request.terminalCode } + created)
-                .sortedBy { it.terminalCode }
-            return Response.success(ApiResponse(success = true, data = created))
-        }
-
-        override suspend fun updateTerminal(terminalCode: String, request: UpdateTerminalRequestDto): Response<ApiResponse<PosTerminalDto>> {
-            val existing = allTerminals.firstOrNull { it.terminalCode == terminalCode } ?: myTerminal ?: error("unused")
-            val updated = existing.copy(
-                label = request.label ?: existing.label,
-                isActive = request.isActive ?: existing.isActive,
-            )
-            if (myTerminal?.terminalCode == terminalCode) myTerminal = updated
-            return Response.success(ApiResponse(success = true, data = updated))
-        }
-
-        override suspend fun reassignTerminal(
-            terminalCode: String,
-            request: ReassignTerminalRequestDto,
-        ): Response<ApiResponse<ReassignTerminalResponseDto>> {
-            val existing = allTerminals.firstOrNull { it.terminalCode == terminalCode }
-            val prevDevice = existing?.deviceId ?: "dev-old"
-            val updated = PosTerminalDto(
-                id = existing?.id ?: "t-$terminalCode",
-                terminalCode = terminalCode,
-                deviceId = request.deviceId,
-                label = request.label ?: existing?.label,
-                isActive = true,
-            )
-            myTerminal = updated
-            allTerminals = (allTerminals.filterNot { it.terminalCode == terminalCode } + updated)
-                .sortedBy { it.terminalCode }
-            return Response.success(
-                ApiResponse(
-                    success = true,
-                    message = "Terminal berhasil dipindahkan",
-                    data = ReassignTerminalResponseDto(
-                        terminal = updated,
-                        previousDeviceId = prevDevice,
-                        warning = "Kode terminal $terminalCode telah dipindahkan ke perangkat baru. Transaksi offline dari perangkat lama ($prevDevice) akan ditolak.",
-                    ),
-                )
-            )
-        }
     }
 
     /** Status urutan nota server yang dibaca [FakeSeqCheckoutV1Api] (`/sales/receipt-sequence/next`). */
@@ -990,8 +919,8 @@ class ReceiptTerminalSequenceTest {
         var serverTimeIso: String = "2026-11-29T12:00:00+07:00"
     }
 
-    /** Adapter v1 di atas state [FakeSeqSystemApi] (terminals/me, POST/GET terminals, reassign). */
-    private class FakeSeqTerminalV1Api(private val legacy: FakeSeqSystemApi) : TerminalV1Api {
+    /** Adapter v1 di atas state [FakeSeqTerminalState] (`terminals/me`, `POST/GET/PUT terminals`, `reassign`). */
+    private class FakeSeqTerminalV1Api(private val state: FakeSeqTerminalState) : TerminalV1Api {
         private fun PosTerminalDto.toV1() = TerminalV1Dto(
             id = id,
             outletId = "outlet-1",
@@ -1002,31 +931,64 @@ class ReceiptTerminalSequenceTest {
         )
 
         override suspend fun getMyTerminal(deviceId: String, deviceIdQuery: String?): Response<ApiEnvelope<TerminalV1Dto?>> {
-            val active = legacy.myTerminal?.takeIf { it.deviceId == deviceId && it.isActive }
+            val active = state.myTerminal?.takeIf { it.deviceId == deviceId && it.isActive }
             return Response.success(ApiEnvelope(data = active?.toV1()))
         }
 
         override suspend fun registerTerminal(request: CreateTerminalRequestDto): Response<ApiEnvelope<TerminalV1Dto>> {
-            val body = legacy.registerTerminal(
-                RegisterTerminalRequestDto(request.terminalCode, request.deviceId, request.label)
-            ).body()!!.data!!
-            return Response.success(ApiEnvelope(data = body.toV1()))
+            val created = PosTerminalDto(
+                id = "t-${request.terminalCode}",
+                terminalCode = request.terminalCode,
+                deviceId = request.deviceId,
+                label = request.label,
+                isActive = true,
+            )
+            state.myTerminal = created
+            state.allTerminals = (state.allTerminals.filterNot { it.terminalCode == request.terminalCode } + created)
+                .sortedBy { it.terminalCode }
+            return Response.success(ApiEnvelope(data = created.toV1()))
         }
 
         override suspend fun listTerminals(): Response<ApiEnvelope<List<TerminalV1Dto>>> =
-            Response.success(ApiEnvelope(data = legacy.allTerminals.map { it.toV1() }))
+            Response.success(ApiEnvelope(data = state.allTerminals.map { it.toV1() }))
+
+        override suspend fun updateTerminal(
+            code: String,
+            request: UpdateTerminalV1RequestDto,
+        ): Response<ApiEnvelope<TerminalV1Dto>> {
+            val existing = state.allTerminals.firstOrNull { it.terminalCode == code } ?: state.myTerminal ?: error("unused")
+            val updated = existing.copy(
+                label = request.label ?: existing.label,
+                isActive = request.isActive ?: existing.isActive,
+            )
+            if (state.myTerminal?.terminalCode == code) state.myTerminal = updated
+            state.allTerminals = (state.allTerminals.filterNot { it.terminalCode == code } + updated)
+                .sortedBy { it.terminalCode }
+            return Response.success(ApiEnvelope(data = updated.toV1()))
+        }
 
         override suspend fun reassignTerminal(
             code: String,
             request: ReassignTerminalRequestDto,
         ): Response<ApiEnvelope<ReassignTerminalV1Dto>> {
-            val payload = legacy.reassignTerminal(code, request).body()!!.data!!
+            val existing = state.allTerminals.firstOrNull { it.terminalCode == code }
+            val prevDevice = existing?.deviceId ?: "dev-old"
+            val updated = PosTerminalDto(
+                id = existing?.id ?: "t-$code",
+                terminalCode = code,
+                deviceId = request.deviceId,
+                label = request.label ?: existing?.label,
+                isActive = true,
+            )
+            state.myTerminal = updated
+            state.allTerminals = (state.allTerminals.filterNot { it.terminalCode == code } + updated)
+                .sortedBy { it.terminalCode }
             return Response.success(
                 ApiEnvelope(
                     data = ReassignTerminalV1Dto(
-                        terminal = payload.terminal.toV1(),
-                        previousDeviceId = payload.previousDeviceId,
-                        warning = payload.warning,
+                        terminal = updated.toV1(),
+                        previousDeviceId = prevDevice,
+                        warning = "Kode terminal $code telah dipindahkan ke perangkat baru. Transaksi offline dari perangkat lama ($prevDevice) akan ditolak.",
                     )
                 )
             )

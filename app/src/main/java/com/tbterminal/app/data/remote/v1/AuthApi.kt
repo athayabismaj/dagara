@@ -1,10 +1,11 @@
-package com.tbterminal.app.data.remote
+package com.tbterminal.app.data.remote.v1
 
+import com.tbterminal.app.data.remote.ApiEnvelope
 import com.tbterminal.app.data.remote.dto.AuthDataDto
 import com.tbterminal.app.data.remote.dto.CashierLoginRequestDto
 import com.tbterminal.app.data.remote.dto.ChangePasswordRequestDto
 import com.tbterminal.app.data.remote.dto.ChangePinRequestDto
-import com.tbterminal.app.data.remote.dto.DeviceSessionListDataDto
+import com.tbterminal.app.data.remote.dto.DeviceSessionDto
 import com.tbterminal.app.data.remote.dto.ForgotPasswordDataDto
 import com.tbterminal.app.data.remote.dto.ForgotPasswordRequestDto
 import com.tbterminal.app.data.remote.dto.LogoutRequestDto
@@ -79,7 +80,7 @@ interface AuthApi {
     ): Response<ApiEnvelope<JsonObject>>
 
     @GET("/api/v1/auth/sessions")
-    suspend fun getSessions(): Response<ApiEnvelope<DeviceSessionListDataDto>>
+    suspend fun getSessions(): Response<ApiEnvelope<List<DeviceSessionDto>>>
 
     @DELETE("/api/v1/auth/sessions/{familyId}")
     suspend fun revokeSession(@Path("familyId") familyId: String): Response<ApiEnvelope<JsonObject>>

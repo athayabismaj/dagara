@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.tbterminal.app.data.model.ManagedUser
+import com.tbterminal.app.data.model.OutletOption
 import com.tbterminal.app.data.model.UpdateUserCommand
 import com.tbterminal.app.data.model.UserPage
 import com.tbterminal.app.data.model.UserRole
@@ -26,10 +27,13 @@ data class EditUserUiState(
     val email: String = "",
     val username: String = "",
     val selectedRoleId: String? = null,
+    val outlets: List<OutletOption> = emptyList(),
+    val selectedOutletId: String? = null,
     val isActive: Boolean = true,
     val roles: List<UserRole> = emptyList(),
     val isLoadingUser: Boolean = false,
     val isLoadingRoles: Boolean = false,
+    val isLoadingOutlets: Boolean = false,
     val isSubmitting: Boolean = false,
     val errorMessage: String? = null
 ) {
@@ -60,7 +64,32 @@ class EditUserViewModel(
 
         loadedUserId = userId
         loadRoles()
+        loadOutlets()
         loadUser(userId)
+    }
+
+    fun loadOutlets() {
+        viewModelScope.launch {
+            _uiState.update { state -> state.copy(isLoadingOutlets = true) }
+            when (val result = userRepository.getOutlets()) {
+                is RepositoryResult.Success -> {
+                    val list = result.data
+                    _uiState.update { state ->
+                        state.copy(
+                            outlets = list,
+                            selectedOutletId = state.selectedOutletId?.takeIf { selected ->
+                                list.any { it.id == selected }
+                            } ?: list.firstOrNull()?.id,
+                            isLoadingOutlets = false,
+                        )
+                    }
+                }
+                is RepositoryResult.Error,
+                is RepositoryResult.Exception -> {
+                    _uiState.update { state -> state.copy(isLoadingOutlets = false) }
+                }
+            }
+        }
     }
 
     fun loadRoles() {
@@ -89,8 +118,14 @@ class EditUserViewModel(
                 )
             }
 
-            when (val result = userRepository.getUsers(limit = USER_PAGE_LIMIT)) {
-                is RepositoryResult.Success -> handleUsers(userId = userId, page = result.data)
+            when (
+                val result = findUserAcrossPages(
+                    userRepository = userRepository,
+                    userId = userId,
+                    pageLimit = USER_PAGE_LIMIT,
+                )
+            ) {
+                is RepositoryResult.Success -> handleLoadedUser(result.data)
                 is RepositoryResult.Error -> setError(result.message, userFinished = true)
                 is RepositoryResult.Exception -> {
                     setError("Data user gagal dimuat karena koneksi ke server bermasalah.", userFinished = true)
@@ -106,6 +141,8 @@ class EditUserViewModel(
     fun updateUsername(value: String) = updateForm { state -> state.copy(username = value) }
 
     fun selectRole(roleId: String) = updateForm { state -> state.copy(selectedRoleId = roleId) }
+
+    fun selectOutlet(outletId: String) = updateForm { state -> state.copy(selectedOutletId = outletId) }
 
     fun updateActive(value: Boolean) = updateForm { state -> state.copy(isActive = value) }
 
@@ -139,7 +176,8 @@ class EditUserViewModel(
                 username = state.username.trim(),
                 isActive = state.isActive,
                 roleId = roleId,
-                email = state.email.trim().takeIf(String::isNotBlank)
+                email = state.email.trim().takeIf(String::isNotBlank),
+                outletId = state.selectedOutletId?.takeIf(String::isNotBlank),
             )
 
             when (val result = userRepository.updateUser(userId, command)) {
@@ -175,11 +213,7 @@ class EditUserViewModel(
         }
     }
 
-    private fun handleUsers(
-        userId: String,
-        page: UserPage
-    ) {
-        val user = page.data.firstOrNull { candidate -> candidate.id == userId }
+    private fun handleLoadedUser(user: ManagedUser?) {
         when {
             user == null -> {
                 setError("User tidak ditemukan.", userFinished = true)
@@ -200,6 +234,7 @@ class EditUserViewModel(
                         email = user.email.orEmpty(),
                         username = user.username,
                         selectedRoleId = resolvedRoleId,
+                        selectedOutletId = user.outletId ?: state.selectedOutletId,
                         isActive = user.isActive,
                         isLoadingUser = false,
                         errorMessage = null
@@ -244,7 +279,7 @@ class EditUserViewModel(
     }
 
     companion object {
-        private const val USER_PAGE_LIMIT = 200
+        private const val USER_PAGE_LIMIT = 100
         private const val OWNER_ROLE_NAME = "OWNER"
         private const val ADMIN_ROLE_NAME = "ADMIN"
 

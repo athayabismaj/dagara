@@ -11,7 +11,7 @@ import com.tbterminal.app.data.local.database.PendingSubmissionRecord
 import com.tbterminal.app.data.local.database.PendingSubmissionStatus
 import com.tbterminal.app.data.local.database.RoomPendingSubmissionStore
 import com.tbterminal.app.data.local.database.TbTerminalDatabase
-import com.tbterminal.app.data.remote.HealthApi
+import com.tbterminal.app.data.remote.v1.HealthApi
 import com.tbterminal.app.data.remote.ApiEnvelope
 import com.tbterminal.app.data.remote.dto.ReadinessDataDto
 import com.tbterminal.app.data.session.SessionUser

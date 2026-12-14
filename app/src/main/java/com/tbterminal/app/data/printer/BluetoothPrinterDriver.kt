@@ -31,22 +31,27 @@ object BluetoothPrinterDriver {
         }
     }
 
-    private fun getBluetoothAdapter(context: Context): BluetoothAdapter? {
+    private fun getBluetoothAdapter(context: Context): BluetoothAdapter? = runCatching {
         val manager = context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
-        return manager?.adapter ?: BluetoothAdapter.getDefaultAdapter()
-    }
+        @Suppress("DEPRECATION")
+        manager?.adapter ?: BluetoothAdapter.getDefaultAdapter()
+    }.getOrNull()
 
     @SuppressLint("MissingPermission")
     fun getPairedDevices(context: Context): List<PrinterDeviceItem> {
-        val adapter = getBluetoothAdapter(context) ?: return emptyList()
-        if (!adapter.isEnabled) return emptyList()
         if (!hasBluetoothPermission(context)) return emptyList()
+        val adapter = getBluetoothAdapter(context) ?: return emptyList()
+        val enabled = runCatching { adapter.isEnabled }.getOrDefault(false)
+        if (!enabled) return emptyList()
 
         return runCatching {
-            adapter.bondedDevices.map { device ->
+            adapter.bondedDevices.orEmpty().mapNotNull { device ->
+                val address = runCatching { device.address }.getOrNull()?.takeIf(String::isNotBlank)
+                    ?: return@mapNotNull null
+                val name = runCatching { device.name }.getOrNull()?.takeIf(String::isNotBlank) ?: address
                 PrinterDeviceItem(
-                    name = device.name ?: device.address,
-                    address = device.address,
+                    name = name,
+                    address = address,
                     type = PrinterConnectionType.BLUETOOTH
                 )
             }.sortedBy { it.name }
@@ -58,21 +63,21 @@ object BluetoothPrinterDriver {
         if (macAddress.isBlank()) {
             return@withContext PrinterResult.Error("Alamat printer Bluetooth belum dipilih.")
         }
+        if (!hasBluetoothPermission(context)) {
+            return@withContext PrinterResult.Error("Izin Bluetooth belum diberikan pada aplikasi.")
+        }
         val adapter = getBluetoothAdapter(context)
             ?: return@withContext PrinterResult.Error("Perangkat ini tidak memiliki adaptor Bluetooth.")
 
-        if (!adapter.isEnabled) {
+        val enabled = runCatching { adapter.isEnabled }.getOrDefault(false)
+        if (!enabled) {
             return@withContext PrinterResult.Error("Bluetooth pada perangkat belum diaktifkan.")
-        }
-
-        if (!hasBluetoothPermission(context)) {
-            return@withContext PrinterResult.Error("Izin Bluetooth belum diberikan pada aplikasi.")
         }
 
         var socket: BluetoothSocket? = null
         try {
             val device: BluetoothDevice = adapter.getRemoteDevice(macAddress)
-            adapter.cancelDiscovery()
+            runCatching { adapter.cancelDiscovery() }
 
             socket = device.createRfcommSocketToServiceRecord(SPP_UUID)
             socket.connect()

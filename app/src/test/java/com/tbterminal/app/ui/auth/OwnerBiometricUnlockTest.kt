@@ -4,7 +4,7 @@ import android.os.Build
 import com.tbterminal.app.data.auth.DefaultPinUnlockService
 import com.tbterminal.app.data.auth.InMemoryOfflinePinVerifierStore
 import com.tbterminal.app.data.remote.ApiEnvelope
-import com.tbterminal.app.data.remote.AuthApi
+import com.tbterminal.app.data.remote.v1.AuthApi
 import com.tbterminal.app.data.remote.dto.UnlockDataDto
 import com.tbterminal.app.data.remote.dto.UnlockRequestDto
 import kotlinx.serialization.json.JsonElement
@@ -314,6 +314,6 @@ private class FakeBiometricAuthApi(
         Response.success(ApiEnvelope(data = JsonObject(emptyMap())))
     override suspend fun forgotPassword(request: com.tbterminal.app.data.remote.dto.ForgotPasswordRequestDto): Response<ApiEnvelope<com.tbterminal.app.data.remote.dto.ForgotPasswordDataDto>> = error("unused")
     override suspend fun resetPasswordWithOtp(request: com.tbterminal.app.data.remote.dto.ResetPasswordOtpRequestDto): Response<ApiEnvelope<JsonObject>> = error("unused")
-    override suspend fun getSessions(): Response<ApiEnvelope<com.tbterminal.app.data.remote.dto.DeviceSessionListDataDto>> = error("unused")
+    override suspend fun getSessions(): Response<ApiEnvelope<List<com.tbterminal.app.data.remote.dto.DeviceSessionDto>>> = error("unused")
     override suspend fun revokeSession(familyId: String): Response<ApiEnvelope<JsonObject>> = error("unused")
 }

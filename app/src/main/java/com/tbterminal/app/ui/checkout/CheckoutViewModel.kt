@@ -41,7 +41,7 @@ import com.tbterminal.app.data.repository.CashReconciliationRepository
 import com.tbterminal.app.data.repository.CustomerRepository
 import com.tbterminal.app.data.repository.InventoryRepository
 import com.tbterminal.app.data.repository.RepositoryResult
-import com.tbterminal.app.data.repository.SystemRepository
+import com.tbterminal.app.data.repository.v1.StoreSettingsRepository
 import com.tbterminal.app.data.sync.BackendStatus
 import com.tbterminal.app.data.sync.isEffectivelyOffline
 import com.tbterminal.app.data.sync.InternetStatus
@@ -97,7 +97,7 @@ class CheckoutViewModel(
     private val offlineStatusRepository: OfflineStatusRepository? = null,
     private val offlineSyncScheduler: OfflineSyncScheduler? = null,
     private val localAppSettingsDataSource: LocalAppSettingsDataSource? = null,
-    private val systemRepository: SystemRepository? = null,
+    private val storeSettingsRepository: StoreSettingsRepository? = null,
     private val quotationRepository: com.tbterminal.app.data.repository.QuotationRepository? = null,
     private val actorRole: String = "KASIR",
     private val pinUnlockService: PinUnlockService? = null,
@@ -327,28 +327,27 @@ class CheckoutViewModel(
                     }
                 }
             }
-            val sysRepo = systemRepository ?: return@launch
-            when (val result = sysRepo.getStoreSettings()) {
-                is NetworkResult.Success -> {
-                    val settings = result.data.data
-                    if (result.data.success && settings != null) {
-                        runCatching { localAppSettingsDataSource?.setCachedStoreConfig(settings) }
-                        _uiState.update { state ->
-                            state.copy(
-                                storeName = settings.storeName.trim(),
-                                storeNpwp = settings.storeNpwp,
-                                taxEnabled = settings.taxEnabled,
-                                taxMode = settings.taxMode,
-                                taxRate = settings.taxRate,
-                                taxLabel = settings.taxLabel,
-                                cashRoundingUnit = settings.cashRoundingUnit,
-                                cashRoundingRule = settings.cashRoundingRule,
-                            ).recalculateCheckoutState(
-                                state.cartItems,
-                                state.transactionDiscount,
-                                preserveAmbiguousCheckout = true,
-                            )
-                        }
+            val settingsRepo = storeSettingsRepository ?: return@launch
+            when (val result = settingsRepo.getStoreSettings()) {
+                is RepositoryResult.Success -> {
+                    val settings = result.data
+                    runCatching { localAppSettingsDataSource?.setCachedStoreConfig(settings) }
+                    _uiState.update { state ->
+                        state.copy(
+                            cashierDiscountLimitPct = settings.cashierDiscountLimitPercent,
+                            storeName = settings.storeName.trim(),
+                            storeNpwp = settings.storeNpwp,
+                            taxEnabled = settings.taxEnabled,
+                            taxMode = settings.taxMode,
+                            taxRate = settings.taxRate,
+                            taxLabel = settings.taxLabel,
+                            cashRoundingUnit = settings.cashRoundingUnit,
+                            cashRoundingRule = settings.cashRoundingRule,
+                        ).recalculateCheckoutState(
+                            state.cartItems,
+                            state.transactionDiscount,
+                            preserveAmbiguousCheckout = true,
+                        )
                     }
                 }
                 else -> Unit
@@ -3076,7 +3075,7 @@ class CheckoutViewModel(
             offlineStatusRepository: OfflineStatusRepository? = null,
             offlineSyncScheduler: OfflineSyncScheduler? = null,
             localAppSettingsDataSource: LocalAppSettingsDataSource? = null,
-            systemRepository: SystemRepository? = null,
+            storeSettingsRepository: StoreSettingsRepository? = null,
             quotationRepository: com.tbterminal.app.data.repository.QuotationRepository? = null,
             actorRole: String = "KASIR",
             pinUnlockService: PinUnlockService? = null,
@@ -3104,7 +3103,7 @@ class CheckoutViewModel(
                     offlineStatusRepository = offlineStatusRepository,
                     offlineSyncScheduler = offlineSyncScheduler,
                     localAppSettingsDataSource = localAppSettingsDataSource,
-                    systemRepository = systemRepository,
+                    storeSettingsRepository = storeSettingsRepository,
                     quotationRepository = quotationRepository,
                     actorRole = actorRole,
                     pinUnlockService = pinUnlockService,

@@ -3,7 +3,7 @@ package com.tbterminal.app.ui.auth
 import com.tbterminal.app.data.auth.DefaultPinUnlockService
 import com.tbterminal.app.data.auth.InMemoryOfflinePinVerifierStore
 import com.tbterminal.app.data.remote.ApiEnvelope
-import com.tbterminal.app.data.remote.AuthApi
+import com.tbterminal.app.data.remote.v1.AuthApi
 import com.tbterminal.app.data.remote.dto.AuthDataDto
 import com.tbterminal.app.data.remote.dto.AuthMembershipDto
 import com.tbterminal.app.data.remote.dto.AuthTenantDto
@@ -1154,7 +1154,7 @@ private class FakeUnlockAuthApi(
 
     override suspend fun forgotPassword(request: com.tbterminal.app.data.remote.dto.ForgotPasswordRequestDto): Response<ApiEnvelope<com.tbterminal.app.data.remote.dto.ForgotPasswordDataDto>> = error("not used")
     override suspend fun resetPasswordWithOtp(request: com.tbterminal.app.data.remote.dto.ResetPasswordOtpRequestDto): Response<ApiEnvelope<JsonObject>> = error("not used")
-    override suspend fun getSessions(): Response<ApiEnvelope<com.tbterminal.app.data.remote.dto.DeviceSessionListDataDto>> = error("not used")
+    override suspend fun getSessions(): Response<ApiEnvelope<List<com.tbterminal.app.data.remote.dto.DeviceSessionDto>>> = error("not used")
     override suspend fun revokeSession(familyId: String): Response<ApiEnvelope<JsonObject>> = error("not used")
 }
 

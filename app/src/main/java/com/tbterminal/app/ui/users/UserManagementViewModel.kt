@@ -7,6 +7,8 @@ import com.tbterminal.app.data.model.ManagedUser
 import com.tbterminal.app.data.model.UpdateUserCommand
 import com.tbterminal.app.data.model.UserPage
 import com.tbterminal.app.data.model.UserRole
+import com.tbterminal.app.data.remote.UserFacingErrorMapper
+import com.tbterminal.app.data.remote.dto.DeviceSessionDto
 import com.tbterminal.app.data.repository.RepositoryResult
 import com.tbterminal.app.data.repository.UserRepository
 import com.tbterminal.app.data.validation.CredentialValidator
@@ -63,11 +65,11 @@ class UserManagementViewModel(
                 state.copy(isLoading = true, errorMessage = null)
             }
 
-            when (val result = userRepository.getUsers()) {
+            when (val result = fetchAllUsersPages(userRepository)) {
                 is RepositoryResult.Success -> handleUsers(result.data)
-                is RepositoryResult.Error -> setLoadError(result.message)
+                is RepositoryResult.Error -> setLoadError(mapLoadUsersError(result))
                 is RepositoryResult.Exception -> {
-                    setLoadError("Koneksi ke server bermasalah. Coba muat ulang daftar pengguna.")
+                    setLoadError("Gagal memuat daftar pengguna. Periksa koneksi jaringan lalu coba lagi.")
                 }
             }
         }
@@ -189,7 +191,8 @@ class UserManagementViewModel(
                 roleId = input.roleId,
                 email = input.email.trim().takeIf(String::isNotBlank),
                 newPassword = input.newPassword.takeIf(String::isNotBlank),
-                newPin = input.newPin.takeIf(String::isNotBlank)
+                newPin = input.newPin.takeIf(String::isNotBlank),
+                outletId = staff.outletId,
             )
 
             when (val result = userRepository.updateUser(staff.id, command)) {
@@ -269,6 +272,22 @@ class UserManagementViewModel(
         }
     }
 
+    private fun mapLoadUsersError(error: RepositoryResult.Error): String {
+        val status = error.httpStatus
+        val code = error.code.trim().uppercase()
+        return when {
+            UserFacingErrorMapper.isNetworkErrorCode(code) ->
+                error.message.ifBlank { "Koneksi ke server bermasalah. Coba muat ulang daftar pengguna." }
+            code == "FORBIDDEN" || status == 403 ->
+                "Anda tidak memiliki akses untuk melihat daftar pengguna."
+            status != null && status >= 500 ->
+                "Server sedang mengalami gangguan. Coba muat ulang beberapa saat lagi."
+            code == "VALIDATION_ERROR" || status == 400 || status == 422 ->
+                "Terjadi kesalahan saat memuat daftar pengguna. Coba muat ulang."
+            else -> error.message.ifBlank { "Gagal memuat daftar pengguna. Coba muat ulang." }
+        }
+    }
+
     private fun setRoleError(message: String) {
         _uiState.update { state ->
             state.copy(isLoadingRoles = false, actionErrorMessage = message)
@@ -304,7 +323,12 @@ data class UserDetailUiState(
     val credentialSuccessMessage: String? = null,
     val isDeactivated: Boolean = false,
     val isReactivated: Boolean = false,
-    val isNotFoundError: Boolean = false
+    val isNotFoundError: Boolean = false,
+    val isCurrentOwnerSelf: Boolean = false,
+    val memberSessions: List<DeviceSessionDto> = emptyList(),
+    val isLoadingSessions: Boolean = false,
+    val sessionsErrorMessage: String? = null,
+    val revokingFamilyId: String? = null,
 )
 
 class UserDetailViewModel(
@@ -325,20 +349,28 @@ class UserDetailViewModel(
         }
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
-            when (val result = userRepository.getUsers(limit = USER_DETAIL_PAGE_LIMIT)) {
+            when (
+                val result = findUserAcrossPages(
+                    userRepository = userRepository,
+                    userId = userId,
+                    pageLimit = USER_DETAIL_PAGE_LIMIT,
+                )
+            ) {
                 is RepositoryResult.Success -> {
-                    val user = result.data.data.firstOrNull { candidate ->
-                        candidate.id == userId &&
-                            !candidate.roleName.equals(OWNER_ROLE_NAME, ignoreCase = true)
+                    val user = result.data?.takeUnless { candidate ->
+                        candidate.roleName.equals(OWNER_ROLE_NAME, ignoreCase = true)
                     }
                     if (user != null) {
+                        val isSelf = isCurrentOwnerMember(user)
                         _uiState.update {
                             it.copy(
                                 staff = user.toStaffMember(),
                                 isLoading = false,
-                                errorMessage = null
+                                errorMessage = null,
+                                isCurrentOwnerSelf = isSelf,
                             )
                         }
+                        loadMemberSessions()
                     } else {
                         _uiState.update {
                             it.copy(
@@ -356,6 +388,83 @@ class UserDetailViewModel(
                         it.copy(
                             isLoading = false,
                             errorMessage = "Koneksi bermasalah. Detail pengguna gagal dimuat."
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private fun isCurrentOwnerMember(user: ManagedUser): Boolean {
+        val selfMembershipId = userRepository.currentSessionMembershipId()
+        val selfUserId = userRepository.currentSessionUserId()
+        return (!selfMembershipId.isNullOrBlank() && user.id == selfMembershipId) ||
+            (!selfUserId.isNullOrBlank() && (user.id == selfUserId || user.userId == selfUserId))
+    }
+
+    fun loadMemberSessions() {
+        if (userId.isBlank()) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingSessions = true, sessionsErrorMessage = null) }
+            when (val result = userRepository.getMemberSessions(userId)) {
+                is RepositoryResult.Success -> {
+                    _uiState.update {
+                        it.copy(
+                            memberSessions = result.data,
+                            isLoadingSessions = false,
+                            sessionsErrorMessage = null,
+                        )
+                    }
+                }
+                is RepositoryResult.Error -> {
+                    _uiState.update {
+                        it.copy(
+                            isLoadingSessions = false,
+                            sessionsErrorMessage = result.message,
+                        )
+                    }
+                }
+                is RepositoryResult.Exception -> {
+                    _uiState.update {
+                        it.copy(
+                            isLoadingSessions = false,
+                            sessionsErrorMessage = "Sesi aktif gagal dimuat karena koneksi bermasalah.",
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    fun revokeMemberSession(familyId: String) {
+        if (userId.isBlank() || _uiState.value.revokingFamilyId != null) return
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(revokingFamilyId = familyId, actionErrorMessage = null)
+            }
+            when (val result = userRepository.revokeMemberSession(userId, familyId)) {
+                is RepositoryResult.Success -> {
+                    _uiState.update { current ->
+                        current.copy(
+                            revokingFamilyId = null,
+                            memberSessions = current.memberSessions.filterNot { it.familyId == familyId },
+                            credentialSuccessMessage = "Sesi perangkat berhasil dicabut",
+                        )
+                    }
+                }
+                is RepositoryResult.Error -> {
+                    _uiState.update {
+                        it.copy(
+                            revokingFamilyId = null,
+                            actionErrorMessage = result.message,
+                        )
+                    }
+                }
+                is RepositoryResult.Exception -> {
+                    _uiState.update {
+                        it.copy(
+                            revokingFamilyId = null,
+                            actionErrorMessage = "Sesi gagal dicabut karena koneksi bermasalah.",
                         )
                     }
                 }
@@ -384,7 +493,8 @@ class UserDetailViewModel(
                 username = current.username,
                 isActive = true,
                 roleId = current.roleId,
-                email = current.rawEmail
+                email = current.rawEmail,
+                outletId = current.outletId,
             )
             when (val result = userRepository.updateUser(userId, command)) {
                 is RepositoryResult.Success -> {
@@ -422,6 +532,12 @@ class UserDetailViewModel(
 
     private fun performDeactivate(stayOnDetail: Boolean) {
         if (_uiState.value.isMutating || userId.isBlank()) return
+        if (_uiState.value.isCurrentOwnerSelf) {
+            _uiState.update {
+                it.copy(actionErrorMessage = "Pemilik tidak dapat menonaktifkan akun sendiri.")
+            }
+            return
+        }
         _uiState.update {
             it.copy(
                 isMutating = true,
@@ -487,8 +603,7 @@ class UserDetailViewModel(
     }
 
     fun changePassword(newPassword: String, confirmPassword: String) {
-        val current = _uiState.value.staff ?: return
-        if (_uiState.value.isMutating || userId.isBlank()) return
+        if (_uiState.value.staff == null || _uiState.value.isMutating || userId.isBlank()) return
         CredentialValidator.validatePassword(
             password = newPassword,
             requiredMessage = "Kata sandi baru minimal ${CredentialValidator.PASSWORD_MIN_LENGTH} karakter.",
@@ -502,18 +617,47 @@ class UserDetailViewModel(
             _uiState.update { it.copy(credentialErrorMessage = "Kata sandi tidak sama.") }
             return
         }
-        submitCredentialUpdate(
-            current = current,
-            newPassword = newPassword,
-            newPin = null,
-            successMessage = "Kata sandi berhasil diperbarui",
-            connectionErrorMessage = "Kata sandi gagal diperbarui karena koneksi bermasalah."
-        )
+        _uiState.update {
+            it.copy(
+                isMutating = true,
+                credentialErrorMessage = null,
+                credentialSuccessMessage = null
+            )
+        }
+        viewModelScope.launch {
+            when (val result = userRepository.resetMemberPassword(userId, newPassword)) {
+                is RepositoryResult.Success -> {
+                    _uiState.update {
+                        it.copy(
+                            isMutating = false,
+                            credentialErrorMessage = null,
+                            credentialSuccessMessage = "Kata sandi berhasil diperbarui"
+                        )
+                    }
+                }
+                is RepositoryResult.Error -> {
+                    _uiState.update {
+                        it.copy(
+                            isMutating = false,
+                            credentialErrorMessage = result.message,
+                            isNotFoundError = result.httpStatus == 404 || result.code == "HTTP_404"
+                        )
+                    }
+                }
+                is RepositoryResult.Exception -> {
+                    _uiState.update {
+                        it.copy(
+                            isMutating = false,
+                            credentialErrorMessage = "Kata sandi gagal diperbarui karena koneksi bermasalah."
+                        )
+                    }
+                }
+            }
+        }
     }
 
     fun changePin(newPin: String, confirmPin: String) {
-        val current = _uiState.value.staff ?: return
-        if (_uiState.value.isMutating || userId.isBlank()) return
+        if (_uiState.value.staff == null || _uiState.value.isMutating || userId.isBlank()) return
         if (!CredentialValidator.isValidPin(newPin)) {
             _uiState.update {
                 it.copy(
@@ -526,22 +670,6 @@ class UserDetailViewModel(
             _uiState.update { it.copy(credentialErrorMessage = "PIN tidak sama.") }
             return
         }
-        submitCredentialUpdate(
-            current = current,
-            newPassword = null,
-            newPin = newPin,
-            successMessage = "PIN transaksi berhasil diperbarui",
-            connectionErrorMessage = "PIN gagal diperbarui karena koneksi bermasalah."
-        )
-    }
-
-    private fun submitCredentialUpdate(
-        current: StaffMember,
-        newPassword: String?,
-        newPin: String?,
-        successMessage: String,
-        connectionErrorMessage: String
-    ) {
         _uiState.update {
             it.copy(
                 isMutating = true,
@@ -550,23 +678,13 @@ class UserDetailViewModel(
             )
         }
         viewModelScope.launch {
-            val command = UpdateUserCommand(
-                name = current.name,
-                username = current.username,
-                isActive = current.status == StaffStatus.Active,
-                roleId = current.roleId,
-                email = current.rawEmail,
-                newPassword = newPassword,
-                newPin = newPin
-            )
-            when (val result = userRepository.updateUser(userId, command)) {
+            when (val result = userRepository.resetMemberPin(userId, newPin)) {
                 is RepositoryResult.Success -> {
                     _uiState.update {
                         it.copy(
-                            staff = result.data.toStaffMember(),
                             isMutating = false,
                             credentialErrorMessage = null,
-                            credentialSuccessMessage = successMessage
+                            credentialSuccessMessage = "PIN transaksi berhasil diperbarui"
                         )
                     }
                 }
@@ -575,7 +693,7 @@ class UserDetailViewModel(
                         it.copy(
                             isMutating = false,
                             credentialErrorMessage = result.message,
-                            isNotFoundError = result.code == "HTTP_404"
+                            isNotFoundError = result.httpStatus == 404 || result.code == "HTTP_404"
                         )
                     }
                 }
@@ -583,7 +701,7 @@ class UserDetailViewModel(
                     _uiState.update {
                         it.copy(
                             isMutating = false,
-                            credentialErrorMessage = connectionErrorMessage
+                            credentialErrorMessage = "PIN gagal diperbarui karena koneksi bermasalah."
                         )
                     }
                 }
@@ -592,7 +710,7 @@ class UserDetailViewModel(
     }
 
     companion object {
-        private const val USER_DETAIL_PAGE_LIMIT = 200
+        private const val USER_DETAIL_PAGE_LIMIT = 100
 
         fun factory(
             userRepository: UserRepository,
@@ -617,7 +735,10 @@ internal fun ManagedUser.toStaffMember(): StaffMember {
         status = if (isActive) StaffStatus.Active else StaffStatus.Inactive,
         lastLogin = lastLoginInstant?.toRelativeLoginText() ?: NO_LOGIN_TEXT,
         lastLoginEpochMillis = lastLoginInstant?.toEpochMilli(),
-        initials = name.toInitials()
+        initials = name.toInitials(),
+        outletId = outletId,
+        outletName = outletName,
+        userId = userId,
     )
 }
 
@@ -664,3 +785,79 @@ private const val HOUR_MINUTES = 60
 private const val DAY_HOURS = 24
 private const val OWNER_ROLE_NAME = "OWNER"
 private const val ADMIN_ROLE_NAME = "ADMIN"
+internal const val USERS_PAGE_LIMIT = 100
+internal const val MAX_USER_PAGES = 50
+
+internal suspend fun fetchAllUsersPages(
+    userRepository: UserRepository,
+    pageLimit: Int = USERS_PAGE_LIMIT,
+    maxPages: Int = MAX_USER_PAGES,
+): RepositoryResult<UserPage> {
+    val safeLimit = pageLimit.coerceIn(1, USERS_PAGE_LIMIT)
+    var currentPage = 1
+    var totalPages = 1
+    var totalReported = 0L
+    val collected = mutableListOf<ManagedUser>()
+
+    while (currentPage <= totalPages && currentPage <= maxPages) {
+        when (val result = userRepository.getUsers(page = currentPage, limit = safeLimit)) {
+            is RepositoryResult.Success -> {
+                val pageData = result.data
+                if (currentPage == 1) {
+                    totalReported = pageData.total
+                    totalPages = pageData.totalPages.coerceAtLeast(1)
+                }
+                if (pageData.data.isEmpty()) break
+                collected.addAll(pageData.data)
+                currentPage++
+            }
+            is RepositoryResult.Error -> {
+                if (collected.isEmpty()) return result
+                break
+            }
+            is RepositoryResult.Exception -> {
+                if (collected.isEmpty()) return result
+                break
+            }
+        }
+    }
+
+    val distinct = collected.distinctBy { it.id }
+    return RepositoryResult.Success(
+        UserPage(
+            data = distinct,
+            total = totalReported.coerceAtLeast(distinct.size.toLong()),
+            page = 1,
+            limit = safeLimit,
+            totalPages = 1,
+        )
+    )
+}
+
+internal suspend fun findUserAcrossPages(
+    userRepository: UserRepository,
+    userId: String,
+    pageLimit: Int = USERS_PAGE_LIMIT,
+    maxPages: Int = MAX_USER_PAGES,
+): RepositoryResult<ManagedUser?> {
+    val safeLimit = pageLimit.coerceIn(1, USERS_PAGE_LIMIT)
+    var currentPage = 1
+    var totalPages = 1
+
+    while (currentPage <= totalPages && currentPage <= maxPages) {
+        when (val result = userRepository.getUsers(page = currentPage, limit = safeLimit)) {
+            is RepositoryResult.Success -> {
+                val pageData = result.data
+                val match = pageData.data.firstOrNull { it.id == userId }
+                if (match != null) return RepositoryResult.Success(match)
+                if (pageData.data.isEmpty()) break
+                totalPages = pageData.totalPages.coerceAtLeast(1)
+                currentPage++
+            }
+            is RepositoryResult.Error -> return result
+            is RepositoryResult.Exception -> return result
+        }
+    }
+
+    return RepositoryResult.Success(null)
+}

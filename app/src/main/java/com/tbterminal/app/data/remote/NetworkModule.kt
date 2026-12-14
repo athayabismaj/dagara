@@ -4,9 +4,13 @@ import android.content.Context
 import com.tbterminal.app.BuildConfig
 import com.tbterminal.app.data.local.id.DeviceIdProvider
 import com.tbterminal.app.data.remote.dto.LogoutRequestDto
+import com.tbterminal.app.data.remote.v1.AppConfigApi
+import com.tbterminal.app.data.remote.v1.AuditV1Api
+import com.tbterminal.app.data.remote.v1.AuthApi
 import com.tbterminal.app.data.remote.v1.CashSessionV1Api
 import com.tbterminal.app.data.remote.v1.CatalogV1Api
 import com.tbterminal.app.data.remote.v1.CheckoutV1Api
+import com.tbterminal.app.data.remote.v1.HealthApi
 import com.tbterminal.app.data.remote.v1.ImportV1Api
 import com.tbterminal.app.data.remote.v1.InventoryV1Api
 import com.tbterminal.app.data.remote.v1.MembersV1Api
@@ -16,6 +20,7 @@ import com.tbterminal.app.data.remote.v1.ReportsV1Api
 import com.tbterminal.app.data.remote.v1.SettingsV1Api
 import com.tbterminal.app.data.remote.v1.SyncV1Api
 import com.tbterminal.app.data.remote.v1.TerminalV1Api
+import com.tbterminal.app.data.remote.v1.TokenRefreshApi
 import com.tbterminal.app.data.remote.v1.TransactionV1Api
 import com.tbterminal.app.data.session.SessionManager
 import com.tbterminal.app.data.session.SharedPreferencesTokenStore
@@ -43,12 +48,8 @@ class NetworkModule(
     val tokenStore: TokenStore = SharedPreferencesTokenStore(context.applicationContext)
     val sessionManager: SessionManager = SessionManager(tokenStore)
 
-    private val json: Json by lazy {
-        Json {
-            ignoreUnknownKeys = true
-            explicitNulls = false
-        }
-    }
+    private val json: Json
+        get() = NETWORK_JSON
 
     fun activeBaseUrl(): String {
         return if (BuildConfig.DEBUG) {
@@ -92,6 +93,8 @@ class NetworkModule(
         }
     }
 
+    internal val tokenRotationCoordinator = TokenRotationCoordinator()
+
     private val unauthenticatedHeadersInterceptor: StandardHeadersInterceptor by lazy {
         StandardHeadersInterceptor(
             tokenStore = null,
@@ -103,6 +106,15 @@ class NetworkModule(
         StandardHeadersInterceptor(
             tokenStore = tokenStore,
             deviceIdProvider = deviceIdProvider,
+            tokenRotationCoordinator = tokenRotationCoordinator,
+        )
+    }
+
+    private val passwordChangeTokenInterceptor: PasswordChangeTokenInterceptor by lazy {
+        PasswordChangeTokenInterceptor(
+            sessionManager = sessionManager,
+            coordinator = tokenRotationCoordinator,
+            json = json,
         )
     }
 
@@ -133,10 +145,18 @@ class NetworkModule(
             .eventListenerFactory(preDispatchTracker.eventListenerFactory)
             .addInterceptor(preDispatchTracker.interceptor)
             .apply { if (BuildConfig.DEBUG) addInterceptor(devDynamicBaseUrlInterceptor) }
+            .addInterceptor(passwordChangeTokenInterceptor)
             .addInterceptor(authenticatedHeadersInterceptor)
             .addInterceptor(GlobalPolicyInterceptor(sessionManager))
-            .authenticator(RefreshTokenAuthenticator(tokenStore, sessionManager, refreshApi))
-            .addInterceptor(UnauthorizedInterceptor(sessionManager))
+            .authenticator(
+                RefreshTokenAuthenticator(
+                    tokenStore = tokenStore,
+                    sessionManager = sessionManager,
+                    refreshApi = refreshApi,
+                    tokenRotationCoordinator = tokenRotationCoordinator,
+                )
+            )
+            .addInterceptor(UnauthorizedInterceptor(sessionManager, tokenRotationCoordinator))
             .build()
     }
 
@@ -161,8 +181,15 @@ class NetworkModule(
             .apply { if (BuildConfig.DEBUG) addInterceptor(devDynamicBaseUrlInterceptor) }
             .addInterceptor(authenticatedHeadersInterceptor)
             .addInterceptor(GlobalPolicyInterceptor(sessionManager))
-            .authenticator(RefreshTokenAuthenticator(tokenStore, sessionManager, refreshApi))
-            .addInterceptor(UnauthorizedInterceptor(sessionManager))
+            .authenticator(
+                RefreshTokenAuthenticator(
+                    tokenStore = tokenStore,
+                    sessionManager = sessionManager,
+                    refreshApi = refreshApi,
+                    tokenRotationCoordinator = tokenRotationCoordinator,
+                )
+            )
+            .addInterceptor(UnauthorizedInterceptor(sessionManager, tokenRotationCoordinator))
             .build()
     }
 
@@ -221,6 +248,7 @@ class NetworkModule(
     val exportsV1Api: com.tbterminal.app.data.remote.v1.ExportsV1Api by lazy {
         retrofit.create(com.tbterminal.app.data.remote.v1.ExportsV1Api::class.java)
     }
+    val auditV1Api: AuditV1Api by lazy { retrofit.create(AuditV1Api::class.java) }
 
     init {
         sessionManager.configureRemoteLogout { accessToken, refreshToken ->
@@ -258,33 +286,26 @@ class NetworkModule(
         checkoutPreviewRetrofit.create(com.tbterminal.app.data.remote.v1.CheckoutV1Api::class.java)
     }
 
-    val userApi: UserApi by lazy {
-        retrofit.create(UserApi::class.java)
-    }
-
-    val securityApi: SecurityApi by lazy {
-        retrofit.create(SecurityApi::class.java)
-    }
-
-    val systemApi: com.tbterminal.app.data.network.SystemApi by lazy {
-        retrofit.create(com.tbterminal.app.data.network.SystemApi::class.java)
-    }
-
     val healthApi: HealthApi by lazy {
         healthRetrofit.create(HealthApi::class.java)
     }
 
-    private companion object {
-        val JSON_MEDIA_TYPE = "application/json".toMediaType()
-        const val HEALTH_TIMEOUT_SECONDS = 2L
-        const val PREVIEW_CONNECT_TIMEOUT_SECONDS = 3L
-        const val PREVIEW_READ_TIMEOUT_SECONDS = 5L
-        const val PREVIEW_WRITE_TIMEOUT_SECONDS = 5L
-        const val PREVIEW_CALL_TIMEOUT_SECONDS = 7L
-        const val CONNECT_TIMEOUT_SECONDS = 10L
-        const val READ_TIMEOUT_SECONDS = 30L
-        const val WRITE_TIMEOUT_SECONDS = 30L
-        const val CALL_TIMEOUT_SECONDS = 45L
+    companion object {
+        internal val NETWORK_JSON: Json = Json {
+            ignoreUnknownKeys = true
+            explicitNulls = false
+            encodeDefaults = true
+        }
+        private val JSON_MEDIA_TYPE = "application/json".toMediaType()
+        private const val HEALTH_TIMEOUT_SECONDS = 2L
+        private const val PREVIEW_CONNECT_TIMEOUT_SECONDS = 3L
+        private const val PREVIEW_READ_TIMEOUT_SECONDS = 5L
+        private const val PREVIEW_WRITE_TIMEOUT_SECONDS = 5L
+        private const val PREVIEW_CALL_TIMEOUT_SECONDS = 7L
+        private const val CONNECT_TIMEOUT_SECONDS = 10L
+        private const val READ_TIMEOUT_SECONDS = 30L
+        private const val WRITE_TIMEOUT_SECONDS = 30L
+        private const val CALL_TIMEOUT_SECONDS = 45L
     }
 
     private fun OkHttpClient.Builder.applyStandardTimeouts(): OkHttpClient.Builder {

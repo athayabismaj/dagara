@@ -59,6 +59,9 @@ fun AdminOperationalAuditRoute(
         onApplyFilter = { action, startDate, endDate, preset ->
             viewModel.applyFilter(action, startDate, endDate, preset)
         },
+        onApplyExtendedFilter = { action, entityType, userId, startDate, endDate, preset ->
+            viewModel.applyFilter(action, entityType, userId, startDate, endDate, preset)
+        },
         onRefresh = viewModel::refresh,
         onLoadNextPage = viewModel::loadNextPage,
         onRetryLoadMore = viewModel::retryLoadMore,

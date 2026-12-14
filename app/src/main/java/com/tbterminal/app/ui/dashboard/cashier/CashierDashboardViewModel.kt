@@ -243,10 +243,36 @@ class CashierDashboardViewModel(
     }
 
     private suspend fun loadSessionTransactions(session: CashSession) {
-        val txResult = repository.getTransactions(page = 1, limit = 1000, sessionId = session.id)
+        val collected = mutableListOf<CashTransaction>()
+        var currentPage = 1
+        var totalPages = 1
+        var firstFailure = false
 
-        if (txResult is RepositoryResult.Success) {
-            val transactionsList = txResult.data.data
+        while (currentPage <= totalPages && currentPage <= MAX_SESSION_TRANSACTION_PAGES) {
+            when (
+                val txResult = repository.getTransactions(
+                    page = currentPage,
+                    limit = SESSION_TRANSACTIONS_PAGE_LIMIT,
+                    sessionId = session.id,
+                )
+            ) {
+                is RepositoryResult.Success -> {
+                    val pageData = txResult.data
+                    totalPages = pageData.totalPages.coerceAtLeast(1)
+                    if (pageData.data.isEmpty()) break
+                    collected.addAll(pageData.data)
+                    currentPage++
+                }
+                is RepositoryResult.Error,
+                is RepositoryResult.Exception -> {
+                    if (collected.isEmpty()) firstFailure = true
+                    break
+                }
+            }
+        }
+
+        if (!firstFailure) {
+            val transactionsList = collected.distinctBy { it.id }
 
             val validTransactions = transactionsList.filter { 
                 it.type != "EXPENSE" && 
@@ -318,6 +344,9 @@ class CashierDashboardViewModel(
     }
 
     companion object {
+        private const val SESSION_TRANSACTIONS_PAGE_LIMIT = 100
+        private const val MAX_SESSION_TRANSACTION_PAGES = 20
+
         fun factory(
             repository: CashReconciliationRepository,
             cashSessionLocalDataSource: CashSessionLocalDataSource? = null,

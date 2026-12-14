@@ -6,12 +6,12 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import java.time.ZoneId
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -45,11 +45,13 @@ fun CashierTransactionHistoryScreen(
     onReceiptClick: (String) -> Unit,
     onQuotationsClick: () -> Unit = {},
     onLogout: () -> Unit,
+    businessZone: ZoneId = DEFAULT_BUSINESS_ZONE,
     viewModel: CashierTransactionHistoryViewModel = viewModel(
         factory = CashierTransactionHistoryViewModel.factory(
             repository = cashReconciliationRepository,
             transactionDao = transactionDao,
-            offlineSyncActions = offlineSyncActions
+            offlineSyncActions = offlineSyncActions,
+            businessZoneProvider = { businessZone },
         )
     )
 ) {
@@ -83,10 +85,6 @@ fun CashierTransactionHistoryScreen(
             isOfflineData = uiState.isOfflineData,
             offlineDataLabel = uiState.offlineDataLabel,
         )
-    }
-
-    LaunchedEffect(Unit) {
-        viewModel.loadTransactions(page = 1)
     }
 
     CashierOwnerScreenHost(
@@ -138,6 +136,7 @@ fun CashierTransactionHistoryScreen(
                 onDismissError = viewModel::clearFeedback,
                 autoFocusSearch = false,
                 onQuotationsClick = onQuotationsClick,
+                businessZone = businessZone,
             )
 
             if (!uiState.receiptMessage.isNullOrBlank()) {

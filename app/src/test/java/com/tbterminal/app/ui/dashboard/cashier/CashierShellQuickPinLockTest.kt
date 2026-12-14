@@ -66,8 +66,8 @@ import com.tbterminal.app.data.model.TransactionVoidResult
 import com.tbterminal.app.data.model.UpdateProductCommand
 import com.tbterminal.app.data.remote.ApiEnvelope
 import com.tbterminal.app.data.remote.ApiResponse
-import com.tbterminal.app.data.remote.AuthApi
-import com.tbterminal.app.data.remote.HealthApi
+import com.tbterminal.app.data.remote.v1.AuthApi
+import com.tbterminal.app.data.remote.v1.HealthApi
 import com.tbterminal.app.data.remote.dto.ReadinessDataDto
 import com.tbterminal.app.data.remote.NetworkResult
 import com.tbterminal.app.data.remote.dto.UnlockDataDto
@@ -635,7 +635,7 @@ class CashierShellQuickPinLockTest {
             override suspend fun resetOwnerPin(request: com.tbterminal.app.data.remote.dto.ResetOwnerPinRequestDto): Response<ApiEnvelope<JsonObject>> = error("unused")
             override suspend fun forgotPassword(request: com.tbterminal.app.data.remote.dto.ForgotPasswordRequestDto): Response<ApiEnvelope<com.tbterminal.app.data.remote.dto.ForgotPasswordDataDto>> = error("unused")
             override suspend fun resetPasswordWithOtp(request: com.tbterminal.app.data.remote.dto.ResetPasswordOtpRequestDto): Response<ApiEnvelope<JsonObject>> = error("unused")
-            override suspend fun getSessions(): Response<ApiEnvelope<com.tbterminal.app.data.remote.dto.DeviceSessionListDataDto>> = error("unused")
+            override suspend fun getSessions(): Response<ApiEnvelope<List<com.tbterminal.app.data.remote.dto.DeviceSessionDto>>> = error("unused")
             override suspend fun revokeSession(familyId: String): Response<ApiEnvelope<JsonObject>> = error("unused")
         }
 

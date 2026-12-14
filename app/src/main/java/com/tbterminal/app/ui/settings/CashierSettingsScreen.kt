@@ -5,15 +5,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.tbterminal.app.data.repository.SystemRepository
 import com.tbterminal.app.data.local.database.LocalAppSettingsDataSource
 import com.tbterminal.app.data.local.receipt.TerminalReceiptSequenceManager
+import com.tbterminal.app.data.repository.v1.StoreSettingsRepository
 
 @Composable
 fun CashierSettingsScreen(
     userName: String,
     role: String,
-    systemRepository: SystemRepository,
+    storeSettingsRepository: StoreSettingsRepository,
     localAppSettingsDataSource: LocalAppSettingsDataSource,
     onDashboardClick: () -> Unit = {},
     onPosClick: () -> Unit = {},
@@ -28,7 +28,7 @@ fun CashierSettingsScreen(
     pinLockDeps: SettingsPinLockDeps = SettingsPinLockDeps(),
     viewModel: SettingsViewModel = viewModel(
         factory = SettingsViewModel.factory(
-            systemRepository = systemRepository,
+            storeSettingsRepository = storeSettingsRepository,
             localAppSettingsDataSource = localAppSettingsDataSource,
             loadRemoteSettings = false,
             terminalReceiptSequenceManager = terminalReceiptSequenceManager,

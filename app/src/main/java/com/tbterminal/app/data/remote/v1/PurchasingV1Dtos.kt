@@ -23,7 +23,7 @@ data class SupplierV1Request(
     val name: String,
     val phone: String? = null,
     val address: String? = null,
-    val paymentTermDays: Int = 30,
+    val paymentTermDays: Int? = null,
 )
 
 @Serializable

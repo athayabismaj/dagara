@@ -106,14 +106,16 @@ class V1ExportRepository(
         page: Int,
         limit: Int,
     ): RepositoryResult<DataExportPage> {
+        val safePage = page.coerceAtLeast(1)
+        val safeLimit = limit.coerceIn(1, 100)
         return safeApiCall {
-            exportsApiProvider().listDataExports(page = page, limit = limit)
+            exportsApiProvider().listDataExports(page = safePage, limit = safeLimit)
         }.toRepositoryResult { envelope ->
             val items = envelope.data.orEmpty().map { it.toDomain() }
             val meta = envelope.paginationMeta()
             val total = meta?.total ?: items.size.toLong()
-            val currentPage = meta?.page ?: page
-            val pageLimit = meta?.limit ?: limit
+            val currentPage = meta?.page ?: safePage
+            val pageLimit = meta?.limit ?: safeLimit
             val totalPages = meta?.totalPages ?: 1
             RepositoryResult.Success(
                 DataExportPage(

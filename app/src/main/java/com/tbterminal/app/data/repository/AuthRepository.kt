@@ -10,16 +10,17 @@ import com.tbterminal.app.data.model.AuthenticatedSession
 import com.tbterminal.app.data.model.AuthenticatedUser
 import com.tbterminal.app.data.model.UserProfile
 import com.tbterminal.app.data.remote.ApiErrorCodes
-import com.tbterminal.app.data.remote.AuthApi
+import com.tbterminal.app.data.remote.v1.AuthApi
 import com.tbterminal.app.data.remote.NetworkResult
 import com.tbterminal.app.data.remote.TenantOption
-import com.tbterminal.app.data.remote.UserApi
-import com.tbterminal.app.data.remote.UserUpdateRequest
+import com.tbterminal.app.data.remote.v1.MembersV1Api
+import com.tbterminal.app.data.remote.v1.UpdateMemberV1RequestDto
 import com.tbterminal.app.data.remote.dto.AuthDataDto
 import com.tbterminal.app.data.remote.dto.AuthDtoMapper
 import com.tbterminal.app.data.remote.dto.CashierLoginRequestDto
 import com.tbterminal.app.data.remote.dto.ChangePasswordRequestDto
 import com.tbterminal.app.data.remote.dto.ChangePinRequestDto
+import com.tbterminal.app.data.remote.dto.DeviceSessionDto
 import com.tbterminal.app.data.remote.dto.ForgotPasswordRequestDto
 import com.tbterminal.app.data.remote.dto.LogoutRequestDto
 import com.tbterminal.app.data.remote.dto.OwnerLoginRequestDto
@@ -131,6 +132,12 @@ interface AuthRepository {
     suspend fun changeMyPassword(oldPassword: String, newPassword: String): RepositoryResult<Unit>
 
     suspend fun changeMyPin(oldPin: String, newPin: String): RepositoryResult<Unit>
+
+    suspend fun getActiveSessions(): RepositoryResult<List<DeviceSessionDto>> =
+        RepositoryResult.Success(emptyList())
+
+    suspend fun revokeSession(familyId: String): RepositoryResult<Unit> =
+        RepositoryResult.Error("UNSUPPORTED", "Cabut sesi tidak didukung.")
 }
 
 private fun RepositoryResult<AuthenticatedSession>.toLoginOutcome(): AuthLoginOutcome = when (this) {
@@ -144,7 +151,7 @@ class RemoteAuthRepository private constructor(
     private val sessionManager: SessionManager,
     private val deviceIdProvider: () -> String = { "android-unknown" },
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
-    private val userApiProvider: (() -> UserApi)? = null,
+    private val membersV1ApiProvider: (() -> MembersV1Api)? = null,
     private val settingsV1ApiProvider: (() -> SettingsV1Api)? = null,
     private val tenantLocalIsolationManager: TenantLocalIsolationManager? = null,
     private val localAppSettingsDataSource: LocalAppSettingsDataSource? = null,
@@ -156,15 +163,15 @@ class RemoteAuthRepository private constructor(
     constructor(
         authApi: AuthApi,
         sessionManager: SessionManager,
-        userApiProvider: (() -> UserApi)? = null,
-    ) : this({ authApi }, sessionManager, userApiProvider = userApiProvider)
+        membersV1ApiProvider: (() -> MembersV1Api)? = null,
+    ) : this({ authApi }, sessionManager, membersV1ApiProvider = membersV1ApiProvider)
 
     constructor(
         sessionManager: SessionManager,
         authApiProvider: () -> AuthApi,
         deviceIdProvider: () -> String = { "android-unknown" },
         ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
-        userApiProvider: (() -> UserApi)? = null,
+        membersV1ApiProvider: (() -> MembersV1Api)? = null,
         settingsV1ApiProvider: (() -> SettingsV1Api)? = null,
         tenantLocalIsolationManager: TenantLocalIsolationManager? = null,
         localAppSettingsDataSource: LocalAppSettingsDataSource? = null,
@@ -177,7 +184,7 @@ class RemoteAuthRepository private constructor(
         sessionManager,
         deviceIdProvider,
         ioDispatcher,
-        userApiProvider,
+        membersV1ApiProvider,
         settingsV1ApiProvider,
         tenantLocalIsolationManager,
         localAppSettingsDataSource,
@@ -188,7 +195,7 @@ class RemoteAuthRepository private constructor(
     )
 
     private val authApi: AuthApi by lazy(authApiProvider)
-    private val userApi: UserApi? by lazy { userApiProvider?.invoke() }
+    private val membersV1Api: MembersV1Api? by lazy { membersV1ApiProvider?.invoke() }
     private val settingsV1Api: SettingsV1Api? by lazy { settingsV1ApiProvider?.invoke() }
     private val resolvedPinUnlockService: PinUnlockService = pinUnlockService ?: DefaultPinUnlockService(
         authApiProvider = authApiProvider,
@@ -621,7 +628,7 @@ class RemoteAuthRepository private constructor(
         val sessionUser = sessionManager.readSessionUser()
             ?: return RepositoryResult.Error("AUTH_REQUIRED", "Sesi login tidak tersedia")
 
-        val api = userApi
+        val api = membersV1Api
             ?: return saveProfileLocally(
                 sessionUser = sessionUser,
                 id = sessionUser.userId,
@@ -634,77 +641,104 @@ class RemoteAuthRepository private constructor(
                 lastLoginAt = sessionUser.lastLoginAt,
             )
 
-        val usersRes = safeApiCall { api.getUsers(page = 1, limit = 200) }
-            .toRepositoryResult { response ->
-                val list = response.data?.data
-                if (!response.success || list == null) {
-                    RepositoryResult.Error(
-                        response.code ?: "USERS_FAILED",
-                        response.message ?: response.error ?: "Profil pengguna gagal dimuat dari server.",
-                    )
-                } else {
-                    RepositoryResult.Success(list)
-                }
-            }
+        if (!sessionUser.role.trim().equals("OWNER", ignoreCase = true)) {
+            return RepositoryResult.Error(
+                "FORBIDDEN",
+                "Pengubahan profil hanya dapat dilakukan oleh pemilik.",
+            )
+        }
 
-        return when (usersRes) {
-            is RepositoryResult.Error -> usersRes
-            is RepositoryResult.Exception -> usersRes
-            is RepositoryResult.Success -> {
-                val targetUser = usersRes.data.firstOrNull { dto ->
-                    (!sessionUser.userId.isNullOrBlank() && dto.id == sessionUser.userId) ||
-                        (!sessionUser.username.isNullOrBlank() &&
-                            dto.username.equals(sessionUser.username, ignoreCase = true))
-                } ?: usersRes.data.firstOrNull { dto ->
-                    dto.name.equals(sessionUser.name, ignoreCase = true) &&
-                        dto.roleName.equals(sessionUser.role, ignoreCase = true)
-                } ?: return RepositoryResult.Error(
-                    "PROFILE_NOT_FOUND",
-                    "Akun pengguna tidak ditemukan di daftar pengguna.",
-                )
-
-                val updateRes = safeApiCall {
-                    api.updateUser(
-                        id = targetUser.id,
-                        request = UserUpdateRequest(
-                            name = trimmedName,
-                            username = trimmedUsername,
-                            isActive = targetUser.isActive,
-                            roleId = targetUser.roleId,
-                            email = normalizedEmail,
-                        ),
-                    )
-                }.toRepositoryResult { response ->
-                    val updated = response.data
-                    if (!response.success || updated == null) {
+        val collectedMembers = mutableListOf<com.tbterminal.app.data.remote.v1.MemberV1Dto>()
+        var currentPage = 1
+        var totalPages = 1
+        var matchedEarly: com.tbterminal.app.data.remote.v1.MemberV1Dto? = null
+        while (currentPage <= totalPages && currentPage <= 50) {
+            val pageRes = safeApiCall { api.listMembers(page = currentPage, limit = 100) }
+                .toRepositoryResult { response ->
+                    val list = response.data
+                    if (list == null) {
                         RepositoryResult.Error(
-                            response.code ?: "UPDATE_PROFILE_FAILED",
-                            response.message ?: response.error ?: "Profil gagal diperbarui.",
+                            "MEMBERS_FAILED",
+                            "Profil pengguna gagal dimuat dari server.",
                         )
                     } else {
-                        RepositoryResult.Success(updated)
+                        RepositoryResult.Success(list to (response.paginationMeta()?.totalPages?.coerceAtLeast(1) ?: 1))
                     }
                 }
-
-                when (updateRes) {
-                    is RepositoryResult.Success -> {
-                        val updated = updateRes.data
-                        saveProfileLocally(
-                            sessionUser = sessionUser,
-                            id = updated.id,
-                            name = updated.name,
-                            username = updated.username,
-                            role = updated.roleName.ifBlank { sessionUser.role },
-                            email = updated.email,
-                            isActive = updated.isActive,
-                            joinedAt = updated.createdAt.ifBlank { sessionUser.joinedAt },
-                            lastLoginAt = updated.lastLogin ?: sessionUser.lastLoginAt,
-                        )
+            when (pageRes) {
+                is RepositoryResult.Error -> return pageRes
+                is RepositoryResult.Exception -> return pageRes
+                is RepositoryResult.Success -> {
+                    val (list, pages) = pageRes.data
+                    totalPages = pages
+                    collectedMembers.addAll(list)
+                    matchedEarly = list.firstOrNull { dto ->
+                        (!sessionUser.membershipId.isNullOrBlank() && dto.id == sessionUser.membershipId) ||
+                            (!sessionUser.userId.isNullOrBlank() && dto.userId == sessionUser.userId) ||
+                            (!sessionUser.username.isNullOrBlank() &&
+                                dto.username.equals(sessionUser.username, ignoreCase = true))
                     }
-                    is RepositoryResult.Error -> updateRes
-                    is RepositoryResult.Exception -> updateRes
+                    if (matchedEarly != null || list.isEmpty()) break
+                    currentPage++
                 }
             }
+        }
+
+        val targetMember = matchedEarly ?: collectedMembers.firstOrNull { dto ->
+            dto.name.equals(sessionUser.name, ignoreCase = true) &&
+                dto.role.equals(sessionUser.role, ignoreCase = true)
+        } ?: return RepositoryResult.Error(
+            "PROFILE_NOT_FOUND",
+            "Akun pengguna tidak ditemukan di daftar anggota.",
+        )
+
+        val updateRes = safeApiCall {
+            api.updateMember(
+                id = targetMember.id,
+                request = UpdateMemberV1RequestDto(
+                    name = trimmedName,
+                    role = com.tbterminal.app.data.repository.v1.V1MemberRepository.normalizeMemberRole(
+                        targetMember.role.ifBlank { "OWNER" }
+                    ),
+                    status = com.tbterminal.app.data.repository.v1.V1MemberRepository.normalizeMemberStatus(
+                        targetMember.status
+                    ),
+                    username = trimmedUsername,
+                    email = normalizedEmail,
+                    outletId = targetMember.outlet?.id ?: targetMember.outletId,
+                ),
+            )
+        }.toRepositoryResult { response ->
+            val updated = response.data
+            if (updated == null) {
+                RepositoryResult.Error(
+                    "UPDATE_PROFILE_FAILED",
+                    "Profil gagal diperbarui.",
+                )
+            } else {
+                RepositoryResult.Success(updated)
+            }
+        }
+
+        return when (updateRes) {
+            is RepositoryResult.Success -> {
+                val updated = updateRes.data
+                val resolvedUserId = updated.userId.ifBlank { sessionUser.userId }
+                val resolvedActive = updated.status.equals("ACTIVE", ignoreCase = true) && updated.userActive
+                saveProfileLocally(
+                    sessionUser = sessionUser.copy(membershipId = updated.id),
+                    id = resolvedUserId,
+                    name = updated.name,
+                    username = updated.username?.ifBlank { trimmedUsername } ?: trimmedUsername,
+                    role = updated.role.ifBlank { sessionUser.role },
+                    email = updated.email,
+                    isActive = resolvedActive,
+                    joinedAt = updated.createdAt.ifBlank { sessionUser.joinedAt },
+                    lastLoginAt = updated.lastLoginAt ?: sessionUser.lastLoginAt,
+                )
+            }
+            is RepositoryResult.Error -> updateRes
+            is RepositoryResult.Exception -> updateRes
         }
     }
 
@@ -818,6 +852,20 @@ class RemoteAuthRepository private constructor(
         }
         return result
     }
+
+    override suspend fun getActiveSessions(): RepositoryResult<List<DeviceSessionDto>> =
+        withContext(ioDispatcher) {
+            safeApiCall { authApi.getSessions() }.toRepositoryResult { envelope ->
+                RepositoryResult.Success(envelope.data.orEmpty())
+            }
+        }
+
+    override suspend fun revokeSession(familyId: String): RepositoryResult<Unit> =
+        withContext(ioDispatcher) {
+            safeApiCall { authApi.revokeSession(familyId) }.toRepositoryResult {
+                RepositoryResult.Success(Unit)
+            }
+        }
 
     private suspend fun applyAuthenticatedSession(auth: AuthDataDto): AuthLoginOutcome {
         if (!AppAccessPolicy.isSupportedRole(auth.membership.role)) {

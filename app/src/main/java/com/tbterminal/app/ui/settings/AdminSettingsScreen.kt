@@ -13,7 +13,8 @@ import androidx.compose.ui.res.stringResource
 import com.tbterminal.app.R
 import com.tbterminal.app.data.local.database.LocalAppSettingsDataSource
 import com.tbterminal.app.data.local.receipt.TerminalReceiptSequenceManager
-import com.tbterminal.app.data.repository.SystemRepository
+import com.tbterminal.app.data.repository.v1.StoreSettingsRepository
+import com.tbterminal.app.data.repository.v1.TerminalRepository
 import com.tbterminal.app.ui.dashboard.admin.AdminDashboardShell
 import com.tbterminal.app.ui.dashboard.admin.AdminDestination
 
@@ -21,7 +22,7 @@ import com.tbterminal.app.ui.dashboard.admin.AdminDestination
 fun AdminSettingsScreen(
     name: String,
     role: String,
-    systemRepository: SystemRepository,
+    storeSettingsRepository: StoreSettingsRepository,
     localAppSettingsDataSource: LocalAppSettingsDataSource,
     onDashboardClick: () -> Unit = {},
     onProductsClick: () -> Unit = {},
@@ -55,10 +56,11 @@ fun AdminSettingsScreen(
     onBackToPrevious: (() -> Unit)? = null,
     onLogout: () -> Unit = {},
     terminalReceiptSequenceManager: TerminalReceiptSequenceManager? = null,
+    terminalRepository: TerminalRepository? = null,
     pinLockDeps: SettingsPinLockDeps = SettingsPinLockDeps(),
     viewModel: SettingsViewModel = viewModel(
         factory = SettingsViewModel.factory(
-            systemRepository = systemRepository,
+            storeSettingsRepository = storeSettingsRepository,
             localAppSettingsDataSource = localAppSettingsDataSource,
             terminalReceiptSequenceManager = terminalReceiptSequenceManager,
             userRole = role,
@@ -67,6 +69,7 @@ fun AdminSettingsScreen(
             idleLockTracker = pinLockDeps.idleLockTracker,
             isPinConfirmedProvider = pinLockDeps.isPinConfirmedProvider,
             markPinConfirmedAction = pinLockDeps.markPinConfirmedAction,
+            terminalRepository = terminalRepository,
         )
     )
 ) {
@@ -138,6 +141,8 @@ fun AdminSettingsScreen(
             onCashierDiscountLimitChanged = viewModel::onCashierDiscountLimitChanged,
             onCashRoundingUnitChanged = viewModel::onCashRoundingUnitChanged,
             onCashRoundingRuleChanged = viewModel::onCashRoundingRuleChanged,
+            onOfflinePinValidDaysChanged = viewModel::onOfflinePinValidDaysChanged,
+            onManagerApprovalTtlChanged = viewModel::onManagerApprovalTtlChanged,
             onPrinterSizeChanged = viewModel::onPrinterSizeChanged,
             onCashToleranceChanged = viewModel::onCashToleranceChanged,
             onAutoLockMinutesChanged = viewModel::onAutoLockMinutesChanged,
@@ -170,6 +175,10 @@ fun AdminSettingsScreen(
                 onRegisterTerminal = viewModel::registerTerminal,
                 onReassignTerminal = viewModel::reassignTerminal,
                 onDismissReassignWarning = viewModel::dismissReassignWarning,
+                onCreateTerminal = viewModel::createTerminal,
+                onRenameTerminal = viewModel::renameTerminal,
+                onSetTerminalActive = viewModel::setTerminalActive,
+                onOpenAuditHistory = onOperationalAuditClick,
             ),
             modifier = contentModifier
         )

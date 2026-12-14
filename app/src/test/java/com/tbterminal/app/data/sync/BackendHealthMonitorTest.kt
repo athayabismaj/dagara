@@ -1,6 +1,6 @@
 package com.tbterminal.app.data.sync
 
-import com.tbterminal.app.data.remote.HealthApi
+import com.tbterminal.app.data.remote.v1.HealthApi
 import com.tbterminal.app.data.remote.ApiEnvelope
 import com.tbterminal.app.data.remote.dto.ReadinessDataDto
 import java.util.concurrent.atomic.AtomicInteger

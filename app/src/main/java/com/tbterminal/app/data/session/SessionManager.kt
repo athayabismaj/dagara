@@ -83,8 +83,27 @@ class SharedPreferencesTokenStore(
     @Volatile
     private var cachedSessionUser: SessionUser? = null
 
+    @Volatile
+    private var accessTokenLoaded = false
+
+    @Volatile
+    private var cachedAccessToken: String? = null
+
+    @Volatile
+    private var refreshTokenLoaded = false
+
+    @Volatile
+    private var cachedRefreshToken: String? = null
+
     override fun readAccessToken(): String? {
-        return readSecret(ACCESS_TOKEN_KEY)
+        if (accessTokenLoaded) return cachedAccessToken
+        return synchronized(cacheLock) {
+            if (!accessTokenLoaded) {
+                cachedAccessToken = readSecret(ACCESS_TOKEN_KEY)
+                accessTokenLoaded = true
+            }
+            cachedAccessToken
+        }
     }
 
     override fun hasStoredAccessToken(): Boolean {
@@ -99,21 +118,43 @@ class SharedPreferencesTokenStore(
     }
 
     override fun saveAccessToken(token: String) {
-        writeSecret(ACCESS_TOKEN_KEY, token)
+        synchronized(cacheLock) {
+            writeSecret(ACCESS_TOKEN_KEY, token)
+            cachedAccessToken = token
+            accessTokenLoaded = true
+        }
     }
 
     override fun readRefreshToken(): String? {
-        return readSecret(REFRESH_TOKEN_KEY)
+        if (refreshTokenLoaded) return cachedRefreshToken
+        return synchronized(cacheLock) {
+            if (!refreshTokenLoaded) {
+                cachedRefreshToken = readSecret(REFRESH_TOKEN_KEY)
+                refreshTokenLoaded = true
+            }
+            cachedRefreshToken
+        }
     }
 
     override fun saveTokens(accessToken: String, refreshToken: String) {
-        check(
-            preferences.edit()
-                .putString(ACCESS_TOKEN_KEY, encrypt(accessToken))
-                .putString(REFRESH_TOKEN_KEY, encrypt(refreshToken))
-                .commit()
-        ) { "Token terenkripsi gagal disimpan" }
         synchronized(cacheLock) {
+            if (accessTokenLoaded &&
+                refreshTokenLoaded &&
+                cachedAccessToken == accessToken &&
+                cachedRefreshToken == refreshToken
+            ) {
+                return
+            }
+            check(
+                preferences.edit()
+                    .putString(ACCESS_TOKEN_KEY, encrypt(accessToken))
+                    .putString(REFRESH_TOKEN_KEY, encrypt(refreshToken))
+                    .commit()
+            ) { "Token terenkripsi gagal disimpan" }
+            cachedAccessToken = accessToken
+            accessTokenLoaded = true
+            cachedRefreshToken = refreshToken
+            refreshTokenLoaded = true
             cachedHasStoredAccessToken = accessToken.isNotBlank()
             hasStoredAccessTokenLoaded = true
         }
@@ -219,36 +260,40 @@ class SharedPreferencesTokenStore(
 
     override fun clearAccessToken() {
         synchronized(cacheLock) {
+            cachedAccessToken = null
+            accessTokenLoaded = true
+            cachedRefreshToken = null
+            refreshTokenLoaded = true
             cachedHasStoredAccessToken = false
             hasStoredAccessTokenLoaded = true
             cachedSessionUser = null
             sessionUserLoaded = true
+            preferences.edit()
+                .remove(ACCESS_TOKEN_KEY)
+                .remove(REFRESH_TOKEN_KEY)
+                .remove(USER_ID_KEY)
+                .remove(USER_USERNAME_KEY)
+                .remove(USER_EMAIL_KEY)
+                .remove(USER_NAME_KEY)
+                .remove(USER_ROLE_KEY)
+                .remove(USER_IS_ACTIVE_KEY)
+                .remove(USER_JOINED_AT_KEY)
+                .remove(USER_LAST_LOGIN_KEY)
+                .remove(USER_MUST_CHANGE_PASSWORD_KEY)
+                .remove(MEMBERSHIP_ID_KEY)
+                .remove(MEMBERSHIP_STATUS_KEY)
+                .remove(OUTLET_ID_KEY)
+                .remove(OUTLET_CODE_KEY)
+                .remove(OUTLET_NAME_KEY)
+                .remove(TENANT_ID_KEY)
+                .remove(TENANT_CODE_KEY)
+                .remove(TENANT_NAME_KEY)
+                .remove(TENANT_TIMEZONE_KEY)
+                .remove(TENANT_STATUS_KEY)
+                .remove(CAPABILITIES_KEY)
+                .remove(CACHED_OWNER_TENANTS_KEY)
+                .commit()
         }
-        preferences.edit()
-            .remove(ACCESS_TOKEN_KEY)
-            .remove(REFRESH_TOKEN_KEY)
-            .remove(USER_ID_KEY)
-            .remove(USER_USERNAME_KEY)
-            .remove(USER_EMAIL_KEY)
-            .remove(USER_NAME_KEY)
-            .remove(USER_ROLE_KEY)
-            .remove(USER_IS_ACTIVE_KEY)
-            .remove(USER_JOINED_AT_KEY)
-            .remove(USER_LAST_LOGIN_KEY)
-            .remove(USER_MUST_CHANGE_PASSWORD_KEY)
-            .remove(MEMBERSHIP_ID_KEY)
-            .remove(MEMBERSHIP_STATUS_KEY)
-            .remove(OUTLET_ID_KEY)
-            .remove(OUTLET_CODE_KEY)
-            .remove(OUTLET_NAME_KEY)
-            .remove(TENANT_ID_KEY)
-            .remove(TENANT_CODE_KEY)
-            .remove(TENANT_NAME_KEY)
-            .remove(TENANT_TIMEZONE_KEY)
-            .remove(TENANT_STATUS_KEY)
-            .remove(CAPABILITIES_KEY)
-            .remove(CACHED_OWNER_TENANTS_KEY)
-            .commit()
     }
 
     override fun readLastCashierTenantCode(): String? {
@@ -456,6 +501,14 @@ class SessionManager(
 
     fun updateTokens(accessToken: String, refreshToken: String) {
         tokenStore.saveTokens(accessToken, refreshToken)
+    }
+
+    fun readAccessToken(): String? {
+        return tokenStore.readAccessToken()
+    }
+
+    fun readRefreshToken(): String? {
+        return tokenStore.readRefreshToken()
     }
 
     fun readSessionUser(): SessionUser? {

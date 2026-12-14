@@ -42,7 +42,7 @@ internal fun resolveBiometricPromptMode(
     }
 }
 
-internal fun resolveOwnerBiometricMode(context: Context): BiometricPromptMode {
+internal fun resolveOwnerBiometricMode(context: Context): BiometricPromptMode = runCatching {
     val biometricManager = BiometricManager.from(context)
     val keyguardManager = context.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
     val canStrongOrCredential = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -58,13 +58,13 @@ internal fun resolveOwnerBiometricMode(context: Context): BiometricPromptMode {
     ) == BiometricManager.BIOMETRIC_SUCCESS
     val isDeviceSecure = keyguardManager?.isDeviceSecure == true
 
-    return resolveBiometricPromptMode(
+    resolveBiometricPromptMode(
         sdkInt = Build.VERSION.SDK_INT,
         canAuthenticateStrongOrCredential = canStrongOrCredential,
         canAuthenticateStrong = canStrong,
         isDeviceSecure = isDeviceSecure,
     )
-}
+}.getOrDefault(BiometricPromptMode.UNAVAILABLE)
 
 internal fun Context.findFragmentActivity(): FragmentActivity? {
     var current: Context? = this

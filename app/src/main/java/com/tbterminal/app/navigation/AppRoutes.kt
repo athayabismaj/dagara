@@ -100,6 +100,11 @@ sealed interface AppRoute {
 
     data object OperationalAudit : AppRoute {
         override val route = "admin/operational-audit"
+        fun createRoute(entityType: String): String = "$route?entityType=$entityType"
+    }
+
+    data object ActiveSessions : AppRoute {
+        override val route = "admin/active-sessions"
     }
 
     data object SyncCenter : AppRoute {

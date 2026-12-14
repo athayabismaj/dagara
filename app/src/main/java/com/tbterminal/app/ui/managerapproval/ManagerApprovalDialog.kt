@@ -413,7 +413,7 @@ private fun OnDemandOwnerPinCreateDialog(
                     errorMessage = null
                 },
                 enabled = !isSaving,
-                label = { Text("Kata sandi saat ini") },
+                label = { Text("Masukkan password akun Anda untuk konfirmasi") },
                 singleLine = true,
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(

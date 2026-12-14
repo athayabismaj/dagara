@@ -54,6 +54,7 @@ fun OwnerEditUserScreen(
         onUsernameChanged = viewModel::updateUsername,
         onEmailChanged = viewModel::updateEmail,
         onRoleSelected = viewModel::selectRole,
+        onOutletSelected = viewModel::selectOutlet,
         onSave = viewModel::submit,
         onRetryLoad = {
             viewModel.loadRoles()

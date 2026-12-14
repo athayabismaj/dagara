@@ -68,12 +68,26 @@ data class SettingsDataDto(
 )
 
 @Serializable
+data class UpdateSettingsV1RequestDto(
+    val cashierDiscountLimitPct: Double,
+    val taxEnabled: Boolean,
+    val taxRate: Double,
+    val taxMode: String,
+    val taxLabel: String,
+    val npwp: String? = null,
+    val cashRoundingUnit: Int,
+    val cashRoundingRule: String,
+    val offlinePinValidDays: Int,
+    val managerApprovalTtlMinutes: Int? = null,
+)
+
+@Serializable
 data class TerminalV1Dto(
-    val id: String,
-    val outletId: String,
-    val terminalCode: String,
-    val deviceId: String,
-    val label: String,
+    val id: String = "",
+    val outletId: String = "",
+    val terminalCode: String = "",
+    val deviceId: String = "",
+    val label: String = "",
     val isActive: Boolean = true,
     val lastSeenAt: String? = null,
     val appVersion: String? = null,

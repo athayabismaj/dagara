@@ -38,7 +38,10 @@ data class StaffMember(
     val status: StaffStatus,
     val lastLogin: String,
     val lastLoginEpochMillis: Long? = null,
-    val initials: String
+    val initials: String,
+    val outletId: String? = null,
+    val outletName: String? = null,
+    val userId: String = "",
 )
 
 data class StaffEditInput(

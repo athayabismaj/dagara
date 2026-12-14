@@ -1,14 +1,16 @@
 package com.tbterminal.app.data.repository
 
 import com.tbterminal.app.data.remote.ApiEnvelope
-import com.tbterminal.app.data.remote.ApiResponse
-import com.tbterminal.app.data.remote.AuthApi
-import com.tbterminal.app.data.remote.PaginatedResponse
-import com.tbterminal.app.data.remote.RoleResponseDto
-import com.tbterminal.app.data.remote.UserApi
-import com.tbterminal.app.data.remote.UserCreateRequest
-import com.tbterminal.app.data.remote.UserResponseDto
-import com.tbterminal.app.data.remote.UserUpdateRequest
+import com.tbterminal.app.data.remote.v1.AuthApi
+import com.tbterminal.app.data.remote.dto.DeviceSessionDto
+import com.tbterminal.app.data.remote.v1.CreateMemberV1RequestDto
+import com.tbterminal.app.data.remote.v1.MemberResetResultV1Dto
+import com.tbterminal.app.data.remote.v1.MemberRevokeSessionResultV1Dto
+import com.tbterminal.app.data.remote.v1.MemberV1Dto
+import com.tbterminal.app.data.remote.v1.MembersV1Api
+import com.tbterminal.app.data.remote.v1.ResetMemberPasswordV1RequestDto
+import com.tbterminal.app.data.remote.v1.ResetMemberPinV1RequestDto
+import com.tbterminal.app.data.remote.v1.UpdateMemberV1RequestDto
 import com.tbterminal.app.data.remote.dto.AuthMembershipDto
 import com.tbterminal.app.data.remote.dto.AuthTenantDto
 import com.tbterminal.app.data.remote.dto.AuthUserDto
@@ -111,7 +113,7 @@ class AuthProfileRepositoryTest {
     @Test
     fun updateProfilePersistsNameUsernameEmailToServerAndSession() = runBlocking {
         val authApi = FakeProfileAuthApi()
-        val userApi = FakeProfileUserApi()
+        val membersApi = FakeProfileMembersV1Api()
         val store = ProfileTokenStore().apply {
             saveTokens("access", "refresh")
             saveSessionUser(
@@ -122,12 +124,13 @@ class AuthProfileRepositoryTest {
                     joinedAt = "2026-01-02T10:00:00+07:00",
                     lastLoginAt = null,
                     userId = "usr-owner-1",
+                    membershipId = "mbr-owner-1",
                     username = "owner",
                     email = "owner@gmail.com"
                 )
             )
         }
-        val repository = RemoteAuthRepository(authApi, SessionManager(store), userApiProvider = { userApi })
+        val repository = RemoteAuthRepository(authApi, SessionManager(store), membersV1ApiProvider = { membersApi })
 
         val res = repository.updateProfile(
             name = "Haji Ahmad",
@@ -135,11 +138,11 @@ class AuthProfileRepositoryTest {
             email = "ahmad@barokah.id"
         ) as RepositoryResult.Success
 
-        assertEquals("usr-owner-1", userApi.updatedUserId)
-        assertEquals("Haji Ahmad", userApi.lastUpdateRequest?.name)
-        assertEquals("ahmad.owner", userApi.lastUpdateRequest?.username)
-        assertEquals("ahmad@barokah.id", userApi.lastUpdateRequest?.email)
-        assertEquals("role-owner", userApi.lastUpdateRequest?.roleId)
+        assertEquals("mbr-owner-1", membersApi.updatedMemberId)
+        assertEquals("Haji Ahmad", membersApi.lastUpdateRequest?.name)
+        assertEquals("ahmad.owner", membersApi.lastUpdateRequest?.username)
+        assertEquals("ahmad@barokah.id", membersApi.lastUpdateRequest?.email)
+        assertEquals("OWNER", membersApi.lastUpdateRequest?.role)
 
         assertEquals("Haji Ahmad", res.data.name)
         assertEquals("ahmad.owner", res.data.username)
@@ -150,59 +153,81 @@ class AuthProfileRepositoryTest {
     }
 }
 
-private class FakeProfileUserApi : UserApi {
-    var updatedUserId: String? = null
-    var lastUpdateRequest: UserUpdateRequest? = null
+private class FakeProfileMembersV1Api : MembersV1Api {
+    var updatedMemberId: String? = null
+    var lastUpdateRequest: UpdateMemberV1RequestDto? = null
 
-    override suspend fun getUsers(page: Int, limit: Int): Response<ApiResponse<PaginatedResponse<UserResponseDto>>> =
+    override suspend fun listMembers(
+        page: Int,
+        limit: Int,
+        search: String?,
+        role: String?,
+        status: String?,
+    ): Response<ApiEnvelope<List<MemberV1Dto>>> =
         Response.success(
-            ApiResponse(
-                success = true,
-                data = PaginatedResponse(
-                    data = listOf(
-                        UserResponseDto(
-                            id = "usr-owner-1",
-                            roleId = "role-owner",
-                            roleName = "OWNER",
-                            name = "Pemilik Toko",
-                            username = "owner",
-                            email = "owner@gmail.com",
-                            isActive = true,
-                            lastLogin = null,
-                            createdAt = "2026-01-02T10:00:00+07:00"
-                        )
-                    ),
-                    total = 1,
-                    page = 1,
-                    limit = 200,
-                    totalPages = 1
+            ApiEnvelope(
+                data = listOf(
+                    MemberV1Dto(
+                        id = "mbr-owner-1",
+                        userId = "usr-owner-1",
+                        name = "Pemilik Toko",
+                        email = "owner@gmail.com",
+                        username = "owner",
+                        role = "OWNER",
+                        status = "ACTIVE",
+                        userActive = true,
+                        createdAt = "2026-01-02T10:00:00+07:00",
+                    )
                 )
             )
         )
 
-    override suspend fun getRoles(): Response<ApiResponse<List<RoleResponseDto>>> = error("not used")
-    override suspend fun createUser(request: UserCreateRequest): Response<ApiResponse<UserResponseDto>> = error("not used")
-    override suspend fun updateUser(id: String, request: UserUpdateRequest): Response<ApiResponse<UserResponseDto>> {
-        updatedUserId = id
+    override suspend fun listMembersTyped(page: Int, limit: Int): Response<ApiEnvelope<List<MemberV1Dto>>> =
+        listMembers(page = page, limit = limit)
+
+    override suspend fun createMember(request: CreateMemberV1RequestDto): Response<ApiEnvelope<MemberV1Dto>> =
+        error("not used")
+
+    override suspend fun updateMember(
+        id: String,
+        request: UpdateMemberV1RequestDto,
+    ): Response<ApiEnvelope<MemberV1Dto>> {
+        updatedMemberId = id
         lastUpdateRequest = request
         return Response.success(
-            ApiResponse(
-                success = true,
-                data = UserResponseDto(
+            ApiEnvelope(
+                data = MemberV1Dto(
                     id = id,
-                    roleId = request.roleId,
-                    roleName = "OWNER",
+                    userId = "usr-owner-1",
                     name = request.name,
-                    username = request.username,
                     email = request.email,
-                    isActive = request.isActive,
-                    lastLogin = null,
-                    createdAt = "2026-01-02T10:00:00+07:00"
+                    username = request.username,
+                    role = request.role,
+                    status = request.status,
+                    userActive = true,
+                    createdAt = "2026-01-02T10:00:00+07:00",
                 )
             )
         )
     }
-    override suspend fun deactivateUser(id: String): Response<ApiResponse<Unit>> = error("not used")
+
+    override suspend fun resetMemberPassword(
+        id: String,
+        request: ResetMemberPasswordV1RequestDto,
+    ): Response<ApiEnvelope<MemberResetResultV1Dto>> = error("not used")
+
+    override suspend fun resetMemberPin(
+        id: String,
+        request: ResetMemberPinV1RequestDto,
+    ): Response<ApiEnvelope<MemberResetResultV1Dto>> = error("not used")
+
+    override suspend fun listMemberSessions(id: String): Response<ApiEnvelope<List<DeviceSessionDto>>> =
+        error("not used")
+
+    override suspend fun revokeMemberSession(
+        id: String,
+        familyId: String,
+    ): Response<ApiEnvelope<MemberRevokeSessionResultV1Dto>> = error("not used")
 }
 
 private class FakeProfileAuthApi(
@@ -221,7 +246,7 @@ private class FakeProfileAuthApi(
     override suspend fun resetOwnerPin(request: com.tbterminal.app.data.remote.dto.ResetOwnerPinRequestDto): Response<ApiEnvelope<JsonObject>> = error("not used")
     override suspend fun forgotPassword(request: com.tbterminal.app.data.remote.dto.ForgotPasswordRequestDto): Response<ApiEnvelope<com.tbterminal.app.data.remote.dto.ForgotPasswordDataDto>> = error("not used")
     override suspend fun resetPasswordWithOtp(request: com.tbterminal.app.data.remote.dto.ResetPasswordOtpRequestDto): Response<ApiEnvelope<JsonObject>> = error("not used")
-    override suspend fun getSessions(): Response<ApiEnvelope<com.tbterminal.app.data.remote.dto.DeviceSessionListDataDto>> = error("not used")
+    override suspend fun getSessions(): Response<ApiEnvelope<List<com.tbterminal.app.data.remote.dto.DeviceSessionDto>>> = error("not used")
     override suspend fun revokeSession(familyId: String): Response<ApiEnvelope<JsonObject>> = error("not used")
 
     override suspend fun getMe(): Response<ApiEnvelope<MeDataDto>> = Response.success(

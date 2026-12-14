@@ -179,19 +179,38 @@ class V1ReportsRepository(
 
     override suspend fun listCashiers(): RepositoryResult<List<ReportFilterOption>> {
         val provider = membersApiProvider ?: return RepositoryResult.Success(emptyList())
-        return safeApiCall { provider().listMembersTyped(page = 1, limit = 100) }.toRepositoryResult { envelope ->
-            val list = envelope.data.orEmpty()
-                .filter { it.role.equals("KASIR", ignoreCase = true) || it.role.equals("OWNER", ignoreCase = true) }
-                .map { member ->
-                    ReportFilterOption(
-                        id = member.userId,
-                        label = member.name,
-                        subtitle = member.username ?: member.email,
+        val options = mutableListOf<ReportFilterOption>()
+        var currentPage = 1
+        var totalPages = 1
+        while (currentPage <= totalPages && currentPage <= 50) {
+            val res = safeApiCall { provider().listMembersTyped(page = currentPage, limit = 100) }.toRepositoryResult { envelope ->
+                val items = envelope.data.orEmpty()
+                val pages = envelope.paginationMeta()?.totalPages?.coerceAtLeast(1) ?: 1
+                RepositoryResult.Success(items to pages)
+            }
+            when (res) {
+                is RepositoryResult.Success -> {
+                    val (items, pages) = res.data
+                    totalPages = pages
+                    options.addAll(
+                        items
+                            .filter { it.role.equals("KASIR", ignoreCase = true) || it.role.equals("OWNER", ignoreCase = true) }
+                            .map { member ->
+                                ReportFilterOption(
+                                    id = member.userId,
+                                    label = member.name,
+                                    subtitle = member.username ?: member.email,
+                                )
+                            }
                     )
+                    if (items.isEmpty()) break
+                    currentPage++
                 }
-                .distinctBy { it.id }
-            RepositoryResult.Success(list)
+                is RepositoryResult.Error -> return if (options.isEmpty()) res else RepositoryResult.Success(options.distinctBy { it.id })
+                is RepositoryResult.Exception -> return if (options.isEmpty()) res else RepositoryResult.Success(options.distinctBy { it.id })
+            }
         }
+        return RepositoryResult.Success(options.distinctBy { it.id })
     }
 
     override suspend fun listTerminals(): RepositoryResult<List<ReportFilterOption>> {

@@ -424,4 +424,7 @@ internal fun TerminalV1Dto.toPosTerminal(): PosTerminalDto = PosTerminalDto(
     isActive = isActive,
     createdAt = createdAt,
     updatedAt = updatedAt,
+    outletId = outletId,
+    lastSeenAt = lastSeenAt,
+    appVersion = appVersion,
 )

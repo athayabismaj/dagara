@@ -563,7 +563,7 @@ internal fun NavGraphBuilder.dashboardGraph(navController: NavHostController, se
                 CashierSettingsScreen(
                     userName = sessionUser.name,
                     role = sessionUser.role,
-                    systemRepository = appContainer.systemRepository,
+                    storeSettingsRepository = appContainer.storeSettingsRepository,
                     localAppSettingsDataSource = appContainer.localAppSettingsDataSource,
                     terminalReceiptSequenceManager = appContainer.terminalReceiptSequenceManager,
                     pinLockDeps = SettingsPinLockDeps(
@@ -714,9 +714,10 @@ internal fun NavGraphBuilder.dashboardGraph(navController: NavHostController, se
                 AdminSettingsScreen(
                     name = sessionUser.name,
                     role = sessionUser.role,
-                    systemRepository = appContainer.systemRepository,
+                    storeSettingsRepository = appContainer.storeSettingsRepository,
                     localAppSettingsDataSource = appContainer.localAppSettingsDataSource,
                     terminalReceiptSequenceManager = appContainer.terminalReceiptSequenceManager,
+                    terminalRepository = appContainer.terminalRepository,
                     pinLockDeps = SettingsPinLockDeps(
                         pinUnlockService = appContainer.pinUnlockService,
                         authRepository = appContainer.authRepository,
@@ -749,7 +750,9 @@ internal fun NavGraphBuilder.dashboardGraph(navController: NavHostController, se
                     onReceivablesClick = { navigate(AppRoute.Receivables.route) },
                     onReceivablePaymentsClick = { navigate(AppRoute.ReceivablePayments.route) },
                     onCustomersClick = { navigate(AppRoute.Customers.route) },
-                    onOperationalAuditClick = { navigate(AppRoute.OperationalAudit.route) },
+                    onOperationalAuditClick = {
+                        navigate(AppRoute.OperationalAudit.createRoute("TERMINAL"))
+                    },
                     onUserManagementClick = { navigate(AppRoute.UserManagement.route) },
                     onSecurityLogClick = {},
                     onProfileClick = { navigate(AppRoute.AdminProfile.route) },

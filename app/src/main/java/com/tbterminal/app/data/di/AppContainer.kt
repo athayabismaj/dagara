@@ -42,13 +42,11 @@ import com.tbterminal.app.data.repository.ManagerApprovalRepository
 import com.tbterminal.app.data.repository.OfflineDashboardRepository
 import com.tbterminal.app.data.repository.OfflineReportRepository
 import com.tbterminal.app.data.repository.RemoteAuthRepository
-import com.tbterminal.app.data.repository.RemoteSecurityLogRepository
-import com.tbterminal.app.data.repository.RemoteUserRepository
-import com.tbterminal.app.data.repository.SecurityLogRepository
 import com.tbterminal.app.data.repository.SyncMonitoringRepository
 import com.tbterminal.app.data.repository.PurchasingRepository
 import com.tbterminal.app.data.repository.ReceivableRepository
 import com.tbterminal.app.data.repository.UserRepository
+import com.tbterminal.app.data.repository.v1.V1MemberRepository
 import com.tbterminal.app.data.repository.CashierSyncRepository
 import com.tbterminal.app.data.session.IdleLockTracker
 import com.tbterminal.app.data.session.SessionManager
@@ -113,7 +111,6 @@ interface AppContainer {
     val quotationRepository: com.tbterminal.app.data.repository.QuotationRepository
     val checkoutRepository: CheckoutRepository
     val userRepository: UserRepository
-    val securityLogRepository: SecurityLogRepository
     val inventoryRepository: InventoryRepository
     val importRepository: com.tbterminal.app.data.repository.v1.ImportRepository
     val purchasingRepository: PurchasingRepository
@@ -124,7 +121,9 @@ interface AppContainer {
     val reportsRepository: com.tbterminal.app.data.repository.v1.ReportsRepository
     val exportRepository: com.tbterminal.app.data.repository.v1.ExportRepository
     val managerApprovalRepository: ManagerApprovalRepository
-    val systemRepository: com.tbterminal.app.data.repository.SystemRepository
+    val terminalRepository: com.tbterminal.app.data.repository.v1.TerminalRepository
+    val storeSettingsRepository: com.tbterminal.app.data.repository.v1.StoreSettingsRepository
+    val auditLogRepository: com.tbterminal.app.data.repository.v1.AuditLogRepository
     val thermalPrinterManager: com.tbterminal.app.data.printer.ThermalPrinterManager
     val posReorderBridge: com.tbterminal.app.ui.checkout.PosReorderBridge
     val activeServerBaseUrlProvider: () -> String
@@ -527,7 +526,7 @@ class DefaultAppContainer(
             sessionManager = networkModule.sessionManager,
             authApiProvider = { networkModule.authApi },
             deviceIdProvider = { deviceIdProvider.deviceId },
-            userApiProvider = { networkModule.userApi },
+            membersV1ApiProvider = { networkModule.membersV1Api },
             settingsV1ApiProvider = { networkModule.settingsV1Api },
             tenantLocalIsolationManager = tenantLocalIsolationManager,
             localAppSettingsDataSource = localAppSettingsDataSource,
@@ -586,11 +585,11 @@ class DefaultAppContainer(
     }
 
     override val userRepository: UserRepository by lazy {
-        RemoteUserRepository(networkModule.userApi)
-    }
-
-    override val securityLogRepository: SecurityLogRepository by lazy {
-        RemoteSecurityLogRepository(networkModule.securityApi)
+        V1MemberRepository(
+            membersApiProvider = { networkModule.membersV1Api },
+            outletApiProvider = { networkModule.outletV1Api },
+            sessionManager = sessionManager,
+        )
     }
 
     override val inventoryRepository: InventoryRepository by lazy {
@@ -671,10 +670,25 @@ class DefaultAppContainer(
         )
     }
 
-    override val systemRepository: com.tbterminal.app.data.repository.SystemRepository by lazy {
-        com.tbterminal.app.data.repository.SystemRepository(
-            systemApi = networkModule.systemApi,
+    override val terminalRepository: com.tbterminal.app.data.repository.v1.TerminalRepository by lazy {
+        com.tbterminal.app.data.repository.v1.V1TerminalRepository(
+            terminalApiProvider = { networkModule.terminalV1Api },
+            deviceIdProvider = { deviceIdProvider.deviceId },
+        )
+    }
+
+    override val storeSettingsRepository: com.tbterminal.app.data.repository.v1.StoreSettingsRepository by lazy {
+        com.tbterminal.app.data.repository.v1.V1StoreSettingsRepository(
+            settingsApiProvider = { networkModule.settingsV1Api },
+            outletApiProvider = { networkModule.outletV1Api },
             localAppSettingsDataSource = localAppSettingsDataSource,
+            sessionManager = sessionManager,
+        )
+    }
+
+    override val auditLogRepository: com.tbterminal.app.data.repository.v1.AuditLogRepository by lazy {
+        com.tbterminal.app.data.repository.v1.V1AuditLogRepository(
+            auditApiProvider = { networkModule.auditV1Api },
         )
     }
 

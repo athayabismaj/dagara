@@ -94,9 +94,62 @@ class OwnerUserEmptyBehaviorTest {
     }
 
     @Test
+    @Config(qualifiers = "w390dp-h844dp-mdpi")
+    fun phoneErrorStateHidesZeroCountShowsClearMessageRetryAndAddButton() {
+        var retryCount = 0
+        var addCount = 0
+
+        composeRule.setContent {
+            TbterminalappTheme {
+                OwnerUserRoute(
+                    uiState = UserManagementUiState(
+                        staffMembers = emptyList(),
+                        totalStaff = 0L,
+                        isLoading = false,
+                        errorMessage = "Terjadi kesalahan saat memuat daftar pengguna. Coba muat ulang.",
+                    ),
+                    isSearchExpanded = false,
+                    searchQuery = "",
+                    statusFilter = UserStatusFilter.All,
+                    roleFilter = UserRoleFilter.All,
+                    sortOrder = UserSortOrder.NAME_ASC,
+                    onOpenSearch = {},
+                    onCloseSearch = {},
+                    onSearchChanged = {},
+                    onOpenFilter = {},
+                    onAddUserClick = { addCount++ },
+                    onUserDetailClick = {},
+                    onRefresh = { retryCount++ },
+                    onBack = {},
+                    onDashboardClick = {},
+                    onDismissActionMessage = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("user-total-count").assertTextEquals("\u2013")
+        composeRule.onNodeWithText("orang").assertDoesNotExist()
+        composeRule.onNode(hasText("\u2013") and hasParent(hasTestTag("user-stat-active"))).assertIsDisplayed()
+        composeRule.onNode(hasText("\u2013") and hasParent(hasTestTag("user-stat-inactive"))).assertIsDisplayed()
+
+        composeRule.onNodeWithTag("user-error-block").assertIsDisplayed()
+        composeRule.onNodeWithText("Gagal memuat daftar pengguna").assertIsDisplayed()
+
+        composeRule.onNodeWithTag("user-retry-btn").assertIsDisplayed()
+        composeRule.onNodeWithTag("user-retry-btn").performClick()
+        assertEquals(1, retryCount)
+
+        val addBounds = composeRule.onNodeWithTag("user-floating-cta").getBoundsInRoot()
+        assertTrue((addBounds.bottom - addBounds.top) >= 48.dp)
+        composeRule.onNodeWithTag("user-floating-cta").performClick()
+        assertEquals(1, addCount)
+    }
+
+    @Test
     @Config(qualifiers = "w1024dp-h768dp-mdpi")
     fun tabletEmptyShowsNavRailAndSearchNotFoundAndErrorStates() {
         var retryCount = 0
+        var addCount = 0
 
         composeRule.setContent {
             TbterminalappTheme {
@@ -116,7 +169,7 @@ class OwnerUserEmptyBehaviorTest {
                     onCloseSearch = {},
                     onSearchChanged = {},
                     onOpenFilter = {},
-                    onAddUserClick = {},
+                    onAddUserClick = { addCount++ },
                     onUserDetailClick = {},
                     onRefresh = { retryCount++ },
                     onBack = {},
@@ -128,9 +181,15 @@ class OwnerUserEmptyBehaviorTest {
 
         composeRule.onNodeWithTag("nav-HOME").assertIsDisplayed()
         composeRule.onNodeWithTag("nav-MENU").assertIsDisplayed()
+        composeRule.onNodeWithTag("user-total-count").assertTextEquals("\u2013")
+        composeRule.onNodeWithText("orang").assertDoesNotExist()
         composeRule.onNodeWithTag("user-error-block").assertIsDisplayed()
+        composeRule.onNodeWithText("Gagal memuat daftar pengguna").assertIsDisplayed()
         composeRule.onNodeWithTag("user-retry-btn").performClick()
         assertEquals(1, retryCount)
+        composeRule.onNodeWithTag("add-user").assertIsDisplayed()
+        composeRule.onNodeWithTag("add-user").performClick()
+        assertEquals(1, addCount)
 
         val searchSpec = userEmptyStateSpecFor(searchQuery = "agus", isFiltered = false)
         assertEquals("\"agus\" tidak ditemukan", searchSpec.title)

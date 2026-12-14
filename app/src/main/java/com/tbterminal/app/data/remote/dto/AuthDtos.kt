@@ -172,11 +172,6 @@ data class DeviceSessionDto(
     val current: Boolean = false,
 )
 
-@Serializable
-data class DeviceSessionListDataDto(
-    val items: List<DeviceSessionDto> = emptyList(),
-)
-
 object AuthDtoMapper {
     private val json = Json {
         ignoreUnknownKeys = true

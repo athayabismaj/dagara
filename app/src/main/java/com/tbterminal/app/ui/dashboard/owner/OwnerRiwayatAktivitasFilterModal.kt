@@ -58,7 +58,8 @@ internal enum class AuditModuleFilter(val label: String, val shortChipLabel: Str
     STOCK("Stok", "Stok"),
     PURCHASING("Pembelian", "Pembelian"),
     FINANCE("Keuangan", "Keuangan"),
-    TRANSACTION("Transaksi", "Transaksi")
+    TRANSACTION("Transaksi", "Transaksi"),
+    ADMIN("Admin & Perangkat", "Admin")
 }
 
 @Immutable
@@ -67,6 +68,8 @@ internal data class OwnerAuditFilterDraftState(
     val startDate: LocalDate? = null,
     val endDate: LocalDate? = null,
     val actionFilter: String? = null,
+    val entityTypeFilter: String? = null,
+    val userIdFilter: String? = null,
     val moduleFilter: AuditModuleFilter = AuditModuleFilter.ALL,
     val sortOrder: AuditSortOrder = AuditSortOrder.NEWEST
 )
@@ -138,6 +141,8 @@ internal fun AdminOperationalAuditUiState.toOwnerAuditFilterDraft(
         startDate = start,
         endDate = end,
         actionFilter = selectedAction,
+        entityTypeFilter = selectedEntityType,
+        userIdFilter = selectedUserId,
         moduleFilter = moduleFilter,
         sortOrder = sortOrder
     )
@@ -159,6 +164,11 @@ internal fun resolveOwnerAuditRowStyle(log: AuditLogItem): OwnerAuditRowStyle {
         OperationalAuditType.CustomerReceivablePayment,
         OperationalAuditType.CashSession -> OwnerIcons.Wallet
         OperationalAuditType.CancelRefund -> OwnerIcons.Receipt
+        OperationalAuditType.MemberAndAccess,
+        OperationalAuditType.TerminalDevice,
+        OperationalAuditType.StoreSettings,
+        OperationalAuditType.CustomerUpdated,
+        OperationalAuditType.GeneralActivity,
         null -> OwnerIcons.ActivityClock
     }
 
@@ -215,6 +225,13 @@ internal fun AuditLogItem.matchesModuleFilter(moduleFilter: AuditModuleFilter): 
             OperationalAuditType.CashSession
         )
         AuditModuleFilter.TRANSACTION -> type == OperationalAuditType.CancelRefund
+        AuditModuleFilter.ADMIN -> type in setOf(
+            OperationalAuditType.MemberAndAccess,
+            OperationalAuditType.TerminalDevice,
+            OperationalAuditType.StoreSettings,
+            OperationalAuditType.CustomerUpdated,
+            OperationalAuditType.GeneralActivity
+        )
     }
 }
 
@@ -583,7 +600,17 @@ internal fun OwnerRiwayatAktivitasFilterModal(
         endDate: String?,
         module: AuditModuleFilter,
         sort: AuditSortOrder
-    ) -> Unit
+    ) -> Unit,
+    onApplyExtendedFilter: ((
+        action: String?,
+        entityType: String?,
+        userId: String?,
+        preset: String?,
+        startDate: String?,
+        endDate: String?,
+        module: AuditModuleFilter,
+        sort: AuditSortOrder,
+    ) -> Unit)? = null,
 ) {
     val today = remember { LocalDate.now(AuditFilterWibZone) }
     var draft by remember(
@@ -591,6 +618,8 @@ internal fun OwnerRiwayatAktivitasFilterModal(
         state.startDate,
         state.endDate,
         state.selectedAction,
+        state.selectedEntityType,
+        state.selectedUserId,
         selectedModule,
         selectedSort
     ) {
@@ -621,6 +650,8 @@ internal fun OwnerRiwayatAktivitasFilterModal(
                             startDate = null,
                             endDate = null,
                             actionFilter = null,
+                            entityTypeFilter = null,
+                            userIdFilter = null,
                             moduleFilter = AuditModuleFilter.ALL,
                             sortOrder = AuditSortOrder.NEWEST
                         )
@@ -629,20 +660,34 @@ internal fun OwnerRiwayatAktivitasFilterModal(
                         val appliedPreset = if (draft.preset == "Kustom") null else draft.preset
                         val startStr = if (draft.preset == "Semua") null else draft.startDate?.toString()
                         val endStr = if (draft.preset == "Semua") null else draft.endDate?.toString()
-                        onApplyFilter(
-                            draft.actionFilter,
-                            appliedPreset,
-                            startStr,
-                            endStr,
-                            draft.moduleFilter,
-                            draft.sortOrder
-                        )
+                        if (onApplyExtendedFilter != null) {
+                            onApplyExtendedFilter(
+                                draft.actionFilter,
+                                draft.entityTypeFilter,
+                                draft.userIdFilter,
+                                appliedPreset,
+                                startStr,
+                                endStr,
+                                draft.moduleFilter,
+                                draft.sortOrder,
+                            )
+                        } else {
+                            onApplyFilter(
+                                draft.actionFilter,
+                                appliedPreset,
+                                startStr,
+                                endStr,
+                                draft.moduleFilter,
+                                draft.sortOrder
+                            )
+                        }
                     }
                 )
             }
         ) {
             OwnerAuditFilterFormBody(
                 draft = draft,
+                availableUsers = state.availableUsers,
                 isTablet = isTablet,
                 today = today,
                 onDraftChange = { draft = it },
@@ -684,6 +729,7 @@ internal fun OwnerRiwayatAktivitasFilterModal(
 @Composable
 private fun OwnerAuditFilterFormBody(
     draft: OwnerAuditFilterDraftState,
+    availableUsers: List<com.tbterminal.app.ui.audit.AuditActorFilterOption>,
     isTablet: Boolean,
     today: LocalDate,
     onDraftChange: (OwnerAuditFilterDraftState) -> Unit,
@@ -830,6 +876,55 @@ private fun OwnerAuditFilterFormBody(
             )
         }
     )
+
+    Spacer(modifier = Modifier.height(sectionSpacing))
+
+    FilterSection(
+        label = "Entitas server",
+        columns = 3,
+        options = listOf(
+            null to "Semua",
+            "TERMINAL" to "Terminal",
+            "MEMBER" to "Anggota",
+            "SETTINGS" to "Pengaturan",
+            "OUTLET" to "Outlet",
+            "PRODUCT" to "Produk",
+        ).map { (code, label) ->
+            SalesFilterChipOption(
+                id = code ?: "all_entity",
+                label = label,
+                selected = draft.entityTypeFilter == code,
+                testTag = "audit-filter-entity-${code ?: "all"}",
+                onClick = { onDraftChange(draft.copy(entityTypeFilter = code)) },
+            )
+        }
+    )
+
+    if (availableUsers.isNotEmpty()) {
+        Spacer(modifier = Modifier.height(sectionSpacing))
+
+        FilterSection(
+            label = "Pengguna",
+            columns = 2,
+            options = (listOf(
+                SalesFilterChipOption(
+                    id = "all_users",
+                    label = "Semua pengguna",
+                    selected = draft.userIdFilter == null,
+                    testTag = "audit-filter-user-all",
+                    onClick = { onDraftChange(draft.copy(userIdFilter = null)) },
+                )
+            ) + availableUsers.take(9).map { user ->
+                SalesFilterChipOption(
+                    id = user.userId,
+                    label = user.label,
+                    selected = draft.userIdFilter == user.userId,
+                    testTag = "audit-filter-user-${user.userId}",
+                    onClick = { onDraftChange(draft.copy(userIdFilter = user.userId)) },
+                )
+            })
+        )
+    }
 }
 
 @Preview(

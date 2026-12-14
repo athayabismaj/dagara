@@ -20,6 +20,12 @@ data class CreateTerminalRequestDto(
 )
 
 @Serializable
+data class UpdateTerminalV1RequestDto(
+    val label: String? = null,
+    val isActive: Boolean? = null,
+)
+
+@Serializable
 data class ReassignTerminalV1Dto(
     val terminal: com.tbterminal.app.data.remote.dto.TerminalV1Dto,
     val previousDeviceId: String? = null,
@@ -243,6 +249,28 @@ data class CashExpenseDto(
     val createdByName: String = "",
     val deviceId: String? = null,
     val createdAt: String = "",
+)
+
+@Serializable
+data class CashExpenseListItemDto(
+    val id: String,
+    val expenseNumber: String = "",
+    val cashSessionId: String = "",
+    val amount: Long = 0L,
+    val category: String = "",
+    val description: String = "",
+    val occurredAt: String = "",
+    val createdBy: String = "",
+    val createdByName: String = "",
+    val deviceId: String? = null,
+    val createdAt: String = "",
+    val sessionNumber: String = "",
+    val outletId: String = "",
+    val outletName: String = "",
+    val terminalId: String = "",
+    val terminalCode: String = "",
+    val cashierUserId: String = "",
+    val cashierName: String = "",
 )
 
 // endregion

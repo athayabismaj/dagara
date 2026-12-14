@@ -797,7 +797,8 @@ internal fun OwnerSecondaryHeroSummary(
     modifier: Modifier = Modifier,
     activePillLabel: String? = null,
     activePillTestTag: String? = null,
-    isTablet: Boolean = false
+    isTablet: Boolean = false,
+    countOverride: String? = null,
 ) {
     val labelSize = if (isTablet) 13.sp else 14.sp
     val countSize = if (isTablet) 40.sp else 36.sp
@@ -838,7 +839,7 @@ internal fun OwnerSecondaryHeroSummary(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text(
-                text = totalCount.toString(),
+                text = countOverride ?: totalCount.toString(),
                 style = ownerTextStyle(
                     fontSize = countSize,
                     lineHeight = countLineHeight,
@@ -853,17 +854,19 @@ internal fun OwnerSecondaryHeroSummary(
                     .testTag(totalCountTestTag)
             )
 
-            Text(
-                text = unitLabel,
-                style = ownerTextStyle(
-                    fontSize = 16.sp,
-                    lineHeight = 20.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = OwnerOnGreenMuted
-                ),
-                maxLines = 1,
-                modifier = Modifier.alignByBaseline()
-            )
+            if (countOverride == null) {
+                Text(
+                    text = unitLabel,
+                    style = ownerTextStyle(
+                        fontSize = 16.sp,
+                        lineHeight = 20.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = OwnerOnGreenMuted
+                    ),
+                    maxLines = 1,
+                    modifier = Modifier.alignByBaseline()
+                )
+            }
         }
     }
 }

@@ -220,6 +220,7 @@ enum class AdminDestination {
     CustomerForm,
     Quotations,
     OperationalAudit,
+    ActiveSessions,
     SyncCenter,
     SyncReviews,
     UserManagement,
@@ -246,6 +247,7 @@ private val ownerMenuDestinations = setOf(
     AdminDestination.SyncCenter,
     AdminDestination.SyncReviews,
     AdminDestination.OperationalAudit,
+    AdminDestination.ActiveSessions,
     AdminDestination.UserManagement,
     AdminDestination.Profile,
 )
@@ -320,6 +322,7 @@ internal fun AdminDestination.backofficePageTitle(): String? = when (this) {
     AdminDestination.ExportData -> "Ekspor data"
     AdminDestination.ImportData -> "Impor data"
     AdminDestination.OperationalAudit -> "Riwayat aktivitas"
+    AdminDestination.ActiveSessions -> "Sesi login aktif"
     AdminDestination.UserManagement -> "Pengguna & akses"
     AdminDestination.SyncCenter -> "Sinkronisasi"
     AdminDestination.SyncReviews -> "Perlu ditinjau"

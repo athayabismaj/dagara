@@ -32,6 +32,12 @@ interface TerminalV1Api {
     @GET("/api/v1/terminals")
     suspend fun listTerminals(): Response<ApiEnvelope<List<TerminalV1Dto>>>
 
+    @PUT("/api/v1/terminals/{code}")
+    suspend fun updateTerminal(
+        @Path("code") code: String,
+        @Body request: UpdateTerminalV1RequestDto,
+    ): Response<ApiEnvelope<TerminalV1Dto>>
+
     @PUT("/api/v1/terminals/{code}/reassign")
     suspend fun reassignTerminal(
         @Path("code") code: String,
@@ -101,6 +107,7 @@ interface CatalogV1Api {
         @Query("limit") limit: Int,
         @Query("search") search: String? = null,
         @Query("isActive") isActive: Boolean? = null,
+        @Query("updatedSince") updatedSince: String? = null,
     ): Response<ApiEnvelope<List<StockLevelCashierDto>>>
 }
 
@@ -155,6 +162,20 @@ interface CashSessionV1Api {
 
     @GET("/api/v1/sales/cash-sessions/{id}/expenses")
     suspend fun listExpenses(@Path("id") id: String): Response<ApiEnvelope<List<CashExpenseDto>>>
+
+    @GET("/api/v1/sales/cash-expenses")
+    suspend fun listCrossSessionExpenses(
+        @Query("page") page: Int = 1,
+        @Query("limit") limit: Int = 20,
+        @Query("startDate") startDate: String? = null,
+        @Query("endDate") endDate: String? = null,
+        @Query("cashierId") cashierId: String? = null,
+        @Query("terminalId") terminalId: String? = null,
+        @Query("sessionId") sessionId: String? = null,
+        @Query("category") category: String? = null,
+        @Query("expenseNumber") expenseNumber: String? = null,
+        @Query("search") search: String? = null,
+    ): Response<ApiEnvelope<List<CashExpenseListItemDto>>>
 }
 
 interface CheckoutV1Api {

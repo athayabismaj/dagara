@@ -146,9 +146,9 @@ fun CashierMenuScreen(
             }
         }
 
-        val storeRes = runCatching { appContainer?.systemRepository?.getStoreSettings() }.getOrNull()
-        if (storeRes is NetworkResult.Success) {
-            resolveDisplayStoreName(storeRes.data.data?.storeName)?.let { storeName = it }
+        val storeRes = runCatching { appContainer?.storeSettingsRepository?.getStoreSettings() }.getOrNull()
+        if (storeRes is RepositoryResult.Success) {
+            resolveDisplayStoreName(storeRes.data.storeName)?.let { storeName = it }
         }
     }
 

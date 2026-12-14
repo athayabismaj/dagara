@@ -1,7 +1,9 @@
 package com.tbterminal.app.data.remote
 
 import com.tbterminal.app.BuildConfig
+import com.tbterminal.app.data.remote.dto.AuthDtoMapper
 import com.tbterminal.app.data.remote.dto.RefreshRequestDto
+import com.tbterminal.app.data.remote.v1.TokenRefreshApi
 import com.tbterminal.app.data.session.SessionManager
 import com.tbterminal.app.data.session.TokenStore
 import java.io.IOException
@@ -11,6 +13,9 @@ import java.net.NoRouteToHostException
 import java.net.PortUnreachableException
 import java.net.UnknownHostException
 import java.util.UUID
+import java.util.concurrent.locks.ReentrantLock
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 import okhttp3.Authenticator
 import okhttp3.Interceptor
 import okhttp3.Request
@@ -91,6 +96,102 @@ internal fun isNonSessionRevokingCredentialError(response: Response): Boolean {
 }
 
 /**
+ * Coordinates atomic token rotation when `PUT /api/v1/auth/me/password` is in flight so
+ * concurrent, queued, or retrying requests observe the rotated [TokenPairDto] before running
+ * or triggering logout. Re-entrant calls on the rotating thread return immediately to avoid deadlock.
+ */
+class TokenRotationCoordinator {
+    private val lock = ReentrantLock(true)
+    private val rotationDone = lock.newCondition()
+    private var activeRotations = 0
+    private val threadDepth = ThreadLocal<Int>()
+
+    fun beginRotation() {
+        threadDepth.set((threadDepth.get() ?: 0) + 1)
+        lock.lock()
+        try {
+            activeRotations++
+        } finally {
+            lock.unlock()
+        }
+    }
+
+    fun endRotation() {
+        val currentDepth = (threadDepth.get() ?: 0) - 1
+        if (currentDepth <= 0) {
+            threadDepth.remove()
+        } else {
+            threadDepth.set(currentDepth)
+        }
+        lock.lock()
+        try {
+            if (activeRotations > 0) {
+                activeRotations--
+            }
+            if (activeRotations == 0) {
+                rotationDone.signalAll()
+            }
+        } finally {
+            lock.unlock()
+        }
+    }
+
+    fun awaitIfRotating() {
+        if ((threadDepth.get() ?: 0) > 0) return
+        lock.lock()
+        try {
+            while (activeRotations > 0) {
+                rotationDone.awaitUninterruptibly()
+            }
+        } finally {
+            lock.unlock()
+        }
+    }
+}
+
+internal fun isPasswordChangeRequest(request: Request): Boolean {
+    return request.method.equals("PUT", ignoreCase = true) &&
+        request.url.encodedPath.equals("/api/v1/auth/me/password", ignoreCase = true)
+}
+
+class PasswordChangeTokenInterceptor(
+    private val sessionManager: SessionManager,
+    private val coordinator: TokenRotationCoordinator,
+    private val json: Json = NetworkModule.NETWORK_JSON,
+) : Interceptor {
+    override fun intercept(chain: Interceptor.Chain): Response {
+        val request = chain.request()
+        if (!isPasswordChangeRequest(request)) {
+            return chain.proceed(request)
+        }
+
+        coordinator.beginRotation()
+        return try {
+            val response = chain.proceed(request)
+            if (response.isSuccessful) {
+                val rawBody = runCatching { response.peekBody(MAX_PEEK_BYTES).use { it.string() } }.getOrNull()
+                val envelope = rawBody?.let {
+                    runCatching {
+                        json.decodeFromString(ApiEnvelope.serializer(JsonElement.serializer()), it)
+                    }.getOrNull()
+                }
+                val tokenPair = AuthDtoMapper.extractTokenPairOrNull(envelope?.data)
+                if (tokenPair != null) {
+                    sessionManager.updateTokens(tokenPair.accessToken, tokenPair.refreshToken)
+                }
+            }
+            response
+        } finally {
+            coordinator.endRotation()
+        }
+    }
+
+    private companion object {
+        const val MAX_PEEK_BYTES = 1024L * 1024L
+    }
+}
+
+/**
  * Injects Go API standard headers on every outgoing request:
  * - `Authorization: Bearer <token>` (skipped on public endpoints)
  * - `X-Device-Id`
@@ -104,6 +205,7 @@ class StandardHeadersInterceptor(
     private val requestIdProvider: () -> String = { UUID.randomUUID().toString() },
     private val appName: String = APP_NAME_HEADER_VALUE,
     private val appVersionProvider: () -> String = { BuildConfig.VERSION_NAME },
+    private val tokenRotationCoordinator: TokenRotationCoordinator? = null,
 ) : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
         val original = chain.request()
@@ -129,6 +231,9 @@ class StandardHeadersInterceptor(
             original.header("Authorization").isNullOrBlank() &&
             !isPublicAuthPath(original.url.encodedPath)
         ) {
+            if (!isPasswordChangeRequest(original)) {
+                tokenRotationCoordinator?.awaitIfRotating()
+            }
             val accessToken = tokenStore.readAccessToken()
             if (!accessToken.isNullOrBlank()) {
                 builder.header("Authorization", "Bearer $accessToken")
@@ -217,7 +322,8 @@ class GlobalPolicyInterceptor(
 }
 
 class UnauthorizedInterceptor(
-    private val sessionManager: SessionManager
+    private val sessionManager: SessionManager,
+    private val tokenRotationCoordinator: TokenRotationCoordinator? = null,
 ) : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
         val response = chain.proceed(chain.request())
@@ -227,6 +333,14 @@ class UnauthorizedInterceptor(
         }
 
         if (response.code == HttpURLConnection.HTTP_UNAUTHORIZED && response.request.header("Authorization") != null) {
+            tokenRotationCoordinator?.awaitIfRotating()
+            val sentToken = response.request.header("Authorization")
+                ?.removePrefix("Bearer ")
+                ?.trim()
+            val currentToken = sessionManager.readAccessToken()
+            if (!sentToken.isNullOrBlank() && !currentToken.isNullOrBlank() && sentToken != currentToken) {
+                return response
+            }
             when {
                 isCredentialMaxAttemptsRevocation(response) ->
                     sessionManager.handleUnauthorized(
@@ -253,6 +367,7 @@ class RefreshTokenAuthenticator(
     private val sessionManager: SessionManager,
     private val refreshApi: TokenRefreshApi,
     private val refreshLock: Any = SHARED_REFRESH_LOCK,
+    private val tokenRotationCoordinator: TokenRotationCoordinator? = null,
 ) : Authenticator {
     private val ambiguousConsumedTokens = LinkedHashSet<String>()
 
@@ -272,6 +387,7 @@ class RefreshTokenAuthenticator(
             ?.takeIf(String::isNotBlank)
             ?: return null
 
+        tokenRotationCoordinator?.awaitIfRotating()
         return synchronized(refreshLock) {
             val latestToken = tokenStore.readAccessToken()
             if (!latestToken.isNullOrBlank() && latestToken != sentToken) {
