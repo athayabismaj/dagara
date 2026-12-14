@@ -90,7 +90,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.tbterminal.app"
+        applicationId = "id.dagara.app"
         minSdk = 26
         targetSdk = 36
         versionCode = 8
@@ -112,6 +112,7 @@ android {
 
     buildTypes {
         debug {
+            applicationIdSuffix = ".dev"
             buildConfigField("String", "BASE_URL", "\"${resolvedDevelopmentBaseUrl}\"")
             buildConfigField("String", "DEV_LAN_BASE_URL", "\"${resolvedDevLanBaseUrl}\"")
         }
