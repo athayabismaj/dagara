@@ -215,6 +215,7 @@ fun SharedSettingsScreen(
     onDismissMessage: () -> Unit = {},
     terminalActions: TerminalCardActions? = null,
     receiptMediaActions: ReceiptMediaActions? = null,
+    bankAccountActions: BankAccountActions? = null,
     showHeader: Boolean = false,
     headerTitle: String = "Pengaturan",
     onBack: (() -> Unit)? = null,
@@ -308,6 +309,7 @@ fun SharedSettingsScreen(
                                 onReceiptFooterChanged = onReceiptFooterChanged,
                                 onSave = onSaveStoreSettings,
                                 receiptMediaActions = receiptMediaActions,
+                                bankAccountActions = bankAccountActions,
                             )
                             SettingsPage.DEVICE -> DevicePanel(
                                 role = role,
@@ -1064,6 +1066,7 @@ private fun ReceiptPanel(
     onReceiptFooterChanged: (String) -> Unit,
     onSave: () -> Unit,
     receiptMediaActions: ReceiptMediaActions? = null,
+    bankAccountActions: BankAccountActions? = null,
 ) {
     Column(
         modifier = Modifier
@@ -1086,6 +1089,9 @@ private fun ReceiptPanel(
                     if (receiptMediaActions != null) {
                         ReceiptMediaSection(uiState = uiState, actions = receiptMediaActions)
                     }
+                    if (bankAccountActions != null) {
+                        BankAccountsSection(uiState = uiState, actions = bankAccountActions)
+                    }
                     ReceiptEditorCard(
                         uiState = uiState,
                         onReceiptHeaderChanged = onReceiptHeaderChanged,
@@ -1105,6 +1111,9 @@ private fun ReceiptPanel(
         } else {
             if (receiptMediaActions != null) {
                 ReceiptMediaSection(uiState = uiState, actions = receiptMediaActions)
+            }
+            if (bankAccountActions != null) {
+                BankAccountsSection(uiState = uiState, actions = bankAccountActions)
             }
             ReceiptEditorCard(
                 uiState = uiState,

@@ -123,6 +123,7 @@ interface AppContainer {
     val managerApprovalRepository: ManagerApprovalRepository
     val terminalRepository: com.tbterminal.app.data.repository.v1.TerminalRepository
     val storeSettingsRepository: com.tbterminal.app.data.repository.v1.StoreSettingsRepository
+    val bankAccountRepository: com.tbterminal.app.data.repository.v1.BankAccountRepository
     val receiptMediaLocalCache: com.tbterminal.app.data.media.ReceiptMediaLocalCache
     val auditLogRepository: com.tbterminal.app.data.repository.v1.AuditLogRepository
     val thermalPrinterManager: com.tbterminal.app.data.printer.ThermalPrinterManager
@@ -698,6 +699,13 @@ class DefaultAppContainer(
             localAppSettingsDataSource = localAppSettingsDataSource,
             sessionManager = sessionManager,
             receiptMediaLocalCache = receiptMediaLocalCache,
+        )
+    }
+
+    override val bankAccountRepository: com.tbterminal.app.data.repository.v1.BankAccountRepository by lazy {
+        com.tbterminal.app.data.repository.v1.V1BankAccountRepository(
+            apiProvider = { networkModule.bankAccountV1Api },
+            localAppSettingsDataSource = localAppSettingsDataSource,
         )
     }
 

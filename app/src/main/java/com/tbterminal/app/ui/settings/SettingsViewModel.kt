@@ -25,6 +25,9 @@ import com.tbterminal.app.data.printer.ThermalPrinterManager
 import com.tbterminal.app.data.repository.AuthRepository
 import com.tbterminal.app.data.repository.PinUnlockResult
 import com.tbterminal.app.data.repository.RepositoryResult
+import com.tbterminal.app.data.repository.v1.BankAccount
+import com.tbterminal.app.data.repository.v1.BankAccountRepository
+import com.tbterminal.app.data.repository.v1.BankAccountUpsertCommand
 import com.tbterminal.app.data.repository.v1.StoreSettingsRepository
 import com.tbterminal.app.data.repository.v1.TerminalRepository
 import com.tbterminal.app.data.session.IdleLockTracker
@@ -107,6 +110,9 @@ data class SettingsUiState(
     val qrisWarnings: List<String> = emptyList(),
     val isUploadingLogo: Boolean = false,
     val isUploadingQris: Boolean = false,
+    val bankAccounts: List<BankAccount> = emptyList(),
+    val isBankAccountsLoading: Boolean = false,
+    val isBankAccountsMutating: Boolean = false,
 ) {
     val hasTaxChanges: Boolean
         get() = taxEnabled != baselineTaxEnabled ||
@@ -128,6 +134,7 @@ class SettingsViewModel(
     private val terminalRepository: TerminalRepository? = null,
     private val receiptMediaLocalCache: ReceiptMediaLocalCache? = null,
     private val tenantIdProvider: () -> String? = { null },
+    private val bankAccountRepository: BankAccountRepository? = null,
 ) : ViewModel() {
     private val isOwnerRole: Boolean = userRole?.trim().equals("OWNER", ignoreCase = true)
     private var savedAutoLockMinutes: Int = AutoLockPolicy.defaultAutoLockMinutesForRole(userRole)
@@ -147,13 +154,21 @@ class SettingsViewModel(
     val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
 
     init {
-        if (loadRemoteSettings) loadSettings()
+        if (loadRemoteSettings) {
+            loadSettings()
+            loadBankAccounts()
+        }
         loadLocalPreferences()
         loadTerminalStatus(syncRemote = true)
     }
 
     fun reload() {
-        if (loadRemoteSettings) loadSettings() else loadLocalPreferences()
+        if (loadRemoteSettings) {
+            loadSettings()
+            loadBankAccounts()
+        } else {
+            loadLocalPreferences()
+        }
         loadTerminalStatus(syncRemote = true)
     }
 
@@ -976,6 +991,153 @@ class SettingsViewModel(
     }
 
     fun dismissQrisWarning() = _uiState.update { it.copy(qrisWarnings = emptyList()) }
+
+    fun loadBankAccounts() {
+        val repo = bankAccountRepository ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isBankAccountsLoading = true) }
+            when (val res = repo.listBankAccounts()) {
+                is RepositoryResult.Success -> {
+                    _uiState.update { it.copy(isBankAccountsLoading = false, bankAccounts = res.data) }
+                }
+                is RepositoryResult.Error -> {
+                    _uiState.update { it.copy(isBankAccountsLoading = false, error = res.message) }
+                }
+                is RepositoryResult.Exception -> {
+                    _uiState.update {
+                        it.copy(
+                            isBankAccountsLoading = false,
+                            error = res.throwable.message ?: "Daftar rekening bank gagal dimuat.",
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    fun createBankAccount(command: BankAccountUpsertCommand) {
+        val repo = bankAccountRepository ?: return
+        if (_uiState.value.isBankAccountsMutating) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isBankAccountsMutating = true, error = null, message = null) }
+            when (val res = repo.createBankAccount(command)) {
+                is RepositoryResult.Success -> {
+                    _uiState.update { it.copy(isBankAccountsMutating = false, message = "Rekening bank berhasil ditambahkan.") }
+                    loadBankAccounts()
+                }
+                is RepositoryResult.Error -> {
+                    _uiState.update { it.copy(isBankAccountsMutating = false, error = res.message) }
+                }
+                is RepositoryResult.Exception -> {
+                    _uiState.update {
+                        it.copy(
+                            isBankAccountsMutating = false,
+                            error = res.throwable.message ?: "Rekening bank gagal ditambahkan.",
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    fun updateBankAccount(id: String, command: BankAccountUpsertCommand) {
+        val repo = bankAccountRepository ?: return
+        if (_uiState.value.isBankAccountsMutating) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isBankAccountsMutating = true, error = null, message = null) }
+            when (val res = repo.updateBankAccount(id, command)) {
+                is RepositoryResult.Success -> {
+                    _uiState.update { it.copy(isBankAccountsMutating = false, message = "Rekening bank berhasil diperbarui.") }
+                    loadBankAccounts()
+                }
+                is RepositoryResult.Error -> {
+                    _uiState.update { it.copy(isBankAccountsMutating = false, error = res.message) }
+                }
+                is RepositoryResult.Exception -> {
+                    _uiState.update {
+                        it.copy(
+                            isBankAccountsMutating = false,
+                            error = res.throwable.message ?: "Rekening bank gagal diperbarui.",
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    fun toggleBankAccountShowOnReceipt(account: BankAccount, show: Boolean) {
+        updateBankAccount(
+            id = account.id,
+            command = BankAccountUpsertCommand(
+                outletId = account.outletId,
+                bankName = account.bankName,
+                accountNumber = account.accountNumber,
+                accountHolder = account.accountHolder,
+                showOnReceipt = show,
+                sortOrder = account.sortOrder,
+                isActive = account.isActive,
+            ),
+        )
+    }
+
+    fun moveBankAccount(index: Int, delta: Int) {
+        val repo = bankAccountRepository ?: return
+        val list = _uiState.value.bankAccounts
+        val targetIndex = index + delta
+        if (index !in list.indices || targetIndex !in list.indices || _uiState.value.isBankAccountsMutating) return
+        val first = list[index]
+        val second = list[targetIndex]
+        viewModelScope.launch {
+            _uiState.update { it.copy(isBankAccountsMutating = true, error = null, message = null) }
+            when (val res = repo.swapSortOrder(first, second)) {
+                is RepositoryResult.Success -> {
+                    _uiState.update {
+                        it.copy(
+                            isBankAccountsMutating = false,
+                            bankAccounts = res.data,
+                            message = "Urutan rekening bank diperbarui.",
+                        )
+                    }
+                }
+                is RepositoryResult.Error -> {
+                    _uiState.update { it.copy(isBankAccountsMutating = false, error = res.message) }
+                }
+                is RepositoryResult.Exception -> {
+                    _uiState.update {
+                        it.copy(
+                            isBankAccountsMutating = false,
+                            error = res.throwable.message ?: "Urutan rekening gagal diperbarui.",
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    fun deleteBankAccount(id: String) {
+        val repo = bankAccountRepository ?: return
+        if (_uiState.value.isBankAccountsMutating) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isBankAccountsMutating = true, error = null, message = null) }
+            when (val res = repo.deleteBankAccount(id)) {
+                is RepositoryResult.Success -> {
+                    _uiState.update { it.copy(isBankAccountsMutating = false, message = "Rekening bank berhasil dihapus.") }
+                    loadBankAccounts()
+                }
+                is RepositoryResult.Error -> {
+                    _uiState.update { it.copy(isBankAccountsMutating = false, error = res.message) }
+                }
+                is RepositoryResult.Exception -> {
+                    _uiState.update {
+                        it.copy(
+                            isBankAccountsMutating = false,
+                            error = res.throwable.message ?: "Rekening bank gagal dihapus.",
+                        )
+                    }
+                }
+            }
+        }
+    }
     fun onTaxEnabledChanged(value: Boolean) = _uiState.update { it.copy(taxEnabled = value, error = null) }
     fun onTaxRateChanged(value: String) = _uiState.update { it.copy(taxRateInput = value.filter { c -> c.isDigit() || c == '.' || c == ',' }.take(6), error = null) }
     fun onTaxModeChanged(value: String) = _uiState.update { it.copy(taxMode = value, error = null) }
@@ -1225,6 +1387,7 @@ class SettingsViewModel(
             terminalRepository: TerminalRepository? = null,
             receiptMediaLocalCache: ReceiptMediaLocalCache? = null,
             tenantIdProvider: () -> String? = { null },
+            bankAccountRepository: BankAccountRepository? = null,
         ): ViewModelProvider.Factory {
             return viewModelFactory {
                 SettingsViewModel(
@@ -1241,6 +1404,7 @@ class SettingsViewModel(
                     terminalRepository = terminalRepository,
                     receiptMediaLocalCache = receiptMediaLocalCache,
                     tenantIdProvider = tenantIdProvider,
+                    bankAccountRepository = bankAccountRepository,
                 )
             }
         }

@@ -210,8 +210,13 @@ internal fun copyReceiptNumberToClipboard(
     notifier?.success("Nomor struk disalin: $receiptNumber", key = "copy_receipt")
 }
 
-internal fun shareReceiptText(context: Context, transaction: CashTransactionDetail, storeName: String = "") {
-    val text = buildReceiptShareText(transaction, storeName)
+internal fun shareReceiptText(
+    context: Context,
+    transaction: CashTransactionDetail,
+    storeName: String = "",
+    bankAccounts: List<com.tbterminal.app.data.remote.dto.ReceiptBankAccountDto> = emptyList(),
+) {
+    val text = buildReceiptShareText(transaction, storeName, bankAccounts)
     val sendIntent = Intent().apply {
         action = Intent.ACTION_SEND
         putExtra(Intent.EXTRA_TEXT, text)
@@ -254,7 +259,11 @@ internal fun CashTransactionDetail.taxRateLabel(): String {
     return "$label ${taxRate.stripTrailingZeros().toPlainString()}%"
 }
 
-internal fun buildReceiptShareText(transaction: CashTransactionDetail, storeName: String = ""): String {
+internal fun buildReceiptShareText(
+    transaction: CashTransactionDetail,
+    storeName: String = "",
+    bankAccounts: List<com.tbterminal.app.data.remote.dto.ReceiptBankAccountDto> = emptyList(),
+): String {
     val isVoided = transaction.status.equals("voided", true)
     val isRefunded = transaction.status.equals("refunded", true)
     val remaining = transaction.remainingAmount()
@@ -367,6 +376,13 @@ internal fun buildReceiptShareText(transaction: CashTransactionDetail, storeName
         sb.appendLine("Alasan Void: ${transaction.voidReason}")
     }
     sb.appendLine("================================")
+    if (bankAccounts.isNotEmpty()) {
+        sb.appendLine("Pembayaran transfer:")
+        bankAccounts.forEach { acc ->
+            sb.appendLine("• ${acc.bankName} ${acc.accountNumber} (a.n. ${acc.accountHolder})")
+        }
+        sb.appendLine("--------------------------------")
+    }
     if (storeName.isNotBlank()) {
         sb.appendLine("Terima kasih telah berbelanja di ${storeName.trim()}.")
     } else {

@@ -136,6 +136,8 @@ internal object UserFacingErrorMapper {
                 "Produk sedang nonaktif."
             normalizedCode == ApiErrorCodes.OUTLET_NOT_FOUND ->
                 "Outlet tidak ditemukan."
+            normalizedCode == ApiErrorCodes.BANK_ACCOUNT_NOT_FOUND ->
+                "Rekening bank tidak ditemukan."
             normalizedCode == ApiErrorCodes.INVALID_FILE_TYPE ->
                 "Format berkas foto tidak didukung. Gunakan JPG, PNG, atau WebP."
             normalizedCode == ApiErrorCodes.FEATURE_DISABLED ->

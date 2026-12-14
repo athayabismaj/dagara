@@ -720,6 +720,7 @@ internal fun NavGraphBuilder.dashboardGraph(navController: NavHostController, se
                     terminalRepository = appContainer.terminalRepository,
                     receiptMediaLocalCache = appContainer.receiptMediaLocalCache,
                     tenantIdProvider = { sessionManager.readSessionUser()?.tenantId },
+                    bankAccountRepository = appContainer.bankAccountRepository,
                     pinLockDeps = SettingsPinLockDeps(
                         pinUnlockService = appContainer.pinUnlockService,
                         authRepository = appContainer.authRepository,

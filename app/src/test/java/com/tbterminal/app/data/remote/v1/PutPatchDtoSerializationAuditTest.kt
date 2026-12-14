@@ -179,6 +179,17 @@ class PutPatchDtoSerializationAuditTest {
             networkJson.encodeToString(ChangePinRequestDto(oldPin = "123456", newPin = "654321"))
         ).jsonObject
         assertEquals(setOf("oldPin", "newPin"), pinJson.keys)
+
+        val bankJson = networkJson.parseToJsonElement(
+            networkJson.encodeToString(
+                BankAccountUpsertV1RequestDto(
+                    bankName = "BCA",
+                    accountNumber = "1234567890",
+                    accountHolder = "TB Maju",
+                )
+            )
+        ).jsonObject
+        assertEquals(setOf("bankName", "accountNumber", "accountHolder"), bankJson.keys)
     }
 
     @Test
