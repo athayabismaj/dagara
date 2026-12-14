@@ -187,7 +187,9 @@ fun AdminSettingsScreen(
                 onCreateTerminal = viewModel::createTerminal,
                 onRenameTerminal = viewModel::renameTerminal,
                 onSetTerminalActive = viewModel::setTerminalActive,
-                onOpenAuditHistory = onOperationalAuditClick,
+                onOpenDeviceHistory = viewModel::openTerminalDeviceHistory,
+                onLoadMoreDeviceHistory = viewModel::loadMoreTerminalDeviceHistory,
+                onDismissDeviceHistory = viewModel::dismissTerminalDeviceHistory,
             ),
             receiptMediaActions = ReceiptMediaActions(
                 onUploadLogo = { uri -> viewModel.uploadReceiptLogo(context, uri) },

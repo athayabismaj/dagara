@@ -993,6 +993,13 @@ class ReceiptTerminalSequenceTest {
                 )
             )
         }
+
+        override suspend fun getTerminalDeviceHistory(
+            code: String,
+            page: Int,
+            limit: Int,
+        ): Response<ApiEnvelope<List<com.tbterminal.app.data.remote.v1.TerminalDeviceHistoryV1Dto>>> =
+            Response.success(ApiEnvelope(data = emptyList()))
     }
 
     /** Adapter v1 `GET /sales/receipt-sequence/next` di atas state [FakeSeqSalesApi]. */

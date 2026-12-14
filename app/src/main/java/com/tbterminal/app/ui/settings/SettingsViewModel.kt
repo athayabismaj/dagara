@@ -29,6 +29,7 @@ import com.tbterminal.app.data.repository.v1.BankAccount
 import com.tbterminal.app.data.repository.v1.BankAccountRepository
 import com.tbterminal.app.data.repository.v1.BankAccountUpsertCommand
 import com.tbterminal.app.data.repository.v1.StoreSettingsRepository
+import com.tbterminal.app.data.repository.v1.TerminalDeviceHistoryItem
 import com.tbterminal.app.data.repository.v1.TerminalRepository
 import com.tbterminal.app.data.session.IdleLockTracker
 import com.tbterminal.app.data.validation.CredentialValidator
@@ -115,6 +116,12 @@ data class SettingsUiState(
     val bankAccounts: List<BankAccount> = emptyList(),
     val isBankAccountsLoading: Boolean = false,
     val isBankAccountsMutating: Boolean = false,
+    val deviceHistoryTerminalCode: String? = null,
+    val deviceHistoryItems: List<TerminalDeviceHistoryItem> = emptyList(),
+    val deviceHistoryPage: Int = 1,
+    val deviceHistoryHasMore: Boolean = false,
+    val isDeviceHistoryLoading: Boolean = false,
+    val deviceHistoryError: String? = null,
 ) {
     val hasTaxChanges: Boolean
         get() = taxEnabled != baselineTaxEnabled ||
@@ -818,6 +825,92 @@ class SettingsViewModel(
                     }
                 }
             }
+        }
+    }
+
+    fun openTerminalDeviceHistory(code: String) {
+        val repo = terminalRepository ?: return
+        _uiState.update {
+            it.copy(
+                deviceHistoryTerminalCode = code,
+                deviceHistoryItems = emptyList(),
+                deviceHistoryPage = 1,
+                deviceHistoryHasMore = false,
+                isDeviceHistoryLoading = true,
+                deviceHistoryError = null,
+            )
+        }
+        viewModelScope.launch {
+            when (val res = repo.getDeviceHistory(terminalCode = code, page = 1, limit = 20)) {
+                is RepositoryResult.Success -> _uiState.update { state ->
+                    if (state.deviceHistoryTerminalCode != code) state else state.copy(
+                        deviceHistoryItems = res.data.items,
+                        deviceHistoryPage = res.data.page,
+                        deviceHistoryHasMore = res.data.hasMore,
+                        isDeviceHistoryLoading = false,
+                        deviceHistoryError = null,
+                    )
+                }
+                is RepositoryResult.Error -> _uiState.update { state ->
+                    if (state.deviceHistoryTerminalCode != code) state else state.copy(
+                        isDeviceHistoryLoading = false,
+                        deviceHistoryError = res.message,
+                    )
+                }
+                is RepositoryResult.Exception -> _uiState.update { state ->
+                    if (state.deviceHistoryTerminalCode != code) state else state.copy(
+                        isDeviceHistoryLoading = false,
+                        deviceHistoryError = "Gagal memuat riwayat perangkat karena koneksi bermasalah.",
+                    )
+                }
+            }
+        }
+    }
+
+    fun loadMoreTerminalDeviceHistory() {
+        val repo = terminalRepository ?: return
+        val current = _uiState.value
+        val code = current.deviceHistoryTerminalCode ?: return
+        if (current.isDeviceHistoryLoading || !current.deviceHistoryHasMore) return
+        val nextPage = current.deviceHistoryPage + 1
+        viewModelScope.launch {
+            _uiState.update { it.copy(isDeviceHistoryLoading = true, deviceHistoryError = null) }
+            when (val res = repo.getDeviceHistory(terminalCode = code, page = nextPage, limit = 20)) {
+                is RepositoryResult.Success -> _uiState.update { state ->
+                    if (state.deviceHistoryTerminalCode != code) state else state.copy(
+                        deviceHistoryItems = (state.deviceHistoryItems + res.data.items).distinctBy { it.id },
+                        deviceHistoryPage = res.data.page,
+                        deviceHistoryHasMore = res.data.hasMore,
+                        isDeviceHistoryLoading = false,
+                        deviceHistoryError = null,
+                    )
+                }
+                is RepositoryResult.Error -> _uiState.update { state ->
+                    if (state.deviceHistoryTerminalCode != code) state else state.copy(
+                        isDeviceHistoryLoading = false,
+                        deviceHistoryError = res.message,
+                    )
+                }
+                is RepositoryResult.Exception -> _uiState.update { state ->
+                    if (state.deviceHistoryTerminalCode != code) state else state.copy(
+                        isDeviceHistoryLoading = false,
+                        deviceHistoryError = "Gagal memuat halaman berikutnya karena koneksi bermasalah.",
+                    )
+                }
+            }
+        }
+    }
+
+    fun dismissTerminalDeviceHistory() {
+        _uiState.update {
+            it.copy(
+                deviceHistoryTerminalCode = null,
+                deviceHistoryItems = emptyList(),
+                deviceHistoryPage = 1,
+                deviceHistoryHasMore = false,
+                isDeviceHistoryLoading = false,
+                deviceHistoryError = null,
+            )
         }
     }
 

@@ -43,6 +43,13 @@ interface TerminalV1Api {
         @Path("code") code: String,
         @Body request: ReassignTerminalRequestDto,
     ): Response<ApiEnvelope<ReassignTerminalV1Dto>>
+
+    @GET("/api/v1/terminals/{code}/device-history")
+    suspend fun getTerminalDeviceHistory(
+        @Path("code") code: String,
+        @Query("page") page: Int = 1,
+        @Query("limit") limit: Int = 20,
+    ): Response<ApiEnvelope<List<TerminalDeviceHistoryV1Dto>>>
 }
 
 interface CatalogV1Api {

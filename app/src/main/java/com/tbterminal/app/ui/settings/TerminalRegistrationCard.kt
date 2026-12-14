@@ -82,7 +82,9 @@ data class TerminalCardActions(
     val onCreateTerminal: (code: String, label: String?) -> Unit = { _, _ -> },
     val onRenameTerminal: (code: String, label: String) -> Unit = { _, _ -> },
     val onSetTerminalActive: (code: String, isActive: Boolean) -> Unit = { _, _ -> },
-    val onOpenAuditHistory: () -> Unit = {},
+    val onOpenDeviceHistory: (code: String) -> Unit = {},
+    val onLoadMoreDeviceHistory: () -> Unit = {},
+    val onDismissDeviceHistory: () -> Unit = {},
 )
 
 @Composable
@@ -104,7 +106,9 @@ fun TerminalRegistrationCard(
         onCreateTerminal = actions.onCreateTerminal,
         onRenameTerminal = actions.onRenameTerminal,
         onSetTerminalActive = actions.onSetTerminalActive,
-        onOpenAuditHistory = actions.onOpenAuditHistory,
+        onOpenDeviceHistory = actions.onOpenDeviceHistory,
+        onLoadMoreDeviceHistory = actions.onLoadMoreDeviceHistory,
+        onDismissDeviceHistory = actions.onDismissDeviceHistory,
         modifier = modifier,
     )
 }
@@ -123,7 +127,9 @@ fun TerminalRegistrationCard(
     onCreateTerminal: (code: String, label: String?) -> Unit = { _, _ -> },
     onRenameTerminal: (code: String, label: String) -> Unit = { _, _ -> },
     onSetTerminalActive: (code: String, isActive: Boolean) -> Unit = { _, _ -> },
-    onOpenAuditHistory: () -> Unit = {},
+    onOpenDeviceHistory: (code: String) -> Unit = {},
+    onLoadMoreDeviceHistory: () -> Unit = {},
+    onDismissDeviceHistory: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val appNotifier = LocalAppNotifier.current
@@ -457,7 +463,9 @@ fun TerminalRegistrationCard(
                     onRenameTerminal = onRenameTerminal,
                     onSetTerminalActive = onSetTerminalActive,
                     onReassignTerminal = onReassignTerminal,
-                    onOpenAuditHistory = onOpenAuditHistory,
+                    onOpenDeviceHistory = onOpenDeviceHistory,
+                    onLoadMoreDeviceHistory = onLoadMoreDeviceHistory,
+                    onDismissDeviceHistory = onDismissDeviceHistory,
                 )
             }
         }

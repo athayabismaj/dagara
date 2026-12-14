@@ -5,10 +5,13 @@ import com.tbterminal.app.data.remote.ApiEnvelope
 import com.tbterminal.app.data.remote.dto.TerminalV1Dto
 import com.tbterminal.app.data.remote.v1.CreateTerminalRequestDto
 import com.tbterminal.app.data.remote.v1.ReassignTerminalV1Dto
+import com.tbterminal.app.data.remote.v1.TerminalDeviceHistoryV1Dto
 import com.tbterminal.app.data.remote.v1.TerminalV1Api
 import com.tbterminal.app.data.remote.v1.UpdateTerminalV1RequestDto
 import com.tbterminal.app.data.repository.RepositoryResult
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -96,14 +99,64 @@ class V1TerminalRepositoryTest {
         assertTrue(reassigned.warning.isNotBlank())
     }
 
+    @Test
+    fun getDeviceHistory_mapsPaginationAndClampsLimitTo100() = runTest {
+        val api = FakeTerminalV1Api(
+            history = listOf(
+                TerminalDeviceHistoryV1Dto(
+                    id = "hist-2",
+                    terminalId = "t-01",
+                    terminalCode = "01",
+                    deviceId = "android-new",
+                    validFrom = "2026-12-10T08:00:00Z",
+                    validTo = null,
+                    changedBy = "u-1",
+                    changedByName = "Owner Toko",
+                    createdAt = "2026-12-10T08:00:00Z",
+                ),
+                TerminalDeviceHistoryV1Dto(
+                    id = "hist-1",
+                    terminalId = "t-01",
+                    terminalCode = "01",
+                    deviceId = "android-old",
+                    validFrom = "2026-12-01T08:00:00Z",
+                    validTo = "2026-12-10T08:00:00Z",
+                    changedBy = null,
+                    changedByName = null,
+                    createdAt = "2026-12-01T08:00:00Z",
+                ),
+            ),
+            historyTotal = 3L,
+            historyTotalPages = 2,
+        )
+        val repo = V1TerminalRepository({ api }, { "dev-1" })
+
+        val page1 = (repo.getDeviceHistory(" 01 ", page = 0, limit = 500) as RepositoryResult.Success).data
+
+        assertEquals("01", api.lastHistoryCode)
+        assertEquals(1, api.lastHistoryPage)
+        assertEquals(100, api.lastHistoryLimit)
+        assertEquals(2, page1.items.size)
+        assertEquals("android-new", page1.items[0].deviceId)
+        assertEquals("Owner Toko", page1.items[0].changedByName)
+        assertTrue(page1.hasMore)
+        assertEquals(3L, page1.total)
+    }
+
     private class FakeTerminalV1Api(
         terminals: List<TerminalV1Dto> = emptyList(),
+        private val history: List<TerminalDeviceHistoryV1Dto> = emptyList(),
+        private val historyTotal: Long = history.size.toLong(),
+        private val historyTotalPages: Int = 1,
     ) : TerminalV1Api {
         private val store = terminals.toMutableList()
         var lastCreateRequest: CreateTerminalRequestDto? = null
         var lastUpdatedCode: String? = null
         var lastUpdateRequest: UpdateTerminalV1RequestDto? = null
         var lastReassignRequest: ReassignTerminalRequestDto? = null
+        var lastHistoryCode: String? = null
+        var lastHistoryPage: Int? = null
+        var lastHistoryLimit: Int? = null
 
         override suspend fun getMyTerminal(
             deviceId: String,
@@ -165,6 +218,23 @@ class V1TerminalRepositoryTest {
                     )
                 )
             )
+        }
+
+        override suspend fun getTerminalDeviceHistory(
+            code: String,
+            page: Int,
+            limit: Int,
+        ): Response<ApiEnvelope<List<TerminalDeviceHistoryV1Dto>>> {
+            lastHistoryCode = code
+            lastHistoryPage = page
+            lastHistoryLimit = limit
+            val meta = buildJsonObject {
+                put("page", page)
+                put("limit", limit)
+                put("total", historyTotal)
+                put("totalPages", historyTotalPages)
+            }
+            return Response.success(ApiEnvelope(data = history, meta = meta))
         }
     }
 }
