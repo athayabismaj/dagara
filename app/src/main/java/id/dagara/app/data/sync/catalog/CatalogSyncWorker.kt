@@ -10,6 +10,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import id.dagara.app.BuildConfig
 import id.dagara.app.TbTerminalApplication
 import java.util.concurrent.TimeUnit
 
@@ -30,8 +31,10 @@ class CatalogSyncWorker(
         val requiresPin = session.pinUnlockRequiredFlow.value
         if (!hasUser || requiresPin) {
             if (hasUser && requiresPin) {
-                runCatching {
-                    android.util.Log.i("CatalogSyncWorker", "Catalog sync skipped: reason=PIN_REQUIRED hasUser=true")
+                if (BuildConfig.DEBUG) {
+                    runCatching {
+                        android.util.Log.i("CatalogSyncWorker", "Catalog sync skipped: reason=PIN_REQUIRED hasUser=true")
+                    }
                 }
             }
             return Result.success()

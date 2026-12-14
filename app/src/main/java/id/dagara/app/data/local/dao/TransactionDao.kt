@@ -379,6 +379,23 @@ interface TransactionDao {
 
     @Query("DELETE FROM local_transactions WHERE localId IN (:localIds)")
     suspend fun deleteByLocalIds(localIds: List<Long>): Int
+
+    @Query(
+        """
+        SELECT * FROM local_transactions
+        WHERE syncStatus != :syncedStatus
+           OR localId IN (
+               SELECT entityLocalId FROM sync_queue
+               WHERE entityType = :txEntityType
+                 AND status != :syncedStatus
+           )
+        ORDER BY occurredAt ASC, localId ASC
+        """
+    )
+    suspend fun getUnsyncedTransactionsForExport(
+        syncedStatus: SyncStatus = SyncStatus.SYNCED,
+        txEntityType: SyncEntityType = SyncEntityType.TRANSACTION,
+    ): List<LocalTransactionEntity>
 }
 
 data class RetentionTransactionCandidate(

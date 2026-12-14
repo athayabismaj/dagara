@@ -141,6 +141,7 @@ fun LoginScreen(
     val loginNotice by viewModel.loginNotice.collectAsState()
     var showCashierForgotDialog by remember { mutableStateOf(false) }
     var showDevServerDialog by remember { mutableStateOf(false) }
+    var blockedForRecovery by remember { mutableStateOf<id.dagara.app.data.local.isolation.TenantIsolationResult.Blocked?>(null) }
     var lastSubmittedTenantCode by rememberSaveable { mutableStateOf("") }
     var lastSubmittedUsername by rememberSaveable { mutableStateOf("") }
     var lastSubmittedPassword by rememberSaveable { mutableStateOf("") }
@@ -222,7 +223,7 @@ fun LoginScreen(
             isPasswordError = highlightPassword,
             isTenantCodeError = highlightTenantCode,
             alert = mappedAlert,
-            showDevServerButton = BuildConfig.DEBUG && devServerConfigStore != null,
+            showDevServerButton = BuildConfig.DEBUG && devServerConfigStore?.isRuntimeOverrideEnabled == true,
         ),
         onLogin = { username, password ->
             alertDismissed = false
@@ -273,11 +274,25 @@ fun LoginScreen(
     )
 
     val blockedState = (authState as? AuthState.IsolationBlocked)?.blocked
-    if (blockedState != null) {
+    if (blockedState != null && blockedForRecovery == null) {
         TenantIsolationBlockedDialog(
             blocked = blockedState,
             onSyncFirstClick = onSyncFirstForIsolation,
+            onExportAndClearClick = { blockedForRecovery = blockedState },
             onDismiss = { viewModel.resetState() },
+        )
+    }
+
+    blockedForRecovery?.let { targetBlocked ->
+        TenantRecoveryEscapeHatchDialog(
+            blocked = targetBlocked,
+            onCompleted = {
+                blockedForRecovery = null
+                viewModel.resetState()
+            },
+            onDismiss = {
+                blockedForRecovery = null
+            },
         )
     }
 
@@ -310,7 +325,7 @@ fun LoginScreen(
         )
     }
 
-    if (BuildConfig.DEBUG && showDevServerDialog && devServerConfigStore != null) {
+    if (BuildConfig.DEBUG && showDevServerDialog && devServerConfigStore?.isRuntimeOverrideEnabled == true) {
         DevServerConfigDialog(
             store = devServerConfigStore,
             onDismiss = { showDevServerDialog = false },
@@ -1037,98 +1052,6 @@ private fun LoginFormContent(
             }
         }
     }
-}
-
-@Composable
-internal fun DevServerConfigDialog(
-    store: DevServerConfigStore,
-    onDismiss: () -> Unit,
-) {
-    val effectiveDefaultUrl = remember(store) { store.resolveDefaultDebugBaseUrl() }
-    var baseUrl by remember { mutableStateOf(store.getBaseUrlOverride().orEmpty()) }
-    var deviceId by remember { mutableStateOf(store.getDebugDeviceIdOverride().orEmpty()) }
-    var errorMsg by remember { mutableStateOf<String?>(null) }
-
-    androidx.compose.material3.AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = SurfaceWhite,
-        title = {
-            Text(
-                text = "Pengaturan Server Dev",
-                fontFamily = KawanSans,
-                fontWeight = FontWeight.Bold,
-                fontSize = 18.sp,
-                color = Ink,
-            )
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    text = "Default perangkat ini: $effectiveDefaultUrl. Kosongkan untuk kembali ke default.",
-                    fontFamily = KawanSans,
-                    fontSize = 12.sp,
-                    color = Muted,
-                )
-                androidx.compose.material3.OutlinedTextField(
-                    value = baseUrl,
-                    onValueChange = {
-                        baseUrl = it
-                        errorMsg = null
-                    },
-                    label = { Text("Base URL Server") },
-                    placeholder = { Text(effectiveDefaultUrl) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                androidx.compose.material3.OutlinedTextField(
-                    value = deviceId,
-                    onValueChange = { deviceId = it },
-                    label = { Text("Device ID Override (opsional)") },
-                    placeholder = { Text("demo-android-pos-01") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                if (errorMsg != null) {
-                    Text(
-                        text = errorMsg.orEmpty(),
-                        color = FieldErrorColor,
-                        fontSize = 12.sp,
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            androidx.compose.material3.Button(
-                onClick = {
-                    val trimmedUrl = baseUrl.trim()
-                    if (trimmedUrl.isNotEmpty()) {
-                        if (!trimmedUrl.startsWith("http://") && !trimmedUrl.startsWith("https://")) {
-                            errorMsg = "URL harus diawali http:// atau https://"
-                            return@Button
-                        }
-                        if (DevServerConfigStore.normalizeHttpUrlOrNull(trimmedUrl) == null) {
-                            errorMsg = "Format URL tidak valid (contoh: http://192.168.1.7:8081)"
-                            return@Button
-                        }
-                    }
-                    store.setBaseUrlOverride(trimmedUrl.ifBlank { null })
-                    store.setDebugDeviceIdOverride(deviceId.trim().ifBlank { null })
-                    onDismiss()
-                },
-                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                    containerColor = Brand,
-                    contentColor = OnBrand,
-                ),
-            ) {
-                Text("Simpan", fontFamily = KawanSans)
-            }
-        },
-        dismissButton = {
-            androidx.compose.material3.TextButton(onClick = onDismiss) {
-                Text("Batal", fontFamily = KawanSans, color = Ink)
-            }
-        },
-    )
 }
 
 @Composable

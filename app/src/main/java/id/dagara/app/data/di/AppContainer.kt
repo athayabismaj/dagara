@@ -62,7 +62,10 @@ import id.dagara.app.data.sync.SyncManager
 import id.dagara.app.data.sync.TransactionHistoryDetailPrefetcher
 import id.dagara.app.data.sync.TrustedOfflineClock
 import id.dagara.app.data.sync.readDeviceBootCount
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 interface AppContainer {
@@ -70,6 +73,8 @@ interface AppContainer {
     val deviceIdProvider: DeviceIdProvider
     val appConfigChecker: id.dagara.app.data.remote.AppConfigChecker
     val tenantLocalIsolationManager: id.dagara.app.data.local.isolation.TenantLocalIsolationManager
+    val tenantRecoveryPinVerifier: id.dagara.app.data.local.isolation.TenantRecoveryPinVerifier
+    val localTenantEmergencyExporter: id.dagara.app.data.local.isolation.LocalTenantEmergencyExporter
     val sessionManager: SessionManager
     val idleLockTracker: IdleLockTracker
     val localDatabase: TbTerminalDatabase
@@ -165,16 +170,24 @@ class DefaultAppContainer(
         )
     }
 
+    private val containerIoScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     private val offlinePinVerifierStore: OfflinePinVerifierStore by lazy {
         EncryptedOfflinePinVerifierStore(appContext)
     }
 
     init {
         sessionManager.addSessionClearedListener {
-            offlinePinVerifierStore.clearAll()
+            val outgoing = offlinePinVerifierStore.readActiveVerifierRaw()
+            offlinePinVerifierStore.clearActiveSessionOnly()
             posReorderBridge.clear()
             idleLockTracker.clearAsync()
             runCatching { catalogSyncScheduler.cancelAll() }
+            containerIoScope.launch {
+                runCatching {
+                    tenantLocalIsolationManager.reconcileRecoveryVerifiersOnSessionCleared(outgoing)
+                }
+            }
         }
     }
 
@@ -385,6 +398,7 @@ class DefaultAppContainer(
             database = localDatabase,
             engine = v1SyncEngine,
             ownerUserIdProvider = { sessionManager.resolveOwnerUserId() },
+            onSyncCompleted = { tenantLocalIsolationManager.clearRecoveryVerifiersIfNoBlockingData() },
         )
     }
 
@@ -478,6 +492,7 @@ class DefaultAppContainer(
             sessionManager = sessionManager,
             engine = v1SyncEngine,
             trustedOfflineClock = trustedOfflineClock,
+            onSyncCompleted = { tenantLocalIsolationManager.clearRecoveryVerifiersIfNoBlockingData() },
         )
     }
 
@@ -510,6 +525,23 @@ class DefaultAppContainer(
             localAppSettingsDataSource = localAppSettingsDataSource,
             offlinePinVerifierStore = offlinePinVerifierStore,
             clearReceiptMediaCacheAction = { receiptMediaLocalCache.clearAll() },
+            ioDispatcher = Dispatchers.IO,
+        )
+    }
+
+    override val tenantRecoveryPinVerifier: id.dagara.app.data.local.isolation.TenantRecoveryPinVerifier by lazy {
+        id.dagara.app.data.local.isolation.TenantRecoveryPinVerifier(
+            verifierStore = offlinePinVerifierStore,
+            ioDispatcher = Dispatchers.IO,
+            cryptoDispatcher = Dispatchers.Default,
+            elapsedRealtimeMillis = { SystemClock.elapsedRealtime() },
+            bootCountProvider = { readDeviceBootCount(appContext) },
+        )
+    }
+
+    override val localTenantEmergencyExporter: id.dagara.app.data.local.isolation.LocalTenantEmergencyExporter by lazy {
+        id.dagara.app.data.local.isolation.LocalTenantEmergencyExporter(
+            database = localDatabase,
             ioDispatcher = Dispatchers.IO,
         )
     }

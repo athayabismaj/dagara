@@ -1,0 +1,200 @@
+package id.dagara.app.data.local.isolation
+
+import android.app.Application
+import android.content.Context
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import id.dagara.app.data.auth.InMemoryOfflinePinVerifierStore
+import id.dagara.app.data.local.database.LocalAppSettingsDataSource
+import id.dagara.app.data.local.database.TbTerminalDatabase
+import id.dagara.app.data.local.entity.LocalCashSessionEntity
+import id.dagara.app.data.local.entity.LocalProductEntity
+import id.dagara.app.data.local.entity.SyncQueueEntity
+import id.dagara.app.data.local.model.SyncEntityType
+import id.dagara.app.data.local.model.SyncOperation
+import id.dagara.app.data.local.model.SyncStatus
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.IOException
+import java.io.OutputStream
+import kotlin.io.path.createTempDirectory
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], application = Application::class)
+class TenantRecoveryEscapeHatchControllerTest {
+    private lateinit var db: TbTerminalDatabase
+    private lateinit var settings: LocalAppSettingsDataSource
+    private lateinit var verifierStore: InMemoryOfflinePinVerifierStore
+    private lateinit var cacheRoot: File
+    private lateinit var isolationManager: TenantLocalIsolationManager
+    private lateinit var pinVerifier: TenantRecoveryPinVerifier
+    private lateinit var exporter: LocalTenantEmergencyExporter
+
+    @Before
+    fun setUp() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        db = Room.inMemoryDatabaseBuilder(context, TbTerminalDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        settings = LocalAppSettingsDataSource(db.appSettingDao())
+        verifierStore = InMemoryOfflinePinVerifierStore(pbkdf2Iterations = 50)
+        cacheRoot = createTempDirectory("escape-hatch-test").toFile()
+        isolationManager = TenantLocalIsolationManager(
+            database = db,
+            localAppSettingsDataSource = settings,
+            offlinePinVerifierStore = verifierStore,
+            cacheDirectoriesProvider = { listOf(cacheRoot) },
+            filesDirProvider = { cacheRoot },
+            ioDispatcher = Dispatchers.Unconfined,
+        )
+        pinVerifier = TenantRecoveryPinVerifier(
+            verifierStore = verifierStore,
+            ioDispatcher = Dispatchers.Unconfined,
+            cryptoDispatcher = Dispatchers.Unconfined,
+        )
+        exporter = LocalTenantEmergencyExporter(
+            database = db,
+            appVersionProvider = { "1.0.0" },
+            ioDispatcher = Dispatchers.Unconfined,
+        )
+    }
+
+    @After
+    fun tearDown() {
+        db.close()
+        cacheRoot.deleteRecursively()
+    }
+
+    private suspend fun seedBlockedOldTenant(withOwnerVerifier: Boolean): TenantIsolationResult.Blocked {
+        settings.setActiveTenant("tenant-old", "TOKO-LAMA", "Toko Lama")
+        db.productDao().upsert(LocalProductEntity(clientGeneratedId = "p-1", name = "Cat Tembok"))
+        db.cashSessionDao().upsert(
+            LocalCashSessionEntity(
+                tenantId = "tenant-old",
+                clientGeneratedId = "cs-1",
+                cashierUserId = "kasir-1",
+                status = "OPEN",
+                syncStatus = SyncStatus.PENDING,
+            )
+        )
+        db.syncQueueDao().enqueue(
+            SyncQueueEntity(
+                tenantId = "tenant-old",
+                entityType = SyncEntityType.CASH_SESSION,
+                entityLocalId = 1L,
+                operation = SyncOperation.CREATE,
+                payloadJson = "{}",
+                status = SyncStatus.PENDING,
+            )
+        )
+        if (withOwnerVerifier) {
+            val ownerRecord = verifierStore.deriveVerifierRecord(
+                userId = "tenant-old:owner-1",
+                pin = "246810",
+                verifiedAtMillis = 1_800_000_000_000L,
+                verifiedAtElapsedMillis = 10_000L,
+                verifiedAtBootCount = 1L,
+            )!!.copy(tenantId = "tenant-old", role = "OWNER", displayName = "Pemilik Lama")
+            verifierStore.saveTenantRecoveryVerifier(ownerRecord)
+        }
+        return isolationManager.prepareForTenant("tenant-new", "TOKO-BARU", "Toko Baru") as TenantIsolationResult.Blocked
+    }
+
+    @Test
+    fun noVerifierBlocksBothExportAndDeleteAndShowsLastResortGuidance() = runBlocking {
+        val blocked = seedBlockedOldTenant(withOwnerVerifier = false)
+        val controller = TenantRecoveryEscapeHatchController(blocked, pinVerifier, exporter, isolationManager)
+
+        controller.initialize()
+        val state = controller.uiState.value
+        assertEquals(TenantRecoveryStep.NO_VERIFIER, state.step)
+        assertFalse(state.canTriggerExport)
+        assertFalse(state.canConfirmDelete)
+        assertEquals(TenantRecoveryEscapeHatchController.LAST_RESORT_GUIDANCE, state.lastResortGuidance)
+
+        // Cannot bypass export or delete without verifier
+        assertFalse(controller.submitPin("123456"))
+        assertFalse(controller.exportToSafStream("test.json") { ByteArrayOutputStream() })
+        assertFalse(controller.confirmDelete())
+        assertTrue(isolationManager.hasBlockingLocalData())
+    }
+
+    @Test
+    fun mandatorySequenceCannotBeBypassedAndSafCancelOrWrongKeywordBlocksWipe() = runBlocking {
+        val blocked = seedBlockedOldTenant(withOwnerVerifier = true)
+        val controller = TenantRecoveryEscapeHatchController(blocked, pinVerifier, exporter, isolationManager)
+        controller.initialize()
+        assertEquals(TenantRecoveryStep.VERIFY_PIN, controller.uiState.value.step)
+
+        // Step 1 not complete -> export & delete blocked (Adjustment #2: no export without PIN)
+        assertFalse(controller.exportToSafStream("test.json") { ByteArrayOutputStream() })
+        assertFalse(controller.confirmDelete())
+
+        // Wrong PIN keeps step at VERIFY_PIN
+        assertFalse(controller.submitPin("000000"))
+        assertEquals(TenantRecoveryStep.VERIFY_PIN, controller.uiState.value.step)
+
+        // Correct PIN moves to EXPORT_REQUIRED
+        assertTrue(controller.submitPin("246810"))
+        assertEquals(TenantRecoveryStep.EXPORT_REQUIRED, controller.uiState.value.step)
+        assertTrue(controller.uiState.value.canTriggerExport)
+        assertFalse(controller.confirmDelete())
+
+        // SAF cancelled -> stays at EXPORT_REQUIRED
+        controller.onSafCancelled()
+        assertEquals(TenantRecoveryStep.EXPORT_REQUIRED, controller.uiState.value.step)
+        assertFalse(controller.uiState.value.exportCompleted)
+
+        // SAF write failure -> stays at EXPORT_REQUIRED
+        val failingStream = object : OutputStream() {
+            override fun write(b: Int) {
+                throw IOException("Disk penuh")
+            }
+        }
+        assertFalse(controller.exportToSafStream("test.json") { failingStream })
+        assertEquals(TenantRecoveryStep.EXPORT_REQUIRED, controller.uiState.value.step)
+        assertFalse(controller.confirmDelete())
+
+        // Successful SAF export -> moves to CONFIRM_DELETE
+        val exportedBytes = ByteArrayOutputStream()
+        val exportName = controller.suggestedExportFileName()
+        assertTrue(controller.exportToSafStream(exportName) { exportedBytes })
+        assertEquals(TenantRecoveryStep.CONFIRM_DELETE, controller.uiState.value.step)
+        assertTrue(exportedBytes.toString(Charsets.UTF_8.name()).contains("TOKO-LAMA"))
+
+        // Anything other than exact "HAPUS" keeps delete disabled & rejected
+        for (wrongKeyword in listOf("", "hapus", "HAPUS ", "DELETE")) {
+            controller.onConfirmationInputChanged(wrongKeyword)
+            assertFalse(controller.uiState.value.canConfirmDelete)
+            assertFalse(controller.confirmDelete())
+        }
+        assertTrue(isolationManager.hasBlockingLocalData())
+
+        // Exact "HAPUS" performs complete wipe and unblocks switching to the new tenant
+        controller.onConfirmationInputChanged("HAPUS")
+        assertTrue(controller.uiState.value.canConfirmDelete)
+        assertTrue(controller.confirmDelete())
+        assertEquals(TenantRecoveryStep.COMPLETED, controller.uiState.value.step)
+
+        assertFalse(isolationManager.hasBlockingLocalData())
+        assertNull(settings.getActiveTenantId())
+        assertEquals(0L, db.productDao().countCachedProducts(null))
+        assertTrue(verifierStore.readTenantRecoveryVerifiers("tenant-old").isEmpty())
+
+        val switchOutcome = isolationManager.prepareForTenant("tenant-new", "TOKO-BARU", "Toko Baru")
+        assertEquals(TenantIsolationResult.Allowed, switchOutcome)
+        assertEquals("tenant-new", settings.getActiveTenantId())
+    }
+}

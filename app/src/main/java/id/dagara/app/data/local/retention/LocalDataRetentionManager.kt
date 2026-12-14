@@ -416,5 +416,7 @@ class LocalDataRetentionManager(
 }
 
 private fun defaultRetentionLogger(message: String) {
-    runCatching { Log.i("LocalRetention", message) }
+    if (BuildConfig.DEBUG) {
+        runCatching { Log.i("LocalRetention", message) }
+    }
 }

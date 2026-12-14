@@ -20,8 +20,8 @@ class DeviceIdProvider(
     }
 
     val deviceId: String
-        get() = if (BuildConfig.DEBUG) {
-            devServerConfigStore?.getDebugDeviceIdOverride() ?: hardwareDeviceId
+        get() = if (BuildConfig.DEBUG && devServerConfigStore?.isRuntimeOverrideEnabled == true) {
+            devServerConfigStore.getDebugDeviceIdOverride() ?: hardwareDeviceId
         } else {
             hardwareDeviceId
         }

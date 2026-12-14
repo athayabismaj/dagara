@@ -51,7 +51,7 @@ class MainActivityLifecycleAndMainThreadTest {
     @Test
     fun sharedPreferencesTokenStore_cachesSessionUserAndClearsCacheCleanly() {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        val prefs = context.getSharedPreferences("tb_terminal_session", Context.MODE_PRIVATE)
+        val prefs = context.getSharedPreferences("dagara_session", Context.MODE_PRIVATE)
         prefs.edit().clear().commit()
 
         val store = SharedPreferencesTokenStore(context)

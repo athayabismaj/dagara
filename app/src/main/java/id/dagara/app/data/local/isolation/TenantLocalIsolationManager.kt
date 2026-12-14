@@ -4,12 +4,14 @@ import android.content.Context
 import androidx.room.withTransaction
 import androidx.work.WorkManager
 import coil.Coil
+import id.dagara.app.data.auth.OfflinePinVerifierRecord
 import id.dagara.app.data.auth.OfflinePinVerifierStore
 import id.dagara.app.data.local.database.LocalAppSettingsDataSource
 import id.dagara.app.data.local.database.TbTerminalDatabase
 import id.dagara.app.data.local.model.SyncStatus
 import id.dagara.app.data.local.retention.LocalTempFileCleaner
 import id.dagara.app.data.sync.SyncWorker
+import id.dagara.app.data.sync.catalog.CatalogSyncWorker
 import java.io.File
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -28,6 +30,7 @@ sealed interface TenantIsolationResult {
         val inReviewSyncCount: Int,
         val pendingSubmissionsCount: Int,
         val openCashSessionsCount: Int,
+        val currentTenantCode: String? = null,
     ) : TenantIsolationResult {
         val totalBlockingSyncCount: Int
             get() = pendingSyncCount + failedSyncCount + inReviewSyncCount + pendingSubmissionsCount
@@ -89,6 +92,8 @@ class TenantLocalIsolationManager(
                 wm.cancelUniqueWork(SyncWorker.WORK_NAME)
                 wm.cancelUniqueWork(SyncWorker.DELAYED_WORK_NAME)
                 wm.cancelUniqueWork(SyncWorker.SYNC_NOW_WORK_NAME)
+                wm.cancelUniqueWork(CatalogSyncWorker.PERIODIC_WORK_NAME)
+                wm.cancelUniqueWork(CatalogSyncWorker.NOW_WORK_NAME)
             }
             Unit
         },
@@ -115,8 +120,9 @@ class TenantLocalIsolationManager(
 
         mutex.withLock {
             val currentTenantId = localAppSettingsDataSource.getActiveTenantId()
+            val currentTenantCode = localAppSettingsDataSource.getActiveTenantCode()
             val currentTenantName = localAppSettingsDataSource.getActiveTenantName()
-                ?: localAppSettingsDataSource.getActiveTenantCode()
+                ?: currentTenantCode
 
             if (!currentTenantId.isNullOrBlank() && currentTenantId.equals(normalizedTargetId, ignoreCase = true)) {
                 localAppSettingsDataSource.setActiveTenant(
@@ -136,35 +142,22 @@ class TenantLocalIsolationManager(
                 return@withLock TenantIsolationResult.Allowed
             }
 
-            val syncQueueDao = database.syncQueueDao()
-            val pendingSyncCount = syncQueueDao.countByStatus(SyncStatus.PENDING)
-            val failedSyncCount = syncQueueDao.countByStatus(SyncStatus.FAILED)
-            val inReviewSyncCount = syncQueueDao.countByStatus(SyncStatus.IN_REVIEW)
-            val pendingSubmissionsCount = database.pendingSubmissionDao().getAll().size
-            val openCashSessionsCount = database.cashSessionDao().countOpenSessions()
+            val counts = readBlockingCounts()
 
-            if (pendingSyncCount > 0 ||
-                failedSyncCount > 0 ||
-                inReviewSyncCount > 0 ||
-                pendingSubmissionsCount > 0 ||
-                openCashSessionsCount > 0
-            ) {
+            if (counts.hasAnyBlockingData) {
                 return@withLock TenantIsolationResult.Blocked(
                     currentTenantId = currentTenantId,
                     currentTenantName = currentTenantName,
-                    pendingSyncCount = pendingSyncCount,
-                    failedSyncCount = failedSyncCount,
-                    inReviewSyncCount = inReviewSyncCount,
-                    pendingSubmissionsCount = pendingSubmissionsCount,
-                    openCashSessionsCount = openCashSessionsCount,
+                    pendingSyncCount = counts.pendingSyncCount,
+                    failedSyncCount = counts.failedSyncCount,
+                    inReviewSyncCount = counts.inReviewSyncCount,
+                    pendingSubmissionsCount = counts.pendingSubmissionsCount,
+                    openCashSessionsCount = counts.openCashSessionsCount,
+                    currentTenantCode = currentTenantCode,
                 )
             }
 
-            cancelSyncWorkAction()
-            clearBusinessDatabaseTables()
-            localAppSettingsDataSource.clearTenantScopedSettings()
-            offlinePinVerifierStore.clearAll()
-            clearCachesAndTempFiles()
+            performTenantDataWipe()
 
             localAppSettingsDataSource.setActiveTenant(
                 tenantId = normalizedTargetId,
@@ -174,6 +167,101 @@ class TenantLocalIsolationManager(
 
             TenantIsolationResult.ClearedAndAllowed
         }
+    }
+
+    suspend fun hasBlockingLocalData(): Boolean = withContext(ioDispatcher) {
+        readBlockingCounts().hasAnyBlockingData
+    }
+
+    /**
+     * Retains recovery PIN verifiers after logout ONLY while the old tenant still has
+     * unsynced data or an open cash session; otherwise wipes recovery verifiers immediately.
+     */
+    suspend fun reconcileRecoveryVerifiersOnSessionCleared(
+        outgoingActiveVerifier: OfflinePinVerifierRecord?,
+    ) = withContext(ioDispatcher) {
+        mutex.withLock {
+            if (readBlockingCounts().hasAnyBlockingData) {
+                val activeTenantId = localAppSettingsDataSource.getActiveTenantId()
+                if (outgoingActiveVerifier != null &&
+                    !outgoingActiveVerifier.tenantId.isNullOrBlank() &&
+                    (activeTenantId.isNullOrBlank() ||
+                        outgoingActiveVerifier.tenantId.equals(activeTenantId, ignoreCase = true))
+                ) {
+                    offlinePinVerifierStore.saveTenantRecoveryVerifier(outgoingActiveVerifier)
+                }
+            } else {
+                offlinePinVerifierStore.clearTenantRecoveryVerifiers(null)
+            }
+        }
+    }
+
+    /** Automatically clears recovery PIN verifiers once all pending/open local data finishes syncing. */
+    suspend fun clearRecoveryVerifiersIfNoBlockingData() = withContext(ioDispatcher) {
+        mutex.withLock {
+            if (!readBlockingCounts().hasAnyBlockingData) {
+                offlinePinVerifierStore.clearTenantRecoveryVerifiers(null)
+            }
+        }
+    }
+
+    /**
+     * Escape hatch wipe after PIN verification, SAF JSON export, and exact "HAPUS" confirmation.
+     */
+    suspend fun forceClearOldTenantAfterExport(
+        expectedTenantId: String?,
+        pinVerified: Boolean,
+        exportCompleted: Boolean,
+        confirmationText: String,
+    ) = withContext(ioDispatcher) {
+        require(pinVerified) { "Verifikasi PIN usaha lama wajib diselesaikan sebelum menghapus data." }
+        require(exportCompleted) { "Ekspor data lokal via SAF wajib diselesaikan sebelum menghapus data." }
+        require(confirmationText == CONFIRM_DELETE_KEYWORD) {
+            "Ketik $CONFIRM_DELETE_KEYWORD untuk mengonfirmasi penghapusan data lokal."
+        }
+        mutex.withLock {
+            val activeTenantId = localAppSettingsDataSource.getActiveTenantId()
+            if (!expectedTenantId.isNullOrBlank() && !activeTenantId.isNullOrBlank()) {
+                require(activeTenantId.equals(expectedTenantId.trim(), ignoreCase = true)) {
+                    "Data usaha aktif berubah; batalkan dan ulangi proses."
+                }
+            }
+            performTenantDataWipe()
+        }
+    }
+
+    private suspend fun performTenantDataWipe() {
+        cancelSyncWorkAction()
+        clearBusinessDatabaseTables()
+        localAppSettingsDataSource.clearTenantScopedSettings()
+        offlinePinVerifierStore.clearAllIncludingRecovery()
+        clearCachesAndTempFiles()
+    }
+
+    private suspend fun readBlockingCounts(): BlockingCounts {
+        val syncQueueDao = database.syncQueueDao()
+        return BlockingCounts(
+            pendingSyncCount = syncQueueDao.countByStatus(SyncStatus.PENDING),
+            failedSyncCount = syncQueueDao.countByStatus(SyncStatus.FAILED),
+            inReviewSyncCount = syncQueueDao.countByStatus(SyncStatus.IN_REVIEW),
+            pendingSubmissionsCount = database.pendingSubmissionDao().getAll().size,
+            openCashSessionsCount = database.cashSessionDao().countOpenSessions(),
+        )
+    }
+
+    private data class BlockingCounts(
+        val pendingSyncCount: Int,
+        val failedSyncCount: Int,
+        val inReviewSyncCount: Int,
+        val pendingSubmissionsCount: Int,
+        val openCashSessionsCount: Int,
+    ) {
+        val hasAnyBlockingData: Boolean
+            get() = pendingSyncCount > 0 ||
+                failedSyncCount > 0 ||
+                inReviewSyncCount > 0 ||
+                pendingSubmissionsCount > 0 ||
+                openCashSessionsCount > 0
     }
 
     private suspend fun clearBusinessDatabaseTables() {
@@ -213,8 +301,9 @@ class TenantLocalIsolationManager(
         )
     }
 
-    private companion object {
-        const val IMAGE_CACHE_DIR = "image_cache"
+    companion object {
+        const val CONFIRM_DELETE_KEYWORD = "HAPUS"
+        private const val IMAGE_CACHE_DIR = "image_cache"
         val TEMP_SUBDIRS = listOf("camera", "pdf", "receipts", "struk", "exports", "temp")
         val BUSINESS_TABLES = listOf(
             "local_transaction_items",

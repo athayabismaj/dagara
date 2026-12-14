@@ -25,6 +25,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,6 +60,7 @@ fun SwitchTenantModalDialog(
     onDismiss: () -> Unit,
 ) {
     val state by viewModel.switchTenantState.collectAsState()
+    var blockedForRecovery by remember { mutableStateOf<id.dagara.app.data.local.isolation.TenantIsolationResult.Blocked?>(null) }
 
     LaunchedEffect(Unit) {
         viewModel.loadOwnerTenantsForSwitch()
@@ -68,6 +72,21 @@ fun SwitchTenantModalDialog(
             onDismiss()
             onSwitched()
         }
+    }
+
+    blockedForRecovery?.let { targetBlocked ->
+        TenantRecoveryEscapeHatchDialog(
+            blocked = targetBlocked,
+            onCompleted = {
+                blockedForRecovery = null
+                viewModel.dismissSwitchTenantState()
+                onDismiss()
+            },
+            onDismiss = {
+                blockedForRecovery = null
+            },
+        )
+        return
     }
 
     val blockedState = (state as? SwitchTenantState.Blocked)?.blocked
@@ -82,6 +101,9 @@ fun SwitchTenantModalDialog(
                 }
             } else {
                 null
+            },
+            onExportAndClearClick = {
+                blockedForRecovery = blockedState
             },
             onDismiss = {
                 viewModel.dismissSwitchTenantState()

@@ -30,6 +30,9 @@ data class OfflinePinVerifierRecord(
     val highWaterElapsedMillis: Long? = null,
     val highWaterBootCount: Long? = null,
     val accumulatedOfflineElapsedMillis: Long = 0L,
+    val tenantId: String? = null,
+    val role: String? = null,
+    val displayName: String? = null,
 )
 
 @Serializable
@@ -79,6 +82,19 @@ interface OfflinePinVerifierStore {
     fun clearVerifierOnly() = clearAll()
     fun clearAll()
 
+    fun readActiveVerifierRaw(): OfflinePinVerifierRecord? = null
+    fun saveTenantRecoveryVerifier(record: OfflinePinVerifierRecord) {}
+    fun readTenantRecoveryVerifiers(tenantId: String): List<OfflinePinVerifierRecord> = emptyList()
+    fun readRecoveryLockout(key: String): OfflinePinLockoutRecord? = null
+    fun saveRecoveryLockout(record: OfflinePinLockoutRecord) {}
+    fun clearRecoveryLockout(key: String) {}
+    fun clearTenantRecoveryVerifiers(tenantId: String? = null) {}
+    fun clearActiveSessionOnly() = clearAll()
+    fun clearAllIncludingRecovery() {
+        clearAll()
+        clearTenantRecoveryVerifiers(null)
+    }
+
     companion object {
         const val DEFAULT_PBKDF2_ITERATIONS = 120_000
         const val VERIFIER_TTL_MILLIS = 7L * 24L * 60L * 60L * 1000L
@@ -107,7 +123,7 @@ class SharedPreferencesPinVerifierKeyValueStore(
         preferences.edit().clear().commit()
 
     private companion object {
-        const val PREFERENCES_NAME = "tb_terminal_pin_verifier_secure"
+        const val PREFERENCES_NAME = "dagara_pin_verifier_secure"
     }
 }
 
@@ -163,7 +179,7 @@ class AndroidKeyStorePinVerifierCrypto : PinVerifierCrypto {
 
     private companion object {
         const val ANDROID_KEY_STORE = "AndroidKeyStore"
-        const val KEY_ALIAS = "tb_terminal_pin_verifier_key_v1"
+        const val KEY_ALIAS = "dagara_pin_verifier_key_v1"
         const val TRANSFORMATION = "AES/GCM/NoPadding"
         const val ENCRYPTED_VALUE_VERSION = "v1"
         const val GCM_TAG_LENGTH_BITS = 128
@@ -336,9 +352,137 @@ class EncryptedOfflinePinVerifierStore(
         }
     }
 
+    override fun readActiveVerifierRaw(): OfflinePinVerifierRecord? {
+        val encrypted = synchronized(lock) { keyValueStore.getString(VERIFIER_KEY) } ?: return null
+        val decrypted = crypto.decrypt(encrypted) ?: return null
+        return runCatching { json.decodeFromString<OfflinePinVerifierRecord>(decrypted) }
+            .getOrNull()
+            ?.takeIf { it.userId.isNotBlank() && it.iterations > 0 }
+    }
+
+    override fun saveTenantRecoveryVerifier(record: OfflinePinVerifierRecord) {
+        val tenantId = record.tenantId?.trim()?.takeIf(String::isNotBlank) ?: return
+        if (record.userId.isBlank() || record.iterations <= 0) return
+        synchronized(lock) {
+            val current = readRecoveryVerifiersMapLocked().toMutableMap()
+            current[record.userId] = record.copy(tenantId = tenantId)
+            writeRecoveryVerifiersMapLocked(current)
+        }
+    }
+
+    override fun readTenantRecoveryVerifiers(tenantId: String): List<OfflinePinVerifierRecord> {
+        val normalizedTenant = tenantId.trim()
+        if (normalizedTenant.isEmpty()) return emptyList()
+        return synchronized(lock) {
+            readRecoveryVerifiersMapLocked().values
+                .filter { it.tenantId?.trim().equals(normalizedTenant, ignoreCase = true) && it.iterations > 0 }
+        }
+    }
+
+    override fun readRecoveryLockout(key: String): OfflinePinLockoutRecord? {
+        if (key.isBlank()) return null
+        return synchronized(lock) { readRecoveryLockoutsMapLocked()[key] }
+    }
+
+    override fun saveRecoveryLockout(record: OfflinePinLockoutRecord) {
+        if (record.userId.isBlank()) return
+        synchronized(lock) {
+            val current = readRecoveryLockoutsMapLocked().toMutableMap()
+            current[record.userId] = record
+            writeRecoveryLockoutsMapLocked(current)
+        }
+    }
+
+    override fun clearRecoveryLockout(key: String) {
+        if (key.isBlank()) return
+        synchronized(lock) {
+            val current = readRecoveryLockoutsMapLocked().toMutableMap()
+            if (current.remove(key) != null) {
+                writeRecoveryLockoutsMapLocked(current)
+            }
+        }
+    }
+
+    override fun clearTenantRecoveryVerifiers(tenantId: String?) {
+        synchronized(lock) {
+            if (tenantId.isNullOrBlank()) {
+                keyValueStore.remove(TENANT_RECOVERY_VERIFIERS_KEY)
+                keyValueStore.remove(TENANT_RECOVERY_LOCKOUTS_KEY)
+                return
+            }
+            val normalizedTenant = tenantId.trim()
+            val remainingVerifiers = readRecoveryVerifiersMapLocked()
+                .filterValues { !it.tenantId?.trim().equals(normalizedTenant, ignoreCase = true) }
+            writeRecoveryVerifiersMapLocked(remainingVerifiers)
+
+            val remainingLockouts = readRecoveryLockoutsMapLocked()
+                .filterKeys { !it.startsWith("$normalizedTenant:", ignoreCase = true) }
+            writeRecoveryLockoutsMapLocked(remainingLockouts)
+        }
+    }
+
+    override fun clearActiveSessionOnly() = clearAll()
+
+    override fun clearAllIncludingRecovery() {
+        synchronized(lock) {
+            keyValueStore.remove(VERIFIER_KEY)
+            keyValueStore.remove(LOCKOUT_KEY)
+            keyValueStore.remove(TENANT_RECOVERY_VERIFIERS_KEY)
+            keyValueStore.remove(TENANT_RECOVERY_LOCKOUTS_KEY)
+        }
+    }
+
+    private fun readRecoveryVerifiersMapLocked(): Map<String, OfflinePinVerifierRecord> {
+        val encrypted = keyValueStore.getString(TENANT_RECOVERY_VERIFIERS_KEY) ?: return emptyMap()
+        val decrypted = crypto.decrypt(encrypted)
+        if (decrypted.isNullOrBlank()) {
+            keyValueStore.remove(TENANT_RECOVERY_VERIFIERS_KEY)
+            return emptyMap()
+        }
+        return runCatching {
+            json.decodeFromString<Map<String, OfflinePinVerifierRecord>>(decrypted)
+        }.getOrElse { emptyMap() }
+    }
+
+    private fun writeRecoveryVerifiersMapLocked(map: Map<String, OfflinePinVerifierRecord>) {
+        if (map.isEmpty()) {
+            keyValueStore.remove(TENANT_RECOVERY_VERIFIERS_KEY)
+            return
+        }
+        val encrypted = crypto.encrypt(json.encodeToString(map))
+        check(keyValueStore.putString(TENANT_RECOVERY_VERIFIERS_KEY, encrypted)) {
+            "Verifier pemulihan terenkripsi gagal disimpan"
+        }
+    }
+
+    private fun readRecoveryLockoutsMapLocked(): Map<String, OfflinePinLockoutRecord> {
+        val encrypted = keyValueStore.getString(TENANT_RECOVERY_LOCKOUTS_KEY) ?: return emptyMap()
+        val decrypted = crypto.decrypt(encrypted)
+        if (decrypted.isNullOrBlank()) {
+            keyValueStore.remove(TENANT_RECOVERY_LOCKOUTS_KEY)
+            return emptyMap()
+        }
+        return runCatching {
+            json.decodeFromString<Map<String, OfflinePinLockoutRecord>>(decrypted)
+        }.getOrElse { emptyMap() }
+    }
+
+    private fun writeRecoveryLockoutsMapLocked(map: Map<String, OfflinePinLockoutRecord>) {
+        if (map.isEmpty()) {
+            keyValueStore.remove(TENANT_RECOVERY_LOCKOUTS_KEY)
+            return
+        }
+        val encrypted = crypto.encrypt(json.encodeToString(map))
+        check(keyValueStore.putString(TENANT_RECOVERY_LOCKOUTS_KEY, encrypted)) {
+            "State lockout pemulihan terenkripsi gagal disimpan"
+        }
+    }
+
     private companion object {
         const val VERIFIER_KEY = "offline_pin_verifier"
         const val LOCKOUT_KEY = "offline_pin_lockout"
+        const val TENANT_RECOVERY_VERIFIERS_KEY = "tenant_recovery_pin_verifiers"
+        const val TENANT_RECOVERY_LOCKOUTS_KEY = "tenant_recovery_pin_lockouts"
         val json = Json {
             ignoreUnknownKeys = true
             encodeDefaults = true
@@ -417,6 +561,33 @@ internal class InMemoryOfflinePinVerifierStore(
 
     override fun clearAll() =
         delegate.clearAll()
+
+    override fun readActiveVerifierRaw(): OfflinePinVerifierRecord? =
+        delegate.readActiveVerifierRaw()
+
+    override fun saveTenantRecoveryVerifier(record: OfflinePinVerifierRecord) =
+        delegate.saveTenantRecoveryVerifier(record)
+
+    override fun readTenantRecoveryVerifiers(tenantId: String): List<OfflinePinVerifierRecord> =
+        delegate.readTenantRecoveryVerifiers(tenantId)
+
+    override fun readRecoveryLockout(key: String): OfflinePinLockoutRecord? =
+        delegate.readRecoveryLockout(key)
+
+    override fun saveRecoveryLockout(record: OfflinePinLockoutRecord) =
+        delegate.saveRecoveryLockout(record)
+
+    override fun clearRecoveryLockout(key: String) =
+        delegate.clearRecoveryLockout(key)
+
+    override fun clearTenantRecoveryVerifiers(tenantId: String?) =
+        delegate.clearTenantRecoveryVerifiers(tenantId)
+
+    override fun clearActiveSessionOnly() =
+        delegate.clearActiveSessionOnly()
+
+    override fun clearAllIncludingRecovery() =
+        delegate.clearAllIncludingRecovery()
 }
 
 internal fun derivePinHash(

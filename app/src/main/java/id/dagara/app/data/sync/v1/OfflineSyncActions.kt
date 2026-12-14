@@ -22,6 +22,7 @@ class OfflineSyncActions(
     private val database: TbTerminalDatabase,
     private val engine: V1SyncEngine,
     private val ownerUserIdProvider: () -> String?,
+    private val onSyncCompleted: (suspend () -> Unit)? = null,
 ) {
     /** Kirim antrean (dependensi lebih dulu), lalu kirim ulang item ini bila masih tertahan. */
     suspend fun syncEntity(entityType: SyncEntityType, entityLocalId: Long): OfflineItemSyncResult {
@@ -35,12 +36,14 @@ class OfflineSyncActions(
         if (current.status == SyncStatus.PENDING || current.status == SyncStatus.FAILED) {
             globalStop(engine.syncItem(owner, current.id))?.let { return it }
         }
+        runCatching { onSyncCompleted?.invoke() }
         return toItemResult(database.syncQueueDao().getById(queue.id) ?: current)
     }
 
     suspend fun syncAll(): OfflineBulkSyncResult {
         val owner = ownerUserIdProvider()?.takeIf(String::isNotBlank) ?: return OfflineBulkSyncResult(0, 0)
         val run = engine.runOnce(owner, includeFailed = true)
+        runCatching { onSyncCompleted?.invoke() }
         return OfflineBulkSyncResult(
             total = run.synced + run.inReview + run.failed + run.deferred + if (run.transient != null || run.paused != null) 1 else 0,
             successCount = run.synced,

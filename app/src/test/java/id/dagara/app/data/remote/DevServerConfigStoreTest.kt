@@ -8,6 +8,7 @@ import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -23,7 +24,7 @@ class DevServerConfigStoreTest {
     @Before
     fun setUp() {
         context = ApplicationProvider.getApplicationContext()
-        context.getSharedPreferences("dev_server_config", Context.MODE_PRIVATE)
+        context.getSharedPreferences("dagara_dev_server_config", Context.MODE_PRIVATE)
             .edit()
             .clear()
             .commit()
@@ -191,5 +192,62 @@ class DevServerConfigStoreTest {
         } finally {
             server.shutdown()
         }
+    }
+
+    @Test
+    fun releaseModeDisablesAllRuntimeOverridesAndAlwaysUsesConfiguredReleaseUrl() {
+        val debugStore = DevServerConfigStore(
+            context = context,
+            isPhysicalDeviceProvider = { true },
+            devLanBaseUrl = "http://192.168.1.7:8081/",
+            isDebugBuild = true,
+        )
+        debugStore.setBaseUrlOverride("http://192.168.1.99:8081/")
+        debugStore.setDebugDeviceIdOverride("debug-device-01")
+
+        val releaseStore = DevServerConfigStore(
+            context = context,
+            isPhysicalDeviceProvider = { true },
+            devLanBaseUrl = "http://192.168.1.7:8081/",
+            isDebugBuild = false,
+        )
+
+        assertFalse(releaseStore.isRuntimeOverrideEnabled)
+        assertNull(releaseStore.getBaseUrlOverride())
+        assertNull(releaseStore.getDebugDeviceIdOverride())
+
+        // Mutating in release mode is a complete no-op
+        releaseStore.setBaseUrlOverride("https://attacker.invalid/")
+        releaseStore.setDebugDeviceIdOverride("spoofed-device")
+        assertNull(releaseStore.getBaseUrlOverride())
+        assertNull(releaseStore.getDebugDeviceIdOverride())
+
+        assertEquals(
+            "https://api.dagara.id/",
+            releaseStore.resolveDefaultDebugBaseUrl("https://api.dagara.id"),
+        )
+        assertEquals(
+            "https://api.dagara.id/",
+            releaseStore.resolveBaseUrl("https://api.dagara.id/"),
+        )
+    }
+
+    @Test
+    fun networkModuleRejectsNonHttpsBaseUrlInReleaseMode() {
+        val releaseStore = DevServerConfigStore(
+            context = context,
+            isDebugBuild = false,
+        )
+        val failure = runCatching {
+            NetworkModule(
+                context = context,
+                baseUrl = "https://api.dagara.id/",
+                devServerConfigStore = releaseStore,
+                isDebugBuild = false,
+            )
+        }.exceptionOrNull()
+
+        // In debug unit tests BuildConfig.BASE_URL is http://10.0.2.2:8081/, so release mode must fail-fast.
+        assertTrue(failure is IllegalArgumentException)
     }
 }

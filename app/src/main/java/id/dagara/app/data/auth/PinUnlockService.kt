@@ -99,9 +99,10 @@ class DefaultPinUnlockService(
     override suspend fun recordOnlineVerifiedPin(pin: String) {
         if (!CredentialValidator.isValidPin(pin)) return
         val startElapsed = resolvedElapsedRealtimeMillis()
-        val userKey = withContext(ioDispatcher) {
-            resolvePinVerifierUserId(sessionManager.readSessionUser())
-        } ?: return
+        val sessionUser = withContext(ioDispatcher) {
+            sessionManager.readSessionUser()
+        }
+        val userKey = resolvePinVerifierUserId(sessionUser) ?: return
         offlineMutex.withLock {
             val verifiedAtMillis = clockMillis()
             val verifiedAtElapsedMillis = resolvedElapsedRealtimeMillis()
@@ -113,12 +114,19 @@ class DefaultPinUnlockService(
                     verifiedAtMillis = verifiedAtMillis,
                     verifiedAtElapsedMillis = verifiedAtElapsedMillis,
                     verifiedAtBootCount = verifiedAtBootCount,
+                )?.copy(
+                    tenantId = sessionUser?.tenantId?.trim()?.takeIf(String::isNotBlank),
+                    role = sessionUser?.role?.trim()?.takeIf(String::isNotBlank),
+                    displayName = sessionUser?.name?.trim()?.takeIf(String::isNotBlank),
                 )
             }
             if (derivedRecord != null) {
                 withContext(ioDispatcher) {
                     try {
                         verifierStore.updateVerifierRecord(derivedRecord)
+                        if (!derivedRecord.tenantId.isNullOrBlank()) {
+                            verifierStore.saveTenantRecoveryVerifier(derivedRecord)
+                        }
                     } finally {
                         verifierStore.clearLockout(userKey)
                     }

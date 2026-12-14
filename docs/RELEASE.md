@@ -1,26 +1,122 @@
-# Build dan Instalasi Android Production
+# Build, Konfigurasi Server, dan Rilis Android Dagara
 
-## Prasyarat signing
+## 1. Konfigurasi Server Debug untuk HP Fisik (IP LAN Laptop)
 
-Gunakan keystore milik klien yang disimpan di password manager/secure build storage, bukan repository. Siapkan environment berikut pada mesin release:
+Secara default, build `debug` memakai `http://10.0.2.2:8081/` yang hanya bekerja pada Android Emulator. Untuk menguji build `debug` di **HP fisik** terhadap backend lokal yang berjalan di laptop:
 
-```powershell
-$env:PROD_BASE_URL = "https://pos.example.com/"
-$env:RELEASE_STORE_FILE = "D:\secure\dagara-release.jks"
-$env:RELEASE_STORE_PASSWORD = "<dari-secret-manager>"
-$env:RELEASE_KEY_ALIAS = "<alias-klien>"
-$env:RELEASE_KEY_PASSWORD = "<dari-secret-manager>"
-.\gradlew.bat clean :app:testDebugUnitTest :app:assembleRelease
+1. Pastikan HP dan laptop terhubung pada **jaringan Wi-Fi yang sama** dan firewall laptop mengizinkan koneksi masuk ke port backend (`8081`).
+2. Cek IP LAN laptop:
+   - **Linux**: `ip -4 addr show | grep inet` (cari IP LAN seperti `192.168.x.x` atau `10.x.x.x`)
+   - **macOS**: `ipconfig getifaddr en0`
+   - **Windows**: `ipconfig` (lihat **IPv4 Address** pada adapter Wi-Fi)
+3. Tambahkan baris berikut ke file `local.properties` di root repo (**tidak pernah** di-commit ke Git):
+   ```properties
+   DAGARA_DEV_BASE_URL=http://192.168.1.7:8081/
+   ```
+4. Build dan pasang aplikasi debug (`id.dagara.app.dev`, bernama **Dagara Dev** — dapat terpasang bersamaan dengan build release `id.dagara.app`):
+   ```bash
+   ./gradlew :app:installDebug
+   ```
+5. HTTP lokal hanya diizinkan pada build `debug` melalui `app/src/debug/res/xml/network_security_config.xml`. Pada build `release`, `usesCleartextTraffic=false` dan server wajib HTTPS non-lokal.
+
+---
+
+## 2. Pembuatan Keystore & `keystore.properties` (Di Luar Repository)
+
+**Jangan pernah** membuat atau menyimpan file keystore (`.jks` / `.keystore`) maupun `keystore.properties` di dalam folder repository. Simpan di direktori khusus di luar repo, misalnya `~/.dagara-secrets/` (Linux/macOS) atau `D:\dagara-secrets\` (Windows).
+
+### Langkah Pembuatan Keystore oleh Pemilik Aplikasi
+
+```bash
+mkdir -p ~/.dagara-secrets
+chmod 700 ~/.dagara-secrets
+
+keytool -genkeypair -v \
+  -keystore ~/.dagara-secrets/dagara-release.jks \
+  -storetype PKCS12 \
+  -keyalg RSA \
+  -keysize 4096 \
+  -validity 10000 \
+  -alias dagara-release
 ```
 
-Build release akan gagal cepat bila URL bukan HTTPS, masih localhost/emulator, nilai signing kosong, atau keystore tidak ditemukan. Release memakai R8/resource shrinking, `debuggable=false`, backup aplikasi nonaktif, dan token sesi disimpan dengan Android Keystore AES/GCM.
+Isi pertanyaan identitas sertifikat (CN, O, L, ST, C) dan masukkan **store password** serta **key password** yang kuat, lalu simpan di password manager.
 
-APK berada di `app/build/outputs/apk/release/`. Verifikasi sebelum distribusi:
+### Lokasi & Format `keystore.properties`
 
-```powershell
-apksigner verify --verbose --print-certs app\build\outputs\apk\release\app-release.apk
+Buat file `~/.dagara-secrets/keystore.properties`:
+
+```properties
+storeFile=/home/<USER>/.dagara-secrets/dagara-release.jks
+storePassword=<PASSWORD_KEYSTORE>
+keyAlias=dagara-release
+keyPassword=<PASSWORD_KEY>
 ```
 
-Catat SHA-256 APK dan fingerprint sertifikat pada berita acara. Distribusikan lewat kanal privat/MDM. Pada perangkat, aktifkan tanggal otomatis, pasang APK, login dengan akun non-default, uji `/ready`, cetak, logout, lalu pastikan data sesi tidak muncul setelah uninstall/clear data.
+Kunci akses file pada Linux/macOS:
 
-Keystore dan password wajib diserahkan kepada pemilik aplikasi melalui kanal terpisah. Kehilangan signing key menghalangi update APK dengan package yang sama.
+```bash
+chmod 600 ~/.dagara-secrets/dagara-release.jks ~/.dagara-secrets/keystore.properties
+```
+
+> **PERINGATAN KRUSIAL BACKUP KEYSTORE & PASSWORD**
+>
+> Aplikasi Android ditandatangani secara kriptografis oleh keystore ini. **Jika file keystore (`.jks`) atau password-nya hilang, Anda TIDAK AKAN BISA merilis update aplikasi `id.dagara.app` ke perangkat yang sudah terpasang maupun ke Play Store.** Satu-satunya jalan jika hilang adalah merilis ulang dengan `applicationId` baru (pengguna harus uninstall dan install ulang, berisiko kehilangan data lokal).
+>
+> Wajib buat **minimal 2 salinan backup terenkripsi** (mis. brankas password manager + media penyimpanan offline terenkripsi yang terpisah lokasi) sebelum merilis APK pertama kali.
+
+---
+
+## 3. Cara Build Release
+
+### Properti Gradle / Environment yang Digunakan
+- `DAGARA_API_BASE_URL` *(wajib)*: URL HTTPS publik non-lokal (contoh: `https://api.dagara.id/`).
+- `DAGARA_KEYSTORE_PROPERTIES` *(wajib)*: path absolut ke file `keystore.properties` di **luar** repository.
+- `DAGARA_SENTRY_DSN` *(opsional)*: DSN Sentry untuk pelaporan crash release. Jika kosong, SDK Sentry otomatis nonaktif dan build tetap sukses.
+- `DAGARA_SENTRY_ENV` *(opsional, default `production`)*: nama environment Sentry (misalnya `-PDAGARA_SENTRY_ENV=staging` untuk APK uji staging). Sentry aktif **hanya di build release** bila DSN terisi, dengan `sendDefaultPii=false`, deteksi ANR aktif, serta scrubbing otomatis terhadap token, header `Authorization`, body/query request, data pelanggan, PIN/password, dan payload transaksi.
+
+Build release akan **gagal cepat** dengan pesan error jelas apabila `DAGARA_API_BASE_URL` kosong/bukan HTTPS/menggunakan host lokal, `DAGARA_KEYSTORE_PROPERTIES` kosong/di dalam repo/tidak ditemukan, atau file keystore tidak ada.
+
+```bash
+./gradlew clean :app:lint :app:testDebugUnitTest :app:assembleRelease \
+  -PDAGARA_API_BASE_URL="https://api.dagara.id/" \
+  -PDAGARA_KEYSTORE_PROPERTIES="$HOME/.dagara-secrets/keystore.properties" \
+  -PDAGARA_SENTRY_DSN="" \
+  -PDAGARA_SENTRY_ENV="production"
+```
+
+Atau menggunakan environment variable:
+
+```bash
+export DAGARA_API_BASE_URL="https://api.dagara.id/"
+export DAGARA_KEYSTORE_PROPERTIES="$HOME/.dagara-secrets/keystore.properties"
+./gradlew clean :app:testDebugUnitTest :app:assembleRelease
+```
+
+APK hasil build berada di `app/build/outputs/apk/release/app-release.apk`. Verifikasi tanda tangan sebelum distribusi:
+
+```bash
+apksigner verify --verbose --print-certs app/build/outputs/apk/release/app-release.apk
+```
+
+---
+
+## 4. Identifier Penyimpanan Permanen (JANGAN DIGANTI TANPA MIGRASI)
+
+Sejak `applicationId` berubah ke `id.dagara.app`, seluruh identifier penyimpanan lokal telah diseragamkan ke nama Dagara:
+
+| Komponen | Identifier Final |
+| --- | --- |
+| Database Room (`DATABASE_NAME`) | `dagara_local.db` |
+| Preferensi sesi (`SharedPreferencesTokenStore.PREFERENCES_NAME`) | `dagara_session` |
+| KeyStore alias sesi (`SharedPreferencesTokenStore.KEY_ALIAS`) | `dagara_session_key_v1` |
+| Preferensi verifier PIN offline (`PREFERENCES_NAME`) | `dagara_pin_verifier_secure` |
+| KeyStore alias verifier PIN offline (`KEY_ALIAS`) | `dagara_pin_verifier_key_v1` |
+| Preferensi server dev (`DevServerConfigStore.PREFS_NAME`, debug only) | `dagara_dev_server_config` |
+| Unique work sync (`SyncWorker`) | `dagara_sync_worker`, `dagara_sync_worker_delayed`, `dagara_sync_now` |
+| Unique work delta sync katalog (`CatalogSyncWorker`) | `dagara_catalog_delta_sync_periodic`, `dagara_catalog_delta_sync_now` |
+| Unique work & channel notifikasi stok (`StockAlertWorker`) | `dagara_stock_alert_worker` / `dagara_stock_alerts` |
+| MediaSize & file PDF uji printer (`AndroidPrintLauncher`) | `DAGARA_<paperSize>` / `dagara-printer-test.pdf` |
+
+> **PERINGATAN:** Setelah rilis perdana `id.dagara.app`, seluruh identifier penyimpanan di atas (khususnya `dagara_local.db`, `dagara_session`, `dagara_session_key_v1`, `dagara_pin_verifier_secure`, `dagara_pin_verifier_key_v1`, dan unique work names) **TIDAK BOLEH diganti** tanpa kode migrasi eksplisit. Mengubahnya tanpa migrasi akan menyebabkan data transaksi/antrean lokal, sesi login, atau verifier PIN pengguna yang sudah terpasang tidak terbaca setelah update aplikasi.
+

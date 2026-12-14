@@ -1,13 +1,36 @@
+import java.io.File
 import java.net.Inet4Address
 import java.net.NetworkInterface
 import java.net.URI
 import java.util.Collections
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     id("com.google.devtools.ksp")
     id("org.jetbrains.kotlin.plugin.serialization") version "2.0.21"
+}
+
+val localProperties = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.isFile) {
+        file.inputStream().use { load(it) }
+    }
+}
+
+val versionPropertiesFile = rootProject.file("version.properties")
+require(versionPropertiesFile.isFile) { "version.properties wajib ada di root repository" }
+val versionProperties = Properties().apply {
+    versionPropertiesFile.inputStream().use { load(it) }
+}
+val appVersionCode = versionProperties.getProperty("VERSION_CODE")?.trim()?.toIntOrNull()
+    ?: error("VERSION_CODE di version.properties wajib berupa bilangan bulat positif")
+require(appVersionCode > 0) { "VERSION_CODE harus lebih besar dari 0" }
+val appVersionName = versionProperties.getProperty("VERSION_NAME")?.trim()
+    ?: error("VERSION_NAME wajib diisi di version.properties")
+require(Regex("^\\d+\\.\\d+\\.\\d+$").matches(appVersionName)) {
+    "VERSION_NAME di version.properties wajib memakai format SemVer X.Y.Z (ditemukan: '$appVersionName')"
 }
 
 fun detectHostLanIp(): String? {
@@ -54,33 +77,122 @@ fun resolveDevelopmentBaseUrl(configured: String?): String {
     return "http://10.0.2.2:8081/"
 }
 
-val rawDevBaseUrl = providers.gradleProperty("DEV_BASE_URL").orNull
-val resolvedDevelopmentBaseUrl = resolveDevelopmentBaseUrl(rawDevBaseUrl)
-val resolvedDevLanBaseUrl = detectHostLanIp()?.let { ip -> "http://$ip:8081/" }.orEmpty()
+fun isValidReleaseApiBaseUrl(rawUrl: String?): Boolean {
+    val trimmed = rawUrl?.trim().orEmpty()
+    if (trimmed.isEmpty()) return false
+    val parsedUrl = runCatching { URI(trimmed) }.getOrNull() ?: return false
+    if (!parsedUrl.scheme.equals("https", ignoreCase = true)) return false
+    if (parsedUrl.userInfo != null) return false
+    val host = parsedUrl.host?.lowercase()?.trim('[', ']') ?: return false
+    if (host.isBlank()) return false
+    if (host == "localhost" ||
+        host == "127.0.0.1" ||
+        host == "::1" ||
+        host == "0.0.0.0" ||
+        host == "10.0.2.2" ||
+        host == "10.0.3.2" ||
+        host.startsWith("127.") ||
+        host.startsWith("10.") ||
+        host.startsWith("192.168.") ||
+        host.startsWith("169.254.") ||
+        host.matches(Regex("^172\\.(1[6-9]|2[0-9]|3[0-1])\\..*")) ||
+        host.endsWith(".localhost") ||
+        host.endsWith(".local") ||
+        host.endsWith(".invalid")
+    ) {
+        return false
+    }
+    return true
+}
 
-val productionBaseUrl = providers.gradleProperty("PROD_BASE_URL")
-    .orElse(providers.environmentVariable("PROD_BASE_URL"))
+val rawDevBaseUrl = localProperties.getProperty("DAGARA_DEV_BASE_URL")
+    ?.trim()
+    ?.takeIf { it.isNotEmpty() }
+    ?: providers.gradleProperty("DAGARA_DEV_BASE_URL").orNull
+val resolvedDevelopmentBaseUrl = resolveDevelopmentBaseUrl(rawDevBaseUrl)
+val resolvedDevLanBaseUrl = if (rawDevBaseUrl.isNullOrBlank() || rawDevBaseUrl.equals("auto", ignoreCase = true)) {
+    detectHostLanIp()?.let { ip -> "http://$ip:8081/" }.orEmpty()
+} else {
+    ""
+}
+
+val productionBaseUrl = providers.gradleProperty("DAGARA_API_BASE_URL")
+    .orElse(providers.environmentVariable("DAGARA_API_BASE_URL"))
+    .orNull
+    ?.trim()
+val sentryDsn = providers.gradleProperty("DAGARA_SENTRY_DSN")
+    .orElse(providers.environmentVariable("DAGARA_SENTRY_DSN"))
+    .orNull
+    ?.trim()
+    .orEmpty()
+val sentryEnvironment = providers.gradleProperty("DAGARA_SENTRY_ENV")
+    .orElse(providers.environmentVariable("DAGARA_SENTRY_ENV"))
+    .orNull
+    ?.trim()
+    ?.takeIf { it.isNotEmpty() }
+    ?: "production"
+
+fun escapeBuildConfigString(value: String): String =
+    value.replace("\\", "\\\\").replace("\"", "\\\"")
+
 val releaseRequested = gradle.startParameter.taskNames.any { it.contains("release", ignoreCase = true) }
-val releaseStorePath = providers.gradleProperty("RELEASE_STORE_FILE").orElse(providers.environmentVariable("RELEASE_STORE_FILE")).orNull
-val releaseStorePassword = providers.gradleProperty("RELEASE_STORE_PASSWORD").orElse(providers.environmentVariable("RELEASE_STORE_PASSWORD")).orNull
-val releaseKeyAlias = providers.gradleProperty("RELEASE_KEY_ALIAS").orElse(providers.environmentVariable("RELEASE_KEY_ALIAS")).orNull
-val releaseKeyPassword = providers.gradleProperty("RELEASE_KEY_PASSWORD").orElse(providers.environmentVariable("RELEASE_KEY_PASSWORD")).orNull
-val releaseSigningReady = listOf(releaseStorePath, releaseStorePassword, releaseKeyAlias, releaseKeyPassword).all { !it.isNullOrBlank() }
+fun isInsideDirectory(candidate: File, directory: File): Boolean {
+    val candidatePath = candidate.canonicalPath
+    val dirPath = directory.canonicalPath
+    return candidatePath == dirPath || candidatePath.startsWith(dirPath + File.separator)
+}
+
+val keystorePropertiesPath = providers.gradleProperty("DAGARA_KEYSTORE_PROPERTIES")
+    .orElse(providers.environmentVariable("DAGARA_KEYSTORE_PROPERTIES"))
+    .orNull
+    ?.trim()
+
+val keystorePropsFile = keystorePropertiesPath?.takeIf { it.isNotEmpty() }?.let { file(it).canonicalFile }
+val keystoreProperties = Properties().apply {
+    if (keystorePropsFile != null && keystorePropsFile.isFile) {
+        keystorePropsFile.inputStream().use { load(it) }
+    }
+}
+val releaseStorePathRaw = keystoreProperties.getProperty("storeFile")?.trim()
+val releaseStorePassword = keystoreProperties.getProperty("storePassword")?.trim()
+val releaseKeyAlias = keystoreProperties.getProperty("keyAlias")?.trim()
+val releaseKeyPassword = keystoreProperties.getProperty("keyPassword")?.trim()
+val resolvedReleaseStoreFile = releaseStorePathRaw?.takeIf { it.isNotEmpty() }?.let { rawPath ->
+    val candidate = File(rawPath)
+    if (candidate.isAbsolute) candidate.canonicalFile
+    else File(keystorePropsFile?.parentFile ?: rootDir, rawPath).canonicalFile
+}
+val releaseSigningReady = keystorePropsFile != null &&
+    keystorePropsFile.isFile &&
+    !isInsideDirectory(keystorePropsFile, rootDir) &&
+    resolvedReleaseStoreFile != null &&
+    resolvedReleaseStoreFile.isFile &&
+    !isInsideDirectory(resolvedReleaseStoreFile, rootDir) &&
+    listOf(releaseStorePassword, releaseKeyAlias, releaseKeyPassword).all { !it.isNullOrBlank() }
 
 if (releaseRequested) {
-    val url = productionBaseUrl.orNull
-    val parsedUrl = url?.let { candidate -> runCatching { URI(candidate) }.getOrNull() }
-    val host = parsedUrl?.host?.lowercase()
-    require(!url.isNullOrBlank() && parsedUrl?.scheme.equals("https", ignoreCase = true) &&
-        !host.isNullOrBlank() && parsedUrl?.userInfo == null &&
-        host != "localhost" && host != "127.0.0.1" && host != "10.0.2.2" &&
-        !host.endsWith(".localhost") && !host.endsWith(".invalid")) {
-        "PROD_BASE_URL wajib berupa URL HTTPS production non-lokal"
+    require(isValidReleaseApiBaseUrl(productionBaseUrl)) {
+        "DAGARA_API_BASE_URL wajib diisi dengan URL HTTPS publik non-lokal untuk build release (contoh: -PDAGARA_API_BASE_URL=https://api.dagara.id/)"
     }
-    require(releaseSigningReady) {
-        "RELEASE_STORE_FILE, RELEASE_STORE_PASSWORD, RELEASE_KEY_ALIAS, dan RELEASE_KEY_PASSWORD wajib untuk build release"
+    require(!keystorePropertiesPath.isNullOrBlank() && keystorePropsFile != null) {
+        "DAGARA_KEYSTORE_PROPERTIES wajib diisi path ke keystore.properties di LUAR repository"
     }
-    require(file(releaseStorePath!!).isFile) { "RELEASE_STORE_FILE tidak ditemukan" }
+    require(!isInsideDirectory(keystorePropsFile, rootDir)) {
+        "keystore.properties wajib disimpan di LUAR repository!"
+    }
+    require(keystorePropsFile.isFile) {
+        "File keystore.properties tidak ditemukan di: ${keystorePropsFile.path}"
+    }
+    require(!releaseStorePathRaw.isNullOrBlank() && !releaseStorePassword.isNullOrBlank() &&
+        !releaseKeyAlias.isNullOrBlank() && !releaseKeyPassword.isNullOrBlank()) {
+        "keystore.properties wajib berisi storeFile, storePassword, keyAlias, dan keyPassword yang tidak kosong"
+    }
+    require(resolvedReleaseStoreFile != null && !isInsideDirectory(resolvedReleaseStoreFile, rootDir)) {
+        "File keystore wajib disimpan di LUAR repository!"
+    }
+    require(resolvedReleaseStoreFile.isFile) {
+        "File keystore tidak ditemukan di: ${resolvedReleaseStoreFile.path}"
+    }
 }
 
 android {
@@ -90,11 +202,11 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.tbterminal.app"
+        applicationId = "id.dagara.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 8
-        versionName = "1.0.8"
+        versionCode = appVersionCode
+        versionName = appVersionName
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -102,7 +214,7 @@ android {
     signingConfigs {
         if (releaseSigningReady) {
             create("release") {
-                storeFile = file(releaseStorePath!!)
+                storeFile = resolvedReleaseStoreFile
                 storePassword = releaseStorePassword
                 keyAlias = releaseKeyAlias
                 keyPassword = releaseKeyPassword
@@ -112,13 +224,21 @@ android {
 
     buildTypes {
         debug {
+            applicationIdSuffix = ".dev"
             buildConfigField("String", "BASE_URL", "\"${resolvedDevelopmentBaseUrl}\"")
             buildConfigField("String", "DEV_LAN_BASE_URL", "\"${resolvedDevLanBaseUrl}\"")
+            buildConfigField("String", "SENTRY_DSN", "\"\"")
+            buildConfigField("String", "SENTRY_ENV", "\"debug\"")
         }
         release {
-            val releaseUrl = productionBaseUrl.orNull ?: "https://production-url-required.invalid/"
+            val releaseUrl = productionBaseUrl
+                ?.takeIf { it.isNotEmpty() }
+                ?.let { if (it.endsWith("/")) it else "$it/" }
+                ?: "https://production-url-required.invalid/"
             buildConfigField("String", "BASE_URL", "\"$releaseUrl\"")
             buildConfigField("String", "DEV_LAN_BASE_URL", "\"\"")
+            buildConfigField("String", "SENTRY_DSN", "\"${escapeBuildConfigString(sentryDsn)}\"")
+            buildConfigField("String", "SENTRY_ENV", "\"${escapeBuildConfigString(sentryEnvironment)}\"")
             isDebuggable = false
             isMinifyEnabled = true
             isShrinkResources = true
@@ -183,9 +303,8 @@ dependencies {
     implementation("androidx.navigation:navigation-compose:2.8.3")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
     implementation("com.squareup.retrofit2:retrofit:2.11.0")
-    implementation("com.squareup.retrofit2:converter-gson:2.11.0")
     implementation("com.squareup.retrofit2:converter-kotlinx-serialization:2.11.0")
-    implementation("com.squareup.okhttp3:logging-interceptor:4.12.0")
+    debugImplementation("com.squareup.okhttp3:logging-interceptor:4.12.0")
     implementation("androidx.compose.material:material-icons-extended")
     implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
@@ -199,4 +318,5 @@ dependencies {
     implementation("androidx.camera:camera-view:1.4.0")
     implementation("com.google.mlkit:barcode-scanning:17.3.0")
     implementation("com.google.zxing:core:3.5.3")
+    implementation("io.sentry:sentry-android-core:7.22.0")
 }

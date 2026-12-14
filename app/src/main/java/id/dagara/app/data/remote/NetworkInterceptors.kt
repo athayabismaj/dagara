@@ -1,6 +1,5 @@
 package id.dagara.app.data.remote
 
-import id.dagara.app.BuildConfig
 import id.dagara.app.data.remote.dto.AuthDtoMapper
 import id.dagara.app.data.remote.dto.RefreshRequestDto
 import id.dagara.app.data.remote.v1.TokenRefreshApi
@@ -16,6 +15,8 @@ import java.util.UUID
 import java.util.concurrent.locks.ReentrantLock
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.Authenticator
 import okhttp3.Interceptor
 import okhttp3.Request
@@ -204,7 +205,7 @@ class StandardHeadersInterceptor(
     private val deviceIdProvider: () -> String = { "" },
     private val requestIdProvider: () -> String = { UUID.randomUUID().toString() },
     private val appName: String = APP_NAME_HEADER_VALUE,
-    private val appVersionProvider: () -> String = { BuildConfig.VERSION_NAME },
+    private val appVersionProvider: () -> String = { AppVersionInfo.versionName },
     private val tokenRotationCoordinator: TokenRotationCoordinator? = null,
 ) : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
@@ -292,7 +293,12 @@ class GlobalPolicyInterceptor(
                     backendMessage = parsed?.message,
                     parsedError = parsed,
                 )
-                sessionManager.handleAppUpdateRequired(message = message)
+                val (minVersion, latestVersion) = extractUpgradeVersionInfo(parsed)
+                sessionManager.handleAppUpdateRequired(
+                    message = message,
+                    minVersion = minVersion,
+                    latestVersion = latestVersion,
+                )
             }
             HttpURLConnection.HTTP_FORBIDDEN -> {
                 val parsed = peekParsedError(response) ?: return response
@@ -319,6 +325,19 @@ class GlobalPolicyInterceptor(
     private companion object {
         const val HTTP_UPGRADE_REQUIRED = 426
     }
+}
+
+internal fun extractUpgradeVersionInfo(parsed: ParsedApiError?): Pair<String?, String?> {
+    val details = parsed?.details ?: return null to null
+    val minVersion = listOf("min_supported_version", "minSupportedVersion", "min_version", "minVersion")
+        .firstNotNullOfOrNull { key ->
+            runCatching { details[key]?.jsonPrimitive?.contentOrNull?.trim()?.takeIf(String::isNotBlank) }.getOrNull()
+        }
+    val latestVersion = listOf("latest_version", "latestVersion")
+        .firstNotNullOfOrNull { key ->
+            runCatching { details[key]?.jsonPrimitive?.contentOrNull?.trim()?.takeIf(String::isNotBlank) }.getOrNull()
+        }
+    return minVersion to latestVersion
 }
 
 class UnauthorizedInterceptor(
@@ -418,13 +437,16 @@ class RefreshTokenAuthenticator(
                 when {
                     refreshResponse.code() == HTTP_UPGRADE_REQUIRED ||
                         parsed.code == ApiErrorCodes.APP_UPDATE_REQUIRED -> {
+                        val (minVersion, latestVersion) = extractUpgradeVersionInfo(parsed)
                         sessionManager.handleAppUpdateRequired(
-                            UserFacingErrorMapper.message(
+                            message = UserFacingErrorMapper.message(
                                 httpStatus = refreshResponse.code(),
                                 code = parsed.code,
                                 backendMessage = parsed.message,
                                 parsedError = parsed,
-                            )
+                            ),
+                            minVersion = minVersion,
+                            latestVersion = latestVersion,
                         )
                     }
                     refreshResponse.code() == HttpURLConnection.HTTP_FORBIDDEN &&

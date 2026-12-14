@@ -2,13 +2,17 @@ package id.dagara.app.ui.auth
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -29,6 +33,7 @@ import id.dagara.app.ui.theme.SurfaceWhite
 fun TenantIsolationBlockedDialog(
     blocked: TenantIsolationResult.Blocked,
     onSyncFirstClick: (() -> Unit)? = null,
+    onExportAndClearClick: (() -> Unit)? = null,
     onDismiss: () -> Unit,
 ) {
     AlertDialog(
@@ -67,6 +72,22 @@ fun TenantIsolationBlockedDialog(
                         fontSize = 12.sp,
                         color = Muted,
                     )
+                }
+                if (onExportAndClearClick != null) {
+                    OutlinedButton(
+                        onClick = onExportAndClearClick,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("tenant-isolation-export-clear-button"),
+                        shape = RoundedCornerShape(RadiusControl),
+                    ) {
+                        Text(
+                            text = "Ekspor data lokal lalu hapus",
+                            fontFamily = KawanSans,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Ink,
+                        )
+                    }
                 }
             }
         },
