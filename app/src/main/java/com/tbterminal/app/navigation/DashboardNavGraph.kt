@@ -718,6 +718,8 @@ internal fun NavGraphBuilder.dashboardGraph(navController: NavHostController, se
                     localAppSettingsDataSource = appContainer.localAppSettingsDataSource,
                     terminalReceiptSequenceManager = appContainer.terminalReceiptSequenceManager,
                     terminalRepository = appContainer.terminalRepository,
+                    receiptMediaLocalCache = appContainer.receiptMediaLocalCache,
+                    tenantIdProvider = { sessionManager.readSessionUser()?.tenantId },
                     pinLockDeps = SettingsPinLockDeps(
                         pinUnlockService = appContainer.pinUnlockService,
                         authRepository = appContainer.authRepository,

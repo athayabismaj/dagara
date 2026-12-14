@@ -214,6 +214,7 @@ fun SharedSettingsScreen(
     onTestCashDrawer: () -> Unit = {},
     onDismissMessage: () -> Unit = {},
     terminalActions: TerminalCardActions? = null,
+    receiptMediaActions: ReceiptMediaActions? = null,
     showHeader: Boolean = false,
     headerTitle: String = "Pengaturan",
     onBack: (() -> Unit)? = null,
@@ -306,6 +307,7 @@ fun SharedSettingsScreen(
                                 onReceiptHeaderChanged = onReceiptHeaderChanged,
                                 onReceiptFooterChanged = onReceiptFooterChanged,
                                 onSave = onSaveStoreSettings,
+                                receiptMediaActions = receiptMediaActions,
                             )
                             SettingsPage.DEVICE -> DevicePanel(
                                 role = role,
@@ -1061,6 +1063,7 @@ private fun ReceiptPanel(
     onReceiptHeaderChanged: (String) -> Unit,
     onReceiptFooterChanged: (String) -> Unit,
     onSave: () -> Unit,
+    receiptMediaActions: ReceiptMediaActions? = null,
 ) {
     Column(
         modifier = Modifier
@@ -1080,6 +1083,9 @@ private fun ReceiptPanel(
                     modifier = Modifier.weight(1.1f),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
+                    if (receiptMediaActions != null) {
+                        ReceiptMediaSection(uiState = uiState, actions = receiptMediaActions)
+                    }
                     ReceiptEditorCard(
                         uiState = uiState,
                         onReceiptHeaderChanged = onReceiptHeaderChanged,
@@ -1097,6 +1103,9 @@ private fun ReceiptPanel(
                 )
             }
         } else {
+            if (receiptMediaActions != null) {
+                ReceiptMediaSection(uiState = uiState, actions = receiptMediaActions)
+            }
             ReceiptEditorCard(
                 uiState = uiState,
                 onReceiptHeaderChanged = onReceiptHeaderChanged,
@@ -1291,6 +1300,7 @@ private fun ReceiptPreview(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
+                        ReceiptPreviewMediaHeader(uiState = uiState)
                         val previewTitle = (uiState.receiptHeader.ifBlank { uiState.storeName }).trim()
                         if (previewTitle.isNotBlank()) {
                             Text(
@@ -1366,6 +1376,8 @@ private fun ReceiptPreview(
                     }
 
                     DashedDivider(color = Slate300)
+
+                    ReceiptPreviewBankAndQrisFooter(uiState = uiState)
 
                     // Pesan Penutup / Footer Nota
                     Text(

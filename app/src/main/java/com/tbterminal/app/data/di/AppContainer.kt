@@ -123,6 +123,7 @@ interface AppContainer {
     val managerApprovalRepository: ManagerApprovalRepository
     val terminalRepository: com.tbterminal.app.data.repository.v1.TerminalRepository
     val storeSettingsRepository: com.tbterminal.app.data.repository.v1.StoreSettingsRepository
+    val receiptMediaLocalCache: com.tbterminal.app.data.media.ReceiptMediaLocalCache
     val auditLogRepository: com.tbterminal.app.data.repository.v1.AuditLogRepository
     val thermalPrinterManager: com.tbterminal.app.data.printer.ThermalPrinterManager
     val posReorderBridge: com.tbterminal.app.ui.checkout.PosReorderBridge
@@ -251,8 +252,18 @@ class DefaultAppContainer(
         LocalAppSettingsDataSource(localDatabase.appSettingDao())
     }
 
+    override val receiptMediaLocalCache: com.tbterminal.app.data.media.ReceiptMediaLocalCache by lazy {
+        com.tbterminal.app.data.media.ReceiptMediaLocalCache(
+            java.io.File(appContext.filesDir, com.tbterminal.app.data.media.ReceiptMediaLocalCache.DIR_NAME)
+        )
+    }
+
     override val thermalPrinterManager: com.tbterminal.app.data.printer.ThermalPrinterManager by lazy {
-        com.tbterminal.app.data.printer.ThermalPrinterManager(localAppSettingsDataSource)
+        com.tbterminal.app.data.printer.ThermalPrinterManager(
+            localAppSettingsDataSource = localAppSettingsDataSource,
+            receiptMediaLocalCache = receiptMediaLocalCache,
+            tenantIdProvider = { sessionManager.readSessionUser()?.tenantId },
+        )
     }
 
     override val productLocalDataSource: ProductLocalDataSource by lazy {
@@ -288,6 +299,8 @@ class DefaultAppContainer(
             localAppSettingsDataSource = localAppSettingsDataSource,
             trustedOfflineClock = trustedOfflineClock,
             elapsedRealtimeMillis = { SystemClock.elapsedRealtime() },
+            outletApiProvider = { networkModule.outletV1Api },
+            receiptMediaLocalCache = receiptMediaLocalCache,
         )
     }
 
@@ -494,6 +507,7 @@ class DefaultAppContainer(
             database = localDatabase,
             localAppSettingsDataSource = localAppSettingsDataSource,
             offlinePinVerifierStore = offlinePinVerifierStore,
+            clearReceiptMediaCacheAction = { receiptMediaLocalCache.clearAll() },
             ioDispatcher = Dispatchers.IO,
         )
     }
@@ -683,6 +697,7 @@ class DefaultAppContainer(
             outletApiProvider = { networkModule.outletV1Api },
             localAppSettingsDataSource = localAppSettingsDataSource,
             sessionManager = sessionManager,
+            receiptMediaLocalCache = receiptMediaLocalCache,
         )
     }
 

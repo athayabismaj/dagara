@@ -111,6 +111,8 @@ object ReceiptEscPosFormatter {
         autoCut: Boolean = true,
         /** Rekening outlet `showOnReceipt` dari `/settings` (sudah terurut sortOrder). */
         bankAccounts: List<ReceiptBankLine> = emptyList(),
+        logoImage: RasterMonoImage? = null,
+        qrisImage: RasterMonoImage? = null,
     ): ByteArray {
         val builder = EscPosBuilder(paperSize)
 
@@ -121,6 +123,12 @@ object ReceiptEscPosFormatter {
 
         // 2. Header
         builder.align(EscPosBuilder.Alignment.CENTER)
+        if (logoImage != null) {
+            runCatching {
+                builder.rasterImage(logoImage.widthPx, logoImage.heightPx, logoImage.packedBytes)
+                    .feed(1)
+            }
+        }
         if (storeName.isNotBlank()) {
             builder.bold(true)
                 .doubleSize(true)
@@ -318,6 +326,13 @@ object ReceiptEscPosFormatter {
                 builder.textLine("a.n. ${account.accountHolder}")
             }
             builder.textLine("---")
+        }
+        if (qrisImage != null) {
+            runCatching {
+                builder.textLine("Scan QRIS untuk pembayaran:")
+                    .rasterImage(qrisImage.widthPx, qrisImage.heightPx, qrisImage.packedBytes)
+                    .feed(1)
+            }
         }
         if (receiptFooter.isNotBlank()) {
             builder.textLine(receiptFooter)

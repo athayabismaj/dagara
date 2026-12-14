@@ -4,6 +4,8 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.tbterminal.app.data.local.database.LocalAppSettingsDataSource
 import com.tbterminal.app.data.local.database.TbTerminalDatabase
+import com.tbterminal.app.data.media.ReceiptMediaKind
+import com.tbterminal.app.data.media.ReceiptMediaLocalCache
 import com.tbterminal.app.data.model.UpdateStoreSettingsCommand
 import com.tbterminal.app.data.remote.ApiEnvelope
 import com.tbterminal.app.data.remote.dto.ReceiptBankAccountDto
@@ -20,9 +22,16 @@ import com.tbterminal.app.data.session.SessionManager
 import com.tbterminal.app.data.session.SessionUser
 import com.tbterminal.app.data.session.TokenStore
 import java.math.BigDecimal
+import java.nio.file.Files
 import kotlinx.coroutines.test.runTest
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
+import okhttp3.ResponseBody
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -51,6 +60,7 @@ class V1StoreSettingsRepositoryTest {
                 name = "Owner",
                 role = "OWNER",
                 isActive = true,
+                tenantId = "ten-1",
                 tenantName = "PT Dagara Jaya",
                 tenantTimezone = "Asia/Makassar",
             )
@@ -137,6 +147,59 @@ class V1StoreSettingsRepositoryTest {
         assertEquals(10, localDataSource.getOfflinePinValidDays())
     }
 
+    @Test
+    fun uploadLogoAndQris_cachesLocally_surfacesQrNotDetected_andDeleteClearsCache() = runTest {
+        val tempDir = Files.createTempDirectory("repo-media-test").toFile()
+        try {
+            val cache = ReceiptMediaLocalCache(tempDir)
+            val settingsApi = FakeSettingsV1Api()
+            val outletApi = FakeOutletV1Api()
+            val repo = V1StoreSettingsRepository({ settingsApi }, { outletApi }, localDataSource, sessionManager, cache)
+            repo.getStoreSettings()
+
+            val pngBytes = byteArrayOf(
+                0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
+                0x00, 0x00, 0x00, 0x0D,
+            )
+            val logoRes = repo.uploadReceiptLogo(pngBytes, "logo.png") as RepositoryResult.Success
+            assertEquals("/api/v1/outlets/out-1/receipt-logo", logoRes.data.url)
+            assertEquals("file", outletApi.lastLogoPart?.headers?.get("Content-Disposition")?.let {
+                Regex("name=\"([^\"]+)\"").find(it)?.groupValues?.get(1)
+            })
+            assertArrayEquals(pngBytes, cache.getFile("ten-1", "out-1", ReceiptMediaKind.LOGO)?.readBytes())
+
+            val qrisRes = repo.uploadQris(pngBytes, "qris.png") as RepositoryResult.Success
+            assertEquals(listOf("QR_NOT_DETECTED"), qrisRes.data.warnings)
+            assertEquals(false, qrisRes.data.qrDetected)
+            assertArrayEquals(pngBytes, cache.getFile("ten-1", "out-1", ReceiptMediaKind.QRIS)?.readBytes())
+
+            val toggleRes = repo.setShowLogoOnReceipt(false) as RepositoryResult.Success
+            assertEquals(false, toggleRes.data.showLogoOnReceipt)
+            assertEquals(false, localDataSource.getReceiptIdentityExtras().showLogoOnReceipt)
+
+            assertTrue(repo.deleteReceiptLogo() is RepositoryResult.Success)
+            assertNull(cache.getFile("ten-1", "out-1", ReceiptMediaKind.LOGO))
+            assertNull(localDataSource.getReceiptIdentityExtras().receiptLogoUrl)
+
+            assertTrue(repo.deleteQris() is RepositoryResult.Success)
+            assertNull(cache.getFile("ten-1", "out-1", ReceiptMediaKind.QRIS))
+            assertNull(localDataSource.getReceiptIdentityExtras().qrisUrl)
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun uploadLogo_rejectsInvalidFormatBeforeCallingNetwork() = runTest {
+        val settingsApi = FakeSettingsV1Api()
+        val outletApi = FakeOutletV1Api()
+        val repo = V1StoreSettingsRepository({ settingsApi }, { outletApi }, localDataSource, sessionManager)
+
+        val invalidRes = repo.uploadReceiptLogo("RIFF0000WEBP".toByteArray(), "logo.webp")
+        assertTrue(invalidRes is RepositoryResult.Error)
+        assertNull(outletApi.lastLogoPart)
+    }
+
     private class FakeSettingsV1Api : SettingsV1Api {
         var lastUpdateRequest: UpdateSettingsV1RequestDto? = null
         private var current = SettingsDataDto(
@@ -193,6 +256,8 @@ class V1StoreSettingsRepositoryTest {
     private class FakeOutletV1Api : OutletV1Api {
         var lastUpdatedId: String? = null
         var lastUpdateRequest: UpdateOutletV1RequestDto? = null
+        var lastLogoPart: MultipartBody.Part? = null
+        var lastQrisPart: MultipartBody.Part? = null
 
         override suspend fun listOutlets(): Response<ApiEnvelope<List<OutletV1Dto>>> =
             Response.success(ApiEnvelope(data = listOf(OutletV1Dto(id = "out-1", code = "PUSAT", name = "TB Maju Pusat"))))
@@ -221,5 +286,52 @@ class V1StoreSettingsRepositoryTest {
                 )
             )
         }
+
+        override suspend fun uploadReceiptLogo(
+            id: String,
+            file: MultipartBody.Part,
+        ): Response<ApiEnvelope<OutletV1Dto>> {
+            lastLogoPart = file
+            return Response.success(
+                ApiEnvelope(
+                    data = OutletV1Dto(
+                        id = id,
+                        code = "PUSAT",
+                        name = "TB Maju Pusat",
+                        showLogoOnReceipt = true,
+                        receiptLogoUrl = "/api/v1/outlets/$id/receipt-logo",
+                    )
+                )
+            )
+        }
+
+        override suspend fun downloadReceiptLogo(id: String, ifNoneMatch: String?): Response<ResponseBody> =
+            Response.success(byteArrayOf(1).toResponseBody("image/png".toMediaType()))
+
+        override suspend fun deleteReceiptLogo(id: String): Response<Unit> = Response.success(Unit)
+
+        override suspend fun uploadQris(
+            id: String,
+            file: MultipartBody.Part,
+        ): Response<ApiEnvelope<OutletV1Dto>> {
+            lastQrisPart = file
+            return Response.success(
+                ApiEnvelope(
+                    data = OutletV1Dto(
+                        id = id,
+                        code = "PUSAT",
+                        name = "TB Maju Pusat",
+                        qrisUrl = "/api/v1/outlets/$id/qris",
+                        qrDetected = false,
+                        warnings = listOf("QR_NOT_DETECTED"),
+                    )
+                )
+            )
+        }
+
+        override suspend fun downloadQris(id: String, ifNoneMatch: String?): Response<ResponseBody> =
+            Response.success(byteArrayOf(1).toResponseBody("image/png".toMediaType()))
+
+        override suspend fun deleteQris(id: String): Response<Unit> = Response.success(Unit)
     }
 }

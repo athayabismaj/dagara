@@ -13,6 +13,7 @@ import androidx.compose.ui.res.stringResource
 import com.tbterminal.app.R
 import com.tbterminal.app.data.local.database.LocalAppSettingsDataSource
 import com.tbterminal.app.data.local.receipt.TerminalReceiptSequenceManager
+import com.tbterminal.app.data.media.ReceiptMediaLocalCache
 import com.tbterminal.app.data.repository.v1.StoreSettingsRepository
 import com.tbterminal.app.data.repository.v1.TerminalRepository
 import com.tbterminal.app.ui.dashboard.admin.AdminDashboardShell
@@ -57,6 +58,8 @@ fun AdminSettingsScreen(
     onLogout: () -> Unit = {},
     terminalReceiptSequenceManager: TerminalReceiptSequenceManager? = null,
     terminalRepository: TerminalRepository? = null,
+    receiptMediaLocalCache: ReceiptMediaLocalCache? = null,
+    tenantIdProvider: () -> String? = { null },
     pinLockDeps: SettingsPinLockDeps = SettingsPinLockDeps(),
     viewModel: SettingsViewModel = viewModel(
         factory = SettingsViewModel.factory(
@@ -70,6 +73,8 @@ fun AdminSettingsScreen(
             isPinConfirmedProvider = pinLockDeps.isPinConfirmedProvider,
             markPinConfirmedAction = pinLockDeps.markPinConfirmedAction,
             terminalRepository = terminalRepository,
+            receiptMediaLocalCache = receiptMediaLocalCache,
+            tenantIdProvider = tenantIdProvider,
         )
     )
 ) {
@@ -179,6 +184,14 @@ fun AdminSettingsScreen(
                 onRenameTerminal = viewModel::renameTerminal,
                 onSetTerminalActive = viewModel::setTerminalActive,
                 onOpenAuditHistory = onOperationalAuditClick,
+            ),
+            receiptMediaActions = ReceiptMediaActions(
+                onUploadLogo = { uri -> viewModel.uploadReceiptLogo(context, uri) },
+                onDeleteLogo = viewModel::deleteReceiptLogo,
+                onToggleShowLogoOnReceipt = viewModel::onToggleShowLogoOnReceipt,
+                onUploadQris = { uri -> viewModel.uploadQris(context, uri) },
+                onDeleteQris = viewModel::deleteQris,
+                onDismissQrisWarning = viewModel::dismissQrisWarning,
             ),
             modifier = contentModifier
         )

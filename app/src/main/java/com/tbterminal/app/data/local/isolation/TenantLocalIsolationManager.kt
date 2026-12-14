@@ -62,6 +62,7 @@ class TenantLocalIsolationManager(
     private val filesDirProvider: () -> File? = { null },
     private val cancelSyncWorkAction: () -> Unit = {},
     private val clearCoilMemoryCacheAction: () -> Unit = {},
+    private val clearReceiptMediaCacheAction: () -> Unit = {},
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     private val mutex = Mutex()
@@ -71,6 +72,7 @@ class TenantLocalIsolationManager(
         database: TbTerminalDatabase,
         localAppSettingsDataSource: LocalAppSettingsDataSource,
         offlinePinVerifierStore: OfflinePinVerifierStore,
+        clearReceiptMediaCacheAction: () -> Unit = {},
         ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     ) : this(
         database = database,
@@ -97,6 +99,7 @@ class TenantLocalIsolationManager(
             }
             Unit
         },
+        clearReceiptMediaCacheAction = clearReceiptMediaCacheAction,
         ioDispatcher = ioDispatcher,
     )
 
@@ -184,6 +187,13 @@ class TenantLocalIsolationManager(
 
     private fun clearCachesAndTempFiles() {
         clearCoilMemoryCacheAction()
+        clearReceiptMediaCacheAction()
+        filesDirProvider()?.let { filesDir ->
+            val receiptMediaDir = File(filesDir, com.tbterminal.app.data.media.ReceiptMediaLocalCache.DIR_NAME)
+            if (receiptMediaDir.exists()) {
+                runCatching { receiptMediaDir.deleteRecursively() }
+            }
+        }
         cacheDirectoriesProvider().forEach { root ->
             if (!root.exists() || !root.isDirectory) return@forEach
             val imageCacheDir = File(root, IMAGE_CACHE_DIR)

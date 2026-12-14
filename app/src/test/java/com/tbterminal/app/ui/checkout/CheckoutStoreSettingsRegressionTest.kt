@@ -290,6 +290,12 @@ class CheckoutStoreSettingsRegressionTest {
         override suspend fun listOutlets(): Response<ApiEnvelope<List<OutletV1Dto>>> = Response.success(ApiEnvelope(data = emptyList()))
         override suspend fun getOutlet(id: String) = error("unused")
         override suspend fun updateOutlet(id: String, request: UpdateOutletV1RequestDto) = error("unused")
+        override suspend fun uploadReceiptLogo(id: String, file: okhttp3.MultipartBody.Part) = error("unused")
+        override suspend fun downloadReceiptLogo(id: String, ifNoneMatch: String?) = error("unused")
+        override suspend fun deleteReceiptLogo(id: String) = error("unused")
+        override suspend fun uploadQris(id: String, file: okhttp3.MultipartBody.Part) = error("unused")
+        override suspend fun downloadQris(id: String, ifNoneMatch: String?) = error("unused")
+        override suspend fun deleteQris(id: String) = error("unused")
     }
 
     private class FakeRegCheckoutRepo : CheckoutRepository {

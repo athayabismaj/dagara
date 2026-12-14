@@ -8,6 +8,8 @@ import com.tbterminal.app.data.local.mapper.toLocalCategoryEntity
 import com.tbterminal.app.data.local.mapper.toLocalCustomerEntity
 import com.tbterminal.app.data.local.mapper.toLocalProductEntity
 import com.tbterminal.app.data.local.mapper.toLocalUnitEntity
+import com.tbterminal.app.data.media.ReceiptMediaLocalCache
+import com.tbterminal.app.data.media.ReceiptMediaSyncHelper
 import com.tbterminal.app.data.model.StoreSettings
 import com.tbterminal.app.data.remote.ApiEnvelope
 import com.tbterminal.app.data.remote.NetworkResult
@@ -15,6 +17,7 @@ import com.tbterminal.app.data.remote.dto.ReceiptBankAccountDto
 import com.tbterminal.app.data.remote.dto.SettingsDataDto
 import com.tbterminal.app.data.remote.safeApiCall
 import com.tbterminal.app.data.remote.v1.CatalogV1Api
+import com.tbterminal.app.data.remote.v1.OutletV1Api
 import com.tbterminal.app.data.remote.v1.SettingsV1Api
 import com.tbterminal.app.data.sync.TrustedOfflineClock
 import com.tbterminal.app.data.sync.defaultElapsedRealtimeMillis
@@ -51,6 +54,8 @@ class CatalogSyncRepository(
     private val trustedOfflineClock: TrustedOfflineClock? = null,
     private val elapsedRealtimeMillis: () -> Long = { defaultElapsedRealtimeMillis() },
     private val clockMillis: () -> Long = { System.currentTimeMillis() },
+    private val outletApiProvider: (() -> OutletV1Api)? = null,
+    private val receiptMediaLocalCache: ReceiptMediaLocalCache? = null,
 ) {
     private val mutex = Mutex()
     private val runner = DeltaSyncRunner(
@@ -224,6 +229,14 @@ class CatalogSyncRepository(
                 qrisUrl = dto.outlet.qrisUrl,
                 bankAccountsJson = encodeBankAccounts(dto.outlet.bankAccounts),
             )
+        )
+        ReceiptMediaSyncHelper.syncOutletMediaBestEffort(
+            cache = receiptMediaLocalCache,
+            outletApi = outletApiProvider?.invoke(),
+            tenantId = dto.tenantId,
+            outletId = dto.outlet.id,
+            receiptLogoUrl = dto.outlet.receiptLogoUrl,
+            qrisUrl = dto.outlet.qrisUrl,
         )
     }
 

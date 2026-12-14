@@ -24,6 +24,9 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import com.tbterminal.app.data.di.AppContainer
 import com.tbterminal.app.data.local.database.CachedStoreConfig
 import com.tbterminal.app.data.local.database.CachedTerminalConfig
+import com.tbterminal.app.data.local.database.ReceiptIdentityExtras
+import com.tbterminal.app.data.media.ReceiptMediaKind
+import com.tbterminal.app.data.sync.catalog.CatalogSyncRepository
 import com.tbterminal.app.BuildConfig
 import com.tbterminal.app.data.session.SessionEvent
 import com.tbterminal.app.data.session.SessionManager
@@ -38,8 +41,10 @@ import com.tbterminal.app.ui.auth.LocalPinUnlockService
 import com.tbterminal.app.ui.auth.SwitchTenantModalDialog
 import com.tbterminal.app.ui.managerapproval.LocalOwnerPinSetupBridge
 import com.tbterminal.app.ui.managerapproval.OwnerPinSetupBridge
+import com.tbterminal.app.ui.common.LocalReceiptIdentity
 import com.tbterminal.app.ui.common.LocalStoreIdentity
 import com.tbterminal.app.ui.common.LocalTerminalIdentity
+import com.tbterminal.app.ui.common.ReceiptIdentityUi
 import com.tbterminal.app.ui.components.notifications.AppNotifier
 import com.tbterminal.app.ui.components.notifications.ConnectionToastEvent
 import com.tbterminal.app.ui.components.notifications.ConnectionTransitionTracker
@@ -88,6 +93,29 @@ fun AppNavGraph(
     val terminalIdentity by remember(appContainer) {
         appContainer.localAppSettingsDataSource.observeTerminalConfig()
     }.collectAsState(initial = CachedTerminalConfig())
+    val receiptExtras by remember(appContainer) {
+        appContainer.localAppSettingsDataSource.observeReceiptIdentityExtras()
+    }.collectAsState(initial = ReceiptIdentityExtras())
+    val mediaCacheRevision by appContainer.receiptMediaLocalCache.revisionFlow.collectAsState()
+    val receiptIdentity = remember(receiptExtras, sessionUser?.tenantId, mediaCacheRevision) {
+        val tenantId = sessionUser?.tenantId
+        val outletId = receiptExtras.outletId
+        val logoFile = if (!outletId.isNullOrBlank()) {
+            appContainer.receiptMediaLocalCache.getFile(tenantId, outletId, ReceiptMediaKind.LOGO)
+        } else null
+        val qrisFile = if (!outletId.isNullOrBlank()) {
+            appContainer.receiptMediaLocalCache.getFile(tenantId, outletId, ReceiptMediaKind.QRIS)
+        } else null
+        ReceiptIdentityUi(
+            outletId = outletId,
+            showLogoOnReceipt = receiptExtras.showLogoOnReceipt,
+            logoFile = logoFile,
+            receiptLogoUrl = receiptExtras.receiptLogoUrl,
+            qrisFile = qrisFile,
+            qrisUrl = receiptExtras.qrisUrl,
+            bankAccounts = CatalogSyncRepository.decodeBankAccounts(receiptExtras.bankAccountsJson),
+        )
+    }
     val backofficeSidebarState = rememberBackofficeSidebarState()
     val pendingProductSearch = remember { mutableStateOf<String?>(null) }
     val appNotifier = remember { AppNotifier() }
@@ -226,6 +254,7 @@ fun AppNavGraph(
         ),
         LocalStoreIdentity provides storeIdentity,
         LocalTerminalIdentity provides terminalIdentity,
+        LocalReceiptIdentity provides receiptIdentity,
         LocalBackofficePageNavigation provides BackofficePageNavigation(
             title = if (isOwnerPersona(sessionRole)) {
                 backofficeRouteTitleRes(currentRoute, sessionRole)?.let { stringResource(it) }
