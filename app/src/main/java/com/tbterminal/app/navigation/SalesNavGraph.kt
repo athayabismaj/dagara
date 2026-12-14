@@ -15,6 +15,7 @@ import com.tbterminal.app.ui.cashier.session.CashierCloseShiftScreen
 import com.tbterminal.app.ui.cashier.transactions.CashierReceiptDetailScreen
 import com.tbterminal.app.ui.cashier.transactions.CashierTransactionHistoryScreen
 import com.tbterminal.app.ui.cashier.transactions.CashierTransactionHistoryViewModel
+import com.tbterminal.app.ui.cashier.transactions.resolveBusinessZoneId
 import com.tbterminal.app.ui.salestransactions.AdminReceiptDetailScreen
 import com.tbterminal.app.ui.salestransactions.AdminTransactionHistoryScreen
 import com.tbterminal.app.ui.salestransactions.AdminTransactionHistoryViewModel
@@ -98,6 +99,9 @@ internal fun NavGraphBuilder.salesGraph(navController: NavHostController, sessio
                     }
                 }
 
+                val businessZoneProvider = {
+                    resolveBusinessZoneId(sessionManager.readSessionUser()?.tenantTimezone)
+                }
                 val historyViewModel: CashierTransactionHistoryViewModel = viewModel(
                     factory = CashierTransactionHistoryViewModel.factory(
                         repository = appContainer.cashReconciliationRepository,
@@ -108,6 +112,7 @@ internal fun NavGraphBuilder.salesGraph(navController: NavHostController, sessio
                         transactionHistoryCacheStore = appContainer.transactionHistoryCacheStore,
                         offlineStatusRepository = appContainer.offlineStatusRepository,
                         ownerUserIdProvider = { sessionManager.resolveOwnerUserId() },
+                        businessZoneProvider = businessZoneProvider,
                     )
                 )
                 CashierTransactionHistoryScreen(
@@ -116,6 +121,7 @@ internal fun NavGraphBuilder.salesGraph(navController: NavHostController, sessio
                     cashReconciliationRepository = appContainer.cashReconciliationRepository,
                     transactionDao = appContainer.localDatabase.transactionDao(),
                     offlineSyncActions = appContainer.offlineSyncActions,
+                    businessZone = businessZoneProvider(),
                     viewModel = historyViewModel,
                     onDashboardClick = {
                         navController.navigateToCashierPosRoot()
@@ -196,6 +202,9 @@ internal fun NavGraphBuilder.salesGraph(navController: NavHostController, sessio
                         transactionHistoryCacheStore = appContainer.transactionHistoryCacheStore,
                         offlineStatusRepository = appContainer.offlineStatusRepository,
                         ownerUserIdProvider = { sessionManager.resolveOwnerUserId() },
+                        businessZoneProvider = {
+                            resolveBusinessZoneId(sessionManager.readSessionUser()?.tenantTimezone)
+                        },
                     )
                 )
                 val isTabletLayout = LocalConfiguration.current.screenWidthDp >= 720
@@ -586,6 +595,9 @@ internal fun NavGraphBuilder.salesGraph(navController: NavHostController, sessio
                         transactionHistoryCacheStore = appContainer.transactionHistoryCacheStore,
                         offlineStatusRepository = appContainer.offlineStatusRepository,
                         ownerUserIdProvider = { sessionManager.resolveOwnerUserId() },
+                        businessZoneProvider = {
+                            resolveBusinessZoneId(sessionManager.readSessionUser()?.tenantTimezone)
+                        },
                     )
                 )
                 AdminReceiptDetailScreen(

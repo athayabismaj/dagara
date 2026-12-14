@@ -59,8 +59,6 @@ import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.UUID
 
-private val WIB_ZONE = ZoneId.of("Asia/Jakarta")
-
 private val CashierPayDebtPersistenceJson = Json {
     ignoreUnknownKeys = true
     encodeDefaults = true
@@ -102,16 +100,30 @@ class CashierTransactionHistoryViewModel(
     private val transactionHistoryCacheStore: TransactionHistoryCacheStore? = null,
     private val offlineStatusRepository: OfflineStatusRepository? = null,
     private val ownerUserIdProvider: (() -> String?)? = null,
+    private val businessZoneProvider: () -> ZoneId = { DEFAULT_BUSINESS_ZONE },
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(
-        CashierTransactionHistoryUiState(
-            isLoading = true,
-            isNetworkOffline = offlineStatusRepository?.isKnownOfflineOrUnreachable() == true,
-        )
+        businessToday().format(DateTimeFormatter.ISO_LOCAL_DATE).let { initialToday ->
+            CashierTransactionHistoryUiState(
+                isLoading = true,
+                selectedDate = initialToday,
+                startDate = initialToday,
+                endDate = initialToday,
+                selectedPreset = "Hari ini",
+                isNetworkOffline = offlineStatusRepository?.isKnownOfflineOrUnreachable() == true,
+            )
+        }
     )
     val uiState: StateFlow<CashierTransactionHistoryUiState> = _uiState.asStateFlow()
 
     private var searchJob: Job? = null
+    private var loadJob: Job? = null
+    private var activeLoadSequence: Long = 0L
+
+    private fun businessZone(): ZoneId = businessZoneProvider()
+
+    private fun businessToday(): LocalDate =
+        Instant.ofEpochMilli(clockMillis()).atZone(businessZone()).toLocalDate()
     private var lastSubmittedPayDebtFingerprint: String? = null
     private var restoredPayDebt: PersistedCashierPayDebtPending? = null
     private var restoredPayDebtKey: String? = null
@@ -299,91 +311,108 @@ class CashierTransactionHistoryViewModel(
     }
 
     fun loadTransactions(page: Int = _uiState.value.page) {
-        viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+        val targetPage = page.coerceAtLeast(1)
+        loadJob?.cancel()
+        val requestSeq = ++activeLoadSequence
+        val requestState = _uiState.value
+        _uiState.update { it.copy(isLoading = true, errorMessage = null) }
 
+        loadJob = viewModelScope.launch {
             val loader = offlineHistoryLoader
             if (isKnownOffline() && loader != null) {
-                loadTransactionsFromOfflineCache(loader, page)
+                loadTransactionsFromOfflineCache(loader, targetPage, requestState, requestSeq)
                 return@launch
             }
 
-            val statusParam = when (_uiState.value.statusFilter.lowercase()) {
-                "semua" -> null
-                "belum lunas", "hutang" -> "hutang"
-                "dibatalkan", "voided" -> "voided"
-                "dikembalikan", "refund", "refunded" -> "refunded"
-                else -> _uiState.value.statusFilter
-            }
-            val searchParam = _uiState.value.query.takeIf { it.isNotBlank() }
-
-            val isAllPreset = _uiState.value.selectedPreset == "Semua"
-            val startOfDay = if (isAllPreset) null else (_uiState.value.startDate ?: _uiState.value.selectedDate)?.take(10)
-            val endOfDay = if (isAllPreset) null else (_uiState.value.endDate ?: _uiState.value.selectedDate)?.take(10)
-            val paymentParam = when (_uiState.value.paymentMethodFilter.lowercase()) {
-                "semua" -> null
-                "cash", "tunai" -> "tunai"
-                else -> _uiState.value.paymentMethodFilter
-            }
+            val query = buildCashierTransactionServerQuery(
+                state = requestState,
+                page = targetPage,
+                today = businessToday(),
+            )
 
             when (
                 val result = repository.getTransactions(
-                    page = page,
-                    limit = CASHIER_TRANSACTION_PAGE_SIZE,
+                    page = query.page,
+                    limit = query.limit,
                     sessionId = null,
-                    search = searchParam,
-                    paymentMethod = paymentParam,
-                    status = statusParam,
-                    startDate = startOfDay,
-                    endDate = endOfDay
+                    search = query.search,
+                    paymentMethod = query.paymentMethod,
+                    status = query.status,
+                    startDate = query.startDate,
+                    endDate = query.endDate,
                 )
             ) {
                 is RepositoryResult.Success -> {
+                    if (requestSeq != activeLoadSequence) return@launch
                     val data = result.data.data
-                    val mergedData = if (page == 1) {
-                        mergeActiveSessionTransactions(data)
+                    val mergedData = if (targetPage == 1) {
+                        mergeActiveSessionTransactions(data, requestState)
                     } else {
                         data
                     }
-                    val sortedData = sortTransactions(mergedData, _uiState.value.sortOrder)
+                    val sortedData = sortTransactions(mergedData, requestState.sortOrder)
                     syncLocalTransactionStatuses(sortedData)
+                    if (requestSeq != activeLoadSequence) return@launch
                     applyLoadedTransactions(
                         sortedData = sortedData,
-                        page = result.data.page,
-                        totalPages = result.data.totalPages,
+                        page = result.data.page.coerceAtLeast(1),
+                        totalPages = result.data.totalPages.coerceAtLeast(1),
                         total = maxOf(result.data.total, sortedData.size.toLong()),
                         isOfflineData = false,
                         offlineDataLabel = null,
                     )
                 }
                 is RepositoryResult.Error -> {
+                    if (requestSeq != activeLoadSequence) return@launch
                     if (ServerUnavailabilityClassifier.isServerUnavailable(result) && loader != null) {
-                        loadTransactionsFromOfflineCache(loader, page)
+                        loadTransactionsFromOfflineCache(loader, targetPage, requestState, requestSeq)
                     } else {
-                        _uiState.update {
-                            it.copy(
-                                isLoading = false,
-                                isOfflineData = false,
-                                offlineDataLabel = null,
-                                errorMessage = result.message,
-                            )
+                        val message = result.message.trim().ifBlank {
+                            "Gagal memuat riwayat transaksi (${result.code})."
                         }
+                        applyLoadFailure(targetPage, message)
                     }
                 }
                 is RepositoryResult.Exception -> {
+                    if (requestSeq != activeLoadSequence) return@launch
                     if (ServerUnavailabilityClassifier.isServerUnavailable(result) && loader != null) {
-                        loadTransactionsFromOfflineCache(loader, page)
+                        loadTransactionsFromOfflineCache(loader, targetPage, requestState, requestSeq)
                     } else {
-                        _uiState.update {
-                            it.copy(
-                                isLoading = false,
-                                isOfflineData = false,
-                                offlineDataLabel = null,
-                                errorMessage = "Koneksi ke server gagal",
-                            )
-                        }
+                        val message = result.throwable.message?.trim()?.takeIf(String::isNotBlank)
+                            ?: "Koneksi ke server gagal"
+                        applyLoadFailure(targetPage, message)
                     }
                 }
+            }
+        }
+    }
+
+    private fun applyLoadFailure(targetPage: Int, message: String) {
+        _uiState.update { state ->
+            if (targetPage <= 1) {
+                state.copy(
+                    transactions = emptyList(),
+                    page = 1,
+                    totalPages = 1,
+                    total = 0L,
+                    summaryTotalSales = java.math.BigDecimal.ZERO,
+                    summaryTotalPaid = java.math.BigDecimal.ZERO,
+                    summaryTotalRemaining = java.math.BigDecimal.ZERO,
+                    summaryTransactionCount = 0,
+                    summaryPaidCount = 0,
+                    summaryDebtCount = 0,
+                    isLoading = false,
+                    isOfflineData = false,
+                    offlineDataLabel = null,
+                    errorMessage = message,
+                )
+            } else {
+                state.copy(
+                    isLoading = false,
+                    isOfflineData = false,
+                    offlineDataLabel = null,
+                    errorMessage = message,
+                )
             }
         }
     }
@@ -391,21 +420,23 @@ class CashierTransactionHistoryViewModel(
     private suspend fun loadTransactionsFromOfflineCache(
         loader: OfflineTransactionHistoryLoader,
         page: Int,
+        requestState: CashierTransactionHistoryUiState = _uiState.value,
+        requestSeq: Long = activeLoadSequence,
     ) {
-        val state = _uiState.value
         val offlineResult = loader.loadList(
             OfflineHistoryFilter(
-                query = state.query,
-                statusFilter = state.statusFilter,
-                paymentMethodFilter = state.paymentMethodFilter,
-                startDate = state.startDate ?: state.selectedDate,
-                endDate = state.endDate ?: state.selectedDate,
-                selectedPreset = state.selectedPreset,
-                sortOrder = state.sortOrder.toOfflineSortOrder(),
+                query = requestState.query,
+                statusFilter = requestState.statusFilter,
+                paymentMethodFilter = requestState.paymentMethodFilter,
+                startDate = requestState.startDate ?: requestState.selectedDate,
+                endDate = requestState.endDate ?: requestState.selectedDate,
+                selectedPreset = requestState.selectedPreset,
+                sortOrder = requestState.sortOrder.toOfflineSortOrder(),
                 page = page,
                 limit = CASHIER_TRANSACTION_PAGE_SIZE,
             )
         )
+        if (requestSeq != activeLoadSequence) return
         applyOfflineListResult(offlineResult)
     }
 
@@ -486,7 +517,8 @@ class CashierTransactionHistoryViewModel(
     }
 
     private suspend fun mergeActiveSessionTransactions(
-        remoteTransactions: List<CashTransaction>
+        remoteTransactions: List<CashTransaction>,
+        requestState: CashierTransactionHistoryUiState = _uiState.value,
     ): List<CashTransaction> {
         val activeSession = when (val sessionResult = repository.getActiveSession()) {
             is RepositoryResult.Success -> sessionResult.data
@@ -515,10 +547,9 @@ class CashierTransactionHistoryViewModel(
 
         if (activeTransactions.isEmpty()) return remoteTransactions
 
-        val state = _uiState.value
-        val merged = (activeTransactions.filter { it.matchesCurrentFilter(state) } + remoteTransactions)
+        val merged = (activeTransactions.filter { it.matchesCurrentFilter(requestState) } + remoteTransactions)
             .distinctBy { it.id }
-        return sortTransactions(merged, state.sortOrder).take(CASHIER_TRANSACTION_PAGE_SIZE)
+        return sortTransactions(merged, requestState.sortOrder).take(CASHIER_TRANSACTION_PAGE_SIZE)
     }
 
     private fun CashTransaction.matchesCurrentFilter(state: CashierTransactionHistoryUiState): Boolean {
@@ -562,7 +593,7 @@ class CashierTransactionHistoryViewModel(
             val start = (state.startDate ?: state.selectedDate)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
             val end = (state.endDate ?: state.selectedDate)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
             if (start != null || end != null) {
-                val transactionDate = createdAt.toLocalDateOrNull() ?: return false
+                val transactionDate = createdAt.toLocalDateOrNull(businessZone()) ?: return false
                 if (start != null && transactionDate.isBefore(start)) return false
                 if (end != null && transactionDate.isAfter(end)) return false
             }
@@ -571,7 +602,7 @@ class CashierTransactionHistoryViewModel(
         return true
     }
 
-    fun refresh() = loadTransactions(_uiState.value.page)
+    fun refresh() = loadTransactions(page = 1)
 
     fun syncLocalTransaction(localId: Long) {
         if (_uiState.value.isBulkSyncing) return
@@ -638,18 +669,19 @@ class CashierTransactionHistoryViewModel(
     }
 
     fun previousPage() {
-        val previous = (_uiState.value.page - 1).coerceAtLeast(1)
-        if (previous != _uiState.value.page) {
-            _uiState.update { it.copy(page = previous) }
+        val state = _uiState.value
+        if (state.isLoading) return
+        val previous = (state.page - 1).coerceAtLeast(1)
+        if (previous != state.page) {
             loadTransactions(page = previous)
         }
     }
 
     fun nextPage() {
         val state = _uiState.value
+        if (state.isLoading || state.page >= state.totalPages) return
         val next = (state.page + 1).coerceAtMost(state.totalPages.coerceAtLeast(1))
         if (next != state.page) {
-            _uiState.update { it.copy(page = next) }
             loadTransactions(page = next)
         }
     }
@@ -664,12 +696,34 @@ class CashierTransactionHistoryViewModel(
     }
 
     fun updateStatusFilter(status: String) {
-        _uiState.update { it.copy(statusFilter = status, page = 1) }
+        searchJob?.cancel()
+        _uiState.update {
+            it.copy(
+                statusFilter = status,
+                transactions = emptyList(),
+                page = 1,
+                total = 0L,
+                totalPages = 1,
+                isLoading = true,
+                errorMessage = null,
+            )
+        }
         loadTransactions(page = 1)
     }
 
     fun updatePaymentMethodFilter(method: String) {
-        _uiState.update { it.copy(paymentMethodFilter = method, page = 1) }
+        searchJob?.cancel()
+        _uiState.update {
+            it.copy(
+                paymentMethodFilter = method,
+                transactions = emptyList(),
+                page = 1,
+                total = 0L,
+                totalPages = 1,
+                isLoading = true,
+                errorMessage = null,
+            )
+        }
         loadTransactions(page = 1)
     }
 
@@ -688,67 +742,98 @@ class CashierTransactionHistoryViewModel(
         preset: String?,
         sortOrder: SalesSortOrder = _uiState.value.sortOrder
     ) {
-        val start = startDateStr?.take(10)
-        val end = endDateStr?.take(10)
+        searchJob?.cancel()
+        val today = businessToday()
+        val isAllPreset = preset?.trim().equals("Semua", ignoreCase = true)
+        val (start, end) = when {
+            isAllPreset -> null to null
+            !startDateStr.isNullOrBlank() || !endDateStr.isNullOrBlank() ->
+                normalizeIsoDateRange(startDateStr ?: endDateStr, endDateStr ?: startDateStr)
+            !preset.isNullOrBlank() -> {
+                val (presetStart, presetEnd) = resolveCashierDatePresetRange(preset, today)
+                presetStart?.format(DateTimeFormatter.ISO_LOCAL_DATE) to
+                    presetEnd?.format(DateTimeFormatter.ISO_LOCAL_DATE)
+            }
+            else -> null to null
+        }
         _uiState.update {
             it.copy(
                 statusFilter = status,
                 paymentMethodFilter = paymentMethod,
                 startDate = start,
                 endDate = end,
-                selectedDate = end ?: it.selectedDate,
+                selectedDate = end ?: if (isAllPreset) null else it.selectedDate,
                 selectedPreset = preset,
                 sortOrder = sortOrder,
-                page = 1
+                transactions = emptyList(),
+                page = 1,
+                total = 0L,
+                totalPages = 1,
+                isLoading = true,
+                errorMessage = null,
             )
         }
         loadTransactions(page = 1)
     }
 
     fun setDate(date: String?) {
-        val resolvedDate = date ?: LocalDate.now(WIB_ZONE).format(DateTimeFormatter.ISO_LOCAL_DATE)
+        searchJob?.cancel()
+        val resolvedDate = date?.trim()?.take(10)?.takeIf { it.isNotEmpty() }
+            ?: businessToday().format(DateTimeFormatter.ISO_LOCAL_DATE)
         _uiState.update {
             it.copy(
                 selectedDate = resolvedDate,
                 startDate = resolvedDate,
                 endDate = resolvedDate,
                 selectedPreset = if (date == null) "Hari ini" else null,
-                page = 1
+                transactions = emptyList(),
+                page = 1,
+                total = 0L,
+                totalPages = 1,
+                isLoading = true,
+                errorMessage = null,
             )
         }
         loadTransactions(page = 1)
     }
 
     fun setDatePreset(preset: String) {
-        val today = LocalDate.now(WIB_ZONE)
-        val (startDate, endDate) = when (preset) {
-            "Semua" -> null to null
-            "Minggu ini", "Minggu", "7 hari" -> today.minusDays(6) to today
-            "Bulan ini", "Bulan", "30 hari" -> today.minusDays(29) to today
-            else -> today to today
-        }
+        searchJob?.cancel()
+        val (startDate, endDate) = resolveCashierDatePresetRange(preset, businessToday())
+        val startStr = startDate?.format(DateTimeFormatter.ISO_LOCAL_DATE)
+        val endStr = endDate?.format(DateTimeFormatter.ISO_LOCAL_DATE)
         _uiState.update {
             it.copy(
                 selectedPreset = preset,
-                startDate = startDate?.toString(),
-                endDate = endDate?.toString(),
-                selectedDate = endDate?.toString() ?: it.selectedDate,
-                page = 1
+                startDate = startStr,
+                endDate = endStr,
+                selectedDate = endStr ?: if (preset.trim().equals("Semua", ignoreCase = true)) null else it.selectedDate,
+                transactions = emptyList(),
+                page = 1,
+                total = 0L,
+                totalPages = 1,
+                isLoading = true,
+                errorMessage = null,
             )
         }
         loadTransactions(page = 1)
     }
 
     fun setDateRange(startDateStr: String, endDateStr: String, preset: String?) {
-        val start = startDateStr.take(10)
-        val end = endDateStr.take(10)
+        searchJob?.cancel()
+        val (start, end) = normalizeIsoDateRange(startDateStr, endDateStr)
         _uiState.update {
             it.copy(
                 startDate = start,
                 endDate = end,
                 selectedDate = end,
                 selectedPreset = preset,
-                page = 1
+                transactions = emptyList(),
+                page = 1,
+                total = 0L,
+                totalPages = 1,
+                isLoading = true,
+                errorMessage = null,
             )
         }
         loadTransactions(page = 1)
@@ -760,7 +845,7 @@ class CashierTransactionHistoryViewModel(
 
     fun nextDate() {
         val (startDate, endDate) = currentDateRange()
-        val today = LocalDate.now(WIB_ZONE)
+        val today = businessToday()
         if (endDate >= today) return
 
         val rangeLength = ChronoUnit.DAYS.between(startDate, endDate).coerceAtLeast(0) + 1
@@ -774,7 +859,8 @@ class CashierTransactionHistoryViewModel(
     }
 
     fun resetFilters() {
-        val today = LocalDate.now(WIB_ZONE).format(DateTimeFormatter.ISO_LOCAL_DATE)
+        searchJob?.cancel()
+        val today = businessToday().format(DateTimeFormatter.ISO_LOCAL_DATE)
         _uiState.update {
             it.copy(
                 query = "",
@@ -785,7 +871,12 @@ class CashierTransactionHistoryViewModel(
                 selectedDate = today,
                 startDate = today,
                 endDate = today,
-                page = 1
+                transactions = emptyList(),
+                page = 1,
+                total = 0L,
+                totalPages = 1,
+                isLoading = true,
+                errorMessage = null,
             )
         }
         loadTransactions(page = 1)
@@ -1734,7 +1825,7 @@ class CashierTransactionHistoryViewModel(
 
     private fun currentDateRange(): Pair<LocalDate, LocalDate> {
         val state = _uiState.value
-        val endDate = (state.endDate ?: state.selectedDate)?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: LocalDate.now(WIB_ZONE)
+        val endDate = (state.endDate ?: state.selectedDate)?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: businessToday()
         val startDate = (state.startDate ?: state.selectedDate)?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: endDate
         return startDate to endDate
     }
@@ -2105,6 +2196,7 @@ class CashierTransactionHistoryViewModel(
             transactionHistoryCacheStore: TransactionHistoryCacheStore? = null,
             offlineStatusRepository: OfflineStatusRepository? = null,
             ownerUserIdProvider: (() -> String?)? = null,
+            businessZoneProvider: () -> ZoneId = { DEFAULT_BUSINESS_ZONE },
         ): ViewModelProvider.Factory {
             return viewModelFactory {
                 CashierTransactionHistoryViewModel(
@@ -2117,6 +2209,7 @@ class CashierTransactionHistoryViewModel(
                     transactionHistoryCacheStore = transactionHistoryCacheStore,
                     offlineStatusRepository = offlineStatusRepository,
                     ownerUserIdProvider = ownerUserIdProvider,
+                    businessZoneProvider = businessZoneProvider,
                 )
             }
         }
@@ -2125,16 +2218,16 @@ class CashierTransactionHistoryViewModel(
 
 private fun CashTransaction.receiptNumber(): String = receiptId.ifBlank { id }
 
-private fun String.toLocalDateOrNull(): LocalDate? {
+private fun String.toLocalDateOrNull(zone: ZoneId): LocalDate? {
     val value = trim()
     return runCatching {
-        OffsetDateTime.parse(value).atZoneSameInstant(WIB_ZONE).toLocalDate()
+        OffsetDateTime.parse(value).atZoneSameInstant(zone).toLocalDate()
     }.getOrNull()
         ?: runCatching {
-            Instant.parse(value).atZone(WIB_ZONE).toLocalDate()
+            Instant.parse(value).atZone(zone).toLocalDate()
         }.getOrNull()
         ?: runCatching {
-            LocalDateTime.parse(value).atZone(WIB_ZONE).toLocalDate()
+            LocalDateTime.parse(value).atZone(zone).toLocalDate()
         }.getOrNull()
         ?: runCatching {
             LocalDate.parse(value.take(10))

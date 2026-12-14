@@ -577,8 +577,11 @@ fun AppDatePickerDialog(
                         AppModalPrimaryButton(
                             text = "Terapkan",
                             onClick = {
-                                onConfirmRange?.invoke(rangeStart.toString(), rangeEnd.toString(), currentMode)
-                                onConfirm(rangeStart.toString())
+                                if (onConfirmRange != null) {
+                                    onConfirmRange.invoke(rangeStart.toString(), rangeEnd.toString(), currentMode)
+                                } else {
+                                    onConfirm(rangeStart.toString())
+                                }
                             },
                             height = 48.dp,
                             cornerRadius = 14.dp,
