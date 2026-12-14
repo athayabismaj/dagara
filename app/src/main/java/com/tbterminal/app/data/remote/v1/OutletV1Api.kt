@@ -33,6 +33,7 @@ data class UpdateOutletV1RequestDto(
     val receiptHeader: String? = null,
     val receiptFooter: String? = null,
     val showLogoOnReceipt: Boolean? = null,
+    val isActive: Boolean? = null,
 )
 
 interface OutletV1Api {
