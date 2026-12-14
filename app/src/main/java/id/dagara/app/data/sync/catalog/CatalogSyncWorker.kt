@@ -30,8 +30,10 @@ class CatalogSyncWorker(
         val requiresPin = session.pinUnlockRequiredFlow.value
         if (!hasUser || requiresPin) {
             if (hasUser && requiresPin) {
-                runCatching {
-                    android.util.Log.i("CatalogSyncWorker", "Catalog sync skipped: reason=PIN_REQUIRED hasUser=true")
+                if (id.dagara.app.BuildConfig.DEBUG) {
+                    runCatching {
+                        android.util.Log.i("CatalogSyncWorker", "Catalog sync skipped: reason=PIN_REQUIRED hasUser=true")
+                    }
                 }
             }
             return Result.success()

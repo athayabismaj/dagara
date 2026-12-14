@@ -123,7 +123,12 @@ class NetworkModule(
         OkHttpClient.Builder()
             .applyStandardTimeouts()
             .retryOnConnectionFailure(false)
-            .apply { if (isDebugBuild) addInterceptor(devDynamicBaseUrlInterceptor) }
+            .apply {
+                if (isDebugBuild) {
+                    addInterceptor(devDynamicBaseUrlInterceptor)
+                    HttpLoggingInterceptorFactory.create()?.let { addInterceptor(it) }
+                }
+            }
             .addInterceptor(unauthenticatedHeadersInterceptor)
             .addInterceptor(GlobalPolicyInterceptor(sessionManager))
             .build()
@@ -145,7 +150,12 @@ class NetworkModule(
             .applyStandardTimeouts()
             .eventListenerFactory(preDispatchTracker.eventListenerFactory)
             .addInterceptor(preDispatchTracker.interceptor)
-            .apply { if (isDebugBuild) addInterceptor(devDynamicBaseUrlInterceptor) }
+            .apply {
+                if (isDebugBuild) {
+                    addInterceptor(devDynamicBaseUrlInterceptor)
+                    HttpLoggingInterceptorFactory.create()?.let { addInterceptor(it) }
+                }
+            }
             .addInterceptor(passwordChangeTokenInterceptor)
             .addInterceptor(authenticatedHeadersInterceptor)
             .addInterceptor(GlobalPolicyInterceptor(sessionManager))
@@ -166,7 +176,12 @@ class NetworkModule(
             .connectTimeout(HEALTH_TIMEOUT_SECONDS, TimeUnit.SECONDS)
             .readTimeout(HEALTH_TIMEOUT_SECONDS, TimeUnit.SECONDS)
             .callTimeout(HEALTH_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-            .apply { if (isDebugBuild) addInterceptor(devDynamicBaseUrlInterceptor) }
+            .apply {
+                if (isDebugBuild) {
+                    addInterceptor(devDynamicBaseUrlInterceptor)
+                    HttpLoggingInterceptorFactory.create()?.let { addInterceptor(it) }
+                }
+            }
             .addInterceptor(unauthenticatedHeadersInterceptor)
             .addInterceptor(GlobalPolicyInterceptor(sessionManager))
             .build()
@@ -179,7 +194,12 @@ class NetworkModule(
             .writeTimeout(PREVIEW_WRITE_TIMEOUT_SECONDS, TimeUnit.SECONDS)
             .callTimeout(PREVIEW_CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
             .retryOnConnectionFailure(false)
-            .apply { if (isDebugBuild) addInterceptor(devDynamicBaseUrlInterceptor) }
+            .apply {
+                if (isDebugBuild) {
+                    addInterceptor(devDynamicBaseUrlInterceptor)
+                    HttpLoggingInterceptorFactory.create()?.let { addInterceptor(it) }
+                }
+            }
             .addInterceptor(authenticatedHeadersInterceptor)
             .addInterceptor(GlobalPolicyInterceptor(sessionManager))
             .authenticator(

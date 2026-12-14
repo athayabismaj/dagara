@@ -321,11 +321,13 @@ class MainActivity : FragmentActivity() {
                                                     .remainingMillisBeforeLock(timeoutMinutes)
                                                     ?: return@collectLatest
                                                 if (remainingMillis <= 0L) {
-                                                    runCatching {
-                                                        android.util.Log.i(
-                                                            "AutoSyncDiag",
-                                                            "Locking session from foreground idle timer timeoutMin=$timeoutMinutes"
-                                                        )
+                                                    if (BuildConfig.DEBUG) {
+                                                        runCatching {
+                                                            android.util.Log.i(
+                                                                "AutoSyncDiag",
+                                                                "Locking session from foreground idle timer timeoutMin=$timeoutMinutes"
+                                                            )
+                                                        }
                                                     }
                                                     sessionManager.lockForResume()
                                                     withContext(Dispatchers.Main.immediate) {
@@ -426,11 +428,13 @@ class MainActivity : FragmentActivity() {
                                             )
                                         }
                                         if (shouldLock && !sessionManager.requiresPinUnlock()) {
-                                            runCatching {
-                                                android.util.Log.i(
-                                                    "AutoSyncDiag",
-                                                    "Locking session on ON_START resume"
-                                                )
+                                            if (BuildConfig.DEBUG) {
+                                                runCatching {
+                                                    android.util.Log.i(
+                                                        "AutoSyncDiag",
+                                                        "Locking session on ON_START resume"
+                                                    )
+                                                }
                                             }
                                             sessionManager.lockForResume()
                                         }

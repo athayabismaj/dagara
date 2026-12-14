@@ -1,6 +1,7 @@
 package id.dagara.app.data.session
 
 import android.util.Log
+import id.dagara.app.BuildConfig
 import id.dagara.app.data.local.database.IdleActivitySnapshot
 import id.dagara.app.data.local.database.LocalAppSettingsDataSource
 import id.dagara.app.data.sync.defaultElapsedRealtimeMillis
@@ -156,12 +157,14 @@ class IdleLockTracker(
             )
             val shouldLock = reason != IdleLockReason.NONE
             if (shouldLock) {
-                val idleElapsedSec = snapshot?.let { ((nowElapsed - it.elapsedMillis) / 1000L).coerceAtLeast(0L) }
-                runCatching {
-                    Log.i(
-                        "IdleLockTracker",
-                        "Lock required reason=$reason timeoutMin=$timeoutMinutes idleElapsedSec=${idleElapsedSec ?: -1L}"
-                    )
+                if (BuildConfig.DEBUG) {
+                    val idleElapsedSec = snapshot?.let { ((nowElapsed - it.elapsedMillis) / 1000L).coerceAtLeast(0L) }
+                    runCatching {
+                        Log.i(
+                            "IdleLockTracker",
+                            "Lock required reason=$reason timeoutMin=$timeoutMinutes idleElapsedSec=${idleElapsedSec ?: -1L}"
+                        )
+                    }
                 }
             }
             if (!shouldLock && snapshot != null) {

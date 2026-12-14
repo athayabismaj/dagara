@@ -133,5 +133,7 @@ internal suspend fun observeConnectedClockRecalibration(
 }
 
 private fun defaultAutoSyncDebugLog(message: String) {
-    runCatching { Log.i("AutoSync", message) }
+    if (id.dagara.app.BuildConfig.DEBUG) {
+        runCatching { Log.i("AutoSync", message) }
+    }
 }

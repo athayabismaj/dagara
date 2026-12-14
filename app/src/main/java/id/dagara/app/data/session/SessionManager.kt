@@ -582,6 +582,7 @@ class SessionManager(
     }
 
     private fun logPinStateTransition(source: String, previous: Boolean, next: Boolean) {
+        if (!id.dagara.app.BuildConfig.DEBUG) return
         if (previous != next || next) {
             runCatching {
                 android.util.Log.i(
