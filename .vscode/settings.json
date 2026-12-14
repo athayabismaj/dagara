@@ -3,8 +3,7 @@
     "**/build/**": true,
     "**/.gradle/**": true,
     "**/.idea/**": true,
-    "**/kspCaches/**": true,
-    "C:/tbterminal_build/**": true
+    "**/kspCaches/**": true
   },
   "search.exclude": {
     "**/build": true,

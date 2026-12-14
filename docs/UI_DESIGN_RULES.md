@@ -1,4 +1,4 @@
-# UI Design Rules — TB Terminal
+# UI Design Rules — Dagara
 
 Dokumen ini menjadi acuan untuk screen baru dan refactor UI. Perubahan presentasi tidak boleh mengubah API, validasi, autentikasi, role guard, atau aturan bisnis tanpa permintaan khusus.
 

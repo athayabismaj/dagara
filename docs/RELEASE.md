@@ -6,7 +6,7 @@ Gunakan keystore milik klien yang disimpan di password manager/secure build stor
 
 ```powershell
 $env:PROD_BASE_URL = "https://pos.example.com/"
-$env:RELEASE_STORE_FILE = "D:\secure\tb-terminal-release.jks"
+$env:RELEASE_STORE_FILE = "D:\secure\dagara-release.jks"
 $env:RELEASE_STORE_PASSWORD = "<dari-secret-manager>"
 $env:RELEASE_KEY_ALIAS = "<alias-klien>"
 $env:RELEASE_KEY_PASSWORD = "<dari-secret-manager>"
