@@ -77,7 +77,6 @@ object BluetoothPrinterDriver {
         var socket: BluetoothSocket? = null
         try {
             val device: BluetoothDevice = adapter.getRemoteDevice(macAddress)
-            runCatching { adapter.cancelDiscovery() }
 
             socket = device.createRfcommSocketToServiceRecord(SPP_UUID)
             socket.connect()

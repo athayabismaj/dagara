@@ -1585,19 +1585,12 @@ private fun DevicePanel(
                 context,
                 Manifest.permission.BLUETOOTH_CONNECT
             ) == PackageManager.PERMISSION_GRANTED
-            val hasScan = ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.BLUETOOTH_SCAN
-            ) == PackageManager.PERMISSION_GRANTED
 
-            if (hasConnect && hasScan) {
+            if (hasConnect) {
                 onScanPrinters()
             } else {
                 permissionLauncher.launch(
-                    arrayOf(
-                        Manifest.permission.BLUETOOTH_CONNECT,
-                        Manifest.permission.BLUETOOTH_SCAN
-                    )
+                    arrayOf(Manifest.permission.BLUETOOTH_CONNECT)
                 )
             }
         } else {
@@ -1938,6 +1931,12 @@ private fun PrinterConnectionCard(
                                 }
                             }
                         }
+                        Text(
+                            text = "Pasangkan printer lewat Pengaturan Bluetooth HP terlebih dahulu.",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Normal,
+                            color = Slate500,
+                        )
                     }
                 }
                 PrinterConnectionType.USB -> {
