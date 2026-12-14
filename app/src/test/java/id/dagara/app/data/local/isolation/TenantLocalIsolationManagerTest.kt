@@ -1,0 +1,176 @@
+package id.dagara.app.data.local.isolation
+
+import android.app.Application
+import android.content.Context
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import id.dagara.app.data.auth.InMemoryOfflinePinVerifierStore
+import id.dagara.app.data.local.database.LocalAppSettingsDataSource
+import id.dagara.app.data.local.database.TbTerminalDatabase
+import id.dagara.app.data.local.entity.LocalCashSessionEntity
+import id.dagara.app.data.local.entity.LocalProductEntity
+import id.dagara.app.data.local.entity.SyncQueueEntity
+import id.dagara.app.data.local.model.SyncEntityType
+import id.dagara.app.data.local.model.SyncOperation
+import id.dagara.app.data.local.model.SyncStatus
+import java.io.File
+import kotlin.io.path.createTempDirectory
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], application = Application::class)
+class TenantLocalIsolationManagerTest {
+    private lateinit var db: TbTerminalDatabase
+    private lateinit var settings: LocalAppSettingsDataSource
+    private lateinit var verifierStore: InMemoryOfflinePinVerifierStore
+    private lateinit var cacheRoot: File
+    private var workCancelledCount: Int = 0
+    private var memoryCacheClearedCount: Int = 0
+    private lateinit var manager: TenantLocalIsolationManager
+
+    @Before
+    fun setUp() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        db = Room.inMemoryDatabaseBuilder(context, TbTerminalDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        settings = LocalAppSettingsDataSource(db.appSettingDao())
+        verifierStore = InMemoryOfflinePinVerifierStore(pbkdf2Iterations = 50)
+        cacheRoot = createTempDirectory("isolation-cache-test").toFile()
+        workCancelledCount = 0
+        memoryCacheClearedCount = 0
+        manager = TenantLocalIsolationManager(
+            database = db,
+            localAppSettingsDataSource = settings,
+            offlinePinVerifierStore = verifierStore,
+            cacheDirectoriesProvider = { listOf(cacheRoot) },
+            filesDirProvider = { cacheRoot },
+            cancelSyncWorkAction = { workCancelledCount++ },
+            clearCoilMemoryCacheAction = { memoryCacheClearedCount++ },
+        )
+    }
+
+    @After
+    fun tearDown() {
+        db.close()
+        cacheRoot.deleteRecursively()
+    }
+
+    @Test
+    fun scenario1_sameTenantDifferentUserPreservesMasterDataAndSyncQueue() = runBlocking {
+        settings.setActiveTenant("tenant-a", "toko-a", "Toko A")
+        db.productDao().upsert(LocalProductEntity(clientGeneratedId = "p-1", name = "Semen Tiga Roda"))
+        db.syncQueueDao().enqueue(
+            SyncQueueEntity(
+                tenantId = "tenant-a",
+                entityType = SyncEntityType.TRANSACTION,
+                entityLocalId = 1L,
+                operation = SyncOperation.CREATE,
+                payloadJson = "{}",
+                status = SyncStatus.PENDING,
+            )
+        )
+        File(cacheRoot, "image_cache/img.png").apply {
+            parentFile?.mkdirs()
+            writeText("img")
+        }
+
+        val outcome = manager.prepareForTenant("tenant-a", "toko-a", "Toko A")
+
+        assertEquals(TenantIsolationResult.Allowed, outcome)
+        assertEquals(1L, db.productDao().countCachedProducts(null))
+        assertEquals(1, db.syncQueueDao().countByStatus(SyncStatus.PENDING))
+        assertEquals(0, workCancelledCount)
+        assertTrue(File(cacheRoot, "image_cache/img.png").exists())
+    }
+
+    @Test
+    fun scenario2_differentTenantWithPendingInReviewOrOpenCashSessionIsBlocked() = runBlocking {
+        settings.setActiveTenant("tenant-a", "toko-a", "Toko A")
+        db.productDao().upsert(LocalProductEntity(clientGeneratedId = "p-1", name = "Pasir Lumajang"))
+        db.syncQueueDao().enqueue(
+            SyncQueueEntity(
+                tenantId = "tenant-a",
+                entityType = SyncEntityType.TRANSACTION,
+                entityLocalId = 10L,
+                operation = SyncOperation.CREATE,
+                payloadJson = "{}",
+                status = SyncStatus.IN_REVIEW,
+                reviewId = "rev-1",
+            )
+        )
+        db.cashSessionDao().upsert(
+            LocalCashSessionEntity(
+                tenantId = "tenant-a",
+                clientGeneratedId = "cs-1",
+                cashierUserId = "kasir-1",
+                status = "OPEN",
+            )
+        )
+
+        val blocked = manager.prepareForTenant("tenant-b", "toko-b", "Toko B")
+
+        assertTrue(blocked is TenantIsolationResult.Blocked)
+        blocked as TenantIsolationResult.Blocked
+        assertEquals(1, blocked.inReviewSyncCount)
+        assertEquals(1, blocked.openCashSessionsCount)
+        assertEquals("tenant-a", settings.getActiveTenantId())
+        assertEquals(1L, db.productDao().countCachedProducts(null))
+        assertEquals(0, workCancelledCount)
+    }
+
+    @Test
+    fun scenario3_differentTenantAndCleanClearsBusinessTablesCachesTerminalAndVerifiers() = runBlocking {
+        settings.setActiveTenant("tenant-a", "toko-a", "Toko A")
+        settings.setLastCashierTenantCode("toko-a")
+        settings.setTerminalConfig("01", "Kasir Depan", 1000L)
+        settings.setOfflinePinValidDays(14)
+        db.productDao().upsert(LocalProductEntity(clientGeneratedId = "p-1", name = "Batu Bata"))
+        db.syncQueueDao().enqueue(
+            SyncQueueEntity(
+                tenantId = "tenant-a",
+                entityType = SyncEntityType.TRANSACTION,
+                entityLocalId = 1L,
+                operation = SyncOperation.CREATE,
+                payloadJson = "{}",
+                status = SyncStatus.SYNCED,
+            )
+        )
+        verifierStore.saveVerifier("tenant-a:user-1", "123456", verifiedAtMillis = 1000L)
+        File(cacheRoot, "image_cache/p1.webp").apply {
+            parentFile?.mkdirs()
+            writeText("cached")
+        }
+        File(cacheRoot, "temp/draft.pdf").apply {
+            parentFile?.mkdirs()
+            writeText("pdf")
+        }
+
+        val outcome = manager.prepareForTenant("tenant-b", "toko-b", "Toko B")
+
+        assertEquals(TenantIsolationResult.ClearedAndAllowed, outcome)
+        assertEquals("tenant-b", settings.getActiveTenantId())
+        assertEquals("toko-b", settings.getActiveTenantCode())
+        assertTrue(db.productDao().countCachedProducts(null) == 0L)
+        assertEquals(0, db.syncQueueDao().countByStatus(SyncStatus.SYNCED))
+        assertNull(settings.getTerminalCode())
+        assertNull(verifierStore.readVerifier("tenant-a:user-1"))
+        assertEquals("toko-a", settings.getLastCashierTenantCode())
+        assertEquals(1, workCancelledCount)
+        assertEquals(1, memoryCacheClearedCount)
+        assertFalse(File(cacheRoot, "image_cache/p1.webp").exists())
+        assertFalse(File(cacheRoot, "temp/draft.pdf").exists())
+        assertNotNull(settings.getActiveTenantId())
+    }
+}

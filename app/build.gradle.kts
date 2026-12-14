@@ -84,7 +84,7 @@ if (releaseRequested) {
 }
 
 android {
-    namespace = "com.tbterminal.app"
+    namespace = "id.dagara.app"
     compileSdk {
         version = release(36)
     }

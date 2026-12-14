@@ -19,5 +19,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "tb-terminal-app"
+rootProject.name = "dagara"
 include(":app")

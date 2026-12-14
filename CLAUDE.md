@@ -9,9 +9,9 @@
 
 ---
 
-# CLAUDE.md — tb-terminal-app
+# CLAUDE.md — dagara
 
-Aplikasi Android POS toko bangunan, klien untuk backend `tb-terminal-service`.
+Aplikasi Android POS toko bangunan (repo `athayabismaj/dagara`), klien untuk backend `dagara-be`.
 Bahasa UI: Indonesia. Identifier kode: Inggris.
 
 ## Stack
@@ -30,7 +30,7 @@ APK debug: `app/build/outputs/apk/debug/app-debug.apk`. Prosedur release ada di 
 ## Struktur
 
 ```
-app/src/main/java/com/tbterminal/app/
+app/src/main/java/id/dagara/app/
   data/remote/      Retrofit API + DTO, NetworkInterceptors (Auth, Unauthorized, RefreshTokenAuthenticator)
   data/local/       Room (entity, dao, mapper) untuk offline
   data/repository/  jembatan remote/local → UI
@@ -53,8 +53,7 @@ docs/UI_DESIGN_RULES.md   acuan wajib untuk layar baru dan refactor UI
   "memperbaiki" angka di klien agar lolos validasi.
 - Sesi offline yang tersambung lebih lama dari `OFFLINE_MAX_SESSION_AGE_HOURS` (default 72 jam) ditolak server.
 - Hanya role KASIR yang boleh membuka sesi kas (online maupun sync). OWNER/ADMIN tidak.
-- Kontrak API mengikuti backend. Lihat `tb-terminal-service/docs/SECURITY_HARDENING.md` untuk
-  perubahan terbaru.
+- Kontrak API mengikuti backend Go (`/home/athayabj/Projek/dagara-be/docs/openapi/v1.yaml`). Catatan historis era Ktor diarsipkan di `docs/archive/SECURITY_HARDENING.md`.
 
 ### Sesi & kredensial
 - Refresh token SEKALI PAKAI. Hanya `RefreshTokenAuthenticator` (yang di-synchronize) yang boleh

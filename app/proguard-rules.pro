@@ -17,8 +17,8 @@
 -keepattributes Signature,*Annotation*
 
 # DTOs are decoded by Gson/Retrofit in a few legacy endpoints.
--keep class com.tbterminal.app.data.model.** { *; }
--keep class com.tbterminal.app.data.remote.**Dto { *; }
+-keep class id.dagara.app.data.model.** { *; }
+-keep class id.dagara.app.data.remote.**Dto { *; }
 
 # If you keep the line number information, uncomment this to
 # hide the original source file name.

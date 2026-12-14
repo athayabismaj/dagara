@@ -1,6 +1,6 @@
-# TB Terminal Android
+# Dagara Android
 
-Client Android non-production untuk `tb-terminal-service`. Batch 1-8C mencakup autentikasi/RBAC, sesi kas, POS, inventory dan kartu stok, piutang dan pembayaran, void, laporan/CSV, profil dan pengaturan perangkat, offline queue terbatas, serta backup lokal/server.
+Client Android (repo `athayabismaj/dagara`) untuk backend `dagara-be`. Batch 1-8C mencakup autentikasi/RBAC, sesi kas, POS, inventory dan kartu stok, piutang dan pembayaran, void, laporan/CSV, profil dan pengaturan perangkat, offline queue terbatas, serta backup lokal/server.
 
 ## Menjalankan local/test
 
@@ -46,7 +46,7 @@ Cetak memakai Android Print Framework. Pembatalan dialog print tidak mengubah tr
 - Restore ambigu: jangan tekan confirm ulang; login ulang dan periksa status job.
 - Printer tidak muncul: periksa print service Android dan pilih tujuan pada dialog sistem.
 
-Dokumentasi backend, backup/restore, pengujian, dan checklist UAT tersedia di repository `tb-terminal-service/docs`.
+Dokumentasi backend tersedia di repository `dagara-be/docs` (catatan arsip era Ktor tersedia di `docs/archive/`).
 ## Manager Approval UI
 
 Infrastructure frontend Manager Approval tersedia sebagai satu flow reusable:

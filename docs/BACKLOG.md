@@ -2,7 +2,7 @@
 
 Temuan berikut diidentifikasi saat penyesuaian Fase B1 terhadap security hardening backend, namun tidak diubah di fase ini agar ruang lingkup tetap terisolasi:
 
-- [RENDAH] Refactor file berukuran besar (>2.000 baris) ke komponen UI dan kelas logika terpisah — app/src/main/java/com/tbterminal/app/ui/checkout/CheckoutViewModel.kt, app/src/main/java/com/tbterminal/app/ui/checkout/CashierPaymentScreen.kt, app/src/main/java/com/tbterminal/app/ui/settings/SharedSettingsScreen.kt, app/src/main/java/com/tbterminal/app/ui/salestransactions/AdminReceiptDetailScreen.kt — Kompleksitas pemeliharaan tinggi dan risiko regresi saat menambah atau menguji fitur baru — Fase B2/B3
+- [RENDAH] Refactor file berukuran besar (>2.000 baris) ke komponen UI dan kelas logika terpisah — app/src/main/java/id/dagara/app/ui/checkout/CheckoutViewModel.kt, app/src/main/java/id/dagara/app/ui/checkout/CashierPaymentScreen.kt, app/src/main/java/id/dagara/app/ui/settings/SharedSettingsScreen.kt, app/src/main/java/id/dagara/app/ui/salestransactions/AdminReceiptDetailScreen.kt — Kompleksitas pemeliharaan tinggi dan risiko regresi saat menambah atau menguji fitur baru — Fase B2/B3
 
 ## Selesai di Fase B1b
 
@@ -13,7 +13,7 @@ Temuan berikut diidentifikasi saat penyesuaian Fase B1 terhadap security hardeni
 
 Temuan berikut diidentifikasi saat pengerjaan Fase B1b namun tidak diubah pada fase ini agar ruang lingkup tetap terisolasi:
 
-- [SEDANG] POS membatasi satuan sekunder hanya untuk faktor > 1 sehingga produk dengan faktor konversi pecahan (< 1) tidak dapat dijual dalam satuan sekunder — app/src/main/java/com/tbterminal/app/ui/checkout/CheckoutUiState.kt, app/src/main/java/com/tbterminal/app/ui/checkout/CheckoutViewModel.kt — Produk dengan faktor konversi antara 0 dan 1 (valid di ProductInputValidation) tidak menampilkan opsi toggle satuan sekunder di layar kasir — Fase B2
+- [SEDANG] POS membatasi satuan sekunder hanya untuk faktor > 1 sehingga produk dengan faktor konversi pecahan (< 1) tidak dapat dijual dalam satuan sekunder — app/src/main/java/id/dagara/app/ui/checkout/CheckoutUiState.kt, app/src/main/java/id/dagara/app/ui/checkout/CheckoutViewModel.kt — Produk dengan faktor konversi antara 0 dan 1 (valid di ProductInputValidation) tidak menampilkan opsi toggle satuan sekunder di layar kasir — Fase B2
 
 ## Selesai di Fase B1c
 
@@ -27,7 +27,7 @@ Temuan berikut diidentifikasi saat pengerjaan Fase B1b namun tidak diubah pada f
 
 Temuan berikut diidentifikasi saat pengerjaan Fase B1c namun tidak diubah pada fase ini agar ruang lingkup tetap terisolasi:
 
-- [SEDANG] Menggabungkan baris keranjang dengan `productId` sama (satuan dasar + satuan sekunder) menjadi satu baris satuan dasar pada checkout online — app/src/main/java/com/tbterminal/app/ui/checkout/OnlineCheckoutQuantityResolver.kt, app/src/main/java/com/tbterminal/app/ui/checkout/CheckoutViewModel.kt — Saat ini keranjang berisi produk sama dalam satuan dasar + sekunder diblokir sebelum preview/submit online agar sesuai validasi backend online (jalur sync offline `/api/sales/checkout/sync` sudah mendukung item duplikat `productId`) — Fase B2
+- [SEDANG] Menggabungkan baris keranjang dengan `productId` sama (satuan dasar + satuan sekunder) menjadi satu baris satuan dasar pada checkout online — app/src/main/java/id/dagara/app/ui/checkout/OnlineCheckoutQuantityResolver.kt, app/src/main/java/id/dagara/app/ui/checkout/CheckoutViewModel.kt — Saat ini keranjang berisi produk sama dalam satuan dasar + sekunder diblokir sebelum preview/submit online agar sesuai validasi backend online (jalur sync offline `/api/sales/checkout/sync` sudah mendukung item duplikat `productId`) — Fase B2
 - [SEDANG] Kebijakan rupiah bulat end-to-end (harga, pajak, diskon, total) — fase backend tersendiri; putuskan aturan pembulatan memakai rounding settings toko.
 - [RENDAH] AdminPriceManagementScreen: input diskon harga katalog kemungkinan membaca '15.000' sebagai 15 — masuk fase rupiah bulat end-to-end.
 
@@ -46,15 +46,15 @@ Temuan berikut diidentifikasi saat pengerjaan Fase B1c namun tidak diubah pada f
 
 ## Selesai di Fase B2b
 
-- [SELESAI] Sinkronisasi `docs/API_CHANGES.md` terhadap kontrak backend `main @ c503509`
+- [SELESAI] Sinkronisasi `docs/archive/API_CHANGES.md` terhadap kontrak backend `main @ c503509`
 - [SELESAI] Migrasi seluruh kolom uang & kuantitas Room dari `REAL`/`Double` ke integer eksak berskala `×100` (`ScaledDecimal2` dengan `ofExact` yang menolak `> 2` desimal; `conversionFactor`, `secondaryUnitFactor`, dan `baseQuantity` tetap `TEXT`), penghapusan `toSafeDouble()` & aritmetika `Double` di jalur offline, perhitungan pajak/diskon/pembulatan `BigDecimal` paritas backend, migrasi eksplisit Room v6 → v7 (`HALF_UP` ke 2 desimal, transaksi, `PRAGMA foreign_key_check`, indeks lengkap, `exportSchema = true` + `app/schemas`), test migrasi `4→7`, `5→7`, `6→7` termasuk antrean sync `PENDING` end-to-end, serta `LocalBackupRepository` v7 yang dapat me-restore backup v6 (`ScaledDecimal2.kt`, `RoomMigration6To7.kt`, `TbTerminalDatabase.kt`, `LocalBackupRepository.kt`, `OfflineExactMoneyAndParityTest.kt`)
 - [SELESAI] Idempotency key pembelian (`POST /api/purchasing/purchases`) & pembayaran utang supplier (`POST /api/purchasing/payables/payments`) di `SupplierDebtViewModel.kt`, `SupplierDebtDetailViewModel.kt`, dan `IncomingGoodsViewModel.kt` via `SubmissionIdempotencyTracker.kt`, termasuk pelestarian key saat retry/timeout/dialog ditutup-buka, rotasi saat niat berubah/sukses, dan perlakuan `idempotentReplay = true` sebagai sukses normal
 - [SELESAI] Migrasi field angka DTO dashboard & ringkasan penjualan harian di `NetworkModels.kt` (`StockLowSummaryDto`, `DashboardMetricsDto`, `DailySalesSummaryDto`) dari `Double` ke `BigDecimal` dengan `BigDecimalStringSerializer` tanpa mengubah UI
 
 ## Temuan di Luar Scope (Fase B2b)
 
-- [SEDANG] Migrasi state tampilan layar Owner & Checkout (`OwnerDashboardScreen.kt` `DashboardUiState`/`DayPoint`, `OwnerKeuanganScreen.kt`, dan `CheckoutUiState.equivalentBaseQuantity`) dari `Double` ke `BigDecimal` — app/src/main/java/com/tbterminal/app/ui/dashboard/owner/OwnerDashboardScreen.kt, app/src/main/java/com/tbterminal/app/ui/dashboard/owner/OwnerKeuanganScreen.kt, app/src/main/java/com/tbterminal/app/ui/checkout/CheckoutUiState.kt — Saat ini konversi `.toDouble()` dipertahankan murni untuk tampilan UI/grafik saja (tidak dipakai menghitung, menyimpan, atau dikirim ke server) agar tidak menyentuh komponen di tengah redesain UI — Pasca redesain UI
-- [SEDANG] Persistensi idempotency key lintas process death (`SavedStateHandle` atau draft Room) — app/src/main/java/com/tbterminal/app/ui/payables/SupplierDebtViewModel.kt, app/src/main/java/com/tbterminal/app/ui/payables/SupplierDebtDetailViewModel.kt, app/src/main/java/com/tbterminal/app/ui/incominggoods/IncomingGoodsViewModel.kt — Key idempotency saat ini disimpan di memori selama lifecycle ViewModel agar konsisten dengan pola B2a — Fase B3 — **[SELESAI DI FASE B2c-min]**
+- [SEDANG] Migrasi state tampilan layar Owner & Checkout (`OwnerDashboardScreen.kt` `DashboardUiState`/`DayPoint`, `OwnerKeuanganScreen.kt`, dan `CheckoutUiState.equivalentBaseQuantity`) dari `Double` ke `BigDecimal` — app/src/main/java/id/dagara/app/ui/dashboard/owner/OwnerDashboardScreen.kt, app/src/main/java/id/dagara/app/ui/dashboard/owner/OwnerKeuanganScreen.kt, app/src/main/java/id/dagara/app/ui/checkout/CheckoutUiState.kt — Saat ini konversi `.toDouble()` dipertahankan murni untuk tampilan UI/grafik saja (tidak dipakai menghitung, menyimpan, atau dikirim ke server) agar tidak menyentuh komponen di tengah redesain UI — Pasca redesain UI
+- [SEDANG] Persistensi idempotency key lintas process death (`SavedStateHandle` atau draft Room) — app/src/main/java/id/dagara/app/ui/payables/SupplierDebtViewModel.kt, app/src/main/java/id/dagara/app/ui/payables/SupplierDebtDetailViewModel.kt, app/src/main/java/id/dagara/app/ui/incominggoods/IncomingGoodsViewModel.kt — Key idempotency saat ini disimpan di memori selama lifecycle ViewModel agar konsisten dengan pola B2a — Fase B3 — **[SELESAI DI FASE B2c-min]**
 - [RENDAH] Audit format tampilan kuantitas stok rendah pada `LowStockWarningCard.kt` (`item.quantity.toString()` / `item.minStock.toString()`) agar disatukan dengan helper `stripTrailingZeros()` jika diperlukan tanpa mengubah tata letak kartu — Pasca redesain UI
 
 ## Selesai di Fase B2c-min
@@ -68,9 +68,9 @@ Temuan berikut diidentifikasi saat pengerjaan Fase B1c namun tidak diubah pada f
 
 Temuan berikut diidentifikasi saat pengerjaan Fase B2c-min namun tidak diubah pada fase ini agar ruang lingkup tetap terisolasi:
 
-- [SEDANG] Idempotency key untuk aksi `void` dan `refund` di `CashierTransactionHistoryViewModel` (`voidIdempotencyKey`, `refundIdempotencyKey`) masih disimpan di memori dan belum dipersistenkan ke `pending_submissions` — app/src/main/java/com/tbterminal/app/ui/cashier/transactions/CashierTransactionHistoryViewModel.kt — Jika aplikasi ditutup/mati saat void/refund masih ambigu, retry setelah dibuka ulang akan membuat key baru — Fase B3 — **[SELESAI DI FASE B2c-min]**
-- [RENDAH] `LocalBackupRepository` mencadangkan/memulihkan seluruh berkas SQLite sehingga baris sementara `pending_submissions` dan `checkout_drafts` ikut terbawa dalam backup lokal — app/src/main/java/com/tbterminal/app/data/repository/LocalBackupRepository.kt — Aman berkat TTL 72 jam dan replay idempoten server, namun pertimbangkan pembersihan atau pengecualian tabel draft/pending saat restore lintas perangkat — Fase B3
-- [RENDAH] Ekstraksi logika B2c-min sudah dipisahkan ke kelas helper teruji, namun `CheckoutViewModel` masih berukuran > 2.900 baris — app/src/main/java/com/tbterminal/app/ui/checkout/CheckoutViewModel.kt — Dekomposisi penuh tetap ditunda mengikuti item backlog B1/redesain UI
+- [SEDANG] Idempotency key untuk aksi `void` dan `refund` di `CashierTransactionHistoryViewModel` (`voidIdempotencyKey`, `refundIdempotencyKey`) masih disimpan di memori dan belum dipersistenkan ke `pending_submissions` — app/src/main/java/id/dagara/app/ui/cashier/transactions/CashierTransactionHistoryViewModel.kt — Jika aplikasi ditutup/mati saat void/refund masih ambigu, retry setelah dibuka ulang akan membuat key baru — Fase B3 — **[SELESAI DI FASE B2c-min]**
+- [RENDAH] `LocalBackupRepository` mencadangkan/memulihkan seluruh berkas SQLite sehingga baris sementara `pending_submissions` dan `checkout_drafts` ikut terbawa dalam backup lokal — app/src/main/java/id/dagara/app/data/repository/LocalBackupRepository.kt — Aman berkat TTL 72 jam dan replay idempoten server, namun pertimbangkan pembersihan atau pengecualian tabel draft/pending saat restore lintas perangkat — Fase B3
+- [RENDAH] Ekstraksi logika B2c-min sudah dipisahkan ke kelas helper teruji, namun `CheckoutViewModel` masih berukuran > 2.900 baris — app/src/main/java/id/dagara/app/ui/checkout/CheckoutViewModel.kt — Dekomposisi penuh tetap ditunda mengikuti item backlog B1/redesain UI
 
 ## Selesai di Fase B2e1 (Isolasi Sesi Kas, Urutan Sync Kronologis & Multi-User)
 
@@ -170,8 +170,8 @@ Temuan berikut diidentifikasi saat pengerjaan Fase B2c-min namun tidak diubah pa
 
 ## Panduan Komponen Siap Pakai B3 (`OfflineStatusComponents.kt`)
 
-File komponen: `app/src/main/java/com/tbterminal/app/ui/components/offline/OfflineStatusComponents.kt`
-Preview debug: `app/src/debug/java/com/tbterminal/app/ui/components/offline/OfflineStatusComponentsPreviews.kt`
+File komponen: `app/src/main/java/id/dagara/app/ui/components/offline/OfflineStatusComponents.kt`
+Preview debug: `app/src/debug/java/id/dagara/app/ui/components/offline/OfflineStatusComponentsPreviews.kt`
 
 Komponen berikut **siap dipakai** (belum dipasang ke layar bisnis selain label B2h yang sudah ada):
 1. **`CatalogDiscountOfflineBadge(modifier)`**: Badge `"Diskon katalog"` untuk item keranjang/katalog yang mendapat diskon dari cache saat offline.
