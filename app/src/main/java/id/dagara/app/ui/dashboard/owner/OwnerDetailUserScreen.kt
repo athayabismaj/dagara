@@ -1048,8 +1048,8 @@ internal fun DeactivateUserConfirmDialog(
 internal fun sampleDetailUser(isActive: Boolean = true): StaffMember = StaffMember(
     id = "u1",
     name = "Andi Pratama",
-    email = "andi@tbterminal.id",
-    rawEmail = "andi@tbterminal.id",
+    email = "andi@dagara.id",
+    rawEmail = "andi@dagara.id",
     username = "andi.kasir",
     roleId = "r-kasir",
     role = StaffRole.Kasir,

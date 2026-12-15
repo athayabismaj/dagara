@@ -41,6 +41,18 @@ class CheckoutFase2FeaturesTest {
     }
 
     @Test
+    fun qrisGenerator_blankStoreNameFallsBackToNeutralToko() {
+        val payload = QrisGenerator.buildQrisPayload(
+            storeName = "   ",
+            amount = BigDecimal("50000"),
+        )
+
+        assertTrue(payload.contains("5904TOKO"))
+        assertFalse(payload.contains("DAGARA", ignoreCase = true))
+        assertFalse(payload.contains("TB TERMINAL", ignoreCase = true))
+    }
+
+    @Test
     fun qrisUiState_tracksQrisAndScannerVisibility() {
         val initial = CheckoutUiState()
         assertFalse(initial.isQrisDialogOpen)

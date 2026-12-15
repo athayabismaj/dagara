@@ -392,7 +392,7 @@ object ReceiptEscPosFormatter {
 
         builder.align(EscPosBuilder.Alignment.CENTER)
         builder.textLine("Printer thermal siap digunakan!")
-        builder.textLine("Aplikasi TB Terminal POS")
+        builder.textLine("Dicetak dengan Dagara")
 
         builder.feed(3)
         if (autoCut) {

@@ -17,7 +17,7 @@ import java.util.EnumMap
 object QrisGenerator {
 
     private const val DEFAULT_NMID = "ID1020038829101"
-    private const val DEFAULT_STORE_NAME = "TB TERMINAL"
+    private const val DEFAULT_STORE_NAME = "TOKO"
     private const val DEFAULT_CITY = "INDONESIA"
 
     /**

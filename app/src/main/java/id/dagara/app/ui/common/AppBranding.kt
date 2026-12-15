@@ -11,7 +11,7 @@ import java.io.File
  * when store or terminal identity has not been configured yet.
  */
 object AppBranding {
-    const val PRODUCT_NAME = "TB Terminal"
+    const val PRODUCT_NAME = "Dagara"
     const val UNREGISTERED_TERMINAL_LABEL = "Belum terdaftar"
 }
 

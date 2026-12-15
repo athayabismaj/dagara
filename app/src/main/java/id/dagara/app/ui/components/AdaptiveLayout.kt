@@ -112,10 +112,10 @@ fun TbCompactDashboardTopBar(
                     .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(11.dp)),
                 contentAlignment = Alignment.Center
             ) {
-                Text("TB", color = MaterialTheme.colorScheme.onPrimaryContainer, fontWeight = FontWeight.Bold)
+                Text("D", color = MaterialTheme.colorScheme.onPrimaryContainer, fontWeight = FontWeight.Bold)
             }
             Column(modifier = Modifier.weight(1f)) {
-                Text("TB Terminal", style = MaterialTheme.typography.titleMedium)
+                Text("Dagara", style = MaterialTheme.typography.titleMedium)
                 Text(
                     "$userName · ${role.uppercase()}",
                     style = MaterialTheme.typography.labelSmall,

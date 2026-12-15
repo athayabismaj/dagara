@@ -590,7 +590,7 @@ private fun OwnerSidebarBrand(
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         Icons.Outlined.Storefront,
-                        contentDescription = "TB Terminal",
+                        contentDescription = "Dagara",
                         modifier = Modifier.size(20.dp),
                     )
                 }
@@ -599,7 +599,7 @@ private fun OwnerSidebarBrand(
         if (expanded) {
             Spacer(Modifier.width(10.dp))
             Text(
-                "TB Terminal",
+                "Dagara",
                 modifier = Modifier.weight(1f),
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.onSurface,
