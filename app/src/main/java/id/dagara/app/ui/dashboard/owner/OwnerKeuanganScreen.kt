@@ -39,7 +39,7 @@ import id.dagara.app.ui.theme.OwnerOnlineDot
 import id.dagara.app.ui.theme.OwnerPageBg
 import id.dagara.app.ui.theme.OwnerTabletSheetBg
 import id.dagara.app.ui.theme.SurfaceWhite
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
 import java.time.LocalDate
 import kotlinx.coroutines.async
@@ -532,7 +532,7 @@ private fun TabletKeuanganLayout(
 )
 @Composable
 fun OwnerKeuanganPhonePreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         KeuanganScreen(
             state = sampleReferenceKeuanganState(),
             onToggleHidden = {},
@@ -550,7 +550,7 @@ fun OwnerKeuanganPhonePreview() {
 )
 @Composable
 fun OwnerKeuanganPhoneScrolledPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         KeuanganScreenContent(
             state = sampleReferenceKeuanganState(),
             onToggleHidden = {},
@@ -569,7 +569,7 @@ fun OwnerKeuanganPhoneScrolledPreview() {
 )
 @Composable
 fun OwnerKeuanganTabletPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         KeuanganScreen(
             state = sampleReferenceKeuanganState(),
             onToggleHidden = {},

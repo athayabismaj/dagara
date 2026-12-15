@@ -94,7 +94,7 @@ import id.dagara.app.ui.theme.Muted
 import id.dagara.app.ui.theme.OnBrand
 import id.dagara.app.ui.theme.OwnerBorder
 import id.dagara.app.ui.theme.SurfaceWhite
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 
 private val EDIT_PROFILE_TABLET_BREAKPOINT = 840.dp
 private val USERNAME_REGEX = Regex("^[a-zA-Z0-9._-]{3,50}$")
@@ -916,7 +916,7 @@ private fun EditProfileFormSkeleton() {
 @Preview(name = "EditProfilPhone", showBackground = true, widthDp = 390, heightDp = 880)
 @Composable
 internal fun EditProfilPhonePreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         SharedEditProfileScreen(
             uiState = ProfileUiState(
                 isLoading = false,
@@ -942,7 +942,7 @@ internal fun EditProfilPhonePreview() {
 @Preview(name = "EditProfilTablet", showBackground = true, widthDp = 1024, heightDp = 768)
 @Composable
 internal fun EditProfilTabletPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         SharedEditProfileScreen(
             uiState = ProfileUiState(
                 isLoading = false,

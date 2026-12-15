@@ -87,7 +87,7 @@ import id.dagara.app.ui.theme.Muted
 import id.dagara.app.ui.theme.OnBrand
 import id.dagara.app.ui.theme.OwnerBorder
 import id.dagara.app.ui.theme.SurfaceWhite
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 
 internal enum class CredentialDialog { PASSWORD, PIN }
 
@@ -1413,23 +1413,23 @@ internal fun PinPopupReferenceFrame(
 @Preview(name = "PasswordPopupPhone", showBackground = true, widthDp = 390, heightDp = 844)
 @Composable
 internal fun PasswordPopupPhonePreview() {
-    TbterminalappTheme { PasswordPopupReferenceFrame(isTablet = false) }
+    DagaraTheme { PasswordPopupReferenceFrame(isTablet = false) }
 }
 
 @Preview(name = "PasswordPopupTablet", showBackground = true, widthDp = 1024, heightDp = 768)
 @Composable
 internal fun PasswordPopupTabletPreview() {
-    TbterminalappTheme { PasswordPopupReferenceFrame(isTablet = true) }
+    DagaraTheme { PasswordPopupReferenceFrame(isTablet = true) }
 }
 
 @Preview(name = "PinPopupPhone", showBackground = true, widthDp = 390, heightDp = 844)
 @Composable
 internal fun PinPopupPhonePreview() {
-    TbterminalappTheme { PinPopupReferenceFrame(isTablet = false) }
+    DagaraTheme { PinPopupReferenceFrame(isTablet = false) }
 }
 
 @Preview(name = "PinPopupTablet", showBackground = true, widthDp = 1024, heightDp = 768)
 @Composable
 internal fun PinPopupTabletPreview() {
-    TbterminalappTheme { PinPopupReferenceFrame(isTablet = true) }
+    DagaraTheme { PinPopupReferenceFrame(isTablet = true) }
 }

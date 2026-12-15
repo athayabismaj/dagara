@@ -37,7 +37,7 @@ import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.session.SessionManager
 import id.dagara.app.data.session.SessionUser
 import id.dagara.app.data.session.TokenStore
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.net.ConnectException
 import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
@@ -66,7 +66,7 @@ class PinScreenBehaviorTest {
         var switched = false
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 PinScreen(
                     state = state,
                     onDigit = { d -> state = state.copy(pin = state.pin + d, error = null) },
@@ -113,7 +113,7 @@ class PinScreenBehaviorTest {
         var state by mutableStateOf(PinUiState())
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 PinScreen(
                     state = state,
                     onDigit = {},
@@ -142,7 +142,7 @@ class PinScreenBehaviorTest {
     @Config(qualifiers = "w390dp-h844dp-mdpi")
     fun forgotPinIsPositionedBelowDotsAndAboveKeypad() {
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 PinScreen(
                     state = PinUiState(),
                     onDigit = {},
@@ -172,7 +172,7 @@ class PinScreenBehaviorTest {
     @Config(qualifiers = "w1024dp-h768dp-mdpi")
     fun tabletUsesTwoColumnLayoutWithHeroOnLeftAndKeypadOnRight() {
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 PinScreen(
                     state = PinUiState(),
                     onDigit = {},
@@ -206,7 +206,7 @@ class PinScreenBehaviorTest {
         var forgotClicks = 0
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 PinScreen(
                     state = PinUiState(
                         userName = "budi",
@@ -247,7 +247,7 @@ class PinScreenBehaviorTest {
         var forgotClicks = 0
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 PinScreen(
                     state = PinUiState(
                         userName = "budi",
@@ -301,7 +301,7 @@ class PinScreenBehaviorTest {
         )
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 PinScreen(
                     state = state,
                     onDigit = {},
@@ -340,7 +340,7 @@ class PinScreenBehaviorTest {
     @Config(qualifiers = "w320dp-h568dp-mdpi")
     fun lockoutHandlesLongUsernameSmallScreenAndLargeFontScaleCleanly() {
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 val baseDensity = LocalDensity.current
                 CompositionLocalProvider(
                     LocalDensity provides Density(baseDensity.density, fontScale = 1.8f)
@@ -391,7 +391,7 @@ class PinScreenBehaviorTest {
         val viewModel = AuthViewModel(fakeRepo)
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 PinScreen(
                     viewModel = viewModel,
                     userName = "Pemilik Toko",
@@ -436,7 +436,7 @@ class PinScreenBehaviorTest {
         val viewModel = AuthViewModel(fakeRepo)
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 PinScreen(
                     viewModel = viewModel,
                     userName = "Kasir",
@@ -533,7 +533,7 @@ class PinScreenBehaviorTest {
         )
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 PinScreen(
                     viewModel = viewModel,
                     userName = "Kasir",
@@ -595,7 +595,7 @@ class PinScreenBehaviorTest {
         val viewModel = AuthViewModel(fakeRepo)
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 PinScreen(
                     viewModel = viewModel,
                     userName = "Kasir",

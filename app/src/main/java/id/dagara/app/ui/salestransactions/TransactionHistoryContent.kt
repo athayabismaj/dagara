@@ -101,7 +101,7 @@ import id.dagara.app.ui.theme.TbOutline
 import id.dagara.app.ui.theme.TbSurface
 import id.dagara.app.ui.theme.TbText
 import id.dagara.app.ui.theme.TbTextMuted
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
@@ -2085,7 +2085,7 @@ private fun AdminTransactionHistoryUiState.historyShortDateLabel(): String {
 @Preview(name = "Riwayat Penjualan - Tablet", widthDp = 1180, heightDp = 800, showBackground = true)
 @Composable
 private fun TransactionHistoryPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         TransactionHistoryContent(
             state = AdminTransactionHistoryUiState(
                 isLoading = false,

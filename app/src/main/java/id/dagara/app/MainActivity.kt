@@ -6,29 +6,30 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.MotionEvent
 import androidx.core.content.ContextCompat
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.fragment.app.FragmentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import id.dagara.app.data.remote.AppConfigCheckOutcome
 import id.dagara.app.ui.auth.AppUpdateRequiredDialog
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.lifecycleScope
@@ -47,8 +48,7 @@ import id.dagara.app.navigation.AppNavGraph
 import id.dagara.app.navigation.AppRoute
 import id.dagara.app.navigation.resolveStartDestination
 import id.dagara.app.ui.auth.AuthViewModel
-import id.dagara.app.ui.auth.SplashScreen
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
@@ -66,6 +66,41 @@ internal fun shouldNavigateToPinOnStart(
     currentRoute != AppRoute.Pin.route &&
     currentRoute != AppRoute.ForceChangePassword.route &&
     currentRoute != AppRoute.AccountSuspended.route
+
+internal class SplashHoldController(
+    private val maxHoldMillis: Long = SPLASH_MAX_HOLD_MILLIS,
+    private val nowMillis: () -> Long = SystemClock::elapsedRealtime,
+) {
+    private val startedAtMillis: Long = nowMillis()
+
+    @Volatile
+    private var initializationCompleted: Boolean = false
+
+    fun markInitializationCompleted() {
+        initializationCompleted = true
+    }
+
+    fun shouldKeepOnScreen(): Boolean {
+        if (initializationCompleted) return false
+        return (nowMillis() - startedAtMillis) < maxHoldMillis
+    }
+
+    companion object {
+        const val SPLASH_MAX_HOLD_MILLIS = 3_000L
+    }
+}
+
+@Composable
+internal fun StartupLoadingFallback(modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .testTag("startup-loading-fallback"),
+        contentAlignment = Alignment.Center,
+    ) {
+        CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+    }
+}
 
 class MainActivity : FragmentActivity() {
     @Volatile
@@ -88,31 +123,30 @@ class MainActivity : FragmentActivity() {
 
     private fun recordUserActivityIfUnlocked() {
         if (isAuthRouteActive) return
-        val container = (application as? TbTerminalApplication)?.appContainer ?: return
+        val container = (application as? DagaraApplication)?.appContainer ?: return
         if (container.sessionManager.hasAccessToken() && !container.sessionManager.requiresPinUnlock()) {
             container.idleLockTracker.recordActivity(lifecycleScope)
         }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        val splashHoldController = SplashHoldController()
+        val splashScreen = installSplashScreen()
+        splashScreen.setKeepOnScreenCondition { splashHoldController.shouldKeepOnScreen() }
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val appContainer = (application as TbTerminalApplication).appContainer
+        val appContainer = (application as DagaraApplication).appContainer
         setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
                     val navigationReady = remember { mutableStateOf(false) }
-                    val showSplash = rememberSaveable { mutableStateOf(true) }
                     val appUpdateRequiredState = remember { mutableStateOf<SessionEvent.AppUpdateRequired?>(null) }
                     val accountSuspendedState = remember { mutableStateOf<SessionEvent.AccountSuspended?>(null) }
                     val activityScope = rememberCoroutineScope()
                     LaunchedEffect(Unit) {
-                        // Render a lightweight splash frame before loading the full navigation graph.
-                        // This keeps cold startup responsive on devices experiencing high disk I/O.
-                        withFrameNanos { }
                         withContext(Dispatchers.IO) {
                             appContainer.appConfigChecker.checkOnStart()
                             val shouldLock = appContainer.idleLockTracker.evaluateStartupOrResumeLock(
@@ -123,10 +157,7 @@ class MainActivity : FragmentActivity() {
                             appContainer.sessionManager.setPinUnlockRequired(shouldLock)
                         }
                         navigationReady.value = true
-                        if (showSplash.value) {
-                            delay(850L)
-                            showSplash.value = false
-                        }
+                        splashHoldController.markInitializationCompleted()
                     }
 
                     Box(modifier = Modifier.fillMaxSize()) {
@@ -476,6 +507,8 @@ class MainActivity : FragmentActivity() {
                         accountSuspendedEvent = accountSuspendedState.value,
                         onClearAccountSuspended = { accountSuspendedState.value = null },
                     )
+                        } else {
+                            StartupLoadingFallback()
                         }
 
                         val updateRequired = appUpdateRequiredState.value
@@ -496,13 +529,6 @@ class MainActivity : FragmentActivity() {
                                 },
                                 onCloseApp = { finishAffinity() },
                             )
-                        }
-
-                        AnimatedVisibility(
-                            visible = !navigationReady.value || showSplash.value,
-                            exit = fadeOut(animationSpec = tween(durationMillis = 280))
-                        ) {
-                            SplashScreen()
                         }
                     }
                 }

@@ -28,7 +28,7 @@ import id.dagara.app.ui.theme.OwnerGreenInk
 import id.dagara.app.ui.theme.OwnerQuickActionSurface
 import id.dagara.app.ui.theme.OwnerTextMuted
 import id.dagara.app.ui.theme.SurfaceWhite
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.util.Locale
 
 @Immutable
@@ -435,7 +435,7 @@ internal fun sampleReferenceKategoriList(): List<ProductCategory> = listOf(
 )
 @Composable
 internal fun OwnerKategoriDataPhonePreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         OwnerKategoriDataScreen(
             summary = KategoriSummaryUiState(totalCategories = 7L),
             categories = sampleReferenceKategoriList(),
@@ -466,7 +466,7 @@ internal fun OwnerKategoriDataPhonePreview() {
 )
 @Composable
 internal fun OwnerKategoriDataTabletPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         OwnerKategoriDataScreen(
             summary = KategoriSummaryUiState(totalCategories = 7L),
             categories = sampleReferenceKategoriList().take(6),
@@ -497,7 +497,7 @@ internal fun OwnerKategoriDataTabletPreview() {
 )
 @Composable
 internal fun OwnerKategoriEmptyPhonePreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         val spec = kategoriEmptyStateSpecFor("")
         OwnerKategoriEmptyScreen(
             summary = KategoriSummaryUiState(totalCategories = 0L),

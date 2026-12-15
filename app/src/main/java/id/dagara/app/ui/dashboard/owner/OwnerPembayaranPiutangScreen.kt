@@ -82,7 +82,7 @@ import id.dagara.app.ui.theme.OwnerDivider
 import id.dagara.app.ui.theme.OwnerQuickActionSurface
 import id.dagara.app.ui.theme.OwnerTextMuted
 import id.dagara.app.ui.theme.SurfaceWhite
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.ZoneId
@@ -1507,7 +1507,7 @@ internal fun sampleReferenceOwnerPembayaranPiutangState(
 )
 @Composable
 internal fun OwnerPembayaranPiutangPhonePreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         OwnerPembayaranPiutangRoute(
             uiState = sampleReferenceOwnerPembayaranPiutangState(),
             canReverse = true,
@@ -1546,7 +1546,7 @@ internal fun OwnerPembayaranPiutangPhonePreview() {
 )
 @Composable
 internal fun OwnerPembayaranPiutangTabletPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         OwnerPembayaranPiutangRoute(
             uiState = sampleReferenceOwnerPembayaranPiutangState(),
             canReverse = true,

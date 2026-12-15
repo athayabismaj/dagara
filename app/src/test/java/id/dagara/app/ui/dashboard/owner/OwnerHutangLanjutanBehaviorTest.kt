@@ -18,7 +18,7 @@ import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import id.dagara.app.ui.payables.SupplierDebtUiState
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -45,7 +45,7 @@ class OwnerHutangLanjutanBehaviorTest {
         val paidIds = mutableListOf<String>()
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerDetailHutangRoute(
                     uiState = state,
                     onRetry = {},
@@ -91,7 +91,7 @@ class OwnerHutangLanjutanBehaviorTest {
         )
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerDetailHutangRoute(
                     uiState = state,
                     onRetry = {},
@@ -128,7 +128,7 @@ class OwnerHutangLanjutanBehaviorTest {
         var pickerOpens = 0
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerSaldoAwalHutangRoute(
                     uiState = uiState,
                     onOpenSupplierPicker = { pickerOpens++ },
@@ -175,7 +175,7 @@ class OwnerHutangLanjutanBehaviorTest {
         var debtPickerOpens = 0
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerPenyesuaianHutangRoute(
                     uiState = uiState,
                     onOpenSupplierPicker = {},

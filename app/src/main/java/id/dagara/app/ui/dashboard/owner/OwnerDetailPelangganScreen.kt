@@ -57,7 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
-import id.dagara.app.TbTerminalApplication
+import id.dagara.app.DagaraApplication
 import id.dagara.app.data.model.Customer
 import id.dagara.app.data.remote.UserFacingErrorMapper
 import id.dagara.app.data.sync.BackendStatus
@@ -81,7 +81,7 @@ import id.dagara.app.ui.theme.OwnerDivider
 import id.dagara.app.ui.theme.OwnerHeroGreen
 import id.dagara.app.ui.theme.OwnerOnGreenMuted
 import id.dagara.app.ui.theme.SurfaceWhite
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
 
 private val CustomerDangerColor = Color(0xFFB3123F)
@@ -113,7 +113,7 @@ internal fun OwnerDetailPelangganRoute(
 ) {
     val context = LocalContext.current
     val destinationNavigator = LocalAdminDestinationNavigator.current
-    val appContainer = (context.applicationContext as? TbTerminalApplication)?.appContainer
+    val appContainer = (context.applicationContext as? DagaraApplication)?.appContainer
     val offlineStatusFlow = remember(appContainer) { appContainer?.offlineStatusRepository?.status }
     val offlineStatus by (
         offlineStatusFlow?.collectAsState(initial = OfflineStatus())
@@ -970,7 +970,7 @@ internal fun sampleDetailPelangganCustomer(isActive: Boolean = true): Customer =
 )
 @Composable
 internal fun OwnerDetailPelangganPhonePreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         OwnerDetailPelangganScreen(
             uiState = CustomerDetailUiState(
                 customer = sampleDetailPelangganCustomer(isActive = true),
@@ -995,7 +995,7 @@ internal fun OwnerDetailPelangganPhonePreview() {
 )
 @Composable
 internal fun OwnerDetailPelangganTabletPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         OwnerDetailPelangganScreen(
             uiState = CustomerDetailUiState(
                 customer = sampleDetailPelangganCustomer(isActive = true),
@@ -1020,7 +1020,7 @@ internal fun OwnerDetailPelangganTabletPreview() {
 )
 @Composable
 internal fun OwnerDetailPelangganInactivePhonePreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         OwnerDetailPelangganScreen(
             uiState = CustomerDetailUiState(
                 customer = sampleDetailPelangganCustomer(isActive = false),
@@ -1047,7 +1047,7 @@ internal fun OwnerDetailPelangganInactivePhonePreview() {
 )
 @Composable
 internal fun OwnerDetailPelangganInactiveTabletPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         OwnerDetailPelangganScreen(
             uiState = CustomerDetailUiState(
                 customer = sampleDetailPelangganCustomer(isActive = false),

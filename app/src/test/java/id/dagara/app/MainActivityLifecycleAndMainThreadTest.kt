@@ -4,8 +4,12 @@ import android.app.Application
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.SharedPreferences
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import id.dagara.app.ui.theme.DagaraTheme
 import id.dagara.app.data.auth.SharedPreferencesPinVerifierKeyValueStore
 import id.dagara.app.data.local.database.PendingSubmissionRecord
 import id.dagara.app.data.local.database.PendingSubmissionStatus
@@ -22,6 +26,7 @@ import id.dagara.app.data.sync.NetworkConnectivity
 import id.dagara.app.navigation.AppRoute
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,6 +36,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -40,6 +46,57 @@ import retrofit2.Response
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class)
 class MainActivityLifecycleAndMainThreadTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    @Test
+    fun splashHoldController_releasesWhenInitializationCompletesBeforeTimeout() {
+        val fakeClock = AtomicLong(1_000L)
+        val controller = SplashHoldController(
+            maxHoldMillis = 3_000L,
+            nowMillis = { fakeClock.get() },
+        )
+
+        assertTrue(controller.shouldKeepOnScreen())
+        fakeClock.set(2_500L)
+        assertTrue(controller.shouldKeepOnScreen())
+
+        controller.markInitializationCompleted()
+        assertFalse(controller.shouldKeepOnScreen())
+    }
+
+    @Test
+    fun splashHoldController_releasesAtThreeSecondTimeoutEvenWhenInitializationIncomplete() {
+        val fakeClock = AtomicLong(10_000L)
+        val controller = SplashHoldController(
+            maxHoldMillis = SplashHoldController.SPLASH_MAX_HOLD_MILLIS,
+            nowMillis = { fakeClock.get() },
+        )
+
+        assertEquals(3_000L, SplashHoldController.SPLASH_MAX_HOLD_MILLIS)
+        assertTrue(controller.shouldKeepOnScreen())
+
+        fakeClock.set(12_999L)
+        assertTrue(controller.shouldKeepOnScreen())
+
+        fakeClock.set(13_000L)
+        assertFalse(controller.shouldKeepOnScreen())
+
+        fakeClock.set(15_000L)
+        assertFalse(controller.shouldKeepOnScreen())
+    }
+
+    @Test
+    fun startupLoadingFallback_displaysLoadingIndicatorAfterSplashTimeout() {
+        composeRule.setContent {
+            DagaraTheme {
+                StartupLoadingFallback()
+            }
+        }
+
+        composeRule.onNodeWithTag("startup-loading-fallback").assertIsDisplayed()
+    }
+
     @Test
     fun shouldNavigateToPinOnStart_skipsWhenAlreadyOnPinRouteOrNotLocked() {
         assertFalse(shouldNavigateToPinOnStart(requiresPinUnlock = true, currentRoute = AppRoute.Pin.route))

@@ -16,7 +16,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import id.dagara.app.data.model.CashTransaction
 import id.dagara.app.ui.cashdetail.CashReconciliationDetailUiState
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -67,7 +67,7 @@ class OwnerCocokkanKasBehaviorTest {
         var historyClicks = 0
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerCocokkanKasRoute(
                     uiState = sample,
                     onOpenHistory = { historyClicks++ },
@@ -131,7 +131,7 @@ class OwnerCocokkanKasBehaviorTest {
         var confirmedNotes: String? = null
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerCocokkanKasRoute(
                     uiState = state,
                     onOpenHistory = {},
@@ -195,7 +195,7 @@ class OwnerCocokkanKasBehaviorTest {
         var uiState by mutableStateOf(CashReconciliationDetailUiState(sessionId = ""))
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerCocokkanKasRoute(
                     uiState = uiState,
                     onOpenHistory = { openedHistory++ },

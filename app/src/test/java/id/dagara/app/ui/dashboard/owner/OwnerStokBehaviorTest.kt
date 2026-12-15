@@ -22,7 +22,7 @@ import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import id.dagara.app.ui.components.RefreshableContent
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -49,7 +49,7 @@ class OwnerStokBehaviorTest {
         var profileClicked = 0
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 StokScreen(
                     state = state,
                     onToggleHidden = { state = state.copy(balanceHidden = !state.balanceHidden) },
@@ -169,7 +169,7 @@ class OwnerStokBehaviorTest {
         val scrollState = ScrollState(initial = 0)
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 RefreshableContent(
                     isRefreshing = false,
                     onRefresh = { refreshCount++ }
@@ -255,7 +255,7 @@ class OwnerStokBehaviorTest {
         var profileClicked = 0
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 StokScreen(
                     state = sampleReferenceStokState().copy(
                         userName = "Budi Santoso",

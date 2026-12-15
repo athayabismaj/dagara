@@ -29,7 +29,7 @@ import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -59,7 +59,7 @@ class OwnerTransaksiBehaviorTest {
         var profileClicked = 0
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 TransaksiScreen(
                     state = state,
                     onTabChange = { tab -> state = state.copy(tab = tab) },
@@ -182,7 +182,7 @@ class OwnerTransaksiBehaviorTest {
 
         composeRule.setContent {
             scope = rememberCoroutineScope()
-            TbterminalappTheme {
+            DagaraTheme {
                 TransaksiScreenContent(
                     state = state,
                     onTabChange = { tab -> state = state.copy(tab = tab) },
@@ -288,7 +288,7 @@ class OwnerTransaksiBehaviorTest {
         var profileClicked = 0
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 TransaksiScreen(
                     state = state,
                     onTabChange = { tab -> state = state.copy(tab = tab) },
@@ -334,7 +334,7 @@ class OwnerTransaksiBehaviorTest {
     fun narrowScreenLargeFontKeepsSegmentedButtonsSummaryAndAvatarIntact() {
         composeRule.setContent {
             CompositionLocalProvider(LocalDensity provides Density(density = 1f, fontScale = 1.6f)) {
-                TbterminalappTheme {
+                DagaraTheme {
                     TransaksiScreen(
                         state = sampleReferenceTransaksiState(TransaksiTab.PEMBELIAN, isTablet = false),
                         onTabChange = {},

@@ -17,7 +17,7 @@ import id.dagara.app.data.remote.ApiResponse
 import id.dagara.app.data.remote.NetworkResult
 import id.dagara.app.data.repository.ManagerApprovalRepository
 import id.dagara.app.data.repository.RepositoryResult
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -99,7 +99,7 @@ class ManagerApprovalPinPolicyTest {
         }
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 ManagerApprovalDialogContent(
                     context = context,
                     repository = repo,

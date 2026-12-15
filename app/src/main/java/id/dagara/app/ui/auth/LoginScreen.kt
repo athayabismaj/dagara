@@ -98,7 +98,7 @@ import id.dagara.app.ui.theme.OnBrand
 import id.dagara.app.ui.theme.Placeholder
 import id.dagara.app.ui.theme.RadiusControl
 import id.dagara.app.ui.theme.SurfaceWhite
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 
 @Immutable
 data class LoginAlertState(
@@ -1354,7 +1354,7 @@ private fun openAdminWhatsApp(context: Context) {
 @Preview(name = "Login - Ponsel Default (390x844)", widthDp = 390, heightDp = 844, showBackground = true)
 @Composable
 fun LoginPhoneDesignPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         LoginContent(
             state = LoginUiState(initialPassword = "katasandi"),
             imeVisible = false,
@@ -1368,7 +1368,7 @@ fun LoginPhoneDesignPreview() {
 @Preview(name = "Login - Tablet (1024x768)", widthDp = 1024, heightDp = 768, showBackground = true)
 @Composable
 fun LoginTabletDesignPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         LoginContent(
             state = LoginUiState(initialPassword = "katasandi"),
             imeVisible = false,
@@ -1382,7 +1382,7 @@ fun LoginTabletDesignPreview() {
 @Preview(name = "Login - Ponsel + Alert Error (390x844)", widthDp = 390, heightDp = 844, showBackground = true)
 @Composable
 fun LoginPhoneAlertErrorPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         LoginContent(
             state = LoginUiState(
                 initialUsername = "owner",
@@ -1405,7 +1405,7 @@ fun LoginPhoneAlertErrorPreview() {
 @Preview(name = "Login - Ponsel + Keyboard + Error (390x844)", widthDp = 390, heightDp = 844, showBackground = true)
 @Composable
 fun LoginPhoneKeyboardErrorPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         LoginContent(
             state = LoginUiState(
                 initialUsername = "owner",

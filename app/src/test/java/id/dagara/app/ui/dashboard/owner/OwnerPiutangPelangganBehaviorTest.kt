@@ -22,7 +22,7 @@ import id.dagara.app.ui.receivables.ReceivableDueFilter
 import id.dagara.app.ui.receivables.ReceivableSortOrder
 import id.dagara.app.ui.receivables.ReceivableStatusFilter
 import id.dagara.app.ui.receivables.ReceivableUiState
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
@@ -80,7 +80,7 @@ class OwnerPiutangPelangganBehaviorTest {
         val customerClicks = mutableListOf<String>()
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerPiutangPelangganRoute(
                     uiState = ReceivableUiState(
                         receivables = sample,
@@ -186,7 +186,7 @@ class OwnerPiutangPelangganBehaviorTest {
         )
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerPiutangPelangganRoute(
                     uiState = state,
                     canAdjust = false,
@@ -246,7 +246,7 @@ class OwnerPiutangPelangganBehaviorTest {
         var isSearchExpanded by mutableStateOf(false)
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerPiutangPelangganRoute(
                     uiState = state,
                     canAdjust = true,
@@ -299,7 +299,7 @@ class OwnerPiutangPelangganBehaviorTest {
         var openingClicks = 0
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerPiutangPelangganRoute(
                     uiState = ReceivableUiState(
                         receivables = emptyList(),
@@ -364,7 +364,7 @@ class OwnerPiutangPelangganBehaviorTest {
         var openingClicks = 0
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerPiutangPelangganRoute(
                     uiState = ReceivableUiState(
                         receivables = sample,

@@ -11,7 +11,7 @@ import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
 import id.dagara.app.ui.purchasehistory.PurchaseSortOrder
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.io.File
 import java.time.LocalDate
 import org.junit.Rule
@@ -60,7 +60,7 @@ class OwnerRiwayatPembelianFilterScreenshotTest {
     @Config(qualifiers = "w360dp-h800dp-mdpi")
     fun captureFilterPembelianCustomSelectedNarrow() {
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 PurchaseFilterReferenceFrame(
                     isTablet = false,
                     draft = PurchaseFilterDraftState(

@@ -19,7 +19,7 @@ import id.dagara.app.data.model.ReceivablePaymentHistory
 import id.dagara.app.ui.receivablepayments.ReceivablePaymentHistoryUiState
 import id.dagara.app.ui.receivablepayments.ReceivablePaymentMethodFilter
 import id.dagara.app.ui.receivablepayments.ReceivablePaymentStatusFilter
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
@@ -81,7 +81,7 @@ class OwnerPembayaranPiutangBehaviorTest {
         var state by mutableStateOf(sample)
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerPembayaranPiutangRoute(
                     uiState = state,
                     canReverse = true,
@@ -185,7 +185,7 @@ class OwnerPembayaranPiutangBehaviorTest {
         )
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerPembayaranPiutangRoute(
                     uiState = state,
                     canReverse = false,
@@ -241,7 +241,7 @@ class OwnerPembayaranPiutangBehaviorTest {
         var isSearchExpanded by mutableStateOf(false)
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerPembayaranPiutangRoute(
                     uiState = state,
                     canReverse = true,

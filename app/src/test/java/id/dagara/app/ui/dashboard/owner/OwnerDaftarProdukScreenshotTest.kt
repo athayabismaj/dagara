@@ -26,7 +26,7 @@ import id.dagara.app.ui.dashboard.owner.PelangganFooterStatus
 import id.dagara.app.ui.products.ALL_PRODUCT_CATEGORIES
 import id.dagara.app.ui.theme.Brand
 import id.dagara.app.ui.theme.SurfaceWhite
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import org.junit.After
@@ -83,7 +83,7 @@ class OwnerDaftarProdukScreenshotTest {
             categoryCount = 12
         )
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerDaftarProdukDataScreen(
                     summary = summary,
                     products = sample,
@@ -128,7 +128,7 @@ class OwnerDaftarProdukScreenshotTest {
             categoryCount = 12
         )
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerDaftarProdukDataScreen(
                     summary = summary,
                     products = sample,
@@ -166,7 +166,7 @@ class OwnerDaftarProdukScreenshotTest {
     @Config(qualifiers = "w390dp-h844dp-mdpi")
     fun captureOwnerDaftarProdukEmptyPhone() {
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 val spec = ownerProductEmptySpec(searchQuery = "", isFiltered = false)
                 OwnerDaftarProdukScreen(
                     summary = OwnerProductSummaryUiState(),
@@ -216,7 +216,7 @@ class OwnerDaftarProdukScreenshotTest {
             "Pipa & Sanitasi"
         )
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerDaftarProdukFilterModal(
                     availableCategories = categories,
                     selectedCategory = "Semen & Perekat",

@@ -38,7 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.SubcomposeAsyncImage
 import coil.request.ImageRequest
-import id.dagara.app.TbTerminalApplication
+import id.dagara.app.DagaraApplication
 import id.dagara.app.data.media.BackendMediaUrlResolver
 import id.dagara.app.data.media.ReceiptMediaKind
 import id.dagara.app.data.remote.dto.ReceiptBankAccountDto
@@ -218,7 +218,7 @@ internal data class PdfReceiptMediaSnapshot(
 )
 
 internal fun loadPdfReceiptMediaSnapshot(context: Context): PdfReceiptMediaSnapshot {
-    val container = (context.applicationContext as? TbTerminalApplication)?.appContainer ?: return PdfReceiptMediaSnapshot()
+    val container = (context.applicationContext as? DagaraApplication)?.appContainer ?: return PdfReceiptMediaSnapshot()
     return runCatching {
         runBlocking(Dispatchers.IO) {
             val extras = container.localAppSettingsDataSource.getReceiptIdentityExtras()

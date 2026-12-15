@@ -25,7 +25,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import id.dagara.app.TbTerminalApplication
+import id.dagara.app.DagaraApplication
 import id.dagara.app.data.auth.PinUnlockService
 import id.dagara.app.data.local.database.DevicePreferences
 import id.dagara.app.data.remote.NetworkResult
@@ -61,7 +61,7 @@ import id.dagara.app.ui.theme.OwnerGreenInk
 import id.dagara.app.ui.theme.OwnerPageBg
 import id.dagara.app.ui.theme.OwnerTabletSheetBg
 import id.dagara.app.ui.theme.SurfaceWhite
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -89,7 +89,7 @@ fun CashierMenuScreen(
     pinUnlockService: PinUnlockService? = null,
 ) {
     val context = LocalContext.current
-    val appContainer = (context.applicationContext as? TbTerminalApplication)?.appContainer
+    val appContainer = (context.applicationContext as? DagaraApplication)?.appContainer
     val adminNavigator = LocalAdminDestinationNavigator.current
     val cashierSyncNavigator = LocalCashierSyncNavigator.current
 
@@ -481,7 +481,7 @@ internal fun CashierMenuScreenContent(
 )
 @Composable
 internal fun CashierMenuPhonePreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         CashierMenuScreenContent(
             state = OwnerMenuUiState(
                 userName = "Andi Pratama",
@@ -511,7 +511,7 @@ internal fun CashierMenuPhonePreview() {
 )
 @Composable
 internal fun CashierMenuTabletPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         CashierMenuScreenContent(
             state = OwnerMenuUiState(
                 userName = "Andi Pratama",

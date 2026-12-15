@@ -92,7 +92,7 @@ import id.dagara.app.ui.theme.OwnerOnGreenMuted
 import id.dagara.app.ui.theme.OwnerQuickActionSurface
 import id.dagara.app.ui.theme.OwnerTextMuted
 import id.dagara.app.ui.theme.SurfaceWhite
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.ZoneId
@@ -1590,7 +1590,7 @@ internal fun sampleReferenceOwnerStockCardProducts(): List<ProductStock> =
 )
 @Composable
 internal fun OwnerKartuStokPhonePreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         val sample = sampleReferenceOwnerStockCardProducts()
         val summary = computeOwnerStockCardSummary(
             displayedStocks = sample,
@@ -1629,7 +1629,7 @@ internal fun OwnerKartuStokPhonePreview() {
 )
 @Composable
 internal fun OwnerKartuStokTabletPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         val sample = sampleReferenceOwnerStockCardProducts()
         val summary = computeOwnerStockCardSummary(
             displayedStocks = sample,

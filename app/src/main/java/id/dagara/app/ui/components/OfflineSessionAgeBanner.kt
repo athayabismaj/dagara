@@ -25,7 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.dagara.app.data.sync.OfflineSessionAgeAlert
 import id.dagara.app.data.sync.OfflineSessionAgeSeverity
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 
 @Composable
 fun OfflineSessionAgeBanner(
@@ -100,7 +100,7 @@ fun OfflineSessionAgeBanner(
 @Preview(showBackground = true)
 @Composable
 fun PreviewOfflineSessionAgeBannerWarning() {
-    TbterminalappTheme {
+    DagaraTheme {
         OfflineSessionAgeBanner(
             alert = OfflineSessionAgeAlert(
                 severity = OfflineSessionAgeSeverity.WARNING,
@@ -117,7 +117,7 @@ fun PreviewOfflineSessionAgeBannerWarning() {
 @Preview(showBackground = true)
 @Composable
 fun PreviewOfflineSessionAgeBannerCritical() {
-    TbterminalappTheme {
+    DagaraTheme {
         OfflineSessionAgeBanner(
             alert = OfflineSessionAgeAlert(
                 severity = OfflineSessionAgeSeverity.CRITICAL,

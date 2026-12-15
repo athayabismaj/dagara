@@ -23,7 +23,7 @@ import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
 import id.dagara.app.data.media.CoilImageLoaderFactory
 import id.dagara.app.ui.products.ProductDetailUiState
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import org.junit.After
@@ -70,7 +70,7 @@ class OwnerDetailProdukScreenshotTest {
     @Config(qualifiers = "w390dp-h844dp-mdpi")
     fun captureOwnerDetailProdukPhone() {
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerDetailProdukScreen(
                     uiState = ProductDetailUiState(detail = sampleWithPhoto(), isLoading = false),
                     onBack = {},
@@ -93,7 +93,7 @@ class OwnerDetailProdukScreenshotTest {
     @Config(qualifiers = "w1024dp-h768dp-mdpi")
     fun captureOwnerDetailProdukTablet() {
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerDetailProdukScreen(
                     uiState = ProductDetailUiState(detail = sampleWithPhoto(), isLoading = false),
                     onBack = {},

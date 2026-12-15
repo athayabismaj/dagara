@@ -18,7 +18,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import id.dagara.app.ui.dashboard.owner.OWNER_FILTER_MAX_PHONE_HEIGHT_FRACTION
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -42,7 +42,7 @@ class AppModalComponentsTest {
         var primaryClicks = 0
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 AppSheetModal(
                     title = "Judul modal",
                     subtitle = "Subjudul informasi",
@@ -107,7 +107,7 @@ class AppModalComponentsTest {
     @Config(qualifiers = "w1024dp-h768dp")
     fun sheetModalOnTabletUsesCentered560DpDialog() {
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 AppSheetModal(
                     title = "Modal tablet",
                     onDismiss = {},
@@ -133,7 +133,7 @@ class AppModalComponentsTest {
         var dismissed = 0
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 AppAlertDialog(
                     title = "Hapus item?",
                     message = "Item yang dihapus tidak dapat dikembalikan.",

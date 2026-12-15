@@ -25,7 +25,7 @@ import id.dagara.app.data.media.CoilImageLoaderFactory
 import id.dagara.app.data.model.Product
 import id.dagara.app.ui.pricemanagement.ALL_PRICE_CATEGORIES
 import id.dagara.app.ui.pricemanagement.PriceManagementUiState
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import org.junit.After
@@ -81,7 +81,7 @@ class OwnerHargaProdukScreenshotTest {
             totalProductsFromServer = 128L
         )
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerHargaProdukDataScreen(
                     summary = summary,
                     products = sample,
@@ -122,7 +122,7 @@ class OwnerHargaProdukScreenshotTest {
             totalProductsFromServer = 128L
         )
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerHargaProdukDataScreen(
                     summary = summary,
                     products = sample,
@@ -165,7 +165,7 @@ class OwnerHargaProdukScreenshotTest {
             "Keramik & Granit"
         )
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerHargaProdukFilterModal(
                     availableCategories = categories,
                     selectedCategory = "Semen & Perekat",
@@ -189,7 +189,7 @@ class OwnerHargaProdukScreenshotTest {
     fun captureOwnerEditHargaPhone() {
         val state = editHargaSampleState()
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerEditHargaRoute(
                     uiState = state,
                     onSave = { _, _, _, _, _ -> },
@@ -212,7 +212,7 @@ class OwnerHargaProdukScreenshotTest {
     fun captureOwnerEditHargaTablet() {
         val state = editHargaSampleState()
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerEditHargaRoute(
                     uiState = state,
                     onSave = { _, _, _, _, _ -> },

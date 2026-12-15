@@ -12,7 +12,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import id.dagara.app.data.model.CashSession
 import id.dagara.app.ui.cash.CashReconciliationUiState
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
 import org.junit.Rule
 import org.junit.Test
@@ -54,7 +54,7 @@ class CashierCloseShiftModalResetTest {
         )
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 CashierCashSessionScreen(
                     cashierName = "Budi Kasir",
                     uiState = uiState,

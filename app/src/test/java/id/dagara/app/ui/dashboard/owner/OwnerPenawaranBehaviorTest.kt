@@ -11,7 +11,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import id.dagara.app.data.model.QuotationStatus
 import id.dagara.app.ui.quotations.QuotationsUiState
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -83,7 +83,7 @@ class OwnerPenawaranBehaviorTest {
         var cancelledId: String? = null
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerPenawaranRoute(
                     uiState = QuotationsUiState(
                         quotations = sample,
@@ -151,7 +151,7 @@ class OwnerPenawaranBehaviorTest {
         var appliedSort: QuotationSortOrder? = null
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerPenawaranFilterModal(
                     state = QuotationsUiState(),
                     selectedSort = QuotationSortOrder.NEWEST,
@@ -183,7 +183,7 @@ class OwnerPenawaranBehaviorTest {
         var searchQueryOut = ""
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerPenawaranScreen(
                     summary = OwnerQuotationSummaryUiState(),
                     periodPillLabel = "Minggu ini",

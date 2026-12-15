@@ -67,7 +67,7 @@ private val AppShapes = Shapes(
 )
 
 @Composable
-fun TbterminalappTheme(
+fun DagaraTheme(
     darkTheme: Boolean = false,
     // Disabled by default so brand and status colors stay predictable on every device.
     dynamicColor: Boolean = false,

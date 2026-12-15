@@ -29,7 +29,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
-import id.dagara.app.TbTerminalApplication
+import id.dagara.app.DagaraApplication
 import id.dagara.app.data.local.model.SyncStatus
 import id.dagara.app.data.remote.NetworkResult
 import id.dagara.app.data.repository.AuthRepository
@@ -48,7 +48,7 @@ import id.dagara.app.ui.dashboard.admin.LocalAdminDestinationNavigator
 import id.dagara.app.ui.theme.OwnerPageBg
 import id.dagara.app.ui.theme.OwnerTabletSheetBg
 import id.dagara.app.ui.theme.SurfaceWhite
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 
 private val OWNER_MENU_TABLET_BREAKPOINT = 600.dp
 
@@ -66,7 +66,7 @@ fun OwnerMenuScreen(
     onFallbackStock: () -> Unit = {},
 ) {
     val context = LocalContext.current
-    val appContainer = (context.applicationContext as? TbTerminalApplication)?.appContainer
+    val appContainer = (context.applicationContext as? DagaraApplication)?.appContainer
     val destinationNavigator = LocalAdminDestinationNavigator.current
     val accountContext = rememberOwnerAccountContextState()
     var showAccountSheet by rememberSaveable { mutableStateOf(false) }
@@ -463,7 +463,7 @@ private fun TabletMenuLayout(
 )
 @Composable
 internal fun OwnerMenuPhonePreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         MenuScreenContent(
             state = sampleReferenceMenuState(),
             onProfileClick = {},
@@ -481,7 +481,7 @@ internal fun OwnerMenuPhonePreview() {
 )
 @Composable
 internal fun OwnerMenuPhoneScrolledPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         MenuScreenContent(
             state = sampleReferenceMenuState(),
             onProfileClick = {},
@@ -500,7 +500,7 @@ internal fun OwnerMenuPhoneScrolledPreview() {
 )
 @Composable
 internal fun OwnerMenuTabletPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         MenuScreenContent(
             state = sampleReferenceMenuState(),
             onProfileClick = {},

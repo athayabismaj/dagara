@@ -59,7 +59,7 @@ import id.dagara.app.ui.theme.SurfaceWhite
 import id.dagara.app.ui.theme.TbError
 import id.dagara.app.ui.theme.TbGreen
 import id.dagara.app.ui.theme.TbGreenLight
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -378,7 +378,7 @@ private fun DeviceSessionCard(
 @Preview(showBackground = true)
 @Composable
 private fun ActiveSessionsScreenPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         ActiveSessionsScreen(
             uiState = ActiveSessionsUiState(
                 isLoading = false,

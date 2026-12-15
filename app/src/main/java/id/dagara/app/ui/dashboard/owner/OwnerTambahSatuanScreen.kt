@@ -42,7 +42,7 @@ import id.dagara.app.ui.auth.AppAlert
 import id.dagara.app.ui.products.ProductUnitUiState
 import id.dagara.app.ui.theme.Ink
 import id.dagara.app.ui.theme.OwnerDivider
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 
 private const val MAX_SATUAN_NAME_LENGTH = 50
 private const val MAX_SATUAN_SYMBOL_LENGTH = 20
@@ -446,7 +446,7 @@ internal fun OwnerTambahSatuanScreen(
 )
 @Composable
 internal fun OwnerTambahSatuanPhonePreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         OwnerTambahSatuanScreen(
             name = "",
             symbol = "",
@@ -468,7 +468,7 @@ internal fun OwnerTambahSatuanPhonePreview() {
 )
 @Composable
 internal fun OwnerEditSatuanPhonePreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         OwnerTambahSatuanScreen(
             name = "Kilogram",
             symbol = "kg",
@@ -492,7 +492,7 @@ internal fun OwnerEditSatuanPhonePreview() {
 )
 @Composable
 internal fun OwnerTambahSatuanTabletPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         OwnerTambahSatuanScreen(
             name = "",
             symbol = "",
@@ -514,7 +514,7 @@ internal fun OwnerTambahSatuanTabletPreview() {
 )
 @Composable
 internal fun OwnerEditSatuanTabletPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         OwnerTambahSatuanScreen(
             name = "Kilogram",
             symbol = "kg",

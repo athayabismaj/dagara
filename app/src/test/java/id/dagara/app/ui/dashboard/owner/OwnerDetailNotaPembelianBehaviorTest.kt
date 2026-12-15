@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import id.dagara.app.data.model.PurchaseDetail
 import id.dagara.app.data.model.PurchaseItemDetail
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
@@ -84,7 +84,7 @@ class OwnerDetailNotaPembelianBehaviorTest {
         var clickedSupplierId = ""
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerDetailNotaPembelianScreen(
                     uiState = OwnerPurchaseDetailUiState(
                         purchase = sampleReferencePurchaseDetail(),
@@ -171,7 +171,7 @@ class OwnerDetailNotaPembelianBehaviorTest {
             CompositionLocalProvider(
                 LocalDensity provides Density(density = baseDensity.density, fontScale = 1.4f)
             ) {
-                TbterminalappTheme {
+                DagaraTheme {
                     OwnerDetailNotaPembelianScreen(
                         uiState = OwnerPurchaseDetailUiState(
                             purchase = hutangDetail,
@@ -209,7 +209,7 @@ class OwnerDetailNotaPembelianBehaviorTest {
         val navSelections = mutableListOf<DashboardNavDestination>()
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerDetailNotaPembelianScreen(
                     uiState = OwnerPurchaseDetailUiState(
                         purchase = null,

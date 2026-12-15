@@ -37,7 +37,7 @@ import id.dagara.app.ui.theme.OwnerGreenInk
 import id.dagara.app.ui.theme.OwnerQuickActionSurface
 import id.dagara.app.ui.theme.OwnerTextMuted
 import id.dagara.app.ui.theme.SurfaceWhite
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 
 @Immutable
 internal data class SupplierEmptySummaryUiState(
@@ -248,7 +248,7 @@ internal fun SupplierBreakdownCard(
 )
 @Composable
 internal fun OwnerSupplierEmptyPhonePreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         val spec = supplierEmptyStateSpecFor(searchQuery = "", isFiltered = false)
         OwnerSupplierEmptyScreen(
             summary = SupplierEmptySummaryUiState(),
@@ -287,7 +287,7 @@ internal fun OwnerSupplierEmptyPhonePreview() {
 )
 @Composable
 internal fun OwnerSupplierEmptyTabletPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         val spec = supplierEmptyStateSpecFor(searchQuery = "", isFiltered = false)
         OwnerSupplierEmptyScreen(
             summary = SupplierEmptySummaryUiState(),
@@ -326,7 +326,7 @@ internal fun OwnerSupplierEmptyTabletPreview() {
 )
 @Composable
 internal fun OwnerSupplierSearchNotFoundPhonePreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         val query = "PT Maju"
         val spec = supplierEmptyStateSpecFor(searchQuery = query, isFiltered = false)
         OwnerSupplierEmptyScreen(

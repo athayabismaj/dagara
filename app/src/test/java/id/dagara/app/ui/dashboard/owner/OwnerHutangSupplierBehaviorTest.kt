@@ -22,7 +22,7 @@ import id.dagara.app.ui.payables.SupplierDebtDueFilter
 import id.dagara.app.ui.payables.SupplierDebtSortOrder
 import id.dagara.app.ui.payables.SupplierDebtStatusFilter
 import id.dagara.app.ui.payables.SupplierDebtUiState
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
@@ -80,7 +80,7 @@ class OwnerHutangSupplierBehaviorTest {
         val supplierClicks = mutableListOf<String>()
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerHutangSupplierRoute(
                     uiState = SupplierDebtUiState(
                         payables = sample,
@@ -178,7 +178,7 @@ class OwnerHutangSupplierBehaviorTest {
         )
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerHutangSupplierRoute(
                     uiState = state,
                     canAdjust = false,
@@ -240,7 +240,7 @@ class OwnerHutangSupplierBehaviorTest {
         var isSearchExpanded by mutableStateOf(false)
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerHutangSupplierRoute(
                     uiState = state,
                     canAdjust = true,
@@ -294,7 +294,7 @@ class OwnerHutangSupplierBehaviorTest {
         var openingClicks = 0
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerHutangSupplierRoute(
                     uiState = SupplierDebtUiState(
                         payables = emptyList(),
@@ -351,7 +351,7 @@ class OwnerHutangSupplierBehaviorTest {
         var adjustmentClicks = 0
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerHutangSupplierRoute(
                     uiState = SupplierDebtUiState(
                         payables = sample,

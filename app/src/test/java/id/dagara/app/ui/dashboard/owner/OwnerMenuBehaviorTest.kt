@@ -36,7 +36,7 @@ import id.dagara.app.navigation.adminRouteOrNull
 import id.dagara.app.navigation.navigateBackofficePage
 import id.dagara.app.ui.dashboard.admin.AdminDestination
 import id.dagara.app.ui.dashboard.admin.LocalAdminDestinationNavigator
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -64,7 +64,7 @@ class OwnerMenuBehaviorTest {
         var clickedNav: DashboardNavDestination? = null
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 MenuScreenContent(
                     state = sampleReferenceMenuState(),
                     onProfileClick = { profileClicked = true },
@@ -138,7 +138,7 @@ class OwnerMenuBehaviorTest {
         val scrollState = ScrollState(initial = 0)
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 MenuScreenContent(
                     state = sampleReferenceMenuState(),
                     onProfileClick = { profileClicks++ },
@@ -212,7 +212,7 @@ class OwnerMenuBehaviorTest {
         )
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 MenuScreenContent(
                     state = longState,
                     onProfileClick = {},
@@ -238,7 +238,7 @@ class OwnerMenuBehaviorTest {
     @Config(qualifiers = "w412dp-h915dp-mdpi")
     fun cashierRoleHidesUserManagementBackupAndSecurityLog() {
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 MenuScreenContent(
                     state = sampleReferenceMenuState(role = "KASIR", userName = "Kasir Pagi"),
                     onProfileClick = {},
@@ -263,7 +263,7 @@ class OwnerMenuBehaviorTest {
         var notificationClicked = false
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 MenuScreenContent(
                     state = sampleReferenceMenuState(),
                     onProfileClick = {},
@@ -303,7 +303,7 @@ class OwnerMenuBehaviorTest {
             val controller = rememberNavController()
             navController = controller
             val role = "OWNER"
-            TbterminalappTheme {
+            DagaraTheme {
                 CompositionLocalProvider(
                     LocalAdminDestinationNavigator provides { destination ->
                         destination.adminRouteOrNull(role)?.let { route ->
@@ -358,7 +358,7 @@ class OwnerMenuBehaviorTest {
         val fakeAuthRepository = fakeOwnerAuthRepository()
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerMenuScreen(
                     name = "Pemilik Toko",
                     role = "OWNER",
@@ -383,7 +383,7 @@ class OwnerMenuBehaviorTest {
         val visitedDestinations = mutableListOf<AdminDestination>()
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 CompositionLocalProvider(
                     LocalAdminDestinationNavigator provides { destination ->
                         visitedDestinations.add(destination)
@@ -438,7 +438,7 @@ class OwnerMenuBehaviorTest {
         val fakeAuthRepository = fakeOwnerAuthRepository()
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerMenuScreen(
                     name = "H. Barokah",
                     role = "OWNER",

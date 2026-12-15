@@ -15,7 +15,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import id.dagara.app.data.model.UserProfile
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -39,7 +39,7 @@ class SharedEditProfileBehaviorTest {
         var savedTuple: Triple<String, String, String?>? = null
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 SharedEditProfileScreen(
                     uiState = uiState,
                     onSave = { n, u, e -> savedTuple = Triple(n, u, e) },
@@ -91,7 +91,7 @@ class SharedEditProfileBehaviorTest {
     @Config(qualifiers = "w390dp-h880dp-mdpi")
     fun invalidUsernameShowsValidationErrorAndDisablesSave() {
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 SharedEditProfileScreen(
                     uiState = ProfileUiState(
                         isLoading = false,

@@ -16,12 +16,12 @@ import id.dagara.app.data.sync.BackendStatus
 import id.dagara.app.data.sync.OfflineConnectionStatus
 import id.dagara.app.data.sync.OfflineStatus
 import id.dagara.app.ui.cashier.session.components.CashierBukaShiftView
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 
 @Preview(name = "Fase 1 - Shift Belum Dibuka (Buka Shift Screen)", showBackground = true, widthDp = 390, heightDp = 844)
 @Composable
 fun PreviewCashierBukaShiftScreen() {
-    TbterminalappTheme {
+    DagaraTheme {
         Surface(
             modifier = Modifier.fillMaxSize(),
             color = Color(0xFFF8FAF9)
@@ -48,7 +48,7 @@ fun PreviewCashierBukaShiftScreen() {
 @Preview(name = "Fase 1 - Tab Kas Header (Shift Aktif + Online + Printer Siap)", showBackground = true, widthDp = 390)
 @Composable
 fun PreviewCashierKasHeaderActiveOnline() {
-    TbterminalappTheme {
+    DagaraTheme {
         Column(
             modifier = Modifier
                 .background(Color(0xFFF8FAF9))
@@ -80,7 +80,7 @@ fun PreviewCashierKasHeaderActiveOnline() {
 @Preview(name = "Fase 1 - Tab Kas Header (Offline dengan Antrean Sync + Printer Belum Diatur)", showBackground = true, widthDp = 390)
 @Composable
 fun PreviewCashierKasHeaderOfflineSync() {
-    TbterminalappTheme {
+    DagaraTheme {
         Column(
             modifier = Modifier
                 .background(Color(0xFFF8FAF9))
@@ -112,7 +112,7 @@ fun PreviewCashierKasHeaderOfflineSync() {
 @Preview(name = "Fase 1 - Bottom Navigation 5 Tab", showBackground = true, widthDp = 390)
 @Composable
 fun PreviewCashierBottomNavigation5Tabs() {
-    TbterminalappTheme {
+    DagaraTheme {
         CashierBottomNavigation(
             activeDestination = CashierDestination.Pos,
             onDashboardClick = {},

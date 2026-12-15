@@ -22,7 +22,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
 import id.dagara.app.data.model.ProductCategory
 import id.dagara.app.ui.products.ProductCategoryUiState
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -49,7 +49,7 @@ class OwnerKategoriProdukBehaviorTest {
         var backClicked = 0
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerKategoriRoute(
                     uiState = ProductCategoryUiState(
                         categories = sampleReferenceKategoriList(),
@@ -116,7 +116,7 @@ class OwnerKategoriProdukBehaviorTest {
     @Config(qualifiers = "w1024dp-h768dp-mdpi")
     fun tabletLayoutKeepsNavRailAndScrollableList() {
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerKategoriDataScreen(
                     summary = KategoriSummaryUiState(totalCategories = 7L),
                     categories = sampleReferenceKategoriList().take(6),
@@ -168,7 +168,7 @@ class OwnerKategoriProdukBehaviorTest {
         var searchExpanded by mutableStateOf(false)
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerKategoriRoute(
                     uiState = uiState,
                     isSearchExpanded = searchExpanded,
@@ -213,7 +213,7 @@ class OwnerKategoriProdukBehaviorTest {
     fun smallScreenWithLargeSystemFontAndEmptyStateRenderCleanly() {
         var emptyState by mutableStateOf(true)
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerKategoriRoute(
                     uiState = ProductCategoryUiState(
                         categories = if (emptyState) emptyList() else sampleReferenceKategoriList().take(2),
@@ -259,7 +259,7 @@ class OwnerKategoriProdukBehaviorTest {
         )
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerTambahKategoriRoute(
                     uiState = uiState,
                     onNameChanged = { uiState = uiState.copy(nameInput = it, message = null) },

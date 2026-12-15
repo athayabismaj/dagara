@@ -46,7 +46,7 @@ import id.dagara.app.ui.dashboard.admin.LocalAdminDestinationNavigator
 import id.dagara.app.ui.theme.OwnerPageBg
 import id.dagara.app.ui.theme.OwnerTabletSheetBg
 import id.dagara.app.ui.theme.SurfaceWhite
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
@@ -692,7 +692,7 @@ private fun formatIsoDayMonth(iso: String): String {
 )
 @Composable
 fun OwnerTransaksiSalesPhonePreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         TransaksiScreen(
             state = sampleReferenceTransaksiState(tab = TransaksiTab.PENJUALAN, isTablet = false),
             onTabChange = {},
@@ -713,7 +713,7 @@ fun OwnerTransaksiSalesPhonePreview() {
 )
 @Composable
 fun OwnerTransaksiPurchasePhonePreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         TransaksiScreen(
             state = sampleReferenceTransaksiState(
                 tab = TransaksiTab.PEMBELIAN,
@@ -738,7 +738,7 @@ fun OwnerTransaksiPurchasePhonePreview() {
 )
 @Composable
 fun OwnerTransaksiSalesPhoneScrolledPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         TransaksiScreenContent(
             state = sampleReferenceTransaksiState(tab = TransaksiTab.PENJUALAN, isTablet = false),
             onTabChange = {},
@@ -760,7 +760,7 @@ fun OwnerTransaksiSalesPhoneScrolledPreview() {
 )
 @Composable
 fun OwnerTransaksiPurchasePhoneScrolledPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         TransaksiScreenContent(
             state = sampleReferenceTransaksiState(tab = TransaksiTab.PEMBELIAN, isTablet = false),
             onTabChange = {},
@@ -782,7 +782,7 @@ fun OwnerTransaksiPurchasePhoneScrolledPreview() {
 )
 @Composable
 fun OwnerTransaksiSalesTabletPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         TransaksiScreen(
             state = sampleReferenceTransaksiState(tab = TransaksiTab.PENJUALAN, isTablet = true),
             onTabChange = {},
@@ -803,7 +803,7 @@ fun OwnerTransaksiSalesTabletPreview() {
 )
 @Composable
 fun OwnerTransaksiPurchaseTabletPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         TransaksiScreen(
             state = sampleReferenceTransaksiState(
                 tab = TransaksiTab.PEMBELIAN,

@@ -18,7 +18,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import id.dagara.app.ui.suppliers.SupplierDetailUiState
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -52,7 +52,7 @@ class OwnerDetailSupplierBehaviorTest {
         var deactivateConfirmCount = 0
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerDetailSupplierRoute(
                     uiState = state,
                     canManage = true,
@@ -151,7 +151,7 @@ class OwnerDetailSupplierBehaviorTest {
         var undoCount = 0
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerDetailSupplierRoute(
                     uiState = state,
                     canManage = true,
@@ -216,7 +216,7 @@ class OwnerDetailSupplierBehaviorTest {
         var online by mutableStateOf(false)
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerDetailSupplierRoute(
                     uiState = SupplierDetailUiState(
                         supplier = sampleDetailSupplier(isActive = false),
@@ -254,7 +254,7 @@ class OwnerDetailSupplierBehaviorTest {
         var retryCount = 0
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerDetailSupplierRoute(
                     uiState = state,
                     canManage = true,

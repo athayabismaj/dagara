@@ -41,7 +41,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import id.dagara.app.TbTerminalApplication
+import id.dagara.app.DagaraApplication
 import id.dagara.app.data.model.CashTransaction
 import id.dagara.app.data.remote.DailySalesSummaryDto
 import id.dagara.app.data.repository.CashReconciliationRepository
@@ -64,7 +64,7 @@ import id.dagara.app.ui.theme.OwnerPageBg
 import id.dagara.app.ui.theme.OwnerTabletSheetBg
 import id.dagara.app.ui.theme.OwnerTextPrimary
 import id.dagara.app.ui.theme.SurfaceWhite
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
@@ -102,11 +102,11 @@ fun OwnerDashboardScreen(
             cashReconciliationRepository = cashReconciliationRepository,
             includeFinancialSummary = true,
             ownerSyncReviewRepository = ownerSyncReviewRepository
-                ?: (LocalContext.current.applicationContext as? TbTerminalApplication)?.appContainer?.ownerSyncReviewRepository,
+                ?: (LocalContext.current.applicationContext as? DagaraApplication)?.appContainer?.ownerSyncReviewRepository,
             onboardingRepository = onboardingRepository
-                ?: (LocalContext.current.applicationContext as? TbTerminalApplication)?.appContainer?.onboardingRepository,
-            localAppSettingsDataSource = (LocalContext.current.applicationContext as? TbTerminalApplication)?.appContainer?.localAppSettingsDataSource,
-            tenantIdProvider = (LocalContext.current.applicationContext as? TbTerminalApplication)
+                ?: (LocalContext.current.applicationContext as? DagaraApplication)?.appContainer?.onboardingRepository,
+            localAppSettingsDataSource = (LocalContext.current.applicationContext as? DagaraApplication)?.appContainer?.localAppSettingsDataSource,
+            tenantIdProvider = (LocalContext.current.applicationContext as? DagaraApplication)
                 .let { app -> { app?.appContainer?.sessionManager?.readSessionUser()?.tenantId } },
         )
     ),
@@ -117,7 +117,7 @@ fun OwnerDashboardScreen(
     val dashboardUiState by dashboardViewModel.uiState.collectAsStateWithLifecycle()
     val offlineUiState by offlineDashboardViewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val appContainer = (context.applicationContext as? TbTerminalApplication)?.appContainer
+    val appContainer = (context.applicationContext as? DagaraApplication)?.appContainer
     val settingsDataSource = remember(appContainer) { appContainer?.localAppSettingsDataSource }
     val coroutineScope = rememberCoroutineScope()
     var balanceHidden by rememberSaveable { mutableStateOf(false) }
@@ -1018,7 +1018,7 @@ fun OwnerDashboardPhoneReferencePreview() {
             DayPoint("20 Nov", 2_450_000.0, isToday = true)
         )
     )
-    TbterminalappTheme {
+    DagaraTheme {
         DashboardScreen(
             state = state,
             onPeriodChange = { _, _ -> },
@@ -1049,7 +1049,7 @@ fun OwnerDashboardPhoneScrolledPreview() {
             DayPoint("20 Nov", 2_450_000.0, isToday = true)
         )
     )
-    TbterminalappTheme {
+    DagaraTheme {
         DashboardScreenContent(
             state = state,
             onPeriodChange = { _, _ -> },
@@ -1081,7 +1081,7 @@ fun OwnerDashboardPhoneExpandedPreview() {
             DayPoint("20 Nov", 2_450_000.0, isToday = true)
         )
     )
-    TbterminalappTheme {
+    DagaraTheme {
         DashboardScreen(
             state = state,
             onPeriodChange = { _, _ -> },
@@ -1112,7 +1112,7 @@ fun OwnerDashboardTabletReferencePreview() {
             DayPoint("20 Nov", 2_450_000.0, isToday = true)
         )
     )
-    TbterminalappTheme {
+    DagaraTheme {
         DashboardScreen(
             state = state,
             onPeriodChange = { _, _ -> },
@@ -1150,7 +1150,7 @@ internal fun OwnerDashboardPeriodOpenReferenceFrame(isTablet: Boolean) {
 )
 @Composable
 fun OwnerDashboardPeriodOpenPhonePreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         OwnerDashboardPeriodOpenReferenceFrame(isTablet = false)
     }
 }
@@ -1163,7 +1163,7 @@ fun OwnerDashboardPeriodOpenPhonePreview() {
 )
 @Composable
 fun OwnerDashboardPeriodOpenTabletPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         OwnerDashboardPeriodOpenReferenceFrame(isTablet = true)
     }
 }

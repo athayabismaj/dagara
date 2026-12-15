@@ -99,7 +99,7 @@ import id.dagara.app.ui.theme.OwnerAmberInk
 import id.dagara.app.ui.theme.OwnerBorder
 import id.dagara.app.ui.theme.OwnerDivider
 import id.dagara.app.ui.theme.SurfaceWhite
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
 
 private val ReceiptAmberBorderColor = Color(0xFFE5C77B)
@@ -938,7 +938,7 @@ private fun OwnerReceiptDangerButton(
 @Composable
 internal fun OwnerDetailStrukPhonePreview() {
     val sample = sampleReferenceReceiptLunas()
-    TbterminalappTheme {
+    DagaraTheme {
         OwnerDetailStrukScreen(
             transactionId = sample.id,
             role = "OWNER",
@@ -964,7 +964,7 @@ internal fun OwnerDetailStrukPhonePreview() {
 @Composable
 internal fun OwnerDetailStrukHutangPhonePreview() {
     val sample = sampleReferenceReceiptHutang()
-    TbterminalappTheme {
+    DagaraTheme {
         OwnerDetailStrukScreen(
             transactionId = sample.id,
             role = "OWNER",
@@ -990,7 +990,7 @@ internal fun OwnerDetailStrukHutangPhonePreview() {
 @Composable
 internal fun OwnerDetailStrukTabletPreview() {
     val sample = sampleReferenceReceiptLunas()
-    TbterminalappTheme {
+    DagaraTheme {
         OwnerDetailStrukScreen(
             transactionId = sample.id,
             role = "OWNER",

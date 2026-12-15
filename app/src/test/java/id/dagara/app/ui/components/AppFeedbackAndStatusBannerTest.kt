@@ -54,7 +54,7 @@ import id.dagara.app.ui.components.notifications.sanitizeNotificationCopy
 import id.dagara.app.ui.dashboard.BackofficeGlobalStatusBanner
 import id.dagara.app.ui.dashboard.resolveRoleStatusBadge
 import id.dagara.app.ui.theme.NotificationTheme
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -81,7 +81,7 @@ class AppFeedbackAndStatusBannerTest {
         var retryCalls = 0
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 TopFloatingCapsule(
                     message = null,
                     error = errorText,
@@ -109,7 +109,7 @@ class AppFeedbackAndStatusBannerTest {
         var messageText by mutableStateOf<String?>("Pelanggan disimpan")
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 TopFloatingCapsule(
                     message = messageText,
                     onDismiss = { messageText = null },
@@ -129,7 +129,7 @@ class AppFeedbackAndStatusBannerTest {
         var status by mutableStateOf(OfflineStatus())
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 BackofficeGlobalStatusBanner(
                     offlineStatus = status,
                     onClick = {},
@@ -234,7 +234,7 @@ class AppFeedbackAndStatusBannerTest {
         var retrying by mutableStateOf(false)
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 InlineAlert(
                     title = "Gagal memuat data",
                     description = "Server sedang gangguan.",
@@ -300,7 +300,7 @@ class AppFeedbackAndStatusBannerTest {
     @Config(qualifiers = "w390dp-h640dp-mdpi")
     fun captureNotificationStyleShowcase() {
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 val colors = NotificationTheme.colors
                 Column(
                     modifier = Modifier
@@ -476,7 +476,7 @@ class AppFeedbackAndStatusBannerTest {
         )
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OfflineMicroIndicator(offlineStatus = status, onClick = {})
             }
         }
@@ -496,7 +496,7 @@ class AppFeedbackAndStatusBannerTest {
     @Test
     fun offlineMicroIndicator_iconOnlyMode_hidesTextLabel() {
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OfflineMicroIndicator(
                     offlineStatus = OfflineStatus(
                         isInternetOnline = false,
@@ -579,7 +579,7 @@ class AppFeedbackAndStatusBannerTest {
         )
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 CompositionLocalProvider(
                     LocalOfflineStatus provides OfflineStatus(
                         isInternetOnline = false,

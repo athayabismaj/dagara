@@ -57,7 +57,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import id.dagara.app.TbTerminalApplication
+import id.dagara.app.DagaraApplication
 import id.dagara.app.data.local.database.DevicePreferences
 import id.dagara.app.data.model.Customer
 import id.dagara.app.data.repository.CustomerRepository
@@ -178,7 +178,7 @@ fun CashierPosScreen(
     OwnerLightStatusBarIcons()
 
     val context = LocalContext.current
-    val app = context.applicationContext as? TbTerminalApplication
+    val app = context.applicationContext as? DagaraApplication
     val appContainer = app?.appContainer
     val offlineStatusFlow = remember(appContainer) { appContainer?.offlineStatusRepository?.status }
     val offlineStatus by (offlineStatusFlow?.collectAsState(initial = OfflineStatus())

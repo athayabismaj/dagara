@@ -22,7 +22,7 @@ import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
 import id.dagara.app.data.media.CoilImageLoaderFactory
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import org.junit.After
@@ -72,7 +72,7 @@ class OwnerBatchPriceTagScreenshotTest {
     @Config(qualifiers = "w390dp-h844dp-mdpi")
     fun captureOwnerBatchPriceTagPhone() {
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerBatchPriceTagModal(
                     products = sampleProducts(),
                     initialSelectedIds = setOf("p1", "p2"),
@@ -91,7 +91,7 @@ class OwnerBatchPriceTagScreenshotTest {
     @Config(qualifiers = "w1024dp-h768dp-mdpi")
     fun captureOwnerBatchPriceTagTablet() {
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerBatchPriceTagModal(
                     products = sampleProducts(),
                     initialSelectedIds = setOf("p1", "p3"),

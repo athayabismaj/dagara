@@ -24,7 +24,7 @@ import id.dagara.app.data.model.PurchaseSummary
 import id.dagara.app.ui.purchasehistory.PurchaseHistoryUiState
 import id.dagara.app.ui.purchasehistory.PurchaseSortOrder
 import id.dagara.app.ui.purchasehistory.todayPurchaseDateString
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -132,7 +132,7 @@ class OwnerRiwayatPembelianBehaviorTest {
         var filterClicks = 0
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerRiwayatPembelianRoute(
                     uiState = PurchaseHistoryUiState(
                         purchases = emptyList(),
@@ -209,7 +209,7 @@ class OwnerRiwayatPembelianBehaviorTest {
     @Config(qualifiers = "w390dp-h844dp-mdpi")
     fun phoneFilteredEmptyStateShowsNotFoundTitleAndDescriptionWithoutResetButton() {
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerRiwayatPembelianRoute(
                     uiState = PurchaseHistoryUiState(
                         purchases = emptyList(),
@@ -251,7 +251,7 @@ class OwnerRiwayatPembelianBehaviorTest {
     fun tabletEmptyStateKeepsNavRailWithTransaksiActive() {
         val navSelections = mutableListOf<DashboardNavDestination>()
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerRiwayatPembelianScreen(
                     summary = OwnerPurchaseSummaryUiState(
                         totalAmount = BigDecimal("12500000"),
@@ -296,7 +296,7 @@ class OwnerRiwayatPembelianBehaviorTest {
     fun tabletDataStateRendersPelangganStyleLazyListWithoutPageButtons() {
         val clickedIds = mutableListOf<String>()
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerRiwayatPembelianRoute(
                     uiState = PurchaseHistoryUiState(
                         purchases = sampleReferencePurchases(),
@@ -379,7 +379,7 @@ class OwnerRiwayatPembelianBehaviorTest {
             CompositionLocalProvider(
                 LocalDensity provides Density(density = baseDensity.density, fontScale = 1.4f)
             ) {
-                TbterminalappTheme {
+                DagaraTheme {
                     OwnerRiwayatPembelianDataScreen(
                         summary = computeOwnerPurchaseSummary(
                             displayedPurchases = edgePurchases,
@@ -460,7 +460,7 @@ class OwnerRiwayatPembelianBehaviorTest {
         val retryPages = mutableListOf<Int>()
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerRiwayatPembelianRoute(
                     uiState = state,
                     isSearchExpanded = false,
@@ -513,7 +513,7 @@ class OwnerRiwayatPembelianBehaviorTest {
             CompositionLocalProvider(
                 LocalDensity provides Density(density = baseDensity.density, fontScale = 1.4f)
             ) {
-                TbterminalappTheme {
+                DagaraTheme {
                     OwnerRiwayatPembelianScreen(
                         summary = OwnerPurchaseSummaryUiState(
                             totalAmount = BigDecimal("12500000000"),

@@ -32,7 +32,7 @@ import id.dagara.app.ui.purchasehistory.PurchaseSortOrder
 import id.dagara.app.ui.purchasehistory.filterAndSortPurchases
 import id.dagara.app.ui.theme.Brand
 import id.dagara.app.ui.theme.OwnerAmberInk
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.ZoneId
@@ -666,7 +666,7 @@ internal fun sampleReferencePurchasePayables(): Map<String, BigDecimal> = mapOf(
 )
 @Composable
 internal fun OwnerRiwayatPembelianEmptyPhonePreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         val spec = ownerPurchaseEmptySpec(hasActiveFilterOrSearch = false)
         OwnerRiwayatPembelianScreen(
             summary = OwnerPurchaseSummaryUiState(),
@@ -697,7 +697,7 @@ internal fun OwnerRiwayatPembelianEmptyPhonePreview() {
 )
 @Composable
 internal fun OwnerRiwayatPembelianNotFoundPhonePreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         val spec = ownerPurchaseEmptySpec(hasActiveFilterOrSearch = true)
         OwnerRiwayatPembelianScreen(
             summary = OwnerPurchaseSummaryUiState(),
@@ -728,7 +728,7 @@ internal fun OwnerRiwayatPembelianNotFoundPhonePreview() {
 )
 @Composable
 internal fun OwnerRiwayatPembelianEmptyTabletPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         val spec = ownerPurchaseEmptySpec(hasActiveFilterOrSearch = false)
         OwnerRiwayatPembelianScreen(
             summary = OwnerPurchaseSummaryUiState(),
@@ -759,7 +759,7 @@ internal fun OwnerRiwayatPembelianEmptyTabletPreview() {
 )
 @Composable
 internal fun OwnerRiwayatPembelianDataPhonePreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         val sample = sampleReferencePurchases()
         val payables = sampleReferencePurchasePayables()
         val summary = computeOwnerPurchaseSummary(
@@ -799,7 +799,7 @@ internal fun OwnerRiwayatPembelianDataPhonePreview() {
 )
 @Composable
 internal fun OwnerRiwayatPembelianDataTabletPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         val sample = sampleReferencePurchases()
         val payables = sampleReferencePurchasePayables()
         val summary = computeOwnerPurchaseSummary(

@@ -23,7 +23,7 @@ import id.dagara.app.data.local.model.SyncStatus
 import id.dagara.app.data.repository.SyncQueueUiModel
 import id.dagara.app.data.sync.SyncErrorCategory
 import id.dagara.app.ui.dashboard.owner.DashboardNavDestination
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -51,7 +51,7 @@ class OwnerSyncCenterBehaviorTest {
         var backClicks = 0
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 SyncCenterScreen(
                     uiState = sampleOwnerSyncState(),
                     onRetryItem = { retriedItemId = it },
@@ -117,7 +117,7 @@ class OwnerSyncCenterBehaviorTest {
         var retryAllPendingCount = 0
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 SyncCenterScreen(
                     uiState = sampleOwnerSyncState(),
                     onRetryItem = {},
@@ -159,7 +159,7 @@ class OwnerSyncCenterBehaviorTest {
         var uiState by mutableStateOf(SyncCenterUiState(isInitialLoading = true, canRetry = true))
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 SyncCenterScreen(
                     uiState = uiState,
                     onRetryItem = {},

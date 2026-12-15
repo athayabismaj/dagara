@@ -8,7 +8,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
 import kotlin.math.abs
 import org.junit.Assert.assertEquals
@@ -30,7 +30,7 @@ class PosNoActiveSessionBannerUiTest {
         var navigatedToKasCount = 0
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 CashierPosScreen(
                     state = CheckoutUiState(
                         isCashSessionLoading = false,
@@ -103,7 +103,7 @@ class PosNoActiveSessionBannerUiTest {
         )
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 CashierPosScreen(
                     state = CheckoutUiState(
                         products = listOf(sampleProduct),
@@ -140,7 +140,7 @@ class PosNoActiveSessionBannerUiTest {
     @Test
     fun cashierPosScreen_hidesNoSessionNotice_whileLoadingOrSessionActive() {
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 CashierPosScreen(
                     state = CheckoutUiState(
                         isCashSessionLoading = true,
@@ -196,7 +196,7 @@ class PosNoActiveSessionBannerUiTest {
         )
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 CashierPosScreen(
                     state = CheckoutUiState(
                         products = listOf(sampleProduct),
@@ -239,7 +239,7 @@ class PosNoActiveSessionBannerUiTest {
     fun cashierPosScreen_showsPrinterNotConnectedInfoDialog_whenPrinterIconTapped() {
         var openSettingsClicks = 0
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 CashierPosScreen(
                     state = CheckoutUiState(
                         isCashSessionLoading = false,

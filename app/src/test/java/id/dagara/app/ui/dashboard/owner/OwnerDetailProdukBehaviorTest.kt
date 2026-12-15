@@ -12,7 +12,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import id.dagara.app.ui.products.ProductDetailUiState
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -37,7 +37,7 @@ class OwnerDetailProdukBehaviorTest {
         val editedIds = mutableListOf<String>()
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerDetailProdukRoute(
                     uiState = ProductDetailUiState(detail = sample, isLoading = false),
                     thermalPrinterManager = null,
@@ -90,7 +90,7 @@ class OwnerDetailProdukBehaviorTest {
         var uiState by mutableStateOf(ProductDetailUiState(detail = null, isLoading = true))
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerDetailProdukRoute(
                     uiState = uiState,
                     thermalPrinterManager = null,

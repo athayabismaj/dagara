@@ -24,7 +24,7 @@ import id.dagara.app.ui.theme.Brand
 import id.dagara.app.ui.theme.FieldErrorColor
 import id.dagara.app.ui.theme.Muted
 import id.dagara.app.ui.theme.OwnerAmberInk
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
 import java.time.DayOfWeek
 import java.time.Instant
@@ -531,7 +531,7 @@ private fun OwnerQuotationFilterFormBody(
 )
 @Composable
 internal fun OwnerPenawaranFilterModalPhonePreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         OwnerPenawaranFilterModal(
             state = QuotationsUiState(
                 selectedPeriodPreset = "Minggu ini",
