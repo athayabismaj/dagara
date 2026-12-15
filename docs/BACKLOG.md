@@ -185,3 +185,7 @@ Komponen berikut **siap dipakai** (belum dipasang ke layar bisnis selain label B
 ## Mode Gelap / Tema Aplikasi (Pasca-Redesain Login)
 
 - [RENDAH] Mode gelap penuh aplikasi (`DagaraTheme` di `Theme.kt` masih default `darkTheme = false`) — saat ini baru layar `LoginScreen` dan `ForgotPasswordScreen` (serta splash screen sistem) yang mengikuti `isSystemInDarkTheme()` memakai token gelap dari `warna.json`. Layar lain belum diubah dan dukungan mode gelap seluruh aplikasi menyusul saat masing-masing layar diredesain.
+
+## Lupa Kata Sandi (Redesain)
+
+- [SEDANG] Backend: endpoint periksa kode reset (token sekali pakai) agar langkah 2 memvalidasi kode langsung.
