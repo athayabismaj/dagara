@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Simbol Dagara untuk Android 12+ splash: kanvas 288dp, simbol 88dp di tengah (aman di lingkaran 192dp) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="288dp" android:height="288dp"
+    android:viewportWidth="288" android:viewportHeight="288">
+    <group android:translateX="82.889" android:translateY="82.889" android:scaleX="1.222" android:scaleY="1.222">
+        <path android:fillColor="@color/splash_symbol" android:pathData="M45 14H46A36 36 0 0 1 46 86H18V41H45Z"/>
+        <path android:fillColor="@color/splash_symbol" android:pathData="M40 14L18 36H40Z"/>
+    </group>
+</vector>
