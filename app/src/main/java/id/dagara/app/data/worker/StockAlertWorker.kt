@@ -16,6 +16,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import id.dagara.app.MainActivity
+import id.dagara.app.R
 import id.dagara.app.data.local.database.TbTerminalDatabase
 import id.dagara.app.data.local.model.ScaledDecimal2
 import java.util.concurrent.TimeUnit
@@ -89,7 +90,7 @@ class StockAlertWorker(
         }
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_dialog_alert)
+            .setSmallIcon(R.drawable.ic_notification_dagara)
             .setContentTitle("⚠️ Stok Menipis ($count Barang Kritis)")
             .setContentText(contentText)
             .setStyle(NotificationCompat.BigTextStyle().bigText(contentText))
