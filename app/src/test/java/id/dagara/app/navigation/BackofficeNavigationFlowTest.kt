@@ -8,11 +8,16 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class BackofficeNavigationFlowTest {
-    @Test fun ownerHasFiveRootsAndManagementPreservesItsParent() {
-        listOf(AppRoute.Dashboard, AppRoute.BackofficeTransactions, AppRoute.BackofficeFinance,
-            AppRoute.BackofficeStock, AppRoute.BackofficeMore).forEach {
+    @Test fun ownerHasFourPrimaryRootsAndChildPagesPopWithoutMenuParent() {
+        listOf(
+            AppRoute.Dashboard,
+            AppRoute.BackofficeTransactions,
+            AppRoute.BackofficeFinance,
+            AppRoute.BackofficeStock,
+        ).forEach {
             assertTrue(isBackofficePrimaryRoute(it.route, "OWNER"))
         }
+        assertFalse(isBackofficePrimaryRoute(AppRoute.BackofficeMore.route, "OWNER"))
         listOf(
             AppRoute.AdminProfile,
             AppRoute.Customers,
@@ -24,7 +29,7 @@ class BackofficeNavigationFlowTest {
             AppRoute.DataExport,
         ).forEach {
             assertFalse(isBackofficePrimaryRoute(it.route, "OWNER"))
-            assertEquals(AppRoute.BackofficeMore.route, ownerMenuParentRoute(it.route, "OWNER"))
+            assertNull(ownerMenuParentRoute(it.route, "OWNER"))
         }
     }
 

@@ -24,7 +24,7 @@ import id.dagara.app.ui.dashboard.cashier.CashierMenuScreen
 import id.dagara.app.ui.dashboard.owner.OwnerDashboardScreen
 import id.dagara.app.ui.dashboard.owner.OwnerDetailNotaPembelianRoute
 import id.dagara.app.ui.dashboard.owner.OwnerKeuanganRoute
-import id.dagara.app.ui.dashboard.owner.OwnerMenuScreen
+import id.dagara.app.ui.dashboard.owner.OwnerSettingsRoute
 import id.dagara.app.ui.dashboard.owner.OwnerStokRoute
 import id.dagara.app.ui.dashboard.owner.OwnerTransaksiRoute
 import id.dagara.app.ui.dashboard.isOwnerPersona
@@ -137,6 +137,16 @@ internal fun NavGraphBuilder.dashboardGraph(navController: NavHostController, se
                                     launchSingleTop = true
                                 }
                             },
+                            onProfileClick = {
+                                navController.navigate(AppRoute.AdminProfile.route) {
+                                    launchSingleTop = true
+                                }
+                            },
+                            onDeviceSettingsClick = {
+                                navController.navigate(AppRoute.AdminDeviceSettings.route) {
+                                    launchSingleTop = true
+                                }
+                            },
                             onLogout = logout
                         )
                     }
@@ -209,27 +219,12 @@ internal fun NavGraphBuilder.dashboardGraph(navController: NavHostController, se
                         }
                     when (section) {
                         BackofficeSection.MENU -> {
-                        OwnerMenuScreen(
-                            name = sessionUser.name,
-                            role = sessionUser.role,
-                            authRepository = appContainer.authRepository,
-                            onDashboardClick = {
-                                navController.navigateBackofficePage(AppRoute.Dashboard.route, sessionUser.role)
-                            },
-                            onProfileClick = {
-                                navController.navigateBackofficePage(AppRoute.AdminProfile.route, sessionUser.role)
-                            },
-                            onLogout = logout,
-                            onFallbackTransactions = {
-                                navController.navigateBackofficePage(AppRoute.BackofficeTransactions.route, sessionUser.role)
-                            },
-                            onFallbackFinance = {
-                                navController.navigateBackofficePage(AppRoute.BackofficeFinance.route, sessionUser.role)
-                            },
-                            onFallbackStock = {
-                                navController.navigateBackofficePage(AppRoute.BackofficeStock.route, sessionUser.role)
-                            },
-                        )
+                            LaunchedEffect(Unit) {
+                                navController.navigate(AppRoute.Dashboard.route) {
+                                    popUpTo(AppRoute.BackofficeMore.route) { inclusive = true }
+                                    launchSingleTop = true
+                                }
+                            }
                         }
                         BackofficeSection.TRANSACTIONS -> {
                         OwnerTransaksiRoute(
@@ -267,7 +262,7 @@ internal fun NavGraphBuilder.dashboardGraph(navController: NavHostController, se
                                 navController.navigateBackofficePage(AppRoute.BackofficeStock.route, sessionUser.role)
                             },
                             onFallbackMenu = {
-                                navController.navigateBackofficePage(AppRoute.BackofficeMore.route, sessionUser.role)
+                                navController.navigateBackofficePage(AppRoute.AdminSettings.route, sessionUser.role)
                             }
                         )
                         }
@@ -308,7 +303,7 @@ internal fun NavGraphBuilder.dashboardGraph(navController: NavHostController, se
                                 navController.navigateBackofficePage(AppRoute.BackofficeStock.route, sessionUser.role)
                             },
                             onFallbackMenu = {
-                                navController.navigateBackofficePage(AppRoute.BackofficeMore.route, sessionUser.role)
+                                navController.navigateBackofficePage(AppRoute.AdminSettings.route, sessionUser.role)
                             }
                         )
                         }
@@ -350,7 +345,7 @@ internal fun NavGraphBuilder.dashboardGraph(navController: NavHostController, se
                                 navController.navigateBackofficePage(AppRoute.BackofficeFinance.route, sessionUser.role)
                             },
                             onFallbackMenu = {
-                                navController.navigateBackofficePage(AppRoute.BackofficeMore.route, sessionUser.role)
+                                navController.navigateBackofficePage(AppRoute.AdminSettings.route, sessionUser.role)
                             }
                         )
                         }
@@ -657,7 +652,7 @@ internal fun NavGraphBuilder.dashboardGraph(navController: NavHostController, se
                     onEditProfile = { navigate(AppRoute.AdminEditProfile.route) },
                     onSettingsClick = { navigate(AppRoute.AdminSettings.route) },
                     onBackToPrevious = {
-                        navController.returnToBackofficePage(AppRoute.BackofficeMore.route, sessionUser.role)
+                        navController.popOrFallbackToDashboard(sessionUser.role)
                     },
                     onLogout = { logout(sessionManager, navController) }
                 )
@@ -779,7 +774,45 @@ internal fun NavGraphBuilder.dashboardGraph(navController: NavHostController, se
         }
 
         composable(AppRoute.AdminSettings.route) {
-            renderAdminSettings(null)
+            val sessionUser = sessionManager.readSessionUser()
+            if (sessionUser == null) {
+                LaunchedEffect(Unit) {
+                    sessionManager.logout()
+                    navController.navigate(AppRoute.Login.route) {
+                        popUpTo(0)
+                        launchSingleTop = true
+                    }
+                }
+            } else if (isOwnerPersona(sessionUser.role)) {
+                OwnerSettingsRoute(
+                    name = sessionUser.name,
+                    role = sessionUser.role,
+                    onDashboardClick = {
+                        navController.navigateBackofficePage(AppRoute.Dashboard.route, sessionUser.role)
+                    },
+                    onTransactionsClick = {
+                        navController.navigateBackofficePage(AppRoute.BackofficeTransactions.route, sessionUser.role)
+                    },
+                    onFinanceClick = {
+                        navController.navigateBackofficePage(AppRoute.BackofficeFinance.route, sessionUser.role)
+                    },
+                    onStockClick = {
+                        navController.navigateBackofficePage(AppRoute.BackofficeStock.route, sessionUser.role)
+                    },
+                    onProfileClick = {
+                        navController.navigate(AppRoute.AdminProfile.route) { launchSingleTop = true }
+                    },
+                    onLogout = {
+                        sessionManager.logout()
+                        navController.navigate(AppRoute.Login.route) {
+                            popUpTo(0)
+                            launchSingleTop = true
+                        }
+                    },
+                )
+            } else {
+                renderAdminSettings(null)
+            }
         }
 
         composable(AppRoute.AdminStoreSettings.route) {
@@ -982,7 +1015,7 @@ private fun AdminSupplierRoute(
         onEditSupplierClick = { navigate(AppRoute.SupplierForm.route) },
         onSupplierDetailClick = { supplierId -> navigate(AppRoute.SupplierDetail.createRoute(supplierId)) },
         onBackToPrevious = {
-            navController.returnToBackofficePage(AppRoute.BackofficeMore.route, sessionUser.role)
+            navController.popOrFallbackToDashboard(sessionUser.role)
         },
         onLogout = { logout(sessionManager, navController) },
         viewModel = supplierViewModel,

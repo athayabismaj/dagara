@@ -165,8 +165,7 @@ internal fun AdminDestination.isBackofficeRootDestination(): Boolean = when (thi
     AdminDestination.Dashboard,
     AdminDestination.TransactionsHub,
     AdminDestination.FinanceHub,
-    AdminDestination.StockHub,
-    AdminDestination.MoreHub -> true
+    AdminDestination.StockHub -> true
     else -> false
 }
 

@@ -60,7 +60,7 @@ import id.dagara.app.ui.dashboard.admin.AdminDestination
 import id.dagara.app.ui.dashboard.admin.LocalAdminDestinationNavigator
 import id.dagara.app.ui.dashboard.cashier.CashierAccountBottomSheet
 import id.dagara.app.ui.dashboard.cashier.CashierMenuScreen
-import id.dagara.app.ui.dashboard.owner.OwnerMenuScreen
+import id.dagara.app.ui.dashboard.owner.OwnerSettingsRoute
 import id.dagara.app.ui.security.ActiveSessionsRoute
 import id.dagara.app.ui.theme.DagaraTheme
 import id.dagara.app.ui.users.OwnerAddUserScreen
@@ -324,11 +324,13 @@ class PrinterSettingsAndMigratedRoutesAuditTest {
                             viewModel = settingsVm,
                         )
                         2 -> CompositionLocalProvider(LocalAdminDestinationNavigator provides { _: AdminDestination -> }) {
-                            OwnerMenuScreen(
+                            OwnerSettingsRoute(
                                 name = "Owner",
                                 role = "OWNER",
-                                authRepository = fakeAuthRepo,
                                 onDashboardClick = {},
+                                onTransactionsClick = {},
+                                onFinanceClick = {},
+                                onStockClick = {},
                                 onProfileClick = {},
                                 onLogout = {},
                             )
@@ -418,9 +420,9 @@ class PrinterSettingsAndMigratedRoutesAuditTest {
             routeStep = 1
             composeRule.onAllNodesWithText("Tampilan struk").onFirst().assertIsDisplayed()
 
-            // B. OwnerMenuScreen & CashierMenuScreen
+            // B. OwnerSettingsRoute & CashierMenuScreen
             routeStep = 2
-            composeRule.onNodeWithTag("owner-menu-item-users").performScrollTo().assertIsDisplayed()
+            composeRule.onNodeWithTag("owner-settings-item-USERS_ACCESS").performScrollTo().assertIsDisplayed()
             routeStep = 3
             composeRule.waitForIdle()
 

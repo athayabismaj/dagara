@@ -60,6 +60,7 @@ import id.dagara.app.ui.dashboard.BackofficePageNavigation
 import id.dagara.app.ui.dashboard.LocalBackofficeSidebarState
 import id.dagara.app.ui.dashboard.LocalBackofficePageNavigation
 import id.dagara.app.ui.dashboard.isOwnerPersona
+import id.dagara.app.ui.dashboard.owner.LocalOwnerLockScreen
 import id.dagara.app.ui.dashboard.rememberBackofficeSidebarState
 
 internal val LocalPendingProductSearch = staticCompositionLocalOf<MutableState<String?>> {
@@ -241,6 +242,22 @@ fun AppNavGraph(
                 { showSwitchTenantDialog.value = true }
             } else null
         ),
+        LocalOwnerLockScreen provides (
+            if (isOwnerSession && sessionManager.hasAccessToken()) {
+                {
+                    sessionManager.lockForResume()
+                    navController.navigate(AppRoute.Pin.route) {
+                        val graphId = runCatching { navController.graph.id }.getOrNull()
+                        if (graphId != null) {
+                            popUpTo(graphId) { inclusive = true }
+                        } else {
+                            popUpTo(0)
+                        }
+                        launchSingleTop = true
+                    }
+                }
+            } else null
+        ),
         LocalLogoutAllDevices provides (
             if (sessionManager.hasAccessToken()) {
                 { showLogoutAllConfirmDialog.value = true }
@@ -269,12 +286,7 @@ fun AppNavGraph(
             } else null,
             onBack = if (AppAccessPolicy.can(sessionRole, AppCapability.BACKOFFICE) && currentRoute != null &&
                 !isBackofficePrimaryRoute(currentRoute, sessionRole)) ({
-                val menuParent = ownerMenuParentRoute(currentRoute, sessionRole)
-                if (menuParent != null) {
-                    navController.returnToBackofficePage(menuParent, sessionRole)
-                } else if (!navController.popBackStack()) {
-                    navController.navigateBackofficePage(AppRoute.Dashboard.route, sessionRole)
-                }
+                navController.popOrFallbackToDashboard(sessionRole)
             }) else null,
         ),
         LocalAdminDestinationNavigator provides { destination ->
@@ -441,7 +453,7 @@ internal fun AdminDestination.adminRouteOrNull(role: String?): String? {
         AdminDestination.TransactionsHub -> AppRoute.BackofficeTransactions.route
         AdminDestination.FinanceHub -> AppRoute.BackofficeFinance.route
         AdminDestination.StockHub -> AppRoute.BackofficeStock.route
-        AdminDestination.MoreHub -> if (isCashier) AppRoute.CashierMenu.route else AppRoute.BackofficeMore.route
+        AdminDestination.MoreHub -> if (isCashier) AppRoute.CashierMenu.route else null
         AdminDestination.NewTransaction -> AppRoute.CashierPos.route
         AdminDestination.CashierCashSession -> AppRoute.CashierCashSession.route
         AdminDestination.CashierTransactionHistory -> AppRoute.CashierTransactionHistory.route
@@ -458,6 +470,7 @@ internal fun AdminDestination.adminRouteOrNull(role: String?): String? {
         AdminDestination.PurchaseHistory -> AppRoute.PurchaseHistory.route
         AdminDestination.StockReport -> AppRoute.StockReport.route
         AdminDestination.Customers -> AppRoute.Customers.route
+        AdminDestination.CustomerForm -> AppRoute.AddCustomer.route
         AdminDestination.Receivables -> AppRoute.Receivables.route
         AdminDestination.CashReconciliation -> if (isCashier) AppRoute.CashierCashSession.route else AppRoute.CashReconciliation.route
         AdminDestination.SalesTransactions -> if (isCashier) AppRoute.CashierTransactionHistory.route else AppRoute.SalesTransactions.route
@@ -484,6 +497,5 @@ internal fun AdminDestination.adminRouteOrNull(role: String?): String? {
         AdminDestination.StoreSettings -> AppRoute.AdminStoreSettings.route
         AdminDestination.DeviceSettings -> if (isCashier) AppRoute.CashierSettings.route else AppRoute.AdminDeviceSettings.route
         AdminDestination.ReceiptSettings -> AppRoute.AdminReceiptSettings.route
-        else -> null
     }
 }

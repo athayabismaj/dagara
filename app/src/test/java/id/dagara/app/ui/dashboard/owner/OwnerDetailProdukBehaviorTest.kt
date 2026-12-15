@@ -105,7 +105,7 @@ class OwnerDetailProdukBehaviorTest {
 
         composeRule.onNodeWithTag("nav-HOME").assertIsDisplayed()
         composeRule.onNodeWithTag("nav-STOCK").assertIsDisplayed()
-        composeRule.onNodeWithTag("nav-MENU").assertIsDisplayed()
+        composeRule.onNodeWithTag("nav-MENU").assertDoesNotExist()
         composeRule.onNodeWithTag("detail-produk-loading-skeleton").assertIsDisplayed()
 
         uiState = ProductDetailUiState(detail = null, isLoading = false, errorMessage = "Server timeout")

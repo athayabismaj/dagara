@@ -12,13 +12,12 @@ import org.junit.Test
 class ShellProfileVisibilityTest {
 
     @Test
-    fun `backoffice root destinations show profile icon only on 5 main tabs`() {
+    fun `backoffice root destinations show profile icon only on 4 main tabs`() {
         val roots = listOf(
             AdminDestination.Dashboard,
             AdminDestination.TransactionsHub,
             AdminDestination.FinanceHub,
             AdminDestination.StockHub,
-            AdminDestination.MoreHub,
         )
         roots.forEach { destination ->
             assertTrue("Expected root $destination", destination.isBackofficeRootDestination())

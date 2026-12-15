@@ -180,7 +180,7 @@ class OwnerUserEmptyBehaviorTest {
         }
 
         composeRule.onNodeWithTag("nav-HOME").assertIsDisplayed()
-        composeRule.onNodeWithTag("nav-MENU").assertIsDisplayed()
+        composeRule.onNodeWithTag("nav-MENU").assertDoesNotExist()
         composeRule.onNodeWithTag("user-total-count").assertTextEquals("\u2013")
         composeRule.onNodeWithText("orang").assertDoesNotExist()
         composeRule.onNodeWithTag("user-error-block").assertIsDisplayed()

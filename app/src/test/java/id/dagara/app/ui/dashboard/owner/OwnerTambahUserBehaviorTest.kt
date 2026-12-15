@@ -132,7 +132,7 @@ class OwnerTambahUserBehaviorTest {
             }
         }
 
-        composeRule.onNodeWithTag("nav-MENU").assertIsDisplayed()
+        composeRule.onNodeWithTag("nav-MENU").assertDoesNotExist()
         composeRule.onNodeWithText("Simpan perubahan").assertIsDisplayed()
         composeRule.onNodeWithTag("tambah-user-password").assertDoesNotExist()
         composeRule.onNodeWithTag("tambah-user-pin").assertDoesNotExist()

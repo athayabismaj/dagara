@@ -189,3 +189,9 @@ Komponen berikut **siap dipakai** (belum dipasang ke layar bisnis selain label B
 ## Lupa Kata Sandi (Redesain)
 
 - [SEDANG] Backend: endpoint periksa kode reset (token sekali pakai) agar langkah 2 memvalidasi kode langsung.
+
+## Beranda Pemilik (Redesain)
+
+- [SEDANG] Mode gelap tab pemilik lain: `Beranda`, sidebar pemilik, dan halaman `Pengaturan` sudah mengikuti mode gelap sistem memakai token spesifikasi; tab `Transaksi`, `Keuangan`, `Stok`, dan layar turunan pemilik lainnya tetap terang sampai masing-masing diredesain.
+- [SEDANG] Backend: `/api/v1/reports/dashboard` dan `/api/v1/reports/sales` belum menyediakan total kas masuk yang benar-benar diterima (pembayaran tunai/transfer/QRIS + pembayaran piutang semua metode), serta `/api/v1/reports/dashboard` belum menyertakan nominal kas masuk sesi kas terbuka (`openSessionsCashIn`); kolom `Kas masuk` di kartu `Penjualan bersih` menampilkan `"—"` agar tidak memakai `totalBilled`.
+- [RENDAH] Halaman khusus `"Lihat semua notifikasi"` belum tersedia; dropdown notifikasi saat ini menyembunyikan tautan footer tersebut.

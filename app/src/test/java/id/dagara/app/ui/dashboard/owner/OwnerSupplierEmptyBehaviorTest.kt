@@ -181,7 +181,7 @@ class OwnerSupplierEmptyBehaviorTest {
         }
 
         composeRule.onNodeWithTag("nav-HOME").assertIsDisplayed()
-        composeRule.onNodeWithTag("nav-MENU").assertIsDisplayed()
+        composeRule.onNodeWithTag("nav-MENU").assertDoesNotExist()
 
         val addBounds = composeRule.onNodeWithTag("supplier-add").getBoundsInRoot()
         assertTrue((addBounds.right - addBounds.left) <= 360.dp + 0.5.dp)

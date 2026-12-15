@@ -36,11 +36,7 @@ internal fun NavGraphBuilder.userGraph(navController: NavHostController, session
                         }
                     },
                     onBackClick = {
-                        if (!navController.popBackStack()) {
-                            navController.navigate(AppRoute.BackofficeMore.route) {
-                                launchSingleTop = true
-                            }
-                        }
+                        navController.popOrFallbackToDashboard(sessionUser.role)
                     },
                     onAddUserClick = {
                         navController.navigate(AppRoute.AddUser.route) {

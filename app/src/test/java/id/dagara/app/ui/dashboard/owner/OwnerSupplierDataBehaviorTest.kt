@@ -153,7 +153,7 @@ class OwnerSupplierDataBehaviorTest {
         }
 
         composeRule.onNodeWithTag("nav-HOME").assertIsDisplayed()
-        composeRule.onNodeWithTag("nav-MENU").assertIsDisplayed()
+        composeRule.onNodeWithTag("nav-MENU").assertDoesNotExist()
         composeRule.onNodeWithTag("owner-supplier-lazy-list").assertIsDisplayed()
         composeRule.onNodeWithText("PT Semen Nusantara Tbk").assertIsDisplayed()
     }

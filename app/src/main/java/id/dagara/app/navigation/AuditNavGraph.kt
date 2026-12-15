@@ -313,7 +313,7 @@ private fun AdminOperationalAuditNavRoute(
         onProfileClick = { navController.navigateAdminSingleTop(AppRoute.AdminProfile.route) },
         onSettingsClick = { navController.navigateAdminSingleTop(AppRoute.AdminSettings.route) },
         onBackToPrevious = {
-            navController.returnToBackofficePage(AppRoute.BackofficeMore.route, sessionUser.role)
+            navController.popOrFallbackToDashboard(sessionUser.role)
         },
         onLogout = {
             sessionManager.logout()
@@ -386,7 +386,7 @@ private fun SyncCenterNavRoute(
         onProfileClick = { navController.navigateAdminSingleTop(AppRoute.AdminProfile.route) },
         onSettingsClick = { navController.navigateAdminSingleTop(AppRoute.AdminSettings.route) },
         onBackToPrevious = {
-            navController.returnToBackofficePage(AppRoute.BackofficeMore.route, sessionUser.role)
+            navController.popOrFallbackToDashboard(sessionUser.role)
         },
         onLogout = {
             sessionManager.logout()
@@ -433,7 +433,7 @@ private fun DataExportNavRoute(
         onFinanceClick = { navController.navigateAdminSingleTop(AppRoute.BackofficeFinance.route) },
         onStockClick = { navController.navigateAdminSingleTop(AppRoute.BackofficeStock.route) },
         onBackToPrevious = {
-            navController.returnToBackofficePage(AppRoute.BackofficeMore.route, sessionUser.role)
+            navController.popOrFallbackToDashboard(sessionUser.role)
         },
     )
 }
@@ -471,7 +471,7 @@ private fun DataImportNavRoute(
         inventoryRepository = appContainer.inventoryRepository,
         onProductsCommitted = { appContainer.catalogSyncScheduler.syncNow() },
         onBack = {
-            navController.returnToBackofficePage(AppRoute.BackofficeMore.route, sessionUser.role)
+            navController.popOrFallbackToDashboard(sessionUser.role)
         },
         onDashboardClick = { navController.navigateAdminSingleTop(AppRoute.Dashboard.route) },
         onTransactionsClick = { navController.navigateAdminSingleTop(AppRoute.BackofficeTransactions.route) },
@@ -511,9 +511,7 @@ private fun OwnerSyncReviewsNavRoute(
     OwnerSyncReviewRoute(
         ownerSyncReviewRepository = appContainer.ownerSyncReviewRepository,
         onBack = {
-            if (!navController.popBackStack()) {
-                navController.returnToBackofficePage(AppRoute.BackofficeMore.route, sessionUser.role)
-            }
+            navController.popOrFallbackToDashboard(sessionUser.role)
         },
         onDashboardClick = { navController.navigateBackofficePage(AppRoute.Dashboard.route, sessionUser.role) },
         onTransactionsClick = { navController.navigateBackofficePage(AppRoute.BackofficeTransactions.route, sessionUser.role) },
