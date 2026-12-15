@@ -89,7 +89,7 @@ class OwnerUserDataBehaviorTest {
 
         // Row formatting matching Pelanggan & Supplier rows
         composeRule.onNodeWithText("Andi Pratama").assertIsDisplayed()
-        composeRule.onNodeWithText("@andi.kasir \u00B7 andi@tbterminal.id").assertIsDisplayed()
+        composeRule.onNodeWithText("@andi.kasir \u00B7 andi@dagara.id").assertIsDisplayed()
         composeRule.onNodeWithText("15 menit lalu").assertIsDisplayed()
         composeRule.onNodeWithText("Rudi Kasir").assertIsDisplayed()
         composeRule.onNodeWithText("@rudi.kasir").assertIsDisplayed()
