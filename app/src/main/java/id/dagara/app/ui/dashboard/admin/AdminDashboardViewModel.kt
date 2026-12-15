@@ -54,6 +54,7 @@ data class AdminDashboardUiState(
     val customStartDateMillis: Long? = null,
     val customEndDateMillis: Long? = null,
     val previousPeriodNetRevenue: Double? = null,
+    val openCashSessionsCashIn: Long? = null,
     val financialError: String? = null,
     val error: String? = null,
 )
@@ -214,16 +215,44 @@ class AdminDashboardViewModel(
             } else if (periodDays == 7) {
                 today.minusDays(6) to today
             } else {
-                today.withDayOfMonth(1) to today
+                today.minusDays(29) to today
             }
 
             var v1Report: SalesReport? = null
             var financialError: String? = null
             var previousPeriodNetRevenue: Double? = null
+            var openCashSessionsCashIn: Long? = if (dashboard.openCashSessionCount == 0L) 0L else null
 
             if (includeFinancialSummary) {
+                if (dashboard.openCashSessionCount > 0L) {
+                    openCashSessionsCashIn = runCatching {
+                        when (
+                            val cashRes = reportsRepository.getCashSessionsReport(
+                                id.dagara.app.data.repository.v1.CashSessionReportFilter(status = "OPEN")
+                            )
+                        ) {
+                            is RepositoryResult.Success -> {
+                                val report = cashRes.data
+                                val openSessions = report.sessions.filter {
+                                    it.status.equals("OPEN", ignoreCase = true)
+                                }
+                                when {
+                                    report.summary.openCount >= dashboard.openCashSessionCount &&
+                                        report.summary.closedCount == 0L ->
+                                        report.summary.totalCashSales + report.summary.totalCashInReceivable
+                                    openSessions.size.toLong() >= dashboard.openCashSessionCount ->
+                                        openSessions.sumOf {
+                                            it.totalCashSales.toLong() + it.totalCashIn.toLong()
+                                        }
+                                    else -> null
+                                }
+                            }
+                            else -> null
+                        }
+                    }.getOrNull()
+                }
                 // Untuk Hari Ini, ambil seri 7 hari sekaligus untuk chart & perbandingan kemarin,
-                // sementara metrik utama Hari Ini memakai dashboard.today langsung (identik dengan /reports/sales hari ini).
+                // sementara metrik utama Hari Ini memakai dashboard.today langsung.
                 val reportStart = if (periodDays == 1) today.minusDays(6) else startLocal
                 when (
                     val reportRes = reportsRepository.getSalesReport(
@@ -284,13 +313,12 @@ class AdminDashboardViewModel(
 
             val periodMetrics: SalesPeriodMetrics = when (periodDays) {
                 1 -> dashboard.today
-                30 -> dashboard.thisMonth
                 else -> v1Report?.summary ?: dashboard.today
             }
             val legacyMetricsDto = dashboard.toLegacyMetricsDto()
             val legacySalesDto = if (includeFinancialSummary) {
                 v1Report?.toLegacySalesReportDto(
-                    summaryOverride = if (periodDays == 1 || periodDays == 30) periodMetrics else null,
+                    summaryOverride = if (periodDays == 1) periodMetrics else null,
                     receivableOutstanding = dashboard.receivables.outstandingAmount,
                     receivableCount = dashboard.receivables.outstandingCount,
                 ) ?: periodMetrics.toLegacySalesReportDto(
@@ -328,6 +356,7 @@ class AdminDashboardViewModel(
                         current.pendingSyncReviewCount
                     },
                     previousPeriodNetRevenue = previousPeriodNetRevenue,
+                    openCashSessionsCashIn = openCashSessionsCashIn,
                     financialError = financialError,
                 )
             }

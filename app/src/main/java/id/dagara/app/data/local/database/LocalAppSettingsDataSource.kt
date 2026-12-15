@@ -543,6 +543,79 @@ class LocalAppSettingsDataSource(
         )
     }
 
+    suspend fun getOwnerSidebarCollapsed(): Boolean {
+        return appSettingDao.getValue(AppSettingKeys.OWNER_SIDEBAR_COLLAPSED)
+            ?.toBooleanStrictOrNull() ?: false
+    }
+
+    fun observeOwnerSidebarCollapsed(): Flow<Boolean> {
+        return appSettingDao.observeSettings()
+            .map { settings ->
+                settings.firstOrNull { it.key == AppSettingKeys.OWNER_SIDEBAR_COLLAPSED }
+                    ?.value?.toBooleanStrictOrNull() ?: false
+            }
+            .distinctUntilChanged()
+    }
+
+    suspend fun setOwnerSidebarCollapsed(collapsed: Boolean) {
+        appSettingDao.upsert(
+            AppSettingEntity(
+                key = AppSettingKeys.OWNER_SIDEBAR_COLLAPSED,
+                value = collapsed.toString(),
+                updatedAt = System.currentTimeMillis(),
+            )
+        )
+    }
+
+    fun observeOwnerNotificationReadFingerprints(tenantId: String): Flow<Map<String, String>> {
+        val cleaned = tenantId.trim()
+        if (cleaned.isEmpty()) return kotlinx.coroutines.flow.flowOf(emptyMap())
+        val key = AppSettingKeys.OWNER_NOTIF_READ_PREFIX + cleaned
+        return appSettingDao.observeSettings()
+            .map { settings ->
+                decodeFingerprintMap(settings.firstOrNull { it.key == key }?.value)
+            }
+            .distinctUntilChanged()
+    }
+
+    suspend fun getOwnerNotificationReadFingerprints(tenantId: String): Map<String, String> {
+        val cleaned = tenantId.trim()
+        if (cleaned.isEmpty()) return emptyMap()
+        return decodeFingerprintMap(
+            appSettingDao.getValue(AppSettingKeys.OWNER_NOTIF_READ_PREFIX + cleaned)
+        )
+    }
+
+    suspend fun setOwnerNotificationReadFingerprints(tenantId: String, map: Map<String, String>) {
+        val cleaned = tenantId.trim()
+        if (cleaned.isEmpty()) return
+        val jsonObj = kotlinx.serialization.json.JsonObject(
+            map.mapValues { kotlinx.serialization.json.JsonPrimitive(it.value) }
+        )
+        appSettingDao.upsert(
+            AppSettingEntity(
+                key = AppSettingKeys.OWNER_NOTIF_READ_PREFIX + cleaned,
+                value = jsonObj.toString(),
+                updatedAt = System.currentTimeMillis(),
+            )
+        )
+    }
+
+    private fun decodeFingerprintMap(raw: String?): Map<String, String> {
+        val trimmed = raw?.trim().orEmpty()
+        if (trimmed.isEmpty()) return emptyMap()
+        return runCatching {
+            val obj = kotlinx.serialization.json.Json.parseToJsonElement(trimmed)
+            if (obj !is kotlinx.serialization.json.JsonObject) {
+                emptyMap()
+            } else {
+                obj.mapValues { (_, v) ->
+                    (v as? kotlinx.serialization.json.JsonPrimitive)?.content ?: v.toString()
+                }
+            }
+        }.getOrDefault(emptyMap())
+    }
+
     suspend fun getActiveTenantId(): String? {
         return appSettingDao.getValue(AppSettingKeys.ACTIVE_TENANT_ID)?.trim()?.takeIf(String::isNotBlank)
     }
