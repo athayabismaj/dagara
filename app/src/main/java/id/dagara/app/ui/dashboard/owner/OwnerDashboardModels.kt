@@ -67,13 +67,18 @@ data class DashboardUiState(
     val deltaPercent: Double? = null,
     val transactionCount: Long = 0L,
     val estimatedProfit: Double = 0.0,
-    val cashIn: Double = 0.0,
+    val cashIn: Double? = null,
+    val openSessionsCashIn: Double? = null,
     val receivables: Double = 0.0,
     val stockStatus: StockStatus = StockStatus.Safe,
     val pendingSyncReviewCount: Int = 0,
     val onboardingReady: Boolean = true,
     val onboardingCompletedRequired: Int = 0,
     val onboardingTotalRequired: Int = 0,
+    val storeName: String = "",
+    val businessDateText: String = "",
+    val isPrinterConfigured: Boolean = false,
+    val notifications: List<OwnerNotificationItem> = emptyList(),
     val v1Summary: DashboardReport? = null,
     val chart: List<DayPoint> = emptyList(),
     val recent: List<TransactionUi> = emptyList(),
@@ -145,6 +150,51 @@ internal fun periodComparisonLabel(period: Period): String = when (period) {
     Period.KUSTOM -> "dari periode sebelumnya"
 }
 
+internal fun indonesianFullMonth(month: Int): String = when (month) {
+    1 -> "Januari"
+    2 -> "Februari"
+    3 -> "Maret"
+    4 -> "April"
+    5 -> "Mei"
+    6 -> "Juni"
+    7 -> "Juli"
+    8 -> "Agustus"
+    9 -> "September"
+    10 -> "Oktober"
+    11 -> "November"
+    12 -> "Desember"
+    else -> month.toString()
+}
+
+internal fun indonesianDayOfWeek(dayOfWeek: java.time.DayOfWeek): String = when (dayOfWeek) {
+    java.time.DayOfWeek.MONDAY -> "Senin"
+    java.time.DayOfWeek.TUESDAY -> "Selasa"
+    java.time.DayOfWeek.WEDNESDAY -> "Rabu"
+    java.time.DayOfWeek.THURSDAY -> "Kamis"
+    java.time.DayOfWeek.FRIDAY -> "Jumat"
+    java.time.DayOfWeek.SATURDAY -> "Sabtu"
+    java.time.DayOfWeek.SUNDAY -> "Minggu"
+}
+
+internal fun formatIndonesianFullDate(isoDate: String?): String {
+    val date = runCatching {
+        val raw = isoDate?.trim().orEmpty()
+        if (raw.length >= 10) LocalDate.parse(raw.take(10)) else LocalDate.now()
+    }.getOrElse { LocalDate.now() }
+    return "${indonesianDayOfWeek(date.dayOfWeek)}, ${date.dayOfMonth} ${indonesianFullMonth(date.monthValue)} ${date.year}"
+}
+
+internal fun formatStoreInitials(storeName: String?): String {
+    val words = storeName?.trim().orEmpty()
+        .split(Regex("\\s+"))
+        .filter { it.isNotBlank() }
+    return when {
+        words.isEmpty() -> "TB"
+        words.size == 1 -> words[0].take(2).uppercase(Locale.ROOT)
+        else -> "${words[0].first().uppercaseChar()}${words[1].first().uppercaseChar()}"
+    }
+}
+
 internal fun indonesianShortMonth(month: Int): String = when (month) {
     1 -> "Jan"
     2 -> "Feb"
@@ -178,16 +228,49 @@ internal fun sampleReferenceDashboardState(recentCount: Int = 5): DashboardUiSta
         DayPoint("20 Nov", 2_450_000.0, isToday = true)
     )
     return DashboardUiState(
-        userName = "Pemilik Toko",
+        userName = "Hendra Wijaya",
+        storeName = "Toko Bahan Maju",
+        businessDateText = "Selasa, 15 Desember 2026",
         period = Period.HARI,
         balanceHidden = false,
-        netSales = 2_450_000.0,
+        netSales = 1_285_400.0,
         deltaPercent = 12.0,
-        transactionCount = 24L,
-        estimatedProfit = 612_000.0,
-        cashIn = 2_100_000.0,
-        receivables = 380_000.0,
-        stockStatus = StockStatus.Safe,
+        transactionCount = 9L,
+        estimatedProfit = 214_600.0,
+        cashIn = null,
+        openSessionsCashIn = 1_020_000.0,
+        receivables = 19_160_000.0,
+        stockStatus = StockStatus.Critical(6L),
+        isPrinterConfigured = false,
+        v1Summary = id.dagara.app.data.repository.v1.DashboardReport(
+            businessDate = "2026-12-15",
+            timezone = "Asia/Jakarta",
+            today = id.dagara.app.data.repository.v1.SalesPeriodMetrics(
+                transactionCount = 9L,
+                netSales = 1_285_400L,
+                grossProfit = 214_600L,
+            ),
+            thisMonth = id.dagara.app.data.repository.v1.SalesPeriodMetrics(
+                transactionCount = 71L,
+                netSales = 45_281_275L,
+                grossProfit = 7_514_975L,
+            ),
+            receivables = id.dagara.app.data.repository.v1.DashboardDebtSummary(
+                outstandingAmount = 19_160_000L,
+                outstandingCount = 44L,
+                overdueAmount = 3_280_000L,
+                overdueCount = 9L,
+            ),
+            payables = id.dagara.app.data.repository.v1.DashboardDebtSummary(
+                outstandingAmount = 42_000_000L,
+                outstandingCount = 3L,
+                overdueAmount = 36_120_000L,
+                overdueCount = 2L,
+            ),
+            lowStockProductCount = 6L,
+            openCashSessionCount = 1L,
+            pendingSyncReviewCount = 0L,
+        ),
         chart = chartPoints,
         recent = allTransactions.take(recentCount),
         synced = true,

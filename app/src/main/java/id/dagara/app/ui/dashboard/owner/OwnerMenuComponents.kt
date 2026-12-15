@@ -37,6 +37,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import id.dagara.app.data.local.model.SyncStatus
+import id.dagara.app.data.repository.SyncMonitoringSnapshot
+import id.dagara.app.data.sync.OfflineStatus
 import id.dagara.app.navigation.AppAccessPolicy
 import id.dagara.app.navigation.AppCapability
 import id.dagara.app.ui.components.notifications.LocalOfflineStatus
@@ -637,5 +640,42 @@ private fun OwnerMenuRow(
             tint = MenuChevronColor,
             size = if (isTablet) 20.dp else 22.dp
         )
+    }
+}
+
+internal fun formatMenuSyncSubtitle(
+    offlineStatus: OfflineStatus,
+    syncSnapshot: SyncMonitoringSnapshot,
+    synced: Boolean,
+    nowMillis: Long = System.currentTimeMillis()
+): String {
+    if (syncSnapshot.totalSyncing > 0) {
+        return "Sedang menyinkronkan..."
+    }
+    val failed = maxOf(syncSnapshot.totalFailed, offlineStatus.failedSyncCount)
+    if (failed > 0) {
+        return "$failed item gagal sinkron"
+    }
+    val pending = maxOf(syncSnapshot.totalPending, offlineStatus.pendingSyncCount)
+    if (pending > 0) {
+        return "$pending antrean menunggu"
+    }
+    val latestSyncedAt = syncSnapshot.queueItems
+        .asSequence()
+        .filter { it.syncStatus == SyncStatus.SYNCED }
+        .maxOfOrNull { it.updatedAt }
+    if (latestSyncedAt != null && latestSyncedAt > 0L) {
+        val elapsedMinutes = ((nowMillis - latestSyncedAt) / 60_000L).coerceAtLeast(0L)
+        return when {
+            elapsedMinutes < 1L -> "Terakhir baru saja"
+            elapsedMinutes < 60L -> "Terakhir $elapsedMinutes menit lalu"
+            elapsedMinutes < 24L * 60L -> "Terakhir ${elapsedMinutes / 60L} jam lalu"
+            else -> "Terakhir ${elapsedMinutes / (24L * 60L)} hari lalu"
+        }
+    }
+    return when {
+        synced -> "Semua data tersinkron"
+        !offlineStatus.isInternetOnline -> "Menunggu koneksi internet"
+        else -> "Status sinkronisasi aktif"
     }
 }

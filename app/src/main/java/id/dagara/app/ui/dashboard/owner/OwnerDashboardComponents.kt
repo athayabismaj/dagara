@@ -1674,79 +1674,25 @@ internal val ownerNavEntries = listOf(
     OwnerNavEntry(DashboardNavDestination.BERANDA, "Beranda", OwnerIcons.Home, "nav-HOME"),
     OwnerNavEntry(DashboardNavDestination.TRANSAKSI, "Transaksi", OwnerIcons.Receipt, "nav-TRANSACTIONS"),
     OwnerNavEntry(DashboardNavDestination.KEUANGAN, "Keuangan", OwnerIcons.Wallet, "nav-FINANCE"),
-    OwnerNavEntry(DashboardNavDestination.STOK, "Stok", OwnerIcons.Box, "nav-STOCK"),
-    OwnerNavEntry(DashboardNavDestination.MENU, "Menu", OwnerIcons.MenuGrid, "nav-MENU")
+    OwnerNavEntry(DashboardNavDestination.STOK, "Stok", OwnerIcons.Box, "nav-STOCK")
 )
 
 /**
- * Menu bawah ponsel (latar #F2F2F0, border atas 1dp #E2E3E1, menu aktif #1F6B4E).
+ * Menu bawah ponsel (4 tab: Beranda, Transaksi, Keuangan, Stok).
  */
 @Composable
 internal fun OwnerPhoneBottomNav(
     activeDestination: DashboardNavDestination,
     onNavSelect: (DashboardNavDestination) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    colors: OwnerBerandaColorTokens = LightOwnerBerandaColors,
 ) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(OwnerPageBg)
-            .drawBehind {
-                val strokePx = 1.dp.toPx()
-                drawLine(
-                    color = OwnerLine,
-                    start = Offset(0f, strokePx / 2f),
-                    end = Offset(size.width, strokePx / 2f),
-                    strokeWidth = strokePx
-                )
-            }
-            .navigationBarsPadding()
-            .height(80.dp)
-            .padding(start = 8.dp, top = 8.dp, end = 8.dp, bottom = 16.dp),
-        verticalAlignment = Alignment.Top
-    ) {
-        ownerNavEntries.forEach { entry ->
-            val selected = entry.destination == activeDestination
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = 56.dp)
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        role = Role.Tab,
-                        onClick = { onNavSelect(entry.destination) }
-                    )
-                    .testTag(entry.backofficeTag),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(width = 64.dp, height = 32.dp)
-                        .clip(RoundedCornerShape(16.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    OwnerVectorIcon(
-                        imageVector = entry.icon,
-                        tint = if (selected) OwnerGreenInk else OwnerTextMuted,
-                        size = 24.dp
-                    )
-                }
-
-                Text(
-                    text = entry.label,
-                    style = ownerTextStyle(
-                        fontSize = 12.sp,
-                        lineHeight = 16.sp,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                        color = if (selected) OwnerGreenInk else OwnerTextMuted
-                    ),
-                    maxLines = 1
-                )
-            }
-        }
-    }
+    OwnerRedesignedBottomNav(
+        activeDestination = if (activeDestination == DashboardNavDestination.MENU) null else activeDestination,
+        colors = colors,
+        onNavSelect = onNavSelect,
+        modifier = modifier,
+    )
 }
 
 /**
