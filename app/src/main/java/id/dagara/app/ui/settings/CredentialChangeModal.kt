@@ -70,7 +70,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import id.dagara.app.data.validation.CredentialValidator
-import id.dagara.app.ui.auth.ForgotPasswordDialog
 import id.dagara.app.ui.auth.MaxPinLength
 import id.dagara.app.ui.auth.PinDots
 import id.dagara.app.ui.auth.PinKeypad
