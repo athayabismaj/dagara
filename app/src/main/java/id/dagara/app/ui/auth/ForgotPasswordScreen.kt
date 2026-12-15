@@ -1,48 +1,41 @@
 package id.dagara.app.ui.auth
 
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.withTransform
-import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -51,163 +44,170 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import id.dagara.app.data.validation.CredentialValidator
+import id.dagara.app.ui.auth.components.ForgotPasswordStepIndicator
+import id.dagara.app.ui.auth.components.OtpCodeBoxes
+import id.dagara.app.ui.auth.components.OtpCodeLogic
+import id.dagara.app.ui.auth.components.PasswordStrengthMeter
 import id.dagara.app.ui.theme.DagaraTheme
 
-private val FORGOT_EMAIL_REGEX = Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")
+private const val FORGOT_BRAND_HEADLINE = "Tenang, akunmu tetap aman."
 
 @Composable
 fun ForgotPasswordScreen(
     viewModel: AuthViewModel,
-    initialEmail: String = "",
     onBackToLogin: () -> Unit,
 ) {
     val state by viewModel.forgotPasswordState.collectAsState()
 
-    DisposableEffect(Unit) {
-        onDispose {
-            viewModel.resetForgotPasswordState()
+    LaunchedEffect(state.isCompleted) {
+        if (state.isCompleted) {
+            onBackToLogin()
+        }
+    }
+
+    BackHandler(enabled = true) {
+        if (state.isLoading || state.isResending) return@BackHandler
+        when (state.step) {
+            ForgotPasswordStep.EMAIL -> onBackToLogin()
+            ForgotPasswordStep.CODE -> viewModel.returnToForgotEmailStep()
+            ForgotPasswordStep.NEW_PASSWORD -> viewModel.returnToForgotCodeStep()
         }
     }
 
     ForgotPasswordContent(
         state = state,
-        initialEmail = initialEmail,
-        onRequestOtp = { email -> viewModel.requestForgotPasswordOtp(email) },
-        onSubmitResetOtp = { email, otp, newPassword, confirmPassword ->
-            viewModel.submitResetPasswordOtp(
-                email = email,
-                code = otp,
-                newPassword = newPassword,
-                confirmPassword = confirmPassword,
-            )
-        },
+        onEmailChanged = viewModel::onForgotEmailChanged,
+        onSubmitEmail = viewModel::submitForgotEmailStep,
+        onCodeDigitsChanged = viewModel::onForgotCodeDigitsChanged,
+        onSubmitCode = viewModel::submitForgotCodeStep,
+        onChangeEmailClick = viewModel::returnToForgotEmailStep,
+        onResendCode = viewModel::resendForgotPasswordCode,
+        onNewPasswordChanged = viewModel::onForgotNewPasswordChanged,
+        onConfirmPasswordChanged = viewModel::onForgotConfirmPasswordChanged,
+        onSubmitNewPassword = viewModel::submitForgotNewPasswordStep,
         onBackToLogin = onBackToLogin,
+        onDismissToast = viewModel::dismissForgotStepToast,
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ForgotPasswordContent(
-    state: ForgotPasswordState,
-    initialEmail: String = "",
-    onRequestOtp: (String) -> Unit,
-    onSubmitResetOtp: (email: String, otp: String, newPassword: String, confirmPassword: String) -> Unit,
+    state: ForgotPasswordUiState,
+    onEmailChanged: (String) -> Unit,
+    onSubmitEmail: () -> Unit,
+    onCodeDigitsChanged: (List<String>) -> Unit,
+    onSubmitCode: () -> Unit,
+    onChangeEmailClick: () -> Unit,
+    onResendCode: () -> Unit,
+    onNewPasswordChanged: (String) -> Unit,
+    onConfirmPasswordChanged: (String) -> Unit,
+    onSubmitNewPassword: () -> Unit,
     onBackToLogin: () -> Unit,
+    onDismissToast: () -> Unit = {},
+    modifier: Modifier = Modifier,
 ) {
     val colors = rememberLoginColors()
     val reduceMotion = rememberAuthReduceMotion()
     val focusManager = LocalFocusManager.current
 
-    var email by rememberSaveable(initialEmail) { mutableStateOf(initialEmail) }
-    var otpCode by rememberSaveable { mutableStateOf("") }
-    var newPassword by rememberSaveable { mutableStateOf("") }
-    var confirmPassword by rememberSaveable { mutableStateOf("") }
-    var newPasswordVisible by rememberSaveable { mutableStateOf(false) }
-    var confirmPasswordVisible by rememberSaveable { mutableStateOf(false) }
-
-    var emailFieldError by rememberSaveable { mutableStateOf<String?>(null) }
-    var otpFieldError by rememberSaveable { mutableStateOf<String?>(null) }
-    var newPasswordFieldError by rememberSaveable { mutableStateOf<String?>(null) }
-    var confirmPasswordFieldError by rememberSaveable { mutableStateOf<String?>(null) }
+    var newPasswordVisible by remember { mutableStateOf(false) }
+    var confirmPasswordVisible by remember { mutableStateOf(false) }
 
     val emailFocus = remember { FocusRequester() }
-    val otpFocus = remember { FocusRequester() }
+    val otpFocusRequesters = remember { List(OtpCodeLogic.CODE_LENGTH) { FocusRequester() } }
     val newPasswordFocus = remember { FocusRequester() }
     val confirmPasswordFocus = remember { FocusRequester() }
 
-    val isLoading = state is ForgotPasswordState.Loading
-
-    fun submitEmailStep() {
-        if (isLoading) return
-        val trimmed = email.trim()
-        val error = when {
-            trimmed.isEmpty() -> LoginValidatorAndErrorMapper.ERROR_REQUIRED
-            !FORGOT_EMAIL_REGEX.matches(trimmed) -> LoginValidatorAndErrorMapper.ERROR_INVALID_EMAIL
-            else -> null
-        }
-        if (error != null) {
-            emailFieldError = error
-            emailFocus.requestFocus()
-            return
-        }
-        emailFieldError = null
-        focusManager.clearFocus()
-        onRequestOtp(trimmed)
+    val isBusy = state.isLoading || state.isResending
+    val activeToast = state.stepToastMessage?.takeIf(String::isNotBlank)?.let { msg ->
+        LoginToastMessage(
+            id = state.stepToastId,
+            message = msg,
+            tone = LoginToastTone.SUCCESS,
+        )
     }
 
-    fun submitOtpStep(targetEmail: String) {
-        if (isLoading) return
-        val trimmedOtp = otpCode.trim()
-        val otpErr = when {
-            trimmedOtp.isEmpty() -> LoginValidatorAndErrorMapper.ERROR_REQUIRED
-            trimmedOtp.length != 6 || trimmedOtp.any { !it.isDigit() } -> "Kode OTP harus 6 digit angka."
-            else -> null
-        }
-        val passErr = when {
-            newPassword.isBlank() -> LoginValidatorAndErrorMapper.ERROR_REQUIRED
-            newPassword.length < CredentialValidator.PASSWORD_MIN_LENGTH ->
-                "Minimal ${CredentialValidator.PASSWORD_MIN_LENGTH} karakter."
-            newPassword.length > CredentialValidator.PASSWORD_MAX_LENGTH ->
-                LoginValidatorAndErrorMapper.ERROR_PASSWORD_MAX
-            else -> null
-        }
-        val confirmErr = when {
-            confirmPassword.isBlank() -> LoginValidatorAndErrorMapper.ERROR_REQUIRED
-            confirmPassword != newPassword -> "Konfirmasi kata sandi tidak cocok."
-            else -> null
-        }
-        otpFieldError = otpErr
-        newPasswordFieldError = passErr
-        confirmPasswordFieldError = confirmErr
+    var previousStep by remember { mutableStateOf(state.step) }
+    var previousEmailError by remember { mutableStateOf(state.emailError) }
+    var previousCodeError by remember { mutableStateOf(state.codeError) }
+    var previousNewPasswordError by remember { mutableStateOf(state.newPasswordError) }
+    var previousConfirmPasswordError by remember { mutableStateOf(state.confirmPasswordError) }
 
-        when {
-            otpErr != null -> otpFocus.requestFocus()
-            passErr != null -> newPasswordFocus.requestFocus()
-            confirmErr != null -> confirmPasswordFocus.requestFocus()
-            else -> {
-                focusManager.clearFocus()
-                onSubmitResetOtp(targetEmail, trimmedOtp, newPassword, confirmPassword)
+    LaunchedEffect(state.step) {
+        if (previousStep != state.step) {
+            previousStep = state.step
+            when (state.step) {
+                ForgotPasswordStep.EMAIL -> runCatching { emailFocus.requestFocus() }
+                ForgotPasswordStep.CODE -> runCatching { otpFocusRequesters.firstOrNull()?.requestFocus() }
+                ForgotPasswordStep.NEW_PASSWORD -> runCatching { newPasswordFocus.requestFocus() }
             }
         }
+    }
+
+    LaunchedEffect(state.emailError) {
+        val changedToError = state.emailError != previousEmailError && !state.emailError.isNullOrBlank()
+        previousEmailError = state.emailError
+        if (state.step == ForgotPasswordStep.EMAIL && changedToError) {
+            runCatching { emailFocus.requestFocus() }
+        }
+    }
+
+    LaunchedEffect(state.codeError) {
+        val changedToError = state.codeError != previousCodeError && !state.codeError.isNullOrBlank()
+        previousCodeError = state.codeError
+        if (state.step == ForgotPasswordStep.CODE && changedToError) {
+            val idx = OtpCodeLogic.firstEmptyIndex(state.codeDigits)
+            runCatching { otpFocusRequesters.getOrNull(idx)?.requestFocus() }
+        }
+    }
+
+    LaunchedEffect(state.newPasswordError, state.confirmPasswordError) {
+        val newChanged = state.newPasswordError != previousNewPasswordError
+        val confirmChanged = state.confirmPasswordError != previousConfirmPasswordError
+        previousNewPasswordError = state.newPasswordError
+        previousConfirmPasswordError = state.confirmPasswordError
+        if (state.step == ForgotPasswordStep.NEW_PASSWORD && (newChanged || confirmChanged)) {
+            when {
+                !state.newPasswordError.isNullOrBlank() -> runCatching { newPasswordFocus.requestFocus() }
+                !state.confirmPasswordError.isNullOrBlank() -> runCatching { confirmPasswordFocus.requestFocus() }
+            }
+        }
+    }
+
+    val stepNumber = when (state.step) {
+        ForgotPasswordStep.EMAIL -> 1
+        ForgotPasswordStep.CODE -> 2
+        ForgotPasswordStep.NEW_PASSWORD -> 3
     }
 
     AuthAdaptiveBrandLayout(
-        brandHeadline = "Catatan dagang tokomu, rapi setiap hari.",
+        brandHeadline = FORGOT_BRAND_HEADLINE,
         colors = colors,
-        toast = null,
-        onDismissToast = {},
+        toast = activeToast,
+        onDismissToast = onDismissToast,
         reduceMotion = reduceMotion,
+        modifier = modifier,
     ) { isTablet ->
-        if (state !is ForgotPasswordState.ResetSuccess) {
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .clickable(
-                        enabled = !isLoading,
-                        role = Role.Button,
-                        onClick = onBackToLogin,
-                    )
-                    .semantics { contentDescription = "Kembali" }
-                    .testTag("forgot-password-back-icon"),
-                contentAlignment = Alignment.CenterStart,
-            ) {
-                BackArrowStrokeIcon(color = colors.teks)
-            }
-            Spacer(modifier = Modifier.height(12.dp))
-        }
+        ForgotPasswordStepIndicator(
+            currentStep = stepNumber,
+            totalSteps = 3,
+            colors = colors,
+        )
+        Spacer(modifier = Modifier.height(16.dp))
 
-        when (state) {
-            is ForgotPasswordState.OtpStep -> {
+        when (state.step) {
+            ForgotPasswordStep.EMAIL -> {
+                val showFailureRow = !state.failureMessage.isNullOrBlank()
+
                 AuthPageHeader(
-                    title = "Masukkan kode OTP",
+                    title = "Lupa kata sandi",
                     isTablet = isTablet,
                     colors = colors,
                     subtitleContent = {
                         Text(
-                            text = state.notice,
+                            text = "Kami kirim kode 6 angka ke emailmu.",
                             style = loginTextStyle(
                                 fontSize = 14.sp,
                                 lineHeight = 20.sp,
@@ -218,57 +218,260 @@ internal fun ForgotPasswordContent(
                     },
                 )
 
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = "Email: ${state.email}",
-                    style = loginTextStyle(
-                        fontSize = 13.sp,
-                        lineHeight = 18.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = colors.teksKedua,
-                    ),
-                )
                 Spacer(modifier = Modifier.height(24.dp))
 
                 LoginInputField(
-                    label = "Kode OTP 6 digit",
-                    value = otpCode,
-                    onValueChange = { input ->
-                        otpCode = input.filter(Char::isDigit).take(6)
-                        otpFieldError = null
-                    },
-                    placeholder = "123456",
-                    errorMessage = otpFieldError,
-                    enabled = !isLoading,
+                    label = "Email",
+                    value = state.email,
+                    onValueChange = onEmailChanged,
+                    placeholder = "nama@usaha.id",
+                    errorMessage = state.emailError,
+                    enabled = !isBusy,
                     colors = colors,
                     reduceMotion = reduceMotion,
-                    contentType = ContentType.SmsOtpCode,
-                    focusRequester = otpFocus,
+                    contentType = ContentType.EmailAddress,
+                    focusRequester = emailFocus,
                     keyboardOptions = KeyboardOptions(
                         capitalization = KeyboardCapitalization.None,
                         autoCorrectEnabled = false,
-                        keyboardType = KeyboardType.NumberPassword,
-                        imeAction = ImeAction.Next,
+                        keyboardType = KeyboardType.Email,
+                        imeAction = ImeAction.Done,
                     ),
                     keyboardActions = KeyboardActions(
-                        onNext = { newPasswordFocus.requestFocus() },
+                        onDone = {
+                            focusManager.clearFocus()
+                            onSubmitEmail()
+                        },
                     ),
-                    testTag = "forgot-password-otp",
+                    testTag = "forgot-password-email",
+                    bringIntoViewBottomExtra = if (showFailureRow) 120.dp else 88.dp,
                 )
 
-                Spacer(modifier = Modifier.height(LoginDimens.jarakAntarKolom))
+                if (showFailureRow) {
+                    Spacer(modifier = Modifier.height(16.dp))
+                    AnimatedVisibility(
+                        visible = true,
+                        enter = fadeIn(tween(durationMillis = if (reduceMotion) 0 else 150)),
+                    ) {
+                        LoginMessageRow(
+                            message = state.failureMessage.orEmpty(),
+                            color = colors.salah,
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                            testTag = "forgot-password-error",
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(16.dp))
+                } else {
+                    Spacer(modifier = Modifier.height(24.dp))
+                }
+
+                LoginPrimaryButton(
+                    text = "Kirim kode",
+                    isLoading = state.isLoading,
+                    loadingText = "Mengirim kode…",
+                    isSuccess = false,
+                    successText = "",
+                    colors = colors,
+                    reduceMotion = reduceMotion,
+                    onClick = {
+                        focusManager.clearFocus()
+                        onSubmitEmail()
+                    },
+                    testTag = "forgot-password-request-otp",
+                )
+            }
+
+            ForgotPasswordStep.CODE -> {
+                val showFailureRow = !state.failureMessage.isNullOrBlank()
+
+                AuthPageHeader(
+                    title = "Masukkan kode",
+                    isTablet = isTablet,
+                    colors = colors,
+                    subtitleContent = {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            Text(
+                                text = "Dikirim ke",
+                                style = loginTextStyle(
+                                    fontSize = 14.sp,
+                                    lineHeight = 20.sp,
+                                    fontWeight = FontWeight.Normal,
+                                    color = colors.teksKedua,
+                                ),
+                            )
+                            Text(
+                                text = "${state.email}.",
+                                style = loginTextStyle(
+                                    fontSize = 14.sp,
+                                    lineHeight = 20.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = colors.teks,
+                                ),
+                            )
+                            Text(
+                                text = "Ubah",
+                                style = loginTextStyle(
+                                    fontSize = 14.sp,
+                                    lineHeight = 20.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = colors.tautan,
+                                ),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .clickable(
+                                        enabled = !isBusy,
+                                        role = Role.Button,
+                                        onClick = onChangeEmailClick,
+                                    )
+                                    .padding(horizontal = 2.dp)
+                                    .testTag("forgot-password-change-email"),
+                            )
+                        }
+                    },
+                )
+
+                Spacer(modifier = Modifier.height(24.dp))
+
+                OtpCodeBoxes(
+                    digits = state.codeDigits,
+                    onDigitsChanged = onCodeDigitsChanged,
+                    onCodeComplete = {
+                        focusManager.clearFocus()
+                        onSubmitCode()
+                    },
+                    errorMessage = state.codeError,
+                    enabled = !isBusy,
+                    focusRequesters = otpFocusRequesters,
+                    colors = colors,
+                    reduceMotion = reduceMotion,
+                    bringIntoViewBottomExtra = if (showFailureRow) 140.dp else 110.dp,
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                if (state.resendRemainingSeconds > 0) {
+                    val countdown = ForgotPasswordValidatorAndErrorMapper.formatCountdown(
+                        state.resendRemainingSeconds
+                    )
+                    Text(
+                        text = "Kirim ulang kode dalam $countdown",
+                        style = loginTextStyle(
+                            fontSize = 13.sp,
+                            lineHeight = 18.sp,
+                            fontWeight = FontWeight.Normal,
+                            color = colors.teksKedua,
+                        ),
+                        modifier = Modifier.testTag("forgot-password-resend-countdown"),
+                    )
+                } else {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.testTag("forgot-password-resend-row"),
+                    ) {
+                        Text(
+                            text = "Belum dapat kode?",
+                            style = loginTextStyle(
+                                fontSize = 13.sp,
+                                lineHeight = 18.sp,
+                                fontWeight = FontWeight.Normal,
+                                color = colors.teksKedua,
+                            ),
+                        )
+                        Box(
+                            modifier = Modifier
+                                .heightIn(min = 44.dp)
+                                .clip(RoundedCornerShape(6.dp))
+                                .clickable(
+                                    enabled = !isBusy,
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    role = Role.Button,
+                                    onClick = onResendCode,
+                                )
+                                .padding(horizontal = 6.dp)
+                                .testTag("forgot-password-resend-button"),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = if (state.isResending) "Mengirim…" else "Kirim ulang",
+                                style = loginTextStyle(
+                                    fontSize = 13.sp,
+                                    lineHeight = 18.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = colors.tautan,
+                                ),
+                            )
+                        }
+                    }
+                }
+
+                if (showFailureRow) {
+                    Spacer(modifier = Modifier.height(16.dp))
+                    AnimatedVisibility(
+                        visible = true,
+                        enter = fadeIn(tween(durationMillis = if (reduceMotion) 0 else 150)),
+                    ) {
+                        LoginMessageRow(
+                            message = state.failureMessage.orEmpty(),
+                            color = colors.salah,
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                            testTag = "forgot-password-error",
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(16.dp))
+                } else {
+                    Spacer(modifier = Modifier.height(24.dp))
+                }
+
+                LoginPrimaryButton(
+                    text = "Lanjut",
+                    isLoading = state.isLoading,
+                    loadingText = "Memeriksa…",
+                    isSuccess = false,
+                    successText = "",
+                    colors = colors,
+                    reduceMotion = reduceMotion,
+                    onClick = {
+                        focusManager.clearFocus()
+                        onSubmitCode()
+                    },
+                    testTag = "forgot-password-code-submit",
+                )
+            }
+
+            ForgotPasswordStep.NEW_PASSWORD -> {
+                val showFailureRow = !state.failureMessage.isNullOrBlank()
+                val hasNewPassError = !state.newPasswordError.isNullOrBlank()
+
+                AuthPageHeader(
+                    title = "Buat kata sandi baru",
+                    isTablet = isTablet,
+                    colors = colors,
+                    subtitleContent = {
+                        Text(
+                            text = "Minimal 8 karakter.",
+                            style = loginTextStyle(
+                                fontSize = 14.sp,
+                                lineHeight = 20.sp,
+                                fontWeight = FontWeight.Normal,
+                                color = colors.teksKedua,
+                            ),
+                        )
+                    },
+                )
+
+                Spacer(modifier = Modifier.height(24.dp))
 
                 LoginInputField(
                     label = "Kata sandi baru",
-                    value = newPassword,
-                    onValueChange = {
-                        newPassword = it
-                        newPasswordFieldError = null
-                    },
+                    value = state.newPassword,
+                    onValueChange = onNewPasswordChanged,
                     placeholder = "",
-                    errorMessage = newPasswordFieldError,
-                    hintText = "Minimal 8 karakter.",
-                    enabled = !isLoading,
+                    errorMessage = state.newPasswordError,
+                    enabled = !isBusy,
                     colors = colors,
                     reduceMotion = reduceMotion,
                     contentType = ContentType.NewPassword,
@@ -288,20 +491,25 @@ internal fun ForgotPasswordContent(
                     testTag = "forgot-password-new",
                 )
 
+                if (state.newPassword.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    PasswordStrengthMeter(
+                        password = state.newPassword,
+                        hasFieldError = hasNewPassError,
+                        colors = colors,
+                        reduceMotion = reduceMotion,
+                    )
+                }
+
                 Spacer(modifier = Modifier.height(LoginDimens.jarakAntarKolom))
 
-                val serverError = state.error
-
                 LoginInputField(
-                    label = "Konfirmasi kata sandi baru",
-                    value = confirmPassword,
-                    onValueChange = {
-                        confirmPassword = it
-                        confirmPasswordFieldError = null
-                    },
+                    label = "Ulangi kata sandi baru",
+                    value = state.confirmPassword,
+                    onValueChange = onConfirmPasswordChanged,
                     placeholder = "",
-                    errorMessage = confirmPasswordFieldError,
-                    enabled = !isLoading,
+                    errorMessage = state.confirmPasswordError,
+                    enabled = !isBusy,
                     colors = colors,
                     reduceMotion = reduceMotion,
                     contentType = ContentType.NewPassword,
@@ -316,235 +524,148 @@ internal fun ForgotPasswordContent(
                         imeAction = ImeAction.Done,
                     ),
                     keyboardActions = KeyboardActions(
-                        onDone = { submitOtpStep(state.email) },
+                        onDone = {
+                            focusManager.clearFocus()
+                            onSubmitNewPassword()
+                        },
                     ),
                     testTag = "forgot-password-confirm",
-                    bringIntoViewBottomExtra = if (!serverError.isNullOrBlank()) 120.dp else 88.dp,
+                    bringIntoViewBottomExtra = if (showFailureRow) 120.dp else 88.dp,
                 )
 
-                if (!serverError.isNullOrBlank()) {
+                if (showFailureRow) {
                     Spacer(modifier = Modifier.height(16.dp))
-                    LoginMessageRow(
-                        message = serverError,
-                        color = colors.salah,
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                        testTag = "forgot-password-error",
-                    )
+                    AnimatedVisibility(
+                        visible = true,
+                        enter = fadeIn(tween(durationMillis = if (reduceMotion) 0 else 150)),
+                    ) {
+                        LoginMessageRow(
+                            message = state.failureMessage.orEmpty(),
+                            color = colors.salah,
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                            testTag = "forgot-password-error",
+                        )
+                    }
                     Spacer(modifier = Modifier.height(16.dp))
                 } else {
                     Spacer(modifier = Modifier.height(24.dp))
                 }
 
                 LoginPrimaryButton(
-                    text = "Simpan kata sandi baru",
-                    isLoading = isLoading,
+                    text = "Simpan kata sandi",
+                    isLoading = state.isLoading,
                     loadingText = "Menyimpan…",
                     isSuccess = false,
                     successText = "",
                     colors = colors,
                     reduceMotion = reduceMotion,
-                    onClick = { submitOtpStep(state.email) },
+                    onClick = {
+                        focusManager.clearFocus()
+                        onSubmitNewPassword()
+                    },
                     testTag = "forgot-password-reset-submit",
                 )
             }
-
-            is ForgotPasswordState.ResetSuccess -> {
-                Box(
-                    modifier = Modifier
-                        .size(56.dp)
-                        .clip(CircleShape)
-                        .background(colors.panelMerek),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    CheckStrokeIcon(
-                        color = Color(0xFFF4F1EA),
-                        size = 28.dp,
-                        strokeWidth = 2.4f,
-                    )
-                }
-                Spacer(modifier = Modifier.height(24.dp))
-                Text(
-                    text = "Kata sandi diperbarui",
-                    style = loginTextStyle(
-                        fontSize = if (isTablet) 32.sp else 28.sp,
-                        lineHeight = if (isTablet) 40.sp else 36.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = colors.teks,
-                        letterSpacing = (-0.02).em,
-                    ),
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = state.message,
-                    style = loginTextStyle(
-                        fontSize = if (isTablet) 16.sp else 15.sp,
-                        lineHeight = if (isTablet) 24.sp else 22.sp,
-                        fontWeight = FontWeight.Normal,
-                        color = colors.teksKedua,
-                    ),
-                )
-                Spacer(modifier = Modifier.height(32.dp))
-                LoginPrimaryButton(
-                    text = "Masuk sekarang",
-                    isLoading = false,
-                    loadingText = "",
-                    isSuccess = false,
-                    successText = "",
-                    colors = colors,
-                    reduceMotion = reduceMotion,
-                    onClick = onBackToLogin,
-                    testTag = "forgot-password-done-login",
-                )
-            }
-
-            else -> {
-                AuthPageHeader(
-                    title = "Lupa kata sandi",
-                    isTablet = isTablet,
-                    colors = colors,
-                    subtitleContent = {
-                        Text(
-                            text = "Khusus pemilik usaha. Kami akan mengirim kode OTP 6 digit ke email kamu.",
-                            style = loginTextStyle(
-                                fontSize = 14.sp,
-                                lineHeight = 20.sp,
-                                fontWeight = FontWeight.Normal,
-                                color = colors.teksKedua,
-                            ),
-                        )
-                    },
-                )
-
-                Spacer(modifier = Modifier.height(24.dp))
-
-                val errMsg = (state as? ForgotPasswordState.Error)?.message
-
-                LoginInputField(
-                    label = "Email",
-                    value = email,
-                    onValueChange = {
-                        email = it
-                        emailFieldError = null
-                    },
-                    placeholder = "nama@usaha.id",
-                    errorMessage = emailFieldError,
-                    enabled = !isLoading,
-                    colors = colors,
-                    reduceMotion = reduceMotion,
-                    contentType = ContentType.EmailAddress,
-                    focusRequester = emailFocus,
-                    keyboardOptions = KeyboardOptions(
-                        capitalization = KeyboardCapitalization.None,
-                        autoCorrectEnabled = false,
-                        keyboardType = KeyboardType.Email,
-                        imeAction = ImeAction.Done,
-                    ),
-                    keyboardActions = KeyboardActions(
-                        onDone = { submitEmailStep() },
-                    ),
-                    testTag = "forgot-password-email",
-                    bringIntoViewBottomExtra = if (!errMsg.isNullOrBlank()) 120.dp else 88.dp,
-                )
-
-                if (!errMsg.isNullOrBlank()) {
-                    Spacer(modifier = Modifier.height(16.dp))
-                    LoginMessageRow(
-                        message = errMsg,
-                        color = colors.salah,
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                        testTag = "forgot-password-error",
-                    )
-                    Spacer(modifier = Modifier.height(16.dp))
-                } else {
-                    Spacer(modifier = Modifier.height(24.dp))
-                }
-
-                LoginPrimaryButton(
-                    text = "Kirim kode OTP",
-                    isLoading = isLoading,
-                    loadingText = "Mengirim…",
-                    isSuccess = false,
-                    successText = "",
-                    colors = colors,
-                    reduceMotion = reduceMotion,
-                    onClick = { submitEmailStep() },
-                    testTag = "forgot-password-request-otp",
-                )
-            }
         }
 
-        if (state !is ForgotPasswordState.ResetSuccess) {
-            Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(16.dp))
+        Box(
+            modifier = Modifier.fillMaxWidth(),
+            contentAlignment = Alignment.Center,
+        ) {
             Box(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .heightIn(min = 44.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(
+                        enabled = !isBusy,
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        role = Role.Button,
+                        onClick = onBackToLogin,
+                    )
+                    .padding(horizontal = 12.dp)
+                    .testTag("forgot-password-back-login"),
                 contentAlignment = Alignment.Center,
             ) {
-                Box(
-                    modifier = Modifier
-                        .heightIn(min = 44.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable(
-                            enabled = !isLoading,
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            role = Role.Button,
-                            onClick = onBackToLogin,
-                        )
-                        .padding(horizontal = 12.dp)
-                        .testTag("forgot-password-back-login"),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = "Kembali ke masuk",
-                        style = loginTextStyle(
-                            fontSize = 14.sp,
-                            lineHeight = 20.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = colors.tautan,
-                        ),
-                    )
-                }
+                Text(
+                    text = "Kembali ke masuk",
+                    style = loginTextStyle(
+                        fontSize = 14.sp,
+                        lineHeight = 20.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.tautan,
+                    ),
+                )
             }
         }
     }
 }
 
-@Composable
-private fun BackArrowStrokeIcon(color: Color) {
-    val path = remember { PathParser().parsePathString("M19 12H5M12 19l-7-7 7-7").toPath() }
-    Canvas(modifier = Modifier.size(24.dp)) {
-        val scale = size.width / 24f
-        val stroke = Stroke(width = 2f, cap = StrokeCap.Round, join = StrokeJoin.Round)
-        withTransform({ scale(scale, scale, Offset.Zero) }) {
-            drawPath(path = path, color = color, style = stroke)
-        }
-    }
-}
-
-@Preview(name = "Lupa Sandi - HP (390x844)", widthDp = 390, heightDp = 844, showBackground = true)
+@Preview(name = "Lupa Sandi 1 - HP (390x844)", widthDp = 390, heightDp = 844, showBackground = true)
 @Composable
 fun ForgotPasswordPhonePreview() {
     DagaraTheme {
         ForgotPasswordContent(
-            state = ForgotPasswordState.EnterEmail,
-            onRequestOtp = {},
-            onSubmitResetOtp = { _, _, _, _ -> },
+            state = ForgotPasswordUiState(step = ForgotPasswordStep.EMAIL),
+            onEmailChanged = {},
+            onSubmitEmail = {},
+            onCodeDigitsChanged = {},
+            onSubmitCode = {},
+            onChangeEmailClick = {},
+            onResendCode = {},
+            onNewPasswordChanged = {},
+            onConfirmPasswordChanged = {},
+            onSubmitNewPassword = {},
             onBackToLogin = {},
         )
     }
 }
 
-@Preview(name = "Lupa Sandi - OTP Tablet (1024x768)", widthDp = 1024, heightDp = 768, showBackground = true)
+@Preview(name = "Lupa Sandi 2 - Kode Tablet (1024x768)", widthDp = 1024, heightDp = 768, showBackground = true)
 @Composable
 fun ForgotPasswordOtpTabletPreview() {
     DagaraTheme {
         ForgotPasswordContent(
-            state = ForgotPasswordState.OtpStep(
+            state = ForgotPasswordUiState(
+                step = ForgotPasswordStep.CODE,
                 email = "owner@usaha.id",
-                notice = "Kode OTP 6 digit telah dikirim ke email kamu.",
+                codeDigits = listOf("4", "8", "2", "", "", ""),
+                resendRemainingSeconds = 59,
             ),
-            onRequestOtp = {},
-            onSubmitResetOtp = { _, _, _, _ -> },
+            onEmailChanged = {},
+            onSubmitEmail = {},
+            onCodeDigitsChanged = {},
+            onSubmitCode = {},
+            onChangeEmailClick = {},
+            onResendCode = {},
+            onNewPasswordChanged = {},
+            onConfirmPasswordChanged = {},
+            onSubmitNewPassword = {},
+            onBackToLogin = {},
+        )
+    }
+}
+
+@Preview(name = "Lupa Sandi 3 - Sandi Baru HP (390x844)", widthDp = 390, heightDp = 844, showBackground = true)
+@Composable
+fun ForgotPasswordNewPasswordPhonePreview() {
+    DagaraTheme {
+        ForgotPasswordContent(
+            state = ForgotPasswordUiState(
+                step = ForgotPasswordStep.NEW_PASSWORD,
+                email = "owner@usaha.id",
+                newPassword = "Tokoku2026",
+            ),
+            onEmailChanged = {},
+            onSubmitEmail = {},
+            onCodeDigitsChanged = {},
+            onSubmitCode = {},
+            onChangeEmailClick = {},
+            onResendCode = {},
+            onNewPasswordChanged = {},
+            onConfirmPasswordChanged = {},
+            onSubmitNewPassword = {},
             onBackToLogin = {},
         )
     }

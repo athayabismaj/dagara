@@ -54,7 +54,7 @@ import id.dagara.app.data.remote.DevServerConfigStore
 import id.dagara.app.ui.theme.DagaraTheme
 
 private const val LOGIN_BRAND_HEADLINE = "Catatan dagang tokomu, rapi setiap hari."
-internal const val CASHIER_FORGOT_PASSWORD_MESSAGE = "Minta pemilik mengatur ulang kata sandi kamu."
+internal const val CASHIER_FORGOT_PASSWORD_MESSAGE = "Minta pemilik mengatur ulang sandi"
 
 @Immutable
 data class LoginAlertState(
@@ -179,7 +179,7 @@ fun LoginScreen(
         onModeSelected = viewModel::setLoginMode,
         onForgot = {
             if (loginMode == LoginMode.OWNER) {
-                onNavigateToForgotPassword(lastSubmittedUsername)
+                onNavigateToForgotPassword(lastSubmittedUsername.trim())
             } else {
                 showToast(CASHIER_FORGOT_PASSWORD_MESSAGE, LoginToastTone.INFO)
             }

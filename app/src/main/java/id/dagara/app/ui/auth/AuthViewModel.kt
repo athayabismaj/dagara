@@ -14,6 +14,7 @@ import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.sync.defaultElapsedRealtimeMillis
 import id.dagara.app.data.validation.CredentialValidator
 import id.dagara.app.navigation.AppAccessPolicy
+import id.dagara.app.ui.auth.components.OtpCodeLogic
 import id.dagara.app.ui.common.viewModelFactory
 import java.util.Locale
 import kotlinx.coroutines.CoroutineStart
@@ -69,17 +70,24 @@ sealed interface ForcePasswordState {
     data class Error(val message: String) : ForcePasswordState
 }
 
-sealed interface ForgotPasswordState {
-    data object EnterEmail : ForgotPasswordState
-    data object Loading : ForgotPasswordState
-    data class OtpStep(
-        val email: String,
-        val notice: String,
-        val error: String? = null,
-    ) : ForgotPasswordState
-    data class ResetSuccess(val message: String) : ForgotPasswordState
-    data class Error(val email: String, val message: String) : ForgotPasswordState
-}
+data class ForgotPasswordUiState(
+    val step: ForgotPasswordStep = ForgotPasswordStep.EMAIL,
+    val email: String = "",
+    val codeDigits: List<String> = OtpCodeLogic.emptyDigits(),
+    val newPassword: String = "",
+    val confirmPassword: String = "",
+    val isLoading: Boolean = false,
+    val isResending: Boolean = false,
+    val emailError: String? = null,
+    val codeError: String? = null,
+    val newPasswordError: String? = null,
+    val confirmPasswordError: String? = null,
+    val failureMessage: String? = null,
+    val resendRemainingSeconds: Int = 0,
+    val stepToastId: Long = 0L,
+    val stepToastMessage: String? = null,
+    val isCompleted: Boolean = false,
+)
 
 sealed interface SwitchTenantState {
     data object Idle : SwitchTenantState
@@ -139,8 +147,8 @@ class AuthViewModel(
     private val _forcePasswordState = MutableStateFlow<ForcePasswordState>(ForcePasswordState.Idle)
     val forcePasswordState: StateFlow<ForcePasswordState> = _forcePasswordState.asStateFlow()
 
-    private val _forgotPasswordState = MutableStateFlow<ForgotPasswordState>(ForgotPasswordState.EnterEmail)
-    val forgotPasswordState: StateFlow<ForgotPasswordState> = _forgotPasswordState.asStateFlow()
+    private val _forgotPasswordState = MutableStateFlow(ForgotPasswordUiState())
+    val forgotPasswordState: StateFlow<ForgotPasswordUiState> = _forgotPasswordState.asStateFlow()
 
     private val _switchTenantState = MutableStateFlow<SwitchTenantState>(SwitchTenantState.Idle)
     val switchTenantState: StateFlow<SwitchTenantState> = _switchTenantState.asStateFlow()
@@ -166,6 +174,10 @@ class AuthViewModel(
     private var lockoutCountdownJob: Job? = null
     private var unlockJob: Job? = null
     private var restoreLockoutJob: Job? = null
+    private var resendCountdownJob: Job? = null
+    private var resendDeadlineElapsedMillis: Long = 0L
+    private var lastSubmittedForgotEmail: String? = null
+    private var nextForgotToastId: Long = 1L
     private var lockoutDeadlineElapsedMillis: Long = 0L
     private var lockoutMessage: String = ""
     private var lockoutDisplayUntilEpochMillis: Long = 0L
@@ -536,87 +548,317 @@ class AuthViewModel(
         _forcePasswordState.value = ForcePasswordState.Idle
     }
 
-    fun requestForgotPasswordOtp(email: String) {
-        val trimmed = email.trim()
-        if (trimmed.isBlank()) {
-            _forgotPasswordState.value = ForgotPasswordState.Error(trimmed, "Email pemilik wajib diisi.")
+    fun startForgotPasswordFlow(initialEmail: String = "") {
+        resendCountdownJob?.cancel()
+        resendDeadlineElapsedMillis = 0L
+        lastSubmittedForgotEmail = null
+        _forgotPasswordState.value = ForgotPasswordUiState(
+            step = ForgotPasswordStep.EMAIL,
+            email = initialEmail.trim(),
+        )
+    }
+
+    fun onForgotEmailChanged(email: String) {
+        val current = _forgotPasswordState.value
+        _forgotPasswordState.value = current.copy(
+            email = email,
+            emailError = null,
+            failureMessage = null,
+        )
+    }
+
+    fun submitForgotEmailStep() {
+        val current = _forgotPasswordState.value
+        if (current.isLoading) return
+        val trimmed = current.email.trim()
+        val validationError = ForgotPasswordValidatorAndErrorMapper.validateEmail(trimmed)
+        if (validationError != null) {
+            _forgotPasswordState.value = current.copy(
+                emailError = validationError,
+                failureMessage = null,
+            )
             return
         }
-        _forgotPasswordState.value = ForgotPasswordState.Loading
+        val emailChanged = lastSubmittedForgotEmail != null &&
+            !trimmed.equals(lastSubmittedForgotEmail, ignoreCase = true)
+        _forgotPasswordState.value = current.copy(
+            email = trimmed,
+            isLoading = true,
+            emailError = null,
+            failureMessage = null,
+            newPassword = if (emailChanged) "" else current.newPassword,
+            confirmPassword = if (emailChanged) "" else current.confirmPassword,
+        )
         viewModelScope.launch {
             when (val result = authRepository.forgotPassword(trimmed)) {
                 is RepositoryResult.Success -> {
-                    _forgotPasswordState.value = ForgotPasswordState.OtpStep(
+                    lastSubmittedForgotEmail = trimmed
+                    _forgotPasswordState.value = _forgotPasswordState.value.copy(
+                        step = ForgotPasswordStep.CODE,
                         email = trimmed,
-                        notice = result.data,
+                        codeDigits = OtpCodeLogic.emptyDigits(),
+                        isLoading = false,
+                        emailError = null,
+                        codeError = null,
+                        failureMessage = null,
                     )
+                    startResendCountdown(DEFAULT_RESEND_COOLDOWN_SECONDS)
                 }
+
                 is RepositoryResult.Error -> {
-                    _forgotPasswordState.value = ForgotPasswordState.Error(trimmed, result.message)
+                    val mapped = ForgotPasswordValidatorAndErrorMapper.mapRequestCodeFailure(
+                        code = result.code,
+                        retryAfterSeconds = result.retryAfterSeconds,
+                    )
+                    _forgotPasswordState.value = _forgotPasswordState.value.copy(
+                        isLoading = false,
+                        failureMessage = mapped.message,
+                    )
+                    mapped.retryAfterSeconds?.takeIf { it > 0L }?.let { retrySec ->
+                        startResendCountdown(retrySec.coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
+                    }
                 }
+
                 is RepositoryResult.Exception -> {
-                    _forgotPasswordState.value = ForgotPasswordState.Error(
-                        trimmed,
-                        "Gagal mengirim permintaan reset kata sandi. Periksa koneksi Anda.",
+                    _forgotPasswordState.value = _forgotPasswordState.value.copy(
+                        isLoading = false,
+                        failureMessage = ForgotPasswordValidatorAndErrorMapper.FAILURE_SEND_CODE,
                     )
                 }
             }
         }
     }
 
-    fun submitResetPasswordOtp(
-        email: String,
-        code: String,
-        newPassword: String,
-        confirmPassword: String,
-    ) {
-        val currentNotice = (_forgotPasswordState.value as? ForgotPasswordState.OtpStep)?.notice
-            ?: "Masukkan kode OTP 6 digit dari email Anda."
-        val trimmedCode = code.trim()
-        if (trimmedCode.length != 6 || trimmedCode.any { !it.isDigit() }) {
-            _forgotPasswordState.value = ForgotPasswordState.OtpStep(
-                email = email,
-                notice = currentNotice,
-                error = "Kode OTP harus 6 digit angka.",
+    fun onForgotCodeDigitsChanged(digits: List<String>) {
+        val current = _forgotPasswordState.value
+        _forgotPasswordState.value = current.copy(
+            codeDigits = digits,
+            codeError = null,
+            failureMessage = null,
+        )
+    }
+
+    fun submitForgotCodeStep() {
+        val current = _forgotPasswordState.value
+        if (current.isLoading || current.isResending) return
+        val code = OtpCodeLogic.toCodeString(current.codeDigits)
+        val validationError = ForgotPasswordValidatorAndErrorMapper.validateCode(code)
+        if (validationError != null) {
+            _forgotPasswordState.value = current.copy(
+                codeError = validationError,
+                failureMessage = null,
             )
             return
         }
-        if (newPassword != confirmPassword) {
-            _forgotPasswordState.value = ForgotPasswordState.OtpStep(
-                email = email,
-                notice = currentNotice,
-                error = "Konfirmasi kata sandi tidak cocok.",
-            )
-            return
-        }
-        _forgotPasswordState.value = ForgotPasswordState.Loading
+        _forgotPasswordState.value = current.copy(
+            step = ForgotPasswordStep.NEW_PASSWORD,
+            codeError = null,
+            failureMessage = null,
+        )
+    }
+
+    fun returnToForgotEmailStep() {
+        val current = _forgotPasswordState.value
+        if (current.isLoading || current.isResending) return
+        _forgotPasswordState.value = current.copy(
+            step = ForgotPasswordStep.EMAIL,
+            codeError = null,
+            failureMessage = null,
+        )
+    }
+
+    fun returnToForgotCodeStep() {
+        val current = _forgotPasswordState.value
+        if (current.isLoading) return
+        _forgotPasswordState.value = current.copy(
+            step = ForgotPasswordStep.CODE,
+            newPasswordError = null,
+            confirmPasswordError = null,
+            failureMessage = null,
+        )
+    }
+
+    fun resendForgotPasswordCode() {
+        val current = _forgotPasswordState.value
+        if (current.isLoading || current.isResending || current.resendRemainingSeconds > 0) return
+        val targetEmail = current.email.trim()
+        if (targetEmail.isEmpty()) return
+
+        _forgotPasswordState.value = current.copy(
+            isResending = true,
+            failureMessage = null,
+        )
         viewModelScope.launch {
-            when (val result = authRepository.resetPasswordWithOtp(email, trimmedCode, newPassword)) {
+            when (val result = authRepository.forgotPassword(targetEmail)) {
                 is RepositoryResult.Success -> {
-                    _forgotPasswordState.value = ForgotPasswordState.ResetSuccess(
-                        "Kata sandi berhasil diperbarui. Silakan masuk dengan kata sandi baru."
+                    _forgotPasswordState.value = _forgotPasswordState.value.copy(
+                        codeDigits = OtpCodeLogic.emptyDigits(),
+                        isResending = false,
+                        codeError = null,
+                        failureMessage = null,
+                        stepToastId = nextForgotToastId++,
+                        stepToastMessage = "Kode baru dikirim",
                     )
+                    startResendCountdown(DEFAULT_RESEND_COOLDOWN_SECONDS)
                 }
+
                 is RepositoryResult.Error -> {
-                    _forgotPasswordState.value = ForgotPasswordState.OtpStep(
-                        email = email,
-                        notice = currentNotice,
-                        error = result.message,
+                    val mapped = ForgotPasswordValidatorAndErrorMapper.mapRequestCodeFailure(
+                        code = result.code,
+                        retryAfterSeconds = result.retryAfterSeconds,
                     )
+                    _forgotPasswordState.value = _forgotPasswordState.value.copy(
+                        isResending = false,
+                        failureMessage = mapped.message,
+                    )
+                    mapped.retryAfterSeconds?.takeIf { it > 0L }?.let { retrySec ->
+                        startResendCountdown(retrySec.coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
+                    }
                 }
+
                 is RepositoryResult.Exception -> {
-                    _forgotPasswordState.value = ForgotPasswordState.OtpStep(
-                        email = email,
-                        notice = currentNotice,
-                        error = "Terjadi kesalahan jaringan saat mereset kata sandi.",
+                    _forgotPasswordState.value = _forgotPasswordState.value.copy(
+                        isResending = false,
+                        failureMessage = ForgotPasswordValidatorAndErrorMapper.FAILURE_SEND_CODE,
                     )
                 }
             }
+        }
+    }
+
+    fun dismissForgotStepToast() {
+        _forgotPasswordState.value = _forgotPasswordState.value.copy(stepToastMessage = null)
+    }
+
+    fun onForgotNewPasswordChanged(password: String) {
+        val current = _forgotPasswordState.value
+        _forgotPasswordState.value = current.copy(
+            newPassword = password,
+            newPasswordError = null,
+            failureMessage = null,
+        )
+    }
+
+    fun onForgotConfirmPasswordChanged(password: String) {
+        val current = _forgotPasswordState.value
+        _forgotPasswordState.value = current.copy(
+            confirmPassword = password,
+            confirmPasswordError = null,
+            failureMessage = null,
+        )
+    }
+
+    fun submitForgotNewPasswordStep() {
+        val current = _forgotPasswordState.value
+        if (current.isLoading) return
+        val validation = ForgotPasswordValidatorAndErrorMapper.validateNewPasswords(
+            newPassword = current.newPassword,
+            confirmPassword = current.confirmPassword,
+        )
+        if (!validation.isValid) {
+            _forgotPasswordState.value = current.copy(
+                newPasswordError = validation.newPasswordError,
+                confirmPasswordError = validation.confirmPasswordError,
+                failureMessage = null,
+            )
+            return
+        }
+
+        val targetEmail = current.email.trim()
+        val code = OtpCodeLogic.toCodeString(current.codeDigits)
+        val candidatePassword = current.newPassword
+
+        _forgotPasswordState.value = current.copy(
+            isLoading = true,
+            newPasswordError = null,
+            confirmPasswordError = null,
+            failureMessage = null,
+        )
+        viewModelScope.launch {
+            when (val result = authRepository.resetPasswordWithOtp(targetEmail, code, candidatePassword)) {
+                is RepositoryResult.Success -> {
+                    resendCountdownJob?.cancel()
+                    resendDeadlineElapsedMillis = 0L
+                    lastSubmittedForgotEmail = null
+                    _forgotPasswordState.value = ForgotPasswordUiState(isCompleted = true)
+                    _loginNotice.value = FORGOT_PASSWORD_RESET_SUCCESS_MESSAGE
+                }
+
+                is RepositoryResult.Error -> {
+                    when (
+                        val mapped = ForgotPasswordValidatorAndErrorMapper.mapResetPasswordFailure(
+                            code = result.code,
+                            retryAfterSeconds = result.retryAfterSeconds,
+                        )
+                    ) {
+                        is ForgotPasswordResetFailure.ReturnToCodeStep -> {
+                            // Simpan kata sandi baru di memori agar pengguna tidak perlu mengetik ulang
+                            _forgotPasswordState.value = _forgotPasswordState.value.copy(
+                                step = ForgotPasswordStep.CODE,
+                                isLoading = false,
+                                codeError = mapped.message,
+                                newPasswordError = null,
+                                confirmPasswordError = null,
+                                failureMessage = null,
+                            )
+                        }
+
+                        is ForgotPasswordResetFailure.NewPasswordFieldError -> {
+                            _forgotPasswordState.value = _forgotPasswordState.value.copy(
+                                isLoading = false,
+                                newPasswordError = mapped.message,
+                                failureMessage = null,
+                            )
+                        }
+
+                        is ForgotPasswordResetFailure.FailureBanner -> {
+                            _forgotPasswordState.value = _forgotPasswordState.value.copy(
+                                isLoading = false,
+                                failureMessage = mapped.message,
+                            )
+                        }
+                    }
+                }
+
+                is RepositoryResult.Exception -> {
+                    _forgotPasswordState.value = _forgotPasswordState.value.copy(
+                        isLoading = false,
+                        failureMessage = ForgotPasswordValidatorAndErrorMapper.FAILURE_SAVE_PASSWORD,
+                    )
+                }
+            }
+        }
+    }
+
+    private fun startResendCountdown(seconds: Int) {
+        resendCountdownJob?.cancel()
+        val safeSeconds = seconds.coerceAtLeast(0)
+        if (safeSeconds == 0) {
+            resendDeadlineElapsedMillis = 0L
+            _forgotPasswordState.value = _forgotPasswordState.value.copy(resendRemainingSeconds = 0)
+            return
+        }
+        val deadlineElapsed = elapsedRealtimeMillis() + safeSeconds * 1_000L
+        resendDeadlineElapsedMillis = deadlineElapsed
+        _forgotPasswordState.value = _forgotPasswordState.value.copy(resendRemainingSeconds = safeSeconds)
+        resendCountdownJob = viewModelScope.launch {
+            var remaining = safeSeconds
+            while (remaining > 0) {
+                delay(tickIntervalMillis)
+                remaining = remainingSecondsUntilElapsed(deadlineElapsed).toInt()
+                _forgotPasswordState.value = _forgotPasswordState.value.copy(
+                    resendRemainingSeconds = remaining.coerceAtLeast(0),
+                )
+            }
+            resendDeadlineElapsedMillis = 0L
         }
     }
 
     fun resetForgotPasswordState() {
-        _forgotPasswordState.value = ForgotPasswordState.EnterEmail
+        resendCountdownJob?.cancel()
+        resendDeadlineElapsedMillis = 0L
+        lastSubmittedForgotEmail = null
+        _forgotPasswordState.value = ForgotPasswordUiState()
     }
 
     fun loadOwnerTenantsForSwitch() {
@@ -1219,12 +1461,18 @@ class AuthViewModel(
         restoreLockoutJob?.cancel()
         lockoutDeadlineElapsedMillis = 0L
         lockoutCountdownJob?.cancel()
+        resendCountdownJob?.cancel()
+        resendDeadlineElapsedMillis = 0L
+        lastSubmittedForgotEmail = null
+        _forgotPasswordState.value = ForgotPasswordUiState()
         verifiedPasswordForPinReset = null
         super.onCleared()
     }
 
     companion object {
         const val PASSWORD_CHANGED_LOGIN_MESSAGE = "Password diubah, silakan login kembali"
+        const val FORGOT_PASSWORD_RESET_SUCCESS_MESSAGE = "Kata sandi diganti. Silakan masuk."
+        const val DEFAULT_RESEND_COOLDOWN_SECONDS = 59
         private const val DEFAULT_LOCKOUT_FALLBACK_MILLIS = 30_000L
 
         fun factory(authRepository: AuthRepository): ViewModelProvider.Factory {

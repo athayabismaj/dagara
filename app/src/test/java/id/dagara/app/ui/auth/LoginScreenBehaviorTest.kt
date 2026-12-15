@@ -393,37 +393,140 @@ class LoginScreenBehaviorTest {
 
     @Test
     @Config(qualifiers = "w390dp-h844dp-mdpi")
-    fun forgotPasswordScreenFollowsOtpFlowForOwner() {
+    fun ownerForgotPasswordCarriesTypedEmail() {
         val repo = FakeLoginAuthRepository()
         val viewModel = AuthViewModel(repo)
-        var backClicked = false
+        var capturedEmail: String? = null
+
+        composeRule.setContent {
+            DagaraTheme {
+                LoginScreen(
+                    viewModel = viewModel,
+                    onLoginSuccess = { _, _ -> },
+                    onNavigateToForgotPassword = { capturedEmail = it },
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("login-username-input").performTextInput("owner@usaha.id")
+        composeRule.onNodeWithTag("login-forgot-password-link").performClick()
+        composeRule.waitForIdle()
+
+        assertEquals("owner@usaha.id", capturedEmail)
+    }
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-mdpi")
+    fun forgotPasswordScreenFollowsThreeStepFlowForOwner() {
+        val repo = FakeLoginAuthRepository()
+        val viewModel = AuthViewModel(repo)
+        viewModel.startForgotPasswordFlow("owner@usaha.id")
+        var backToLoginCalled = false
 
         composeRule.setContent {
             DagaraTheme {
                 ForgotPasswordScreen(
                     viewModel = viewModel,
-                    onBackToLogin = { backClicked = true },
+                    onBackToLogin = { backToLoginCalled = true },
                 )
             }
         }
 
-        composeRule.onNodeWithTag("forgot-password-email").performTextInput("owner@usaha.id")
+        composeRule.onNodeWithTag("forgot-password-back-icon").assertDoesNotExist()
+        composeRule.onNodeWithText("Langkah 1 dari 3").assertIsDisplayed()
+        composeRule.onNodeWithText("owner@usaha.id").assertIsDisplayed()
+
         composeRule.onNodeWithTag("forgot-password-request-otp").performClick()
         composeRule.waitForIdle()
 
         assertTrue(repo.forgotPasswordCalled)
+        composeRule.onNodeWithText("Langkah 2 dari 3").assertIsDisplayed()
         composeRule.onNodeWithTag("forgot-password-otp").assertIsDisplayed()
 
-        composeRule.onNodeWithTag("forgot-password-otp").performTextInput("123456")
+        val digits = listOf("1", "2", "3", "4", "5", "6")
+        digits.forEachIndexed { index, d ->
+            composeRule.onNodeWithTag("forgot-password-otp-$index").performTextInput(d)
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Langkah 3 dari 3").assertIsDisplayed()
         composeRule.onNodeWithTag("forgot-password-new").performTextInput("Baru12345")
+        composeRule.onNodeWithTag("forgot-password-strength-meter").assertIsDisplayed()
         composeRule.onNodeWithTag("forgot-password-confirm").performTextInput("Baru12345")
         composeRule.onNodeWithTag("forgot-password-reset-submit").performClick()
         composeRule.waitForIdle()
 
         assertTrue(repo.resetOtpCalled)
-        composeRule.onNodeWithTag("forgot-password-done-login").assertIsDisplayed()
-        composeRule.onNodeWithTag("forgot-password-done-login").performClick()
-        assertTrue(backClicked)
+        assertTrue(backToLoginCalled)
+        assertEquals(AuthViewModel.FORGOT_PASSWORD_RESET_SUCCESS_MESSAGE, viewModel.loginNotice.value)
+    }
+
+    @Test
+    @Config(qualifiers = "w1180dp-h820dp-mdpi")
+    fun forgotPasswordTabletShowsTenangBrandPanelAndSteps() {
+        composeRule.setContent {
+            DagaraTheme {
+                ForgotPasswordContent(
+                    state = ForgotPasswordUiState(step = ForgotPasswordStep.EMAIL),
+                    onEmailChanged = {},
+                    onSubmitEmail = {},
+                    onCodeDigitsChanged = {},
+                    onSubmitCode = {},
+                    onChangeEmailClick = {},
+                    onResendCode = {},
+                    onNewPasswordChanged = {},
+                    onConfirmPasswordChanged = {},
+                    onSubmitNewPassword = {},
+                    onBackToLogin = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Tenang, akunmu tetap aman.").assertIsDisplayed()
+        composeRule.onNodeWithTag("forgot-password-back-icon").assertDoesNotExist()
+        composeRule.onNodeWithText("Langkah 1 dari 3").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-mdpi")
+    fun forgotPasswordSystemBackStepsBackwardAndExitsToLoginFromStep1() {
+        val viewModel = AuthViewModel(FakeLoginAuthRepository())
+        viewModel.startForgotPasswordFlow("owner@usaha.id")
+        var backToLoginCalled = false
+        var hostView: android.view.View? = null
+
+        composeRule.setContent {
+            DagaraTheme {
+                ForgotPasswordScreen(
+                    viewModel = viewModel,
+                    onBackToLogin = { backToLoginCalled = true },
+                )
+                hostView = LocalView.current
+            }
+        }
+
+        composeRule.onNodeWithTag("forgot-password-request-otp").performClick()
+        composeRule.waitForIdle()
+        listOf("1", "2", "3", "4", "5", "6").forEachIndexed { i, d ->
+            composeRule.onNodeWithTag("forgot-password-otp-$i").performTextInput(d)
+        }
+        composeRule.waitForIdle()
+        assertEquals(ForgotPasswordStep.NEW_PASSWORD, viewModel.forgotPasswordState.value.step)
+
+        val dispatcher = (hostView!!.context.findActivityOrNull() as androidx.activity.ComponentActivity)
+            .onBackPressedDispatcher
+
+        composeRule.runOnIdle { dispatcher.onBackPressed() }
+        composeRule.waitForIdle()
+        assertEquals(ForgotPasswordStep.CODE, viewModel.forgotPasswordState.value.step)
+
+        composeRule.runOnIdle { dispatcher.onBackPressed() }
+        composeRule.waitForIdle()
+        assertEquals(ForgotPasswordStep.EMAIL, viewModel.forgotPasswordState.value.step)
+
+        composeRule.runOnIdle { dispatcher.onBackPressed() }
+        composeRule.waitForIdle()
+        assertTrue(backToLoginCalled)
     }
 
     @Test
@@ -447,12 +550,20 @@ class LoginScreenBehaviorTest {
                         )
                     } else {
                         ForgotPasswordContent(
-                            state = ForgotPasswordState.OtpStep(
+                            state = ForgotPasswordUiState(
+                                step = ForgotPasswordStep.CODE,
                                 email = "owner@usaha.id",
-                                notice = "Kode OTP 6 digit telah dikirim.",
+                                resendRemainingSeconds = 59,
                             ),
-                            onRequestOtp = {},
-                            onSubmitResetOtp = { _, _, _, _ -> },
+                            onEmailChanged = {},
+                            onSubmitEmail = {},
+                            onCodeDigitsChanged = {},
+                            onSubmitCode = {},
+                            onChangeEmailClick = {},
+                            onResendCode = {},
+                            onNewPasswordChanged = {},
+                            onConfirmPasswordChanged = {},
+                            onSubmitNewPassword = {},
                             onBackToLogin = {},
                         )
                     }
@@ -559,12 +670,22 @@ class LoginScreenBehaviorTest {
                         )
                     } else {
                         ForgotPasswordContent(
-                            state = ForgotPasswordState.OtpStep(
+                            state = ForgotPasswordUiState(
+                                step = ForgotPasswordStep.NEW_PASSWORD,
                                 email = "owner@usaha.id",
-                                notice = "Kode OTP 6 digit telah dikirim.",
+                                newPassword = "katasandi",
+                                confirmPasswordError = "Kata sandi dan konfirmasinya belum cocok.",
+                                failureMessage = "Gagal memperbarui kata sandi. Periksa koneksi lalu coba lagi.",
                             ),
-                            onRequestOtp = {},
-                            onSubmitResetOtp = { _, _, _, _ -> },
+                            onEmailChanged = {},
+                            onSubmitEmail = {},
+                            onCodeDigitsChanged = {},
+                            onSubmitCode = {},
+                            onChangeEmailClick = {},
+                            onResendCode = {},
+                            onNewPasswordChanged = {},
+                            onConfirmPasswordChanged = {},
+                            onSubmitNewPassword = {},
                             onBackToLogin = {},
                         )
                     }
@@ -621,12 +742,19 @@ class LoginScreenBehaviorTest {
             DeviceConfigurationOverride(DeviceConfigurationOverride.WindowInsets(insets)) {
                 DagaraTheme {
                     ForgotPasswordContent(
-                        state = ForgotPasswordState.OtpStep(
+                        state = ForgotPasswordUiState(
+                            step = ForgotPasswordStep.NEW_PASSWORD,
                             email = "owner@usaha.id",
-                            notice = "Kode OTP 6 digit telah dikirim.",
                         ),
-                        onRequestOtp = {},
-                        onSubmitResetOtp = { _, _, _, _ -> },
+                        onEmailChanged = {},
+                        onSubmitEmail = {},
+                        onCodeDigitsChanged = {},
+                        onSubmitCode = {},
+                        onChangeEmailClick = {},
+                        onResendCode = {},
+                        onNewPasswordChanged = {},
+                        onConfirmPasswordChanged = {},
+                        onSubmitNewPassword = {},
                         onBackToLogin = {},
                     )
                 }
@@ -702,9 +830,16 @@ class LoginScreenBehaviorTest {
                     )
                 } else {
                     ForgotPasswordContent(
-                        state = ForgotPasswordState.EnterEmail,
-                        onRequestOtp = {},
-                        onSubmitResetOtp = { _, _, _, _ -> },
+                        state = ForgotPasswordUiState(step = ForgotPasswordStep.EMAIL),
+                        onEmailChanged = {},
+                        onSubmitEmail = {},
+                        onCodeDigitsChanged = {},
+                        onSubmitCode = {},
+                        onChangeEmailClick = {},
+                        onResendCode = {},
+                        onNewPasswordChanged = {},
+                        onConfirmPasswordChanged = {},
+                        onSubmitNewPassword = {},
                         onBackToLogin = {},
                     )
                 }
@@ -739,12 +874,20 @@ class LoginScreenBehaviorTest {
         composeRule.setContent {
             DagaraTheme {
                 ForgotPasswordContent(
-                    state = ForgotPasswordState.OtpStep(
+                    state = ForgotPasswordUiState(
+                        step = ForgotPasswordStep.CODE,
                         email = "owner@usaha.id",
-                        notice = "Kode OTP 6 digit telah dikirim.",
+                        resendRemainingSeconds = 59,
                     ),
-                    onRequestOtp = {},
-                    onSubmitResetOtp = { _, _, _, _ -> },
+                    onEmailChanged = {},
+                    onSubmitEmail = {},
+                    onCodeDigitsChanged = {},
+                    onSubmitCode = {},
+                    onChangeEmailClick = {},
+                    onResendCode = {},
+                    onNewPasswordChanged = {},
+                    onConfirmPasswordChanged = {},
+                    onSubmitNewPassword = {},
                     onBackToLogin = {},
                 )
                 hostView = LocalView.current
@@ -807,12 +950,20 @@ class LoginScreenBehaviorTest {
                     )
                 } else {
                     ForgotPasswordContent(
-                        state = ForgotPasswordState.OtpStep(
+                        state = ForgotPasswordUiState(
+                            step = ForgotPasswordStep.CODE,
                             email = "owner@usaha.id",
-                            notice = "Kode OTP 6 digit telah dikirim.",
+                            resendRemainingSeconds = 59,
                         ),
-                        onRequestOtp = {},
-                        onSubmitResetOtp = { _, _, _, _ -> },
+                        onEmailChanged = {},
+                        onSubmitEmail = {},
+                        onCodeDigitsChanged = {},
+                        onSubmitCode = {},
+                        onChangeEmailClick = {},
+                        onResendCode = {},
+                        onNewPasswordChanged = {},
+                        onConfirmPasswordChanged = {},
+                        onSubmitNewPassword = {},
                         onBackToLogin = {},
                     )
                 }

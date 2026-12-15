@@ -64,8 +64,8 @@ internal fun NavGraphBuilder.authGraph(
                     launchSingleTop = true
                 }
             },
-            onNavigateToForgotPassword = {
-                authViewModel.resetForgotPasswordState()
+            onNavigateToForgotPassword = { initialEmail ->
+                authViewModel.startForgotPasswordFlow(initialEmail)
                 navController.navigate(AppRoute.ForgotPassword.route) {
                     launchSingleTop = true
                 }
