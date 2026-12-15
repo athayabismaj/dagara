@@ -40,9 +40,9 @@ class BackofficeNavigationTest {
     }
 
     @Test
-    fun `navigation exposes exactly five daily work sections`() {
+    fun `navigation exposes exactly four daily work sections`() {
         assertEquals(
-            listOf(R.string.nav_home, R.string.nav_transactions, R.string.nav_finance, R.string.nav_stock, R.string.nav_menu),
+            listOf(R.string.nav_home, R.string.nav_transactions, R.string.nav_finance, R.string.nav_stock),
             visibleBackofficeSections("OWNER").map(BackofficeSection::labelRes)
         )
     }
@@ -50,7 +50,7 @@ class BackofficeNavigationTest {
     @Test
     fun `owner persona is explicit while non-owner receives no backoffice sections`() {
         assertEquals(listOf(BackofficeSection.HOME, BackofficeSection.TRANSACTIONS, BackofficeSection.FINANCE,
-            BackofficeSection.STOCK, BackofficeSection.MENU), visibleBackofficeSections("OWNER"))
+            BackofficeSection.STOCK), visibleBackofficeSections("OWNER"))
         assertEquals(emptyList<BackofficeSection>(), visibleBackofficeSections("ADMIN"))
         assertEquals(visibleBackofficeSections("OWNER"), visibleBackofficeSections(" owner "))
         assertEquals(emptyList<BackofficeSection>(), visibleBackofficeSections("KASIR"))
@@ -79,16 +79,16 @@ class BackofficeNavigationTest {
     }
 
     @Test
-    fun `only five navbar destinations are root pages without shell header`() {
+    fun `only four navbar destinations are root pages without shell header`() {
         val roots = listOf(
             AdminDestination.Dashboard,
             AdminDestination.TransactionsHub,
             AdminDestination.FinanceHub,
             AdminDestination.StockHub,
-            AdminDestination.MoreHub,
         )
-        assertEquals(5, roots.count(AdminDestination::isBackofficeRootDestination))
+        assertEquals(4, roots.count(AdminDestination::isBackofficeRootDestination))
         listOf(
+            AdminDestination.MoreHub,
             AdminDestination.Profile,
             AdminDestination.SalesTransactions,
             AdminDestination.Receivables,

@@ -166,7 +166,7 @@ class OwnerDetailPelangganBehaviorTest {
             }
         }
 
-        composeRule.onNodeWithTag("nav-MENU").assertIsDisplayed()
+        composeRule.onNodeWithTag("nav-MENU").assertDoesNotExist()
         composeRule.onNodeWithText("Umum").assertIsDisplayed()
         composeRule.onNodeWithTag("detail-pelanggan-phone").assertTextEquals("Belum diisi")
         composeRule.onNodeWithTag("detail-pelanggan-address").assertTextEquals("Belum diisi")

@@ -187,7 +187,7 @@ class OwnerSatuanProdukBehaviorTest {
 
         composeRule.onNodeWithTag("nav-HOME").assertIsDisplayed()
         composeRule.onNodeWithTag("nav-STOCK").assertIsDisplayed()
-        composeRule.onNodeWithTag("nav-MENU").assertIsDisplayed()
+        composeRule.onNodeWithTag("nav-MENU").assertDoesNotExist()
         composeRule.onNodeWithTag("owner-satuan-lazy-list").assertIsDisplayed()
         composeRule.onNodeWithText("Batang").assertIsDisplayed()
         composeRule.onNodeWithText("Liter").assertIsDisplayed()

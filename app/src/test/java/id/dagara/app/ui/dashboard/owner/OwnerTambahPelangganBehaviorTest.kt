@@ -193,7 +193,7 @@ class OwnerTambahPelangganBehaviorTest {
         }
 
         composeRule.onNodeWithTag("nav-HOME").assertIsDisplayed()
-        composeRule.onNodeWithTag("nav-MENU").assertIsDisplayed()
+        composeRule.onNodeWithTag("nav-MENU").assertDoesNotExist()
         composeRule.onNodeWithText("Pelanggan baru").assertIsDisplayed()
         composeRule.onNodeWithText("Hanya nama yang wajib diisi").assertIsDisplayed()
         composeRule.onNodeWithText("Limit dan termin bisa diubah nanti").assertIsDisplayed()

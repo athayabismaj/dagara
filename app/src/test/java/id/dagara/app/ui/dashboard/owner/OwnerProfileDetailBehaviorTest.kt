@@ -195,29 +195,30 @@ class OwnerProfileDetailBehaviorTest {
                         onNavSelect = {}
                     )
                 } else {
-                    MenuScreenContent(
-                        state = sampleReferenceMenuState(),
+                    OwnerSettingsScreen(
+                        state = sampleOwnerSettingsUiState(),
+                        onItemClick = { id ->
+                            if (id == OwnerSettingsItemId.PROFILE) showDetailProfil = true
+                        },
                         onProfileClick = { showDetailProfil = true },
-                        onDestinationClick = {},
-                        onNavSelect = {}
                     )
                 }
             }
         }
 
-        // Visible on Menu
+        // Visible on Settings (4 bottom tabs, without Menu)
         composeRule.onNodeWithTag("nav-HOME").assertIsDisplayed()
-        composeRule.onNodeWithTag("nav-MENU").assertIsDisplayed()
+        composeRule.onNodeWithTag("nav-MENU").assertDoesNotExist()
 
         // Open Detail profil -> hidden
-        composeRule.onNodeWithTag("owner-menu-avatar-btn").performClick()
+        composeRule.onNodeWithTag("owner-settings-item-PROFILE").performScrollTo().performClick()
         composeRule.onNodeWithTag("nav-HOME").assertDoesNotExist()
         composeRule.onNodeWithTag("nav-MENU").assertDoesNotExist()
 
-        // Back to Menu -> visible again
+        // Back to Settings -> visible again
         composeRule.onNodeWithTag("profile-back-btn").performClick()
         composeRule.onNodeWithTag("nav-HOME").assertIsDisplayed()
-        composeRule.onNodeWithTag("nav-MENU").assertIsDisplayed()
+        composeRule.onNodeWithTag("nav-MENU").assertDoesNotExist()
     }
 
     @Test
@@ -289,7 +290,7 @@ class OwnerProfileDetailBehaviorTest {
             }
         }
 
-        composeRule.onNodeWithTag("nav-MENU").assertIsDisplayed()
+        composeRule.onNodeWithTag("nav-MENU").assertDoesNotExist()
         composeRule.onNode(hasText("Detail profil") and isHeading()).assertIsDisplayed()
         composeRule.onNodeWithText("Info akun").assertIsDisplayed()
         composeRule.onNodeWithText("Keamanan").assertIsDisplayed()

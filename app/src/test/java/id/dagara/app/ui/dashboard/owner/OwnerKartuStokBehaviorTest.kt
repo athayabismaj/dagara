@@ -208,7 +208,7 @@ class OwnerKartuStokBehaviorTest {
 
         composeRule.onNodeWithTag("nav-HOME").assertIsDisplayed()
         composeRule.onNodeWithTag("nav-STOCK").assertIsDisplayed()
-        composeRule.onNodeWithTag("nav-MENU").assertIsDisplayed()
+        composeRule.onNodeWithTag("nav-MENU").assertDoesNotExist()
         composeRule.onNodeWithTag("owner-stock-card-lazy-list").assertIsDisplayed()
         composeRule.onNodeWithTag("stock-card-row-p1").assertIsDisplayed()
         composeRule.onNodeWithTag("owner-stock-card-lazy-list").performScrollToIndex(sample.size + 1)

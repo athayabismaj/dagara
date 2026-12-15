@@ -117,7 +117,7 @@ class OwnerTambahSupplierBehaviorTest {
         }
 
         composeRule.onNodeWithTag("nav-HOME").assertIsDisplayed()
-        composeRule.onNodeWithTag("nav-MENU").assertIsDisplayed()
+        composeRule.onNodeWithTag("nav-MENU").assertDoesNotExist()
         composeRule.onNodeWithText("Supplier baru").assertIsDisplayed()
         composeRule.onNodeWithText("Data supplier").assertIsDisplayed()
 

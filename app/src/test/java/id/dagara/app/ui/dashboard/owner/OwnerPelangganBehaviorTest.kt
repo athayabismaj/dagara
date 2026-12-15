@@ -199,7 +199,7 @@ class OwnerPelangganBehaviorTest {
         composeRule.onNodeWithTag("nav-TRANSACTIONS").assertIsDisplayed()
         composeRule.onNodeWithTag("nav-FINANCE").assertIsDisplayed()
         composeRule.onNodeWithTag("nav-STOCK").assertIsDisplayed()
-        composeRule.onNodeWithTag("nav-MENU").assertIsDisplayed()
+        composeRule.onNodeWithTag("nav-MENU").assertDoesNotExist()
 
         val addBounds = composeRule.onNodeWithTag("customer-add").getBoundsInRoot()
         assertTrue((addBounds.right - addBounds.left) <= 360.dp + 0.5.dp)

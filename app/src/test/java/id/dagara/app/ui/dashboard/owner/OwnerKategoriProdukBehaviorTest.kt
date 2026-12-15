@@ -140,7 +140,7 @@ class OwnerKategoriProdukBehaviorTest {
 
         composeRule.onNodeWithTag("nav-HOME").assertIsDisplayed()
         composeRule.onNodeWithTag("nav-STOCK").assertIsDisplayed()
-        composeRule.onNodeWithTag("nav-MENU").assertIsDisplayed()
+        composeRule.onNodeWithTag("nav-MENU").assertDoesNotExist()
         composeRule.onNodeWithTag("owner-kategori-lazy-list").assertIsDisplayed()
         composeRule.onNodeWithText("Atap & Genteng").assertIsDisplayed()
         composeRule.onNodeWithText("Pipa & Sanitasi").assertIsDisplayed()

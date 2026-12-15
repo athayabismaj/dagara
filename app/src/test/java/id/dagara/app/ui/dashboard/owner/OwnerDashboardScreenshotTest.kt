@@ -1,6 +1,7 @@
 package id.dagara.app.ui.dashboard.owner
 
 import android.app.Application
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
@@ -24,83 +25,122 @@ class OwnerDashboardScreenshotTest {
     @get:Rule
     val composeRule = createComposeRule()
 
-    @Test
-    @Config(qualifiers = "w390dp-h1320dp-mdpi")
-    fun captureOwnerDashboardPhone() {
-        composeRule.setContent {
-            OwnerDashboardPhoneReferencePreview()
-        }
-        val output = File("build/roborazzi/owner_dashboard_phone.png").apply { parentFile?.mkdirs() }
-        composeRule.onRoot().captureRoboImage(
-            file = output,
-            roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record)
+    private fun captureBeranda(fileName: String, dark: Boolean, drawerOpen: Boolean = false) {
+        val colors = if (dark) DarkOwnerBerandaColors else LightOwnerBerandaColors
+        val state = sampleReferenceDashboardState(recentCount = 5).copy(
+            notifications = OwnerNotificationsBuilder.build(
+                dashboard = sampleReferenceDashboardState().v1Summary,
+                isPrinterConfigured = false,
+                role = "OWNER",
+                readFingerprints = emptyMap(),
+            ),
         )
-    }
-
-    @Test
-    @Config(qualifiers = "w412dp-h915dp-mdpi")
-    fun captureOwnerDashboardPhoneExpanded() {
         composeRule.setContent {
-            OwnerDashboardPhoneExpandedPreview()
+            CompositionLocalProvider(LocalOwnerBerandaColors provides colors) {
+                DashboardScreenContent(
+                    state = state,
+                    onPeriodChange = { _, _ -> },
+                    onToggleHidden = {},
+                    onTileClick = {},
+                    onSeeAll = {},
+                    onNavSelect = {},
+                    onProfile = {},
+                    initialDrawerOpen = drawerOpen,
+                    colors = colors,
+                )
+            }
         }
-        val output = File("build/roborazzi/owner_dashboard_phone_expanded.png").apply { parentFile?.mkdirs() }
-        composeRule.onRoot().captureRoboImage(
-            file = output,
-            roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record)
-        )
-    }
-
-    @Test
-    @Config(qualifiers = "w412dp-h915dp-mdpi")
-    fun captureOwnerDashboardPhoneScrolled() {
-        composeRule.setContent {
-            OwnerDashboardPhoneScrolledPreview()
-        }
-        composeRule.mainClock.advanceTimeBy(300)
         composeRule.waitForIdle()
-        val output = File("build/roborazzi/owner_dashboard_phone_scrolled.png").apply { parentFile?.mkdirs() }
+        val output = File("build/roborazzi/$fileName").apply { parentFile?.mkdirs() }
         composeRule.onRoot().captureRoboImage(
             file = output,
-            roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record)
+            roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record),
         )
     }
 
-    @Test
-    @Config(qualifiers = "w1024dp-h768dp-mdpi")
-    fun captureOwnerDashboardTablet() {
+    private fun captureSettings(fileName: String, dark: Boolean, drawerOpen: Boolean = false) {
+        val colors = if (dark) DarkOwnerBerandaColors else LightOwnerBerandaColors
         composeRule.setContent {
-            OwnerDashboardTabletReferencePreview()
+            CompositionLocalProvider(LocalOwnerBerandaColors provides colors) {
+                OwnerSettingsScreen(
+                    state = sampleOwnerSettingsUiState(showDevServerOption = true),
+                    initialDrawerOpen = drawerOpen,
+                    colors = colors,
+                )
+            }
         }
-        val output = File("build/roborazzi/owner_dashboard_tablet.png").apply { parentFile?.mkdirs() }
+        composeRule.waitForIdle()
+        val output = File("build/roborazzi/$fileName").apply { parentFile?.mkdirs() }
         composeRule.onRoot().captureRoboImage(
             file = output,
-            roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record)
+            roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record),
         )
     }
+
+    // ─── HP (390x844) ──────────────────────────────────────────────────────────
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-mdpi")
+    fun captureBerandaHpTerang() = captureBeranda("owner_beranda_hp_terang.png", dark = false)
 
     @Test
     @Config(qualifiers = "w390dp-h844dp-mdpi")
-    fun captureOwnerDashboardPeriodOpenPhone() {
-        composeRule.setContent {
-            OwnerDashboardPeriodOpenPhonePreview()
-        }
-        val output = File("build/roborazzi/owner_dashboard_period_open_phone.png").apply { parentFile?.mkdirs() }
-        composeRule.onRoot().captureRoboImage(
-            file = output,
-            roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record)
-        )
-    }
+    fun captureBerandaHpGelap() = captureBeranda("owner_beranda_hp_gelap.png", dark = true)
 
     @Test
-    @Config(qualifiers = "w1024dp-h768dp-mdpi")
-    fun captureOwnerDashboardPeriodOpenTablet() {
-        composeRule.setContent {
-            OwnerDashboardPeriodOpenTabletPreview()
-        }
-        val output = File("build/roborazzi/owner_dashboard_period_open_tablet.png").apply { parentFile?.mkdirs() }
-        composeRule.onRoot().captureRoboImage(
-            file = output,
-            roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record)
-        )
-    }
+    @Config(qualifiers = "w390dp-h844dp-mdpi")
+    fun captureSidebarHpTerang() = captureBeranda("owner_sidebar_hp_terang.png", dark = false, drawerOpen = true)
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-mdpi")
+    fun captureSidebarHpGelap() = captureBeranda("owner_sidebar_hp_gelap.png", dark = true, drawerOpen = true)
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-mdpi")
+    fun capturePengaturanHpTerang() = captureSettings("owner_pengaturan_hp_terang.png", dark = false)
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-mdpi")
+    fun capturePengaturanHpGelap() = captureSettings("owner_pengaturan_hp_gelap.png", dark = true)
+
+    // ─── Tablet Tegak (820x1180) ───────────────────────────────────────────────
+    @Test
+    @Config(qualifiers = "w820dp-h1180dp-mdpi")
+    fun captureBerandaTabletTegakTerang() = captureBeranda("owner_beranda_tablet_tegak_terang.png", dark = false)
+
+    @Test
+    @Config(qualifiers = "w820dp-h1180dp-mdpi")
+    fun captureBerandaTabletTegakGelap() = captureBeranda("owner_beranda_tablet_tegak_gelap.png", dark = true)
+
+    @Test
+    @Config(qualifiers = "w820dp-h1180dp-mdpi")
+    fun captureSidebarTabletTegakTerang() = captureBeranda("owner_sidebar_tablet_tegak_terang.png", dark = false, drawerOpen = true)
+
+    @Test
+    @Config(qualifiers = "w820dp-h1180dp-mdpi")
+    fun captureSidebarTabletTegakGelap() = captureBeranda("owner_sidebar_tablet_tegak_gelap.png", dark = true, drawerOpen = true)
+
+    @Test
+    @Config(qualifiers = "w820dp-h1180dp-mdpi")
+    fun capturePengaturanTabletTegakTerang() = captureSettings("owner_pengaturan_tablet_tegak_terang.png", dark = false)
+
+    @Test
+    @Config(qualifiers = "w820dp-h1180dp-mdpi")
+    fun capturePengaturanTabletTegakGelap() = captureSettings("owner_pengaturan_tablet_tegak_gelap.png", dark = true)
+
+    // ─── Tablet Mendatar (1180x820) ────────────────────────────────────────────
+    @Test
+    @Config(qualifiers = "w1180dp-h820dp-mdpi")
+    fun captureBerandaTabletMendatarTerang() = captureBeranda("owner_beranda_tablet_mendatar_terang.png", dark = false)
+
+    @Test
+    @Config(qualifiers = "w1180dp-h820dp-mdpi")
+    fun captureBerandaTabletMendatarGelap() = captureBeranda("owner_beranda_tablet_mendatar_gelap.png", dark = true)
+
+    @Test
+    @Config(qualifiers = "w1180dp-h820dp-mdpi")
+    fun capturePengaturanTabletMendatarTerang() = captureSettings("owner_pengaturan_tablet_mendatar_terang.png", dark = false)
+
+    @Test
+    @Config(qualifiers = "w1180dp-h820dp-mdpi")
+    fun capturePengaturanTabletMendatarGelap() = captureSettings("owner_pengaturan_tablet_mendatar_gelap.png", dark = true)
 }

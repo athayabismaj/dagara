@@ -255,7 +255,7 @@ class OwnerDaftarProdukBehaviorTest {
 
         composeRule.onNodeWithTag("nav-HOME").assertIsDisplayed()
         composeRule.onNodeWithTag("nav-STOCK").assertIsDisplayed()
-        composeRule.onNodeWithTag("nav-MENU").assertIsDisplayed()
+        composeRule.onNodeWithTag("nav-MENU").assertDoesNotExist()
         composeRule.onNodeWithTag("owner-product-lazy-list").assertIsDisplayed()
         composeRule.onNodeWithTag("product-row-p1").assertIsDisplayed()
         composeRule.onNodeWithTag("product-row-p2").assertIsDisplayed()

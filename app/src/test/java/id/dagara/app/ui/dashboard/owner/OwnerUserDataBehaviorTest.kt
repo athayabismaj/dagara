@@ -143,7 +143,7 @@ class OwnerUserDataBehaviorTest {
         }
 
         composeRule.onNodeWithTag("nav-HOME").assertIsDisplayed()
-        composeRule.onNodeWithTag("nav-MENU").assertIsDisplayed()
+        composeRule.onNodeWithTag("nav-MENU").assertDoesNotExist()
         composeRule.onNodeWithTag("owner-user-lazy-list").assertIsDisplayed()
         composeRule.onNodeWithText("Andi Pratama").assertIsDisplayed()
     }

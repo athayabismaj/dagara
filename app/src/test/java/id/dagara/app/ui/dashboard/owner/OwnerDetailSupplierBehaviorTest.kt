@@ -183,7 +183,7 @@ class OwnerDetailSupplierBehaviorTest {
         }
 
         composeRule.onNodeWithTag("nav-HOME").assertIsDisplayed()
-        composeRule.onNodeWithTag("nav-MENU").assertIsDisplayed()
+        composeRule.onNodeWithTag("nav-MENU").assertDoesNotExist()
 
         composeRule.onNodeWithTag("detail-supplier-phone").assertTextEquals("Belum diisi")
         composeRule.onNodeWithTag("detail-supplier-address").assertTextEquals("Belum diisi")

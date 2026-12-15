@@ -223,7 +223,7 @@ class OwnerDetailUserBehaviorTest {
         }
 
         composeRule.onNodeWithTag("nav-HOME").assertIsDisplayed()
-        composeRule.onNodeWithTag("nav-MENU").assertIsDisplayed()
+        composeRule.onNodeWithTag("nav-MENU").assertDoesNotExist()
         composeRule.onNodeWithTag("detail-user-email").assertTextEquals("Belum diisi")
         composeRule.onNodeWithTag("detail-user-status").assertTextEquals("Nonaktif")
         composeRule.onNodeWithTag("detail-user-deactivate-btn").assertDoesNotExist()
