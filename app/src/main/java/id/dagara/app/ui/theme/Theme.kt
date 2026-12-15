@@ -87,7 +87,8 @@ fun DagaraTheme(
         else -> LightColorScheme
     }
 
-    val loginColors = if (darkTheme) DarkLoginColors else LightLoginColors
+    val loginDarkTheme = darkTheme || isSystemInDarkTheme()
+    val loginColors = if (loginDarkTheme) DarkLoginColors else LightLoginColors
 
     CompositionLocalProvider(
         LocalNotificationColors provides DarkNotificationColors,

@@ -1,10 +1,16 @@
 package id.dagara.app.ui.auth
 
+import android.app.Activity
 import android.app.Application
+import android.content.Context
+import android.content.ContextWrapper
 import android.provider.Settings
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.FontScale
@@ -29,6 +35,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.Insets
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ApplicationProvider
 import id.dagara.app.data.model.AuthenticatedSession
@@ -40,6 +47,7 @@ import id.dagara.app.data.repository.AuthRepository
 import id.dagara.app.data.repository.PinUnlockResult
 import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.ui.theme.DagaraTheme
+import id.dagara.app.ui.theme.TbBackground
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -646,18 +654,211 @@ class LoginScreenBehaviorTest {
     }
 
     @Test
-    @Config(qualifiers = "w390dp-h844dp-mdpi")
+    @Config(qualifiers = "w390dp-h844dp-notnight-mdpi")
     fun loginColorsFollowDefaultLightAppTheme() {
         var resolvedColors: LoginColorTokens? = null
+        var hostView: android.view.View? = null
         composeRule.setContent {
             DagaraTheme {
                 resolvedColors = rememberLoginColors()
+                LoginScreen(
+                    state = LoginUiState(),
+                    onLogin = { _, _ -> },
+                    onForgot = {},
+                    onRetry = {},
+                )
+                hostView = LocalView.current
             }
         }
         composeRule.waitForIdle()
 
+        val controller = requireNotNull(hostView).let { view ->
+            WindowCompat.getInsetsController(requireNotNull(view.context.findActivityOrNull()).window, view)
+        }
         assertEquals(LightLoginColors, resolvedColors)
         assertFalse(resolvedColors!!.isDark)
+        assertEquals(true, controller.isAppearanceLightStatusBars)
+        assertEquals(true, controller.isAppearanceLightNavigationBars)
+    }
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-night-mdpi")
+    fun loginAndForgotPasswordFollowSystemDarkThemeWhileOtherScreensStayLight() {
+        var resolvedColors: LoginColorTokens? = null
+        var materialBackground: Color? = null
+        var hostView: android.view.View? = null
+        var showForgot by mutableStateOf(false)
+
+        composeRule.setContent {
+            DagaraTheme {
+                resolvedColors = rememberLoginColors()
+                materialBackground = MaterialTheme.colorScheme.background
+                if (!showForgot) {
+                    LoginScreen(
+                        state = LoginUiState(loginMode = LoginMode.CASHIER),
+                        onLogin = { _, _ -> },
+                        onForgot = {},
+                        onRetry = {},
+                    )
+                } else {
+                    ForgotPasswordContent(
+                        state = ForgotPasswordState.EnterEmail,
+                        onRequestOtp = {},
+                        onSubmitResetOtp = { _, _, _, _ -> },
+                        onBackToLogin = {},
+                    )
+                }
+                hostView = LocalView.current
+            }
+        }
+        composeRule.waitForIdle()
+
+        val controller = requireNotNull(hostView).let { view ->
+            WindowCompat.getInsetsController(requireNotNull(view.context.findActivityOrNull()).window, view)
+        }
+        assertEquals(DarkLoginColors, resolvedColors)
+        assertTrue(resolvedColors!!.isDark)
+        assertEquals(Color(0xFF0E2A21), resolvedColors!!.latar)
+        assertEquals(Color(0xFFF4F1EA), resolvedColors!!.tombol)
+        assertEquals(Color(0xFF12382B), resolvedColors!!.teksTombol)
+        assertEquals(TbBackground, materialBackground)
+        assertEquals(false, controller.isAppearanceLightStatusBars)
+        assertEquals(false, controller.isAppearanceLightNavigationBars)
+
+        showForgot = true
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Lupa kata sandi").assertIsDisplayed()
+        assertEquals(false, controller.isAppearanceLightStatusBars)
+        assertEquals(false, controller.isAppearanceLightNavigationBars)
+    }
+
+    @Test
+    @Config(qualifiers = "w820dp-h1180dp-notnight-mdpi")
+    fun portraitTabletLightUsesLightStatusIconsOverGreenBandAndDarkNavIcons() {
+        var hostView: android.view.View? = null
+        composeRule.setContent {
+            DagaraTheme {
+                ForgotPasswordContent(
+                    state = ForgotPasswordState.OtpStep(
+                        email = "owner@usaha.id",
+                        notice = "Kode OTP 6 digit telah dikirim.",
+                    ),
+                    onRequestOtp = {},
+                    onSubmitResetOtp = { _, _, _, _ -> },
+                    onBackToLogin = {},
+                )
+                hostView = LocalView.current
+            }
+        }
+        composeRule.waitForIdle()
+
+        val controller = requireNotNull(hostView).let { view ->
+            WindowCompat.getInsetsController(requireNotNull(view.context.findActivityOrNull()).window, view)
+        }
+        composeRule.onNodeWithTag("auth-scroll-container")
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.VerticalScrollAxisRange))
+            .assert(hasScrollAction().not())
+        assertEquals(false, controller.isAppearanceLightStatusBars)
+        assertEquals(true, controller.isAppearanceLightNavigationBars)
+    }
+
+    @Test
+    @Config(qualifiers = "w820dp-h1180dp-night-mdpi")
+    fun portraitTabletDarkUsesDarkTokensAndLightSystemBars() {
+        var resolvedColors: LoginColorTokens? = null
+        var hostView: android.view.View? = null
+        composeRule.setContent {
+            DagaraTheme {
+                resolvedColors = rememberLoginColors()
+                LoginScreen(
+                    state = LoginUiState(loginMode = LoginMode.OWNER),
+                    onLogin = { _, _ -> },
+                    onForgot = {},
+                    onRetry = {},
+                )
+                hostView = LocalView.current
+            }
+        }
+        composeRule.waitForIdle()
+
+        val controller = requireNotNull(hostView).let { view ->
+            WindowCompat.getInsetsController(requireNotNull(view.context.findActivityOrNull()).window, view)
+        }
+        assertEquals(DarkLoginColors, resolvedColors)
+        assertEquals(false, controller.isAppearanceLightStatusBars)
+        assertEquals(false, controller.isAppearanceLightNavigationBars)
+    }
+
+    @Test
+    @Config(qualifiers = "w1180dp-h820dp-night-mdpi")
+    fun landscapeTabletDarkUsesDarkTokensLightSystemBarsAndFixedLayoutWhenFits() {
+        var resolvedColors: LoginColorTokens? = null
+        var hostView: android.view.View? = null
+        var showForgot by mutableStateOf(false)
+        composeRule.setContent {
+            DagaraTheme {
+                resolvedColors = rememberLoginColors()
+                if (!showForgot) {
+                    LoginScreen(
+                        state = LoginUiState(loginMode = LoginMode.OWNER),
+                        onLogin = { _, _ -> },
+                        onForgot = {},
+                        onRetry = {},
+                    )
+                } else {
+                    ForgotPasswordContent(
+                        state = ForgotPasswordState.OtpStep(
+                            email = "owner@usaha.id",
+                            notice = "Kode OTP 6 digit telah dikirim.",
+                        ),
+                        onRequestOtp = {},
+                        onSubmitResetOtp = { _, _, _, _ -> },
+                        onBackToLogin = {},
+                    )
+                }
+                hostView = LocalView.current
+            }
+        }
+        composeRule.waitForIdle()
+
+        val controller = requireNotNull(hostView).let { view ->
+            WindowCompat.getInsetsController(requireNotNull(view.context.findActivityOrNull()).window, view)
+        }
+        assertEquals(DarkLoginColors, resolvedColors)
+        assertEquals(false, controller.isAppearanceLightStatusBars)
+        assertEquals(false, controller.isAppearanceLightNavigationBars)
+        composeRule.onNodeWithTag("auth-scroll-container")
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.VerticalScrollAxisRange))
+            .assert(hasScrollAction().not())
+
+        showForgot = true
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("auth-scroll-container")
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.VerticalScrollAxisRange))
+            .assert(hasScrollAction().not())
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h480dp-mdpi")
+    fun shortPortraitPhoneEnablesScrollAndReachesSubmitButton() {
+        composeRule.setContent {
+            DagaraTheme {
+                LoginScreen(
+                    state = LoginUiState(loginMode = LoginMode.CASHIER),
+                    onLogin = { _, _ -> },
+                    onForgot = {},
+                    onRetry = {},
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("auth-scroll-container")
+            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
+            .assert(hasScrollAction())
+        composeRule.onNodeWithTag("login-submit-button")
+            .performScrollTo()
+            .assertIsDisplayed()
     }
 
     private fun assertImeKeepsFocusedFieldAndSubmitVisible(
@@ -761,4 +962,10 @@ private class FakeLoginAuthRepository(
     override suspend fun getProfile(): RepositoryResult<UserProfile> = error("not used")
     override suspend fun changeMyPassword(oldPassword: String, newPassword: String): RepositoryResult<Unit> = error("not used")
     override suspend fun changeMyPin(oldPin: String, newPin: String): RepositoryResult<Unit> = error("not used")
+}
+
+private tailrec fun Context.findActivityOrNull(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivityOrNull()
+    else -> null
 }

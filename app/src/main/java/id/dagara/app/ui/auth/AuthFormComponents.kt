@@ -1,5 +1,8 @@
 package id.dagara.app.ui.auth
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.CubicBezierEasing
@@ -52,6 +55,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
@@ -86,7 +90,9 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.core.view.WindowCompat
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -112,7 +118,7 @@ import id.dagara.app.ui.components.notifications.isReduceMotionEnabled
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 internal enum class LoginToastTone {
@@ -168,6 +174,11 @@ internal fun AuthAdaptiveBrandLayout(
         val isTablet = maxWidth >= LoginDimens.batasTablet
         val isLandscapeTablet = isTablet && maxWidth > maxHeight
         val isPortraitTablet = isTablet && !isLandscapeTablet
+
+        AuthSystemBarAppearance(
+            lightStatusBars = !colors.isDark && !isPortraitTablet,
+            lightNavigationBars = !colors.isDark,
+        )
 
         when {
             isLandscapeTablet -> {
@@ -581,13 +592,14 @@ internal fun LoginInputField(
 
     LaunchedEffect(isFocused, scrollViewportInfo.isScrollActive) {
         if (!isFocused || !scrollViewportInfo.isScrollActive) return@LaunchedEffect
-        snapshotFlow { scrollViewportInfo.viewportHeightPx to fieldSize }
+        snapshotFlow {
+            Triple(scrollViewportInfo.viewportHeightPx, fieldSize, currentExtraBottomPx)
+        }
             .distinctUntilChanged()
-            .conflate()
-            .collect { (viewportPx, size) ->
+            .collectLatest { (viewportPx, size, extraBottomPx) ->
                 if (viewportPx > 0 && size.height > 0 && size.width > 0) {
                     val h = size.height.toFloat()
-                    val extra = currentExtraBottomPx.coerceAtLeast(0f)
+                    val extra = extraBottomPx.coerceAtLeast(0f)
                     val targetHeight = when {
                         h + extra <= viewportPx -> h + extra
                         h <= viewportPx -> viewportPx.toFloat().coerceAtMost(h + extra)
@@ -1167,4 +1179,38 @@ internal fun DevGearIcon(
             drawPath(gearPath, color = color, style = stroke)
         }
     }
+}
+
+@Composable
+private fun AuthSystemBarAppearance(
+    lightStatusBars: Boolean,
+    lightNavigationBars: Boolean,
+) {
+    val view = LocalView.current
+    DisposableEffect(view, lightStatusBars, lightNavigationBars) {
+        val window = view.context.findActivity()?.window
+        val controller = window?.let { WindowCompat.getInsetsController(it, view) }
+        val previousLightStatusBars = controller?.isAppearanceLightStatusBars
+        val previousLightNavigationBars = controller?.isAppearanceLightNavigationBars
+        if (controller != null) {
+            controller.isAppearanceLightStatusBars = lightStatusBars
+            controller.isAppearanceLightNavigationBars = lightNavigationBars
+        }
+        onDispose {
+            if (controller != null) {
+                if (previousLightStatusBars != null) {
+                    controller.isAppearanceLightStatusBars = previousLightStatusBars
+                }
+                if (previousLightNavigationBars != null) {
+                    controller.isAppearanceLightNavigationBars = previousLightNavigationBars
+                }
+            }
+        }
+    }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }

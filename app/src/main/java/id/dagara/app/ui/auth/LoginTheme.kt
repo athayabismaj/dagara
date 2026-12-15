@@ -1,5 +1,6 @@
 package id.dagara.app.ui.auth
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -135,4 +136,7 @@ internal fun loginTextStyle(
 )
 
 @Composable
-internal fun rememberLoginColors(): LoginColorTokens = LocalLoginColors.current
+internal fun rememberLoginColors(): LoginColorTokens {
+    val provided = LocalLoginColors.current
+    return if (provided.isDark || isSystemInDarkTheme()) DarkLoginColors else provided
+}

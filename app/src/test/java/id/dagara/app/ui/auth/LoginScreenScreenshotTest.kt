@@ -238,12 +238,12 @@ class LoginScreenScreenshotTest {
         }
     }
 
-    // --- Dark token verification & Forgot Password ---
+    // --- Dark mode (system night theme) & Forgot Password ---
 
     @Test
-    @Config(qualifiers = "w390dp-h844dp-mdpi")
+    @Config(qualifiers = "w390dp-h844dp-night-mdpi")
     fun captureHpDarkTheme() = capture("login_hp_gelap") {
-        DagaraTheme(darkTheme = true) {
+        DagaraTheme {
             LoginContent(
                 state = LoginUiState(loginMode = LoginMode.CASHIER, initialTenantCode = "demo"),
                 onLogin = { _, _ -> },
@@ -253,8 +253,45 @@ class LoginScreenScreenshotTest {
     }
 
     @Test
+    @Config(qualifiers = "w820dp-h1180dp-night-mdpi")
+    fun captureTabletTegakDarkTheme() = capture("login_tablet_tegak_gelap") {
+        DagaraTheme {
+            LoginContent(
+                state = LoginUiState(loginMode = LoginMode.OWNER),
+                onLogin = { _, _ -> },
+                onForgot = {},
+            )
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w1180dp-h820dp-night-mdpi")
+    fun captureTabletMendatarDarkTheme() = capture("login_tablet_mendatar_gelap") {
+        DagaraTheme {
+            LoginContent(
+                state = LoginUiState(loginMode = LoginMode.OWNER),
+                onLogin = { _, _ -> },
+                onForgot = {},
+            )
+        }
+    }
+
+    @Test
     @Config(qualifiers = "w390dp-h844dp-mdpi")
     fun captureForgotPasswordHp() = capture("forgot_password_hp") {
+        DagaraTheme {
+            ForgotPasswordContent(
+                state = ForgotPasswordState.EnterEmail,
+                onRequestOtp = {},
+                onSubmitResetOtp = { _, _, _, _ -> },
+                onBackToLogin = {},
+            )
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-night-mdpi")
+    fun captureForgotPasswordHpDark() = capture("forgot_password_hp_gelap") {
         DagaraTheme {
             ForgotPasswordContent(
                 state = ForgotPasswordState.EnterEmail,
