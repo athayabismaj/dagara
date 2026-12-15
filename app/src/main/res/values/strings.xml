@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">tb-terminal-app</string>
+    <string name="app_name">Dagara</string>
 
     <!-- Primary backoffice navigation -->
     <string name="nav_home">Beranda</string>
