@@ -47,6 +47,7 @@ sealed interface PinUnlockResult {
         val lockedUntilEpochMillis: Long? = null,
         val isLocked: Boolean = false,
         val remainingLockMillis: Long? = null,
+        val totalLockMillis: Long? = null,
     ) : PinUnlockResult
     data class ForceLogout(val message: String) : PinUnlockResult
 }

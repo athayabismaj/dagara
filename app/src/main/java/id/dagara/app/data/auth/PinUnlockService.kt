@@ -347,6 +347,7 @@ class DefaultPinUnlockService(
             (computedRemainingMillis != null && computedRemainingMillis > 0L) ||
             code == ApiErrorCodes.PIN_LOCKED
         val effectiveRemainingLockMillis: Long?
+        val effectiveTotalLockMillis: Long?
         val lockedMillis: Long?
         val effectiveRetryAfterSeconds: Long?
         if (isLocked) {
@@ -358,27 +359,31 @@ class DefaultPinUnlockService(
                 ?: ((resolvedRemaining + 999L) / 1000L)
 
             val userKey = resolvePinVerifierUserId(sessionManager.readSessionUser())
+            var existingLockDuration: Long? = null
             if (userKey != null) {
                 val elapsedNow = resolvedElapsedRealtimeMillis()
                 val bootNow = bootCountProvider()
                 offlineMutex.withLock {
                     withContext(ioDispatcher) {
                         val existing = verifierStore.readLockout(userKey)
+                        existingLockDuration = existing?.lockDurationMillis?.takeIf { it >= resolvedRemaining }
                         verifierStore.saveLockout(
                             OfflinePinLockoutRecord(
                                 userId = userKey,
                                 failedAttempts = maxOf(existing?.failedAttempts ?: 0, policy.threshold),
                                 lockedUntilEpochMillis = lockedMillis,
                                 lockedUntilElapsedMillis = elapsedNow + resolvedRemaining,
-                                lockDurationMillis = resolvedRemaining,
+                                lockDurationMillis = existingLockDuration ?: resolvedRemaining,
                                 lockBootCount = bootNow,
                             )
                         )
                     }
                 }
             }
+            effectiveTotalLockMillis = existingLockDuration ?: resolvedRemaining
         } else {
             effectiveRemainingLockMillis = null
+            effectiveTotalLockMillis = null
             lockedMillis = null
             effectiveRetryAfterSeconds = null
         }
@@ -398,6 +403,7 @@ class DefaultPinUnlockService(
                 lockedUntilEpochMillis = lockedMillis,
                 isLocked = isLocked,
                 remainingLockMillis = effectiveRemainingLockMillis,
+                totalLockMillis = effectiveTotalLockMillis,
             )
         )
     }
@@ -553,6 +559,7 @@ class DefaultPinUnlockService(
                             lockedUntilEpochMillis = lockedUntilWall,
                             isLocked = true,
                             remainingLockMillis = durationMillis,
+                            totalLockMillis = durationMillis,
                         )
                     )
                 }
@@ -638,6 +645,7 @@ class DefaultPinUnlockService(
                     lockedUntilEpochMillis = displayLockedUntilWall,
                     isLocked = true,
                     remainingLockMillis = remainingMillis,
+                    totalLockMillis = fallbackDurationMillis,
                 )
             }
             verifierStore.saveLockout(
@@ -673,6 +681,7 @@ class DefaultPinUnlockService(
             lockedUntilEpochMillis = rearmedUntilWall,
             isLocked = true,
             remainingLockMillis = fallbackDurationMillis,
+            totalLockMillis = fallbackDurationMillis,
         )
     }
 

@@ -1,11 +1,9 @@
 package id.dagara.app.navigation
 
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -23,17 +21,15 @@ import id.dagara.app.ui.auth.BiometricPromptMode
 import id.dagara.app.ui.auth.ForceChangePasswordScreen
 import id.dagara.app.ui.auth.ForgotPasswordScreen
 import id.dagara.app.ui.auth.LoginScreen
+import id.dagara.app.ui.auth.PinLogoutGuardInfo
 import id.dagara.app.ui.auth.PinScreen
 import id.dagara.app.ui.auth.ResetPinScreen
 import id.dagara.app.data.local.isolation.TenantIsolationResult
+import id.dagara.app.data.local.isolation.TenantLocalIsolationManager
 import id.dagara.app.ui.auth.TenantIsolationBlockedDialog
 import id.dagara.app.ui.auth.TenantRecoveryEscapeHatchDialog
 import id.dagara.app.ui.auth.TenantSelectionScreen
 import id.dagara.app.ui.auth.rememberOwnerBiometricPromptLauncher
-import id.dagara.app.ui.theme.Brand
-import id.dagara.app.ui.theme.Ink
-import id.dagara.app.ui.theme.KawanSans
-import id.dagara.app.ui.theme.SurfaceWhite
 import kotlinx.coroutines.flow.flowOf
 
 internal fun NavGraphBuilder.authGraph(
@@ -189,7 +185,6 @@ internal fun NavGraphBuilder.authGraph(
 
     composable(AppRoute.Pin.route) {
         val sessionUser = sessionManager.readSessionUser()
-        var showCashierForgotPinDialog by remember { mutableStateOf(false) }
 
         if (sessionUser == null) {
             LaunchedEffect(Unit) {
@@ -201,9 +196,50 @@ internal fun NavGraphBuilder.authGraph(
             }
         } else {
             val isOwner = sessionUser.role.trim().equals("OWNER", ignoreCase = true)
+            val userRoleLabel = if (isOwner) "Pemilik" else "Kasir"
             val ownerBiometricEnabled by remember(appContainer) {
                 appContainer?.localAppSettingsDataSource?.observeOwnerBiometricUnlock() ?: flowOf(false)
             }.collectAsState(initial = false)
+            val offlineStatus by remember(appContainer) {
+                appContainer?.offlineStatusRepository?.status ?: flowOf(null)
+            }.collectAsState(initial = null)
+            var guardRefreshSeq by remember { mutableIntStateOf(0) }
+            var blockingSummary by remember {
+                mutableStateOf(TenantLocalIsolationManager.TenantBlockingSummary())
+            }
+            var hasOpenCashierShift by remember { mutableStateOf(false) }
+
+            LaunchedEffect(appContainer, sessionUser.userId, isOwner, guardRefreshSeq) {
+                if (appContainer != null) {
+                    blockingSummary = runCatching {
+                        appContainer.tenantLocalIsolationManager.readBlockingSummary()
+                    }.getOrDefault(
+                        TenantLocalIsolationManager.TenantBlockingSummary(),
+                    )
+                    hasOpenCashierShift = if (!isOwner) {
+                        runCatching {
+                            appContainer.cashSessionLocalDataSource.getLatestOpenSession(sessionUser.userId) != null
+                        }.getOrDefault(false)
+                    } else {
+                        false
+                    }
+                }
+            }
+
+            val openCashSessions = maxOf(
+                blockingSummary.openCashSessionsCount,
+                if (hasOpenCashierShift) 1 else 0,
+            )
+            val offlineUnsynced = offlineStatus?.let {
+                it.totalSyncBadgeCount + it.otherUsersPendingSyncCount
+            } ?: 0
+            val unsyncedData = maxOf(blockingSummary.unsyncedDataCount, offlineUnsynced)
+            val logoutGuardInfo = PinLogoutGuardInfo(
+                openCashSessionsCount = openCashSessions,
+                unsyncedDataCount = unsyncedData,
+                hasTenantIsolationData = openCashSessions > 0 || unsyncedData > 0,
+            )
+
             val (biometricMode, launchBiometric) = rememberOwnerBiometricPromptLauncher(
                 onSuccess = {
                     authViewModel.unlockWithOwnerBiometric(
@@ -222,6 +258,11 @@ internal fun NavGraphBuilder.authGraph(
             PinScreen(
                 viewModel = authViewModel,
                 userName = sessionUser.name,
+                userRoleLabel = userRoleLabel,
+                isOwner = isOwner,
+                showBackButton = false,
+                logoutGuardInfo = logoutGuardInfo,
+                onRefreshLogoutGuard = { guardRefreshSeq += 1 },
                 onUnlockSuccess = {
                     navController.navigate(resolveLandingRoute(sessionUser)) {
                         popUpTo(AppRoute.Pin.route) { inclusive = true }
@@ -242,38 +283,10 @@ internal fun NavGraphBuilder.authGraph(
                         navController.navigate(AppRoute.ResetPin.route) {
                             launchSingleTop = true
                         }
-                    } else {
-                        showCashierForgotPinDialog = true
                     }
                 },
                 onBiometricClick = if (canShowBiometric) launchBiometric else null,
             )
-
-            if (showCashierForgotPinDialog) {
-                AlertDialog(
-                    onDismissRequest = { showCashierForgotPinDialog = false },
-                    containerColor = SurfaceWhite,
-                    title = {
-                        Text(
-                            text = "Lupa PIN Kasir",
-                            fontFamily = KawanSans,
-                            color = Ink,
-                        )
-                    },
-                    text = {
-                        Text(
-                            text = "Minta pemilik toko untuk mereset PIN akun Anda.",
-                            fontFamily = KawanSans,
-                            color = Ink,
-                        )
-                    },
-                    confirmButton = {
-                        TextButton(onClick = { showCashierForgotPinDialog = false }) {
-                            Text("Mengerti", fontFamily = KawanSans, color = Brand)
-                        }
-                    },
-                )
-            }
         }
     }
 
