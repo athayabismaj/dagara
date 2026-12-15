@@ -14,7 +14,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import id.dagara.app.TbTerminalApplication
+import id.dagara.app.DagaraApplication
 import id.dagara.app.data.auth.PinUnlockService
 import id.dagara.app.data.local.database.DevicePreferences
 import id.dagara.app.data.sync.OfflineStatus
@@ -74,7 +74,7 @@ internal fun CashierOwnerScreenHost(
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
-    val app = context.applicationContext as? TbTerminalApplication
+    val app = context.applicationContext as? DagaraApplication
     val appContainer = app?.appContainer
     val offlineStatusFlow = remember(appContainer) { appContainer?.offlineStatusRepository?.status }
     val offlineStatus by (offlineStatusFlow?.collectAsState(initial = OfflineStatus()) ?: remember { mutableStateOf(OfflineStatus()) })

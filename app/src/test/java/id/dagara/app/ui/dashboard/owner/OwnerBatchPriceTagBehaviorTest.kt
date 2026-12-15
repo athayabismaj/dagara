@@ -15,7 +15,7 @@ import androidx.compose.ui.unit.dp
 import id.dagara.app.data.printer.PriceTagItem
 import id.dagara.app.data.printer.PrinterResult
 import id.dagara.app.ui.products.components.toggleProductInPrintQueue
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -72,7 +72,7 @@ class OwnerBatchPriceTagBehaviorTest {
         var dismissCount = 0
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerBatchPriceTagModal(
                     products = sample,
                     onDismissRequest = { dismissCount++ },
@@ -145,7 +145,7 @@ class OwnerBatchPriceTagBehaviorTest {
     fun tabletModalUses600dpDialogAndSticky52dpButtons() {
         val sample = sampleReferenceOwnerProducts()
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerBatchPriceTagModal(
                     products = sample,
                     initialSelectedIds = setOf("p1", "p3"),

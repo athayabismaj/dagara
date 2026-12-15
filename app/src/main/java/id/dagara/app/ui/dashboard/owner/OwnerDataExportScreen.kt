@@ -64,7 +64,7 @@ import id.dagara.app.ui.theme.OwnerBorder
 import id.dagara.app.ui.theme.OwnerDivider
 import id.dagara.app.ui.theme.OwnerOnGreenMuted
 import id.dagara.app.ui.theme.SurfaceWhite
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.time.LocalDate
 
 @Composable
@@ -549,7 +549,7 @@ private fun DataExportCsvRow(
 @Preview(name = "Ekspor Data - Ponsel", showBackground = true, widthDp = 412, heightDp = 915)
 @Composable
 private fun OwnerDataExportPhonePreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         OwnerDataExportScreen(
             uiState = DataExportUiState(
                 startDate = "2026-11-05",
@@ -567,7 +567,7 @@ private fun OwnerDataExportPhonePreview() {
 @Preview(name = "Ekspor Data - Tablet", showBackground = true, widthDp = 1024, heightDp = 768)
 @Composable
 private fun OwnerDataExportTabletPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         OwnerDataExportScreen(
             uiState = DataExportUiState(
                 startDate = "2026-11-05",

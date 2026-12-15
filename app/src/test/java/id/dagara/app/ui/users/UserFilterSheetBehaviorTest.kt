@@ -12,7 +12,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -65,7 +65,7 @@ class UserFilterSheetBehaviorTest {
         )
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 if (showFilterPopup) {
                     UserFilterSheet(
                         roleFilter = roleFilter,

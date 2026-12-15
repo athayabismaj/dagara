@@ -6,7 +6,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -29,7 +29,7 @@ class OfflineStatusComponentsTest {
         val expectedTimestamp = formatOfflineTimestamp(sampleTimestampMillis)
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 Column {
                     CatalogDiscountOfflineBadge()
                     CachedCreditLimitInfoRow(

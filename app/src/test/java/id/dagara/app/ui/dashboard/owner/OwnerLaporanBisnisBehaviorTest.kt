@@ -25,7 +25,7 @@ import id.dagara.app.data.model.CashTransaction
 import id.dagara.app.data.remote.SalesReportTotalsDto
 import id.dagara.app.data.remote.TopProductSalesDto
 import id.dagara.app.ui.reports.AdminReportsUiState
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
@@ -58,7 +58,7 @@ class OwnerLaporanBisnisBehaviorTest {
         )
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerLaporanBisnisScreen(
                     uiState = uiState,
                     onDateRangeChanged = { _, _ -> },
@@ -199,7 +199,7 @@ class OwnerLaporanBisnisBehaviorTest {
         )
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerLaporanBisnisScreen(
                     uiState = stateWithDeductions,
                     onDateRangeChanged = { _, _ -> },
@@ -239,7 +239,7 @@ class OwnerLaporanBisnisBehaviorTest {
         var pickedRange: Pair<LocalDate, LocalDate>? = null
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerLaporanBisnisScreen(
                     uiState = sampleReferenceLaporanBisnisState(),
                     onDateRangeChanged = { s, e -> pickedRange = s to e },
@@ -283,7 +283,7 @@ class OwnerLaporanBisnisBehaviorTest {
     fun tabletRendersNavRailGreenHeroAndErrorRetry() {
         var retried = false
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerLaporanBisnisScreen(
                     uiState = AdminReportsUiState(
                         isLoading = false,
@@ -313,7 +313,7 @@ class OwnerLaporanBisnisBehaviorTest {
     @Config(qualifiers = "w1024dp-h768dp")
     fun tabletRendersSegmentedTabsInGreenPanelAndSwitchesContent() {
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerLaporanBisnisScreen(
                     uiState = sampleReferenceLaporanBisnisState(),
                     onDateRangeChanged = { _, _ -> },
@@ -352,7 +352,7 @@ class OwnerLaporanBisnisBehaviorTest {
     @Config(qualifiers = "w390dp-h844dp")
     fun heroMetricInfoModalAndCachedTimestampDisplayCorrectly() {
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerLaporanBisnisScreen(
                     uiState = sampleReferenceLaporanBisnisState().copy(
                         cachedDataTimestampMillis = System.currentTimeMillis() - 120_000L
@@ -404,7 +404,7 @@ class OwnerLaporanBisnisBehaviorTest {
         )
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerLaporanBisnisScreen(
                     uiState = emptyState,
                     onDateRangeChanged = { _, _ -> },

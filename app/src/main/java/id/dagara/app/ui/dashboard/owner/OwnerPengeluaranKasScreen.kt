@@ -59,7 +59,7 @@ import id.dagara.app.ui.theme.Muted
 import id.dagara.app.ui.theme.OwnerBorder
 import id.dagara.app.ui.theme.OwnerQuickActionSurface
 import id.dagara.app.ui.theme.OwnerTextMuted
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.LocalDate
@@ -838,7 +838,7 @@ internal fun sampleReferenceOwnerCashExpenses(): List<CashExpense> = listOf(
 )
 @Composable
 internal fun OwnerPengeluaranKasPhonePreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         val sample = sampleReferenceOwnerCashExpenses()
         val summary = computeOwnerCashExpenseSummary(
             displayedExpenses = sample,
@@ -876,7 +876,7 @@ internal fun OwnerPengeluaranKasPhonePreview() {
 )
 @Composable
 internal fun OwnerPengeluaranKasTabletPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         val sample = sampleReferenceOwnerCashExpenses()
         val summary = computeOwnerCashExpenseSummary(
             displayedExpenses = sample,

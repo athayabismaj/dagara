@@ -20,7 +20,7 @@ import id.dagara.app.ui.cashier.session.components.KasShiftHeroCard
 import id.dagara.app.ui.cashier.session.components.ShiftCashMovementsSection
 import id.dagara.app.ui.cashier.session.components.ShiftTransactionHistoryLinkCard
 import id.dagara.app.ui.theme.OwnerPageBg
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
 
 private val sampleActiveSession = CashSession(
@@ -126,7 +126,7 @@ private val sampleActiveUiState = CashReconciliationUiState(
 @Preview(name = "Fase 4 - Tab Kas Shift Belum Dibuka", showBackground = true, widthDp = 390, heightDp = 844)
 @Composable
 fun PreviewCashierSessionShiftNotOpened() {
-    TbterminalappTheme {
+    DagaraTheme {
         Surface(
             modifier = Modifier.fillMaxSize(),
             color = Color(0xFFF8FAF9)
@@ -148,7 +148,7 @@ fun PreviewCashierSessionShiftNotOpened() {
 @Preview(name = "Fase 4 - Tab Kas Shift Aktif (Single-Line & Utility Row)", showBackground = true, widthDp = 390, heightDp = 844)
 @Composable
 fun PreviewCashierSessionActive() {
-    TbterminalappTheme {
+    DagaraTheme {
         Surface(
             modifier = Modifier.fillMaxSize(),
             color = Color(0xFFF8FAF9)
@@ -170,7 +170,7 @@ fun PreviewCashierSessionActive() {
 @Preview(name = "Kas - Shift Hero Card", showBackground = true, widthDp = 390)
 @Composable
 fun PreviewKasShiftHeroCard() {
-    TbterminalappTheme {
+    DagaraTheme {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -193,7 +193,7 @@ fun PreviewKasShiftHeroCard() {
 @Preview(name = "Kas - Shift Action Panel", showBackground = true, widthDp = 390)
 @Composable
 fun PreviewKasShiftActionPanel() {
-    TbterminalappTheme {
+    DagaraTheme {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -212,7 +212,7 @@ fun PreviewKasShiftActionPanel() {
 @Preview(name = "Kas - Aktivitas Kas & Riwayat", showBackground = true, widthDp = 390)
 @Composable
 fun PreviewShiftCashMovements() {
-    TbterminalappTheme {
+    DagaraTheme {
         Box(
             modifier = Modifier
                 .fillMaxWidth()

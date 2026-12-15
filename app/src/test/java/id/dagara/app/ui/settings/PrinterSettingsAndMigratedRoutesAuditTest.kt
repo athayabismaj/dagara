@@ -62,7 +62,7 @@ import id.dagara.app.ui.dashboard.cashier.CashierAccountBottomSheet
 import id.dagara.app.ui.dashboard.cashier.CashierMenuScreen
 import id.dagara.app.ui.dashboard.owner.OwnerMenuScreen
 import id.dagara.app.ui.security.ActiveSessionsRoute
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import id.dagara.app.ui.users.OwnerAddUserScreen
 import id.dagara.app.ui.users.OwnerEditUserScreen
 import id.dagara.app.ui.users.OwnerUserDetailRouteScreen
@@ -181,7 +181,7 @@ class PrinterSettingsAndMigratedRoutesAuditTest {
 
             var activeStep by mutableIntStateOf(0)
             composeRule.setContent {
-                TbterminalappTheme {
+                DagaraTheme {
                     when (activeStep) {
                         0 -> BackofficeAccountBottomSheet(
                             userName = "Owner Toko",
@@ -305,7 +305,7 @@ class PrinterSettingsAndMigratedRoutesAuditTest {
             var routeStep by mutableIntStateOf(0)
 
             composeRule.setContent {
-                TbterminalappTheme {
+                DagaraTheme {
                     when (routeStep) {
                         0 -> AdminSettingsScreen(
                             name = "Owner",

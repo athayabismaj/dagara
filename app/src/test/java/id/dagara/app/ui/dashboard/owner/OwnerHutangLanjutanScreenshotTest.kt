@@ -8,7 +8,7 @@ import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
 import id.dagara.app.ui.payables.SupplierDebtUiState
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.io.File
 import java.time.LocalDate
 import org.junit.Rule
@@ -32,7 +32,7 @@ class OwnerHutangLanjutanScreenshotTest {
     fun captureOwnerDetailHutangPhone() {
         val today = LocalDate.of(2026, 12, 2)
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerDetailHutangRoute(
                     uiState = sampleReferenceOwnerDetailHutangState(today),
                     onRetry = {},
@@ -57,7 +57,7 @@ class OwnerHutangLanjutanScreenshotTest {
     fun captureOwnerDetailHutangTablet() {
         val today = LocalDate.of(2026, 12, 2)
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerDetailHutangRoute(
                     uiState = sampleReferenceOwnerDetailHutangState(today),
                     onRetry = {},
@@ -83,7 +83,7 @@ class OwnerHutangLanjutanScreenshotTest {
         val today = LocalDate.of(2026, 12, 2)
         val sampleSupplier = sampleReferenceOwnerDebtSupplier()
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerSaldoAwalHutangRoute(
                     uiState = SupplierDebtUiState(
                         suppliers = listOf(sampleSupplier),
@@ -121,7 +121,7 @@ class OwnerHutangLanjutanScreenshotTest {
         val today = LocalDate.of(2026, 12, 2)
         val sampleSupplier = sampleReferenceOwnerDebtSupplier()
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerSaldoAwalHutangRoute(
                     uiState = SupplierDebtUiState(
                         suppliers = listOf(sampleSupplier),
@@ -159,7 +159,7 @@ class OwnerHutangLanjutanScreenshotTest {
         val today = LocalDate.of(2026, 12, 2)
         val sampleSupplier = sampleReferenceOwnerDebtSupplier()
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerPenyesuaianHutangRoute(
                     uiState = SupplierDebtUiState(
                         suppliers = listOf(sampleSupplier),
@@ -200,7 +200,7 @@ class OwnerHutangLanjutanScreenshotTest {
         val today = LocalDate.of(2026, 12, 2)
         val sampleSupplier = sampleReferenceOwnerDebtSupplier()
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerPenyesuaianHutangRoute(
                     uiState = SupplierDebtUiState(
                         suppliers = listOf(sampleSupplier),

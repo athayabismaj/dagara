@@ -56,7 +56,7 @@ import id.dagara.app.ui.theme.OwnerTabletSheetBg
 import id.dagara.app.ui.theme.OwnerTextMuted
 import id.dagara.app.ui.theme.OwnerTextPrimary
 import id.dagara.app.ui.theme.SurfaceWhite
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import id.dagara.app.ui.users.StaffMember
 import id.dagara.app.ui.users.StaffRole
 import id.dagara.app.ui.users.StaffStatus
@@ -743,8 +743,8 @@ internal fun sampleReferenceUsers(): List<StaffMember> = listOf(
     StaffMember(
         id = "u1",
         name = "Andi Pratama",
-        email = "andi@tbterminal.id",
-        rawEmail = "andi@tbterminal.id",
+        email = "andi@dagara.id",
+        rawEmail = "andi@dagara.id",
         username = "andi.kasir",
         roleId = "r-kasir",
         role = StaffRole.Kasir,
@@ -769,8 +769,8 @@ internal fun sampleReferenceUsers(): List<StaffMember> = listOf(
     StaffMember(
         id = "u3",
         name = "Sari Wijaya",
-        email = "sari@tbterminal.id",
-        rawEmail = "sari@tbterminal.id",
+        email = "sari@dagara.id",
+        rawEmail = "sari@dagara.id",
         username = "sari.kasir",
         roleId = "r-kasir",
         role = StaffRole.Kasir,
@@ -790,7 +790,7 @@ internal fun sampleReferenceUsers(): List<StaffMember> = listOf(
 @Composable
 internal fun OwnerUserDataPhonePreview() {
     val sample = sampleReferenceUsers()
-    TbterminalappTheme {
+    DagaraTheme {
         OwnerUserDataScreen(
             summary = UserEmptySummaryUiState(totalUsers = 3L, activeCount = 2, inactiveCount = 1),
             staffMembers = sample,
@@ -820,7 +820,7 @@ internal fun OwnerUserDataPhonePreview() {
 @Composable
 internal fun OwnerUserDataTabletPreview() {
     val sample = sampleReferenceUsers()
-    TbterminalappTheme {
+    DagaraTheme {
         OwnerUserDataScreen(
             summary = UserEmptySummaryUiState(totalUsers = 3L, activeCount = 2, inactiveCount = 1),
             staffMembers = sample,

@@ -65,7 +65,7 @@ import id.dagara.app.ui.theme.OwnerGreenInk
 import id.dagara.app.ui.theme.OwnerQuickActionSurface
 import id.dagara.app.ui.theme.OwnerTextMuted
 import id.dagara.app.ui.theme.SurfaceWhite
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
 import kotlin.math.roundToInt
 
@@ -1101,7 +1101,7 @@ internal fun sampleReferenceOwnerPriceProducts(): List<ProductStock> =
 )
 @Composable
 internal fun OwnerHargaProdukPhonePreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         val sample = sampleReferenceOwnerPriceProducts()
         val summary = computeOwnerPriceSummary(
             displayedProducts = sample,
@@ -1140,7 +1140,7 @@ internal fun OwnerHargaProdukPhonePreview() {
 )
 @Composable
 internal fun OwnerHargaProdukTabletPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         val sample = sampleReferenceOwnerPriceProducts()
         val summary = computeOwnerPriceSummary(
             displayedProducts = sample,

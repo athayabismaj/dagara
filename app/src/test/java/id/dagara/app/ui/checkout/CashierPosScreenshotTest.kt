@@ -11,7 +11,7 @@ import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
 import id.dagara.app.ui.dashboard.cashier.CashierDashboardShell
 import id.dagara.app.ui.dashboard.cashier.CashierDestination
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
 import org.junit.Rule
 import org.junit.Test
@@ -138,7 +138,7 @@ class CashierPosScreenshotTest {
             )
         )
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 CashierDashboardShell(
                     userName = "Andi",
                     role = "kasir",
@@ -196,7 +196,7 @@ class CashierPosScreenshotTest {
             isCashSessionLoading = false
         )
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 CashierDashboardShell(
                     userName = "Andi",
                     role = "kasir",
@@ -262,7 +262,7 @@ class CashierPosScreenshotTest {
             ),
         )
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 CashierDashboardShell(
                     userName = "Andi",
                     role = "kasir",
@@ -329,7 +329,7 @@ class CashierPosScreenshotTest {
             ),
         )
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 CashierDashboardShell(
                     userName = "Andi",
                     role = "kasir",
@@ -403,7 +403,7 @@ class CashierPosScreenshotTest {
             )
         )
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 CashierDashboardShell(
                     userName = "Andi",
                     role = "kasir",
@@ -461,7 +461,7 @@ class CashierPosScreenshotTest {
             isCashSessionLoading = false
         )
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 CashierDashboardShell(
                     userName = "Andi",
                     role = "kasir",
@@ -535,7 +535,7 @@ class CashierPosScreenshotTest {
             )
         )
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 CashierCartScreen(
                     name = "Andi",
                     role = "kasir",
@@ -577,7 +577,7 @@ class CashierPosScreenshotTest {
             hasActiveCashSession = true,
         )
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 CashierPaymentScreen(
                     name = "Andi",
                     role = "kasir",
@@ -614,7 +614,7 @@ class CashierPosScreenshotTest {
             hasActiveCashSession = true,
         )
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 CashierPaymentScreen(
                     name = "Andi",
                     role = "kasir",

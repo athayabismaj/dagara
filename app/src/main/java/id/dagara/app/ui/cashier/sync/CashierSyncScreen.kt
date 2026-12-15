@@ -46,7 +46,7 @@ import id.dagara.app.ui.theme.OwnerBorder
 import id.dagara.app.ui.theme.OwnerLine
 import id.dagara.app.ui.theme.OwnerPageBg
 import id.dagara.app.ui.theme.SurfaceWhite
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 
 @Composable
 fun CashierSyncScreen(
@@ -188,7 +188,7 @@ fun CashierSyncScreen(
 @Preview(showBackground = true)
 @Composable
 private fun CashierSyncScreenPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         CashierSyncScreen(
             uiState = CashierSyncUiState(
                 isInitialLoading = false,

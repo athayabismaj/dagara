@@ -57,7 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
-import id.dagara.app.TbTerminalApplication
+import id.dagara.app.DagaraApplication
 import id.dagara.app.data.remote.UserFacingErrorMapper
 import id.dagara.app.data.sync.BackendStatus
 import id.dagara.app.data.sync.OfflineStatus
@@ -80,7 +80,7 @@ import id.dagara.app.ui.theme.OwnerDivider
 import id.dagara.app.ui.theme.OwnerHeroGreen
 import id.dagara.app.ui.theme.OwnerOnGreenMuted
 import id.dagara.app.ui.theme.SurfaceWhite
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import id.dagara.app.ui.users.StaffMember
 import id.dagara.app.ui.users.StaffRole
 import id.dagara.app.ui.users.StaffStatus
@@ -129,7 +129,7 @@ internal fun OwnerDetailUserRoute(
 ) {
     val context = LocalContext.current
     val destinationNavigator = LocalAdminDestinationNavigator.current
-    val appContainer = (context.applicationContext as? TbTerminalApplication)?.appContainer
+    val appContainer = (context.applicationContext as? DagaraApplication)?.appContainer
     val offlineStatusFlow = remember(appContainer) { appContainer?.offlineStatusRepository?.status }
     val offlineStatus by (
         offlineStatusFlow?.collectAsState(initial = OfflineStatus())
@@ -1048,8 +1048,8 @@ internal fun DeactivateUserConfirmDialog(
 internal fun sampleDetailUser(isActive: Boolean = true): StaffMember = StaffMember(
     id = "u1",
     name = "Andi Pratama",
-    email = "andi@tbterminal.id",
-    rawEmail = "andi@tbterminal.id",
+    email = "andi@dagara.id",
+    rawEmail = "andi@dagara.id",
     username = "andi.kasir",
     roleId = "r-kasir",
     role = StaffRole.Kasir,
@@ -1067,7 +1067,7 @@ internal fun sampleDetailUser(isActive: Boolean = true): StaffMember = StaffMemb
 )
 @Composable
 internal fun OwnerDetailUserPhonePreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         OwnerDetailUserScreen(
             uiState = UserDetailUiState(
                 staff = sampleDetailUser(isActive = true),
@@ -1093,7 +1093,7 @@ internal fun OwnerDetailUserPhonePreview() {
 )
 @Composable
 internal fun OwnerDetailUserTabletPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         OwnerDetailUserScreen(
             uiState = UserDetailUiState(
                 staff = sampleDetailUser(isActive = true),

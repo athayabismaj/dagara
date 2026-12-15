@@ -18,7 +18,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import id.dagara.app.ui.customers.CustomerDetailUiState
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -53,7 +53,7 @@ class OwnerDetailPelangganBehaviorTest {
         var deactivateConfirmCount = 0
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerDetailPelangganRoute(
                     uiState = state,
                     canManage = true,
@@ -151,7 +151,7 @@ class OwnerDetailPelangganBehaviorTest {
         var canManage by mutableStateOf(true)
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerDetailPelangganRoute(
                     uiState = state,
                     canManage = canManage,
@@ -199,7 +199,7 @@ class OwnerDetailPelangganBehaviorTest {
         var retryCount = 0
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerDetailPelangganRoute(
                     uiState = state,
                     canManage = true,
@@ -257,7 +257,7 @@ class OwnerDetailPelangganBehaviorTest {
         var undoCount = 0
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerDetailPelangganRoute(
                     uiState = state,
                     canManage = true,
@@ -332,7 +332,7 @@ class OwnerDetailPelangganBehaviorTest {
         var backCount = 0
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerDetailPelangganRoute(
                     uiState = state,
                     canManage = canManage,

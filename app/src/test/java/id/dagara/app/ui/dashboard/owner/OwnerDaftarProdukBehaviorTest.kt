@@ -31,7 +31,7 @@ import id.dagara.app.data.model.ProductCsvRowPreview
 import id.dagara.app.data.model.ProductStock
 import id.dagara.app.ui.products.ALL_PRODUCT_CATEGORIES
 import id.dagara.app.ui.products.ProductListUiState
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -107,7 +107,7 @@ class OwnerDaftarProdukBehaviorTest {
         val clickedProductIds = mutableListOf<String>()
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerDaftarProdukRoute(
                     uiState = ProductListUiState(
                         products = sample,
@@ -219,7 +219,7 @@ class OwnerDaftarProdukBehaviorTest {
     fun tabletDataScreenShowsNavRailWithStockActiveAndInfiniteList() {
         val sample = sampleReferenceOwnerProducts()
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerDaftarProdukRoute(
                     uiState = ProductListUiState(
                         products = sample,
@@ -313,7 +313,7 @@ class OwnerDaftarProdukBehaviorTest {
         val retryPages = mutableListOf<Int>()
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerDaftarProdukRoute(
                     uiState = state,
                     isSearchExpanded = false,
@@ -381,7 +381,7 @@ class OwnerDaftarProdukBehaviorTest {
         var showFilter by mutableStateOf(true)
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerDaftarProdukRoute(
                     uiState = state,
                     isSearchExpanded = false,
@@ -468,7 +468,7 @@ class OwnerDaftarProdukBehaviorTest {
             CompositionLocalProvider(
                 LocalDensity provides Density(density = baseDensity.density, fontScale = 1.4f)
             ) {
-                TbterminalappTheme {
+                DagaraTheme {
                     OwnerDaftarProdukDataScreen(
                         summary = OwnerProductSummaryUiState(
                             totalProducts = 2L,
@@ -550,7 +550,7 @@ class OwnerDaftarProdukBehaviorTest {
         )
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerDaftarProdukDataScreen(
                     summary = computeOwnerProductSummary(
                         displayedProducts = products,
@@ -622,7 +622,7 @@ class OwnerDaftarProdukBehaviorTest {
         )
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerCsvImportPreviewDialog(
                     preview = previewState,
                     isImporting = false,
@@ -677,7 +677,7 @@ class OwnerDaftarProdukBehaviorTest {
         var importClicks = 0
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerDaftarProdukRoute(
                     uiState = ProductListUiState(
                         products = sample,

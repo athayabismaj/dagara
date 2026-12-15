@@ -21,7 +21,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -49,7 +49,7 @@ class OwnerSupplierEmptyBehaviorTest {
         var searchQuery by mutableStateOf("")
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 val spec = supplierEmptyStateSpecFor(searchQuery = searchQuery, isFiltered = false)
                 OwnerSupplierEmptyScreen(
                     summary = SupplierEmptySummaryUiState(),
@@ -149,7 +149,7 @@ class OwnerSupplierEmptyBehaviorTest {
         var selectedNav: DashboardNavDestination? = null
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 val spec = supplierEmptyStateSpecFor(searchQuery = "", isFiltered = false)
                 OwnerSupplierEmptyScreen(
                     summary = SupplierEmptySummaryUiState(),

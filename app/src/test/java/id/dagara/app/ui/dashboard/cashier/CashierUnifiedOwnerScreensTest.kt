@@ -48,7 +48,7 @@ import id.dagara.app.ui.dashboard.owner.sampleReferenceQuotations
 import id.dagara.app.ui.quotations.QuotationsUiState
 import id.dagara.app.ui.receivables.ReceivableCustomerDetailUiState
 import id.dagara.app.ui.receivables.ReceivableUiState
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -74,7 +74,7 @@ class CashierUnifiedOwnerScreensTest {
         onReceivablePaymentsClick: () -> Unit = {},
         content: @Composable () -> Unit,
     ) {
-        TbterminalappTheme {
+        DagaraTheme {
             CashierOwnerScreenHost(
                 userName = "Kasir Andi",
                 role = "kasir",
@@ -307,7 +307,7 @@ class CashierUnifiedOwnerScreensTest {
     fun ownerTabletPiutangStillShowsOwnerNavRailAndHidesCashierShortcuts() {
         val sample = sampleReferenceOwnerReceivables()
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerPiutangPelangganRoute(
                     uiState = ReceivableUiState(
                         receivables = sample,
@@ -745,7 +745,7 @@ class CashierUnifiedOwnerScreensTest {
         }
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 AdminReceivableScreen(
                     name = "Kasir Andi",
                     role = "KASIR",

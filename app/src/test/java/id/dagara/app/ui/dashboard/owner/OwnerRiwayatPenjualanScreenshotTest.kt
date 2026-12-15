@@ -10,7 +10,7 @@ import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.io.File
 import java.math.BigDecimal
 import org.junit.Rule
@@ -59,7 +59,7 @@ class OwnerRiwayatPenjualanScreenshotTest {
     @Config(qualifiers = "w360dp-h800dp-mdpi")
     fun captureRiwayatPenjualanNarrow360LargeNumbers() {
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 val spec = ownerSalesEmptySpec(hasActiveFilterOrSearch = true)
                 OwnerRiwayatPenjualanScreen(
                     summary = OwnerSalesSummaryUiState(

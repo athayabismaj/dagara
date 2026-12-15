@@ -56,7 +56,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import id.dagara.app.TbTerminalApplication
+import id.dagara.app.DagaraApplication
 import id.dagara.app.data.sync.BackendStatus
 import id.dagara.app.data.sync.OfflineStatus
 import id.dagara.app.ui.auth.AlertType
@@ -83,7 +83,7 @@ import id.dagara.app.ui.theme.OwnerHeroGreen
 import id.dagara.app.ui.theme.OwnerOnGreenMuted
 import id.dagara.app.ui.theme.OwnerSyncDot
 import id.dagara.app.ui.theme.SurfaceWhite
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.util.Locale
 
 private val ProfileDangerColor = Color(0xFFB3123F)
@@ -183,7 +183,7 @@ fun OwnerProfileDetailRoute(
 ) {
     val uiState by profileViewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val appContainer = (context.applicationContext as? TbTerminalApplication)?.appContainer
+    val appContainer = (context.applicationContext as? DagaraApplication)?.appContainer
     val destinationNavigator = LocalAdminDestinationNavigator.current
 
     val offlineStatusFlow = remember(appContainer) { appContainer?.offlineStatusRepository?.status }
@@ -696,7 +696,7 @@ internal fun ProfileLogoutConfirmDialog(
 )
 @Composable
 internal fun DetailProfilPhonePreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         DetailProfilScreen(
             state = sampleReferenceProfileState(),
             onBack = {},
@@ -718,7 +718,7 @@ internal fun DetailProfilPhonePreview() {
 )
 @Composable
 internal fun DetailProfilTabletPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         DetailProfilScreen(
             state = sampleReferenceProfileState(),
             onBack = {},

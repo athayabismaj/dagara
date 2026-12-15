@@ -28,7 +28,7 @@ import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import id.dagara.app.ui.components.RefreshableContent
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -58,7 +58,7 @@ class OwnerDashboardBehaviorTest {
         var profileClicked = 0
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 DashboardScreen(
                     state = state,
                     onPeriodChange = { period, customRange ->
@@ -176,7 +176,7 @@ class OwnerDashboardBehaviorTest {
         )
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 DashboardScreen(
                     state = state,
                     onPeriodChange = { period, customRange ->
@@ -229,7 +229,7 @@ class OwnerDashboardBehaviorTest {
 
         composeRule.setContent {
             scope = rememberCoroutineScope()
-            TbterminalappTheme {
+            DagaraTheme {
                 DashboardScreenContent(
                     state = sampleReferenceDashboardState(recentCount = 5),
                     onPeriodChange = { _, _ -> },
@@ -295,7 +295,7 @@ class OwnerDashboardBehaviorTest {
         var refreshCount = 0
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 RefreshableContent(
                     isRefreshing = false,
                     onRefresh = { refreshCount++ }
@@ -376,7 +376,7 @@ class OwnerDashboardBehaviorTest {
     @Config(qualifiers = "w412dp-h915dp-mdpi")
     fun greenCollapsingHeaderSupportsReusableSlotsForOtherHubPages() {
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 GreenCollapsingHeader(
                     expandedTitle = "Keuangan",
                     collapsedTitle = "Keuangan",

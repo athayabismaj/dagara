@@ -26,7 +26,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import id.dagara.app.ui.salestransactions.AdminTransactionHistoryUiState
 import id.dagara.app.ui.salestransactions.SalesSortOrder
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -72,7 +72,7 @@ class OwnerRiwayatPenjualanFilterBehaviorTest {
         var dismissCount = 0
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerSalesFilterModal(
                     state = AdminTransactionHistoryUiState(
                         selectedPreset = "Hari ini",
@@ -154,7 +154,7 @@ class OwnerRiwayatPenjualanFilterBehaviorTest {
             CompositionLocalProvider(
                 LocalDensity provides Density(density = baseDensity.density, fontScale = 1.5f)
             ) {
-                TbterminalappTheme {
+                DagaraTheme {
                     OwnerSalesFilterModal(
                         state = AdminTransactionHistoryUiState(),
                         onDismiss = { dismissCount++ },
@@ -179,7 +179,7 @@ class OwnerRiwayatPenjualanFilterBehaviorTest {
     @Config(qualifiers = "w390dp-h844dp-mdpi")
     fun customRangeDisplayShowsRangeChipSelected() {
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 var draft by remember {
                     mutableStateOf(
                         SalesFilterDraftState(

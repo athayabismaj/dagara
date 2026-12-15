@@ -17,7 +17,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import id.dagara.app.data.model.ProductUnit
 import id.dagara.app.ui.products.ProductUnitUiState
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -46,7 +46,7 @@ class OwnerTambahSatuanBehaviorTest {
         )
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerTambahSatuanRoute(
                     uiState = uiState,
                     onNameChanged = { uiState = uiState.copy(nameInput = it, message = null) },
@@ -91,7 +91,7 @@ class OwnerTambahSatuanBehaviorTest {
         )
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerTambahSatuanRoute(
                     uiState = uiState,
                     onNameChanged = { uiState = uiState.copy(nameInput = it) },
@@ -136,7 +136,7 @@ class OwnerTambahSatuanBehaviorTest {
         )
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerTambahSatuanRoute(
                     uiState = uiState,
                     onNameChanged = { uiState = uiState.copy(nameInput = it, message = null) },
@@ -185,7 +185,7 @@ class OwnerTambahSatuanBehaviorTest {
         )
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerTambahSatuanRoute(
                     uiState = uiState,
                     onNameChanged = { uiState = uiState.copy(nameInput = it) },
@@ -211,7 +211,7 @@ class OwnerTambahSatuanBehaviorTest {
     @Config(qualifiers = "w1024dp-h768dp-mdpi")
     fun tabletLayoutShowsNavRailHeroPanelAndSideBySideFields() {
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerTambahSatuanScreen(
                     name = "",
                     symbol = "",

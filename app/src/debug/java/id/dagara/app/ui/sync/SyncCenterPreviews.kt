@@ -6,13 +6,13 @@ import id.dagara.app.data.local.model.SyncEntityType
 import id.dagara.app.data.local.model.SyncStatus
 import id.dagara.app.data.repository.SyncQueueUiModel
 import id.dagara.app.data.sync.SyncErrorCategory
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 
 @Preview(name = "Sinkronisasi - Phone", widthDp = 390, heightDp = 844, showBackground = true)
 @Preview(name = "Sinkronisasi - Tablet", widthDp = 1024, heightDp = 768, showBackground = true)
 @Composable
 private fun SyncCenterPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         SyncCenterScreen(
             uiState = previewState(),
             onRetryItem = {},
@@ -27,7 +27,7 @@ private fun SyncCenterPreview() {
 @Preview(name = "Sinkronisasi - Kosong", widthDp = 390, heightDp = 844, showBackground = true)
 @Composable
 private fun SyncCenterEmptyPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         SyncCenterScreen(
             uiState = SyncCenterUiState(
                 totalPending = 0,

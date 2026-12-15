@@ -39,7 +39,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import id.dagara.app.TbTerminalApplication
+import id.dagara.app.DagaraApplication
 import id.dagara.app.data.local.isolation.LocalTenantEmergencyExporter
 import id.dagara.app.data.local.isolation.TenantIsolationResult
 import id.dagara.app.data.local.isolation.TenantLocalIsolationManager
@@ -77,7 +77,7 @@ fun TenantRecoveryEscapeHatchDialog(
     val resolvedDeps = dependencies
         ?: LocalTenantRecoveryDependencies.current
         ?: remember(context) {
-            (context.applicationContext as? TbTerminalApplication)?.appContainer?.let { container ->
+            (context.applicationContext as? DagaraApplication)?.appContainer?.let { container ->
                 TenantRecoveryDependencies(
                     pinVerifier = container.tenantRecoveryPinVerifier,
                     exporter = container.localTenantEmergencyExporter,

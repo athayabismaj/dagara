@@ -95,7 +95,7 @@ import id.dagara.app.ui.theme.OwnerBorder
 import id.dagara.app.ui.theme.OwnerDivider
 import id.dagara.app.ui.theme.OwnerOnGreenMuted
 import id.dagara.app.ui.theme.SurfaceWhite
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.ZoneId
@@ -1390,7 +1390,7 @@ internal fun sampleReferenceOwnerCocokkanKasState(): CashReconciliationDetailUiS
 )
 @Composable
 internal fun OwnerCocokkanKasPhonePreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         OwnerCocokkanKasRoute(
             uiState = sampleReferenceOwnerCocokkanKasState(),
             onOpenHistory = {},
@@ -1416,7 +1416,7 @@ internal fun OwnerCocokkanKasPhonePreview() {
 )
 @Composable
 internal fun OwnerCocokkanKasTabletPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         OwnerCocokkanKasRoute(
             uiState = sampleReferenceOwnerCocokkanKasState(),
             onOpenHistory = {},

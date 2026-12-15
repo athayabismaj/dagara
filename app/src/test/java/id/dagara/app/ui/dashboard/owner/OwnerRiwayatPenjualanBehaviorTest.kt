@@ -23,7 +23,7 @@ import androidx.compose.ui.unit.dp
 import id.dagara.app.data.model.CashTransaction
 import id.dagara.app.ui.salestransactions.AdminTransactionHistoryUiState
 import id.dagara.app.ui.salestransactions.SalesSortOrder
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -118,7 +118,7 @@ class OwnerRiwayatPenjualanBehaviorTest {
         var filterClicks = 0
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerRiwayatPenjualanRoute(
                     uiState = AdminTransactionHistoryUiState(
                         transactions = emptyList(),
@@ -198,7 +198,7 @@ class OwnerRiwayatPenjualanBehaviorTest {
     @Config(qualifiers = "w390dp-h844dp-mdpi")
     fun unfilteredEmptyStateShowsPlaceholderEmptyTextWithoutButtons() {
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerRiwayatPenjualanRoute(
                     uiState = AdminTransactionHistoryUiState(
                         transactions = emptyList(),
@@ -245,7 +245,7 @@ class OwnerRiwayatPenjualanBehaviorTest {
     fun tabletEmptyStateKeepsNavRailWithTransaksiActive() {
         val navSelections = mutableListOf<DashboardNavDestination>()
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerRiwayatPenjualanScreen(
                     summary = OwnerSalesSummaryUiState(
                         totalSales = BigDecimal("12500000"),
@@ -290,7 +290,7 @@ class OwnerRiwayatPenjualanBehaviorTest {
     fun tabletDataStateRendersPurchaseStyleLazyListWithoutPageButtonsOrSummaryIcon() {
         val clickedIds = mutableListOf<String>()
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerRiwayatPenjualanRoute(
                     uiState = AdminTransactionHistoryUiState(
                         transactions = sampleReferenceSalesTransactions(),
@@ -385,7 +385,7 @@ class OwnerRiwayatPenjualanBehaviorTest {
             CompositionLocalProvider(
                 LocalDensity provides Density(density = baseDensity.density, fontScale = 1.4f)
             ) {
-                TbterminalappTheme {
+                DagaraTheme {
                     OwnerRiwayatPenjualanDataScreen(
                         summary = computeOwnerSalesSummary(
                             displayedTransactions = edgeTransactions,
@@ -474,7 +474,7 @@ class OwnerRiwayatPenjualanBehaviorTest {
         val retryPages = mutableListOf<Int>()
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerRiwayatPenjualanRoute(
                     uiState = state,
                     isSearchExpanded = false,
@@ -529,7 +529,7 @@ class OwnerRiwayatPenjualanBehaviorTest {
             CompositionLocalProvider(
                 LocalDensity provides Density(density = baseDensity.density, fontScale = 1.4f)
             ) {
-                TbterminalappTheme {
+                DagaraTheme {
                     OwnerRiwayatPenjualanScreen(
                         summary = OwnerSalesSummaryUiState(
                             totalSales = BigDecimal("12500000000"),

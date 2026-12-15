@@ -24,7 +24,7 @@ import id.dagara.app.ui.dashboard.owner.OwnerDetailUserRoute
 import id.dagara.app.ui.settings.CredentialChangeDialog
 import id.dagara.app.ui.settings.CredentialDialog
 import id.dagara.app.ui.settings.PinVerifyOutcome
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -79,7 +79,7 @@ class MemberCredentialResetAndOwnerPinContractTest {
         )
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 val uiState = remember { uiStateHolder }.value
                 OwnerDetailUserRoute(
                     uiState = uiState,
@@ -156,7 +156,7 @@ class MemberCredentialResetAndOwnerPinContractTest {
         var submittedResetWithPwd: Triple<String, String, String>? = null
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 CredentialChangeDialog(
                     type = CredentialDialog.PIN,
                     isSaving = false,

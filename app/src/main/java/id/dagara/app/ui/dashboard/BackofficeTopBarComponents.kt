@@ -45,7 +45,7 @@ import id.dagara.app.ui.theme.TbGreenDark
 import id.dagara.app.ui.theme.TbGreenLight
 import id.dagara.app.ui.theme.TbSurfaceMuted
 import id.dagara.app.ui.theme.TbText
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 
 /**
  * TopBar ramping untuk layar anak (child destination: form, detail, audit).
@@ -229,7 +229,7 @@ fun BackofficeAvatarButton(
 @Preview(name = "BackofficeAvatarButton", showBackground = true)
 @Composable
 private fun BackofficeAvatarButtonPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         BackofficeAvatarButton(
             name = "Admin",
             onClick = {}
@@ -240,7 +240,7 @@ private fun BackofficeAvatarButtonPreview() {
 @Preview(name = "CompactBackofficeTopBar - Child Screen Form", showBackground = true)
 @Composable
 private fun CompactBackofficeTopBarPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         CompactBackofficeTopBar(
             title = "Tambah Produk Baru",
             onBack = {},
@@ -263,7 +263,7 @@ private fun CompactBackofficeTopBarPreview() {
 @Preview(name = "Global Status Banner - Offline", showBackground = true)
 @Composable
 private fun BackofficeGlobalStatusBannerOfflinePreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         BackofficeGlobalStatusBanner(
             offlineStatus = OfflineStatus(
                 isInternetOnline = false,
@@ -277,7 +277,7 @@ private fun BackofficeGlobalStatusBannerOfflinePreview() {
 @Preview(name = "Global Status Banner - Pending Queue", showBackground = true)
 @Composable
 private fun BackofficeGlobalStatusBannerPendingPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         BackofficeGlobalStatusBanner(
             offlineStatus = OfflineStatus(
                 isInternetOnline = true,

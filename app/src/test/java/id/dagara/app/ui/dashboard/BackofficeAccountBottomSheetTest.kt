@@ -15,7 +15,7 @@ import androidx.compose.ui.unit.dp
 import id.dagara.app.data.local.database.DevicePreferences
 import id.dagara.app.data.sync.BackendStatus
 import id.dagara.app.data.sync.OfflineStatus
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -38,7 +38,7 @@ class BackofficeAccountBottomSheetTest {
     @Config(qualifiers = "w390dp-h844dp")
     fun phoneRendersIndustryBottomSheetWithInteractiveHeaderAndPrinterStatus() {
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 BackofficeAccountPopoverOverlay(
                     userName = "H. Barokah",
                     role = "OWNER",
@@ -128,7 +128,7 @@ class BackofficeAccountBottomSheetTest {
         var receiptClicks = 0
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 BackofficeAccountPopoverOverlay(
                     userName = "Pemilik Toko",
                     role = "OWNER",
@@ -161,7 +161,7 @@ class BackofficeAccountBottomSheetTest {
     fun scrimTapDismissesMenu() {
         var dismissed = false
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 BackofficeAccountPopoverOverlay(
                     userName = "Pemilik Toko",
                     role = "OWNER",
@@ -191,7 +191,7 @@ class BackofficeAccountBottomSheetTest {
         var dismissClicks = 0
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 BackofficeAccountBottomSheet(
                     userName = "Pemilik Toko",
                     role = "OWNER",
@@ -234,7 +234,7 @@ class BackofficeAccountBottomSheetTest {
     @Config(qualifiers = "w1024dp-h768dp")
     fun tabletRendersSlimFloatingPopoverRightAlignedBelowHeroAvatar() {
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 val tabletAnchor = with(composeRule.density) {
                     IntRect(
                         left = 452.dp.roundToPx(),

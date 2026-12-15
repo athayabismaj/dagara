@@ -10,7 +10,7 @@ import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.io.File
 import org.junit.Rule
 import org.junit.Test
@@ -138,7 +138,7 @@ class PinScreenScreenshotTest {
     @Config(qualifiers = "w390dp-h844dp-mdpi")
     fun capturePinLockedLongName() {
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 PinScreen(
                     state = PinUiState(
                         userName = "Kasir Cabang Utama Barokah Jaya Sejahtera",
@@ -164,7 +164,7 @@ class PinScreenScreenshotTest {
     @Config(qualifiers = "w320dp-h568dp-mdpi")
     fun capturePinLockedSmallPhoneLargeFont() {
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 val baseDensity = LocalDensity.current
                 CompositionLocalProvider(
                     LocalDensity provides Density(baseDensity.density, fontScale = 1.8f)

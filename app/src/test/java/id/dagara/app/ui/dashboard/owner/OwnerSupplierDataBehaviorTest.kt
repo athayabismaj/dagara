@@ -26,7 +26,7 @@ import id.dagara.app.ui.suppliers.SupplierFilterSheet
 import id.dagara.app.ui.suppliers.SupplierSortOrder
 import id.dagara.app.ui.suppliers.SupplierStatusFilter
 import id.dagara.app.ui.suppliers.SupplierUiState
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -51,7 +51,7 @@ class OwnerSupplierDataBehaviorTest {
         val sample = sampleReferenceSuppliers()
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerSupplierRoute(
                     uiState = SupplierUiState(
                         suppliers = sample,
@@ -127,7 +127,7 @@ class OwnerSupplierDataBehaviorTest {
     @Config(qualifiers = "w1024dp-h768dp-mdpi")
     fun tabletDataLayoutKeepsNavRailAndLazyList() {
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerSupplierDataScreen(
                     summary = SupplierEmptySummaryUiState(totalSuppliers = 3L, activeCount = 2, inactiveCount = 1),
                     suppliers = sampleReferenceSuppliers(),
@@ -166,7 +166,7 @@ class OwnerSupplierDataBehaviorTest {
         var dismissCount = 0
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 SupplierFilterSheet(
                     statusFilter = appliedStatus,
                     onApplyFilter = { appliedStatus = it },
@@ -226,7 +226,7 @@ class OwnerSupplierDataBehaviorTest {
 
         composeRule.setContent {
             val listState = rememberLazyListState()
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerSupplierDataScreen(
                     summary = SupplierEmptySummaryUiState(
                         totalSuppliers = suppliers.size.toLong(),

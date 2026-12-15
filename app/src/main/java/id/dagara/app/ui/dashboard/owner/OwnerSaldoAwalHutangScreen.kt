@@ -32,7 +32,7 @@ import id.dagara.app.ui.payables.SupplierDebtUiState
 import id.dagara.app.ui.theme.Brand
 import id.dagara.app.ui.theme.Ink
 import id.dagara.app.ui.theme.Muted
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
 
 /**
@@ -302,7 +302,7 @@ internal fun sampleReferenceOwnerDebtSupplier(): Supplier = Supplier(
 )
 @Composable
 internal fun OwnerSaldoAwalHutangPhonePreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         OwnerSaldoAwalHutangRoute(
             uiState = SupplierDebtUiState(
                 suppliers = listOf(sampleReferenceOwnerDebtSupplier()),
@@ -336,7 +336,7 @@ internal fun OwnerSaldoAwalHutangPhonePreview() {
 )
 @Composable
 internal fun OwnerSaldoAwalHutangTabletPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         OwnerSaldoAwalHutangRoute(
             uiState = SupplierDebtUiState(
                 suppliers = listOf(sampleReferenceOwnerDebtSupplier()),

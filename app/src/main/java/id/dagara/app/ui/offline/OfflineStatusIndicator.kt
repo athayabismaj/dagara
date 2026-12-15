@@ -38,7 +38,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import id.dagara.app.TbTerminalApplication
+import id.dagara.app.DagaraApplication
 import id.dagara.app.data.sync.BackendStatus
 import id.dagara.app.data.sync.DataSourceStatus
 import id.dagara.app.data.sync.OfflineConnectionStatus
@@ -63,7 +63,7 @@ fun OfflineStatusIndicatorHost(
     alwaysShow: Boolean = false,
     onClick: (() -> Unit)? = null,
 ) {
-    val app = LocalContext.current.applicationContext as? TbTerminalApplication ?: return
+    val app = LocalContext.current.applicationContext as? DagaraApplication ?: return
     val statusFlow = remember(app) { app.appContainer.offlineStatusRepository.status }
     val status by statusFlow.collectAsState(initial = OfflineStatus())
 
@@ -98,7 +98,7 @@ fun OfflineStatusIndicatorHost(
 fun OfflineStatusMiniDot(
     modifier: Modifier = Modifier
 ) {
-    val app = LocalContext.current.applicationContext as? TbTerminalApplication ?: return
+    val app = LocalContext.current.applicationContext as? DagaraApplication ?: return
     val statusFlow = remember(app) { app.appContainer.offlineStatusRepository.status }
     val status by statusFlow.collectAsState(initial = OfflineStatus())
 

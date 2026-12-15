@@ -63,7 +63,7 @@ import id.dagara.app.ui.theme.OwnerBorder
 import id.dagara.app.ui.theme.OwnerQuickActionSurface
 import id.dagara.app.ui.theme.OwnerTextMuted
 import id.dagara.app.ui.theme.SurfaceWhite
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.ZoneId
@@ -966,7 +966,7 @@ internal fun sampleReferenceOwnerSupplierPayables(
 )
 @Composable
 internal fun OwnerHutangSupplierPhonePreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         val today = LocalDate.of(2026, 12, 2)
         val sample = sampleReferenceOwnerSupplierPayables(today)
         OwnerHutangSupplierRoute(
@@ -1009,7 +1009,7 @@ internal fun OwnerHutangSupplierPhonePreview() {
 )
 @Composable
 internal fun OwnerHutangSupplierTabletPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         val today = LocalDate.of(2026, 12, 2)
         val sample = sampleReferenceOwnerSupplierPayables(today)
         OwnerHutangSupplierRoute(

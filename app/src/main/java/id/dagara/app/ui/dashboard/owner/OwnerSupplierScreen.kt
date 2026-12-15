@@ -69,7 +69,7 @@ import id.dagara.app.ui.theme.OwnerTabletSheetBg
 import id.dagara.app.ui.theme.OwnerTextMuted
 import id.dagara.app.ui.theme.OwnerTextPrimary
 import id.dagara.app.ui.theme.SurfaceWhite
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 
 private val OWNER_SUPPLIER_DATA_TABLET_BREAKPOINT = OWNER_SECONDARY_TABLET_BREAKPOINT
 
@@ -884,7 +884,7 @@ internal fun sampleReferenceSuppliers(): List<Supplier> = listOf(
 )
 @Composable
 internal fun OwnerSupplierDataPhonePreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         val sample = sampleReferenceSuppliers()
         OwnerSupplierDataScreen(
             summary = SupplierEmptySummaryUiState(totalSuppliers = 3, activeCount = 2, inactiveCount = 1),
@@ -918,7 +918,7 @@ internal fun OwnerSupplierDataPhonePreview() {
 )
 @Composable
 internal fun OwnerSupplierDataTabletPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         val sample = sampleReferenceSuppliers()
         OwnerSupplierDataScreen(
             summary = SupplierEmptySummaryUiState(totalSuppliers = 3, activeCount = 2, inactiveCount = 1),

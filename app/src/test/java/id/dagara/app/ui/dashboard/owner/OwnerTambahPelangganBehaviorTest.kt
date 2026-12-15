@@ -21,7 +21,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
 import id.dagara.app.ui.customers.CustomerFormInput
 import id.dagara.app.ui.customers.CustomerFormUiState
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -49,7 +49,7 @@ class OwnerTambahPelangganBehaviorTest {
         var backCount = 0
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerTambahPelangganRoute(
                     uiState = CustomerFormUiState(input = latestInput),
                     onInputChanged = { latestInput = it },
@@ -135,7 +135,7 @@ class OwnerTambahPelangganBehaviorTest {
     @Config(qualifiers = "w390dp-h520dp-mdpi")
     fun saveButtonRemainsVisibleInCompactKeyboardViewport() {
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerTambahPelangganPhonePreview()
             }
         }
@@ -151,7 +151,7 @@ class OwnerTambahPelangganBehaviorTest {
         var saveCount = 0
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerTambahPelangganRoute(
                     uiState = uiState,
                     onInputChanged = { uiState = uiState.copy(input = it, errorMessage = null) },
@@ -187,7 +187,7 @@ class OwnerTambahPelangganBehaviorTest {
     @Config(qualifiers = "w1024dp-h768dp-mdpi")
     fun tabletLayoutKeepsNavRailAndShowsHeroHighlights() {
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerTambahPelangganTabletPreview()
             }
         }
@@ -210,7 +210,7 @@ class OwnerTambahPelangganBehaviorTest {
         var backCount = 0
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerTambahPelangganRoute(
                     uiState = uiState,
                     onInputChanged = { uiState = uiState.copy(input = it, errorMessage = null) },

@@ -82,7 +82,7 @@ import id.dagara.app.ui.theme.OwnerDivider
 import id.dagara.app.ui.theme.OwnerQuickActionSurface
 import id.dagara.app.ui.theme.OwnerTextMuted
 import id.dagara.app.ui.theme.SurfaceWhite
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
 import java.time.LocalDate
 
@@ -1380,7 +1380,7 @@ internal fun sampleReferenceQuotationDetail(): QuotationDetail = QuotationDetail
 internal fun OwnerPenawaranDataPhonePreview() {
     val sample = sampleReferenceQuotations()
     val summary = computeOwnerQuotationSummary(sample, sample.size.toLong())
-    TbterminalappTheme {
+    DagaraTheme {
         OwnerPenawaranScreen(
             summary = summary,
             periodPillLabel = "Semua periode",
@@ -1420,7 +1420,7 @@ internal fun OwnerPenawaranDataPhonePreview() {
 internal fun OwnerPenawaranDataTabletPreview() {
     val sample = sampleReferenceQuotations()
     val summary = computeOwnerQuotationSummary(sample, sample.size.toLong())
-    TbterminalappTheme {
+    DagaraTheme {
         OwnerPenawaranScreen(
             summary = summary,
             periodPillLabel = "Semua periode",
@@ -1458,7 +1458,7 @@ internal fun OwnerPenawaranDataTabletPreview() {
 )
 @Composable
 internal fun OwnerPenawaranEmptyPhonePreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         OwnerPenawaranScreen(
             summary = OwnerQuotationSummaryUiState(),
             periodPillLabel = "Semua periode",
@@ -1496,7 +1496,7 @@ internal fun OwnerPenawaranEmptyPhonePreview() {
 )
 @Composable
 internal fun OwnerPenawaranDetailPhonePreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         OwnerPenawaranDetailModal(
             detail = sampleReferenceQuotationDetail(),
             storeName = "TB Maju Jaya",

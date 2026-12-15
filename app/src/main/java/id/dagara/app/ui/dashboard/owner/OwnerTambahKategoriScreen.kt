@@ -38,7 +38,7 @@ import id.dagara.app.ui.auth.AppAlert
 import id.dagara.app.ui.products.ProductCategoryUiState
 import id.dagara.app.ui.theme.Ink
 import id.dagara.app.ui.theme.OwnerDivider
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 
 private const val MAX_KATEGORI_NAME_LENGTH = 100
 
@@ -356,7 +356,7 @@ internal fun OwnerTambahKategoriScreen(
 )
 @Composable
 internal fun OwnerTambahKategoriPhonePreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         OwnerTambahKategoriScreen(
             name = "",
             onNameChange = {},
@@ -376,7 +376,7 @@ internal fun OwnerTambahKategoriPhonePreview() {
 )
 @Composable
 internal fun OwnerEditKategoriPhonePreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         OwnerTambahKategoriScreen(
             name = "Cat & Pelapis",
             isEditMode = true,
@@ -398,7 +398,7 @@ internal fun OwnerEditKategoriPhonePreview() {
 )
 @Composable
 internal fun OwnerTambahKategoriTabletPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         OwnerTambahKategoriScreen(
             name = "",
             onNameChange = {},
@@ -418,7 +418,7 @@ internal fun OwnerTambahKategoriTabletPreview() {
 )
 @Composable
 internal fun OwnerEditKategoriTabletPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         OwnerTambahKategoriScreen(
             name = "Cat & Pelapis",
             isEditMode = true,

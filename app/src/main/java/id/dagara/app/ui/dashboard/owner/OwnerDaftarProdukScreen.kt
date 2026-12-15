@@ -80,7 +80,7 @@ import id.dagara.app.ui.theme.OwnerTextMuted
 import id.dagara.app.ui.theme.OwnerTextPrimary
 import id.dagara.app.ui.theme.Placeholder
 import id.dagara.app.ui.theme.SurfaceWhite
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
 import java.math.RoundingMode
 
@@ -1343,7 +1343,7 @@ internal fun sampleReferenceOwnerProducts(): List<ProductStock> = listOf(
 )
 @Composable
 internal fun OwnerDaftarProdukPhonePreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         val sample = sampleReferenceOwnerProducts()
         val summary = computeOwnerProductSummary(
             displayedProducts = sample,
@@ -1386,7 +1386,7 @@ internal fun OwnerDaftarProdukPhonePreview() {
 )
 @Composable
 internal fun OwnerDaftarProdukTabletPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         val sample = sampleReferenceOwnerProducts()
         val summary = computeOwnerProductSummary(
             displayedProducts = sample,

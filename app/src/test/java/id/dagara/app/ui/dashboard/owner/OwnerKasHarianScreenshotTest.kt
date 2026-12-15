@@ -7,7 +7,7 @@ import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.io.File
 import org.junit.Rule
 import org.junit.Test
@@ -35,7 +35,7 @@ class OwnerKasHarianScreenshotTest {
             totalSessionsFromServer = 8L
         )
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerKasHarianDataScreen(
                     summary = summary,
                     sessions = sample,
@@ -75,7 +75,7 @@ class OwnerKasHarianScreenshotTest {
             totalSessionsFromServer = 8L
         )
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerKasHarianDataScreen(
                     summary = summary,
                     sessions = sample,

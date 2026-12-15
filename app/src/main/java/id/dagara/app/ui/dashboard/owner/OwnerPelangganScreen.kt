@@ -60,7 +60,7 @@ import id.dagara.app.ui.theme.OwnerTabletSheetBg
 import id.dagara.app.ui.theme.OwnerTextMuted
 import id.dagara.app.ui.theme.OwnerTextPrimary
 import id.dagara.app.ui.theme.SurfaceWhite
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
 
 private val OWNER_PELANGGAN_TABLET_BREAKPOINT = 600.dp
@@ -855,7 +855,7 @@ internal fun sampleReferenceCustomers(): List<Customer> = listOf(
 )
 @Composable
 internal fun OwnerPelangganEmptyPhonePreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         val spec = emptyStateSpecFor(searchQuery = "", isFiltered = false)
         OwnerPelangganScreen(
             summary = PelangganSummaryUiState(),
@@ -893,7 +893,7 @@ internal fun OwnerPelangganEmptyPhonePreview() {
 )
 @Composable
 internal fun OwnerPelangganEmptyTabletPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         val spec = emptyStateSpecFor(searchQuery = "", isFiltered = false)
         OwnerPelangganScreen(
             summary = PelangganSummaryUiState(),
@@ -931,7 +931,7 @@ internal fun OwnerPelangganEmptyTabletPreview() {
 )
 @Composable
 internal fun OwnerPelangganSearchNotFoundPhonePreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         val query = "Contoh"
         val spec = emptyStateSpecFor(searchQuery = query, isFiltered = false)
         OwnerPelangganScreen(
@@ -971,7 +971,7 @@ internal fun OwnerPelangganSearchNotFoundPhonePreview() {
 )
 @Composable
 internal fun OwnerPelangganDataPhonePreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         OwnerPelangganDataScreen(
             summary = PelangganSummaryUiState(
                 totalCustomers = 6L,
@@ -1009,7 +1009,7 @@ internal fun OwnerPelangganDataPhonePreview() {
 )
 @Composable
 internal fun OwnerPelangganDataPhoneScrolledPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         OwnerPelangganDataScreen(
             summary = PelangganSummaryUiState(
                 totalCustomers = 6L,
@@ -1048,7 +1048,7 @@ internal fun OwnerPelangganDataPhoneScrolledPreview() {
 )
 @Composable
 internal fun OwnerPelangganDataTabletPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         OwnerPelangganDataScreen(
             summary = PelangganSummaryUiState(
                 totalCustomers = 6L,

@@ -21,7 +21,7 @@ import id.dagara.app.data.model.ProductStock
 import id.dagara.app.data.model.StockMovement
 import id.dagara.app.ui.stockreport.StockMovementPeriod
 import id.dagara.app.ui.stockreport.StockReportUiState
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
 import kotlin.math.abs
 import org.junit.Assert.assertEquals
@@ -92,7 +92,7 @@ class OwnerKartuStokBehaviorTest {
         val selectedProductIds = mutableListOf<String>()
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerKartuStokRoute(
                     uiState = StockReportUiState(
                         stocks = sample,
@@ -172,7 +172,7 @@ class OwnerKartuStokBehaviorTest {
     fun tabletDataScreenShowsNavRailWithStockActiveAndInfiniteList() {
         val sample = sampleReferenceOwnerStockCardProducts()
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerKartuStokRoute(
                     uiState = StockReportUiState(
                         stocks = sample,
@@ -232,7 +232,7 @@ class OwnerKartuStokBehaviorTest {
         var showFilter by mutableStateOf(true)
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerKartuStokRoute(
                     uiState = state,
                     isSearchExpanded = false,
@@ -323,7 +323,7 @@ class OwnerKartuStokBehaviorTest {
         )
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerKartuStokRoute(
                     uiState = state,
                     isSearchExpanded = false,
@@ -426,7 +426,7 @@ class OwnerKartuStokBehaviorTest {
         val retryPages = mutableListOf<Int>()
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerKartuStokRoute(
                     uiState = state,
                     isSearchExpanded = false,

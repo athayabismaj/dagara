@@ -13,7 +13,7 @@ import id.dagara.app.data.model.UserProfile
 import id.dagara.app.data.repository.AuthRepository
 import id.dagara.app.data.repository.PinUnlockResult
 import id.dagara.app.data.repository.RepositoryResult
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -38,7 +38,7 @@ class SharedProfilePinCallbacksTest {
         var forceLogoutCalled = false
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 SharedProfileScreen(
                     uiState = ProfileUiState(
                         isLoading = false,
@@ -90,7 +90,7 @@ class SharedProfilePinCallbacksTest {
         var logoutCalled = false
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 CashierProfileScreen(
                     userName = "Siti",
                     role = "KASIR",

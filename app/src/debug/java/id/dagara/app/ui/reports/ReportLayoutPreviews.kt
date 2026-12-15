@@ -2,7 +2,7 @@ package id.dagara.app.ui.reports
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import id.dagara.app.data.remote.DashboardMetricsDto
 import id.dagara.app.data.remote.PaymentMethodSummaryDto
 import id.dagara.app.data.remote.SalesReceivableSummaryDto
@@ -16,7 +16,7 @@ import java.math.BigDecimal
 @Preview(name = "Penjualan & Keuangan - Tablet", widthDp = 1280, heightDp = 800, showBackground = true)
 @Composable
 fun ReportSalesLayoutPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         AdminReportsContent(
             uiState = businessReportPreviewState(),
             onDateRangeChanged = { _, _ -> },

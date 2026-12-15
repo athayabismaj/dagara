@@ -104,7 +104,7 @@ import id.dagara.app.ui.theme.OwnerBorder
 import id.dagara.app.ui.theme.OwnerDivider
 import id.dagara.app.ui.theme.OwnerSyncDot
 import id.dagara.app.ui.theme.SurfaceWhite
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import kotlin.math.roundToInt
 
 val LocalBackofficeAccountSheet = staticCompositionLocalOf<(() -> Unit)?> { null }
@@ -1194,7 +1194,7 @@ private fun AccountMenuRow(
 @Preview(name = "Bottom Sheet Akun Owner - Phone Online", showBackground = true, widthDp = 390, heightDp = 844)
 @Composable
 private fun BackofficeAccountBottomSheetPhonePreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         Box(modifier = Modifier.fillMaxSize().background(Color(0xFFF6F7F6))) {
             BackofficeAccountPopoverOverlay(
                 userName = "Pemilik Toko",
@@ -1230,7 +1230,7 @@ private fun BackofficeAccountFloatingPopoverTabletPreview() {
             bottom = 88.dp.roundToPx()
         )
     }
-    TbterminalappTheme {
+    DagaraTheme {
         Box(modifier = Modifier.fillMaxSize().background(Color(0xFFF6F7F6))) {
             BackofficeAccountPopoverOverlay(
                 userName = "Pemilik Toko",

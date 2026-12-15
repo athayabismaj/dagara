@@ -19,7 +19,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import id.dagara.app.ui.dashboard.admin.AdminDashboardShell
 import id.dagara.app.ui.dashboard.admin.AdminDestination
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -49,7 +49,7 @@ class OwnerProfileDetailBehaviorTest {
         var logoutClicked = false
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 DetailProfilScreen(
                     state = sampleReferenceProfileState(),
                     onBack = { backClicked = true },
@@ -131,7 +131,7 @@ class OwnerProfileDetailBehaviorTest {
         )
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 DetailProfilScreen(
                     state = longState,
                     onBack = {},
@@ -158,7 +158,7 @@ class OwnerProfileDetailBehaviorTest {
     @Config(qualifiers = "w390dp-h880dp-mdpi")
     fun blankEmailHidesEmailNodeWithoutTodoPlaceholder() {
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 DetailProfilScreen(
                     state = sampleReferenceProfileState().copy(email = null),
                     onBack = {},
@@ -182,7 +182,7 @@ class OwnerProfileDetailBehaviorTest {
         var showDetailProfil by mutableStateOf(false)
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 if (showDetailProfil) {
                     DetailProfilScreen(
                         state = sampleReferenceProfileState(),
@@ -224,7 +224,7 @@ class OwnerProfileDetailBehaviorTest {
     @Config(qualifiers = "w390dp-h880dp-mdpi")
     fun adminDashboardShellHidesBottomBarOnSecondaryDestinations() {
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 AdminDashboardShell(
                     userName = "Pemilik Toko",
                     role = "OWNER",
@@ -247,7 +247,7 @@ class OwnerProfileDetailBehaviorTest {
         var confirmed = false
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 if (showDialog) {
                     ProfileLogoutConfirmDialog(
                         isBusy = false,
@@ -275,7 +275,7 @@ class OwnerProfileDetailBehaviorTest {
     @Config(qualifiers = "w1024dp-h768dp-mdpi")
     fun tabletLayoutKeepsNavRailWithMenuActive() {
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 DetailProfilScreen(
                     state = sampleReferenceProfileState(),
                     onBack = {},

@@ -24,7 +24,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import id.dagara.app.data.media.CoilImageLoaderFactory
 import id.dagara.app.ui.stockopname.StockAdjustmentType
 import id.dagara.app.ui.stockopname.StockOpnameUiState
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import org.junit.After
@@ -82,7 +82,7 @@ class OwnerSesuaikanStokScreenshotTest {
             latestAdjustmentsByProductId = adjustments
         )
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerSesuaikanStokDataScreen(
                     summary = summary,
                     products = sample,
@@ -126,7 +126,7 @@ class OwnerSesuaikanStokScreenshotTest {
             latestAdjustmentsByProductId = adjustments
         )
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerSesuaikanStokDataScreen(
                     summary = summary,
                     products = sample,
@@ -163,7 +163,7 @@ class OwnerSesuaikanStokScreenshotTest {
     fun captureOwnerSesuaikanStokFormPhone() {
         val sample = sampleProductsWithThumbnails()
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerSesuaikanStokFormScreen(
                     uiState = StockOpnameUiState(
                         products = sample,
@@ -195,7 +195,7 @@ class OwnerSesuaikanStokScreenshotTest {
     fun captureOwnerSesuaikanStokFormTablet() {
         val sample = sampleProductsWithThumbnails()
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerSesuaikanStokFormScreen(
                     uiState = StockOpnameUiState(
                         products = sample,
@@ -232,7 +232,7 @@ class OwnerSesuaikanStokScreenshotTest {
             "Cat & Finishing"
         )
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerSesuaikanStokFilterModal(
                     availableCategories = categories,
                     selectedCategory = "Besi & Baja",

@@ -70,7 +70,7 @@ import id.dagara.app.ui.theme.FieldErrorColor
 import id.dagara.app.ui.theme.Ink
 import id.dagara.app.ui.theme.Muted
 import id.dagara.app.ui.theme.SurfaceWhite
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
 
 private val customerTypeOptions = listOf(
@@ -803,7 +803,7 @@ private fun InitialCustomerLoadErrorBlock(message: String) {
 )
 @Composable
 internal fun OwnerTambahPelangganPhonePreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         OwnerTambahPelangganScreen(
             isContractor = false,
             name = "",
@@ -833,7 +833,7 @@ internal fun OwnerTambahPelangganPhonePreview() {
 )
 @Composable
 internal fun OwnerTambahPelangganTabletPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         OwnerTambahPelangganScreen(
             isContractor = false,
             name = "",
@@ -863,7 +863,7 @@ internal fun OwnerTambahPelangganTabletPreview() {
 )
 @Composable
 internal fun OwnerTambahPelangganPhoneErrorPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         OwnerTambahPelangganScreen(
             isContractor = true,
             name = "CV Sinar Jaya",
@@ -893,7 +893,7 @@ internal fun OwnerTambahPelangganPhoneErrorPreview() {
 )
 @Composable
 internal fun OwnerEditPelangganPhonePreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         OwnerTambahPelangganScreen(
             isEditMode = true,
             hasChanges = true,
@@ -924,7 +924,7 @@ internal fun OwnerEditPelangganPhonePreview() {
 )
 @Composable
 internal fun OwnerEditPelangganTabletPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         OwnerTambahPelangganScreen(
             isEditMode = true,
             hasChanges = true,

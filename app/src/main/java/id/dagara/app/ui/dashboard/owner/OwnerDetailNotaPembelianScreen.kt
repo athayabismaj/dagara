@@ -87,7 +87,7 @@ import id.dagara.app.ui.theme.OwnerBorder
 import id.dagara.app.ui.theme.OwnerDivider
 import id.dagara.app.ui.theme.OwnerOnGreenMuted
 import id.dagara.app.ui.theme.SurfaceWhite
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.OffsetDateTime
@@ -1140,7 +1140,7 @@ internal fun sampleReferencePurchasePayable(): SupplierPayable = SupplierPayable
 )
 @Composable
 internal fun OwnerDetailNotaPembelianPhonePreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         OwnerDetailNotaPembelianScreen(
             uiState = OwnerPurchaseDetailUiState(
                 purchase = sampleReferencePurchaseDetail(),
@@ -1164,7 +1164,7 @@ internal fun OwnerDetailNotaPembelianPhonePreview() {
 )
 @Composable
 internal fun OwnerDetailNotaPembelianTabletPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         OwnerDetailNotaPembelianScreen(
             uiState = OwnerPurchaseDetailUiState(
                 purchase = sampleReferencePurchaseDetail(),

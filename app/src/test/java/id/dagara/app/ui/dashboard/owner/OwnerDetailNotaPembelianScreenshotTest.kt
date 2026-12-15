@@ -9,7 +9,7 @@ import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
 import id.dagara.app.data.model.PurchaseDetail
 import id.dagara.app.data.model.PurchaseItemDetail
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.io.File
 import java.math.BigDecimal
 import org.junit.Rule
@@ -58,7 +58,7 @@ class OwnerDetailNotaPembelianScreenshotTest {
     @Config(qualifiers = "w390dp-h844dp-mdpi")
     fun captureDetailNotaPembelianHutangPhone() {
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerDetailNotaPembelianScreen(
                     uiState = OwnerPurchaseDetailUiState(
                         purchase = PurchaseDetail(

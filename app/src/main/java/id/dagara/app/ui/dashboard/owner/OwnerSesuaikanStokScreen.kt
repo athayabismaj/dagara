@@ -89,7 +89,7 @@ import id.dagara.app.ui.theme.OwnerOnGreenMuted
 import id.dagara.app.ui.theme.OwnerQuickActionSurface
 import id.dagara.app.ui.theme.OwnerTextMuted
 import id.dagara.app.ui.theme.SurfaceWhite
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.ZoneId
@@ -1767,7 +1767,7 @@ internal fun sampleReferenceOwnerStockAdjustments(): Map<String, StockAdjustment
 )
 @Composable
 internal fun OwnerSesuaikanStokPhonePreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         val sample = sampleReferenceOwnerStockOpnameProducts()
         val adjustments = sampleReferenceOwnerStockAdjustments()
         val summary = computeOwnerStockOpnameSummary(
@@ -1809,7 +1809,7 @@ internal fun OwnerSesuaikanStokPhonePreview() {
 )
 @Composable
 internal fun OwnerSesuaikanStokFormPhonePreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         val sample = sampleReferenceOwnerStockOpnameProducts()
         OwnerSesuaikanStokFormScreen(
             uiState = StockOpnameUiState(

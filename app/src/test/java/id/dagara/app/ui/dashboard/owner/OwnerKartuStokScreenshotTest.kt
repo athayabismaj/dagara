@@ -24,7 +24,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import id.dagara.app.data.media.CoilImageLoaderFactory
 import id.dagara.app.data.model.StockMovement
 import id.dagara.app.ui.stockreport.StockMovementPeriod
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.io.File
 import java.math.BigDecimal
 import kotlinx.coroutines.Dispatchers
@@ -81,7 +81,7 @@ class OwnerKartuStokScreenshotTest {
             totalProductsFromServer = 128L
         )
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerKartuStokDataScreen(
                     summary = summary,
                     stocks = sample,
@@ -122,7 +122,7 @@ class OwnerKartuStokScreenshotTest {
             totalProductsFromServer = 128L
         )
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerKartuStokDataScreen(
                     summary = summary,
                     stocks = sample,
@@ -205,7 +205,7 @@ class OwnerKartuStokScreenshotTest {
             )
         )
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerKartuStokDetailScreen(
                     stock = stock,
                     movementPeriod = StockMovementPeriod.WEEK,
@@ -241,7 +241,7 @@ class OwnerKartuStokScreenshotTest {
             "Keramik & Granit"
         )
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerKartuStokFilterModal(
                     availableCategories = categories,
                     selectedCategory = "Besi & Baja",

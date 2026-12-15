@@ -174,5 +174,13 @@ class StoreIdentityNoHardcodeTest {
             Charsets.ISO_8859_1,
         )
         assertFalse(priceTagBytes.contains("TB TERMINAL"))
+
+        val testReceiptBytes = String(
+            ReceiptEscPosFormatter.buildTestReceipt(storeName = ""),
+            Charsets.ISO_8859_1,
+        )
+        assertTrue(testReceiptBytes.contains("Dicetak dengan Dagara"))
+        assertFalse(testReceiptBytes.contains("TB Terminal", ignoreCase = true))
+        assertFalse(testReceiptBytes.contains("Aplikasi Dagara POS"))
     }
 }

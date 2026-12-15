@@ -55,7 +55,7 @@ import id.dagara.app.ui.theme.Muted
 import id.dagara.app.ui.theme.OwnerBorder
 import id.dagara.app.ui.theme.Placeholder
 import id.dagara.app.ui.theme.SurfaceWhite
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.ZoneId
@@ -682,7 +682,7 @@ internal fun PurchaseFilterReferenceFrame(
 )
 @Composable
 internal fun OwnerPurchaseFilterPhonePreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         PurchaseFilterReferenceFrame(isTablet = false)
     }
 }
@@ -695,7 +695,7 @@ internal fun OwnerPurchaseFilterPhonePreview() {
 )
 @Composable
 internal fun OwnerPurchaseFilterTabletPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         PurchaseFilterReferenceFrame(isTablet = true)
     }
 }

@@ -14,7 +14,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import id.dagara.app.data.model.UserRole
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import id.dagara.app.ui.users.AddUserUiState
 import id.dagara.app.ui.users.EditUserUiState
 import org.junit.Assert.assertEquals
@@ -53,7 +53,7 @@ class OwnerTambahUserBehaviorTest {
         var backCount = 0
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerTambahUserRoute(
                     uiState = state,
                     onFullNameChanged = { state = state.copy(fullName = it, errorMessage = null) },
@@ -117,7 +117,7 @@ class OwnerTambahUserBehaviorTest {
         var saveCount = 0
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerEditUserRoute(
                     uiState = state,
                     onFullNameChanged = { state = state.copy(fullName = it) },

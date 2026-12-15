@@ -52,7 +52,7 @@ import id.dagara.app.ui.salestransactions.AdminTransactionHistoryUiState
 import id.dagara.app.ui.salestransactions.AdminTransactionHistoryViewModel
 import id.dagara.app.ui.salestransactions.ReceiptActions
 import id.dagara.app.ui.salestransactions.TransactionHistoryContent
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.io.IOException
 import java.math.BigDecimal
 import java.time.Instant
@@ -335,7 +335,7 @@ class OfflineTransactionHistoryViewModelAndUiTest {
         val disabledMsg = "Pelunasan, void, dan refund tidak tersedia saat offline."
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 ReceiptActions(
                     transaction = tx,
                     role = "KASIR",
@@ -372,7 +372,7 @@ class OfflineTransactionHistoryViewModelAndUiTest {
         val offlineLabelState = androidx.compose.runtime.mutableStateOf<String?>(offlineLabel)
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 if (!showOwner.value) {
                     TransactionHistoryContent(
                         state = AdminTransactionHistoryUiState(

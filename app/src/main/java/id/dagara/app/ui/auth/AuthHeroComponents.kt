@@ -18,12 +18,8 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -34,8 +30,6 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import androidx.compose.runtime.remember
-import id.dagara.app.ui.theme.Brand
 import id.dagara.app.ui.theme.BrandSoftText
 import id.dagara.app.ui.theme.KawanSans
 import id.dagara.app.ui.theme.OnBrand
@@ -127,40 +121,6 @@ internal fun HeroIconBox(
         contentAlignment = Alignment.Center
     ) {
         icon()
-    }
-}
-
-@Composable
-internal fun BrandLogoMark(
-    containerSize: Dp,
-    cornerRadius: Dp,
-    iconSize: Dp,
-    modifier: Modifier = Modifier
-) {
-    val roofPath = remember { PathParser().parsePathString("M4 9l1.5-5h13L20 9").toPath() }
-    val awningPath = remember {
-        PathParser().parsePathString("M4 9c0 1.7 1.3 3 3 3s3-1.3 3-3c0 1.7 1.3 3 3 3s3-1.3 3-3c0 1.7 1.3 3 3 3").toPath()
-    }
-    val basePath = remember { PathParser().parsePathString("M5 12v8h14v-8").toPath() }
-
-    HeroIconBox(
-        containerSize = containerSize,
-        cornerRadius = cornerRadius,
-        modifier = modifier
-    ) {
-        Canvas(modifier = Modifier.size(iconSize)) {
-            val scale = size.width / 24f
-            val stroke = Stroke(
-                width = 1.8f,
-                cap = StrokeCap.Round,
-                join = StrokeJoin.Round
-            )
-            withTransform({ scale(scale, scale, Offset.Zero) }) {
-                drawPath(path = roofPath, color = Brand, style = stroke)
-                drawPath(path = awningPath, color = Brand, style = stroke)
-                drawPath(path = basePath, color = Brand, style = stroke)
-            }
-        }
     }
 }
 

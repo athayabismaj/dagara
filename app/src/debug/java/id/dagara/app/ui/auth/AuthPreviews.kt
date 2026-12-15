@@ -2,7 +2,7 @@ package id.dagara.app.ui.auth
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 
 @Preview(name = "Login - Phone", widthDp = 390, heightDp = 844, showBackground = true)
 @Composable
@@ -101,7 +101,7 @@ fun TabletPortraitPinLockedPreview() {
 
 @Composable
 private fun AuthPreviewTheme(content: @Composable () -> Unit) {
-    TbterminalappTheme { content() }
+    DagaraTheme { content() }
 }
 
 @Composable

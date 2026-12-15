@@ -61,7 +61,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
-import id.dagara.app.TbTerminalApplication
+import id.dagara.app.DagaraApplication
 import id.dagara.app.data.model.CashTransactionDetail
 import id.dagara.app.data.model.CashTransactionItem
 import id.dagara.app.data.printer.DeliveryOrderFormatter
@@ -81,7 +81,7 @@ import id.dagara.app.ui.theme.BrandSoftText
 import id.dagara.app.ui.theme.OnBrand
 import id.dagara.app.ui.theme.OwnerDivider
 import id.dagara.app.ui.theme.SurfaceWhite
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -155,7 +155,7 @@ fun DeliveryOrderScreen(
         if (!access.canPrintThermal || isPrintingThermal) return
         isPrintingThermal = true
         scope.launch {
-            val app = context.applicationContext as? TbTerminalApplication
+            val app = context.applicationContext as? DagaraApplication
             val printerManager = app?.appContainer?.thermalPrinterManager
             if (printerManager == null) {
                 screenFeedback = "Layanan printer belum siap." to true
@@ -762,7 +762,7 @@ internal fun sampleDeliveryOrderPreviewTransaction(): CashTransactionDetail = Ca
 @Preview(showBackground = true, widthDp = 390, heightDp = 844)
 @Composable
 internal fun DeliveryOrderPhonePreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         DeliveryOrderScreen(
             transaction = sampleDeliveryOrderPreviewTransaction(),
             role = "OWNER",
@@ -776,7 +776,7 @@ internal fun DeliveryOrderPhonePreview() {
 @Preview(showBackground = true, widthDp = 390, heightDp = 844)
 @Composable
 internal fun DeliveryOrderPhonePratinjauPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         DeliveryOrderScreen(
             transaction = sampleDeliveryOrderPreviewTransaction(),
             role = "OWNER",
@@ -790,7 +790,7 @@ internal fun DeliveryOrderPhonePratinjauPreview() {
 @Preview(showBackground = true, widthDp = 1024, heightDp = 768)
 @Composable
 internal fun DeliveryOrderTabletPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         DeliveryOrderScreen(
             transaction = sampleDeliveryOrderPreviewTransaction().copy(
                 receiptId = "TRX-20261129-0042"

@@ -75,7 +75,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
-import id.dagara.app.TbTerminalApplication
+import id.dagara.app.DagaraApplication
 import id.dagara.app.data.auth.PinUnlockService
 import id.dagara.app.data.local.database.DevicePreferences
 import id.dagara.app.data.sync.BackendStatus
@@ -178,7 +178,7 @@ internal fun rememberCashierQuickPinLockHostState(
     pinUnlockService: PinUnlockService? = null,
 ): CashierQuickPinLockHostState {
     val context = LocalContext.current
-    val appContainer = (context.applicationContext as? TbTerminalApplication)?.appContainer
+    val appContainer = (context.applicationContext as? DagaraApplication)?.appContainer
     val effectivePinUnlockService = pinUnlockService ?: LocalPinUnlockService.current ?: appContainer?.pinUnlockService
     val clockConfig = LocalQuickPinLockClockConfig.current
     val viewModelStoreOwner = LocalViewModelStoreOwner.current
@@ -300,7 +300,7 @@ fun CashierDashboardShell(
     content: @Composable (Modifier) -> Unit
 ) {
     val context = LocalContext.current
-    val app = context.applicationContext as? TbTerminalApplication
+    val app = context.applicationContext as? DagaraApplication
     val appContainer = app?.appContainer
     val offlineStatusFlow = remember(appContainer) { appContainer?.offlineStatusRepository?.status }
     val offlineStatus by (offlineStatusFlow?.collectAsState(initial = OfflineStatus()) ?: remember { mutableStateOf(OfflineStatus()) })

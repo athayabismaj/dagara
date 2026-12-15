@@ -19,7 +19,7 @@ import id.dagara.app.ui.checkout.components.PosTypography
 import id.dagara.app.ui.theme.OwnerHeroGreen
 import id.dagara.app.ui.theme.OwnerPageBg
 import id.dagara.app.ui.theme.OwnerTextMuted
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
 
 private val sampleProducts = listOf(
@@ -101,7 +101,7 @@ private val sampleCartItems = listOf(
 @Preview(name = "POS HP - Shift Belum Dibuka", showBackground = true, widthDp = 390, heightDp = 844)
 @Composable
 fun PreviewPosScreenEmptyCart() {
-    TbterminalappTheme {
+    DagaraTheme {
         Surface(
             modifier = Modifier.fillMaxSize(),
             color = OwnerPageBg
@@ -137,7 +137,7 @@ fun PreviewPosScreenEmptyCart() {
 @Preview(name = "POS HP - Keranjang Berisi", showBackground = true, widthDp = 390, heightDp = 844)
 @Composable
 fun PreviewPosScreenWithCart() {
-    TbterminalappTheme {
+    DagaraTheme {
         Surface(
             modifier = Modifier.fillMaxSize(),
             color = OwnerPageBg
@@ -189,7 +189,7 @@ fun PreviewPosScreenWithCart() {
 @Preview(name = "POS - Status Pill Header (Semua Varian)", showBackground = true, widthDp = 390)
 @Composable
 fun PreviewPosStatusPills() {
-    TbterminalappTheme {
+    DagaraTheme {
         Column(
             modifier = Modifier
                 .fillMaxWidth()

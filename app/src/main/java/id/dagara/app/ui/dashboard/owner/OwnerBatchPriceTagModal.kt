@@ -76,7 +76,7 @@ import id.dagara.app.ui.theme.OwnerBorder
 import id.dagara.app.ui.theme.OwnerDivider
 import id.dagara.app.ui.theme.Placeholder
 import id.dagara.app.ui.theme.SurfaceWhite
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import kotlinx.coroutines.launch
 
 private val BATCH_LABEL_TABLET_BREAKPOINT = 840.dp
@@ -771,7 +771,7 @@ private fun BatchLabelProductRow(
 @Preview(name = "Label Massal - Ponsel (390x844)", widthDp = 390, heightDp = 844, showBackground = true)
 @Composable
 internal fun OwnerBatchPriceTagModalPhonePreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         OwnerBatchPriceTagModal(
             products = sampleReferenceOwnerProducts(),
             initialSelectedIds = setOf("p1", "p2"),
@@ -783,7 +783,7 @@ internal fun OwnerBatchPriceTagModalPhonePreview() {
 @Preview(name = "Label Massal - Tablet (1024x768)", widthDp = 1024, heightDp = 768, showBackground = true)
 @Composable
 internal fun OwnerBatchPriceTagModalTabletPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         OwnerBatchPriceTagModal(
             products = sampleReferenceOwnerProducts(),
             initialSelectedIds = setOf("p1", "p3"),

@@ -7,7 +7,7 @@ import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.io.File
 import java.time.LocalDate
 import org.junit.Rule
@@ -31,7 +31,7 @@ class OwnerPembayaranPiutangScreenshotTest {
     fun captureOwnerPembayaranPiutangPhone() {
         val sample = sampleReferenceOwnerPembayaranPiutangState(LocalDate.of(2026, 12, 2))
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerPembayaranPiutangRoute(
                     uiState = sample,
                     canReverse = true,
@@ -73,7 +73,7 @@ class OwnerPembayaranPiutangScreenshotTest {
     fun captureOwnerPembayaranPiutangTablet() {
         val sample = sampleReferenceOwnerPembayaranPiutangState(LocalDate.of(2026, 12, 2))
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerPembayaranPiutangRoute(
                     uiState = sample,
                     canReverse = true,
@@ -116,7 +116,7 @@ class OwnerPembayaranPiutangScreenshotTest {
         val sample = sampleReferenceOwnerPembayaranPiutangState(LocalDate.of(2026, 12, 2))
         val selected = sample.payments.first()
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerPaymentDetailDialog(
                     payment = selected,
                     canReverse = true,

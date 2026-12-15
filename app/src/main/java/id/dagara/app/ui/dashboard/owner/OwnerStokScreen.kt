@@ -37,7 +37,7 @@ import id.dagara.app.ui.dashboard.loadAllProductStocks
 import id.dagara.app.ui.theme.OwnerPageBg
 import id.dagara.app.ui.theme.OwnerTabletSheetBg
 import id.dagara.app.ui.theme.SurfaceWhite
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 
@@ -488,7 +488,7 @@ private fun TabletStokLayout(
 )
 @Composable
 fun OwnerStokPhonePreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         StokScreen(
             state = sampleReferenceStokState(),
             onToggleHidden = {},
@@ -506,7 +506,7 @@ fun OwnerStokPhonePreview() {
 )
 @Composable
 fun OwnerStokPhoneScrolledPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         StokScreenContent(
             state = sampleReferenceStokState(),
             onToggleHidden = {},
@@ -525,7 +525,7 @@ fun OwnerStokPhoneScrolledPreview() {
 )
 @Composable
 fun OwnerStokTabletPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         StokScreen(
             state = sampleReferenceStokState(),
             onToggleHidden = {},

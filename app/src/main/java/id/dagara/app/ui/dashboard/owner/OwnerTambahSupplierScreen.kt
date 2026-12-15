@@ -66,7 +66,7 @@ import id.dagara.app.ui.theme.Muted
 import id.dagara.app.ui.theme.OnBrand
 import id.dagara.app.ui.theme.OwnerTextPrimary
 import id.dagara.app.ui.theme.SurfaceWhite
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 
 private val SupplierActiveDotColor = Color(0xFF1F9D63)
 
@@ -604,7 +604,7 @@ internal fun OwnerTambahSupplierScreen(
 )
 @Composable
 internal fun OwnerTambahSupplierPhonePreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         OwnerTambahSupplierScreen(
             name = "",
             phone = "",
@@ -629,7 +629,7 @@ internal fun OwnerTambahSupplierPhonePreview() {
 )
 @Composable
 internal fun OwnerTambahSupplierTabletPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         OwnerTambahSupplierScreen(
             name = "",
             phone = "",

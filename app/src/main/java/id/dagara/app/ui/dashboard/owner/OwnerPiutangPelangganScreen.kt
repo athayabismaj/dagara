@@ -67,7 +67,7 @@ import id.dagara.app.ui.theme.OwnerQuickActionSurface
 import id.dagara.app.ui.theme.OwnerTextMuted
 import id.dagara.app.ui.theme.OwnerTextPrimary
 import id.dagara.app.ui.theme.SurfaceWhite
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.ZoneId
@@ -1270,7 +1270,7 @@ internal fun sampleReferenceOwnerReceivables(
 )
 @Composable
 internal fun OwnerPiutangPelangganPhonePreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         val today = LocalDate.of(2026, 12, 2)
         val sample = sampleReferenceOwnerReceivables(today)
         val groups = buildOwnerCustomerReceivableGroups(sample, ReceivableSortOrder.NearestDueDate, today)
@@ -1311,7 +1311,7 @@ internal fun OwnerPiutangPelangganPhonePreview() {
 )
 @Composable
 internal fun OwnerPiutangPelangganTabletPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         val today = LocalDate.of(2026, 12, 2)
         val sample = sampleReferenceOwnerReceivables(today)
         val groups = buildOwnerCustomerReceivableGroups(sample, ReceivableSortOrder.NearestDueDate, today)

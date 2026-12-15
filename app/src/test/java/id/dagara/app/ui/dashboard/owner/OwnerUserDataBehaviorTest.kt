@@ -18,7 +18,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import id.dagara.app.ui.users.UserManagementUiState
 import id.dagara.app.ui.users.UserRoleFilter
 import id.dagara.app.ui.users.UserSortOrder
@@ -47,7 +47,7 @@ class OwnerUserDataBehaviorTest {
         val sample = sampleReferenceUsers()
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerUserRoute(
                     uiState = UserManagementUiState(
                         staffMembers = sample,
@@ -89,7 +89,7 @@ class OwnerUserDataBehaviorTest {
 
         // Row formatting matching Pelanggan & Supplier rows
         composeRule.onNodeWithText("Andi Pratama").assertIsDisplayed()
-        composeRule.onNodeWithText("@andi.kasir \u00B7 andi@tbterminal.id").assertIsDisplayed()
+        composeRule.onNodeWithText("@andi.kasir \u00B7 andi@dagara.id").assertIsDisplayed()
         composeRule.onNodeWithText("15 menit lalu").assertIsDisplayed()
         composeRule.onNodeWithText("Rudi Kasir").assertIsDisplayed()
         composeRule.onNodeWithText("@rudi.kasir").assertIsDisplayed()
@@ -122,7 +122,7 @@ class OwnerUserDataBehaviorTest {
     @Config(qualifiers = "w1024dp-h768dp-mdpi")
     fun tabletDataLayoutShowsNavRailAndLazyList() {
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerUserDataScreen(
                     summary = UserEmptySummaryUiState(totalUsers = 3L, activeCount = 2, inactiveCount = 1),
                     staffMembers = sampleReferenceUsers(),
@@ -163,7 +163,7 @@ class OwnerUserDataBehaviorTest {
 
         composeRule.setContent {
             val listState = rememberLazyListState()
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerUserDataScreen(
                     summary = UserEmptySummaryUiState(
                         totalUsers = staff.size.toLong(),

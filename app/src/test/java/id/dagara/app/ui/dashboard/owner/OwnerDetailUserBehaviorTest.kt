@@ -20,7 +20,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import id.dagara.app.ui.users.StaffStatus
 import id.dagara.app.ui.users.UserDetailUiState
 import org.junit.Assert.assertEquals
@@ -58,7 +58,7 @@ class OwnerDetailUserBehaviorTest {
         var deactivateCount = 0
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerDetailUserRoute(
                     uiState = state,
                     onBack = { backCount++ },
@@ -112,7 +112,7 @@ class OwnerDetailUserBehaviorTest {
         // Info sections + bottom status row
         composeRule.onNodeWithText("Informasi akun").assertIsDisplayed()
         composeRule.onNodeWithTag("detail-user-username").assertTextEquals("@andi.kasir")
-        composeRule.onNodeWithTag("detail-user-email").assertTextEquals("andi@tbterminal.id")
+        composeRule.onNodeWithTag("detail-user-email").assertTextEquals("andi@dagara.id")
         composeRule.onNodeWithTag("detail-user-role").assertTextEquals("Kasir")
         composeRule.onNodeWithText("Aktivitas & status").assertIsDisplayed()
         composeRule.onNodeWithTag("detail-user-last-login").assertTextEquals("15 menit lalu")
@@ -192,7 +192,7 @@ class OwnerDetailUserBehaviorTest {
         var undoCount = 0
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerDetailUserRoute(
                     uiState = state,
                     onBack = {},
@@ -257,7 +257,7 @@ class OwnerDetailUserBehaviorTest {
         var retryCount = 0
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerDetailUserRoute(
                     uiState = state,
                     onBack = {},
