@@ -7,7 +7,7 @@ import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.io.File
 import org.junit.Rule
 import org.junit.Test
@@ -29,7 +29,7 @@ class OwnerTambahProdukScreenshotTest {
     @Config(qualifiers = "w390dp-h1064dp-mdpi")
     fun captureOwnerTambahProdukPhone() {
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerTambahProdukScreen(
                     uiState = sampleOwnerFormUiState(),
                     onInputChanged = {},
@@ -57,7 +57,7 @@ class OwnerTambahProdukScreenshotTest {
     @Config(qualifiers = "w1024dp-h768dp-mdpi")
     fun captureOwnerTambahProdukTablet() {
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerTambahProdukScreen(
                     uiState = sampleOwnerFormUiState(),
                     onInputChanged = {},

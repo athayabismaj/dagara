@@ -24,7 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.dagara.app.ui.theme.TbText
 import id.dagara.app.ui.theme.TbTextMuted
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 
 /**
  * Komponen judul inline untuk tab utama (Root Destinations):
@@ -82,7 +82,7 @@ fun RootScreenTitle(
 @Preview(name = "RootScreenTitle - Standard", showBackground = true)
 @Composable
 private fun RootScreenTitlePreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         RootScreenTitle(
             title = "Keuangan",
             subtitle = "Ringkasan arus kas & piutang"
@@ -93,7 +93,7 @@ private fun RootScreenTitlePreview() {
 @Preview(name = "RootScreenTitle - With Actions", showBackground = true)
 @Composable
 private fun RootScreenTitleWithActionsPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         RootScreenTitle(
             title = "Stok",
             actions = {

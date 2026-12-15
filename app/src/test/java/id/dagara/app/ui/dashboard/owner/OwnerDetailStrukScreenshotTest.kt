@@ -14,7 +14,7 @@ import id.dagara.app.ui.salestransactions.DeliveryOrderScreen
 import id.dagara.app.ui.salestransactions.DeliveryOrderTabletPreview
 import id.dagara.app.ui.salestransactions.WhatsAppReceiptDialog
 import id.dagara.app.ui.salestransactions.sampleDeliveryOrderPreviewTransaction
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.io.File
 import org.junit.Rule
 import org.junit.Test
@@ -75,7 +75,7 @@ class OwnerDetailStrukScreenshotTest {
     @Config(qualifiers = "w390dp-h844dp-mdpi")
     fun captureWhatsAppBottomSheetPhone() {
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 WhatsAppReceiptDialog(
                     transaction = sampleReferenceReceiptLunas(),
                     onDismissRequest = {},
@@ -94,7 +94,7 @@ class OwnerDetailStrukScreenshotTest {
     @Config(qualifiers = "w390dp-h844dp-mdpi")
     fun captureCetakStrukBottomSheetPhone() {
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 CetakStrukPreviewDialog(
                     transaction = sampleReferenceReceiptLunas(),
                     onDismiss = {}
@@ -156,7 +156,7 @@ class OwnerDetailStrukScreenshotTest {
             notes = "[PENGIRIMAN] Telp: 0812-8472-9315 | Alamat: Jl. Raya Terminal No. 12, Sidoarjo | Armada: Truk engkel · Pak Joko | Nopol: W 8821 UY | Ongkir: Rp 120.000 | Instruksi: Hubungi sebelum tiba"
         )
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 DeliveryOrderScreen(
                     transaction = sample,
                     role = "OWNER",

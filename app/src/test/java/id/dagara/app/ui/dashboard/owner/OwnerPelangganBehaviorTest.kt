@@ -31,7 +31,7 @@ import id.dagara.app.ui.customers.CustomerCategoryFilter
 import id.dagara.app.ui.customers.CustomerFilterBottomSheet
 import id.dagara.app.ui.customers.CustomerListUiState
 import id.dagara.app.ui.customers.CustomerStatusFilter
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -60,7 +60,7 @@ class OwnerPelangganBehaviorTest {
         var searchQuery by mutableStateOf("")
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 val spec = emptyStateSpecFor(searchQuery = searchQuery, isFiltered = false)
                 OwnerPelangganScreen(
                     summary = PelangganSummaryUiState(),
@@ -164,7 +164,7 @@ class OwnerPelangganBehaviorTest {
         var selectedNav: DashboardNavDestination? = null
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 val spec = emptyStateSpecFor(searchQuery = "", isFiltered = false)
                 OwnerPelangganScreen(
                     summary = PelangganSummaryUiState(),
@@ -271,7 +271,7 @@ class OwnerPelangganBehaviorTest {
         val customers = sampleReferenceCustomers() + longNameCustomer
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerPelangganDataScreen(
                     summary = PelangganSummaryUiState(totalCustomers = 7L, generalCount = 4, contractorCount = 3),
                     customers = customers,
@@ -339,7 +339,7 @@ class OwnerPelangganBehaviorTest {
         var footerStatus by mutableStateOf(PelangganFooterStatus.LOADING)
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 Column {
                     ListFooterState(
                         status = footerStatus,
@@ -390,7 +390,7 @@ class OwnerPelangganBehaviorTest {
         val allCustomers = sampleReferenceCustomers()
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 val filteredForState = when (selectedFilter) {
                     CustomerStatusFilter.ALL -> allCustomers
                     CustomerStatusFilter.ACTIVE -> allCustomers.filter { it.isActive }
@@ -477,7 +477,7 @@ class OwnerPelangganBehaviorTest {
 
         composeRule.setContent {
             val listState = rememberLazyListState()
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerPelangganDataScreen(
                     summary = PelangganSummaryUiState(
                         totalCustomers = 6L,

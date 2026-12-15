@@ -19,7 +19,7 @@ import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.ui.dashboard.owner.OwnerRiwayatPenjualanRoute
 import id.dagara.app.ui.dashboard.owner.OwnerSalesFilterModal
 import id.dagara.app.ui.salestransactions.AdminTransactionHistoryUiState
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.lang.reflect.Proxy
 import java.math.BigDecimal
 import java.time.Instant
@@ -51,7 +51,7 @@ class CashierTransactionHistoryScreenUiTest {
         var appliedPreset: String? = null
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerSalesFilterModal(
                     state = AdminTransactionHistoryUiState(
                         selectedPreset = "Hari ini",
@@ -122,7 +122,7 @@ class CashierTransactionHistoryScreenUiTest {
         )
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerRiwayatPenjualanRoute(
                     uiState = stateHolder.value,
                     isSearchExpanded = false,
@@ -273,7 +273,7 @@ class CashierTransactionHistoryScreenUiTest {
         )
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 CashierTransactionHistoryScreen(
                     name = "Budi Santoso",
                     role = "KASIR",

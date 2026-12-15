@@ -42,7 +42,7 @@ import id.dagara.app.ui.salestransactions.resolveDeliveryOrderAccess
 import id.dagara.app.ui.salestransactions.resolveFleetAndDriverFromParsed
 import id.dagara.app.ui.salestransactions.resolvePreviewAddressDisplay
 import id.dagara.app.ui.salestransactions.resolvePreviewRecipientSignatureName
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -121,7 +121,7 @@ class OwnerDetailStrukBehaviorTest {
 
         val sample = sampleReferenceReceiptLunas()
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerDetailStrukScreen(
                     transactionId = sample.id,
                     role = "OWNER",
@@ -262,7 +262,7 @@ class OwnerDetailStrukBehaviorTest {
             CompositionLocalProvider(
                 LocalDensity provides Density(density = baseDensity.density, fontScale = 1.4f)
             ) {
-                TbterminalappTheme {
+                DagaraTheme {
                     OwnerDetailStrukScreen(
                         transactionId = richReceipt.id,
                         role = "OWNER",
@@ -306,7 +306,7 @@ class OwnerDetailStrukBehaviorTest {
     fun offlineModeDisablesServerActionsAndShowsBanner() {
         val sample = sampleReferenceReceiptHutang()
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerDetailStrukScreen(
                     transactionId = sample.id,
                     role = "OWNER",
@@ -369,7 +369,7 @@ class OwnerDetailStrukBehaviorTest {
         )
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerDetailStrukScreen(
                     transactionId = voided.id,
                     role = "OWNER",
@@ -413,7 +413,7 @@ class OwnerDetailStrukBehaviorTest {
         var retryClicks = 0
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerDetailStrukScreen(
                     transactionId = "trx-err-1",
                     role = "OWNER",
@@ -455,7 +455,7 @@ class OwnerDetailStrukBehaviorTest {
         var waDismissed = 0
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 WhatsAppReceiptDialog(
                     transaction = sampleReferenceReceiptLunas(),
                     onDismissRequest = { waDismissed++ },
@@ -489,7 +489,7 @@ class OwnerDetailStrukBehaviorTest {
             CompositionLocalProvider(
                 LocalStoreIdentity provides CachedStoreConfig(storeName = "TB Maju Jaya")
             ) {
-                TbterminalappTheme {
+                DagaraTheme {
                     CetakStrukPreviewDialog(
                         transaction = sample,
                         onDismiss = { previewDismissed++ }
@@ -524,7 +524,7 @@ class OwnerDetailStrukBehaviorTest {
             CompositionLocalProvider(
                 LocalStoreIdentity provides CachedStoreConfig(storeName = "TB Maju Jaya")
             ) {
-                TbterminalappTheme {
+                DagaraTheme {
                     CetakStrukPreviewDialog(
                         transaction = sample,
                         onDismiss = {}
@@ -566,7 +566,7 @@ class OwnerDetailStrukBehaviorTest {
             CompositionLocalProvider(
                 LocalStoreIdentity provides CachedStoreConfig(storeName = "TB Maju Jaya")
             ) {
-                TbterminalappTheme {
+                DagaraTheme {
                     DeliveryOrderScreen(
                         transaction = sampleReferenceReceiptHutang(),
                         role = "KASIR",
@@ -696,7 +696,7 @@ class OwnerDetailStrukBehaviorTest {
 
         composeRule.setContent {
             CompositionLocalProvider(LocalDensity provides Density(density = 1f, fontScale = 1.4f)) {
-                TbterminalappTheme {
+                DagaraTheme {
                     DeliveryOrderScreen(
                         transaction = tx,
                         role = "OWNER",
@@ -720,7 +720,7 @@ class OwnerDetailStrukBehaviorTest {
     fun deliveryOrderScreenBlocksUnauthorizedRole() {
         var backClicks = 0
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 DeliveryOrderScreen(
                     transaction = sampleReferenceReceiptHutang(),
                     role = "GUEST",
@@ -740,7 +740,7 @@ class OwnerDetailStrukBehaviorTest {
     fun hostOpensPrintAndWhatsAppAndDeliveryPageFromDetailStrukOnTablet() {
         val sample = sampleReferenceReceiptLunas()
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerDetailStrukHost(
                     transactionId = sample.id,
                     role = "OWNER",

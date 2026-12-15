@@ -54,7 +54,7 @@ import id.dagara.app.ui.dashboard.owner.OwnerMenuUiState
 import id.dagara.app.ui.dashboard.owner.OwnerRiwayatPenjualanRoute
 import id.dagara.app.ui.dashboard.owner.sampleReferenceSalesTransactions
 import id.dagara.app.ui.salestransactions.AdminTransactionHistoryUiState
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.io.File
 import java.math.BigDecimal
 import kotlin.math.abs
@@ -81,7 +81,7 @@ class CashierIndustryLayoutTest {
     @Config(qualifiers = "w412dp-h915dp-mdpi")
     fun phoneBottomNavigationFollowsIndustryOrder() {
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 CashierBottomNavigation(
                     activeDestination = CashierDestination.Pos,
                     onDashboardClick = {},
@@ -116,7 +116,7 @@ class CashierIndustryLayoutTest {
                     navigatedDestinations.add(destination)
                 }
             ) {
-                TbterminalappTheme {
+                DagaraTheme {
                     CashierDashboardShell(
                         userName = "Kasir Andi",
                         role = "kasir",
@@ -151,7 +151,7 @@ class CashierIndustryLayoutTest {
     @Config(qualifiers = "w412dp-h915dp-mdpi")
     fun cashierMenuScreenRendersFullPageOnPhoneAndOpensAccountPopupFromHeaderAvatar() {
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 CashierMenuScreen(
                     name = "Andi Pratama",
                     role = "KASIR",
@@ -207,7 +207,7 @@ class CashierIndustryLayoutTest {
     @Config(qualifiers = "w1024dp-h768dp-mdpi")
     fun cashierMenuScreenRendersFullPageOnTabletWithNavRail() {
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 CashierMenuScreenContent(
                     state = OwnerMenuUiState(
                         userName = "Andi Pratama",
@@ -252,7 +252,7 @@ class CashierIndustryLayoutTest {
     @Config(qualifiers = "w1280dp-h800dp-mdpi")
     fun tabletSidebarFollowsIndustryGroupedOrderWithoutStockCheck() {
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 CashierShellSidebar(
                     userName = "Kasir Andi",
                     role = "kasir",
@@ -301,7 +301,7 @@ class CashierIndustryLayoutTest {
         val sampleState = posStateWithCartItem()
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 CashierPosScreen(
                     state = sampleState,
                     onSearchChanged = {},
@@ -342,7 +342,7 @@ class CashierIndustryLayoutTest {
         val sampleState = posStateWithCartItem()
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 CashierPosScreen(
                     state = sampleState,
                     onSearchChanged = {},
@@ -379,7 +379,7 @@ class CashierIndustryLayoutTest {
         val sampleState = posStateWithCartItem()
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 CashierPosScreen(
                     state = sampleState,
                     onSearchChanged = { lastSearch = it },
@@ -433,7 +433,7 @@ class CashierIndustryLayoutTest {
         var quotationClicks = 0
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 CashierOwnerScreenHost(
                     userName = "Kasir Andi",
                     role = "kasir",
@@ -514,7 +514,7 @@ class CashierIndustryLayoutTest {
         var quotationClicks = 0
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 CashierOwnerScreenHost(
                     userName = "Kasir Andi",
                     role = "kasir",
@@ -601,7 +601,7 @@ class CashierIndustryLayoutTest {
         )
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 CashierOwnerScreenHost(
                     userName = "Kasir Andi",
                     role = "kasir",
@@ -642,7 +642,7 @@ class CashierIndustryLayoutTest {
     fun posHeaderPhoneOnlineUsesModernSaasShiftLabelWithoutOnlineTextClutter() {
         var printerClicks = 0
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 PosMinimalistHeader(
                     isTabletSplit = false,
                     searchQuery = "",
@@ -678,7 +678,7 @@ class CashierIndustryLayoutTest {
     @Config(qualifiers = "w1280dp-h800dp-mdpi")
     fun posHeaderTabletHidesOnlinePillWhenHealthyAndShowsOfflinePillOnlyOnAlert() {
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 PosMinimalistHeader(
                     isTabletSplit = true,
                     searchQuery = "",
@@ -711,7 +711,7 @@ class CashierIndustryLayoutTest {
     @Config(qualifiers = "w1280dp-h800dp-mdpi")
     fun posHeaderTabletPlacesOfflineAlertPillBetweenParkirAndPrinterOffBadge() {
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 PosMinimalistHeader(
                     isTabletSplit = true,
                     searchQuery = "",
@@ -742,7 +742,7 @@ class CashierIndustryLayoutTest {
     @Config(qualifiers = "w412dp-h915dp-mdpi")
     fun posHeaderHidesPrinterOffBadgeWhenPrinterReady() {
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 PosMinimalistHeader(
                     isTabletSplit = true,
                     searchQuery = "",
@@ -770,7 +770,7 @@ class CashierIndustryLayoutTest {
     @Config(qualifiers = "w412dp-h915dp-mdpi")
     fun cashierPrinterStatusChipShowsUnconfiguredAndReadyStates() {
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 CashierPrinterStatusChip(
                     preferences = DevicePreferences(paperSize = "58mm", printerBluetoothAddress = "")
                 )
@@ -792,7 +792,7 @@ class CashierIndustryLayoutTest {
             stockQty = BigDecimal("150"),
         )
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 PosProductCompactCard(
                     product = sampleProduct,
                     cartQty = 2,
@@ -819,7 +819,7 @@ class CashierIndustryLayoutTest {
         )
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 CashierCartScreen(
                     name = "Andi",
                     role = "kasir",
@@ -876,7 +876,7 @@ class CashierIndustryLayoutTest {
         )
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 CashierCartScreen(
                     name = "Andi",
                     role = "kasir",
@@ -918,7 +918,7 @@ class CashierIndustryLayoutTest {
         )
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 CashierPaymentScreen(
                     name = "Andi",
                     role = "kasir",
@@ -968,7 +968,7 @@ class CashierIndustryLayoutTest {
         )
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 CashierPaymentScreen(
                     name = "Andi",
                     role = "kasir",
@@ -1004,7 +1004,7 @@ class CashierIndustryLayoutTest {
         )
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 CashierPaymentScreen(
                     name = "Andi",
                     role = "kasir",
@@ -1100,7 +1100,7 @@ class CashierIndustryLayoutTest {
                 }
             }
 
-            TbterminalappTheme {
+            DagaraTheme {
                 CompositionLocalProvider(
                     LocalOwnerAccountAnchorReporter provides { screenAnchor = it }
                 ) {

@@ -20,7 +20,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.IntRect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import id.dagara.app.TbTerminalApplication
+import id.dagara.app.DagaraApplication
 import id.dagara.app.data.local.database.DevicePreferences
 import id.dagara.app.data.repository.SyncMonitoringSnapshot
 import id.dagara.app.data.sync.BackendStatus
@@ -47,7 +47,7 @@ internal data class OwnerAccountContextState(
 @Composable
 internal fun rememberOwnerAccountContextState(): OwnerAccountContextState {
     val context = LocalContext.current
-    val appContainer = (context.applicationContext as? TbTerminalApplication)?.appContainer
+    val appContainer = (context.applicationContext as? DagaraApplication)?.appContainer
     val offlineStatusFlow = remember(appContainer) { appContainer?.offlineStatusRepository?.status }
     val syncSnapshotFlow = remember(appContainer) { appContainer?.syncMonitoringRepository?.observeSnapshot() }
 

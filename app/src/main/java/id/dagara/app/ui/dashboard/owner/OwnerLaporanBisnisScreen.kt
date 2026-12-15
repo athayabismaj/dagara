@@ -94,7 +94,7 @@ import id.dagara.app.ui.theme.OwnerLine
 import id.dagara.app.ui.theme.OwnerOnGreenMuted
 import id.dagara.app.ui.theme.OwnerOnGreenStatLabel
 import id.dagara.app.ui.theme.SurfaceWhite
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
 import java.time.LocalDate
 
@@ -1216,7 +1216,7 @@ internal fun sampleReferenceLaporanBisnisState(
 @Preview(name = "Owner Laporan Bisnis - Ponsel (390x844)", showBackground = true, widthDp = 390, heightDp = 844)
 @Composable
 private fun OwnerLaporanBisnisPhonePreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         OwnerLaporanBisnisScreen(
             uiState = sampleReferenceLaporanBisnisState(),
             onDateRangeChanged = { _, _ -> },
@@ -1237,7 +1237,7 @@ private fun OwnerLaporanBisnisPhonePreview() {
 @Preview(name = "Owner Laporan Bisnis - Tablet (1024x768)", showBackground = true, widthDp = 1024, heightDp = 768)
 @Composable
 private fun OwnerLaporanBisnisTabletPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         OwnerLaporanBisnisScreen(
             uiState = sampleReferenceLaporanBisnisState(),
             onDateRangeChanged = { _, _ -> },

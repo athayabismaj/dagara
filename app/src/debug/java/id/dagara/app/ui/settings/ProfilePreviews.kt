@@ -5,14 +5,14 @@ import androidx.compose.ui.tooling.preview.Preview
 import id.dagara.app.data.model.UserProfile
 import id.dagara.app.ui.dashboard.BackofficeAdaptiveShell
 import id.dagara.app.ui.dashboard.BackofficeSection
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 
 @Preview(name = "Profil - Phone", widthDp = 412, heightDp = 915, showBackground = true)
 @Preview(name = "Profil - Phone Landscape", widthDp = 915, heightDp = 412, showBackground = true)
 @Preview(name = "Profil - Font Besar", widthDp = 412, heightDp = 915, fontScale = 1.3f, showBackground = true)
 @Composable
 fun PhoneProfilePreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         ProfilePreviewShell()
     }
 }
@@ -21,7 +21,7 @@ fun PhoneProfilePreview() {
 @Preview(name = "Profil - Tablet", widthDp = 1024, heightDp = 768, showBackground = true)
 @Composable
 fun TabletProfilePreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         ProfilePreviewShell()
     }
 }

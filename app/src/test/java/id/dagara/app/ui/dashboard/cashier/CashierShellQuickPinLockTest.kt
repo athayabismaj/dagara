@@ -101,7 +101,7 @@ import id.dagara.app.ui.cashier.transactions.CashierTransactionHistoryScreen
 import id.dagara.app.ui.dashboard.admin.AdminDashboardShell
 import id.dagara.app.ui.dashboard.admin.AdminDestination
 import id.dagara.app.ui.dashboard.owner.OwnerMenuUiState
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
 import java.net.ConnectException
 import java.util.concurrent.Executors
@@ -157,7 +157,7 @@ class CashierShellQuickPinLockTest {
                 LocalPinUnlockService provides harness.service,
                 LocalQuickPinLockClockConfig provides harness.clockConfig,
             ) {
-                TbterminalappTheme {
+                DagaraTheme {
                     CashierShellMenuNavHost {
                         CashierCashSessionRoute(
                             name = "Kasir",
@@ -182,7 +182,7 @@ class CashierShellQuickPinLockTest {
                 LocalPinUnlockService provides harness.service,
                 LocalQuickPinLockClockConfig provides harness.clockConfig,
             ) {
-                TbterminalappTheme {
+                DagaraTheme {
                     CashierShellMenuNavHost {
                         CashierCloseShiftScreen(
                             name = "Kasir",
@@ -207,7 +207,7 @@ class CashierShellQuickPinLockTest {
                 LocalPinUnlockService provides harness.service,
                 LocalQuickPinLockClockConfig provides harness.clockConfig,
             ) {
-                TbterminalappTheme {
+                DagaraTheme {
                     CashierShellMenuNavHost {
                         CashierTransactionHistoryScreen(
                             name = "Kasir",
@@ -233,7 +233,7 @@ class CashierShellQuickPinLockTest {
                 LocalPinUnlockService provides harness.service,
                 LocalQuickPinLockClockConfig provides harness.clockConfig,
             ) {
-                TbterminalappTheme {
+                DagaraTheme {
                     CashierShellMenuNavHost {
                         CashierReceiptDetailScreen(
                             name = "Kasir",
@@ -265,7 +265,7 @@ class CashierShellQuickPinLockTest {
                 LocalPinUnlockService provides harness.service,
                 LocalQuickPinLockClockConfig provides harness.clockConfig,
             ) {
-                TbterminalappTheme {
+                DagaraTheme {
                     CashierShellMenuNavHost {
                         AdminDashboardShell(
                             userName = "Kasir",
@@ -291,7 +291,7 @@ class CashierShellQuickPinLockTest {
     fun cashierDashboardShell_failsClosedWhenPinUnlockServiceUnavailable() {
         composeRule.setContent {
             CompositionLocalProvider(LocalPinUnlockService provides null) {
-                TbterminalappTheme {
+                DagaraTheme {
                     CashierDashboardShell(
                         userName = "Kasir",
                         role = "KASIR",
@@ -325,7 +325,7 @@ class CashierShellQuickPinLockTest {
                 LocalPinUnlockService provides harness.service,
                 LocalQuickPinLockClockConfig provides harness.clockConfig,
             ) {
-                TbterminalappTheme {
+                DagaraTheme {
                     CashierMenuScreen(
                         name = "Kasir",
                         role = "KASIR",
@@ -348,7 +348,7 @@ class CashierShellQuickPinLockTest {
     fun cashierMenuScreen_collapsedHeaderAvatarPopupTriggersQuickPinLock() {
         composeRule.setContent {
             var showAccountSheet by remember { mutableStateOf(false) }
-            TbterminalappTheme {
+            DagaraTheme {
                 Box(modifier = Modifier.fillMaxSize()) {
                     CashierMenuScreenContent(
                         state = OwnerMenuUiState(
@@ -401,7 +401,7 @@ class CashierShellQuickPinLockTest {
                 LocalPinUnlockService provides harness.service,
                 LocalQuickPinLockClockConfig provides harness.clockConfig,
             ) {
-                TbterminalappTheme {
+                DagaraTheme {
                     CashierShellMenuNavHost {
                         CashierDashboardShell(
                             userName = "Kasir",

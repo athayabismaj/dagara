@@ -11,7 +11,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import id.dagara.app.data.printer.PriceTagItem
 import id.dagara.app.data.printer.PrinterResult
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -39,7 +39,7 @@ class OwnerCetakLabelBehaviorTest {
         var dismissCount = 0
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerCetakLabelModal(
                     productName = "Besi Beton Ulir 10mm",
                     sku = "BSI-10",
@@ -94,7 +94,7 @@ class OwnerCetakLabelBehaviorTest {
         var dismissCount = 0
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerCetakLabelModal(
                     productName = "Besi Beton Ulir 10mm",
                     sku = "BSI-10",

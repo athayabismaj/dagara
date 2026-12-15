@@ -11,7 +11,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import id.dagara.app.data.model.AuditLogItem
 import id.dagara.app.ui.audit.AdminOperationalAuditUiState
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -82,7 +82,7 @@ class OwnerRiwayatAktivitasBehaviorTest {
         var backClicked = false
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerRiwayatAktivitasRoute(
                     uiState = AdminOperationalAuditUiState(
                         logs = sample,
@@ -156,7 +156,7 @@ class OwnerRiwayatAktivitasBehaviorTest {
         var appliedSort: AuditSortOrder? = null
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerRiwayatAktivitasFilterModal(
                     state = AdminOperationalAuditUiState(selectedPreset = "Hari ini"),
                     selectedModule = AuditModuleFilter.ALL,
@@ -192,7 +192,7 @@ class OwnerRiwayatAktivitasBehaviorTest {
         var retryClicked = false
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerRiwayatAktivitasScreen(
                     summary = OwnerAuditSummaryUiState(),
                     periodPillLabel = "Hari ini",
@@ -235,7 +235,7 @@ class OwnerRiwayatAktivitasBehaviorTest {
         var latestQuery = ""
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerRiwayatAktivitasScreen(
                     summary = computeOwnerAuditSummary(sample, sample.size, sample.size.toLong()),
                     periodPillLabel = "Hari ini",

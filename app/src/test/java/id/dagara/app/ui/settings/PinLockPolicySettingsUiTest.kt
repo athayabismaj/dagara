@@ -8,7 +8,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -27,7 +27,7 @@ class PinLockPolicySettingsUiTest {
     @Config(qualifiers = "w390dp-h844dp-mdpi")
     fun deviceSettings_renders4PresetChips_andOwnerBiometricToggleDisabledWhenMati() {
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 SharedSettingsScreen(
                     role = "OWNER",
                     selectedPage = SettingsPage.DEVICE,
@@ -74,7 +74,7 @@ class PinLockPolicySettingsUiTest {
     @Config(qualifiers = "w390dp-h844dp-mdpi")
     fun deviceSettings_hidesBiometricToggleForCashier() {
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 SharedSettingsScreen(
                     role = "KASIR",
                     selectedPage = SettingsPage.DEVICE,
@@ -106,7 +106,7 @@ class PinLockPolicySettingsUiTest {
     @Config(qualifiers = "w390dp-h844dp-mdpi")
     fun deviceSettings_ownerBiometricToggleIsEnabledWhenAutoLockPositive() {
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 SharedSettingsScreen(
                     role = "OWNER",
                     selectedPage = SettingsPage.DEVICE,

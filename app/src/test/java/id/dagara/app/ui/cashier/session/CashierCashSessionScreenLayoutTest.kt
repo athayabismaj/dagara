@@ -17,7 +17,7 @@ import id.dagara.app.ui.cash.CashMovementItem
 import id.dagara.app.ui.cash.CashReconciliationUiState
 import id.dagara.app.ui.dashboard.cashier.CashierDashboardShell
 import id.dagara.app.ui.dashboard.cashier.CashierDestination
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -47,7 +47,7 @@ class CashierCashSessionScreenLayoutTest {
         )
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 CashierDashboardShell(
                     userName = "Andi",
                     role = "kasir",
@@ -109,7 +109,7 @@ class CashierCashSessionScreenLayoutTest {
         val state = activeShiftSampleState()
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 CashierDashboardShell(
                     userName = "Andi",
                     role = "kasir",
@@ -186,7 +186,7 @@ class CashierCashSessionScreenLayoutTest {
         val state = activeShiftSampleState()
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 CashierDashboardShell(
                     userName = "Andi",
                     role = "kasir",
@@ -252,7 +252,7 @@ class CashierCashSessionScreenLayoutTest {
         )
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 CashierDashboardShell(
                     userName = "Andi",
                     role = "kasir",

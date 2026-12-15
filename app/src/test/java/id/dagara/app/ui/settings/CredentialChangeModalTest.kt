@@ -11,7 +11,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -36,7 +36,7 @@ class CredentialChangeModalTest {
         var forgotClicked = false
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 CredentialChangeDialog(
                     type = CredentialDialog.PASSWORD,
                     isSaving = false,
@@ -89,7 +89,7 @@ class CredentialChangeModalTest {
     @Config(qualifiers = "w390dp-h844dp-mdpi")
     fun passwordModalShowsWrongCurrentPasswordErrorUnderFirstField() {
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 CredentialChangeDialog(
                     type = CredentialDialog.PASSWORD,
                     isSaving = false,
@@ -111,7 +111,7 @@ class CredentialChangeModalTest {
         var attemptCount = 0
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 CredentialChangeDialog(
                     type = CredentialDialog.PIN,
                     isSaving = false,

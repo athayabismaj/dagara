@@ -9,7 +9,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Rule
@@ -35,7 +35,7 @@ class PinScreenBiometricUiTest {
         var biometricCallback by mutableStateOf<(() -> Unit)?>( { biometricClicks += 1 } )
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 PinScreen(
                     state = uiState,
                     onDigit = {},

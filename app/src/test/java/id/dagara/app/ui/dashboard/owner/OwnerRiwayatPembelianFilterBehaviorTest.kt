@@ -21,7 +21,7 @@ import androidx.compose.ui.unit.dp
 import id.dagara.app.data.model.Supplier
 import id.dagara.app.ui.purchasehistory.PurchaseHistoryUiState
 import id.dagara.app.ui.purchasehistory.PurchaseSortOrder
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -47,7 +47,7 @@ class OwnerRiwayatPembelianFilterBehaviorTest {
         var dismissCount = 0
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerPurchaseFilterModal(
                     state = PurchaseHistoryUiState(
                         suppliers = sampleReferenceSuppliers(),
@@ -134,7 +134,7 @@ class OwnerRiwayatPembelianFilterBehaviorTest {
             CompositionLocalProvider(
                 LocalDensity provides Density(density = baseDensity.density, fontScale = 1.4f)
             ) {
-                TbterminalappTheme {
+                DagaraTheme {
                     OwnerPurchaseFilterModal(
                         state = PurchaseHistoryUiState(suppliers = manySuppliers),
                         onDismiss = { dismissCount++ },

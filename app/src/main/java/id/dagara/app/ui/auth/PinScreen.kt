@@ -114,7 +114,7 @@ import id.dagara.app.ui.theme.Muted
 import id.dagara.app.ui.theme.OnBrand
 import id.dagara.app.ui.theme.RadiusControl
 import id.dagara.app.ui.theme.SurfaceWhite
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
@@ -1474,7 +1474,7 @@ private fun PinBackspaceIcon(modifier: Modifier = Modifier) {
 @Preview(name = "PIN - Kosong (390x844)", widthDp = 390, heightDp = 844, showBackground = true)
 @Composable
 fun PinEmptyDesignPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         PinScreen(
             state = PinUiState(),
             onDigit = {},
@@ -1488,7 +1488,7 @@ fun PinEmptyDesignPreview() {
 @Preview(name = "PIN - 3 Digit Terisi (390x844)", widthDp = 390, heightDp = 844, showBackground = true)
 @Composable
 fun PinFilled3DesignPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         PinScreen(
             state = PinUiState(pin = "123"),
             onDigit = {},
@@ -1502,7 +1502,7 @@ fun PinFilled3DesignPreview() {
 @Preview(name = "PIN - Tablet (1024x768)", widthDp = 1024, heightDp = 768, showBackground = true)
 @Composable
 fun PinTabletDesignPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         PinScreen(
             state = PinUiState(pin = "123"),
             onDigit = {},
@@ -1516,7 +1516,7 @@ fun PinTabletDesignPreview() {
 @Preview(name = "PIN - Error PIN Salah (390x844)", widthDp = 390, heightDp = 844, showBackground = true)
 @Composable
 fun PinErrorDesignPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         PinScreen(
             state = PinUiState(error = "PIN salah. Silakan coba lagi."),
             onDigit = {},
@@ -1530,7 +1530,7 @@ fun PinErrorDesignPreview() {
 @Preview(name = "PIN - Terkunci Ponsel (390x844)", widthDp = 390, heightDp = 844, showBackground = true)
 @Composable
 fun PinLockedPhoneDesignPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         PinScreen(
             state = PinUiState(
                 userName = "kasir1",
@@ -1549,7 +1549,7 @@ fun PinLockedPhoneDesignPreview() {
 @Preview(name = "PIN - Terkunci Tablet (1024x768)", widthDp = 1024, heightDp = 768, showBackground = true)
 @Composable
 fun PinLockedTabletDesignPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         PinScreen(
             state = PinUiState(
                 userName = "kasir1",
@@ -1568,7 +1568,7 @@ fun PinLockedTabletDesignPreview() {
 @Preview(name = "PIN - Terkunci Tablet Portrait (800x1280)", widthDp = 800, heightDp = 1280, showBackground = true)
 @Composable
 fun PinLockedTabletPortraitDesignPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         PinScreen(
             state = PinUiState(
                 userName = "kasir1",
@@ -1587,7 +1587,7 @@ fun PinLockedTabletPortraitDesignPreview() {
 @Preview(name = "PIN - AppAlert Error (390x844)", widthDp = 390, heightDp = 844, showBackground = true)
 @Composable
 fun PinAlertErrorDesignPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         PinScreen(
             state = PinUiState(
                 alert = LoginAlertState(

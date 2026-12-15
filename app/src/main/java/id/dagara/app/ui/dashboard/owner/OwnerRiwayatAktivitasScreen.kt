@@ -73,7 +73,7 @@ import id.dagara.app.ui.theme.OwnerDivider
 import id.dagara.app.ui.theme.OwnerQuickActionSurface
 import id.dagara.app.ui.theme.OwnerTextMuted
 import id.dagara.app.ui.theme.SurfaceWhite
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 
 private val AUDIT_DETAIL_SHEET_BREAKPOINT = 840.dp
 private val AuditErrorSoftBg = Color(0xFFFDF0F3)
@@ -1193,7 +1193,7 @@ internal fun OwnerRiwayatAktivitasDataPhonePreview() {
         totalLoadedSourceCount = sample.size,
         totalFromServer = sample.size.toLong()
     )
-    TbterminalappTheme {
+    DagaraTheme {
         OwnerRiwayatAktivitasScreen(
             summary = summary,
             periodPillLabel = "Hari ini",
@@ -1238,7 +1238,7 @@ internal fun OwnerRiwayatAktivitasDataTabletPreview() {
         totalLoadedSourceCount = sample.size,
         totalFromServer = sample.size.toLong()
     )
-    TbterminalappTheme {
+    DagaraTheme {
         OwnerRiwayatAktivitasScreen(
             summary = summary,
             periodPillLabel = "Hari ini",
@@ -1277,7 +1277,7 @@ internal fun OwnerRiwayatAktivitasDataTabletPreview() {
 )
 @Composable
 internal fun OwnerRiwayatAktivitasEmptyPhonePreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         OwnerRiwayatAktivitasScreen(
             summary = OwnerAuditSummaryUiState(),
             periodPillLabel = "Hari ini",
@@ -1316,7 +1316,7 @@ internal fun OwnerRiwayatAktivitasEmptyPhonePreview() {
 )
 @Composable
 internal fun OwnerRiwayatAktivitasEmptyTabletPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         OwnerRiwayatAktivitasScreen(
             summary = OwnerAuditSummaryUiState(),
             periodPillLabel = "Hari ini",
@@ -1355,7 +1355,7 @@ internal fun OwnerRiwayatAktivitasEmptyTabletPreview() {
 )
 @Composable
 internal fun OwnerRiwayatAktivitasDetailPhonePreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         OwnerRiwayatAktivitasDetailModal(
             log = sampleReferenceAuditLogs()[1],
             onDismiss = {}

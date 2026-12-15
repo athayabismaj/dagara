@@ -16,7 +16,7 @@ import androidx.compose.ui.test.performTextReplacement
 import id.dagara.app.ui.products.ProductFormInput
 import id.dagara.app.ui.products.ProductFormUiState
 import id.dagara.app.ui.products.ProductPhotoUploadStatus
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -61,7 +61,7 @@ class OwnerTambahProdukBehaviorTest {
         var backClicks = 0
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerTambahProdukRoute(
                     uiState = state,
                     onInputChanged = { next -> state = state.copy(input = next) },
@@ -127,7 +127,7 @@ class OwnerTambahProdukBehaviorTest {
         var retryPhotoClicks = 0
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerTambahProdukRoute(
                     uiState = state,
                     onInputChanged = { next -> state = state.copy(input = next) },

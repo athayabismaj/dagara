@@ -18,7 +18,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import id.dagara.app.data.model.CashSession
 import id.dagara.app.ui.cashhistory.CashSessionHistoryUiState
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -88,7 +88,7 @@ class OwnerKasHarianBehaviorTest {
         val detailClicks = mutableListOf<String>()
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerKasHarianRoute(
                     uiState = CashSessionHistoryUiState(
                         sessions = sample,
@@ -174,7 +174,7 @@ class OwnerKasHarianBehaviorTest {
         )
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerKasHarianRoute(
                     uiState = state,
                     isSearchExpanded = false,
@@ -230,7 +230,7 @@ class OwnerKasHarianBehaviorTest {
         var isSearchExpanded by mutableStateOf(false)
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerKasHarianRoute(
                     uiState = state,
                     isSearchExpanded = isSearchExpanded,
@@ -290,7 +290,7 @@ class OwnerKasHarianBehaviorTest {
         var appliedStart: String? = "initial"
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerKasHarianRoute(
                     uiState = CashSessionHistoryUiState(
                         sessions = emptyList(),

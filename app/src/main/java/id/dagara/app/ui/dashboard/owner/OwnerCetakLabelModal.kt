@@ -58,7 +58,7 @@ import id.dagara.app.ui.theme.Ink
 import id.dagara.app.ui.theme.OwnerBorder
 import id.dagara.app.ui.theme.Placeholder
 import id.dagara.app.ui.theme.SurfaceWhite
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
 import kotlinx.coroutines.launch
 
@@ -373,7 +373,7 @@ private fun SingleLabelQuantityRow(
 @Preview(name = "Cetak Label - Ponsel (390x844)", widthDp = 390, heightDp = 844, showBackground = true)
 @Composable
 internal fun OwnerCetakLabelModalPhonePreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         OwnerCetakLabelModal(
             productName = "Besi Beton Ulir 10mm",
             sku = "BSI-10",
@@ -388,7 +388,7 @@ internal fun OwnerCetakLabelModalPhonePreview() {
 @Preview(name = "Cetak Label - Tablet (1024x768)", widthDp = 1024, heightDp = 768, showBackground = true)
 @Composable
 internal fun OwnerCetakLabelModalTabletPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         OwnerCetakLabelModal(
             productName = "Besi Beton Ulir 10mm",
             sku = "BSI-10",

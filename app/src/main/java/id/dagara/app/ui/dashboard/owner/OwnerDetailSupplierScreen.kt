@@ -56,7 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
-import id.dagara.app.TbTerminalApplication
+import id.dagara.app.DagaraApplication
 import id.dagara.app.data.model.Supplier
 import id.dagara.app.data.remote.UserFacingErrorMapper
 import id.dagara.app.data.sync.BackendStatus
@@ -79,7 +79,7 @@ import id.dagara.app.ui.theme.OwnerDivider
 import id.dagara.app.ui.theme.OwnerHeroGreen
 import id.dagara.app.ui.theme.OwnerOnGreenMuted
 import id.dagara.app.ui.theme.SurfaceWhite
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 
 private val SupplierDangerColor = Color(0xFFB3123F)
 private val SupplierDangerBorderColor = Color(0xFFF5C6D3)
@@ -126,7 +126,7 @@ internal fun OwnerDetailSupplierRoute(
 ) {
     val context = LocalContext.current
     val destinationNavigator = LocalAdminDestinationNavigator.current
-    val appContainer = (context.applicationContext as? TbTerminalApplication)?.appContainer
+    val appContainer = (context.applicationContext as? DagaraApplication)?.appContainer
     val offlineStatusFlow = remember(appContainer) { appContainer?.offlineStatusRepository?.status }
     val offlineStatus by (
         offlineStatusFlow?.collectAsState(initial = OfflineStatus())
@@ -917,7 +917,7 @@ internal fun sampleDetailSupplier(isActive: Boolean = true): Supplier = Supplier
 )
 @Composable
 internal fun OwnerDetailSupplierPhonePreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         OwnerDetailSupplierScreen(
             uiState = SupplierDetailUiState(
                 supplier = sampleDetailSupplier(isActive = true),
@@ -942,7 +942,7 @@ internal fun OwnerDetailSupplierPhonePreview() {
 )
 @Composable
 internal fun OwnerDetailSupplierTabletPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         OwnerDetailSupplierScreen(
             uiState = SupplierDetailUiState(
                 supplier = sampleDetailSupplier(isActive = true),

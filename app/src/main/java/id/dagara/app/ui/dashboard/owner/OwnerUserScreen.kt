@@ -56,7 +56,7 @@ import id.dagara.app.ui.theme.OwnerTabletSheetBg
 import id.dagara.app.ui.theme.OwnerTextMuted
 import id.dagara.app.ui.theme.OwnerTextPrimary
 import id.dagara.app.ui.theme.SurfaceWhite
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import id.dagara.app.ui.users.StaffMember
 import id.dagara.app.ui.users.StaffRole
 import id.dagara.app.ui.users.StaffStatus
@@ -790,7 +790,7 @@ internal fun sampleReferenceUsers(): List<StaffMember> = listOf(
 @Composable
 internal fun OwnerUserDataPhonePreview() {
     val sample = sampleReferenceUsers()
-    TbterminalappTheme {
+    DagaraTheme {
         OwnerUserDataScreen(
             summary = UserEmptySummaryUiState(totalUsers = 3L, activeCount = 2, inactiveCount = 1),
             staffMembers = sample,
@@ -820,7 +820,7 @@ internal fun OwnerUserDataPhonePreview() {
 @Composable
 internal fun OwnerUserDataTabletPreview() {
     val sample = sampleReferenceUsers()
-    TbterminalappTheme {
+    DagaraTheme {
         OwnerUserDataScreen(
             summary = UserEmptySummaryUiState(totalUsers = 3L, activeCount = 2, inactiveCount = 1),
             staffMembers = sample,

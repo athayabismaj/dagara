@@ -15,7 +15,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
 import id.dagara.app.ui.suppliers.SupplierUiState
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -41,7 +41,7 @@ class OwnerTambahSupplierBehaviorTest {
         var cancelCount = 0
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerTambahSupplierRoute(
                     uiState = state,
                     onNameChanged = { state = state.copy(nameInput = it, message = null) },
@@ -99,7 +99,7 @@ class OwnerTambahSupplierBehaviorTest {
         var selectedNav: DashboardNavDestination? = null
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerTambahSupplierScreen(
                     name = "",
                     phone = "",

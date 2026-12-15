@@ -12,7 +12,7 @@ import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
 import id.dagara.app.data.model.ProductStock
 import id.dagara.app.ui.incominggoods.IncomingPaymentMethod
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.io.File
 import java.math.BigDecimal
 import org.junit.Rule
@@ -85,7 +85,7 @@ class OwnerBarangMasukScreenshotTest {
             CompositionLocalProvider(
                 LocalDensity provides Density(density = baseDensity.density, fontScale = 1.4f)
             ) {
-                TbterminalappTheme {
+                DagaraTheme {
                     OwnerBarangMasukScreen(
                         selectedProduct = longOutOfStock,
                         selectedSupplier = supZeroTerm,

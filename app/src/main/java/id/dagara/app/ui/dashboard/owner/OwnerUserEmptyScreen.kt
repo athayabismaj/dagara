@@ -50,7 +50,7 @@ import id.dagara.app.ui.theme.OwnerQuickActionSurface
 import id.dagara.app.ui.theme.OwnerTextMuted
 import id.dagara.app.ui.theme.OwnerTextPrimary
 import id.dagara.app.ui.theme.SurfaceWhite
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import id.dagara.app.ui.users.StaffStatus
 import id.dagara.app.ui.users.UserManagementUiState
 
@@ -438,7 +438,7 @@ internal fun UserEmptyCenteredError(
 @Composable
 internal fun OwnerUserEmptyPhonePreview() {
     val spec = userEmptyStateSpecFor(searchQuery = "", isFiltered = false)
-    TbterminalappTheme {
+    DagaraTheme {
         OwnerUserEmptyScreen(
             summary = UserEmptySummaryUiState(),
             isSearchExpanded = false,
@@ -478,7 +478,7 @@ internal fun OwnerUserEmptyPhonePreview() {
 @Composable
 internal fun OwnerUserEmptyTabletPreview() {
     val spec = userEmptyStateSpecFor(searchQuery = "", isFiltered = false)
-    TbterminalappTheme {
+    DagaraTheme {
         OwnerUserEmptyScreen(
             summary = UserEmptySummaryUiState(),
             isSearchExpanded = false,
@@ -518,7 +518,7 @@ internal fun OwnerUserEmptyTabletPreview() {
 @Composable
 internal fun OwnerUserSearchEmptyPreview() {
     val spec = userEmptyStateSpecFor(searchQuery = "agus", isFiltered = false)
-    TbterminalappTheme {
+    DagaraTheme {
         OwnerUserEmptyScreen(
             summary = UserEmptySummaryUiState(totalUsers = 4, activeCount = 3, inactiveCount = 1),
             isSearchExpanded = true,

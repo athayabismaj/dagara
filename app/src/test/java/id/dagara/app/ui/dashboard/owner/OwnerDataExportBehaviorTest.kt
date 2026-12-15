@@ -13,7 +13,7 @@ import androidx.compose.ui.unit.dp
 import id.dagara.app.data.model.CsvDelimiterOption
 import id.dagara.app.data.model.ExportCsvType
 import id.dagara.app.ui.export.DataExportUiState
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -41,7 +41,7 @@ class OwnerDataExportBehaviorTest {
         var backClicked = false
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerDataExportScreen(
                     uiState = DataExportUiState(
                         startDate = "2026-11-05",
@@ -103,7 +103,7 @@ class OwnerDataExportBehaviorTest {
         val exportedTypes = mutableListOf<ExportCsvType>()
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerDataExportScreen(
                     uiState = DataExportUiState(
                         startDate = "2026-11-05",
@@ -138,7 +138,7 @@ class OwnerDataExportBehaviorTest {
     @Config(qualifiers = "w1024dp-h768dp")
     fun tabletLayoutRendersNavRailLeftPanelAndCsvList() {
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerDataExportScreen(
                     uiState = DataExportUiState(
                         startDate = "2026-11-05",

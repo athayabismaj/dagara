@@ -55,7 +55,7 @@ import id.dagara.app.data.session.SessionManager
 import id.dagara.app.data.session.SessionUser
 import id.dagara.app.data.session.TokenStore
 import id.dagara.app.ui.checkout.components.QuickPinLockOverlay
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
 import java.net.ConnectException
 import retrofit2.Response
@@ -310,7 +310,7 @@ class CheckoutQuickPinLockTest {
         var pinChanges = 0
         var unlockClicks = 0
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 QuickPinLockOverlay(
                     cashierName = "Budi",
                     pinInput = "123456",
@@ -334,7 +334,7 @@ class CheckoutQuickPinLockTest {
         var pinChanges = 0
         var unlockClicks = 0
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 QuickPinLockOverlay(
                     cashierName = "Budi",
                     pinInput = "",

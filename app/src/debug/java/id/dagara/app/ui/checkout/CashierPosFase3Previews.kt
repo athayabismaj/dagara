@@ -13,7 +13,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import id.dagara.app.data.model.CheckoutDiscount
 import id.dagara.app.data.model.Customer
 import id.dagara.app.data.model.DiscountType
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
 
 private val sampleCustomer = Customer(
@@ -71,7 +71,7 @@ private val samplePopulatedCartState = CheckoutUiState(
 @Preview(name = "Fase 3 - Cart Receipt Sheet Empty", showBackground = true, widthDp = 390, heightDp = 844)
 @Composable
 fun PreviewCartReceiptSheetEmpty() {
-    TbterminalappTheme {
+    DagaraTheme {
         Surface(
             modifier = Modifier.fillMaxSize(),
             color = Color(0xFFF8FAFC)
@@ -103,7 +103,7 @@ fun PreviewCartReceiptSheetEmpty() {
 @Preview(name = "Fase 3 - Cart Unified Receipt Populated", showBackground = true, widthDp = 390, heightDp = 844)
 @Composable
 fun PreviewCartReceiptSheetPopulated() {
-    TbterminalappTheme {
+    DagaraTheme {
         Surface(
             modifier = Modifier.fillMaxSize(),
             color = Color(0xFFF8FAFC)
@@ -139,7 +139,7 @@ fun PreviewPaymentCashInitial() {
         selectedPaymentMethod = PaymentMethod.TUNAI,
         amountPaidInput = ""
     )
-    TbterminalappTheme {
+    DagaraTheme {
         Surface(
             modifier = Modifier.fillMaxSize(),
             color = Color(0xFFF8FAFC)
@@ -170,7 +170,7 @@ fun PreviewPaymentCashSufficient() {
         selectedPaymentMethod = PaymentMethod.TUNAI,
         amountPaidInput = "200000"
     )
-    TbterminalappTheme {
+    DagaraTheme {
         Surface(
             modifier = Modifier.fillMaxSize(),
             color = Color(0xFFF8FAFC)
@@ -201,7 +201,7 @@ fun PreviewPaymentCashShortage() {
         selectedPaymentMethod = PaymentMethod.TUNAI,
         amountPaidInput = "100000"
     )
-    TbterminalappTheme {
+    DagaraTheme {
         Surface(
             modifier = Modifier.fillMaxSize(),
             color = Color(0xFFF8FAFC)
@@ -232,7 +232,7 @@ fun PreviewPaymentMethodTempo() {
         selectedPaymentMethod = PaymentMethod.HUTANG,
         amountPaidInput = ""
     )
-    TbterminalappTheme {
+    DagaraTheme {
         Surface(
             modifier = Modifier.fillMaxSize(),
             color = Color(0xFFF8FAFC)

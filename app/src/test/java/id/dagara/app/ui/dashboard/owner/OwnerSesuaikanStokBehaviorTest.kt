@@ -21,7 +21,7 @@ import id.dagara.app.data.model.ProductCategory
 import id.dagara.app.data.model.ProductStock
 import id.dagara.app.ui.stockopname.StockAdjustmentType
 import id.dagara.app.ui.stockopname.StockOpnameUiState
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
 import kotlin.math.abs
 import org.junit.Assert.assertEquals
@@ -102,7 +102,7 @@ class OwnerSesuaikanStokBehaviorTest {
         val selectedProducts = mutableListOf<String>()
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerSesuaikanStokRoute(
                     uiState = StockOpnameUiState(
                         products = sample,
@@ -172,7 +172,7 @@ class OwnerSesuaikanStokBehaviorTest {
     fun tabletListScreenShowsNavRailWithStockActiveAndLazyFooter() {
         val sample = sampleReferenceOwnerStockOpnameProducts()
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerSesuaikanStokRoute(
                     uiState = StockOpnameUiState(
                         products = sample,
@@ -231,7 +231,7 @@ class OwnerSesuaikanStokBehaviorTest {
         var showFilter by mutableStateOf(true)
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerSesuaikanStokRoute(
                     uiState = state,
                     isSearchExpanded = false,
@@ -283,7 +283,7 @@ class OwnerSesuaikanStokBehaviorTest {
         var submittedCount = 0
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerSesuaikanStokFormRoute(
                     uiState = state,
                     onSelectProduct = { prod -> state = state.copy(selectedProduct = prod, actualQtyInput = "") },
@@ -333,7 +333,7 @@ class OwnerSesuaikanStokBehaviorTest {
         val adjustments = sampleReferenceOwnerStockAdjustments()
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 if (showForm) {
                     OwnerSesuaikanStokFormScreen(
                         uiState = StockOpnameUiState(products = sample, selectedProduct = sample.first()),
@@ -398,7 +398,7 @@ class OwnerSesuaikanStokBehaviorTest {
         val adjustments = sampleReferenceOwnerStockAdjustments()
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 if (showForm) {
                     OwnerSesuaikanStokFormScreen(
                         uiState = StockOpnameUiState(products = sample, selectedProduct = sample.first()),

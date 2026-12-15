@@ -8,7 +8,7 @@ import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
 import id.dagara.app.ui.payables.SupplierDebtSortOrder
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.io.File
 import java.time.LocalDate
 import org.junit.Rule
@@ -35,7 +35,7 @@ class OwnerHutangSupplierScreenshotTest {
         val groups = buildOwnerSupplierPayableGroups(sample, SupplierDebtSortOrder.NearestDueDate, today)
         val summary = computeOwnerSupplierDebtSummary(sample, today)
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerHutangSupplierDataScreen(
                     summary = summary,
                     supplierGroups = groups,
@@ -77,7 +77,7 @@ class OwnerHutangSupplierScreenshotTest {
         val groups = buildOwnerSupplierPayableGroups(sample, SupplierDebtSortOrder.NearestDueDate, today)
         val summary = computeOwnerSupplierDebtSummary(sample, today)
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerHutangSupplierDataScreen(
                     summary = summary,
                     supplierGroups = groups,

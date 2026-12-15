@@ -43,7 +43,7 @@ import id.dagara.app.ui.theme.OwnerGreenInk
 import id.dagara.app.ui.theme.OwnerQuickActionSurface
 import id.dagara.app.ui.theme.OwnerTextMuted
 import id.dagara.app.ui.theme.SurfaceWhite
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.util.Locale
 
 private const val MAX_UNIT_ABBREVIATION_CHARS = 5
@@ -519,7 +519,7 @@ internal fun sampleReferenceSatuanUnits(): List<ProductUnit> = listOf(
 )
 @Composable
 internal fun OwnerSatuanDataPhonePreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         OwnerSatuanDataScreen(
             summary = SatuanSummaryUiState(
                 totalUnits = 10L,
@@ -554,7 +554,7 @@ internal fun OwnerSatuanDataPhonePreview() {
 )
 @Composable
 internal fun OwnerSatuanDataTabletPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         OwnerSatuanDataScreen(
             summary = SatuanSummaryUiState(
                 totalUnits = 10L,
@@ -589,7 +589,7 @@ internal fun OwnerSatuanDataTabletPreview() {
 )
 @Composable
 internal fun OwnerSatuanEmptyPhonePreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         val spec = satuanEmptyStateSpecFor("")
         OwnerSatuanEmptyScreen(
             summary = SatuanSummaryUiState(totalUnits = 0L),

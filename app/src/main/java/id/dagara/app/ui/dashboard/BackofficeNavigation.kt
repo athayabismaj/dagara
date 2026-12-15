@@ -60,7 +60,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import id.dagara.app.TbTerminalApplication
+import id.dagara.app.DagaraApplication
 import id.dagara.app.data.local.database.DevicePreferences
 import id.dagara.app.data.sync.OfflineStatus
 import id.dagara.app.ui.common.LocalStoreIdentity
@@ -183,7 +183,7 @@ fun BackofficeAdaptiveShell(
     var showAccountSheet by rememberSaveable { mutableStateOf(false) }
 
     val context = LocalContext.current
-    val app = context.applicationContext as? TbTerminalApplication
+    val app = context.applicationContext as? DagaraApplication
     val appContainer = app?.appContainer
     val offlineStatusFlow = remember(appContainer) { appContainer?.offlineStatusRepository?.status }
     val offlineStatus by (offlineStatusFlow?.collectAsState(initial = OfflineStatus()) ?: remember { mutableStateOf(OfflineStatus()) })

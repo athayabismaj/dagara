@@ -17,7 +17,7 @@ import androidx.compose.ui.test.performTextReplacement
 import id.dagara.app.data.model.ProductStock
 import id.dagara.app.data.model.Supplier
 import id.dagara.app.ui.incominggoods.IncomingPaymentMethod
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
@@ -43,7 +43,7 @@ class OwnerBarangMasukBehaviorTest {
         val supplier = sampleReferenceBarangMasukSupplier()
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 var qty by remember { mutableStateOf("200") }
                 var price by remember { mutableStateOf("38000") }
                 var method by remember { mutableStateOf(IncomingPaymentMethod.TRANSFER) }
@@ -167,7 +167,7 @@ class OwnerBarangMasukBehaviorTest {
         )
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerBarangMasukScreen(
                     selectedProduct = outOfStockProduct,
                     selectedSupplier = noTermSupplier,

@@ -20,7 +20,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import id.dagara.app.data.model.ProductUnit
 import id.dagara.app.ui.products.ProductUnitUiState
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -47,7 +47,7 @@ class OwnerSatuanProdukBehaviorTest {
         var backClicked = 0
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerSatuanRoute(
                     uiState = ProductUnitUiState(
                         units = sampleReferenceSatuanUnits(),
@@ -126,7 +126,7 @@ class OwnerSatuanProdukBehaviorTest {
     @Config(qualifiers = "w390dp-h1064dp-mdpi")
     fun summaryOverrideDisplaysUsageBreakdownColumns() {
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerSatuanDataScreen(
                     summary = SatuanSummaryUiState(
                         totalUnits = 10L,
@@ -163,7 +163,7 @@ class OwnerSatuanProdukBehaviorTest {
     @Config(qualifiers = "w1024dp-h768dp-mdpi")
     fun tabletLayoutKeepsNavRailAndScrollableList() {
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerSatuanDataScreen(
                     summary = SatuanSummaryUiState(totalUnits = 10L),
                     units = sampleReferenceSatuanUnits().take(6),
@@ -206,7 +206,7 @@ class OwnerSatuanProdukBehaviorTest {
         assertEquals("5 Agt 2026", formatSatuanCreatedDate("2026-08-05T10:00:00Z"))
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerSatuanRoute(
                     uiState = ProductUnitUiState(
                         units = listOf(longNameUnit),
@@ -262,7 +262,7 @@ class OwnerSatuanProdukBehaviorTest {
         var searchExpanded by mutableStateOf(false)
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerSatuanRoute(
                     uiState = uiState,
                     isSearchExpanded = searchExpanded,
@@ -309,7 +309,7 @@ class OwnerSatuanProdukBehaviorTest {
     @Config(qualifiers = "w320dp-h640dp-mdpi", fontScale = 1.5f)
     fun smallScreenWithLargeSystemFontRendersHeaderAndRowsCleanly() {
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerSatuanRoute(
                     uiState = ProductUnitUiState(
                         units = sampleReferenceSatuanUnits().take(3),

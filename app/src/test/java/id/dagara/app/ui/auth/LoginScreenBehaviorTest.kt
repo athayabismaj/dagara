@@ -23,7 +23,7 @@ import id.dagara.app.data.model.UserProfile
 import id.dagara.app.data.repository.AuthRepository
 import id.dagara.app.data.repository.PinUnlockResult
 import id.dagara.app.data.repository.RepositoryResult
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -45,7 +45,7 @@ class LoginScreenBehaviorTest {
     @Config(qualifiers = "w390dp-h844dp-mdpi")
     fun phoneToggleHas44dpTouchTargetAndTogglesDescription() {
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 LoginScreen(
                     state = LoginUiState(initialPassword = "katasandi"),
                     onLogin = { _, _ -> },
@@ -68,7 +68,7 @@ class LoginScreenBehaviorTest {
     @Config(qualifiers = "w1024dp-h768dp-mdpi")
     fun tabletToggleHas48dpTouchTarget() {
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 LoginScreen(
                     state = LoginUiState(initialPassword = "katasandi"),
                     onLogin = { _, _ -> },
@@ -92,7 +92,7 @@ class LoginScreenBehaviorTest {
         var retryClicked = false
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 LoginScreen(
                     state = LoginUiState(
                         alert = LoginAlertState(
@@ -133,7 +133,7 @@ class LoginScreenBehaviorTest {
         var submittedPassword = ""
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 LoginScreen(
                     state = LoginUiState(),
                     onLogin = { u, p ->
@@ -159,7 +159,7 @@ class LoginScreenBehaviorTest {
     @Config(qualifiers = "w390dp-h844dp-mdpi")
     fun idlePhoneDoesNotShowVersionFooter() {
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 LoginContent(
                     state = LoginUiState(),
                     imeVisible = false,
@@ -176,7 +176,7 @@ class LoginScreenBehaviorTest {
     @Config(qualifiers = "w390dp-h844dp-mdpi")
     fun keyboardOpenHidesFooterAndDisplaysFieldError() {
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 LoginContent(
                     state = LoginUiState(
                         initialUsername = "owner",
@@ -201,7 +201,7 @@ class LoginScreenBehaviorTest {
     fun successAlertAutoDismissesAfter4Seconds() {
         var visible by mutableStateOf(true)
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 AppAlert(
                     type = AlertType.Success,
                     title = "Berhasil",
@@ -224,7 +224,7 @@ class LoginScreenBehaviorTest {
         val viewModel = AuthViewModel(FakeLoginAuthRepository())
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 LoginScreen(
                     viewModel = viewModel,
                     onLoginSuccess = { _, _ -> }
@@ -255,7 +255,7 @@ class LoginScreenBehaviorTest {
         )
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 LoginScreen(
                     viewModel = viewModel,
                     onLoginSuccess = { _, _ -> }
@@ -283,7 +283,7 @@ class LoginScreenBehaviorTest {
         val viewModel = AuthViewModel(FakeLoginAuthRepository())
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 LoginScreen(
                     viewModel = viewModel,
                     onLoginSuccess = { _, _ -> }

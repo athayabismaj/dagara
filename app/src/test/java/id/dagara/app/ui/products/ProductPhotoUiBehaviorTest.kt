@@ -14,7 +14,7 @@ import id.dagara.app.data.model.ProductDetail
 import id.dagara.app.data.model.ProductUnit
 import id.dagara.app.ui.dashboard.owner.OwnerDetailProdukRoute
 import id.dagara.app.ui.dashboard.owner.OwnerTambahProdukRoute
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -46,7 +46,7 @@ class ProductPhotoUiBehaviorTest {
         )
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerTambahProdukRoute(
                     uiState = uiState,
                     onInputChanged = {},
@@ -88,7 +88,7 @@ class ProductPhotoUiBehaviorTest {
         )
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerDetailProdukRoute(
                     uiState = ProductDetailUiState(
                         detail = ProductDetail(product = product, stock = null),

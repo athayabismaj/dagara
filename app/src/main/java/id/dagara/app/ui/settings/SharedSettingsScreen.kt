@@ -131,7 +131,7 @@ import id.dagara.app.data.printer.PrinterDeviceItem
 import id.dagara.app.navigation.AppAccessPolicy
 import id.dagara.app.navigation.AppCapability
 import id.dagara.app.ui.components.SkeletonCard
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 
 private val Brand500 = Color(0xFF256B57)
 private val Brand600 = Color(0xFF1E5847)
@@ -2889,7 +2889,7 @@ private fun SettingsLoading(wide: Boolean) {
 @Preview(name = "Pengaturan - Tablet", widthDp = 1180, heightDp = 800, showBackground = true)
 @Composable
 private fun SharedSettingsScreenPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         SharedSettingsScreen(
             role = "OWNER",
             selectedPage = null,

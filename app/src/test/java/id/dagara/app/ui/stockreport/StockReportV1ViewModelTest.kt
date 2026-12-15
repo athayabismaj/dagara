@@ -13,7 +13,7 @@ import id.dagara.app.data.model.StockMovement
 import id.dagara.app.data.repository.InventoryRepository
 import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.ui.dashboard.owner.StockCardProductRow
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.lang.reflect.Proxy
 import java.math.BigDecimal
 import kotlinx.coroutines.Dispatchers
@@ -203,7 +203,7 @@ class StockReportV1ViewModelTest {
         assertFalse(StockReportUiState(stocks = listOf(cashierStock)).hasAnyHpp)
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 StockCardProductRow(stock = cashierStock, onClick = {})
             }
         }

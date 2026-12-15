@@ -8,7 +8,7 @@ import androidx.compose.ui.test.onNodeWithText
 import id.dagara.app.data.sync.OfflineSessionAgePolicy
 import id.dagara.app.ui.cash.CashReconciliationUiState
 import id.dagara.app.ui.cashier.session.CashierCashSessionScreen
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -28,7 +28,7 @@ class OfflineSessionAgeBannerUiTest {
         val warningAlert = OfflineSessionAgePolicy.evaluateOpenedAt(openedAt, openedAt + 48 * hourMs)!!
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 CashierCashSessionScreen(
                     uiState = CashReconciliationUiState(
                         isUsingLocalActiveSession = true,
@@ -58,7 +58,7 @@ class OfflineSessionAgeBannerUiTest {
         val criticalAlert = OfflineSessionAgePolicy.evaluateOpenedAt(openedAt, openedAt + 66 * hourMs)!!
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 CashierCashSessionScreen(
                     uiState = CashReconciliationUiState(
                         isUsingLocalActiveSession = true,
@@ -88,7 +88,7 @@ class OfflineSessionAgeBannerUiTest {
         val warningAlert = OfflineSessionAgePolicy.evaluateOpenedAt(openedAt, openedAt + 48 * hourMs)!!
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 SyncCenterScreen(
                     uiState = SyncCenterUiState(
                         isInitialLoading = false,
@@ -116,7 +116,7 @@ class OfflineSessionAgeBannerUiTest {
         val criticalAlert = OfflineSessionAgePolicy.evaluateOpenedAt(openedAt, openedAt + 66 * hourMs)!!
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 SyncCenterScreen(
                     uiState = SyncCenterUiState(
                         isInitialLoading = false,

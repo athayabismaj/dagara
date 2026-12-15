@@ -26,7 +26,7 @@ import id.dagara.app.ui.theme.Brand
 import id.dagara.app.ui.theme.FieldErrorColor
 import id.dagara.app.ui.theme.Muted
 import id.dagara.app.ui.theme.OwnerAmberInk
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -935,7 +935,7 @@ private fun OwnerAuditFilterFormBody(
 )
 @Composable
 internal fun OwnerRiwayatAktivitasFilterModalPhonePreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         OwnerRiwayatAktivitasFilterModal(
             state = AdminOperationalAuditUiState(selectedPreset = "7 hari", selectedAction = "UPDATE"),
             selectedModule = AuditModuleFilter.STOCK,

@@ -17,7 +17,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import id.dagara.app.TbTerminalApplication
+import id.dagara.app.DagaraApplication
 import id.dagara.app.data.model.CashSession
 import id.dagara.app.data.printer.CashSessionSummaryFormatter
 import id.dagara.app.data.printer.PrinterResult
@@ -88,7 +88,7 @@ fun ShiftSettlementDialog(
                             if (isPrinting) return@Button
                             isPrinting = true
                             scope.launch {
-                                val app = context.applicationContext as? TbTerminalApplication
+                                val app = context.applicationContext as? DagaraApplication
                                 val printerManager = app?.appContainer?.thermalPrinterManager
                                 if (printerManager == null) {
                                     dialogFeedback = "Layanan printer belum siap." to true

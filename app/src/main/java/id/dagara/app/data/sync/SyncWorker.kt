@@ -5,14 +5,14 @@ import androidx.work.CoroutineWorker
 import androidx.work.Data
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
-import id.dagara.app.TbTerminalApplication
+import id.dagara.app.DagaraApplication
 
 class SyncWorker(
     appContext: Context,
     workerParams: WorkerParameters
 ) : CoroutineWorker(appContext, workerParams) {
     override suspend fun doWork(): Result {
-        val app = applicationContext as? TbTerminalApplication ?: return Result.failure()
+        val app = applicationContext as? DagaraApplication ?: return Result.failure()
         val isSyncNow = inputData.getBoolean(KEY_IS_SYNC_NOW, false)
         val includeFailed = inputData.getBoolean(KEY_INCLUDE_FAILED, false)
         return executeSyncWork(

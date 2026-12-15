@@ -1898,7 +1898,7 @@ internal fun printTransactionReceipt(
     notifier: AppNotifier? = null,
     onFeedback: ((String, Boolean) -> Unit)? = null,
 ) {
-    val app = context.applicationContext as? id.dagara.app.TbTerminalApplication
+    val app = context.applicationContext as? id.dagara.app.DagaraApplication
     val printerManager = app?.appContainer?.thermalPrinterManager
 
     if (printerManager == null) {

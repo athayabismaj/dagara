@@ -11,7 +11,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import id.dagara.app.BuildConfig
-import id.dagara.app.TbTerminalApplication
+import id.dagara.app.DagaraApplication
 import java.util.concurrent.TimeUnit
 
 /**
@@ -24,7 +24,7 @@ class CatalogSyncWorker(
     workerParams: WorkerParameters,
 ) : CoroutineWorker(appContext, workerParams) {
     override suspend fun doWork(): Result {
-        val app = applicationContext as? TbTerminalApplication ?: return Result.failure()
+        val app = applicationContext as? DagaraApplication ?: return Result.failure()
         val container = app.appContainer
         val session = container.sessionManager
         val hasUser = session.readSessionUser() != null

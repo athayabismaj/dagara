@@ -13,7 +13,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextInput
 import id.dagara.app.ui.cashexpenses.CashExpenseHistoryUiState
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -79,7 +79,7 @@ class OwnerPengeluaranKasBehaviorTest {
         val sessionClicks = mutableListOf<String>()
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerPengeluaranKasRoute(
                     uiState = CashExpenseHistoryUiState(
                         expenses = sample,
@@ -131,7 +131,7 @@ class OwnerPengeluaranKasBehaviorTest {
     fun tabletDataScreenShowsNavRailWithKeuanganActiveAndFooter() {
         val sample = sampleReferenceOwnerCashExpenses()
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerPengeluaranKasRoute(
                     uiState = CashExpenseHistoryUiState(
                         expenses = sample,
@@ -186,7 +186,7 @@ class OwnerPengeluaranKasBehaviorTest {
         var isSearchExpanded by mutableStateOf(false)
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerPengeluaranKasRoute(
                     uiState = state,
                     isSearchExpanded = isSearchExpanded,
@@ -239,7 +239,7 @@ class OwnerPengeluaranKasBehaviorTest {
         var appliedStart: String? = "initial"
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerPengeluaranKasRoute(
                     uiState = CashExpenseHistoryUiState(
                         expenses = emptyList(),

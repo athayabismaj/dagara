@@ -10,7 +10,7 @@ import id.dagara.app.data.model.ProductStock
 import id.dagara.app.data.remote.v1.StockLevelCashierDto
 import id.dagara.app.data.repository.v1.toProductStock
 import id.dagara.app.ui.dashboard.owner.OwnerDetailProdukRoute
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -89,7 +89,7 @@ class CashierNoHppDisplayTest {
         )
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerDetailProdukRoute(
                     uiState = ProductDetailUiState(detail = detail, isLoading = false),
                     thermalPrinterManager = null,

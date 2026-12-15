@@ -104,7 +104,7 @@ import id.dagara.app.ui.theme.OwnerBorder
 import id.dagara.app.ui.theme.OwnerDivider
 import id.dagara.app.ui.theme.Placeholder
 import id.dagara.app.ui.theme.SurfaceWhite
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.io.File
 
 internal enum class TambahProdukErrorTarget {
@@ -1371,7 +1371,7 @@ internal fun sampleOwnerFormUiState(isEditMode: Boolean = false): ProductFormUiS
 @Preview(name = "Tambah Produk - Ponsel (390x844)", widthDp = 390, heightDp = 844, showBackground = true)
 @Composable
 internal fun OwnerTambahProdukPhonePreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         OwnerTambahProdukScreen(
             uiState = sampleOwnerFormUiState(),
             onInputChanged = {},
@@ -1392,7 +1392,7 @@ internal fun OwnerTambahProdukPhonePreview() {
 @Preview(name = "Tambah Produk - Tablet (1024x768)", widthDp = 1024, heightDp = 768, showBackground = true)
 @Composable
 internal fun OwnerTambahProdukTabletPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         OwnerTambahProdukScreen(
             uiState = sampleOwnerFormUiState(),
             onInputChanged = {},

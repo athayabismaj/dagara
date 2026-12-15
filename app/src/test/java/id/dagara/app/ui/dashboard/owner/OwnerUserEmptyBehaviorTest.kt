@@ -14,7 +14,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import id.dagara.app.ui.users.UserManagementUiState
 import id.dagara.app.ui.users.UserRoleFilter
 import id.dagara.app.ui.users.UserSortOrder
@@ -43,7 +43,7 @@ class OwnerUserEmptyBehaviorTest {
         var backCount = 0
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerUserRoute(
                     uiState = UserManagementUiState(
                         staffMembers = emptyList(),
@@ -100,7 +100,7 @@ class OwnerUserEmptyBehaviorTest {
         var addCount = 0
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerUserRoute(
                     uiState = UserManagementUiState(
                         staffMembers = emptyList(),
@@ -152,7 +152,7 @@ class OwnerUserEmptyBehaviorTest {
         var addCount = 0
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerUserRoute(
                     uiState = UserManagementUiState(
                         staffMembers = emptyList(),

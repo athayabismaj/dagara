@@ -7,7 +7,7 @@ import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.io.File
 import org.junit.Rule
 import org.junit.Test
@@ -29,7 +29,7 @@ class OwnerSyncCenterScreenshotTest {
     @Config(qualifiers = "w390dp-h844dp-mdpi")
     fun captureSyncCenterPhoneQueue() {
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 SyncCenterScreen(
                     uiState = sampleOwnerSyncState(),
                     onRetryItem = {},
@@ -51,7 +51,7 @@ class OwnerSyncCenterScreenshotTest {
     @Config(qualifiers = "w390dp-h1400dp-mdpi")
     fun captureSyncCenterPhoneQueueFull() {
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 SyncCenterScreen(
                     uiState = sampleOwnerSyncState(),
                     onRetryItem = {},
@@ -73,7 +73,7 @@ class OwnerSyncCenterScreenshotTest {
     @Config(qualifiers = "w390dp-h844dp-mdpi")
     fun captureSyncCenterPhoneEmpty() {
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 SyncCenterScreen(
                     uiState = SyncCenterUiState(
                         totalSyncedToday = 14,
@@ -99,7 +99,7 @@ class OwnerSyncCenterScreenshotTest {
     @Config(qualifiers = "w1024dp-h768dp-mdpi")
     fun captureSyncCenterTablet() {
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 SyncCenterScreen(
                     uiState = sampleOwnerSyncState(),
                     onRetryItem = {},

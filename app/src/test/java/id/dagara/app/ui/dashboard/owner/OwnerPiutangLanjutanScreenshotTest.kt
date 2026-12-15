@@ -9,7 +9,7 @@ import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
 import id.dagara.app.data.model.CustomerReceivableSummary
 import id.dagara.app.ui.receivables.ReceivableUiState
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.io.File
 import java.math.BigDecimal
 import java.time.LocalDate
@@ -34,7 +34,7 @@ class OwnerPiutangLanjutanScreenshotTest {
     fun captureOwnerDetailPiutangPhone() {
         val today = LocalDate.of(2026, 12, 2)
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerDetailPiutangRoute(
                     uiState = sampleReferenceOwnerDetailPiutangState(today),
                     onRetry = {},
@@ -61,7 +61,7 @@ class OwnerPiutangLanjutanScreenshotTest {
     fun captureOwnerDetailPiutangTablet() {
         val today = LocalDate.of(2026, 12, 2)
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerDetailPiutangRoute(
                     uiState = sampleReferenceOwnerDetailPiutangState(today),
                     onRetry = {},
@@ -88,7 +88,7 @@ class OwnerPiutangLanjutanScreenshotTest {
     fun captureOwnerSaldoAwalPhone() {
         val sampleCustomer = sampleReferenceOwnerReceivableCustomer()
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerSaldoAwalPiutangRoute(
                     uiState = ReceivableUiState(
                         customers = listOf(sampleCustomer),
@@ -136,7 +136,7 @@ class OwnerPiutangLanjutanScreenshotTest {
     fun captureOwnerSaldoAwalTablet() {
         val sampleCustomer = sampleReferenceOwnerReceivableCustomer()
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerSaldoAwalPiutangRoute(
                     uiState = ReceivableUiState(
                         customers = listOf(sampleCustomer),
@@ -172,7 +172,7 @@ class OwnerPiutangLanjutanScreenshotTest {
     fun captureOwnerPenyesuaianPiutangPhone() {
         val sampleCustomer = sampleReferenceOwnerReceivableCustomer()
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerPenyesuaianPiutangRoute(
                     uiState = ReceivableUiState(
                         customers = listOf(sampleCustomer),
@@ -224,7 +224,7 @@ class OwnerPiutangLanjutanScreenshotTest {
     fun captureOwnerPenyesuaianPiutangTablet() {
         val sampleCustomer = sampleReferenceOwnerReceivableCustomer()
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerPenyesuaianPiutangRoute(
                     uiState = ReceivableUiState(
                         customers = listOf(sampleCustomer),

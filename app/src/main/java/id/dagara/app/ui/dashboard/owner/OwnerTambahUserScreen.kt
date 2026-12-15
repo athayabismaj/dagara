@@ -73,7 +73,7 @@ import id.dagara.app.ui.dashboard.admin.LocalAdminDestinationNavigator
 import id.dagara.app.ui.theme.Ink
 import id.dagara.app.ui.theme.Muted
 import id.dagara.app.ui.theme.SurfaceWhite
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import id.dagara.app.ui.users.AddUserUiState
 import id.dagara.app.ui.users.EditUserUiState
 
@@ -1178,7 +1178,7 @@ private fun sampleUserRoles(): List<UserRole> = listOf(
 )
 @Composable
 internal fun OwnerTambahUserPhonePreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         OwnerUserFormScreen(
             isEditMode = false,
             roles = sampleUserRoles(),
@@ -1209,7 +1209,7 @@ internal fun OwnerTambahUserPhonePreview() {
 )
 @Composable
 internal fun OwnerTambahUserTabletPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         OwnerUserFormScreen(
             isEditMode = false,
             roles = sampleUserRoles(),

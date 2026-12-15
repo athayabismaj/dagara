@@ -7,7 +7,7 @@ import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.io.File
 import java.math.BigDecimal
 import org.junit.Rule
@@ -30,7 +30,7 @@ class OwnerCetakLabelScreenshotTest {
     @Config(qualifiers = "w390dp-h844dp-mdpi")
     fun captureOwnerCetakLabelPhone() {
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerCetakLabelModal(
                     productName = "Besi Beton Ulir 10mm",
                     sku = "BSI-10",
@@ -52,7 +52,7 @@ class OwnerCetakLabelScreenshotTest {
     @Config(qualifiers = "w1024dp-h768dp-mdpi")
     fun captureOwnerCetakLabelTablet() {
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerCetakLabelModal(
                     productName = "Besi Beton Ulir 10mm",
                     sku = "BSI-10",

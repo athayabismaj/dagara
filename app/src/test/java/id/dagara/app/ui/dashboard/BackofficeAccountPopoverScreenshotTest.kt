@@ -26,7 +26,7 @@ import id.dagara.app.data.sync.OfflineStatus
 import id.dagara.app.ui.dashboard.owner.DashboardScreen
 import id.dagara.app.ui.dashboard.owner.LocalOwnerAccountAnchorReporter
 import id.dagara.app.ui.dashboard.owner.sampleReferenceDashboardState
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.io.File
 import kotlin.math.roundToInt
 import org.junit.Rule
@@ -102,7 +102,7 @@ class BackofficeAccountPopoverScreenshotTest {
                 }
             }
 
-            TbterminalappTheme {
+            DagaraTheme {
                 CompositionLocalProvider(
                     LocalOwnerAccountAnchorReporter provides { screenAnchor = it }
                 ) {

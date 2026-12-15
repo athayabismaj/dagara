@@ -16,7 +16,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
-class TbTerminalApplication : Application() {
+class DagaraApplication : Application() {
     lateinit var appContainer: AppContainer
         private set
 
@@ -37,10 +37,10 @@ class TbTerminalApplication : Application() {
         )
         CoroutineScope(Dispatchers.IO).launch {
             runCatching {
-                LocalTempFileCleaner.cleanLegacyBackupArtifacts(this@TbTerminalApplication)
+                LocalTempFileCleaner.cleanLegacyBackupArtifacts(this@DagaraApplication)
             }
             runCatching {
-                StockAlertScheduler.schedulePeriodic(this@TbTerminalApplication)
+                StockAlertScheduler.schedulePeriodic(this@DagaraApplication)
             }
             runCatching {
                 val prefs = appContainer.localAppSettingsDataSource.getDevicePreferences()

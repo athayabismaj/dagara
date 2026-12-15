@@ -36,7 +36,7 @@ import id.dagara.app.ui.receivables.ReceivableUiState
 import id.dagara.app.ui.theme.Brand
 import id.dagara.app.ui.theme.Ink
 import id.dagara.app.ui.theme.Muted
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
 
 /**
@@ -351,7 +351,7 @@ internal fun OwnerPenyesuaianPiutangScreen(
 )
 @Composable
 internal fun OwnerPenyesuaianPiutangPhonePreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         val sampleCustomer = sampleReferenceOwnerReceivableCustomer()
         OwnerPenyesuaianPiutangRoute(
             uiState = ReceivableUiState(
@@ -401,7 +401,7 @@ internal fun OwnerPenyesuaianPiutangPhonePreview() {
 )
 @Composable
 internal fun OwnerPenyesuaianPiutangTabletPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         val sampleCustomer = sampleReferenceOwnerReceivableCustomer()
         OwnerPenyesuaianPiutangRoute(
             uiState = ReceivableUiState(

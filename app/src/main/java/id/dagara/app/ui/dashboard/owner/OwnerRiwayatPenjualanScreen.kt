@@ -38,7 +38,7 @@ import id.dagara.app.ui.theme.Brand
 import id.dagara.app.ui.theme.FieldErrorColor
 import id.dagara.app.ui.theme.Muted
 import id.dagara.app.ui.theme.OwnerAmberInk
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.ZoneId
@@ -737,7 +737,7 @@ internal fun sampleReferenceSalesTransactions(): List<CashTransaction> = listOf(
 )
 @Composable
 internal fun OwnerRiwayatPenjualanEmptyPhonePreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         val spec = ownerSalesEmptySpec(hasActiveFilterOrSearch = true)
         OwnerRiwayatPenjualanScreen(
             summary = OwnerSalesSummaryUiState(),
@@ -768,7 +768,7 @@ internal fun OwnerRiwayatPenjualanEmptyPhonePreview() {
 )
 @Composable
 internal fun OwnerRiwayatPenjualanEmptyTabletPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         val spec = ownerSalesEmptySpec(hasActiveFilterOrSearch = true)
         OwnerRiwayatPenjualanScreen(
             summary = OwnerSalesSummaryUiState(),
@@ -799,7 +799,7 @@ internal fun OwnerRiwayatPenjualanEmptyTabletPreview() {
 )
 @Composable
 internal fun OwnerRiwayatPenjualanDataPhonePreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         val sample = sampleReferenceSalesTransactions()
         val summary = computeOwnerSalesSummary(
             displayedTransactions = sample,
@@ -835,7 +835,7 @@ internal fun OwnerRiwayatPenjualanDataPhonePreview() {
 )
 @Composable
 internal fun OwnerRiwayatPenjualanDataTabletPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         val sample = sampleReferenceSalesTransactions()
         val summary = computeOwnerSalesSummary(
             displayedTransactions = sample,

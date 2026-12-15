@@ -20,7 +20,7 @@ import androidx.compose.ui.test.performTextInput
 import id.dagara.app.data.model.Receivable
 import id.dagara.app.data.model.CustomerReceivableSummary
 import id.dagara.app.ui.receivables.ReceivableUiState
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
@@ -50,7 +50,7 @@ class OwnerPiutangLanjutanBehaviorTest {
         val paidInvoices = mutableListOf<String>()
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerDetailPiutangRoute(
                     uiState = state,
                     onRetry = {},
@@ -102,7 +102,7 @@ class OwnerPiutangLanjutanBehaviorTest {
         )
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerDetailPiutangRoute(
                     uiState = state,
                     onRetry = {},
@@ -152,7 +152,7 @@ class OwnerPiutangLanjutanBehaviorTest {
         var pickerOpens = 0
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerSaldoAwalPiutangRoute(
                     uiState = uiState,
                     onOpenCustomerPicker = { pickerOpens++ },
@@ -221,7 +221,7 @@ class OwnerPiutangLanjutanBehaviorTest {
         var invoicePickerOpens = 0
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerPenyesuaianPiutangRoute(
                     uiState = uiState,
                     onOpenCustomerPicker = {},

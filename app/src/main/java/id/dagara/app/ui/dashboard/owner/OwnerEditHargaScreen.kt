@@ -85,7 +85,7 @@ import id.dagara.app.ui.theme.OwnerAmberInk
 import id.dagara.app.ui.theme.OwnerBorder
 import id.dagara.app.ui.theme.Placeholder
 import id.dagara.app.ui.theme.SurfaceWhite
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
 
 private val NegativeMarginBg = Color(0xFFFDECEF)
@@ -1007,7 +1007,7 @@ private fun sampleEditHargaUiState(): PriceManagementUiState {
 )
 @Composable
 internal fun OwnerEditHargaScreenPhonePreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         val state = sampleEditHargaUiState()
         OwnerEditHargaRoute(
             uiState = state,
@@ -1028,7 +1028,7 @@ internal fun OwnerEditHargaScreenPhonePreview() {
 )
 @Composable
 internal fun OwnerEditHargaScreenTabletPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         val state = sampleEditHargaUiState()
         OwnerEditHargaRoute(
             uiState = state,

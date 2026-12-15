@@ -8,7 +8,7 @@ import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
 import id.dagara.app.ui.cashexpenses.CashExpenseHistoryUiState
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.io.File
 import org.junit.Rule
 import org.junit.Test
@@ -36,7 +36,7 @@ class OwnerPengeluaranKasScreenshotTest {
             totalExpensesFromServer = 12L
         )
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerPengeluaranKasDataScreen(
                     summary = summary,
                     expenses = sample,
@@ -76,7 +76,7 @@ class OwnerPengeluaranKasScreenshotTest {
             totalExpensesFromServer = 12L
         )
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerPengeluaranKasDataScreen(
                     summary = summary,
                     expenses = sample,
@@ -111,7 +111,7 @@ class OwnerPengeluaranKasScreenshotTest {
     fun captureOwnerPengeluaranKasFilterPhone() {
         val sample = sampleReferenceOwnerCashExpenses()
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerPengeluaranKasFilterModal(
                     state = CashExpenseHistoryUiState(
                         expenses = sample,

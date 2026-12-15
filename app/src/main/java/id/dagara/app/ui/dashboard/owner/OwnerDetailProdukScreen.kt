@@ -83,7 +83,7 @@ import id.dagara.app.ui.theme.OwnerDivider
 import id.dagara.app.ui.theme.OwnerHeroGreen
 import id.dagara.app.ui.theme.OwnerOnGreenMuted
 import id.dagara.app.ui.theme.SurfaceWhite
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
 
 private val ProductActiveDotColor = Color(0xFF1F9D63)
@@ -953,7 +953,7 @@ internal fun sampleReferenceOwnerProductDetail(): ProductDetail = ProductDetail(
 @Preview(name = "Detail Produk - Ponsel (390x844)", widthDp = 390, heightDp = 844, showBackground = true)
 @Composable
 internal fun OwnerDetailProdukPhonePreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         OwnerDetailProdukScreen(
             uiState = ProductDetailUiState(detail = sampleReferenceOwnerProductDetail(), isLoading = false),
             onBack = {},
@@ -969,7 +969,7 @@ internal fun OwnerDetailProdukPhonePreview() {
 @Preview(name = "Detail Produk - Tablet (1024x768)", widthDp = 1024, heightDp = 768, showBackground = true)
 @Composable
 internal fun OwnerDetailProdukTabletPreview() {
-    TbterminalappTheme {
+    DagaraTheme {
         OwnerDetailProdukScreen(
             uiState = ProductDetailUiState(detail = sampleReferenceOwnerProductDetail(), isLoading = false),
             onBack = {},

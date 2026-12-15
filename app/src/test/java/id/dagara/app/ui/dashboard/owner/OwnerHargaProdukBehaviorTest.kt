@@ -27,7 +27,7 @@ import id.dagara.app.data.model.ProductStock
 import id.dagara.app.ui.pricemanagement.ALL_PRICE_CATEGORIES
 import id.dagara.app.ui.pricemanagement.PriceManagementUiState
 import id.dagara.app.ui.pricemanagement.computePriceMarginPercent
-import id.dagara.app.ui.theme.TbterminalappTheme
+import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -113,7 +113,7 @@ class OwnerHargaProdukBehaviorTest {
         var clickedProduct: ProductStock? = null
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerHargaProdukRoute(
                     uiState = uiState,
                     isSearchExpanded = isSearchExpanded,
@@ -237,7 +237,7 @@ class OwnerHargaProdukBehaviorTest {
         var retryPage = 0
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerHargaProdukRoute(
                     uiState = uiState,
                     isSearchExpanded = false,
@@ -300,7 +300,7 @@ class OwnerHargaProdukBehaviorTest {
         var backCalls = 0
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerEditHargaRoute(
                     uiState = PriceManagementUiState(
                         products = listOf(stock),
@@ -368,7 +368,7 @@ class OwnerHargaProdukBehaviorTest {
         )
 
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerHargaProdukRoute(
                     uiState = uiState,
                     isSearchExpanded = false,
@@ -420,7 +420,7 @@ class OwnerHargaProdukBehaviorTest {
     fun buyContractorAndDiscountColumnsAlignEvenlyWithTitleColumn() {
         val sample = sampleReferenceOwnerPriceProducts()
         composeRule.setContent {
-            TbterminalappTheme {
+            DagaraTheme {
                 OwnerHargaProdukDataScreen(
                     summary = computeOwnerPriceSummary(
                         displayedProducts = sample,
