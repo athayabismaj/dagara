@@ -129,8 +129,7 @@ private val backofficeNavigationItems = listOf(
     BackofficeNavigationItem(BackofficeSection.HOME, Icons.Outlined.Home),
     BackofficeNavigationItem(BackofficeSection.TRANSACTIONS, Icons.AutoMirrored.Outlined.ReceiptLong),
     BackofficeNavigationItem(BackofficeSection.FINANCE, Icons.Outlined.AccountBalanceWallet),
-    BackofficeNavigationItem(BackofficeSection.STOCK, Icons.Outlined.Inventory2),
-    BackofficeNavigationItem(BackofficeSection.MENU, Icons.Outlined.GridView)
+    BackofficeNavigationItem(BackofficeSection.STOCK, Icons.Outlined.Inventory2)
 )
 
 /** Navigation persona is role based; individual entries remain permission based. */
@@ -143,7 +142,6 @@ internal fun visibleBackofficeSections(role: String): List<BackofficeSection> =
         BackofficeSection.TRANSACTIONS,
         BackofficeSection.FINANCE,
         BackofficeSection.STOCK,
-        BackofficeSection.MENU,
     )
 
 internal data class BackofficePageNavigation(val title: String? = null, val onBack: (() -> Unit)? = null)

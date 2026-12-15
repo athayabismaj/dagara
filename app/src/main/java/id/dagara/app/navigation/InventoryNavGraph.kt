@@ -595,7 +595,7 @@ internal fun NavGraphBuilder.inventoryGraph(navController: NavHostController, se
                         navController.navigate(AppRoute.BackofficeStock.route) { launchSingleTop = true }
                     },
                     onMenuClick = {
-                        navController.navigate(AppRoute.BackofficeMore.route) { launchSingleTop = true }
+                        navController.navigate(AppRoute.AdminSettings.route) { launchSingleTop = true }
                     },
                 )
             }
