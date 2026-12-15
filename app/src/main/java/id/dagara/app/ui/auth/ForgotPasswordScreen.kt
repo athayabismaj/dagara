@@ -290,6 +290,8 @@ internal fun ForgotPasswordContent(
 
                 Spacer(modifier = Modifier.height(LoginDimens.jarakAntarKolom))
 
+                val serverError = state.error
+
                 LoginInputField(
                     label = "Konfirmasi kata sandi baru",
                     value = confirmPassword,
@@ -317,9 +319,9 @@ internal fun ForgotPasswordContent(
                         onDone = { submitOtpStep(state.email) },
                     ),
                     testTag = "forgot-password-confirm",
+                    bringIntoViewBottomExtra = if (!serverError.isNullOrBlank()) 120.dp else 88.dp,
                 )
 
-                val serverError = state.error
                 if (!serverError.isNullOrBlank()) {
                     Spacer(modifier = Modifier.height(16.dp))
                     LoginMessageRow(
@@ -415,6 +417,8 @@ internal fun ForgotPasswordContent(
 
                 Spacer(modifier = Modifier.height(24.dp))
 
+                val errMsg = (state as? ForgotPasswordState.Error)?.message
+
                 LoginInputField(
                     label = "Email",
                     value = email,
@@ -439,9 +443,9 @@ internal fun ForgotPasswordContent(
                         onDone = { submitEmailStep() },
                     ),
                     testTag = "forgot-password-email",
+                    bringIntoViewBottomExtra = if (!errMsg.isNullOrBlank()) 120.dp else 88.dp,
                 )
 
-                val errMsg = (state as? ForgotPasswordState.Error)?.message
                 if (!errMsg.isNullOrBlank()) {
                     Spacer(modifier = Modifier.height(16.dp))
                     LoginMessageRow(

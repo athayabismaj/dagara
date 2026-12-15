@@ -538,6 +538,8 @@ internal fun LoginContent(
 
         Spacer(modifier = Modifier.height(LoginDimens.jarakAntarKolom))
 
+        val showFailureRow = !effectiveFailure.isNullOrBlank()
+
         LoginInputField(
             label = "Kata sandi",
             value = password,
@@ -568,9 +570,9 @@ internal fun LoginContent(
             ),
             testTag = "login-password-input",
             toggleTestTag = "login-password-toggle",
+            bringIntoViewBottomExtra = if (showFailureRow) 120.dp else 88.dp,
         )
 
-        val showFailureRow = !effectiveFailure.isNullOrBlank()
         if (showFailureRow) {
             Spacer(modifier = Modifier.height(16.dp))
             AnimatedVisibility(

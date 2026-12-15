@@ -6,12 +6,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.DeviceConfigurationOverride
+import androidx.compose.ui.test.FontScale
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.WindowInsets
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -19,8 +23,13 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.Insets
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ApplicationProvider
 import id.dagara.app.data.model.AuthenticatedSession
 import id.dagara.app.data.model.AuthenticatedUser
@@ -407,6 +416,307 @@ class LoginScreenBehaviorTest {
         composeRule.onNodeWithTag("forgot-password-done-login").assertIsDisplayed()
         composeRule.onNodeWithTag("forgot-password-done-login").performClick()
         assertTrue(backClicked)
+    }
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-mdpi")
+    fun loginAndForgotPasswordDoNotScrollOnPhoneWhenContentFitsWithSystemBars() {
+        val systemBarInsets = WindowInsetsCompat.Builder()
+            .setInsets(WindowInsetsCompat.Type.statusBars(), Insets.of(0, 48, 0, 0))
+            .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 0, 48))
+            .build()
+
+        var showForgot by mutableStateOf(false)
+        composeRule.setContent {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.WindowInsets(systemBarInsets)) {
+                DagaraTheme {
+                    if (!showForgot) {
+                        LoginScreen(
+                            state = LoginUiState(loginMode = LoginMode.CASHIER, showDevServerButton = true),
+                            onLogin = { _, _ -> },
+                            onForgot = {},
+                            onRetry = {},
+                        )
+                    } else {
+                        ForgotPasswordContent(
+                            state = ForgotPasswordState.OtpStep(
+                                email = "owner@usaha.id",
+                                notice = "Kode OTP 6 digit telah dikirim.",
+                            ),
+                            onRequestOtp = {},
+                            onSubmitResetOtp = { _, _, _, _ -> },
+                            onBackToLogin = {},
+                        )
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+
+        val initialLoginTop = composeRule.onNodeWithTag("login-submit-button")
+            .fetchSemanticsNode().boundsInRoot.top
+        composeRule.onNodeWithTag("auth-scroll-container")
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.VerticalScrollAxisRange))
+            .assert(hasScrollAction().not())
+        composeRule.onNodeWithTag("auth-scroll-container").performTouchInput { swipeUp() }
+        composeRule.waitForIdle()
+        val afterSwipeLoginTop = composeRule.onNodeWithTag("login-submit-button")
+            .fetchSemanticsNode().boundsInRoot.top
+        assertEquals(initialLoginTop, afterSwipeLoginTop, 0.5f)
+
+        showForgot = true
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("auth-scroll-container")
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.VerticalScrollAxisRange))
+            .assert(hasScrollAction().not())
+    }
+
+    @Test
+    @Config(qualifiers = "w820dp-h1180dp-mdpi")
+    fun loginDoesNotScrollOnPortraitTabletWhenContentFits() {
+        composeRule.setContent {
+            DagaraTheme {
+                LoginScreen(
+                    state = LoginUiState(loginMode = LoginMode.CASHIER),
+                    onLogin = { _, _ -> },
+                    onForgot = {},
+                    onRetry = {},
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("auth-scroll-container")
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.VerticalScrollAxisRange))
+            .assert(hasScrollAction().not())
+    }
+
+    @Test
+    @Config(qualifiers = "w1180dp-h820dp-mdpi")
+    fun loginDoesNotScrollOnLandscapeTabletWhenContentFits() {
+        composeRule.setContent {
+            DagaraTheme {
+                LoginScreen(
+                    state = LoginUiState(loginMode = LoginMode.CASHIER),
+                    onLogin = { _, _ -> },
+                    onForgot = {},
+                    onRetry = {},
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("auth-scroll-container")
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.VerticalScrollAxisRange))
+            .assert(hasScrollAction().not())
+    }
+
+    @Test
+    @Config(qualifiers = "w844dp-h390dp-mdpi")
+    fun shortLandscapePhoneEnablesScrollAndReachesSubmitButton() {
+        composeRule.setContent {
+            DagaraTheme {
+                LoginScreen(
+                    state = LoginUiState(loginMode = LoginMode.CASHIER),
+                    onLogin = { _, _ -> },
+                    onForgot = {},
+                    onRetry = {},
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("auth-scroll-container")
+            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
+            .assert(hasScrollAction())
+
+        composeRule.onNodeWithTag("login-submit-button")
+            .performScrollTo()
+            .assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-mdpi")
+    fun largeFontScaleEnablesScrollOnLoginAndForgotPasswordWhenContentOverflows() {
+        var showForgot by mutableStateOf(false)
+        composeRule.setContent {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.FontScale(2.0f)) {
+                DagaraTheme {
+                    if (!showForgot) {
+                        LoginScreen(
+                            state = LoginUiState(loginMode = LoginMode.CASHIER),
+                            onLogin = { _, _ -> },
+                            onForgot = {},
+                            onRetry = {},
+                        )
+                    } else {
+                        ForgotPasswordContent(
+                            state = ForgotPasswordState.OtpStep(
+                                email = "owner@usaha.id",
+                                notice = "Kode OTP 6 digit telah dikirim.",
+                            ),
+                            onRequestOtp = {},
+                            onSubmitResetOtp = { _, _, _, _ -> },
+                            onBackToLogin = {},
+                        )
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("auth-scroll-container").assert(hasScrollAction())
+        composeRule.onNodeWithTag("login-submit-button").performScrollTo().assertIsDisplayed()
+
+        showForgot = true
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("auth-scroll-container").assert(hasScrollAction())
+        composeRule.onNodeWithTag("forgot-password-reset-submit").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-mdpi")
+    fun openingKeyboardOnPhoneEnablesScrollAndBringsFocusedFieldAndSubmitIntoView() {
+        assertImeKeepsFocusedFieldAndSubmitVisible(
+            imeHeightPx = 360,
+            totalHeightPx = 844,
+        )
+    }
+
+    @Test
+    @Config(qualifiers = "w820dp-h1180dp-mdpi")
+    fun openingKeyboardOnPortraitTabletEnablesScrollAndBringsFocusedFieldAndSubmitIntoView() {
+        assertImeKeepsFocusedFieldAndSubmitVisible(
+            imeHeightPx = 420,
+            totalHeightPx = 1180,
+        )
+    }
+
+    @Test
+    @Config(qualifiers = "w1180dp-h820dp-mdpi")
+    fun openingKeyboardOnLandscapeTabletEnablesScrollAndBringsFocusedFieldAndSubmitIntoView() {
+        assertImeKeepsFocusedFieldAndSubmitVisible(
+            imeHeightPx = 420,
+            totalHeightPx = 820,
+        )
+    }
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-mdpi")
+    fun forgotPasswordOpeningKeyboardBringsActiveConfirmFieldAndSubmitIntoView() {
+        var imeHeight by mutableStateOf(0)
+
+        composeRule.setContent {
+            val insets = WindowInsetsCompat.Builder()
+                .setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, imeHeight))
+                .build()
+            DeviceConfigurationOverride(DeviceConfigurationOverride.WindowInsets(insets)) {
+                DagaraTheme {
+                    ForgotPasswordContent(
+                        state = ForgotPasswordState.OtpStep(
+                            email = "owner@usaha.id",
+                            notice = "Kode OTP 6 digit telah dikirim.",
+                        ),
+                        onRequestOtp = {},
+                        onSubmitResetOtp = { _, _, _, _ -> },
+                        onBackToLogin = {},
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("auth-scroll-container").assert(hasScrollAction().not())
+
+        composeRule.onNodeWithTag("forgot-password-confirm").performClick()
+        imeHeight = 380
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("forgot-password-confirm").assertIsFocused()
+        composeRule.onNodeWithTag("auth-scroll-container")
+            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
+        val visibleBottom = 844f - imeHeight
+        val confirmBounds = composeRule.onNodeWithTag("forgot-password-confirm")
+            .fetchSemanticsNode().boundsInRoot
+        val submitBounds = composeRule.onNodeWithTag("forgot-password-reset-submit")
+            .fetchSemanticsNode().boundsInRoot
+        assertTrue("Confirm field bottom (${confirmBounds.bottom}) should stay above IME ($visibleBottom)", confirmBounds.bottom <= visibleBottom + 1f)
+        assertTrue("Confirm field top (${confirmBounds.top}) should stay visible", confirmBounds.top >= 0f)
+        assertTrue("Submit button bottom (${submitBounds.bottom}) should stay above IME ($visibleBottom)", submitBounds.bottom <= visibleBottom + 1f)
+    }
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-mdpi")
+    fun loginColorsFollowDefaultLightAppTheme() {
+        var resolvedColors: LoginColorTokens? = null
+        composeRule.setContent {
+            DagaraTheme {
+                resolvedColors = rememberLoginColors()
+            }
+        }
+        composeRule.waitForIdle()
+
+        assertEquals(LightLoginColors, resolvedColors)
+        assertFalse(resolvedColors!!.isDark)
+    }
+
+    private fun assertImeKeepsFocusedFieldAndSubmitVisible(
+        imeHeightPx: Int,
+        totalHeightPx: Int,
+    ) {
+        var imeHeight by mutableStateOf(0)
+
+        composeRule.setContent {
+            val insets = WindowInsetsCompat.Builder()
+                .setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, imeHeight))
+                .build()
+            DeviceConfigurationOverride(DeviceConfigurationOverride.WindowInsets(insets)) {
+                DagaraTheme {
+                    LoginScreen(
+                        state = LoginUiState(loginMode = LoginMode.CASHIER),
+                        onLogin = { _, _ -> },
+                        onForgot = {},
+                        onRetry = {},
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("auth-scroll-container").assert(hasScrollAction().not())
+
+        composeRule.onNodeWithTag("login-password-input").performClick()
+        imeHeight = imeHeightPx
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("login-password-input").assertIsFocused()
+        composeRule.onNodeWithTag("auth-scroll-container")
+            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
+
+        val visibleBottom = (totalHeightPx - imeHeightPx).toFloat()
+        val passwordBounds = composeRule.onNodeWithTag("login-password-input")
+            .fetchSemanticsNode().boundsInRoot
+        val submitBounds = composeRule.onNodeWithTag("login-submit-button")
+            .fetchSemanticsNode().boundsInRoot
+        assertTrue(
+            "Password field bottom (${passwordBounds.bottom}) must be above IME ($visibleBottom)",
+            passwordBounds.bottom <= visibleBottom + 1f,
+        )
+        assertTrue(
+            "Password field top (${passwordBounds.top}) must remain >= 0",
+            passwordBounds.top >= 0f,
+        )
+        assertTrue(
+            "Submit button bottom (${submitBounds.bottom}) must be above IME ($visibleBottom)",
+            submitBounds.bottom <= visibleBottom + 1f,
+        )
+
+        // Menutup papan ketik kembali mengembalikan layout tetap tanpa scroll
+        imeHeight = 0
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("auth-scroll-container")
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.VerticalScrollAxisRange))
+            .assert(hasScrollAction().not())
     }
 }
 

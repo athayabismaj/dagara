@@ -9,6 +9,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -23,11 +24,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
@@ -36,6 +38,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.rememberOverscrollEffect
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -46,11 +51,16 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
@@ -62,6 +72,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -71,7 +82,10 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -86,14 +100,20 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import id.dagara.app.R
 import id.dagara.app.ui.common.AppBranding
 import id.dagara.app.ui.components.notifications.isReduceMotionEnabled
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 internal enum class LoginToastTone {
     SUCCESS,
@@ -112,11 +132,22 @@ internal fun rememberAuthReduceMotion(): Boolean {
     return remember(context) { isReduceMotionEnabled(context) }
 }
 
+@Immutable
+internal data class AuthScrollViewportInfo(
+    val isScrollActive: Boolean = false,
+    val viewportHeightPx: Int = 0,
+)
+
+internal val LocalAuthScrollViewportInfo = compositionLocalOf { AuthScrollViewportInfo() }
+
 /**
  * Wadah adaptif untuk layar Login dan Lupa Kata Sandi:
  * - HP (< 600dp): satu kolom tanpa panel merek, tepi 24dp, atas 16dp di bawah status bar, bawah 30dp.
  * - Tablet tegak (>= 600dp, portrait): pita hijau 33% di atas, formulir maks 440dp di tengah.
  * - Tablet mendatar (>= 600dp, landscape): panel hijau 46% di kiri, formulir maks 400dp di kanan tengah vertikal.
+ *
+ * Tata letak tetap (tanpa verticalScroll maupun overscroll) saat konten muat dalam tinggi layar;
+ * scroll hanya aktif saat papan ketik terbuka atau tinggi tersedia lebih kecil dari konten.
  */
 @Composable
 internal fun AuthAdaptiveBrandLayout(
@@ -149,25 +180,18 @@ internal fun AuthAdaptiveBrandLayout(
                             .fillMaxWidth(LoginDimens.PANEL_MEREK_MENDATAR_FRACTION)
                             .fillMaxHeight(),
                     )
-                    Box(
+                    AuthTabletFormPane(
+                        maxFormWidth = LoginDimens.lebarFormulirTabletMendatar,
+                        horizontalPadding = 48.dp,
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
+                            .statusBarsPadding()
                             .navigationBarsPadding()
-                            .imePadding()
-                            .verticalScroll(rememberScrollState())
-                            .padding(horizontal = 48.dp, vertical = 32.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .widthIn(max = LoginDimens.lebarFormulirTabletMendatar)
-                                .fillMaxWidth(),
-                        ) {
-                            formContent(true)
-                            footerContent?.invoke()
-                        }
-                    }
+                            .imePadding(),
+                        footerContent = footerContent,
+                        formContent = formContent,
+                    )
                 }
             }
 
@@ -183,48 +207,38 @@ internal fun AuthAdaptiveBrandLayout(
                             .fillMaxWidth()
                             .height(bandHeight),
                     )
-                    Box(
+                    AuthTabletFormPane(
+                        maxFormWidth = LoginDimens.lebarFormulirTabletTegak,
+                        horizontalPadding = 32.dp,
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth()
                             .navigationBarsPadding()
-                            .imePadding()
-                            .verticalScroll(rememberScrollState())
-                            .padding(horizontal = 32.dp, vertical = 32.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .widthIn(max = LoginDimens.lebarFormulirTabletTegak)
-                                .fillMaxWidth(),
-                        ) {
-                            formContent(true)
-                            footerContent?.invoke()
-                        }
-                    }
+                            .imePadding(),
+                        footerContent = footerContent,
+                        formContent = formContent,
+                    )
                 }
             }
 
             else -> {
-                val minContentHeight = (maxHeight - 46.dp).coerceAtLeast(0.dp)
-                Column(
+                AuthConditionalScrollContainer(
                     modifier = Modifier
                         .fillMaxSize()
                         .statusBarsPadding()
                         .navigationBarsPadding()
-                        .imePadding()
-                        .verticalScroll(rememberScrollState())
-                        .padding(
-                            start = LoginDimens.tepiHP,
-                            top = 16.dp,
-                            end = LoginDimens.tepiHP,
-                            bottom = 30.dp,
-                        ),
+                        .imePadding(),
+                    centerContentWhenFits = false,
                 ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = minContentHeight),
+                            .padding(
+                                start = LoginDimens.tepiHP,
+                                top = 16.dp,
+                                end = LoginDimens.tepiHP,
+                                bottom = 30.dp,
+                            ),
                         verticalArrangement = Arrangement.SpaceBetween,
                     ) {
                         Column(modifier = Modifier.fillMaxWidth()) {
@@ -244,6 +258,122 @@ internal fun AuthAdaptiveBrandLayout(
             onDismiss = onDismissToast,
             modifier = Modifier.align(Alignment.TopCenter),
         )
+    }
+}
+
+@Composable
+private fun AuthTabletFormPane(
+    maxFormWidth: Dp,
+    horizontalPadding: Dp,
+    modifier: Modifier = Modifier,
+    footerContent: (@Composable () -> Unit)? = null,
+    formContent: @Composable ColumnScope.(isTablet: Boolean) -> Unit,
+) {
+    AuthConditionalScrollContainer(
+        modifier = modifier,
+        centerContentWhenFits = true,
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = horizontalPadding, vertical = 32.dp),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+            Column(
+                modifier = Modifier
+                    .widthIn(max = maxFormWidth)
+                    .fillMaxWidth(),
+            ) {
+                formContent(true)
+                footerContent?.invoke()
+            }
+        }
+    }
+}
+
+@Composable
+internal fun AuthConditionalScrollContainer(
+    modifier: Modifier = Modifier,
+    centerContentWhenFits: Boolean = false,
+    scrollState: ScrollState = rememberScrollState(),
+    content: @Composable () -> Unit,
+) {
+    val density = LocalDensity.current
+    val isImeVisible = WindowInsets.ime.getBottom(density) > 0
+    val overscrollEffect = rememberOverscrollEffect()
+    var contentOverflows by remember { mutableStateOf(false) }
+    val isScrollActive = isImeVisible || contentOverflows
+
+    LaunchedEffect(isScrollActive) {
+        if (!isScrollActive && scrollState.value != 0) {
+            scrollState.scrollTo(0)
+        }
+    }
+
+    BoxWithConstraints(modifier = modifier) {
+        val viewportHeightPx = if (constraints.hasBoundedHeight) constraints.maxHeight else Int.MAX_VALUE
+        val scrollModifier = if (isScrollActive) {
+            Modifier.verticalScroll(
+                state = scrollState,
+                overscrollEffect = if (contentOverflows) overscrollEffect else null,
+                enabled = true,
+            )
+        } else {
+            Modifier
+        }
+
+        val viewportInfo = remember(isScrollActive, viewportHeightPx) {
+            AuthScrollViewportInfo(
+                isScrollActive = isScrollActive,
+                viewportHeightPx = if (viewportHeightPx < Int.MAX_VALUE) viewportHeightPx else 0,
+            )
+        }
+
+        CompositionLocalProvider(LocalAuthScrollViewportInfo provides viewportInfo) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .testTag("auth-scroll-container")
+                    .then(scrollModifier),
+            ) {
+                Layout(
+                    modifier = Modifier.fillMaxWidth(),
+                    content = content,
+                ) { measurables, childConstraints ->
+                    val boundedViewport = viewportHeightPx < Int.MAX_VALUE
+                    val measureConstraints = if (centerContentWhenFits || !boundedViewport) {
+                        childConstraints.copy(minHeight = 0, maxHeight = Constraints.Infinity)
+                    } else {
+                        childConstraints.copy(minHeight = viewportHeightPx, maxHeight = Constraints.Infinity)
+                    }
+                    val placeables = measurables.map { it.measure(measureConstraints) }
+                    val measuredHeight = placeables.maxOfOrNull { it.height } ?: 0
+                    val overflows = boundedViewport && measuredHeight > viewportHeightPx
+                    if (contentOverflows != overflows) {
+                        contentOverflows = overflows
+                    }
+
+                    val layoutHeight = when {
+                        !boundedViewport -> measuredHeight
+                        isScrollActive -> maxOf(measuredHeight, viewportHeightPx)
+                        else -> minOf(maxOf(measuredHeight, viewportHeightPx), childConstraints.maxHeight)
+                    }
+                    val layoutWidth = (placeables.maxOfOrNull { it.width } ?: childConstraints.minWidth)
+                        .coerceIn(childConstraints.minWidth, childConstraints.maxWidth)
+
+                    layout(width = layoutWidth, height = layoutHeight) {
+                        val yOffset = if (centerContentWhenFits && boundedViewport && measuredHeight < viewportHeightPx) {
+                            (viewportHeightPx - measuredHeight) / 2
+                        } else {
+                            0
+                        }
+                        placeables.forEach { placeable ->
+                            placeable.placeRelative(0, yOffset)
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -434,6 +564,7 @@ internal fun LoginInputField(
     onCapsLockStateChanged: ((Boolean) -> Unit)? = null,
     hintText: String? = null,
     toggleTestTag: String = "${testTag}-toggle",
+    bringIntoViewBottomExtra: Dp = 16.dp,
 ) {
     var isFocused by remember { mutableStateOf(false) }
     var wasFocused by remember { mutableStateOf(false) }
@@ -442,6 +573,41 @@ internal fun LoginInputField(
     val localFocusRequester = remember { FocusRequester() }
     val effectiveFocusRequester = focusRequester ?: localFocusRequester
     val hasError = !errorMessage.isNullOrBlank()
+    val scrollViewportInfo = LocalAuthScrollViewportInfo.current
+    val bringIntoViewRequester = remember { BringIntoViewRequester() }
+    var fieldSize by remember { mutableStateOf(IntSize.Zero) }
+    val density = LocalDensity.current
+    val currentExtraBottomPx by rememberUpdatedState(with(density) { bringIntoViewBottomExtra.toPx() })
+
+    LaunchedEffect(isFocused, scrollViewportInfo.isScrollActive) {
+        if (!isFocused || !scrollViewportInfo.isScrollActive) return@LaunchedEffect
+        snapshotFlow { scrollViewportInfo.viewportHeightPx to fieldSize }
+            .distinctUntilChanged()
+            .conflate()
+            .collect { (viewportPx, size) ->
+                if (viewportPx > 0 && size.height > 0 && size.width > 0) {
+                    val h = size.height.toFloat()
+                    val extra = currentExtraBottomPx.coerceAtLeast(0f)
+                    val targetHeight = when {
+                        h + extra <= viewportPx -> h + extra
+                        h <= viewportPx -> viewportPx.toFloat().coerceAtMost(h + extra)
+                        else -> h
+                    }
+                    try {
+                        bringIntoViewRequester.bringIntoView(
+                            Rect(
+                                left = 0f,
+                                top = 0f,
+                                right = size.width.toFloat(),
+                                bottom = targetHeight,
+                            )
+                        )
+                    } catch (e: CancellationException) {
+                        coroutineContext.ensureActive()
+                    }
+                }
+            }
+    }
 
     val targetBorderColor = when {
         hasError -> colors.salah
@@ -455,7 +621,12 @@ internal fun LoginInputField(
         label = "login_field_border",
     )
 
-    Column(modifier = modifier.fillMaxWidth()) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .onSizeChanged { fieldSize = it }
+            .bringIntoViewRequester(bringIntoViewRequester),
+    ) {
         Text(
             text = label,
             style = loginTextStyle(
