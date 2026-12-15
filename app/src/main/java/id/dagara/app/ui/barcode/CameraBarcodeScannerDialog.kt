@@ -393,7 +393,7 @@ private fun CameraPermissionRequestContent(
         Spacer(Modifier.height(8.dp))
 
         Text(
-            text = "Untuk memindai barcode produk secara instan, TB Terminal memerlukan akses ke kamera perangkat.",
+            text = "Untuk memindai barcode produk secara instan, Dagara memerlukan akses ke kamera perangkat.",
             style = ownerTextStyle(14.sp, 20.sp, FontWeight.Normal, Color.White.copy(alpha = 0.8f)),
             textAlign = androidx.compose.ui.text.style.TextAlign.Center
         )
