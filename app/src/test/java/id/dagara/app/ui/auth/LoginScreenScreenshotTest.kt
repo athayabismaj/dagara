@@ -281,9 +281,16 @@ class LoginScreenScreenshotTest {
     fun captureForgotPasswordHp() = capture("forgot_password_hp") {
         DagaraTheme {
             ForgotPasswordContent(
-                state = ForgotPasswordState.EnterEmail,
-                onRequestOtp = {},
-                onSubmitResetOtp = { _, _, _, _ -> },
+                state = ForgotPasswordUiState(step = ForgotPasswordStep.EMAIL),
+                onEmailChanged = {},
+                onSubmitEmail = {},
+                onCodeDigitsChanged = {},
+                onSubmitCode = {},
+                onChangeEmailClick = {},
+                onResendCode = {},
+                onNewPasswordChanged = {},
+                onConfirmPasswordChanged = {},
+                onSubmitNewPassword = {},
                 onBackToLogin = {},
             )
         }
@@ -294,9 +301,16 @@ class LoginScreenScreenshotTest {
     fun captureForgotPasswordHpDark() = capture("forgot_password_hp_gelap") {
         DagaraTheme {
             ForgotPasswordContent(
-                state = ForgotPasswordState.EnterEmail,
-                onRequestOtp = {},
-                onSubmitResetOtp = { _, _, _, _ -> },
+                state = ForgotPasswordUiState(step = ForgotPasswordStep.EMAIL),
+                onEmailChanged = {},
+                onSubmitEmail = {},
+                onCodeDigitsChanged = {},
+                onSubmitCode = {},
+                onChangeEmailClick = {},
+                onResendCode = {},
+                onNewPasswordChanged = {},
+                onConfirmPasswordChanged = {},
+                onSubmitNewPassword = {},
                 onBackToLogin = {},
             )
         }
