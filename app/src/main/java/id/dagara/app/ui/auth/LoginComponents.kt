@@ -4,6 +4,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -24,9 +26,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Fingerprint
-import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Button
@@ -51,7 +51,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -62,6 +64,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.dagara.app.BuildConfig
+import id.dagara.app.R
 import id.dagara.app.ui.common.AppBranding
 import id.dagara.app.ui.components.AppAlertDialog
 import id.dagara.app.ui.dashboard.owner.ownerTextStyle
@@ -104,45 +107,26 @@ object LoginThemeTokens {
 fun LoginBrandHeader(
     modifier: Modifier = Modifier
 ) {
-    Row(
+    Column(
         modifier = modifier
             .fillMaxWidth()
             .padding(top = 8.dp, bottom = 28.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Surface(
-            modifier = Modifier.size(52.dp),
-            shape = RoundedCornerShape(16.dp),
-            color = LoginThemeTokens.BrandGreenLight, // #EDF7F2
-            border = BorderStroke(1.dp, LoginThemeTokens.BrandGreenBorder)
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = Icons.Outlined.Storefront,
-                    contentDescription = null,
-                    tint = LoginThemeTokens.BrandGreen, // #256B57
-                    modifier = Modifier.size(26.dp)
-                )
-            }
-        }
-
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                text = AppBranding.PRODUCT_NAME,
-                fontSize = 24.sp,
-                fontWeight = FontWeight.Bold,
-                color = LoginThemeTokens.Slate900, // #0F172A
-                lineHeight = 28.sp,
-                letterSpacing = (-0.5).sp
-            )
-            Text(
-                text = "Sistem Kasir & Inventaris",
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Medium,
-                color = LoginThemeTokens.Slate600 // #64748B
-            )
-        }
+        Image(
+            painter = painterResource(id = R.drawable.dagara_logo),
+            contentDescription = AppBranding.PRODUCT_NAME,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier
+                .height(36.dp)
+                .aspectRatio(456.02f / 103.38f)
+        )
+        Text(
+            text = "Sistem Kasir & Inventaris",
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Medium,
+            color = LoginThemeTokens.Slate600 // #64748B
+        )
     }
 }
 

@@ -79,10 +79,12 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -103,6 +105,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import id.dagara.app.BuildConfig
+import id.dagara.app.R
 import id.dagara.app.ui.theme.Brand
 import id.dagara.app.ui.theme.ChipBg
 import id.dagara.app.ui.theme.FieldBorder
@@ -588,11 +591,17 @@ private fun TabletPinLayout(
                     .padding(start = heroPaddingStart, end = heroPaddingEnd),
                 verticalArrangement = Arrangement.Center
             ) {
-                BrandLogoMark(
+                HeroIconBox(
                     containerSize = 72.dp,
                     cornerRadius = 20.dp,
-                    iconSize = 36.dp
-                )
+                ) {
+                    Image(
+                        painter = painterResource(id = R.drawable.dagara_simbol),
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.size(36.dp),
+                    )
+                }
                 Spacer(modifier = Modifier.height(28.dp))
                 HeroTitle(
                     text = LocalStoreIdentity.current.displayStoreName().ifBlank { AppBranding.PRODUCT_NAME },

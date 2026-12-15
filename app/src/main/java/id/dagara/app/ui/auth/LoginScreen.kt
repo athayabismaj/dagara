@@ -4,8 +4,10 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import id.dagara.app.BuildConfig
+import id.dagara.app.R
 import id.dagara.app.data.remote.DevServerConfigStore
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -17,6 +19,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -66,9 +69,11 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.contentType
@@ -577,18 +582,19 @@ private fun PhoneLoginLayout(
                         .fillMaxSize()
                         .padding(start = 28.dp, top = 136.dp, end = 28.dp)
                 ) {
-                    BrandLogoMark(
-                        containerSize = 56.dp,
-                        cornerRadius = 16.dp,
-                        iconSize = 28.dp
+                    Image(
+                        painter = painterResource(id = R.drawable.dagara_logo_putih),
+                        contentDescription = AppBranding.PRODUCT_NAME,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier
+                            .height(44.dp)
+                            .aspectRatio(456.02f / 103.38f)
                     )
-                    Spacer(modifier = Modifier.height(24.dp))
-                    HeroTitle(text = AppBranding.PRODUCT_NAME, fontSize = 34.sp, lineBoxHeight = (34f * 1.1f).dp)
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
                     HeroSubtitle(text = "Sistem Kasir & Inventaris", fontSize = 15.sp, lineBoxHeight = (15f * 1.21f).dp)
                 }
             } else {
-                // Header ringkas saat keyboard terbuka: tinggi 112, padding 24/28/0, satu baris rata tengah vertikal jarak 12
+                // Header ringkas saat keyboard terbuka: tinggi 112, padding 24/28/0, satu baris rata tengah vertikal
                 Row(
                     modifier = Modifier
                         .fillMaxSize()
@@ -596,12 +602,14 @@ private fun PhoneLoginLayout(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    BrandLogoMark(
-                        containerSize = 40.dp,
-                        cornerRadius = 12.dp,
-                        iconSize = 20.dp
+                    Image(
+                        painter = painterResource(id = R.drawable.dagara_logo_putih),
+                        contentDescription = AppBranding.PRODUCT_NAME,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier
+                            .height(34.dp)
+                            .aspectRatio(456.02f / 103.38f)
                     )
-                    HeroTitle(text = AppBranding.PRODUCT_NAME, fontSize = 24.sp, lineBoxHeight = (24f * 1.1f).dp)
                 }
             }
         }
@@ -721,14 +729,15 @@ private fun TabletLoginLayout(
                     .padding(horizontal = 72.dp),
                 verticalArrangement = Arrangement.Center
             ) {
-                BrandLogoMark(
-                    containerSize = 72.dp,
-                    cornerRadius = 20.dp,
-                    iconSize = 36.dp
+                Image(
+                    painter = painterResource(id = R.drawable.dagara_logo_putih),
+                    contentDescription = AppBranding.PRODUCT_NAME,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .height(54.dp)
+                        .aspectRatio(456.02f / 103.38f)
                 )
-                Spacer(modifier = Modifier.height(32.dp))
-                HeroTitle(text = AppBranding.PRODUCT_NAME, fontSize = 48.sp, lineBoxHeight = (48f * 1.1f).dp)
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(16.dp))
                 HeroSubtitle(text = "Sistem Kasir & Inventaris", fontSize = 18.sp, lineBoxHeight = (18f * 1.21f).dp)
             }
         }
