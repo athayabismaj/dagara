@@ -48,6 +48,7 @@ import id.dagara.app.navigation.AppNavGraph
 import id.dagara.app.navigation.AppRoute
 import id.dagara.app.navigation.resolveStartDestination
 import id.dagara.app.ui.auth.AuthViewModel
+import id.dagara.app.ui.auth.LocalLoginColors
 import id.dagara.app.ui.theme.DagaraTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -138,9 +139,15 @@ class MainActivity : FragmentActivity() {
         val appContainer = (application as DagaraApplication).appContainer
         setContent {
             DagaraTheme {
+                val isLoginOrForgotRouteActive = remember { mutableStateOf(false) }
+                val loginColors = LocalLoginColors.current
                 Surface(
                     modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.background
+                    color = if (isLoginOrForgotRouteActive.value) {
+                        loginColors.latar
+                    } else {
+                        MaterialTheme.colorScheme.background
+                    },
                 ) {
                     val navigationReady = remember { mutableStateOf(false) }
                     val appUpdateRequiredState = remember { mutableStateOf<SessionEvent.AppUpdateRequired?>(null) }
@@ -166,6 +173,9 @@ class MainActivity : FragmentActivity() {
                     val currentBackStackEntry = navController.currentBackStackEntryAsState().value
                     val activeRoute = currentBackStackEntry?.destination?.route
                     LaunchedEffect(activeRoute) {
+                        isLoginOrForgotRouteActive.value =
+                            activeRoute == AppRoute.Login.route ||
+                                activeRoute == AppRoute.ForgotPassword.route
                         isAuthRouteActive = activeRoute == AppRoute.Login.route ||
                             activeRoute == AppRoute.Pin.route ||
                             activeRoute == AppRoute.ResetPin.route ||

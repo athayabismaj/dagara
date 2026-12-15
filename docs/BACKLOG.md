@@ -181,3 +181,7 @@ Komponen berikut **siap dipakai** (belum dipasang ke layar bisnis selain label B
 3. **`UnsyncedCustomerBadge(modifier)`**: Badge `"Belum tersinkron"` untuk pelanggan baru yang dibuat lokal saat offline.
    - Pemakaian: letakkan di samping nama pelanggan pada daftar/detail pelanggan & pemilih pelanggan POS.
 4. **`OfflineDataTimestampLabel(label, modifier, color)`** & overload **`OfflineDataTimestampLabel(timestampMillis, modifier, color)`**: Menampilkan `"Data per DD MMM HH:mm"` (atau teks `offlineDataLabel` terformat dari B2h; formatter timestamp bersama `formatOfflineTimestamp(timestampMillis)` dipakai juga oleh `OfflineTransactionHistoryLoader.kt`).
+
+## Mode Gelap / Tema Aplikasi (Pasca-Redesain Login)
+
+- [RENDAH] Mode gelap penuh aplikasi (`DagaraTheme` di `Theme.kt` masih default `darkTheme = false`) — saat ini baru layar `LoginScreen` dan `ForgotPasswordScreen` (serta splash screen sistem) yang mengikuti `isSystemInDarkTheme()` memakai token gelap dari `warna.json`. Layar lain belum diubah dan dukungan mode gelap seluruh aplikasi menyusul saat masing-masing layar diredesain.

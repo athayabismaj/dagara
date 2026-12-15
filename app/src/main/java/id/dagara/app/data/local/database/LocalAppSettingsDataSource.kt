@@ -598,6 +598,22 @@ class LocalAppSettingsDataSource(
         )
     }
 
+    suspend fun getLastLoginMode(): String? {
+        return appSettingDao.getValue(AppSettingKeys.LAST_LOGIN_MODE)?.trim()?.takeIf(String::isNotBlank)
+    }
+
+    suspend fun setLastLoginMode(mode: String) {
+        val normalized = mode.trim().uppercase()
+        if (normalized.isEmpty()) return
+        appSettingDao.upsert(
+            AppSettingEntity(
+                key = AppSettingKeys.LAST_LOGIN_MODE,
+                value = normalized,
+                updatedAt = System.currentTimeMillis(),
+            )
+        )
+    }
+
     // region Fase 11b-1: delta sync & identitas struk
 
     /** `meta.serverTime` sinkron delta terakhir yang berhasil untuk [resource] (products, units, ...). */

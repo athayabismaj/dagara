@@ -1,116 +1,67 @@
 package id.dagara.app.ui.auth
 
-import android.content.Context
-import android.content.Intent
-import android.net.Uri
-import id.dagara.app.BuildConfig
-import id.dagara.app.R
-import id.dagara.app.data.remote.DevServerConfigStore
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.isImeVisible
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.wrapContentSize
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import id.dagara.app.ui.common.AppBranding
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.withTransform
-import androidx.compose.ui.graphics.vector.PathParser
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.contentType
-import androidx.compose.ui.semantics.error
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.PlatformTextStyle
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import id.dagara.app.ui.theme.Brand
-import id.dagara.app.ui.theme.FieldBorder
-import id.dagara.app.ui.theme.FieldErrorColor
-import id.dagara.app.ui.theme.Ink
-import id.dagara.app.ui.theme.KawanSans
-import id.dagara.app.ui.theme.Muted
-import id.dagara.app.ui.theme.OnBrand
-import id.dagara.app.ui.theme.Placeholder
-import id.dagara.app.ui.theme.RadiusControl
-import id.dagara.app.ui.theme.SurfaceWhite
+import id.dagara.app.BuildConfig
+import id.dagara.app.data.local.isolation.TenantIsolationResult
+import id.dagara.app.data.remote.DevServerConfigStore
 import id.dagara.app.ui.theme.DagaraTheme
+
+private const val LOGIN_BRAND_HEADLINE = "Catatan dagang tokomu, rapi setiap hari."
+internal const val CASHIER_FORGOT_PASSWORD_MESSAGE = "Minta pemilik mengatur ulang kata sandi kamu."
 
 @Immutable
 data class LoginAlertState(
     val type: AlertType,
     val title: String,
     val message: String,
-    val actionLabel: String? = null
+    val actionLabel: String? = null,
 )
 
 @Immutable
@@ -119,11 +70,13 @@ data class LoginUiState(
     val initialPassword: String = "",
     val initialTenantCode: String = "",
     val loginMode: LoginMode = LoginMode.OWNER,
-    val showModeSelector: Boolean = false,
+    val showModeSelector: Boolean = true,
     val isLoading: Boolean = false,
+    val isSuccess: Boolean = false,
     val usernameError: String? = null,
     val passwordError: String? = null,
     val tenantCodeError: String? = null,
+    val failureMessage: String? = null,
     val isUsernameError: Boolean = !usernameError.isNullOrBlank(),
     val isPasswordError: Boolean = !passwordError.isNullOrBlank(),
     val isTenantCodeError: Boolean = !tenantCodeError.isNullOrBlank(),
@@ -139,25 +92,41 @@ fun LoginScreen(
     onNavigateToForgotPassword: (String) -> Unit = {},
     devServerConfigStore: DevServerConfigStore? = null,
     onSyncFirstForIsolation: (() -> Unit)? = null,
+    onNavigateToRegister: (() -> Unit)? = null,
 ) {
     val authState by viewModel.authState.collectAsState()
     val loginMode by viewModel.loginMode.collectAsState()
     val lastCashierTenantCode by viewModel.lastCashierTenantCode.collectAsState()
     val loginNotice by viewModel.loginNotice.collectAsState()
-    var showCashierForgotDialog by remember { mutableStateOf(false) }
+
     var showDevServerDialog by remember { mutableStateOf(false) }
-    var blockedForRecovery by remember { mutableStateOf<id.dagara.app.data.local.isolation.TenantIsolationResult.Blocked?>(null) }
+    var blockedForRecovery by remember { mutableStateOf<TenantIsolationResult.Blocked?>(null) }
     var lastSubmittedTenantCode by rememberSaveable { mutableStateOf("") }
     var lastSubmittedUsername by rememberSaveable { mutableStateOf("") }
     var lastSubmittedPassword by rememberSaveable { mutableStateOf("") }
-    var alertDismissed by remember { mutableStateOf(false) }
+    var toastState by remember { mutableStateOf<LoginToastMessage?>(null) }
+    var nextToastId by remember { mutableLongStateOf(1L) }
 
-    LaunchedEffect(Unit) {
-        viewModel.loadRememberedCashierTenantCode()
+    fun showToast(message: String, tone: LoginToastTone) {
+        toastState = LoginToastMessage(
+            id = nextToastId++,
+            message = message,
+            tone = tone,
+        )
     }
 
-    LaunchedEffect(authState, loginNotice) {
-        alertDismissed = false
+    LaunchedEffect(Unit) {
+        viewModel.loadRememberedLoginPreferences()
+    }
+
+    LaunchedEffect(loginNotice) {
+        val notice = loginNotice
+        if (!notice.isNullOrBlank()) {
+            showToast(notice, LoginToastTone.SUCCESS)
+        }
+    }
+
+    LaunchedEffect(authState) {
         when (val st = authState) {
             is AuthState.Success -> {
                 onLoginSuccess(st.role, st.name)
@@ -171,73 +140,34 @@ fun LoginScreen(
     }
 
     val errorState = authState as? AuthState.Error
-    val errorMsg = errorState?.message
-    val isNetworkError = errorState?.isNetworkError == true
-
-    val tenantCodeErrorText = when {
-        errorState == null || isNetworkError -> null
-        errorState.tenantCodeError != null || errorState.isTenantCodeHighlighted -> errorState.tenantCodeError
-        else -> null
-    }
-    val usernameErrorText = when {
-        errorState == null || isNetworkError -> null
-        errorState.usernameError != null || errorState.isUsernameHighlighted -> errorState.usernameError
-        else -> null
-    }
-    val passwordErrorText = when {
-        errorState == null || isNetworkError -> null
-        errorState.passwordError != null || errorState.isPasswordHighlighted -> errorState.passwordError
-        else -> errorMsg
-    }
-    val highlightTenantCode = !isNetworkError && errorState != null && (
-        errorState.isTenantCodeHighlighted || !errorState.tenantCodeError.isNullOrBlank()
-        )
-    val highlightUsername = !isNetworkError && errorState != null && (
-        errorState.isUsernameHighlighted || !errorState.usernameError.isNullOrBlank()
-        )
-    val highlightPassword = !isNetworkError && errorState != null && (
-        errorState.isPasswordHighlighted || !passwordErrorText.isNullOrBlank()
-        )
-
-    val mappedAlert = when {
-        alertDismissed -> null
-        isNetworkError -> LoginAlertState(
-            type = AlertType.Error,
-            title = "Tidak dapat terhubung",
-            message = errorMsg ?: "Periksa koneksi internet.",
-            actionLabel = "Coba lagi"
-        )
-        !loginNotice.isNullOrBlank() -> LoginAlertState(
-            type = AlertType.Success,
-            title = "Password diubah",
-            message = loginNotice.orEmpty()
-        )
+    val failureMessage = when {
+        errorState == null -> null
+        errorState.isFailureBanner -> errorState.message
+        errorState.tenantCodeError == null &&
+            errorState.usernameError == null &&
+            errorState.passwordError == null -> errorState.message
         else -> null
     }
 
-    LoginScreen(
+    LoginContent(
         state = LoginUiState(
             initialTenantCode = lastCashierTenantCode,
             loginMode = loginMode,
             showModeSelector = true,
             isLoading = authState is AuthState.Loading,
-            usernameError = usernameErrorText,
-            passwordError = passwordErrorText,
-            tenantCodeError = tenantCodeErrorText,
-            isUsernameError = highlightUsername,
-            isPasswordError = highlightPassword,
-            isTenantCodeError = highlightTenantCode,
-            alert = mappedAlert,
+            isSuccess = authState is AuthState.Success,
+            usernameError = if (errorState?.isFailureBanner == true) null else errorState?.usernameError,
+            passwordError = if (errorState?.isFailureBanner == true) null else errorState?.passwordError,
+            tenantCodeError = if (errorState?.isFailureBanner == true) null else errorState?.tenantCodeError,
+            failureMessage = failureMessage,
             showDevServerButton = BuildConfig.DEBUG && devServerConfigStore?.isRuntimeOverrideEnabled == true,
         ),
         onLogin = { username, password ->
-            alertDismissed = false
             lastSubmittedUsername = username.trim()
             lastSubmittedPassword = password
             viewModel.loginOwner(lastSubmittedUsername, lastSubmittedPassword)
         },
         onSubmitWithMode = { mode, tenantCode, username, password ->
-            alertDismissed = false
             lastSubmittedTenantCode = tenantCode.trim()
             lastSubmittedUsername = username.trim()
             lastSubmittedPassword = password
@@ -251,11 +181,10 @@ fun LoginScreen(
             if (loginMode == LoginMode.OWNER) {
                 onNavigateToForgotPassword(lastSubmittedUsername)
             } else {
-                showCashierForgotDialog = true
+                showToast(CASHIER_FORGOT_PASSWORD_MESSAGE, LoginToastTone.INFO)
             }
         },
         onRetry = {
-            alertDismissed = false
             if (lastSubmittedUsername.isNotEmpty() || lastSubmittedPassword.isNotEmpty()) {
                 when (loginMode) {
                     LoginMode.OWNER -> viewModel.loginOwner(lastSubmittedUsername, lastSubmittedPassword)
@@ -265,10 +194,6 @@ fun LoginScreen(
                 viewModel.resetState()
             }
         },
-        onAlertDismiss = {
-            alertDismissed = true
-            viewModel.clearLoginNotice()
-        },
         onTenantCodeChanged = { viewModel.onTenantCodeChanged() },
         onUsernameChanged = {
             lastSubmittedUsername = it
@@ -276,6 +201,14 @@ fun LoginScreen(
         },
         onPasswordChanged = { viewModel.onLoginInputChanged(isUsername = false) },
         onDevServerClick = { showDevServerDialog = true },
+        onRegisterClick = onNavigateToRegister,
+        externalToast = toastState,
+        onDismissExternalToast = {
+            toastState = null
+            if (!loginNotice.isNullOrBlank()) {
+                viewModel.clearLoginNotice()
+            }
+        },
     )
 
     val blockedState = (authState as? AuthState.IsolationBlocked)?.blocked
@@ -301,35 +234,6 @@ fun LoginScreen(
         )
     }
 
-    if (showCashierForgotDialog) {
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { showCashierForgotDialog = false },
-            containerColor = SurfaceWhite,
-            title = {
-                Text(
-                    text = "Lupa Kata Sandi Kasir",
-                    fontFamily = KawanSans,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 18.sp,
-                    color = Ink,
-                )
-            },
-            text = {
-                Text(
-                    text = "Reset kata sandi mandiri hanya tersedia untuk Pemilik Usaha. Minta pemilik usaha mereset kata sandi akun kasir Anda.",
-                    fontFamily = KawanSans,
-                    fontSize = 14.sp,
-                    color = Ink,
-                )
-            },
-            confirmButton = {
-                androidx.compose.material3.TextButton(onClick = { showCashierForgotDialog = false }) {
-                    Text("Mengerti", fontFamily = KawanSans, color = Brand)
-                }
-            },
-        )
-    }
-
     if (BuildConfig.DEBUG && showDevServerDialog && devServerConfigStore?.isRuntimeOverrideEnabled == true) {
         DevServerConfigDialog(
             store = devServerConfigStore,
@@ -338,7 +242,6 @@ fun LoginScreen(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun LoginScreen(
     state: LoginUiState,
@@ -353,11 +256,10 @@ fun LoginScreen(
     onModeSelected: (LoginMode) -> Unit = {},
     onSubmitWithMode: ((LoginMode, String, String, String) -> Unit)? = null,
     onDevServerClick: () -> Unit = {},
+    onRegisterClick: (() -> Unit)? = null,
 ) {
-    val imeVisible = WindowInsets.isImeVisible
     LoginContent(
         state = state,
-        imeVisible = imeVisible,
         onLogin = onLogin,
         onForgot = onForgot,
         onRetry = onRetry,
@@ -369,16 +271,16 @@ fun LoginScreen(
         onModeSelected = onModeSelected,
         onSubmitWithMode = onSubmitWithMode,
         onDevServerClick = onDevServerClick,
+        onRegisterClick = onRegisterClick,
     )
 }
 
 @Composable
 internal fun LoginContent(
     state: LoginUiState,
-    imeVisible: Boolean,
     onLogin: (username: String, password: String) -> Unit,
     onForgot: () -> Unit,
-    onRetry: () -> Unit,
+    onRetry: () -> Unit = {},
     onAlertDismiss: () -> Unit = {},
     modifier: Modifier = Modifier,
     onUsernameChanged: (String) -> Unit = {},
@@ -387,11 +289,21 @@ internal fun LoginContent(
     onModeSelected: (LoginMode) -> Unit = {},
     onSubmitWithMode: ((LoginMode, String, String, String) -> Unit)? = null,
     onDevServerClick: () -> Unit = {},
+    onRegisterClick: (() -> Unit)? = null,
+    externalToast: LoginToastMessage? = null,
+    onDismissExternalToast: () -> Unit = {},
+    initialCapsLockOn: Boolean = false,
 ) {
+    val colors = rememberLoginColors()
+    val reduceMotion = rememberAuthReduceMotion()
+    val focusManager = LocalFocusManager.current
+
     var tenantCode by rememberSaveable(state.initialTenantCode) { mutableStateOf(state.initialTenantCode) }
     var username by rememberSaveable(state.initialUsername) { mutableStateOf(state.initialUsername) }
     var password by rememberSaveable(state.initialPassword) { mutableStateOf(state.initialPassword) }
     var passwordVisible by rememberSaveable { mutableStateOf(false) }
+    var capsLockOn by remember { mutableStateOf(initialCapsLockOn) }
+    var submitAttemptCount by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(state.initialTenantCode) {
         if (tenantCode.isBlank() && state.initialTenantCode.isNotBlank()) {
@@ -399,12 +311,49 @@ internal fun LoginContent(
         }
     }
 
+    val tenantCodeFocusRequester = remember { FocusRequester() }
+    val usernameFocusRequester = remember { FocusRequester() }
     val passwordFocusRequester = remember { FocusRequester() }
-    val focusManager = LocalFocusManager.current
+
+    val isCashierMode = state.showModeSelector && state.loginMode == LoginMode.CASHIER
+
+    // Fokus otomatis ke kolom salah yang pertama setiap kali tombol Masuk ditekan dan ada error kolom
+    LaunchedEffect(
+        submitAttemptCount,
+        state.tenantCodeError,
+        state.usernameError,
+        state.passwordError,
+    ) {
+        if (submitAttemptCount > 0) {
+            when {
+                isCashierMode && !state.tenantCodeError.isNullOrBlank() ->
+                    tenantCodeFocusRequester.requestFocus()
+                !state.usernameError.isNullOrBlank() ->
+                    usernameFocusRequester.requestFocus()
+                !state.passwordError.isNullOrBlank() ->
+                    passwordFocusRequester.requestFocus()
+            }
+        }
+    }
 
     val submitLogin = {
-        focusManager.clearFocus()
-        if (!state.isLoading) {
+        if (!state.isLoading && !state.isSuccess) {
+            submitAttemptCount++
+            val validation = if (isCashierMode) {
+                LoginValidatorAndErrorMapper.validateCashierInput(tenantCode, username, password)
+            } else {
+                LoginValidatorAndErrorMapper.validateOwnerInput(username, password)
+            }
+            if (!validation.isValid) {
+                when (validation.firstInvalidField) {
+                    LoginFieldKey.TENANT_CODE -> tenantCodeFocusRequester.requestFocus()
+                    LoginFieldKey.USERNAME -> usernameFocusRequester.requestFocus()
+                    LoginFieldKey.PASSWORD -> passwordFocusRequester.requestFocus()
+                    null -> Unit
+                }
+            } else {
+                focusManager.clearFocus()
+            }
             if (onSubmitWithMode != null) {
                 onSubmitWithMode(state.loginMode, tenantCode, username, password)
             } else {
@@ -413,1018 +362,361 @@ internal fun LoginContent(
         }
     }
 
-    BoxWithConstraints(
-        modifier = modifier
-            .fillMaxSize()
-            .background(Brand)
-            .imePadding()
-    ) {
-        val isTablet = maxWidth >= 600.dp
-
-        if (isTablet) {
-            TabletLoginLayout(
-                maxWidth = maxWidth,
-                loginMode = state.loginMode,
-                showModeSelector = state.showModeSelector,
-                onModeSelected = onModeSelected,
-                tenantCode = tenantCode,
-                onTenantCodeChange = {
-                    tenantCode = it
-                    onTenantCodeChanged(it)
-                },
-                username = username,
-                onUsernameChange = {
-                    username = it
-                    onUsernameChanged(it)
-                },
-                password = password,
-                onPasswordChange = {
-                    password = it
-                    onPasswordChanged(it)
-                },
-                passwordVisible = passwordVisible,
-                onTogglePasswordVisibility = { passwordVisible = !passwordVisible },
-                isLoading = state.isLoading,
-                tenantCodeError = state.tenantCodeError,
-                usernameError = state.usernameError,
-                passwordError = state.passwordError,
-                isTenantCodeError = state.isTenantCodeError,
-                isUsernameError = state.isUsernameError,
-                isPasswordError = state.isPasswordError,
-                passwordFocusRequester = passwordFocusRequester,
-                onSubmit = submitLogin,
-                onForgot = onForgot,
-                showDevServerButton = state.showDevServerButton,
-                onDevServerClick = onDevServerClick,
+    val alertToast = remember(state.alert) {
+        state.alert?.let {
+            LoginToastMessage(
+                id = it.title.hashCode().toLong() + it.message.hashCode().toLong(),
+                message = it.message.ifBlank { it.title },
+                tone = if (it.type == AlertType.Success) LoginToastTone.SUCCESS else LoginToastTone.INFO,
             )
+        }
+    }
+    val activeToast = externalToast ?: alertToast
+    val dismissToast = {
+        if (externalToast != null) {
+            onDismissExternalToast()
         } else {
-            PhoneLoginLayout(
-                screenHeight = maxHeight,
-                imeVisible = imeVisible,
-                loginMode = state.loginMode,
-                showModeSelector = state.showModeSelector,
-                onModeSelected = onModeSelected,
-                tenantCode = tenantCode,
-                onTenantCodeChange = {
-                    tenantCode = it
-                    onTenantCodeChanged(it)
-                },
-                username = username,
-                onUsernameChange = {
-                    username = it
-                    onUsernameChanged(it)
-                },
-                password = password,
-                onPasswordChange = {
-                    password = it
-                    onPasswordChanged(it)
-                },
-                passwordVisible = passwordVisible,
-                onTogglePasswordVisibility = { passwordVisible = !passwordVisible },
-                isLoading = state.isLoading,
-                tenantCodeError = state.tenantCodeError,
-                usernameError = state.usernameError,
-                passwordError = state.passwordError,
-                isTenantCodeError = state.isTenantCodeError,
-                isUsernameError = state.isUsernameError,
-                isPasswordError = state.isPasswordError,
-                passwordFocusRequester = passwordFocusRequester,
-                onSubmit = submitLogin,
-                onForgot = onForgot,
-                showDevServerButton = state.showDevServerButton,
-                onDevServerClick = onDevServerClick,
-            )
-        }
-
-        // STATE A: Alert melayang di atas konten, tidak menggeser formulir
-        val alert = state.alert
-        AppAlert(
-            type = alert?.type ?: AlertType.Error,
-            title = alert?.title.orEmpty(),
-            message = alert?.message.orEmpty(),
-            actionLabel = alert?.actionLabel,
-            onAction = onRetry,
-            onDismiss = onAlertDismiss,
-            visible = alert != null,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(start = 16.dp, end = 16.dp, bottom = 72.dp)
-        )
-    }
-}
-
-@Composable
-private fun PhoneLoginLayout(
-    screenHeight: Dp,
-    imeVisible: Boolean,
-    loginMode: LoginMode,
-    showModeSelector: Boolean,
-    onModeSelected: (LoginMode) -> Unit,
-    tenantCode: String,
-    onTenantCodeChange: (String) -> Unit,
-    username: String,
-    onUsernameChange: (String) -> Unit,
-    password: String,
-    onPasswordChange: (String) -> Unit,
-    passwordVisible: Boolean,
-    onTogglePasswordVisibility: () -> Unit,
-    isLoading: Boolean,
-    tenantCodeError: String?,
-    usernameError: String?,
-    passwordError: String?,
-    isTenantCodeError: Boolean,
-    isUsernameError: Boolean,
-    isPasswordError: Boolean,
-    passwordFocusRequester: FocusRequester,
-    onSubmit: () -> Unit,
-    onForgot: () -> Unit,
-    showDevServerButton: Boolean,
-    onDevServerClick: () -> Unit,
-) {
-    val heroHeight = if (imeVisible) 112.dp else 392.dp
-    val sheetMinHeight = (screenHeight - heroHeight).coerceAtLeast(0.dp)
-    val sheetShape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-    ) {
-        // .hero
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(heroHeight)
-                .clipToBounds()
-        ) {
-            // .rings tetap ada pada state normal maupun keyboard terbuka
-            RingsPattern(
-                radii = listOf(50.dp, 95.dp, 140.dp),
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .wrapContentSize(align = Alignment.TopEnd, unbounded = true)
-                    .offset(x = 80.dp, y = (-80).dp)
-                    .size(300.dp)
-            )
-
-            if (!imeVisible) {
-                DotsPattern(
-                    dotRadius = 1.5.dp,
-                    step = 20.dp,
-                    maskAtBottomRight = true,
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .size(width = 190.dp, height = 170.dp)
-                )
-
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(start = 28.dp, top = 136.dp, end = 28.dp)
-                ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.dagara_logo_putih),
-                        contentDescription = AppBranding.PRODUCT_NAME,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier
-                            .height(44.dp)
-                            .aspectRatio(456.02f / 103.38f)
-                    )
-                    Spacer(modifier = Modifier.height(14.dp))
-                    HeroSubtitle(text = "Sistem Kasir & Inventaris", fontSize = 15.sp, lineBoxHeight = (15f * 1.21f).dp)
-                }
-            } else {
-                // Header ringkas saat keyboard terbuka: tinggi 112, padding 24/28/0, satu baris rata tengah vertikal
-                Row(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(start = 28.dp, top = 24.dp, end = 28.dp, bottom = 0.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.dagara_logo_putih),
-                        contentDescription = AppBranding.PRODUCT_NAME,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier
-                            .height(34.dp)
-                            .aspectRatio(456.02f / 103.38f)
-                    )
-                }
-            }
-        }
-
-        // .sheet
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = sheetMinHeight)
-                .clip(sheetShape)
-                .background(SurfaceWhite)
-                .navigationBarsPadding()
-                .padding(
-                    start = 28.dp,
-                    top = if (imeVisible) 28.dp else 40.dp,
-                    end = 28.dp,
-                    bottom = if (imeVisible) 16.dp else 28.dp
-                ),
-            propagateMinConstraints = true
-        ) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.Top
-            ) {
-                LoginFormContent(
-                    isTablet = false,
-                    loginMode = loginMode,
-                    showModeSelector = showModeSelector,
-                    onModeSelected = onModeSelected,
-                    tenantCode = tenantCode,
-                    onTenantCodeChange = onTenantCodeChange,
-                    username = username,
-                    onUsernameChange = onUsernameChange,
-                    password = password,
-                    onPasswordChange = onPasswordChange,
-                    passwordVisible = passwordVisible,
-                    onTogglePasswordVisibility = onTogglePasswordVisibility,
-                    isLoading = isLoading,
-                    tenantCodeError = tenantCodeError,
-                    usernameError = usernameError,
-                    passwordError = passwordError,
-                    isTenantCodeError = isTenantCodeError,
-                    isUsernameError = isUsernameError,
-                    isPasswordError = isPasswordError,
-                    passwordFocusRequester = passwordFocusRequester,
-                    onSubmit = onSubmit,
-                    onForgot = onForgot,
-                    showDevServerButton = showDevServerButton,
-                    onDevServerClick = onDevServerClick,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
+            onAlertDismiss()
         }
     }
-}
 
-@Composable
-private fun TabletLoginLayout(
-    maxWidth: Dp,
-    loginMode: LoginMode,
-    showModeSelector: Boolean,
-    onModeSelected: (LoginMode) -> Unit,
-    tenantCode: String,
-    onTenantCodeChange: (String) -> Unit,
-    username: String,
-    onUsernameChange: (String) -> Unit,
-    password: String,
-    onPasswordChange: (String) -> Unit,
-    passwordVisible: Boolean,
-    onTogglePasswordVisibility: () -> Unit,
-    isLoading: Boolean,
-    tenantCodeError: String?,
-    usernameError: String?,
-    passwordError: String?,
-    isTenantCodeError: Boolean,
-    isUsernameError: Boolean,
-    isPasswordError: Boolean,
-    passwordFocusRequester: FocusRequester,
-    onSubmit: () -> Unit,
-    onForgot: () -> Unit,
-    showDevServerButton: Boolean,
-    onDevServerClick: () -> Unit,
-) {
-    val heroWidth = if (maxWidth >= 920.dp) 520.dp else (maxWidth * 0.45f)
-    val sheetShape = RoundedCornerShape(topStart = 40.dp, bottomStart = 40.dp)
+    val effectiveFailure = state.failureMessage
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        // .hero
-        Box(
-            modifier = Modifier
-                .align(Alignment.CenterStart)
-                .width(heroWidth)
-                .fillMaxHeight()
-                .clipToBounds()
-        ) {
-            RingsPattern(
-                radii = listOf(70.dp, 130.dp, 190.dp),
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .wrapContentSize(align = Alignment.TopStart, unbounded = true)
-                    .offset(x = (-140).dp, y = (-140).dp)
-                    .size(440.dp)
-            )
-
-            DotsPattern(
-                dotRadius = 1.6.dp,
-                step = 22.dp,
-                maskAtBottomRight = false,
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .size(width = 300.dp, height = 240.dp)
-            )
-
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 72.dp),
-                verticalArrangement = Arrangement.Center
-            ) {
-                Image(
-                    painter = painterResource(id = R.drawable.dagara_logo_putih),
-                    contentDescription = AppBranding.PRODUCT_NAME,
-                    contentScale = ContentScale.Fit,
+    AuthAdaptiveBrandLayout(
+        brandHeadline = LOGIN_BRAND_HEADLINE,
+        colors = colors,
+        toast = activeToast,
+        onDismissToast = dismissToast,
+        reduceMotion = reduceMotion,
+        modifier = modifier,
+        footerContent = if (state.showDevServerButton) {
+            {
+                Box(
                     modifier = Modifier
-                        .height(54.dp)
-                        .aspectRatio(456.02f / 103.38f)
-                )
-                Spacer(modifier = Modifier.height(16.dp))
-                HeroSubtitle(text = "Sistem Kasir & Inventaris", fontSize = 18.sp, lineBoxHeight = (18f * 1.21f).dp)
-            }
-        }
-
-        // .sheet: margin-left: -40px; padding-left: 40px; border-radius: 40px 0 0 40px;
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(start = heroWidth - 40.dp)
-                .clip(sheetShape)
-                .background(SurfaceWhite)
-                .navigationBarsPadding()
-                .padding(start = 40.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState()),
-                contentAlignment = Alignment.Center
-            ) {
-                LoginFormContent(
-                    isTablet = true,
-                    loginMode = loginMode,
-                    showModeSelector = showModeSelector,
-                    onModeSelected = onModeSelected,
-                    tenantCode = tenantCode,
-                    onTenantCodeChange = onTenantCodeChange,
-                    username = username,
-                    onUsernameChange = onUsernameChange,
-                    password = password,
-                    onPasswordChange = onPasswordChange,
-                    passwordVisible = passwordVisible,
-                    onTogglePasswordVisibility = onTogglePasswordVisibility,
-                    isLoading = isLoading,
-                    tenantCodeError = tenantCodeError,
-                    usernameError = usernameError,
-                    passwordError = passwordError,
-                    isTenantCodeError = isTenantCodeError,
-                    isUsernameError = isUsernameError,
-                    isPasswordError = isPasswordError,
-                    passwordFocusRequester = passwordFocusRequester,
-                    onSubmit = onSubmit,
-                    onForgot = onForgot,
-                    showDevServerButton = showDevServerButton,
-                    onDevServerClick = onDevServerClick,
-                    modifier = Modifier
-                        .padding(horizontal = 24.dp, vertical = 64.dp)
-                        .widthIn(max = 400.dp)
                         .fillMaxWidth()
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun LoginFormContent(
-    isTablet: Boolean,
-    loginMode: LoginMode,
-    showModeSelector: Boolean,
-    onModeSelected: (LoginMode) -> Unit,
-    tenantCode: String,
-    onTenantCodeChange: (String) -> Unit,
-    username: String,
-    onUsernameChange: (String) -> Unit,
-    password: String,
-    onPasswordChange: (String) -> Unit,
-    passwordVisible: Boolean,
-    onTogglePasswordVisibility: () -> Unit,
-    isLoading: Boolean,
-    tenantCodeError: String?,
-    usernameError: String?,
-    passwordError: String?,
-    isTenantCodeError: Boolean,
-    isUsernameError: Boolean,
-    isPasswordError: Boolean,
-    passwordFocusRequester: FocusRequester,
-    onSubmit: () -> Unit,
-    onForgot: () -> Unit,
-    showDevServerButton: Boolean,
-    onDevServerClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val inputHeight = if (isTablet) 60.dp else 56.dp
-    val inputFontSize = if (isTablet) 17.sp else 16.sp
-    val startPadding = if (isTablet) 20.dp else 18.dp
-    val endPadding = if (isTablet) 60.dp else 56.dp
-    val submitHeight = if (isTablet) 60.dp else 56.dp
-    val submitFontSize = if (isTablet) 17.sp else 16.sp
-    val isCashierMode = showModeSelector && loginMode == LoginMode.CASHIER
-
-    Column(modifier = modifier) {
-        if (showModeSelector) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 20.dp)
-                    .clip(RoundedCornerShape(RadiusControl))
-                    .background(FieldBorder.copy(alpha = 0.25f))
-                    .padding(4.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                listOf(
-                    LoginMode.OWNER to "Pemilik",
-                    LoginMode.CASHIER to "Kasir",
-                ).forEach { (mode, label) ->
-                    val selected = loginMode == mode
-                    val tag = if (mode == LoginMode.OWNER) "login-mode-owner" else "login-mode-cashier"
-                    Box(
+                        .padding(top = 20.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Row(
                         modifier = Modifier
-                            .weight(1f)
-                            .height(40.dp)
-                            .clip(RoundedCornerShape(RadiusControl))
-                            .background(if (selected) Brand else SurfaceWhite)
-                            .clickable(enabled = !isLoading) { onModeSelected(mode) }
-                            .testTag(tag),
-                        contentAlignment = Alignment.Center,
+                            .heightIn(min = 44.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable(enabled = !state.isLoading, onClick = onDevServerClick)
+                            .padding(horizontal = 10.dp)
+                            .testTag("login-dev-server-button"),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        DevGearIcon(color = colors.teksKedua)
                         Text(
-                            text = label,
-                            fontFamily = KawanSans,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (selected) OnBrand else Ink,
+                            text = "Pengaturan server dev",
+                            style = loginTextStyle(
+                                fontSize = 13.sp,
+                                lineHeight = 18.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = colors.teksKedua,
+                            ),
                         )
                     }
                 }
             }
+        } else {
+            null
+        },
+    ) { isTablet ->
+        AuthPageHeader(
+            title = "Masuk ke akun",
+            isTablet = isTablet,
+            colors = colors,
+            subtitleContent = if (LoginFeatureFlags.ENABLE_SELF_REGISTRATION) {
+                {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.testTag("login-register-row"),
+                    ) {
+                        Text(
+                            text = "Belum punya akun?",
+                            style = loginTextStyle(
+                                fontSize = 14.sp,
+                                lineHeight = 20.sp,
+                                fontWeight = FontWeight.Normal,
+                                color = colors.teksKedua,
+                            ),
+                        )
+                        Text(
+                            text = "Daftar",
+                            style = loginTextStyle(
+                                fontSize = 14.sp,
+                                lineHeight = 20.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = colors.tautan,
+                            ),
+                            modifier = Modifier
+                                .clickable(
+                                    enabled = !state.isLoading && onRegisterClick != null,
+                                    role = Role.Button,
+                                    onClick = { onRegisterClick?.invoke() },
+                                )
+                                .padding(vertical = 2.dp)
+                                .testTag("login-register-link"),
+                        )
+                    }
+                }
+            } else {
+                null
+            },
+        )
+
+        if (state.showModeSelector) {
+            Spacer(modifier = Modifier.height(24.dp))
+            LoginRoleSelector(
+                selectedMode = state.loginMode,
+                enabled = !state.isLoading && !state.isSuccess,
+                colors = colors,
+                reduceMotion = reduceMotion,
+                onModeSelected = onModeSelected,
+            )
         }
 
+        Spacer(modifier = Modifier.height(24.dp))
+
         if (isCashierMode) {
-            CustomLabeledField(
+            LoginInputField(
                 label = "Kode usaha",
                 value = tenantCode,
-                onValueChange = onTenantCodeChange,
-                placeholder = "Contoh: demo",
-                errorMessage = tenantCodeError,
-                isError = isTenantCodeError,
-                inputHeight = inputHeight,
-                inputFontSize = inputFontSize,
-                startPadding = startPadding,
-                endPadding = startPadding,
-                isPassword = false,
-                passwordVisible = false,
-                onTogglePasswordVisibility = null,
-                toggleTouchSize = 0.dp,
-                toggleOffset = 0.dp,
-                toggleIconSize = 0.dp,
-                enabled = !isLoading,
+                onValueChange = {
+                    tenantCode = it
+                    onTenantCodeChanged(it)
+                },
+                placeholder = "demo",
+                errorMessage = state.tenantCodeError,
+                enabled = !state.isLoading && !state.isSuccess,
+                colors = colors,
+                reduceMotion = reduceMotion,
                 contentType = ContentType.Username,
+                focusRequester = tenantCodeFocusRequester,
                 keyboardOptions = KeyboardOptions(
                     capitalization = KeyboardCapitalization.None,
                     autoCorrectEnabled = false,
                     keyboardType = KeyboardType.Text,
                     imeAction = ImeAction.Next,
                 ),
-                keyboardActions = KeyboardActions(),
+                keyboardActions = KeyboardActions(
+                    onNext = { usernameFocusRequester.requestFocus() },
+                ),
                 testTag = "login-tenant-code-input",
             )
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(LoginDimens.jarakAntarKolom))
         }
 
-        CustomLabeledField(
-            label = when {
-                !showModeSelector -> "Nama pengguna"
-                isCashierMode -> "Username kasir"
-                else -> "Email pemilik"
-            },
+        LoginInputField(
+            label = if (isCashierMode) "Nama pengguna" else "Email",
             value = username,
-            onValueChange = onUsernameChange,
-            placeholder = when {
-                !showModeSelector -> "Contoh: kasir.toko"
-                isCashierMode -> "Contoh: kasir1"
-                else -> "Contoh: owner@usaha.id"
+            onValueChange = {
+                username = it
+                onUsernameChanged(it)
             },
-            errorMessage = usernameError,
-            isError = isUsernameError,
-            inputHeight = inputHeight,
-            inputFontSize = inputFontSize,
-            startPadding = startPadding,
-            endPadding = endPadding,
-            isPassword = false,
-            passwordVisible = false,
-            onTogglePasswordVisibility = null,
-            toggleTouchSize = 0.dp,
-            toggleOffset = 0.dp,
-            toggleIconSize = 0.dp,
-            enabled = !isLoading,
-            contentType = ContentType.Username,
+            placeholder = if (isCashierMode) "kasir1" else "nama@usaha.id",
+            errorMessage = state.usernameError,
+            enabled = !state.isLoading && !state.isSuccess,
+            colors = colors,
+            reduceMotion = reduceMotion,
+            contentType = if (isCashierMode) ContentType.Username else ContentType.EmailAddress,
+            focusRequester = usernameFocusRequester,
             keyboardOptions = KeyboardOptions(
                 capitalization = KeyboardCapitalization.None,
                 autoCorrectEnabled = false,
-                keyboardType = if (showModeSelector && !isCashierMode) KeyboardType.Email else KeyboardType.Text,
-                imeAction = ImeAction.Next
+                keyboardType = if (isCashierMode) KeyboardType.Text else KeyboardType.Email,
+                imeAction = ImeAction.Next,
             ),
             keyboardActions = KeyboardActions(
-                onNext = { passwordFocusRequester.requestFocus() }
+                onNext = { passwordFocusRequester.requestFocus() },
             ),
-            testTag = "login-username-input"
+            testTag = "login-username-input",
         )
 
-        Spacer(modifier = Modifier.height(28.dp))
+        Spacer(modifier = Modifier.height(LoginDimens.jarakAntarKolom))
 
-        CustomLabeledField(
+        val showFailureRow = !effectiveFailure.isNullOrBlank()
+
+        LoginInputField(
             label = "Kata sandi",
             value = password,
-            onValueChange = onPasswordChange,
+            onValueChange = {
+                password = it
+                onPasswordChanged(it)
+            },
             placeholder = "",
-            errorMessage = passwordError,
-            isError = isPasswordError,
-            inputHeight = inputHeight,
-            inputFontSize = inputFontSize,
-            startPadding = startPadding,
-            endPadding = endPadding,
-            isPassword = true,
-            passwordVisible = passwordVisible,
-            onTogglePasswordVisibility = onTogglePasswordVisibility,
-            toggleTouchSize = if (isTablet) 48.dp else 44.dp,
-            toggleOffset = if (isTablet) 6.dp else 4.dp,
-            toggleIconSize = if (isTablet) 24.dp else 22.dp,
-            enabled = !isLoading,
+            errorMessage = state.passwordError,
+            enabled = !state.isLoading && !state.isSuccess,
+            colors = colors,
+            reduceMotion = reduceMotion,
             contentType = ContentType.Password,
             focusRequester = passwordFocusRequester,
+            isPassword = true,
+            passwordVisible = passwordVisible,
+            onTogglePasswordVisibility = { passwordVisible = !passwordVisible },
+            showCapsLockWarning = capsLockOn,
+            onCapsLockStateChanged = { capsLockOn = it },
             keyboardOptions = KeyboardOptions(
                 capitalization = KeyboardCapitalization.None,
                 autoCorrectEnabled = false,
                 keyboardType = KeyboardType.Password,
-                imeAction = ImeAction.Done
+                imeAction = ImeAction.Done,
             ),
             keyboardActions = KeyboardActions(
-                onDone = { onSubmit() }
+                onDone = { submitLogin() },
             ),
-            testTag = "login-password-input"
+            testTag = "login-password-input",
+            toggleTestTag = "login-password-toggle",
+            bringIntoViewBottomExtra = if (showFailureRow) 120.dp else 88.dp,
         )
 
-        // .forgot-row { display: flex; justify-content: flex-end; margin-bottom: 4px; }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 4.dp),
-            horizontalArrangement = Arrangement.End
+        if (showFailureRow) {
+            Spacer(modifier = Modifier.height(16.dp))
+            AnimatedVisibility(
+                visible = true,
+                enter = fadeIn(tween(durationMillis = if (reduceMotion) 0 else 150)),
+            ) {
+                LoginMessageRow(
+                    message = effectiveFailure.orEmpty(),
+                    color = colors.salah,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    testTag = "login-failure-row",
+                )
+            }
+            Spacer(modifier = Modifier.height(16.dp))
+        } else {
+            Spacer(modifier = Modifier.height(24.dp))
+        }
+
+        LoginPrimaryButton(
+            text = "Masuk",
+            isLoading = state.isLoading,
+            loadingText = "Memeriksa…",
+            isSuccess = state.isSuccess,
+            successText = "Berhasil masuk",
+            colors = colors,
+            reduceMotion = reduceMotion,
+            onClick = submitLogin,
+            testTag = "login-submit-button",
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Box(
+            modifier = Modifier.fillMaxWidth(),
+            contentAlignment = Alignment.Center,
         ) {
-            Text(
-                text = "Lupa kata sandi?",
-                fontFamily = KawanSans,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Medium,
-                lineHeight = (14f * 1.21f).sp,
-                color = Brand,
-                style = TextStyle(
-                    platformStyle = PlatformTextStyle(includeFontPadding = false),
-                    lineHeightStyle = LineHeightStyle(
-                        alignment = LineHeightStyle.Alignment.Center,
-                        trim = LineHeightStyle.Trim.None
-                    )
-                ),
+            Box(
                 modifier = Modifier
+                    .heightIn(min = 44.dp)
+                    .clip(RoundedCornerShape(8.dp))
                     .clickable(
-                        enabled = !isLoading,
+                        enabled = !state.isLoading && !state.isSuccess,
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                         role = Role.Button,
-                        onClick = onForgot
+                        onClick = onForgot,
                     )
-                    .padding(start = 12.dp, top = 14.dp, end = 0.dp, bottom = 14.dp)
-                    .testTag("login-forgot-password-link")
-            )
-        }
-
-        // .submit
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(submitHeight)
-                .clip(RoundedCornerShape(RadiusControl))
-                .background(Brand)
-                .clickable(
-                    enabled = !isLoading,
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    role = Role.Button,
-                    onClick = onSubmit
-                )
-                .testTag("login-submit-button"),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = "Masuk",
-                fontFamily = KawanSans,
-                fontSize = submitFontSize,
-                fontWeight = FontWeight.SemiBold,
-                lineHeight = (submitFontSize.value * 1.21f).sp,
-                color = OnBrand,
-                style = TextStyle(
-                    platformStyle = PlatformTextStyle(includeFontPadding = false),
-                    lineHeightStyle = LineHeightStyle(
-                        alignment = LineHeightStyle.Alignment.Center,
-                        trim = LineHeightStyle.Trim.None
-                    )
-                )
-            )
-        }
-
-        if (showDevServerButton) {
-            Spacer(modifier = Modifier.height(14.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center,
+                    .padding(horizontal = 12.dp)
+                    .testTag("login-forgot-password-link"),
+                contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = "Pengaturan Server Dev",
-                    fontFamily = KawanSans,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = Muted,
-                    modifier = Modifier
-                        .clickable(enabled = !isLoading, onClick = onDevServerClick)
-                        .padding(8.dp)
-                        .testTag("login-dev-server-button"),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun CustomLabeledField(
-    label: String,
-    value: String,
-    onValueChange: (String) -> Unit,
-    placeholder: String,
-    errorMessage: String?,
-    isError: Boolean = !errorMessage.isNullOrBlank(),
-    inputHeight: Dp,
-    inputFontSize: TextUnit,
-    startPadding: Dp,
-    endPadding: Dp,
-    isPassword: Boolean,
-    passwordVisible: Boolean,
-    onTogglePasswordVisibility: (() -> Unit)?,
-    toggleTouchSize: Dp,
-    toggleOffset: Dp,
-    toggleIconSize: Dp,
-    enabled: Boolean,
-    contentType: ContentType,
-    keyboardOptions: KeyboardOptions,
-    keyboardActions: KeyboardActions,
-    focusRequester: FocusRequester? = null,
-    testTag: String
-) {
-    var isFocused by remember { mutableStateOf(false) }
-    val localFocusRequester = remember { FocusRequester() }
-    val effectiveFocusRequester = focusRequester ?: localFocusRequester
-    val hasError = isError || !errorMessage.isNullOrBlank()
-
-    val fieldHeight = inputHeight + 3.dp
-    val activeColor = when {
-        hasError -> FieldErrorColor
-        isFocused -> Brand
-        else -> FieldBorder
-    }
-    val labelColor = when {
-        hasError -> FieldErrorColor
-        isFocused -> Brand
-        else -> Muted
-    }
-    val hasOuterRing = hasError || isFocused
-
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(fieldHeight)
-                .drawBehind {
-                    val radiusPx = RadiusControl.toPx()
-                    val strokePx = 1.5.dp.toPx()
-                    val halfStroke = strokePx / 2f
-                    // Border 1.5dp selalu di tempatnya agar tidak menggeser tata letak
-                    drawRoundRect(
-                        color = activeColor,
-                        topLeft = Offset(halfStroke, halfStroke),
-                        size = Size(
-                            width = size.width - strokePx,
-                            height = size.height - strokePx
-                        ),
-                        cornerRadius = CornerRadius(
-                            x = (radiusPx - halfStroke).coerceAtLeast(0f),
-                            y = (radiusPx - halfStroke).coerceAtLeast(0f)
-                        ),
-                        style = Stroke(width = strokePx)
-                    )
-                    // Saat fokus atau error: cincin 1dp di LUAR border ([-1dp .. 0dp])
-                    if (hasOuterRing) {
-                        val ringPx = 1.dp.toPx()
-                        val halfRing = ringPx / 2f
-                        drawRoundRect(
-                            color = activeColor,
-                            topLeft = Offset(-halfRing, -halfRing),
-                            size = Size(
-                                width = size.width + ringPx,
-                                height = size.height + ringPx
-                            ),
-                            cornerRadius = CornerRadius(
-                                x = radiusPx + halfRing,
-                                y = radiusPx + halfRing
-                            ),
-                            style = Stroke(width = ringPx)
-                        )
-                    }
-                }
-        ) {
-            // Area dalam setelah border 1.5dp
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(1.5.dp)
-            ) {
-                BasicTextField(
-                    value = value,
-                    onValueChange = onValueChange,
-                    singleLine = true,
-                    enabled = enabled,
-                    visualTransformation = if (isPassword && !passwordVisible) {
-                        PasswordVisualTransformation()
-                    } else {
-                        VisualTransformation.None
-                    },
-                    keyboardOptions = keyboardOptions,
-                    keyboardActions = keyboardActions,
-                    textStyle = TextStyle(
-                        fontFamily = KawanSans,
-                        fontSize = inputFontSize,
-                        fontWeight = FontWeight.Normal,
-                        lineHeight = (inputFontSize.value * 1.21f).sp,
-                        color = Ink,
-                        platformStyle = PlatformTextStyle(includeFontPadding = false),
-                        lineHeightStyle = LineHeightStyle(
-                            alignment = LineHeightStyle.Alignment.Center,
-                            trim = LineHeightStyle.Trim.None
-                        )
+                    text = "Lupa kata sandi?",
+                    style = loginTextStyle(
+                        fontSize = 14.sp,
+                        lineHeight = 20.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.tautan,
                     ),
-                    cursorBrush = SolidColor(if (hasError) FieldErrorColor else Ink),
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .focusRequester(effectiveFocusRequester)
-                        .semantics {
-                            this.contentType = contentType
-                            if (hasError) {
-                                error(errorMessage ?: "Periksa kembali input")
-                            }
-                        }
-                        .onFocusChanged { focusState ->
-                            isFocused = focusState.isFocused
-                        }
-                        .testTag(testTag),
-                    decorationBox = { innerTextField ->
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(start = startPadding, end = endPadding),
-                            contentAlignment = Alignment.CenterStart
-                        ) {
-                            if (value.isEmpty() && placeholder.isNotEmpty()) {
-                                Text(
-                                    text = placeholder,
-                                    fontFamily = KawanSans,
-                                    fontSize = inputFontSize,
-                                    fontWeight = FontWeight.Normal,
-                                    lineHeight = (inputFontSize.value * 1.21f).sp,
-                                    color = Placeholder,
-                                    style = TextStyle(
-                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                        lineHeightStyle = LineHeightStyle(
-                                            alignment = LineHeightStyle.Alignment.Center,
-                                            trim = LineHeightStyle.Trim.None
-                                        )
-                                    )
-                                )
-                            }
-                            innerTextField()
-                        }
-                    }
-                )
-
-                if (isPassword && onTogglePasswordVisibility != null) {
-                    val toggleDescription = if (passwordVisible) {
-                        "Sembunyikan kata sandi"
-                    } else {
-                        "Tampilkan kata sandi"
-                    }
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(top = toggleOffset, end = toggleOffset)
-                            .size(toggleTouchSize)
-                            .clickable(
-                                enabled = enabled,
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                role = Role.Button,
-                                onClick = onTogglePasswordVisibility
-                            )
-                            .semantics { contentDescription = toggleDescription }
-                            .testTag("login-password-toggle"),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        EyeToggleIcon(
-                            visible = passwordVisible,
-                            iconSize = toggleIconSize
-                        )
-                    }
-                }
-            }
-
-            // Label selalu duduk di garis border atas: offset kiri 14dp, padding horizontal 6dp, latar putih
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .offset(x = 14.dp + 1.5.dp, y = (-10).dp + 1.5.dp)
-                    .background(SurfaceWhite)
-                    .padding(horizontal = 6.dp)
-                    .height(18.dp),
-                contentAlignment = Alignment.CenterStart
-            ) {
-                Text(
-                    text = label,
-                    fontFamily = KawanSans,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
-                    lineHeight = 18.sp,
-                    color = labelColor,
-                    style = TextStyle(
-                        platformStyle = PlatformTextStyle(includeFontPadding = false),
-                        lineHeightStyle = LineHeightStyle(
-                            alignment = LineHeightStyle.Alignment.Center,
-                            trim = LineHeightStyle.Trim.None
-                        )
-                    )
-                )
-            }
-        }
-
-        if (!errorMessage.isNullOrBlank()) {
-            Box(
-                modifier = Modifier
-                    .padding(start = 18.dp, top = 8.dp, end = 0.dp, bottom = 0.dp)
-                    .heightIn(min = 16.dp)
-                    .testTag("${testTag}-error"),
-                contentAlignment = Alignment.CenterStart
-            ) {
-                Text(
-                    text = errorMessage,
-                    fontFamily = KawanSans,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Normal,
-                    lineHeight = 16.sp,
-                    color = FieldErrorColor,
-                    style = TextStyle(
-                        platformStyle = PlatformTextStyle(includeFontPadding = false),
-                        lineHeightStyle = LineHeightStyle(
-                            alignment = LineHeightStyle.Alignment.Center,
-                            trim = LineHeightStyle.Trim.None
-                        )
-                    )
                 )
             }
         }
     }
 }
 
-@Composable
-private fun EyeToggleIcon(
-    visible: Boolean,
-    iconSize: Dp
-) {
-    val slashPath = remember { PathParser().parsePathString("M3 3l18 18").toPath() }
-    val hideTopPath = remember {
-        PathParser().parsePathString("M10.6 6.1A9.8 9.8 0 0 1 12 6c5 0 8.5 4 9.5 6a12 12 0 0 1-2.2 3").toPath()
-    }
-    val hideBottomPath = remember {
-        PathParser().parsePathString("M6.6 6.7C4.5 8 3.1 10.2 2.5 12c1 2 4.5 6 9.5 6 1.4 0 2.6-.3 3.7-.8").toPath()
-    }
-    val hidePupilPath = remember {
-        PathParser().parsePathString("M9.9 9.9a3 3 0 0 0 4.2 4.2").toPath()
-    }
-    val showOutlinePath = remember {
-        PathParser().parsePathString("M2.5 12S6 6 12 6s9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z").toPath()
-    }
-
-    Canvas(modifier = Modifier.size(iconSize)) {
-        val scale = size.width / 24f
-        val stroke = Stroke(
-            width = 1.8f,
-            cap = StrokeCap.Round,
-            join = StrokeJoin.Round
-        )
-        withTransform({ scale(scale, scale, Offset.Zero) }) {
-            if (visible) {
-                drawPath(path = showOutlinePath, color = Muted, style = stroke)
-                drawCircle(color = Muted, radius = 3f, center = Offset(12f, 12f), style = stroke)
-            } else {
-                drawPath(path = slashPath, color = Muted, style = stroke)
-                drawPath(path = hideTopPath, color = Muted, style = stroke)
-                drawPath(path = hideBottomPath, color = Muted, style = stroke)
-                drawPath(path = hidePupilPath, color = Muted, style = stroke)
-            }
-        }
-    }
-}
-
-private fun openAdminWhatsApp(context: Context) {
-    try {
-        val intent = Intent(Intent.ACTION_VIEW).apply {
-            data = Uri.parse(
-                "https://wa.me/?text=Halo%20Owner%20Toko,%20saya%20membutuhkan%20bantuan%20reset%20kata%20sandi%20kasir."
-            )
-        }
-        context.startActivity(intent)
-    } catch (_: Exception) {
-    }
-}
-
-@Preview(name = "Login - Ponsel Default (390x844)", widthDp = 390, heightDp = 844, showBackground = true)
+@Preview(name = "Login - HP Terang (390x844)", widthDp = 390, heightDp = 844, showBackground = true)
 @Composable
 fun LoginPhoneDesignPreview() {
     DagaraTheme {
         LoginContent(
-            state = LoginUiState(initialPassword = "katasandi"),
-            imeVisible = false,
+            state = LoginUiState(loginMode = LoginMode.CASHIER, initialTenantCode = "demo"),
             onLogin = { _, _ -> },
             onForgot = {},
-            onRetry = {}
         )
     }
 }
 
-@Preview(name = "Login - Tablet (1024x768)", widthDp = 1024, heightDp = 768, showBackground = true)
+@Preview(name = "Login - Tablet Tegak (820x1180)", widthDp = 820, heightDp = 1180, showBackground = true)
+@Composable
+fun LoginTabletPortraitDesignPreview() {
+    DagaraTheme {
+        LoginContent(
+            state = LoginUiState(loginMode = LoginMode.OWNER),
+            onLogin = { _, _ -> },
+            onForgot = {},
+        )
+    }
+}
+
+@Preview(name = "Login - Tablet Mendatar (1180x820)", widthDp = 1180, heightDp = 820, showBackground = true)
 @Composable
 fun LoginTabletDesignPreview() {
     DagaraTheme {
         LoginContent(
-            state = LoginUiState(initialPassword = "katasandi"),
-            imeVisible = false,
+            state = LoginUiState(loginMode = LoginMode.OWNER),
             onLogin = { _, _ -> },
             onForgot = {},
-            onRetry = {}
         )
     }
 }
 
-@Preview(name = "Login - Ponsel + Alert Error (390x844)", widthDp = 390, heightDp = 844, showBackground = true)
+@Preview(name = "Login - HP Gagal (390x844)", widthDp = 390, heightDp = 844, showBackground = true)
 @Composable
 fun LoginPhoneAlertErrorPreview() {
     DagaraTheme {
         LoginContent(
             state = LoginUiState(
-                initialUsername = "owner",
-                initialPassword = "katasandi",
-                alert = LoginAlertState(
-                    type = AlertType.Error,
-                    title = "Tidak dapat terhubung",
-                    message = "Periksa koneksi internet.",
-                    actionLabel = "Coba lagi"
-                )
+                loginMode = LoginMode.OWNER,
+                initialUsername = "owner@usaha.id",
+                initialPassword = "salah",
+                failureMessage = LoginValidatorAndErrorMapper.FAILURE_OWNER_CREDENTIALS,
             ),
-            imeVisible = false,
             onLogin = { _, _ -> },
             onForgot = {},
-            onRetry = {}
         )
     }
 }
 
-@Preview(name = "Login - Ponsel + Keyboard + Error (390x844)", widthDp = 390, heightDp = 844, showBackground = true)
+@Preview(name = "Login - HP Salah Isi (390x844)", widthDp = 390, heightDp = 844, showBackground = true)
 @Composable
 fun LoginPhoneKeyboardErrorPreview() {
     DagaraTheme {
         LoginContent(
             state = LoginUiState(
-                initialUsername = "owner",
-                initialPassword = "123",
-                passwordError = "Kata sandi minimal 6 karakter"
+                loginMode = LoginMode.OWNER,
+                initialUsername = "owner@usaha",
+                initialPassword = "",
+                usernameError = LoginValidatorAndErrorMapper.ERROR_INVALID_EMAIL,
+                passwordError = LoginValidatorAndErrorMapper.ERROR_REQUIRED,
             ),
-            imeVisible = true,
             onLogin = { _, _ -> },
             onForgot = {},
-            onRetry = {}
+        )
+    }
+}
+
+@Preview(name = "Login - HP Gelap (390x844)", widthDp = 390, heightDp = 844, showBackground = true)
+@Composable
+fun LoginPhoneDarkPreview() {
+    DagaraTheme(darkTheme = true) {
+        LoginContent(
+            state = LoginUiState(loginMode = LoginMode.CASHIER, initialTenantCode = "demo"),
+            onLogin = { _, _ -> },
+            onForgot = {},
         )
     }
 }

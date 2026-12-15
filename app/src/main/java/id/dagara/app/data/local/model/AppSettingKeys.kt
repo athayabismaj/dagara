@@ -47,6 +47,7 @@ object AppSettingKeys {
     const val ACTIVE_TENANT_NAME = "active_tenant_name"
     const val OFFLINE_PIN_VALID_DAYS = "store_offline_pin_valid_days"
     const val LAST_CASHIER_TENANT_CODE = "device_last_cashier_tenant_code"
+    const val LAST_LOGIN_MODE = "device_last_login_mode"
 
     // Fase 11b-1: delta sync katalog (/api/v1) & identitas struk dari GET /settings.
     const val DELTA_CURSOR_PREFIX = "delta_cursor_"
