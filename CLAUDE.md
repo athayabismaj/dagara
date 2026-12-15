@@ -83,6 +83,7 @@ docs/UI_DESIGN_RULES.md   acuan wajib untuk layar baru dan refactor UI
 ### UI
 - Ikuti `docs/UI_DESIGN_RULES.md`: Material 3, spacing 4/8dp, touch target ≥ 48dp, state loading/
   error/empty/offline yang jelas, satu implementasi adaptif phone/tablet.
+- Referensi desain resmi ada di docs/brand/ dan docs/design/ (lokal, tidak di-commit). Wajib dibaca untuk tugas tampilan.
 - Refactor UI tidak boleh mengubah API, validasi, role guard, atau aturan bisnis.
 - Pola layar: `<Fitur>Route` (ambil state dari ViewModel) → `<Fitur>Screen` (stateless) →
   `components/`. Composable stateless publik diberi `@Preview`.
