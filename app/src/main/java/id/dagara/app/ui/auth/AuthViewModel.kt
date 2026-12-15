@@ -56,6 +56,9 @@ sealed class AuthState {
         val isPasswordHighlighted: Boolean = false,
         val isTenantCodeHighlighted: Boolean = false,
         val isNetworkError: Boolean = false,
+        val errorCode: String? = null,
+        val retryAfterSeconds: Long? = null,
+        val isFailureBanner: Boolean = false,
     ) : AuthState()
 }
 
@@ -296,11 +299,53 @@ class AuthViewModel(
         }
     }
 
+    private fun mapApiLoginError(
+        mode: LoginMode,
+        code: String,
+        retryAfterSeconds: Long?,
+    ): AuthState.Error {
+        val mapped = LoginValidatorAndErrorMapper.mapFailure(
+            mode = mode,
+            code = code,
+            retryAfterSeconds = retryAfterSeconds,
+        )
+        return AuthState.Error(
+            message = mapped.message,
+            isNetworkError = mapped.isNetworkError,
+            errorCode = code,
+            retryAfterSeconds = retryAfterSeconds,
+            isFailureBanner = true,
+        )
+    }
+
     fun setLoginMode(mode: LoginMode) {
         _loginMode.value = mode
         _authState.value = AuthState.Idle
+        viewModelScope.launch {
+            runCatching { authRepository.saveLastLoginMode(mode.name) }
+        }
         if (mode == LoginMode.CASHIER && _lastCashierTenantCode.value.isBlank()) {
             loadRememberedCashierTenantCode()
+        }
+    }
+
+    fun loadRememberedLoginPreferences() {
+        viewModelScope.launch {
+            val savedMode = runCatching { authRepository.readLastLoginMode() }.getOrNull()
+                ?.trim()
+                ?.uppercase(Locale.ROOT)
+            val resolvedMode = when (savedMode) {
+                LoginMode.CASHIER.name -> LoginMode.CASHIER
+                LoginMode.OWNER.name -> LoginMode.OWNER
+                else -> null
+            }
+            if (resolvedMode != null) {
+                _loginMode.value = resolvedMode
+            }
+            val savedCode = runCatching { authRepository.readLastCashierTenantCode() }.getOrNull().orEmpty()
+            if (savedCode.isNotBlank()) {
+                _lastCashierTenantCode.value = savedCode
+            }
         }
     }
 
@@ -320,36 +365,23 @@ class AuthViewModel(
     ) {
         _loginNotice.value = null
         val normalizedEmail = email.trim()
-        val isEmailBlank = normalizedEmail.isBlank()
-        val isPasswordBlank = password.isBlank()
-        if (isEmailBlank || isPasswordBlank) {
-            val emailMsg = if (isEmailBlank) "Email wajib diisi" else null
-            val passwordMsg = if (isPasswordBlank) "Kata sandi wajib diisi" else null
-            val summary = when {
-                isEmailBlank && isPasswordBlank -> "Email dan kata sandi wajib diisi"
-                isEmailBlank -> "Email wajib diisi"
-                else -> "Kata sandi wajib diisi"
-            }
+        val validation = LoginValidatorAndErrorMapper.validateOwnerInput(normalizedEmail, password)
+        if (!validation.isValid) {
+            val summary = listOfNotNull(validation.usernameError, validation.passwordError).firstOrNull().orEmpty()
             _authState.value = AuthState.Error(
                 message = summary,
-                usernameError = emailMsg,
-                passwordError = passwordMsg,
-                isUsernameHighlighted = isEmailBlank,
-                isPasswordHighlighted = isPasswordBlank,
-            )
-            return
-        }
-        if (password.length < CredentialValidator.PASSWORD_MIN_LENGTH) {
-            _authState.value = AuthState.Error(
-                message = "Kata sandi minimal ${CredentialValidator.PASSWORD_MIN_LENGTH} karakter",
-                passwordError = "Kata sandi minimal ${CredentialValidator.PASSWORD_MIN_LENGTH} karakter",
-                isPasswordHighlighted = true,
+                usernameError = validation.usernameError,
+                passwordError = validation.passwordError,
+                isUsernameHighlighted = validation.usernameError != null,
+                isPasswordHighlighted = validation.passwordError != null,
+                isFailureBanner = false,
             )
             return
         }
         _authState.value = AuthState.Loading
         viewModelScope.launch {
             handleAuthLoginOutcome(
+                mode = LoginMode.OWNER,
                 outcome = authRepository.loginOwner(normalizedEmail, password, tenantCode),
                 pendingEmail = normalizedEmail,
                 pendingPassword = password,
@@ -365,22 +397,26 @@ class AuthViewModel(
         _loginNotice.value = null
         val normalizedCode = tenantCode.trim()
         val normalizedUsername = username.trim()
-        val isCodeBlank = normalizedCode.isBlank()
-        val isUsernameBlank = normalizedUsername.isBlank()
-        val isPasswordBlank = password.isBlank()
-        if (isCodeBlank || isUsernameBlank || isPasswordBlank) {
-            val codeMsg = if (isCodeBlank) "Kode usaha wajib diisi" else null
-            val userMsg = if (isUsernameBlank) "Username kasir wajib diisi" else null
-            val passMsg = if (isPasswordBlank) "Kata sandi wajib diisi" else null
-            val summary = listOfNotNull(codeMsg, userMsg, passMsg).firstOrNull() ?: "Semua kolom wajib diisi"
+        val validation = LoginValidatorAndErrorMapper.validateCashierInput(
+            tenantCode = normalizedCode,
+            username = normalizedUsername,
+            password = password,
+        )
+        if (!validation.isValid) {
+            val summary = listOfNotNull(
+                validation.tenantCodeError,
+                validation.usernameError,
+                validation.passwordError,
+            ).firstOrNull().orEmpty()
             _authState.value = AuthState.Error(
                 message = summary,
-                usernameError = userMsg,
-                passwordError = passMsg,
-                tenantCodeError = codeMsg,
-                isUsernameHighlighted = isUsernameBlank,
-                isPasswordHighlighted = isPasswordBlank,
-                isTenantCodeHighlighted = isCodeBlank,
+                usernameError = validation.usernameError,
+                passwordError = validation.passwordError,
+                tenantCodeError = validation.tenantCodeError,
+                isUsernameHighlighted = validation.usernameError != null,
+                isPasswordHighlighted = validation.passwordError != null,
+                isTenantCodeHighlighted = validation.tenantCodeError != null,
+                isFailureBanner = false,
             )
             return
         }
@@ -391,6 +427,7 @@ class AuthViewModel(
                 _lastCashierTenantCode.value = normalizedCode
             }
             handleAuthLoginOutcome(
+                mode = LoginMode.CASHIER,
                 outcome = outcome,
                 pendingEmail = null,
                 pendingPassword = password,
@@ -415,6 +452,7 @@ class AuthViewModel(
     }
 
     private fun handleAuthLoginOutcome(
+        mode: LoginMode,
         outcome: AuthLoginOutcome,
         pendingEmail: String?,
         pendingPassword: String,
@@ -424,11 +462,7 @@ class AuthViewModel(
                 _pendingTenantSelection.value = null
                 if (!AppAccessPolicy.isSupportedRole(outcome.session.user.role)) {
                     verifiedPasswordForPinReset = null
-                    _authState.value = AuthState.Error(
-                        message = "Role akun tidak didukung. Hubungi pemilik usaha.",
-                        isUsernameHighlighted = true,
-                        isPasswordHighlighted = true,
-                    )
+                    _authState.value = mapApiLoginError(mode, "UNSUPPORTED_ROLE", null)
                 } else {
                     if (_pendingForgotPinReset.value) {
                         verifiedPasswordForPinReset = pendingPassword
@@ -455,7 +489,7 @@ class AuthViewModel(
                 _authState.value = AuthState.IsolationBlocked(outcome.blocked)
             }
             is AuthLoginOutcome.Failure -> {
-                _authState.value = mapLegacyLoginError(outcome.code, outcome.message)
+                _authState.value = mapApiLoginError(mode, outcome.code, outcome.retryAfterSeconds)
             }
         }
     }
@@ -655,6 +689,10 @@ class AuthViewModel(
 
     fun onTenantCodeChanged() {
         val current = _authState.value as? AuthState.Error ?: return
+        if (current.isFailureBanner) {
+            _authState.value = AuthState.Idle
+            return
+        }
         val next = current.copy(tenantCodeError = null, isTenantCodeHighlighted = false)
         if (next.usernameError == null && next.passwordError == null && next.tenantCodeError == null &&
             !next.isUsernameHighlighted && !next.isPasswordHighlighted && !next.isTenantCodeHighlighted
@@ -667,6 +705,10 @@ class AuthViewModel(
 
     fun onLoginInputChanged(isUsername: Boolean) {
         val current = _authState.value as? AuthState.Error ?: return
+        if (current.isFailureBanner) {
+            _authState.value = AuthState.Idle
+            return
+        }
         if (current.isUsernameHighlighted && current.isPasswordHighlighted && current.usernameError == null) {
             // Credential error: clear both highlights cleanly once user edits either input
             _authState.value = AuthState.Idle
@@ -676,7 +718,9 @@ class AuthViewModel(
         val nextPasswordError = if (!isUsername) null else current.passwordError
         val nextUsernameHighlight = if (isUsername) false else current.isUsernameHighlighted
         val nextPasswordHighlight = if (!isUsername) false else current.isPasswordHighlighted
-        if (nextUsernameError == null && nextPasswordError == null && !nextUsernameHighlight && !nextPasswordHighlight) {
+        if (nextUsernameError == null && nextPasswordError == null && !nextUsernameHighlight && !nextPasswordHighlight &&
+            current.tenantCodeError == null && !current.isTenantCodeHighlighted
+        ) {
             _authState.value = AuthState.Idle
         } else {
             _authState.value = current.copy(
@@ -1161,7 +1205,8 @@ class AuthViewModel(
         _loginNotice.value = null
         _unlockState.value = UnlockState.Idle
         _authState.value = AuthState.Error(
-            reason?.takeIf(String::isNotBlank) ?: "Sesi telah berakhir. Silakan login kembali."
+            message = reason?.takeIf(String::isNotBlank) ?: "Sesi telah berakhir. Silakan login kembali.",
+            isFailureBanner = true,
         )
     }
 

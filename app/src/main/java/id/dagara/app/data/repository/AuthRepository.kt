@@ -69,6 +69,7 @@ sealed interface AuthLoginOutcome {
     data class Failure(
         val code: String,
         val message: String,
+        val retryAfterSeconds: Long? = null,
     ) : AuthLoginOutcome
 }
 
@@ -88,6 +89,10 @@ interface AuthRepository {
     ): AuthLoginOutcome = login(username, password).toLoginOutcome()
 
     suspend fun readLastCashierTenantCode(): String? = null
+
+    suspend fun readLastLoginMode(): String? = null
+
+    suspend fun saveLastLoginMode(mode: String) {}
 
     suspend fun refreshMe(): RepositoryResult<SessionUser> =
         RepositoryResult.Error("UNSUPPORTED", "Pembaruan profil sesi tidak tersedia")
@@ -142,7 +147,7 @@ interface AuthRepository {
 
 private fun RepositoryResult<AuthenticatedSession>.toLoginOutcome(): AuthLoginOutcome = when (this) {
     is RepositoryResult.Success -> AuthLoginOutcome.Success(data, mustChangePassword = false)
-    is RepositoryResult.Error -> AuthLoginOutcome.Failure(code, message)
+    is RepositoryResult.Error -> AuthLoginOutcome.Failure(code, message, retryAfterSeconds)
     is RepositoryResult.Exception -> AuthLoginOutcome.Failure("EXCEPTION", throwable.message ?: "Terjadi kesalahan.")
 }
 
@@ -260,15 +265,20 @@ class RemoteAuthRepository private constructor(
                 val auth = result.data.data
                     ?: return AuthLoginOutcome.Failure("LOGIN_FAILED", "Respons login dari server tidak lengkap.")
                 val outcome = applyAuthenticatedSession(auth)
-                if (outcome is AuthLoginOutcome.Success && auth.tenant.code.isNotBlank()) {
-                    upsertCachedOwnerTenant(
-                        TenantOption(
-                            id = auth.tenant.id,
-                            code = auth.tenant.code,
-                            name = auth.tenant.name,
-                            status = auth.tenant.status,
+                if (outcome is AuthLoginOutcome.Success) {
+                    withContext(ioDispatcher) {
+                        localAppSettingsDataSource?.setLastLoginMode(LOGIN_MODE_OWNER)
+                    }
+                    if (auth.tenant.code.isNotBlank()) {
+                        upsertCachedOwnerTenant(
+                            TenantOption(
+                                id = auth.tenant.id,
+                                code = auth.tenant.code,
+                                name = auth.tenant.name,
+                                status = auth.tenant.status,
+                            )
                         )
-                    )
+                    }
                 }
                 outcome
             }
@@ -285,7 +295,7 @@ class RemoteAuthRepository private constructor(
                         message = result.message,
                     )
                 } else {
-                    AuthLoginOutcome.Failure(result.code, result.message)
+                    AuthLoginOutcome.Failure(result.code, result.message, result.retryAfterSeconds)
                 }
             }
             is NetworkResult.Exception -> AuthLoginOutcome.Failure(
@@ -329,11 +339,12 @@ class RemoteAuthRepository private constructor(
                     withContext(ioDispatcher) {
                         sessionManager.saveLastCashierTenantCode(resolvedCode)
                         localAppSettingsDataSource?.setLastCashierTenantCode(resolvedCode)
+                        localAppSettingsDataSource?.setLastLoginMode(LOGIN_MODE_CASHIER)
                     }
                 }
                 outcome
             }
-            is NetworkResult.Error -> AuthLoginOutcome.Failure(result.code, result.message)
+            is NetworkResult.Error -> AuthLoginOutcome.Failure(result.code, result.message, result.retryAfterSeconds)
             is NetworkResult.Exception -> AuthLoginOutcome.Failure(
                 code = "EXCEPTION",
                 message = result.e.message ?: "Terjadi kesalahan saat login.",
@@ -343,8 +354,20 @@ class RemoteAuthRepository private constructor(
 
     override suspend fun readLastCashierTenantCode(): String? {
         return withContext(ioDispatcher) {
-            sessionManager.readLastCashierTenantCode()
-                ?: localAppSettingsDataSource?.getLastCashierTenantCode()
+            localAppSettingsDataSource?.getLastCashierTenantCode()
+                ?: sessionManager.readLastCashierTenantCode()
+        }
+    }
+
+    override suspend fun readLastLoginMode(): String? {
+        return withContext(ioDispatcher) {
+            localAppSettingsDataSource?.getLastLoginMode()
+        }
+    }
+
+    override suspend fun saveLastLoginMode(mode: String) {
+        withContext(ioDispatcher) {
+            localAppSettingsDataSource?.setLastLoginMode(mode)
         }
     }
 
@@ -437,7 +460,7 @@ class RemoteAuthRepository private constructor(
                     ?: return AuthLoginOutcome.Failure("SWITCH_TENANT_FAILED", "Respons pindah usaha tidak lengkap.")
                 applyAuthenticatedSession(auth)
             }
-            is NetworkResult.Error -> AuthLoginOutcome.Failure(result.code, result.message)
+            is NetworkResult.Error -> AuthLoginOutcome.Failure(result.code, result.message, result.retryAfterSeconds)
             is NetworkResult.Exception -> AuthLoginOutcome.Failure(
                 code = "EXCEPTION",
                 message = result.e.message ?: "Gagal berpindah usaha.",
@@ -1026,6 +1049,8 @@ class RemoteAuthRepository private constructor(
 
     private companion object {
         const val DEFAULT_CLIENT_TYPE = "MOBILE"
+        const val LOGIN_MODE_OWNER = "OWNER"
+        const val LOGIN_MODE_CASHIER = "CASHIER"
         const val TENANT_ISOLATION_BLOCKED_CODE = "TENANT_ISOLATION_BLOCKED"
         const val DEFAULT_FORGOT_PASSWORD_MESSAGE =
             "Jika email terdaftar sebagai pemilik usaha, kode verifikasi 6 digit telah dikirim."
