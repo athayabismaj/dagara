@@ -73,7 +73,12 @@ class OwnerDashboardBehaviorTest {
         composeRule.onNodeWithTag("owner-stat-profit").assertTextContains("Rp 214.600")
         composeRule.onNodeWithTag("owner-stat-cashin").assertTextContains("—")
 
-        // Segmented Hari/Minggu/Bulan + tombol kalender
+        // Segmented Hari/Minggu/Bulan + tombol kalender berada di dalam kartu Penjualan bersih
+        val cardBounds = composeRule.onNodeWithTag("owner-net-sales-card").getBoundsInRoot()
+        val segBounds = composeRule.onNodeWithTag("owner-period-segmented").getBoundsInRoot()
+        val calBounds = composeRule.onNodeWithTag("owner-period-calendar-btn").getBoundsInRoot()
+        assertTrue(segBounds.top >= cardBounds.top && segBounds.bottom <= cardBounds.bottom)
+        assertTrue(calBounds.top >= cardBounds.top && calBounds.bottom <= cardBounds.bottom)
         composeRule.onNodeWithTag("owner-period-HARI").assertIsSelected()
         composeRule.onNodeWithTag("owner-period-MINGGU").assertIsNotSelected().performClick()
         assertEquals(Period.MINGGU, state.period)

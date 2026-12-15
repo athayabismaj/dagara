@@ -205,37 +205,35 @@ internal fun OwnerNetSalesCard(
     onToggleHidden: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(
+    Surface(
+        color = colors.permukaanKartu,
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, colors.garis),
         modifier = modifier
             .fillMaxWidth()
-            .testTag("owner-net-sales-section"),
+            .testTag("owner-net-sales-card"),
     ) {
-        OwnerPeriodSegmentedRow(
-            selectedPeriod = state.period,
-            isTablet = isTablet,
-            colors = colors,
-            onSelectPeriod = onSelectPeriod,
-            onOpenCalendar = onOpenCalendar,
-        )
+        val horizontalPad = if (isTablet) 24.dp else 16.dp
+        val verticalPad = if (isTablet) 20.dp else 16.dp
 
-        Spacer(modifier = Modifier.height(12.dp))
-
-        Surface(
-            color = colors.permukaanKartu,
-            shape = RoundedCornerShape(16.dp),
-            border = BorderStroke(1.dp, colors.garis),
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .testTag("owner-net-sales-card"),
+                .padding(horizontal = horizontalPad, vertical = verticalPad),
         ) {
-            val horizontalPad = if (isTablet) 24.dp else 16.dp
-            val verticalPad = if (isTablet) 20.dp else 16.dp
+            OwnerPeriodSegmentedRow(
+                selectedPeriod = state.period,
+                isTablet = isTablet,
+                colors = colors,
+                onSelectPeriod = onSelectPeriod,
+                onOpenCalendar = onOpenCalendar,
+            )
+
+            Spacer(modifier = Modifier.height(14.dp))
 
             if (isTabletLandscape) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = horizontalPad, vertical = verticalPad),
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(24.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -255,27 +253,21 @@ internal fun OwnerNetSalesCard(
                     )
                 }
             } else {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = horizontalPad, vertical = verticalPad),
-                ) {
-                    NetSalesHeaderAndAmount(
-                        state = state,
-                        isTablet = isTablet,
-                        isTabletLandscape = false,
-                        colors = colors,
-                        onToggleHidden = onToggleHidden,
-                    )
-                    Spacer(modifier = Modifier.height(16.dp))
-                    HorizontalDivider(thickness = 1.dp, color = colors.garis)
-                    Spacer(modifier = Modifier.height(14.dp))
-                    NetSalesThreeColumns(
-                        state = state,
-                        colors = colors,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
+                NetSalesHeaderAndAmount(
+                    state = state,
+                    isTablet = isTablet,
+                    isTabletLandscape = false,
+                    colors = colors,
+                    onToggleHidden = onToggleHidden,
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+                HorizontalDivider(thickness = 1.dp, color = colors.garis)
+                Spacer(modifier = Modifier.height(14.dp))
+                NetSalesThreeColumns(
+                    state = state,
+                    colors = colors,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         }
     }
