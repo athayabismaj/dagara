@@ -22,16 +22,11 @@ fun PhoneAlertLoginPreview() {
     AuthPreviewTheme {
         LoginContent(
             state = LoginUiState(
-                initialUsername = "owner",
-                initialPassword = "katasandi",
-                alert = LoginAlertState(
-                    type = AlertType.Error,
-                    title = "Tidak dapat terhubung",
-                    message = "Periksa koneksi internet.",
-                    actionLabel = "Coba lagi"
-                )
+                loginMode = LoginMode.OWNER,
+                initialUsername = "owner@usaha.id",
+                initialPassword = "salah",
+                failureMessage = LoginValidatorAndErrorMapper.FAILURE_OWNER_CREDENTIALS,
             ),
-            imeVisible = false,
             onLogin = { _, _ -> },
             onForgot = {},
             onRetry = {}
@@ -39,17 +34,18 @@ fun PhoneAlertLoginPreview() {
     }
 }
 
-@Preview(name = "Login - Phone Keyboard Open", widthDp = 390, heightDp = 844, showBackground = true)
+@Preview(name = "Login - Phone Field Errors", widthDp = 390, heightDp = 844, showBackground = true)
 @Composable
 fun PhoneKeyboardLoginPreview() {
     AuthPreviewTheme {
         LoginContent(
             state = LoginUiState(
-                initialUsername = "owner",
-                initialPassword = "123",
-                passwordError = "Kata sandi minimal 6 karakter"
+                loginMode = LoginMode.OWNER,
+                initialUsername = "owner@usaha",
+                initialPassword = "",
+                usernameError = LoginValidatorAndErrorMapper.ERROR_INVALID_EMAIL,
+                passwordError = LoginValidatorAndErrorMapper.ERROR_REQUIRED,
             ),
-            imeVisible = true,
             onLogin = { _, _ -> },
             onForgot = {},
             onRetry = {}
@@ -108,7 +104,6 @@ private fun AuthPreviewTheme(content: @Composable () -> Unit) {
 private fun LoginPreviewContent() {
     LoginContent(
         state = LoginUiState(initialPassword = "katasandi"),
-        imeVisible = false,
         onLogin = { _, _ -> },
         onForgot = {},
         onRetry = {}
