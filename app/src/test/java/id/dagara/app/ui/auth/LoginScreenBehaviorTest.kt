@@ -46,8 +46,12 @@ import id.dagara.app.data.repository.AuthLoginOutcome
 import id.dagara.app.data.repository.AuthRepository
 import id.dagara.app.data.repository.PinUnlockResult
 import id.dagara.app.data.repository.RepositoryResult
+import id.dagara.app.ui.theme.DagaraColorTokens
 import id.dagara.app.ui.theme.DagaraTheme
+import id.dagara.app.ui.theme.DarkDagaraColors
+import id.dagara.app.ui.theme.LightDagaraColors
 import id.dagara.app.ui.theme.TbBackground
+import id.dagara.app.ui.theme.rememberDagaraColors
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -784,11 +788,11 @@ class LoginScreenBehaviorTest {
     @Test
     @Config(qualifiers = "w390dp-h844dp-notnight-mdpi")
     fun loginColorsFollowDefaultLightAppTheme() {
-        var resolvedColors: LoginColorTokens? = null
+        var resolvedColors: DagaraColorTokens? = null
         var hostView: android.view.View? = null
         composeRule.setContent {
             DagaraTheme {
-                resolvedColors = rememberLoginColors()
+                resolvedColors = rememberDagaraColors()
                 LoginScreen(
                     state = LoginUiState(),
                     onLogin = { _, _ -> },
@@ -803,7 +807,7 @@ class LoginScreenBehaviorTest {
         val controller = requireNotNull(hostView).let { view ->
             WindowCompat.getInsetsController(requireNotNull(view.context.findActivityOrNull()).window, view)
         }
-        assertEquals(LightLoginColors, resolvedColors)
+        assertEquals(LightDagaraColors, resolvedColors)
         assertFalse(resolvedColors!!.isDark)
         assertEquals(true, controller.isAppearanceLightStatusBars)
         assertEquals(true, controller.isAppearanceLightNavigationBars)
@@ -812,14 +816,14 @@ class LoginScreenBehaviorTest {
     @Test
     @Config(qualifiers = "w390dp-h844dp-night-mdpi")
     fun loginAndForgotPasswordFollowSystemDarkThemeWhileOtherScreensStayLight() {
-        var resolvedColors: LoginColorTokens? = null
+        var resolvedColors: DagaraColorTokens? = null
         var materialBackground: Color? = null
         var hostView: android.view.View? = null
         var showForgot by mutableStateOf(false)
 
         composeRule.setContent {
             DagaraTheme {
-                resolvedColors = rememberLoginColors()
+                resolvedColors = rememberDagaraColors()
                 materialBackground = MaterialTheme.colorScheme.background
                 if (!showForgot) {
                     LoginScreen(
@@ -851,11 +855,11 @@ class LoginScreenBehaviorTest {
         val controller = requireNotNull(hostView).let { view ->
             WindowCompat.getInsetsController(requireNotNull(view.context.findActivityOrNull()).window, view)
         }
-        assertEquals(DarkLoginColors, resolvedColors)
+        assertEquals(DarkDagaraColors, resolvedColors)
         assertTrue(resolvedColors!!.isDark)
-        assertEquals(Color(0xFF0E2A21), resolvedColors!!.latar)
-        assertEquals(Color(0xFFF4F1EA), resolvedColors!!.tombol)
-        assertEquals(Color(0xFF12382B), resolvedColors!!.teksTombol)
+        assertEquals(Color(0xFF121212), resolvedColors!!.latar)
+        assertEquals(Color(0xFFEDEDED), resolvedColors!!.tombol)
+        assertEquals(Color(0xFF121212), resolvedColors!!.teksTombol)
         assertEquals(TbBackground, materialBackground)
         assertEquals(false, controller.isAppearanceLightStatusBars)
         assertEquals(false, controller.isAppearanceLightNavigationBars)
@@ -908,11 +912,11 @@ class LoginScreenBehaviorTest {
     @Test
     @Config(qualifiers = "w820dp-h1180dp-night-mdpi")
     fun portraitTabletDarkUsesDarkTokensAndLightSystemBars() {
-        var resolvedColors: LoginColorTokens? = null
+        var resolvedColors: DagaraColorTokens? = null
         var hostView: android.view.View? = null
         composeRule.setContent {
             DagaraTheme {
-                resolvedColors = rememberLoginColors()
+                resolvedColors = rememberDagaraColors()
                 LoginScreen(
                     state = LoginUiState(loginMode = LoginMode.OWNER),
                     onLogin = { _, _ -> },
@@ -927,7 +931,7 @@ class LoginScreenBehaviorTest {
         val controller = requireNotNull(hostView).let { view ->
             WindowCompat.getInsetsController(requireNotNull(view.context.findActivityOrNull()).window, view)
         }
-        assertEquals(DarkLoginColors, resolvedColors)
+        assertEquals(DarkDagaraColors, resolvedColors)
         assertEquals(false, controller.isAppearanceLightStatusBars)
         assertEquals(false, controller.isAppearanceLightNavigationBars)
     }
@@ -935,12 +939,12 @@ class LoginScreenBehaviorTest {
     @Test
     @Config(qualifiers = "w1180dp-h820dp-night-mdpi")
     fun landscapeTabletDarkUsesDarkTokensLightSystemBarsAndFixedLayoutWhenFits() {
-        var resolvedColors: LoginColorTokens? = null
+        var resolvedColors: DagaraColorTokens? = null
         var hostView: android.view.View? = null
         var showForgot by mutableStateOf(false)
         composeRule.setContent {
             DagaraTheme {
-                resolvedColors = rememberLoginColors()
+                resolvedColors = rememberDagaraColors()
                 if (!showForgot) {
                     LoginScreen(
                         state = LoginUiState(loginMode = LoginMode.OWNER),
@@ -975,7 +979,7 @@ class LoginScreenBehaviorTest {
         val controller = requireNotNull(hostView).let { view ->
             WindowCompat.getInsetsController(requireNotNull(view.context.findActivityOrNull()).window, view)
         }
-        assertEquals(DarkLoginColors, resolvedColors)
+        assertEquals(DarkDagaraColors, resolvedColors)
         assertEquals(false, controller.isAppearanceLightStatusBars)
         assertEquals(false, controller.isAppearanceLightNavigationBars)
         composeRule.onNodeWithTag("auth-scroll-container")

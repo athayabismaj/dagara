@@ -52,6 +52,7 @@ import id.dagara.app.BuildConfig
 import id.dagara.app.data.local.isolation.TenantIsolationResult
 import id.dagara.app.data.remote.DevServerConfigStore
 import id.dagara.app.ui.theme.DagaraTheme
+import id.dagara.app.ui.theme.rememberDagaraColors
 
 private const val LOGIN_BRAND_HEADLINE = "Catatan dagang tokomu, rapi setiap hari."
 internal const val CASHIER_FORGOT_PASSWORD_MESSAGE = "Minta pemilik mengatur ulang sandi"
@@ -294,7 +295,7 @@ internal fun LoginContent(
     onDismissExternalToast: () -> Unit = {},
     initialCapsLockOn: Boolean = false,
 ) {
-    val colors = rememberLoginColors()
+    val colors = rememberDagaraColors()
     val reduceMotion = rememberAuthReduceMotion()
     val focusManager = LocalFocusManager.current
 

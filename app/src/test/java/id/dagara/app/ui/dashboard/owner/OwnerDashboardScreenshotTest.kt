@@ -8,6 +8,9 @@ import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
+import id.dagara.app.ui.theme.DarkDagaraColors
+import id.dagara.app.ui.theme.LightDagaraColors
+import id.dagara.app.ui.theme.LocalDagaraColors
 import java.io.File
 import org.junit.Rule
 import org.junit.Test
@@ -26,7 +29,7 @@ class OwnerDashboardScreenshotTest {
     val composeRule = createComposeRule()
 
     private fun captureBeranda(fileName: String, dark: Boolean, drawerOpen: Boolean = false) {
-        val colors = if (dark) DarkOwnerBerandaColors else LightOwnerBerandaColors
+        val colors = if (dark) DarkDagaraColors else LightDagaraColors
         val state = sampleReferenceDashboardState(recentCount = 5).copy(
             notifications = OwnerNotificationsBuilder.build(
                 dashboard = sampleReferenceDashboardState().v1Summary,
@@ -36,7 +39,7 @@ class OwnerDashboardScreenshotTest {
             ),
         )
         composeRule.setContent {
-            CompositionLocalProvider(LocalOwnerBerandaColors provides colors) {
+            CompositionLocalProvider(LocalDagaraColors provides colors) {
                 DashboardScreenContent(
                     state = state,
                     onPeriodChange = { _, _ -> },
@@ -59,9 +62,9 @@ class OwnerDashboardScreenshotTest {
     }
 
     private fun captureSettings(fileName: String, dark: Boolean, drawerOpen: Boolean = false) {
-        val colors = if (dark) DarkOwnerBerandaColors else LightOwnerBerandaColors
+        val colors = if (dark) DarkDagaraColors else LightDagaraColors
         composeRule.setContent {
-            CompositionLocalProvider(LocalOwnerBerandaColors provides colors) {
+            CompositionLocalProvider(LocalDagaraColors provides colors) {
                 OwnerSettingsScreen(
                     state = sampleOwnerSettingsUiState(showDevServerOption = true),
                     initialDrawerOpen = drawerOpen,

@@ -71,6 +71,10 @@ import id.dagara.app.ui.common.LocalStoreIdentity
 import id.dagara.app.ui.common.displayStoreName
 import id.dagara.app.ui.dashboard.admin.AdminDestination
 import id.dagara.app.ui.dashboard.admin.LocalAdminDestinationNavigator
+import id.dagara.app.ui.theme.DagaraColorTokens
+import id.dagara.app.ui.theme.LightDagaraColors
+import id.dagara.app.ui.theme.LocalDagaraColors
+import id.dagara.app.ui.theme.rememberDagaraColors
 import kotlinx.coroutines.launch
 
 internal val LocalOwnerLockScreen = staticCompositionLocalOf<(() -> Unit)?> { null }
@@ -501,7 +505,7 @@ internal fun OwnerSettingsScreen(
     onNotificationClick: (OwnerNotificationItem) -> Unit = {},
     onItemClick: (OwnerSettingsItemId) -> Unit = {},
     initialDrawerOpen: Boolean = false,
-    colors: OwnerBerandaColorTokens = rememberOwnerBerandaColors(),
+    colors: DagaraColorTokens = rememberDagaraColors(),
 ) {
     val scrollState = rememberScrollState()
     val density = LocalDensity.current
@@ -627,7 +631,7 @@ internal fun OwnerSettingsScreen(
 @Composable
 private fun OwnerSettingsSectionCard(
     section: OwnerSettingsSectionModel,
-    colors: OwnerBerandaColorTokens,
+    colors: DagaraColorTokens,
     onItemClick: (OwnerSettingsItemId) -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -644,7 +648,7 @@ private fun OwnerSettingsSectionCard(
                 .padding(bottom = 12.dp),
         )
         Surface(
-            color = colors.permukaanKartu,
+            color = colors.permukaan,
             shape = RoundedCornerShape(12.dp),
             border = BorderStroke(1.dp, colors.garis),
             modifier = Modifier.fillMaxWidth(),
@@ -668,7 +672,7 @@ private fun OwnerSettingsSectionCard(
 @Composable
 private fun OwnerSettingsRow(
     row: OwnerSettingsRowModel,
-    colors: OwnerBerandaColorTokens,
+    colors: DagaraColorTokens,
     onClick: () -> Unit,
 ) {
     Row(
@@ -730,7 +734,7 @@ private fun OwnerSettingsRow(
 private fun OwnerSettingsBadge(
     text: String,
     tone: OwnerSettingsBadgeTone,
-    colors: OwnerBerandaColorTokens,
+    colors: DagaraColorTokens,
 ) {
     when (tone) {
         OwnerSettingsBadgeTone.NONE -> Unit
@@ -799,7 +803,7 @@ internal fun sampleOwnerSettingsUiState(
 @Preview(name = "Pengaturan Pemilik - HP (390x844)", widthDp = 390, heightDp = 844, showBackground = true)
 @Composable
 internal fun OwnerSettingsPhonePreview() {
-    androidx.compose.runtime.CompositionLocalProvider(LocalOwnerBerandaColors provides LightOwnerBerandaColors) {
+    androidx.compose.runtime.CompositionLocalProvider(LocalDagaraColors provides LightDagaraColors) {
         OwnerSettingsScreen(state = sampleOwnerSettingsUiState(showDevServerOption = true))
     }
 }
@@ -807,7 +811,7 @@ internal fun OwnerSettingsPhonePreview() {
 @Preview(name = "Pengaturan Pemilik - Tablet Mendatar (1180x820)", widthDp = 1180, heightDp = 820, showBackground = true)
 @Composable
 internal fun OwnerSettingsTabletPreview() {
-    androidx.compose.runtime.CompositionLocalProvider(LocalOwnerBerandaColors provides LightOwnerBerandaColors) {
+    androidx.compose.runtime.CompositionLocalProvider(LocalDagaraColors provides LightDagaraColors) {
         OwnerSettingsScreen(state = sampleOwnerSettingsUiState(showDevServerOption = true))
     }
 }

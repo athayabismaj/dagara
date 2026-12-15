@@ -50,6 +50,7 @@ import id.dagara.app.ui.auth.components.OtpCodeBoxes
 import id.dagara.app.ui.auth.components.OtpCodeLogic
 import id.dagara.app.ui.auth.components.PasswordStrengthMeter
 import id.dagara.app.ui.theme.DagaraTheme
+import id.dagara.app.ui.theme.rememberDagaraColors
 
 private const val FORGOT_BRAND_HEADLINE = "Tenang, akunmu tetap aman."
 
@@ -108,7 +109,7 @@ internal fun ForgotPasswordContent(
     onDismissToast: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    val colors = rememberLoginColors()
+    val colors = rememberDagaraColors()
     val reduceMotion = rememberAuthReduceMotion()
     val focusManager = LocalFocusManager.current
 

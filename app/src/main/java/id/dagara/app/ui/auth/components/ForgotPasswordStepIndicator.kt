@@ -20,15 +20,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import id.dagara.app.ui.auth.LightLoginColors
-import id.dagara.app.ui.auth.LoginColorTokens
 import id.dagara.app.ui.auth.loginTextStyle
+import id.dagara.app.ui.theme.DagaraColorTokens
+import id.dagara.app.ui.theme.LightDagaraColors
 
 @Composable
 fun ForgotPasswordStepIndicator(
     currentStep: Int,
     totalSteps: Int = 3,
-    colors: LoginColorTokens = LightLoginColors,
+    colors: DagaraColorTokens = LightDagaraColors,
     modifier: Modifier = Modifier,
 ) {
     val safeStep = currentStep.coerceIn(1, totalSteps)
@@ -48,7 +48,7 @@ fun ForgotPasswordStepIndicator(
                     .width(24.dp)
                     .height(4.dp)
                     .clip(CircleShape)
-                    .background(if (isActiveOrPassed) colors.fokus else colors.garis),
+                    .background(if (isActiveOrPassed) colors.fokus else colors.garisKolom),
             )
         }
         Spacer(modifier = Modifier.width(4.dp))

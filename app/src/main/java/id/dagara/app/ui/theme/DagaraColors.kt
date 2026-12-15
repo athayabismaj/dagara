@@ -1,0 +1,210 @@
+package id.dagara.app.ui.theme
+
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
+
+@Immutable
+data class DagaraColorTokens(
+    val latar: Color,
+    val permukaan: Color,
+    val headerSidebarBilahBawah: Color,
+    val teks: Color,
+    val teksKedua: Color,
+    val teksContoh: Color,
+    val garis: Color,
+    val garisHeader: Color,
+    val garisKolom: Color,
+    val garisHover: Color,
+    val titikKosong: Color,
+    val tombol: Color,
+    val tombolTekan: Color,
+    val teksTombol: Color,
+    val fokus: Color,
+    val tautan: Color,
+    val hijau: Color,
+    val latarHijau: Color,
+    val penggunaTerpilih: Color,
+    val hover: Color,
+    val jalurSegmented: Color,
+    val pilSegmentedAktif: Color,
+    val jalurPeran: Color,
+    val pilPeran: Color,
+    val latarProfil: Color,
+    val avatar: Color,
+    val tombolAngkaSorot: Color,
+    val kakiKartu: Color,
+    val garisBantuGrafik: Color,
+    val jalurBilah: Color,
+    val merah: Color,
+    val latarMerah: Color,
+    val kuning: Color,
+    val teksPeringatan: Color,
+    val latarKuning: Color,
+    val titikLonceng: Color,
+    val titikHijauSesi: Color,
+    val lapisanGelap: Color,
+    val panelMerek: Color,
+    val garisPanelMerek: Color,
+    val teksPanelMerek: Color,
+    val notaBelakang: Color,
+    val notaBelakangLipatan: Color,
+    val toast: Color,
+    val teksToast: Color,
+    val toastIkonSukses: Color,
+    val isDark: Boolean,
+) {
+    val salah: Color get() = merah
+    val grafikDanPenandaAktif: Color get() = hijau
+}
+
+val LightDagaraColors = DagaraColorTokens(
+    latar = Color(0xFFF4F1EA),
+    permukaan = Color(0xFFFFFFFF),
+    headerSidebarBilahBawah = Color(0xFFFFFFFF),
+    teks = Color(0xFF12382B),
+    teksKedua = Color(0xFF5A6A62),
+    teksContoh = Color(0xFF8D978F),
+    garis = Color(0xFFE4DED1),
+    garisHeader = Color(0xFFD3CBBA),
+    garisKolom = Color(0xFFD3CBBA),
+    garisHover = Color(0xFFBEB6A5),
+    titikKosong = Color(0xFFBEB6A5),
+    tombol = Color(0xFF1F6B52),
+    tombolTekan = Color(0xFF185A45),
+    teksTombol = Color(0xFFFFFFFF),
+    fokus = Color(0xFF1F6B52),
+    tautan = Color(0xFF1F6B52),
+    hijau = Color(0xFF1F6B52),
+    latarHijau = Color(0xFFE5EFE9),
+    penggunaTerpilih = Color(0xFFE5EFE9),
+    hover = Color(0xFFF1EDE4),
+    jalurSegmented = Color(0xFFF1EDE4),
+    pilSegmentedAktif = Color(0xFFFFFFFF),
+    jalurPeran = Color(0xFFE8E2D5),
+    pilPeran = Color(0xFFFFFFFF),
+    latarProfil = Color(0xFFECE7DC),
+    avatar = Color(0xFFE8E2D5),
+    tombolAngkaSorot = Color(0x0D12382B),
+    kakiKartu = Color(0xFFFAF8F3),
+    garisBantuGrafik = Color(0xFFDDD6C8),
+    jalurBilah = Color(0xFFD9D2C3),
+    merah = Color(0xFFB42318),
+    latarMerah = Color(0xFFFDECEA),
+    kuning = Color(0xFF9A6206),
+    teksPeringatan = Color(0xFF7A4B0A),
+    latarKuning = Color(0xFFFBEFD6),
+    titikLonceng = Color(0xFFE8A33D),
+    titikHijauSesi = Color(0xFF2FB37A),
+    lapisanGelap = Color(0x6B0A1E16),
+    panelMerek = Color(0xFF1F6B52),
+    garisPanelMerek = Color.Transparent,
+    teksPanelMerek = Color(0xFFF4F1EA),
+    notaBelakang = Color(0xFF2C7C61),
+    notaBelakangLipatan = Color(0xFF246A52),
+    toast = Color(0xFF12382B),
+    teksToast = Color(0xFFF4F1EA),
+    toastIkonSukses = Color(0xFF8FD1B3),
+    isDark = false,
+)
+
+val DarkDagaraColors = DagaraColorTokens(
+    latar = Color(0xFF121212),
+    permukaan = Color(0xFF1E1E1E),
+    headerSidebarBilahBawah = Color(0xFF1A1A1A),
+    teks = Color(0xFFEDEDED),
+    teksKedua = Color(0xFFA3A3A3),
+    teksContoh = Color(0xFF8A8A8A),
+    garis = Color(0xFF2E2E2E),
+    garisHeader = Color(0xFF2E2E2E),
+    garisKolom = Color(0xFF3A3A3A),
+    garisHover = Color(0xFF4A4A4A),
+    titikKosong = Color(0xFF5C5C5C),
+    tombol = Color(0xFFEDEDED),
+    tombolTekan = Color(0xFFFFFFFF),
+    teksTombol = Color(0xFF121212),
+    fokus = Color(0xFF8FD1B3),
+    tautan = Color(0xFF8FD1B3),
+    hijau = Color(0xFF8FD1B3),
+    latarHijau = Color(0x248FD1B3),
+    penggunaTerpilih = Color(0xFF2A2A2A),
+    hover = Color(0xFF242424),
+    jalurSegmented = Color(0xFF121212),
+    pilSegmentedAktif = Color(0xFF2A2A2A),
+    jalurPeran = Color(0xFF121212),
+    pilPeran = Color(0xFF2A2A2A),
+    latarProfil = Color(0xFF2A2A2A),
+    avatar = Color(0xFF2A2A2A),
+    tombolAngkaSorot = Color(0x0FFFFFFF),
+    kakiKartu = Color(0xFF1A1A1A),
+    garisBantuGrafik = Color(0xFF333333),
+    jalurBilah = Color(0xFF2E2E2E),
+    merah = Color(0xFFF97066),
+    latarMerah = Color(0x1FF97066),
+    kuning = Color(0xFFF2C37A),
+    teksPeringatan = Color(0xFFF2C37A),
+    latarKuning = Color(0x24E8A33D),
+    titikLonceng = Color(0xFFE8A33D),
+    titikHijauSesi = Color(0xFF2FB37A),
+    lapisanGelap = Color(0x99000000),
+    panelMerek = Color(0xFF1A1A1A),
+    garisPanelMerek = Color(0xFF2E2E2E),
+    teksPanelMerek = Color(0xFFEDEDED),
+    notaBelakang = Color(0xFF2A2A2A),
+    notaBelakangLipatan = Color(0xFF333333),
+    toast = Color(0xFFEDEDED),
+    teksToast = Color(0xFF121212),
+    toastIkonSukses = Color(0xFF1F6B52),
+    isDark = true,
+)
+
+val LocalDagaraColors = staticCompositionLocalOf { LightDagaraColors }
+
+@Composable
+internal fun rememberDagaraColors(): DagaraColorTokens {
+    val provided = LocalDagaraColors.current
+    return if (provided.isDark || isSystemInDarkTheme()) DarkDagaraColors else provided
+}
+
+@Composable
+internal fun DagaraSystemBarAppearance(
+    lightStatusBars: Boolean,
+    lightNavigationBars: Boolean,
+) {
+    val view = LocalView.current
+    if (view.isInEditMode) return
+    DisposableEffect(view, lightStatusBars, lightNavigationBars) {
+        val window = view.context.findHostActivity()?.window
+        val controller = window?.let { WindowCompat.getInsetsController(it, view) }
+        val previousLightStatusBars = controller?.isAppearanceLightStatusBars
+        val previousLightNavigationBars = controller?.isAppearanceLightNavigationBars
+        if (controller != null) {
+            controller.isAppearanceLightStatusBars = lightStatusBars
+            controller.isAppearanceLightNavigationBars = lightNavigationBars
+        }
+        onDispose {
+            if (controller != null) {
+                if (previousLightStatusBars != null) {
+                    controller.isAppearanceLightStatusBars = previousLightStatusBars
+                }
+                if (previousLightNavigationBars != null) {
+                    controller.isAppearanceLightNavigationBars = previousLightNavigationBars
+                }
+            }
+        }
+    }
+}
+
+private tailrec fun Context.findHostActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findHostActivity()
+    else -> null
+}

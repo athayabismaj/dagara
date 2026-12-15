@@ -68,6 +68,11 @@ import id.dagara.app.ui.dashboard.admin.AdminDashboardViewModel
 import id.dagara.app.ui.dashboard.admin.AdminDestination
 import id.dagara.app.ui.dashboard.admin.LocalAdminDestinationNavigator
 import id.dagara.app.ui.dashboard.offline.OfflineDashboardViewModel
+import id.dagara.app.ui.theme.DagaraColorTokens
+import id.dagara.app.ui.theme.DarkDagaraColors
+import id.dagara.app.ui.theme.LightDagaraColors
+import id.dagara.app.ui.theme.LocalDagaraColors
+import id.dagara.app.ui.theme.rememberDagaraColors
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -422,7 +427,7 @@ internal fun DashboardScreenContent(
     scrollState: ScrollState? = null,
     initialDrawerOpen: Boolean = false,
     initialNotificationsOpen: Boolean = false,
-    colors: OwnerBerandaColorTokens = rememberOwnerBerandaColors(),
+    colors: DagaraColorTokens = rememberDagaraColors(),
 ) {
     val bodyScrollState = scrollState ?: rememberScrollState()
     val density = LocalDensity.current
@@ -663,7 +668,7 @@ internal fun DashboardScreenContent(
 @Composable
 private fun OwnerCustomDateRangeDialog(
     initialRange: Pair<Long, Long>?,
-    colors: OwnerBerandaColorTokens,
+    colors: DagaraColorTokens,
     onDismiss: () -> Unit,
     onConfirm: (Long, Long) -> Unit,
 ) {
@@ -677,7 +682,7 @@ private fun OwnerCustomDateRangeDialog(
 
     DatePickerDialog(
         onDismissRequest = onDismiss,
-        colors = DatePickerDefaults.colors(containerColor = colors.permukaanKartu),
+        colors = DatePickerDefaults.colors(containerColor = colors.permukaan),
         confirmButton = {
             TextButton(
                 enabled = canConfirm,
@@ -748,7 +753,7 @@ private fun OwnerCustomDateRangeDialog(
             },
             showModeToggle = false,
             colors = DatePickerDefaults.colors(
-                containerColor = colors.permukaanKartu,
+                containerColor = colors.permukaan,
                 titleContentColor = colors.teksKedua,
                 headlineContentColor = colors.teks,
                 weekdayContentColor = colors.teksKedua,
@@ -903,7 +908,7 @@ private fun formatTrxTime(isoString: String): String {
 @Composable
 fun OwnerDashboardPhoneReferencePreview() {
     val state = sampleReferenceDashboardState(recentCount = 5)
-    CompositionLocalProvider(LocalOwnerBerandaColors provides LightOwnerBerandaColors) {
+    CompositionLocalProvider(LocalDagaraColors provides LightDagaraColors) {
         DashboardScreen(
             state = state,
             onPeriodChange = { _, _ -> },
@@ -920,7 +925,7 @@ fun OwnerDashboardPhoneReferencePreview() {
 @Composable
 fun OwnerDashboardPhoneDarkPreview() {
     val state = sampleReferenceDashboardState(recentCount = 5)
-    CompositionLocalProvider(LocalOwnerBerandaColors provides DarkOwnerBerandaColors) {
+    CompositionLocalProvider(LocalDagaraColors provides DarkDagaraColors) {
         DashboardScreen(
             state = state,
             onPeriodChange = { _, _ -> },
@@ -937,7 +942,7 @@ fun OwnerDashboardPhoneDarkPreview() {
 @Composable
 fun OwnerDashboardTabletReferencePreview() {
     val state = sampleReferenceDashboardState(recentCount = 5)
-    CompositionLocalProvider(LocalOwnerBerandaColors provides LightOwnerBerandaColors) {
+    CompositionLocalProvider(LocalDagaraColors provides LightDagaraColors) {
         DashboardScreen(
             state = state,
             onPeriodChange = { _, _ -> },

@@ -43,13 +43,14 @@ import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import id.dagara.app.ui.theme.DagaraColorTokens
 
 @Composable
 internal fun OwnerNotificationDropdownOverlay(
     visible: Boolean,
     anchorBounds: IntRect?,
     notifications: List<OwnerNotificationItem>,
-    colors: OwnerBerandaColorTokens,
+    colors: DagaraColorTokens,
     onDismiss: () -> Unit,
     onMarkAllRead: () -> Unit,
     onNotificationClick: (OwnerNotificationItem) -> Unit,
@@ -102,7 +103,7 @@ internal fun OwnerNotificationDropdownOverlay(
         } - bottomMarginDp
 
         Surface(
-            color = colors.permukaanKartu,
+            color = colors.permukaan,
             shape = RoundedCornerShape(14.dp),
             border = BorderStroke(1.dp, colors.garis),
             shadowElevation = 10.dp,
@@ -196,7 +197,7 @@ internal fun OwnerNotificationDropdownOverlay(
 @Composable
 private fun OwnerNotificationRow(
     item: OwnerNotificationItem,
-    colors: OwnerBerandaColorTokens,
+    colors: DagaraColorTokens,
     onClick: () -> Unit,
 ) {
     val severityColor = when (item.severity) {

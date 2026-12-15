@@ -15,10 +15,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
-import id.dagara.app.ui.auth.DarkLoginColors
-import id.dagara.app.ui.auth.LightLoginColors
-import id.dagara.app.ui.auth.LocalLoginColors
-
 private val DarkColorScheme = darkColorScheme(
     primary = Color(0xFF6DDBB3),
     onPrimary = Color(0xFF003829),
@@ -87,12 +83,12 @@ fun DagaraTheme(
         else -> LightColorScheme
     }
 
-    val loginDarkTheme = darkTheme || isSystemInDarkTheme()
-    val loginColors = if (loginDarkTheme) DarkLoginColors else LightLoginColors
+    val dagaraDarkTheme = darkTheme || isSystemInDarkTheme()
+    val dagaraColors = if (dagaraDarkTheme) DarkDagaraColors else LightDagaraColors
 
     CompositionLocalProvider(
         LocalNotificationColors provides DarkNotificationColors,
-        LocalLoginColors provides loginColors,
+        LocalDagaraColors provides dagaraColors,
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

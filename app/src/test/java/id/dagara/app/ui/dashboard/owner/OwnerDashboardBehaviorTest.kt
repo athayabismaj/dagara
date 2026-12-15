@@ -23,6 +23,8 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.unit.dp
+import id.dagara.app.ui.theme.LightDagaraColors
+import id.dagara.app.ui.theme.LocalDagaraColors
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -50,7 +52,7 @@ class OwnerDashboardBehaviorTest {
         var lastTile: DashboardTileType? = null
 
         composeRule.setContent {
-            CompositionLocalProvider(LocalOwnerBerandaColors provides LightOwnerBerandaColors) {
+            CompositionLocalProvider(LocalDagaraColors provides LightDagaraColors) {
                 DashboardScreen(
                     state = state,
                     onPeriodChange = { period, customRange ->
@@ -140,7 +142,7 @@ class OwnerDashboardBehaviorTest {
         var switchTenantClicked = 0
 
         composeRule.setContent {
-            CompositionLocalProvider(LocalOwnerBerandaColors provides LightOwnerBerandaColors) {
+            CompositionLocalProvider(LocalDagaraColors provides LightDagaraColors) {
                 DashboardScreen(
                     state = sampleReferenceDashboardState(),
                     onPeriodChange = { _, _ -> },
@@ -211,7 +213,7 @@ class OwnerDashboardBehaviorTest {
         var notifs by mutableStateOf(initialNotifs)
 
         composeRule.setContent {
-            CompositionLocalProvider(LocalOwnerBerandaColors provides LightOwnerBerandaColors) {
+            CompositionLocalProvider(LocalDagaraColors provides LightDagaraColors) {
                 DashboardScreen(
                     state = sampleReferenceDashboardState().copy(notifications = notifs),
                     isLandscapeSidebarCollapsed = collapsed,
