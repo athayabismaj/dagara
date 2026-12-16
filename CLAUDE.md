@@ -88,6 +88,22 @@ docs/UI_DESIGN_RULES.md   acuan wajib untuk layar baru dan refactor UI
 - Pola layar: `<Fitur>Route` (ambil state dari ViewModel) → `<Fitur>Screen` (stateless) →
   `components/`. Composable stateless publik diberi `@Preview`.
 
+### Aturan redesign
+Setiap tugas redesign layar/area WAJIB:
+1. Mengerjakan semua item area tersebut di `docs/REDESIGN_TODO.md` (P0 lebih dulu), lalu mencentangnya
+   dengan nama branch. Item yang sengaja ditunda ditulis alasannya di laporan akhir.
+2. Memakai istilah dari `docs/ISTILAH.md` untuk semua teks yang dilihat pengguna (Pemilik, Shift, Batalkan, …).
+3. Hanya memakai warna dari tema Dagara (`LocalDagaraColors` / `DagaraColorTokens`); tidak menambah warna
+   hardcoded baru (`Color(0x…)`, token `Tb*`, atau berkas tema per fitur).
+4. Memakai huruf Plus Jakarta Sans (bukan KawanSans).
+5. Mendukung mode gelap sesuai tema Dagara, terang dan gelap sama-sama diuji (preview/screenshot).
+6. Memecah file > 1.500 baris yang disentuh ke komponen/kelas yang bisa diuji (usulan pemecahan di
+   `docs/REDESIGN_TODO.md`).
+7. Membuang nama `Tb*`/`TB*` di file yang disentuh (kecuali `TbTerminalDatabase`, yang hanya boleh diganti
+   bersama folder skema Room dan test migrasi).
+8. Menu, tombol, dan penjaga halaman memakai sumber izin yang sama (capability efektif dari sesi/server).
+   Menyamakan sumber izin bukan mengubah aturan: izin bawaan tiap peran harus tetap sama.
+
 ## Cara bekerja
 
 1. Baca file yang akan diubah, termasuk test terkait di `app/src/test`.

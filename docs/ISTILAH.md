@@ -1,0 +1,115 @@
+# Istilah baku Dagara
+
+Dipakai di semua teks yang dilihat pengguna: label, judul, tombol, pesan error, toast, notifikasi, struk, dan
+teks bantuan. Identifier kode tetap bahasa Inggris. Keputusan UI tetap berdasarkan `error.code` dan `details`,
+bukan teks; dokumen ini hanya mengatur kata yang ditampilkan.
+
+Sumber: review `docs/review/REVIEW-UX-SAAS.md` (lampiran C, temuan A9) dan spesifikasi di `docs/design/`.
+
+## Cara menulis
+
+- **Huruf kapital gaya kalimat**: hanya huruf pertama dan nama diri. Tulis "Kas harian", "Sesuaikan stok",
+  "Tutup shift", bukan "Kas Harian", "Sesuaikan Stok", "Tutup Shift".
+- **Sapaan "kamu"** dan akhiran -mu, mengikuti spesifikasi login ("Catatan dagang tokomu"). Jangan pakai "Anda".
+- **Singkat dan langsung.** Satu kalimat per pesan bila bisa. Pesan error menyebut apa yang terjadi lalu apa yang
+  bisa dilakukan, dan menyebut nama menu persis seperti di layar.
+- **Tanpa istilah backend**: tenant, terminal ID, endpoint, queue, payload, session, capability, sync, void,
+  owner, admin tidak boleh muncul di teks pengguna.
+- Angka rupiah: `Rp 15.000`; mulai 1.000.000 boleh "Rp 1,02 juta" di ringkasan (aturan spesifikasi beranda).
+
+## Peran dan akun
+
+| Pakai | Jangan pakai | Catatan |
+|---|---|---|
+| Pemilik | Owner, Admin, Manager | Juga di pesan persetujuan: "Perlu persetujuan pemilik". |
+| Kasir | Cashier, Kasir Bertugas | |
+| Usaha | Tenant, Bisnis | Akun usaha secara keseluruhan; "Pindah usaha", "Kode usaha". |
+| Toko | Outlet, Cabang | Tempat berjualan; "Identitas toko". |
+| Nama pengguna | Username | Untuk masuk kasir. |
+| Kata sandi | Password, Sandi | "Lupa kata sandi?" |
+| PIN | Pin, PIN manager | "Lupa PIN?", "Atur ulang PIN". |
+| Profil | Akun saya, Profil saya | |
+| Pengguna & akses | Manajemen user, User | Nama menu pengelolaan kasir. |
+| Sesi login aktif | Device session, Sesi perangkat | |
+| Keluar | Logout, Log out, Sign out | |
+| Keluar semua perangkat | Logout all, Keluar dari semua perangkat | |
+| Kunci layar | Lock, Kunci Layar (PIN) | |
+| Ganti pengguna | Switch user, Ganti akun | |
+
+## Penjualan dan kasir
+
+| Pakai | Jangan pakai | Catatan |
+|---|---|---|
+| Jual | POS, Transaksi kasir (POS) | Nama tab kasir. "Penjualan" untuk riwayat dan laporan. |
+| Penjualan baru | Transaksi baru, New sale | Tombol mulai penjualan. |
+| Keranjang | Cart, Daftar pesanan | |
+| Bayar | Checkout, Proses | Tombol yang benar-benar membuka pembayaran. |
+| Selesaikan pembayaran | Submit, Proses pembayaran | |
+| Uang pas | Exact cash | |
+| Kembalian | Change | |
+| Uang muka (DP) | Down payment, DP saja | Sebut lengkap pada kemunculan pertama. |
+| Bayar campur | Split payment | |
+| Tempo | Kredit, Termin | Sisa tagihan yang dibayar nanti menjadi piutang. |
+| Parkir pesanan | Hold, Tahan | Menyimpan keranjang sementara. |
+| Diskon item, Diskon nota | Diskon transaksi, Item discount | |
+| Pembulatan | Rounding | |
+| Pajak / label pajak toko | Tax | Ikuti `taxLabel` dari toko (mis. "PPN"). |
+| Struk | Receipt, Nota penjualan | |
+| Cetak struk | Print, Cetak Struk | |
+| Kirim lewat WhatsApp | Share WA | |
+| Surat jalan | Delivery order, DO | |
+| Shift | Sesi kas, Sesi kasir, Cash session | "Buka shift", "Tutup shift", "Shift aktif". |
+| Kas harian | Kas Harian & Shift, Rekonsiliasi | Nama halaman pemilik untuk semua shift. |
+| Cocokkan kas | Rekonsiliasi kas | |
+| Pengeluaran kas | Expense, Kas keluar | |
+| Batalkan | Void, Batal / Void | Aksi: "Batalkan transaksi". Status: "Dibatalkan". Alasan: "Alasan pembatalan". |
+| Refund | Retur dana, Pengembalian | Aksi: "Refund", status "Direfund", "Alasan refund", "Nomor refund". |
+| Perlu persetujuan pemilik | Manager approval, Otorisasi | |
+| Penawaran (RAB) | RAB saja, Quotation | Tulis "Penawaran (RAB)" pada judul dan kemunculan pertama, lalu "Penawaran". |
+
+## Data, stok, dan pembelian
+
+| Pakai | Jangan pakai | Catatan |
+|---|---|---|
+| Pelanggan | Customer, Member | |
+| Supplier | Pemasok, Vendor | |
+| Piutang | Piutang pelanggan saja bila konteks jelas; jangan "Receivable" | Uang yang belum dibayar pelanggan. |
+| Pembayaran piutang | Pelunasan, Bayar hutang (untuk pelanggan) | |
+| Hutang | Utang, Payable | Uang toko ke supplier; nama menu "Hutang supplier". |
+| Pembayaran hutang | Pelunasan supplier | |
+| Saldo awal | Opening balance | "Saldo awal piutang", "Saldo awal hutang". |
+| Penyesuaian | Adjustment, Koreksi saldo | |
+| Barang masuk | Penerimaan barang, Incoming goods, Restok | "Catat barang masuk". |
+| Pembelian | Purchase | Riwayat dan nota pembelian. |
+| Nota pembelian | Faktur supplier, Invoice | |
+| Produk | Item, SKU, Barang (di judul) | "SKU" hanya sebagai label kolom kode produk. |
+| Sesuaikan stok | Stok opname, Opname, Stock adjustment | |
+| Kartu stok | Mutasi stok, Stock card | |
+| Stok kritis | Stok rendah, Low stock | |
+| Kategori, Satuan | Category, Unit | |
+| Harga & margin | Manajemen harga | |
+| Modal (HPP) | HPP saja, COGS | Tulis "Modal (HPP)" pada kemunculan pertama. |
+| Laba | Profit, Margin (untuk nilai rupiah) | "Margin" hanya untuk persen. |
+| Laporan | Report, Analitik | |
+
+## Sistem dan perangkat
+
+| Pakai | Jangan pakai | Catatan |
+|---|---|---|
+| Sinkronisasi | Sync, Sinkron Data, Status data, Antrean Sync | Nama halaman dan menu untuk kedua peran. |
+| Belum terkirim (n) / Terkirim | Pending sync, Menunggu sync, Tersinkron | Status data di perangkat. |
+| Perlu ditinjau | Konflik, Sync review | Data yang ditolak server dan butuh keputusan pemilik. |
+| Offline / Online | Terputus dari cloud, Tersambung cloud server | Kata serapan yang dipahami toko. |
+| Data per 10.32 | Cache, Last synced | Penanda data lama saat offline. |
+| Perangkat & printer | Pengaturan Perangkat, Device settings | Nama menu; pesan error harus menyebut nama ini. |
+| Perangkat kasir | Terminal, Terminal Kasir, Terminal Android POS | |
+| Nomor perangkat | ID terminal, Kode terminal | Dua digit 01–99. |
+| Daftarkan perangkat | Registrasi terminal | |
+| Identitas toko | Store profile | |
+| Tampilan struk | Receipt settings | |
+| Riwayat aktivitas | Audit log, Log operasional | |
+| Ekspor data, Impor data | Export, Import | |
+| Notifikasi | Alert, Pemberitahuan | |
+| Bantuan & dukungan | Help, Support | |
+| Tentang Dagara | About | |
+| Panduan memulai | Onboarding, Setup wizard | |
