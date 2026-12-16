@@ -156,7 +156,7 @@ class OwnerBerandaUnitTest {
         assertEquals(5, hariUi.chart.size)
         assertTrue(hariUi.chart.last().isToday)
 
-        // Minggu: 7 hari terakhir + perbandingan 7 hari sebelumnya dari /reports/sales
+        // Minggu: Senin minggu ini (14 Des) s.d. hari ini (Selasa 15 Des) vs Senin–Selasa minggu lalu
         vm.setPeriod(7)
         advanceUntilIdle()
         val mingguUi = vm.uiState.value.toDashboardUiState("Hendra", balanceHidden = false, synced = true)
@@ -165,12 +165,14 @@ class OwnerBerandaUnitTest {
         assertEquals(40.0, mingguUi.deltaPercent ?: 0.0, 0.1) // 14jt vs 10jt
         assertNull(mingguUi.cashIn)
 
-        // Bulan: 30 hari terakhir + perbandingan 30 hari sebelumnya dari /reports/sales
+        // Bulan: 1–15 Des vs 1–15 Nov; angka sama dengan kartu "Penjualan bulan ini" (dashboard.thisMonth)
         vm.setPeriod(30)
         advanceUntilIdle()
         val bulanUi = vm.uiState.value.toDashboardUiState("Hendra", balanceHidden = false, synced = true)
         assertEquals(Period.BULAN, bulanUi.period)
-        assertEquals(45_000_000.0, bulanUi.netSales, 0.1)
+        assertEquals(45_281_275.0, bulanUi.netSales, 0.1)
+        assertEquals(71L, bulanUi.transactionCount)
+        assertEquals(25.0, bulanUi.deltaPercent ?: 0.0, 0.1) // 45.281.275 vs 36.225.020
         assertNull(bulanUi.cashIn)
     }
 }
@@ -198,18 +200,19 @@ private class PeriodTestReportsRepository : ReportsRepository {
         val start = filter.startDate.orEmpty()
         val end = filter.endDate.orEmpty()
         val summary = when {
-            start == "2026-12-09" && end == "2026-12-15" -> SalesPeriodMetrics(
+            start == "2026-12-14" && end == "2026-12-15" -> SalesPeriodMetrics(
                 transactionCount = 28L,
                 netSales = 14_000_000L,
                 grossProfit = 2_300_000L,
                 totalBilled = 15_000_000L,
             )
-            start == "2026-12-02" && end == "2026-12-08" -> SalesPeriodMetrics(netSales = 10_000_000L)
-            start == "2026-11-16" && end == "2026-12-15" -> SalesPeriodMetrics(
-                transactionCount = 71L,
+            start == "2026-12-07" && end == "2026-12-08" -> SalesPeriodMetrics(netSales = 10_000_000L)
+            start == "2026-12-01" && end == "2026-12-15" -> SalesPeriodMetrics(
+                transactionCount = 70L,
                 netSales = 45_000_000L,
                 grossProfit = 7_500_000L,
             )
+            start == "2026-11-01" && end == "2026-11-15" -> SalesPeriodMetrics(netSales = 36_225_020L)
             else -> SalesPeriodMetrics(transactionCount = 50L, netSales = 40_000_000L)
         }
         val daily = listOf(

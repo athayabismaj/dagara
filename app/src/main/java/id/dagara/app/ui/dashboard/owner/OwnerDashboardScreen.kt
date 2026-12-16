@@ -799,15 +799,19 @@ internal fun AdminDashboardUiState.toDashboardUiState(
         null
     }
 
+    // Tanpa angka periode terpilih (sedang dimuat / gagal) kartu tampil "—", bukan angka periode lain.
+    // Hari boleh memakai dashboard.today selama tidak sedang memuat ulang.
+    val netSalesUnavailable = financialTotals == null && (period != Period.HARI || isLoading)
     val netSales = financialTotals?.netRevenue?.toDouble()
         ?: metrics?.totalRevenueToday?.toDouble()
         ?: 0.0
     val prevSales = previousPeriodNetRevenue
-    val deltaPercent = if (prevSales != null && prevSales > 0.0) {
+    val deltaPercent = if (!netSalesUnavailable && !previousPeriodUnavailable && prevSales != null && prevSales > 0.0) {
         ((netSales - prevSales) / prevSales) * 100.0
     } else {
         null
     }
+    val deltaUnavailable = !isLoading && (previousPeriodUnavailable || netSalesUnavailable)
 
     val lowCount = metrics?.lowStockCount ?: 0L
     val stockStatus = if (lowCount > 0L) StockStatus.Critical(lowCount) else StockStatus.Safe
@@ -829,7 +833,9 @@ internal fun AdminDashboardUiState.toDashboardUiState(
         customRange = customRange,
         balanceHidden = balanceHidden,
         netSales = netSales,
+        netSalesUnavailable = netSalesUnavailable,
         deltaPercent = deltaPercent,
+        deltaUnavailable = deltaUnavailable,
         transactionCount = financialTotals?.transactionCount ?: 0L,
         estimatedProfit = financialTotals?.grossProfit?.toDouble() ?: 0.0,
         // Catatan 1: /reports/dashboard & /reports/sales belum menyediakan total kas masuk

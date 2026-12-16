@@ -135,6 +135,45 @@ class OwnerDashboardBehaviorTest {
 
     @Test
     @Config(qualifiers = "w390dp-h844dp-mdpi")
+    fun failedComparisonShowsDashAndUnavailablePeriodHidesFigures() {
+        var state by mutableStateOf(
+            sampleReferenceDashboardState(recentCount = 0).copy(
+                period = Period.MINGGU,
+                deltaPercent = null,
+                deltaUnavailable = true,
+            )
+        )
+        composeRule.setContent {
+            CompositionLocalProvider(LocalDagaraColors provides LightDagaraColors) {
+                DashboardScreen(
+                    state = state,
+                    onPeriodChange = { _, _ -> },
+                    onToggleHidden = {},
+                    onTileClick = {},
+                    onSeeAll = {},
+                    onNavSelect = {},
+                    onProfile = {},
+                    onAddActionSelect = {},
+                )
+            }
+        }
+
+        // Perbandingan gagal: "—" + label, tanpa persentase; angka kartu yang berhasil tetap tampil
+        composeRule.onNodeWithTag("owner-net-sales-delta-unavailable").assertIsDisplayed()
+        composeRule.onNodeWithText("dari minggu lalu").assertIsDisplayed()
+        composeRule.onAllNodesWithTag("owner-net-sales-delta").assertCountEquals(0)
+        composeRule.onNodeWithTag("owner-net-sales-amount").assertTextContains("Rp 1.285.400")
+
+        // Angka periode terpilih tidak tersedia: nominal, Transaksi, Laba tampil "—"
+        state = state.copy(netSalesUnavailable = true)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("owner-net-sales-amount").assertTextContains("—")
+        composeRule.onNodeWithTag("owner-stat-transactions").assertTextContains("—")
+        composeRule.onNodeWithTag("owner-stat-profit").assertTextContains("—")
+    }
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-mdpi")
     fun phoneSidebarOpensOnlyViaMenuButtonNotLeftSwipeAndShowsConfirmationOnLogout() {
         var lockClicked = 0
         var logoutConfirmed = 0

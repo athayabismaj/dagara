@@ -325,7 +325,7 @@ private fun NetSalesHeaderAndAmount(
 
     // Angka besar Penjualan bersih TETAP ditulis lengkap (Putaran 6)
     val amountText = when {
-        state.isLoading -> "—"
+        state.isLoading || state.netSalesUnavailable -> "—"
         state.balanceHidden -> MASK_MONEY
         else -> formatRupiahSpaced(state.netSales)
     }
@@ -355,7 +355,8 @@ private fun NetSalesHeaderAndAmount(
             .testTag("owner-net-sales-amount"),
     )
 
-    state.deltaPercent?.let { delta ->
+    val delta = state.deltaPercent
+    if (delta != null) {
         val isUp = delta >= 0.0
         val deltaColor = if (isUp) colors.hijau else colors.merah
         val roundedPct = "${abs(delta).roundToInt()}%"
@@ -391,6 +392,33 @@ private fun NetSalesHeaderAndAmount(
                 ),
             )
         }
+    } else if (state.deltaUnavailable && !state.isLoading) {
+        // Perbandingan gagal dimuat: tampilkan "—", jangan persentase yang salah.
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier
+                .padding(top = 4.dp)
+                .testTag("owner-net-sales-delta-unavailable"),
+        ) {
+            Text(
+                text = "—",
+                style = berandaTextStyle(
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.teksKedua,
+                ),
+            )
+            Text(
+                text = periodComparisonLabel(state.period),
+                style = berandaTextStyle(
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp,
+                    color = colors.teksKedua,
+                ),
+            )
+        }
     }
 }
 
@@ -406,7 +434,7 @@ private fun NetSalesThreeColumns(
     ) {
         NetSalesMiniColumn(
             label = "Transaksi",
-            value = if (state.isLoading) "—" else state.transactionCount.toString(),
+            value = if (state.isLoading || state.netSalesUnavailable) "—" else state.transactionCount.toString(),
             colors = colors,
             testTag = "owner-stat-transactions",
             modifier = Modifier.weight(1f),
@@ -420,7 +448,7 @@ private fun NetSalesThreeColumns(
         NetSalesMiniColumn(
             label = "Laba",
             value = when {
-                state.isLoading -> "—"
+                state.isLoading || state.netSalesUnavailable -> "—"
                 state.balanceHidden -> MASK_MONEY
                 else -> formatRupiahJuta(state.estimatedProfit)
             },
