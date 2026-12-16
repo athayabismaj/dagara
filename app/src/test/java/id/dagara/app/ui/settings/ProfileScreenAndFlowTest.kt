@@ -102,6 +102,10 @@ class ProfileScreenAndFlowTest {
         composeRule.onNodeWithTag("profile-role-value").assertIsDisplayed()
         composeRule.onNodeWithText("Pemilik").assertIsDisplayed()
         composeRule.onAllNodesWithText("Toko Barokah Jaya").onFirst().assertIsDisplayed()
+        composeRule.onNodeWithText("Ubah kata sandi").assertIsDisplayed()
+        composeRule.onNodeWithText("Dipakai saat masuk dengan email").assertIsDisplayed()
+        composeRule.onNodeWithText("Ubah PIN").assertIsDisplayed()
+        composeRule.onNodeWithText("6 angka untuk buka kunci dan persetujuan pemilik").assertIsDisplayed()
         composeRule.onNodeWithTag("profile-menu-password").assertIsDisplayed()
         composeRule.onNodeWithTag("profile-menu-pin").assertIsDisplayed()
         composeRule.onNodeWithTag("profile-logout-btn").assertIsDisplayed()
@@ -149,6 +153,8 @@ class ProfileScreenAndFlowTest {
         composeRule.onNodeWithTag("profile-edit-label").assertDoesNotExist()
         composeRule.onNodeWithTag("profile-cashier-edit-hint").assertIsDisplayed()
         composeRule.onNodeWithText("Kasir").assertIsDisplayed()
+        composeRule.onNodeWithText("Dipakai saat masuk dengan nama pengguna").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("6 angka untuk buka kunci aplikasi").performScrollTo().assertIsDisplayed()
 
         // Salin ID pengguna -> masuk clipboard + tampilkan toast
         composeRule.onNodeWithTag("profile-copy-id-btn").performClick()

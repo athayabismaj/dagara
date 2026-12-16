@@ -6,7 +6,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -54,11 +53,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.withTransform
-import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -88,6 +82,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import id.dagara.app.data.validation.CredentialValidator
+import id.dagara.app.ui.auth.PinDeleteIcon
 import id.dagara.app.ui.auth.MaxPinLength
 import id.dagara.app.ui.auth.PIN_ERROR_DOTS_DURATION_MS
 import id.dagara.app.ui.auth.PIN_LONG_PRESS_CLEAR_MS
@@ -1160,25 +1155,6 @@ private fun ProfileBackspaceKey(
             .testTag("pin-key-backspace"),
         contentAlignment = Alignment.Center,
     ) {
-        val outlinePath = remember {
-            PathParser().parsePathString(
-                "M10.2,6.5 H22 A2.5,2.5 0 0,1 24.5,9 V19 A2.5,2.5 0 0,1 22,21.5 H10.2 A2,2 0 0,1 8.7,20.8 L3.5,14 L8.7,7.2 A2,2 0 0,1 10.2,6.5 Z"
-            ).toPath()
-        }
-        val crossPath1 = remember {
-            PathParser().parsePathString("M13.5,11 L19.5,17").toPath()
-        }
-        val crossPath2 = remember {
-            PathParser().parsePathString("M19.5,11 L13.5,17").toPath()
-        }
-        Canvas(modifier = Modifier.size(28.dp)) {
-            val scale = size.width / 28f
-            val stroke = Stroke(width = 1.6f * scale, cap = StrokeCap.Round, join = StrokeJoin.Round)
-            withTransform({ scale(scale, scale) }) {
-                drawPath(outlinePath, color = colors.teks, style = stroke)
-                drawPath(crossPath1, color = colors.teks, style = stroke)
-                drawPath(crossPath2, color = colors.teks, style = stroke)
-            }
-        }
+        PinDeleteIcon(color = colors.teks, modifier = Modifier.size(24.dp))
     }
 }

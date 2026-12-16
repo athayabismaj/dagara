@@ -590,6 +590,7 @@ internal fun ProfileScreen(
                                     topPadding = 24.dp,
                                 )
                                 ProfileSecurityCard(
+                                    isOwner = model.isOwner,
                                     colors = colors,
                                     onChangePasswordClick = onChangePasswordClick,
                                     onChangePinClick = onChangePinClick,
@@ -632,6 +633,7 @@ internal fun ProfileScreen(
                                 topPadding = 24.dp,
                             )
                             ProfileSecurityCard(
+                                isOwner = model.isOwner,
                                 colors = colors,
                                 onChangePasswordClick = onChangePasswordClick,
                                 onChangePinClick = onChangePinClick,
@@ -929,6 +931,7 @@ private fun ProfileReadOnlyAccountRow(
 
 @Composable
 private fun ProfileSecurityCard(
+    isOwner: Boolean,
     colors: DagaraColorTokens,
     onChangePasswordClick: () -> Unit,
     onChangePinClick: () -> Unit,
@@ -941,16 +944,16 @@ private fun ProfileSecurityCard(
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             ProfileSecurityRow(
-                title = "Kata sandi",
-                subtitle = "Untuk masuk ke Dagara",
+                title = "Ubah kata sandi",
+                subtitle = if (isOwner) "Dipakai saat masuk dengan email" else "Dipakai saat masuk dengan nama pengguna",
                 colors = colors,
                 onClick = onChangePasswordClick,
                 testTag = "profile-menu-password",
             )
             ProfileCardDivider(colors = colors)
             ProfileSecurityRow(
-                title = "PIN transaksi",
-                subtitle = "6 angka untuk konfirmasi dan buka kunci",
+                title = "Ubah PIN",
+                subtitle = if (isOwner) "6 angka untuk buka kunci dan persetujuan pemilik" else "6 angka untuk buka kunci aplikasi",
                 colors = colors,
                 onClick = onChangePinClick,
                 testTag = "profile-menu-pin",
