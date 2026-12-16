@@ -374,12 +374,12 @@ class SettingsViewModel(
             _uiState.update { it.copy(pinSetupError = "Kata sandi saat ini wajib diisi.") }
             return
         }
-        if (!CredentialValidator.isValidPin(newPin)) {
-            _uiState.update {
-                it.copy(
-                    pinSetupError = "PIN baru harus terdiri dari ${CredentialValidator.PIN_MIN_LENGTH} sampai ${CredentialValidator.PIN_MAX_LENGTH} digit angka."
-                )
-            }
+        CredentialValidator.validateNewPin(
+            pin = newPin,
+            requiredMessage = "PIN baru harus terdiri dari ${CredentialValidator.PIN_EXACT_LENGTH} digit angka.",
+            formatMessage = "PIN baru harus terdiri dari ${CredentialValidator.PIN_EXACT_LENGTH} digit angka.",
+        )?.let { msg ->
+            _uiState.update { it.copy(pinSetupError = msg) }
             return
         }
         if (newPin != confirmPin) {

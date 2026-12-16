@@ -66,7 +66,6 @@ import java.time.format.DateTimeFormatter
 
 internal const val MaxPinLength = 6
 private const val PIN_BRAND_HEADLINE = "Catatan dagang tokomu, rapi setiap hari."
-internal const val PIN_CASHIER_FORGOT_TOAST = "Minta pemilik mengatur ulang PIN."
 internal const val PIN_LOCKOUT_EXPIRED_TOAST = "Silakan coba lagi."
 internal const val PIN_LONG_PRESS_CLEAR_MS = 500L
 internal const val PIN_ERROR_DOTS_DURATION_MS = 600L
@@ -105,6 +104,8 @@ data class PinUiState(
     val lockoutTotalSeconds: Long? = null,
     val isLoading: Boolean = false,
     val isSuccess: Boolean = false,
+    val isSendingForgotPin: Boolean = false,
+    val forgotPinCooldownSeconds: Long = 0L,
     val alert: LoginAlertState? = null,
     val logoutGuardInfo: PinLogoutGuardInfo = PinLogoutGuardInfo(),
 )
@@ -123,9 +124,12 @@ fun PinScreen(
     onBackClick: (() -> Unit)? = null,
     logoutGuardInfo: PinLogoutGuardInfo = PinLogoutGuardInfo(),
     onRefreshLogoutGuard: () -> Unit = {},
+    forgotPinEntryState: ForgotPinEntryState = ForgotPinEntryState(),
+    onConsumeForgotPinNotice: () -> Unit = {},
 ) {
     val unlockState by viewModel.unlockState.collectAsState()
     val pin by viewModel.pinInput.collectAsState()
+    val pinNotice by viewModel.pinNotice.collectAsState()
     var alertDismissed by remember(unlockState) { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
@@ -169,6 +173,10 @@ fun PinScreen(
         else -> null
     }
 
+    val externalToastMessage = pinNotice ?: forgotPinEntryState.noticeMessage
+    val externalToastIsSuccess = pinNotice != null
+    val externalToastKey = if (pinNotice != null) "pin:$pinNotice" else "forgot:${forgotPinEntryState.noticeId}:${forgotPinEntryState.noticeMessage}"
+
     PinScreen(
         state = PinUiState(
             userName = displayName,
@@ -182,6 +190,8 @@ fun PinScreen(
             lockoutTotalSeconds = lockedOutState?.totalLockoutSeconds,
             isLoading = unlockState is UnlockState.Loading,
             isSuccess = unlockState is UnlockState.Success,
+            isSendingForgotPin = forgotPinEntryState.isRequestingCode,
+            forgotPinCooldownSeconds = forgotPinEntryState.cooldownRemainingSeconds.toLong(),
             alert = networkAlert,
             logoutGuardInfo = logoutGuardInfo,
         ),
@@ -204,6 +214,16 @@ fun PinScreen(
             viewModel.resetUnlockState()
         },
         onRequestLogoutGuardRefresh = onRefreshLogoutGuard,
+        externalNotice = externalToastMessage,
+        externalNoticeKey = externalToastKey,
+        externalNoticeIsSuccess = externalToastIsSuccess,
+        onConsumeExternalNotice = {
+            if (pinNotice != null) {
+                viewModel.clearPinNotice()
+            } else {
+                onConsumeForgotPinNotice()
+            }
+        },
     )
 }
 
@@ -267,6 +287,10 @@ fun PinScreen(
     initialDropdownExpanded: Boolean = false,
     initialShowSwitchConfirm: Boolean = false,
     isReduceMotionEnabled: Boolean = false,
+    externalNotice: String? = null,
+    externalNoticeKey: String = "",
+    externalNoticeIsSuccess: Boolean = false,
+    onConsumeExternalNotice: () -> Unit = {},
 ) {
     val colors = rememberDagaraColors()
     val reduceMotion = rememberAuthReduceMotion() || isReduceMotionEnabled
@@ -287,6 +311,12 @@ fun PinScreen(
         toast = LoginToastMessage(id = toastSeq, message = message, tone = tone)
     }
 
+    LaunchedEffect(externalNotice, externalNoticeKey) {
+        val msg = externalNotice?.takeIf(String::isNotBlank) ?: return@LaunchedEffect
+        showToast(msg, if (externalNoticeIsSuccess) LoginToastTone.SUCCESS else LoginToastTone.INFO)
+        onConsumeExternalNotice()
+    }
+
     LaunchedEffect(state.isLockedOut) {
         if (wasLockedOut && !state.isLockedOut && !state.isSuccess) {
             showToast(PIN_LOCKOUT_EXPIRED_TOAST, LoginToastTone.INFO)
@@ -301,11 +331,7 @@ fun PinScreen(
     }
 
     val handleForgotPin: () -> Unit = {
-        if (state.isOwner) {
-            onForgotPin()
-        } else {
-            showToast(PIN_CASHIER_FORGOT_TOAST, LoginToastTone.INFO)
-        }
+        onForgotPin()
     }
 
     val handleClearAll: () -> Unit = {
@@ -550,6 +576,8 @@ private fun PhonePinLayout(
                         colors = colors,
                         reduceMotion = reduceMotion,
                         onForgotPin = onForgotPin,
+                        isSendingForgotPin = state.isSendingForgotPin,
+                        forgotPinCooldownSeconds = state.forgotPinCooldownSeconds,
                     )
                 } else {
                     PinEntrySection(
@@ -652,6 +680,8 @@ private fun TabletPinLayout(
                                     colors = colors,
                                     reduceMotion = reduceMotion,
                                     onForgotPin = onForgotPin,
+                                    isSendingForgotPin = state.isSendingForgotPin,
+                                    forgotPinCooldownSeconds = state.forgotPinCooldownSeconds,
                                 )
                             } else {
                                 PinEntrySection(
@@ -732,6 +762,8 @@ private fun TabletPinLayout(
                                     colors = colors,
                                     reduceMotion = reduceMotion,
                                     onForgotPin = onForgotPin,
+                                    isSendingForgotPin = state.isSendingForgotPin,
+                                    forgotPinCooldownSeconds = state.forgotPinCooldownSeconds,
                                 )
                             } else {
                                 PinEntrySection(

@@ -46,6 +46,8 @@ internal fun PinLockedView(
     reduceMotion: Boolean,
     onForgotPin: () -> Unit,
     modifier: Modifier = Modifier,
+    isSendingForgotPin: Boolean = false,
+    forgotPinCooldownSeconds: Long = 0L,
 ) {
     val safeSeconds = remainingSeconds.coerceAtLeast(0L)
     val formattedCountdown = remember(safeSeconds) { formatPinLockoutCountdown(safeSeconds) }
@@ -181,9 +183,11 @@ internal fun PinLockedView(
         Spacer(modifier = Modifier.height(32.dp))
 
         PinForgotLink(
-            enabled = true,
+            enabled = !isSendingForgotPin && forgotPinCooldownSeconds <= 0L,
             colors = colors,
             onClick = onForgotPin,
+            isSending = isSendingForgotPin,
+            cooldownSeconds = forgotPinCooldownSeconds,
             modifier = Modifier.testTag("pin-locked-forgot-link"),
         )
     }

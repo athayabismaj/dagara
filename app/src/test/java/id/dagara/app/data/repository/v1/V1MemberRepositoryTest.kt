@@ -431,6 +431,29 @@ class V1MemberRepositoryTest {
         assertTrue(res.message.contains("Username", ignoreCase = true))
     }
 
+    @Test
+    fun mapsPinTooWeakErrorToExactUserMessageOnCreateAndResetPin() = runTest {
+        val weakBody = """
+            {"error":{"code":"PIN_TOO_WEAK","message":"weak pin"},"requestId":"req-2"}
+        """.trimIndent().toResponseBody("application/json".toMediaType())
+        val membersApi = FakeMembersV1Api(createErrorResponse = Response.error(400, weakBody))
+        val repo = V1MemberRepository({ membersApi }, { FakeOutletV1Api() }, ownerSessionManager())
+
+        val createRes = repo.createUser(
+            CreateUserCommand(
+                name = "Kasir Baru",
+                username = "kasir2",
+                password = "password123",
+                pin = "246810",
+                email = null,
+                roleId = "KASIR",
+            )
+        ) as RepositoryResult.Error
+
+        assertEquals("PIN_TOO_WEAK", createRes.code)
+        assertEquals("PIN terlalu mudah ditebak. Pilih yang lain.", createRes.message)
+    }
+
     private class FakeOutletV1Api : OutletV1Api {
         override suspend fun listOutlets(): Response<ApiEnvelope<List<OutletV1Dto>>> =
             Response.success(

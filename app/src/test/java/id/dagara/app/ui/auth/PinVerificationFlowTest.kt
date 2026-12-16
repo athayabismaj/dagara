@@ -44,6 +44,7 @@ import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -280,7 +281,7 @@ class PinVerificationFlowTest {
     }
 
     @Test
-    fun forgotPinFlowOwnerResetsPinWithPasswordWithoutLogout() = runTest {
+    fun legacy4DigitAndWeakPin123456StillUnlockAndNotifyPinResetSuccessClearsLockout() = runTest {
         val api = FakeUnlockAuthApi {
             Response.success(ApiEnvelope(data = UnlockDataDto(valid = true, attemptsLeft = 5)))
         }
@@ -288,20 +289,25 @@ class PinVerificationFlowTest {
         val repo = RemoteAuthRepository(sessionManager, { api }, { "android-dev-1" }, testDispatcher)
         val viewModel = AuthViewModel(repo)
 
-        viewModel.startForgotPinFlow()
-        assertTrue(viewModel.pendingForgotPinReset.value)
-
-        viewModel.loginOwner("owner@demo.local", "secret123")
+        // Legacy 4-digit PIN and weak 123456 remain accepted for unlock
+        viewModel.unlock("1234")
         advanceUntilIdle()
-        assertTrue(viewModel.authState.value is AuthState.Success)
-        assertTrue(viewModel.hasVerifiedPasswordForPinReset)
+        assertEquals(UnlockState.Success, viewModel.unlockState.value)
+        assertEquals("1234", api.lastUnlockRequest?.pin)
 
-        viewModel.resetPinAfterLogin("258014", "258014")
+        sessionManager.lockForResume()
+        viewModel.forceClearUnlockState()
+        viewModel.unlock("123456")
         advanceUntilIdle()
-        assertEquals(ResetPinState.Success, viewModel.resetPinState.value)
-        assertFalse(viewModel.pendingForgotPinReset.value)
-        assertFalse(viewModel.hasVerifiedPasswordForPinReset)
-        assertEquals(ResetOwnerPinRequestDto("secret123", "258014"), api.lastResetOwnerPinRequest)
+        assertEquals(UnlockState.Success, viewModel.unlockState.value)
+        assertEquals("123456", api.lastUnlockRequest?.pin)
+
+        // notifyPinResetSuccess clears unlock/lockout state and sets pinNotice
+        viewModel.notifyPinResetSuccess()
+        assertEquals(UnlockState.Idle, viewModel.unlockState.value)
+        assertEquals(AuthViewModel.PIN_RESET_SUCCESS_MESSAGE, viewModel.pinNotice.value)
+        viewModel.clearPinNotice()
+        assertNull(viewModel.pinNotice.value)
     }
 
     @Test
@@ -1153,6 +1159,9 @@ private class FakeUnlockAuthApi(
     }
 
     override suspend fun forgotPassword(request: id.dagara.app.data.remote.dto.ForgotPasswordRequestDto): Response<ApiEnvelope<id.dagara.app.data.remote.dto.ForgotPasswordDataDto>> = error("not used")
+    override suspend fun forgotPin(): Response<ApiEnvelope<id.dagara.app.data.remote.dto.ForgotPinDataDto>> = error("not used")
+    override suspend fun verifyPinResetCode(request: id.dagara.app.data.remote.dto.VerifyPinResetCodeRequestDto): Response<ApiEnvelope<id.dagara.app.data.remote.dto.VerifyPinResetCodeDataDto>> = error("not used")
+    override suspend fun resetPinWithCode(request: id.dagara.app.data.remote.dto.ResetPinWithCodeRequestDto): Response<ApiEnvelope<id.dagara.app.data.remote.dto.ResetPinWithCodeDataDto>> = error("not used")
     override suspend fun resetPasswordWithOtp(request: id.dagara.app.data.remote.dto.ResetPasswordOtpRequestDto): Response<ApiEnvelope<JsonObject>> = error("not used")
     override suspend fun getSessions(): Response<ApiEnvelope<List<id.dagara.app.data.remote.dto.DeviceSessionDto>>> = error("not used")
     override suspend fun revokeSession(familyId: String): Response<ApiEnvelope<JsonObject>> = error("not used")

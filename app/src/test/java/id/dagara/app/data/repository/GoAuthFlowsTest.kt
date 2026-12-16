@@ -379,6 +379,12 @@ private class ProgrammableAuthApi : AuthApi {
         return Response.success(ApiEnvelope(data = JsonObject(emptyMap())))
     }
 
+    override suspend fun forgotPin(): Response<ApiEnvelope<id.dagara.app.data.remote.dto.ForgotPinDataDto>> = error("unused")
+
+    override suspend fun verifyPinResetCode(request: id.dagara.app.data.remote.dto.VerifyPinResetCodeRequestDto): Response<ApiEnvelope<id.dagara.app.data.remote.dto.VerifyPinResetCodeDataDto>> = error("unused")
+
+    override suspend fun resetPinWithCode(request: id.dagara.app.data.remote.dto.ResetPinWithCodeRequestDto): Response<ApiEnvelope<id.dagara.app.data.remote.dto.ResetPinWithCodeDataDto>> = error("unused")
+
     override suspend fun getSessions(): Response<ApiEnvelope<List<DeviceSessionDto>>> =
         Response.success(
             ApiEnvelope(

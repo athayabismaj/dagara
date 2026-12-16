@@ -26,7 +26,9 @@ import id.dagara.app.data.remote.dto.LogoutRequestDto
 import id.dagara.app.data.remote.dto.OwnerLoginRequestDto
 import id.dagara.app.data.remote.dto.ResetOwnerPinRequestDto
 import id.dagara.app.data.remote.dto.ResetPasswordOtpRequestDto
+import id.dagara.app.data.remote.dto.ResetPinWithCodeRequestDto
 import id.dagara.app.data.remote.dto.SwitchTenantRequestDto
+import id.dagara.app.data.remote.dto.VerifyPinResetCodeRequestDto
 import id.dagara.app.data.remote.safeApiCall
 import id.dagara.app.data.remote.v1.SettingsV1Api
 import id.dagara.app.data.session.SessionManager
@@ -51,6 +53,18 @@ sealed interface PinUnlockResult {
     ) : PinUnlockResult
     data class ForceLogout(val message: String) : PinUnlockResult
 }
+
+data class ForgotPinChallenge(
+    val maskedEmail: String,
+    val recipient: String,
+    val expiresAt: String? = null,
+    val resendAfterSeconds: Int = 59,
+)
+
+data class PinResetVerification(
+    val resetToken: String,
+    val expiresAt: String? = null,
+)
 
 sealed interface AuthLoginOutcome {
     data class Success(
@@ -126,6 +140,15 @@ interface AuthRepository {
         RepositoryResult.Error("UNSUPPORTED", "Buka kunci biometrik tidak tersedia.")
 
     suspend fun resetPinWithPassword(currentPassword: String, newPin: String): RepositoryResult<Unit>
+
+    suspend fun requestForgotPinCode(): RepositoryResult<ForgotPinChallenge> =
+        RepositoryResult.Error("UNSUPPORTED", "Lupa PIN tidak tersedia")
+
+    suspend fun verifyPinResetCode(code: String): RepositoryResult<PinResetVerification> =
+        RepositoryResult.Error("UNSUPPORTED", "Verifikasi kode PIN tidak tersedia")
+
+    suspend fun resetPinWithCode(resetToken: String, newPin: String): RepositoryResult<Unit> =
+        RepositoryResult.Error("UNSUPPORTED", "Reset PIN tidak tersedia")
 
     suspend fun getProfile(): RepositoryResult<UserProfile>
 
@@ -572,11 +595,13 @@ class RemoteAuthRepository private constructor(
         if (currentPassword.isBlank()) {
             return RepositoryResult.Error("VALIDATION_ERROR", "Kata sandi wajib diisi")
         }
-        if (!CredentialValidator.isValidPin(newPin)) {
-            return RepositoryResult.Error(
-                "VALIDATION_ERROR",
-                "PIN baru harus terdiri dari ${CredentialValidator.PIN_MIN_LENGTH} sampai ${CredentialValidator.PIN_MAX_LENGTH} digit angka",
-            )
+        CredentialValidator.validateNewPin(
+            pin = newPin,
+            requiredMessage = "PIN baru wajib diisi.",
+            formatMessage = "PIN baru harus terdiri dari ${CredentialValidator.PIN_EXACT_LENGTH} digit angka",
+        )?.let { msg ->
+            val errCode = if (msg == CredentialValidator.WEAK_PIN_MESSAGE) ApiErrorCodes.PIN_TOO_WEAK else "VALIDATION_ERROR"
+            return RepositoryResult.Error(errCode, msg)
         }
         val result = safeApiCall {
             authApi.resetOwnerPin(
@@ -594,6 +619,108 @@ class RemoteAuthRepository private constructor(
             sessionManager.markPinUnlocked()
         } else {
             handleCredentialMaxAttemptsIfNeeded(result)
+        }
+        return result
+    }
+
+    override suspend fun requestForgotPinCode(): RepositoryResult<ForgotPinChallenge> {
+        if (!sessionManager.hasAccessToken()) {
+            val message = "Sesi Anda telah habis. Silakan login kembali."
+            withContext(ioDispatcher) { sessionManager.handleUnauthorized(message) }
+            return RepositoryResult.Error(ApiErrorCodes.UNAUTHORIZED, message, httpStatus = 401)
+        }
+        val result = safeApiCall { authApi.forgotPin() }.toRepositoryResult { envelope ->
+            val data = envelope.data
+            if (data == null || data.maskedEmail.isBlank()) {
+                RepositoryResult.Error(ApiErrorCodes.INVALID_RESPONSE, "Respons permintaan kode tidak lengkap.")
+            } else {
+                RepositoryResult.Success(
+                    ForgotPinChallenge(
+                        maskedEmail = data.maskedEmail.trim(),
+                        recipient = data.recipient.trim().uppercase(Locale.ROOT).ifBlank { "SELF" },
+                        expiresAt = data.expiresAt,
+                        resendAfterSeconds = data.resendAfterSeconds.coerceAtLeast(0),
+                    )
+                )
+            }
+        }
+        handleUnauthorizedIfNeeded(result)
+        return result
+    }
+
+    override suspend fun verifyPinResetCode(code: String): RepositoryResult<PinResetVerification> {
+        val trimmedCode = code.trim()
+        if (!OTP_CODE_PATTERN.matches(trimmedCode)) {
+            return RepositoryResult.Error(ApiErrorCodes.VALIDATION_ERROR, "Masukkan 6 angka.")
+        }
+        if (!sessionManager.hasAccessToken()) {
+            val message = "Sesi Anda telah habis. Silakan login kembali."
+            withContext(ioDispatcher) { sessionManager.handleUnauthorized(message) }
+            return RepositoryResult.Error(ApiErrorCodes.UNAUTHORIZED, message, httpStatus = 401)
+        }
+        val result = safeApiCall {
+            authApi.verifyPinResetCode(VerifyPinResetCodeRequestDto(code = trimmedCode))
+        }.toRepositoryResult { envelope ->
+            val data = envelope.data
+            if (data == null || data.resetToken.isBlank()) {
+                RepositoryResult.Error(ApiErrorCodes.INVALID_RESPONSE, "Respons verifikasi kode tidak lengkap.")
+            } else {
+                RepositoryResult.Success(
+                    PinResetVerification(
+                        resetToken = data.resetToken,
+                        expiresAt = data.expiresAt,
+                    )
+                )
+            }
+        }
+        handleUnauthorizedIfNeeded(result)
+        return result
+    }
+
+    override suspend fun resetPinWithCode(resetToken: String, newPin: String): RepositoryResult<Unit> {
+        val trimmedToken = resetToken.trim()
+        if (trimmedToken.isEmpty()) {
+            return RepositoryResult.Error(
+                ApiErrorCodes.PIN_RESET_TOKEN_INVALID,
+                "Sesi kode sudah kedaluwarsa. Minta kode baru.",
+            )
+        }
+        CredentialValidator.validateNewPin(
+            pin = newPin,
+            requiredMessage = "Masukkan 6 angka.",
+            formatMessage = "Masukkan 6 angka.",
+        )?.let { msg ->
+            val errCode = if (msg == CredentialValidator.WEAK_PIN_MESSAGE) {
+                ApiErrorCodes.PIN_TOO_WEAK
+            } else {
+                ApiErrorCodes.VALIDATION_ERROR
+            }
+            return RepositoryResult.Error(errCode, msg)
+        }
+        if (!sessionManager.hasAccessToken()) {
+            val message = "Sesi Anda telah habis. Silakan login kembali."
+            withContext(ioDispatcher) { sessionManager.handleUnauthorized(message) }
+            return RepositoryResult.Error(ApiErrorCodes.UNAUTHORIZED, message, httpStatus = 401)
+        }
+        val result = safeApiCall {
+            authApi.resetPinWithCode(
+                ResetPinWithCodeRequestDto(
+                    resetToken = trimmedToken,
+                    newPin = newPin,
+                )
+            )
+        }.toRepositoryResult { envelope ->
+            val updated = envelope.data?.updated ?: false
+            if (updated) {
+                RepositoryResult.Success(Unit)
+            } else {
+                RepositoryResult.Error(ApiErrorCodes.INVALID_RESPONSE, "PIN belum tersimpan. Coba lagi.")
+            }
+        }
+        if (result is RepositoryResult.Success) {
+            resolvedPinUnlockService.recordOnlineVerifiedPin(newPin)
+        } else {
+            handleUnauthorizedIfNeeded(result)
         }
         return result
     }
@@ -857,11 +984,13 @@ class RemoteAuthRepository private constructor(
                 "PIN lama harus terdiri dari ${CredentialValidator.PIN_MIN_LENGTH} sampai ${CredentialValidator.PIN_MAX_LENGTH} digit angka",
             )
         }
-        if (!CredentialValidator.isValidPin(newPin)) {
-            return RepositoryResult.Error(
-                "VALIDATION_ERROR",
-                "PIN baru harus terdiri dari ${CredentialValidator.PIN_MIN_LENGTH} sampai ${CredentialValidator.PIN_MAX_LENGTH} digit angka",
-            )
+        CredentialValidator.validateNewPin(
+            pin = newPin,
+            requiredMessage = "PIN baru wajib diisi.",
+            formatMessage = "PIN baru harus terdiri dari ${CredentialValidator.PIN_EXACT_LENGTH} digit angka",
+        )?.let { msg ->
+            val errCode = if (msg == CredentialValidator.WEAK_PIN_MESSAGE) ApiErrorCodes.PIN_TOO_WEAK else "VALIDATION_ERROR"
+            return RepositoryResult.Error(errCode, msg)
         }
         if (oldPin == newPin) {
             return RepositoryResult.Error("VALIDATION_ERROR", "PIN baru harus berbeda dari PIN lama")
@@ -994,6 +1123,19 @@ class RemoteAuthRepository private constructor(
             }
             withContext(ioDispatcher) {
                 resolvedPinUnlockService.clearOfflineState()
+                sessionManager.handleUnauthorized(reason)
+            }
+        }
+    }
+
+    private suspend fun <T> handleUnauthorizedIfNeeded(result: RepositoryResult<T>) {
+        if (result !is RepositoryResult.Error) return
+        val normalizedCode = result.code.trim().uppercase(Locale.ROOT)
+        if (result.httpStatus == 401 || normalizedCode == ApiErrorCodes.UNAUTHORIZED) {
+            val reason = result.message.ifBlank {
+                "Sesi Anda telah habis. Silakan login kembali."
+            }
+            withContext(ioDispatcher) {
                 sessionManager.handleUnauthorized(reason)
             }
         }

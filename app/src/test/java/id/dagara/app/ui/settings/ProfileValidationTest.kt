@@ -18,15 +18,17 @@ class ProfileValidationTest {
     }
 
     @Test
-    fun pinOnlyAcceptsFourToSixDigitsAndMatchingConfirmation() {
-        assertNotNull(validatePinChange("12ab", "5678", "5678"))
-        assertNotNull(validatePinChange("1234", "123", "123"))
+    fun pinChangeAllowsLegacyOldPinAndEnforcesSixNonWeakDigitsForNewPin() {
+        assertNotNull(validatePinChange("12ab", "246810", "246810"))
+        assertNotNull(validatePinChange("1234", "12345", "12345"))
         assertNotNull(validatePinChange("1234", "1234567", "1234567"))
-        assertNotNull(validatePinChange("1234", "1234", "1234"))
-        assertNotNull(validatePinChange("1234", "5678", "9999"))
-        assertNull(validatePinChange("1234", "5678", "5678"))
-        assertNull(validatePinChange("1234", "56789", "56789"))
-        assertNull(validatePinChange("1234", "567890", "567890"))
+        assertNotNull(validatePinChange("1234", "111111", "111111"))
+        assertNotNull(validatePinChange("1234", "123456", "123456"))
+        assertNotNull(validatePinChange("1234", "654321", "654321"))
+        assertNotNull(validatePinChange("246810", "246810", "246810"))
+        assertNotNull(validatePinChange("1234", "246810", "999999"))
+        assertNull(validatePinChange("1234", "246810", "246810"))
+        assertNull(validatePinChange("123456", "578902", "578902"))
     }
 
     @Test

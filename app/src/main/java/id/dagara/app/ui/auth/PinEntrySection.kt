@@ -142,9 +142,11 @@ internal fun PinEntrySection(
         Spacer(modifier = Modifier.height(16.dp))
 
         PinForgotLink(
-            enabled = keypadEnabled,
+            enabled = keypadEnabled && !state.isSendingForgotPin && state.forgotPinCooldownSeconds <= 0L,
             colors = colors,
             onClick = onForgotPin,
+            isSending = state.isSendingForgotPin,
+            cooldownSeconds = state.forgotPinCooldownSeconds,
             modifier = Modifier.testTag("pin-forgot-link"),
         )
 
@@ -562,20 +564,29 @@ internal fun PinForgotLink(
     colors: DagaraColorTokens,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    isSending: Boolean = false,
+    cooldownSeconds: Long = 0L,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val isHovered by interactionSource.collectIsHoveredAsState()
+    val effectiveEnabled = enabled && !isSending && cooldownSeconds <= 0L
+    val linkText = when {
+        isSending -> "Mengirim kode…"
+        cooldownSeconds > 0L -> "Coba lagi dalam ${ForgotPasswordValidatorAndErrorMapper.formatCountdown(cooldownSeconds.toInt())}"
+        else -> "Lupa PIN?"
+    }
+    val textColor = if (cooldownSeconds > 0L || isSending) colors.teksKedua else colors.tautan
 
     Box(
         modifier = modifier
             .heightIn(min = 40.dp)
-            .alpha(if (enabled) 1f else 0.45f)
+            .alpha(if (effectiveEnabled || isSending || cooldownSeconds > 0L) 1f else 0.45f)
             .clip(RoundedCornerShape(8.dp))
-            .background(if (isPressed || isHovered) colors.hover else Color.Transparent)
-            .hoverable(interactionSource, enabled = enabled)
+            .background(if (effectiveEnabled && (isPressed || isHovered)) colors.hover else Color.Transparent)
+            .hoverable(interactionSource, enabled = effectiveEnabled)
             .clickable(
-                enabled = enabled,
+                enabled = effectiveEnabled,
                 interactionSource = interactionSource,
                 indication = null,
                 role = Role.Button,
@@ -585,12 +596,12 @@ internal fun PinForgotLink(
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            text = "Lupa PIN?",
+            text = linkText,
             style = loginTextStyle(
                 fontSize = 14.sp,
                 lineHeight = 20.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = colors.tautan,
+                fontWeight = if (cooldownSeconds > 0L || isSending) FontWeight.Normal else FontWeight.SemiBold,
+                color = textColor,
             ),
         )
     }

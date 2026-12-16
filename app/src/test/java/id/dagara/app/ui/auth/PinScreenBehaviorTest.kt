@@ -521,6 +521,9 @@ class PinScreenBehaviorTest {
             override suspend fun changeMyPassword(request: id.dagara.app.data.remote.dto.ChangePasswordRequestDto): Response<ApiEnvelope<JsonElement>> = error("unused")
             override suspend fun changeMyPin(request: id.dagara.app.data.remote.dto.ChangePinRequestDto): Response<ApiEnvelope<JsonObject>> = error("unused")
             override suspend fun resetOwnerPin(request: id.dagara.app.data.remote.dto.ResetOwnerPinRequestDto): Response<ApiEnvelope<JsonObject>> = error("unused")
+            override suspend fun forgotPin(): Response<ApiEnvelope<id.dagara.app.data.remote.dto.ForgotPinDataDto>> = error("unused")
+            override suspend fun verifyPinResetCode(request: id.dagara.app.data.remote.dto.VerifyPinResetCodeRequestDto): Response<ApiEnvelope<id.dagara.app.data.remote.dto.VerifyPinResetCodeDataDto>> = error("unused")
+            override suspend fun resetPinWithCode(request: id.dagara.app.data.remote.dto.ResetPinWithCodeRequestDto): Response<ApiEnvelope<id.dagara.app.data.remote.dto.ResetPinWithCodeDataDto>> = error("unused")
             override suspend fun forgotPassword(request: id.dagara.app.data.remote.dto.ForgotPasswordRequestDto): Response<ApiEnvelope<id.dagara.app.data.remote.dto.ForgotPasswordDataDto>> = error("unused")
             override suspend fun resetPasswordWithOtp(request: id.dagara.app.data.remote.dto.ResetPasswordOtpRequestDto): Response<ApiEnvelope<JsonObject>> = error("unused")
             override suspend fun getSessions(): Response<ApiEnvelope<List<id.dagara.app.data.remote.dto.DeviceSessionDto>>> = error("unused")
@@ -640,7 +643,7 @@ class PinScreenBehaviorTest {
 
     @Test
     @Config(qualifiers = "w390dp-h844dp-mdpi")
-    fun cashierForgotPinShowsToastWithoutNavigating() {
+    fun cashierForgotPinTriggersForgotPinCallback() {
         var forgotCalls = 0
         composeRule.setContent {
             DagaraTheme {
@@ -662,8 +665,7 @@ class PinScreenBehaviorTest {
 
         composeRule.onNodeWithTag("pin-forgot-link").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Minta pemilik mengatur ulang PIN.").assertIsDisplayed()
-        assertEquals(0, forgotCalls)
+        assertEquals(1, forgotCalls)
     }
 
     @Test

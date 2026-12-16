@@ -411,7 +411,11 @@ class OwnerOnboardingViewModel(
                     _uiState.update { it.copy(error = msg) }
                     return
                 }
-                CredentialValidator.validatePin(pin)?.let { msg ->
+                CredentialValidator.validateNewPin(
+                    pin = pin,
+                    requiredMessage = "PIN wajib diisi.",
+                    formatMessage = "PIN harus terdiri dari ${CredentialValidator.PIN_EXACT_LENGTH} digit angka.",
+                )?.let { msg ->
                     _uiState.update { it.copy(error = msg) }
                     return
                 }

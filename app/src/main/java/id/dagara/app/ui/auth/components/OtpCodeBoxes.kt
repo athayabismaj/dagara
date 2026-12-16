@@ -4,6 +4,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -15,6 +16,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -48,15 +51,19 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
@@ -86,6 +93,99 @@ fun OtpCodeBoxes(
     reduceMotion: Boolean = false,
     bringIntoViewBottomExtra: Dp = 88.dp,
     modifier: Modifier = Modifier,
+    testTagPrefix: String = "forgot-password-otp",
+) {
+    DigitCodeBoxes(
+        label = "Kode 6 angka",
+        digits = digits,
+        onDigitsChanged = onDigitsChanged,
+        onComplete = onCodeComplete,
+        onImeDone = onCodeComplete,
+        errorMessage = errorMessage,
+        enabled = enabled,
+        focusRequesters = focusRequesters,
+        colors = colors,
+        reduceMotion = reduceMotion,
+        bringIntoViewBottomExtra = bringIntoViewBottomExtra,
+        keyboardType = KeyboardType.Number,
+        visualTransformation = VisualTransformation.None,
+        enableSmsOtpAutofill = true,
+        digitAccessibilityPrefix = "Angka",
+        testTagPrefix = testTagPrefix,
+        modifier = modifier,
+    )
+}
+
+@Composable
+fun PinCodeBoxes(
+    label: String,
+    digits: List<String>,
+    onDigitsChanged: (List<String>) -> Unit,
+    errorMessage: String?,
+    enabled: Boolean,
+    isVisible: Boolean,
+    focusRequesters: List<FocusRequester>,
+    colors: DagaraColorTokens = LightDagaraColors,
+    reduceMotion: Boolean = false,
+    bringIntoViewBottomExtra: Dp = 88.dp,
+    onComplete: (() -> Unit)? = null,
+    onImeDone: (() -> Unit)? = null,
+    trailingActionLabel: String? = null,
+    onTrailingActionClick: (() -> Unit)? = null,
+    trailingActionToggleState: Boolean? = null,
+    trailingActionTestTag: String? = null,
+    digitAccessibilityPrefix: String = "PIN angka",
+    testTagPrefix: String = "forgot-pin-box",
+    modifier: Modifier = Modifier,
+) {
+    DigitCodeBoxes(
+        label = label,
+        digits = digits,
+        onDigitsChanged = onDigitsChanged,
+        onComplete = onComplete ?: {},
+        onImeDone = onImeDone ?: {},
+        errorMessage = errorMessage,
+        enabled = enabled,
+        focusRequesters = focusRequesters,
+        colors = colors,
+        reduceMotion = reduceMotion,
+        bringIntoViewBottomExtra = bringIntoViewBottomExtra,
+        keyboardType = KeyboardType.NumberPassword,
+        visualTransformation = if (isVisible) VisualTransformation.None else PasswordVisualTransformation('\u2022'),
+        enableSmsOtpAutofill = false,
+        digitAccessibilityPrefix = digitAccessibilityPrefix,
+        testTagPrefix = testTagPrefix,
+        trailingActionLabel = trailingActionLabel,
+        onTrailingActionClick = onTrailingActionClick,
+        trailingActionToggleState = trailingActionToggleState,
+        trailingActionTestTag = trailingActionTestTag,
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun DigitCodeBoxes(
+    label: String,
+    digits: List<String>,
+    onDigitsChanged: (List<String>) -> Unit,
+    onComplete: () -> Unit,
+    onImeDone: () -> Unit,
+    errorMessage: String?,
+    enabled: Boolean,
+    focusRequesters: List<FocusRequester>,
+    colors: DagaraColorTokens,
+    reduceMotion: Boolean,
+    bringIntoViewBottomExtra: Dp,
+    keyboardType: KeyboardType,
+    visualTransformation: VisualTransformation,
+    enableSmsOtpAutofill: Boolean,
+    digitAccessibilityPrefix: String,
+    testTagPrefix: String,
+    trailingActionLabel: String? = null,
+    onTrailingActionClick: (() -> Unit)? = null,
+    trailingActionToggleState: Boolean? = null,
+    trailingActionTestTag: String? = null,
+    modifier: Modifier = Modifier,
 ) {
     val hasError = !errorMessage.isNullOrBlank()
     val scrollViewportInfo = LocalAuthScrollViewportInfo.current
@@ -96,7 +196,8 @@ fun OtpCodeBoxes(
     val currentExtraBottomPx by rememberUpdatedState(with(density) { bringIntoViewBottomExtra.toPx() })
     val latestDigits by rememberUpdatedState(digits)
     val latestOnDigitsChanged by rememberUpdatedState(onDigitsChanged)
-    val latestOnCodeComplete by rememberUpdatedState(onCodeComplete)
+    val latestOnComplete by rememberUpdatedState(onComplete)
+    val latestOnImeDone by rememberUpdatedState(onImeDone)
 
     LaunchedEffect(anyBoxFocused, scrollViewportInfo.isScrollActive) {
         if (!anyBoxFocused || !scrollViewportInfo.isScrollActive) return@LaunchedEffect
@@ -135,21 +236,65 @@ fun OtpCodeBoxes(
             .onSizeChanged { sectionSize = it }
             .bringIntoViewRequester(bringIntoViewRequester),
     ) {
-        Text(
-            text = "Kode 6 angka",
-            style = loginTextStyle(
-                fontSize = 14.sp,
-                lineHeight = 20.sp,
-                fontWeight = FontWeight.Medium,
-                color = colors.teks,
-            ),
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = label,
+                style = loginTextStyle(
+                    fontSize = 14.sp,
+                    lineHeight = 20.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = colors.teks,
+                ),
+            )
+            if (!trailingActionLabel.isNullOrBlank() && onTrailingActionClick != null) {
+                Box(
+                    modifier = Modifier
+                        .heightIn(min = 28.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .clickable(
+                            enabled = enabled,
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            role = Role.Button,
+                            onClick = onTrailingActionClick,
+                        )
+                        .padding(horizontal = 6.dp, vertical = 4.dp)
+                        .semantics {
+                            if (trailingActionToggleState != null) {
+                                stateDescription = if (trailingActionToggleState) "Terlihat" else "Tersembunyi"
+                            }
+                        }
+                        .then(
+                            if (!trailingActionTestTag.isNullOrBlank()) {
+                                Modifier.testTag(trailingActionTestTag)
+                            } else {
+                                Modifier
+                            }
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = trailingActionLabel,
+                        style = loginTextStyle(
+                            fontSize = 14.sp,
+                            lineHeight = 20.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = colors.tautan,
+                        ),
+                    )
+                }
+            }
+        }
         Spacer(modifier = Modifier.height(LoginDimens.jarakLabelKeKolom))
 
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .testTag("forgot-password-otp"),
+                .testTag(testTagPrefix),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             for (index in 0 until OtpCodeLogic.CODE_LENGTH) {
@@ -164,6 +309,11 @@ fun OtpCodeBoxes(
                     focusRequester = requester,
                     colors = colors,
                     reduceMotion = reduceMotion,
+                    keyboardType = keyboardType,
+                    visualTransformation = visualTransformation,
+                    enableSmsOtpAutofill = enableSmsOtpAutofill,
+                    digitAccessibilityPrefix = digitAccessibilityPrefix,
+                    testTagPrefix = testTagPrefix,
                     onFocusChanged = { focused ->
                         if (focused) anyBoxFocused = true
                     },
@@ -174,7 +324,7 @@ fun OtpCodeBoxes(
                             focusRequesters.getOrNull(result.nextFocusIndex)?.requestFocus()
                         }
                         if (result.shouldAutoSubmit) {
-                            latestOnCodeComplete()
+                            latestOnComplete()
                         }
                     },
                     onBackspaceKey = {
@@ -189,7 +339,7 @@ fun OtpCodeBoxes(
                     },
                     onImeDone = {
                         if (OtpCodeLogic.isComplete(latestDigits)) {
-                            latestOnCodeComplete()
+                            latestOnImeDone()
                         }
                     },
                     modifier = Modifier.weight(1f),
@@ -202,7 +352,7 @@ fun OtpCodeBoxes(
             LoginMessageRow(
                 message = errorMessage.orEmpty(),
                 color = colors.salah,
-                testTag = "forgot-password-otp-error",
+                testTag = "$testTagPrefix-error",
             )
         }
     }
@@ -218,6 +368,11 @@ private fun OtpDigitBox(
     focusRequester: FocusRequester,
     colors: DagaraColorTokens,
     reduceMotion: Boolean,
+    keyboardType: KeyboardType,
+    visualTransformation: VisualTransformation,
+    enableSmsOtpAutofill: Boolean,
+    digitAccessibilityPrefix: String,
+    testTagPrefix: String,
     onFocusChanged: (Boolean) -> Unit,
     onValueInput: (String) -> Unit,
     onBackspaceKey: () -> Unit,
@@ -266,9 +421,10 @@ private fun OtpDigitBox(
             singleLine = true,
             enabled = enabled,
             readOnly = !enabled,
+            visualTransformation = visualTransformation,
             keyboardOptions = KeyboardOptions(
                 autoCorrectEnabled = false,
-                keyboardType = KeyboardType.Number,
+                keyboardType = keyboardType,
                 imeAction = if (index == OtpCodeLogic.CODE_LENGTH - 1) ImeAction.Done else ImeAction.Next,
             ),
             keyboardActions = KeyboardActions(
@@ -326,15 +482,15 @@ private fun OtpDigitBox(
                     }
                 }
                 .semantics {
-                    contentDescription = "Angka ${index + 1}"
-                    if (index == 0) {
+                    contentDescription = "$digitAccessibilityPrefix ${index + 1}"
+                    if (enableSmsOtpAutofill && index == 0) {
                         contentType = ContentType.SmsOtpCode
                     }
                     if (hasError) {
                         error(errorMessage.orEmpty())
                     }
                 }
-                .testTag("forgot-password-otp-$index"),
+                .testTag("$testTagPrefix-$index"),
             decorationBox = { innerTextField ->
                 Box(
                     modifier = Modifier.fillMaxSize(),

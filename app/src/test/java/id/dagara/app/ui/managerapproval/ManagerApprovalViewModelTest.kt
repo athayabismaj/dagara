@@ -217,6 +217,19 @@ class ManagerApprovalViewModelTest {
         assertEquals(ManagerApprovalUiPhase.SUCCESS, viewModel.uiState.value.phase)
     }
 
+    @Test
+    fun weakPin123456IsStillAcceptedForExistingManagerApproval() = runTest(dispatcher) {
+        val repository = FakeManagerApprovalRepository(successResult(context))
+        val viewModel = configuredViewModel(repository, username = "owner01", pin = "123456")
+
+        assertTrue(viewModel.submit())
+        advanceUntilIdle()
+
+        assertEquals(1, repository.callCount)
+        assertEquals("123456", repository.lastCommand?.approverPin)
+        assertEquals(ManagerApprovalUiPhase.SUCCESS, viewModel.uiState.value.phase)
+    }
+
     private suspend fun assertSuccessfulApproval(username: String, approverRole: String? = "OWNER") {
         val repository = FakeManagerApprovalRepository(successResult(context, approverRole))
         val viewModel = configuredViewModel(repository, username, "000999")

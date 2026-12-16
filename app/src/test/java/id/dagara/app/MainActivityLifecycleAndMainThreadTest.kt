@@ -98,8 +98,9 @@ class MainActivityLifecycleAndMainThreadTest {
     }
 
     @Test
-    fun shouldNavigateToPinOnStart_skipsWhenAlreadyOnPinRouteOrNotLocked() {
+    fun shouldNavigateToPinOnStart_skipsWhenAlreadyOnPinRouteOrResetPinOrNotLocked() {
         assertFalse(shouldNavigateToPinOnStart(requiresPinUnlock = true, currentRoute = AppRoute.Pin.route))
+        assertFalse(shouldNavigateToPinOnStart(requiresPinUnlock = true, currentRoute = AppRoute.ResetPin.route))
         assertFalse(shouldNavigateToPinOnStart(requiresPinUnlock = false, currentRoute = AppRoute.Dashboard.route))
         assertTrue(shouldNavigateToPinOnStart(requiresPinUnlock = true, currentRoute = AppRoute.Dashboard.route))
         assertTrue(shouldNavigateToPinOnStart(requiresPinUnlock = true, currentRoute = null))

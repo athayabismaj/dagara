@@ -593,7 +593,7 @@ private fun Step3FirstCashier(
         OutlinedTextField(
             value = uiState.cashierPinInput,
             onValueChange = onCashierPinChanged,
-            label = { Text("PIN (4-6 digit)") },
+            label = { Text("PIN (6 digit)") },
             singleLine = true,
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),

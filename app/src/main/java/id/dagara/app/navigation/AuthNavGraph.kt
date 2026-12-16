@@ -20,6 +20,8 @@ import id.dagara.app.ui.auth.AuthViewModel
 import id.dagara.app.ui.auth.BiometricPromptMode
 import id.dagara.app.ui.auth.ForceChangePasswordScreen
 import id.dagara.app.ui.auth.ForgotPasswordScreen
+import id.dagara.app.ui.auth.ForgotPinEntryState
+import id.dagara.app.ui.auth.ForgotPinViewModel
 import id.dagara.app.ui.auth.LoginScreen
 import id.dagara.app.ui.auth.PinLogoutGuardInfo
 import id.dagara.app.ui.auth.PinScreen
@@ -37,18 +39,17 @@ internal fun NavGraphBuilder.authGraph(
     authViewModel: AuthViewModel,
     sessionManager: SessionManager,
     appContainer: AppContainer? = null,
+    forgotPinViewModel: ForgotPinViewModel? = null,
     accountSuspendedEvent: SessionEvent.AccountSuspended? = null,
     onClearAccountSuspended: () -> Unit = {},
 ) {
     composable(AppRoute.Login.route) {
-        val pendingForgotPinReset by authViewModel.pendingForgotPinReset.collectAsState()
         LoginScreen(
             viewModel = authViewModel,
             onLoginSuccess = { _, _ ->
                 val user = sessionManager.readSessionUser()
                 val nextRoute = when {
                     user?.mustChangePassword == true -> AppRoute.ForceChangePassword.route
-                    pendingForgotPinReset -> AppRoute.ResetPin.route
                     else -> resolveLandingRoute(user)
                 }
                 navController.navigate(nextRoute) {
@@ -255,6 +256,27 @@ internal fun NavGraphBuilder.authGraph(
                 ownerBiometricEnabled &&
                 biometricMode != BiometricPromptMode.UNAVAILABLE
 
+            val activeForgotPinViewModel = forgotPinViewModel ?: remember(appContainer) {
+                appContainer?.let {
+                    ForgotPinViewModel(
+                        authRepository = it.authRepository,
+                        isOnlineProvider = { it.networkMonitor.isOnline() },
+                    )
+                }
+            }
+            val forgotPinEntryState = activeForgotPinViewModel?.entryState?.collectAsState()?.value
+                ?: ForgotPinEntryState()
+            val forgotPinUiState = activeForgotPinViewModel?.uiState?.collectAsState()?.value
+
+            LaunchedEffect(forgotPinUiState?.shouldNavigateToResetScreen) {
+                if (forgotPinUiState?.shouldNavigateToResetScreen == true) {
+                    activeForgotPinViewModel.consumeNavigationToResetScreen()
+                    navController.navigate(AppRoute.ResetPin.route) {
+                        launchSingleTop = true
+                    }
+                }
+            }
+
             PinScreen(
                 viewModel = authViewModel,
                 userName = sessionUser.name,
@@ -263,14 +285,17 @@ internal fun NavGraphBuilder.authGraph(
                 showBackButton = false,
                 logoutGuardInfo = logoutGuardInfo,
                 onRefreshLogoutGuard = { guardRefreshSeq += 1 },
+                forgotPinEntryState = forgotPinEntryState,
+                onConsumeForgotPinNotice = { activeForgotPinViewModel?.consumeEntryNotice() },
                 onUnlockSuccess = {
+                    activeForgotPinViewModel?.resetState()
                     navController.navigate(resolveLandingRoute(sessionUser)) {
                         popUpTo(AppRoute.Pin.route) { inclusive = true }
                         launchSingleTop = true
                     }
                 },
                 onBackToLogin = {
-                    authViewModel.cancelForgotPinFlow()
+                    activeForgotPinViewModel?.resetState()
                     sessionManager.logout()
                     navController.navigate(AppRoute.Login.route) {
                         popUpTo(0)
@@ -278,12 +303,8 @@ internal fun NavGraphBuilder.authGraph(
                     }
                 },
                 onForgotPin = {
-                    if (isOwner) {
-                        authViewModel.resetResetPinState()
-                        navController.navigate(AppRoute.ResetPin.route) {
-                            launchSingleTop = true
-                        }
-                    }
+                    val isOnline = appContainer?.networkMonitor?.isOnline() ?: true
+                    activeForgotPinViewModel?.requestStartForgotPin(isOnline = isOnline)
                 },
                 onBiometricClick = if (canShowBiometric) launchBiometric else null,
             )
@@ -292,9 +313,21 @@ internal fun NavGraphBuilder.authGraph(
 
     composable(AppRoute.ResetPin.route) {
         val sessionUser = sessionManager.readSessionUser()
-        if (sessionUser == null) {
+        val hasAccessToken = sessionManager.hasAccessToken()
+        val activeForgotPinViewModel = forgotPinViewModel
+        val forgotPinUiState = activeForgotPinViewModel?.uiState?.collectAsState()?.value
+
+        LaunchedEffect(forgotPinUiState?.sessionExpiredMessage) {
+            val expiredMsg = forgotPinUiState?.sessionExpiredMessage
+            if (!expiredMsg.isNullOrBlank()) {
+                activeForgotPinViewModel.resetState()
+                sessionManager.handleUnauthorized(expiredMsg)
+            }
+        }
+
+        if (sessionUser == null || !hasAccessToken || activeForgotPinViewModel == null) {
             LaunchedEffect(Unit) {
-                authViewModel.cancelForgotPinFlow()
+                activeForgotPinViewModel?.resetState()
                 sessionManager.logout()
                 navController.navigate(AppRoute.Login.route) {
                     popUpTo(0)
@@ -303,25 +336,28 @@ internal fun NavGraphBuilder.authGraph(
             }
         } else {
             ResetPinScreen(
-                viewModel = authViewModel,
+                viewModel = activeForgotPinViewModel,
                 onResetSuccess = {
-                    navController.navigate(resolveLandingRoute(sessionUser)) {
-                        popUpTo(AppRoute.ResetPin.route) { inclusive = true }
-                        launchSingleTop = true
-                    }
-                },
-                onCancelToLogin = {
-                    if (sessionManager.hasAccessToken()) {
-                        navController.popBackStack()
-                    } else {
-                        sessionManager.logout()
-                        navController.navigate(AppRoute.Login.route) {
-                            popUpTo(0)
+                    authViewModel.notifyPinResetSuccess()
+                    activeForgotPinViewModel.resetState()
+                    val popped = navController.popBackStack(AppRoute.Pin.route, inclusive = false)
+                    if (!popped) {
+                        navController.navigate(AppRoute.Pin.route) {
+                            popUpTo(AppRoute.ResetPin.route) { inclusive = true }
                             launchSingleTop = true
                         }
                     }
                 },
-                cancelLabel = "Kembali",
+                onBackToPin = {
+                    activeForgotPinViewModel.cancelFlow()
+                    val popped = navController.popBackStack(AppRoute.Pin.route, inclusive = false)
+                    if (!popped) {
+                        navController.navigate(AppRoute.Pin.route) {
+                            popUpTo(AppRoute.ResetPin.route) { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    }
+                },
             )
         }
     }

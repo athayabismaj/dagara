@@ -127,6 +127,10 @@ class OwnerOnboardingViewModelTest {
         vm.onCashierNameChanged("Siti Kasir")
         vm.onCashierUsernameChanged("siti.kasir")
         vm.onCashierPasswordChanged("Password#2026")
+        vm.onCashierPinChanged("123456")
+        vm.createFirstCashierAndAdvance()
+        assertEquals("PIN terlalu mudah ditebak. Pilih yang lain.", vm.uiState.value.error)
+
         vm.onCashierPinChanged("246810")
         vm.createFirstCashierAndAdvance()
         advanceUntilIdle()

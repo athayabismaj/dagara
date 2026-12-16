@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import id.dagara.app.data.model.UserProfile
+import id.dagara.app.data.remote.ApiErrorCodes
 import id.dagara.app.data.remote.UserFacingErrorMapper
 import id.dagara.app.data.repository.AuthRepository
 import id.dagara.app.data.repository.PinUnlockResult
@@ -142,11 +143,10 @@ class ProfileViewModel(
             _uiState.update { it.copy(error = "Kata sandi saat ini wajib diisi", isNetworkError = false) }
             return
         }
-        CredentialValidator.validatePin(
+        CredentialValidator.validateNewPin(
             pin = newPin,
-            requiredMessage = "PIN baru harus ${CredentialValidator.PIN_MIN_LENGTH} sampai ${CredentialValidator.PIN_MAX_LENGTH} digit angka.",
-            nonDigitMessage = "PIN baru harus ${CredentialValidator.PIN_MIN_LENGTH} sampai ${CredentialValidator.PIN_MAX_LENGTH} digit angka.",
-            lengthMessage = "PIN baru harus ${CredentialValidator.PIN_MIN_LENGTH} sampai ${CredentialValidator.PIN_MAX_LENGTH} digit angka."
+            requiredMessage = "PIN baru harus ${CredentialValidator.PIN_EXACT_LENGTH} digit angka.",
+            formatMessage = "PIN baru harus ${CredentialValidator.PIN_EXACT_LENGTH} digit angka.",
         )?.let { pinError ->
             _uiState.update { it.copy(error = pinError, isNetworkError = false) }
             return
@@ -269,6 +269,9 @@ class ProfileViewModel(
         if (isLockoutOrRateLimit) {
             return formatLockoutOrRateLimitMessage(normalized, message, retryAfterSeconds)
         }
+        if (normalized == ApiErrorCodes.PIN_TOO_WEAK) {
+            return UserFacingErrorMapper.message(code = ApiErrorCodes.PIN_TOO_WEAK)
+        }
         return message
     }
 
@@ -286,6 +289,9 @@ class ProfileViewModel(
             lower.contains("login kembali")
         if (isLockoutOrRateLimit) {
             return formatLockoutOrRateLimitMessage(normalized, message, retryAfterSeconds)
+        }
+        if (normalized == ApiErrorCodes.PIN_TOO_WEAK) {
+            return UserFacingErrorMapper.message(code = ApiErrorCodes.PIN_TOO_WEAK)
         }
         val isWrongCurrent = normalized == "HTTP_401" ||
             normalized == "INVALID_CREDENTIALS" ||
@@ -361,11 +367,15 @@ internal fun validatePasswordChange(
 }
 
 internal fun validatePinChange(oldPin: String, newPin: String, confirmation: String): String? {
+    val newPinError = CredentialValidator.validateNewPin(
+        pin = newPin,
+        requiredMessage = "PIN baru harus terdiri dari ${CredentialValidator.PIN_EXACT_LENGTH} digit angka.",
+        formatMessage = "PIN baru harus terdiri dari ${CredentialValidator.PIN_EXACT_LENGTH} digit angka.",
+    )
     return when {
         !CredentialValidator.isValidPin(oldPin) ->
             "PIN lama harus terdiri dari ${CredentialValidator.PIN_MIN_LENGTH} sampai ${CredentialValidator.PIN_MAX_LENGTH} digit angka."
-        !CredentialValidator.isValidPin(newPin) ->
-            "PIN baru harus terdiri dari ${CredentialValidator.PIN_MIN_LENGTH} sampai ${CredentialValidator.PIN_MAX_LENGTH} digit angka."
+        newPinError != null -> newPinError
         oldPin == newPin -> "PIN baru harus berbeda dari PIN lama."
         newPin != confirmation -> "Konfirmasi PIN tidak sama."
         else -> null

@@ -72,6 +72,36 @@ data class ResetOwnerPinRequestDto(
 )
 
 @Serializable
+data class ForgotPinDataDto(
+    val maskedEmail: String = "",
+    val recipient: String = "SELF",
+    val expiresAt: String? = null,
+    val resendAfterSeconds: Int = 59,
+)
+
+@Serializable
+data class VerifyPinResetCodeRequestDto(
+    val code: String,
+)
+
+@Serializable
+data class VerifyPinResetCodeDataDto(
+    val resetToken: String = "",
+    val expiresAt: String? = null,
+)
+
+@Serializable
+data class ResetPinWithCodeRequestDto(
+    val resetToken: String,
+    val newPin: String,
+)
+
+@Serializable
+data class ResetPinWithCodeDataDto(
+    val updated: Boolean = false,
+)
+
+@Serializable
 data class ForgotPasswordRequestDto(
     val email: String,
 )

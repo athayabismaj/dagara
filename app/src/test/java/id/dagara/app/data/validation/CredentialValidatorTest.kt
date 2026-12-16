@@ -1,5 +1,6 @@
 package id.dagara.app.data.validation
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -42,5 +43,30 @@ class CredentialValidatorTest {
         assertNull(CredentialValidator.validatePin("123456"))
         assertNotNull(CredentialValidator.validatePin("1234567"))
         assertNotNull(CredentialValidator.validatePin("12a4"))
+    }
+
+    @Test
+    fun newPinEnforcesExactSixDigitsAndRejectsWeakPins() {
+        assertFalse(CredentialValidator.isExactSixDigitPin("12345"))
+        assertTrue(CredentialValidator.isExactSixDigitPin("246810"))
+        assertFalse(CredentialValidator.isExactSixDigitPin("1234567"))
+
+        assertTrue(CredentialValidator.isWeakPin("111111"))
+        assertTrue(CredentialValidator.isWeakPin("000000"))
+        assertTrue(CredentialValidator.isWeakPin("123456"))
+        assertTrue(CredentialValidator.isWeakPin("012345"))
+        assertTrue(CredentialValidator.isWeakPin("456789"))
+        assertTrue(CredentialValidator.isWeakPin("654321"))
+        assertTrue(CredentialValidator.isWeakPin("987654"))
+        assertTrue(CredentialValidator.isWeakPin("543210"))
+        assertFalse(CredentialValidator.isWeakPin("246810"))
+        assertFalse(CredentialValidator.isWeakPin("135790"))
+
+        assertNotNull(CredentialValidator.validateNewPin(""))
+        assertNotNull(CredentialValidator.validateNewPin("1234"))
+        assertEquals(CredentialValidator.WEAK_PIN_MESSAGE, CredentialValidator.validateNewPin("111111"))
+        assertEquals(CredentialValidator.WEAK_PIN_MESSAGE, CredentialValidator.validateNewPin("123456"))
+        assertEquals(CredentialValidator.WEAK_PIN_MESSAGE, CredentialValidator.validateNewPin("654321"))
+        assertNull(CredentialValidator.validateNewPin("246810"))
     }
 }

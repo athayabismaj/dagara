@@ -123,11 +123,10 @@ class AddUserViewModel(
             minMessage = "Password minimal ${CredentialValidator.PASSWORD_MIN_LENGTH} karakter.",
             maxMessage = "Password maksimal ${CredentialValidator.PASSWORD_MAX_LENGTH} karakter."
         )
-        val pinError = CredentialValidator.validatePin(
+        val pinError = CredentialValidator.validateNewPin(
             pin = state.pin,
             requiredMessage = "PIN akses wajib diisi.",
-            nonDigitMessage = "PIN akses harus terdiri dari ${CredentialValidator.PIN_MIN_LENGTH} sampai ${CredentialValidator.PIN_MAX_LENGTH} digit angka.",
-            lengthMessage = "PIN akses harus terdiri dari ${CredentialValidator.PIN_MIN_LENGTH} sampai ${CredentialValidator.PIN_MAX_LENGTH} digit angka."
+            formatMessage = "PIN akses harus terdiri dari ${CredentialValidator.PIN_EXACT_LENGTH} digit angka.",
         )
 
         when {

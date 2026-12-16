@@ -107,12 +107,12 @@ class SharedProfilePinCallbacksTest {
         composeRule.onNodeWithTag("reset-pin-dialog").assertIsDisplayed()
 
         composeRule.onNodeWithTag("reset-pin-password").performTextReplacement("rahasia123")
-        composeRule.onNodeWithTag("reset-pin-new").performTextReplacement("2581")
-        composeRule.onNodeWithTag("reset-pin-confirm").performTextReplacement("2581")
+        composeRule.onNodeWithTag("reset-pin-new").performTextReplacement("258147")
+        composeRule.onNodeWithTag("reset-pin-confirm").performTextReplacement("258147")
         composeRule.onNodeWithTag("reset-pin-save").performClick()
         composeRule.waitForIdle()
 
-        assertEquals(listOf("rahasia123" to "2581"), repo.resetCalls)
+        assertEquals(listOf("rahasia123" to "258147"), repo.resetCalls)
         assertTrue(
             composeRule.onAllNodesWithText("Terlalu banyak percobaan gagal. Coba lagi dalam 2 menit.")
                 .fetchSemanticsNodes().isNotEmpty()

@@ -37,7 +37,7 @@ class UserCredentialAndAddUserValidationTest {
     }
 
     @Test
-    fun addUserViewModel_enforces8To72PasswordAnd4To6NumericPin() = runTest {
+    fun addUserViewModel_enforces8To72PasswordAnd6NonWeakNumericPin() = runTest {
         val repo = RecordingUserRepository()
         val vm = AddUserViewModel(repo)
         advanceUntilIdle()
@@ -47,14 +47,14 @@ class UserCredentialAndAddUserValidationTest {
 
         // 7-char password rejected
         vm.updatePassword("1234567")
-        vm.updatePin("2580")
+        vm.updatePin("258014")
         vm.submit()
         assertNotNull(vm.uiState.value.errorMessage)
         assertEquals(0, repo.createCallCount)
 
         // 73-char password rejected
         vm.updatePassword("b".repeat(73))
-        vm.updatePin("2580")
+        vm.updatePin("258014")
         vm.submit()
         assertNotNull(vm.uiState.value.errorMessage)
         assertEquals(0, repo.createCallCount)
@@ -66,19 +66,25 @@ class UserCredentialAndAddUserValidationTest {
         assertNotNull(vm.uiState.value.errorMessage)
         assertEquals(0, repo.createCallCount)
 
-        // 3-digit PIN rejected
-        vm.updatePin("123")
+        // 4-digit PIN rejected
+        vm.updatePin("2580")
         vm.submit()
         assertNotNull(vm.uiState.value.errorMessage)
         assertEquals(0, repo.createCallCount)
 
-        // 4-digit PIN + 8-char password accepted
-        vm.updatePin("2580")
+        // Weak 6-digit PIN rejected
+        vm.updatePin("123456")
+        vm.submit()
+        assertEquals("PIN terlalu mudah ditebak. Pilih yang lain.", vm.uiState.value.errorMessage)
+        assertEquals(0, repo.createCallCount)
+
+        // 6-digit non-weak PIN + 8-char password accepted
+        vm.updatePin("258014")
         vm.submit()
         advanceUntilIdle()
         assertNull(vm.uiState.value.errorMessage)
         assertEquals(1, repo.createCallCount)
-        assertEquals("2580", repo.lastCreateCommand?.pin)
+        assertEquals("258014", repo.lastCreateCommand?.pin)
     }
 
     @Test
@@ -113,13 +119,23 @@ class UserCredentialAndAddUserValidationTest {
         assertNotNull(vm.uiState.value.actionErrorMessage)
         assertEquals(0, repo.updateCallCount)
 
-        // 4-digit PIN + 8-char password accepted
+        // 4-digit PIN rejected
         vm.updateUser(staff, baseInput.copy(newPassword = "valid123", newPin = "4829"))
+        assertNotNull(vm.uiState.value.actionErrorMessage)
+        assertEquals(0, repo.updateCallCount)
+
+        // Weak PIN rejected
+        vm.updateUser(staff, baseInput.copy(newPassword = "valid123", newPin = "111111"))
+        assertEquals("PIN terlalu mudah ditebak. Pilih yang lain.", vm.uiState.value.actionErrorMessage)
+        assertEquals(0, repo.updateCallCount)
+
+        // 6-digit non-weak PIN + 8-char password accepted
+        vm.updateUser(staff, baseInput.copy(newPassword = "valid123", newPin = "482913"))
         advanceUntilIdle()
         assertNull(vm.uiState.value.actionErrorMessage)
         assertEquals(1, repo.updateCallCount)
         assertEquals("valid123", repo.lastUpdateCommand?.newPassword)
-        assertEquals("4829", repo.lastUpdateCommand?.newPin)
+        assertEquals("482913", repo.lastUpdateCommand?.newPin)
     }
 
     private class RecordingUserRepository : UserRepository {

@@ -328,25 +328,25 @@ class PinUnlockServiceTest {
             pinUnlockService = unlockService,
         )
 
-        // Change PIN -> updates verifier to 222222
-        assertTrue(repo.changeMyPin("111111", "222222") is RepositoryResult.Success)
+        // Change PIN -> updates verifier to 246810
+        assertTrue(repo.changeMyPin("111111", "246810") is RepositoryResult.Success)
         failNetworkOnUnlock = true
         sessionManager.lockForResume()
-        assertEquals(RepositoryResult.Success(PinUnlockResult.Unlocked), unlockService.unlock("222222"))
+        assertEquals(RepositoryResult.Success(PinUnlockResult.Unlocked), unlockService.unlock("246810"))
 
         // Old PIN rejected offline
         sessionManager.lockForResume()
         val oldFailed = (unlockService.unlock("111111") as RepositoryResult.Success).data as PinUnlockResult.Failed
         assertFalse(oldFailed.isLocked)
 
-        // Reset PIN -> updates verifier to 333333 & clears local failure counter
+        // Reset PIN -> updates verifier to 369258 & clears local failure counter
         failNetworkOnUnlock = false
-        assertTrue(repo.resetPinWithPassword("secret123", "333333") is RepositoryResult.Success)
+        assertTrue(repo.resetPinWithPassword("secret123", "369258") is RepositoryResult.Success)
         assertNull(verifierStore.readLockout("usr-1"))
 
         failNetworkOnUnlock = true
         sessionManager.lockForResume()
-        assertEquals(RepositoryResult.Success(PinUnlockResult.Unlocked), unlockService.unlock("333333"))
+        assertEquals(RepositoryResult.Success(PinUnlockResult.Unlocked), unlockService.unlock("369258"))
     }
 
     @Test
@@ -1155,6 +1155,9 @@ private class StubUnlockAuthApi(
     override suspend fun resetOwnerPin(request: ResetOwnerPinRequestDto): Response<ApiEnvelope<JsonObject>> =
         Response.success(ApiEnvelope(data = JsonObject(emptyMap())))
     override suspend fun forgotPassword(request: id.dagara.app.data.remote.dto.ForgotPasswordRequestDto): Response<ApiEnvelope<id.dagara.app.data.remote.dto.ForgotPasswordDataDto>> = error("unused")
+    override suspend fun forgotPin(): Response<ApiEnvelope<id.dagara.app.data.remote.dto.ForgotPinDataDto>> = error("unused")
+    override suspend fun verifyPinResetCode(request: id.dagara.app.data.remote.dto.VerifyPinResetCodeRequestDto): Response<ApiEnvelope<id.dagara.app.data.remote.dto.VerifyPinResetCodeDataDto>> = error("unused")
+    override suspend fun resetPinWithCode(request: id.dagara.app.data.remote.dto.ResetPinWithCodeRequestDto): Response<ApiEnvelope<id.dagara.app.data.remote.dto.ResetPinWithCodeDataDto>> = error("unused")
     override suspend fun resetPasswordWithOtp(request: id.dagara.app.data.remote.dto.ResetPasswordOtpRequestDto): Response<ApiEnvelope<JsonObject>> = error("unused")
     override suspend fun getSessions(): Response<ApiEnvelope<List<id.dagara.app.data.remote.dto.DeviceSessionDto>>> = error("unused")
     override suspend fun revokeSession(familyId: String): Response<ApiEnvelope<JsonObject>> = error("unused")

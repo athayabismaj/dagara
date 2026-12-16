@@ -54,6 +54,16 @@ internal object UserFacingErrorMapper {
             normalizedCode == ApiErrorCodes.RESET_CODE_INVALID ->
                 backendMessage?.takeIf(String::isNotBlank)
                     ?: "Kode verifikasi tidak valid atau telah kedaluwarsa."
+            normalizedCode == ApiErrorCodes.PIN_RESET_CODE_INVALID ->
+                "Kode salah. Periksa lagi emailmu."
+            normalizedCode == ApiErrorCodes.PIN_RESET_CODE_EXPIRED ->
+                "Kode sudah kedaluwarsa. Kirim ulang kode."
+            normalizedCode == ApiErrorCodes.PIN_RESET_CODE_EXHAUSTED ->
+                "Kode sudah terlalu sering salah. Kirim ulang kode."
+            normalizedCode == ApiErrorCodes.PIN_RESET_TOKEN_INVALID ->
+                "Sesi kode sudah kedaluwarsa. Minta kode baru."
+            normalizedCode == ApiErrorCodes.PIN_TOO_WEAK ->
+                "PIN terlalu mudah ditebak. Pilih yang lain."
 
             normalizedCode == ApiErrorCodes.PLAN_LIMIT_REACHED -> formatPlanLimitMessage(parsedError, backendMessage)
 
