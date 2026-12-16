@@ -7,7 +7,9 @@ import id.dagara.app.data.model.UpdateUserCommand
 import id.dagara.app.data.model.UserPage
 import id.dagara.app.data.model.UserRole
 import id.dagara.app.data.remote.ApiEnvelope
+import id.dagara.app.data.remote.ApiErrorCodes
 import id.dagara.app.data.remote.NetworkResult
+import id.dagara.app.data.remote.UserFacingErrorMapper
 import id.dagara.app.data.remote.dto.DeviceSessionDto
 import id.dagara.app.data.remote.safeApiCall
 import id.dagara.app.data.remote.v1.CreateMemberV1RequestDto
@@ -333,6 +335,7 @@ class V1MemberRepository(
             "USERNAME_TAKEN" -> "Username sudah digunakan oleh pengguna lain."
             "EMAIL_TAKEN" -> "Email sudah terdaftar pada akun lain."
             "DEFAULT_CREDENTIAL_FORBIDDEN" -> "Kata sandi atau PIN terlalu lemah atau tidak diperbolehkan."
+            ApiErrorCodes.PIN_TOO_WEAK -> UserFacingErrorMapper.message(code = ApiErrorCodes.PIN_TOO_WEAK)
             "PLAN_LIMIT_REACHED" -> error.message.ifBlank {
                 "Batas maksimal akun pengguna untuk paket Anda telah tercapai."
             }

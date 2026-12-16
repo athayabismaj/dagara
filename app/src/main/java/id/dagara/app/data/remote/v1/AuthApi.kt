@@ -8,16 +8,21 @@ import id.dagara.app.data.remote.dto.ChangePinRequestDto
 import id.dagara.app.data.remote.dto.DeviceSessionDto
 import id.dagara.app.data.remote.dto.ForgotPasswordDataDto
 import id.dagara.app.data.remote.dto.ForgotPasswordRequestDto
+import id.dagara.app.data.remote.dto.ForgotPinDataDto
 import id.dagara.app.data.remote.dto.LogoutRequestDto
 import id.dagara.app.data.remote.dto.MeDataDto
 import id.dagara.app.data.remote.dto.OwnerLoginRequestDto
 import id.dagara.app.data.remote.dto.RefreshRequestDto
 import id.dagara.app.data.remote.dto.ResetOwnerPinRequestDto
 import id.dagara.app.data.remote.dto.ResetPasswordOtpRequestDto
+import id.dagara.app.data.remote.dto.ResetPinWithCodeDataDto
+import id.dagara.app.data.remote.dto.ResetPinWithCodeRequestDto
 import id.dagara.app.data.remote.dto.SwitchTenantRequestDto
 import id.dagara.app.data.remote.dto.TokenPairDto
 import id.dagara.app.data.remote.dto.UnlockDataDto
 import id.dagara.app.data.remote.dto.UnlockRequestDto
+import id.dagara.app.data.remote.dto.VerifyPinResetCodeDataDto
+import id.dagara.app.data.remote.dto.VerifyPinResetCodeRequestDto
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import retrofit2.Call
@@ -68,6 +73,19 @@ interface AuthApi {
     suspend fun resetOwnerPin(
         @Body request: ResetOwnerPinRequestDto,
     ): Response<ApiEnvelope<JsonObject>>
+
+    @POST("/api/v1/auth/me/pin/forgot")
+    suspend fun forgotPin(): Response<ApiEnvelope<ForgotPinDataDto>>
+
+    @POST("/api/v1/auth/me/pin/verify-code")
+    suspend fun verifyPinResetCode(
+        @Body request: VerifyPinResetCodeRequestDto,
+    ): Response<ApiEnvelope<VerifyPinResetCodeDataDto>>
+
+    @POST("/api/v1/auth/me/pin/reset-with-code")
+    suspend fun resetPinWithCode(
+        @Body request: ResetPinWithCodeRequestDto,
+    ): Response<ApiEnvelope<ResetPinWithCodeDataDto>>
 
     @POST("/api/v1/auth/password/forgot")
     suspend fun forgotPassword(
