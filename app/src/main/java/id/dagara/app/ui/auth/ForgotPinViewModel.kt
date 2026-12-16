@@ -42,6 +42,7 @@ data class ForgotPinUiState(
     val stepToastMessage: String? = null,
     val shouldNavigateToResetScreen: Boolean = false,
     val isCompleted: Boolean = false,
+    val fromProfile: Boolean = false,
     val sessionExpiredMessage: String? = null,
 )
 
@@ -64,7 +65,10 @@ class ForgotPinViewModel(
     private var nextToastId: Long = 1L
     private var nextEntryNoticeId: Long = 1L
 
-    fun requestStartForgotPin(isOnline: Boolean = isOnlineProvider()) {
+    fun requestStartForgotPin(
+        isOnline: Boolean = isOnlineProvider(),
+        fromProfile: Boolean = false,
+    ) {
         if (!isOnline) {
             _entryState.value = _entryState.value.copy(
                 noticeId = nextEntryNoticeId++,
@@ -101,6 +105,7 @@ class ForgotPinViewModel(
                         maskedEmail = challenge.maskedEmail,
                         recipient = challenge.recipient,
                         shouldNavigateToResetScreen = true,
+                        fromProfile = fromProfile,
                     )
                     startResendCountdown(challenge.resendAfterSeconds)
                 }
@@ -383,7 +388,10 @@ class ForgotPinViewModel(
                     resendCountdownJob?.cancel()
                     entryCooldownJob?.cancel()
                     _entryState.value = ForgotPinEntryState()
-                    _uiState.value = ForgotPinUiState(isCompleted = true)
+                    _uiState.value = ForgotPinUiState(
+                        isCompleted = true,
+                        fromProfile = _uiState.value.fromProfile,
+                    )
                 }
 
                 is RepositoryResult.Error -> {

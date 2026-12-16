@@ -87,6 +87,7 @@ data class ForgotPasswordUiState(
     val stepToastId: Long = 0L,
     val stepToastMessage: String? = null,
     val isCompleted: Boolean = false,
+    val fromProfile: Boolean = false,
 )
 
 sealed interface SwitchTenantState {
@@ -528,13 +529,14 @@ class AuthViewModel(
         _forcePasswordState.value = ForcePasswordState.Idle
     }
 
-    fun startForgotPasswordFlow(initialEmail: String = "") {
+    fun startForgotPasswordFlow(initialEmail: String = "", fromProfile: Boolean = false) {
         resendCountdownJob?.cancel()
         resendDeadlineElapsedMillis = 0L
         lastSubmittedForgotEmail = null
         _forgotPasswordState.value = ForgotPasswordUiState(
             step = ForgotPasswordStep.EMAIL,
             email = initialEmail.trim(),
+            fromProfile = fromProfile,
         )
     }
 
@@ -760,7 +762,10 @@ class AuthViewModel(
                     resendCountdownJob?.cancel()
                     resendDeadlineElapsedMillis = 0L
                     lastSubmittedForgotEmail = null
-                    _forgotPasswordState.value = ForgotPasswordUiState(isCompleted = true)
+                    _forgotPasswordState.value = ForgotPasswordUiState(
+                        isCompleted = true,
+                        fromProfile = _forgotPasswordState.value.fromProfile,
+                    )
                     _loginNotice.value = FORGOT_PASSWORD_RESET_SUCCESS_MESSAGE
                 }
 
@@ -890,6 +895,21 @@ class AuthViewModel(
 
     fun dismissSwitchTenantState() {
         _switchTenantState.value = SwitchTenantState.Idle
+    }
+
+    fun logoutCurrentDevice(
+        noticeMessage: String? = null,
+        onDone: () -> Unit = {},
+    ) {
+        viewModelScope.launch {
+            authRepository.logoutCurrentDevice()
+            forceClearUnlockState()
+            _authState.value = AuthState.Idle
+            if (!noticeMessage.isNullOrBlank()) {
+                _loginNotice.value = noticeMessage
+            }
+            onDone()
+        }
     }
 
     fun logoutAllDevices(

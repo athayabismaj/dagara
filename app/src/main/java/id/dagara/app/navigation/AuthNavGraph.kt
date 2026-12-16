@@ -159,11 +159,28 @@ internal fun NavGraphBuilder.authGraph(
     }
 
     composable(AppRoute.ForgotPassword.route) {
+        val forgotPasswordState by authViewModel.forgotPasswordState.collectAsState()
         ForgotPasswordScreen(
             viewModel = authViewModel,
             onBackToLogin = {
                 authViewModel.resetForgotPasswordState()
                 navController.popBackStack()
+            },
+            onResetSuccess = {
+                val fromProfile = forgotPasswordState.fromProfile
+                authViewModel.resetForgotPasswordState()
+                if (fromProfile) {
+                    authViewModel.logoutCurrentDevice(
+                        noticeMessage = AuthViewModel.FORGOT_PASSWORD_RESET_SUCCESS_MESSAGE,
+                    ) {
+                        navController.navigate(AppRoute.Login.route) {
+                            popUpTo(0)
+                            launchSingleTop = true
+                        }
+                    }
+                } else {
+                    navController.popBackStack()
+                }
             },
         )
     }
@@ -338,23 +355,37 @@ internal fun NavGraphBuilder.authGraph(
             ResetPinScreen(
                 viewModel = activeForgotPinViewModel,
                 onResetSuccess = {
-                    authViewModel.notifyPinResetSuccess()
+                    val fromProfile = forgotPinUiState?.fromProfile == true
                     activeForgotPinViewModel.resetState()
-                    val popped = navController.popBackStack(AppRoute.Pin.route, inclusive = false)
-                    if (!popped) {
-                        navController.navigate(AppRoute.Pin.route) {
-                            popUpTo(AppRoute.ResetPin.route) { inclusive = true }
-                            launchSingleTop = true
+                    if (fromProfile) {
+                        navController.previousBackStackEntry?.savedStateHandle?.set(
+                            "profile_pin_reset_success",
+                            true,
+                        )
+                        navController.popBackStack()
+                    } else {
+                        authViewModel.notifyPinResetSuccess()
+                        val popped = navController.popBackStack(AppRoute.Pin.route, inclusive = false)
+                        if (!popped) {
+                            navController.navigate(AppRoute.Pin.route) {
+                                popUpTo(AppRoute.ResetPin.route) { inclusive = true }
+                                launchSingleTop = true
+                            }
                         }
                     }
                 },
                 onBackToPin = {
+                    val fromProfile = forgotPinUiState?.fromProfile == true
                     activeForgotPinViewModel.cancelFlow()
-                    val popped = navController.popBackStack(AppRoute.Pin.route, inclusive = false)
-                    if (!popped) {
-                        navController.navigate(AppRoute.Pin.route) {
-                            popUpTo(AppRoute.ResetPin.route) { inclusive = true }
-                            launchSingleTop = true
+                    if (fromProfile) {
+                        navController.popBackStack()
+                    } else {
+                        val popped = navController.popBackStack(AppRoute.Pin.route, inclusive = false)
+                        if (!popped) {
+                            navController.navigate(AppRoute.Pin.route) {
+                                popUpTo(AppRoute.ResetPin.route) { inclusive = true }
+                                launchSingleTop = true
+                            }
                         }
                     }
                 },

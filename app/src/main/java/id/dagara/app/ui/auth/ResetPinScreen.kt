@@ -460,7 +460,7 @@ internal fun ForgotPinContent(
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = "Kembali ke PIN",
+                    text = if (state.fromProfile) "Kembali ke profil" else "Kembali ke PIN",
                     style = loginTextStyle(
                         fontSize = 14.sp,
                         lineHeight = 20.sp,
