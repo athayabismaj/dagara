@@ -218,6 +218,14 @@ class PinScreenScreenshotTest {
 
     @Test
     @Config(qualifiers = "w820dp-h1180dp-mdpi")
+    fun capturePinTabletTegakSalahTerang() = capturePin(
+        name = "pin_tablet_tegak_salah_terang",
+        darkTheme = false,
+        state = baseEntryState(pin = "", error = "PIN salah. Sisa 2 percobaan."),
+    )
+
+    @Test
+    @Config(qualifiers = "w820dp-h1180dp-mdpi")
     fun capturePinTabletTegakSalahGelap() = capturePin(
         name = "pin_tablet_tegak_salah_gelap",
         darkTheme = true,
@@ -256,6 +264,14 @@ class PinScreenScreenshotTest {
         name = "pin_tablet_mendatar_masukkan_gelap",
         darkTheme = true,
         state = baseEntryState(pin = "123"),
+    )
+
+    @Test
+    @Config(qualifiers = "w1180dp-h820dp-mdpi")
+    fun capturePinTabletMendatarSalahTerang() = capturePin(
+        name = "pin_tablet_mendatar_salah_terang",
+        darkTheme = false,
+        state = baseEntryState(pin = "", error = "PIN salah. Sisa 2 percobaan."),
     )
 
     @Test

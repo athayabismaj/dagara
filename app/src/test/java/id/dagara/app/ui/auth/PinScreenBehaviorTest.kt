@@ -783,8 +783,8 @@ class PinScreenBehaviorTest {
         composeRule.onNodeWithTag("pin-switch-account-option").performClick()
         composeRule.onNodeWithText("Keluar dan masuk dengan akun lain?").assertIsDisplayed()
         composeRule.onNodeWithText("1 shift kasir yang sedang terbuka", substring = true).assertIsDisplayed()
-        composeRule.onNodeWithText("3 data offline yang belum tersinkron", substring = true).assertIsDisplayed()
-        composeRule.onNodeWithText("Isolasi usaha tetap memisahkan", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("Ada 3 data belum terkirim", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("Data usaha ini tetap terpisah", substring = true).assertIsDisplayed()
 
         composeRule.onNodeWithTag("pin-switch-account-cancel").performClick()
         composeRule.onNodeWithText("Keluar dan masuk dengan akun lain?").assertDoesNotExist()

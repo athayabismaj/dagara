@@ -316,7 +316,7 @@ private fun DagaraSidebarBrandMark(colors: DagaraColorTokens) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        val markColor = if (colors.isDark) colors.teks else Color(0xFF1F6B52)
+        val markColor = if (colors.isDark) colors.teks else colors.hijau
         val wordColor = colors.teks
         Canvas(modifier = Modifier.size(22.dp)) {
             val w = size.width
