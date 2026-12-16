@@ -56,7 +56,7 @@ import id.dagara.app.ui.dashboard.owner.OwnerMenuUiState
 import id.dagara.app.ui.dashboard.owner.OwnerPlainMenuGroup
 import id.dagara.app.ui.dashboard.owner.OwnerPlainMenuItem
 import id.dagara.app.ui.dashboard.owner.formatMenuSyncSubtitle
-import id.dagara.app.ui.dashboard.owner.resolveDisplayStoreName
+import id.dagara.app.ui.settings.resolveProfileStoreName
 import id.dagara.app.ui.theme.OwnerGreenInk
 import id.dagara.app.ui.theme.OwnerPageBg
 import id.dagara.app.ui.theme.OwnerTabletSheetBg
@@ -131,7 +131,7 @@ fun CashierMenuScreen(
     LaunchedEffect(authRepository, appContainer, name, role) {
         appContainer?.localAppSettingsDataSource?.let { settings ->
             val cachedName = runCatching { settings.getCachedStoreConfig().storeName }.getOrNull()
-            resolveDisplayStoreName(cachedName)?.let { storeName = it }
+            resolveProfileStoreName(cachedName)?.let { storeName = it }
         }
 
         if (authRepository != null) {
@@ -148,7 +148,7 @@ fun CashierMenuScreen(
 
         val storeRes = runCatching { appContainer?.storeSettingsRepository?.getStoreSettings() }.getOrNull()
         if (storeRes is RepositoryResult.Success) {
-            resolveDisplayStoreName(storeRes.data.storeName)?.let { storeName = it }
+            resolveProfileStoreName(storeRes.data.storeName)?.let { storeName = it }
         }
     }
 

@@ -71,6 +71,7 @@ import id.dagara.app.ui.customers.CUSTOMER_REACTIVATE_ENABLED
 import id.dagara.app.ui.customers.CustomerDetailUiState
 import id.dagara.app.ui.dashboard.admin.AdminDestination
 import id.dagara.app.ui.dashboard.admin.LocalAdminDestinationNavigator
+import id.dagara.app.ui.settings.formatProfileInitials
 import id.dagara.app.ui.theme.Brand
 import id.dagara.app.ui.theme.ChipBg
 import id.dagara.app.ui.theme.Ink
@@ -381,7 +382,7 @@ private fun CustomerIdentityHeader(
         return
     }
 
-    val initials = formatProfileTwoLetterInitials(customer.name)
+    val initials = formatProfileInitials(customer.name)
     val typeLabel = if (customer.isContractor) "Kontraktor" else "Umum"
 
     Row(

@@ -302,6 +302,8 @@ class PrinterSettingsAndMigratedRoutesAuditTest {
 
             val settingsVm = SettingsViewModel(storeRepo, localDataSource, loadRemoteSettings = true, userRole = "OWNER", terminalRepository = terminalRepo)
             val auditVm = AdminOperationalAuditViewModel(auditLogRepository = fakeAuditRepo, userRepository = fakeUserRepo)
+            val ownerProfileVm = ProfileViewModel(fakeAuthRepo)
+            val cashierProfileVm = ProfileViewModel(fakeAuthRepo)
             var routeStep by mutableIntStateOf(0)
 
             composeRule.setContent {
@@ -341,8 +343,22 @@ class PrinterSettingsAndMigratedRoutesAuditTest {
                             authRepository = fakeAuthRepo,
                             onLogout = {},
                         )
-                        4 -> AdminProfileScreen(name = "Owner", role = "OWNER", authRepository = fakeAuthRepo)
-                        5 -> CashierProfileScreen(userName = "Budi Kasir", role = "KASIR", authRepository = fakeAuthRepo, onLogout = {})
+                        4 -> ProfileRoute(
+                            fallbackName = "Owner",
+                            fallbackRole = "OWNER",
+                            profileViewModel = ownerProfileVm,
+                            onBack = {},
+                            onEditProfileClick = {},
+                            onLogout = {},
+                        )
+                        5 -> ProfileRoute(
+                            fallbackName = "Budi Kasir",
+                            fallbackRole = "KASIR",
+                            profileViewModel = cashierProfileVm,
+                            onBack = {},
+                            onEditProfileClick = null,
+                            onLogout = {},
+                        )
                         6 -> OwnerUserManagementScreen(
                             name = "Owner",
                             role = "OWNER",
@@ -428,9 +444,9 @@ class PrinterSettingsAndMigratedRoutesAuditTest {
 
             // C. Profiles
             routeStep = 4
-            composeRule.onAllNodesWithText("Owner").onFirst().assertIsDisplayed()
+            composeRule.onAllNodesWithText("Pemilik").onFirst().assertIsDisplayed()
             routeStep = 5
-            composeRule.onAllNodesWithText("Profil Kasir").onFirst().assertIsDisplayed()
+            composeRule.onAllNodesWithText("Profil").onFirst().assertIsDisplayed()
 
             // D. User Management routes (List, Detail, Add, Edit)
             routeStep = 6

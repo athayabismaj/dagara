@@ -69,6 +69,7 @@ import id.dagara.app.ui.components.SkeletonBox
 import id.dagara.app.ui.dashboard.admin.AdminDestination
 import id.dagara.app.ui.dashboard.admin.LocalAdminDestinationNavigator
 import id.dagara.app.ui.settings.CredentialChangeDialog
+import id.dagara.app.ui.settings.formatProfileInitials
 import id.dagara.app.ui.settings.CredentialDialog
 import id.dagara.app.ui.theme.Brand
 import id.dagara.app.ui.theme.ChipBg
@@ -479,7 +480,7 @@ private fun UserIdentityHeader(
     }
 
     val isActive = staff.status == StaffStatus.Active
-    val initials = formatProfileTwoLetterInitials(staff.name)
+    val initials = formatProfileInitials(staff.name)
     val roleLabel = staff.role.detailBadgeLabel()
 
     Row(
