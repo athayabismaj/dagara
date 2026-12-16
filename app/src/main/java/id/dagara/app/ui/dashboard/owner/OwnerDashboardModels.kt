@@ -64,7 +64,11 @@ data class DashboardUiState(
     val customRange: Pair<Long, Long>? = null,
     val balanceHidden: Boolean = false,
     val netSales: Double = 0.0,
+    /** Angka periode terpilih belum/tidak berhasil dimuat: nominal, Transaksi, dan Laba tampil "—". */
+    val netSalesUnavailable: Boolean = false,
     val deltaPercent: Double? = null,
+    /** Perbandingan gagal dimuat: tampil "—" beserta label pembanding. */
+    val deltaUnavailable: Boolean = false,
     val transactionCount: Long = 0L,
     val estimatedProfit: Double = 0.0,
     val cashIn: Double? = null,
