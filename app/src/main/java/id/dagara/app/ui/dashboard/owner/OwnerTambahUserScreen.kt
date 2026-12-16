@@ -138,11 +138,10 @@ internal fun validateOwnerUserPassword(raw: String): String? {
 }
 
 internal fun validateOwnerUserPin(raw: String): String? {
-    return CredentialValidator.validatePin(
+    return CredentialValidator.validateNewPin(
         pin = raw,
         requiredMessage = "PIN akses wajib diisi",
-        nonDigitMessage = "PIN harus ${CredentialValidator.PIN_MIN_LENGTH}–${CredentialValidator.PIN_MAX_LENGTH} digit angka",
-        lengthMessage = "PIN harus ${CredentialValidator.PIN_MIN_LENGTH}–${CredentialValidator.PIN_MAX_LENGTH} digit angka"
+        formatMessage = "PIN harus ${CredentialValidator.PIN_EXACT_LENGTH} digit angka",
     )
 }
 
@@ -662,7 +661,7 @@ internal fun OwnerUserFormScreen(
         fullName.trim().length >= 2 &&
         username.trim().length >= 3 &&
         selectedRoleId != null &&
-        (isEditMode || (CredentialValidator.isValidPasswordLength(password) && CredentialValidator.isValidPin(pin))) &&
+        (isEditMode || (CredentialValidator.isValidPasswordLength(password) && CredentialValidator.validateNewPin(pin) == null)) &&
         !isSaving &&
         (!isEditMode || hasChanges)
 
@@ -682,7 +681,7 @@ internal fun OwnerUserFormScreen(
         listOf(
             "Pilih peran Admin atau Kasir",
             "Password 8–72 karakter",
-            "PIN 4–6 digit dipakai untuk buka layar kasir"
+            "PIN 6 digit dipakai untuk buka layar kasir"
         )
     }
 
@@ -1040,10 +1039,10 @@ private fun UserFormFieldsColumn(
                         )
 
                         PasswordFormField(
-                            label = "PIN akses (4–6 digit)",
+                            label = "PIN akses (6 digit)",
                             value = pin,
                             onValueChange = onPinChange,
-                            placeholder = "4–6 angka PIN",
+                            placeholder = "6 angka PIN",
                             visible = showPin,
                             onToggleVisibility = { showPin = !showPin },
                             errorText = pinError,
@@ -1080,10 +1079,10 @@ private fun UserFormFieldsColumn(
                     Spacer(modifier = Modifier.height(16.dp))
 
                     PasswordFormField(
-                        label = "PIN akses (4–6 digit)",
+                        label = "PIN akses (6 digit)",
                         value = pin,
                         onValueChange = onPinChange,
-                        placeholder = "4–6 angka PIN",
+                        placeholder = "6 angka PIN",
                         visible = showPin,
                         onToggleVisibility = { showPin = !showPin },
                         errorText = pinError,

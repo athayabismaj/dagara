@@ -2750,7 +2750,7 @@ private fun PinSetupForScreenLockDialog(
                     value = newPin,
                     onValueChange = { newPin = it.filter(Char::isDigit).take(MaxPinLength) },
                     enabled = !isSubmitting,
-                    label = { Text("PIN baru (4–6 digit)") },
+                    label = { Text("PIN baru (6 digit)") },
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(

@@ -369,10 +369,15 @@ private fun OnDemandOwnerPinCreateDialog(
     }
 
     val handleSubmit: () -> Unit = {
+        val newPinError = CredentialValidator.validateNewPin(
+            pin = newPin,
+            requiredMessage = "PIN baru harus terdiri dari ${CredentialValidator.PIN_EXACT_LENGTH} digit angka.",
+            formatMessage = "PIN baru harus terdiri dari ${CredentialValidator.PIN_EXACT_LENGTH} digit angka.",
+        )
         if (currentPassword.isBlank()) {
             errorMessage = "Kata sandi saat ini wajib diisi."
-        } else if (!CredentialValidator.isValidPin(newPin)) {
-            errorMessage = "PIN baru harus terdiri dari ${CredentialValidator.PIN_MIN_LENGTH} sampai ${CredentialValidator.PIN_MAX_LENGTH} digit angka."
+        } else if (newPinError != null) {
+            errorMessage = newPinError
         } else if (newPin != confirmPin) {
             errorMessage = "Konfirmasi PIN tidak cocok."
         } else {
@@ -403,7 +408,7 @@ private fun OnDemandOwnerPinCreateDialog(
     val createBody: @Composable () -> Unit = {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(
-                text = "Buat 4–6 digit PIN owner untuk persetujuan dan kunci layar.",
+                text = "Buat 6 digit PIN pemilik untuk persetujuan dan kunci layar.",
                 style = ownerTextStyle(fontSize = 13.sp, lineHeight = 18.sp, color = Muted)
             )
             OutlinedTextField(
@@ -430,7 +435,7 @@ private fun OnDemandOwnerPinCreateDialog(
                     errorMessage = null
                 },
                 enabled = !isSaving,
-                label = { Text("PIN baru (4–6 digit)") },
+                label = { Text("PIN baru (6 digit)") },
                 singleLine = true,
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(

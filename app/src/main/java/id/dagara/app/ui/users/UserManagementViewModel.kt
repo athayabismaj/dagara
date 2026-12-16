@@ -106,11 +106,10 @@ class UserManagementViewModel(
             )
         } else null
         val pinError = if (input.newPin.isNotEmpty()) {
-            CredentialValidator.validatePin(
+            CredentialValidator.validateNewPin(
                 pin = input.newPin,
-                requiredMessage = "PIN baru harus terdiri dari ${CredentialValidator.PIN_MIN_LENGTH} sampai ${CredentialValidator.PIN_MAX_LENGTH} digit angka.",
-                nonDigitMessage = "PIN baru harus terdiri dari ${CredentialValidator.PIN_MIN_LENGTH} sampai ${CredentialValidator.PIN_MAX_LENGTH} digit angka.",
-                lengthMessage = "PIN baru harus terdiri dari ${CredentialValidator.PIN_MIN_LENGTH} sampai ${CredentialValidator.PIN_MAX_LENGTH} digit angka."
+                requiredMessage = "PIN baru harus terdiri dari ${CredentialValidator.PIN_EXACT_LENGTH} digit angka.",
+                formatMessage = "PIN baru harus terdiri dari ${CredentialValidator.PIN_EXACT_LENGTH} digit angka.",
             )
         } else null
 
@@ -652,12 +651,12 @@ class UserDetailViewModel(
 
     fun changePin(newPin: String, confirmPin: String) {
         if (_uiState.value.staff == null || _uiState.value.isMutating || userId.isBlank()) return
-        if (!CredentialValidator.isValidPin(newPin)) {
-            _uiState.update {
-                it.copy(
-                    credentialErrorMessage = "PIN baru harus terdiri dari ${CredentialValidator.PIN_MIN_LENGTH} sampai ${CredentialValidator.PIN_MAX_LENGTH} digit angka."
-                )
-            }
+        CredentialValidator.validateNewPin(
+            pin = newPin,
+            requiredMessage = "PIN baru harus terdiri dari ${CredentialValidator.PIN_EXACT_LENGTH} digit angka.",
+            formatMessage = "PIN baru harus terdiri dari ${CredentialValidator.PIN_EXACT_LENGTH} digit angka.",
+        )?.let { msg ->
+            _uiState.update { it.copy(credentialErrorMessage = msg) }
             return
         }
         if (newPin != confirmPin) {

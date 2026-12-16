@@ -116,19 +116,7 @@ internal fun evaluatePasswordChecklist(
     withinMax72Chars = newPassword.length <= CredentialValidator.PASSWORD_MAX_LENGTH
 )
 
-internal fun isWeakPin(pin: String): Boolean {
-    if (pin.length < 4 || !pin.all(Char::isDigit)) return true
-    if (pin.toSet().size == 1) return true
-    var ascending = true
-    var descending = true
-    for (i in 1 until pin.length) {
-        val prev = pin[i - 1].digitToInt()
-        val curr = pin[i].digitToInt()
-        if (curr != prev + 1) ascending = false
-        if (curr != prev - 1) descending = false
-    }
-    return ascending || descending
-}
+internal fun isWeakPin(pin: String): Boolean = CredentialValidator.isWeakPin(pin)
 
 /**
  * Pop-up adaptif (bottom sheet di ponsel < 840dp, dialog tengah 480dp di tablet >= 840dp)
@@ -880,7 +868,7 @@ private fun PinFlowModalContainer(
                 }
                 2 -> {
                     when {
-                        isWeakPin(updated) -> triggerPinError("PIN terlalu mudah ditebak")
+                        isWeakPin(updated) -> triggerPinError(CredentialValidator.WEAK_PIN_MESSAGE)
                         requireCurrentCredential && updated == verifiedOldPin -> triggerPinError("PIN baru harus berbeda")
                         else -> {
                             candidateNewPin = updated
@@ -1125,7 +1113,7 @@ private fun ResetPinViaPasswordSheet(
         }
     }
 
-    val pinValid = CredentialValidator.isValidPin(newPin) && !isWeakPin(newPin)
+    val pinValid = CredentialValidator.validateNewPin(newPin) == null
     val isReady = currentPassword.isNotBlank() && pinValid && confirmPin == newPin && !isSaving
 
     fun submitAndClear() {
@@ -1165,15 +1153,15 @@ private fun ResetPinViaPasswordSheet(
                     )
                     Spacer(modifier = Modifier.height(16.dp))
                     PasswordField(
-                        label = "PIN baru (4–6 digit)",
+                        label = "PIN baru (6 digit)",
                         value = newPin,
                         onValueChange = {
                             newPin = it.filter(Char::isDigit).take(MaxPinLength)
                             onInputChanged()
                         },
                         enabled = !isSaving,
-                        errorText = if (newPin.length >= CredentialValidator.PIN_MIN_LENGTH && isWeakPin(newPin)) {
-                            "PIN terlalu mudah ditebak"
+                        errorText = if (newPin.length == CredentialValidator.PIN_EXACT_LENGTH && isWeakPin(newPin)) {
+                            CredentialValidator.WEAK_PIN_MESSAGE
                         } else null,
                         imeAction = ImeAction.Next,
                         onImeAction = { focusManager.moveFocus(FocusDirection.Down) },
