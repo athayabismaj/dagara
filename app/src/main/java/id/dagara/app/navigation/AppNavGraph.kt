@@ -34,6 +34,7 @@ import id.dagara.app.data.sync.BackendStatus
 import id.dagara.app.data.sync.OfflineStatus
 import id.dagara.app.ui.auth.AuthViewModel
 import id.dagara.app.ui.auth.DevServerConfigDialog
+import id.dagara.app.ui.auth.ForgotPinViewModel
 import id.dagara.app.ui.auth.LocalTenantRecoveryDependencies
 import id.dagara.app.ui.auth.TenantRecoveryDependencies
 import id.dagara.app.ui.auth.LocalDevServerConfigStore
@@ -76,9 +77,17 @@ fun AppNavGraph(
     authViewModel: AuthViewModel,
     sessionManager: SessionManager,
     appContainer: AppContainer,
+    forgotPinViewModel: ForgotPinViewModel? = null,
     accountSuspendedEvent: SessionEvent.AccountSuspended? = null,
     onClearAccountSuspended: () -> Unit = {},
 ) {
+    val resolvedForgotPinViewModel: ForgotPinViewModel = forgotPinViewModel
+        ?: androidx.lifecycle.viewmodel.compose.viewModel(
+            factory = ForgotPinViewModel.factory(
+                authRepository = appContainer.authRepository,
+                isOnlineProvider = { appContainer.networkMonitor.isOnline() },
+            )
+        )
     val currentRoute = navController.currentBackStackEntryAsState().value?.destination?.route
     val observedSessionUser by sessionManager.activeSessionFlow.collectAsState()
     val sessionUser = observedSessionUser ?: sessionManager.readSessionUser()
@@ -320,6 +329,7 @@ fun AppNavGraph(
                     authViewModel = authViewModel,
                     sessionManager = sessionManager,
                     appContainer = appContainer,
+                    forgotPinViewModel = resolvedForgotPinViewModel,
                     accountSuspendedEvent = accountSuspendedEvent,
                     onClearAccountSuspended = onClearAccountSuspended,
                 )

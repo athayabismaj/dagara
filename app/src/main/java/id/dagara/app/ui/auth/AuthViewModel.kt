@@ -119,13 +119,6 @@ sealed interface UnlockState {
     ) : UnlockState
 }
 
-sealed interface ResetPinState {
-    data object Idle : ResetPinState
-    data object Loading : ResetPinState
-    data object Success : ResetPinState
-    data class Error(val message: String) : ResetPinState
-}
-
 class AuthViewModel(
     private val authRepository: AuthRepository,
     private val clockMillis: () -> Long = { System.currentTimeMillis() },
@@ -157,21 +150,17 @@ class AuthViewModel(
     private val _unlockState = MutableStateFlow<UnlockState>(UnlockState.Idle)
     val unlockState: StateFlow<UnlockState> = _unlockState.asStateFlow()
 
-    private val _resetPinState = MutableStateFlow<ResetPinState>(ResetPinState.Idle)
-    val resetPinState: StateFlow<ResetPinState> = _resetPinState.asStateFlow()
-
-    private val _pendingForgotPinReset = MutableStateFlow(false)
-    val pendingForgotPinReset: StateFlow<Boolean> = _pendingForgotPinReset.asStateFlow()
-
     private val _loginNotice = MutableStateFlow<String?>(null)
     val loginNotice: StateFlow<String?> = _loginNotice.asStateFlow()
+
+    private val _pinNotice = MutableStateFlow<String?>(null)
+    val pinNotice: StateFlow<String?> = _pinNotice.asStateFlow()
 
     private val _pinInput = MutableStateFlow("")
     val pinInput: StateFlow<String> = _pinInput.asStateFlow()
 
     private val pinInputLock = Any()
     private var lastSubmittedPin: String = ""
-    private var verifiedPasswordForPinReset: String? = null
     private var lockoutCountdownJob: Job? = null
     private var unlockJob: Job? = null
     private var restoreLockoutJob: Job? = null
@@ -183,9 +172,6 @@ class AuthViewModel(
     private var lockoutMessage: String = ""
     private var lockoutDisplayUntilEpochMillis: Long = 0L
     private var lockoutTotalSeconds: Long = 0L
-
-    val hasVerifiedPasswordForPinReset: Boolean
-        get() = !verifiedPasswordForPinReset.isNullOrBlank()
 
     fun login(username: String, password: String) {
         _loginNotice.value = null
@@ -241,16 +227,12 @@ class AuthViewModel(
                 is RepositoryResult.Success -> {
                     val session = result.data
                     if (!AppAccessPolicy.isSupportedRole(session.user.role)) {
-                        verifiedPasswordForPinReset = null
                         _authState.value = AuthState.Error(
-                            message = "Role akun tidak didukung. Hubungi owner toko.",
+                            message = "Peran akun tidak didukung. Hubungi pemilik toko.",
                             isUsernameHighlighted = true,
                             isPasswordHighlighted = true
                         )
                     } else {
-                        if (_pendingForgotPinReset.value) {
-                            verifiedPasswordForPinReset = password
-                        }
                         _authState.value = AuthState.Success(
                             token = session.token,
                             role = session.user.role,
@@ -475,12 +457,8 @@ class AuthViewModel(
             is AuthLoginOutcome.Success -> {
                 _pendingTenantSelection.value = null
                 if (!AppAccessPolicy.isSupportedRole(outcome.session.user.role)) {
-                    verifiedPasswordForPinReset = null
                     _authState.value = mapApiLoginError(mode, "UNSUPPORTED_ROLE", null)
                 } else {
-                    if (_pendingForgotPinReset.value) {
-                        verifiedPasswordForPinReset = pendingPassword
-                    }
                     _authState.value = AuthState.Success(
                         token = outcome.session.token,
                         role = outcome.session.user.role,
@@ -1226,8 +1204,6 @@ class AuthViewModel(
                 lockoutDeadlineElapsedMillis = 0L
                 restoreLockoutJob?.cancel()
                 lockoutCountdownJob?.cancel()
-                verifiedPasswordForPinReset = null
-                _pendingForgotPinReset.value = false
                 _pinInput.value = ""
                 _authState.value = AuthState.Error(result.message)
                 _unlockState.value = UnlockState.ForceLogout(result.message)
@@ -1356,71 +1332,13 @@ class AuthViewModel(
         return (diffMillis + 999L) / 1000L
     }
 
-    fun startForgotPinFlow() {
-        synchronized(pinInputLock) {
-            unlockJob?.cancel()
-            unlockJob = null
-            lastSubmittedPin = ""
-            _pinInput.value = ""
-        }
-        restoreLockoutJob?.cancel()
-        lockoutDeadlineElapsedMillis = 0L
-        lockoutCountdownJob?.cancel()
-        _unlockState.value = UnlockState.Idle
-        _resetPinState.value = ResetPinState.Idle
-        _authState.value = AuthState.Idle
-        verifiedPasswordForPinReset = null
-        _pendingForgotPinReset.value = true
+    fun notifyPinResetSuccess() {
+        forceClearUnlockState()
+        _pinNotice.value = PIN_RESET_SUCCESS_MESSAGE
     }
 
-    fun cancelForgotPinFlow() {
-        verifiedPasswordForPinReset = null
-        _pendingForgotPinReset.value = false
-        _resetPinState.value = ResetPinState.Idle
-    }
-
-    fun resetPinAfterLogin(
-        newPin: String,
-        confirmPin: String,
-        currentPasswordInput: String? = null
-    ) {
-        val resolvedPassword = currentPasswordInput?.takeIf(String::isNotBlank)
-            ?: verifiedPasswordForPinReset
-        if (resolvedPassword.isNullOrBlank()) {
-            _resetPinState.value = ResetPinState.Error("Kata sandi saat ini wajib diisi")
-            return
-        }
-        if (!CredentialValidator.isValidPin(newPin)) {
-            _resetPinState.value = ResetPinState.Error(
-                "PIN baru harus terdiri dari ${CredentialValidator.PIN_MIN_LENGTH} sampai ${CredentialValidator.PIN_MAX_LENGTH} digit angka"
-            )
-            return
-        }
-        if (newPin != confirmPin) {
-            _resetPinState.value = ResetPinState.Error("Konfirmasi PIN tidak cocok")
-            return
-        }
-
-        _resetPinState.value = ResetPinState.Loading
-        viewModelScope.launch {
-            when (val result = authRepository.resetPinWithPassword(resolvedPassword, newPin)) {
-                is RepositoryResult.Success -> {
-                    verifiedPasswordForPinReset = null
-                    _pendingForgotPinReset.value = false
-                    _resetPinState.value = ResetPinState.Success
-                }
-                is RepositoryResult.Error -> {
-                    _resetPinState.value = ResetPinState.Error(result.message)
-                }
-                is RepositoryResult.Exception -> {
-                    _resetPinState.value = ResetPinState.Error("Terjadi kesalahan tak terduga. Silakan coba lagi.")
-                }
-            }
-        }
-    }
-
-    fun resetResetPinState() {
-        _resetPinState.value = ResetPinState.Idle
+    fun clearPinNotice() {
+        _pinNotice.value = null
     }
 
     fun resetState() {
@@ -1459,8 +1377,6 @@ class AuthViewModel(
         restoreLockoutJob?.cancel()
         lockoutDeadlineElapsedMillis = 0L
         lockoutCountdownJob?.cancel()
-        verifiedPasswordForPinReset = null
-        _pendingForgotPinReset.value = false
         _unlockState.value = UnlockState.Idle
         _authState.value = AuthState.Idle
         _loginNotice.value = PASSWORD_CHANGED_LOGIN_MESSAGE
@@ -1476,8 +1392,7 @@ class AuthViewModel(
         restoreLockoutJob?.cancel()
         lockoutDeadlineElapsedMillis = 0L
         lockoutCountdownJob?.cancel()
-        verifiedPasswordForPinReset = null
-        _pendingForgotPinReset.value = false
+        _pinNotice.value = null
         _loginNotice.value = null
         _unlockState.value = UnlockState.Idle
         _authState.value = AuthState.Error(
@@ -1499,13 +1414,14 @@ class AuthViewModel(
         resendDeadlineElapsedMillis = 0L
         lastSubmittedForgotEmail = null
         _forgotPasswordState.value = ForgotPasswordUiState()
-        verifiedPasswordForPinReset = null
+        _pinNotice.value = null
         super.onCleared()
     }
 
     companion object {
         const val PASSWORD_CHANGED_LOGIN_MESSAGE = "Password diubah, silakan login kembali"
         const val FORGOT_PASSWORD_RESET_SUCCESS_MESSAGE = "Kata sandi diganti. Silakan masuk."
+        const val PIN_RESET_SUCCESS_MESSAGE = "PIN baru tersimpan."
         const val DEFAULT_RESEND_COOLDOWN_SECONDS = 59
         private const val DEFAULT_LOCKOUT_FALLBACK_MILLIS = 30_000L
 

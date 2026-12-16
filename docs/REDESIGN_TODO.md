@@ -202,16 +202,16 @@ tampilan struk, perangkat & printer, profil), pengguna & akses (`ui/users/`, `Ow
 Layar: `ui/auth/ForceChangePasswordScreen`, `ResetPinScreen`, `TenantSelectionScreen`, `AccountSuspendedScreen`
 (pola dari Login, Lupa kata sandi, PIN yang sudah baru).
 
-- [ ] P1 · D6 — Keempat layar masih gaya lama padahal satu alur dengan login/PIN baru.
+- [ ] P1 · D6 — Keempat layar masih gaya lama padahal satu alur dengan login/PIN baru (`ResetPinScreen` selesai di `feat/redesign-lupa-pin`; tersisa `ForceChangePasswordScreen`, `TenantSelectionScreen`, `AccountSuspendedScreen`, dan `AuthAdaptiveScaffold.kt`).
   Path: `ui/auth/` (layar di atas), `ui/auth/AuthAdaptiveScaffold.kt` (footer versi dengan warna hardcoded,
   baris 121-123).
   Saran: pakai kepala halaman, kolom, tombol, panel merek tablet, dan mode gelap dari spesifikasi login.
 - [ ] P1 · E3/E4-d — File gemuk:
-  - `ui/auth/PinScreen.kt` (2.194): pecah ke `PinKeypad`, `PinUserChip`, `PinLockedView`, `PinIcons`,
-    preview ke file sendiri (atau `src/debug`).
-  - `ui/auth/AuthViewModel.kt` (1.521): `LoginViewModel`, `ForgotPasswordViewModel`, `TenantSwitchViewModel`,
-    `LogoutController`.
-- [ ] P1 · A9-d — Teks "Owner" di alur auth (mis. lupa sandi kasir) → "pemilik".
+  - [x] `ui/auth/PinScreen.kt` (2.194 → 861): pecah ke `PinKeypad`, `PinUserChip`, `PinLockedView`, `PinIcons`,
+    preview ke file sendiri (`feat/redesign-pin-mode-gelap`).
+  - `ui/auth/AuthViewModel.kt` (1.437, `ForgotPinViewModel` dipisah di `feat/redesign-lupa-pin`; tersisa `LoginViewModel`, `ForgotPasswordViewModel`, `TenantSwitchViewModel`,
+    `LogoutController`).
+- [x] P1 · A9-d — Teks "Owner" di alur auth (mis. lupa sandi kasir, pesan peran tidak didukung) → "pemilik" (`feat/redesign-lupa-pin`).
 
 ## (e) Pelanggan/Piutang, Supplier/Hutang
 

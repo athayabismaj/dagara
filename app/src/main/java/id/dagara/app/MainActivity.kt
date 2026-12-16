@@ -28,6 +28,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import id.dagara.app.data.remote.AppConfigCheckOutcome
 import id.dagara.app.ui.auth.AppUpdateRequiredDialog
+import id.dagara.app.ui.auth.ForgotPinViewModel
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.lifecycle.Lifecycle
@@ -66,6 +67,7 @@ internal fun shouldNavigateToPinOnStart(
     currentRoute: String?,
 ): Boolean = requiresPinUnlock &&
     currentRoute != AppRoute.Pin.route &&
+    currentRoute != AppRoute.ResetPin.route &&
     currentRoute != AppRoute.ForceChangePassword.route &&
     currentRoute != AppRoute.AccountSuspended.route
 
@@ -180,6 +182,7 @@ class MainActivity : FragmentActivity() {
                             activeRoute == AppRoute.Login.route ||
                                 activeRoute == AppRoute.ForgotPassword.route ||
                                 activeRoute == AppRoute.Pin.route ||
+                                activeRoute == AppRoute.ResetPin.route ||
                                 (isOwner && (
                                     activeRoute == AppRoute.Dashboard.route ||
                                         activeRoute == AppRoute.AdminSettings.route
@@ -195,6 +198,12 @@ class MainActivity : FragmentActivity() {
                     val authViewModel: AuthViewModel = viewModel(
                         factory = AuthViewModel.factory(appContainer.authRepository)
                     )
+                    val forgotPinViewModel: ForgotPinViewModel = viewModel(
+                        factory = ForgotPinViewModel.factory(
+                            authRepository = appContainer.authRepository,
+                            isOnlineProvider = { appContainer.networkMonitor.isOnline() },
+                        )
+                    )
                     val sessionManager = appContainer.sessionManager
                     val startDestination = remember {
                         sessionManager.resolveStartDestination()
@@ -205,6 +214,7 @@ class MainActivity : FragmentActivity() {
                             sessionManager.events.collect { event ->
                                 when (event) {
                                     SessionEvent.PasswordChanged -> {
+                                        forgotPinViewModel.resetState()
                                         authViewModel.notifyPasswordChanged()
                                         navController.navigate(AppRoute.Login.route) {
                                             popUpTo(0)
@@ -212,6 +222,7 @@ class MainActivity : FragmentActivity() {
                                         }
                                     }
                                     is SessionEvent.Unauthorized -> {
+                                        forgotPinViewModel.resetState()
                                         authViewModel.notifySessionExpired(event.reason)
                                         navController.navigate(AppRoute.Login.route) {
                                             popUpTo(0)
@@ -522,6 +533,7 @@ class MainActivity : FragmentActivity() {
                         authViewModel = authViewModel,
                         sessionManager = sessionManager,
                         appContainer = appContainer,
+                        forgotPinViewModel = forgotPinViewModel,
                         accountSuspendedEvent = accountSuspendedState.value,
                         onClearAccountSuspended = { accountSuspendedState.value = null },
                     )
