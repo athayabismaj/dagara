@@ -80,7 +80,7 @@ class OwnerTambahUserBehaviorTest {
         composeRule.onNodeWithTag("tambah-user-fullname").performTextInput("Budi Santoso")
         composeRule.onNodeWithTag("tambah-user-username").performTextInput("budi.kasir")
         composeRule.onNodeWithTag("tambah-user-password").performScrollTo().performTextInput("secret123")
-        composeRule.onNodeWithTag("tambah-user-pin").performScrollTo().performTextInput("123456")
+        composeRule.onNodeWithTag("tambah-user-pin").performScrollTo().performTextInput("246810")
 
         // Back prompts discard when dirty
         composeRule.onNodeWithTag("tambah-user-back-btn").performClick()
@@ -147,17 +147,20 @@ class OwnerTambahUserBehaviorTest {
     }
 
     @Test
-    fun ownerTambahUserValidatorsEnforce8To72PasswordAnd4To6NumericPin() {
+    fun ownerTambahUserValidatorsEnforce8To72PasswordAnd6NonWeakNumericPin() {
         assertNotNull(validateOwnerUserPassword("1234567"))
         assertNotNull(validateOwnerUserPassword("x".repeat(73)))
         assertNull(validateOwnerUserPassword("12345678"))
         assertNull(validateOwnerUserPassword("x".repeat(72)))
 
         assertNotNull(validateOwnerUserPin("123"))
+        assertNotNull(validateOwnerUserPin("1234"))
+        assertNotNull(validateOwnerUserPin("12345"))
         assertNotNull(validateOwnerUserPin("1234567"))
-        assertNotNull(validateOwnerUserPin("12ab"))
-        assertNull(validateOwnerUserPin("1234"))
-        assertNull(validateOwnerUserPin("12345"))
-        assertNull(validateOwnerUserPin("123456"))
+        assertNotNull(validateOwnerUserPin("12ab56"))
+        assertNotNull(validateOwnerUserPin("111111"))
+        assertNotNull(validateOwnerUserPin("123456"))
+        assertNotNull(validateOwnerUserPin("654321"))
+        assertNull(validateOwnerUserPin("246810"))
     }
 }

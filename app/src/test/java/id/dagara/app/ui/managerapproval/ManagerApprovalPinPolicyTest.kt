@@ -122,12 +122,12 @@ class ManagerApprovalPinPolicyTest {
         composeRule.onNodeWithTag("approval-create-pin-dialog").assertIsDisplayed()
 
         composeRule.onNodeWithTag("approval-create-pin-password").performTextReplacement("ownerPass1")
-        composeRule.onNodeWithTag("approval-create-pin-new").performTextReplacement("654321")
-        composeRule.onNodeWithTag("approval-create-pin-confirm").performTextReplacement("654321")
+        composeRule.onNodeWithTag("approval-create-pin-new").performTextReplacement("246810")
+        composeRule.onNodeWithTag("approval-create-pin-confirm").performTextReplacement("246810")
         composeRule.onNodeWithTag("approval-create-pin-submit").performClick()
         composeRule.waitForIdle()
 
-        assertEquals("ownerPass1" to "654321", createdCredentials)
+        assertEquals("ownerPass1" to "246810", createdCredentials)
         composeRule.onNodeWithTag("approval-create-pin-dialog").assertDoesNotExist()
         composeRule.onNodeWithTag("approval-create-pin-button").assertDoesNotExist()
         composeRule.onNodeWithText("PIN berhasil dibuat. Masukkan PIN baru untuk menyetujui.")
@@ -136,7 +136,7 @@ class ManagerApprovalPinPolicyTest {
         assertNull(approvedGrant)
 
         composeRule.onNodeWithTag("approval-username-input").performTextReplacement("owner01")
-        composeRule.onNodeWithTag("approval-pin-input").performTextReplacement("654321")
+        composeRule.onNodeWithTag("approval-pin-input").performTextReplacement("246810")
         composeRule.onNodeWithTag("approval-submit-button").performClick()
         composeRule.waitUntil(timeoutMillis = 5_000L) { approvedGrant != null }
         assertEquals("appr-1", approvedGrant?.approvalId)

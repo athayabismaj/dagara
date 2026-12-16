@@ -132,9 +132,13 @@ class UserDetailViewModelTest {
 
         viewModel.clearCredentialMessages()
         viewModel.changePin("1234", "1234")
-        advanceUntilIdle()
-        assertEquals("PIN transaksi berhasil diperbarui", viewModel.uiState.value.credentialSuccessMessage)
-        assertEquals("1234", repo.lastResetPin)
+        assertNotNull(viewModel.uiState.value.credentialErrorMessage)
+        assertNull(repo.lastResetPin)
+
+        viewModel.clearCredentialMessages()
+        viewModel.changePin("111111", "111111")
+        assertEquals("PIN terlalu mudah ditebak. Pilih yang lain.", viewModel.uiState.value.credentialErrorMessage)
+        assertNull(repo.lastResetPin)
 
         viewModel.clearCredentialMessages()
         viewModel.changePin("357924", "357924")

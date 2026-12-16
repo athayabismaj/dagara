@@ -5,6 +5,7 @@ import id.dagara.app.data.model.UserProfile
 import id.dagara.app.data.repository.AuthRepository
 import id.dagara.app.data.repository.PinUnlockResult
 import id.dagara.app.data.repository.RepositoryResult
+import id.dagara.app.data.validation.CredentialValidator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -114,15 +115,17 @@ class ProfileViewModelErrorTest {
     }
 
     @Test
-    fun changePinAndResetPinEnforce4To6DigitsAndPreserve429And423Messages() = runTest(dispatcher) {
+    fun changePinAndResetPinEnforce6NonWeakDigitsAndPreserve429And423AndWeakMessages() = runTest(dispatcher) {
         val repo = ConfigurablePinAuthRepository()
         val vm = ProfileViewModel(repo)
         advanceUntilIdle()
 
-        vm.changePin("123", "5678", "5678")
+        vm.changePin("123", "246810", "246810")
         assertTrue(vm.uiState.value.error?.contains("4 sampai 6") == true)
-        vm.changePin("1234", "1234567", "1234567")
-        assertTrue(vm.uiState.value.error?.contains("4 sampai 6") == true)
+        vm.changePin("1234", "12345", "12345")
+        assertTrue(vm.uiState.value.error?.contains("6 digit") == true)
+        vm.changePin("1234", "111111", "111111")
+        assertEquals(CredentialValidator.WEAK_PIN_MESSAGE, vm.uiState.value.error)
         assertEquals(0, repo.changePinCalls.size)
 
         repo.changePinResult = RepositoryResult.Error(
@@ -130,29 +133,42 @@ class ProfileViewModelErrorTest {
             message = "",
             retryAfterSeconds = 60L,
         )
-        vm.changePin("1357", "24680", "24680")
+        vm.changePin("1357", "246802", "246802")
         advanceUntilIdle()
         assertEquals(1, repo.changePinCalls.size)
         assertEquals("PIN terkunci sementara. Coba lagi dalam 1 menit.", vm.uiState.value.error)
         assertFalse(vm.uiState.value.isNetworkError)
 
         var resetSuccess = false
-        vm.resetPinWithPassword("pass1234", "123", "123") { resetSuccess = true }
-        assertTrue(vm.uiState.value.error?.contains("4 sampai 6") == true)
+        vm.resetPinWithPassword("pass1234", "12345", "12345") { resetSuccess = true }
+        assertTrue(vm.uiState.value.error?.contains("6 digit") == true)
         assertFalse(resetSuccess)
+
+        vm.resetPinWithPassword("pass1234", "654321", "654321") { resetSuccess = true }
+        assertEquals(CredentialValidator.WEAK_PIN_MESSAGE, vm.uiState.value.error)
+        assertFalse(resetSuccess)
+
+        repo.resetPinResult = RepositoryResult.Error(
+            code = "PIN_TOO_WEAK",
+            message = "weak",
+        )
+        vm.resetPinWithPassword("pass1234", "246810", "246810") { resetSuccess = true }
+        advanceUntilIdle()
+        assertFalse(resetSuccess)
+        assertEquals(CredentialValidator.WEAK_PIN_MESSAGE, vm.uiState.value.error)
 
         repo.resetPinResult = RepositoryResult.Error(
             code = "TOO_MANY_ATTEMPTS",
             message = "Terlalu banyak percobaan gagal",
             retryAfterSeconds = 120L,
         )
-        vm.resetPinWithPassword("pass1234", "2468", "2468") { resetSuccess = true }
+        vm.resetPinWithPassword("pass1234", "246810", "246810") { resetSuccess = true }
         advanceUntilIdle()
         assertFalse(resetSuccess)
         assertEquals("Terlalu banyak percobaan gagal. Coba lagi dalam 2 menit.", vm.uiState.value.error)
 
         repo.resetPinResult = RepositoryResult.Success(Unit)
-        vm.resetPinWithPassword("pass1234", "2468", "2468") { resetSuccess = true }
+        vm.resetPinWithPassword("pass1234", "246810", "246810") { resetSuccess = true }
         advanceUntilIdle()
         assertTrue(resetSuccess)
         assertEquals("PIN diperbarui", vm.uiState.value.message)

@@ -158,12 +158,12 @@ class CredentialChangeModalTest {
 
         // Sequential PIN rejected
         tapPin("123456")
-        composeRule.onNodeWithText("PIN terlalu mudah ditebak").assertIsDisplayed()
+        composeRule.onNodeWithText("PIN terlalu mudah ditebak. Pilih yang lain.").assertIsDisplayed()
         composeRule.onNodeWithText("Langkah 2 dari 3").assertIsDisplayed()
 
         // All identical PIN rejected
         tapPin("111111")
-        composeRule.onNodeWithText("PIN terlalu mudah ditebak").assertIsDisplayed()
+        composeRule.onNodeWithText("PIN terlalu mudah ditebak. Pilih yang lain.").assertIsDisplayed()
 
         // Same as current PIN rejected
         tapPin("135790")
