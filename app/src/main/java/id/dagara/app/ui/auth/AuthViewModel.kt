@@ -107,7 +107,8 @@ sealed interface UnlockState {
     data class LockedOut(
         val message: String,
         val lockedUntilEpochMillis: Long,
-        val remainingSeconds: Long
+        val remainingSeconds: Long,
+        val totalLockoutSeconds: Long = remainingSeconds,
     ) : UnlockState
     data class ForceLogout(val message: String) : UnlockState
     data class Error(
@@ -181,6 +182,7 @@ class AuthViewModel(
     private var lockoutDeadlineElapsedMillis: Long = 0L
     private var lockoutMessage: String = ""
     private var lockoutDisplayUntilEpochMillis: Long = 0L
+    private var lockoutTotalSeconds: Long = 0L
 
     val hasVerifiedPasswordForPinReset: Boolean
         get() = !verifiedPasswordForPinReset.isNullOrBlank()
@@ -1037,6 +1039,24 @@ class AuthViewModel(
         }
     }
 
+    fun clearPinInput() {
+        synchronized(pinInputLock) {
+            val currentUnlock = _unlockState.value
+            if (currentUnlock is UnlockState.Loading || unlockJob?.isActive == true) {
+                return
+            }
+            if ((currentUnlock is UnlockState.LockedOut && currentUnlock.remainingSeconds > 0L) ||
+                lockoutDeadlineElapsedMillis > elapsedRealtimeMillis()
+            ) {
+                return
+            }
+            if (currentUnlock is UnlockState.WrongPin || currentUnlock is UnlockState.Error) {
+                _unlockState.value = UnlockState.Idle
+            }
+            _pinInput.value = ""
+        }
+    }
+
     fun retryLastPin() {
         val candidate = synchronized(pinInputLock) { lastSubmittedPin }
         if (CredentialValidator.isValidPin(candidate)) {
@@ -1222,12 +1242,15 @@ class AuthViewModel(
                         ?: DEFAULT_LOCKOUT_FALLBACK_MILLIS
                     val deadlineElapsedMillis = elapsedRealtimeMillis() + initialRemainingMillis
                     val initialRemainingSeconds = remainingSecondsFromMillis(initialRemainingMillis)
+                    val totalLockSeconds = (result.totalLockMillis?.let(::remainingSecondsFromMillis)
+                        ?: initialRemainingSeconds).coerceAtLeast(initialRemainingSeconds)
                     val displayLockedUntil = result.lockedUntilEpochMillis?.takeIf { it > nowWall } ?: 0L
                     startLockoutCountdown(
                         message = result.message,
                         displayLockedUntilEpochMillis = displayLockedUntil,
                         deadlineElapsedMillis = deadlineElapsedMillis,
                         initialRemainingSeconds = initialRemainingSeconds,
+                        totalLockoutSeconds = totalLockSeconds,
                     )
                     return
                 }
@@ -1250,6 +1273,7 @@ class AuthViewModel(
                         displayLockedUntilEpochMillis = lockoutDisplayUntilEpochMillis,
                         deadlineElapsedMillis = lockoutDeadlineElapsedMillis,
                         initialRemainingSeconds = remaining,
+                        totalLockoutSeconds = lockoutTotalSeconds.coerceAtLeast(remaining),
                     )
                 }
                 return
@@ -1268,12 +1292,16 @@ class AuthViewModel(
             val remainingMillis = persisted.remainingLockMillis?.takeIf { it > 0L }
                 ?: DEFAULT_LOCKOUT_FALLBACK_MILLIS
             val candidateDeadline = elapsedRealtimeMillis() + remainingMillis
+            val initialRemaining = remainingSecondsFromMillis(remainingMillis)
+            val totalLockSeconds = (persisted.totalLockMillis?.let(::remainingSecondsFromMillis)
+                ?: initialRemaining).coerceAtLeast(initialRemaining)
             if (current !is UnlockState.LockedOut || candidateDeadline > lockoutDeadlineElapsedMillis + 1_000L) {
                 startLockoutCountdown(
                     message = persisted.message,
                     displayLockedUntilEpochMillis = persisted.lockedUntilEpochMillis?.takeIf { it > nowWall } ?: 0L,
                     deadlineElapsedMillis = candidateDeadline,
-                    initialRemainingSeconds = remainingSecondsFromMillis(remainingMillis),
+                    initialRemainingSeconds = initialRemaining,
+                    totalLockoutSeconds = totalLockSeconds,
                 )
             }
         }
@@ -1283,17 +1311,21 @@ class AuthViewModel(
         message: String,
         displayLockedUntilEpochMillis: Long,
         deadlineElapsedMillis: Long,
-        initialRemainingSeconds: Long
+        initialRemainingSeconds: Long,
+        totalLockoutSeconds: Long = initialRemainingSeconds,
     ) {
         lockoutCountdownJob?.cancel()
         lockoutDeadlineElapsedMillis = deadlineElapsedMillis
         lockoutMessage = message
         lockoutDisplayUntilEpochMillis = displayLockedUntilEpochMillis
+        val effectiveTotalSeconds = totalLockoutSeconds.coerceAtLeast(initialRemainingSeconds).coerceAtLeast(1L)
+        lockoutTotalSeconds = effectiveTotalSeconds
         _pinInput.value = ""
         _unlockState.value = UnlockState.LockedOut(
             message = message,
             lockedUntilEpochMillis = displayLockedUntilEpochMillis,
-            remainingSeconds = initialRemainingSeconds
+            remainingSeconds = initialRemainingSeconds,
+            totalLockoutSeconds = effectiveTotalSeconds,
         )
         lockoutCountdownJob = viewModelScope.launch {
             var remaining = initialRemainingSeconds
@@ -1304,11 +1336,13 @@ class AuthViewModel(
                     _unlockState.value = UnlockState.LockedOut(
                         message = message,
                         lockedUntilEpochMillis = displayLockedUntilEpochMillis,
-                        remainingSeconds = remaining
+                        remainingSeconds = remaining,
+                        totalLockoutSeconds = effectiveTotalSeconds,
                     )
                 }
             }
             lockoutDeadlineElapsedMillis = 0L
+            lockoutTotalSeconds = 0L
             _unlockState.value = UnlockState.Idle
         }
     }

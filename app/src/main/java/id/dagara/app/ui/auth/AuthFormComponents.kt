@@ -1,8 +1,5 @@
 package id.dagara.app.ui.auth
 
-import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.CubicBezierEasing
@@ -90,9 +87,7 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
-import androidx.core.view.WindowCompat
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -115,6 +110,8 @@ import androidx.compose.ui.unit.sp
 import id.dagara.app.R
 import id.dagara.app.ui.common.AppBranding
 import id.dagara.app.ui.components.notifications.isReduceMotionEnabled
+import id.dagara.app.ui.theme.DagaraColorTokens
+import id.dagara.app.ui.theme.DagaraSystemBarAppearance
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -158,7 +155,7 @@ internal val LocalAuthScrollViewportInfo = compositionLocalOf { AuthScrollViewpo
 @Composable
 internal fun AuthAdaptiveBrandLayout(
     brandHeadline: String,
-    colors: LoginColorTokens,
+    colors: DagaraColorTokens,
     toast: LoginToastMessage?,
     onDismissToast: () -> Unit,
     reduceMotion: Boolean,
@@ -175,7 +172,7 @@ internal fun AuthAdaptiveBrandLayout(
         val isLandscapeTablet = isTablet && maxWidth > maxHeight
         val isPortraitTablet = isTablet && !isLandscapeTablet
 
-        AuthSystemBarAppearance(
+        DagaraSystemBarAppearance(
             lightStatusBars = !colors.isDark && !isPortraitTablet,
             lightNavigationBars = !colors.isDark,
         )
@@ -392,7 +389,7 @@ internal fun AuthConditionalScrollContainer(
 internal fun AuthPageHeader(
     title: String,
     isTablet: Boolean,
-    colors: LoginColorTokens,
+    colors: DagaraColorTokens,
     modifier: Modifier = Modifier,
     subtitleContent: (@Composable () -> Unit)? = null,
 ) {
@@ -434,7 +431,7 @@ internal fun AuthPageHeader(
 internal fun LoginRoleSelector(
     selectedMode: LoginMode,
     enabled: Boolean,
-    colors: LoginColorTokens,
+    colors: DagaraColorTokens,
     reduceMotion: Boolean,
     onModeSelected: (LoginMode) -> Unit,
     modifier: Modifier = Modifier,
@@ -515,7 +512,7 @@ private fun RoleTabButton(
     label: String,
     isSelected: Boolean,
     enabled: Boolean,
-    colors: LoginColorTokens,
+    colors: DagaraColorTokens,
     isOwnerIcon: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -560,7 +557,7 @@ internal fun LoginInputField(
     placeholder: String,
     errorMessage: String?,
     enabled: Boolean,
-    colors: LoginColorTokens,
+    colors: DagaraColorTokens,
     reduceMotion: Boolean,
     contentType: ContentType,
     keyboardOptions: KeyboardOptions,
@@ -625,7 +622,7 @@ internal fun LoginInputField(
         hasError -> colors.salah
         isFocused -> colors.fokus
         isHovered -> colors.garisHover
-        else -> colors.garis
+        else -> colors.garisKolom
     }
     val borderColor by animateColorAsState(
         targetValue = targetBorderColor,
@@ -851,7 +848,7 @@ internal fun LoginPrimaryButton(
     loadingText: String,
     isSuccess: Boolean,
     successText: String,
-    colors: LoginColorTokens,
+    colors: DagaraColorTokens,
     reduceMotion: Boolean,
     onClick: () -> Unit,
     testTag: String,
@@ -922,7 +919,7 @@ internal fun LoginPrimaryButton(
 internal fun LoginFloatingToast(
     toast: LoginToastMessage?,
     isTablet: Boolean,
-    colors: LoginColorTokens,
+    colors: DagaraColorTokens,
     reduceMotion: Boolean,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
@@ -948,8 +945,7 @@ internal fun LoginFloatingToast(
     ) {
         val current = toast ?: return@AnimatedVisibility
         val iconColor = when {
-            current.tone == LoginToastTone.SUCCESS && !colors.isDark -> Color(0xFF8FD1B3)
-            current.tone == LoginToastTone.SUCCESS && colors.isDark -> Color(0xFF1F6B52)
+            current.tone == LoginToastTone.SUCCESS -> colors.toastIkonSukses
             else -> colors.teksToast.copy(alpha = 0.7f)
         }
         Row(
@@ -1179,38 +1175,4 @@ internal fun DevGearIcon(
             drawPath(gearPath, color = color, style = stroke)
         }
     }
-}
-
-@Composable
-private fun AuthSystemBarAppearance(
-    lightStatusBars: Boolean,
-    lightNavigationBars: Boolean,
-) {
-    val view = LocalView.current
-    DisposableEffect(view, lightStatusBars, lightNavigationBars) {
-        val window = view.context.findActivity()?.window
-        val controller = window?.let { WindowCompat.getInsetsController(it, view) }
-        val previousLightStatusBars = controller?.isAppearanceLightStatusBars
-        val previousLightNavigationBars = controller?.isAppearanceLightNavigationBars
-        if (controller != null) {
-            controller.isAppearanceLightStatusBars = lightStatusBars
-            controller.isAppearanceLightNavigationBars = lightNavigationBars
-        }
-        onDispose {
-            if (controller != null) {
-                if (previousLightStatusBars != null) {
-                    controller.isAppearanceLightStatusBars = previousLightStatusBars
-                }
-                if (previousLightNavigationBars != null) {
-                    controller.isAppearanceLightNavigationBars = previousLightNavigationBars
-                }
-            }
-        }
-    }
-}
-
-private tailrec fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
 }

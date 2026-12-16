@@ -182,9 +182,13 @@ Komponen berikut **siap dipakai** (belum dipasang ke layar bisnis selain label B
    - Pemakaian: letakkan di samping nama pelanggan pada daftar/detail pelanggan & pemilih pelanggan POS.
 4. **`OfflineDataTimestampLabel(label, modifier, color)`** & overload **`OfflineDataTimestampLabel(timestampMillis, modifier, color)`**: Menampilkan `"Data per DD MMM HH:mm"` (atau teks `offlineDataLabel` terformat dari B2h; formatter timestamp bersama `formatOfflineTimestamp(timestampMillis)` dipakai juga oleh `OfflineTransactionHistoryLoader.kt`).
 
-## Mode Gelap / Tema Aplikasi (Pasca-Redesain Login)
+## Mode Gelap / Tema Aplikasi (Pasca-Redesain PIN & Penyatuan Tema Dagara)
 
-- [RENDAH] Mode gelap penuh aplikasi (`DagaraTheme` di `Theme.kt` masih default `darkTheme = false`) — saat ini baru layar `LoginScreen` dan `ForgotPasswordScreen` (serta splash screen sistem) yang mengikuti `isSystemInDarkTheme()` memakai token gelap dari `warna.json`. Layar lain belum diubah dan dukungan mode gelap seluruh aplikasi menyusul saat masing-masing layar diredesain.
+- [SELESAI] Penyatuan token warna ke satu tema `DagaraColorTokens` (`LightDagaraColors` / `DarkDagaraColors` di `ui/theme/DagaraColors.kt`, menghapus `LoginTheme.kt` dan `OwnerBerandaTheme.kt`), pembaruan mode gelap abu-abu netral (`#121212` / `#1E1E1E` / `#1A1A1A`) beserta splash mode gelap (`values-night/splash_colors.xml`), serta dukungan penuh pada `LoginScreen`, `ForgotPasswordScreen`, `PinScreen`, `OwnerDashboardScreen`, `OwnerSidebar`, `OwnerSettingsScreen`, header, dan bilah bawah.
+- [RENDAH] Layar yang belum di-redesign tetap memakai mode terang (`DagaraTheme` dengan `MaterialTheme.colorScheme` terang) sampai masing-masing layar diredesain:
+  - Tab/hub & layar pemilik turunan: `OwnerTransaksiScreen`, `OwnerKeuanganScreen`, `OwnerStokScreen`, daftar/form/detail produk (`OwnerDaftarProdukScreen`, `OwnerDetailProdukScreen`, `OwnerTambahProdukScreen`, `OwnerKategoriProdukScreen`, `OwnerSatuanProdukScreen`, `OwnerHargaProdukScreen`, `OwnerEditHargaScreen`), pelanggan, supplier, piutang, hutang, kas harian, pengeluaran kas, cocokkan kas, barang masuk, sesuaikan stok, penawaran, riwayat transaksi/pembelian/aktivitas, laporan bisnis, ekspor/impor data, manajemen user, sesi aktif, `OwnerProfileDetailScreen`, `SyncCenterScreen`, `OwnerOnboardingScreen`.
+  - Layar kasir & POS: `TerminalGateScreen`, `CashierPosScreen`, `CashierPaymentScreen`, `CashierMenuScreen`, `CashierSyncScreen`, `CashierCashSessionScreen`, `CashierTransactionHistoryScreen`, `CashierReceivableScreen`, `QuickPinLockOverlay`.
+  - Layar auth & pengaturan belum di-redesign: `ResetPinScreen`, `ForceChangePasswordScreen`, `TenantSelectionScreen`, `AccountSuspendedScreen`, `SharedSettingsScreen`, `SharedProfileScreen`, `SharedEditProfileScreen`, `CredentialChangeModal`.
 
 ## Lupa Kata Sandi (Redesain)
 

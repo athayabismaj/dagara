@@ -31,6 +31,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Fill
@@ -43,12 +44,10 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import id.dagara.app.R
 import id.dagara.app.ui.common.AppBranding
+import id.dagara.app.ui.theme.DagaraColorTokens
 
-private val BrandHeadlineColor = Color(0xFFF4F1EA)
 private val NotaFrontBg = Color(0xFFF4F1EA)
 private val NotaFrontFlap = Color(0xFFD9D1BF)
-private val NotaBackBg = Color(0xFF2C7C61)
-private val NotaBackFlap = Color(0xFF246A52)
 private val NotaBarLight = Color(0xFFCFC7B5)
 private val NotaBarDark = Color(0xFFB9B09C)
 private val NotaAmber = Color(0xFFE8A33D)
@@ -59,104 +58,130 @@ private val NotaGreen = Color(0xFF1F6B52)
 internal fun AuthBrandPanel(
     headline: String,
     isPortraitBand: Boolean,
-    colors: LoginColorTokens,
+    colors: DagaraColorTokens,
     modifier: Modifier = Modifier,
 ) {
     Box(
         modifier = modifier
             .background(colors.panelMerek)
             .clipToBounds()
-            .statusBarsPadding()
     ) {
-        if (isPortraitBand) {
-            BoxWithConstraints(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 48.dp, vertical = 28.dp)
-            ) {
-                val notaScale = (maxHeight / 280.dp).coerceIn(0.68f, 0.92f)
-                Row(
-                    modifier = Modifier.fillMaxSize(),
-                    horizontalArrangement = Arrangement.spacedBy(32.dp),
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+        ) {
+            if (isPortraitBand) {
+                BoxWithConstraints(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 48.dp, vertical = 28.dp)
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight(),
-                        verticalArrangement = Arrangement.SpaceBetween,
+                    val notaScale = (maxHeight / 280.dp).coerceIn(0.68f, 0.92f)
+                    Row(
+                        modifier = Modifier.fillMaxSize(),
+                        horizontalArrangement = Arrangement.spacedBy(32.dp),
                     ) {
-                        Image(
-                            painter = painterResource(id = R.drawable.dagara_logo_putih),
-                            contentDescription = AppBranding.PRODUCT_NAME,
-                            contentScale = ContentScale.Fit,
+                        Column(
                             modifier = Modifier
-                                .height(34.dp)
-                                .aspectRatio(456.02f / 103.38f),
-                        )
-                        Text(
-                            text = headline,
-                            style = loginTextStyle(
-                                fontSize = 28.sp,
-                                lineHeight = 36.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = BrandHeadlineColor,
-                                letterSpacing = (-0.02).em,
-                            ),
-                            modifier = Modifier.widthIn(max = 360.dp),
-                        )
+                                .weight(1f)
+                                .fillMaxHeight(),
+                            verticalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Image(
+                                painter = painterResource(id = R.drawable.dagara_logo_putih),
+                                contentDescription = AppBranding.PRODUCT_NAME,
+                                contentScale = ContentScale.Fit,
+                                colorFilter = ColorFilter.tint(colors.teksPanelMerek),
+                                modifier = Modifier
+                                    .height(34.dp)
+                                    .aspectRatio(456.02f / 103.38f),
+                            )
+                            Text(
+                                text = headline,
+                                style = loginTextStyle(
+                                    fontSize = 28.sp,
+                                    lineHeight = 36.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = colors.teksPanelMerek,
+                                    letterSpacing = (-0.02).em,
+                                ),
+                                modifier = Modifier.widthIn(max = 360.dp),
+                            )
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .width(280.dp)
+                                .fillMaxHeight(),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            NotaIllustration(
+                                colors = colors,
+                                modifier = Modifier.graphicsLayer {
+                                    scaleX = notaScale
+                                    scaleY = notaScale
+                                }
+                            )
+                        }
                     }
+                }
+            } else {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 52.dp, vertical = 44.dp),
+                ) {
+                    Image(
+                        painter = painterResource(id = R.drawable.dagara_logo_putih),
+                        contentDescription = AppBranding.PRODUCT_NAME,
+                        contentScale = ContentScale.Fit,
+                        colorFilter = ColorFilter.tint(colors.teksPanelMerek),
+                        modifier = Modifier
+                            .height(34.dp)
+                            .aspectRatio(456.02f / 103.38f),
+                    )
 
                     Box(
                         modifier = Modifier
-                            .width(280.dp)
-                            .fillMaxHeight(),
+                            .weight(1f)
+                            .fillMaxWidth(),
                         contentAlignment = Alignment.Center,
                     ) {
-                        NotaIllustration(
-                            modifier = Modifier.graphicsLayer {
-                                scaleX = notaScale
-                                scaleY = notaScale
-                            }
-                        )
+                        NotaIllustration(colors = colors)
                     }
+
+                    Text(
+                        text = headline,
+                        style = loginTextStyle(
+                            fontSize = 32.sp,
+                            lineHeight = 40.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.teksPanelMerek,
+                            letterSpacing = (-0.02).em,
+                        ),
+                        modifier = Modifier.widthIn(max = 340.dp),
+                    )
                 }
             }
-        } else {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 52.dp, vertical = 44.dp),
-            ) {
-                Image(
-                    painter = painterResource(id = R.drawable.dagara_logo_putih),
-                    contentDescription = AppBranding.PRODUCT_NAME,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier
-                        .height(34.dp)
-                        .aspectRatio(456.02f / 103.38f),
-                )
+        }
 
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth(),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    NotaIllustration()
+        if (colors.isDark) {
+            Box(
+                modifier = if (isPortraitBand) {
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(1.dp)
+                        .background(colors.garisPanelMerek)
+                } else {
+                    Modifier
+                        .align(Alignment.CenterEnd)
+                        .fillMaxHeight()
+                        .width(1.dp)
+                        .background(colors.garisPanelMerek)
                 }
-
-                Text(
-                    text = headline,
-                    style = loginTextStyle(
-                        fontSize = 32.sp,
-                        lineHeight = 40.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = BrandHeadlineColor,
-                        letterSpacing = (-0.02).em,
-                    ),
-                    modifier = Modifier.widthIn(max = 340.dp),
-                )
-            }
+            )
         }
     }
 }
@@ -166,16 +191,17 @@ internal fun AuthBrandPanel(
  */
 @Composable
 internal fun NotaIllustration(
+    colors: DagaraColorTokens,
     modifier: Modifier = Modifier,
 ) {
     Box(
         modifier = modifier.size(width = 290.dp, height = 256.dp),
         contentAlignment = Alignment.Center,
     ) {
-        // Kartu belakang (#2C7C61, miring +7°, geser kanan atas)
+        // Kartu belakang (terang #2C7C61, gelap #2A2A2A, miring +7°, geser kanan atas)
         NotaCardBase(
-            backgroundColor = NotaBackBg,
-            flapColor = NotaBackFlap,
+            backgroundColor = colors.notaBelakang,
+            flapColor = colors.notaBelakangLipatan,
             modifier = Modifier
                 .width(250.dp)
                 .height(236.dp)

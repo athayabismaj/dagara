@@ -63,12 +63,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import id.dagara.app.ui.auth.LightLoginColors
 import id.dagara.app.ui.auth.LocalAuthScrollViewportInfo
-import id.dagara.app.ui.auth.LoginColorTokens
 import id.dagara.app.ui.auth.LoginDimens
 import id.dagara.app.ui.auth.LoginMessageRow
 import id.dagara.app.ui.auth.loginTextStyle
+import id.dagara.app.ui.theme.DagaraColorTokens
+import id.dagara.app.ui.theme.LightDagaraColors
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.collectLatest
@@ -82,7 +82,7 @@ fun OtpCodeBoxes(
     errorMessage: String?,
     enabled: Boolean,
     focusRequesters: List<FocusRequester>,
-    colors: LoginColorTokens = LightLoginColors,
+    colors: DagaraColorTokens = LightDagaraColors,
     reduceMotion: Boolean = false,
     bringIntoViewBottomExtra: Dp = 88.dp,
     modifier: Modifier = Modifier,
@@ -216,7 +216,7 @@ private fun OtpDigitBox(
     errorMessage: String?,
     enabled: Boolean,
     focusRequester: FocusRequester,
-    colors: LoginColorTokens,
+    colors: DagaraColorTokens,
     reduceMotion: Boolean,
     onFocusChanged: (Boolean) -> Unit,
     onValueInput: (String) -> Unit,
@@ -233,7 +233,7 @@ private fun OtpDigitBox(
         hasError -> colors.salah
         isFocused -> colors.fokus
         isHovered -> colors.garisHover
-        else -> colors.garis
+        else -> colors.garisKolom
     }
     val borderColor by animateColorAsState(
         targetValue = targetBorderColor,

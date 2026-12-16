@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.dagara.app.navigation.AppAccessPolicy
 import id.dagara.app.navigation.AppCapability
+import id.dagara.app.ui.theme.DagaraColorTokens
 
 internal enum class OwnerSidebarActiveItem {
     BERANDA,
@@ -75,7 +76,7 @@ internal fun OwnerSidebarPanel(
     storeName: String,
     activeItem: OwnerSidebarActiveItem,
     isPrinterConfigured: Boolean,
-    colors: OwnerBerandaColorTokens,
+    colors: DagaraColorTokens,
     isPhone: Boolean,
     isRail: Boolean,
     showPrimaryTabs: Boolean,
@@ -259,7 +260,7 @@ internal fun OwnerSidebarPanel(
 
 @Composable
 private fun SidebarHeaderRow(
-    colors: OwnerBerandaColorTokens,
+    colors: DagaraColorTokens,
     isPhone: Boolean,
     isRail: Boolean,
     onToggleOrClose: () -> Unit,
@@ -310,13 +311,13 @@ private fun SidebarHeaderRow(
 }
 
 @Composable
-private fun DagaraSidebarBrandMark(colors: OwnerBerandaColorTokens) {
+private fun DagaraSidebarBrandMark(colors: DagaraColorTokens) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        val markColor = if (colors.isDark) Color(0xFFF4F1EA) else Color(0xFF1F6B52)
-        val wordColor = if (colors.isDark) Color(0xFFF4F1EA) else Color(0xFF12382B)
+        val markColor = if (colors.isDark) colors.teks else colors.hijau
+        val wordColor = colors.teks
         Canvas(modifier = Modifier.size(22.dp)) {
             val w = size.width
             val h = size.height
@@ -356,7 +357,7 @@ private fun SidebarBusinessBlock(
     storeInitials: String,
     storeName: String,
     isRail: Boolean,
-    colors: OwnerBerandaColorTokens,
+    colors: DagaraColorTokens,
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
@@ -450,7 +451,7 @@ private fun SidebarNavItemRow(
     icon: ImageVector,
     selected: Boolean,
     isRail: Boolean,
-    colors: OwnerBerandaColorTokens,
+    colors: DagaraColorTokens,
     showStatusDot: Boolean,
     isDanger: Boolean,
     onClick: () -> Unit,
@@ -566,7 +567,7 @@ private fun SidebarFooter(
     userName: String,
     userInitial: String,
     isRail: Boolean,
-    colors: OwnerBerandaColorTokens,
+    colors: DagaraColorTokens,
     onProfileClick: () -> Unit,
     onLogoutClick: () -> Unit,
 ) {

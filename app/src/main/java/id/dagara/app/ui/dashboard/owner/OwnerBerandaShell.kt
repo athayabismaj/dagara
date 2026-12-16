@@ -77,6 +77,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.zIndex
 import id.dagara.app.ui.components.notifications.isReduceMotionEnabled
+import id.dagara.app.ui.theme.DagaraColorTokens
+import id.dagara.app.ui.theme.DagaraSystemBarAppearance
+import id.dagara.app.ui.theme.rememberDagaraColors
 import kotlin.math.roundToInt
 
 internal enum class OwnerBerandaLayoutMode {
@@ -116,7 +119,7 @@ internal fun OwnerBerandaShell(
     onLockScreenClick: (() -> Unit)?,
     onProfileClick: () -> Unit,
     onLogoutConfirm: () -> Unit,
-    colors: OwnerBerandaColorTokens = rememberOwnerBerandaColors(),
+    colors: DagaraColorTokens = rememberDagaraColors(),
     initialDrawerOpen: Boolean = false,
     modifier: Modifier = Modifier,
     overlayContent: @Composable BoxScope.(layoutMode: OwnerBerandaLayoutMode) -> Unit = {},
@@ -127,7 +130,10 @@ internal fun OwnerBerandaShell(
     var overlayDrawerOpen by rememberSaveable(initialDrawerOpen) { mutableStateOf(initialDrawerOpen) }
     var showLogoutDialog by rememberSaveable { mutableStateOf(false) }
 
-    BerandaSystemBarAppearance(colors = colors)
+    DagaraSystemBarAppearance(
+        lightStatusBars = !colors.isDark,
+        lightNavigationBars = !colors.isDark,
+    )
 
     BoxWithConstraints(
         modifier = modifier
@@ -388,7 +394,7 @@ internal fun OwnerBerandaTopHeader(
     hasUnreadNotifications: Boolean,
     showPrimaryAddAction: Boolean,
     reduceMotion: Boolean,
-    colors: OwnerBerandaColorTokens,
+    colors: DagaraColorTokens,
     onMenuClick: () -> Unit,
     onBellClick: () -> Unit,
     onBellAnchorChanged: (IntRect) -> Unit,
@@ -579,7 +585,7 @@ internal fun OwnerBerandaTopHeader(
 
 @Composable
 internal fun OwnerAddFloatingActionButton(
-    colors: OwnerBerandaColorTokens,
+    colors: DagaraColorTokens,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -608,7 +614,7 @@ internal fun OwnerAddFloatingActionButton(
 @Composable
 internal fun OwnerRedesignedBottomNav(
     activeDestination: DashboardNavDestination?,
-    colors: OwnerBerandaColorTokens,
+    colors: DagaraColorTokens,
     onNavSelect: (DashboardNavDestination) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -670,14 +676,14 @@ internal fun OwnerConfirmActionDialog(
     message: String,
     confirmLabel: String,
     isDanger: Boolean,
-    colors: OwnerBerandaColorTokens,
+    colors: DagaraColorTokens,
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
     errorMessage: String? = null,
 ) {
     Dialog(onDismissRequest = onDismiss) {
         Surface(
-            color = colors.permukaanKartu,
+            color = colors.permukaan,
             shape = RoundedCornerShape(20.dp),
             border = BorderStroke(1.dp, colors.garis),
             modifier = Modifier

@@ -48,8 +48,9 @@ import id.dagara.app.navigation.AppNavGraph
 import id.dagara.app.navigation.AppRoute
 import id.dagara.app.navigation.resolveStartDestination
 import id.dagara.app.ui.auth.AuthViewModel
-import id.dagara.app.ui.auth.LocalLoginColors
+import id.dagara.app.ui.dashboard.isOwnerPersona
 import id.dagara.app.ui.theme.DagaraTheme
+import id.dagara.app.ui.theme.LocalDagaraColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
@@ -139,12 +140,12 @@ class MainActivity : FragmentActivity() {
         val appContainer = (application as DagaraApplication).appContainer
         setContent {
             DagaraTheme {
-                val isLoginOrForgotRouteActive = remember { mutableStateOf(false) }
-                val loginColors = LocalLoginColors.current
+                val isDarkCapableRoute = remember { mutableStateOf(false) }
+                val dagaraColors = LocalDagaraColors.current
                 Surface(
                     modifier = Modifier.fillMaxSize(),
-                    color = if (isLoginOrForgotRouteActive.value) {
-                        loginColors.latar
+                    color = if (isDarkCapableRoute.value) {
+                        dagaraColors.latar
                     } else {
                         MaterialTheme.colorScheme.background
                     },
@@ -173,9 +174,16 @@ class MainActivity : FragmentActivity() {
                     val currentBackStackEntry = navController.currentBackStackEntryAsState().value
                     val activeRoute = currentBackStackEntry?.destination?.route
                     LaunchedEffect(activeRoute) {
-                        isLoginOrForgotRouteActive.value =
+                        val activeRole = appContainer.sessionManager.readSessionUser()?.role
+                        val isOwner = isOwnerPersona(activeRole)
+                        isDarkCapableRoute.value =
                             activeRoute == AppRoute.Login.route ||
-                                activeRoute == AppRoute.ForgotPassword.route
+                                activeRoute == AppRoute.ForgotPassword.route ||
+                                activeRoute == AppRoute.Pin.route ||
+                                (isOwner && (
+                                    activeRoute == AppRoute.Dashboard.route ||
+                                        activeRoute == AppRoute.AdminSettings.route
+                                    ))
                         isAuthRouteActive = activeRoute == AppRoute.Login.route ||
                             activeRoute == AppRoute.Pin.route ||
                             activeRoute == AppRoute.ResetPin.route ||

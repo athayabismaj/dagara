@@ -173,6 +173,19 @@ class TenantLocalIsolationManager(
         readBlockingCounts().hasAnyBlockingData
     }
 
+    data class TenantBlockingSummary(
+        val openCashSessionsCount: Int = 0,
+        val unsyncedDataCount: Int = 0,
+    )
+
+    suspend fun readBlockingSummary(): TenantBlockingSummary = withContext(ioDispatcher) {
+        val counts = readBlockingCounts()
+        TenantBlockingSummary(
+            openCashSessionsCount = counts.openCashSessionsCount,
+            unsyncedDataCount = counts.totalBlockingSyncCount,
+        )
+    }
+
     /**
      * Retains recovery PIN verifiers after logout ONLY while the old tenant still has
      * unsynced data or an open cash session; otherwise wipes recovery verifiers immediately.
@@ -256,12 +269,11 @@ class TenantLocalIsolationManager(
         val pendingSubmissionsCount: Int,
         val openCashSessionsCount: Int,
     ) {
+        val totalBlockingSyncCount: Int
+            get() = pendingSyncCount + failedSyncCount + inReviewSyncCount + pendingSubmissionsCount
+
         val hasAnyBlockingData: Boolean
-            get() = pendingSyncCount > 0 ||
-                failedSyncCount > 0 ||
-                inReviewSyncCount > 0 ||
-                pendingSubmissionsCount > 0 ||
-                openCashSessionsCount > 0
+            get() = totalBlockingSyncCount > 0 || openCashSessionsCount > 0
     }
 
     private suspend fun clearBusinessDatabaseTables() {

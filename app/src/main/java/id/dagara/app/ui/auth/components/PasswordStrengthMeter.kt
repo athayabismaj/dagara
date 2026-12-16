@@ -26,10 +26,10 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.dagara.app.ui.auth.ForgotPasswordValidatorAndErrorMapper
-import id.dagara.app.ui.auth.LightLoginColors
-import id.dagara.app.ui.auth.LoginColorTokens
 import id.dagara.app.ui.auth.PasswordStrengthLevel
 import id.dagara.app.ui.auth.loginTextStyle
+import id.dagara.app.ui.theme.DagaraColorTokens
+import id.dagara.app.ui.theme.LightDagaraColors
 
 private val StrengthFairBarColor = Color(0xFFE8A33D)
 
@@ -37,7 +37,7 @@ private val StrengthFairBarColor = Color(0xFFE8A33D)
 fun PasswordStrengthMeter(
     password: String,
     hasFieldError: Boolean,
-    colors: LoginColorTokens = LightLoginColors,
+    colors: DagaraColorTokens = LightDagaraColors,
     reduceMotion: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
@@ -51,7 +51,7 @@ fun PasswordStrengthMeter(
         PasswordStrengthLevel.STRONG -> 3
     }
     val activeBarColor = when (level) {
-        PasswordStrengthLevel.NONE -> colors.garis
+        PasswordStrengthLevel.NONE -> colors.garisKolom
         PasswordStrengthLevel.WEAK -> colors.salah
         PasswordStrengthLevel.FAIR -> StrengthFairBarColor
         PasswordStrengthLevel.STRONG -> colors.fokus
@@ -77,7 +77,7 @@ fun PasswordStrengthMeter(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             for (index in 0 until 3) {
-                val barTarget = if (index < activeBars) activeBarColor else colors.garis
+                val barTarget = if (index < activeBars) activeBarColor else colors.garisKolom
                 val animatedBar by animateColorAsState(
                     targetValue = barTarget,
                     animationSpec = tween(durationMillis = if (reduceMotion) 0 else 250),

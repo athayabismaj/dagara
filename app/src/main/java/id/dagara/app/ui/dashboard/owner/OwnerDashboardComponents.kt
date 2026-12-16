@@ -75,10 +75,12 @@ import androidx.compose.ui.window.DialogProperties
 import id.dagara.app.ui.theme.Brand
 import id.dagara.app.ui.theme.BrandSoftText
 import id.dagara.app.ui.theme.ChipBg
+import id.dagara.app.ui.theme.DagaraColorTokens
 import id.dagara.app.ui.theme.FieldBorder
 import id.dagara.app.ui.theme.FieldErrorColor
 import id.dagara.app.ui.theme.Ink
 import id.dagara.app.ui.theme.KawanSans
+import id.dagara.app.ui.theme.LightDagaraColors
 import id.dagara.app.ui.theme.Muted
 import id.dagara.app.ui.theme.OnBrand
 import id.dagara.app.ui.theme.OwnerAmberBg
@@ -1685,7 +1687,7 @@ internal fun OwnerPhoneBottomNav(
     activeDestination: DashboardNavDestination,
     onNavSelect: (DashboardNavDestination) -> Unit,
     modifier: Modifier = Modifier,
-    colors: OwnerBerandaColorTokens = LightOwnerBerandaColors,
+    colors: DagaraColorTokens = LightDagaraColors,
 ) {
     OwnerRedesignedBottomNav(
         activeDestination = if (activeDestination == DashboardNavDestination.MENU) null else activeDestination,

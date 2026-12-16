@@ -1,9 +1,10 @@
 package id.dagara.app.ui.auth
 
 import android.app.Application
+import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.Density
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
@@ -26,168 +27,274 @@ import org.robolectric.annotation.GraphicsMode
 class PinScreenScreenshotTest {
 
     @get:Rule
-    val composeRule = createComposeRule()
+    val composeRule = createAndroidComposeRule<ComponentActivity>()
 
-    @Test
-    @Config(qualifiers = "w390dp-h844dp-mdpi")
-    fun capturePinEmpty() {
+    private fun capturePin(
+        name: String,
+        darkTheme: Boolean,
+        state: PinUiState,
+        showBackButton: Boolean = false,
+        initialShowSwitchConfirm: Boolean = false,
+        fontScale: Float = 1.0f,
+    ) {
         composeRule.setContent {
-            PinEmptyDesignPreview()
-        }
-        val output = File("build/roborazzi/pin_empty.png").apply { parentFile?.mkdirs() }
-        composeRule.onRoot().captureRoboImage(
-            file = output,
-            roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record)
-        )
-    }
-
-    @Test
-    @Config(qualifiers = "w390dp-h844dp-mdpi")
-    fun capturePinFilled3() {
-        composeRule.setContent {
-            PinFilled3DesignPreview()
-        }
-        val output = File("build/roborazzi/pin_filled_3.png").apply { parentFile?.mkdirs() }
-        composeRule.onRoot().captureRoboImage(
-            file = output,
-            roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record)
-        )
-    }
-
-    @Test
-    @Config(qualifiers = "w390dp-h844dp-mdpi")
-    fun capturePinError() {
-        composeRule.setContent {
-            PinErrorDesignPreview()
-        }
-        composeRule.mainClock.advanceTimeBy(350)
-        val output = File("build/roborazzi/pin_error.png").apply { parentFile?.mkdirs() }
-        composeRule.onRoot().captureRoboImage(
-            file = output,
-            roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record)
-        )
-    }
-
-    @Test
-    @Config(qualifiers = "w1024dp-h768dp-mdpi")
-    fun capturePinTablet() {
-        composeRule.setContent {
-            PinTabletDesignPreview()
-        }
-        val output = File("build/roborazzi/pin_tablet.png").apply { parentFile?.mkdirs() }
-        composeRule.onRoot().captureRoboImage(
-            file = output,
-            roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record)
-        )
-    }
-
-    @Test
-    @Config(qualifiers = "w390dp-h844dp-mdpi")
-    fun capturePinAlertError() {
-        composeRule.setContent {
-            PinAlertErrorDesignPreview()
-        }
-        composeRule.mainClock.advanceTimeBy(300)
-        val output = File("build/roborazzi/pin_alert.png").apply { parentFile?.mkdirs() }
-        composeRule.onRoot().captureRoboImage(
-            file = output,
-            roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record)
-        )
-    }
-
-    @Test
-    @Config(qualifiers = "w390dp-h844dp-mdpi")
-    fun capturePinLockedPhone() {
-        composeRule.setContent {
-            PinLockedPhoneDesignPreview()
-        }
-        val output = File("build/roborazzi/pin_locked_phone.png").apply { parentFile?.mkdirs() }
-        composeRule.onRoot().captureRoboImage(
-            file = output,
-            roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record)
-        )
-    }
-
-    @Test
-    @Config(qualifiers = "w1024dp-h768dp-mdpi")
-    fun capturePinLockedTablet() {
-        composeRule.setContent {
-            PinLockedTabletDesignPreview()
-        }
-        val output = File("build/roborazzi/pin_locked_tablet.png").apply { parentFile?.mkdirs() }
-        composeRule.onRoot().captureRoboImage(
-            file = output,
-            roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record)
-        )
-    }
-
-    @Test
-    @Config(qualifiers = "w800dp-h1280dp-mdpi")
-    fun capturePinLockedTabletPortrait() {
-        composeRule.setContent {
-            PinLockedTabletPortraitDesignPreview()
-        }
-        val output = File("build/roborazzi/pin_locked_tablet_portrait.png").apply { parentFile?.mkdirs() }
-        composeRule.onRoot().captureRoboImage(
-            file = output,
-            roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record)
-        )
-    }
-
-    @Test
-    @Config(qualifiers = "w390dp-h844dp-mdpi")
-    fun capturePinLockedLongName() {
-        composeRule.setContent {
-            DagaraTheme {
-                PinScreen(
-                    state = PinUiState(
-                        userName = "Kasir Cabang Utama Barokah Jaya Sejahtera",
-                        initials = "KC",
-                        isLockedOut = true,
-                        lockoutSecondsRemaining = 26L
-                    ),
-                    onDigit = {},
-                    onBackspace = {},
-                    onComplete = {},
-                    onSwitchAccount = {}
-                )
-            }
-        }
-        val output = File("build/roborazzi/pin_locked_long_name.png").apply { parentFile?.mkdirs() }
-        composeRule.onRoot().captureRoboImage(
-            file = output,
-            roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record)
-        )
-    }
-
-    @Test
-    @Config(qualifiers = "w320dp-h568dp-mdpi")
-    fun capturePinLockedSmallPhoneLargeFont() {
-        composeRule.setContent {
-            DagaraTheme {
-                val baseDensity = LocalDensity.current
-                CompositionLocalProvider(
-                    LocalDensity provides Density(baseDensity.density, fontScale = 1.8f)
-                ) {
+            val baseDensity = LocalDensity.current
+            CompositionLocalProvider(
+                LocalDensity provides Density(baseDensity.density, fontScale = fontScale),
+            ) {
+                DagaraTheme(darkTheme = darkTheme) {
                     PinScreen(
-                        state = PinUiState(
-                            userName = "budi",
-                            initials = "BU",
-                            isLockedOut = true,
-                            lockoutSecondsRemaining = 26L
-                        ),
+                        state = state,
                         onDigit = {},
                         onBackspace = {},
                         onComplete = {},
-                        onSwitchAccount = {}
+                        onSwitchAccount = {},
+                        showBackButton = showBackButton,
+                        onBackClick = if (showBackButton) ({}) else null,
+                        initialShowSwitchConfirm = initialShowSwitchConfirm,
                     )
                 }
             }
         }
-        val output = File("build/roborazzi/pin_locked_small_large_font.png").apply { parentFile?.mkdirs() }
+        composeRule.waitForIdle()
+        val output = File("build/roborazzi/$name.png").apply { parentFile?.mkdirs() }
         composeRule.onRoot().captureRoboImage(
             file = output,
-            roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record)
+            roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record),
         )
     }
+
+    private fun baseEntryState(pin: String = "123", error: String? = null) = PinUiState(
+        userName = "Hendra Wijaya",
+        userRoleLabel = "Pemilik",
+        isOwner = true,
+        initials = "HW",
+        pin = pin,
+        error = error,
+    )
+
+    private fun baseLockedState() = PinUiState(
+        userName = "Rani Putri",
+        userRoleLabel = "Kasir",
+        isOwner = false,
+        initials = "RP",
+        isLockedOut = true,
+        lockoutSecondsRemaining = 45L,
+        lockoutTotalSeconds = 60L,
+    )
+
+    // --- HP (< 600dp) ---
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-mdpi")
+    fun capturePinHpMasukkanTerang() = capturePin(
+        name = "pin_hp_masukkan_terang",
+        darkTheme = false,
+        state = baseEntryState(pin = "123"),
+    )
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-mdpi")
+    fun capturePinHpMasukkanGelap() = capturePin(
+        name = "pin_hp_masukkan_gelap",
+        darkTheme = true,
+        state = baseEntryState(pin = "123"),
+    )
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-mdpi")
+    fun capturePinHpSalahTerang() = capturePin(
+        name = "pin_hp_salah_terang",
+        darkTheme = false,
+        state = baseEntryState(pin = "", error = "PIN salah. Sisa 2 percobaan."),
+    )
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-mdpi")
+    fun capturePinHpSalahGelap() = capturePin(
+        name = "pin_hp_salah_gelap",
+        darkTheme = true,
+        state = baseEntryState(pin = "", error = "PIN salah. Sisa 2 percobaan."),
+    )
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-mdpi")
+    fun capturePinHpMemeriksaGelap() = capturePin(
+        name = "pin_hp_memeriksa_gelap",
+        darkTheme = true,
+        state = baseEntryState(pin = "123456").copy(isLoading = true),
+    )
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-mdpi")
+    fun capturePinHpBerhasilGelap() = capturePin(
+        name = "pin_hp_berhasil_gelap",
+        darkTheme = true,
+        state = baseEntryState(pin = "123456").copy(isSuccess = true),
+    )
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-mdpi")
+    fun capturePinHpTerkunciTerang() = capturePin(
+        name = "pin_hp_terkunci_terang",
+        darkTheme = false,
+        state = baseLockedState(),
+    )
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-mdpi")
+    fun capturePinHpTerkunciGelap() = capturePin(
+        name = "pin_hp_terkunci_gelap",
+        darkTheme = true,
+        state = baseLockedState(),
+    )
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-mdpi")
+    fun capturePinHpDenganTombolKembali() = capturePin(
+        name = "pin_hp_kembali_terang",
+        darkTheme = false,
+        state = baseEntryState(pin = "12"),
+        showBackButton = true,
+    )
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-mdpi")
+    fun capturePinHpAlertError() = capturePin(
+        name = "pin_hp_alert_error",
+        darkTheme = false,
+        state = baseEntryState(pin = "").copy(
+            alert = LoginAlertState(
+                type = AlertType.Error,
+                title = "Tidak dapat terhubung",
+                message = "Periksa koneksi internet.",
+                actionLabel = "Coba lagi",
+            ),
+        ),
+    )
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-mdpi")
+    fun capturePinLockedLongName() = capturePin(
+        name = "pin_locked_long_name",
+        darkTheme = false,
+        state = PinUiState(
+            userName = "Kasir Cabang Utama Barokah Jaya Sejahtera",
+            userRoleLabel = "Kasir",
+            isOwner = false,
+            initials = "KC",
+            isLockedOut = true,
+            lockoutSecondsRemaining = 45L,
+            lockoutTotalSeconds = 60L,
+        ),
+    )
+
+    @Test
+    @Config(qualifiers = "w320dp-h568dp-mdpi")
+    fun capturePinLockedSmallPhoneLargeFont() = capturePin(
+        name = "pin_locked_small_phone_large_font",
+        darkTheme = false,
+        state = baseLockedState(),
+        fontScale = 1.8f,
+    )
+
+    // --- Tablet Tegak (Portrait >= 600dp) ---
+
+    @Test
+    @Config(qualifiers = "w820dp-h1180dp-mdpi")
+    fun capturePinTabletTegakMasukkanTerang() = capturePin(
+        name = "pin_tablet_tegak_masukkan_terang",
+        darkTheme = false,
+        state = baseEntryState(pin = "123"),
+    )
+
+    @Test
+    @Config(qualifiers = "w820dp-h1180dp-mdpi")
+    fun capturePinTabletTegakMasukkanGelap() = capturePin(
+        name = "pin_tablet_tegak_masukkan_gelap",
+        darkTheme = true,
+        state = baseEntryState(pin = "123"),
+    )
+
+    @Test
+    @Config(qualifiers = "w820dp-h1180dp-mdpi")
+    fun capturePinTabletTegakSalahTerang() = capturePin(
+        name = "pin_tablet_tegak_salah_terang",
+        darkTheme = false,
+        state = baseEntryState(pin = "", error = "PIN salah. Sisa 2 percobaan."),
+    )
+
+    @Test
+    @Config(qualifiers = "w820dp-h1180dp-mdpi")
+    fun capturePinTabletTegakSalahGelap() = capturePin(
+        name = "pin_tablet_tegak_salah_gelap",
+        darkTheme = true,
+        state = baseEntryState(pin = "", error = "PIN salah. Sisa 2 percobaan."),
+    )
+
+    @Test
+    @Config(qualifiers = "w820dp-h1180dp-mdpi")
+    fun capturePinTabletTegakTerkunciTerang() = capturePin(
+        name = "pin_tablet_tegak_terkunci_terang",
+        darkTheme = false,
+        state = baseLockedState(),
+    )
+
+    @Test
+    @Config(qualifiers = "w820dp-h1180dp-mdpi")
+    fun capturePinTabletTegakTerkunciGelap() = capturePin(
+        name = "pin_tablet_tegak_terkunci_gelap",
+        darkTheme = true,
+        state = baseLockedState(),
+    )
+
+    // --- Tablet Mendatar (Landscape >= 600dp) ---
+
+    @Test
+    @Config(qualifiers = "w1180dp-h820dp-mdpi")
+    fun capturePinTabletMendatarMasukkanTerang() = capturePin(
+        name = "pin_tablet_mendatar_masukkan_terang",
+        darkTheme = false,
+        state = baseEntryState(pin = "123"),
+    )
+
+    @Test
+    @Config(qualifiers = "w1180dp-h820dp-mdpi")
+    fun capturePinTabletMendatarMasukkanGelap() = capturePin(
+        name = "pin_tablet_mendatar_masukkan_gelap",
+        darkTheme = true,
+        state = baseEntryState(pin = "123"),
+    )
+
+    @Test
+    @Config(qualifiers = "w1180dp-h820dp-mdpi")
+    fun capturePinTabletMendatarSalahTerang() = capturePin(
+        name = "pin_tablet_mendatar_salah_terang",
+        darkTheme = false,
+        state = baseEntryState(pin = "", error = "PIN salah. Sisa 2 percobaan."),
+    )
+
+    @Test
+    @Config(qualifiers = "w1180dp-h820dp-mdpi")
+    fun capturePinTabletMendatarSalahGelap() = capturePin(
+        name = "pin_tablet_mendatar_salah_gelap",
+        darkTheme = true,
+        state = baseEntryState(pin = "", error = "PIN salah. Sisa 2 percobaan."),
+    )
+
+    @Test
+    @Config(qualifiers = "w1180dp-h820dp-mdpi")
+    fun capturePinTabletMendatarTerkunciTerang() = capturePin(
+        name = "pin_tablet_mendatar_terkunci_terang",
+        darkTheme = false,
+        state = baseLockedState(),
+    )
+
+    @Test
+    @Config(qualifiers = "w1180dp-h820dp-mdpi")
+    fun capturePinTabletMendatarTerkunciGelap() = capturePin(
+        name = "pin_tablet_mendatar_terkunci_gelap",
+        darkTheme = true,
+        state = baseLockedState(),
+    )
 }

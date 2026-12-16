@@ -68,6 +68,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.dagara.app.data.repository.v1.DashboardReport
+import id.dagara.app.ui.theme.DagaraColorTokens
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.roundToInt
@@ -78,7 +79,7 @@ private val MASK_MONEY = "Rp ••••••"
 internal fun OwnerPeriodSegmentedRow(
     selectedPeriod: Period,
     isTablet: Boolean,
-    colors: OwnerBerandaColorTokens,
+    colors: DagaraColorTokens,
     onSelectPeriod: (Period) -> Unit,
     onOpenCalendar: () -> Unit,
     modifier: Modifier = Modifier,
@@ -128,11 +129,7 @@ internal fun OwnerPeriodSegmentedRow(
         ) {
             segments.forEach { (period, label) ->
                 val isSelected = selectedPeriod == period
-                val pillColor = when {
-                    isSelected && colors.isDark -> Color(0xFF1C4335)
-                    isSelected -> colors.permukaanKartu
-                    else -> Color.Transparent
-                }
+                val pillColor = if (isSelected) colors.pilSegmentedAktif else Color.Transparent
                 Surface(
                     color = pillColor,
                     shape = RoundedCornerShape(8.dp),
@@ -199,14 +196,14 @@ internal fun OwnerNetSalesCard(
     state: DashboardUiState,
     isTabletLandscape: Boolean,
     isTablet: Boolean,
-    colors: OwnerBerandaColorTokens,
+    colors: DagaraColorTokens,
     onSelectPeriod: (Period) -> Unit,
     onOpenCalendar: () -> Unit,
     onToggleHidden: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Surface(
-        color = colors.permukaanKartu,
+        color = colors.permukaan,
         shape = RoundedCornerShape(16.dp),
         border = BorderStroke(1.dp, colors.garis),
         modifier = modifier
@@ -278,7 +275,7 @@ private fun NetSalesHeaderAndAmount(
     state: DashboardUiState,
     isTablet: Boolean,
     isTabletLandscape: Boolean,
-    colors: OwnerBerandaColorTokens,
+    colors: DagaraColorTokens,
     onToggleHidden: () -> Unit,
 ) {
     Row(
@@ -400,7 +397,7 @@ private fun NetSalesHeaderAndAmount(
 @Composable
 private fun NetSalesThreeColumns(
     state: DashboardUiState,
-    colors: OwnerBerandaColorTokens,
+    colors: DagaraColorTokens,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -456,7 +453,7 @@ private fun NetSalesThreeColumns(
 private fun NetSalesMiniColumn(
     label: String,
     value: String,
-    colors: OwnerBerandaColorTokens,
+    colors: DagaraColorTokens,
     testTag: String,
     modifier: Modifier = Modifier,
 ) {
@@ -497,7 +494,7 @@ private fun NetSalesMiniColumn(
 @Composable
 internal fun OwnerAttentionSection(
     state: DashboardUiState,
-    colors: OwnerBerandaColorTokens,
+    colors: DagaraColorTokens,
     onReceivablesClick: () -> Unit,
     onStockClick: () -> Unit,
     onSyncReviewsClick: () -> Unit,
@@ -533,7 +530,7 @@ internal fun OwnerAttentionSection(
         }
 
         Surface(
-            color = colors.permukaanKartu,
+            color = colors.permukaan,
             shape = RoundedCornerShape(12.dp),
             border = BorderStroke(1.dp, colors.garis),
             modifier = Modifier
@@ -582,7 +579,7 @@ private fun OwnerAttentionRow(
     title: String,
     subtitle: String,
     valueText: String,
-    colors: OwnerBerandaColorTokens,
+    colors: DagaraColorTokens,
     onClick: () -> Unit,
     testTag: String,
 ) {
@@ -647,7 +644,7 @@ internal fun OwnerSummaryCardsSection(
     openSessionsCashIn: Double?,
     balanceHidden: Boolean,
     isTablet: Boolean,
-    colors: OwnerBerandaColorTokens,
+    colors: DagaraColorTokens,
     onTodaySalesClick: () -> Unit,
     onMonthSalesClick: () -> Unit,
     onReceivablesClick: () -> Unit,
@@ -780,12 +777,12 @@ private data class SummaryCardModel(
 @Composable
 private fun SummarySingleCard(
     model: SummaryCardModel,
-    colors: OwnerBerandaColorTokens,
+    colors: DagaraColorTokens,
     modifier: Modifier = Modifier,
 ) {
     Surface(
         onClick = model.onClick,
-        color = colors.permukaanKartu,
+        color = colors.permukaan,
         shape = RoundedCornerShape(12.dp),
         border = BorderStroke(1.dp, colors.garis),
         modifier = modifier.testTag(model.tag),
@@ -895,7 +892,7 @@ internal fun OwnerSalesTrendLineCard(
     chart: List<DayPoint>,
     balanceHidden: Boolean,
     isLoading: Boolean,
-    colors: OwnerBerandaColorTokens,
+    colors: DagaraColorTokens,
     modifier: Modifier = Modifier,
 ) {
     val points = remember(chart) { chart.takeLast(5) }
@@ -910,7 +907,7 @@ internal fun OwnerSalesTrendLineCard(
     val totalAmount = remember(points) { points.sumOf { it.revenue } }
 
     Surface(
-        color = colors.permukaanKartu,
+        color = colors.permukaan,
         shape = RoundedCornerShape(12.dp),
         border = BorderStroke(1.dp, colors.garis),
         modifier = modifier
@@ -1130,7 +1127,7 @@ internal fun OwnerSalesTrendLineCard(
                                     center = pt,
                                 )
                                 drawCircle(
-                                    color = colors.permukaanKartu,
+                                    color = colors.permukaan,
                                     radius = 8.dp.toPx(),
                                     center = pt,
                                 )
@@ -1141,7 +1138,7 @@ internal fun OwnerSalesTrendLineCard(
                                 )
                             } else {
                                 drawCircle(
-                                    color = colors.permukaanKartu,
+                                    color = colors.permukaan,
                                     radius = 4.dp.toPx(),
                                     center = pt,
                                 )
@@ -1249,12 +1246,12 @@ internal fun OwnerRecentTransactionsCard(
     recent: List<TransactionUi>,
     balanceHidden: Boolean,
     isLoading: Boolean,
-    colors: OwnerBerandaColorTokens,
+    colors: DagaraColorTokens,
     onSeeAll: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Surface(
-        color = colors.permukaanKartu,
+        color = colors.permukaan,
         shape = RoundedCornerShape(12.dp),
         border = BorderStroke(1.dp, colors.garis),
         modifier = modifier

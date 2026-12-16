@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import id.dagara.app.navigation.AppAccessPolicy
 import id.dagara.app.navigation.AppCapability
+import id.dagara.app.ui.theme.DagaraColorTokens
 
 enum class OwnerAddActionId {
     INCOMING_GOODS,
@@ -113,7 +114,7 @@ internal fun OwnerAddActionSheet(
     visible: Boolean,
     role: String?,
     isPhone: Boolean,
-    colors: OwnerBerandaColorTokens,
+    colors: DagaraColorTokens,
     onDismiss: () -> Unit,
     onSelectAction: (OwnerAddActionId) -> Unit,
 ) {
@@ -125,7 +126,7 @@ internal fun OwnerAddActionSheet(
         ModalBottomSheet(
             onDismissRequest = onDismiss,
             sheetState = sheetState,
-            containerColor = colors.permukaanKartu,
+            containerColor = colors.permukaan,
             contentColor = colors.teks,
             shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
             dragHandle = {
@@ -153,7 +154,7 @@ internal fun OwnerAddActionSheet(
     } else {
         Dialog(onDismissRequest = onDismiss) {
             Surface(
-                color = colors.permukaanKartu,
+                color = colors.permukaan,
                 shape = RoundedCornerShape(20.dp),
                 border = BorderStroke(1.dp, colors.garis),
                 modifier = Modifier
@@ -178,7 +179,7 @@ internal fun OwnerAddActionSheet(
 @Composable
 private fun OwnerAddActionSheetContent(
     options: List<OwnerAddActionOption>,
-    colors: OwnerBerandaColorTokens,
+    colors: DagaraColorTokens,
     onSelectAction: (OwnerAddActionId) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -219,7 +220,7 @@ private fun OwnerAddActionSheetContent(
             )
         } else {
             Surface(
-                color = colors.permukaanKartu,
+                color = colors.permukaan,
                 shape = RoundedCornerShape(12.dp),
                 border = BorderStroke(1.dp, colors.garis),
             ) {
