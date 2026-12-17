@@ -114,8 +114,15 @@ Layar: `ui/checkout/` (POS, keranjang, pembayaran), `ui/cashier/session/`, `ui/c
 Layar: `ui/dashboard/owner/OwnerTransaksi*`, `OwnerKeuangan*`, `OwnerStok*`, riwayat penjualan & pembelian,
 kas harian, cocokkan kas, pengeluaran kas, barang masuk, penawaran.
 
+- [x] P1 · Halaman Stok jadi **Produk** sesuai `docs/design/produk/` (`feat/redesign-produk`): nama di judul, tab bawah,
+  sidebar; header Beranda, ringkasan 2 sel yang bisa diketuk (Perlu restok → Kartu stok tersaring
+  `admin/reports/stock?lowStock=true`), grup Katalog & Kontrol stok, lembar Kategori & satuan, FAB bundar 56; kode Stok
+  lama (`OwnerStok*`) dihapus. Kode baru di paket `ui/produk/`.
+- [ ] P1 · Produk lanjutan (ditunda dari `feat/redesign-produk`): strip Offline di status bar dan tombol bundar
+  sinkron (berlaku di semua halaman, `docs/design/produk/SPESIFIKASI.md`); angka ringkasan diperbarui otomatis
+  setelah sinkron berhasil; Kategori & Satuan masih dua halaman terpisah (belum halaman bertab).
 - [ ] P1 · D4 — Hero hijau lama masih dipakai ketiga tab dan Menu kasir; pindah tab dari Beranda terasa
-  seperti aplikasi lain.
+  seperti aplikasi lain. *Stok/Produk selesai di `feat/redesign-produk`; tersisa Transaksi, Keuangan, Menu kasir.*
   Path: `ui/dashboard/owner/GreenCollapsingHeader.kt` (2.027), `OwnerTransaksiScreen.kt`,
   `OwnerKeuanganScreen.kt`, `OwnerStokScreen.kt`, `ui/dashboard/cashier/CashierMenuScreen.kt`.
   Saran: header & kartu gaya Beranda; setelah tidak ada pemakai, hapus `GreenCollapsingHeader.kt`
@@ -137,11 +144,13 @@ kas harian, cocokkan kas, pengeluaran kas, barang masuk, penawaran.
   - `ui/salestransactions/TransactionHistoryContent.kt` (2.120): banyak fungsi tidak dipakai dari luar
     (`SalesFilterBottomSheet`, `SalesSummaryBottomSheet`, `SalesTransactionTable`, `SalesTransactionMobileItem`,
     `SalesHistoryPagination`, `SalesHistoryLoading`) → periksa & hapus, sisanya pindah ke paket riwayat penjualan.
-  - `ui/dashboard/owner/OwnerDashboardComponents.kt` (1.778): header, bilah bawah, kartu, grafik ke file terpisah.
+  - [x] `ui/dashboard/owner/OwnerDashboardComponents.kt` (1.778 → 1.270): bilah navigasi ke `OwnerNavigationBars.kt`,
+    pemilih periode ke `OwnerSelectorComponents.kt` (`feat/redesign-produk`). Kartu & grafik bisa dipisah lagi nanti.
   - `ui/dashboard/owner/OwnerSecondaryTemplateComponents.kt` (1.852): bagian yang masih berguna jadi
     `ui/designsystem` (area i), sisanya hapus bersama hero hijau.
   - `ui/cash/CashReconciliationViewModel.kt` (1.179): pantau; pecah bila disentuh.
 - [ ] P1 · A9-c — Istilah tab: "Rekonsiliasi", "Kas Harian", "HPP", "Total nilai aset (HPP)" → sesuai ISTILAH.
+  *"Total nilai aset (HPP)" sudah hilang dari halaman Produk (`feat/redesign-produk`); tersisa Transaksi/Keuangan.*
 - [ ] P2 · E2-b — Nama `Admin*`: `AdminTransactionHistoryScreen/ViewModel`, `AdminCashReconciliationScreen`,
   `AdminIncomingGoodsScreen` → nama fitur; hapus cabang non-pemilik yang tak terjangkau (BACKLOG).
 
