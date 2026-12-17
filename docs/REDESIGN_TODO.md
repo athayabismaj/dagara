@@ -118,9 +118,10 @@ kas harian, cocokkan kas, pengeluaran kas, barang masuk, penawaran.
   sidebar; header Beranda, ringkasan 2 sel yang bisa diketuk (Perlu restok → Kartu stok tersaring
   `admin/reports/stock?lowStock=true`), grup Katalog & Kontrol stok, lembar Kategori & satuan, FAB bundar 56; kode Stok
   lama (`OwnerStok*`) dihapus. Kode baru di paket `ui/produk/`.
-- [ ] P1 · Produk lanjutan (ditunda dari `feat/redesign-produk`): strip Offline di status bar dan tombol bundar
-  sinkron (berlaku di semua halaman, `docs/design/produk/SPESIFIKASI.md`); angka ringkasan diperbarui otomatis
-  setelah sinkron berhasil; Kategori & Satuan masih dua halaman terpisah (belum halaman bertab).
+- [x] P1 · Produk lanjutan (ditunda dari `feat/redesign-produk`): strip Offline/Online menyatu dengan status bar
+  dan tombol bundar sinkron di semua halaman pemilik & kasir (`feat/status-offline-sinkron`, `ui/statussinkron/`);
+  angka ringkasan Produk diperbarui otomatis setelah sinkron berhasil (`feat/status-offline-sinkron`).
+  *Sisa:* Kategori & Satuan masih dua halaman terpisah (belum halaman bertab).
 - [ ] P1 · D4 — Hero hijau lama masih dipakai ketiga tab dan Menu kasir; pindah tab dari Beranda terasa
   seperti aplikasi lain. *Stok/Produk selesai di `feat/redesign-produk`; tersisa Transaksi, Keuangan, Menu kasir.*
   Path: `ui/dashboard/owner/GreenCollapsingHeader.kt` (2.027), `OwnerTransaksiScreen.kt`,
@@ -131,9 +132,9 @@ kas harian, cocokkan kas, pengeluaran kas, barang masuk, penawaran.
   Path: `ui/dashboard/owner/OwnerTransaksiScreen.kt`, `ui/dashboard/owner/OwnerPenawaranScreen.kt` (1.512),
   `ui/dashboard/owner/OwnerSettingsScreen.kt:160-170`.
   Saran: kartu "Penawaran (RAB)" di tab Transaksi; pecah `OwnerPenawaranScreen.kt` (daftar, detail, konversi).
-- [ ] P1 · B4 — Pemilik tidak melihat status offline di tab; hanya toast saat berubah dan badge di Pengaturan.
-  Path: `navigation/AppNavGraph.kt:200-237`, header tab di `ui/dashboard/owner/OwnerDashboardComponents.kt`.
-  Saran: titik status + "Offline · data per 10.32" (`OfflineDataTimestampLabel`) di header Beranda dan ketiga tab.
+- [x] P1 · B4 — Pemilik tidak melihat status offline di tab; hanya toast saat berubah dan badge di Pengaturan.
+  *Selesai di `feat/status-offline-sinkron`:* strip Offline/Online di status bar semua halaman (pemilik & kasir)
+  menggantikan toast koneksi, titik status header hijau, chip jaringan kasir, dan indikator offline lama.
 - [ ] P1 · A6 — Sisa tab Menu: `DashboardNavDestination.MENU`, `AdminDestination.MoreHub` → `null` untuk pemilik
   (handler tidak melakukan apa-apa), route `backoffice/more` hanya redirect.
   Path: `ui/dashboard/owner/OwnerDashboardModels.kt:32-38`, `navigation/AppNavGraph.kt:456`,
@@ -334,7 +335,10 @@ Dikerjakan bersamaan dengan area (a) supaya layar berikutnya tinggal merakit.
   di paket lain.
   Saran: pindahkan file per fitur saat area itu diredesign ke struktur target (`designsystem`, `auth`, `beranda`,
   `transaksi`, `keuangan`, `stok`, `kontak`, `kasir`, `pengaturan`, `onboarding`), tanpa mengubah perilaku.
-- [ ] P2 · E7-i — Kode mati: `ui/offline/OfflineStatusIndicator.kt`, `ui/dashboard/RootScreenTitle.kt`,
+- [ ] P2 · E7-i — Kode mati: ~~`ui/offline/OfflineStatusIndicator.kt`~~ (dihapus di `feat/status-offline-sinkron`),
+  `BackofficeGlobalStatusBanner` (`ui/dashboard/BackofficeTopBarComponents.kt`, hanya dipakai preview),
+  `StatusBannerHost` di `ui/components/notifications/StatusBanner.kt` (pemakai terakhir, shell kasir, dilepas di
+  `feat/status-offline-sinkron`; tinggal banner di atas), `OwnerGreetingRow` (`ui/dashboard/owner/OwnerDashboardComponents.kt`), `ui/dashboard/RootScreenTitle.kt`,
   `ui/dashboard/DashboardPalette.kt` (sebagian), `BackofficeAccountPopoverOverlay`
   (`ui/dashboard/BackofficeAccountBottomSheet.kt`), `ownerMenuParentRoute` selalu `null`
   (`navigation/BackofficeNavigationFlow.kt:58`).
