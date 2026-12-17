@@ -54,7 +54,6 @@ import id.dagara.app.ui.dashboard.RoleHeaderDropdownItem
 import id.dagara.app.ui.dashboard.owner.OwnerIcons
 import id.dagara.app.ui.dashboard.owner.OwnerVectorIcon
 import id.dagara.app.ui.dashboard.owner.ownerTextStyle
-import id.dagara.app.ui.offline.OfflineStatusIndicatorHost
 import id.dagara.app.ui.theme.BrandTint
 import id.dagara.app.ui.theme.FieldErrorColor
 import id.dagara.app.ui.theme.Ink
@@ -181,10 +180,6 @@ internal fun CashierShellSidebar(
                 onClick = onSyncDataClick
             )
         }
-        OfflineStatusIndicatorHost(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-            onClick = onSyncDataClick,
-        )
         HorizontalDivider(color = OwnerDivider)
         CashierSidebarProfileSection(
             userName = userName,

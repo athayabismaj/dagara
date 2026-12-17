@@ -38,13 +38,9 @@ import id.dagara.app.data.sync.OfflineStatus
 import id.dagara.app.ui.cash.CashReconciliationUiState
 import id.dagara.app.ui.cashier.session.CashierCashSessionScreen
 import id.dagara.app.ui.components.notifications.AppNotifier
-import id.dagara.app.ui.components.notifications.ConnectionToastEvent
-import id.dagara.app.ui.components.notifications.ConnectionTransitionTracker
 import id.dagara.app.ui.components.notifications.InlineAlert
 import id.dagara.app.ui.components.notifications.LocalOfflineStatus
 import id.dagara.app.ui.components.notifications.NotificationTone
-import id.dagara.app.ui.components.notifications.OfflineMicroIndicator
-import id.dagara.app.ui.components.notifications.ReconnectSyncTracker
 import id.dagara.app.ui.components.notifications.StatusBanner
 import id.dagara.app.ui.components.notifications.StatusBannerHost
 import id.dagara.app.ui.components.notifications.ToastCard
@@ -194,39 +190,6 @@ class AppFeedbackAndStatusBannerTest {
         val validationId = notifier.error(title = "Pembayaran gagal", key = "payment_fail")
         assertTrue(validationId != null)
         assertEquals(3, notifier.toasts.value.size)
-    }
-
-    @Test
-    fun reconnectSyncTracker_emitsToastOnlyWhenSyncedCountPositive() {
-        val trackerWithoutPending = ReconnectSyncTracker()
-        assertNull(
-            trackerWithoutPending.onStatus(
-                OfflineStatus(isInternetOnline = false, backendStatus = BackendStatus.UNREACHABLE, pendingSyncCount = 0)
-            )
-        )
-        assertNull(
-            trackerWithoutPending.onStatus(
-                OfflineStatus(isInternetOnline = true, backendStatus = BackendStatus.CONNECTED, pendingSyncCount = 0)
-            )
-        )
-
-        val trackerWithPending = ReconnectSyncTracker()
-        assertNull(
-            trackerWithPending.onStatus(
-                OfflineStatus(isInternetOnline = true, backendStatus = BackendStatus.UNREACHABLE, pendingSyncCount = 3)
-            )
-        )
-        assertEquals(
-            "Tersambung kembali. 3 transaksi disinkronkan.",
-            trackerWithPending.onStatus(
-                OfflineStatus(isInternetOnline = true, backendStatus = BackendStatus.CONNECTED, pendingSyncCount = 0)
-            ),
-        )
-        assertNull(
-            trackerWithPending.onStatus(
-                OfflineStatus(isInternetOnline = true, backendStatus = BackendStatus.CONNECTED, pendingSyncCount = 0)
-            )
-        )
     }
 
     @Test
@@ -421,95 +384,6 @@ class AppFeedbackAndStatusBannerTest {
             "build/roborazzi/notif_style_showcase_phone.png",
             roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record),
         )
-    }
-
-    @Test
-    fun connectionTransitionTracker_emitsTransientToastOnDisconnectAndReconnect_withoutSpam() {
-        val tracker = ConnectionTransitionTracker()
-
-        // Initial UNKNOWN or CONNECTED should stay quiet
-        assertTrue(tracker.onStatus(OfflineStatus()).isEmpty())
-        assertTrue(
-            tracker.onStatus(
-                OfflineStatus(isInternetOnline = true, backendStatus = BackendStatus.CONNECTED)
-            ).isEmpty()
-        )
-
-        // Transition to offline emits 1 warning toast; repeating unchanged state emits nothing
-        val disconnectEvents = tracker.onStatus(
-            OfflineStatus(isInternetOnline = false, backendStatus = BackendStatus.UNREACHABLE, pendingSyncCount = 2)
-        )
-        assertEquals(
-            listOf(
-                ConnectionToastEvent.Warning(
-                    title = "Tidak ada koneksi internet. Data tersimpan di perangkat.",
-                    key = "connection_status",
-                )
-            ),
-            disconnectEvents,
-        )
-        assertTrue(
-            tracker.onStatus(
-                OfflineStatus(isInternetOnline = false, backendStatus = BackendStatus.UNREACHABLE, pendingSyncCount = 2)
-            ).isEmpty()
-        )
-
-        // Transition back to connected after queue drains emits 1 synced success toast
-        val reconnectEvents = tracker.onStatus(
-            OfflineStatus(isInternetOnline = true, backendStatus = BackendStatus.CONNECTED, pendingSyncCount = 0)
-        )
-        assertEquals(
-            listOf(
-                ConnectionToastEvent.Success(
-                    title = "Tersambung kembali. 2 transaksi disinkronkan.",
-                    key = "connection_status",
-                )
-            ),
-            reconnectEvents,
-        )
-    }
-
-    @Test
-    fun offlineMicroIndicator_hidesWhenConnected_showsMinimalPillWhenOfflineOrFailed() {
-        var status by mutableStateOf(
-            OfflineStatus(isInternetOnline = true, backendStatus = BackendStatus.CONNECTED)
-        )
-
-        composeRule.setContent {
-            DagaraTheme {
-                OfflineMicroIndicator(offlineStatus = status, onClick = {})
-            }
-        }
-
-        composeRule.onNodeWithTag("offline-micro-indicator").assertDoesNotExist()
-
-        status = OfflineStatus(isInternetOnline = false, backendStatus = BackendStatus.UNREACHABLE)
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("offline-micro-indicator").assertIsDisplayed()
-        composeRule.onNodeWithText("Offline").assertIsDisplayed()
-
-        status = OfflineStatus(isInternetOnline = true, backendStatus = BackendStatus.CONNECTED, failedSyncCount = 2)
-        composeRule.waitForIdle()
-        composeRule.onNodeWithText("Sync gagal").assertIsDisplayed()
-    }
-
-    @Test
-    fun offlineMicroIndicator_iconOnlyMode_hidesTextLabel() {
-        composeRule.setContent {
-            DagaraTheme {
-                OfflineMicroIndicator(
-                    offlineStatus = OfflineStatus(
-                        isInternetOnline = false,
-                        backendStatus = BackendStatus.UNREACHABLE,
-                    ),
-                    iconOnly = true,
-                    onClick = {},
-                )
-            }
-        }
-
-        composeRule.onNodeWithTag("offline-micro-indicator").assertIsDisplayed()
-        composeRule.onNodeWithText("Offline").assertDoesNotExist()
     }
 
     @Test

@@ -202,11 +202,7 @@ fun PreviewPosStatusPills() {
                 style = PosTypography.caption(OwnerTextMuted)
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PosStatusPill(isOnline = false, pendingSyncCount = 0)
-                PosStatusPill(isOnline = false, pendingSyncCount = 3)
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PosStatusPill(isOnline = true, pendingSyncCount = 2)
+                PosStatusPill(isOnline = true, pendingSyncCount = 0, otherUsersPendingSyncCount = 2)
                 PosPrinterOffBadge()
             }
         }

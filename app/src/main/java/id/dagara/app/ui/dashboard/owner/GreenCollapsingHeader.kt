@@ -396,23 +396,6 @@ internal fun GreenHeaderAvatar(
                         softWrap = false
                     )
                 }
-
-                val syncDotColor = resolveHeaderStatusDotColor(
-                    offlineStatus = LocalOfflineStatus.current,
-                    synced = synced,
-                    onlineColor = OwnerOnlineDot,
-                    warningColor = NotificationTheme.colors.warning,
-                    errorColor = NotificationTheme.colors.error,
-                )
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .size(12.dp)
-                        .clip(CircleShape)
-                        .background(syncDotColor)
-                        .border(width = 2.dp, color = OwnerHeroGreen, shape = CircleShape)
-                        .testTag("owner-sync-dot")
-                )
             }
         }
     }

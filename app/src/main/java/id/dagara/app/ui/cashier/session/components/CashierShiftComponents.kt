@@ -70,9 +70,6 @@ import id.dagara.app.ui.common.toRupiahText
 import id.dagara.app.ui.components.AppModalSecondaryButton
 import id.dagara.app.ui.components.AppSheetFooterContainer
 import id.dagara.app.ui.components.AppSheetModal
-import id.dagara.app.ui.components.notifications.LocalOfflineStatus
-import id.dagara.app.ui.components.notifications.LocalStatusDetailNavigator
-import id.dagara.app.ui.components.notifications.OfflineMicroIndicator
 import id.dagara.app.ui.dashboard.owner.OWNER_FILTER_MAX_PHONE_HEIGHT_FRACTION
 import id.dagara.app.ui.dashboard.owner.OwnerIcons
 import id.dagara.app.ui.dashboard.owner.OwnerVectorIcon
@@ -182,7 +179,6 @@ private fun formatFullDateTime(isoDate: String?): String {
 fun KasHeroHeader(
     hasActiveSession: Boolean,
     openedAt: String?,
-    isOfflineLocal: Boolean,
     sessionNumber: String? = null,
     onLockClick: (() -> Unit)? = null,
     omzet: BigDecimal = BigDecimal.ZERO,
@@ -291,13 +287,6 @@ fun KasHeroHeader(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    OfflineMicroIndicator(
-                        offlineStatus = LocalOfflineStatus.current,
-                        isLocalModeFallback = isOfflineLocal,
-                        onClick = LocalStatusDetailNavigator.current,
-                        iconOnly = true,
-                    )
-
                     if (onLockClick != null) {
                         Box(
                             modifier = Modifier

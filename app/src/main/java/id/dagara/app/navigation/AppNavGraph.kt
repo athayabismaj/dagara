@@ -48,8 +48,6 @@ import id.dagara.app.ui.common.LocalStoreIdentity
 import id.dagara.app.ui.common.LocalTerminalIdentity
 import id.dagara.app.ui.common.ReceiptIdentityUi
 import id.dagara.app.ui.components.notifications.AppNotifier
-import id.dagara.app.ui.components.notifications.ConnectionToastEvent
-import id.dagara.app.ui.components.notifications.ConnectionTransitionTracker
 import id.dagara.app.ui.components.notifications.LocalAppNotifier
 import id.dagara.app.ui.components.notifications.LocalOfflineStatus
 import id.dagara.app.ui.statussinkron.LocalSyncButtonController
@@ -153,7 +151,6 @@ fun AppNavGraph(
     val backofficeSidebarState = rememberBackofficeSidebarState()
     val pendingProductSearch = remember { mutableStateOf<String?>(null) }
     val appNotifier = remember { AppNotifier() }
-    val connectionTracker = remember { ConnectionTransitionTracker() }
 
     LaunchedEffect(sessionRole, sessionUser?.mustChangePassword) {
         if (!sessionRole.isNullOrBlank() && sessionUser?.mustChangePassword != true) {
@@ -253,40 +250,12 @@ fun AppNavGraph(
         ).collect { syncButtonController.updateState(it) }
     }
 
-    LaunchedEffect(offlineStatus, isAuthRoute) {
+    LaunchedEffect(offlineStatus) {
+        // Status koneksi & sinkron tampil lewat strip Offline dan tombol bundar sinkron (tanpa toast).
+        // Penanda ini tetap dipakai untuk meredam toast pasif "data lokal" selama offline.
         appNotifier.isServerUnavailable = false
         appNotifier.isConnectionOfflineOrUnreachable = !offlineStatus.isInternetOnline ||
             offlineStatus.backendStatus == BackendStatus.UNREACHABLE
-        connectionTracker.onStatus(offlineStatus, isAuthRoute = isAuthRoute).forEach { event ->
-            when (event) {
-                is ConnectionToastEvent.Warning -> {
-                    appNotifier.warning(
-                        title = event.title,
-                        key = event.key,
-                        durationMillis = 4000L,
-                    )
-                }
-                is ConnectionToastEvent.Error -> {
-                    appNotifier.error(
-                        title = event.title,
-                        key = event.key,
-                        actionLabel = event.actionLabel,
-                        onAction = {
-                            onStatusDetailClick()
-                            true
-                        },
-                        bypassServerDownSuppression = true,
-                    )
-                }
-                is ConnectionToastEvent.Success -> {
-                    appNotifier.success(
-                        title = event.title,
-                        key = event.key,
-                        durationMillis = 3500L,
-                    )
-                }
-            }
-        }
     }
 
     CompositionLocalProvider(

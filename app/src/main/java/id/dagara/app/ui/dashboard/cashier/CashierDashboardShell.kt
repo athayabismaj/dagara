@@ -28,7 +28,6 @@ import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material3.Button
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
@@ -66,7 +65,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import id.dagara.app.DagaraApplication
 import id.dagara.app.data.auth.PinUnlockService
 import id.dagara.app.data.local.database.DevicePreferences
-import id.dagara.app.data.sync.BackendStatus
 import id.dagara.app.data.sync.OfflineStatus
 import id.dagara.app.navigation.LocalCashierSyncNavigator
 import id.dagara.app.ui.auth.LocalPinUnlockService
@@ -79,7 +77,6 @@ import id.dagara.app.ui.common.LocalStoreIdentity
 import id.dagara.app.ui.common.LocalTerminalIdentity
 import id.dagara.app.ui.common.displayStoreName
 import id.dagara.app.ui.common.displayTerminalCode
-import id.dagara.app.ui.components.notifications.StatusBannerHost
 import id.dagara.app.ui.dashboard.BrandedRoleTopBar
 import id.dagara.app.ui.dashboard.RoleHeaderMenuItem
 import id.dagara.app.ui.dashboard.admin.AdminDestination
@@ -93,7 +90,6 @@ import id.dagara.app.ui.statussinkron.RegisterShellSyncLayer
 import id.dagara.app.ui.statussinkron.SyncButtonLayer
 import id.dagara.app.ui.statussinkron.SyncObstacleKind
 import id.dagara.app.ui.statussinkron.syncButtonObstacle
-import id.dagara.app.ui.theme.Brand
 import id.dagara.app.ui.theme.BrandTint
 import id.dagara.app.ui.theme.ChipBg
 import id.dagara.app.ui.theme.Ink
@@ -365,7 +361,6 @@ fun CashierDashboardShell(
                         .weight(1f)
                         .fillMaxHeight()
                 ) {
-                    StatusBannerHost(offlineStatus = offlineStatus, onBannerClick = openSyncData)
                     content(Modifier.weight(1f))
                 }
             }
@@ -413,7 +408,6 @@ fun CashierDashboardShell(
                         )
                     }
                 }
-                StatusBannerHost(offlineStatus = offlineStatus, onBannerClick = openSyncData)
                 content(Modifier.weight(1f))
                 if (showBottomBar) {
                     CashierBottomNavigation(
@@ -618,7 +612,7 @@ internal fun CashierKasTopBar(
                 }
             }
 
-            // Baris 2: Chip Status Permanen (Jaringan/Sync + Printer)
+            // Baris 2: Chip status printer (status koneksi & sinkron lewat strip Offline dan tombol bundar).
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -626,71 +620,8 @@ internal fun CashierKasTopBar(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                CashierNetworkStatusChip(status = offlineStatus, onClick = onSyncDataClick)
                 CashierPrinterStatusChip(preferences = devicePreferences, onClick = onSettingsClick)
             }
-        }
-    }
-}
-
-@Composable
-fun CashierNetworkStatusChip(
-    status: OfflineStatus,
-    onClick: (() -> Unit)? = null,
-    modifier: Modifier = Modifier
-) {
-    val isOnline = status.isInternetOnline && status.backendStatus == BackendStatus.CONNECTED
-    val syncCount = status.totalSyncBadgeCount
-    val hasPending = syncCount > 0
-    val dotColor = when {
-        !status.isInternetOnline || status.backendStatus == BackendStatus.UNREACHABLE -> OwnerAmberInk
-        hasPending -> Brand
-        else -> OwnerGreenInk
-    }
-    val chipBg = when {
-        !isOnline || hasPending -> OwnerAmberBg
-        else -> BrandTint
-    }
-    val chipBorder = when {
-        !isOnline || hasPending -> Color(0xFFEBD39E)
-        else -> OwnerBorder
-    }
-    val textColor = when {
-        !isOnline || hasPending -> OwnerAmberInk
-        else -> OwnerGreenInk
-    }
-    val label = when {
-        !status.isInternetOnline -> "Offline"
-        status.backendStatus == BackendStatus.UNREACHABLE -> "Server Terputus"
-        hasPending -> "Sync ($syncCount)"
-        else -> "Online"
-    }
-
-    Surface(
-        onClick = { onClick?.invoke() },
-        enabled = onClick != null,
-        shape = RoundedCornerShape(20.dp),
-        color = chipBg,
-        border = BorderStroke(1.dp, chipBorder),
-        modifier = modifier.heightIn(min = 30.dp)
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(7.dp)
-                    .clip(CircleShape)
-                    .background(dotColor)
-            )
-            Text(
-                text = label,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                color = textColor
-            )
         }
     }
 }
