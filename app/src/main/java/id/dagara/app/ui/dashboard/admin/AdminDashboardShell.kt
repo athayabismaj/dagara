@@ -354,7 +354,7 @@ internal fun AdminDestination.backofficeHeaderTitle(role: String? = null): Strin
         AdminDestination.Dashboard -> "Dashboard"
         AdminDestination.TransactionsHub -> "Transaksi"
         AdminDestination.FinanceHub -> "Keuangan"
-        AdminDestination.StockHub -> "Stok"
+        AdminDestination.StockHub -> "Produk"
         AdminDestination.MoreHub -> "Menu"
         else -> null
     } ?: backofficePageTitle()

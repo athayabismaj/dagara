@@ -184,6 +184,27 @@ class StockReportV1ViewModelTest {
     }
 
     @Test
+    fun initialLowStockFilterFromNavigationIsUsedOnFirstLoad() = runTest {
+        val repo = FakeReportRepo()
+        val vm = StockReportViewModel(repo, initialLowStockOnly = true)
+        advanceUntilIdle()
+
+        assertTrue(vm.uiState.value.lowStockOnly)
+        assertEquals(true, repo.stockQueries.first().lowStock)
+        assertEquals(1, repo.stockQueries.size)
+    }
+
+    @Test
+    fun defaultNavigationKeepsLowStockFilterOff() = runTest {
+        val repo = FakeReportRepo()
+        val vm = StockReportViewModel(repo)
+        advanceUntilIdle()
+
+        assertFalse(vm.uiState.value.lowStockOnly)
+        assertEquals(null, repo.stockQueries.first().lowStock)
+    }
+
+    @Test
     fun stockCardRowHidesHppAndNeverRendersRp0WhenAvgCostAbsent() {
         val cashierStock = ProductStock(
             productId = "p-cashier",

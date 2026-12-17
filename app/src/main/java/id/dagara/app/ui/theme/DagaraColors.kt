@@ -60,9 +60,19 @@ data class DagaraColorTokens(
     val toast: Color,
     val teksToast: Color,
     val toastIkonSukses: Color,
+    /** Latar baris/sel yang sedang disentuh (desain Produk `disentuh`). */
+    val disentuh: Color,
+    /** Kerangka berdenyut saat angka dimuat. */
+    val kerangkaMemuat: Color,
+    /** Tombol utama hijau di kedua mode (FAB dan tombol Tambah produk). */
+    val tombolHijau: Color,
+    val tombolHijauTekan: Color,
+    val teksTombolHijau: Color,
     val isDark: Boolean,
 ) {
     val salah: Color get() = merah
+    /** Titik status aman (stok di atas minimum). */
+    val titikAman: Color get() = titikHijauSesi
     val grafikDanPenandaAktif: Color get() = hijau
 }
 
@@ -113,6 +123,11 @@ val LightDagaraColors = DagaraColorTokens(
     toast = Color(0xFF12382B),
     teksToast = Color(0xFFF4F1EA),
     toastIkonSukses = Color(0xFF8FD1B3),
+    disentuh = Color(0xFFF1EDE4),
+    kerangkaMemuat = Color(0xFFECE7DC),
+    tombolHijau = Color(0xFF1F6B52),
+    tombolHijauTekan = Color(0xFF185A45),
+    teksTombolHijau = Color(0xFFFFFFFF),
     isDark = false,
 )
 
@@ -124,7 +139,7 @@ val DarkDagaraColors = DagaraColorTokens(
     teksKedua = Color(0xFFA3A3A3),
     teksContoh = Color(0xFF8A8A8A),
     garis = Color(0xFF2E2E2E),
-    garisHeader = Color(0xFF2E2E2E),
+    garisHeader = Color(0xFF3A3A3A),
     garisKolom = Color(0xFF3A3A3A),
     garisHover = Color(0xFF4A4A4A),
     titikKosong = Color(0xFF5C5C5C),
@@ -163,6 +178,11 @@ val DarkDagaraColors = DagaraColorTokens(
     toast = Color(0xFFEDEDED),
     teksToast = Color(0xFF121212),
     toastIkonSukses = Color(0xFF1F6B52),
+    disentuh = Color(0xFF2A2A2A),
+    kerangkaMemuat = Color(0xFF262626),
+    tombolHijau = Color(0xFF1F6B52),
+    tombolHijauTekan = Color(0xFF247A5E),
+    teksTombolHijau = Color(0xFFFFFFFF),
     isDark = true,
 )
 

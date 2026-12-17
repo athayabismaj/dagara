@@ -15,6 +15,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -39,7 +40,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -102,7 +102,7 @@ internal fun OwnerBerandaShell(
     activeSidebarItem: OwnerSidebarActiveItem,
     activeBottomTab: DashboardNavDestination?,
     headerTitle: String,
-    headerSubtitleTablet: String,
+    headerSubtitleTablet: String?,
     isScrolled: Boolean,
     showCollapsedTitleOnPhone: Boolean,
     isPrinterConfigured: Boolean,
@@ -110,8 +110,8 @@ internal fun OwnerBerandaShell(
     showPrimaryAddAction: Boolean,
     isLandscapeSidebarCollapsed: Boolean,
     onToggleLandscapeSidebarCollapsed: () -> Unit,
-    onBellClick: () -> Unit,
-    onBellAnchorChanged: (IntRect) -> Unit,
+    onBellClick: () -> Unit = {},
+    onBellAnchorChanged: (IntRect) -> Unit = {},
     onAddClick: () -> Unit,
     onSwitchTenant: (() -> Unit)?,
     onSelectPrimaryTab: (DashboardNavDestination) -> Unit,
@@ -122,6 +122,11 @@ internal fun OwnerBerandaShell(
     colors: DagaraColorTokens = rememberDagaraColors(),
     initialDrawerOpen: Boolean = false,
     modifier: Modifier = Modifier,
+    showNotificationBell: Boolean = true,
+    /** Pengganti tombol tambah bawaan di header tablet (mis. "Tambah produk"). */
+    tabletAddAction: (@Composable () -> Unit)? = null,
+    /** Pengganti FAB bawaan di HP; diletakkan kanan bawah, 16 dari tepi dan bilah bawah. */
+    phoneFloatingAction: (@Composable () -> Unit)? = null,
     overlayContent: @Composable BoxScope.(layoutMode: OwnerBerandaLayoutMode) -> Unit = {},
     content: @Composable (layoutMode: OwnerBerandaLayoutMode, contentBottomPadding: Dp) -> Unit,
 ) {
@@ -253,6 +258,8 @@ internal fun OwnerBerandaShell(
                         onBellClick = onBellClick,
                         onBellAnchorChanged = onBellAnchorChanged,
                         onAddClick = onAddClick,
+                        showNotificationBell = showNotificationBell,
+                        tabletAddAction = tabletAddAction,
                     )
 
                     Box(
@@ -264,13 +271,23 @@ internal fun OwnerBerandaShell(
                         content(layoutMode, contentBottomPadding)
 
                         if (isPhone && showPrimaryAddAction) {
-                            OwnerAddFloatingActionButton(
-                                colors = colors,
-                                onClick = onAddClick,
-                                modifier = Modifier
-                                    .align(Alignment.BottomEnd)
-                                    .padding(end = 16.dp, bottom = 16.dp),
-                            )
+                            if (phoneFloatingAction != null) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.BottomEnd)
+                                        .padding(end = 16.dp, bottom = 16.dp),
+                                ) {
+                                    phoneFloatingAction()
+                                }
+                            } else {
+                                OwnerAddFloatingActionButton(
+                                    colors = colors,
+                                    onClick = onAddClick,
+                                    modifier = Modifier
+                                        .align(Alignment.BottomEnd)
+                                        .padding(end = 16.dp, bottom = 16.dp),
+                                )
+                            }
                         }
                     }
 
@@ -387,7 +404,7 @@ internal fun OwnerBerandaShell(
 @Composable
 internal fun OwnerBerandaTopHeader(
     title: String,
-    tabletSubtitle: String,
+    tabletSubtitle: String?,
     isPhone: Boolean,
     isScrolled: Boolean,
     showCollapsedTitle: Boolean,
@@ -399,11 +416,20 @@ internal fun OwnerBerandaTopHeader(
     onBellClick: () -> Unit,
     onBellAnchorChanged: (IntRect) -> Unit,
     onAddClick: () -> Unit,
+    showNotificationBell: Boolean = true,
+    tabletAddAction: (@Composable () -> Unit)? = null,
 ) {
+    val titleVisible = !isPhone || showCollapsedTitle
     val headerTitleAlpha by animateFloatAsState(
-        targetValue = if (!isPhone || showCollapsedTitle) 1f else 0f,
+        targetValue = if (titleVisible) 1f else 0f,
         animationSpec = tween(durationMillis = if (reduceMotion) 0 else 150),
         label = "header_title_alpha",
+    )
+    // Judul kecil HP: pudar sambil naik 4 (desain: translateY(4px) -> 0, 0,15 detik).
+    val headerTitleOffset by animateDpAsState(
+        targetValue = if (titleVisible) 0.dp else 4.dp,
+        animationSpec = tween(durationMillis = if (reduceMotion) 0 else 150),
+        label = "header_title_offset",
     )
 
     Surface(
@@ -421,9 +447,10 @@ internal fun OwnerBerandaTopHeader(
                     .statusBarsPadding()
                     .then(
                         if (isPhone) {
+                            // Desain: isi kiri 6 ke tombol menu 44. Area sentuh 48 dipusatkan, jadi isi kiri 4.
                             Modifier
                                 .height(OwnerBerandaDimens.headerTinggiHP)
-                                .padding(horizontal = 8.dp)
+                                .padding(start = 4.dp, end = 8.dp)
                         } else {
                             Modifier
                                 .heightIn(min = OwnerBerandaDimens.headerTinggiMinTablet)
@@ -434,21 +461,10 @@ internal fun OwnerBerandaTopHeader(
                 horizontalArrangement = Arrangement.spacedBy(if (isPhone) 4.dp else 12.dp),
             ) {
                 if (isPhone) {
-                    Box(
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable(role = Role.Button, onClick = onMenuClick)
-                            .testTag("owner-header-menu-btn"),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Menu,
-                            contentDescription = "Buka menu",
-                            tint = colors.teks,
-                            modifier = Modifier.size(24.dp),
-                        )
-                    }
+                    OwnerHeaderMenuButton(
+                        colors = colors,
+                        onClick = onMenuClick,
+                    )
                     Text(
                         text = title,
                         style = berandaTextStyle(
@@ -461,7 +477,9 @@ internal fun OwnerBerandaTopHeader(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
                             .weight(1f)
-                            .padding(start = 4.dp)
+                            // Desain: jarak 4 + isi kiri judul 4 dari tombol 44 (tombol di sini 48 karena area sentuh).
+                            .padding(start = 2.dp)
+                            .offset(y = headerTitleOffset)
                             .alpha(headerTitleAlpha)
                             .testTag("owner-header-title"),
                     )
@@ -480,21 +498,23 @@ internal fun OwnerBerandaTopHeader(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.testTag("owner-header-title"),
                         )
-                        Text(
-                            text = tabletSubtitle,
-                            style = berandaTextStyle(
-                                fontSize = 14.sp,
-                                lineHeight = 20.sp,
-                                color = colors.teksKedua,
-                            ),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.testTag("owner-header-subtitle"),
-                        )
+                        if (!tabletSubtitle.isNullOrBlank()) {
+                            Text(
+                                text = tabletSubtitle,
+                                style = berandaTextStyle(
+                                    fontSize = 14.sp,
+                                    lineHeight = 20.sp,
+                                    color = colors.teksKedua,
+                                ),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.testTag("owner-header-subtitle"),
+                            )
+                        }
                     }
                 }
 
-                Box(
+                if (showNotificationBell) Box(
                     modifier = Modifier
                         .size(48.dp)
                         .clip(RoundedCornerShape(12.dp))
@@ -541,7 +561,9 @@ internal fun OwnerBerandaTopHeader(
                     }
                 }
 
-                if (!isPhone && showPrimaryAddAction) {
+                if (!isPhone && showPrimaryAddAction && tabletAddAction != null) {
+                    tabletAddAction()
+                } else if (!isPhone && showPrimaryAddAction) {
                     Button(
                         onClick = onAddClick,
                         shape = RoundedCornerShape(10.dp),
@@ -578,6 +600,47 @@ internal fun OwnerBerandaTopHeader(
                 thickness = 1.dp,
                 color = colors.garisHeader,
                 modifier = Modifier.testTag("owner-header-divider"),
+            )
+        }
+    }
+}
+
+/**
+ * Tombol menu header HP: tampak 44 (sudut 12, latar disentuh saat ditekan), area sentuh 48.
+ */
+@Composable
+internal fun OwnerHeaderMenuButton(
+    colors: DagaraColorTokens,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    Box(
+        modifier = modifier
+            .size(48.dp)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .semantics { contentDescription = "Buka menu" }
+            .testTag("owner-header-menu-btn"),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(OwnerBerandaDimens.tombolIkon)
+                .clip(RoundedCornerShape(12.dp))
+                .background(if (pressed) colors.disentuh else Color.Transparent),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = OwnerIcons.MenuLines,
+                contentDescription = null,
+                tint = colors.teks,
+                modifier = Modifier.size(24.dp),
             )
         }
     }

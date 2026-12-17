@@ -183,7 +183,7 @@ internal fun OwnerSidebarPanel(
                         add(
                             Triple(
                                 OwnerSidebarActiveItem.STOK,
-                                "Stok" to OwnerIcons.Box,
+                                "Produk" to OwnerIcons.Box,
                                 DashboardNavDestination.STOK,
                             )
                         )

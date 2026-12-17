@@ -17,9 +17,10 @@ import id.dagara.app.ui.cashier.transactions.stockCardBalancesReconciled
 import java.time.LocalDate
 
 class StockReportViewModel(
-    private val inventoryRepository: InventoryRepository
+    private val inventoryRepository: InventoryRepository,
+    initialLowStockOnly: Boolean = false,
 ) : ViewModel() {
-    private val _uiState = MutableStateFlow(StockReportUiState())
+    private val _uiState = MutableStateFlow(StockReportUiState(lowStockOnly = initialLowStockOnly))
     val uiState: StateFlow<StockReportUiState> = _uiState.asStateFlow()
     private var searchJob: Job? = null
     private var stockCardJob: Job? = null
@@ -240,8 +241,11 @@ class StockReportViewModel(
     }
 
     companion object {
-        fun factory(inventoryRepository: InventoryRepository): ViewModelProvider.Factory {
-            return viewModelFactory { StockReportViewModel(inventoryRepository) }
+        fun factory(
+            inventoryRepository: InventoryRepository,
+            initialLowStockOnly: Boolean = false,
+        ): ViewModelProvider.Factory {
+            return viewModelFactory { StockReportViewModel(inventoryRepository, initialLowStockOnly) }
         }
     }
 }

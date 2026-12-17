@@ -364,7 +364,7 @@ private fun BackofficeSection.defaultRootTitle(): String = when (this) {
     BackofficeSection.HOME -> "Dashboard"
     BackofficeSection.TRANSACTIONS -> "Transaksi"
     BackofficeSection.FINANCE -> "Keuangan"
-    BackofficeSection.STOCK -> "Stok"
+    BackofficeSection.STOCK -> "Produk"
     BackofficeSection.MENU -> "Menu"
 }
 
