@@ -1,8 +1,5 @@
 package id.dagara.app.ui.dashboard.owner
 
-import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
@@ -70,7 +67,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -99,7 +95,6 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -118,7 +113,6 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
-import androidx.core.view.WindowCompat
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -151,45 +145,6 @@ internal data class GreenHeaderStatSpec(
     val testTag: String? = null,
     val valueTestTag: String? = null
 )
-
-/**
- * Mengatur warna ikon status bar saat berada di layar owner (putih di header hijau HP,
- * gelap di tata letak tablet yang ujung kiri dan kanannya berlatar terang), lalu mengembalikan
- * konfigurasi sebelumnya saat layar dilepas.
- */
-@Composable
-internal fun OwnerLightStatusBarIcons() {
-    OwnerStatusBarIcons(darkIcons = false)
-}
-
-@Composable
-internal fun OwnerDarkStatusBarIcons() {
-    OwnerStatusBarIcons(darkIcons = true)
-}
-
-@Composable
-private fun OwnerStatusBarIcons(darkIcons: Boolean) {
-    val view = LocalView.current
-    DisposableEffect(view, darkIcons) {
-        val window = view.context.findActivity()?.window
-        val controller = window?.let { WindowCompat.getInsetsController(it, view) }
-        val previousLightStatusBars = controller?.isAppearanceLightStatusBars
-        if (controller != null) {
-            controller.isAppearanceLightStatusBars = darkIcons
-        }
-        onDispose {
-            if (controller != null && previousLightStatusBars != null) {
-                controller.isAppearanceLightStatusBars = previousLightStatusBars
-            }
-        }
-    }
-}
-
-private tailrec fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
-}
 
 /**
  * Menghitung tinggi inset status bar dengan batas minimal 24dp agar tampilan preview/snapshot

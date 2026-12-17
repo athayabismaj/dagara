@@ -236,13 +236,14 @@ internal fun DagaraSystemBarAppearance(
 ) {
     val view = LocalView.current
     if (view.isInEditMode) return
-    DisposableEffect(view, lightStatusBars, lightNavigationBars) {
+    val effectiveLightStatusBars = lightStatusBars && !LocalStatusStripVisible.current
+    DisposableEffect(view, effectiveLightStatusBars, lightNavigationBars) {
         val window = view.context.findHostActivity()?.window
         val controller = window?.let { WindowCompat.getInsetsController(it, view) }
         val previousLightStatusBars = controller?.isAppearanceLightStatusBars
         val previousLightNavigationBars = controller?.isAppearanceLightNavigationBars
         if (controller != null) {
-            controller.isAppearanceLightStatusBars = lightStatusBars
+            controller.isAppearanceLightStatusBars = effectiveLightStatusBars
             controller.isAppearanceLightNavigationBars = lightNavigationBars
         }
         onDispose {

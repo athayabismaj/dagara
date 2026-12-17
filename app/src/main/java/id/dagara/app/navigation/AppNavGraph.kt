@@ -1,8 +1,7 @@
 package id.dagara.app.navigation
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import kotlinx.coroutines.flow.map
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -53,6 +52,10 @@ import id.dagara.app.ui.components.notifications.ConnectionToastEvent
 import id.dagara.app.ui.components.notifications.ConnectionTransitionTracker
 import id.dagara.app.ui.components.notifications.LocalAppNotifier
 import id.dagara.app.ui.components.notifications.LocalOfflineStatus
+import id.dagara.app.ui.statussinkron.OfflineStatusStripFrame
+import id.dagara.app.ui.statussinkron.OfflineStripPhase
+import id.dagara.app.ui.statussinkron.isOfflineForStrip
+import id.dagara.app.ui.statussinkron.offlineStripPhases
 import id.dagara.app.ui.components.notifications.LocalStatusDetailNavigator
 import id.dagara.app.ui.components.notifications.ToastHost
 import id.dagara.app.ui.dashboard.admin.AdminDestination
@@ -99,6 +102,11 @@ fun AppNavGraph(
     val offlineStatus by remember(appContainer) {
         appContainer.offlineStatusRepository.status
     }.collectAsState(initial = OfflineStatus())
+    val offlineStripPhase by remember(appContainer) {
+        offlineStripPhases(
+            appContainer.offlineStatusRepository.status.map { it.isOfflineForStrip() },
+        )
+    }.collectAsState(initial = OfflineStripPhase.HIDDEN)
     val storeIdentity by remember(appContainer) {
         appContainer.localAppSettingsDataSource.observeCachedStoreConfig()
     }.collectAsState(initial = CachedStoreConfig())
@@ -319,7 +327,20 @@ fun AppNavGraph(
         }
     ) {
         val isTablet = LocalConfiguration.current.screenWidthDp >= 840
-        Box(modifier = Modifier.fillMaxSize()) {
+        OfflineStatusStripFrame(
+            phase = offlineStripPhase,
+            enabled = !isAuthRoute && currentRoute != null,
+            overlay = { stripOffset ->
+                ToastHost(
+                    notifier = appNotifier,
+                    activeBannerCount = 0,
+                    modifier = Modifier
+                        .align(if (isTablet) Alignment.TopEnd else Alignment.TopCenter)
+                        .padding(top = stripOffset)
+                        .zIndex(1000f),
+                )
+            },
+        ) {
             NavHost(
                 navController = navController,
                 startDestination = startDestination
@@ -348,14 +369,6 @@ fun AppNavGraph(
                 auditGraph(navController, sessionManager, appContainer)
                 userGraph(navController, sessionManager, appContainer)
             }
-
-            ToastHost(
-                notifier = appNotifier,
-                activeBannerCount = 0,
-                modifier = Modifier
-                    .align(if (isTablet) Alignment.TopEnd else Alignment.TopCenter)
-                    .zIndex(1000f),
-            )
 
             if (showSwitchTenantDialog.value) {
                 SwitchTenantModalDialog(
