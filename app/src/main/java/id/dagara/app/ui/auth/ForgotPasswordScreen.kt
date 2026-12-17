@@ -58,12 +58,13 @@ private const val FORGOT_BRAND_HEADLINE = "Tenang, akunmu tetap aman."
 fun ForgotPasswordScreen(
     viewModel: AuthViewModel,
     onBackToLogin: () -> Unit,
+    onResetSuccess: (() -> Unit)? = null,
 ) {
     val state by viewModel.forgotPasswordState.collectAsState()
 
     LaunchedEffect(state.isCompleted) {
         if (state.isCompleted) {
-            onBackToLogin()
+            (onResetSuccess ?: onBackToLogin).invoke()
         }
     }
 
@@ -590,7 +591,7 @@ internal fun ForgotPasswordContent(
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = "Kembali ke masuk",
+                    text = if (state.fromProfile) "Kembali ke profil" else "Kembali ke masuk",
                     style = loginTextStyle(
                         fontSize = 14.sp,
                         lineHeight = 20.sp,

@@ -194,6 +194,13 @@ Komponen berikut **siap dipakai** (belum dipasang ke layar bisnis selain label B
 
 - [SEDANG] Backend: endpoint periksa kode reset (token sekali pakai) agar langkah 2 memvalidasi kode langsung.
 
+## Profil Dagara (Redesain)
+
+- [SEDANG] Backend: ubah email pemilik sendiri (dengan kode verifikasi ke email baru/lama).
+- [SEDANG] Backend: kasir ubah profil sendiri (endpoint `auth/me` atau pembaruan nama/nama pengguna oleh kasir).
+- [SEDANG] Backend: foto profil pengguna (unggah/ambil/hapus foto dan field `photoUrl` di `/api/v1/auth/me`).
+- [SEDANG] Backend: kebijakan kata sandi `"huruf + angka"` di validasi server (saat ini baru diperiksa di klien).
+
 ## Beranda Pemilik (Redesain)
 
 - [SEDANG] Mode gelap tab pemilik lain: `Beranda`, sidebar pemilik, dan halaman `Pengaturan` sudah mengikuti mode gelap sistem memakai token spesifikasi; tab `Transaksi`, `Keuangan`, `Stok`, dan layar turunan pemilik lainnya tetap terang sampai masing-masing diredesain.

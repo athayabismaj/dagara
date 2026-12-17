@@ -88,7 +88,8 @@ import id.dagara.app.ui.auth.LocalOwnerSwitchTenant
 import id.dagara.app.ui.dashboard.owner.FilterModalScrimColor
 import id.dagara.app.ui.dashboard.owner.OwnerIcons
 import id.dagara.app.ui.dashboard.owner.OwnerVectorIcon
-import id.dagara.app.ui.dashboard.owner.ProfileLogoutConfirmDialog
+import id.dagara.app.ui.settings.ProfileLogoutConfirmDialog
+import id.dagara.app.ui.theme.rememberDagaraColors
 import id.dagara.app.ui.dashboard.owner.cssLineBoxHeight
 import id.dagara.app.ui.dashboard.owner.ownerTextStyle
 import id.dagara.app.ui.theme.Brand
@@ -319,6 +320,7 @@ fun BackofficeAccountBottomSheet(
         ProfileLogoutConfirmDialog(
             isBusy = false,
             warningMessage = warningMessage,
+            colors = rememberDagaraColors(),
             onDismiss = { showLogoutConfirmDialog = false },
             onConfirm = {
                 showLogoutConfirmDialog = false

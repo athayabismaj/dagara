@@ -5,8 +5,15 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.viewmodel.compose.viewModel
+import id.dagara.app.ui.auth.AuthViewModel
+import id.dagara.app.ui.auth.ForgotPinViewModel
+import id.dagara.app.ui.settings.EditProfileRoute
+import id.dagara.app.ui.settings.ProfileRoute
+import id.dagara.app.ui.settings.ProfileViewModel
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
@@ -31,9 +38,7 @@ import id.dagara.app.ui.dashboard.isOwnerPersona
 import id.dagara.app.ui.onboarding.OwnerOnboardingRoute
 import id.dagara.app.ui.purchasehistory.AdminPurchaseHistoryScreen
 import id.dagara.app.ui.receivablepayments.AdminReceivablePaymentHistoryScreen
-import id.dagara.app.ui.settings.CashierProfileScreen
 import id.dagara.app.ui.settings.CashierSettingsScreen
-import id.dagara.app.ui.settings.AdminProfileScreen
 import id.dagara.app.ui.settings.AdminSettingsScreen
 import id.dagara.app.ui.settings.SettingsPage
 import id.dagara.app.ui.settings.SettingsPinLockDeps
@@ -43,9 +48,16 @@ import id.dagara.app.ui.suppliers.AdminSupplierFormScreen
 import id.dagara.app.ui.suppliers.AdminSupplierScreen
 import id.dagara.app.ui.suppliers.SupplierViewModel
 import id.dagara.app.ui.terminal.TerminalGateRoute
-internal fun NavGraphBuilder.dashboardGraph(navController: NavHostController, sessionManager: SessionManager, appContainer: AppContainer) {
+internal fun NavGraphBuilder.dashboardGraph(
+    navController: NavHostController,
+    sessionManager: SessionManager,
+    appContainer: AppContainer,
+    authViewModel: AuthViewModel? = null,
+    forgotPinViewModel: ForgotPinViewModel? = null,
+) {
         composable(AppRoute.Dashboard.route) {
-            val sessionUser = sessionManager.readSessionUser()
+            val observedSessionUser by sessionManager.activeSessionFlow.collectAsState()
+            val sessionUser = observedSessionUser ?: sessionManager.readSessionUser()
 
             if (sessionUser == null) {
                 LaunchedEffect(Unit) {
@@ -355,62 +367,62 @@ internal fun NavGraphBuilder.dashboardGraph(navController: NavHostController, se
             }
         }
 
-        composable(AppRoute.CashierProfile.route) {
-            val sessionUser = sessionManager.readSessionUser()
+        composable(AppRoute.CashierProfile.route) { backStackEntry ->
+            val observedSessionUser by sessionManager.activeSessionFlow.collectAsState()
+            val sessionUser = observedSessionUser ?: sessionManager.readSessionUser()
 
             if (sessionUser == null) {
                 LaunchedEffect(Unit) {
-                    sessionManager.logout()
-                    navController.navigate(AppRoute.Login.route) {
-                        popUpTo(0)
-                        launchSingleTop = true
-                    }
+                    logout(sessionManager, navController)
                 }
             } else {
-                CashierProfileScreen(
-                    userName = sessionUser.name,
-                    role = sessionUser.role,
-                    authRepository = appContainer.authRepository,
+                val profileViewModel: ProfileViewModel = viewModel(
+                    factory = ProfileViewModel.factory(appContainer.authRepository),
+                )
+                val pinResetSuccess by backStackEntry.savedStateHandle
+                    .getStateFlow("profile_pin_reset_success", false)
+                    .collectAsState()
+                val externalToast = if (pinResetSuccess) "PIN baru tersimpan." else null
+
+                ProfileRoute(
+                    fallbackName = sessionUser.name,
+                    fallbackRole = sessionUser.role,
+                    profileViewModel = profileViewModel,
                     onBack = {
                         if (!navController.popBackStack()) {
-                            navController.navigate(AppRoute.Dashboard.route) {
-                                popUpTo(AppRoute.Dashboard.route) { inclusive = true }
-                            }
+                            navController.navigateToCashierPosRoot()
                         }
                     },
-                    onDashboardClick = {
-                        navController.navigateToCashierPosRoot()
-                    },
-                    onPosClick = {
-                        navController.navigateToCashierPosRoot()
-                    },
-                    onCashSessionClick = {
-                        navController.navigate(AppRoute.CashierCashSession.route) {
-                            popUpTo(AppRoute.Dashboard.route)
-                        }
-                    },
-                    onTransactionHistoryClick = {
-                        navController.navigate(AppRoute.CashierTransactionHistory.route) {
-                            popUpTo(AppRoute.Dashboard.route)
-                        }
-                    },
-                    onProfileClick = {
-                        navController.navigate(AppRoute.CashierProfile.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onSettingsClick = {
-                        navController.navigate(AppRoute.CashierSettings.route) {
-                            launchSingleTop = true
-                        }
-                    },
+                    onEditProfileClick = null,
                     onLogout = {
-                        sessionManager.logout()
-                        navController.navigate(AppRoute.Login.route) {
+                        if (authViewModel != null) {
+                            authViewModel.logoutCurrentDevice {
+                                navController.navigate(AppRoute.Login.route) {
+                                    popUpTo(0)
+                                    launchSingleTop = true
+                                }
+                            }
+                        } else {
+                            logout(sessionManager, navController)
+                        }
+                    },
+                    onPinLocked = {
+                        sessionManager.lockForResume()
+                        navController.navigate(AppRoute.Pin.route) {
                             popUpTo(0)
                             launchSingleTop = true
                         }
-                    }
+                    },
+                    onNavigateToResetPin = {
+                        navController.navigate(AppRoute.ResetPin.route) {
+                            launchSingleTop = true
+                        }
+                    },
+                    forgotPinViewModel = forgotPinViewModel,
+                    externalToastMessage = externalToast,
+                    onConsumeExternalToast = {
+                        backStackEntry.savedStateHandle["profile_pin_reset_success"] = false
+                    },
                 )
             }
         }
@@ -619,84 +631,128 @@ internal fun NavGraphBuilder.dashboardGraph(navController: NavHostController, se
             }
         }
 
-        composable(AppRoute.AdminProfile.route) {
-            val sessionUser = sessionManager.readSessionUser()
+        composable(AppRoute.AdminProfile.route) { backStackEntry ->
+            val observedSessionUser by sessionManager.activeSessionFlow.collectAsState()
+            val sessionUser = observedSessionUser ?: sessionManager.readSessionUser()
             if (sessionUser == null) {
                 LaunchedEffect(Unit) { logout(sessionManager, navController) }
             } else {
-                fun navigate(route: String) {
-                    navController.navigate(route) { launchSingleTop = true }
+                val profileViewModel: ProfileViewModel = viewModel(
+                    factory = ProfileViewModel.factory(appContainer.authRepository),
+                )
+                val editSaved by backStackEntry.savedStateHandle
+                    .getStateFlow("profile_edit_saved", false)
+                    .collectAsState()
+                val pinResetSuccess by backStackEntry.savedStateHandle
+                    .getStateFlow("profile_pin_reset_success", false)
+                    .collectAsState()
+                val externalToast = when {
+                    editSaved -> "Profil tersimpan."
+                    pinResetSuccess -> "PIN baru tersimpan."
+                    else -> null
                 }
-                AdminProfileScreen(
-                    name = sessionUser.name,
-                    role = sessionUser.role,
-                    authRepository = appContainer.authRepository,
-                    onDashboardClick = { navigate(AppRoute.Dashboard.route) },
-                    onProductsClick = { navigate(AppRoute.Products.route) },
-                    onAddProductClick = { navigate(AppRoute.AddProduct.route) },
-                    onProductCategoriesClick = { navigate(AppRoute.ProductCategories.route) },
-                    onProductUnitsClick = { navigate(AppRoute.ProductUnits.route) },
-                    onCashReconciliationClick = { navigate(AppRoute.CashReconciliation.route) },
-                    onSalesTransactionsClick = { navigate(AppRoute.SalesTransactions.route) },
-                    onReportsClick = { navigate(AppRoute.Reports.route) },
-                    onPriceManagementClick = { navigate(AppRoute.PriceManagement.route) },
-                    onStockOpnameClick = { navigate(AppRoute.StockOpname.route) },
-                    onStockOpnameFormClick = { navigate(AppRoute.StockOpnameForm.createRoute()) },
-                    onIncomingGoodsClick = { navigate(AppRoute.BackofficeTransactions.route) },
-                    onIncomingGoodsFormClick = { navigate(AppRoute.IncomingGoodsForm.createRoute()) },
-                    onSupplierDebtsClick = { navigate(AppRoute.SupplierDebts.route) },
-                    onReceivablesClick = { navigate(AppRoute.Receivables.route) },
-                    onCustomersClick = { navigate(AppRoute.Customers.route) },
-                    onOperationalAuditClick = { navigate(AppRoute.OperationalAudit.route) },
-                    onProfileClick = { navigate(AppRoute.AdminProfile.route) },
-                    onEditProfile = { navigate(AppRoute.AdminEditProfile.route) },
-                    onSettingsClick = { navigate(AppRoute.AdminSettings.route) },
-                    onBackToPrevious = {
+                LaunchedEffect(editSaved) {
+                    if (editSaved) {
+                        profileViewModel.loadProfile()
+                    }
+                }
+
+                ProfileRoute(
+                    fallbackName = sessionUser.name,
+                    fallbackRole = sessionUser.role,
+                    profileViewModel = profileViewModel,
+                    onBack = {
                         navController.popOrFallbackToDashboard(sessionUser.role)
                     },
-                    onLogout = { logout(sessionManager, navController) }
+                    onEditProfileClick = {
+                        navController.navigate(AppRoute.AdminEditProfile.route) {
+                            launchSingleTop = true
+                        }
+                    },
+                    onLogout = {
+                        if (authViewModel != null) {
+                            authViewModel.logoutCurrentDevice {
+                                navController.navigate(AppRoute.Login.route) {
+                                    popUpTo(0)
+                                    launchSingleTop = true
+                                }
+                            }
+                        } else {
+                            logout(sessionManager, navController)
+                        }
+                    },
+                    onPinLocked = {
+                        sessionManager.lockForResume()
+                        navController.navigate(AppRoute.Pin.route) {
+                            popUpTo(0)
+                            launchSingleTop = true
+                        }
+                    },
+                    onNavigateToForgotPassword = { email ->
+                        authViewModel?.startForgotPasswordFlow(
+                            initialEmail = email,
+                            fromProfile = true,
+                        )
+                        navController.navigate(AppRoute.ForgotPassword.route) {
+                            launchSingleTop = true
+                        }
+                    },
+                    onNavigateToResetPin = {
+                        navController.navigate(AppRoute.ResetPin.route) {
+                            launchSingleTop = true
+                        }
+                    },
+                    forgotPinViewModel = forgotPinViewModel,
+                    externalToastMessage = externalToast,
+                    onConsumeExternalToast = {
+                        backStackEntry.savedStateHandle["profile_edit_saved"] = false
+                        backStackEntry.savedStateHandle["profile_pin_reset_success"] = false
+                    },
                 )
             }
         }
 
         composable(AppRoute.AdminEditProfile.route) {
-            val sessionUser = sessionManager.readSessionUser()
+            val observedSessionUser by sessionManager.activeSessionFlow.collectAsState()
+            val sessionUser = observedSessionUser ?: sessionManager.readSessionUser()
             if (sessionUser == null) {
                 LaunchedEffect(Unit) { logout(sessionManager, navController) }
             } else {
-                fun navigate(route: String) {
-                    navController.navigate(route) { launchSingleTop = true }
-                }
-                AdminProfileScreen(
-                    name = sessionUser.name,
-                    role = sessionUser.role,
-                    authRepository = appContainer.authRepository,
-                    onDashboardClick = { navigate(AppRoute.Dashboard.route) },
-                    onProductsClick = { navigate(AppRoute.Products.route) },
-                    onCashReconciliationClick = { navigate(AppRoute.CashReconciliation.route) },
-                    onSalesTransactionsClick = { navigate(AppRoute.SalesTransactions.route) },
-                    onReportsClick = { navigate(AppRoute.Reports.route) },
-                    onSupplierDebtsClick = { navigate(AppRoute.SupplierDebts.route) },
-                    onReceivablesClick = { navigate(AppRoute.Receivables.route) },
-                    onCustomersClick = { navigate(AppRoute.Customers.route) },
-                    onOperationalAuditClick = { navigate(AppRoute.OperationalAudit.route) },
-                    onProfileClick = { navigate(AppRoute.AdminProfile.route) },
-                    onSettingsClick = { navigate(AppRoute.AdminSettings.route) },
-                    onBackToPrevious = { navController.popBackStack() },
-                    editMode = true,
-                    onProfileSaved = {
-                        navController.navigate(AppRoute.AdminProfile.route) {
-                            popUpTo(AppRoute.AdminProfile.route) { inclusive = true }
-                            launchSingleTop = true
+                val profileViewModel: ProfileViewModel = viewModel(
+                    factory = ProfileViewModel.factory(appContainer.authRepository),
+                )
+                EditProfileRoute(
+                    fallbackName = sessionUser.name,
+                    fallbackRole = sessionUser.role,
+                    fallbackEmail = sessionUser.email,
+                    profileViewModel = profileViewModel,
+                    onBack = { navController.popBackStack() },
+                    onSaved = {
+                        navController.previousBackStackEntry?.savedStateHandle?.set(
+                            "profile_edit_saved",
+                            true,
+                        )
+                        navController.popBackStack()
+                    },
+                    onLogout = {
+                        if (authViewModel != null) {
+                            authViewModel.logoutCurrentDevice {
+                                navController.navigate(AppRoute.Login.route) {
+                                    popUpTo(0)
+                                    launchSingleTop = true
+                                }
+                            }
+                        } else {
+                            logout(sessionManager, navController)
                         }
                     },
-                    onLogout = { logout(sessionManager, navController) },
                 )
             }
         }
 
         val renderAdminSettings: @Composable (SettingsPage?) -> Unit = { initialPage ->
-            val sessionUser = sessionManager.readSessionUser()
+            val observedSessionUser by sessionManager.activeSessionFlow.collectAsState()
+            val sessionUser = observedSessionUser ?: sessionManager.readSessionUser()
 
             if (sessionUser == null) {
                 LaunchedEffect(Unit) {

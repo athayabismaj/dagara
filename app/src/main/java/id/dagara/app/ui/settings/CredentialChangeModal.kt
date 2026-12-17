@@ -73,12 +73,10 @@ import id.dagara.app.data.validation.CredentialValidator
 import id.dagara.app.ui.auth.MaxPinLength
 import id.dagara.app.ui.auth.PinDots
 import id.dagara.app.ui.auth.PinKeypad
-import id.dagara.app.ui.dashboard.owner.DetailProfilScreen
 import id.dagara.app.ui.dashboard.owner.OwnerIcons
 import id.dagara.app.ui.dashboard.owner.OwnerVectorIcon
 import id.dagara.app.ui.dashboard.owner.cssLineBoxHeight
 import id.dagara.app.ui.dashboard.owner.ownerTextStyle
-import id.dagara.app.ui.dashboard.owner.sampleReferenceProfileState
 import id.dagara.app.ui.theme.Brand
 import id.dagara.app.ui.theme.FieldErrorColor
 import id.dagara.app.ui.theme.Ink
@@ -1226,17 +1224,23 @@ internal fun PasswordPopupReferenceFrame(
     isTablet: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val bgProfileState = sampleReferenceProfileState().copy(role = "OWNER")
+    val bgModel = ProfileScreenUiModel(
+        userName = "Hendra Wijaya",
+        role = "OWNER",
+        email = "hendra@usaha.id",
+        userId = "OWN-540",
+        storeName = "Toko Baja Utama",
+    )
     Box(modifier = modifier.fillMaxSize()) {
-        DetailProfilScreen(
-            state = bgProfileState,
+        ProfileScreen(
+            model = bgModel,
             onBack = {},
-            onCopyUserId = {},
             onEditProfileClick = {},
+            onCopyUserId = {},
             onChangePasswordClick = {},
             onChangePinClick = {},
             onLogoutClick = {},
-            onNavSelect = {}
+            showOwnerSidebar = false,
         )
         Box(
             modifier = Modifier
@@ -1315,17 +1319,23 @@ internal fun PinPopupReferenceFrame(
     isTablet: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val bgProfileState = sampleReferenceProfileState().copy(role = "OWNER")
+    val bgModel = ProfileScreenUiModel(
+        userName = "Hendra Wijaya",
+        role = "OWNER",
+        email = "hendra@usaha.id",
+        userId = "OWN-540",
+        storeName = "Toko Baja Utama",
+    )
     Box(modifier = modifier.fillMaxSize()) {
-        DetailProfilScreen(
-            state = bgProfileState,
+        ProfileScreen(
+            model = bgModel,
             onBack = {},
-            onCopyUserId = {},
             onEditProfileClick = {},
+            onCopyUserId = {},
             onChangePasswordClick = {},
             onChangePinClick = {},
             onLogoutClick = {},
-            onNavSelect = {}
+            showOwnerSidebar = false,
         )
         Box(
             modifier = Modifier

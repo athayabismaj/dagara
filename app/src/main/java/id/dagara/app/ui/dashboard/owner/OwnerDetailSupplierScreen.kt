@@ -69,6 +69,7 @@ import id.dagara.app.ui.components.SkeletonBox
 import id.dagara.app.ui.dashboard.admin.AdminDestination
 import id.dagara.app.ui.dashboard.admin.LocalAdminDestinationNavigator
 import id.dagara.app.ui.suppliers.SupplierDetailUiState
+import id.dagara.app.ui.settings.formatProfileInitials
 import id.dagara.app.ui.theme.Brand
 import id.dagara.app.ui.theme.ChipBg
 import id.dagara.app.ui.theme.Ink
@@ -418,7 +419,7 @@ private fun SupplierIdentityHeader(
         return
     }
 
-    val initials = formatProfileTwoLetterInitials(supplier.name)
+    val initials = formatProfileInitials(supplier.name)
 
     Row(
         modifier = modifier.fillMaxWidth(),

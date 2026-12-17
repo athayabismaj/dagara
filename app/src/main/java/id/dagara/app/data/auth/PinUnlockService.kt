@@ -33,6 +33,7 @@ import retrofit2.Response
 
 interface PinUnlockService {
     suspend fun unlock(pin: String): RepositoryResult<PinUnlockResult>
+    suspend fun verifyPinLocally(pin: String): RepositoryResult<PinUnlockResult> = unlock(pin)
     suspend fun recordOnlineVerifiedPin(pin: String)
     suspend fun readActiveLockout(): PinUnlockResult.Failed? = null
     fun clearOfflineState()
@@ -94,6 +95,20 @@ class DefaultPinUnlockService(
             val onlineApiMs = (resolvedElapsedRealtimeMillis() - apiStartElapsed).coerceAtLeast(0L)
             handleOnlineResponse(response, pin, unlockStartElapsed = unlockStartElapsed, onlineApiMs = onlineApiMs)
         }
+    }
+
+    override suspend fun verifyPinLocally(pin: String): RepositoryResult<PinUnlockResult> {
+        if (!CredentialValidator.isValidPin(pin)) {
+            return RepositoryResult.Error(
+                "VALIDATION_ERROR",
+                "PIN harus terdiri dari ${CredentialValidator.PIN_MIN_LENGTH} sampai ${CredentialValidator.PIN_MAX_LENGTH} digit angka",
+            )
+        }
+        return unlockOffline(
+            pin = pin,
+            unlockStartElapsed = resolvedElapsedRealtimeMillis(),
+            markSessionUnlocked = false,
+        )
     }
 
     override suspend fun recordOnlineVerifiedPin(pin: String) {
@@ -412,6 +427,7 @@ class DefaultPinUnlockService(
         pin: String,
         unlockStartElapsed: Long = resolvedElapsedRealtimeMillis(),
         onlineApiMs: Long = 0L,
+        markSessionUnlocked: Boolean = true,
     ): RepositoryResult<PinUnlockResult> {
         val offlineStartElapsed = resolvedElapsedRealtimeMillis()
         return offlineMutex.withLock {
@@ -518,8 +534,10 @@ class DefaultPinUnlockService(
                 )
                 if (verified) {
                     verifierStore.clearLockout(userKey)
-                    onBeforeSessionUnlocked?.invoke()
-                    sessionManager.markPinUnlocked()
+                    if (markSessionUnlocked) {
+                        onBeforeSessionUnlocked?.invoke()
+                        sessionManager.markPinUnlocked()
+                    }
                     return@withContext RepositoryResult.Success(PinUnlockResult.Unlocked)
                 }
 

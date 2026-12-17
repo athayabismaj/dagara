@@ -333,7 +333,13 @@ fun AppNavGraph(
                     accountSuspendedEvent = accountSuspendedEvent,
                     onClearAccountSuspended = onClearAccountSuspended,
                 )
-                dashboardGraph(navController, sessionManager, appContainer)
+                dashboardGraph(
+                    navController = navController,
+                    sessionManager = sessionManager,
+                    appContainer = appContainer,
+                    authViewModel = authViewModel,
+                    forgotPinViewModel = resolvedForgotPinViewModel,
+                )
                 checkoutGraph(navController, sessionManager, appContainer)
                 inventoryGraph(navController, sessionManager, appContainer)
                 salesGraph(navController, sessionManager, appContainer)
@@ -378,76 +384,36 @@ fun AppNavGraph(
             }
 
             if (showLogoutAllConfirmDialog.value) {
-                androidx.compose.material3.AlertDialog(
-                    onDismissRequest = {
+                val logoutAllInFlight = remember { mutableStateOf(false) }
+                id.dagara.app.ui.dashboard.owner.OwnerConfirmActionDialog(
+                    title = "Keluar semua perangkat?",
+                    message = "Semua sesi aktif pada perangkat ini dan perangkat lain akan diakhiri.",
+                    confirmLabel = "Keluar semua",
+                    isDanger = true,
+                    isBusy = logoutAllInFlight.value,
+                    errorMessage = logoutAllError.value,
+                    colors = id.dagara.app.ui.theme.rememberDagaraColors(),
+                    onDismiss = {
                         showLogoutAllConfirmDialog.value = false
                         logoutAllError.value = null
                     },
-                    containerColor = id.dagara.app.ui.theme.SurfaceWhite,
-                    title = {
-                        androidx.compose.material3.Text(
-                            text = "Keluar dari Semua Perangkat?",
-                            fontFamily = id.dagara.app.ui.theme.KawanSans,
-                            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-                        )
-                    },
-                    text = {
-                        androidx.compose.foundation.layout.Column {
-                            androidx.compose.material3.Text(
-                                text = "Semua sesi aktif pada perangkat ini dan perangkat lain akan diakhiri.",
-                                fontFamily = id.dagara.app.ui.theme.KawanSans,
-                            )
-                            val err = logoutAllError.value
-                            if (!err.isNullOrBlank()) {
-                                androidx.compose.foundation.layout.Spacer(
-                                    modifier = androidx.compose.ui.Modifier.padding(top = 8.dp)
-                                )
-                                androidx.compose.material3.Text(
-                                    text = err,
-                                    color = id.dagara.app.ui.theme.FieldErrorColor,
-                                    fontFamily = id.dagara.app.ui.theme.KawanSans,
-                                )
-                            }
-                        }
-                    },
-                    confirmButton = {
-                        androidx.compose.material3.Button(
-                            onClick = {
-                                authViewModel.logoutAllDevices(
-                                    onDone = {
-                                        showLogoutAllConfirmDialog.value = false
-                                        logoutAllError.value = null
-                                        navController.navigate(AppRoute.Login.route) {
-                                            popUpTo(0)
-                                            launchSingleTop = true
-                                        }
-                                    },
-                                    onError = { msg -> logoutAllError.value = msg },
-                                )
-                            },
-                            colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                                containerColor = id.dagara.app.ui.theme.Brand,
-                                contentColor = id.dagara.app.ui.theme.OnBrand,
-                            ),
-                        ) {
-                            androidx.compose.material3.Text(
-                                "Keluar Semua",
-                                fontFamily = id.dagara.app.ui.theme.KawanSans,
-                            )
-                        }
-                    },
-                    dismissButton = {
-                        androidx.compose.material3.TextButton(
-                            onClick = {
+                    onConfirm = {
+                        logoutAllInFlight.value = true
+                        authViewModel.logoutAllDevices(
+                            onDone = {
+                                logoutAllInFlight.value = false
                                 showLogoutAllConfirmDialog.value = false
                                 logoutAllError.value = null
-                            }
-                        ) {
-                            androidx.compose.material3.Text(
-                                "Batal",
-                                fontFamily = id.dagara.app.ui.theme.KawanSans,
-                            )
-                        }
+                                navController.navigate(AppRoute.Login.route) {
+                                    popUpTo(0)
+                                    launchSingleTop = true
+                                }
+                            },
+                            onError = { msg ->
+                                logoutAllInFlight.value = false
+                                logoutAllError.value = msg
+                            },
+                        )
                     },
                 )
             }

@@ -151,9 +151,9 @@ Layar: `ui/dashboard/owner/OwnerSettingsScreen.kt`, `OwnerSidebar.kt`, `ui/setti
 tampilan struk, perangkat & printer, profil), pengguna & akses (`ui/users/`, `OwnerUser*`, `OwnerTambahUser*`,
 `OwnerDetailUser*`), sesi login aktif (`ui/security/`), Sinkronisasi (`ui/sync/`, `OwnerSyncReview*`).
 
-- [ ] **🔴 P0 · B9-a — Dialog "Keluar semua perangkat" gaya lama** (KawanSans, warna lama) padahal dibuka dari
+- [x] **🔴 P0 · B9-a — Dialog "Keluar semua perangkat" gaya lama** (KawanSans, warna lama) padahal dibuka dari
   Pengaturan baru; tidak sesuai spesifikasi jendela konfirmasi (lebar 340, sudut 20, isi 24, tombol 48).
-  Path: `navigation/AppNavGraph.kt:369-437`.
+  Path: `navigation/AppNavGraph.kt:380-420` (`feat/redesign-profil`).
   Saran: pakai pola konfirmasi spesifikasi beranda dan token Dagara (gelap & terang). Bila `DagaraConfirmDialog`
   (area i) belum ada, buat di sini sebagai komponen pertama.
 - [ ] P1 · A1-a / A2 — Pelanggan & Supplier di Pengaturan; laci HP hampir kosong.
@@ -173,10 +173,7 @@ tampilan struk, perangkat & printer, profil), pengguna & akses (`ui/users/`, `Ow
 - [ ] P1 · A10 — Panduan memulai hanya dari banner Beranda.
   Path: `navigation/DashboardNavGraph.kt:100`, `ui/onboarding/OwnerOnboardingScreen.kt`.
   Saran: baris "Panduan memulai" di Pengaturan selama syarat belum lengkap.
-- [ ] P1 · B13 — Dua implementasi profil (pemilik vs kasir).
-  Path: `ui/dashboard/owner/OwnerProfileDetailScreen.kt`, `ui/settings/SharedProfileScreen.kt`,
-  `ui/settings/SharedEditProfileScreen.kt`, `ui/settings/AdminProfileScreen.kt`, `ui/settings/CashierProfileScreen.kt`.
-  Saran: satu `ProfileScreen` adaptif per peran, termasuk ganti kata sandi & PIN (`CredentialChangeModal.kt`).
+- [x] P1 · B13 — Dua implementasi profil (pemilik vs kasir). Disatukan ke `ProfileScreen` + `EditProfileScreen` + `ProfileCredentialSheets` adaptif per peran; layar profil lama dihapus (`feat/redesign-profil`).
 - [ ] P1 · E5 — `OwnerSettingsRoute` memuat data langsung di composable dengan `runCatching` (menelan
   `CancellationException`); notifikasi dihitung ulang di sini dan di Beranda.
   Path: `ui/dashboard/owner/OwnerSettingsScreen.kt:367-395`.
@@ -186,7 +183,7 @@ tampilan struk, perangkat & printer, profil), pengguna & akses (`ui/users/`, `Ow
     (+ `ReceiptPreview`), `DevicePrinterScreen` (printer, perangkat keras, perangkat kasir, PIN kunci).
   - `ui/settings/SettingsViewModel.kt` (1.616): `StoreSettingsViewModel`, `ReceiptSettingsViewModel`,
     `DeviceSettingsViewModel` + `TerminalRegistrationController`, `BankAccountsController`, `ReceiptMediaController`.
-- [ ] P1 · D3-c — Warna hardcoded: `ui/settings/SharedSettingsScreen.kt` (43), `SharedProfileScreen.kt` (30);
+- [ ] P1 · D3-c — Warna hardcoded: `ui/settings/SharedSettingsScreen.kt` (43), ~~`SharedProfileScreen.kt` (30)~~ (dihapus di `feat/redesign-profil`);
   token `Tb*` di `BankAccountsSection.kt`, `OwnerTerminalManagementSection.kt`, `ReceiptMediaSection.kt`,
   `StoreSettingsExtraCards.kt`, `TerminalDeviceHistoryDialog.kt`, `TerminalRegistrationCard.kt`,
   `ui/security/ActiveSessionsScreen.kt`.

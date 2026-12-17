@@ -679,9 +679,11 @@ internal fun OwnerConfirmActionDialog(
     colors: DagaraColorTokens,
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
+    dismissLabel: String = "Batal",
+    isBusy: Boolean = false,
     errorMessage: String? = null,
 ) {
-    Dialog(onDismissRequest = onDismiss) {
+    Dialog(onDismissRequest = { if (!isBusy) onDismiss() }) {
         Surface(
             color = colors.permukaan,
             shape = RoundedCornerShape(20.dp),
@@ -729,6 +731,7 @@ internal fun OwnerConfirmActionDialog(
                 ) {
                     OutlinedButton(
                         onClick = onDismiss,
+                        enabled = !isBusy,
                         shape = RoundedCornerShape(10.dp),
                         border = BorderStroke(1.dp, colors.garis),
                         modifier = Modifier
@@ -737,7 +740,7 @@ internal fun OwnerConfirmActionDialog(
                             .testTag("owner-confirm-cancel"),
                     ) {
                         Text(
-                            text = "Batal",
+                            text = dismissLabel,
                             style = berandaTextStyle(
                                 fontSize = 15.sp,
                                 lineHeight = 20.sp,
@@ -754,6 +757,7 @@ internal fun OwnerConfirmActionDialog(
                     }
                     Button(
                         onClick = onConfirm,
+                        enabled = !isBusy,
                         shape = RoundedCornerShape(10.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = btnContainer,
@@ -765,7 +769,7 @@ internal fun OwnerConfirmActionDialog(
                             .testTag("owner-confirm-accept"),
                     ) {
                         Text(
-                            text = confirmLabel,
+                            text = if (isBusy) "Memproses…" else confirmLabel,
                             style = berandaTextStyle(
                                 fontSize = 15.sp,
                                 lineHeight = 20.sp,

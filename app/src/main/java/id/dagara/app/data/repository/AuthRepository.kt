@@ -134,6 +134,8 @@ interface AuthRepository {
 
     suspend fun unlock(pin: String): RepositoryResult<PinUnlockResult>
 
+    suspend fun verifyCurrentPinLocally(pin: String): RepositoryResult<PinUnlockResult> = unlock(pin)
+
     suspend fun readActiveLockout(): PinUnlockResult.Failed? = null
 
     suspend fun unlockWithOwnerBiometric(): RepositoryResult<PinUnlockResult> =
@@ -557,6 +559,9 @@ class RemoteAuthRepository private constructor(
     override suspend fun unlock(pin: String): RepositoryResult<PinUnlockResult> =
         resolvedPinUnlockService.unlock(pin)
 
+    override suspend fun verifyCurrentPinLocally(pin: String): RepositoryResult<PinUnlockResult> =
+        resolvedPinUnlockService.verifyPinLocally(pin)
+
     override suspend fun readActiveLockout(): PinUnlockResult.Failed? =
         resolvedPinUnlockService.readActiveLockout()
 
@@ -763,10 +768,18 @@ class RemoteAuthRepository private constructor(
         val trimmedUsername = username.trim()
         val normalizedEmail = email?.trim()?.takeIf { it.isNotBlank() }
 
+        val sessionUser = sessionManager.readSessionUser()
+            ?: return RepositoryResult.Error("AUTH_REQUIRED", "Sesi login tidak tersedia")
+        val isOwnerWithoutUsername = sessionUser.role.trim().equals("OWNER", ignoreCase = true) &&
+            sessionUser.username.isNullOrBlank() &&
+            (trimmedUsername.isEmpty() ||
+                trimmedUsername.equals(sessionUser.email, ignoreCase = true) ||
+                trimmedUsername.equals(sessionUser.name, ignoreCase = true))
+
         if (trimmedName.length !in 2..100) {
             return RepositoryResult.Error("VALIDATION_ERROR", "Nama harus terdiri dari 2 sampai 100 karakter.")
         }
-        if (!trimmedUsername.matches(USERNAME_PATTERN)) {
+        if (!isOwnerWithoutUsername && !trimmedUsername.matches(USERNAME_PATTERN)) {
             return RepositoryResult.Error(
                 "VALIDATION_ERROR",
                 "Username minimal 3 karakter (huruf, angka, titik, garis bawah, atau hubung).",
@@ -776,15 +789,12 @@ class RemoteAuthRepository private constructor(
             return RepositoryResult.Error("VALIDATION_ERROR", "Format email tidak valid.")
         }
 
-        val sessionUser = sessionManager.readSessionUser()
-            ?: return RepositoryResult.Error("AUTH_REQUIRED", "Sesi login tidak tersedia")
-
         val api = membersV1Api
             ?: return saveProfileLocally(
                 sessionUser = sessionUser,
                 id = sessionUser.userId,
                 name = trimmedName,
-                username = trimmedUsername,
+                username = if (isOwnerWithoutUsername) sessionUser.username else trimmedUsername,
                 role = sessionUser.role,
                 email = normalizedEmail,
                 isActive = sessionUser.isActive,
@@ -854,7 +864,11 @@ class RemoteAuthRepository private constructor(
                     status = id.dagara.app.data.repository.v1.V1MemberRepository.normalizeMemberStatus(
                         targetMember.status
                     ),
-                    username = trimmedUsername,
+                    username = if (isOwnerWithoutUsername) {
+                        targetMember.username?.trim()?.takeIf { it.isNotBlank() }
+                    } else {
+                        trimmedUsername.takeIf { it.isNotBlank() } ?: targetMember.username
+                    },
                     email = normalizedEmail,
                     outletId = targetMember.outlet?.id ?: targetMember.outletId,
                 ),
@@ -880,7 +894,8 @@ class RemoteAuthRepository private constructor(
                     sessionUser = sessionUser.copy(membershipId = updated.id),
                     id = resolvedUserId,
                     name = updated.name,
-                    username = updated.username?.ifBlank { trimmedUsername } ?: trimmedUsername,
+                    username = updated.username?.trim()?.takeIf { it.isNotBlank() }
+                        ?: if (isOwnerWithoutUsername) null else trimmedUsername,
                     role = updated.role.ifBlank { sessionUser.role },
                     email = updated.email,
                     isActive = resolvedActive,
@@ -897,7 +912,7 @@ class RemoteAuthRepository private constructor(
         sessionUser: SessionUser,
         id: String?,
         name: String,
-        username: String,
+        username: String?,
         role: String,
         email: String?,
         isActive: Boolean,
@@ -920,7 +935,7 @@ class RemoteAuthRepository private constructor(
         return RepositoryResult.Success(
             UserProfile(
                 id = updatedSession.userId,
-                username = username,
+                username = username ?: email ?: name,
                 name = name,
                 role = role,
                 email = email,
