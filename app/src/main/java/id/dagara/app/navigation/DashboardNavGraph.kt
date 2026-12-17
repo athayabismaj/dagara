@@ -978,11 +978,21 @@ internal fun NavGraphBuilder.dashboardGraph(
             }
         }
 
-        composable(AppRoute.StockReport.route) {
+        composable(
+            route = AppRoute.StockReport.routePattern,
+            arguments = listOf(
+                navArgument(AppRoute.StockReport.LOW_STOCK_ARG) {
+                    type = NavType.BoolType
+                    defaultValue = false
+                }
+            ),
+        ) { backStackEntry ->
             AdminStockReportRoute(
                 sessionManager = sessionManager,
                 navController = navController,
-                appContainer = appContainer
+                appContainer = appContainer,
+                initialLowStockOnly = backStackEntry.arguments
+                    ?.getBoolean(AppRoute.StockReport.LOW_STOCK_ARG, false) == true,
             )
         }
 
@@ -1165,7 +1175,8 @@ private fun AdminSupplierDetailRoute(
 private fun AdminStockReportRoute(
     sessionManager: SessionManager,
     navController: NavHostController,
-    appContainer: AppContainer
+    appContainer: AppContainer,
+    initialLowStockOnly: Boolean = false,
 ) {
     val sessionUser = sessionManager.readSessionUser()
     if (sessionUser == null) {
@@ -1194,7 +1205,8 @@ private fun AdminStockReportRoute(
         onCustomersClick = { navigate(AppRoute.Customers.route) },
         onReportsClick = { navigate(AppRoute.Reports.route) },
         onOperationalAuditClick = { navigate(AppRoute.OperationalAudit.route) },
-        onLogout = { logout(sessionManager, navController) }
+        onLogout = { logout(sessionManager, navController) },
+        initialLowStockOnly = initialLowStockOnly,
     )
 }
 

@@ -91,7 +91,13 @@ sealed interface AppRoute {
     }
 
     data object StockReport : AppRoute {
+        const val LOW_STOCK_ARG = "lowStock"
         override val route = "admin/reports/stock"
+        /** Pola route dengan saringan opsional "di bawah stok minimum" (bawaan: tidak aktif). */
+        val routePattern = "$route?$LOW_STOCK_ARG={$LOW_STOCK_ARG}"
+
+        fun createRoute(lowStockOnly: Boolean = false): String =
+            if (lowStockOnly) "$route?$LOW_STOCK_ARG=true" else route
     }
 
     data object PriceManagement : AppRoute {

@@ -36,7 +36,10 @@ fun AdminStockReportScreen(
     onOperationalAuditClick: () -> Unit,
     onLogout: () -> Unit,
     onBack: (() -> Unit)? = null,
-    viewModel: StockReportViewModel = viewModel(factory = StockReportViewModel.factory(inventoryRepository))
+    initialLowStockOnly: Boolean = false,
+    viewModel: StockReportViewModel = viewModel(
+        factory = StockReportViewModel.factory(inventoryRepository, initialLowStockOnly)
+    )
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var isSearchExpanded by rememberSaveable { mutableStateOf(false) }
