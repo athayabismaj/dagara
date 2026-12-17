@@ -32,10 +32,10 @@ import id.dagara.app.ui.dashboard.owner.OwnerDashboardScreen
 import id.dagara.app.ui.dashboard.owner.OwnerDetailNotaPembelianRoute
 import id.dagara.app.ui.dashboard.owner.OwnerKeuanganRoute
 import id.dagara.app.ui.dashboard.owner.OwnerSettingsRoute
-import id.dagara.app.ui.dashboard.owner.OwnerStokRoute
 import id.dagara.app.ui.dashboard.owner.OwnerTransaksiRoute
 import id.dagara.app.ui.dashboard.isOwnerPersona
 import id.dagara.app.ui.onboarding.OwnerOnboardingRoute
+import id.dagara.app.ui.produk.ProdukRoute
 import id.dagara.app.ui.purchasehistory.AdminPurchaseHistoryScreen
 import id.dagara.app.ui.receivablepayments.AdminReceivablePaymentHistoryScreen
 import id.dagara.app.ui.settings.CashierSettingsScreen
@@ -320,12 +320,10 @@ internal fun NavGraphBuilder.dashboardGraph(
                         )
                         }
                         BackofficeSection.STOCK -> {
-                        OwnerStokRoute(
+                        ProdukRoute(
                             inventoryRepository = appContainer.inventoryRepository,
-                            syncMonitoringRepository = appContainer.syncMonitoringRepository,
                             name = sessionUser.name,
                             role = sessionUser.role,
-                            onLogout = logout,
                             onAddProductClick = {
                                 navController.navigate(AppRoute.AddProduct.route) { launchSingleTop = true }
                             },
@@ -338,6 +336,11 @@ internal fun NavGraphBuilder.dashboardGraph(
                             onStockReportClick = {
                                 navController.navigate(AppRoute.StockReport.route) { launchSingleTop = true }
                             },
+                            onStockReportBelowMinimumClick = {
+                                navController.navigate(AppRoute.StockReport.createRoute(lowStockOnly = true)) {
+                                    launchSingleTop = true
+                                }
+                            },
                             onStockOpnameClick = {
                                 navController.navigate(AppRoute.StockOpname.route) { launchSingleTop = true }
                             },
@@ -347,18 +350,22 @@ internal fun NavGraphBuilder.dashboardGraph(
                             onUnitsClick = {
                                 navController.navigate(AppRoute.ProductUnits.route) { launchSingleTop = true }
                             },
-                            onFallbackDashboard = {
+                            onDashboardClick = {
                                 navController.navigateBackofficePage(AppRoute.Dashboard.route, sessionUser.role)
                             },
-                            onFallbackTransactions = {
+                            onTransactionsClick = {
                                 navController.navigateBackofficePage(AppRoute.BackofficeTransactions.route, sessionUser.role)
                             },
-                            onFallbackFinance = {
+                            onFinanceClick = {
                                 navController.navigateBackofficePage(AppRoute.BackofficeFinance.route, sessionUser.role)
                             },
-                            onFallbackMenu = {
+                            onSettingsClick = {
                                 navController.navigateBackofficePage(AppRoute.AdminSettings.route, sessionUser.role)
-                            }
+                            },
+                            onProfileClick = {
+                                navController.navigate(AppRoute.AdminProfile.route) { launchSingleTop = true }
+                            },
+                            onLogout = logout,
                         )
                         }
                         BackofficeSection.HOME -> Unit
