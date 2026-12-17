@@ -52,7 +52,21 @@ import id.dagara.app.ui.components.notifications.ConnectionToastEvent
 import id.dagara.app.ui.components.notifications.ConnectionTransitionTracker
 import id.dagara.app.ui.components.notifications.LocalAppNotifier
 import id.dagara.app.ui.components.notifications.LocalOfflineStatus
+import id.dagara.app.ui.statussinkron.LocalSyncButtonController
 import id.dagara.app.ui.statussinkron.OfflineStatusStripFrame
+import id.dagara.app.ui.statussinkron.SharedPrefsSyncButtonPositionStore
+import id.dagara.app.ui.statussinkron.SyncButtonController
+import id.dagara.app.ui.statussinkron.SyncButtonLayer
+import id.dagara.app.ui.statussinkron.syncIndicatorStates
+import id.dagara.app.ui.statussinkron.toSyncQueueSignal
+import id.dagara.app.data.sync.observeAnySyncRunning
+import id.dagara.app.data.local.model.AppDataMode
+import androidx.work.WorkManager
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.rememberCoroutineScope
 import id.dagara.app.ui.statussinkron.OfflineStripPhase
 import id.dagara.app.ui.statussinkron.isOfflineForStrip
 import id.dagara.app.ui.statussinkron.offlineStripPhases
@@ -210,6 +224,35 @@ fun AppNavGraph(
         }
     }
 
+    val context = LocalContext.current
+    val openSyncPage by rememberUpdatedState(onStatusDetailClick)
+    val syncButtonScope = rememberCoroutineScope()
+    val syncButtonController = remember(appContainer) {
+        SyncButtonController(
+            store = SharedPrefsSyncButtonPositionStore(context),
+            onRetry = {
+                syncButtonScope.launch {
+                    appContainer.offlineSyncScheduler.scheduleSyncNowIfConnected(includeFailed = true)
+                }
+            },
+            onOpenSyncPage = { openSyncPage() },
+        )
+    }
+    LaunchedEffect(appContainer, syncButtonController) {
+        syncIndicatorStates(
+            combine(
+                appContainer.offlineStatusRepository.status,
+                appContainer.syncMonitoringRepository.observeSnapshot(),
+                observeAnySyncRunning(WorkManager.getInstance(context)),
+            ) { status, snapshot, running ->
+                snapshot.toSyncQueueSignal(
+                    isOffline = status.isOfflineForStrip() || status.appDataMode == AppDataMode.OFFLINE_ONLY,
+                    isRunning = running,
+                )
+            },
+        ).collect { syncButtonController.updateState(it) }
+    }
+
     LaunchedEffect(offlineStatus, isAuthRoute) {
         appNotifier.isServerUnavailable = false
         appNotifier.isConnectionOfflineOrUnreachable = !offlineStatus.isInternetOnline ||
@@ -249,6 +292,7 @@ fun AppNavGraph(
     CompositionLocalProvider(
         LocalAppNotifier provides appNotifier,
         LocalOfflineStatus provides offlineStatus,
+        LocalSyncButtonController provides syncButtonController,
         LocalStatusDetailNavigator provides onStatusDetailClick,
         LocalBackofficeSidebarState provides backofficeSidebarState,
         LocalPendingProductSearch provides pendingProductSearch,
@@ -331,6 +375,9 @@ fun AppNavGraph(
             phase = offlineStripPhase,
             enabled = !isAuthRoute && currentRoute != null,
             overlay = { stripOffset ->
+                if (syncButtonController.shellLayerCount == 0) {
+                    SyncButtonLayer(controller = syncButtonController)
+                }
                 ToastHost(
                     notifier = appNotifier,
                     activeBannerCount = 0,

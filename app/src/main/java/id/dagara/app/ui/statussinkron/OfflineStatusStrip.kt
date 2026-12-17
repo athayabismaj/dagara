@@ -78,7 +78,10 @@ fun OfflineStatusStripFrame(
     val stripOffset = stripHeight * fraction
 
     StatusStripStatusBarIcons(stripVisible = visible)
-    CompositionLocalProvider(LocalStatusStripVisible provides visible) {
+    CompositionLocalProvider(
+        LocalStatusStripVisible provides visible,
+        LocalStatusStripOffset provides stripOffset,
+    ) {
         Box(modifier = modifier.fillMaxSize()) {
             Box(
                 modifier = Modifier
