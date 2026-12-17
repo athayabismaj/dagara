@@ -111,7 +111,7 @@ class BackofficeNavigationTest {
         assertEquals("Dashboard", AdminDestination.Dashboard.backofficeHeaderTitle("OWNER"))
         assertEquals("Transaksi", AdminDestination.TransactionsHub.backofficeHeaderTitle("OWNER"))
         assertEquals("Keuangan", AdminDestination.FinanceHub.backofficeHeaderTitle("OWNER"))
-        assertEquals("Stok", AdminDestination.StockHub.backofficeHeaderTitle("OWNER"))
+        assertEquals("Produk", AdminDestination.StockHub.backofficeHeaderTitle("OWNER"))
         assertEquals("Menu", AdminDestination.MoreHub.backofficeHeaderTitle("OWNER"))
         assertEquals("", AdminDestination.Dashboard.backofficeHeaderSubtitle("OWNER"))
         assertEquals("Toko Maju", AdminDestination.SalesTransactions.backofficeHeaderSubtitle("OWNER", "Toko Maju"))

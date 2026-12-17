@@ -48,11 +48,11 @@ internal val ownerNavEntries = listOf(
     OwnerNavEntry(DashboardNavDestination.BERANDA, "Beranda", OwnerIcons.Home, "nav-HOME"),
     OwnerNavEntry(DashboardNavDestination.TRANSAKSI, "Transaksi", OwnerIcons.Receipt, "nav-TRANSACTIONS"),
     OwnerNavEntry(DashboardNavDestination.KEUANGAN, "Keuangan", OwnerIcons.Wallet, "nav-FINANCE"),
-    OwnerNavEntry(DashboardNavDestination.STOK, "Stok", OwnerIcons.Box, "nav-STOCK")
+    OwnerNavEntry(DashboardNavDestination.STOK, "Produk", OwnerIcons.Box, "nav-STOCK")
 )
 
 /**
- * Menu bawah ponsel (4 tab: Beranda, Transaksi, Keuangan, Stok).
+ * Menu bawah ponsel (4 tab: Beranda, Transaksi, Keuangan, Produk).
  */
 @Composable
 internal fun OwnerPhoneBottomNav(
