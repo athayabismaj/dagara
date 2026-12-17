@@ -26,6 +26,7 @@ data class SyncButtonPosition(val side: SyncButtonSide, val top: Float)
 /**
  * Batas gerak tombol, semua dalam dp di koordinat lapisan tombol.
  * @param contentStart tepi kiri area isi (tablet: tepi kanan rel/sidebar; HP 0).
+ * @param contentEnd tepi kanan area tombol (lebar layar, atau tepi kiri panel tetap di kanan).
  * @param headerBottom bawah header (sudah termasuk strip Offline bila tampil).
  * @param bottomLimit atas bilah bawah (HP) atau bawah layar di atas bilah navigasi sistem (tablet).
  * @param fab kotak FAB di HP; null bila halaman tidak punya FAB (dipakai area FAB standar).
@@ -34,6 +35,7 @@ data class SyncButtonBounds(
     val width: Float,
     val height: Float,
     val contentStart: Float = 0f,
+    val contentEnd: Float = width,
     val headerBottom: Float,
     val bottomLimit: Float,
     val fab: Rect? = null,
@@ -77,7 +79,7 @@ object SyncButtonPositioner {
 
     fun x(side: SyncButtonSide, bounds: SyncButtonBounds): Float = when (side) {
         SyncButtonSide.LEFT -> bounds.contentStart + EDGE
-        SyncButtonSide.RIGHT -> bounds.width - EDGE - SIZE
+        SyncButtonSide.RIGHT -> bounds.contentEnd - EDGE - SIZE
     }
 
     fun minTop(bounds: SyncButtonBounds): Float = bounds.headerBottom + HEADER_GAP
@@ -100,7 +102,7 @@ object SyncButtonPositioner {
 
     /** Dilepas setelah diseret: menempel ke tepi kiri/kanan terdekat dari titik tengah tombol. */
     fun snap(centerX: Float, top: Float, bounds: SyncButtonBounds): SyncButtonPosition {
-        val middle = (bounds.contentStart + bounds.width) / 2f
+        val middle = (bounds.contentStart + bounds.contentEnd) / 2f
         val side = if (centerX < middle) SyncButtonSide.LEFT else SyncButtonSide.RIGHT
         return clamp(SyncButtonPosition(side, top), bounds)
     }

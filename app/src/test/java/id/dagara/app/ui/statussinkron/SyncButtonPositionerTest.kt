@@ -151,4 +151,30 @@ class SyncButtonPositionerTest {
         assertEquals(326 + 48 - 264, upper.x)
         assertEquals(200 + 48 + 8, upper.y)
     }
+
+    @Test
+    fun `right panel on tablet pos becomes the right edge for the button`() {
+        val withCartPane = tabletPortrait.copy(contentEnd = 450f)
+        val right = SyncButtonPositioner.snap(430f, 300f, withCartPane)
+        assertEquals(SyncButtonSide.RIGHT, right.side)
+        assertEquals(450f - 16f - 48f, SyncButtonPositioner.x(right.side, withCartPane), 0.01f)
+    }
+
+    @Test
+    fun `most restrictive obstacle wins when shell and page both register`() {
+        val controller = SyncButtonController(InMemorySyncButtonPositionStore(), onRetry = {}, onOpenSyncPage = null)
+        val shellHeader = Any()
+        val pageHeader = Any()
+        val bottomNav = Any()
+        val cartDock = Any()
+        controller.reportObstacle(shellHeader, SyncObstacleKind.HEADER, Rect(0f, 0f, 390f, 56f))
+        controller.reportObstacle(pageHeader, SyncObstacleKind.HEADER, Rect(0f, 0f, 390f, 140f))
+        controller.reportObstacle(cartDock, SyncObstacleKind.BOTTOM_BAR, Rect(0f, 690f, 390f, 760f))
+        controller.reportObstacle(bottomNav, SyncObstacleKind.BOTTOM_BAR, Rect(0f, 760f, 390f, 844f))
+        assertEquals(140f, controller.obstacle(SyncObstacleKind.HEADER)!!.bottom, 0.01f)
+        assertEquals(690f, controller.obstacle(SyncObstacleKind.BOTTOM_BAR)!!.top, 0.01f)
+        controller.removeObstacle(cartDock)
+        assertEquals(760f, controller.obstacle(SyncObstacleKind.BOTTOM_BAR)!!.top, 0.01f)
+        assertNull(controller.obstacle(SyncObstacleKind.FAB))
+    }
 }

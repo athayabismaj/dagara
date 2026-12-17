@@ -41,6 +41,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import id.dagara.app.ui.statussinkron.SuppressSyncButton
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -69,6 +70,7 @@ fun QuickPinLockOverlay(
 ) {
     val controlsEnabled = !isLoading && !isLockedOut
     BackHandler(enabled = true) {}
+    SuppressSyncButton()
     val currentTime = remember {
         SimpleDateFormat("HH:mm", Locale.forLanguageTag("id-ID")).format(Date())
     }

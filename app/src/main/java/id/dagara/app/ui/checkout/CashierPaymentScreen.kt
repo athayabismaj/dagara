@@ -49,6 +49,8 @@ import id.dagara.app.ui.checkout.components.hasPaymentBreakdown
 import id.dagara.app.ui.dashboard.cashier.CashierDashboardShell
 import id.dagara.app.ui.dashboard.cashier.CashierDestination
 import id.dagara.app.ui.dashboard.owner.OwnerLightStatusBarIcons
+import id.dagara.app.ui.statussinkron.SyncObstacleKind
+import id.dagara.app.ui.statussinkron.syncButtonObstacle
 import id.dagara.app.ui.theme.OwnerHeroGreen
 import id.dagara.app.ui.theme.OwnerPageBg
 import id.dagara.app.ui.theme.OwnerTabletLine
@@ -177,12 +179,14 @@ fun CashierPaymentScreen(
                     .background(OwnerHeroGreen)
                     .padding(contentPadding)
             ) {
-                PaymentHeroTopBar(
-                    totalItems = totalItems,
-                    transactionDiscountAmount = state.transactionDiscountAmount,
-                    onBack = onBackToCart,
-                    onOpenDiscount = { showTransactionDiscountDialog = true }
-                )
+                Box(modifier = Modifier.syncButtonObstacle(SyncObstacleKind.HEADER)) {
+                    PaymentHeroTopBar(
+                        totalItems = totalItems,
+                        transactionDiscountAmount = state.transactionDiscountAmount,
+                        onBack = onBackToCart,
+                        onOpenDiscount = { showTransactionDiscountDialog = true }
+                    )
+                }
 
                 BoxWithConstraints(
                     modifier = Modifier
@@ -274,7 +278,9 @@ fun CashierPaymentScreen(
                                     isSubmitEnabled = isSubmitEnabled,
                                     onOpenHoldCartDialog = onOpenHoldCartDialog,
                                     onSubmitPayment = handleSubmitPayment,
-                                    modifier = Modifier.weight(0.95f)
+                                    modifier = Modifier
+                                        .weight(0.95f)
+                                        .syncButtonObstacle(SyncObstacleKind.CONTENT_END)
                                 )
                             }
                         } else {
@@ -305,11 +311,13 @@ fun CashierPaymentScreen(
                                     }
                                 }
 
-                                PaymentStickyBottomBar(
-                                    state = state,
-                                    isSubmitEnabled = isSubmitEnabled,
-                                    onSubmitPayment = handleSubmitPayment
-                                )
+                                Box(modifier = Modifier.syncButtonObstacle(SyncObstacleKind.BOTTOM_BAR)) {
+                                    PaymentStickyBottomBar(
+                                        state = state,
+                                        isSubmitEnabled = isSubmitEnabled,
+                                        onSubmitPayment = handleSubmitPayment
+                                    )
+                                }
                             }
                         }
                     }

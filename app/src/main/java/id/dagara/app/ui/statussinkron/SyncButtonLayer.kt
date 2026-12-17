@@ -133,6 +133,10 @@ internal fun resolveSyncButtonBounds(
     } else {
         controller.obstacle(SyncObstacleKind.CONTENT_START)?.let { x(it.right) }?.coerceIn(0f, widthDp / 2f) ?: 0f
     }
+    val contentEnd = controller.obstacle(SyncObstacleKind.CONTENT_END)
+        ?.let { x(it.left) }
+        ?.coerceIn(contentStart + SyncButtonPositioner.SIZE + 2 * SyncButtonPositioner.EDGE, widthDp)
+        ?: widthDp
     val fab = if (isPhone) {
         controller.obstacle(SyncObstacleKind.FAB)?.let { Rect(x(it.left), y(it.top), x(it.right), y(it.bottom)) }
     } else {
@@ -142,6 +146,7 @@ internal fun resolveSyncButtonBounds(
         width = widthDp,
         height = heightDp,
         contentStart = contentStart,
+        contentEnd = contentEnd,
         headerBottom = headerBottom,
         bottomLimit = bottomLimit,
         fab = fab,
@@ -157,7 +162,7 @@ private fun SyncButtonPlacement(
     reduceMotion: Boolean,
 ) {
     val state = controller.state
-    val visible = state.mode != SyncButtonMode.HIDDEN
+    val visible = state.mode != SyncButtonMode.HIDDEN && controller.suppressCount == 0
     val screenDensity = LocalDensity.current.density
     var shownState by remember { mutableStateOf(state) }
     if (visible) shownState = state
@@ -209,7 +214,7 @@ private fun SyncButtonPlacement(
     var lastDismissAt by remember { mutableLongStateOf(0L) }
     val scope = rememberCoroutineScope()
 
-    LaunchedEffect(target, bounds.width, bounds.contentStart, dragging) {
+    LaunchedEffect(target, bounds.contentEnd, bounds.contentStart, dragging) {
         if (dragging) return@LaunchedEffect
         val targetX = SyncButtonPositioner.x(target.side, bounds)
         if (reduceMotion) {
@@ -311,7 +316,7 @@ private fun SyncButtonPlacement(
                                 val b = currentBounds
                                 dragX = (dragX + delta.x / density).coerceIn(
                                     b.contentStart,
-                                    b.width - SyncButtonPositioner.SIZE,
+                                    b.contentEnd - SyncButtonPositioner.SIZE,
                                 )
                                 val maxTop = maxOf(
                                     SyncButtonPositioner.maxTop(SyncButtonSide.LEFT, b),

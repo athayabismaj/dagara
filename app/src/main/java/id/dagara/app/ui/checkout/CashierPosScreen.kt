@@ -85,6 +85,8 @@ import id.dagara.app.ui.components.AppModalPrimaryButton
 import id.dagara.app.ui.components.AppModalSecondaryButton
 import id.dagara.app.ui.dashboard.owner.OwnerIcons
 import id.dagara.app.ui.dashboard.owner.OwnerLightStatusBarIcons
+import id.dagara.app.ui.statussinkron.SyncObstacleKind
+import id.dagara.app.ui.statussinkron.syncButtonObstacle
 import id.dagara.app.ui.theme.Brand
 import id.dagara.app.ui.theme.BrandSoftText
 import id.dagara.app.ui.theme.BrandTint
@@ -463,28 +465,30 @@ fun CashierPosScreen(
                     .fillMaxSize()
                     .background(OwnerHeroGreen)
             ) {
-                PosMinimalistHeader(
-                    isTabletSplit = isTabletSplit,
-                    searchQuery = state.searchQuery,
-                    onSearchChanged = onSearchChanged,
-                    onOpenCameraScanner = { showCameraScanner = true },
-                    heldCartsCount = state.heldCarts.size,
-                    cartItemCount = cartItemCount,
-                    onOpenHeldCarts = onOpenHeldCarts,
-                    onOpenHoldCartDialog = guardedHoldCartDialog,
-                    onOpenMaterialEstimator = onOpenMaterialEstimator,
-                    isOnline = isOnline,
-                    pendingSyncCount = syncPendingCount,
-                    otherUsersPendingSyncCount = otherUsersPendingCount,
-                    isPrinterReady = isPrinterReady,
-                    onStatusClick = cashierSyncNavigator,
-                    onPrinterClick = { showPrinterInfoDialog = true },
-                    shiftSubtitle = shiftSubtitle,
-                    isCollapsed = isHeaderCollapsed,
-                    isSearchExpanded = effectiveSearchExpanded,
-                    onOpenSearch = openSearch,
-                    onCloseSearch = closeSearch,
-                )
+                Box(modifier = Modifier.syncButtonObstacle(SyncObstacleKind.HEADER)) {
+                    PosMinimalistHeader(
+                        isTabletSplit = isTabletSplit,
+                        searchQuery = state.searchQuery,
+                        onSearchChanged = onSearchChanged,
+                        onOpenCameraScanner = { showCameraScanner = true },
+                        heldCartsCount = state.heldCarts.size,
+                        cartItemCount = cartItemCount,
+                        onOpenHeldCarts = onOpenHeldCarts,
+                        onOpenHoldCartDialog = guardedHoldCartDialog,
+                        onOpenMaterialEstimator = onOpenMaterialEstimator,
+                        isOnline = isOnline,
+                        pendingSyncCount = syncPendingCount,
+                        otherUsersPendingSyncCount = otherUsersPendingCount,
+                        isPrinterReady = isPrinterReady,
+                        onStatusClick = cashierSyncNavigator,
+                        onPrinterClick = { showPrinterInfoDialog = true },
+                        shiftSubtitle = shiftSubtitle,
+                        isCollapsed = isHeaderCollapsed,
+                        isSearchExpanded = effectiveSearchExpanded,
+                        onOpenSearch = openSearch,
+                        onCloseSearch = closeSearch,
+                    )
+                }
 
                 Box(
                     modifier = Modifier
@@ -525,6 +529,7 @@ fun CashierPosScreen(
                                 modifier = Modifier
                                     .widthIn(min = 320.dp, max = 350.dp)
                                     .fillMaxHeight()
+                                    .syncButtonObstacle(SyncObstacleKind.CONTENT_END)
                             )
                         }
                     } else {
@@ -557,6 +562,7 @@ fun CashierPosScreen(
                                             },
                                             vertical = 10.dp
                                         )
+                                        .syncButtonObstacle(SyncObstacleKind.BOTTOM_BAR)
                                 )
                             }
                         }

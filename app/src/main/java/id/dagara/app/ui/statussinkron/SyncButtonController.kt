@@ -30,6 +30,9 @@ enum class SyncObstacleKind {
 
     /** Rel/sidebar tablet: tepi kanannya menjadi tepi kiri area isi. */
     CONTENT_START,
+
+    /** Panel tetap di kanan (keranjang POS tablet): tepi kirinya menjadi tepi kanan area tombol. */
+    CONTENT_END,
 }
 
 /**
@@ -48,6 +51,10 @@ class SyncButtonController(
     private val positions = mutableStateMapOf<SyncButtonLayoutClass, SyncButtonPosition>()
     private val obstacles = mutableStateMapOf<Any, Pair<SyncObstacleKind, Rect>>()
     private val obstacleOrder = mutableStateListOf<Any>()
+
+    /** Jumlah penutup layar (kunci PIN kasir) yang sedang tampil: selama itu tombol disembunyikan. */
+    var suppressCount by mutableIntStateOf(0)
+        internal set
 
     /** Jumlah shell yang memasang lapisan tombolnya sendiri (di bawah lapisan redup laci). */
     var shellLayerCount by mutableIntStateOf(0)
@@ -78,9 +85,22 @@ class SyncButtonController(
         obstacleOrder.remove(token)
     }
 
-    /** Batas terbaru dari jenis [kind] (dalam koordinat jendela, piksel). */
-    fun obstacle(kind: SyncObstacleKind): Rect? =
-        obstacleOrder.lastOrNull { obstacles[it]?.first == kind }?.let { obstacles[it]?.second }
+    /**
+     * Batas dari jenis [kind] dalam koordinat jendela (piksel). Bila beberapa terdaftar (header shell dan
+     * header halaman, bilah bawah dan dok keranjang), dipakai yang paling membatasi: header terbawah,
+     * bilah bawah teratas, rel terlebar, panel kanan terlebar; FAB terbaru.
+     */
+    fun obstacle(kind: SyncObstacleKind): Rect? {
+        val rects = obstacleOrder.mapNotNull { token -> obstacles[token]?.takeIf { it.first == kind }?.second }
+        if (rects.isEmpty()) return null
+        return when (kind) {
+            SyncObstacleKind.HEADER -> rects.maxBy { it.bottom }
+            SyncObstacleKind.BOTTOM_BAR -> rects.minBy { it.top }
+            SyncObstacleKind.CONTENT_START -> rects.maxBy { it.right }
+            SyncObstacleKind.CONTENT_END -> rects.minBy { it.left }
+            SyncObstacleKind.FAB -> rects.last()
+        }
+    }
 }
 
 val LocalSyncButtonController = compositionLocalOf<SyncButtonController?> { null }
@@ -106,5 +126,16 @@ internal fun RegisterShellSyncLayer(controller: SyncButtonController) {
     DisposableEffect(controller) {
         controller.shellLayerCount += 1
         onDispose { controller.shellLayerCount -= 1 }
+    }
+}
+
+/** Menyembunyikan tombol bundar sinkron selama composable ini tampil (misalnya kunci layar PIN kasir). */
+@Composable
+fun SuppressSyncButton() {
+    val controller = LocalSyncButtonController.current ?: return
+    DisposableEffect(controller) {
+        controller.suppressCount += 1
+        controller.boxOpen = false
+        onDispose { controller.suppressCount -= 1 }
     }
 }
