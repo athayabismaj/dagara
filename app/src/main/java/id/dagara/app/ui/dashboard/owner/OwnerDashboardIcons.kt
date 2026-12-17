@@ -153,6 +153,15 @@ internal object OwnerIcons {
         )
     }
 
+    /** Ikon menu header sesuai desain (`M4 7h16M4 12h16M4 17h10`, garis 1,75). */
+    val MenuLines: ImageVector by lazy {
+        strokeIcon(
+            name = "OwnerMenuLines",
+            paths = listOf("M4 7h16", "M4 12h16", "M4 17h10"),
+            strokeWidth = 1.75f
+        )
+    }
+
     val Home: ImageVector by lazy {
         strokeIcon(
             name = "OwnerHome",
