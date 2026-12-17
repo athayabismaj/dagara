@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import id.dagara.app.data.repository.CashierClockWarning
 import id.dagara.app.data.repository.CashierSyncItemUi
@@ -13,14 +12,13 @@ import id.dagara.app.data.repository.CashierSyncSnapshot
 import id.dagara.app.data.sync.BackendHealthMonitor
 import id.dagara.app.data.sync.BackendStatus
 import id.dagara.app.data.sync.OfflineSessionAgeAlert
-import id.dagara.app.data.sync.OfflineSyncCoordinator
 import id.dagara.app.data.sync.OfflineSyncScheduler
+import id.dagara.app.data.sync.observeAnySyncRunning
 import id.dagara.app.data.sync.SyncManager
 import id.dagara.app.data.sync.SyncNowScheduleResult
 import id.dagara.app.data.sync.SyncRunOutcome
 import id.dagara.app.data.remote.ApiErrorCodes
 import id.dagara.app.data.sync.SyncRunSummary
-import id.dagara.app.data.sync.SyncWorker
 import id.dagara.app.data.sync.v1.V1SyncEngine
 import id.dagara.app.ui.common.viewModelFactory
 import kotlinx.coroutines.Dispatchers
@@ -29,7 +27,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -57,19 +54,7 @@ class WorkManagerCashierSyncRunner(
 ) : CashierSyncRunner {
     private val workManager = WorkManager.getInstance(appContext.applicationContext)
 
-    override val isAnySyncRunning: Flow<Boolean> = combine(
-        workManager.getWorkInfosForUniqueWorkFlow(SyncWorker.SYNC_NOW_WORK_NAME),
-        workManager.getWorkInfosForUniqueWorkFlow(SyncWorker.WORK_NAME),
-        workManager.getWorkInfosForUniqueWorkFlow(SyncWorker.DELAYED_WORK_NAME),
-        OfflineSyncCoordinator.isSyncing,
-    ) { syncNowInfos, periodicInfos, delayedInfos, lockHeld ->
-        val syncNowActive = syncNowInfos.any {
-            it.state == WorkInfo.State.RUNNING || it.state == WorkInfo.State.ENQUEUED
-        }
-        val otherRunning = periodicInfos.any { it.state == WorkInfo.State.RUNNING } ||
-            delayedInfos.any { it.state == WorkInfo.State.RUNNING }
-        lockHeld || syncNowActive || otherRunning
-    }.distinctUntilChanged()
+    override val isAnySyncRunning: Flow<Boolean> = observeAnySyncRunning(workManager)
 
     override val lastRunSummary: Flow<SyncRunSummary?> = syncManager.lastRunSummary
 

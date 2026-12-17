@@ -54,11 +54,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import id.dagara.app.ui.components.AppSheetFooterContainer
-import id.dagara.app.ui.components.AppSheetModal
-import id.dagara.app.ui.dashboard.owner.OWNER_FILTER_MAX_PHONE_HEIGHT_FRACTION
-import id.dagara.app.ui.dashboard.owner.ownerTextStyle
-import id.dagara.app.ui.theme.OwnerBorder
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -93,11 +88,17 @@ import id.dagara.app.ui.checkout.components.QuickAddCustomerSheet
 import id.dagara.app.ui.common.UiText
 import id.dagara.app.ui.components.AppAlertDialog
 import id.dagara.app.ui.components.AppModalSecondaryButton
+import id.dagara.app.ui.components.AppSheetFooterContainer
+import id.dagara.app.ui.components.AppSheetModal
 import id.dagara.app.ui.dashboard.cashier.CashierDashboardShell
 import id.dagara.app.ui.dashboard.cashier.CashierDestination
+import id.dagara.app.ui.dashboard.owner.OWNER_FILTER_MAX_PHONE_HEIGHT_FRACTION
 import id.dagara.app.ui.dashboard.owner.OwnerIcons
 import id.dagara.app.ui.dashboard.owner.OwnerLightStatusBarIcons
+import id.dagara.app.ui.dashboard.owner.ownerTextStyle
 import id.dagara.app.ui.dashboard.owner.rememberGreenHeaderStatusBarTopDp
+import id.dagara.app.ui.statussinkron.SyncObstacleKind
+import id.dagara.app.ui.statussinkron.syncButtonObstacle
 import id.dagara.app.ui.theme.Brand
 import id.dagara.app.ui.theme.BrandTint
 import id.dagara.app.ui.theme.ChipBg
@@ -209,16 +210,18 @@ fun CashierCartScreen(
                     .padding(contentPadding)
                     .background(OwnerHeroGreen)
             ) {
-                CartHeroTopBar(
-                    totalItems = totalItems,
-                    activeQuotationNumber = state.activeQuotationNumber,
-                    hasItems = state.cartItems.isNotEmpty(),
-                    onBackToPos = onBackToPos,
-                    onOpenCameraScanner = { showCameraScanner = true },
-                    onOpenSaveQuotation = onOpenSaveQuotation,
-                    onOpenQuotations = onOpenQuotations,
-                    onClearCart = { showClearCartDialog = true },
-                )
+                Box(modifier = Modifier.syncButtonObstacle(SyncObstacleKind.HEADER)) {
+                    CartHeroTopBar(
+                        totalItems = totalItems,
+                        activeQuotationNumber = state.activeQuotationNumber,
+                        hasItems = state.cartItems.isNotEmpty(),
+                        onBackToPos = onBackToPos,
+                        onOpenCameraScanner = { showCameraScanner = true },
+                        onOpenSaveQuotation = onOpenSaveQuotation,
+                        onOpenQuotations = onOpenQuotations,
+                        onClearCart = { showClearCartDialog = true },
+                    )
+                }
 
                 val sheetShape = RoundedCornerShape(
                     topStart = PosMetrics.SheetRadius,
@@ -734,14 +737,16 @@ private fun CartContent(
                 }
             }
 
-            PhoneCartStickyFooter(
-                finalTotal = state.finalTotal,
-                totalDiscount = state.totalDiscount,
-                heldCartsCount = state.heldCarts.size,
-                hasItems = state.cartItems.isNotEmpty(),
-                onOpenParkir = onOpenParkir,
-                onProceedToPayment = onNavigateToPayment
-            )
+            Box(modifier = Modifier.syncButtonObstacle(SyncObstacleKind.BOTTOM_BAR)) {
+                PhoneCartStickyFooter(
+                    finalTotal = state.finalTotal,
+                    totalDiscount = state.totalDiscount,
+                    heldCartsCount = state.heldCarts.size,
+                    hasItems = state.cartItems.isNotEmpty(),
+                    onOpenParkir = onOpenParkir,
+                    onProceedToPayment = onNavigateToPayment
+                )
+            }
         }
     }
 }

@@ -84,7 +84,8 @@ class OwnerTransaksiBehaviorTest {
             .assertIsNotSelected()
         composeRule.onNodeWithTag("dashboard-owner-avatar-btn").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Akun Pemilik Toko, tersinkron").assertIsDisplayed()
-        composeRule.onNodeWithTag("owner-sync-dot", useUnmergedTree = true).assertExists()
+        // Status koneksi/sinkron tidak lagi di header: lewat strip Offline dan tombol bundar sinkron.
+        composeRule.onNodeWithTag("owner-sync-dot", useUnmergedTree = true).assertDoesNotExist()
 
         composeRule.onNodeWithText("Ringkasan penjualan").assertIsDisplayed()
         composeRule.onNodeWithText("Hari ini").assertIsDisplayed()

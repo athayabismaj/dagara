@@ -78,6 +78,11 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.zIndex
 import id.dagara.app.ui.components.notifications.isReduceMotionEnabled
 import id.dagara.app.ui.theme.DagaraColorTokens
+import id.dagara.app.ui.statussinkron.LocalSyncButtonController
+import id.dagara.app.ui.statussinkron.RegisterShellSyncLayer
+import id.dagara.app.ui.statussinkron.SyncButtonLayer
+import id.dagara.app.ui.statussinkron.SyncObstacleKind
+import id.dagara.app.ui.statussinkron.syncButtonObstacle
 import id.dagara.app.ui.theme.DagaraSystemBarAppearance
 import id.dagara.app.ui.theme.rememberDagaraColors
 import kotlin.math.roundToInt
@@ -198,7 +203,8 @@ internal fun OwnerBerandaShell(
                     modifier = Modifier
                         .width(1.dp)
                         .fillMaxHeight()
-                        .background(colors.garis),
+                        .background(colors.garis)
+                        .syncButtonObstacle(SyncObstacleKind.CONTENT_START),
                 )
             } else if (layoutMode == OwnerBerandaLayoutMode.TABLET_LANDSCAPE) {
                 val sidebarWidth by animateDpAsState(
@@ -233,7 +239,8 @@ internal fun OwnerBerandaShell(
                     modifier = Modifier
                         .width(1.dp)
                         .fillMaxHeight()
-                        .background(colors.garis),
+                        .background(colors.garis)
+                        .syncButtonObstacle(SyncObstacleKind.CONTENT_START),
                 )
             }
 
@@ -244,23 +251,25 @@ internal fun OwnerBerandaShell(
                     .fillMaxHeight(),
             ) {
                 Column(modifier = Modifier.fillMaxSize()) {
-                    OwnerBerandaTopHeader(
-                        title = headerTitle,
-                        tabletSubtitle = headerSubtitleTablet,
-                        isPhone = isPhone,
-                        isScrolled = isScrolled,
-                        showCollapsedTitle = showCollapsedTitleOnPhone,
-                        hasUnreadNotifications = hasUnreadNotifications,
-                        showPrimaryAddAction = showPrimaryAddAction,
-                        reduceMotion = reduceMotion,
-                        colors = colors,
-                        onMenuClick = { overlayDrawerOpen = true },
-                        onBellClick = onBellClick,
-                        onBellAnchorChanged = onBellAnchorChanged,
-                        onAddClick = onAddClick,
-                        showNotificationBell = showNotificationBell,
-                        tabletAddAction = tabletAddAction,
-                    )
+                    Box(modifier = Modifier.syncButtonObstacle(SyncObstacleKind.HEADER)) {
+                        OwnerBerandaTopHeader(
+                            title = headerTitle,
+                            tabletSubtitle = headerSubtitleTablet,
+                            isPhone = isPhone,
+                            isScrolled = isScrolled,
+                            showCollapsedTitle = showCollapsedTitleOnPhone,
+                            hasUnreadNotifications = hasUnreadNotifications,
+                            showPrimaryAddAction = showPrimaryAddAction,
+                            reduceMotion = reduceMotion,
+                            colors = colors,
+                            onMenuClick = { overlayDrawerOpen = true },
+                            onBellClick = onBellClick,
+                            onBellAnchorChanged = onBellAnchorChanged,
+                            onAddClick = onAddClick,
+                            showNotificationBell = showNotificationBell,
+                            tabletAddAction = tabletAddAction,
+                        )
+                    }
 
                     Box(
                         modifier = Modifier
@@ -275,7 +284,8 @@ internal fun OwnerBerandaShell(
                                 Box(
                                     modifier = Modifier
                                         .align(Alignment.BottomEnd)
-                                        .padding(end = 16.dp, bottom = 16.dp),
+                                        .padding(end = 16.dp, bottom = 16.dp)
+                                        .syncButtonObstacle(SyncObstacleKind.FAB),
                                 ) {
                                     phoneFloatingAction()
                                 }
@@ -285,18 +295,21 @@ internal fun OwnerBerandaShell(
                                     onClick = onAddClick,
                                     modifier = Modifier
                                         .align(Alignment.BottomEnd)
-                                        .padding(end = 16.dp, bottom = 16.dp),
+                                        .padding(end = 16.dp, bottom = 16.dp)
+                                        .syncButtonObstacle(SyncObstacleKind.FAB),
                                 )
                             }
                         }
                     }
 
                     if (isPhone) {
-                        OwnerRedesignedBottomNav(
-                            activeDestination = activeBottomTab,
-                            colors = colors,
-                            onNavSelect = onSelectPrimaryTab,
-                        )
+                        Box(modifier = Modifier.syncButtonObstacle(SyncObstacleKind.BOTTOM_BAR)) {
+                            OwnerRedesignedBottomNav(
+                                activeDestination = activeBottomTab,
+                                colors = colors,
+                                onNavSelect = onSelectPrimaryTab,
+                            )
+                        }
                     }
                 }
             }
@@ -304,6 +317,12 @@ internal fun OwnerBerandaShell(
 
         // Dropdown & overlay dari beranda (di atas isi tapi di bawah modal konfirmasi/laci jika terbuka)
         overlayContent(layoutMode)
+
+        // Tombol bundar sinkron di atas isi, di bawah lapisan redup dan laci.
+        LocalSyncButtonController.current?.let { syncController ->
+            RegisterShellSyncLayer(syncController)
+            SyncButtonLayer(controller = syncController, colors = colors, reduceMotion = reduceMotion)
+        }
 
         // Laci menimpa konten pada HP & Tablet tegak (tanpa swipe-from-left-edge untuk membuka)
         if (layoutMode != OwnerBerandaLayoutMode.TABLET_LANDSCAPE) {

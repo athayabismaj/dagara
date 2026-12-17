@@ -68,12 +68,31 @@ data class DagaraColorTokens(
     val tombolHijau: Color,
     val tombolHijauTekan: Color,
     val teksTombolHijau: Color,
+    /** Latar status bar + strip saat Offline (desain `statusOffline`). */
+    val statusOffline: Color,
+    /** Strip "Online" sesaat setelah tersambung lagi. */
+    val statusOnline: Color,
+    val teksStatusOffline: Color,
+    /** Tombol bundar Gagal sinkron. */
+    val tombolPeringatan: Color,
+    val tombolPeringatanDisentuh: Color,
+    val ikonTombolPeringatan: Color,
+    val garisTombolPeringatan: Color,
+    val teksLencanaPeringatan: Color,
     val isDark: Boolean,
 ) {
     val salah: Color get() = merah
     /** Titik status aman (stok di atas minimum). */
     val titikAman: Color get() = titikHijauSesi
     val grafikDanPenandaAktif: Color get() = hijau
+    /** Latar tombol bundar Menyinkronkan (latar kartu). */
+    val tombolSinkron: Color get() = permukaan
+    /** Isi cincin progres dan centang Selesai. */
+    val progres: Color get() = hijau
+    val jalurProgres: Color get() = garis
+    val angkaProgres: Color get() = teks
+    /** Lencana "!" dan ikon segitiga Gagal sinkron (`amber`). */
+    val lencanaPeringatan: Color get() = kuning
 }
 
 val LightDagaraColors = DagaraColorTokens(
@@ -128,6 +147,14 @@ val LightDagaraColors = DagaraColorTokens(
     tombolHijau = Color(0xFF1F6B52),
     tombolHijauTekan = Color(0xFF185A45),
     teksTombolHijau = Color(0xFFFFFFFF),
+    statusOffline = Color(0xFF3A4540),
+    statusOnline = Color(0xFF1F6B52),
+    teksStatusOffline = Color(0xFFFFFFFF),
+    tombolPeringatan = Color(0xFFFBEFD6),
+    tombolPeringatanDisentuh = Color(0xFFF6E2BA),
+    ikonTombolPeringatan = Color(0xFF7A4D05),
+    garisTombolPeringatan = Color(0xFFEBD3A0),
+    teksLencanaPeringatan = Color(0xFFFFFFFF),
     isDark = false,
 )
 
@@ -183,6 +210,14 @@ val DarkDagaraColors = DagaraColorTokens(
     tombolHijau = Color(0xFF1F6B52),
     tombolHijauTekan = Color(0xFF247A5E),
     teksTombolHijau = Color(0xFFFFFFFF),
+    statusOffline = Color(0xFF474747),
+    statusOnline = Color(0xFF247A5E),
+    teksStatusOffline = Color(0xFFFFFFFF),
+    tombolPeringatan = Color(0xFF33291A),
+    tombolPeringatanDisentuh = Color(0xFF3D3120),
+    ikonTombolPeringatan = Color(0xFFF2C37A),
+    garisTombolPeringatan = Color(0xFF5A4626),
+    teksLencanaPeringatan = Color(0xFF121212),
     isDark = true,
 )
 
@@ -201,13 +236,14 @@ internal fun DagaraSystemBarAppearance(
 ) {
     val view = LocalView.current
     if (view.isInEditMode) return
-    DisposableEffect(view, lightStatusBars, lightNavigationBars) {
+    val effectiveLightStatusBars = lightStatusBars && !LocalStatusStripVisible.current
+    DisposableEffect(view, effectiveLightStatusBars, lightNavigationBars) {
         val window = view.context.findHostActivity()?.window
         val controller = window?.let { WindowCompat.getInsetsController(it, view) }
         val previousLightStatusBars = controller?.isAppearanceLightStatusBars
         val previousLightNavigationBars = controller?.isAppearanceLightNavigationBars
         if (controller != null) {
-            controller.isAppearanceLightStatusBars = lightStatusBars
+            controller.isAppearanceLightStatusBars = effectiveLightStatusBars
             controller.isAppearanceLightNavigationBars = lightNavigationBars
         }
         onDispose {

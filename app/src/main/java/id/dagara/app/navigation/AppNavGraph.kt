@@ -1,8 +1,7 @@
 package id.dagara.app.navigation
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import kotlinx.coroutines.flow.map
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -49,10 +48,26 @@ import id.dagara.app.ui.common.LocalStoreIdentity
 import id.dagara.app.ui.common.LocalTerminalIdentity
 import id.dagara.app.ui.common.ReceiptIdentityUi
 import id.dagara.app.ui.components.notifications.AppNotifier
-import id.dagara.app.ui.components.notifications.ConnectionToastEvent
-import id.dagara.app.ui.components.notifications.ConnectionTransitionTracker
 import id.dagara.app.ui.components.notifications.LocalAppNotifier
 import id.dagara.app.ui.components.notifications.LocalOfflineStatus
+import id.dagara.app.ui.statussinkron.LocalSyncButtonController
+import id.dagara.app.ui.statussinkron.OfflineStatusStripFrame
+import id.dagara.app.ui.statussinkron.SharedPrefsSyncButtonPositionStore
+import id.dagara.app.ui.statussinkron.SyncButtonController
+import id.dagara.app.ui.statussinkron.SyncButtonLayer
+import id.dagara.app.ui.statussinkron.syncIndicatorStates
+import id.dagara.app.ui.statussinkron.toSyncQueueSignal
+import id.dagara.app.data.sync.observeAnySyncRunning
+import id.dagara.app.data.local.model.AppDataMode
+import androidx.work.WorkManager
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.rememberCoroutineScope
+import id.dagara.app.ui.statussinkron.OfflineStripPhase
+import id.dagara.app.ui.statussinkron.isOfflineForStrip
+import id.dagara.app.ui.statussinkron.offlineStripPhases
 import id.dagara.app.ui.components.notifications.LocalStatusDetailNavigator
 import id.dagara.app.ui.components.notifications.ToastHost
 import id.dagara.app.ui.dashboard.admin.AdminDestination
@@ -99,6 +114,11 @@ fun AppNavGraph(
     val offlineStatus by remember(appContainer) {
         appContainer.offlineStatusRepository.status
     }.collectAsState(initial = OfflineStatus())
+    val offlineStripPhase by remember(appContainer) {
+        offlineStripPhases(
+            appContainer.offlineStatusRepository.status.map { it.isOfflineForStrip() },
+        )
+    }.collectAsState(initial = OfflineStripPhase.HIDDEN)
     val storeIdentity by remember(appContainer) {
         appContainer.localAppSettingsDataSource.observeCachedStoreConfig()
     }.collectAsState(initial = CachedStoreConfig())
@@ -131,7 +151,6 @@ fun AppNavGraph(
     val backofficeSidebarState = rememberBackofficeSidebarState()
     val pendingProductSearch = remember { mutableStateOf<String?>(null) }
     val appNotifier = remember { AppNotifier() }
-    val connectionTracker = remember { ConnectionTransitionTracker() }
 
     LaunchedEffect(sessionRole, sessionUser?.mustChangePassword) {
         if (!sessionRole.isNullOrBlank() && sessionUser?.mustChangePassword != true) {
@@ -202,45 +221,47 @@ fun AppNavGraph(
         }
     }
 
-    LaunchedEffect(offlineStatus, isAuthRoute) {
+    val context = LocalContext.current
+    val openSyncPage by rememberUpdatedState(onStatusDetailClick)
+    val syncButtonScope = rememberCoroutineScope()
+    val syncButtonController = remember(appContainer) {
+        SyncButtonController(
+            store = SharedPrefsSyncButtonPositionStore(context),
+            onRetry = {
+                syncButtonScope.launch {
+                    appContainer.offlineSyncScheduler.scheduleSyncNowIfConnected(includeFailed = true)
+                }
+            },
+            onOpenSyncPage = { openSyncPage() },
+        )
+    }
+    LaunchedEffect(appContainer, syncButtonController) {
+        syncIndicatorStates(
+            combine(
+                appContainer.offlineStatusRepository.status,
+                appContainer.syncMonitoringRepository.observeSnapshot(),
+                observeAnySyncRunning(WorkManager.getInstance(context)),
+            ) { status, snapshot, running ->
+                snapshot.toSyncQueueSignal(
+                    isOffline = status.isOfflineForStrip() || status.appDataMode == AppDataMode.OFFLINE_ONLY,
+                    isRunning = running,
+                )
+            },
+        ).collect { syncButtonController.updateState(it) }
+    }
+
+    LaunchedEffect(offlineStatus) {
+        // Status koneksi & sinkron tampil lewat strip Offline dan tombol bundar sinkron (tanpa toast).
+        // Penanda ini tetap dipakai untuk meredam toast pasif "data lokal" selama offline.
         appNotifier.isServerUnavailable = false
         appNotifier.isConnectionOfflineOrUnreachable = !offlineStatus.isInternetOnline ||
             offlineStatus.backendStatus == BackendStatus.UNREACHABLE
-        connectionTracker.onStatus(offlineStatus, isAuthRoute = isAuthRoute).forEach { event ->
-            when (event) {
-                is ConnectionToastEvent.Warning -> {
-                    appNotifier.warning(
-                        title = event.title,
-                        key = event.key,
-                        durationMillis = 4000L,
-                    )
-                }
-                is ConnectionToastEvent.Error -> {
-                    appNotifier.error(
-                        title = event.title,
-                        key = event.key,
-                        actionLabel = event.actionLabel,
-                        onAction = {
-                            onStatusDetailClick()
-                            true
-                        },
-                        bypassServerDownSuppression = true,
-                    )
-                }
-                is ConnectionToastEvent.Success -> {
-                    appNotifier.success(
-                        title = event.title,
-                        key = event.key,
-                        durationMillis = 3500L,
-                    )
-                }
-            }
-        }
     }
 
     CompositionLocalProvider(
         LocalAppNotifier provides appNotifier,
         LocalOfflineStatus provides offlineStatus,
+        LocalSyncButtonController provides syncButtonController,
         LocalStatusDetailNavigator provides onStatusDetailClick,
         LocalBackofficeSidebarState provides backofficeSidebarState,
         LocalPendingProductSearch provides pendingProductSearch,
@@ -319,7 +340,23 @@ fun AppNavGraph(
         }
     ) {
         val isTablet = LocalConfiguration.current.screenWidthDp >= 840
-        Box(modifier = Modifier.fillMaxSize()) {
+        OfflineStatusStripFrame(
+            phase = offlineStripPhase,
+            enabled = !isAuthRoute && currentRoute != null,
+            overlay = { stripOffset ->
+                if (syncButtonController.shellLayerCount == 0) {
+                    SyncButtonLayer(controller = syncButtonController)
+                }
+                ToastHost(
+                    notifier = appNotifier,
+                    activeBannerCount = 0,
+                    modifier = Modifier
+                        .align(if (isTablet) Alignment.TopEnd else Alignment.TopCenter)
+                        .padding(top = stripOffset)
+                        .zIndex(1000f),
+                )
+            },
+        ) {
             NavHost(
                 navController = navController,
                 startDestination = startDestination
@@ -348,14 +385,6 @@ fun AppNavGraph(
                 auditGraph(navController, sessionManager, appContainer)
                 userGraph(navController, sessionManager, appContainer)
             }
-
-            ToastHost(
-                notifier = appNotifier,
-                activeBannerCount = 0,
-                modifier = Modifier
-                    .align(if (isTablet) Alignment.TopEnd else Alignment.TopCenter)
-                    .zIndex(1000f),
-            )
 
             if (showSwitchTenantDialog.value) {
                 SwitchTenantModalDialog(

@@ -730,17 +730,19 @@ private data class PosStatusVisual(
     val label: String,
 )
 
+@Suppress("UNUSED_PARAMETER")
 private fun resolvePosAlertStatus(
     isOnline: Boolean,
     pendingSyncCount: Int,
     otherUsersPendingSyncCount: Int,
 ): PosStatusVisual? {
-    val totalPending = pendingSyncCount + otherUsersPendingSyncCount
-    return when {
-        !isOnline && totalPending > 0 -> PosStatusVisual(OwnerAmberWarning, "Offline · $totalPending")
-        !isOnline -> PosStatusVisual(OwnerAmberWarning, "Offline")
-        totalPending > 0 -> PosStatusVisual(OwnerAmberWarning, "$totalPending sinkron")
-        else -> null
+    // Offline dan perubahan milik kasir ini tampil lewat strip Offline di status bar dan tombol bundar
+    // sinkron. Pil header hanya untuk data kasir lain di perangkat ini yang belum terkirim (tidak tampil di
+    // strip maupun tombol).
+    return if (otherUsersPendingSyncCount > 0) {
+        PosStatusVisual(OwnerAmberWarning, "Kasir lain: $otherUsersPendingSyncCount belum terkirim")
+    } else {
+        null
     }
 }
 

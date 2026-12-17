@@ -709,7 +709,39 @@ class CashierIndustryLayoutTest {
 
     @Test
     @Config(qualifiers = "w1280dp-h800dp-mdpi")
-    fun posHeaderTabletPlacesOfflineAlertPillBetweenParkirAndPrinterOffBadge() {
+    fun posHeaderTabletPlacesOtherCashierPillBetweenParkirAndPrinterOffBadge() {
+        composeRule.setContent {
+            DagaraTheme {
+                PosMinimalistHeader(
+                    isTabletSplit = true,
+                    searchQuery = "",
+                    onSearchChanged = {},
+                    onOpenCameraScanner = {},
+                    heldCartsCount = 1,
+                    cartItemCount = 2,
+                    onOpenHeldCarts = {},
+                    onOpenHoldCartDialog = {},
+                    onOpenMaterialEstimator = {},
+                    isOnline = true,
+                    pendingSyncCount = 0,
+                    otherUsersPendingSyncCount = 2,
+                    isPrinterReady = false,
+                    shiftSubtitle = "Shift Andi · 08.00",
+                )
+            }
+        }
+
+        val statusBounds = composeRule.onNodeWithTag("pos-status-pill").assertIsDisplayed().getBoundsInRoot()
+        val printerBounds = composeRule.onNodeWithTag("pos-printer-off-badge").assertIsDisplayed().getBoundsInRoot()
+        val searchBounds = composeRule.onNodeWithTag("pos-toggle-search").assertIsDisplayed().getBoundsInRoot()
+        composeRule.onNodeWithText("Kasir lain: 2 belum terkirim").assertIsDisplayed()
+        assertTrue("Expected printer badge right of status pill", printerBounds.left >= statusBounds.right)
+        assertTrue("Expected printer badge left of Search", printerBounds.right <= searchBounds.left)
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-mdpi")
+    fun posHeaderHidesPillForOfflineAndOwnPendingBecauseStripAndSyncButtonShowThem() {
         composeRule.setContent {
             DagaraTheme {
                 PosMinimalistHeader(
@@ -724,18 +756,16 @@ class CashierIndustryLayoutTest {
                     onOpenMaterialEstimator = {},
                     isOnline = false,
                     pendingSyncCount = 2,
+                    otherUsersPendingSyncCount = 0,
                     isPrinterReady = false,
                     shiftSubtitle = "Shift Andi · 08.00",
                 )
             }
         }
 
-        val statusBounds = composeRule.onNodeWithTag("pos-status-pill").assertIsDisplayed().getBoundsInRoot()
-        val printerBounds = composeRule.onNodeWithTag("pos-printer-off-badge").assertIsDisplayed().getBoundsInRoot()
-        val searchBounds = composeRule.onNodeWithTag("pos-toggle-search").assertIsDisplayed().getBoundsInRoot()
-        composeRule.onNodeWithText("Offline · 2").assertIsDisplayed()
-        assertTrue("Expected printer badge right of status pill", printerBounds.left >= statusBounds.right)
-        assertTrue("Expected printer badge left of Search", printerBounds.right <= searchBounds.left)
+        composeRule.onNodeWithTag("pos-status-pill").assertDoesNotExist()
+        composeRule.onNodeWithText("Offline · 2").assertDoesNotExist()
+        composeRule.onNodeWithTag("pos-printer-off-badge").assertIsDisplayed()
     }
 
     @Test

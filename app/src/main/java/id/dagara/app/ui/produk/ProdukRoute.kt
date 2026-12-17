@@ -25,6 +25,7 @@ import id.dagara.app.ui.dashboard.owner.DashboardNavDestination
 import id.dagara.app.ui.dashboard.owner.LocalOwnerLockScreen
 import id.dagara.app.ui.dashboard.owner.normalizeOwnerDisplayName
 import id.dagara.app.ui.dashboard.owner.rememberOwnerAccountContextState
+import id.dagara.app.ui.statussinkron.OnSyncSucceeded
 import kotlinx.coroutines.launch
 
 /** Produk di bawah atau sama dengan stok minimum (hitungan sama dengan halaman Stok lama). */
@@ -32,8 +33,8 @@ internal fun countBelowMinimum(products: List<ProductStock>): Int =
     products.count { it.isActive && it.quantity <= it.minStock }
 
 /**
- * Route halaman Produk. Memuat ringkasan setiap halaman dibuka dan saat tarik-untuk-muat
- * (logika data sama dengan halaman Stok lama), lalu memetakan aksi ke navigasi.
+ * Route halaman Produk. Memuat ringkasan setiap halaman dibuka, saat tarik-untuk-muat, dan setelah
+ * sinkron selesai berhasil (logika data sama dengan halaman Stok lama), lalu memetakan aksi ke navigasi.
  */
 @Composable
 internal fun ProdukRoute(
@@ -72,6 +73,9 @@ internal fun ProdukRoute(
 
     var refreshTrigger by rememberSaveable { mutableIntStateOf(0) }
     var summary by remember { mutableStateOf(ProdukUiState(loading = true)) }
+
+    // Stok bisa berubah setelah transaksi offline terkirim; angka ringkasan ikut diperbarui.
+    OnSyncSucceeded { refreshTrigger++ }
 
     LaunchedEffect(inventoryRepository, refreshTrigger) {
         summary = summary.copy(loading = true, error = null)
