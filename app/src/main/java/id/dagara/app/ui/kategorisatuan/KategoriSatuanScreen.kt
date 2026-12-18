@@ -43,7 +43,9 @@ import id.dagara.app.ui.dashboard.owner.OwnerBerandaLayoutMode
 import id.dagara.app.ui.dashboard.owner.OwnerSidebarActiveItem
 import id.dagara.app.ui.dashboard.owner.OwnerSidebarPanel
 import id.dagara.app.ui.dashboard.owner.resolveOwnerBerandaLayoutMode
+import id.dagara.app.ui.kategorisatuan.components.KategoriSatuanDeleteDialogView
 import id.dagara.app.ui.kategorisatuan.components.KategoriSatuanEmptyState
+import id.dagara.app.ui.kategorisatuan.components.KategoriSatuanFormSheet
 import id.dagara.app.ui.kategorisatuan.components.KategoriSatuanHeader
 import id.dagara.app.ui.kategorisatuan.components.KategoriSatuanHeaderModel
 import id.dagara.app.ui.kategorisatuan.components.KategoriSatuanListLabel
@@ -419,14 +421,46 @@ private fun KategoriSatuanBody(
     }
 }
 
-/** Lembar tambah/ubah dan dialog hapus (diisi di [KategoriSatuanOverlays]). */
+/**
+ * Lembar tambah/ubah dan dialog hapus. Dialog menggantikan lembar selama tampil; Batal/Mengerti
+ * membuka lembar lagi dengan fokus di tulisan Hapus.
+ */
 @Composable
-internal fun KategoriSatuanOverlays(
+private fun KategoriSatuanOverlays(
     state: KategoriSatuanUiState,
     actions: KategoriSatuanActions,
     isTablet: Boolean,
     colors: DagaraColorTokens,
-) = Unit
+) {
+    val form = state.form
+    val dialog = state.deleteDialog
+    var reopenedFromDialog by remember { mutableStateOf(false) }
+    LaunchedEffect(dialog != null, form != null) {
+        if (dialog != null) reopenedFromDialog = true
+        if (form == null) reopenedFromDialog = false
+    }
+    if (form != null && dialog == null) {
+        KategoriSatuanFormSheet(
+            form = form,
+            isTablet = isTablet,
+            colors = colors,
+            focusDeleteOnOpen = reopenedFromDialog,
+            onNameChange = actions.onNameChange,
+            onSymbolChange = actions.onSymbolChange,
+            onSubmit = actions.onSubmit,
+            onDismiss = actions.onDismissForm,
+            onRequestDelete = actions.onRequestDelete,
+        )
+    }
+    if (dialog != null) {
+        KategoriSatuanDeleteDialogView(
+            dialog = dialog,
+            colors = colors,
+            onConfirm = actions.onConfirmDelete,
+            onDismiss = actions.onDismissDeleteDialog,
+        )
+    }
+}
 
 @Preview(name = "HP terang", widthDp = 390, heightDp = 844)
 @Composable

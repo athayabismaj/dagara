@@ -1,0 +1,314 @@
+package id.dagara.app.ui.kategorisatuan.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import id.dagara.app.ui.kategorisatuan.KategoriSatuanFormState
+import id.dagara.app.ui.kategorisatuan.KategoriSatuanIcons
+import id.dagara.app.ui.kategorisatuan.KategoriSatuanLimits
+import id.dagara.app.ui.kategorisatuan.KategoriSatuanTab
+import id.dagara.app.ui.kategorisatuan.kategoriSatuanPricePreview
+import id.dagara.app.ui.settings.ProfileErrorMessageRow
+import id.dagara.app.ui.settings.ProfileFormField
+import id.dagara.app.ui.settings.ProfileModalSheetOrDialog
+import id.dagara.app.ui.settings.ProfilePrimaryButton
+import id.dagara.app.ui.settings.profileTextStyle
+import id.dagara.app.ui.theme.DagaraColorTokens
+
+/**
+ * Lembar tambah/ubah: lembar bawah di HP, jendela 440 di tengah di tablet (pola Profil).
+ * [focusDeleteOnOpen]: dibuka lagi dari dialog hapus (Batal/Mengerti), fokus di tulisan Hapus.
+ */
+@Composable
+internal fun KategoriSatuanFormSheet(
+    form: KategoriSatuanFormState,
+    isTablet: Boolean,
+    colors: DagaraColorTokens,
+    focusDeleteOnOpen: Boolean,
+    onNameChange: (String) -> Unit,
+    onSymbolChange: (String) -> Unit,
+    onSubmit: () -> Unit,
+    onDismiss: () -> Unit,
+    onRequestDelete: () -> Unit,
+) {
+    ProfileModalSheetOrDialog(
+        isTablet = isTablet,
+        dismissEnabled = !form.saving,
+        colors = colors,
+        onDismiss = onDismiss,
+        testTag = "kategori-satuan-form",
+        tabletBottomPadding = 24.dp,
+    ) {
+        KategoriSatuanFormContent(
+            form = form,
+            colors = colors,
+            focusDeleteOnOpen = focusDeleteOnOpen,
+            onNameChange = onNameChange,
+            onSymbolChange = onSymbolChange,
+            onSubmit = onSubmit,
+            onDismiss = onDismiss,
+            onRequestDelete = onRequestDelete,
+        )
+    }
+}
+
+@Composable
+internal fun KategoriSatuanFormContent(
+    form: KategoriSatuanFormState,
+    colors: DagaraColorTokens,
+    focusDeleteOnOpen: Boolean,
+    onNameChange: (String) -> Unit,
+    onSymbolChange: (String) -> Unit,
+    onSubmit: () -> Unit,
+    onDismiss: () -> Unit,
+    onRequestDelete: () -> Unit,
+) {
+    val tab = form.tab
+    val nameFocus = remember { FocusRequester() }
+    val symbolFocus = remember { FocusRequester() }
+    val deleteFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        runCatching { if (focusDeleteOnOpen && form.isEdit) deleteFocus.requestFocus() else nameFocus.requestFocus() }
+    }
+    // Setelah diperiksa: fokus pindah ke kolom pertama yang salah.
+    LaunchedEffect(form.nameError, form.symbolError) {
+        runCatching {
+            when {
+                form.nameError != null -> nameFocus.requestFocus()
+                form.symbolError != null -> symbolFocus.requestFocus()
+            }
+        }
+    }
+    val fieldsAlpha = if (form.saving) 0.6f else 1f
+    val ignoreWhileSaving: ((String) -> Unit) -> (String) -> Unit = { change -> { value -> if (!form.saving) change(value) } }
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 44.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                text = (if (form.isEdit) "Ubah " else "Tambah ") + tab.one,
+                style = profileTextStyle(18.sp, 26.sp, FontWeight.Bold, colors.teks),
+                modifier = Modifier
+                    .weight(1f)
+                    .semantics { heading() }
+                    .testTag("kategori-satuan-form-title"),
+            )
+            KategoriSatuanSheetCloseButton(colors = colors, enabled = !form.saving, onClick = onDismiss)
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+        ProfileFormField(
+            label = "Nama ${tab.one}",
+            value = form.name,
+            onValueChange = ignoreWhileSaving(onNameChange),
+            colors = colors,
+            placeholder = if (tab == KategoriSatuanTab.KATEGORI) "Contoh: Cat & Pelapis" else "Contoh: Kilogram",
+            errorMessage = form.nameError,
+            focusRequester = nameFocus,
+            keyboardOptions = KeyboardOptions(
+                capitalization = KeyboardCapitalization.Sentences,
+                imeAction = if (tab == KategoriSatuanTab.SATUAN) ImeAction.Next else ImeAction.Done,
+            ),
+            keyboardActions = KeyboardActions(
+                onNext = { runCatching { symbolFocus.requestFocus() } },
+                onDone = { onSubmit() },
+            ),
+            fieldTestTag = "kategori-satuan-name-input",
+            clearTestTag = "kategori-satuan-name-clear",
+            errorTestTag = "kategori-satuan-name-error",
+            modifier = Modifier.alpha(fieldsAlpha),
+        )
+
+        if (tab == KategoriSatuanTab.SATUAN) {
+            Spacer(modifier = Modifier.height(16.dp))
+            ProfileFormField(
+                label = "Singkatan",
+                value = form.symbol,
+                onValueChange = ignoreWhileSaving(onSymbolChange),
+                colors = colors,
+                placeholder = "Contoh: kg",
+                helperAnnotated = buildAnnotatedString {
+                    append("Paling banyak ${KategoriSatuanLimits.UNIT_SYMBOL_MAX} karakter. Tampil di harga: ")
+                    withStyle(SpanStyle(color = colors.teks, fontWeight = FontWeight.SemiBold)) {
+                        append(kategoriSatuanPricePreview(form.symbol))
+                    }
+                },
+                errorMessage = form.symbolError,
+                trailingHeaderAction = {
+                    Text(
+                        text = "${form.symbol.length}/${KategoriSatuanLimits.UNIT_SYMBOL_MAX}",
+                        style = profileTextStyle(
+                            fontSize = 13.sp,
+                            lineHeight = 18.sp,
+                            color = colors.teksKedua,
+                            tabularNumbers = true,
+                        ),
+                        modifier = Modifier
+                            .clearAndSetSemantics { }
+                            .testTag("kategori-satuan-symbol-counter"),
+                    )
+                },
+                focusRequester = symbolFocus,
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.None,
+                    autoCorrectEnabled = false,
+                    imeAction = ImeAction.Done,
+                ),
+                keyboardActions = KeyboardActions(onDone = { onSubmit() }),
+                fieldTestTag = "kategori-satuan-symbol-input",
+                clearTestTag = "kategori-satuan-symbol-clear",
+                errorTestTag = "kategori-satuan-symbol-error",
+                modifier = Modifier.alpha(fieldsAlpha),
+            )
+        }
+
+        val alert = form.alert
+        if (alert != null) {
+            Spacer(modifier = Modifier.height(16.dp))
+            ProfileErrorMessageRow(message = alert, colors = colors, testTag = "kategori-satuan-form-alert")
+        }
+
+        Spacer(modifier = Modifier.height(if (alert != null) 16.dp else 24.dp))
+        ProfilePrimaryButton(
+            text = if (form.isEdit) "Simpan perubahan" else "Simpan ${tab.one}",
+            loadingText = "Menyimpan…",
+            isLoading = form.saving,
+            enabled = form.canSubmit,
+            colors = colors,
+            onClick = onSubmit,
+            testTag = "kategori-satuan-submit",
+            accentColor = colors.tombolHijau,
+            accentPressedColor = colors.tombolHijauTekan,
+            onAccentColor = colors.teksTombolHijau,
+        )
+
+        if (form.isEdit) {
+            Spacer(modifier = Modifier.height(8.dp))
+            KategoriSatuanDeleteTextButton(
+                label = "Hapus ${tab.one}",
+                enabled = !form.saving,
+                colors = colors,
+                onClick = onRequestDelete,
+                modifier = Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .focusRequester(deleteFocus),
+            )
+        }
+    }
+}
+
+@Composable
+private fun KategoriSatuanSheetCloseButton(colors: DagaraColorTokens, enabled: Boolean, onClick: () -> Unit) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    Box(
+        modifier = Modifier
+            // Tombol 40 menjorok 8 ke tepi kanan isi lembar.
+            .offset(x = 8.dp)
+            .size(40.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (pressed) colors.disentuh else Color.Transparent)
+            .clickable(
+                enabled = enabled,
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .semantics { contentDescription = "Tutup" }
+            .testTag("kategori-satuan-form-close"),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = KategoriSatuanIcons.Close,
+            contentDescription = null,
+            tint = if (pressed) colors.teks else colors.teksKedua,
+            modifier = Modifier.size(20.dp),
+        )
+    }
+}
+
+/** Tulisan merah "Hapus kategori": tinggi 44, ikon tempat sampah 20, latar merah pucat saat disentuh. */
+@Composable
+private fun KategoriSatuanDeleteTextButton(
+    label: String,
+    enabled: Boolean,
+    colors: DagaraColorTokens,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    Row(
+        modifier = modifier
+            .height(44.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (pressed) colors.latarMerah else Color.Transparent)
+            .clickable(
+                enabled = enabled,
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .padding(horizontal = 12.dp)
+            .testTag("kategori-satuan-delete"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(
+            imageVector = KategoriSatuanIcons.Trash,
+            contentDescription = null,
+            tint = colors.merah,
+            modifier = Modifier.size(20.dp),
+        )
+        Text(text = label, style = profileTextStyle(15.sp, 22.sp, FontWeight.SemiBold, colors.merah), maxLines = 1)
+    }
+}
