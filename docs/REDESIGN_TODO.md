@@ -121,7 +121,8 @@ kas harian, cocokkan kas, pengeluaran kas, barang masuk, penawaran.
 - [x] P1 · Produk lanjutan (ditunda dari `feat/redesign-produk`): strip Offline/Online menyatu dengan status bar
   dan tombol bundar sinkron di semua halaman pemilik & kasir (`feat/status-offline-sinkron`, `ui/statussinkron/`);
   angka ringkasan Produk diperbarui otomatis setelah sinkron berhasil (`feat/status-offline-sinkron`).
-  *Sisa:* Kategori & Satuan masih dua halaman terpisah (belum halaman bertab).
+  *Sisa:* ~~Kategori & Satuan masih dua halaman terpisah (belum halaman bertab).~~ Selesai di
+  `feat/redesign-kategori-satuan` (lihat bagian f).
 - [ ] P1 · D4 — Hero hijau lama masih dipakai ketiga tab dan Menu kasir; pindah tab dari Beranda terasa
   seperti aplikasi lain. *Stok/Produk selesai di `feat/redesign-produk`; tersisa Transaksi, Keuangan, Menu kasir.*
   Path: `ui/dashboard/owner/GreenCollapsingHeader.kt` (2.027), `OwnerTransaksiScreen.kt`,
@@ -247,14 +248,24 @@ Layar: `OwnerPelanggan*`, `OwnerDetailPelanggan*`, `OwnerTambahPelanggan*`, `Own
 ## (f) Produk & stok
 
 Layar: `OwnerDaftarProduk*`, `OwnerDetailProduk*`, `OwnerTambahProduk*`, `OwnerEditHarga*`, `OwnerHargaProduk*`,
-`OwnerKategoriProduk*`, `OwnerSatuanProduk*`, `OwnerRiwayatHarga*`, `OwnerKartuStok*`, `OwnerSesuaikanStok*`,
+~~`OwnerKategoriProduk*`, `OwnerSatuanProduk*`~~ (→ `ui/kategorisatuan/`), `OwnerRiwayatHarga*`, `OwnerKartuStok*`, `OwnerSesuaikanStok*`,
 `OwnerBarangMasuk*`, label harga; logika di `ui/products`, `ui/pricemanagement`, `ui/stockopname`,
 `ui/stockreport`, `ui/incominggoods`.
 
+- [x] P1 · Kategori & Satuan jadi satu halaman bertab **"Kategori & satuan"** sesuai `docs/design/kategori-satuan/`
+  (`feat/redesign-kategori-satuan`): header putih + tab dengan pil jumlah (tab terakhir diingat), cari satu kata untuk
+  kedua tab (satuan juga lewat singkatan, bagian cocok digarisbawahi), HP daftar dua baris + FAB, tablet tabel di samping
+  rel/sidebar, keadaan memuat/kosong/tidak ketemu/gagal muat, lembar (HP) / dialog 440 (tablet) tambah-ubah dengan contoh
+  harga dan penghitung, dialog hapus 3 kasus, toast + nyala baris baru. Route tunggal
+  `admin/products/kategori-satuan?tab=` (tautan halaman lain membuka tab yang cocok); baris Produk langsung membuka
+  halaman (lembar `ProdukKategoriSatuanSheet` dihapus). Halaman lama `OwnerKategoriProduk*`, `OwnerTambahKategori*`,
+  `OwnerSatuanProduk*`, `OwnerTambahSatuan*`, `ProductCategory*`/`ProductUnit*` (route, ViewModel, tema) dihapus.
+  Kode baru di paket `ui/kategorisatuan/`. Jumlah produk per kategori/satuan disembunyikan (belum ada dari server, BACKLOG).
 - [ ] P1 · E3-f — File gemuk: `ui/dashboard/owner/OwnerSesuaikanStokScreen.kt` (1.832) dan
   `OwnerKartuStokScreen.kt` (1.661): daftar, filter, ringkasan, form dipisah; logika filter ke ViewModel.
-- [ ] P1 · D3-f — Tema per fitur & warna hardcoded: `ui/products/ProductTheme.kt`, `ProductCategoryTheme.kt`,
-  `ProductUnitTheme.kt`, `ui/stockopname/StockOpnameStyle.kt`, `ui/products/components/BatchPriceTagDialog.kt` (17).
+- [ ] P1 · D3-f — Tema per fitur & warna hardcoded: `ui/products/ProductTheme.kt`, ~~`ProductCategoryTheme.kt`~~,
+  ~~`ProductUnitTheme.kt`~~ (dihapus di `feat/redesign-kategori-satuan`), `ui/stockopname/StockOpnameStyle.kt`,
+  `ui/products/components/BatchPriceTagDialog.kt` (17).
 - [ ] P1 · A9-f — Istilah: "Stok opname/Opname" → "Sesuaikan stok", "HPP" → "Modal (HPP)", "Restok" →
   "Barang masuk".
 - [ ] P2 · E2-f — `ui/pricemanagement/AdminPriceManagementScreen.kt` → nama fitur; hapus cabang non-pemilik
