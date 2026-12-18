@@ -50,6 +50,7 @@ import id.dagara.app.ui.kategorisatuan.KategoriSatuanIcons
 import id.dagara.app.ui.kategorisatuan.KategoriSatuanLimits
 import id.dagara.app.ui.kategorisatuan.KategoriSatuanTab
 import id.dagara.app.ui.kategorisatuan.kategoriSatuanPricePreview
+import id.dagara.app.ui.kategorisatuan.kategoriSatuanSymbolCounter
 import id.dagara.app.ui.settings.ProfileErrorMessageRow
 import id.dagara.app.ui.settings.ProfileFormField
 import id.dagara.app.ui.settings.ProfileModalSheetOrDialog
@@ -183,7 +184,7 @@ internal fun KategoriSatuanFormContent(
                 errorMessage = form.symbolError,
                 trailingHeaderAction = {
                     Text(
-                        text = "${form.symbol.length}/${KategoriSatuanLimits.UNIT_SYMBOL_MAX}",
+                        text = kategoriSatuanSymbolCounter(form.symbol),
                         style = profileTextStyle(
                             fontSize = 13.sp,
                             lineHeight = 18.sp,

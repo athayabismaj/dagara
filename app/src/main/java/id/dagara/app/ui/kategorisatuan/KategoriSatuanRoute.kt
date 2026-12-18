@@ -74,28 +74,7 @@ internal fun KategoriSatuanRoute(
     val storeName = LocalStoreIdentity.current.displayStoreName()
     var showLogoutConfirm by rememberSaveable { mutableStateOf(false) }
 
-    val actions = remember(viewModel, onBack) {
-        KategoriSatuanActions(
-            onBack = onBack,
-            onSelectTab = viewModel::selectTab,
-            onOpenSearch = viewModel::openSearch,
-            onCloseSearch = viewModel::closeSearch,
-            onQueryChange = viewModel::onQueryChange,
-            onSearchEscape = viewModel::onSearchEscape,
-            onAdd = viewModel::openAdd,
-            onEdit = viewModel::openEdit,
-            onRetry = viewModel::retry,
-            onNameChange = viewModel::onNameChange,
-            onSymbolChange = viewModel::onSymbolChange,
-            onSubmit = viewModel::submit,
-            onDismissForm = viewModel::dismissForm,
-            onRequestDelete = viewModel::requestDelete,
-            onConfirmDelete = viewModel::confirmDelete,
-            onDismissDeleteDialog = viewModel::dismissDeleteDialog,
-            onConsumeToast = viewModel::consumeToast,
-            onConsumeHighlight = viewModel::consumeHighlight,
-        )
-    }
+    val actions = remember(viewModel, onBack) { viewModel.toActions(onBack) }
 
     KategoriSatuanScreen(
         state = state,
@@ -140,3 +119,26 @@ internal fun KategoriSatuanRoute(
         )
     }
 }
+
+/** Menghubungkan aksi layar ke ViewModel (dipakai route dan test perilaku). */
+internal fun KategoriSatuanViewModel.toActions(onBack: () -> Unit): KategoriSatuanActions =
+    KategoriSatuanActions(
+        onBack = onBack,
+        onSelectTab = ::selectTab,
+        onOpenSearch = ::openSearch,
+        onCloseSearch = ::closeSearch,
+        onQueryChange = ::onQueryChange,
+        onSearchEscape = ::onSearchEscape,
+        onAdd = ::openAdd,
+        onEdit = ::openEdit,
+        onRetry = ::retry,
+        onNameChange = ::onNameChange,
+        onSymbolChange = ::onSymbolChange,
+        onSubmit = ::submit,
+        onDismissForm = ::dismissForm,
+        onRequestDelete = ::requestDelete,
+        onConfirmDelete = ::confirmDelete,
+        onDismissDeleteDialog = ::dismissDeleteDialog,
+        onConsumeToast = ::consumeToast,
+        onConsumeHighlight = ::consumeHighlight,
+    )

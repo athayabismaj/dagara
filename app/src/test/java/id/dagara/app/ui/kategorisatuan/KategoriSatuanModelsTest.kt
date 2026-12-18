@@ -96,6 +96,8 @@ class KategoriSatuanModelsTest {
     fun contoh_harga_dan_label_baris() {
         assertEquals("Rp 62.000/kg", kategoriSatuanPricePreview(" "))
         assertEquals("Rp 62.000/btg", kategoriSatuanPricePreview("btg "))
+        assertEquals("0/20", kategoriSatuanSymbolCounter(""))
+        assertEquals("4/20", kategoriSatuanSymbolCounter("kodi"))
         assertEquals("Ubah Sak, singkatan sak", kategoriSatuanRowLabel(units[1]))
         assertEquals("Ubah Listrik", kategoriSatuanRowLabel(KategoriSatuanItem("c", "Listrik")))
     }

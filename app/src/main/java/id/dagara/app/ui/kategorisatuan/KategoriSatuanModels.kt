@@ -212,6 +212,10 @@ internal fun kategoriSatuanPricePreview(symbol: String): String {
     return "Rp 62.000/$shown"
 }
 
+/** Penghitung di kanan label Singkatan: "2/20" (dihitung per karakter, sama dengan batas server). */
+internal fun kategoriSatuanSymbolCounter(symbol: String): String =
+    "${symbol.length}/${KategoriSatuanLimits.UNIT_SYMBOL_MAX}"
+
 /** Label pembaca layar baris: "Ubah Sak, singkatan sak" (jumlah produk belum ada dari server). */
 internal fun kategoriSatuanRowLabel(item: KategoriSatuanItem): String = buildString {
     append("Ubah ").append(item.name)
