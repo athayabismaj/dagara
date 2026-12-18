@@ -284,6 +284,8 @@ internal fun ProdukAddProductFab(
     colors: DagaraColorTokens,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    contentDescription: String = "Tambah produk",
+    testTag: String = "produk-fab",
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
@@ -299,8 +301,8 @@ internal fun ProdukAddProductFab(
                 role = Role.Button,
                 onClick = onClick,
             )
-            .semantics { contentDescription = "Tambah produk" }
-            .testTag("produk-fab"),
+            .semantics { this.contentDescription = contentDescription }
+            .testTag(testTag),
         contentAlignment = Alignment.Center,
     ) {
         Icon(

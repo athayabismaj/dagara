@@ -43,6 +43,8 @@ object AppSettingKeys {
     const val TERMINAL_SYNCED_AT = "device_terminal_synced_at"
     const val OWNER_BALANCE_HIDDEN = "owner_balance_hidden"
     const val OWNER_SIDEBAR_COLLAPSED = "owner_sidebar_collapsed"
+    /** Tab terakhir halaman Kategori & satuan di perangkat ini ("kategori"/"satuan"). */
+    const val KATEGORI_SATUAN_LAST_TAB = "kategori_satuan_last_tab"
     const val OWNER_NOTIF_READ_PREFIX = "owner_notif_read_"
     const val ACTIVE_TENANT_ID = "active_tenant_id"
     const val ACTIVE_TENANT_CODE = "active_tenant_code"

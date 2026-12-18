@@ -68,6 +68,8 @@ data class DagaraColorTokens(
     val tombolHijau: Color,
     val tombolHijauTekan: Color,
     val teksTombolHijau: Color,
+    /** Nyala sesaat baris yang baru ditambah atau diubah (desain Kategori & satuan, `tautan` 12%). */
+    val nyalaBarisBaru: Color,
     /** Latar status bar + strip saat Offline (desain `statusOffline`). */
     val statusOffline: Color,
     /** Strip "Online" sesaat setelah tersambung lagi. */
@@ -147,6 +149,7 @@ val LightDagaraColors = DagaraColorTokens(
     tombolHijau = Color(0xFF1F6B52),
     tombolHijauTekan = Color(0xFF185A45),
     teksTombolHijau = Color(0xFFFFFFFF),
+    nyalaBarisBaru = Color(0x1F1F6B52),
     statusOffline = Color(0xFF3A4540),
     statusOnline = Color(0xFF1F6B52),
     teksStatusOffline = Color(0xFFFFFFFF),
@@ -210,6 +213,7 @@ val DarkDagaraColors = DagaraColorTokens(
     tombolHijau = Color(0xFF1F6B52),
     tombolHijauTekan = Color(0xFF247A5E),
     teksTombolHijau = Color(0xFFFFFFFF),
+    nyalaBarisBaru = Color(0x1F8FD1B3),
     statusOffline = Color(0xFF474747),
     statusOnline = Color(0xFF247A5E),
     teksStatusOffline = Color(0xFFFFFFFF),

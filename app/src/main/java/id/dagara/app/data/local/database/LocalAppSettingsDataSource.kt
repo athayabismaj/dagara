@@ -567,6 +567,21 @@ class LocalAppSettingsDataSource(
         )
     }
 
+    /** Tab terakhir halaman Kategori & satuan; `null` bila belum pernah dibuka. */
+    suspend fun getKategoriSatuanLastTab(): String? {
+        return appSettingDao.getValue(AppSettingKeys.KATEGORI_SATUAN_LAST_TAB)?.takeIf(String::isNotBlank)
+    }
+
+    suspend fun setKategoriSatuanLastTab(tab: String) {
+        appSettingDao.upsert(
+            AppSettingEntity(
+                key = AppSettingKeys.KATEGORI_SATUAN_LAST_TAB,
+                value = tab,
+                updatedAt = System.currentTimeMillis(),
+            )
+        )
+    }
+
     fun observeOwnerNotificationReadFingerprints(tenantId: String): Flow<Map<String, String>> {
         val cleaned = tenantId.trim()
         if (cleaned.isEmpty()) return kotlinx.coroutines.flow.flowOf(emptyMap())
