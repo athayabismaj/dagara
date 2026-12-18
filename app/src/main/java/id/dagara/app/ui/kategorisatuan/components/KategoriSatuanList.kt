@@ -43,7 +43,9 @@ import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -75,6 +77,7 @@ internal fun Modifier.kategoriSatuanCardSegment(
     isLast: Boolean,
     colors: DagaraColorTokens,
     background: Color = colors.permukaan,
+    overlay: () -> Color = { Color.Transparent },
 ): Modifier {
     val radius = KategoriSatuanDimens.cardCorner
     val shape = RoundedCornerShape(
@@ -83,32 +86,36 @@ internal fun Modifier.kategoriSatuanCardSegment(
         bottomStart = if (isLast) radius else 0.dp,
         bottomEnd = if (isLast) radius else 0.dp,
     )
-    return this
-        .clip(shape)
-        .background(background)
-        .drawWithContent {
-            drawContent()
-            val stroke = 1.dp.toPx()
-            val r = radius.toPx()
-            val half = stroke / 2f
-            // Potongan yang bukan terakhir: tepi bawah digambar di luar area sehingga terpotong.
-            val bottom = if (isLast) size.height - half else size.height + stroke * 2
-            val path = Path().apply {
-                addRoundRect(
-                    RoundRect(
-                        left = half,
-                        top = half,
-                        right = size.width - half,
-                        bottom = bottom,
-                        topLeftCornerRadius = if (isFirst) CornerRadius(r - half) else CornerRadius.Zero,
-                        topRightCornerRadius = if (isFirst) CornerRadius(r - half) else CornerRadius.Zero,
-                        bottomLeftCornerRadius = if (isLast) CornerRadius(r - half) else CornerRadius.Zero,
-                        bottomRightCornerRadius = if (isLast) CornerRadius(r - half) else CornerRadius.Zero,
-                    )
+    // Potongan hanya saat menggambar (bukan Modifier.clip) supaya area sentuh tetap persegi penuh.
+    return this.drawWithContent {
+        val clip = Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@drawWithContent)) }
+        val stroke = 1.dp.toPx()
+        val r = radius.toPx()
+        val half = stroke / 2f
+        // Potongan yang bukan terakhir: tepi bawah digambar di luar area sehingga terpotong.
+        val bottom = if (isLast) size.height - half else size.height + stroke * 2
+        val border = Path().apply {
+            addRoundRect(
+                RoundRect(
+                    left = half,
+                    top = half,
+                    right = size.width - half,
+                    bottom = bottom,
+                    topLeftCornerRadius = if (isFirst) CornerRadius(r - half) else CornerRadius.Zero,
+                    topRightCornerRadius = if (isFirst) CornerRadius(r - half) else CornerRadius.Zero,
+                    bottomLeftCornerRadius = if (isLast) CornerRadius(r - half) else CornerRadius.Zero,
+                    bottomRightCornerRadius = if (isLast) CornerRadius(r - half) else CornerRadius.Zero,
                 )
-            }
-            drawPath(path, color = colors.garis, style = Stroke(width = stroke))
+            )
         }
+        clipPath(clip) {
+            drawRect(background)
+            val tint = overlay()
+            if (tint.alpha > 0f) drawRect(tint)
+            this@drawWithContent.drawContent()
+            drawPath(border, color = colors.garis, style = Stroke(width = stroke))
+        }
+    }
 }
 
 /** Label di atas kartu: "Semua kategori" · "A–Z", "3 dari 12 kategori", atau "Memuat kategori…". */
@@ -211,10 +218,13 @@ internal fun KategoriSatuanRow(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .kategoriSatuanCardSegment(isFirst = isFirst, isLast = isLast, colors = colors, background = background)
-            .drawBehind {
-                if (glow.value > 0f) drawRect(colors.nyalaBarisBaru.copy(alpha = colors.nyalaBarisBaru.alpha * glow.value))
-            }
+            .kategoriSatuanCardSegment(
+                isFirst = isFirst,
+                isLast = isLast,
+                colors = colors,
+                background = background,
+                overlay = { colors.nyalaBarisBaru.copy(alpha = colors.nyalaBarisBaru.alpha * glow.value) },
+            )
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
