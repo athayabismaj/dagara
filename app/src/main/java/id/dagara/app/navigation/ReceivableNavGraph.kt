@@ -52,12 +52,12 @@ internal fun NavGraphBuilder.receivableGraph(navController: NavHostController, s
                         }
                     },
                     onProductCategoriesClick = {
-                        navController.navigate(AppRoute.ProductCategories.route) {
+                        navController.navigate(AppRoute.KategoriSatuan.kategoriRoute) {
                             launchSingleTop = true
                         }
                     },
                     onProductUnitsClick = {
-                        navController.navigate(AppRoute.ProductUnits.route) {
+                        navController.navigate(AppRoute.KategoriSatuan.satuanRoute) {
                             launchSingleTop = true
                         }
                     },
@@ -403,12 +403,12 @@ internal fun NavGraphBuilder.receivableGraph(navController: NavHostController, s
                         }
                     },
                     onProductCategoriesClick = {
-                        navController.navigate(AppRoute.ProductCategories.route) {
+                        navController.navigate(AppRoute.KategoriSatuan.kategoriRoute) {
                             launchSingleTop = true
                         }
                     },
                     onProductUnitsClick = {
-                        navController.navigate(AppRoute.ProductUnits.route) {
+                        navController.navigate(AppRoute.KategoriSatuan.satuanRoute) {
                             launchSingleTop = true
                         }
                     },
@@ -530,12 +530,12 @@ internal fun NavGraphBuilder.receivableGraph(navController: NavHostController, s
                         }
                     },
                     onProductCategoriesClick = {
-                        navController.navigate(AppRoute.ProductCategories.route) {
+                        navController.navigate(AppRoute.KategoriSatuan.kategoriRoute) {
                             launchSingleTop = true
                         }
                     },
                     onProductUnitsClick = {
-                        navController.navigate(AppRoute.ProductUnits.route) {
+                        navController.navigate(AppRoute.KategoriSatuan.satuanRoute) {
                             launchSingleTop = true
                         }
                     },
@@ -667,12 +667,12 @@ internal fun NavGraphBuilder.receivableGraph(navController: NavHostController, s
                         }
                     },
                     onProductCategoriesClick = {
-                        navController.navigate(AppRoute.ProductCategories.route) {
+                        navController.navigate(AppRoute.KategoriSatuan.kategoriRoute) {
                             launchSingleTop = true
                         }
                     },
                     onProductUnitsClick = {
-                        navController.navigate(AppRoute.ProductUnits.route) {
+                        navController.navigate(AppRoute.KategoriSatuan.satuanRoute) {
                             launchSingleTop = true
                         }
                     },
@@ -804,12 +804,12 @@ internal fun NavGraphBuilder.receivableGraph(navController: NavHostController, s
                         }
                     },
                     onProductCategoriesClick = {
-                        navController.navigate(AppRoute.ProductCategories.route) {
+                        navController.navigate(AppRoute.KategoriSatuan.kategoriRoute) {
                             launchSingleTop = true
                         }
                     },
                     onProductUnitsClick = {
-                        navController.navigate(AppRoute.ProductUnits.route) {
+                        navController.navigate(AppRoute.KategoriSatuan.satuanRoute) {
                             launchSingleTop = true
                         }
                     },

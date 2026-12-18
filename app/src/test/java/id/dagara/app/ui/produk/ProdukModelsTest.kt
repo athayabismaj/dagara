@@ -52,13 +52,6 @@ class ProdukModelsTest {
     }
 
     @Test
-    fun `kategori dan satuan sheet leads to existing category and unit pages`() {
-        val rows = buildKategoriSatuanRows()
-        assertEquals(listOf("Kategori", "Satuan"), rows.map { it.title })
-        assertEquals(listOf(ProdukActionId.CATEGORIES, ProdukActionId.UNITS), rows.map { it.id })
-    }
-
-    @Test
     fun `restock cell opens filtered stock card only when something is below minimum`() {
         assertEquals(ProdukActionId.STOCK_CARD_BELOW_MIN, restockCellTarget(6))
         assertEquals(ProdukActionId.STOCK_CARD, restockCellTarget(0))

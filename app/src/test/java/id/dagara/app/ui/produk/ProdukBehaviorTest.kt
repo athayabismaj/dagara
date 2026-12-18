@@ -178,23 +178,13 @@ class ProdukBehaviorTest {
 
     @Test
     @Config(qualifiers = "w390dp-h844dp-mdpi")
-    fun kategoriDanSatuanRowOpensSheetLeadingToExistingPages() {
+    fun kategoriDanSatuanRowOpensPageDirectly() {
         setScreen(colors = DarkDagaraColors)
 
         composeRule.onNodeWithTag("produk-baris-CATEGORIES_AND_UNITS").performScrollTo().performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("produk-kategori-satuan-sheet").assertExists()
-        assertTrue(actions.isEmpty())
-        composeRule.onNodeWithText("Kategori").performClick()
-        composeRule.waitForIdle()
-        assertEquals(listOf(ProdukActionId.CATEGORIES), actions)
+        assertEquals(listOf(ProdukActionId.CATEGORIES_AND_UNITS), actions)
         composeRule.onNodeWithTag("produk-kategori-satuan-sheet").assertDoesNotExist()
-
-        composeRule.onNodeWithTag("produk-baris-CATEGORIES_AND_UNITS").performScrollTo().performClick()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithText("Satuan").performClick()
-        composeRule.waitForIdle()
-        assertEquals(listOf(ProdukActionId.CATEGORIES, ProdukActionId.UNITS), actions)
     }
 
     @Test
@@ -277,6 +267,7 @@ class ProdukBehaviorTest {
 
         composeRule.onNodeWithTag("produk-baris-CATEGORIES_AND_UNITS").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("produk-kategori-satuan-dialog").assertExists()
+        composeRule.onNodeWithTag("produk-kategori-satuan-dialog").assertDoesNotExist()
+        assertTrue(ProdukActionId.CATEGORIES_AND_UNITS in actions)
     }
 }

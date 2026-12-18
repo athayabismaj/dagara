@@ -25,10 +25,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -81,7 +78,6 @@ internal fun ProdukScreen(
     onRetryError: () -> Unit = {},
     scrollState: ScrollState = rememberScrollState(),
     initialDrawerOpen: Boolean = false,
-    initialKategoriSatuanOpen: Boolean = false,
     colors: DagaraColorTokens = rememberDagaraColors(),
 ) {
     val context = LocalContext.current
@@ -89,15 +85,6 @@ internal fun ProdukScreen(
     val density = LocalDensity.current
     val shadowThresholdPx = with(density) { 4.dp.toPx() }
     val collapsedTitleThresholdPx = with(density) { 48.dp.toPx() }
-    var showKategoriSatuan by rememberSaveable { mutableStateOf(initialKategoriSatuanOpen) }
-
-    val handleAction: (ProdukActionId) -> Unit = { action ->
-        if (action == ProdukActionId.CATEGORIES_AND_UNITS) {
-            showKategoriSatuan = true
-        } else {
-            onAction(action)
-        }
-    }
 
     OwnerBerandaShell(
         userName = state.userName,
@@ -148,13 +135,6 @@ internal fun ProdukScreen(
                     // HP: di atas bilah bawah 64 + FAB 56 + jarak 16 + 16.
                     .padding(start = 16.dp, end = 16.dp, bottom = if (isPhone) 152.dp else 24.dp),
             )
-            ProdukKategoriSatuanSheet(
-                visible = showKategoriSatuan,
-                isPhone = isPhone,
-                colors = colors,
-                onDismiss = { showKategoriSatuan = false },
-                onSelect = onAction,
-            )
         },
     ) { layoutMode, _ ->
         val body: @Composable () -> Unit = {
@@ -164,7 +144,7 @@ internal fun ProdukScreen(
                 scrollState = scrollState,
                 colors = colors,
                 reduceMotion = reduceMotion,
-                onAction = handleAction,
+                onAction = onAction,
             )
         }
         if (onRefresh != null) {

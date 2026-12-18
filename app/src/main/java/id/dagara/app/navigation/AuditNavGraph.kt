@@ -87,10 +87,10 @@ internal fun NavGraphBuilder.auditGraph(navController: NavHostController, sessio
                         navController.navigate(AppRoute.AddProduct.route) { launchSingleTop = true }
                     },
                     onProductCategoriesClick = {
-                        navController.navigate(AppRoute.ProductCategories.route) { launchSingleTop = true }
+                        navController.navigate(AppRoute.KategoriSatuan.kategoriRoute) { launchSingleTop = true }
                     },
                     onProductUnitsClick = {
-                        navController.navigate(AppRoute.ProductUnits.route) { launchSingleTop = true }
+                        navController.navigate(AppRoute.KategoriSatuan.satuanRoute) { launchSingleTop = true }
                     },
                     onCashReconciliationClick = {
                         navController.navigate(AppRoute.CashReconciliation.route) { launchSingleTop = true }
@@ -216,8 +216,8 @@ private fun AdminReportsNavRoute(
         onDashboardClick = { navController.navigateAdminSingleTop(AppRoute.Dashboard.route) },
         onProductsClick = { navController.navigateAdminSingleTop(AppRoute.Products.route) },
         onAddProductClick = { navController.navigateAdminSingleTop(AppRoute.AddProduct.route) },
-        onProductCategoriesClick = { navController.navigateAdminSingleTop(AppRoute.ProductCategories.route) },
-        onProductUnitsClick = { navController.navigateAdminSingleTop(AppRoute.ProductUnits.route) },
+        onProductCategoriesClick = { navController.navigateAdminSingleTop(AppRoute.KategoriSatuan.kategoriRoute) },
+        onProductUnitsClick = { navController.navigateAdminSingleTop(AppRoute.KategoriSatuan.satuanRoute) },
         onCashReconciliationClick = { navController.navigateAdminSingleTop(AppRoute.CashReconciliation.route) },
         onSalesTransactionsClick = { navController.navigateAdminSingleTop(AppRoute.SalesTransactions.route) },
         onReportsClick = { navController.navigateAdminSingleTop(AppRoute.Reports.route) },
@@ -294,8 +294,8 @@ private fun AdminOperationalAuditNavRoute(
         onDashboardClick = { navController.navigateAdminSingleTop(AppRoute.Dashboard.route) },
         onProductsClick = { navController.navigateAdminSingleTop(AppRoute.Products.route) },
         onAddProductClick = { navController.navigateAdminSingleTop(AppRoute.AddProduct.route) },
-        onProductCategoriesClick = { navController.navigateAdminSingleTop(AppRoute.ProductCategories.route) },
-        onProductUnitsClick = { navController.navigateAdminSingleTop(AppRoute.ProductUnits.route) },
+        onProductCategoriesClick = { navController.navigateAdminSingleTop(AppRoute.KategoriSatuan.kategoriRoute) },
+        onProductUnitsClick = { navController.navigateAdminSingleTop(AppRoute.KategoriSatuan.satuanRoute) },
         onCashReconciliationClick = { navController.navigateAdminSingleTop(AppRoute.CashReconciliation.route) },
         onSalesTransactionsClick = { navController.navigateAdminSingleTop(AppRoute.SalesTransactions.route) },
         onReportsClick = { navController.navigateAdminSingleTop(AppRoute.Reports.route) },
@@ -366,8 +366,8 @@ private fun SyncCenterNavRoute(
         onDashboardClick = { navController.navigateAdminSingleTop(AppRoute.Dashboard.route) },
         onProductsClick = { navController.navigateAdminSingleTop(AppRoute.Products.route) },
         onAddProductClick = { navController.navigateAdminSingleTop(AppRoute.AddProduct.route) },
-        onProductCategoriesClick = { navController.navigateAdminSingleTop(AppRoute.ProductCategories.route) },
-        onProductUnitsClick = { navController.navigateAdminSingleTop(AppRoute.ProductUnits.route) },
+        onProductCategoriesClick = { navController.navigateAdminSingleTop(AppRoute.KategoriSatuan.kategoriRoute) },
+        onProductUnitsClick = { navController.navigateAdminSingleTop(AppRoute.KategoriSatuan.satuanRoute) },
         onCashReconciliationClick = { navController.navigateAdminSingleTop(AppRoute.CashReconciliation.route) },
         onSalesTransactionsClick = { navController.navigateAdminSingleTop(AppRoute.SalesTransactions.route) },
         onReportsClick = { navController.navigateAdminSingleTop(AppRoute.Reports.route) },

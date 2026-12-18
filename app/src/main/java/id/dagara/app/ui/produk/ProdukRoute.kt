@@ -47,8 +47,7 @@ internal fun ProdukRoute(
     onStockReportClick: () -> Unit,
     onStockReportBelowMinimumClick: () -> Unit,
     onStockOpnameClick: () -> Unit,
-    onCategoriesClick: () -> Unit,
-    onUnitsClick: () -> Unit,
+    onKategoriSatuanClick: () -> Unit,
     onDashboardClick: () -> Unit,
     onTransactionsClick: () -> Unit,
     onFinanceClick: () -> Unit,
@@ -109,13 +108,11 @@ internal fun ProdukRoute(
                 ProdukActionId.ADD_PRODUCT -> navigateDest(AdminDestination.AddProduct, onAddProductClick)
                 ProdukActionId.PRODUCTS -> navigateDest(AdminDestination.Products, onProductsClick)
                 ProdukActionId.PRICES -> navigateDest(AdminDestination.PriceManagement, onPriceManagementClick)
-                ProdukActionId.CATEGORIES -> navigateDest(AdminDestination.ProductCategories, onCategoriesClick)
-                ProdukActionId.UNITS -> navigateDest(AdminDestination.ProductUnits, onUnitsClick)
                 ProdukActionId.STOCK_CARD -> navigateDest(AdminDestination.StockReport, onStockReportClick)
                 ProdukActionId.STOCK_CARD_BELOW_MIN -> onStockReportBelowMinimumClick()
                 ProdukActionId.ADJUST_STOCK -> navigateDest(AdminDestination.StockOpname, onStockOpnameClick)
-                // Dibuka sebagai lembar di dalam ProdukScreen.
-                ProdukActionId.CATEGORIES_AND_UNITS -> Unit
+                // Langsung membuka halaman bertab di tab terakhir yang dipakai.
+                ProdukActionId.CATEGORIES_AND_UNITS -> onKategoriSatuanClick()
             }
         },
         isLandscapeSidebarCollapsed = sidebarCollapsed,

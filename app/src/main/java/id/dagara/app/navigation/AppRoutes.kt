@@ -222,12 +222,12 @@ sealed interface AppRoute {
         }
     }
 
-    data object ProductCategories : AppRoute {
-        override val route = "admin/products/categories"
-    }
-
-    data object ProductUnits : AppRoute {
-        override val route = "admin/products/units"
+    data object KategoriSatuan : AppRoute {
+        const val TAB_ARG = "tab"
+        override val route = "admin/products/kategori-satuan"
+        val routePattern = "$route?$TAB_ARG={$TAB_ARG}"
+        val kategoriRoute = "$route?$TAB_ARG=kategori"
+        val satuanRoute = "$route?$TAB_ARG=satuan"
     }
 
     data object StockOpname : AppRoute {
