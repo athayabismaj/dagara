@@ -80,24 +80,38 @@ class KategoriSatuanScreenshotTest {
         )
     }
 
+    /** Kategori yang belum dipakai: "Semen & Mortar belum dipakai produk apa pun." */
     private fun dialogState(): KategoriSatuanUiState {
-        val item = KategoriSatuanItem("k4", "Cat & Pelapis")
+        val item = sampleKategoriSatuanCategories().first { it.productCount == 0L }
         return sampleKategoriSatuanUiState().copy(
             form = KategoriSatuanFormState(tab = KategoriSatuanTab.KATEGORI, editing = item, name = item.name),
             deleteDialog = KategoriSatuanDeleteDialog.Confirm(KategoriSatuanTab.KATEGORI, item),
         )
     }
 
-    private fun inUseState(tab: KategoriSatuanTab): KategoriSatuanUiState {
+    /** Masih dipakai: dari `productCount` (dengan jumlah) atau dari `409 RESOURCE_IN_USE` ([fromServer], tanpa jumlah). */
+    private fun inUseState(tab: KategoriSatuanTab, fromServer: Boolean = false): KategoriSatuanUiState {
         val item = if (tab == KategoriSatuanTab.KATEGORI) {
-            KategoriSatuanItem("k4", "Cat & Pelapis")
+            sampleKategoriSatuanCategories().first { it.name == "Besi & Baja" }
         } else {
-            KategoriSatuanItem("s11", "Sak", "sak")
+            sampleKategoriSatuanUnits().first { it.name == if (fromServer) "Lusin" else "Sak" }
         }
         return sampleKategoriSatuanUiState(activeTab = tab).copy(
             form = KategoriSatuanFormState(tab = tab, editing = item, name = item.name, symbol = item.symbol.orEmpty()),
-            deleteDialog = KategoriSatuanDeleteDialog.InUse(tab, item),
+            deleteDialog = KategoriSatuanDeleteDialog.InUse(
+                tab,
+                item,
+                productCount = if (fromServer) null else item.productCount,
+            ),
         )
+    }
+
+    private fun unitListState() = sampleKategoriSatuanUiState(activeTab = KategoriSatuanTab.SATUAN)
+
+    /** Server lama tanpa `productCount`: baris tanpa jumlah dan tanpa kolom "Dipakai di". */
+    private fun oldServerState(): KategoriSatuanUiState {
+        val state = sampleKategoriSatuanUiState(activeTab = KategoriSatuanTab.SATUAN)
+        return state.copy(units = state.units.copy(items = state.units.items.map { it.copy(productCount = null) }))
     }
 
     @Test
@@ -344,5 +358,55 @@ class KategoriSatuanScreenshotTest {
     @Config(qualifiers = "w820dp-h1180dp-mdpi")
     fun dialogDipakaiSatuanTabletTegakTerang() = captureScreen("ks_tablet_tegak_terang_dialog_dipakai_satuan") {
         KategoriSatuanScreen(inUseState(KategoriSatuanTab.SATUAN), KategoriSatuanActions(), sidebar = sidebar, colors = LightDagaraColors)
+    }
+
+    // ---- Jumlah produk (productCount) ----
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-mdpi")
+    fun daftarSatuanHpTerang() = capture("ks_hp_terang_daftar_satuan") {
+        KategoriSatuanScreen(unitListState(), KategoriSatuanActions(), colors = LightDagaraColors)
+    }
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-night-mdpi")
+    fun daftarSatuanHpGelap() = capture("ks_hp_gelap_daftar_satuan") {
+        KategoriSatuanScreen(unitListState(), KategoriSatuanActions(), colors = DarkDagaraColors)
+    }
+
+    @Test
+    @Config(qualifiers = "w820dp-h1180dp-mdpi")
+    fun daftarSatuanTabletTegakTerang() = capture("ks_tablet_tegak_terang_daftar_satuan") {
+        KategoriSatuanScreen(unitListState(), KategoriSatuanActions(), sidebar = sidebar, colors = LightDagaraColors)
+    }
+
+    @Test
+    @Config(qualifiers = "w820dp-h1180dp-night-mdpi")
+    fun daftarSatuanTabletTegakGelap() = capture("ks_tablet_tegak_gelap_daftar_satuan") {
+        KategoriSatuanScreen(unitListState(), KategoriSatuanActions(), sidebar = sidebar, colors = DarkDagaraColors)
+    }
+
+    @Test
+    @Config(qualifiers = "w820dp-h1180dp-mdpi")
+    fun serverLamaTabletTegakTerang() = capture("ks_tablet_tegak_terang_server_lama") {
+        KategoriSatuanScreen(oldServerState(), KategoriSatuanActions(), sidebar = sidebar, colors = LightDagaraColors)
+    }
+
+    @Test
+    @Config(qualifiers = "w820dp-h1180dp-mdpi")
+    fun tidakDitemukanTabletTegakTerang() = capture("ks_tablet_tegak_terang_tidak_ditemukan") {
+        KategoriSatuanScreen(sampleKategoriSatuanUiState(query = "pipa pvc"), KategoriSatuanActions(), sidebar = sidebar, colors = LightDagaraColors)
+    }
+
+    @Test
+    @Config(qualifiers = "w820dp-h1180dp-night-mdpi")
+    fun dialogDipakaiKategoriTabletTegakGelap() = captureScreen("ks_tablet_tegak_gelap_dialog_dipakai_kategori") {
+        KategoriSatuanScreen(inUseState(KategoriSatuanTab.KATEGORI), KategoriSatuanActions(), sidebar = sidebar, colors = DarkDagaraColors)
+    }
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-mdpi")
+    fun dialogDipakaiRiwayatSatuanHpTerang() = captureScreen("ks_hp_terang_dialog_dipakai_riwayat") {
+        KategoriSatuanScreen(inUseState(KategoriSatuanTab.SATUAN, fromServer = true), KategoriSatuanActions(), colors = LightDagaraColors)
     }
 }

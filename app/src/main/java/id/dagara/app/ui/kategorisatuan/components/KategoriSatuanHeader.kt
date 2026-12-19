@@ -113,6 +113,7 @@ internal fun KategoriSatuanHeader(
                     onQueryChange = onQueryChange,
                     onClose = onCloseSearch,
                     onEscape = onSearchEscape,
+                    onAdd = onAdd,
                 )
             } else {
                 KategoriSatuanTitleRow(
@@ -199,6 +200,7 @@ private fun KategoriSatuanSearchRow(
     onQueryChange: (String) -> Unit,
     onClose: () -> Unit,
     onEscape: () -> Unit,
+    onAdd: () -> Unit,
 ) {
     val focusRequester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
@@ -304,6 +306,11 @@ private fun KategoriSatuanSearchRow(
                     modifier = Modifier.size(20.dp),
                 )
             }
+        }
+        // Tablet: tombol Tambah tetap tampil saat mencari (spesifikasi "Tidak ketemu"), 8 dari kolom cari.
+        if (model.isTablet && model.showAddButton) {
+            Spacer(modifier = Modifier.width(8.dp))
+            KategoriSatuanTabletAddButton(label = "Tambah ${model.activeTab.one}", colors = colors, onClick = onAdd)
         }
     }
 }

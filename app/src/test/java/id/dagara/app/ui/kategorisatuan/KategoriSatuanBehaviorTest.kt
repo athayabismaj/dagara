@@ -2,6 +2,7 @@ package id.dagara.app.ui.kategorisatuan
 
 import android.app.Application
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
@@ -156,7 +157,7 @@ class KategoriSatuanBehaviorTest {
         row("c-0").assertExists()
     }
 
-    /** HP: tombol Tambah mengambang tetap tampil saat mencari (di tablet baris judul diganti kolom cari). */
+    /** HP: tombol Tambah mengambang tetap tampil saat mencari. */
     @Test
     @Config(qualifiers = "w390dp-h844dp-mdpi")
     fun notFoundStateAndAddPrefillsQuery() {
@@ -363,5 +364,102 @@ class KategoriSatuanBehaviorTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("kategori-satuan-form").assertExists()
         assertText("kategori-satuan-form-title", "Tambah satuan")
+    }
+
+    // ---- Tablet: tombol Tambah saat mencari ----
+
+    @Test
+    fun tabletAddStaysVisibleWhileSearchingAndPrefillsOnlyWhenNotFound() {
+        val viewModel = setScreen()
+        openSearchAndType("Besi")
+        composeRule.onNodeWithTag("kategori-satuan-search-input").assertExists()
+        composeRule.onNodeWithTag("kategori-satuan-add-header").assertIsDisplayed()
+        openAdd()
+        assertEquals("Ada hasil: lembar tambah kosong", "", viewModel.uiState.value.form?.name)
+        composeRule.onNodeWithTag("kategori-satuan-form-close").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("kategori-satuan-search-input").performTextReplacement("Keramik")
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("kategori-satuan-not-found").assertExists()
+        openAdd()
+        composeRule.onNodeWithTag("kategori-satuan-name-input").assertTextContains("Keramik")
+    }
+
+    // ---- Jumlah produk (productCount) ----
+
+    private fun countedRepo() = FakeKategoriSatuanRepository(
+        categories = FakeKategoriSatuanRepository.countedCategories(),
+        units = FakeKategoriSatuanRepository.countedUnits(),
+    )
+
+    @Test
+    fun tabletShowsDipakaiDiColumn() {
+        setScreen(repo = countedRepo())
+        // Judul kolom disembunyikan dari pembaca layar (clearAndSetSemantics); yang diuji sel kolomnya.
+        assertText("kategori-satuan-usage-c-2", "24 produk") // Besi & Baja
+        assertText("kategori-satuan-usage-c-0", "Belum dipakai") // Semen & Mortar
+        row("c-2").assertContentDescriptionEquals("Ubah Besi & Baja, 24 produk")
+    }
+
+    @Test
+    fun tabletWithoutCountFromOldServerHidesColumn() {
+        setScreen()
+        composeRule.onNodeWithTag("kategori-satuan-usage-c-2", useUnmergedTree = true).assertDoesNotExist()
+        row("c-2").assertContentDescriptionEquals("Ubah Besi & Baja")
+    }
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-mdpi")
+    fun phoneSecondLineShowsUsage() {
+        setScreen(repo = countedRepo())
+        assertText("kategori-satuan-subline-c-2", "24 produk")
+        assertText("kategori-satuan-subline-c-0", "Belum dipakai")
+        tab(KategoriSatuanTab.SATUAN).performClick()
+        composeRule.waitForIdle()
+        assertText("kategori-satuan-subline-u-0", "sak · 18 produk")
+        row("u-0").assertContentDescriptionEquals("Ubah Sak, singkatan sak, 18 produk")
+    }
+
+    @Test
+    fun deleteCategoryUsedShowsCountWithoutCallingDelete() {
+        val repo = countedRepo()
+        setScreen(repo = repo)
+        openDeleteDialogFor("c-2") // Besi & Baja, 24 produk
+        composeRule.onNodeWithText("Kategori masih dipakai").assertExists()
+        composeRule.onNode(
+            hasText("Besi & Baja dipakai 24 produk. Ganti kategori di produk itu dulu, lalu hapus kategori ini."),
+        ).assertExists()
+        composeRule.onNode(hasTestTag("kategori-satuan-delete-confirm")).assertDoesNotExist()
+        composeRule.onNodeWithText("Mengerti").performClick()
+        composeRule.waitForIdle()
+        assertTrue(repo.deleted.isEmpty())
+        composeRule.onNodeWithTag("kategori-satuan-form").assertExists()
+    }
+
+    @Test
+    fun deleteUnitUsedShowsCountWithoutCallingDelete() {
+        val repo = countedRepo()
+        setScreen(repo = repo, preference = MemoryTabPreference("satuan"))
+        openDeleteDialogFor("u-0") // Sak, 18 produk
+        composeRule.onNodeWithText("Satuan masih dipakai").assertExists()
+        composeRule.onNode(
+            hasText("Sak dipakai 18 produk. Ganti satuan di produk itu dulu, lalu hapus satuan ini."),
+        ).assertExists()
+        assertTrue(repo.deleted.isEmpty())
+    }
+
+    @Test
+    fun deleteUnusedConfirmsNotUsed() {
+        val repo = countedRepo()
+        setScreen(repo = repo)
+        openDeleteDialogFor("c-0") // Semen & Mortar, 0
+        composeRule.onNodeWithText("Hapus kategori?").assertExists()
+        composeRule.onNode(
+            hasText("Semen & Mortar belum dipakai produk apa pun. Ini tidak bisa dibatalkan."),
+        ).assertExists()
+        composeRule.onNodeWithTag("kategori-satuan-delete-confirm").performClick()
+        composeRule.waitForIdle()
+        assertEquals(listOf("c-0"), repo.deleted)
     }
 }

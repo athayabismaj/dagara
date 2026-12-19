@@ -26,6 +26,8 @@ internal class FakeKategoriSatuanRepository(
     var unitPageFailure: ((page: Int) -> RepositoryResult<ProductUnitPage>?)? = null
     var saveResult: RepositoryResult<*>? = null
     var deleteResult: RepositoryResult<Unit>? = null
+    /** `productCount` di respons tambah (server baru: 0; `null` meniru server lama). */
+    var newProductCount: Long? = null
     /** Bila diisi, pemuatan halaman pertama kategori menunggu sampai diselesaikan (keadaan memuat). */
     var categoryGate: CompletableDeferred<Unit>? = null
 
@@ -68,7 +70,9 @@ internal class FakeKategoriSatuanRepository(
     override suspend fun createCategory(name: String): RepositoryResult<ProductCategory> {
         created += name to null
         (saveResult as? RepositoryResult<ProductCategory>)?.let { return it }
-        val category = ProductCategory(id = "c-new-${created.size}", name = name, createdAt = "")
+        val category = ProductCategory(
+            id = "c-new-${created.size}", name = name, createdAt = "", productCount = newProductCount,
+        )
         categories += category
         return RepositoryResult.Success(category)
     }
@@ -77,7 +81,9 @@ internal class FakeKategoriSatuanRepository(
     override suspend fun updateCategory(id: String, name: String): RepositoryResult<ProductCategory> {
         updated += Triple(id, name, null)
         (saveResult as? RepositoryResult<ProductCategory>)?.let { return it }
-        return RepositoryResult.Success(ProductCategory(id = id, name = name, createdAt = ""))
+        // Seperti server: respons PUT membawa jumlah produk terkini.
+        val count = categories.firstOrNull { it.id == id }?.productCount
+        return RepositoryResult.Success(ProductCategory(id = id, name = name, createdAt = "", productCount = count))
     }
 
     override suspend fun deleteCategory(id: String): RepositoryResult<Unit> {
@@ -89,7 +95,9 @@ internal class FakeKategoriSatuanRepository(
     override suspend fun createUnit(name: String, symbol: String): RepositoryResult<ProductUnit> {
         created += name to symbol
         (saveResult as? RepositoryResult<ProductUnit>)?.let { return it }
-        val unit = ProductUnit(id = "u-new-${created.size}", name = name, symbol = symbol, createdAt = "")
+        val unit = ProductUnit(
+            id = "u-new-${created.size}", name = name, symbol = symbol, createdAt = "", productCount = newProductCount,
+        )
         units += unit
         return RepositoryResult.Success(unit)
     }
@@ -98,7 +106,10 @@ internal class FakeKategoriSatuanRepository(
     override suspend fun updateUnit(id: String, name: String, symbol: String): RepositoryResult<ProductUnit> {
         updated += Triple(id, name, symbol)
         (saveResult as? RepositoryResult<ProductUnit>)?.let { return it }
-        return RepositoryResult.Success(ProductUnit(id = id, name = name, symbol = symbol, createdAt = ""))
+        val count = units.firstOrNull { it.id == id }?.productCount
+        return RepositoryResult.Success(
+            ProductUnit(id = id, name = name, symbol = symbol, createdAt = "", productCount = count),
+        )
     }
 
     override suspend fun deleteUnit(id: String): RepositoryResult<Unit> {
@@ -114,6 +125,15 @@ internal class FakeKategoriSatuanRepository(
         fun sampleUnits() = listOf(
             "Sak" to "sak", "Kilogram" to "kg", "Batang" to "btg", "Lusin" to "lusin", "Meter kubik" to "m³",
         ).mapIndexed { i, (n, s) -> ProductUnit(id = "u-$i", name = n, symbol = s, createdAt = "") }
+
+        /** Data server baru dengan `productCount` (urut A–Z: Alat Tukang 31, Besi & Baja 24, …, Semen & Mortar 0). */
+        fun countedCategories() = listOf(
+            "Semen & Mortar" to 0L, "Alat Tukang" to 31L, "Besi & Baja" to 24L, "Listrik" to 38L,
+        ).mapIndexed { i, (n, c) -> ProductCategory(id = "c-$i", name = n, createdAt = "", productCount = c) }
+
+        fun countedUnits() = listOf(
+            Triple("Sak", "sak", 18L), Triple("Lusin", "lusin", 0L), Triple("Kilogram", "kg", 12L),
+        ).mapIndexed { i, (n, s, c) -> ProductUnit(id = "u-$i", name = n, symbol = s, createdAt = "", productCount = c) }
     }
 }
 

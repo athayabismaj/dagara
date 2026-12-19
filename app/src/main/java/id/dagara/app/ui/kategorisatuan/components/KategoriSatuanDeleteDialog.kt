@@ -12,7 +12,10 @@ import id.dagara.app.ui.settings.ProfileConfirmDialog
 import id.dagara.app.ui.settings.ProfileErrorMessageRow
 import id.dagara.app.ui.theme.DagaraColorTokens
 
-/** Judul dan isi dialog hapus. Kasus "masih dipakai" datang dari `RESOURCE_IN_USE` server. */
+/**
+ * Judul dan isi dialog hapus. "Masih dipakai" dari `productCount > 0` (dengan jumlah) atau dari
+ * `RESOURCE_IN_USE` server (tanpa jumlah, mis. satuan tercatat di riwayat transaksi).
+ */
 internal data class KategoriSatuanDeleteCopy(
     val title: String,
     val after: String,
@@ -23,23 +26,30 @@ internal data class KategoriSatuanDeleteCopy(
 internal fun kategoriSatuanDeleteCopy(dialog: KategoriSatuanDeleteDialog): KategoriSatuanDeleteCopy = when (dialog) {
     is KategoriSatuanDeleteDialog.Confirm -> KategoriSatuanDeleteCopy(
         title = "Hapus ${dialog.tab.one}?",
-        after = " akan dihapus. Ini tidak bisa dibatalkan.",
+        after = if (dialog.item.productCount == 0L) {
+            " belum dipakai produk apa pun. Ini tidak bisa dibatalkan."
+        } else {
+            " akan dihapus. Ini tidak bisa dibatalkan."
+        },
         confirmLabel = "Hapus",
         dismissLabel = "Batal",
     )
-    is KategoriSatuanDeleteDialog.InUse -> when (dialog.tab) {
-        KategoriSatuanTab.KATEGORI -> KategoriSatuanDeleteCopy(
-            title = "Kategori masih dipakai",
-            after = " masih dipakai produk. Ganti kategori di produk itu dulu, lalu hapus kategori ini.",
-            confirmLabel = null,
-            dismissLabel = "Mengerti",
-        )
-        KategoriSatuanTab.SATUAN -> KategoriSatuanDeleteCopy(
-            title = "Satuan masih dipakai",
-            after = " masih dipakai produk atau tercatat di riwayat transaksi, jadi tidak bisa dihapus.",
-            confirmLabel = null,
-            dismissLabel = "Mengerti",
-        )
+    is KategoriSatuanDeleteDialog.InUse -> KategoriSatuanDeleteCopy(
+        title = "${dialog.tab.cap} masih dipakai",
+        after = inUseText(dialog),
+        confirmLabel = null,
+        dismissLabel = "Mengerti",
+    )
+}
+
+private fun inUseText(dialog: KategoriSatuanDeleteDialog.InUse): String {
+    val count = dialog.productCount
+    val one = dialog.tab.one
+    return when {
+        count != null && count > 0 -> " dipakai $count produk. Ganti $one di produk itu dulu, lalu hapus $one ini."
+        dialog.tab == KategoriSatuanTab.KATEGORI ->
+            " masih dipakai produk. Ganti kategori di produk itu dulu, lalu hapus kategori ini."
+        else -> " masih dipakai produk atau tercatat di riwayat transaksi, jadi tidak bisa dihapus."
     }
 }
 

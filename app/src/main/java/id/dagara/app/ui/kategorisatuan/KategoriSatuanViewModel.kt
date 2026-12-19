@@ -22,7 +22,8 @@ internal interface KategoriSatuanTabPreference {
 
 /**
  * Halaman Kategori & satuan. Memuat kedua daftar lengkap (wajib online, sama dengan halaman lama),
- * lalu menyaring di klien untuk pencarian satu kata di dua tab. Simpan dan hapus lewat endpoint yang sama
+ * lalu menyaring di klien untuk pencarian satu kata di dua tab. Daftar selalu dimuat penuh tanpa `updatedSince`
+ * dan menimpa isi lama, karena `productCount` tidak ikut delta sync (perubahannya tidak mengubah `updatedAt`). Simpan dan hapus lewat endpoint yang sama
  * dengan halaman lama; pesan gagal dari [KategoriSatuanErrorMapper].
  */
 internal class KategoriSatuanViewModel(
@@ -265,7 +266,16 @@ internal class KategoriSatuanViewModel(
         val form = _uiState.value.form ?: return
         val item = form.editing ?: return
         if (form.saving) return
-        _uiState.update { it.copy(deleteDialog = KategoriSatuanDeleteDialog.Confirm(form.tab, item)) }
+        // Jumlah terbaru dari daftar (bisa sudah dimuat ulang sejak lembar dibuka).
+        val latest = _uiState.value.data(form.tab).items.firstOrNull { it.id == item.id } ?: item
+        val count = latest.productCount
+        val dialog = if (count != null && count > 0) {
+            // Masih dipakai produk: server pasti menolak (RESOURCE_IN_USE), jadi DELETE tidak dipanggil.
+            KategoriSatuanDeleteDialog.InUse(form.tab, latest, productCount = count)
+        } else {
+            KategoriSatuanDeleteDialog.Confirm(form.tab, latest)
+        }
+        _uiState.update { it.copy(deleteDialog = dialog) }
     }
 
     /** Batal / Mengerti: kembali ke lembar ubah. */
@@ -289,8 +299,12 @@ internal class KategoriSatuanViewModel(
                 return@launch
             }
             when (val failure = KategoriSatuanErrorMapper.deleteFailure(result, dialog.tab)) {
-                KategoriSatuanDeleteFailure.InUse -> _uiState.update {
-                    it.copy(deleteDialog = KategoriSatuanDeleteDialog.InUse(dialog.tab, dialog.item))
+                KategoriSatuanDeleteFailure.InUse -> {
+                    // Mis. satuan tercatat di riwayat transaksi, atau produk baru memakainya: muat ulang angkanya.
+                    _uiState.update {
+                        it.copy(deleteDialog = KategoriSatuanDeleteDialog.InUse(dialog.tab, dialog.item))
+                    }
+                    load(dialog.tab, silent = true)
                 }
                 is KategoriSatuanDeleteFailure.NotFound -> {
                     removeAfterDelete(dialog, failure.toast, ProfileToastTone.INFO)

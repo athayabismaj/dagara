@@ -29,6 +29,7 @@ internal object KategoriSatuanDimens {
     val rowTabletMin = 56.dp
     val tableHeader = 40.dp
     val symbolColumn = 140.dp
+    val usageColumn = 160.dp
     val chevron = 20.dp
     val phoneGutter = 16.dp
     val tabletGutterMin = 32.dp

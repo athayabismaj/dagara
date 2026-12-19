@@ -1,6 +1,6 @@
 package id.dagara.app.ui.kategorisatuan
 
-/** Data contoh untuk @Preview dan screenshot (nama dari desain; jumlah produk tidak ada di server). */
+/** Data contoh untuk @Preview dan screenshot (nama dan jumlah produk dari desain). */
 internal fun sampleKategoriSatuanUiState(
     activeTab: KategoriSatuanTab = KategoriSatuanTab.KATEGORI,
     categoryStatus: KategoriSatuanLoadStatus = KategoriSatuanLoadStatus.LOADED,
@@ -34,15 +34,19 @@ internal fun sampleKategoriSatuanUiState(
 
 internal fun sampleKategoriSatuanCategories(): List<KategoriSatuanItem> = sortKategoriSatuan(
     listOf(
-        "Alat Tukang", "Atap & Seng", "Bata & Batako", "Besi & Baja", "Cat & Pelapis", "Kayu & Triplek",
-        "Keramik & Lantai", "Listrik", "Paku & Baut", "Pasir & Batu", "Pipa & Sanitasi", "Semen & Mortar",
-    ).mapIndexed { index, name -> KategoriSatuanItem(id = "k$index", name = name) },
+        "Alat Tukang" to 31L, "Atap & Seng" to 14L, "Bata & Batako" to 6L, "Besi & Baja" to 24L,
+        "Cat & Pelapis" to 42L, "Kayu & Triplek" to 19L, "Keramik & Lantai" to 27L, "Listrik" to 38L,
+        "Paku & Baut" to 22L, "Pasir & Batu" to 5L, "Pipa & Sanitasi" to 33L, "Semen & Mortar" to 0L,
+    ).mapIndexed { index, (name, count) -> KategoriSatuanItem(id = "k$index", name = name, productCount = count) },
 )
 
 internal fun sampleKategoriSatuanUnits(): List<KategoriSatuanItem> = sortKategoriSatuan(
     listOf(
-        "Batang" to "btg", "Buah" to "bh", "Dus" to "dus", "Kaleng" to "klg", "Kilogram" to "kg",
-        "Lembar" to "lbr", "Lusin" to "lusin", "Meter" to "m", "Meter kubik" to "m³", "Pail" to "pail",
-        "Roll" to "roll", "Sak" to "sak",
-    ).mapIndexed { index, (name, symbol) -> KategoriSatuanItem(id = "s$index", name = name, symbol = symbol) },
+        Triple("Batang", "btg", 26L), Triple("Buah", "bh", 64L), Triple("Dus", "dus", 21L),
+        Triple("Kaleng", "klg", 30L), Triple("Kilogram", "kg", 18L), Triple("Lembar", "lbr", 15L),
+        Triple("Lusin", "lusin", 0L), Triple("Meter", "m", 12L), Triple("Meter kubik", "m³", 4L),
+        Triple("Pail", "pail", 9L), Triple("Roll", "roll", 7L), Triple("Sak", "sak", 18L),
+    ).mapIndexed { index, (name, symbol, count) ->
+        KategoriSatuanItem(id = "s$index", name = name, symbol = symbol, productCount = count)
+    },
 )

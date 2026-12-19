@@ -22,17 +22,33 @@ internal enum class KategoriSatuanTab(val key: String, val one: String, val cap:
     }
 }
 
-/** Satu baris daftar. [symbol] hanya untuk satuan (singkatan), `null` untuk kategori. */
+/**
+ * Satu baris daftar. [symbol] hanya untuk satuan (singkatan), `null` untuk kategori.
+ * [productCount] dari server (`productCount`); `null` bila server lama belum mengirimnya: angka tidak ditulis.
+ */
 @Immutable
 internal data class KategoriSatuanItem(
     val id: String,
     val name: String,
     val symbol: String? = null,
+    val productCount: Long? = null,
 )
 
-internal fun ProductCategory.toKategoriSatuanItem() = KategoriSatuanItem(id = id, name = name)
+internal fun ProductCategory.toKategoriSatuanItem() =
+    KategoriSatuanItem(id = id, name = name, productCount = productCount)
 
-internal fun ProductUnit.toKategoriSatuanItem() = KategoriSatuanItem(id = id, name = name, symbol = symbol)
+internal fun ProductUnit.toKategoriSatuanItem() =
+    KategoriSatuanItem(id = id, name = name, symbol = symbol, productCount = productCount)
+
+/** Teks pemakaian di baris/kolom "Dipakai di": "24 produk", "Belum dipakai", atau `null` bila tidak diketahui. */
+internal fun kategoriSatuanUsageText(productCount: Long?): String? = when {
+    productCount == null -> null
+    productCount > 0 -> "$productCount produk"
+    else -> "Belum dipakai"
+}
+
+/** Kolom "Dipakai di" tablet tampil bila server mengirim jumlah produk untuk tab ini. */
+internal fun kategoriSatuanHasUsage(items: List<KategoriSatuanItem>): Boolean = items.any { it.productCount != null }
 
 internal enum class KategoriSatuanLoadStatus { LOADING, LOADED, FAILED }
 
@@ -81,7 +97,10 @@ internal data class KategoriSatuanFormState(
     val canSubmit: Boolean get() = !saving && (!isEdit || hasChanges)
 }
 
-/** Dialog hapus. Kasus "masih dipakai" hanya bisa diketahui dari jawaban server (`RESOURCE_IN_USE`). */
+/**
+ * Dialog hapus. "Masih dipakai" langsung dari `productCount > 0` (tanpa DELETE), atau dari `409 RESOURCE_IN_USE`
+ * (mis. satuan tercatat di riwayat transaksi) dengan [InUse.productCount] `null`.
+ */
 internal sealed interface KategoriSatuanDeleteDialog {
     val tab: KategoriSatuanTab
     val item: KategoriSatuanItem
@@ -96,6 +115,8 @@ internal sealed interface KategoriSatuanDeleteDialog {
     data class InUse(
         override val tab: KategoriSatuanTab,
         override val item: KategoriSatuanItem,
+        /** Jumlah produk dari daftar; `null` bila diketahui dari jawaban `RESOURCE_IN_USE` server. */
+        val productCount: Long? = null,
     ) : KategoriSatuanDeleteDialog
 }
 
@@ -216,8 +237,9 @@ internal fun kategoriSatuanPricePreview(symbol: String): String {
 internal fun kategoriSatuanSymbolCounter(symbol: String): String =
     "${symbol.length}/${KategoriSatuanLimits.UNIT_SYMBOL_MAX}"
 
-/** Label pembaca layar baris: "Ubah Sak, singkatan sak" (jumlah produk belum ada dari server). */
+/** Label pembaca layar baris: "Ubah Sak, singkatan sak, 18 produk" (tanpa jumlah bila server tidak mengirimnya). */
 internal fun kategoriSatuanRowLabel(item: KategoriSatuanItem): String = buildString {
     append("Ubah ").append(item.name)
     if (!item.symbol.isNullOrBlank()) append(", singkatan ").append(item.symbol)
+    kategoriSatuanUsageText(item.productCount)?.let { append(", ").append(it.replaceFirstChar(Char::lowercase)) }
 }

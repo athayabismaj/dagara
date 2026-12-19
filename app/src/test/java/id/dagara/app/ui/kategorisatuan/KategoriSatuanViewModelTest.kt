@@ -330,4 +330,146 @@ class KategoriSatuanViewModelTest {
         assertTrue(vm.state.categories.items.isEmpty())
         assertEquals(0L, vm.state.categories.total)
     }
+
+    // ---------- productCount ----------
+
+    private fun countedRepo() = FakeKategoriSatuanRepository(
+        categories = FakeKategoriSatuanRepository.countedCategories(),
+        units = FakeKategoriSatuanRepository.countedUnits(),
+    )
+
+    private fun KategoriSatuanViewModel.category(name: String) = state.categories.items.first { it.name == name }
+
+    private fun KategoriSatuanViewModel.unit(name: String) = state.units.items.first { it.name == name }
+
+    @Test
+    fun memuat_product_count_dari_server() = runTest(dispatcher) {
+        val vm = viewModel(countedRepo())
+        assertEquals(24L, vm.category("Besi & Baja").productCount)
+        assertEquals(0L, vm.category("Semen & Mortar").productCount)
+        assertEquals(18L, vm.unit("Sak").productCount)
+    }
+
+    @Test
+    fun hapus_kategori_dipakai_langsung_dialog_masih_dipakai_tanpa_delete() = runTest(dispatcher) {
+        val repo = countedRepo()
+        val vm = viewModel(repo)
+        vm.openEdit(vm.category("Besi & Baja"))
+        vm.requestDelete()
+        val dialog = vm.state.deleteDialog as KategoriSatuanDeleteDialog.InUse
+        assertEquals(24L, dialog.productCount)
+        assertEquals(KategoriSatuanTab.KATEGORI, dialog.tab)
+        vm.confirmDelete()
+        advanceUntilIdle()
+        assertTrue("DELETE tidak dipanggil", repo.deleted.isEmpty())
+        vm.dismissDeleteDialog()
+        assertNull(vm.state.deleteDialog)
+        assertNotNull("Mengerti kembali ke lembar ubah", vm.state.form)
+    }
+
+    @Test
+    fun hapus_satuan_dipakai_langsung_dialog_masih_dipakai_tanpa_delete() = runTest(dispatcher) {
+        val repo = countedRepo()
+        val vm = viewModel(repo)
+        vm.selectTab(KategoriSatuanTab.SATUAN)
+        vm.openEdit(vm.unit("Sak"))
+        vm.requestDelete()
+        val dialog = vm.state.deleteDialog as KategoriSatuanDeleteDialog.InUse
+        assertEquals(18L, dialog.productCount)
+        assertEquals(KategoriSatuanTab.SATUAN, dialog.tab)
+        assertTrue(repo.deleted.isEmpty())
+    }
+
+    @Test
+    fun hapus_belum_dipakai_konfirmasi_lalu_delete() = runTest(dispatcher) {
+        val repo = countedRepo()
+        val vm = viewModel(repo)
+        val item = vm.category("Semen & Mortar")
+        vm.openEdit(item)
+        vm.requestDelete()
+        assertTrue(vm.state.deleteDialog is KategoriSatuanDeleteDialog.Confirm)
+        vm.confirmDelete()
+        advanceUntilIdle()
+        assertEquals(listOf(item.id), repo.deleted)
+        assertFalse(vm.state.categories.items.any { it.id == item.id })
+        assertEquals("Kategori dihapus.", vm.state.toast?.message)
+    }
+
+    @Test
+    fun hapus_satuan_belum_dipakai_ditolak_riwayat_transaksi_lalu_angka_dimuat_ulang() = runTest(dispatcher) {
+        val repo = countedRepo().apply {
+            deleteResult = RepositoryResult.Error("RESOURCE_IN_USE", "x", httpStatus = 409)
+        }
+        val vm = viewModel(repo)
+        vm.selectTab(KategoriSatuanTab.SATUAN)
+        vm.openEdit(vm.unit("Lusin"))
+        vm.requestDelete()
+        assertTrue(vm.state.deleteDialog is KategoriSatuanDeleteDialog.Confirm)
+        // Sementara itu produk baru memakai Lusin: muat ulang menimpa angka lama.
+        repo.units.replaceAll { if (it.name == "Lusin") it.copy(productCount = 2) else it }
+        vm.confirmDelete()
+        advanceUntilIdle()
+        val dialog = vm.state.deleteDialog as KategoriSatuanDeleteDialog.InUse
+        assertNull("Jumlah tidak diketahui dari 409", dialog.productCount)
+        assertEquals(2L, vm.unit("Lusin").productCount)
+    }
+
+    @Test
+    fun hapus_kedua_memakai_jumlah_terbaru_dari_daftar_tanpa_delete_lagi() = runTest(dispatcher) {
+        val repo = countedRepo().apply {
+            deleteResult = RepositoryResult.Error("RESOURCE_IN_USE", "x", httpStatus = 409)
+        }
+        val vm = viewModel(repo)
+        vm.selectTab(KategoriSatuanTab.SATUAN)
+        val lusin = vm.unit("Lusin")
+        repo.units.replaceAll { if (it.id == lusin.id) it.copy(productCount = 3) else it }
+        vm.openEdit(lusin)
+        vm.requestDelete()
+        vm.confirmDelete()
+        advanceUntilIdle()
+        vm.dismissDeleteDialog()
+        // Lembar masih memegang item lama (0); dialog memakai angka dari daftar yang dimuat ulang.
+        vm.requestDelete()
+        assertEquals(3L, (vm.state.deleteDialog as KategoriSatuanDeleteDialog.InUse).productCount)
+        assertEquals(listOf(lusin.id), repo.deleted)
+    }
+
+    @Test
+    fun server_lama_tanpa_jumlah_tetap_konfirmasi_biasa() = runTest(dispatcher) {
+        val vm = viewModel()
+        vm.openEdit(vm.state.categories.items.first())
+        vm.requestDelete()
+        val dialog = vm.state.deleteDialog as KategoriSatuanDeleteDialog.Confirm
+        assertNull(dialog.item.productCount)
+    }
+
+    @Test
+    fun simpan_memakai_jumlah_dari_respons() = runTest(dispatcher) {
+        val repo = countedRepo().apply { newProductCount = 0 }
+        val vm = viewModel(repo)
+        vm.openEdit(vm.category("Besi & Baja"))
+        vm.onNameChange("Besi Beton")
+        vm.submit()
+        advanceUntilIdle()
+        assertEquals(24L, vm.category("Besi Beton").productCount)
+
+        vm.openAdd()
+        vm.onNameChange("Kaca")
+        vm.submit()
+        advanceUntilIdle()
+        assertEquals(0L, vm.category("Kaca").productCount)
+    }
+
+    @Test
+    fun lembar_tambah_terisi_kata_cari_hanya_saat_tidak_ketemu() = runTest(dispatcher) {
+        val vm = viewModel(countedRepo())
+        vm.openSearch()
+        vm.onQueryChange("besi")
+        vm.openAdd()
+        assertEquals("Ada hasil: lembar kosong", "", vm.state.form?.name)
+        vm.dismissForm()
+        vm.onQueryChange(" pipa pvc ")
+        vm.openAdd()
+        assertEquals("pipa pvc", vm.state.form?.name)
+    }
 }

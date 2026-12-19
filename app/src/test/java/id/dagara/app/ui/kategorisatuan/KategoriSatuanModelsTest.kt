@@ -108,4 +108,26 @@ class KategoriSatuanModelsTest {
         assertNull(KategoriSatuanTab.fromKey("lain"))
         assertNull(KategoriSatuanTab.fromKey(null))
     }
+
+    @Test
+    fun teks_pemakaian_dan_label_pembaca_layar() {
+        assertEquals("24 produk", kategoriSatuanUsageText(24))
+        assertEquals("Belum dipakai", kategoriSatuanUsageText(0))
+        assertNull(kategoriSatuanUsageText(null))
+        assertEquals(
+            "Ubah Sak, singkatan sak, 18 produk",
+            kategoriSatuanRowLabel(KategoriSatuanItem("u", "Sak", "sak", productCount = 18)),
+        )
+        assertEquals(
+            "Ubah Semen & Mortar, belum dipakai",
+            kategoriSatuanRowLabel(KategoriSatuanItem("c", "Semen & Mortar", productCount = 0)),
+        )
+    }
+
+    @Test
+    fun kolom_dipakai_di_hanya_bila_server_mengirim_jumlah() {
+        assertFalse(kategoriSatuanHasUsage(units))
+        assertTrue(kategoriSatuanHasUsage(units + KategoriSatuanItem("u9", "Dus", "dus", productCount = 0)))
+        assertFalse(kategoriSatuanHasUsage(emptyList()))
+    }
 }

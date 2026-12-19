@@ -55,7 +55,10 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -65,6 +68,7 @@ import id.dagara.app.ui.kategorisatuan.KategoriSatuanItem
 import id.dagara.app.ui.kategorisatuan.KategoriSatuanTab
 import id.dagara.app.ui.kategorisatuan.kategoriSatuanMatchRange
 import id.dagara.app.ui.kategorisatuan.kategoriSatuanRowLabel
+import id.dagara.app.ui.kategorisatuan.kategoriSatuanUsageText
 import id.dagara.app.ui.settings.profileTextStyle
 import id.dagara.app.ui.theme.DagaraColorTokens
 
@@ -146,10 +150,11 @@ internal fun KategoriSatuanListLabel(
     }
 }
 
-/** Baris judul kolom tabel tablet: Nama, Singkatan (satuan saja). "Dipakai di" belum ada data server. */
+/** Baris judul kolom tabel tablet: Nama, Singkatan (satuan saja), Dipakai di (bila server mengirim jumlah). */
 @Composable
 internal fun KategoriSatuanTableHeader(
     tab: KategoriSatuanTab,
+    showUsage: Boolean,
     colors: DagaraColorTokens,
     modifier: Modifier = Modifier,
 ) {
@@ -169,12 +174,16 @@ internal fun KategoriSatuanTableHeader(
         if (tab == KategoriSatuanTab.SATUAN) {
             Text(text = "Singkatan", style = style, modifier = Modifier.width(KategoriSatuanDimens.symbolColumn))
         }
+        if (showUsage) {
+            Text(text = "Dipakai di", style = style, modifier = Modifier.width(KategoriSatuanDimens.usageColumn))
+        }
         Spacer(modifier = Modifier.width(KategoriSatuanDimens.chevron))
     }
 }
 
 /**
- * Satu baris daftar. HP: nama lalu baris kedua (singkatan satuan). Tablet: kolom Nama dan Singkatan.
+ * Satu baris daftar. HP: nama lalu baris kedua (kategori "24 produk" / "Belum dipakai", satuan "kg · 18 produk").
+ * Tablet: kolom Nama, Singkatan, dan Dipakai di ([showUsageColumn]).
  * [highlightNonce] berubah saat baris baru/diubah: latar `nyalaBarisBaru` lalu memudar 2,4 detik.
  */
 @Composable
@@ -189,8 +198,10 @@ internal fun KategoriSatuanRow(
     colors: DagaraColorTokens,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    showUsageColumn: Boolean = item.productCount != null,
     onHighlightFinished: () -> Unit = {},
 ) {
+    val usage = kategoriSatuanUsageText(item.productCount)
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val glow = remember { Animatable(0f) }
@@ -259,6 +270,15 @@ internal fun KategoriSatuanRow(
                         modifier = Modifier.width(KategoriSatuanDimens.symbolColumn),
                     )
                 }
+                if (showUsageColumn) {
+                    Text(
+                        text = usage.orEmpty(),
+                        style = profileTextStyle(14.sp, 20.sp, FontWeight.Normal, colors.teksKedua),
+                        modifier = Modifier
+                            .width(KategoriSatuanDimens.usageColumn)
+                            .testTag("kategori-satuan-usage-${item.id}"),
+                    )
+                }
                 ChevronIcon(colors)
             }
         } else {
@@ -279,12 +299,22 @@ internal fun KategoriSatuanRow(
                     )
                     if (item.symbol != null) {
                         Spacer(modifier = Modifier.height(2.dp))
-                        // Singkatan ditulis utuh seperti diketik, tidak pernah dipotong.
+                        // Singkatan ditulis utuh seperti diketik, tidak pernah dipotong; lalu " · 18 produk".
                         HighlightedText(
                             text = item.symbol,
                             query = query,
                             style = profileTextStyle(13.sp, 18.sp, FontWeight.SemiBold, colors.teks),
                             underline = colors.tautan,
+                            suffix = usage?.let { " · $it" },
+                            suffixStyle = SpanStyle(color = colors.teksKedua, fontWeight = FontWeight.Normal),
+                            modifier = Modifier.testTag("kategori-satuan-subline-${item.id}"),
+                        )
+                    } else if (usage != null) {
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = usage,
+                            style = profileTextStyle(13.sp, 18.sp, FontWeight.Normal, colors.teksKedua),
+                            modifier = Modifier.testTag("kategori-satuan-subline-${item.id}"),
                         )
                     }
                 }
@@ -304,7 +334,10 @@ private fun ChevronIcon(colors: DagaraColorTokens) {
     )
 }
 
-/** Teks dengan bagian yang cocok digarisbawahi: tebal 2, warna `tautan`, jarak 3 dari garis dasar. */
+/**
+ * Teks dengan bagian yang cocok digarisbawahi: tebal 2, warna `tautan`, jarak 3 dari garis dasar.
+ * [suffix] (mis. " · 18 produk") ditulis sesudah [text] dengan [suffixStyle] dan tidak ikut dicocokkan.
+ */
 @Composable
 internal fun HighlightedText(
     text: String,
@@ -312,11 +345,21 @@ internal fun HighlightedText(
     style: TextStyle,
     underline: Color,
     modifier: Modifier = Modifier,
+    suffix: String? = null,
+    suffixStyle: SpanStyle? = null,
 ) {
     val range = remember(text, query) { kategoriSatuanMatchRange(text, query) }
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    val content = remember(text, suffix, suffixStyle) {
+        buildAnnotatedString {
+            append(text)
+            if (!suffix.isNullOrEmpty()) {
+                if (suffixStyle != null) withStyle(suffixStyle) { append(suffix) } else append(suffix)
+            }
+        }
+    }
     Text(
-        text = text,
+        text = content,
         style = style,
         onTextLayout = { layout = it },
         modifier = modifier.drawBehind {

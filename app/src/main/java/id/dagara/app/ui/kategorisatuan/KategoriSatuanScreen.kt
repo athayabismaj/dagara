@@ -397,8 +397,12 @@ private fun KategoriSatuanBody(
                 )
             }
             else -> {
+                // Kolom "Dipakai di" hanya bila server mengirim jumlah produk (server lama: tanpa kolom).
+                val showUsage = kategoriSatuanHasUsage(active.items)
                 if (isTablet) {
-                    item(key = "thead-${tab.key}") { KategoriSatuanTableHeader(tab = tab, colors = colors) }
+                    item(key = "thead-${tab.key}") {
+                        KategoriSatuanTableHeader(tab = tab, showUsage = showUsage, colors = colors)
+                    }
                 }
                 itemsIndexed(visible, key = { _, item -> item.id }) { index, item ->
                     val isHighlighted = highlight?.id == item.id
@@ -406,6 +410,7 @@ private fun KategoriSatuanBody(
                         item = item,
                         query = state.query,
                         isTablet = isTablet,
+                        showUsageColumn = showUsage,
                         isFirst = !isTablet && index == 0,
                         isLast = index == visible.lastIndex,
                         highlightNonce = if (isHighlighted) highlight?.nonce else null,
