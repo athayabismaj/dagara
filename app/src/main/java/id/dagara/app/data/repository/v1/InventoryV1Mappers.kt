@@ -129,6 +129,7 @@ internal fun CategoryDataDto.toDomain(): ProductCategory = ProductCategory(
     name = name,
     createdAt = createdAt,
     isActive = isActive,
+    productCount = productCount,
 )
 
 internal fun UnitDataDto.toDomain(): ProductUnit = ProductUnit(
@@ -137,6 +138,7 @@ internal fun UnitDataDto.toDomain(): ProductUnit = ProductUnit(
     symbol = symbol,
     createdAt = createdAt,
     isActive = isActive,
+    productCount = productCount,
 )
 
 internal fun ProductPriceTierDto.toDomain(): ProductPriceTier = ProductPriceTier(

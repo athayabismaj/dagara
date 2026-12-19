@@ -87,6 +87,8 @@ data class CategoryDataDto(
     val id: String,
     val name: String,
     val isActive: Boolean = true,
+    /** Jumlah produk (aktif + nonaktif) yang memakai kategori ini; `null` bila server lama belum mengirimnya. */
+    val productCount: Long? = null,
     val createdAt: String = "",
     val updatedAt: String = "",
 )
@@ -97,6 +99,8 @@ data class UnitDataDto(
     val name: String,
     val symbol: String = "",
     val isActive: Boolean = true,
+    /** Jumlah produk yang memakai satuan ini (dasar atau kedua, tiap produk sekali); `null` bila server lama. */
+    val productCount: Long? = null,
     val createdAt: String = "",
     val updatedAt: String = "",
 )
