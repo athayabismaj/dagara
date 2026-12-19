@@ -4,15 +4,11 @@ import android.app.Application
 import androidx.compose.foundation.ScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
-import com.github.takahirom.roborazzi.captureScreenRoboImage
 import id.dagara.app.ui.theme.DagaraColorTokens
 import id.dagara.app.ui.theme.DarkDagaraColors
 import id.dagara.app.ui.theme.LightDagaraColors
@@ -106,32 +102,4 @@ class ProdukScreenshotTest {
     @Test
     @Config(qualifiers = "w1180dp-h820dp-night-mdpi")
     fun tabletMendatarGelap() = capture("produk_tablet_mendatar_gelap") { Produk(DarkDagaraColors) }
-
-    // Lembar Kategori & satuan (HP) dan dialog kecil (tablet).
-    private fun captureSheet(name: String, colors: DagaraColorTokens) {
-        composeRule.setContent { Produk(colors) }
-        composeRule.onNodeWithTag("produk-baris-CATEGORIES_AND_UNITS").performScrollTo().performClick()
-        composeRule.waitForIdle()
-        composeRule.mainClock.advanceTimeBy(1_000)
-        composeRule.waitForIdle()
-        captureScreenRoboImage(file = output(name), roborazziOptions = options)
-    }
-
-    @Test
-    @Config(qualifiers = "w390dp-h844dp-mdpi")
-    fun sheetKategoriSatuanHpTerang() = captureSheet("produk_sheet_kategori_satuan_hp_terang", LightDagaraColors)
-
-    @Test
-    @Config(qualifiers = "w390dp-h844dp-night-mdpi")
-    fun sheetKategoriSatuanHpGelap() = captureSheet("produk_sheet_kategori_satuan_hp_gelap", DarkDagaraColors)
-
-    @Test
-    @Config(qualifiers = "w1180dp-h820dp-mdpi")
-    fun dialogKategoriSatuanTabletTerang() =
-        captureSheet("produk_dialog_kategori_satuan_tablet_terang", LightDagaraColors)
-
-    @Test
-    @Config(qualifiers = "w1180dp-h820dp-night-mdpi")
-    fun dialogKategoriSatuanTabletGelap() =
-        captureSheet("produk_dialog_kategori_satuan_tablet_gelap", DarkDagaraColors)
 }

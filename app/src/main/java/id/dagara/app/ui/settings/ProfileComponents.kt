@@ -75,6 +75,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -479,6 +480,7 @@ internal fun ProfileFormField(
     modifier: Modifier = Modifier,
     placeholder: String = "",
     helperText: String? = null,
+    helperAnnotated: AnnotatedString? = null,
     errorMessage: String? = null,
     enabled: Boolean = true,
     readOnly: Boolean = false,
@@ -651,6 +653,17 @@ internal fun ProfileFormField(
                 colors = colors,
                 testTag = errorTestTag,
             )
+        } else if (helperAnnotated != null) {
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = helperAnnotated,
+                style = profileTextStyle(
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp,
+                    fontWeight = FontWeight.Normal,
+                    color = colors.teksKedua,
+                ),
+            )
         } else if (!helperText.isNullOrBlank()) {
             Spacer(modifier = Modifier.height(6.dp))
             Text(
@@ -676,6 +689,9 @@ internal fun ProfilePrimaryButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     testTag: String? = null,
+    accentColor: Color = colors.tombol,
+    accentPressedColor: Color = colors.tombolTekan,
+    onAccentColor: Color = colors.teksTombol,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
@@ -686,12 +702,12 @@ internal fun ProfilePrimaryButton(
 
     val containerColor = when {
         !enabled && !isLoading -> disabledBg
-        isPressed -> colors.tombolTekan
-        else -> colors.tombol
+        isPressed -> accentPressedColor
+        else -> accentColor
     }
     val contentColor = when {
         !enabled && !isLoading -> disabledText
-        else -> colors.teksTombol
+        else -> onAccentColor
     }
 
     Button(
@@ -702,8 +718,8 @@ internal fun ProfilePrimaryButton(
         colors = ButtonDefaults.buttonColors(
             containerColor = containerColor,
             contentColor = contentColor,
-            disabledContainerColor = if (isLoading) colors.tombol.copy(alpha = 0.92f) else disabledBg,
-            disabledContentColor = if (isLoading) colors.teksTombol else disabledText,
+            disabledContainerColor = if (isLoading) accentColor.copy(alpha = 0.92f) else disabledBg,
+            disabledContentColor = if (isLoading) onAccentColor else disabledText,
         ),
         modifier = modifier
             .fillMaxWidth()
@@ -712,7 +728,7 @@ internal fun ProfilePrimaryButton(
     ) {
         if (isLoading) {
             CircularProgressIndicator(
-                color = colors.teksTombol,
+                color = onAccentColor,
                 strokeWidth = 2.5.dp,
                 modifier = Modifier.size(18.dp),
             )
@@ -723,7 +739,7 @@ internal fun ProfilePrimaryButton(
                     fontSize = 16.sp,
                     lineHeight = 24.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = colors.teksTombol,
+                    color = onAccentColor,
                 ),
                 maxLines = 1,
             )
@@ -746,7 +762,7 @@ internal fun ProfilePrimaryButton(
 internal fun ProfileConfirmDialog(
     title: String,
     message: String,
-    confirmLabel: String,
+    confirmLabel: String?,
     dismissLabel: String,
     isDanger: Boolean,
     colors: DagaraColorTokens,
@@ -757,6 +773,10 @@ internal fun ProfileConfirmDialog(
     dialogTestTag: String = "profile-confirm-dialog",
     dismissTestTag: String = "profile-confirm-cancel",
     confirmTestTag: String = "profile-confirm-accept",
+    /** Isi dengan bagian tebal (mis. nama); menggantikan [message] bila diisi. */
+    annotatedMessage: AnnotatedString? = null,
+    /** Spinner di tombol konfirmasi selama [isBusy]. */
+    showConfirmSpinner: Boolean = false,
 ) {
     Dialog(onDismissRequest = { if (!isBusy) onDismiss() }) {
         Surface(
@@ -779,14 +799,16 @@ internal fun ProfileConfirmDialog(
                     ),
                 )
                 Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = message,
-                    style = profileTextStyle(
-                        fontSize = 14.sp,
-                        lineHeight = 20.sp,
-                        color = colors.teksKedua,
-                    ),
+                val messageStyle = profileTextStyle(
+                    fontSize = 14.sp,
+                    lineHeight = 20.sp,
+                    color = colors.teksKedua,
                 )
+                if (annotatedMessage != null) {
+                    Text(text = annotatedMessage, style = messageStyle)
+                } else {
+                    Text(text = message, style = messageStyle)
+                }
                 if (warningContent != null) {
                     Spacer(modifier = Modifier.height(12.dp))
                     warningContent()
@@ -817,35 +839,55 @@ internal fun ProfileConfirmDialog(
                             maxLines = 1,
                         )
                     }
-                    val btnContainer = if (isDanger) colors.merah else colors.tombol
-                    val btnContent = if (isDanger) {
-                        if (colors.isDark) colors.teksTombol else Color.White
-                    } else {
-                        colors.teksTombol
-                    }
-                    Button(
-                        onClick = onConfirm,
-                        enabled = !isBusy,
-                        shape = RoundedCornerShape(ProfileDimens.buttonCorner),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = btnContainer,
-                            contentColor = btnContent,
-                        ),
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(ProfileDimens.buttonHeight)
-                            .testTag(confirmTestTag),
-                    ) {
-                        Text(
-                            text = confirmLabel,
-                            style = profileTextStyle(
-                                fontSize = 15.sp,
-                                lineHeight = 22.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = btnContent,
-                            ),
-                            maxLines = 1,
-                        )
+                    if (confirmLabel != null) {
+                        val btnContainer = if (isDanger) colors.merah else colors.tombol
+                        val btnContent = if (isDanger) {
+                            if (colors.isDark) colors.teksTombol else Color.White
+                        } else {
+                            colors.teksTombol
+                        }
+                        val spinning = isBusy && showConfirmSpinner
+                        Button(
+                            onClick = onConfirm,
+                            enabled = !isBusy,
+                            shape = RoundedCornerShape(ProfileDimens.buttonCorner),
+                            colors = if (spinning) {
+                                ButtonDefaults.buttonColors(
+                                    containerColor = btnContainer,
+                                    contentColor = btnContent,
+                                    disabledContainerColor = btnContainer.copy(alpha = 0.92f),
+                                    disabledContentColor = btnContent,
+                                )
+                            } else {
+                                ButtonDefaults.buttonColors(
+                                    containerColor = btnContainer,
+                                    contentColor = btnContent,
+                                )
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(ProfileDimens.buttonHeight)
+                                .testTag(confirmTestTag),
+                        ) {
+                            if (spinning) {
+                                CircularProgressIndicator(
+                                    color = btnContent,
+                                    strokeWidth = 2.5.dp,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            } else {
+                                Text(
+                                    text = confirmLabel,
+                                    style = profileTextStyle(
+                                        fontSize = 15.sp,
+                                        lineHeight = 22.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = btnContent,
+                                    ),
+                                    maxLines = 1,
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -936,6 +978,7 @@ internal fun ProfileModalSheetOrDialog(
     colors: DagaraColorTokens,
     onDismiss: () -> Unit,
     testTag: String,
+    tabletBottomPadding: Dp = 28.dp,
     content: @Composable () -> Unit,
 ) {
     if (isTablet) {
@@ -977,7 +1020,7 @@ internal fun ProfileModalSheetOrDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .verticalScroll(rememberScrollState())
-                            .padding(start = 24.dp, top = 20.dp, end = 24.dp, bottom = 28.dp),
+                            .padding(start = 24.dp, top = 20.dp, end = 24.dp, bottom = tabletBottomPadding),
                     ) {
                         content()
                     }

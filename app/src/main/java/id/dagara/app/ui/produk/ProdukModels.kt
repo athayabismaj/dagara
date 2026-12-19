@@ -8,7 +8,6 @@ import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
-import id.dagara.app.ui.dashboard.owner.OwnerIcons
 import id.dagara.app.ui.dashboard.owner.berandaTextStyle
 
 /** Aksi yang bisa dipicu dari halaman Produk. */
@@ -17,8 +16,6 @@ enum class ProdukActionId {
     PRODUCTS,
     PRICES,
     CATEGORIES_AND_UNITS,
-    CATEGORIES,
-    UNITS,
     STOCK_CARD,
     STOCK_CARD_BELOW_MIN,
     ADJUST_STOCK,
@@ -98,22 +95,6 @@ internal fun buildProdukMenuGroups(): List<ProdukMenuGroupModel> = listOf(
                 icon = ProdukIcons.Sliders,
             ),
         ),
-    ),
-)
-
-/** Baris di lembar Kategori & satuan (menuju route Kategori dan Satuan yang sudah ada). */
-internal fun buildKategoriSatuanRows(): List<ProdukMenuRowModel> = listOf(
-    ProdukMenuRowModel(
-        id = ProdukActionId.CATEGORIES,
-        title = "Kategori",
-        subtitle = "Atur kelompok produk",
-        icon = OwnerIcons.CategoryShapes,
-    ),
-    ProdukMenuRowModel(
-        id = ProdukActionId.UNITS,
-        title = "Satuan",
-        subtitle = "Atur satuan jual produk",
-        icon = OwnerIcons.RulerUnits,
     ),
 )
 

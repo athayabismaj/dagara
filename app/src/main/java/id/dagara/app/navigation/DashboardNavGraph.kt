@@ -344,11 +344,8 @@ internal fun NavGraphBuilder.dashboardGraph(
                             onStockOpnameClick = {
                                 navController.navigate(AppRoute.StockOpname.route) { launchSingleTop = true }
                             },
-                            onCategoriesClick = {
-                                navController.navigate(AppRoute.ProductCategories.route) { launchSingleTop = true }
-                            },
-                            onUnitsClick = {
-                                navController.navigate(AppRoute.ProductUnits.route) { launchSingleTop = true }
+                            onKategoriSatuanClick = {
+                                navController.navigate(AppRoute.KategoriSatuan.route) { launchSingleTop = true }
                             },
                             onDashboardClick = {
                                 navController.navigateBackofficePage(AppRoute.Dashboard.route, sessionUser.role)
@@ -798,8 +795,8 @@ internal fun NavGraphBuilder.dashboardGraph(
                     onDashboardClick = { navigate(AppRoute.Dashboard.route) },
                     onProductsClick = { navigate(AppRoute.Products.route) },
                     onAddProductClick = { navigate(AppRoute.AddProduct.route) },
-                    onProductCategoriesClick = { navigate(AppRoute.ProductCategories.route) },
-                    onProductUnitsClick = { navigate(AppRoute.ProductUnits.route) },
+                    onProductCategoriesClick = { navigate(AppRoute.KategoriSatuan.kategoriRoute) },
+                    onProductUnitsClick = { navigate(AppRoute.KategoriSatuan.satuanRoute) },
                     onCashReconciliationClick = { navigate(AppRoute.CashReconciliation.route) },
                     onSalesTransactionsClick = { navigate(AppRoute.SalesTransactions.route) },
                     onReportsClick = { navigate(AppRoute.Reports.route) },
@@ -1070,8 +1067,8 @@ private fun AdminSupplierRoute(
         onDashboardClick = { navigate(AppRoute.Dashboard.route) },
         onProductsClick = { navigate(AppRoute.Products.route) },
         onAddProductClick = { navigate(AppRoute.AddProduct.route) },
-        onProductCategoriesClick = { navigate(AppRoute.ProductCategories.route) },
-        onProductUnitsClick = { navigate(AppRoute.ProductUnits.route) },
+        onProductCategoriesClick = { navigate(AppRoute.KategoriSatuan.kategoriRoute) },
+        onProductUnitsClick = { navigate(AppRoute.KategoriSatuan.satuanRoute) },
         onStockOpnameClick = { navigate(AppRoute.StockOpname.route) },
         onStockOpnameFormClick = { navigate(AppRoute.StockOpnameForm.createRoute()) },
         onIncomingGoodsClick = { navigate(AppRoute.BackofficeTransactions.route) },
@@ -1198,8 +1195,8 @@ private fun AdminStockReportRoute(
         onDashboardClick = { navigate(AppRoute.Dashboard.route) },
         onProductsClick = { navigate(AppRoute.Products.route) },
         onAddProductClick = { navigate(AppRoute.AddProduct.route) },
-        onProductCategoriesClick = { navigate(AppRoute.ProductCategories.route) },
-        onProductUnitsClick = { navigate(AppRoute.ProductUnits.route) },
+        onProductCategoriesClick = { navigate(AppRoute.KategoriSatuan.kategoriRoute) },
+        onProductUnitsClick = { navigate(AppRoute.KategoriSatuan.satuanRoute) },
         onStockOpnameClick = { navigate(AppRoute.StockOpname.route) },
         onStockOpnameFormClick = { navigate(AppRoute.StockOpnameForm.createRoute()) },
         onIncomingGoodsClick = { navigate(AppRoute.BackofficeTransactions.route) },
@@ -1237,8 +1234,8 @@ private fun AdminPurchaseHistoryRoute(
         onTransactionsClick = { navigate(AppRoute.BackofficeTransactions.route) },
         onProductsClick = { navigate(AppRoute.Products.route) },
         onAddProductClick = { navigate(AppRoute.AddProduct.route) },
-        onProductCategoriesClick = { navigate(AppRoute.ProductCategories.route) },
-        onProductUnitsClick = { navigate(AppRoute.ProductUnits.route) },
+        onProductCategoriesClick = { navigate(AppRoute.KategoriSatuan.kategoriRoute) },
+        onProductUnitsClick = { navigate(AppRoute.KategoriSatuan.satuanRoute) },
         onStockOpnameClick = { navigate(AppRoute.StockOpname.route) },
         onStockOpnameFormClick = { navigate(AppRoute.StockOpnameForm.createRoute()) },
         onIncomingGoodsClick = { navigate(AppRoute.BackofficeTransactions.route) },

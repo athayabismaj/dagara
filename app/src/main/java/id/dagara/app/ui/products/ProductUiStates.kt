@@ -126,7 +126,6 @@ data class ProductFormUiState(
     val createdProductId: String? = null
 )
 
-
 data class ProductDetailUiState(
     val detail: ProductDetail? = null,
     val isLoading: Boolean = true,
@@ -135,33 +134,3 @@ data class ProductDetailUiState(
     val errorMessage: String? = null
 )
 
-data class ProductCategoryUiState(
-    val categories: List<ProductCategory> = emptyList(),
-    val searchQuery: String = "",
-    val page: Int = 1,
-    val totalPages: Int = 1,
-    val totalCategories: Long = 0,
-    val pageSize: Int = 10,
-    val nameInput: String = "",
-    val editingCategory: ProductCategory? = null,
-    val isFormVisible: Boolean = false,
-    val isLoading: Boolean = true,
-    val isSaving: Boolean = false,
-    val message: String? = null
-)
-
-data class ProductUnitUiState(
-    val units: List<ProductUnit> = emptyList(),
-    val searchQuery: String = "",
-    val page: Int = 1,
-    val totalPages: Int = 1,
-    val totalUnits: Long = 0,
-    val pageSize: Int = 10,
-    val nameInput: String = "",
-    val symbolInput: String = "",
-    val editingUnit: ProductUnit? = null,
-    val isFormVisible: Boolean = false,
-    val isLoading: Boolean = true,
-    val isSaving: Boolean = false,
-    val message: String? = null
-)

@@ -186,7 +186,7 @@ Komponen berikut **siap dipakai** (belum dipasang ke layar bisnis selain label B
 
 - [SELESAI] Penyatuan token warna ke satu tema `DagaraColorTokens` (`LightDagaraColors` / `DarkDagaraColors` di `ui/theme/DagaraColors.kt`, menghapus `LoginTheme.kt` dan `OwnerBerandaTheme.kt`), pembaruan mode gelap abu-abu netral (`#121212` / `#1E1E1E` / `#1A1A1A`) beserta splash mode gelap (`values-night/splash_colors.xml`), serta dukungan penuh pada `LoginScreen`, `ForgotPasswordScreen`, `PinScreen`, `OwnerDashboardScreen`, `OwnerSidebar`, `OwnerSettingsScreen`, header, dan bilah bawah.
 - [RENDAH] Layar yang belum di-redesign tetap memakai mode terang (`DagaraTheme` dengan `MaterialTheme.colorScheme` terang) sampai masing-masing layar diredesain:
-  - Tab/hub & layar pemilik turunan: `OwnerTransaksiScreen`, `OwnerKeuanganScreen`, `OwnerStokScreen`, daftar/form/detail produk (`OwnerDaftarProdukScreen`, `OwnerDetailProdukScreen`, `OwnerTambahProdukScreen`, `OwnerKategoriProdukScreen`, `OwnerSatuanProdukScreen`, `OwnerHargaProdukScreen`, `OwnerEditHargaScreen`), pelanggan, supplier, piutang, hutang, kas harian, pengeluaran kas, cocokkan kas, barang masuk, sesuaikan stok, penawaran, riwayat transaksi/pembelian/aktivitas, laporan bisnis, ekspor/impor data, manajemen user, sesi aktif, `OwnerProfileDetailScreen`, `SyncCenterScreen`, `OwnerOnboardingScreen`.
+  - Tab/hub & layar pemilik turunan: `OwnerTransaksiScreen`, `OwnerKeuanganScreen`, `OwnerStokScreen`, daftar/form/detail produk (`OwnerDaftarProdukScreen`, `OwnerDetailProdukScreen`, `OwnerTambahProdukScreen`, `OwnerHargaProdukScreen`, `OwnerEditHargaScreen`), pelanggan, supplier, piutang, hutang, kas harian, pengeluaran kas, cocokkan kas, barang masuk, sesuaikan stok, penawaran, riwayat transaksi/pembelian/aktivitas, laporan bisnis, ekspor/impor data, manajemen user, sesi aktif, `OwnerProfileDetailScreen`, `SyncCenterScreen`, `OwnerOnboardingScreen`.
   - Layar kasir & POS: `TerminalGateScreen`, `CashierPosScreen`, `CashierPaymentScreen`, `CashierMenuScreen`, `CashierSyncScreen`, `CashierCashSessionScreen`, `CashierTransactionHistoryScreen`, `CashierReceivableScreen`, `QuickPinLockOverlay`.
   - Layar auth & pengaturan belum di-redesign: `ResetPinScreen`, `ForceChangePasswordScreen`, `TenantSelectionScreen`, `AccountSuspendedScreen`, `SharedSettingsScreen`, `SharedProfileScreen`, `SharedEditProfileScreen`, `CredentialChangeModal`.
 
@@ -206,3 +206,16 @@ Komponen berikut **siap dipakai** (belum dipasang ke layar bisnis selain label B
 - [SEDANG] Mode gelap tab pemilik lain: `Beranda`, sidebar pemilik, dan halaman `Pengaturan` sudah mengikuti mode gelap sistem memakai token spesifikasi; tab `Transaksi`, `Keuangan`, `Stok`, dan layar turunan pemilik lainnya tetap terang sampai masing-masing diredesain.
 - [SEDANG] Backend: `/api/v1/reports/dashboard` dan `/api/v1/reports/sales` belum menyediakan total kas masuk yang benar-benar diterima (pembayaran tunai/transfer/QRIS + pembayaran piutang semua metode), serta `/api/v1/reports/dashboard` belum menyertakan nominal kas masuk sesi kas terbuka (`openSessionsCashIn`); kolom `Kas masuk` di kartu `Penjualan bersih` menampilkan `"—"` agar tidak memakai `totalBilled`.
 - [RENDAH] Halaman khusus `"Lihat semua notifikasi"` belum tersedia; dropdown notifikasi saat ini menyembunyikan tautan footer tersebut.
+
+## Kategori & Satuan (Redesain)
+
+- [SEDANG] Backend: `details` terstruktur pada `409 RESOURCE_IN_USE` (mis. `{ "transactions": n, "conversions": n }`)
+  supaya dialog "masih dipakai" bisa menyebut penyebab selain produk (jumlah produk sudah dari `productCount`, dan
+  Android tidak memanggil DELETE bila `productCount > 0`), dan pada `409 DUPLICATE_NAME`
+  (mis. `{ "field": "name" | "symbol" }`) supaya galat satuan ditempel di kolom yang benar. Saat ini Android menebak
+  kolom dari daftar lokal (perbandingan tanpa beda huruf besar/kecil); bila daftar lokal tidak memuat pemicunya,
+  tampil pesan umum "Nama atau singkatan ini sudah dipakai satuan lain." lalu daftar dimuat ulang.
+- [SEDANG] Backend: validasi panjang nama kategori (100), nama satuan (50), dan singkatan (20) di Go memakai
+  `len()` (byte), bukan `utf8.RuneCountInString` (karakter). Huruf non-ASCII seperti `m³` atau `²` dihitung lebih dari
+  satu, sehingga teks yang lolos penghitung karakter di Android bisa ditolak server (`VALIDATION_ERROR`). OpenAPI
+  menulis `maxLength` (karakter); samakan implementasi Go dengan kontraknya.

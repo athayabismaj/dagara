@@ -7,6 +7,8 @@ data class ProductCategory(
     val name: String,
     val createdAt: String,
     val isActive: Boolean = true,
+    /** Jumlah produk yang memakainya (dari server, tidak ikut delta sync); `null` bila tidak dikirim. */
+    val productCount: Long? = null,
 )
 
 data class ProductCategoryPage(
@@ -23,6 +25,8 @@ data class ProductUnit(
     val symbol: String,
     val createdAt: String,
     val isActive: Boolean = true,
+    /** Jumlah produk yang memakainya (dari server, tidak ikut delta sync); `null` bila tidak dikirim. */
+    val productCount: Long? = null,
 )
 
 data class ProductUnitPage(

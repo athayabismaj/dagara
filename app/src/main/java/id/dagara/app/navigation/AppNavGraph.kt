@@ -464,8 +464,8 @@ internal fun AdminDestination.adminRouteOrNull(role: String?): String? {
         AdminDestination.CashierTransactionHistory -> AppRoute.CashierTransactionHistory.route
         AdminDestination.Products -> if (isCashier) AppRoute.CashierPos.route else AppRoute.Products.route
         AdminDestination.AddProduct -> AppRoute.AddProduct.route
-        AdminDestination.ProductCategories -> AppRoute.ProductCategories.route
-        AdminDestination.ProductUnits -> AppRoute.ProductUnits.route
+        AdminDestination.ProductCategories -> AppRoute.KategoriSatuan.kategoriRoute
+        AdminDestination.ProductUnits -> AppRoute.KategoriSatuan.satuanRoute
         AdminDestination.PriceManagement -> AppRoute.PriceManagement.route
         AdminDestination.StockOpname -> AppRoute.StockOpname.route
         AdminDestination.StockOpnameForm -> AppRoute.StockOpnameForm.createRoute()
