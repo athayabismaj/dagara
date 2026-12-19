@@ -260,7 +260,9 @@ Layar: `OwnerDaftarProduk*`, `OwnerDetailProduk*`, `OwnerTambahProduk*`, `OwnerE
   `admin/products/kategori-satuan?tab=` (tautan halaman lain membuka tab yang cocok); baris Produk langsung membuka
   halaman (lembar `ProdukKategoriSatuanSheet` dihapus). Halaman lama `OwnerKategoriProduk*`, `OwnerTambahKategori*`,
   `OwnerSatuanProduk*`, `OwnerTambahSatuan*`, `ProductCategory*`/`ProductUnit*` (route, ViewModel, tema) dihapus.
-  Kode baru di paket `ui/kategorisatuan/`. Jumlah produk per kategori/satuan disembunyikan (belum ada dari server, BACKLOG).
+  Kode baru di paket `ui/kategorisatuan/`. Jumlah produk dari `productCount` server: HP "24 produk" / "Belum dipakai"
+  ("kg · 18 produk"), tablet kolom "Dipakai di"; hapus yang masih dipakai langsung dialog "masih dipakai" tanpa DELETE;
+  tablet tombol Tambah tetap tampil saat mencari.
 - [ ] P1 · E3-f — File gemuk: `ui/dashboard/owner/OwnerSesuaikanStokScreen.kt` (1.832) dan
   `OwnerKartuStokScreen.kt` (1.661): daftar, filter, ringkasan, form dipisah; logika filter ke ViewModel.
 - [ ] P1 · D3-f — Tema per fitur & warna hardcoded: `ui/products/ProductTheme.kt`, ~~`ProductCategoryTheme.kt`~~,

@@ -209,11 +209,9 @@ Komponen berikut **siap dipakai** (belum dipasang ke layar bisnis selain label B
 
 ## Kategori & Satuan (Redesain)
 
-- [SEDANG] Backend: jumlah produk per kategori dan per satuan (mis. `productCount` di item
-  `GET /api/v1/inventory/categories` dan `/units`). Desain menampilkan "N produk" di baris HP dan kolom "Dipakai di"
-  di tabel tablet; keduanya disembunyikan di Android sampai field ini ada (`ui/kategorisatuan/`).
-- [SEDANG] Backend: `details` terstruktur pada `409 RESOURCE_IN_USE` (mis. `{ "products": n, "transactions": n,
-  "conversions": n }`) supaya dialog "masih dipakai" bisa menyebut jumlah/penyebabnya, dan pada `409 DUPLICATE_NAME`
+- [SEDANG] Backend: `details` terstruktur pada `409 RESOURCE_IN_USE` (mis. `{ "transactions": n, "conversions": n }`)
+  supaya dialog "masih dipakai" bisa menyebut penyebab selain produk (jumlah produk sudah dari `productCount`, dan
+  Android tidak memanggil DELETE bila `productCount > 0`), dan pada `409 DUPLICATE_NAME`
   (mis. `{ "field": "name" | "symbol" }`) supaya galat satuan ditempel di kolom yang benar. Saat ini Android menebak
   kolom dari daftar lokal (perbandingan tanpa beda huruf besar/kecil); bila daftar lokal tidak memuat pemicunya,
   tampil pesan umum "Nama atau singkatan ini sudah dipakai satuan lain." lalu daftar dimuat ulang.
