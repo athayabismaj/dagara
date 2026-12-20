@@ -43,11 +43,14 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -133,7 +136,8 @@ internal fun ShiftDetailSheet(
             modifier = Modifier
                 .weight(1f, fill = false)
                 .verticalScroll(rememberScrollState())
-                .padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 16.dp),
+                .padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 16.dp)
+                .testTag("detail-shift-scroll"),
         ) {
             // (1) Kepala inisial 44 tanpa pil
             Row(
@@ -308,15 +312,59 @@ internal fun ShiftDetailSheet(
                 }
             }
 
-            // (4) Penjualan — Tunai selalu tampil; field backend nullable disembunyikan bila null.
-            DetailSectionBlock(title = "Penjualan", isTablet = isTablet, colors = colors) {
-                val rows = buildList {
-                    session.transactionCount?.let { add("Transaksi" to "$it transaksi") }
-                    session.totalSales?.let { add("Total penjualan" to formatRupiahFull(it.toLong())) }
-                    add("Tunai" to formatRupiahFull(session.totalCashSales.toLong()))
-                    session.totalNonCashSales?.let { add("Non-tunai" to formatRupiahFull(it.toLong())) }
+            // (4) Penjualan — semua field BERSIH dari server; sembunyikan baris bila null.
+            // Hitungan kas di atas tetap memakai totalCashSales dan totalCashOutReversal.
+            val hasSalesRows = session.transactionCount != null ||
+                session.totalSales != null ||
+                session.netCashSales != null ||
+                session.totalNonCashSales != null
+            if (hasSalesRows) {
+                DetailSectionBlock(title = "Penjualan", isTablet = isTablet, colors = colors) {
+                    val hPad = if (isTablet) 16.dp else 0.dp
+                    var needDivider = false
+                    session.transactionCount?.let { count ->
+                        val voided = session.voidedCount ?: 0L
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = hPad, vertical = 11.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "Transaksi",
+                                style = keuanganTextStyle(14.sp, 20.sp, color = colors.teksKedua),
+                            )
+                            Spacer(modifier = Modifier.width(16.dp))
+                            Text(
+                                text = buildAnnotatedString {
+                                    append("$count transaksi")
+                                    if (voided > 0L) {
+                                        withStyle(SpanStyle(color = colors.teksKedua, fontWeight = FontWeight.Normal)) {
+                                            append(" · $voided dibatalkan")
+                                        }
+                                    }
+                                },
+                                style = keuanganTextStyle(14.sp, 20.sp, FontWeight.Medium, colors.teks, tabularNumbers = true),
+                                textAlign = TextAlign.End,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        needDivider = true
+                    }
+                    val amountRows = buildList {
+                        session.totalSales?.let { add("Total penjualan" to formatRupiahFull(it.toLong())) }
+                        session.netCashSales?.let { add("Tunai" to formatRupiahFull(it.toLong())) }
+                        session.totalNonCashSales?.let { add("Non-tunai" to formatRupiahFull(it.toLong())) }
+                    }
+                    if (needDivider && amountRows.isNotEmpty()) {
+                        HorizontalDivider(thickness = 1.dp, color = colors.garis, modifier = Modifier.padding(horizontal = hPad))
+                    }
+                    if (amountRows.isNotEmpty()) {
+                        DetailKeyValueList(rows = amountRows, isTablet = isTablet, colors = colors)
+                    }
                 }
-                DetailKeyValueList(rows = rows, isTablet = isTablet, colors = colors)
             }
 
             // (5) Info shift

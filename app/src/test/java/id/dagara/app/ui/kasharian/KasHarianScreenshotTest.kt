@@ -87,4 +87,31 @@ class KasHarianScreenshotTest {
     @Test
     @Config(qualifiers = "w1180dp-h820dp-night-mdpi")
     fun tabletMendatarGelap() = capture("kas_harian_tablet_mendatar_gelap") { KasHarian(DarkDagaraColors) }
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-mdpi")
+    fun detailShiftHpTerang() = capture("kas_harian_detail_shift_hp_terang") {
+        KasHarian(
+            LightDagaraColors,
+            sampleKasHarianUiState().copy(selectedShift = sampleShifts().first { it.id == "s-closed-09" }),
+        )
+    }
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-night-mdpi")
+    fun detailShiftHpGelap() = capture("kas_harian_detail_shift_hp_gelap") {
+        KasHarian(
+            DarkDagaraColors,
+            sampleKasHarianUiState().copy(selectedShift = sampleShifts().first { it.id == "s-closed-09" }),
+        )
+    }
+
+    @Test
+    @Config(qualifiers = "w820dp-h1180dp-mdpi")
+    fun detailShiftTabletTerang() = capture("kas_harian_detail_shift_tablet_terang") {
+        KasHarian(
+            LightDagaraColors,
+            sampleKasHarianUiState().copy(selectedShift = sampleShifts().first { it.id == "s-closed-09" }),
+        )
+    }
 }

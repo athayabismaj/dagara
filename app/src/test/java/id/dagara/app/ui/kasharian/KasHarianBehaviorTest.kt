@@ -5,11 +5,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import id.dagara.app.ui.theme.LightDagaraColors
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -67,18 +69,33 @@ class KasHarianBehaviorTest {
         composeRule.onNodeWithText("2 shift").assertIsDisplayed()
         composeRule.onNodeWithTag("shift-row-s-open-2").assertIsDisplayed()
 
-        // Buka detail shift OPEN → tombol Tutup paksa shift tampil
+        // Buka detail shift OPEN → tombol Tutup paksa shift tampil & Penjualan menampilkan data bersih
         composeRule.onNodeWithTag("shift-row-s-open-2").performClick()
         composeRule.onNodeWithText("Detail shift").assertIsDisplayed()
         composeRule.onNodeWithText("Kas di laci saat ini").assertIsDisplayed()
+        composeRule.onNodeWithText("3 transaksi").assertIsDisplayed()
+        composeRule.onNodeWithText("Non-tunai").assertIsDisplayed()
         composeRule.onNodeWithTag("detail-shift-force-close-btn").performScrollTo().assertIsDisplayed()
-        // Penjualan: field nullable yang null disembunyikan, hanya Tunai tampil
-        composeRule.onNodeWithText("Tunai").assertIsDisplayed()
-        composeRule.onNodeWithText("Transaksi").assertDoesNotExist()
-        composeRule.onNodeWithText("Non-tunai").assertDoesNotExist()
 
         composeRule.onNodeWithTag("detail-shift-force-close-btn").performClick()
         assertEquals("s-open-2", forceCloseRequestedFor)
+
+        // Tutup detail, buka shift tutup dengan voidedCount > 0 & netCashSales != totalCashSales
+        composeRule.onNodeWithTag("detail-shift-close").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("shift-row-s-closed-09").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("detail-shift-scroll", useUnmergedTree = true).performScrollToNode(hasText("23 transaksi · 2 dibatalkan"))
+        composeRule.onNodeWithText("23 transaksi · 2 dibatalkan").assertIsDisplayed()
+        composeRule.onNodeWithTag("detail-shift-scroll", useUnmergedTree = true).performScrollToNode(hasText("Rp 752.000"))
+        composeRule.onNodeWithText("Rp 752.000").assertIsDisplayed()
+        composeRule.onNodeWithTag("detail-shift-scroll", useUnmergedTree = true).performScrollToNode(hasText("Rp 437.000"))
+        composeRule.onNodeWithText("Rp 437.000").assertIsDisplayed()
+        composeRule.onNodeWithTag("detail-shift-scroll", useUnmergedTree = true).performScrollToNode(hasText("Rp 315.000"))
+        composeRule.onNodeWithText("Rp 315.000").assertIsDisplayed()
+        // Hitungan kas tetap memakai totalCashSales (Rp 487.000), bukan netCashSales
+        composeRule.onNodeWithTag("detail-shift-scroll", useUnmergedTree = true).performScrollToNode(hasText("Rp 487.000"))
+        composeRule.onNodeWithText("Rp 487.000").assertIsDisplayed()
 
         // Tutup detail dan buka tab Pengeluaran
         composeRule.onNodeWithTag("detail-shift-close").performClick()
@@ -138,5 +155,28 @@ class KasHarianBehaviorTest {
 
         composeRule.onNodeWithText("Belum ada shift").assertIsDisplayed()
         composeRule.onNodeWithText("Lihat semua tanggal").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-mdpi")
+    fun detailShiftHidesSalesSectionWhenNullableFieldsAreNull() {
+        val shiftWithoutSales = sampleShifts().first { it.id == "s-closed-10" }
+        composeRule.setContent {
+            KasHarianScreen(
+                state = sampleKasHarianUiState().copy(selectedShift = shiftWithoutSales),
+                onBack = {}, onSelectTab = {}, onOpenSearch = {}, onCloseSearch = {}, onQueryChange = {},
+                onApplyShiftFilter = {}, onApplyExpenseFilter = {}, onRemoveShiftChip = {}, onRemoveExpenseChip = {},
+                onResetActiveFilter = {}, onShowAllDates = {}, onShiftClick = {}, onExpenseClick = {},
+                onOpenShiftById = {}, onOpenExpensesForShift = {}, onCloseDetailSheets = {},
+                onRequestForceClose = {}, onDismissForceClose = {}, onConfirmForceClose = { _, _ -> },
+                onPrintShiftReport = {}, onDismissFeedback = {}, colors = LightDagaraColors,
+            )
+        }
+
+        composeRule.onNodeWithText("Detail shift").assertIsDisplayed()
+        composeRule.onNodeWithText("Penjualan").assertDoesNotExist()
+        composeRule.onNodeWithText("Transaksi").assertDoesNotExist()
+        composeRule.onNodeWithText("Total penjualan").assertDoesNotExist()
+        composeRule.onNodeWithText("Non-tunai").assertDoesNotExist()
     }
 }

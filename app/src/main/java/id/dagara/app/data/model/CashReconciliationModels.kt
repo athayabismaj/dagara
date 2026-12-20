@@ -25,6 +25,8 @@ data class CashSession(
     val transactionCount: Long? = null,
     val totalSales: BigDecimal? = null,
     val totalNonCashSales: BigDecimal? = null,
+    val netCashSales: BigDecimal? = null,
+    val voidedCount: Long? = null,
     val closedByUserId: String? = null,
     val closedByName: String? = null,
     val closeMode: String? = null,
