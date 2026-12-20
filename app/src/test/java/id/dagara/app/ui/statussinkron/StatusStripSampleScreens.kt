@@ -19,12 +19,12 @@ import id.dagara.app.ui.dashboard.cashier.CashierDashboardShell
 import id.dagara.app.ui.dashboard.cashier.CashierDestination
 import id.dagara.app.ui.dashboard.cashier.CashierMenuScreen
 import id.dagara.app.ui.dashboard.owner.DashboardNavDestination
-import id.dagara.app.ui.dashboard.owner.KeuanganScreen
+import id.dagara.app.ui.keuangan.KeuanganScreen
+import id.dagara.app.ui.keuangan.sampleKeuanganUiState
 import id.dagara.app.ui.dashboard.owner.OwnerBerandaShell
 import id.dagara.app.ui.dashboard.owner.OwnerSidebarActiveItem
 import id.dagara.app.ui.dashboard.owner.TransaksiScreen
 import id.dagara.app.ui.dashboard.owner.TransaksiTab
-import id.dagara.app.ui.dashboard.owner.sampleReferenceKeuanganState
 import id.dagara.app.ui.dashboard.owner.sampleReferenceTransaksiState
 import id.dagara.app.ui.produk.ProdukScreen
 import id.dagara.app.ui.produk.sampleProdukUiState
@@ -121,10 +121,9 @@ internal fun StripSampleScreenContent(screen: StripSampleScreen, isTablet: Boole
             onNavSelect = {},
         )
         StripSampleScreen.KEUANGAN -> KeuanganScreen(
-            state = sampleReferenceKeuanganState(),
-            onToggleHidden = {},
-            onActionClick = {},
-            onNavSelect = {},
+            state = sampleKeuanganUiState(),
+            onAction = {},
+            onSelectPrimaryTab = {},
         )
         StripSampleScreen.MENU_KASIR -> CashierMenuScreen(name = "Andi Pratama", role = "KASIR", onLogout = {})
         StripSampleScreen.POS -> CashierShell(CashierDestination.Pos, showHeader = false, showBottomBar = true) { modifier ->

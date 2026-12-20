@@ -30,9 +30,9 @@ import id.dagara.app.ui.dashboard.BackofficeSection
 import id.dagara.app.ui.dashboard.cashier.CashierMenuScreen
 import id.dagara.app.ui.dashboard.owner.OwnerDashboardScreen
 import id.dagara.app.ui.dashboard.owner.OwnerDetailNotaPembelianRoute
-import id.dagara.app.ui.dashboard.owner.OwnerKeuanganRoute
 import id.dagara.app.ui.dashboard.owner.OwnerSettingsRoute
 import id.dagara.app.ui.dashboard.owner.OwnerTransaksiRoute
+import id.dagara.app.ui.keuangan.KeuanganRoute
 import id.dagara.app.ui.dashboard.isOwnerPersona
 import id.dagara.app.ui.onboarding.OwnerOnboardingRoute
 import id.dagara.app.ui.produk.ProdukRoute
@@ -279,44 +279,40 @@ internal fun NavGraphBuilder.dashboardGraph(
                         )
                         }
                         BackofficeSection.FINANCE -> {
-                        OwnerKeuanganRoute(
+                        KeuanganRoute(
                             reportsRepository = appContainer.reportsRepository,
                             cashReconciliationRepository = appContainer.cashReconciliationRepository,
-                            receivableRepository = appContainer.receivableRepository,
-                            purchasingRepository = appContainer.purchasingRepository,
+                            sessionUser = sessionUser,
                             name = sessionUser.name,
                             role = sessionUser.role,
-                            onLogout = logout,
                             onDailyCashClick = {
-                                navController.navigate(AppRoute.CashReconciliation.route) { launchSingleTop = true }
-                            },
-                            onCashExpensesClick = {
-                                navController.navigate(AppRoute.CashExpenses.route) { launchSingleTop = true }
-                            },
-                            onReceivablesClick = {
-                                navController.navigate(AppRoute.Receivables.route) { launchSingleTop = true }
-                            },
-                            onReceivablePaymentsClick = {
-                                navController.navigate(AppRoute.ReceivablePayments.route) { launchSingleTop = true }
-                            },
-                            onSupplierDebtsClick = {
-                                navController.navigate(AppRoute.SupplierDebts.route) { launchSingleTop = true }
+                                navController.navigate(AppRoute.CashReconciliation.shiftRoute) { launchSingleTop = true }
                             },
                             onReportsClick = {
                                 navController.navigate(AppRoute.Reports.route) { launchSingleTop = true }
                             },
-                            onFallbackDashboard = {
+                            onReceivablesClick = {
+                                navController.navigate(AppRoute.Receivables.route) { launchSingleTop = true }
+                            },
+                            onSupplierDebtsClick = {
+                                navController.navigate(AppRoute.SupplierDebts.route) { launchSingleTop = true }
+                            },
+                            onDashboardClick = {
                                 navController.navigateBackofficePage(AppRoute.Dashboard.route, sessionUser.role)
                             },
-                            onFallbackTransactions = {
+                            onTransactionsClick = {
                                 navController.navigateBackofficePage(AppRoute.BackofficeTransactions.route, sessionUser.role)
                             },
-                            onFallbackStock = {
+                            onStockClick = {
                                 navController.navigateBackofficePage(AppRoute.BackofficeStock.route, sessionUser.role)
                             },
-                            onFallbackMenu = {
+                            onSettingsClick = {
                                 navController.navigateBackofficePage(AppRoute.AdminSettings.route, sessionUser.role)
-                            }
+                            },
+                            onProfileClick = {
+                                navController.navigate(AppRoute.AdminProfile.route) { launchSingleTop = true }
+                            },
+                            onLogout = logout,
                         )
                         }
                         BackofficeSection.STOCK -> {
@@ -1001,11 +997,12 @@ internal fun NavGraphBuilder.dashboardGraph(
         }
 
         composable(AppRoute.CashSessionHistory.route) {
-            AdminCashSessionHistoryRoute(
-                sessionManager = sessionManager,
-                navController = navController,
-                appContainer = appContainer
-            )
+            LaunchedEffect(Unit) {
+                navController.navigate(AppRoute.CashReconciliation.shiftRoute) {
+                    popUpTo(AppRoute.CashSessionHistory.route) { inclusive = true }
+                    launchSingleTop = true
+                }
+            }
         }
 
         composable(
@@ -1028,11 +1025,12 @@ internal fun NavGraphBuilder.dashboardGraph(
         }
 
         composable(AppRoute.CashExpenses.route) {
-            AdminCashExpenseHistoryRoute(
-                sessionManager = sessionManager,
-                navController = navController,
-                appContainer = appContainer
-            )
+            LaunchedEffect(Unit) {
+                navController.navigate(AppRoute.CashReconciliation.pengeluaranRoute) {
+                    popUpTo(AppRoute.CashExpenses.route) { inclusive = true }
+                    launchSingleTop = true
+                }
+            }
         }
 
         composable(AppRoute.ReceivablePayments.route) {

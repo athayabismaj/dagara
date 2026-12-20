@@ -62,6 +62,10 @@ data class DagaraColorTokens(
     val toastIkonSukses: Color,
     /** Latar baris/sel yang sedang disentuh (desain Produk `disentuh`). */
     val disentuh: Color,
+    /** Latar pil & lingkaran pilihan terpilih di lembar filter (desain Keuangan `pilihanTerpilih`). */
+    val pilihanTerpilih: Color,
+    /** Latar label "Nonaktif" tipis yang menyatu dengan kartu (desain Keuangan `labelNonaktif`). */
+    val labelNonaktif: Color,
     /** Kerangka berdenyut saat angka dimuat. */
     val kerangkaMemuat: Color,
     /** Tombol utama hijau di kedua mode (FAB dan tombol Tambah produk). */
@@ -145,6 +149,8 @@ val LightDagaraColors = DagaraColorTokens(
     teksToast = Color(0xFFF4F1EA),
     toastIkonSukses = Color(0xFF8FD1B3),
     disentuh = Color(0xFFF1EDE4),
+    pilihanTerpilih = Color(0xFFF2F8F4),
+    labelNonaktif = Color(0x175A6A62),
     kerangkaMemuat = Color(0xFFECE7DC),
     tombolHijau = Color(0xFF1F6B52),
     tombolHijauTekan = Color(0xFF185A45),
@@ -209,6 +215,8 @@ val DarkDagaraColors = DagaraColorTokens(
     teksToast = Color(0xFF121212),
     toastIkonSukses = Color(0xFF1F6B52),
     disentuh = Color(0xFF2A2A2A),
+    pilihanTerpilih = Color(0xFF1A2C24),
+    labelNonaktif = Color(0x14EDEDED),
     kerangkaMemuat = Color(0xFF262626),
     tombolHijau = Color(0xFF1F6B52),
     tombolHijauTekan = Color(0xFF247A5E),

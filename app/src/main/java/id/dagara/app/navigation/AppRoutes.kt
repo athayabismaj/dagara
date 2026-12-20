@@ -67,7 +67,11 @@ sealed interface AppRoute {
     }
 
     data object CashReconciliation : AppRoute {
+        const val TAB_ARG = "tab"
         override val route = "admin/cash-reconciliation"
+        val routePattern = "$route?$TAB_ARG={$TAB_ARG}"
+        val shiftRoute = "$route?$TAB_ARG=shift"
+        val pengeluaranRoute = "$route?$TAB_ARG=pengeluaran"
     }
 
     data object SalesTransactions : AppRoute {

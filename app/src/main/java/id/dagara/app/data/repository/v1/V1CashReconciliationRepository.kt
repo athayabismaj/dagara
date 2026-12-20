@@ -415,19 +415,45 @@ class V1CashReconciliationRepository(
         sessionId: String?,
         startDate: String?,
         endDate: String?,
+    ): RepositoryResult<CashExpensePage> = getExpenseHistory(
+        page = page,
+        limit = limit,
+        sessionId = sessionId,
+        startDate = startDate,
+        endDate = endDate,
+        cashierId = null,
+        category = null,
+        search = null,
+    )
+
+    override suspend fun getExpenseHistory(
+        page: Int,
+        limit: Int,
+        sessionId: String?,
+        startDate: String?,
+        endDate: String?,
+        cashierId: String?,
+        category: String?,
+        search: String?,
     ): RepositoryResult<CashExpensePage> {
         val safePage = page.coerceAtLeast(1)
         val safeLimit = limit.coerceIn(1, 100)
         val normalizedSessionId = sessionId?.trim()?.takeIf(String::isNotEmpty)
         val normalizedStart = startDate?.trim()?.takeIf(String::isNotEmpty)?.take(10)
         val normalizedEnd = endDate?.trim()?.takeIf(String::isNotEmpty)?.take(10)
+        val normalizedCashierId = cashierId?.trim()?.takeIf(String::isNotEmpty)
+        val normalizedCategory = category?.trim()?.takeIf(String::isNotEmpty)
+        val normalizedSearch = search?.trim()?.takeIf(String::isNotEmpty)
         return safeApiCall {
             api.listCrossSessionExpenses(
                 page = safePage,
                 limit = safeLimit,
                 startDate = normalizedStart,
                 endDate = normalizedEnd,
+                cashierId = normalizedCashierId,
                 sessionId = normalizedSessionId,
+                category = normalizedCategory,
+                search = normalizedSearch,
             )
         }.toRepositoryResult { envelope ->
             val meta = envelope.paginationMeta()
@@ -563,6 +589,9 @@ internal fun CashSessionDto.toCashSession(): CashSession = CashSession(
     outletName = outletName.takeIf(String::isNotBlank),
     totalCashSales = BigDecimal.valueOf(totalCashSales),
     totalCashOutReversal = BigDecimal.valueOf(totalCashOutReversal),
+    transactionCount = transactionCount,
+    totalSales = totalSales?.let(BigDecimal::valueOf),
+    totalNonCashSales = totalNonCashSales?.let(BigDecimal::valueOf),
     closedByUserId = closedByUserId,
     closedByName = closedByName,
     closeMode = closeMode,
@@ -576,6 +605,9 @@ internal fun CashSession.mergeSummary(summary: CashSessionSummaryDto): CashSessi
     totalCashIn = BigDecimal.valueOf(summary.totalCashInReceivable),
     totalCashSales = BigDecimal.valueOf(summary.totalCashSales),
     totalCashOutReversal = BigDecimal.valueOf(summary.totalCashOutReversal),
+    transactionCount = summary.transactionCount ?: transactionCount,
+    totalSales = summary.totalSales?.let(BigDecimal::valueOf) ?: totalSales,
+    totalNonCashSales = summary.totalNonCashSales?.let(BigDecimal::valueOf) ?: totalNonCashSales,
     closingCash = summary.closingCash?.let(BigDecimal::valueOf) ?: closingCash,
     difference = summary.difference?.let(BigDecimal::valueOf) ?: difference,
     sessionNumber = summary.sessionNumber.takeIf(String::isNotBlank) ?: sessionNumber,
