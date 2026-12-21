@@ -241,7 +241,7 @@ internal fun TagihanPaymentRow(
                 }
             }
         }
-        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 text = formatRupiahFull(model.amount),
                 style = keuanganTextStyle(
@@ -335,7 +335,7 @@ internal fun TagihanInvoiceRow(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 text = formatRupiahFull(model.remainingAmount.coerceAtLeast(0L)),
                 style = keuanganTextStyle(15.sp, 22.sp, FontWeight.SemiBold, colors.teks, tabularNumbers = true),
@@ -502,8 +502,7 @@ internal fun TagihanDetailSegmentBar(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .clip(RoundedCornerShape(9.dp))
-                    .background(if (active) colors.permukaan else Color.Transparent)
+                    .segmentPillStyle(active = active, colors = colors)
                     .clickable(role = Role.Tab) { onSelect(seg) }
                     .semantics {
                         role = Role.Tab

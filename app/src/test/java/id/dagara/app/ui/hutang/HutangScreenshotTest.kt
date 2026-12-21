@@ -81,7 +81,7 @@ class HutangScreenshotTest {
         )
     }
 
-    // Tab Tagihan + Umur tagihan
+    // Tab Tagihan
     @Test @Config(qualifiers = "w390dp-h844dp-mdpi")
     fun tagihanHpTerang() = capture("hutang_tagihan_hp_terang") { Hutang(LightDagaraColors) }
 

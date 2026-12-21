@@ -33,7 +33,7 @@ class HutangBehaviorTest {
 
     @Test
     @Config(qualifiers = "w390dp-h844dp-mdpi")
-    fun tagihanTabShowsAgingSummarySearchAndSpeedDialFab() {
+    fun tagihanTabShowsSummarySearchAndSpeedDialFab() {
         var state by mutableStateOf(sampleHutangUiState(HutangTab.TAGIHAN))
         var recordBillClicks = 0
         var adjustmentClicks = 0
@@ -70,9 +70,9 @@ class HutangBehaviorTest {
             )
         }
 
-        // Aging card + ringkasan SummaryOneRow tanpa label urutan di halaman + daftar supplier
-        composeRule.onNodeWithTag("hutang-aging-card").assertIsDisplayed()
-        composeRule.onNodeWithText("Lebih 60 hari").assertIsDisplayed()
+        // Desain 21 Des: Umur tagihan dipindah ke Laporan; tab Tagihan langsung SummaryOneRow
+        composeRule.onNodeWithTag("hutang-aging-card").assertDoesNotExist()
+        composeRule.onNodeWithText("Umur tagihan").assertDoesNotExist()
         composeRule.onNodeWithTag("hutang-tagihan-summary").assertIsDisplayed()
         composeRule.onNodeWithText("Total hutang").assertIsDisplayed()
         composeRule.onNodeWithText("Posisi 19 Des 2026").assertIsDisplayed()

@@ -37,7 +37,7 @@ class PiutangBehaviorTest {
 
     @Test
     @Config(qualifiers = "w390dp-h844dp-mdpi")
-    fun tabSwitchSearchAndAgingCardWorkForOwnerAndCashier() {
+    fun tabSwitchSearchAndSummaryWorkForOwnerAndCashier() {
         var state by mutableStateOf(samplePiutangUiState(PiutangTab.TAGIHAN))
         composeRule.setContent {
             PiutangScreen(
@@ -74,10 +74,9 @@ class PiutangBehaviorTest {
             )
         }
 
-        // Kartu Umur tagihan tampil dengan label "Lebih 60 hari"
-        composeRule.onNodeWithTag("piutang-aging-card").assertIsDisplayed()
-        composeRule.onNodeWithText("Umur tagihan").assertIsDisplayed()
-        composeRule.onNodeWithText("Lebih 60 hari").assertIsDisplayed()
+        // Desain 21 Des: Umur tagihan dipindah ke Laporan; tab Tagihan langsung SummaryOneRow
+        composeRule.onNodeWithTag("piutang-aging-card").assertDoesNotExist()
+        composeRule.onNodeWithText("Umur tagihan").assertDoesNotExist()
         // Ringkasan Tagihan memakai pola SummaryOneRow tanpa label urutan di halaman
         composeRule.onNodeWithTag("piutang-tagihan-summary").assertIsDisplayed()
         composeRule.onNodeWithText("Total piutang").assertIsDisplayed()

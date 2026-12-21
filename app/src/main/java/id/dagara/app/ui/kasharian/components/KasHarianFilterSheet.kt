@@ -466,7 +466,7 @@ internal fun KasHarianFilterSheet(
                                         imageVector = KeuanganIcons.Search,
                                         contentDescription = null,
                                         tint = colors.teksKedua,
-                                        modifier = Modifier.size(16.dp),
+                                        modifier = Modifier.size(20.dp),
                                     )
                                 }
                                 Column(modifier = Modifier.weight(1f)) {

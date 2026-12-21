@@ -34,6 +34,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -283,6 +284,7 @@ internal fun PiutangDetailScreen(
                                             modifier = Modifier
                                                 .weight(1f)
                                                 .height(44.dp)
+                                                .alpha(if (hasDebt) 1f else 0.5f)
                                                 .clip(RoundedCornerShape(10.dp))
                                                 .background(if (waPressed && hasDebt) colors.disentuh else colors.permukaan)
                                                 .border(1.dp, colors.garisHeader, RoundedCornerShape(10.dp))
@@ -300,7 +302,7 @@ internal fun PiutangDetailScreen(
                                             Icon(
                                                 imageVector = KeuanganIcons.Chat,
                                                 contentDescription = null,
-                                                tint = if (hasDebt) colors.tautan else colors.teksKedua.copy(alpha = 0.5f),
+                                                tint = colors.tautan,
                                                 modifier = Modifier.size(20.dp),
                                             )
                                             Spacer(modifier = Modifier.width(8.dp))
@@ -310,7 +312,7 @@ internal fun PiutangDetailScreen(
                                                     15.sp,
                                                     22.sp,
                                                     FontWeight.SemiBold,
-                                                    if (hasDebt) colors.tautan else colors.teksKedua.copy(alpha = 0.5f),
+                                                    colors.tautan,
                                                 ),
                                                 maxLines = 1,
                                             )

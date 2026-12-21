@@ -200,7 +200,12 @@ internal fun ShiftDetailSheet(
                         }
                         Text(
                             text = statusText,
-                            style = keuanganTextStyle(13.sp, 18.sp, FontWeight.SemiBold, statusColor),
+                            style = keuanganTextStyle(
+                                13.sp,
+                                18.sp,
+                                if (showDot) FontWeight.SemiBold else FontWeight.Medium,
+                                statusColor,
+                            ),
                         )
                     }
                 }
@@ -504,7 +509,7 @@ internal fun ExpenseDetailSheet(
             modifier = Modifier
                 .weight(1f, fill = false)
                 .verticalScroll(rememberScrollState())
-                .padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 24.dp),
+                .padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 16.dp),
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -799,6 +804,8 @@ private fun CalcRow(
                 tint = colors.teksKedua,
                 modifier = Modifier.size(16.dp),
             )
+        } else if (isTablet) {
+            Spacer(modifier = Modifier.size(16.dp))
         }
     }
 }

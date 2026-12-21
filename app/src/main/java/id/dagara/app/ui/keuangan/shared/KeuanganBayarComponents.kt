@@ -214,8 +214,7 @@ internal fun TagihanPayFormCard(
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxHeight()
-                                .clip(RoundedCornerShape(9.dp))
-                                .background(if (active) colors.permukaan else Color.Transparent)
+                                .segmentPillStyle(active = active, colors = colors)
                                 .clickable(role = Role.RadioButton) { onMethodChanged(m) }
                                 .semantics {
                                     role = Role.RadioButton

@@ -52,7 +52,6 @@ import id.dagara.app.ui.keuangan.components.KeuanganIcons
 import id.dagara.app.ui.keuangan.formatRupiahFull
 import id.dagara.app.ui.keuangan.keuanganTextStyle
 import id.dagara.app.ui.keuangan.shared.ActiveFilterChipsRow
-import id.dagara.app.ui.keuangan.shared.AgingCard
 import id.dagara.app.ui.keuangan.shared.EmptyStateBlock
 import id.dagara.app.ui.keuangan.shared.HeaderIconButton
 import id.dagara.app.ui.keuangan.shared.KeuanganPeriodPreset
@@ -619,24 +618,8 @@ private fun HutangTagihanContent(
                     colors = colors,
                     onRemove = onRemoveChip,
                 )
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(16.dp))
             }
-        }
-
-        item(key = "tagihan-aging") {
-            Box(modifier = Modifier.padding(horizontal = gutter)) {
-                AgingCard(
-                    buckets = state.agingBuckets,
-                    loading = state.agingLoading && !state.agingLoaded,
-                    errorMessage = if (!state.agingLoaded) state.agingError else null,
-                    onRetry = onRetryAging,
-                    isTablet = isTablet,
-                    colors = colors,
-                    reduceMotion = reduceMotion,
-                    testTag = "hutang-aging-card",
-                )
-            }
-            Spacer(modifier = Modifier.height(if (isTablet) 24.dp else 18.dp))
         }
 
         when {
@@ -708,7 +691,7 @@ private fun HutangTagihanContent(
                         colors = colors,
                         testTag = "hutang-tagihan-summary",
                     )
-                    Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
                 }
                 item(key = "tagihan-list") {
                     Box(modifier = Modifier.padding(horizontal = gutter)) {
@@ -790,7 +773,7 @@ private fun HutangPembayaranContent(
                     colors = colors,
                     onRemove = onRemoveChip,
                 )
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(16.dp))
             }
         }
 
@@ -864,7 +847,7 @@ private fun HutangPembayaranContent(
                         colors = colors,
                         testTag = "hutang-pembayaran-summary",
                     )
-                    Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
                 }
                 item(key = "pay-list") {
                     Box(modifier = Modifier.padding(horizontal = gutter)) {

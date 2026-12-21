@@ -63,10 +63,10 @@ class KasHarianBehaviorTest {
             )
         }
 
-        // Shift tab: ringkasan 1 baris + kelompok per hari
+        // Shift tab: ringkasan 1 baris + satu kartu daftar dengan kotak tanggal (tanpa judul per hari)
         composeRule.onNodeWithText("Total kas").assertIsDisplayed()
-        composeRule.onNodeWithText("Hari ini").assertIsDisplayed()
-        composeRule.onNodeWithText("2 shift").assertIsDisplayed()
+        composeRule.onNodeWithText("Shift 02 · sejak 07.40").assertIsDisplayed()
+        composeRule.onNodeWithText("Hari ini").assertDoesNotExist()
         composeRule.onNodeWithTag("shift-row-s-open-2").assertIsDisplayed()
 
         // Buka detail shift OPEN → tombol Tutup paksa shift tampil & Penjualan menampilkan data bersih
@@ -102,6 +102,8 @@ class KasHarianBehaviorTest {
         composeRule.onNodeWithTag("kas-harian-tab-pengeluaran").performClick()
         composeRule.onNodeWithText("Total pengeluaran").assertIsDisplayed()
         composeRule.onNodeWithText("Ongkos kuli angkut semen dari truk").assertIsDisplayed()
+        composeRule.onNodeWithText("Transport · Rina Kartika").assertIsDisplayed()
+        composeRule.onNodeWithText("Hari ini").assertDoesNotExist()
 
         // Buka detail pengeluaran
         composeRule.onNodeWithTag("expense-row-exp-1").performClick()

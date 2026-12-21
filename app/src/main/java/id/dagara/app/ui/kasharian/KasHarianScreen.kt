@@ -106,7 +106,6 @@ import id.dagara.app.ui.keuangan.components.KeuanganIcons
 import id.dagara.app.ui.keuangan.formatRupiahFull
 import id.dagara.app.ui.keuangan.keuanganTextStyle
 import id.dagara.app.ui.keuangan.shared.ActiveFilterChipsRow
-import id.dagara.app.ui.keuangan.shared.DayGroupStickyHeader
 import id.dagara.app.ui.keuangan.shared.EmptyStateBlock
 import id.dagara.app.ui.keuangan.shared.HeaderIconButton
 import id.dagara.app.ui.keuangan.shared.KeuanganSearchRow
@@ -484,10 +483,6 @@ private fun ShiftTabContent(
     val list = remember(state.allPeriodShifts, filter, state.query) {
         filterShifts(state.allPeriodShifts, filter, state.query)
     }
-    val isGrouped = filter.sort == ShiftSortOrder.TERBARU
-    val groups = remember(list, state.today, isGrouped) {
-        if (isGrouped) groupShiftsByDay(list, state.today) else emptyList()
-    }
     val activeChips = remember(filter) {
         buildList {
             if (filter.period != KasPeriodPreset.BULAN_INI) {
@@ -524,7 +519,7 @@ private fun ShiftTabContent(
                     colors = colors,
                     onRemove = onRemoveChip,
                 )
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(16.dp))
             }
         }
         when {
@@ -596,51 +591,20 @@ private fun ShiftTabContent(
                         colors = colors,
                         testTag = "kas-harian-shift-summary",
                     )
-                    Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
                 }
-                if (isGrouped) {
-                    groups.forEach { group ->
-                        stickyHeader(key = "shift-day-${group.dateKey}") {
-                            DayGroupStickyHeader(
-                                label = group.label,
-                                trailing = group.trailingLabel,
-                                gutter = gutter,
-                                colors = colors,
-                            )
-                        }
-                        item(key = "shift-group-card-${group.dateKey}") {
-                            Box(modifier = Modifier.padding(horizontal = gutter).padding(bottom = 16.dp)) {
-                                ListCard(colors = colors) {
-                                    group.items.forEachIndexed { idx, session ->
-                                        if (idx > 0) HorizontalDivider(thickness = 1.dp, color = colors.garis)
-                                        ShiftRow(
-                                            session = session,
-                                            grouped = true,
-                                            today = state.today,
-                                            isTablet = isTablet,
-                                            colors = colors,
-                                            onClick = { onShiftClick(session) },
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                } else {
-                    item(key = "shift-flat-list") {
-                        Box(modifier = Modifier.padding(horizontal = gutter)) {
-                            ListCard(colors = colors) {
-                                list.forEachIndexed { idx, session ->
-                                    if (idx > 0) HorizontalDivider(thickness = 1.dp, color = colors.garis)
-                                    ShiftRow(
-                                        session = session,
-                                        grouped = false,
-                                        today = state.today,
-                                        isTablet = isTablet,
-                                        colors = colors,
-                                        onClick = { onShiftClick(session) },
-                                    )
-                                }
+                item(key = "shift-list") {
+                    Box(modifier = Modifier.padding(horizontal = gutter)) {
+                        ListCard(colors = colors) {
+                            list.forEachIndexed { idx, session ->
+                                if (idx > 0) HorizontalDivider(thickness = 1.dp, color = colors.garis)
+                                ShiftRow(
+                                    session = session,
+                                    today = state.today,
+                                    isTablet = isTablet,
+                                    colors = colors,
+                                    onClick = { onShiftClick(session) },
+                                )
                             }
                         }
                     }
@@ -681,10 +645,6 @@ private fun ExpenseTabContent(
     val list = remember(state.allPeriodExpenses, filter, state.query) {
         filterExpenses(state.allPeriodExpenses, filter, state.query)
     }
-    val isGrouped = filter.sort == ExpenseSortOrder.TERBARU
-    val groups = remember(list, state.today, isGrouped) {
-        if (isGrouped) groupExpensesByDay(list, state.today) else emptyList()
-    }
     val activeChips = remember(filter) {
         buildList {
             if (filter.period != KasPeriodPreset.BULAN_INI) {
@@ -717,7 +677,7 @@ private fun ExpenseTabContent(
                     colors = colors,
                     onRemove = onRemoveChip,
                 )
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(16.dp))
             }
         }
         when {
@@ -792,51 +752,20 @@ private fun ExpenseTabContent(
                         colors = colors,
                         testTag = "kas-harian-expense-summary",
                     )
-                    Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
                 }
-                if (isGrouped) {
-                    groups.forEach { group ->
-                        stickyHeader(key = "exp-day-${group.dateKey}") {
-                            DayGroupStickyHeader(
-                                label = group.label,
-                                trailing = group.trailingLabel,
-                                gutter = gutter,
-                                colors = colors,
-                            )
-                        }
-                        item(key = "exp-group-card-${group.dateKey}") {
-                            Box(modifier = Modifier.padding(horizontal = gutter).padding(bottom = 16.dp)) {
-                                ListCard(colors = colors) {
-                                    group.items.forEachIndexed { idx, expense ->
-                                        if (idx > 0) HorizontalDivider(thickness = 1.dp, color = colors.garis)
-                                        ExpenseRow(
-                                            expense = expense,
-                                            grouped = true,
-                                            today = state.today,
-                                            isTablet = isTablet,
-                                            colors = colors,
-                                            onClick = { onExpenseClick(expense) },
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                } else {
-                    item(key = "exp-flat-list") {
-                        Box(modifier = Modifier.padding(horizontal = gutter)) {
-                            ListCard(colors = colors) {
-                                list.forEachIndexed { idx, expense ->
-                                    if (idx > 0) HorizontalDivider(thickness = 1.dp, color = colors.garis)
-                                    ExpenseRow(
-                                        expense = expense,
-                                        grouped = false,
-                                        today = state.today,
-                                        isTablet = isTablet,
-                                        colors = colors,
-                                        onClick = { onExpenseClick(expense) },
-                                    )
-                                }
+                item(key = "exp-list") {
+                    Box(modifier = Modifier.padding(horizontal = gutter)) {
+                        ListCard(colors = colors) {
+                            list.forEachIndexed { idx, expense ->
+                                if (idx > 0) HorizontalDivider(thickness = 1.dp, color = colors.garis)
+                                ExpenseRow(
+                                    expense = expense,
+                                    today = state.today,
+                                    isTablet = isTablet,
+                                    colors = colors,
+                                    onClick = { onExpenseClick(expense) },
+                                )
                             }
                         }
                     }
