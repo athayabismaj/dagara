@@ -96,21 +96,25 @@ import id.dagara.app.data.model.CashSession
 import id.dagara.app.ui.components.RefreshableContent
 import id.dagara.app.ui.components.notifications.isReduceMotionEnabled
 import id.dagara.app.ui.dashboard.owner.OwnerBerandaDimens
-import id.dagara.app.ui.kasharian.components.ActiveFilterChipsRow
-import id.dagara.app.ui.kasharian.components.DayGroupStickyHeader
-import id.dagara.app.ui.kasharian.components.EmptyStateBlock
 import id.dagara.app.ui.kasharian.components.ExpenseDetailSheet
 import id.dagara.app.ui.kasharian.components.ExpenseRow
 import id.dagara.app.ui.kasharian.components.ForceCloseShiftDialog
 import id.dagara.app.ui.kasharian.components.KasHarianFilterSheet
-import id.dagara.app.ui.kasharian.components.ListCard
 import id.dagara.app.ui.kasharian.components.ShiftDetailSheet
 import id.dagara.app.ui.kasharian.components.ShiftRow
-import id.dagara.app.ui.kasharian.components.SkeletonCard
-import id.dagara.app.ui.kasharian.components.SummaryOneRow
 import id.dagara.app.ui.keuangan.components.KeuanganIcons
 import id.dagara.app.ui.keuangan.formatRupiahFull
 import id.dagara.app.ui.keuangan.keuanganTextStyle
+import id.dagara.app.ui.keuangan.shared.ActiveFilterChipsRow
+import id.dagara.app.ui.keuangan.shared.DayGroupStickyHeader
+import id.dagara.app.ui.keuangan.shared.EmptyStateBlock
+import id.dagara.app.ui.keuangan.shared.HeaderIconButton
+import id.dagara.app.ui.keuangan.shared.KeuanganSearchRow
+import id.dagara.app.ui.keuangan.shared.KeuanganTabBar
+import id.dagara.app.ui.keuangan.shared.KeuanganToast
+import id.dagara.app.ui.keuangan.shared.ListCard
+import id.dagara.app.ui.keuangan.shared.SkeletonCard
+import id.dagara.app.ui.keuangan.shared.SummaryOneRow
 import id.dagara.app.ui.statussinkron.LocalSyncButtonController
 import id.dagara.app.ui.statussinkron.RegisterShellSyncLayer
 import id.dagara.app.ui.statussinkron.SyncButtonLayer
@@ -277,35 +281,13 @@ internal fun KasHarianScreen(
 
         // Toast feedback
         if (!state.feedbackMessage.isNullOrBlank()) {
-            Surface(
-                color = colors.toast,
-                shape = RoundedCornerShape(10.dp),
-                shadowElevation = 8.dp,
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .statusBarsPadding()
-                    .padding(top = if (isTablet) 40.dp else 56.dp, start = 16.dp, end = 16.dp)
-                    .testTag("kas-harian-toast"),
-            ) {
-                Row(
-                    modifier = Modifier.padding(start = 12.dp, end = 14.dp, top = 10.dp, bottom = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Icon(
-                        imageVector = KeuanganIcons.Check,
-                        contentDescription = null,
-                        tint = colors.toastIkonSukses,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Text(
-                        text = state.feedbackMessage,
-                        style = keuanganTextStyle(14.sp, 20.sp, FontWeight.Medium, colors.teksToast),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
+            KeuanganToast(
+                message = state.feedbackMessage,
+                isTablet = isTablet,
+                colors = colors,
+                testTag = "kas-harian-toast",
+                modifier = Modifier.align(Alignment.TopCenter),
+            )
         }
 
         LocalSyncButtonController.current?.let { syncController ->
@@ -398,10 +380,12 @@ private fun KasHarianHeader(
     ) {
         Column(modifier = Modifier.statusBarsPadding()) {
             if (state.searchOpen) {
-                KasHarianSearchRow(
+                KeuanganSearchRow(
                     isTablet = isTablet,
                     gutter = gutter,
                     query = state.query,
+                    placeholder = "Cari kasir atau pengeluaran",
+                    testTagPrefix = "kas-harian",
                     colors = colors,
                     onQueryChange = onQueryChange,
                     onClose = onCloseSearch,
@@ -455,6 +439,7 @@ private fun KasHarianHeader(
                         tint = colors.teks,
                         colors = colors,
                         showDot = state.activeHasFilterDot,
+                        dotTestTag = "kas-harian-filter-dot",
                         onClick = onOpenFilter,
                         testTag = "kas-harian-filter-btn",
                     )
@@ -462,200 +447,17 @@ private fun KasHarianHeader(
             }
 
             // Tab bergaris bawah 48dp
-            Box(modifier = Modifier.fillMaxWidth().height(49.dp)) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .fillMaxWidth()
-                        .height(1.dp)
-                        .background(colors.garisHeader),
-                )
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                        .padding(horizontal = gutter),
-                    horizontalArrangement = if (isTablet) Arrangement.spacedBy(28.dp) else Arrangement.Start,
-                ) {
-                    KasHarianTab.entries.forEach { tab ->
-                        KasHarianTabItem(
-                            tab = tab,
-                            selected = state.activeTab == tab,
-                            reduceMotion = reduceMotion,
-                            colors = colors,
-                            onSelect = { onSelectTab(tab) },
-                            onSwitch = { onSelectTab(tab.other) },
-                            modifier = if (isTablet) Modifier else Modifier.weight(1f),
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun KasHarianSearchRow(
-    isTablet: Boolean,
-    gutter: Dp,
-    query: String,
-    colors: DagaraColorTokens,
-    onQueryChange: (String) -> Unit,
-    onClose: () -> Unit,
-) {
-    val focusRequester = remember { FocusRequester() }
-    val keyboard = LocalSoftwareKeyboardController.current
-    val interactionSource = remember { MutableInteractionSource() }
-    val focused by interactionSource.collectIsFocusedAsState()
-    LaunchedEffect(Unit) { runCatching { focusRequester.requestFocus() } }
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(if (isTablet) OwnerBerandaDimens.headerTinggiMinTablet else OwnerBerandaDimens.headerTinggiHP)
-            .padding(horizontal = gutter),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(40.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(colors.disentuh)
-                .border(
-                    width = if (focused) 2.dp else 0.dp,
-                    color = if (focused) colors.fokus else Color.Transparent,
-                    shape = RoundedCornerShape(10.dp),
-                )
-                .testTag("kas-harian-search-field"),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                imageVector = KeuanganIcons.Search,
-                contentDescription = null,
-                tint = colors.teksKedua,
-                modifier = Modifier.padding(start = 12.dp).size(20.dp),
-            )
-            BasicTextField(
-                value = query,
-                onValueChange = onQueryChange,
-                singleLine = true,
-                interactionSource = interactionSource,
-                textStyle = keuanganTextStyle(16.sp, 24.sp, FontWeight.Medium, colors.teks),
-                cursorBrush = SolidColor(colors.fokus),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(start = 10.dp, end = 4.dp)
-                    .focusRequester(focusRequester)
-                    .onPreviewKeyEvent { event ->
-                        if (event.type == KeyEventType.KeyDown && event.key == Key.Escape) {
-                            onClose()
-                            true
-                        } else false
-                    }
-                    .testTag("kas-harian-search-input"),
-                decorationBox = { inner ->
-                    Box(contentAlignment = Alignment.CenterStart) {
-                        if (query.isEmpty()) {
-                            Text(
-                                text = "Cari kasir atau pengeluaran",
-                                style = keuanganTextStyle(16.sp, 24.sp, color = colors.teksContoh),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                        inner()
-                    }
-                },
-            )
-            Box(
-                modifier = Modifier
-                    .padding(end = 2.dp)
-                    .size(36.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable(role = Role.Button, onClick = onClose)
-                    .semantics { contentDescription = "Tutup pencarian" }
-                    .testTag("kas-harian-search-close"),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = KeuanganIcons.Close,
-                    contentDescription = null,
-                    tint = colors.teksKedua,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun KasHarianTabItem(
-    tab: KasHarianTab,
-    selected: Boolean,
-    reduceMotion: Boolean,
-    colors: DagaraColorTokens,
-    onSelect: () -> Unit,
-    onSwitch: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (selected) 1f else 0f,
-        animationSpec = tween(if (reduceMotion) 0 else 200),
-        label = "kas_harian_tab_indicator",
-    )
-    Box(
-        modifier = modifier
-            .fillMaxHeight()
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                role = Role.Tab,
-                onClick = onSelect,
-            )
-            .onPreviewKeyEvent { event ->
-                val arrow = event.key == Key.DirectionLeft || event.key == Key.DirectionRight
-                if (event.type == KeyEventType.KeyDown && arrow) {
-                    onSwitch()
-                    true
-                } else false
-            }
-            .semantics {
-                role = Role.Tab
-                this.selected = selected
-            }
-            .padding(horizontal = 2.dp)
-            .testTag("kas-harian-tab-${tab.key}"),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = tab.label,
-            style = keuanganTextStyle(
-                15.sp,
-                22.sp,
-                FontWeight.SemiBold,
-                if (selected || pressed) colors.teks else colors.teksKedua,
-            ),
-            maxLines = 1,
-        )
-        Box(
-            modifier = Modifier.matchParentSize().offset(y = 1.dp),
-            contentAlignment = Alignment.BottomCenter,
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(3.dp)
-                    .graphicsLayer {
-                        scaleX = scale
-                        transformOrigin = TransformOrigin.Center
-                    }
-                    .clip(RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp))
-                    .background(colors.tautan),
+            KeuanganTabBar(
+                tabs = KasHarianTab.entries,
+                activeTab = state.activeTab,
+                labelOf = { it.label },
+                keyOf = { it.key },
+                testTagPrefix = "kas-harian",
+                isTablet = isTablet,
+                gutter = gutter,
+                reduceMotion = reduceMotion,
+                colors = colors,
+                onSelect = onSelectTab,
             )
         }
     }
@@ -1050,51 +852,6 @@ private fun ExpenseTabContent(
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun HeaderIconButton(
-    icon: ImageVector,
-    description: String,
-    tint: Color,
-    colors: DagaraColorTokens,
-    showDot: Boolean = false,
-    onClick: () -> Unit,
-    testTag: String,
-) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    Box(
-        modifier = Modifier
-            .size(44.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(if (pressed) colors.disentuh else Color.Transparent)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                role = Role.Button,
-                onClick = onClick,
-            )
-            .semantics { contentDescription = description }
-            .testTag(testTag),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(imageVector = icon, contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
-        if (showDot) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(top = 7.dp, end = 7.dp)
-                    .size(10.dp)
-                    .clip(CircleShape)
-                    .background(colors.headerSidebarBilahBawah)
-                    .padding(1.dp)
-                    .clip(CircleShape)
-                    .background(colors.tautan)
-                    .testTag("kas-harian-filter-dot"),
-            )
         }
     }
 }

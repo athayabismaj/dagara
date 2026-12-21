@@ -99,6 +99,15 @@ data class DagaraColorTokens(
     val angkaProgres: Color get() = teks
     /** Lencana "!" dan ikon segitiga Gagal sinkron (`amber`). */
     val lencanaPeringatan: Color get() = kuning
+    /** Warna segmen Umur tagihan (desain Keuangan `warna.json`). */
+    val umurBelum: Color get() = Color(0xFF2FB37A)
+    val umur30: Color get() = Color(0xFFE8A33D)
+    val umur60: Color get() = if (isDark) Color(0xFFE5743D) else Color(0xFFD9622B)
+    val umurLebih: Color get() = merah
+    /** Tombol Batalkan pembayaran di dialog (desain Keuangan `warna.json`). */
+    val tombolMerah: Color get() = merah
+    val tombolMerahTekan: Color get() = if (isDark) Color(0xFFFB8A80) else Color(0xFF912018)
+    val teksTombolMerah: Color get() = if (isDark) Color(0xFF121212) else Color(0xFFFFFFFF)
 }
 
 val LightDagaraColors = DagaraColorTokens(

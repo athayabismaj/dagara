@@ -75,6 +75,33 @@ internal object KeuanganIcons {
     val Alert: ImageVector by lazy {
         strokeIcon("KeuanganAlert", "M12 4 21.5 20h-19zM12 10v4.5M12 17.2h.01")
     }
+    val Plus: ImageVector by lazy {
+        strokeIcon("KeuanganPlus", "M12 5v14M5 12h14")
+    }
+    val Dots: ImageVector by lazy {
+        strokeIcon("KeuanganDots", "M5 12h.01M12 12h.01M19 12h.01")
+    }
+    val Bill: ImageVector by lazy {
+        strokeIcon("KeuanganBill", "M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6")
+    }
+    val Flag: ImageVector by lazy {
+        strokeIcon("KeuanganFlag", "M5 21V4M5 4h12l-2 4 2 4H5")
+    }
+    val Chat: ImageVector by lazy {
+        strokeIcon("KeuanganChat", "M12 4a8 8 0 0 1 0 16c-1.3 0-2.6-.3-3.7-.9L4 20l1-4.1A8 8 0 0 1 12 4zM9 9.5c.3 2 1.8 3.9 4.2 4.8l1.3-1.2 1.6.8")
+    }
+    val Copy: ImageVector by lazy {
+        strokeIcon("KeuanganCopy", "M9 9h10v11H9zM5 15V4h10")
+    }
+    val Undo: ImageVector by lazy {
+        strokeIcon("KeuanganUndo", "M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3")
+    }
+    val Receipt: ImageVector by lazy {
+        strokeIcon("KeuanganReceipt", "M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6M9 16h3")
+    }
+    val Swap: ImageVector by lazy {
+        strokeIcon("KeuanganSwap", "M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7")
+    }
 
     private fun strokeIcon(name: String, pathData: String): ImageVector =
         ImageVector.Builder(

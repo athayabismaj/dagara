@@ -16,6 +16,7 @@ import id.dagara.app.data.remote.v1.ForceCloseCashSessionV1RequestDto
 import id.dagara.app.data.remote.v1.OpenCashSessionRequestDto
 import id.dagara.app.data.model.RefundDisposition
 import id.dagara.app.data.remote.v1.CashierTransactionDto
+import id.dagara.app.data.remote.v1.CreateBatchReceivablePaymentV1RequestDto
 import id.dagara.app.data.remote.v1.CreateReceivablePaymentV1RequestDto
 import id.dagara.app.data.remote.v1.CreateStandaloneReceivableV1RequestDto
 import id.dagara.app.data.remote.v1.ReceivablePaymentV1Dto
@@ -325,7 +326,9 @@ class V1CashReconciliationRepositoryTest {
             paymentRequests += request
             return Response.success(ApiEnvelope(ReceivablePaymentV1Dto(id = "p-1", paymentNumber = "RCP-1")))
         }
-        override suspend fun listPayments(page: Int, limit: Int, dateFrom: String?, dateTo: String?, method: String?, receivedByUserId: String?, customerId: String?, receivableId: String?) = error("unused")
+        override suspend fun createBatchPayment(request: CreateBatchReceivablePaymentV1RequestDto): Response<ApiEnvelope<ReceivablePaymentV1Dto>> = error("unused")
+        override suspend fun paymentDetail(id: String): Response<ApiEnvelope<ReceivablePaymentV1Dto>> = error("unused")
+        override suspend fun listPayments(page: Int, limit: Int, dateFrom: String?, dateTo: String?, method: String?, receivedByUserId: String?, customerId: String?, receivableId: String?, entryType: String?, search: String?) = error("unused")
         override suspend fun paymentReceipt(id: String) = error("unused")
     }
 

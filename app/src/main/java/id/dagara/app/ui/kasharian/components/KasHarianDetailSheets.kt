@@ -73,6 +73,12 @@ import id.dagara.app.ui.kasharian.shiftStatusBadge
 import id.dagara.app.ui.keuangan.components.KeuanganIcons
 import id.dagara.app.ui.keuangan.formatRupiahFull
 import id.dagara.app.ui.keuangan.keuanganTextStyle
+import id.dagara.app.ui.keuangan.shared.AdaptiveSheetContainer
+import id.dagara.app.ui.keuangan.shared.DetailKeyValueList
+import id.dagara.app.ui.keuangan.shared.DetailSectionBlock
+import id.dagara.app.ui.keuangan.shared.PrimarySheetButton
+import id.dagara.app.ui.keuangan.shared.SheetIconButton
+import id.dagara.app.ui.keuangan.shared.SingleFocusField
 import id.dagara.app.ui.theme.DagaraColorTokens
 import java.math.BigDecimal
 import java.time.LocalDate
@@ -734,82 +740,6 @@ internal fun ForceCloseShiftDialog(
 }
 
 @Composable
-private fun SingleFocusField(
-    value: String,
-    onValueChange: (String) -> Unit,
-    placeholder: String,
-    keyboardType: KeyboardType,
-    colors: DagaraColorTokens,
-    testTag: String,
-) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val focused by interactionSource.collectIsFocusedAsState()
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(48.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .background(colors.disentuh)
-            .border(
-                width = if (focused) 2.dp else 0.dp,
-                color = if (focused) colors.fokus else Color.Transparent,
-                shape = RoundedCornerShape(10.dp),
-            )
-            .padding(horizontal = 14.dp),
-        contentAlignment = Alignment.CenterStart,
-    ) {
-        BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
-            singleLine = true,
-            interactionSource = interactionSource,
-            keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
-            textStyle = keuanganTextStyle(16.sp, 24.sp, FontWeight.Medium, colors.teks),
-            cursorBrush = SolidColor(colors.fokus),
-            modifier = Modifier.fillMaxWidth().testTag(testTag),
-            decorationBox = { inner ->
-                if (value.isEmpty()) {
-                    Text(placeholder, style = keuanganTextStyle(16.sp, 24.sp, color = colors.teksContoh))
-                }
-                inner()
-            },
-        )
-    }
-}
-
-@Composable
-private fun DetailSectionBlock(
-    title: String,
-    isTablet: Boolean,
-    colors: DagaraColorTokens,
-    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
-) {
-    Column(modifier = Modifier.fillMaxWidth().padding(top = 16.dp)) {
-        if (!isTablet) {
-            HorizontalDivider(thickness = 1.dp, color = colors.garis)
-            Spacer(modifier = Modifier.height(14.dp))
-        }
-        Text(
-            text = title,
-            style = keuanganTextStyle(13.sp, 18.sp, FontWeight.SemiBold, colors.teksKedua),
-            modifier = Modifier.padding(bottom = 8.dp),
-        )
-        if (isTablet) {
-            Surface(
-                color = colors.permukaan,
-                shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.dp, colors.garis),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(modifier = Modifier.padding(vertical = 4.dp), content = content)
-            }
-        } else {
-            Column(content = content)
-        }
-    }
-}
-
-@Composable
 private fun CalcRow(
     sign: String,
     label: String,
@@ -868,40 +798,6 @@ private fun CalcRow(
                 contentDescription = null,
                 tint = colors.teksKedua,
                 modifier = Modifier.size(16.dp),
-            )
-        }
-    }
-}
-
-@Composable
-private fun DetailKeyValueList(
-    rows: List<Pair<String, String>>,
-    isTablet: Boolean,
-    colors: DagaraColorTokens,
-) {
-    val hPad = if (isTablet) 16.dp else 0.dp
-    rows.forEachIndexed { index, (label, value) ->
-        if (index > 0) {
-            HorizontalDivider(thickness = 1.dp, color = colors.garis, modifier = Modifier.padding(horizontal = hPad))
-        }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = hPad, vertical = 11.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = label,
-                style = keuanganTextStyle(14.sp, 20.sp, color = colors.teksKedua),
-            )
-            Spacer(modifier = Modifier.width(16.dp))
-            Text(
-                text = value,
-                style = keuanganTextStyle(14.sp, 20.sp, FontWeight.Medium, colors.teks, tabularNumbers = true),
-                textAlign = TextAlign.End,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
             )
         }
     }

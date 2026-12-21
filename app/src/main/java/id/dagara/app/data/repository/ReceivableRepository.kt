@@ -1,5 +1,6 @@
 package id.dagara.app.data.repository
 
+import id.dagara.app.data.model.CreateBatchReceivablePaymentCommand
 import id.dagara.app.data.model.CreateOpeningReceivableCommand
 import id.dagara.app.data.model.CreateReceivableAdjustmentCommand
 import id.dagara.app.data.model.CreateReceivablePaymentCommand
@@ -38,6 +39,16 @@ interface ReceivableRepository {
         command: CreateReceivablePaymentCommand,
     ): RepositoryResult<ReceivablePaymentReceipt>
 
+    suspend fun createBatchReceivablePayment(
+        command: CreateBatchReceivablePaymentCommand,
+    ): RepositoryResult<ReceivablePaymentReceipt> =
+        RepositoryResult.Error("UNSUPPORTED", "Pembayaran gabungan belum tersedia.")
+
+    suspend fun getReceivablePaymentDetail(
+        paymentId: String,
+    ): RepositoryResult<ReceivablePaymentHistory> =
+        getReceivablePaymentReceipt(paymentId)
+
     suspend fun getReceivablePayments(
         page: Int = 1,
         limit: Int = 20,
@@ -51,6 +62,29 @@ interface ReceivableRepository {
         dateFrom: String? = null,
         dateTo: String? = null,
     ): RepositoryResult<ReceivablePaymentHistoryPage>
+
+    suspend fun getReceivablePaymentsFiltered(
+        page: Int = 1,
+        limit: Int = 20,
+        receivableId: String? = null,
+        customerId: String? = null,
+        method: String? = null,
+        userId: String? = null,
+        entryType: String? = null,
+        search: String? = null,
+        dateFrom: String? = null,
+        dateTo: String? = null,
+    ): RepositoryResult<ReceivablePaymentHistoryPage> = getReceivablePayments(
+        page = page,
+        limit = limit,
+        receivableId = receivableId,
+        customerId = customerId,
+        method = method,
+        userId = userId,
+        customerSearch = search,
+        dateFrom = dateFrom,
+        dateTo = dateTo,
+    )
 
     suspend fun getReceivablePaymentReceipt(paymentId: String): RepositoryResult<ReceivablePaymentHistory>
 

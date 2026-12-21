@@ -46,6 +46,14 @@ interface ReceivableV1Api {
     @POST("/api/v1/receivable-payments")
     suspend fun createPayment(@Body request: CreateReceivablePaymentV1RequestDto): Response<ApiEnvelope<ReceivablePaymentV1Dto>>
 
+    @POST("/api/v1/receivable-payments/batch")
+    suspend fun createBatchPayment(
+        @Body request: CreateBatchReceivablePaymentV1RequestDto,
+    ): Response<ApiEnvelope<ReceivablePaymentV1Dto>>
+
+    @GET("/api/v1/receivable-payments/{id}")
+    suspend fun paymentDetail(@Path("id") id: String): Response<ApiEnvelope<ReceivablePaymentV1Dto>>
+
     @POST("/api/v1/receivable-payments/{id}/reversal")
     suspend fun reversePayment(
         @Path("id") id: String,
@@ -62,6 +70,8 @@ interface ReceivableV1Api {
         @Query("receivedByUserId") receivedByUserId: String? = null,
         @Query("customerId") customerId: String? = null,
         @Query("receivableId") receivableId: String? = null,
+        @Query("entryType") entryType: String? = null,
+        @Query("search") search: String? = null,
     ): Response<ApiEnvelope<List<ReceivablePaymentV1Dto>>>
 
     @GET("/api/v1/receivable-payments/{id}/receipt")
@@ -138,18 +148,54 @@ data class CreateReceivablePaymentV1RequestDto(
 )
 
 @Serializable
+data class CreateBatchReceivablePaymentV1RequestDto(
+    val idempotencyKey: String,
+    val customerId: String,
+    val amount: Long,
+    val method: String,
+    val reference: String? = null,
+    val notes: String? = null,
+    val receivableIds: List<String>? = null,
+)
+
+@Serializable
+data class ReceivablePaymentAllocationV1Dto(
+    val id: String = "",
+    val allocationOrder: Int = 0,
+    val receivableId: String = "",
+    val receivableNumber: String? = null,
+    val receivableSource: String = "SALE",
+    val transactionId: String? = null,
+    val transactionReceiptNumber: String? = null,
+    val debtDate: String = "",
+    val dueDate: String = "",
+    val amount: Long = 0,
+    val balanceBefore: Long = 0,
+    val balanceAfter: Long = 0,
+    val statusAfter: String = "",
+    val reversesPaymentId: String? = null,
+)
+
+@Serializable
 data class ReceivablePaymentV1Dto(
     val id: String,
     val paymentNumber: String = "",
-    val receivableId: String = "",
+    val batchId: String? = null,
+    val isBatch: Boolean = false,
+    val allocationCount: Int = 1,
+    val receivableId: String? = null,
+    val receivableNumber: String? = null,
     val customerId: String = "",
     val customerName: String = "",
-    val receivableSource: String = "SALE",
+    val receivableSource: String? = null,
     val transactionId: String? = null,
     val transactionReceiptNumber: String? = null,
     val entryType: String = "PAYMENT",
     val reversesPaymentId: String? = null,
     val isReversed: Boolean = false,
+    val reversedAt: String? = null,
+    val reversedByName: String? = null,
+    val reversalReason: String? = null,
     val amount: Long = 0,
     val method: String = "",
     val cashLocation: String? = null,
@@ -163,6 +209,7 @@ data class ReceivablePaymentV1Dto(
     val reference: String? = null,
     val notes: String? = null,
     val createdAt: String = "",
+    val allocations: List<ReceivablePaymentAllocationV1Dto> = emptyList(),
 )
 
 @Serializable

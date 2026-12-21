@@ -27,26 +27,29 @@ import id.dagara.app.data.model.ReverseReceivablePaymentCommand
 import id.dagara.app.data.repository.CustomerRepository
 import id.dagara.app.data.repository.ReceivableRepository
 import id.dagara.app.data.repository.RepositoryResult
-import id.dagara.app.ui.receivables.AdminReceivableScreen
+import id.dagara.app.data.session.SessionUser
+import id.dagara.app.navigation.ServerCapability
+import id.dagara.app.ui.piutang.PiutangCapabilities
+import id.dagara.app.ui.piutang.PiutangDetailScreen
+import id.dagara.app.ui.piutang.PiutangRoute
+import id.dagara.app.ui.piutang.PiutangScreen
+import id.dagara.app.ui.piutang.PiutangTab
+import id.dagara.app.ui.piutang.samplePiutangDetailUiState
+import id.dagara.app.ui.piutang.samplePiutangPayments
+import id.dagara.app.ui.piutang.samplePiutangUiState
 import id.dagara.app.ui.customers.CustomerDetailUiState
 import id.dagara.app.ui.customers.CustomerFormUiState
 import id.dagara.app.ui.customers.CustomerListUiState
 import id.dagara.app.ui.dashboard.owner.CustomerSortOrder
 import id.dagara.app.ui.dashboard.owner.OwnerDetailPelangganRoute
-import id.dagara.app.ui.dashboard.owner.OwnerDetailPiutangRoute
 import id.dagara.app.ui.dashboard.owner.OwnerPelangganRoute
-import id.dagara.app.ui.dashboard.owner.OwnerPembayaranPiutangRoute
 import id.dagara.app.ui.dashboard.owner.OwnerPenawaranRoute
-import id.dagara.app.ui.dashboard.owner.OwnerPiutangPelangganRoute
 import id.dagara.app.ui.dashboard.owner.OwnerSaldoAwalPiutangRoute
 import id.dagara.app.ui.dashboard.owner.OwnerTambahPelangganRoute
 import id.dagara.app.ui.dashboard.owner.sampleReferenceCustomers
-import id.dagara.app.ui.dashboard.owner.sampleReferenceOwnerPembayaranPiutangState
-import id.dagara.app.ui.dashboard.owner.sampleReferenceOwnerReceivables
 import id.dagara.app.ui.dashboard.owner.sampleReferenceQuotationDetail
 import id.dagara.app.ui.dashboard.owner.sampleReferenceQuotations
 import id.dagara.app.ui.quotations.QuotationsUiState
-import id.dagara.app.ui.receivables.ReceivableCustomerDetailUiState
 import id.dagara.app.ui.receivables.ReceivableUiState
 import id.dagara.app.ui.theme.DagaraTheme
 import org.junit.Assert.assertEquals
@@ -102,11 +105,15 @@ class CashierUnifiedOwnerScreensTest {
     @Test
     @Config(qualifiers = "w412dp-h915dp-mdpi")
     fun phonePiutangShowsCashierBottomBarAndShortcutsHidesAdjustmentAndNavRail() {
-        val sample = sampleReferenceOwnerReceivables()
         var backClicks = 0
-        var customersClicks = 0
-        var paymentsClicks = 0
+        var quickBillClicks = 0
         val visitedAdminDest = mutableListOf<AdminDestination>()
+        val cashierCaps = PiutangCapabilities(
+            canViewReceivables = true,
+            canPayReceivables = true,
+            canViewPaymentsTab = true,
+            canManageReceivables = false,
+        )
 
         composeRule.setContent {
             CompositionLocalProvider(
@@ -116,136 +123,96 @@ class CashierUnifiedOwnerScreensTest {
                     activeDestination = CashierDestination.Receivables,
                     showPhoneBottomBar = true,
                     onBack = { backClicks++ },
-                    onCustomersClick = { customersClicks++ },
-                    onReceivablePaymentsClick = { paymentsClicks++ },
                 ) {
-                OwnerPiutangPelangganRoute(
-                    uiState = ReceivableUiState(
-                        receivables = sample,
-                        total = sample.size.toLong(),
-                        page = 1,
-                        totalPages = 1,
-                        isLoading = false,
-                    ),
-                    canAdjust = false,
-                    isSearchExpanded = false,
-                    showFilterPopup = false,
-                    onOpenSearch = {},
-                    onCloseSearch = {},
-                    onSearchChanged = {},
-                    onOpenFilter = {},
-                    onDismissFilter = {},
-                    onApplyFilter = { _, _, _ -> },
-                    onRefresh = {},
-                    onLoadNextPage = {},
-                    onRetryLoadMore = {},
-                    onAddOpeningBalance = {},
-                    onAddAdjustment = {},
-                    onQuickBillClick = {},
-                    onCustomerDetailClick = {},
-                    onBack = { backClicks++ },
-                    onDashboardClick = {},
-                    onDismissMessage = {},
-                    canAddOpeningBalance = false,
-                    autoFocusSearch = false,
-                )
+                    PiutangScreen(
+                        state = samplePiutangUiState(PiutangTab.TAGIHAN, cashierCaps),
+                        showBackButton = false,
+                        autoFocusSearch = false,
+                        onBack = { backClicks++ },
+                        onSelectTab = {}, onOpenSearch = {}, onCloseSearch = {}, onQueryChange = {},
+                        onApplyTagihanFilter = {}, onRemoveTagihanChip = {}, onResetTagihanFilter = {}, onToggleTagihanSort = {},
+                        onApplyPaymentFilter = {}, onRemovePaymentChip = {}, onResetPaymentFilter = {}, onShowAllPaymentDates = {},
+                        onRetryAging = {}, onCustomerClick = {}, onPaymentClick = {}, onClosePaymentDetail = {},
+                        onRequestCancelPayment = {}, onDismissCancelDialog = {}, onConfirmCancelPayment = {},
+                        onPrintPaymentReceipt = {},
+                        onOpenQuickBill = { quickBillClicks++ },
+                        onCloseQuickBill = {}, onLoadQuickBillCustomer = {},
+                        onAddAdjustment = {}, onAddOpeningBalance = {},
+                        onShowFeedback = {}, onDismissFeedback = {},
+                    )
                 }
             }
         }
 
-        // Bottom bar kasir tampil tanpa sidebar owner dan tanpa tombol back topbar (halaman utama kasir)
+        // Bottom bar kasir tampil tanpa sidebar owner dan tanpa tombol back header
         composeRule.onNodeWithTag("nav-HOME").assertDoesNotExist()
-        composeRule.onNodeWithTag("receivable-back-btn").assertDoesNotExist()
+        composeRule.onNodeWithTag("piutang-back").assertDoesNotExist()
         composeRule.onNodeWithTag("cashier-bottom-nav").assertIsDisplayed()
         composeRule.onNodeWithText("POS").assertIsDisplayed()
         composeRule.onNodeWithText("Kas").assertIsDisplayed()
         composeRule.onNodeWithTag("cashier-bottom-nav-menu").assertIsDisplayed()
 
-        // Tombol pintasan top-of-list dihapus (dipindahkan ke FAB)
-        composeRule.onNodeWithTag("cashier-receivables-shortcut-customers").assertDoesNotExist()
-        composeRule.onNodeWithTag("cashier-receivables-shortcut-payments").assertDoesNotExist()
-
-        // Buka FAB Speed Dial: Pelanggan & Riwayat pembayaran tersedia, Saldo awal & Penyesuaian tersembunyi
-        composeRule.onNodeWithTag("receivable-speed-dial-fab").assertIsDisplayed().performClick()
-        composeRule.onNodeWithTag("receivable-speed-dial-opening-balance").assertDoesNotExist()
-        composeRule.onNodeWithTag("receivable-speed-dial-adjustment").assertDoesNotExist()
-        composeRule.onNodeWithTag("receivable-speed-dial-customers").assertIsDisplayed().performClick()
-
-        composeRule.onNodeWithTag("receivable-speed-dial-fab").performClick()
-        composeRule.onNodeWithTag("receivable-speed-dial-payments").assertIsDisplayed().performClick()
-
-        assertEquals(1, customersClicks)
-        assertEquals(1, paymentsClicks)
+        // FAB kasir langsung Tagih cepat, tanpa Saldo awal & Penyesuaian
+        composeRule.onNodeWithTag("piutang-fab").assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("piutang-fab-opening-balance").assertDoesNotExist()
+        composeRule.onNodeWithTag("piutang-fab-adjustment").assertDoesNotExist()
+        assertEquals(1, quickBillClicks)
         assertEquals(0, backClicks)
 
         composeRule.onNodeWithTag("cashier-bottom-nav-menu").performClick()
         assertEquals(listOf(AdminDestination.MoreHub), visitedAdminDest)
-        composeRule.onNodeWithText("Cek Stok").assertDoesNotExist()
     }
 
     @Test
     @Config(qualifiers = "w412dp-h915dp-mdpi")
     fun phoneEmptyPiutangStillHidesBackButtonAndExposesCashierFabShortcuts() {
-        var customersClicks = 0
-        var paymentsClicks = 0
+        var quickBillClicks = 0
+        val cashierCaps = PiutangCapabilities(
+            canViewReceivables = true,
+            canPayReceivables = true,
+            canViewPaymentsTab = true,
+            canManageReceivables = false,
+        )
 
         composeRule.setContent {
             CashierHostWrapper(
                 activeDestination = CashierDestination.Receivables,
                 showPhoneBottomBar = true,
-                onCustomersClick = { customersClicks++ },
-                onReceivablePaymentsClick = { paymentsClicks++ },
             ) {
-                OwnerPiutangPelangganRoute(
-                    uiState = ReceivableUiState(
-                        receivables = emptyList(),
-                        total = 0L,
-                        page = 1,
-                        totalPages = 1,
-                        isLoading = false,
-                    ),
-                    canAdjust = false,
-                    isSearchExpanded = false,
-                    showFilterPopup = false,
-                    onOpenSearch = {},
-                    onCloseSearch = {},
-                    onSearchChanged = {},
-                    onOpenFilter = {},
-                    onDismissFilter = {},
-                    onApplyFilter = { _, _, _ -> },
-                    onRefresh = {},
-                    onLoadNextPage = {},
-                    onRetryLoadMore = {},
-                    onAddOpeningBalance = {},
-                    onAddAdjustment = {},
-                    onQuickBillClick = {},
-                    onCustomerDetailClick = {},
-                    onBack = {},
-                    onDashboardClick = {},
-                    onDismissMessage = {},
-                    canAddOpeningBalance = false,
+                PiutangScreen(
+                    state = samplePiutangUiState(PiutangTab.TAGIHAN, cashierCaps).copy(customers = emptyList()),
+                    showBackButton = false,
                     autoFocusSearch = false,
+                    onBack = {}, onSelectTab = {}, onOpenSearch = {}, onCloseSearch = {}, onQueryChange = {},
+                    onApplyTagihanFilter = {}, onRemoveTagihanChip = {}, onResetTagihanFilter = {}, onToggleTagihanSort = {},
+                    onApplyPaymentFilter = {}, onRemovePaymentChip = {}, onResetPaymentFilter = {}, onShowAllPaymentDates = {},
+                    onRetryAging = {}, onCustomerClick = {}, onPaymentClick = {}, onClosePaymentDetail = {},
+                    onRequestCancelPayment = {}, onDismissCancelDialog = {}, onConfirmCancelPayment = {},
+                    onPrintPaymentReceipt = {},
+                    onOpenQuickBill = { quickBillClicks++ },
+                    onCloseQuickBill = {}, onLoadQuickBillCustomer = {},
+                    onAddAdjustment = {}, onAddOpeningBalance = {},
+                    onShowFeedback = {}, onDismissFeedback = {},
                 )
             }
         }
 
-        composeRule.onNodeWithTag("receivable-back-btn").assertDoesNotExist()
-        composeRule.onNodeWithTag("receivable-empty-action").assertDoesNotExist()
-        composeRule.onNodeWithTag("receivable-speed-dial-fab").assertIsDisplayed().performClick()
-        composeRule.onNodeWithTag("receivable-speed-dial-opening-balance").assertDoesNotExist()
-        composeRule.onNodeWithTag("receivable-speed-dial-customers").assertIsDisplayed().performClick()
-        composeRule.onNodeWithTag("receivable-speed-dial-fab").performClick()
-        composeRule.onNodeWithTag("receivable-speed-dial-payments").assertIsDisplayed().performClick()
-
-        assertEquals(1, customersClicks)
-        assertEquals(1, paymentsClicks)
+        composeRule.onNodeWithTag("piutang-back").assertDoesNotExist()
+        composeRule.onNodeWithTag("piutang-fab").assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("piutang-fab-opening-balance").assertDoesNotExist()
+        assertEquals(1, quickBillClicks)
     }
 
     @Test
     @Config(qualifiers = "w1024dp-h768dp-mdpi")
     fun tabletPiutangShowsCashierSidebarHidesOwnerNavRailAndPhoneShortcuts() {
-        val sample = sampleReferenceOwnerReceivables()
         var backClicks = 0
+        val cashierCaps = PiutangCapabilities(
+            canViewReceivables = true,
+            canPayReceivables = true,
+            canViewPaymentsTab = true,
+            canManageReceivables = false,
+        )
 
         composeRule.setContent {
             CashierHostWrapper(
@@ -253,98 +220,55 @@ class CashierUnifiedOwnerScreensTest {
                 showPhoneBottomBar = true,
                 onBack = { backClicks++ },
             ) {
-                OwnerPiutangPelangganRoute(
-                    uiState = ReceivableUiState(
-                        receivables = sample,
-                        total = sample.size.toLong(),
-                        page = 1,
-                        totalPages = 1,
-                        isLoading = false,
-                    ),
-                    canAdjust = false,
-                    isSearchExpanded = false,
-                    showFilterPopup = false,
-                    onOpenSearch = {},
-                    onCloseSearch = {},
-                    onSearchChanged = {},
-                    onOpenFilter = {},
-                    onDismissFilter = {},
-                    onApplyFilter = { _, _, _ -> },
-                    onRefresh = {},
-                    onLoadNextPage = {},
-                    onRetryLoadMore = {},
-                    onAddOpeningBalance = {},
-                    onAddAdjustment = {},
-                    onQuickBillClick = {},
-                    onCustomerDetailClick = {},
-                    onBack = { backClicks++ },
-                    onDashboardClick = {},
-                    onDismissMessage = {},
+                PiutangScreen(
+                    state = samplePiutangUiState(PiutangTab.TAGIHAN, cashierCaps),
+                    showBackButton = false,
                     autoFocusSearch = false,
+                    onBack = { backClicks++ },
+                    onSelectTab = {}, onOpenSearch = {}, onCloseSearch = {}, onQueryChange = {},
+                    onApplyTagihanFilter = {}, onRemoveTagihanChip = {}, onResetTagihanFilter = {}, onToggleTagihanSort = {},
+                    onApplyPaymentFilter = {}, onRemovePaymentChip = {}, onResetPaymentFilter = {}, onShowAllPaymentDates = {},
+                    onRetryAging = {}, onCustomerClick = {}, onPaymentClick = {}, onClosePaymentDetail = {},
+                    onRequestCancelPayment = {}, onDismissCancelDialog = {}, onConfirmCancelPayment = {},
+                    onPrintPaymentReceipt = {}, onOpenQuickBill = {}, onCloseQuickBill = {}, onLoadQuickBillCustomer = {},
+                    onAddAdjustment = {}, onAddOpeningBalance = {}, onShowFeedback = {}, onDismissFeedback = {},
                 )
             }
         }
 
-        // Rail 4 menu kasir menggantikan OwnerTabletNavRail
         composeRule.onNodeWithTag("cashier-tablet-nav-rail").assertIsDisplayed()
         composeRule.onNodeWithText("POS").assertIsDisplayed()
         composeRule.onNodeWithText("Kas").assertIsDisplayed()
         composeRule.onNodeWithTag("nav-HOME").assertDoesNotExist()
         composeRule.onNodeWithTag("nav-FINANCE").assertDoesNotExist()
-
-        // Pintasan HP tidak muncul di tablet
-        composeRule.onNodeWithTag("cashier-receivables-shortcut-customers").assertDoesNotExist()
-        composeRule.onNodeWithTag("cashier-receivables-shortcut-payments").assertDoesNotExist()
-
-        // Aksi adjustment disembunyikan untuk kasir, tombol back dihilangkan (halaman utama kasir)
-        composeRule.onNodeWithTag("receivable-btn-adjustment").assertDoesNotExist()
-        composeRule.onNodeWithTag("receivable-back-btn").assertDoesNotExist()
+        composeRule.onNodeWithTag("piutang-header-more").assertDoesNotExist()
+        composeRule.onNodeWithTag("piutang-back").assertDoesNotExist()
         assertEquals(0, backClicks)
     }
 
     @Test
     @Config(qualifiers = "w1024dp-h768dp-mdpi")
-    fun ownerTabletPiutangStillShowsOwnerNavRailAndHidesCashierShortcuts() {
-        val sample = sampleReferenceOwnerReceivables()
+    fun ownerTabletPiutangShowsBackAndMoreMenu() {
         composeRule.setContent {
             DagaraTheme {
-                OwnerPiutangPelangganRoute(
-                    uiState = ReceivableUiState(
-                        receivables = sample,
-                        total = sample.size.toLong(),
-                        page = 1,
-                        totalPages = 1,
-                        isLoading = false,
-                    ),
-                    canAdjust = true,
-                    isSearchExpanded = false,
-                    showFilterPopup = false,
-                    onOpenSearch = {},
-                    onCloseSearch = {},
-                    onSearchChanged = {},
-                    onOpenFilter = {},
-                    onDismissFilter = {},
-                    onApplyFilter = { _, _, _ -> },
-                    onRefresh = {},
-                    onLoadNextPage = {},
-                    onRetryLoadMore = {},
-                    onAddOpeningBalance = {},
-                    onAddAdjustment = {},
-                    onQuickBillClick = {},
-                    onCustomerDetailClick = {},
-                    onBack = null,
-                    onDashboardClick = {},
-                    onDismissMessage = {},
+                PiutangScreen(
+                    state = samplePiutangUiState(PiutangTab.TAGIHAN),
+                    showBackButton = true,
                     autoFocusSearch = false,
+                    onBack = {}, onSelectTab = {}, onOpenSearch = {}, onCloseSearch = {}, onQueryChange = {},
+                    onApplyTagihanFilter = {}, onRemoveTagihanChip = {}, onResetTagihanFilter = {}, onToggleTagihanSort = {},
+                    onApplyPaymentFilter = {}, onRemovePaymentChip = {}, onResetPaymentFilter = {}, onShowAllPaymentDates = {},
+                    onRetryAging = {}, onCustomerClick = {}, onPaymentClick = {}, onClosePaymentDetail = {},
+                    onRequestCancelPayment = {}, onDismissCancelDialog = {}, onConfirmCancelPayment = {},
+                    onPrintPaymentReceipt = {}, onOpenQuickBill = {}, onCloseQuickBill = {}, onLoadQuickBillCustomer = {},
+                    onAddAdjustment = {}, onAddOpeningBalance = {}, onShowFeedback = {}, onDismissFeedback = {},
                 )
             }
         }
 
-        composeRule.onNodeWithTag("nav-FINANCE").assertIsDisplayed()
-        composeRule.onNodeWithTag("receivable-back-btn").assertIsDisplayed()
-        composeRule.onNodeWithTag("receivable-btn-adjustment").assertIsDisplayed()
-        composeRule.onNodeWithTag("cashier-receivables-shortcut-customers").assertDoesNotExist()
-        composeRule.onNodeWithTag("receivable-speed-dial-customers").assertDoesNotExist()
+        composeRule.onNodeWithTag("piutang-back").assertIsDisplayed()
+        composeRule.onNodeWithTag("piutang-header-quick-bill").assertIsDisplayed()
+        composeRule.onNodeWithTag("piutang-header-more").assertIsDisplayed()
     }
 
     @Test
@@ -504,7 +428,6 @@ class CashierUnifiedOwnerScreensTest {
     @Test
     @Config(qualifiers = "w1024dp-h768dp-mdpi")
     fun tabletDetailPiutangUsesCashierSidebarAndBackWorks() {
-        val sample = sampleReferenceOwnerReceivables()
         var detailBackClicks = 0
 
         composeRule.setContent {
@@ -513,26 +436,28 @@ class CashierUnifiedOwnerScreensTest {
                 showPhoneBottomBar = false,
                 onBack = { detailBackClicks++ },
             ) {
-                OwnerDetailPiutangRoute(
-                    uiState = ReceivableCustomerDetailUiState(
-                        isLoading = false,
-                        receivables = sample.take(1),
+                PiutangDetailScreen(
+                    state = samplePiutangDetailUiState().copy(
+                        capabilities = PiutangCapabilities(
+                            canViewReceivables = true,
+                            canPayReceivables = true,
+                            canViewPaymentsTab = true,
+                            canManageReceivables = false,
+                        ),
                     ),
-                    onRetry = {},
-                    onPayAllClick = {},
-                    onPayReceivable = {},
-                    onQuickBillClick = {},
-                    onDismissMessage = {},
                     onBack = { detailBackClicks++ },
-                    onDashboardClick = {},
-                    onReceivablesClick = {},
+                    onSelectSegment = {}, onPayAllClick = {}, onPaySingleNoteClick = {},
+                    onOpenWhatsApp = {}, onCloseWhatsApp = {}, onNoteClick = {}, onCloseNoteDetail = {},
+                    onPaymentClick = {}, onClosePaymentDetail = {}, onRequestCancelPayment = {},
+                    onDismissCancelDialog = {}, onConfirmCancelPayment = {}, onPrintPaymentReceipt = {},
+                    onShowFeedback = {}, onDismissFeedback = {}, onRetry = {},
                 )
             }
         }
 
         composeRule.onNodeWithTag("cashier-tablet-nav-rail").assertIsDisplayed()
         composeRule.onNodeWithTag("nav-FINANCE").assertDoesNotExist()
-        composeRule.onNodeWithTag("receivable-detail-back-btn").performClick()
+        composeRule.onNodeWithTag("piutang-detail-back").performClick()
         assertEquals(1, detailBackClicks)
     }
 
@@ -573,51 +498,38 @@ class CashierUnifiedOwnerScreensTest {
     @Test
     @Config(qualifiers = "w412dp-h915dp-mdpi")
     fun pembayaranPiutangShowsCashierBottomNavHidesReversalAndBackWorks() {
-        val state = sampleReferenceOwnerPembayaranPiutangState()
-        val withDetailOpen = state.copy(selectedPayment = state.payments.first())
-        var backClicks = 0
+        val cashierCaps = PiutangCapabilities(
+            canViewReceivables = true,
+            canPayReceivables = true,
+            canViewPaymentsTab = true,
+            canManageReceivables = false,
+        )
+        val state = samplePiutangUiState(PiutangTab.PEMBAYARAN, cashierCaps)
+            .copy(selectedPayment = samplePiutangPayments().first())
 
         composeRule.setContent {
             CashierHostWrapper(
                 activeDestination = CashierDestination.ReceivablePayments,
                 showPhoneBottomBar = true,
-                onBack = { backClicks++ },
             ) {
-                OwnerPembayaranPiutangRoute(
-                    uiState = withDetailOpen,
-                    canReverse = false,
-                    isSearchExpanded = false,
-                    showFilterPopup = false,
-                    onOpenSearch = {},
-                    onCloseSearch = {},
-                    onSearchChanged = {},
-                    onOpenFilter = {},
-                    onDismissFilter = {},
-                    onApplyFilter = { _, _, _, _, _ -> },
-                    onRefresh = {},
-                    onLoadNextPage = {},
-                    onRetryLoadMore = {},
-                    onShowDetail = {},
-                    onDismissDetail = {},
-                    onOpenReversal = {},
-                    onReversalReasonChanged = {},
-                    onDismissReversal = {},
-                    onSubmitReversal = {},
-                    onDismissReversalReceipt = {},
-                    onBack = { backClicks++ },
-                    onDashboardClick = {},
-                    onFinanceClick = {},
-                    onDismissFeedback = {},
+                PiutangScreen(
+                    state = state,
+                    showBackButton = false,
                     autoFocusSearch = false,
+                    onBack = {}, onSelectTab = {}, onOpenSearch = {}, onCloseSearch = {}, onQueryChange = {},
+                    onApplyTagihanFilter = {}, onRemoveTagihanChip = {}, onResetTagihanFilter = {}, onToggleTagihanSort = {},
+                    onApplyPaymentFilter = {}, onRemovePaymentChip = {}, onResetPaymentFilter = {}, onShowAllPaymentDates = {},
+                    onRetryAging = {}, onCustomerClick = {}, onPaymentClick = {}, onClosePaymentDetail = {},
+                    onRequestCancelPayment = {}, onDismissCancelDialog = {}, onConfirmCancelPayment = {},
+                    onPrintPaymentReceipt = {}, onOpenQuickBill = {}, onCloseQuickBill = {}, onLoadQuickBillCustomer = {},
+                    onAddAdjustment = {}, onAddOpeningBalance = {}, onShowFeedback = {}, onDismissFeedback = {},
                 )
             }
         }
 
         composeRule.onNodeWithText("POS").assertIsDisplayed()
         composeRule.onNodeWithTag("nav-FINANCE").assertDoesNotExist()
-        composeRule.onNodeWithTag("payment-detail-reversal-btn").assertDoesNotExist()
-        composeRule.onNodeWithTag("payment-history-back-btn").performClick()
-        assertEquals(1, backClicks)
+        composeRule.onNodeWithTag("piutang-payment-cancel-btn").assertDoesNotExist()
     }
 
     @Test
@@ -677,9 +589,8 @@ class CashierUnifiedOwnerScreensTest {
 
     @Test
     @Config(qualifiers = "w412dp-h915dp-mdpi")
-    fun cashierReceivablesScreenSwitchesBetweenTagihanAndRiwayatBayarSubTabs() {
-        val sampleReceivables = sampleReferenceOwnerReceivables()
-        val samplePayments = sampleReferenceOwnerPembayaranPiutangState().payments
+    fun cashierReceivablesScreenSwitchesBetweenTagihanAndPembayaranTabs() {
+        val samplePayments = samplePiutangPayments()
         val fakeReceivableRepo = object : ReceivableRepository {
             override suspend fun getReceivables(
                 page: Int,
@@ -690,7 +601,7 @@ class CashierUnifiedOwnerScreensTest {
                 dueFrom: String?,
                 dueTo: String?,
             ): RepositoryResult<ReceivablePage> = RepositoryResult.Success(
-                ReceivablePage(sampleReceivables, sampleReceivables.size.toLong(), page, limit, 1)
+                ReceivablePage(emptyList(), 0L, page, limit, 1)
             )
 
             override suspend fun createOpeningBalance(command: CreateOpeningReceivableCommand): RepositoryResult<Receivable> =
@@ -734,51 +645,43 @@ class CashierUnifiedOwnerScreensTest {
             override suspend fun reverseReceivablePayment(command: ReverseReceivablePaymentCommand): RepositoryResult<ReceivablePaymentReceipt> =
                 error("unused")
         }
-        val fakeCustomerRepo = object : CustomerRepository {
-            override suspend fun getCustomers(page: Int, limit: Int, search: String?, status: String?): RepositoryResult<CustomerPage> =
-                RepositoryResult.Success(CustomerPage(emptyList(), 0L, page, limit, 1))
-            override suspend fun getCustomerById(id: String): RepositoryResult<Customer> = error("unused")
-            override suspend fun createCustomer(command: CustomerCommand): RepositoryResult<Customer> = error("unused")
-            override suspend fun updateCustomer(id: String, command: CustomerCommand): RepositoryResult<Customer> = error("unused")
-            override suspend fun deactivateCustomer(id: String): RepositoryResult<Unit> = error("unused")
-            override suspend fun activateCustomer(id: String): RepositoryResult<Customer> = error("unused")
-        }
 
+        val cashierUser = SessionUser(
+            userId = "kasir-1",
+            name = "Kasir Andi",
+            role = "KASIR",
+            isActive = true,
+            capabilities = ServerCapability.KASIR_DEFAULT_SET,
+        )
         composeRule.setContent {
             DagaraTheme {
-                AdminReceivableScreen(
-                    name = "Kasir Andi",
-                    role = "KASIR",
+                PiutangRoute(
+                    sessionUser = cashierUser,
                     receivableRepository = fakeReceivableRepo,
-                    customerRepository = fakeCustomerRepo,
-                    onDashboardClick = {},
-                    onProductsClick = {},
-                    onAddProductClick = {},
-                    onProductCategoriesClick = {},
-                    onProductUnitsClick = {},
-                    onStockOpnameClick = {},
-                    onStockOpnameFormClick = {},
-                    onIncomingGoodsClick = {},
-                    onIncomingGoodsFormClick = {},
-                    onSupplierDebtsClick = {},
-                    onReceivablesClick = {},
-                    onLogout = {},
+                    reportsRepository = null,
+                    userRepository = null,
+                    initialTab = PiutangTab.TAGIHAN,
+                    onBack = {},
+                    onCustomerDetailClick = {},
+                    onAddAdjustmentClick = {},
+                    onAddOpeningBalanceClick = {},
                 )
             }
         }
 
-        composeRule.onNodeWithTag("cashier-receivable-tab-bills").assertIsDisplayed()
-        composeRule.onNodeWithTag("cashier-receivable-tab-payments").assertIsDisplayed()
-        composeRule.onNodeWithTag("owner-piutang-pelanggan-screen").assertIsDisplayed()
-
-        // Pindah ke sub-tab Riwayat Bayar tetap berada di tab Piutang tanpa tombol back topbar
-        composeRule.onNodeWithTag("cashier-receivable-tab-payments").performClick()
-        composeRule.onNodeWithTag("owner-pembayaran-piutang-screen").assertIsDisplayed()
-        composeRule.onNodeWithTag("payment-history-back-btn").assertDoesNotExist()
+        composeRule.onNodeWithTag("piutang-tab-tagihan").assertIsDisplayed()
+        composeRule.onNodeWithTag("piutang-tab-pembayaran").assertIsDisplayed()
+        composeRule.onNodeWithTag("piutang-screen").assertIsDisplayed()
+        composeRule.onNodeWithTag("piutang-back").assertDoesNotExist()
         composeRule.onNodeWithTag("cashier-bottom-nav").assertIsDisplayed()
 
-        // Kembali ke sub-tab Tagihan
-        composeRule.onNodeWithTag("cashier-receivable-tab-bills").performClick()
-        composeRule.onNodeWithTag("owner-piutang-pelanggan-screen").assertIsDisplayed()
+        // Pindah ke tab Pembayaran tetap tanpa tombol back dan bilah bawah kasir tampil
+        composeRule.onNodeWithTag("piutang-tab-pembayaran").performClick()
+        composeRule.onNodeWithTag("piutang-back").assertDoesNotExist()
+        composeRule.onNodeWithTag("cashier-bottom-nav").assertIsDisplayed()
+
+        // Kembali ke tab Tagihan
+        composeRule.onNodeWithTag("piutang-tab-tagihan").performClick()
+        composeRule.onNodeWithTag("piutang-screen").assertIsDisplayed()
     }
 }

@@ -1,20 +1,26 @@
 package id.dagara.app.data.repository.v1
 
+import id.dagara.app.data.model.BatchReversalBlockerItem
+import id.dagara.app.data.model.CreateBatchReceivablePaymentCommand
 import id.dagara.app.data.model.CreateOpeningReceivableCommand
 import id.dagara.app.data.model.CreateReceivableAdjustmentCommand
 import id.dagara.app.data.model.CreateReceivablePaymentCommand
 import id.dagara.app.data.model.CustomerReceivableSummary
 import id.dagara.app.data.model.CustomerReceivableSummaryPage
+import id.dagara.app.data.model.PaymentPartOfBatchInfo
 import id.dagara.app.data.model.Receivable
 import id.dagara.app.data.model.ReceivablePage
+import id.dagara.app.data.model.ReceivablePaymentAllocation
 import id.dagara.app.data.model.ReceivablePaymentHistory
 import id.dagara.app.data.model.ReceivablePaymentHistoryPage
 import id.dagara.app.data.model.ReceivablePaymentReceipt
 import id.dagara.app.data.model.ReverseReceivablePaymentCommand
 import id.dagara.app.data.remote.safeApiCall
+import id.dagara.app.data.remote.v1.CreateBatchReceivablePaymentV1RequestDto
 import id.dagara.app.data.remote.v1.CreateReceivablePaymentV1RequestDto
 import id.dagara.app.data.remote.v1.CreateStandaloneReceivableV1RequestDto
 import id.dagara.app.data.remote.v1.CustomerReceivableSummaryV1Dto
+import id.dagara.app.data.remote.v1.ReceivablePaymentAllocationV1Dto
 import id.dagara.app.data.remote.v1.ReceivablePaymentV1Dto
 import id.dagara.app.data.remote.v1.ReceivableV1Api
 import id.dagara.app.data.remote.v1.ReceivableV1Dto
@@ -25,6 +31,10 @@ import id.dagara.app.data.repository.toRepositoryResult
 import java.math.BigDecimal
 import java.util.Locale
 import kotlin.math.ceil
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonPrimitive
 
 /**
  * Piutang kasir & owner lewat `/api/v1` (Fase 11b-2 & 11c-2).
@@ -164,6 +174,70 @@ class V1ReceivableRepository(
         }.withReceivablePaymentMessage()
     }
 
+    override suspend fun createBatchReceivablePayment(
+        command: CreateBatchReceivablePaymentCommand,
+    ): RepositoryResult<ReceivablePaymentReceipt> {
+        val amount = command.amount.toWholeRupiahOrNull()?.takeIf { it > 0 }
+            ?: return RepositoryResult.Error("VALIDATION_ERROR", "Nominal pembayaran harus rupiah bulat lebih dari 0.")
+        val request = CreateBatchReceivablePaymentV1RequestDto(
+            idempotencyKey = command.idempotencyKey,
+            customerId = command.customerId.trim(),
+            amount = amount,
+            method = toApiPaymentMethod(command.method),
+            reference = command.reference.blankToNull(),
+            notes = command.notes.blankToNull(),
+            receivableIds = command.receivableIds.map(String::trim).filter(String::isNotEmpty).takeIf { it.isNotEmpty() },
+        )
+        return safeApiCall { api.createBatchPayment(request) }.toRepositoryResult { envelope ->
+            val payment = envelope.data ?: return@toRepositoryResult RepositoryResult.Error("EMPTY_BODY", "Respons server kosong.")
+            RepositoryResult.Success(payment.toReceipt(replay = envelope.isIdempotentReplay()))
+        }.withReceivablePaymentMessage()
+    }
+
+    override suspend fun getReceivablePaymentDetail(paymentId: String): RepositoryResult<ReceivablePaymentHistory> =
+        safeApiCall { api.paymentDetail(paymentId) }.toRepositoryResult { envelope ->
+            val payment = envelope.data ?: return@toRepositoryResult RepositoryResult.Error("EMPTY_BODY", "Respons server kosong.")
+            RepositoryResult.Success(payment.toHistory())
+        }.withReceivablePaymentMessage()
+
+    override suspend fun getReceivablePaymentsFiltered(
+        page: Int,
+        limit: Int,
+        receivableId: String?,
+        customerId: String?,
+        method: String?,
+        userId: String?,
+        entryType: String?,
+        search: String?,
+        dateFrom: String?,
+        dateTo: String?,
+    ): RepositoryResult<ReceivablePaymentHistoryPage> = safeApiCall {
+        api.listPayments(
+            page = page,
+            limit = limit.coerceIn(1, MAX_LIMIT),
+            dateFrom = dateFrom.blankToNull(),
+            dateTo = dateTo.blankToNull(),
+            method = method.blankToNull()?.let(::toApiPaymentMethod),
+            receivedByUserId = userId.blankToNull(),
+            customerId = customerId.blankToNull(),
+            receivableId = receivableId.blankToNull(),
+            entryType = entryType.blankToNull()?.uppercase(Locale.ROOT),
+            search = search.blankToNull(),
+        )
+    }.toRepositoryResult { envelope ->
+        val meta = envelope.paginationMeta()
+        val rows = envelope.data.orEmpty().map { it.toHistory() }
+        RepositoryResult.Success(
+            ReceivablePaymentHistoryPage(
+                data = rows,
+                total = meta?.total ?: rows.size.toLong(),
+                page = meta?.page ?: page,
+                limit = meta?.limit ?: limit,
+                totalPages = meta?.totalPages?.coerceAtLeast(1) ?: 1,
+            )
+        )
+    }
+
     override suspend fun getReceivablePayments(
         page: Int,
         limit: Int,
@@ -238,15 +312,43 @@ class V1ReceivableRepository(
             "SESSION_NOT_OPEN" -> "Buka sesi kas terlebih dahulu untuk menerima pembayaran tunai."
             "RECEIVABLE_PAYMENT_EXCEEDS_BALANCE" -> "Nominal pembayaran melebihi sisa piutang."
             "RECEIVABLE_ALREADY_PAID" -> "Piutang ini sudah lunas."
+            "RECEIVABLE_NO_UNPAID" -> "Tidak ada nota piutang yang belum lunas."
+            "RECEIVABLE_CUSTOMER_MISMATCH" -> "Nota yang dipilih tidak sesuai dengan pelanggan ini."
             "RECEIVABLE_INACTIVE" -> "Piutang ini sudah tidak aktif."
             "RECEIVABLE_NOT_FOUND" -> "Piutang tidak ditemukan."
             "RECEIVABLE_PAYMENT_NOT_FOUND" -> "Pembayaran piutang tidak ditemukan."
-            "RECEIVABLE_PAYMENT_ALREADY_REVERSED" -> "Pembayaran piutang ini sudah pernah direversal."
-            "PAYMENT_NOT_LATEST", "RECEIVABLE_PAYMENT_NOT_LATEST" -> "Hanya pembayaran terakhir pada piutang yang dapat direversal."
-            "REVERSAL_REASON_TOO_SHORT" -> "Alasan reversal minimal 5 karakter."
+            "RECEIVABLE_PAYMENT_ALREADY_REVERSED" -> "Pembayaran piutang ini sudah pernah dibatalkan."
+            "RECEIVABLE_PAYMENT_NOT_REVERSIBLE" -> "Pembayaran ini tidak bisa dibatalkan."
+            "RECEIVABLE_PAYMENT_PART_OF_BATCH" -> "Pembayaran ini bagian dari pembayaran gabungan. Batalkan lewat pembayaran induknya."
+            "PAYMENT_NOT_LATEST", "RECEIVABLE_PAYMENT_NOT_LATEST" -> "Hanya pembayaran terakhir pada piutang yang dapat dibatalkan."
+            "REVERSAL_REASON_TOO_SHORT" -> "Alasan pembatalan minimal 5 karakter."
             "TRANSACTION_ALREADY_FINAL" -> "Transaksi asal sudah dibatalkan/direfund."
             "IDEMPOTENCY_KEY_REUSED" -> "Permintaan pembayaran berbeda dengan sebelumnya. Muat ulang lalu coba lagi."
             else -> fallback
+        }
+
+        /** Parser `details.blockingItems` untuk error `RECEIVABLE_PAYMENT_NOT_LATEST`. */
+        fun parseBatchReversalBlockers(details: JsonObject?): List<BatchReversalBlockerItem> {
+            val array = details?.get("blockingItems") as? JsonArray ?: return emptyList()
+            return array.mapNotNull { element ->
+                val obj = element as? JsonObject ?: return@mapNotNull null
+                BatchReversalBlockerItem(
+                    receivableId = obj["receivableId"]?.jsonPrimitive?.contentOrNull?.takeIf(String::isNotBlank),
+                    payableId = obj["payableId"]?.jsonPrimitive?.contentOrNull?.takeIf(String::isNotBlank),
+                    documentNumber = obj["documentNumber"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                    latestPaymentId = obj["latestPaymentId"]?.jsonPrimitive?.contentOrNull?.takeIf(String::isNotBlank),
+                    latestPaymentNumber = obj["latestPaymentNumber"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                    latestBatchId = obj["latestBatchId"]?.jsonPrimitive?.contentOrNull?.takeIf(String::isNotBlank),
+                )
+            }
+        }
+
+        /** Parser `details.batchId` & `details.paymentNumber` untuk error `RECEIVABLE_PAYMENT_PART_OF_BATCH`. */
+        fun parsePaymentPartOfBatch(details: JsonObject?): PaymentPartOfBatchInfo? {
+            val batchId = details?.get("batchId")?.jsonPrimitive?.contentOrNull?.takeIf(String::isNotBlank)
+                ?: return null
+            val paymentNumber = details["paymentNumber"]?.jsonPrimitive?.contentOrNull.orEmpty()
+            return PaymentPartOfBatchInfo(batchId = batchId, paymentNumber = paymentNumber)
         }
     }
 }
@@ -307,10 +409,26 @@ private fun CustomerReceivableSummaryV1Dto.toSummary() = CustomerReceivableSumma
     creditLimit = creditLimit.rp(),
 )
 
+private fun ReceivablePaymentAllocationV1Dto.toAllocation() = ReceivablePaymentAllocation(
+    id = id,
+    allocationOrder = allocationOrder,
+    receivableId = receivableId,
+    receivableNumber = receivableNumber?.takeIf(String::isNotBlank),
+    receivableSource = receivableSource,
+    transactionId = transactionId?.takeIf(String::isNotBlank),
+    transactionReceiptNumber = transactionReceiptNumber?.takeIf(String::isNotBlank),
+    debtDate = debtDate,
+    dueDate = dueDate,
+    amount = amount.rp(),
+    balanceBefore = balanceBefore.rp(),
+    balanceAfter = balanceAfter.rp(),
+    statusAfter = statusAfter,
+)
+
 internal fun ReceivablePaymentV1Dto.toReceipt(replay: Boolean) = ReceivablePaymentReceipt(
     id = id,
     paymentNumber = paymentNumber,
-    receivableId = receivableId,
+    receivableId = receivableId.orEmpty(),
     customerId = customerId,
     customerName = customerName,
     amount = amount.rp(),
@@ -328,18 +446,23 @@ internal fun ReceivablePaymentV1Dto.toReceipt(replay: Boolean) = ReceivablePayme
     receivableStatus = statusAfter,
     receivableRemainingAmount = balanceAfter.rp(),
     idempotentReplay = replay,
+    isBatch = isBatch,
+    allocationCount = allocationCount.coerceAtLeast(1),
+    allocations = allocations.map { it.toAllocation() },
 )
 
 internal fun ReceivablePaymentV1Dto.toHistory() = ReceivablePaymentHistory(
     id = id,
     paymentNumber = paymentNumber,
-    receivableId = receivableId,
+    receivableId = receivableId.orEmpty(),
     customerId = customerId,
     customerName = customerName,
     // Field ini hanya ditampilkan ("No. nota / sumber") & dicari di riwayat: pakai nomor struk,
     // bukan UUID internal (OpenAPI: id tidak untuk ditampilkan).
-    transactionId = transactionReceiptNumber?.takeIf(String::isNotBlank) ?: transactionId,
-    source = receivableSource,
+    transactionId = transactionReceiptNumber?.takeIf(String::isNotBlank)
+        ?: receivableNumber?.takeIf(String::isNotBlank)
+        ?: transactionId,
+    source = receivableSource ?: "SALE",
     amount = amount.rp(),
     method = V1ReceivableRepository.toUiPaymentMethod(method),
     reference = reference,
@@ -355,4 +478,12 @@ internal fun ReceivablePaymentV1Dto.toHistory() = ReceivablePaymentHistory(
     isReversed = isReversed,
     receivableStatus = statusAfter,
     receivableRemainingAmount = balanceAfter.rp(),
+    batchId = batchId?.takeIf(String::isNotBlank),
+    isBatch = isBatch,
+    allocationCount = allocationCount.coerceAtLeast(1),
+    receivableNumber = receivableNumber?.takeIf(String::isNotBlank),
+    reversedAt = reversedAt?.takeIf(String::isNotBlank),
+    reversedByName = reversedByName?.takeIf(String::isNotBlank),
+    reversalReason = reversalReason?.takeIf(String::isNotBlank),
+    allocations = allocations.map { it.toAllocation() },
 )

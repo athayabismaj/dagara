@@ -82,6 +82,46 @@ data class CreateReceivablePaymentCommand(
     val idempotencyKey: String
 )
 
+data class CreateBatchReceivablePaymentCommand(
+    val customerId: String,
+    val amount: BigDecimal,
+    val method: String,
+    val reference: String?,
+    val notes: String?,
+    val receivableIds: List<String> = emptyList(),
+    val idempotencyKey: String,
+)
+
+data class ReceivablePaymentAllocation(
+    val id: String,
+    val allocationOrder: Int,
+    val receivableId: String,
+    val receivableNumber: String?,
+    val receivableSource: String,
+    val transactionId: String?,
+    val transactionReceiptNumber: String?,
+    val debtDate: String,
+    val dueDate: String,
+    val amount: BigDecimal,
+    val balanceBefore: BigDecimal,
+    val balanceAfter: BigDecimal,
+    val statusAfter: String,
+)
+
+data class BatchReversalBlockerItem(
+    val receivableId: String? = null,
+    val payableId: String? = null,
+    val documentNumber: String = "",
+    val latestPaymentId: String? = null,
+    val latestPaymentNumber: String = "",
+    val latestBatchId: String? = null,
+)
+
+data class PaymentPartOfBatchInfo(
+    val batchId: String,
+    val paymentNumber: String,
+)
+
 data class ReverseReceivablePaymentCommand(
     val paymentId: String,
     val reason: String,
@@ -108,7 +148,10 @@ data class ReceivablePaymentReceipt(
     val balanceAfter: BigDecimal,
     val receivableStatus: String,
     val receivableRemainingAmount: BigDecimal,
-    val idempotentReplay: Boolean
+    val idempotentReplay: Boolean,
+    val isBatch: Boolean = false,
+    val allocationCount: Int = 1,
+    val allocations: List<ReceivablePaymentAllocation> = emptyList(),
 )
 
 data class ReceivablePaymentHistory(
@@ -133,7 +176,15 @@ data class ReceivablePaymentHistory(
     val balanceAfter: BigDecimal,
     val isReversed: Boolean,
     val receivableStatus: String,
-    val receivableRemainingAmount: BigDecimal
+    val receivableRemainingAmount: BigDecimal,
+    val batchId: String? = null,
+    val isBatch: Boolean = false,
+    val allocationCount: Int = 1,
+    val receivableNumber: String? = null,
+    val reversedAt: String? = null,
+    val reversedByName: String? = null,
+    val reversalReason: String? = null,
+    val allocations: List<ReceivablePaymentAllocation> = emptyList(),
 )
 
 data class ReceivablePaymentHistoryPage(

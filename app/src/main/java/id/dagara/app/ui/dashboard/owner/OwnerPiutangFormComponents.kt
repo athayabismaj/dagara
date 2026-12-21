@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -30,19 +31,24 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.dagara.app.data.model.Customer
+import id.dagara.app.data.model.Receivable
 import id.dagara.app.ui.common.parseWholeRupiahInput
 import id.dagara.app.ui.theme.Brand
 import id.dagara.app.ui.theme.Ink
 import id.dagara.app.ui.theme.Muted
 import id.dagara.app.ui.theme.OwnerBorder
 import id.dagara.app.ui.theme.OwnerDivider
+import id.dagara.app.ui.theme.OwnerTextPrimary
 import id.dagara.app.ui.theme.SurfaceWhite
 import java.math.BigDecimal
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.temporal.ChronoUnit
+import java.util.Locale
 
 @Immutable
 internal data class ReceivableSummaryLedgerLine(
@@ -287,4 +293,293 @@ internal fun sampleReferenceOwnerReceivableCustomer(): Customer = Customer(
     isActive = true,
     createdAt = "2026-01-10T08:00:00Z",
     updatedAt = "2026-12-01T08:00:00Z"
+)
+
+internal fun formatReceivableShortDate(
+    raw: String?,
+    today: LocalDate = LocalDate.now(ZoneId.of("Asia/Jakarta"))
+): String {
+    val trimmed = raw?.trim().orEmpty()
+    if (trimmed.isEmpty()) return "-"
+    val date = runCatching { LocalDate.parse(trimmed.take(10)) }.getOrNull() ?: return trimmed.take(10)
+    return when {
+        date.isEqual(today) -> "hari ini"
+        date.year == today.year -> "${date.dayOfMonth} ${indonesianShortMonth(date.monthValue)}"
+        else -> formatIndonesianDateShort(date)
+    }
+}
+
+@Composable
+internal fun OwnerFinanceActionPill(
+    label: String,
+    icon: ImageVector,
+    onClick: () -> Unit,
+    testTag: String,
+    modifier: Modifier = Modifier,
+    minHeight: Dp = 40.dp
+) {
+    Row(
+        modifier = modifier
+            .heightIn(min = minHeight)
+            .clip(RoundedCornerShape(12.dp))
+            .background(SurfaceWhite)
+            .border(1.dp, OwnerBorder, RoundedCornerShape(12.dp))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                role = Role.Button,
+                onClick = onClick
+            )
+            .padding(horizontal = 8.dp, vertical = 8.dp)
+            .testTag(testTag),
+        horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        OwnerVectorIcon(
+            imageVector = icon,
+            tint = OwnerTextPrimary,
+            size = 15.dp
+        )
+        Text(
+            text = label,
+            style = ownerTextStyle(
+                fontSize = 12.sp,
+                lineHeight = 16.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = OwnerTextPrimary
+            ),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.cssLineBoxHeight(16.dp)
+        )
+    }
+}
+
+internal fun resolveReceivableInvoiceDisplayTitle(receivable: Receivable): String {
+    val legacy = receivable.legacyInvoiceNumber?.trim().orEmpty()
+    if (legacy.isNotEmpty()) return legacy
+    val trx = receivable.transactionId?.trim().orEmpty()
+    if (trx.isNotEmpty()) return trx
+    val suffix = receivable.id.trim().takeLast(6).uppercase(Locale.ROOT)
+    return when (receivable.source.trim().uppercase(Locale.ROOT)) {
+        "OPENING_BALANCE" -> "Saldo awal ($suffix)"
+        "ADJUSTMENT" -> "Penyesuaian ($suffix)"
+        else -> "Nota $suffix"
+    }
+}
+
+@Composable
+internal fun DetailLedgerActionChip(
+    label: String,
+    icon: ImageVector,
+    enabled: Boolean,
+    isPrimary: Boolean,
+    onClick: () -> Unit,
+    testTag: String,
+    modifier: Modifier = Modifier
+) {
+    val containerColor = SurfaceWhite
+    val borderColor = when {
+        !enabled -> OwnerBorder
+        isPrimary -> Brand
+        else -> OwnerBorder
+    }
+    val contentColor = when {
+        !enabled -> Muted
+        isPrimary -> Brand
+        else -> Ink
+    }
+
+    Row(
+        modifier = modifier
+            .heightIn(min = 44.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(containerColor)
+            .border(1.dp, borderColor, RoundedCornerShape(12.dp))
+            .clickable(
+                enabled = enabled,
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                role = Role.Button,
+                onClick = onClick
+            )
+            .padding(horizontal = 12.dp, vertical = 10.dp)
+            .testTag(testTag),
+        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        OwnerVectorIcon(
+            imageVector = icon,
+            tint = contentColor,
+            size = 18.dp
+        )
+        Text(
+            text = label,
+            style = ownerTextStyle(
+                fontSize = 13.sp,
+                lineHeight = 18.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = contentColor
+            ),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.cssLineBoxHeight(18.dp)
+        )
+    }
+}
+
+@Composable
+internal fun DetailLedgerDivider() {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(1.dp)
+            .background(OwnerDivider)
+    )
+}
+
+@Composable
+internal fun DetailLedgerSummaryRow(
+    label: String,
+    value: String,
+    labelWeight: FontWeight = FontWeight.Normal,
+    labelColor: Color = Muted,
+    valueColor: Color = Ink,
+    valueWeight: FontWeight = FontWeight.Medium,
+    valueSize: androidx.compose.ui.unit.TextUnit = 15.sp,
+    valueTestTag: String? = null
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            style = ownerTextStyle(
+                fontSize = 14.sp,
+                lineHeight = 20.sp,
+                fontWeight = labelWeight,
+                color = labelColor
+            ),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .widthIn(min = 110.dp)
+                .cssLineBoxHeight(20.dp)
+        )
+        Text(
+            text = value,
+            style = ownerTextStyle(
+                fontSize = valueSize,
+                lineHeight = 20.sp,
+                fontWeight = valueWeight,
+                color = valueColor,
+                tabularNumbers = true
+            ),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.End,
+            modifier = Modifier
+                .weight(1f)
+                .let { if (valueTestTag != null) it.testTag(valueTestTag) else it }
+        )
+    }
+}
+
+internal fun sampleReferenceOwnerReceivables(
+    today: LocalDate = LocalDate.now(ZoneId.of("Asia/Jakarta"))
+): List<Receivable> = listOf(
+    Receivable(
+        id = "rcv-1",
+        customerId = "cust-1",
+        customerName = "TB Sumber Rejeki",
+        transactionId = "TRX-20261120-001",
+        source = "SALE",
+        amount = BigDecimal("2500000"),
+        paidAmount = BigDecimal("750000"),
+        remainingAmount = BigDecimal("1750000"),
+        debtDate = today.minusDays(14).toString(),
+        dueDate = today.minusDays(4).toString(),
+        status = "PARTIAL",
+        legacyInvoiceNumber = null,
+        notes = null,
+        createdBy = "owner-1",
+        isActive = true,
+        createdAt = "2026-11-18T10:00:00Z"
+    ),
+    Receivable(
+        id = "rcv-2",
+        customerId = "cust-1",
+        customerName = "TB Sumber Rejeki",
+        transactionId = "TRX-20261125-004",
+        source = "SALE",
+        amount = BigDecimal("1200000"),
+        paidAmount = BigDecimal.ZERO,
+        remainingAmount = BigDecimal("1200000"),
+        debtDate = today.minusDays(7).toString(),
+        dueDate = today.plusDays(3).toString(),
+        status = "UNPAID",
+        legacyInvoiceNumber = null,
+        notes = null,
+        createdBy = "owner-1",
+        isActive = true,
+        createdAt = "2026-11-25T14:00:00Z"
+    ),
+    Receivable(
+        id = "rcv-3",
+        customerId = "cust-2",
+        customerName = "CV Karya Mandiri",
+        transactionId = "TRX-20261128-009",
+        source = "SALE",
+        amount = BigDecimal("1850000"),
+        paidAmount = BigDecimal.ZERO,
+        remainingAmount = BigDecimal("1850000"),
+        debtDate = today.minusDays(5).toString(),
+        dueDate = today.toString(),
+        status = "UNPAID",
+        legacyInvoiceNumber = null,
+        notes = null,
+        createdBy = "owner-1",
+        isActive = true,
+        createdAt = "2026-11-28T09:15:00Z"
+    ),
+    Receivable(
+        id = "rcv-4",
+        customerId = "cust-3",
+        customerName = "Pak Hendra",
+        transactionId = "TRX-20261201-012",
+        source = "SALE",
+        amount = BigDecimal("950000"),
+        paidAmount = BigDecimal.ZERO,
+        remainingAmount = BigDecimal("950000"),
+        debtDate = today.minusDays(1).toString(),
+        dueDate = today.plusDays(10).toString(),
+        status = "UNPAID",
+        legacyInvoiceNumber = null,
+        notes = null,
+        createdBy = "owner-1",
+        isActive = true,
+        createdAt = "2026-12-01T11:30:00Z"
+    ),
+    Receivable(
+        id = "rcv-5",
+        customerId = "cust-4",
+        customerName = "Mandor Slamet",
+        transactionId = "TRX-20261110-003",
+        source = "SALE",
+        amount = BigDecimal("1100000"),
+        paidAmount = BigDecimal("1100000"),
+        remainingAmount = BigDecimal.ZERO,
+        debtDate = today.minusDays(22).toString(),
+        dueDate = today.minusDays(8).toString(),
+        status = "PAID",
+        legacyInvoiceNumber = null,
+        notes = null,
+        createdBy = "owner-1",
+        isActive = true,
+        createdAt = "2026-11-10T08:00:00Z"
+    )
 )

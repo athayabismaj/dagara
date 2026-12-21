@@ -12,14 +12,29 @@ import id.dagara.app.data.session.SessionManager
 import id.dagara.app.ui.customers.AdminCustomerDetailScreen
 import id.dagara.app.ui.customers.AdminCustomerFormScreen
 import id.dagara.app.ui.customers.AdminCustomerListScreen
-import id.dagara.app.ui.receivables.AdminReceivableCustomerDetailScreen
-import id.dagara.app.ui.receivables.AdminReceivableScreen
+import id.dagara.app.ui.piutang.PiutangBayarRoute
+import id.dagara.app.ui.piutang.PiutangDetailRoute
+import id.dagara.app.ui.piutang.PiutangRoute
+import id.dagara.app.ui.piutang.PiutangTab
 import id.dagara.app.ui.receivables.AdminOpeningReceivableScreen
 import id.dagara.app.ui.receivables.AdminAdjustmentReceivableScreen
-import id.dagara.app.ui.receivables.ReceivableCustomerDetailViewModel
 import id.dagara.app.ui.receivables.ReceivableViewModel
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+
+private const val PIUTANG_PAYMENT_FEEDBACK_KEY = "piutang_payment_feedback"
+
 internal fun NavGraphBuilder.receivableGraph(navController: NavHostController, sessionManager: SessionManager, appContainer: AppContainer) {
-        composable(AppRoute.Receivables.route) {
+        composable(
+            route = AppRoute.Receivables.routePattern,
+            arguments = listOf(
+                navArgument(AppRoute.Receivables.TAB_ARG) {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                }
+            )
+        ) { backStackEntry ->
             val sessionUser = sessionManager.readSessionUser()
 
             if (sessionUser == null) {
@@ -31,115 +46,22 @@ internal fun NavGraphBuilder.receivableGraph(navController: NavHostController, s
                     }
                 }
             } else {
-                AdminReceivableScreen(
-                    name = sessionUser.name,
-                    role = sessionUser.role,
+                val tabArg = backStackEntry.arguments?.getString(AppRoute.Receivables.TAB_ARG)
+                PiutangRoute(
+                    sessionUser = sessionUser,
                     receivableRepository = appContainer.receivableRepository,
-                    customerRepository = appContainer.customerRepository,
-                    onDashboardClick = {
-                        navController.navigate(AppRoute.Dashboard.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onProductsClick = {
-                        navController.navigate(AppRoute.Products.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onAddProductClick = {
-                        navController.navigate(AppRoute.AddProduct.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onProductCategoriesClick = {
-                        navController.navigate(AppRoute.KategoriSatuan.kategoriRoute) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onProductUnitsClick = {
-                        navController.navigate(AppRoute.KategoriSatuan.satuanRoute) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onCashReconciliationClick = {
-                        val isCashier = sessionUser.role.trim().equals("kasir", ignoreCase = true)
-                        val target = if (isCashier) AppRoute.CashierCashSession.route else AppRoute.CashReconciliation.route
-                        navController.navigate(target) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onSalesTransactionsClick = {
-                        navController.navigate(AppRoute.SalesTransactions.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onReportsClick = {
-                        navController.navigate(AppRoute.Reports.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onPriceManagementClick = {
-                        navController.navigate(AppRoute.PriceManagement.route) {
-                            launchSingleTop = true
-                        }
-                    },                                    onStockOpnameClick = {
-                        navController.navigate(AppRoute.StockOpname.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onStockOpnameFormClick = {
-                        navController.navigate(AppRoute.StockOpnameForm.createRoute()) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onIncomingGoodsClick = {
-                        navController.navigate(AppRoute.BackofficeTransactions.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onIncomingGoodsFormClick = {
-                        navController.navigate(AppRoute.IncomingGoodsForm.createRoute()) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onSupplierDebtsClick = {
-                        navController.navigate(AppRoute.SupplierDebts.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onReceivablesClick = {},
-                    onCustomersClick = {
-                        navController.navigate(AppRoute.Customers.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onReceivablePaymentsClick = {
-                        navController.navigate(AppRoute.ReceivablePayments.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onOperationalAuditClick = {
-                        navController.navigate(AppRoute.OperationalAudit.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onProfileClick = {
-                        navController.navigate(AppRoute.AdminProfile.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onSettingsClick = {
-                        navController.navigate(AppRoute.AdminSettings.route) {
-                            launchSingleTop = true
+                    reportsRepository = appContainer.reportsRepository,
+                    userRepository = appContainer.userRepository,
+                    initialTab = PiutangTab.fromKey(tabArg),
+                    onBack = {
+                        if (!navController.popBackStack()) {
+                            navController.navigate(AppRoute.Dashboard.route) {
+                                launchSingleTop = true
+                            }
                         }
                     },
                     onCustomerDetailClick = { customerId ->
                         navController.navigate(AppRoute.ReceivableCustomerDetail.createRoute(customerId)) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onAddOpeningBalanceClick = {
-                        navController.navigate(AppRoute.OpeningReceivableForm.createRoute()) {
                             launchSingleTop = true
                         }
                     },
@@ -148,11 +70,19 @@ internal fun NavGraphBuilder.receivableGraph(navController: NavHostController, s
                             launchSingleTop = true
                         }
                     },
-                    onBack = {
-                        if (!navController.popBackStack()) {
-                            navController.navigate(AppRoute.Dashboard.route) {
-                                launchSingleTop = true
-                            }
+                    onAddOpeningBalanceClick = {
+                        navController.navigate(AppRoute.OpeningReceivableForm.createRoute()) {
+                            launchSingleTop = true
+                        }
+                    },
+                    onDashboardClick = {
+                        navController.navigate(AppRoute.Dashboard.route) {
+                            launchSingleTop = true
+                        }
+                    },
+                    onCustomersClick = {
+                        navController.navigate(AppRoute.Customers.route) {
+                            launchSingleTop = true
                         }
                     },
                     onLogout = {
@@ -187,35 +117,98 @@ internal fun NavGraphBuilder.receivableGraph(navController: NavHostController, s
                     }
                 }
             } else {
-                val detailViewModel: ReceivableCustomerDetailViewModel = viewModel(
-                    factory = ReceivableCustomerDetailViewModel.factory(
-                        receivableRepository = appContainer.receivableRepository,
-                        customerId = customerId,
-                        customerRepository = appContainer.customerRepository,
-                        pendingSubmissionStore = appContainer.pendingSubmissionStore
-                    )
-                )
-                AdminReceivableCustomerDetailScreen(
-                    name = sessionUser.name,
-                    role = sessionUser.role,
+                val pendingFeedback by backStackEntry.savedStateHandle
+                    .getStateFlow<String?>(PIUTANG_PAYMENT_FEEDBACK_KEY, null)
+                    .collectAsState()
+                PiutangDetailRoute(
+                    sessionUser = sessionUser,
                     customerId = customerId,
                     receivableRepository = appContainer.receivableRepository,
                     customerRepository = appContainer.customerRepository,
-                    viewModel = detailViewModel,
-                    onDashboardClick = { navController.navigate(AppRoute.Dashboard.route) { launchSingleTop = true } },
-                    onProductsClick = { navController.navigate(AppRoute.Products.route) { launchSingleTop = true } },
-                    onStockOpnameClick = { navController.navigate(AppRoute.StockOpname.route) { launchSingleTop = true } },
-                    onIncomingGoodsClick = { navController.navigate(AppRoute.BackofficeTransactions.route) { launchSingleTop = true } },
-                    onSupplierDebtsClick = { navController.navigate(AppRoute.SupplierDebts.route) { launchSingleTop = true } },
-                    onReceivablesClick = { navController.navigate(AppRoute.Receivables.route) { launchSingleTop = true } },
-                    onCustomersClick = { navController.navigate(AppRoute.Customers.route) { launchSingleTop = true } },
-                    onReportsClick = { navController.navigate(AppRoute.Reports.route) { launchSingleTop = true } },
-                    onOperationalAuditClick = { navController.navigate(AppRoute.OperationalAudit.route) { launchSingleTop = true } },
+                    offlineStatusRepository = appContainer.offlineStatusRepository,
+                    pendingFeedback = pendingFeedback,
+                    onConsumeFeedback = {
+                        backStackEntry.savedStateHandle[PIUTANG_PAYMENT_FEEDBACK_KEY] = null
+                    },
                     onBack = {
                         if (!navController.popBackStack()) {
-                            navController.navigate(AppRoute.Receivables.route) { launchSingleTop = true }
+                            navController.navigate(AppRoute.Receivables.tagihanRoute) { launchSingleTop = true }
                         }
                     },
+                    onPayAllClick = { cid ->
+                        navController.navigate(AppRoute.ReceivablePaymentForm.createRoute(cid)) {
+                            launchSingleTop = true
+                        }
+                    },
+                    onPaySingleNoteClick = { cid, rid ->
+                        navController.navigate(AppRoute.ReceivablePaymentForm.createRoute(cid, rid)) {
+                            launchSingleTop = true
+                        }
+                    },
+                    onDashboardClick = { navController.navigate(AppRoute.Dashboard.route) { launchSingleTop = true } },
+                    onReceivablesClick = { navController.navigate(AppRoute.Receivables.tagihanRoute) { launchSingleTop = true } },
+                    onCustomersClick = { navController.navigate(AppRoute.Customers.route) { launchSingleTop = true } },
+                    onLogout = {
+                        sessionManager.logout()
+                        navController.navigate(AppRoute.Login.route) {
+                            popUpTo(0)
+                            launchSingleTop = true
+                        }
+                    }
+                )
+            }
+        }
+
+        composable(
+            route = AppRoute.ReceivablePaymentForm.route,
+            arguments = listOf(
+                navArgument(AppRoute.ReceivablePaymentForm.CUSTOMER_ID_ARG) {
+                    type = NavType.StringType
+                },
+                navArgument(AppRoute.ReceivablePaymentForm.RECEIVABLE_ID_ARG) {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                }
+            )
+        ) { backStackEntry ->
+            val sessionUser = sessionManager.readSessionUser()
+            val customerId = backStackEntry.arguments
+                ?.getString(AppRoute.ReceivablePaymentForm.CUSTOMER_ID_ARG)
+            val receivableId = backStackEntry.arguments
+                ?.getString(AppRoute.ReceivablePaymentForm.RECEIVABLE_ID_ARG)
+
+            if (sessionUser == null || customerId.isNullOrBlank()) {
+                LaunchedEffect(Unit) {
+                    sessionManager.logout()
+                    navController.navigate(AppRoute.Login.route) {
+                        popUpTo(0)
+                        launchSingleTop = true
+                    }
+                }
+            } else if (!AppRouteAccessPolicy.isAllowed(AppRoute.ReceivablePaymentForm.route, sessionUser)) {
+                LaunchedEffect(sessionUser.userId) {
+                    navController.popBackStack()
+                }
+            } else {
+                PiutangBayarRoute(
+                    sessionUser = sessionUser,
+                    customerId = customerId,
+                    initialReceivableId = receivableId,
+                    receivableRepository = appContainer.receivableRepository,
+                    customerRepository = appContainer.customerRepository,
+                    offlineStatusRepository = appContainer.offlineStatusRepository,
+                    pendingSubmissionStore = appContainer.pendingSubmissionStore,
+                    onBack = { navController.popBackStack() },
+                    onPaymentSuccess = { feedback ->
+                        navController.previousBackStackEntry
+                            ?.savedStateHandle
+                            ?.set(PIUTANG_PAYMENT_FEEDBACK_KEY, feedback)
+                        navController.popBackStack()
+                    },
+                    onDashboardClick = { navController.navigate(AppRoute.Dashboard.route) { launchSingleTop = true } },
+                    onReceivablesClick = { navController.navigate(AppRoute.Receivables.tagihanRoute) { launchSingleTop = true } },
+                    onCustomersClick = { navController.navigate(AppRoute.Customers.route) { launchSingleTop = true } },
                     onLogout = {
                         sessionManager.logout()
                         navController.navigate(AppRoute.Login.route) {
@@ -249,7 +242,7 @@ internal fun NavGraphBuilder.receivableGraph(navController: NavHostController, s
                         launchSingleTop = true
                     }
                 }
-            } else if (!AppRouteAccessPolicy.isAllowed(AppRoute.OpeningReceivableForm.route, sessionUser.role)) {
+            } else if (!AppRouteAccessPolicy.isAllowed(AppRoute.OpeningReceivableForm.route, sessionUser)) {
                 LaunchedEffect(sessionUser.role) {
                     navController.navigate(AppRoute.Receivables.route) {
                         popUpTo(AppRoute.OpeningReceivableForm.route) { inclusive = true }
@@ -321,7 +314,7 @@ internal fun NavGraphBuilder.receivableGraph(navController: NavHostController, s
                         launchSingleTop = true
                     }
                 }
-            } else if (!AppRouteAccessPolicy.isAllowed(AppRoute.AdjustmentReceivableForm.route, sessionUser.role)) {
+            } else if (!AppRouteAccessPolicy.isAllowed(AppRoute.AdjustmentReceivableForm.route, sessionUser)) {
                 LaunchedEffect(sessionUser.role) {
                     navController.navigate(AppRoute.Receivables.route) {
                         popUpTo(AppRoute.AdjustmentReceivableForm.route) { inclusive = true }

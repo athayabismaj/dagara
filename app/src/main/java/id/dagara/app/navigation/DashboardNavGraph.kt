@@ -37,7 +37,6 @@ import id.dagara.app.ui.dashboard.isOwnerPersona
 import id.dagara.app.ui.onboarding.OwnerOnboardingRoute
 import id.dagara.app.ui.produk.ProdukRoute
 import id.dagara.app.ui.purchasehistory.AdminPurchaseHistoryScreen
-import id.dagara.app.ui.receivablepayments.AdminReceivablePaymentHistoryScreen
 import id.dagara.app.ui.settings.CashierSettingsScreen
 import id.dagara.app.ui.settings.AdminSettingsScreen
 import id.dagara.app.ui.settings.SettingsPage
@@ -292,7 +291,7 @@ internal fun NavGraphBuilder.dashboardGraph(
                                 navController.navigate(AppRoute.Reports.route) { launchSingleTop = true }
                             },
                             onReceivablesClick = {
-                                navController.navigate(AppRoute.Receivables.route) { launchSingleTop = true }
+                                navController.navigate(AppRoute.Receivables.tagihanRoute) { launchSingleTop = true }
                             },
                             onSupplierDebtsClick = {
                                 navController.navigate(AppRoute.SupplierDebts.route) { launchSingleTop = true }
@@ -1034,11 +1033,12 @@ internal fun NavGraphBuilder.dashboardGraph(
         }
 
         composable(AppRoute.ReceivablePayments.route) {
-            AdminReceivablePaymentHistoryRoute(
-                sessionManager = sessionManager,
-                navController = navController,
-                appContainer = appContainer
-            )
+            LaunchedEffect(Unit) {
+                navController.navigate(AppRoute.Receivables.pembayaranRoute) {
+                    popUpTo(AppRoute.ReceivablePayments.route) { inclusive = true }
+                    launchSingleTop = true
+                }
+            }
         }
 
 }
@@ -1253,40 +1253,6 @@ private fun AdminPurchaseHistoryRoute(
         onSupplierDetailClick = { supplierId ->
             navigate(AppRoute.SupplierDetail.createRoute(supplierId))
         }
-    )
-}
-
-@Composable
-private fun AdminReceivablePaymentHistoryRoute(
-    sessionManager: SessionManager,
-    navController: NavHostController,
-    appContainer: AppContainer
-) {
-    val sessionUser = sessionManager.readSessionUser()
-    if (sessionUser == null) {
-        RedirectToLogin(sessionManager, navController)
-        return
-    }
-    fun navigate(route: String) = navController.navigate(route) { launchSingleTop = true }
-    AdminReceivablePaymentHistoryScreen(
-        name = sessionUser.name,
-        role = sessionUser.role,
-        receivableRepository = appContainer.receivableRepository,
-        onDashboardClick = { navigate(AppRoute.Dashboard.route) },
-        onProductsClick = { navigate(AppRoute.Products.route) },
-        onStockOpnameClick = { navigate(AppRoute.StockOpname.route) },
-        onIncomingGoodsClick = { navigate(AppRoute.BackofficeTransactions.route) },
-        onSupplierDebtsClick = { navigate(AppRoute.SupplierDebts.route) },
-        onReceivablesClick = { navigate(AppRoute.Receivables.route) },
-        onCustomersClick = { navigate(AppRoute.Customers.route) },
-        onReportsClick = { navigate(AppRoute.Reports.route) },
-        onOperationalAuditClick = { navigate(AppRoute.OperationalAudit.route) },
-        onBack = {
-            if (!navController.popBackStack()) {
-                navigate(AppRoute.Dashboard.route)
-            }
-        },
-        onLogout = { logout(sessionManager, navController) }
     )
 }
 
