@@ -29,56 +29,6 @@ class OwnerHutangLanjutanScreenshotTest {
 
     @Test
     @Config(qualifiers = "w390dp-h960dp-mdpi")
-    fun captureOwnerDetailHutangPhone() {
-        val today = LocalDate.of(2026, 12, 2)
-        composeRule.setContent {
-            DagaraTheme {
-                OwnerDetailHutangRoute(
-                    uiState = sampleReferenceOwnerDetailHutangState(today),
-                    onRetry = {},
-                    onPayPayable = {},
-                    onDismissMessage = {},
-                    onBack = {},
-                    onDashboardClick = {},
-                    onSupplierDebtsClick = {},
-                    today = today
-                )
-            }
-        }
-        val output = File("build/roborazzi/owner_detail_hutang_phone.png").apply { parentFile?.mkdirs() }
-        composeRule.onRoot().captureRoboImage(
-            file = output,
-            roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record)
-        )
-    }
-
-    @Test
-    @Config(qualifiers = "w1024dp-h768dp-mdpi")
-    fun captureOwnerDetailHutangTablet() {
-        val today = LocalDate.of(2026, 12, 2)
-        composeRule.setContent {
-            DagaraTheme {
-                OwnerDetailHutangRoute(
-                    uiState = sampleReferenceOwnerDetailHutangState(today),
-                    onRetry = {},
-                    onPayPayable = {},
-                    onDismissMessage = {},
-                    onBack = {},
-                    onDashboardClick = {},
-                    onSupplierDebtsClick = {},
-                    today = today
-                )
-            }
-        }
-        val output = File("build/roborazzi/owner_detail_hutang_tablet.png").apply { parentFile?.mkdirs() }
-        composeRule.onRoot().captureRoboImage(
-            file = output,
-            roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record)
-        )
-    }
-
-    @Test
-    @Config(qualifiers = "w390dp-h960dp-mdpi")
     fun captureOwnerSaldoAwalHutangPhone() {
         val today = LocalDate.of(2026, 12, 2)
         val sampleSupplier = sampleReferenceOwnerDebtSupplier()

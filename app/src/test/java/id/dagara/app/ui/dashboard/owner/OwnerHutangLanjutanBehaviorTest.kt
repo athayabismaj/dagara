@@ -8,18 +8,13 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
-import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performScrollToIndex
-import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import id.dagara.app.ui.payables.SupplierDebtUiState
 import id.dagara.app.ui.theme.DagaraTheme
-import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -35,80 +30,6 @@ class OwnerHutangLanjutanBehaviorTest {
 
     @get:Rule
     val composeRule = createComposeRule()
-
-    @Test
-    @Config(qualifiers = "w390dp-h960dp-mdpi")
-    fun detailHutangPhoneShowsSummaryInvoicesAndPayActions() {
-        val today = LocalDate.of(2026, 12, 2)
-        val state = sampleReferenceOwnerDetailHutangState(today)
-        var backClicks = 0
-        val paidIds = mutableListOf<String>()
-
-        composeRule.setContent {
-            DagaraTheme {
-                OwnerDetailHutangRoute(
-                    uiState = state,
-                    onRetry = {},
-                    onPayPayable = { paidIds.add(it.id) },
-                    onDismissMessage = {},
-                    onBack = { backClicks++ },
-                    onDashboardClick = {},
-                    onSupplierDebtsClick = {},
-                    today = today
-                )
-            }
-        }
-
-        composeRule.onNodeWithTag("supplier-debt-detail-hero-supplier").assertTextEquals("PT Semen Nusantara")
-        composeRule.onNodeWithTag("supplier-debt-detail-hero-status").assertTextEquals("Ada lewat tempo")
-        composeRule.onNodeWithTag("supplier-debt-detail-hero-amount").assertTextEquals("4.800.000")
-        composeRule.onNodeWithTag("supplier-debt-detail-summary-paid", useUnmergedTree = true)
-            .assertTextEquals("Rp 1.500.000")
-
-        composeRule.onNodeWithTag("supplier-debt-detail-lazy-list")
-            .performScrollToNode(hasTestTag("supplier-debt-detail-invoice-sp-1"))
-        composeRule.onNodeWithTag("supplier-debt-detail-invoice-sp-1").assertIsDisplayed().performClick()
-
-        composeRule.onNodeWithTag("supplier-debt-detail-lazy-list")
-            .performScrollToNode(hasTestTag("supplier-debt-detail-footer"))
-        composeRule.onNodeWithText("Semua nota hutang sudah ditampilkan").assertIsDisplayed()
-
-        composeRule.onNodeWithTag("supplier-debt-detail-lazy-list").performScrollToIndex(0)
-        composeRule.onNodeWithTag("supplier-debt-detail-pay-btn").performClick()
-        composeRule.onNodeWithTag("supplier-debt-detail-back-btn").performClick()
-
-        assertEquals(listOf("sp-1", "sp-1"), paidIds)
-        assertEquals(1, backClicks)
-    }
-
-    @Test
-    @Config(qualifiers = "w1024dp-h768dp-mdpi")
-    fun detailHutangTabletShowsNavRailAndDisablesPayWhenSettled() {
-        val today = LocalDate.of(2026, 12, 2)
-        val settled = sampleReferenceOwnerSupplierPayables(today).last()
-        val state = sampleReferenceOwnerDetailHutangState(today).copy(
-            payables = listOf(settled)
-        )
-
-        composeRule.setContent {
-            DagaraTheme {
-                OwnerDetailHutangRoute(
-                    uiState = state,
-                    onRetry = {},
-                    onPayPayable = {},
-                    onDismissMessage = {},
-                    onBack = {},
-                    onDashboardClick = {},
-                    onSupplierDebtsClick = {},
-                    today = today
-                )
-            }
-        }
-
-        composeRule.onNodeWithTag("nav-FINANCE").assertIsDisplayed()
-        composeRule.onNodeWithTag("supplier-debt-detail-hero-status").assertTextEquals("Semua lunas")
-        composeRule.onNodeWithTag("supplier-debt-detail-pay-btn").assertIsNotEnabled()
-    }
 
     @Test
     @Config(qualifiers = "w390dp-h844dp-mdpi")

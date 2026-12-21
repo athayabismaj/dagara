@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -34,22 +33,20 @@ import id.dagara.app.data.model.CashExpense
 import id.dagara.app.data.model.CashSession
 import id.dagara.app.ui.kasharian.ShiftStatusTone
 import id.dagara.app.ui.kasharian.displayCashAmount
-import id.dagara.app.ui.kasharian.formatDateShort
 import id.dagara.app.ui.kasharian.formatTimeDot
 import id.dagara.app.ui.kasharian.isOpenShift
 import id.dagara.app.ui.kasharian.parseLocalDateTime
 import id.dagara.app.ui.kasharian.shiftShortNumber
 import id.dagara.app.ui.kasharian.shiftStatusBadge
-import id.dagara.app.ui.keuangan.components.KeuanganIcons
 import id.dagara.app.ui.keuangan.formatRupiahFull
 import id.dagara.app.ui.keuangan.keuanganTextStyle
+import id.dagara.app.ui.keuangan.shared.KeuanganDateTile
 import id.dagara.app.ui.theme.DagaraColorTokens
 import java.time.LocalDate
 
 @Composable
 internal fun ShiftRow(
     session: CashSession,
-    grouped: Boolean,
     today: LocalDate,
     isTablet: Boolean,
     colors: DagaraColorTokens,
@@ -57,15 +54,10 @@ internal fun ShiftRow(
 ) {
     val shiftNo = shiftShortNumber(session)
     val openDate = parseLocalDateTime(session.openedAt)?.toLocalDate()
-    val datePrefix = when {
-        grouped || openDate == null -> ""
-        openDate == today -> "Hari ini, "
-        else -> "${formatDateShort(openDate)}, "
-    }
     val subtitle = if (session.isOpenShift()) {
-        "Shift $shiftNo · ${datePrefix}sejak ${formatTimeDot(session.openedAt)}"
+        "Shift $shiftNo · sejak ${formatTimeDot(session.openedAt)}"
     } else {
-        "Shift $shiftNo · $datePrefix${formatTimeDot(session.openedAt)}–${formatTimeDot(session.closedAt)}"
+        "Shift $shiftNo · ${formatTimeDot(session.openedAt)}–${formatTimeDot(session.closedAt)}"
     }
     val (statusLabel, showDot, tone) = shiftStatusBadge(session)
     val statusColor = when (tone) {
@@ -89,15 +81,18 @@ internal fun ShiftRow(
                 onClick = onClick,
             )
             .padding(
-                start = if (isTablet) 20.dp else 16.dp,
-                end = if (isTablet) 16.dp else 12.dp,
-                top = 12.dp,
-                bottom = 12.dp,
+                horizontal = if (isTablet) 20.dp else 16.dp,
+                vertical = 12.dp,
             )
             .testTag("shift-row-${session.id}"),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        KeuanganDateTile(
+            date = openDate,
+            today = today,
+            colors = colors,
+        )
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = session.userName ?: "Kasir",
@@ -113,13 +108,12 @@ internal fun ShiftRow(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        Column(horizontalAlignment = Alignment.End) {
+        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 text = formatRupiahFull(session.displayCashAmount()),
                 style = keuanganTextStyle(15.sp, 22.sp, FontWeight.SemiBold, colors.teks, tabularNumbers = true),
                 maxLines = 1,
             )
-            Spacer(modifier = Modifier.height(2.dp))
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -129,24 +123,22 @@ internal fun ShiftRow(
                 }
                 Text(
                     text = statusLabel,
-                    style = keuanganTextStyle(13.sp, 18.sp, FontWeight.SemiBold, statusColor),
+                    style = keuanganTextStyle(
+                        13.sp,
+                        18.sp,
+                        if (showDot) FontWeight.SemiBold else FontWeight.Medium,
+                        statusColor,
+                    ),
                     maxLines = 1,
                 )
             }
         }
-        Icon(
-            imageVector = KeuanganIcons.ChevronRight,
-            contentDescription = null,
-            tint = colors.teksKedua,
-            modifier = Modifier.size(20.dp),
-        )
     }
 }
 
 @Composable
 internal fun ExpenseRow(
     expense: CashExpense,
-    grouped: Boolean,
     today: LocalDate,
     isTablet: Boolean,
     colors: DagaraColorTokens,
@@ -154,12 +146,7 @@ internal fun ExpenseRow(
 ) {
     val category = expense.category?.takeIf(String::isNotBlank) ?: "Pengeluaran"
     val expDate = parseLocalDateTime(expense.createdAt)?.toLocalDate()
-    val dateMid = when {
-        grouped || expDate == null -> ""
-        expDate == today -> " · Hari ini"
-        else -> " · ${formatDateShort(expDate)}"
-    }
-    val subtitle = "$category$dateMid · ${expense.userName ?: "-"}"
+    val subtitle = "$category · ${expense.userName ?: "-"}"
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
 
@@ -175,20 +162,23 @@ internal fun ExpenseRow(
                 onClick = onClick,
             )
             .padding(
-                start = if (isTablet) 20.dp else 16.dp,
-                end = if (isTablet) 16.dp else 12.dp,
-                top = 12.dp,
-                bottom = 12.dp,
+                horizontal = if (isTablet) 20.dp else 16.dp,
+                vertical = 12.dp,
             )
             .testTag("expense-row-${expense.id}"),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        KeuanganDateTile(
+            date = expDate,
+            today = today,
+            colors = colors,
+        )
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = expense.description,
                 style = keuanganTextStyle(15.sp, 22.sp, FontWeight.SemiBold, colors.teks),
-                maxLines = 2,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Spacer(modifier = Modifier.height(2.dp))
@@ -199,24 +189,17 @@ internal fun ExpenseRow(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        Column(horizontalAlignment = Alignment.End) {
+        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 text = formatRupiahFull(expense.amount.toLong()),
                 style = keuanganTextStyle(15.sp, 22.sp, FontWeight.SemiBold, colors.teks, tabularNumbers = true),
                 maxLines = 1,
             )
-            Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = formatTimeDot(expense.createdAt),
-                style = keuanganTextStyle(13.sp, 18.sp, FontWeight.Normal, colors.teksKedua, tabularNumbers = true),
+                style = keuanganTextStyle(13.sp, 18.sp, FontWeight.Medium, colors.teksKedua, tabularNumbers = true),
                 maxLines = 1,
             )
         }
-        Icon(
-            imageVector = KeuanganIcons.ChevronRight,
-            contentDescription = null,
-            tint = colors.teksKedua,
-            modifier = Modifier.size(20.dp),
-        )
     }
 }

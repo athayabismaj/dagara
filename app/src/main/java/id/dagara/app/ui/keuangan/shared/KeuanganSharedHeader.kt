@@ -95,10 +95,10 @@ internal fun HeaderIconButton(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .padding(top = 7.dp, end = 7.dp)
-                    .size(10.dp)
+                    .size(12.dp)
                     .clip(CircleShape)
                     .background(colors.headerSidebarBilahBawah)
-                    .padding(1.dp)
+                    .padding(2.dp)
                     .clip(CircleShape)
                     .background(colors.tautan)
                     .testTag(dotTestTag),

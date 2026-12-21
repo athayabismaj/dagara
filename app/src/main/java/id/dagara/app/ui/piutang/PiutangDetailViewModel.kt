@@ -13,6 +13,7 @@ import id.dagara.app.data.repository.ReceivableRepository
 import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.repository.v1.V1ReceivableRepository
 import id.dagara.app.data.sync.OfflineStatusRepository
+import id.dagara.app.ui.keuangan.shared.TagihanDetailSegment
 import id.dagara.app.ui.common.SubmissionIdempotencyTracker
 import java.math.BigDecimal
 import java.time.LocalDate
@@ -25,10 +26,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-enum class PiutangDetailSegment(val label: String) {
-    NOTA("Nota"),
-    PEMBAYARAN("Pembayaran"),
-}
+typealias PiutangDetailSegment = TagihanDetailSegment
 
 @Immutable
 data class PiutangDetailUiState(

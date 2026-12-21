@@ -124,7 +124,7 @@ internal fun NavGraphBuilder.dashboardGraph(
                                 }
                             },
                             onSupplierDebtsClick = {
-                                navController.navigate(AppRoute.SupplierDebts.route) {
+                                navController.navigate(AppRoute.SupplierDebts.tagihanRoute) {
                                     launchSingleTop = true
                                 }
                             },
@@ -294,7 +294,7 @@ internal fun NavGraphBuilder.dashboardGraph(
                                 navController.navigate(AppRoute.Receivables.tagihanRoute) { launchSingleTop = true }
                             },
                             onSupplierDebtsClick = {
-                                navController.navigate(AppRoute.SupplierDebts.route) { launchSingleTop = true }
+                                navController.navigate(AppRoute.SupplierDebts.tagihanRoute) { launchSingleTop = true }
                             },
                             onDashboardClick = {
                                 navController.navigateBackofficePage(AppRoute.Dashboard.route, sessionUser.role)

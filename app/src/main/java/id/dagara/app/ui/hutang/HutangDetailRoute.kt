@@ -1,0 +1,68 @@
+package id.dagara.app.ui.hutang
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.viewmodel.compose.viewModel
+import id.dagara.app.data.repository.PurchasingRepository
+import id.dagara.app.data.session.SessionUser
+import id.dagara.app.ui.keuangan.shared.printTagihanPaymentReceipt
+import id.dagara.app.ui.statussinkron.OnSyncSucceeded
+
+@Composable
+internal fun HutangDetailRoute(
+    sessionUser: SessionUser,
+    supplierId: String,
+    purchasingRepository: PurchasingRepository,
+    pendingFeedback: String? = null,
+    onConsumeFeedback: () -> Unit = {},
+    onBack: () -> Unit,
+    onPayAllClick: (String) -> Unit,
+    onPaySingleNoteClick: (String, String) -> Unit,
+) {
+    val context = LocalContext.current
+    val capabilities = HutangCapabilities.fromUser(sessionUser)
+
+    val viewModel: HutangDetailViewModel = viewModel(
+        key = "hutang-detail-$supplierId",
+        factory = HutangDetailViewModel.factory(
+            supplierId = supplierId,
+            purchasingRepository = purchasingRepository,
+            capabilities = capabilities,
+        ),
+    )
+    val state by viewModel.uiState.collectAsState()
+
+    LaunchedEffect(pendingFeedback) {
+        if (!pendingFeedback.isNullOrBlank()) {
+            viewModel.showFeedback(pendingFeedback)
+            viewModel.load()
+            onConsumeFeedback()
+        }
+    }
+
+    OnSyncSucceeded { viewModel.load() }
+
+    HutangDetailScreen(
+        state = state,
+        onBack = onBack,
+        onSelectSegment = viewModel::selectSegment,
+        onPayAllClick = { onPayAllClick(supplierId) },
+        onPaySingleNoteClick = { note -> onPaySingleNoteClick(supplierId, note.id) },
+        onNoteClick = viewModel::openNoteDetail,
+        onCloseNoteDetail = viewModel::closeNoteDetail,
+        onPaymentClick = viewModel::openPaymentDetail,
+        onClosePaymentDetail = viewModel::closePaymentDetail,
+        onRequestCancelPayment = viewModel::openCancelDialog,
+        onDismissCancelDialog = viewModel::dismissCancelDialog,
+        onConfirmCancelPayment = viewModel::confirmCancelPayment,
+        onPrintPaymentReceipt = { payment ->
+            printTagihanPaymentReceipt(context, payment.toPrintableReceipt())
+            viewModel.showFeedback("Mencetak bukti ${payment.paymentNumber}.")
+        },
+        onDismissFeedback = viewModel::dismissFeedback,
+        onRetry = viewModel::load,
+    )
+}

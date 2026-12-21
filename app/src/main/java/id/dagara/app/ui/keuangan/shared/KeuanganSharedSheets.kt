@@ -43,6 +43,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -538,6 +539,7 @@ internal fun DetailKeyValueList(
     colors: DagaraColorTokens,
     emphasizedIndices: Set<Int> = emptySet(),
     valueColorOverride: Map<Int, Color> = emptyMap(),
+    verticalPadding: Dp = 11.dp,
 ) {
     val hPad = if (isTablet) 16.dp else 0.dp
     rows.forEachIndexed { index, (label, value) ->
@@ -548,7 +550,7 @@ internal fun DetailKeyValueList(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = hPad, vertical = 11.dp),
+                .padding(horizontal = hPad, vertical = verticalPadding),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -571,6 +573,29 @@ internal fun DetailKeyValueList(
                 overflow = TextOverflow.Ellipsis,
             )
         }
+    }
+}
+
+/**
+ * Gaya pil aktif segmen sesuai `.seg button[aria-checked=true]` di `keuangan-dagara.html`:
+ * Terang: latar kartu (`permukaan`), garis 1dp (`garis`), bayangan tipis.
+ * Gelap: latar `#2E2E2E` (`garis`), tanpa garis & tanpa bayangan.
+ */
+internal fun Modifier.segmentPillStyle(
+    active: Boolean,
+    colors: DagaraColorTokens,
+    cornerRadius: Dp = 9.dp,
+): Modifier {
+    val shape = RoundedCornerShape(cornerRadius)
+    if (!active) return this.clip(shape)
+    return if (colors.isDark) {
+        this.clip(shape).background(colors.garis)
+    } else {
+        this
+            .shadow(elevation = 1.dp, shape = shape, clip = false)
+            .clip(shape)
+            .background(colors.permukaan)
+            .border(1.dp, colors.garis, shape)
     }
 }
 

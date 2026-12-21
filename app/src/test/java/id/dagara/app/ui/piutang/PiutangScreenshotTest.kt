@@ -44,7 +44,7 @@ class PiutangScreenshotTest {
         PiutangScreen(
             state = state,
             onBack = {}, onSelectTab = {}, onOpenSearch = {}, onCloseSearch = {}, onQueryChange = {},
-            onApplyTagihanFilter = {}, onRemoveTagihanChip = {}, onResetTagihanFilter = {}, onToggleTagihanSort = {},
+            onApplyTagihanFilter = {}, onRemoveTagihanChip = {}, onResetTagihanFilter = {},
             onApplyPaymentFilter = {}, onRemovePaymentChip = {}, onResetPaymentFilter = {}, onShowAllPaymentDates = {},
             onRetryAging = {}, onCustomerClick = {}, onPaymentClick = {}, onClosePaymentDetail = {},
             onRequestCancelPayment = {}, onDismissCancelDialog = {}, onConfirmCancelPayment = {},
@@ -77,7 +77,7 @@ class PiutangScreenshotTest {
         )
     }
 
-    // Tagihan + Umur tagihan
+    // Tagihan
     @Test @Config(qualifiers = "w390dp-h844dp-mdpi")
     fun tagihanHpTerang() = capture("piutang_tagihan_hp_terang") { Piutang(LightDagaraColors) }
 

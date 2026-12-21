@@ -58,6 +58,7 @@ import id.dagara.app.ui.keuangan.shared.SheetIconButton
 import id.dagara.app.ui.keuangan.shared.formatDateWithYear
 import id.dagara.app.ui.keuangan.shared.nameInitials
 import id.dagara.app.ui.keuangan.shared.parseLocalDate
+import id.dagara.app.ui.keuangan.shared.segmentPillStyle
 import id.dagara.app.ui.piutang.WhatsAppMessageFormat
 import id.dagara.app.ui.piutang.buildPiutangWhatsAppMessage
 import id.dagara.app.ui.piutang.copyTextToClipboard
@@ -261,6 +262,7 @@ internal fun PiutangWhatsAppSheet(
                 colors = colors,
                 emphasizedIndices = setOf(0),
                 valueColorOverride = if (isOverdue) mapOf(2 to colors.merah) else emptyMap(),
+                verticalPadding = 9.dp,
             )
 
             Spacer(modifier = Modifier.height(14.dp))
@@ -285,8 +287,7 @@ internal fun PiutangWhatsAppSheet(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
-                            .clip(RoundedCornerShape(9.dp))
-                            .background(if (active) colors.permukaan else Color.Transparent)
+                            .segmentPillStyle(active = active, colors = colors)
                             .clickable(role = Role.RadioButton) { format = option }
                             .semantics {
                                 role = Role.RadioButton
@@ -317,7 +318,7 @@ internal fun PiutangWhatsAppSheet(
             ) {
                 Text(
                     text = "Pratinjau pesan",
-                    style = keuanganTextStyle(13.sp, 18.sp, FontWeight.SemiBold, colors.teks),
+                    style = keuanganTextStyle(13.sp, 18.sp, FontWeight.SemiBold, colors.teksKedua),
                 )
                 Row(
                     modifier = Modifier

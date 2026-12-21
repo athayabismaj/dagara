@@ -15,11 +15,34 @@ import id.dagara.app.navigation.AppAccessPolicy
 import id.dagara.app.navigation.AppCapability
 import id.dagara.app.ui.keuangan.formatRupiahFull
 import id.dagara.app.ui.keuangan.shared.AgingCardBuckets
+import id.dagara.app.ui.keuangan.shared.FifoNoteInput
 import id.dagara.app.ui.keuangan.shared.KeuanganPeriodPreset
-import id.dagara.app.ui.keuangan.shared.formatDateShort
+import id.dagara.app.ui.keuangan.shared.TagihanDueBadge
+import id.dagara.app.ui.keuangan.shared.TagihanDueFilter
+import id.dagara.app.ui.keuangan.shared.TagihanDueTone
+import id.dagara.app.ui.keuangan.shared.TagihanInvoiceRowModel
+import id.dagara.app.ui.keuangan.shared.TagihanNoteDetailModel
+import id.dagara.app.ui.keuangan.shared.TagihanPartyRowModel
+import id.dagara.app.ui.keuangan.shared.TagihanPaymentAllocationRow
+import id.dagara.app.ui.keuangan.shared.TagihanPaymentDetailModel
+import id.dagara.app.ui.keuangan.shared.TagihanPaymentMethod
+import id.dagara.app.ui.keuangan.shared.TagihanPaymentMethodFilter
+import id.dagara.app.ui.keuangan.shared.TagihanPaymentRowModel
+import id.dagara.app.ui.keuangan.shared.TagihanPaymentSort
+import id.dagara.app.ui.keuangan.shared.TagihanPaymentStatusFilter
+import id.dagara.app.ui.keuangan.shared.TagihanPersonOption
+import id.dagara.app.ui.keuangan.shared.TagihanSort
+import id.dagara.app.ui.keuangan.shared.TagihanStatusFilter
+import id.dagara.app.ui.keuangan.shared.computeFifoAllocationPreview as sharedComputeFifoAllocationPreview
+import id.dagara.app.ui.keuangan.shared.daysOverdue as sharedDaysOverdue
+import id.dagara.app.ui.keuangan.shared.formatBlockingItemsMessage as sharedFormatBlockingItemsMessage
 import id.dagara.app.ui.keuangan.shared.formatDateWithYear
+import id.dagara.app.ui.keuangan.shared.invoiceDueBadge as sharedInvoiceDueBadge
 import id.dagara.app.ui.keuangan.shared.parseLocalDate
 import id.dagara.app.ui.keuangan.shared.parseLocalDateTime
+import id.dagara.app.ui.keuangan.shared.partyDueBadge as sharedPartyDueBadge
+import id.dagara.app.ui.keuangan.shared.paymentMethodDisplay as sharedPaymentMethodDisplay
+import id.dagara.app.ui.keuangan.shared.toAgingCardBuckets as sharedToAgingCardBuckets
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -71,62 +94,23 @@ data class PiutangCapabilities(
     }
 }
 
-enum class PiutangStatusFilter(val label: String) {
-    SEMUA("Semua"),
-    BELUM_LUNAS("Belum lunas"),
-    SEBAGIAN("Sebagian"),
-    LUNAS("Lunas"),
-}
-
-enum class PiutangDueFilter(val label: String) {
-    SEMUA("Semua"),
-    LEWAT_TEMPO("Lewat tempo"),
-    TEMPO_HARI_INI("Tempo hari ini"),
-    AKAN_DATANG("Akan datang"),
-}
-
-enum class PiutangTagihanSort(val label: String) {
-    TEMPO_TERDEKAT("Tempo terdekat"),
-    SISA_TERBESAR("Sisa terbesar"),
-    NAMA_AZ("Nama A–Z"),
-}
-
-enum class PiutangPaymentMethodFilter(val label: String, val apiValue: String?) {
-    SEMUA("Semua", null),
-    TUNAI("Tunai", "tunai"),
-    TRANSFER("Transfer", "transfer"),
-    QRIS("QRIS", "qris"),
-}
-
-enum class PiutangPaymentStatusFilter(val label: String) {
-    SEMUA("Semua"),
-    LUNAS("Lunas"),
-    SEBAGIAN("Sebagian"),
-    DIBATALKAN("Dibatalkan"),
-}
-
-enum class PiutangPaymentSort(val label: String) {
-    TERBARU("Terbaru"),
-    NOMINAL_TERBESAR("Nominal terbesar"),
-}
-
-enum class PiutangPaymentMethod(val label: String, val apiValue: String) {
-    TUNAI("Tunai", "tunai"),
-    TRANSFER("Transfer", "transfer"),
-    QRIS("QRIS", "qris"),
-}
+typealias PiutangStatusFilter = TagihanStatusFilter
+typealias PiutangDueFilter = TagihanDueFilter
+typealias PiutangTagihanSort = TagihanSort
+typealias PiutangPaymentMethodFilter = TagihanPaymentMethodFilter
+typealias PiutangPaymentStatusFilter = TagihanPaymentStatusFilter
+typealias PiutangPaymentSort = TagihanPaymentSort
+typealias PiutangPaymentMethod = TagihanPaymentMethod
+typealias PiutangReceiverOption = TagihanPersonOption
+typealias PiutangDueTone = TagihanDueTone
+typealias PiutangDueBadge = TagihanDueBadge
+typealias FifoNotePreviewStatus = id.dagara.app.ui.keuangan.shared.FifoNotePreviewStatus
+typealias FifoAllocationPreview = id.dagara.app.ui.keuangan.shared.FifoAllocationPreview
 
 enum class WhatsAppMessageFormat(val label: String) {
     RINGKAS("Ringkas"),
     RINCIAN_NOTA("Rincian nota"),
 }
-
-@Immutable
-data class PiutangReceiverOption(
-    val userId: String,
-    val name: String,
-    val isActive: Boolean,
-)
 
 @Immutable
 data class PiutangTagihanFilterState(
@@ -220,57 +204,104 @@ data class PiutangUiState(
         }
 }
 
-/** Konversi respons `GET /reports/receivables/aging` ke 4 kelompok UI (gabungkan days61To90 + over90). */
-internal fun AgingReport.toAgingCardBuckets(): AgingCardBuckets = AgingCardBuckets(
-    current = totals.current.coerceAtLeast(0L),
-    days1To30 = totals.days1To30.coerceAtLeast(0L),
-    days31To60 = totals.days31To60.coerceAtLeast(0L),
-    over60 = (totals.days61To90 + totals.over90).coerceAtLeast(0L),
-)
+internal fun AgingReport.toAgingCardBuckets(): AgingCardBuckets = sharedToAgingCardBuckets()
 
-internal enum class PiutangDueTone { RED, AMBER, MUTED, OK }
+internal fun daysOverdue(dueDateRaw: String?, today: LocalDate): Long =
+    sharedDaysOverdue(dueDateRaw, today)
 
-internal data class PiutangDueBadge(
-    val text: String,
-    val showDot: Boolean,
-    val tone: PiutangDueTone,
-)
+internal fun customerDueBadge(summary: CustomerReceivableSummary, today: LocalDate): PiutangDueBadge =
+    sharedPartyDueBadge(summary.totalRemaining, summary.nearestDueDate, today)
 
-internal fun daysOverdue(dueDateRaw: String?, today: LocalDate): Long {
-    val due = parseLocalDate(dueDateRaw) ?: return 0L
-    return ChronoUnit.DAYS.between(due, today)
-}
+internal fun invoiceDueBadge(receivable: Receivable, today: LocalDate, showDot: Boolean = true): PiutangDueBadge =
+    sharedInvoiceDueBadge(receivable.remainingAmount, receivable.dueDate, today, showDot)
 
-internal fun customerDueBadge(summary: CustomerReceivableSummary, today: LocalDate): PiutangDueBadge {
-    if (summary.totalRemaining <= BigDecimal.ZERO) {
-        return PiutangDueBadge("Lunas", showDot = false, tone = PiutangDueTone.OK)
-    }
-    val overdueDays = daysOverdue(summary.nearestDueDate, today)
-    return when {
-        overdueDays > 0L -> PiutangDueBadge("Lewat $overdueDays hari", showDot = false, tone = PiutangDueTone.RED)
-        summary.nearestDueDate != null && overdueDays == 0L ->
-            PiutangDueBadge("Tempo hari ini", showDot = false, tone = PiutangDueTone.AMBER)
-        summary.nearestDueDate != null -> {
-            val due = parseLocalDate(summary.nearestDueDate)
-            val label = due?.let { "Tempo ${formatDateShort(it)}" } ?: "Dalam tempo"
-            PiutangDueBadge(label, showDot = false, tone = PiutangDueTone.MUTED)
-        }
-        else -> PiutangDueBadge("Dalam tempo", showDot = false, tone = PiutangDueTone.MUTED)
-    }
-}
+internal fun CustomerReceivableSummary.toPartyRowModel(today: LocalDate): TagihanPartyRowModel =
+    TagihanPartyRowModel(
+        id = customerId,
+        name = customerName,
+        unpaidCount = unpaidCount,
+        totalRemaining = totalRemaining,
+        badge = customerDueBadge(this, today),
+    )
 
-internal fun invoiceDueBadge(receivable: Receivable, today: LocalDate, showDot: Boolean = true): PiutangDueBadge {
-    if (receivable.remainingAmount <= BigDecimal.ZERO) {
-        return PiutangDueBadge("Lunas", showDot = false, tone = PiutangDueTone.OK)
-    }
-    val overdueDays = daysOverdue(receivable.dueDate, today)
-    return when {
-        overdueDays > 0L -> PiutangDueBadge("Lewat $overdueDays hari", showDot = showDot, tone = PiutangDueTone.RED)
-        parseLocalDate(receivable.dueDate) != null && overdueDays == 0L ->
-            PiutangDueBadge("Tempo hari ini", showDot = showDot, tone = PiutangDueTone.AMBER)
-        else -> PiutangDueBadge("Dalam tempo", showDot = false, tone = PiutangDueTone.MUTED)
-    }
-}
+internal fun ReceivablePaymentHistory.toPaymentRowModel(): TagihanPaymentRowModel =
+    TagihanPaymentRowModel(
+        id = id,
+        partyName = customerName,
+        paidAt = paidAt,
+        methodLabel = paymentMethodDisplay(method),
+        allocationCount = allocationCount,
+        amount = amount.toLong(),
+        isReversed = isReversed,
+        isPaidFull = paymentIsPaidFull(this),
+    )
+
+internal fun Receivable.toInvoiceRowModel(today: LocalDate): TagihanInvoiceRowModel =
+    TagihanInvoiceRowModel(
+        id = id,
+        debtDate = debtDate,
+        dueDate = dueDate,
+        remainingAmount = remainingAmount.toLong().coerceAtLeast(0L),
+        paidAmount = paidAmount.toLong().coerceAtLeast(0L),
+        displayNumber = receivableDisplayNumber(this),
+        badge = invoiceDueBadge(this, today, showDot = true),
+        createdAt = createdAt,
+    )
+
+internal fun Receivable.toFifoNoteInput(): FifoNoteInput =
+    FifoNoteInput(
+        id = id,
+        debtDate = debtDate,
+        dueDate = dueDate,
+        remainingAmount = remainingAmount.toLong().coerceAtLeast(0L),
+        displayNumber = receivableDisplayNumber(this),
+        createdAt = createdAt,
+    )
+
+internal fun Receivable.toNoteDetailModel(customerName: String, today: LocalDate): TagihanNoteDetailModel =
+    TagihanNoteDetailModel(
+        debtDate = debtDate,
+        dueDate = dueDate,
+        partyName = customerName,
+        debtLabel = "piutang",
+        remainingAmount = remainingAmount.toLong().coerceAtLeast(0L),
+        paidAmount = paidAmount.toLong().coerceAtLeast(0L),
+        totalAmount = amount.toLong().coerceAtLeast(0L),
+        documentNumber = receivableDisplayNumber(this),
+        badge = invoiceDueBadge(this, today, showDot = true),
+        createdAt = createdAt,
+    )
+
+internal fun ReceivablePaymentHistory.toPaymentDetailModel(): TagihanPaymentDetailModel =
+    TagihanPaymentDetailModel(
+        id = id,
+        paymentNumber = paymentNumber,
+        partyName = customerName,
+        subtitlePrefix = "Pembayaran piutang",
+        actorVerb = "diterima oleh",
+        actorName = receivedByName,
+        debtLabel = "piutang",
+        paidAt = paidAt,
+        methodLabel = paymentMethodDisplay(method),
+        amount = amount.toLong(),
+        balanceBefore = balanceBefore.toLong(),
+        balanceAfter = balanceAfter.toLong(),
+        documentLabel = paymentDocumentLabel(this),
+        reference = reference,
+        notes = notes,
+        isReversed = isReversed,
+        reversedAt = reversedAt,
+        reversedByName = reversedByName,
+        reversalReason = reversalReason,
+        isReversalEntry = entryType.equals("REVERSAL", ignoreCase = true),
+        allocations = allocations.map { alloc ->
+            val label = alloc.receivableNumber
+                ?: alloc.transactionReceiptNumber
+                ?: "Nota ${alloc.allocationOrder}"
+            TagihanPaymentAllocationRow(label = label, amount = alloc.amount.toLong())
+        },
+        cancelSentencePreposition = "dari",
+    )
 
 internal fun customerDueBucket(summary: CustomerReceivableSummary, today: LocalDate): PiutangDueFilter {
     if (summary.totalRemaining <= BigDecimal.ZERO) return PiutangDueFilter.SEMUA
@@ -329,12 +360,7 @@ internal fun paymentIsPaidFull(payment: ReceivablePaymentHistory): Boolean =
     payment.receivableStatus.equals("PAID", ignoreCase = true) ||
         payment.receivableStatus.equals("LUNAS", ignoreCase = true)
 
-internal fun paymentMethodDisplay(raw: String): String = when (raw.trim().lowercase(Locale.ROOT)) {
-    "tunai", "cash" -> "Tunai"
-    "transfer" -> "Transfer"
-    "qris" -> "QRIS"
-    else -> raw.trim().replaceFirstChar { it.uppercaseChar() }.ifBlank { "-" }
-}
+internal fun paymentMethodDisplay(raw: String): String = sharedPaymentMethodDisplay(raw)
 
 internal fun filterPayments(
     payments: List<ReceivablePaymentHistory>,
@@ -371,7 +397,7 @@ internal fun filterPayments(
 }
 
 internal fun paymentDocumentLabel(payment: ReceivablePaymentHistory): String {
-    val count = if (payment.isBatch && payment.allocationCount > 1) payment.allocationCount else payment.allocationCount
+    val count = payment.allocationCount
     if (count > 1) return "$count nota"
     return payment.transactionId?.takeIf(String::isNotBlank)
         ?: payment.receivableNumber?.takeIf(String::isNotBlank)
@@ -396,17 +422,6 @@ internal fun sortReceivablesFifo(receivables: List<Receivable>): List<Receivable
             )
         )
 
-enum class FifoNotePreviewStatus { LUNAS, SEBAGIAN, BELUM_TERBAYAR, TIDAK_DIBAYAR }
-
-@Immutable
-data class FifoAllocationPreview(
-    val allocatedById: Map<String, Long>,
-    val statusById: Map<String, FifoNotePreviewStatus>,
-    val totalSelectedRemaining: Long,
-    val overdueSelectedRemaining: Long,
-    val remainingAfterPayment: Long,
-)
-
 /**
  * Menghitung pratinjau alokasi FIFO di klien (hanya untuk tampilan).
  * Hasil akhir tetap berasal dari respons server `POST /api/v1/receivable-payments/batch`.
@@ -416,42 +431,12 @@ internal fun computeFifoAllocationPreview(
     selectedIds: Set<String>,
     enteredAmount: Long,
     today: LocalDate,
-): FifoAllocationPreview {
-    val selected = unpaidSorted.filter { it.id in selectedIds }
-    val totalSelected = selected.sumOf { it.remainingAmount.toLong().coerceAtLeast(0L) }
-    val overdueSelected = selected
-        .filter { daysOverdue(it.dueDate, today) > 0L }
-        .sumOf { it.remainingAmount.toLong().coerceAtLeast(0L) }
-
-    var remainingBudget = enteredAmount.coerceAtLeast(0L).coerceAtMost(totalSelected)
-    val allocated = LinkedHashMap<String, Long>()
-    val statuses = LinkedHashMap<String, FifoNotePreviewStatus>()
-
-    unpaidSorted.forEach { invoice ->
-        val sisa = invoice.remainingAmount.toLong().coerceAtLeast(0L)
-        if (invoice.id !in selectedIds) {
-            allocated[invoice.id] = 0L
-            statuses[invoice.id] = FifoNotePreviewStatus.TIDAK_DIBAYAR
-        } else {
-            val applied = minOf(remainingBudget, sisa)
-            allocated[invoice.id] = applied
-            remainingBudget -= applied
-            statuses[invoice.id] = when {
-                applied >= sisa && sisa > 0L -> FifoNotePreviewStatus.LUNAS
-                applied > 0L -> FifoNotePreviewStatus.SEBAGIAN
-                else -> FifoNotePreviewStatus.BELUM_TERBAYAR
-            }
-        }
-    }
-
-    return FifoAllocationPreview(
-        allocatedById = allocated,
-        statusById = statuses,
-        totalSelectedRemaining = totalSelected,
-        overdueSelectedRemaining = overdueSelected,
-        remainingAfterPayment = (totalSelected - enteredAmount.coerceAtLeast(0L)).coerceAtLeast(0L),
-    )
-}
+): FifoAllocationPreview = sharedComputeFifoAllocationPreview(
+    unpaidSorted = unpaidSorted.map { it.toFifoNoteInput() },
+    selectedIds = selectedIds,
+    enteredAmount = enteredAmount,
+    today = today,
+)
 
 /** Format pesan pengingat WhatsApp sesuai `keuangan-dagara.html` & `docs/ISTILAH.md`. */
 internal fun buildPiutangWhatsAppMessage(
@@ -535,15 +520,5 @@ internal fun parseWhatsAppFormattedText(raw: String): AnnotatedString = buildAnn
 }
 
 /** Pesan bahasa sederhana untuk error `RECEIVABLE_PAYMENT_NOT_LATEST` dari `details.blockingItems`. */
-internal fun formatBlockingItemsMessage(items: List<BatchReversalBlockerItem>): String {
-    if (items.isEmpty()) {
-        return "Pembayaran ini belum bisa dibatalkan karena ada pembayaran yang lebih baru. Batalkan pembayaran lebih baru dulu."
-    }
-    if (items.size == 1) {
-        val item = items.first()
-        val doc = item.documentNumber.ifBlank { "terkait" }
-        val latest = item.latestPaymentNumber.ifBlank { "lebih baru" }
-        return "Belum bisa dibatalkan karena nota $doc punya pembayaran lebih baru ($latest). Batalkan pembayaran yang lebih baru dulu."
-    }
-    return "Belum bisa dibatalkan karena ${items.size} nota punya pembayaran lebih baru. Batalkan pembayaran yang lebih baru dulu:"
-}
+internal fun formatBlockingItemsMessage(items: List<BatchReversalBlockerItem>): String =
+    sharedFormatBlockingItemsMessage(items)
