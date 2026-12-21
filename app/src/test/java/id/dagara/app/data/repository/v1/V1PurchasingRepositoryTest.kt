@@ -1,5 +1,6 @@
 package id.dagara.app.data.repository.v1
 
+import id.dagara.app.data.model.CreateBatchSupplierPaymentCommand
 import id.dagara.app.data.model.CreateOpeningPayableCommand
 import id.dagara.app.data.model.CreatePayableAdjustmentCommand
 import id.dagara.app.data.model.CreatePurchaseCommand
@@ -267,5 +268,253 @@ class V1PurchasingRepositoryTest {
         assertEquals("REVERSAL", rev.entryType)
         assertEquals("belum_lunas", rev.statusAfter)
         assertFalse(rev.id.isBlank())
+    }
+
+    @Test
+    fun createBatchSupplierPaymentSendsPayloadAndHandlesReplayAndExceedsBalance() = runBlocking {
+        server.enqueue(
+            MockResponse().setResponseCode(201).setBody(
+                """
+                {
+                  "data": {
+                    "id": "batch-1",
+                    "paymentNumber": "SPY-21122026-010",
+                    "isBatch": true,
+                    "allocationCount": 2,
+                    "payableId": null,
+                    "supplierId": "sup-1",
+                    "supplierName": "PT Baja",
+                    "entryType": "PAYMENT",
+                    "amount": 750000,
+                    "method": "TRANSFER",
+                    "balanceBefore": 1000000,
+                    "balanceAfter": 250000,
+                    "statusAfter": "PARTIAL",
+                    "paidAt": "2026-12-21T09:00:00Z",
+                    "reference": "TRF-001",
+                    "notes": "Cicilan 2 nota",
+                    "allocations": [
+                      {"id":"a-1","allocationOrder":1,"payableId":"pay-1","payableNumber":"OBP-001","amount":500000,"balanceBefore":500000,"balanceAfter":0,"statusAfter":"PAID"},
+                      {"id":"a-2","allocationOrder":2,"payableId":"pay-2","purchaseNumber":"PO-002","amount":250000,"balanceBefore":500000,"balanceAfter":250000,"statusAfter":"PARTIAL"}
+                    ]
+                  }
+                }
+                """.trimIndent()
+            )
+        )
+        val receipt = (
+            repository.createBatchSupplierPayment(
+                CreateBatchSupplierPaymentCommand(
+                    supplierId = "sup-1",
+                    amount = BigDecimal("750000"),
+                    method = "transfer",
+                    reference = "TRF-001",
+                    notes = "Cicilan 2 nota",
+                    payableIds = listOf("pay-1", "pay-2"),
+                    idempotencyKey = "batch-key-1",
+                    paidAt = "2026-12-21T09:00:00Z",
+                )
+            ) as RepositoryResult.Success
+        ).data
+
+        val req = server.takeRequest()
+        assertEquals("/api/v1/purchasing/supplier-payments/batch", req.path)
+        val body = req.body.readUtf8()
+        assertTrue(body.contains("batch-key-1"))
+        assertTrue(body.contains("TRANSFER"))
+        assertTrue(body.contains("pay-1"))
+        assertTrue(body.contains("pay-2"))
+        assertTrue(body.contains("2026-12-21T09:00:00Z"))
+        assertTrue(receipt.isBatch)
+        assertEquals(2, receipt.allocationCount)
+        assertEquals(2, receipt.allocations.size)
+        assertFalse(receipt.idempotentReplay)
+
+        server.enqueue(
+            MockResponse().setResponseCode(200).setBody(
+                """
+                {
+                  "data": {
+                    "id": "batch-1",
+                    "paymentNumber": "SPY-21122026-010",
+                    "isBatch": true,
+                    "allocationCount": 2,
+                    "supplierId": "sup-1",
+                    "supplierName": "PT Baja",
+                    "amount": 750000,
+                    "method": "TRANSFER",
+                    "balanceBefore": 1000000,
+                    "balanceAfter": 250000,
+                    "statusAfter": "PARTIAL",
+                    "paidAt": "2026-12-21T09:00:00Z"
+                  },
+                  "meta": {"idempotentReplay": true}
+                }
+                """.trimIndent()
+            )
+        )
+        val replay = (
+            repository.createBatchSupplierPayment(
+                CreateBatchSupplierPaymentCommand(
+                    supplierId = "sup-1",
+                    amount = BigDecimal("750000"),
+                    method = "transfer",
+                    idempotencyKey = "batch-key-1",
+                )
+            ) as RepositoryResult.Success
+        ).data
+        assertTrue(replay.idempotentReplay)
+
+        server.enqueue(
+            MockResponse().setResponseCode(409).setBody(
+                """{"error":{"code":"SUPPLIER_PAYMENT_EXCEEDS_BALANCE","message":"raw"}}"""
+            )
+        )
+        val err = repository.createBatchSupplierPayment(
+            CreateBatchSupplierPaymentCommand(
+                supplierId = "sup-1",
+                amount = BigDecimal("9999999"),
+                method = "tunai",
+                idempotencyKey = "batch-key-2",
+            )
+        ) as RepositoryResult.Error
+        assertEquals("SUPPLIER_PAYMENT_EXCEEDS_BALANCE", err.code)
+        assertEquals("Nominal pembayaran melebihi sisa hutang supplier.", err.message)
+    }
+
+    @Test
+    fun getSupplierPaymentsFilteredAndDetailAndReversalErrorsWork() = runBlocking {
+        server.enqueue(
+            MockResponse().setResponseCode(200).setBody(
+                """
+                {
+                  "data": [
+                    {
+                      "id": "batch-1",
+                      "paymentNumber": "SPY-21122026-010",
+                      "batchId": null,
+                      "isBatch": true,
+                      "allocationCount": 3,
+                      "supplierId": "sup-1",
+                      "supplierName": "PT Baja",
+                      "entryType": "PAYMENT",
+                      "isReversed": true,
+                      "reversedAt": "2026-12-21T10:00:00Z",
+                      "reversedByName": "Hendra",
+                      "reversalReason": "Salah nominal",
+                      "amount": 500000,
+                      "method": "QRIS",
+                      "balanceBefore": 800000,
+                      "balanceAfter": 300000,
+                      "statusAfter": "PARTIAL",
+                      "paidAt": "2026-12-21T08:00:00Z",
+                      "createdBy": "usr-1",
+                      "createdByName": "Hendra"
+                    }
+                  ],
+                  "meta": {"page":1,"limit":100,"total":1,"totalPages":1}
+                }
+                """.trimIndent()
+            )
+        )
+        val filtered = (
+            repository.getSupplierPaymentsFiltered(
+                page = 1,
+                limit = 100,
+                method = "qris",
+                createdByUserId = "usr-1",
+                entryType = "PAYMENT",
+                search = "SPY-2112",
+                startDate = "2026-12-01",
+                endDate = "2026-12-21",
+            ) as RepositoryResult.Success
+        ).data
+        val path = server.takeRequest().path!!
+        assertTrue(path.contains("method=QRIS"))
+        assertTrue(path.contains("createdByUserId=usr-1"))
+        assertTrue(path.contains("entryType=PAYMENT"))
+        assertTrue(path.contains("search=SPY-2112"))
+        assertTrue(path.contains("startDate=2026-12-01"))
+        assertTrue(path.contains("endDate=2026-12-21"))
+        val item = filtered.data.single()
+        assertTrue(item.isBatch)
+        assertEquals(3, item.allocationCount)
+        assertEquals("usr-1", item.createdBy)
+        assertEquals("Hendra", item.reversedByName)
+        assertEquals("Salah nominal", item.reversalReason)
+
+        server.enqueue(
+            MockResponse().setResponseCode(200).setBody(
+                """
+                {
+                  "data": {
+                    "id": "batch-1",
+                    "paymentNumber": "SPY-21122026-010",
+                    "isBatch": true,
+                    "allocationCount": 2,
+                    "supplierId": "sup-1",
+                    "supplierName": "PT Baja",
+                    "amount": 500000,
+                    "method": "TRANSFER",
+                    "balanceBefore": 800000,
+                    "balanceAfter": 300000,
+                    "statusAfter": "PARTIAL",
+                    "paidAt": "2026-12-21T08:00:00Z",
+                    "allocations": [
+                      {"id":"a-1","allocationOrder":1,"payableId":"pay-1","purchaseNumber":"PO-001","amount":300000,"balanceBefore":300000,"balanceAfter":0,"statusAfter":"PAID"},
+                      {"id":"a-2","allocationOrder":2,"payableId":"pay-2","payableNumber":"OBP-002","amount":200000,"balanceBefore":500000,"balanceAfter":300000,"statusAfter":"PARTIAL"}
+                    ]
+                  }
+                }
+                """.trimIndent()
+            )
+        )
+        val detail = (repository.getSupplierPaymentDetail("batch-1") as RepositoryResult.Success).data
+        assertEquals(2, detail.allocations.size)
+        assertEquals("PO-001", detail.allocations[0].purchaseNumber)
+        assertEquals("lunas", detail.allocations[0].statusAfter)
+
+        server.enqueue(
+            MockResponse().setResponseCode(409).setBody(
+                """
+                {
+                  "error": {
+                    "code": "SUPPLIER_PAYMENT_NOT_LATEST",
+                    "message": "blocked",
+                    "details": {
+                      "blockingItems": [
+                        {"payableId":"pay-1","documentNumber":"PO-01122026-001","latestPaymentId":"pmt-9","latestPaymentNumber":"SPY-21122026-009","latestBatchId":null}
+                      ]
+                    }
+                  }
+                }
+                """.trimIndent()
+            )
+        )
+        val notLatest = repository.reverseSupplierPayment("pmt-1", "Salah nominal", "rev-2") as RepositoryResult.Error
+        assertEquals("SUPPLIER_PAYMENT_NOT_LATEST", notLatest.code)
+        val blockers = V1PurchasingRepository.parseBatchReversalBlockers(notLatest.details)
+        assertEquals(1, blockers.size)
+        assertEquals("PO-01122026-001", blockers[0].documentNumber)
+        assertEquals("SPY-21122026-009", blockers[0].latestPaymentNumber)
+
+        server.enqueue(
+            MockResponse().setResponseCode(409).setBody(
+                """
+                {
+                  "error": {
+                    "code": "SUPPLIER_PAYMENT_PART_OF_BATCH",
+                    "message": "part of batch",
+                    "details": {"batchId":"batch-99","paymentNumber":"SPY-21122026-099"}
+                  }
+                }
+                """.trimIndent()
+            )
+        )
+        val partOfBatch = repository.reverseSupplierPayment("pmt-child", "Salah nominal", "rev-3") as RepositoryResult.Error
+        assertEquals("SUPPLIER_PAYMENT_PART_OF_BATCH", partOfBatch.code)
+        val batchInfo = V1PurchasingRepository.parsePaymentPartOfBatch(partOfBatch.details)
+        assertEquals("batch-99", batchInfo?.batchId)
+        assertEquals("SPY-21122026-099", batchInfo?.paymentNumber)
     }
 }

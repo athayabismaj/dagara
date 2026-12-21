@@ -1,5 +1,7 @@
 package id.dagara.app.data.repository
 
+import id.dagara.app.data.model.BatchSupplierPaymentReceipt
+import id.dagara.app.data.model.CreateBatchSupplierPaymentCommand
 import id.dagara.app.data.model.CreateOpeningPayableCommand
 import id.dagara.app.data.model.CreatePayableAdjustmentCommand
 import id.dagara.app.data.model.CreatePurchaseCommand
@@ -115,4 +117,34 @@ interface PurchasingRepository {
         idempotencyKey: String,
     ): RepositoryResult<SupplierPaymentEntry> =
         RepositoryResult.Error("UNSUPPORTED", "Pembatalan pembayaran supplier belum didukung.")
+
+    suspend fun createBatchSupplierPayment(
+        command: CreateBatchSupplierPaymentCommand,
+    ): RepositoryResult<BatchSupplierPaymentReceipt> =
+        RepositoryResult.Error("UNSUPPORTED", "Pembayaran gabungan supplier belum didukung.")
+
+    suspend fun getSupplierPaymentsFiltered(
+        page: Int = 1,
+        limit: Int = 20,
+        supplierId: String? = null,
+        payableId: String? = null,
+        method: String? = null,
+        createdByUserId: String? = null,
+        entryType: String? = null,
+        search: String? = null,
+        startDate: String? = null,
+        endDate: String? = null,
+    ): RepositoryResult<SupplierPaymentPage> = getSupplierPayments(
+        page = page,
+        limit = limit,
+        supplierId = supplierId,
+        payableId = payableId,
+        startDate = startDate,
+        endDate = endDate,
+    )
+
+    suspend fun getSupplierPaymentDetail(
+        paymentId: String,
+    ): RepositoryResult<SupplierPaymentEntry> =
+        RepositoryResult.Error("UNSUPPORTED", "Detail pembayaran supplier belum didukung.")
 }

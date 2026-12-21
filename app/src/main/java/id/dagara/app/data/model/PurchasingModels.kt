@@ -109,6 +109,23 @@ data class PurchaseItemDetail(
     val avgCostAfter: BigDecimal? = null,
 )
 
+data class SupplierPaymentAllocation(
+    val id: String = "",
+    val allocationOrder: Int = 0,
+    val payableId: String = "",
+    val payableNumber: String? = null,
+    val payableSource: String = "PURCHASE",
+    val purchaseId: String? = null,
+    val purchaseNumber: String? = null,
+    val debtDate: String = "",
+    val dueDate: String = "",
+    val amount: BigDecimal = BigDecimal.ZERO,
+    val balanceBefore: BigDecimal = BigDecimal.ZERO,
+    val balanceAfter: BigDecimal = BigDecimal.ZERO,
+    val statusAfter: String = "",
+    val reversesPaymentId: String? = null,
+)
+
 data class SupplierPaymentEntry(
     val id: String,
     val paymentNumber: String,
@@ -127,6 +144,17 @@ data class SupplierPaymentEntry(
     val createdByName: String = "",
     val reference: String? = null,
     val notes: String? = null,
+    val createdBy: String = "",
+    val batchId: String? = null,
+    val isBatch: Boolean = false,
+    val allocationCount: Int = 1,
+    val payableNumber: String? = null,
+    val purchaseNumber: String? = null,
+    val payableSource: String? = null,
+    val reversedAt: String? = null,
+    val reversedByName: String? = null,
+    val reversalReason: String? = null,
+    val allocations: List<SupplierPaymentAllocation> = emptyList(),
 )
 
 data class SupplierPaymentPage(
@@ -148,6 +176,7 @@ data class SupplierPayableSummary(
     val unpaidCount: Int,
     val overdueCount: Int,
     val earliestDueDate: String?,
+    val supplierCode: String = "",
 )
 
 data class SupplierPayable(
@@ -205,6 +234,36 @@ data class CreatePayableAdjustmentCommand(
     val dueDate: String,
     val reference: String,
     val reason: String
+)
+
+data class CreateBatchSupplierPaymentCommand(
+    val supplierId: String,
+    val amount: BigDecimal,
+    val method: String,
+    val reference: String? = null,
+    val notes: String? = null,
+    val payableIds: List<String> = emptyList(),
+    val idempotencyKey: String? = null,
+    val paidAt: String? = null,
+)
+
+data class BatchSupplierPaymentReceipt(
+    val id: String,
+    val paymentNumber: String = "",
+    val supplierId: String = "",
+    val supplierName: String = "",
+    val amount: BigDecimal = BigDecimal.ZERO,
+    val method: String = "",
+    val reference: String? = null,
+    val notes: String? = null,
+    val paidAt: String = "",
+    val balanceBefore: BigDecimal = BigDecimal.ZERO,
+    val balanceAfter: BigDecimal = BigDecimal.ZERO,
+    val statusAfter: String = "",
+    val isBatch: Boolean = true,
+    val allocationCount: Int = 1,
+    val allocations: List<SupplierPaymentAllocation> = emptyList(),
+    val idempotentReplay: Boolean = false,
 )
 
 data class SupplierPaymentReceipt(

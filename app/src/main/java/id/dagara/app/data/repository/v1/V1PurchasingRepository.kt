@@ -1,9 +1,13 @@
 package id.dagara.app.data.repository.v1
 
+import id.dagara.app.data.model.BatchReversalBlockerItem
+import id.dagara.app.data.model.BatchSupplierPaymentReceipt
+import id.dagara.app.data.model.CreateBatchSupplierPaymentCommand
 import id.dagara.app.data.model.CreateOpeningPayableCommand
 import id.dagara.app.data.model.CreatePayableAdjustmentCommand
 import id.dagara.app.data.model.CreatePurchaseCommand
 import id.dagara.app.data.model.CreateSupplierPaymentCommand
+import id.dagara.app.data.model.PaymentPartOfBatchInfo
 import id.dagara.app.data.model.PurchaseDetail
 import id.dagara.app.data.model.PurchaseItemDetail
 import id.dagara.app.data.model.PurchaseReceipt
@@ -14,10 +18,12 @@ import id.dagara.app.data.model.SupplierPage
 import id.dagara.app.data.model.SupplierPayable
 import id.dagara.app.data.model.SupplierPayablePage
 import id.dagara.app.data.model.SupplierPayableSummary
+import id.dagara.app.data.model.SupplierPaymentAllocation
 import id.dagara.app.data.model.SupplierPaymentEntry
 import id.dagara.app.data.model.SupplierPaymentPage
 import id.dagara.app.data.model.SupplierPaymentReceipt
 import id.dagara.app.data.remote.safeApiCall
+import id.dagara.app.data.remote.v1.CreateBatchSupplierPaymentV1Request
 import id.dagara.app.data.remote.v1.CreatePurchaseItemV1Request
 import id.dagara.app.data.remote.v1.CreatePurchaseV1Request
 import id.dagara.app.data.remote.v1.CreateStandalonePayableV1Request
@@ -27,6 +33,7 @@ import id.dagara.app.data.remote.v1.PurchasingV1Api
 import id.dagara.app.data.remote.v1.ReverseSupplierPaymentV1Request
 import id.dagara.app.data.remote.v1.SupplierPayableSummaryV1Dto
 import id.dagara.app.data.remote.v1.SupplierPayableV1Dto
+import id.dagara.app.data.remote.v1.SupplierPaymentAllocationV1Dto
 import id.dagara.app.data.remote.v1.SupplierPaymentV1Dto
 import id.dagara.app.data.remote.v1.SupplierV1Dto
 import id.dagara.app.data.remote.v1.SupplierV1Request
@@ -36,6 +43,7 @@ import id.dagara.app.data.repository.toRepositoryResult
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.util.UUID
+import kotlinx.serialization.json.JsonObject
 
 class V1PurchasingRepository(
     private val purchasingApiProvider: () -> PurchasingV1Api,
@@ -303,7 +311,7 @@ class V1PurchasingRepository(
             RepositoryResult.Success(
                 SupplierPaymentReceipt(
                     id = dto.id,
-                    payableId = dto.payableId,
+                    payableId = dto.payableId.orEmpty(),
                     amount = BigDecimal.valueOf(dto.amount),
                     method = mapPaymentMethodFromV1(dto.method),
                     reference = dto.reference,
@@ -315,7 +323,51 @@ class V1PurchasingRepository(
                     paymentNumber = dto.paymentNumber,
                 )
             )
+        }.withSupplierPaymentMessage()
+    }
+
+    override suspend fun createBatchSupplierPayment(
+        command: CreateBatchSupplierPaymentCommand,
+    ): RepositoryResult<BatchSupplierPaymentReceipt> {
+        val amountLong = command.amount.setScale(0, RoundingMode.HALF_UP).toLong()
+        if (amountLong <= 0L) {
+            return RepositoryResult.Error("VALIDATION_ERROR", "Nominal pembayaran harus rupiah bulat lebih dari 0.")
         }
+        val request = CreateBatchSupplierPaymentV1Request(
+            idempotencyKey = command.idempotencyKey?.takeIf(String::isNotBlank)
+                ?: "suppay-batch-${idempotencyKeyGenerator()}",
+            supplierId = command.supplierId.trim(),
+            amount = amountLong,
+            method = mapPaymentMethodToV1(command.method),
+            reference = command.reference?.trim()?.takeIf(String::isNotBlank),
+            notes = command.notes?.trim()?.takeIf(String::isNotBlank),
+            paidAt = command.paidAt?.trim()?.takeIf(String::isNotBlank),
+            payableIds = command.payableIds.map(String::trim).filter(String::isNotEmpty).takeIf { it.isNotEmpty() },
+        )
+        return safeApiCall { purchasingApiProvider().createBatchSupplierPayment(request) }.toRepositoryResult { envelope ->
+            val dto = envelope.data
+                ?: return@toRepositoryResult RepositoryResult.Error("EMPTY_BODY", "Respons pembayaran gabungan supplier kosong.")
+            RepositoryResult.Success(
+                BatchSupplierPaymentReceipt(
+                    id = dto.id,
+                    paymentNumber = dto.paymentNumber,
+                    supplierId = dto.supplierId,
+                    supplierName = dto.supplierName,
+                    amount = BigDecimal.valueOf(dto.amount),
+                    method = mapPaymentMethodFromV1(dto.method),
+                    reference = dto.reference,
+                    notes = dto.notes,
+                    paidAt = dto.paidAt,
+                    balanceBefore = BigDecimal.valueOf(dto.balanceBefore),
+                    balanceAfter = BigDecimal.valueOf(dto.balanceAfter),
+                    statusAfter = mapPayableStatusFromV1(dto.statusAfter),
+                    isBatch = dto.isBatch,
+                    allocationCount = dto.allocationCount.coerceAtLeast(1),
+                    allocations = dto.allocations.map { it.toDomain() },
+                    idempotentReplay = envelope.isIdempotentReplay(),
+                )
+            )
+        }.withSupplierPaymentMessage()
     }
 
     override suspend fun createOpeningBalance(
@@ -361,6 +413,26 @@ class V1PurchasingRepository(
         payableId: String?,
         startDate: String?,
         endDate: String?,
+    ): RepositoryResult<SupplierPaymentPage> = getSupplierPaymentsFiltered(
+        page = page,
+        limit = limit,
+        supplierId = supplierId,
+        payableId = payableId,
+        startDate = startDate,
+        endDate = endDate,
+    )
+
+    override suspend fun getSupplierPaymentsFiltered(
+        page: Int,
+        limit: Int,
+        supplierId: String?,
+        payableId: String?,
+        method: String?,
+        createdByUserId: String?,
+        entryType: String?,
+        search: String?,
+        startDate: String?,
+        endDate: String?,
     ): RepositoryResult<SupplierPaymentPage> {
         val safeLimit = limit.coerceIn(1, 100)
         return safeApiCall {
@@ -369,8 +441,12 @@ class V1PurchasingRepository(
                 limit = safeLimit,
                 supplierId = supplierId?.takeIf(String::isNotBlank),
                 payableId = payableId?.takeIf(String::isNotBlank),
+                method = method?.trim()?.takeIf(String::isNotBlank)?.let(::mapPaymentMethodToV1),
+                createdByUserId = createdByUserId?.trim()?.takeIf(String::isNotBlank),
+                entryType = entryType?.trim()?.takeIf(String::isNotBlank)?.uppercase(),
                 startDate = startDate?.takeIf(String::isNotBlank),
                 endDate = endDate?.takeIf(String::isNotBlank),
+                search = search?.trim()?.takeIf(String::isNotBlank),
             )
         }.toRepositoryResult { envelope ->
             val meta = envelope.paginationMeta()
@@ -387,22 +463,66 @@ class V1PurchasingRepository(
         }
     }
 
+    override suspend fun getSupplierPaymentDetail(
+        paymentId: String,
+    ): RepositoryResult<SupplierPaymentEntry> {
+        return safeApiCall { purchasingApiProvider().getSupplierPayment(paymentId) }.toRepositoryResult { envelope ->
+            val dto = envelope.data
+                ?: return@toRepositoryResult RepositoryResult.Error("SUPPLIER_PAYMENT_NOT_FOUND", "Pembayaran supplier tidak ditemukan.")
+            RepositoryResult.Success(dto.toDomain())
+        }.withSupplierPaymentMessage()
+    }
+
     override suspend fun reverseSupplierPayment(
         paymentId: String,
         reason: String,
         idempotencyKey: String,
     ): RepositoryResult<SupplierPaymentEntry> {
+        val trimmedReason = reason.trim()
+        if (trimmedReason.length < 5) {
+            return RepositoryResult.Error("REVERSAL_REASON_TOO_SHORT", "Alasan pembatalan minimal 5 karakter.")
+        }
         val request = ReverseSupplierPaymentV1Request(
             idempotencyKey = idempotencyKey,
-            reason = reason.trim(),
+            reason = trimmedReason,
         )
         return safeApiCall { purchasingApiProvider().reverseSupplierPayment(paymentId, request) }.toRepositoryResult { envelope ->
             val dto = envelope.data
                 ?: return@toRepositoryResult RepositoryResult.Error("EMPTY_BODY", "Respons pembatalan pembayaran kosong.")
             RepositoryResult.Success(dto.toDomain())
+        }.withSupplierPaymentMessage()
+    }
+
+    companion object {
+        /** Pesan per `error.code` pembayaran hutang supplier (bukan dari teks server). */
+        fun supplierPaymentMessage(code: String, fallback: String): String = when (code) {
+            "SUPPLIER_PAYMENT_EXCEEDS_BALANCE" -> "Nominal pembayaran melebihi sisa hutang supplier."
+            "PAYABLE_ALREADY_PAID" -> "Hutang ini sudah lunas."
+            "PAYABLE_NO_UNPAID" -> "Tidak ada nota hutang yang belum lunas."
+            "PAYABLE_SUPPLIER_MISMATCH" -> "Nota yang dipilih tidak sesuai dengan supplier ini."
+            "PAYABLE_INACTIVE" -> "Hutang ini sudah tidak aktif."
+            "PAYABLE_NOT_FOUND" -> "Hutang supplier tidak ditemukan."
+            "SUPPLIER_NOT_FOUND" -> "Supplier tidak ditemukan."
+            "SUPPLIER_PAYMENT_NOT_FOUND" -> "Pembayaran supplier tidak ditemukan."
+            "SUPPLIER_PAYMENT_ALREADY_REVERSED" -> "Pembayaran hutang ini sudah pernah dibatalkan."
+            "SUPPLIER_PAYMENT_NOT_REVERSIBLE" -> "Pembayaran ini tidak bisa dibatalkan."
+            "SUPPLIER_PAYMENT_PART_OF_BATCH" -> "Pembayaran ini bagian dari pembayaran gabungan. Batalkan lewat pembayaran induknya."
+            "SUPPLIER_PAYMENT_NOT_LATEST" -> "Hanya pembayaran terakhir pada hutang yang dapat dibatalkan."
+            "REVERSAL_REASON_TOO_SHORT" -> "Alasan pembatalan minimal 5 karakter."
+            "IDEMPOTENCY_KEY_REUSED" -> "Permintaan pembayaran berbeda dengan sebelumnya. Muat ulang lalu coba lagi."
+            else -> fallback
         }
+
+        fun parseBatchReversalBlockers(details: JsonObject?): List<BatchReversalBlockerItem> =
+            PaymentErrorDetailsParser.parseBatchReversalBlockers(details)
+
+        fun parsePaymentPartOfBatch(details: JsonObject?): PaymentPartOfBatchInfo? =
+            PaymentErrorDetailsParser.parsePaymentPartOfBatch(details)
     }
 }
+
+internal fun <T> RepositoryResult<T>.withSupplierPaymentMessage(): RepositoryResult<T> =
+    if (this is RepositoryResult.Error) copy(message = V1PurchasingRepository.supplierPaymentMessage(code, message)) else this
 
 private fun SupplierV1Dto.toDomain() = Supplier(
     id = id,
@@ -484,10 +604,27 @@ private fun SupplierPayableV1Dto.toDomain() = SupplierPayable(
     payments = payments.map { it.toDomain() },
 )
 
+private fun SupplierPaymentAllocationV1Dto.toDomain() = SupplierPaymentAllocation(
+    id = id,
+    allocationOrder = allocationOrder,
+    payableId = payableId,
+    payableNumber = payableNumber?.takeIf(String::isNotBlank),
+    payableSource = payableSource,
+    purchaseId = purchaseId?.takeIf(String::isNotBlank),
+    purchaseNumber = purchaseNumber?.takeIf(String::isNotBlank),
+    debtDate = debtDate,
+    dueDate = dueDate,
+    amount = BigDecimal.valueOf(amount),
+    balanceBefore = BigDecimal.valueOf(balanceBefore),
+    balanceAfter = BigDecimal.valueOf(balanceAfter),
+    statusAfter = mapPayableStatusFromV1(statusAfter),
+    reversesPaymentId = reversesPaymentId?.takeIf(String::isNotBlank),
+)
+
 private fun SupplierPaymentV1Dto.toDomain() = SupplierPaymentEntry(
     id = id,
     paymentNumber = paymentNumber,
-    payableId = payableId,
+    payableId = payableId.orEmpty(),
     supplierId = supplierId,
     supplierName = supplierName,
     entryType = entryType,
@@ -502,6 +639,17 @@ private fun SupplierPaymentV1Dto.toDomain() = SupplierPaymentEntry(
     createdByName = createdByName,
     reference = reference,
     notes = notes,
+    createdBy = createdBy,
+    batchId = batchId?.takeIf(String::isNotBlank),
+    isBatch = isBatch,
+    allocationCount = allocationCount.coerceAtLeast(1),
+    payableNumber = payableNumber?.takeIf(String::isNotBlank),
+    purchaseNumber = purchaseNumber?.takeIf(String::isNotBlank),
+    payableSource = payableSource?.takeIf(String::isNotBlank),
+    reversedAt = reversedAt?.takeIf(String::isNotBlank),
+    reversedByName = reversedByName?.takeIf(String::isNotBlank),
+    reversalReason = reversalReason?.takeIf(String::isNotBlank),
+    allocations = allocations.map { it.toDomain() },
 )
 
 private fun SupplierPayableSummaryV1Dto.toDomain() = SupplierPayableSummary(
@@ -515,6 +663,7 @@ private fun SupplierPayableSummaryV1Dto.toDomain() = SupplierPayableSummary(
     unpaidCount = unpaidCount,
     overdueCount = overdueCount,
     earliestDueDate = earliestDueDate,
+    supplierCode = supplierCode,
 )
 
 private fun mapSupplierStatusQuery(raw: String?): String? {

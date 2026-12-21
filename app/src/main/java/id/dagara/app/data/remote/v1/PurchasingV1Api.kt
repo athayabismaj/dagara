@@ -108,6 +108,11 @@ interface PurchasingV1Api {
         @Body request: CreateSupplierPaymentV1Request,
     ): Response<ApiEnvelope<SupplierPaymentV1Dto>>
 
+    @POST("/api/v1/purchasing/supplier-payments/batch")
+    suspend fun createBatchSupplierPayment(
+        @Body request: CreateBatchSupplierPaymentV1Request,
+    ): Response<ApiEnvelope<SupplierPaymentV1Dto>>
+
     @GET("/api/v1/purchasing/supplier-payments")
     suspend fun listSupplierPayments(
         @Query("page") page: Int = 1,
@@ -115,9 +120,12 @@ interface PurchasingV1Api {
         @Query("supplierId") supplierId: String? = null,
         @Query("payableId") payableId: String? = null,
         @Query("method") method: String? = null,
+        @Query("createdByUserId") createdByUserId: String? = null,
         @Query("entryType") entryType: String? = null,
         @Query("startDate") startDate: String? = null,
         @Query("endDate") endDate: String? = null,
+        @Query("number") number: String? = null,
+        @Query("search") search: String? = null,
     ): Response<ApiEnvelope<List<SupplierPaymentV1Dto>>>
 
     @GET("/api/v1/purchasing/supplier-payments/{id}")

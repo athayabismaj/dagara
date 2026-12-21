@@ -18,6 +18,8 @@ object PendingSubmissionScopes {
 
     fun supplierPayment(payableId: String): String = "$SUPPLIER_PAYMENT_PREFIX${payableId.trim()}"
 
+    fun supplierBatchPayment(supplierId: String): String = "supplier-pay:supplier:${supplierId.trim()}:batch"
+
     fun receivablePayment(customerId: String): String = "receivable-pay:${customerId.trim()}"
 }
 

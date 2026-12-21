@@ -100,18 +100,43 @@ data class PurchaseDataV1Dto(
 )
 
 @Serializable
+data class SupplierPaymentAllocationV1Dto(
+    val id: String = "",
+    val allocationOrder: Int = 0,
+    val payableId: String = "",
+    val payableNumber: String? = null,
+    val payableSource: String = "PURCHASE",
+    val purchaseId: String? = null,
+    val purchaseNumber: String? = null,
+    val debtDate: String = "",
+    val dueDate: String = "",
+    val amount: Long = 0L,
+    val balanceBefore: Long = 0L,
+    val balanceAfter: Long = 0L,
+    val statusAfter: String = "",
+    val reversesPaymentId: String? = null,
+)
+
+@Serializable
 data class SupplierPaymentV1Dto(
     val id: String,
     val paymentNumber: String = "",
-    val payableId: String = "",
+    val batchId: String? = null,
+    val isBatch: Boolean = false,
+    val allocationCount: Int = 1,
+    val payableId: String? = null,
+    val payableNumber: String? = null,
     val supplierId: String = "",
     val supplierName: String = "",
-    val payableSource: String = "PURCHASE",
+    val payableSource: String? = "PURCHASE",
     val purchaseId: String? = null,
     val purchaseNumber: String? = null,
     val entryType: String = "PAYMENT",
     val reversesPaymentId: String? = null,
     val isReversed: Boolean = false,
+    val reversedAt: String? = null,
+    val reversedByName: String? = null,
+    val reversalReason: String? = null,
     val amount: Long = 0L,
     val method: String = "CASH",
     val balanceBefore: Long = 0L,
@@ -123,6 +148,7 @@ data class SupplierPaymentV1Dto(
     val reference: String? = null,
     val notes: String? = null,
     val createdAt: String = "",
+    val allocations: List<SupplierPaymentAllocationV1Dto> = emptyList(),
 )
 
 @Serializable
@@ -154,6 +180,7 @@ data class SupplierPayableV1Dto(
 @Serializable
 data class SupplierPayableSummaryV1Dto(
     val supplierId: String,
+    val supplierCode: String = "",
     val supplierName: String,
     val supplierPhone: String? = null,
     val totalAmount: Long = 0L,
@@ -184,6 +211,18 @@ data class CreateSupplierPaymentV1Request(
     val reference: String? = null,
     val notes: String? = null,
     val paidAt: String? = null,
+)
+
+@Serializable
+data class CreateBatchSupplierPaymentV1Request(
+    val idempotencyKey: String,
+    val supplierId: String,
+    val amount: Long,
+    val method: String,
+    val reference: String? = null,
+    val notes: String? = null,
+    val paidAt: String? = null,
+    val payableIds: List<String>? = null,
 )
 
 @Serializable
