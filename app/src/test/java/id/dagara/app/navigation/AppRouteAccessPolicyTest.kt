@@ -222,6 +222,27 @@ class AppRouteAccessPolicyTest {
     }
 
     @Test
+    fun allSupplierDebtRoutesAreRestrictedToOwnerWithPurchasingManage() {
+        val routes = listOf(
+            AppRoute.SupplierDebts.route,
+            AppRoute.SupplierDebts.tagihanRoute,
+            AppRoute.SupplierDebts.pembayaranRoute,
+            AppRoute.SupplierDebtDetail.createRoute("sup-1"),
+            AppRoute.SupplierDebtPaymentForm.createRoute("sup-1"),
+            AppRoute.SupplierDebtPaymentForm.createRoute("sup-1", "pay-1"),
+            AppRoute.OpeningSupplierDebtForm.createRoute(),
+            AppRoute.AdjustmentSupplierDebtForm.createRoute(),
+        )
+        routes.forEach { route ->
+            assertTrue("Expected $route allowed for OWNER", AppRouteAccessPolicy.isAllowed(route, "OWNER"))
+            assertFalse("Expected $route denied for KASIR", AppRouteAccessPolicy.isAllowed(route, "KASIR"))
+            assertFalse("Expected $route denied for ADMIN", AppRouteAccessPolicy.isAllowed(route, "ADMIN"))
+        }
+        assertFalse(AppAccessPolicy.visibleMenuFeatures("KASIR").contains(AppMenuFeature.PAYABLES))
+        assertTrue(AppAccessPolicy.visibleMenuFeatures("OWNER").contains(AppMenuFeature.PAYABLES))
+    }
+
+    @Test
     fun cashierSyncRouteIsAllowedForSupportedAuthenticatedRolesOnly() {
         assertTrue(AppRouteAccessPolicy.isAllowed(AppRoute.CashierSync.route, "kasir"))
         assertTrue(AppRouteAccessPolicy.isAllowed(AppRoute.CashierSync.route, "KASIR"))
