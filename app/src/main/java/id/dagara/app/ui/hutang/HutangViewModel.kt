@@ -144,16 +144,6 @@ class HutangViewModel(
         _uiState.update { it.copy(tagihanFilter = next) }
     }
 
-    fun toggleTagihanSort() {
-        val current = _uiState.value.tagihanFilter
-        val nextSort = if (current.sort == TagihanSort.TEMPO_TERDEKAT) {
-            TagihanSort.SISA_TERBESAR
-        } else {
-            TagihanSort.TEMPO_TERDEKAT
-        }
-        _uiState.update { it.copy(tagihanFilter = current.copy(sort = nextSort)) }
-    }
-
     fun applyPaymentFilter(filter: HutangPaymentFilterState) {
         val old = _uiState.value.paymentFilter
         val shouldReload = old.period != filter.period ||

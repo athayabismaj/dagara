@@ -48,7 +48,7 @@ class HutangScreenshotTest {
         HutangScreen(
             state = state,
             onBack = {}, onSelectTab = {}, onOpenSearch = {}, onCloseSearch = {}, onQueryChange = {},
-            onApplyTagihanFilter = {}, onRemoveTagihanChip = {}, onResetTagihanFilter = {}, onToggleTagihanSort = {},
+            onApplyTagihanFilter = {}, onRemoveTagihanChip = {}, onResetTagihanFilter = {},
             onApplyPaymentFilter = {}, onRemovePaymentChip = {}, onResetPaymentFilter = {}, onShowAllPaymentDates = {},
             onRetryAging = {}, onRetryTagihan = {}, onSupplierClick = {}, onPaymentClick = {},
             onClosePaymentDetail = {}, onRequestCancelPayment = {}, onDismissCancelDialog = {},

@@ -66,47 +66,6 @@ import java.math.BigDecimal
 import java.time.LocalDate
 
 @Composable
-internal fun TagihanSummaryRow(
-    count: Int,
-    partyUnit: String,
-    totalRemaining: Long,
-    sortLabel: String,
-    gutter: Dp,
-    colors: DagaraColorTokens,
-    summaryTestTag: String,
-    sortTestTag: String,
-    onToggleSort: () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = gutter + 4.dp, end = gutter + 4.dp, bottom = 8.dp)
-            .testTag(summaryTestTag),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = "$count $partyUnit · ${formatRupiahFull(totalRemaining)}",
-            style = keuanganTextStyle(13.sp, 18.sp, FontWeight.SemiBold, colors.teks, tabularNumbers = true),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        Spacer(modifier = Modifier.width(12.dp))
-        Text(
-            text = sortLabel,
-            style = keuanganTextStyle(13.sp, 18.sp, FontWeight.Medium, colors.teksKedua),
-            maxLines = 1,
-            modifier = Modifier
-                .clip(RoundedCornerShape(6.dp))
-                .clickable(role = Role.Button, onClick = onToggleSort)
-                .padding(horizontal = 4.dp, vertical = 2.dp)
-                .testTag(sortTestTag),
-        )
-    }
-}
-
-@Composable
 internal fun TagihanPartyRow(
     model: TagihanPartyRowModel,
     isTablet: Boolean,
@@ -200,16 +159,20 @@ internal fun TagihanPaymentRow(
     val payDate = dt?.toLocalDate()
     val isToday = payDate == today
     val timeText = formatTimeDot(model.paidAt)
-    val subtitle = if (showPartyName) {
+    val primaryMeta = if (showPartyName) {
         buildString {
             append(model.methodLabel)
             append(" · ")
             if (isToday) append("Hari ini, ")
             append(timeText)
-            if (model.allocationCount > 1) append(" · ${model.allocationCount} nota")
         }
     } else {
-        "$timeText · ${if (model.allocationCount > 1) "${model.allocationCount} nota" else "1 nota"}"
+        timeText
+    }
+    val notaSuffix = when {
+        showPartyName && model.allocationCount > 1 -> " · ${model.allocationCount} nota"
+        !showPartyName -> " · ${if (model.allocationCount > 1) "${model.allocationCount} nota" else "1 nota"}"
+        else -> null
     }
     val (statusLabel, showDot, statusColor) = when {
         model.isReversed -> Triple("Dibatalkan", false, colors.teksKedua)
@@ -256,12 +219,27 @@ internal fun TagihanPaymentRow(
                 overflow = TextOverflow.Ellipsis,
             )
             Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = subtitle,
-                style = keuanganTextStyle(13.sp, 18.sp, color = colors.teksKedua),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = primaryMeta,
+                    style = keuanganTextStyle(13.sp, 18.sp, color = colors.teksKedua),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (notaSuffix != null) {
+                    Text(
+                        text = notaSuffix,
+                        style = keuanganTextStyle(13.sp, 18.sp, color = colors.teksKedua),
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.testTag("$testTag-nota"),
+                    )
+                }
+            }
         }
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(

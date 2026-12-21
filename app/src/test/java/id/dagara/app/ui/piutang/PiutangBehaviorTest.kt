@@ -51,7 +51,6 @@ class PiutangBehaviorTest {
                 onApplyTagihanFilter = { state = state.copy(tagihanFilter = it) },
                 onRemoveTagihanChip = {},
                 onResetTagihanFilter = { state = state.copy(tagihanFilter = PiutangTagihanFilterState()) },
-                onToggleTagihanSort = {},
                 onApplyPaymentFilter = { state = state.copy(paymentFilter = it) },
                 onRemovePaymentChip = {},
                 onResetPaymentFilter = {},
@@ -79,6 +78,14 @@ class PiutangBehaviorTest {
         composeRule.onNodeWithTag("piutang-aging-card").assertIsDisplayed()
         composeRule.onNodeWithText("Umur tagihan").assertIsDisplayed()
         composeRule.onNodeWithText("Lebih 60 hari").assertIsDisplayed()
+        // Ringkasan Tagihan memakai pola SummaryOneRow tanpa label urutan di halaman
+        composeRule.onNodeWithTag("piutang-tagihan-summary").assertIsDisplayed()
+        composeRule.onNodeWithText("Total piutang").assertIsDisplayed()
+        composeRule.onNodeWithText("Posisi 19 Des 2026").assertIsDisplayed()
+        composeRule.onNodeWithText("Rp 3.525.715").assertIsDisplayed()
+        composeRule.onNodeWithText("12 nota · 4 pelanggan").assertIsDisplayed()
+        composeRule.onNodeWithText("Tempo terdekat").assertDoesNotExist()
+        composeRule.onNodeWithTag("piutang-sort-toggle").assertDoesNotExist()
 
         // Cari pelanggan
         composeRule.onNodeWithTag("piutang-search-open").performClick()
@@ -87,11 +94,14 @@ class PiutangBehaviorTest {
         composeRule.onNodeWithTag("piutang-customer-row-cust-2").assertDoesNotExist()
         composeRule.onNodeWithTag("piutang-search-close").performClick()
 
-        // Pindah ke tab Pembayaran — batch tampil sebagai 1 baris "3 nota"
+        // Pindah ke tab Pembayaran — batch tampil sebagai 1 baris "3 nota" yang tidak terpotong
         composeRule.onNodeWithTag("piutang-tab-pembayaran").performClick()
         composeRule.onNodeWithTag("piutang-pembayaran-summary").assertIsDisplayed()
         composeRule.onNodeWithText("Total diterima").assertIsDisplayed()
-        composeRule.onNodeWithText("Transfer · Hari ini, 09.41 · 3 nota").assertIsDisplayed()
+        val batchRowId = samplePiutangPayments().first().id
+        composeRule.onNodeWithTag("piutang-payment-row-$batchRowId-nota", useUnmergedTree = true)
+            .assertIsDisplayed()
+        composeRule.onNodeWithText(" · 3 nota", useUnmergedTree = true).assertIsDisplayed()
     }
 
     @Test
@@ -106,7 +116,7 @@ class PiutangBehaviorTest {
             PiutangScreen(
                 state = state,
                 onBack = {}, onSelectTab = {}, onOpenSearch = {}, onCloseSearch = {}, onQueryChange = {},
-                onApplyTagihanFilter = {}, onRemoveTagihanChip = {}, onResetTagihanFilter = {}, onToggleTagihanSort = {},
+                onApplyTagihanFilter = {}, onRemoveTagihanChip = {}, onResetTagihanFilter = {},
                 onApplyPaymentFilter = {}, onRemovePaymentChip = {}, onResetPaymentFilter = {}, onShowAllPaymentDates = {},
                 onRetryAging = {}, onCustomerClick = {}, onPaymentClick = {}, onClosePaymentDetail = { state = state.copy(selectedPayment = null) },
                 onRequestCancelPayment = { state = state.copy(cancelTarget = it) },
@@ -161,7 +171,7 @@ class PiutangBehaviorTest {
             PiutangScreen(
                 state = samplePiutangUiState(PiutangTab.PEMBAYARAN, cashierCaps).copy(selectedPayment = samplePay),
                 onBack = {}, onSelectTab = {}, onOpenSearch = {}, onCloseSearch = {}, onQueryChange = {},
-                onApplyTagihanFilter = {}, onRemoveTagihanChip = {}, onResetTagihanFilter = {}, onToggleTagihanSort = {},
+                onApplyTagihanFilter = {}, onRemoveTagihanChip = {}, onResetTagihanFilter = {},
                 onApplyPaymentFilter = {}, onRemovePaymentChip = {}, onResetPaymentFilter = {}, onShowAllPaymentDates = {},
                 onRetryAging = {}, onCustomerClick = {}, onPaymentClick = {}, onClosePaymentDetail = {},
                 onRequestCancelPayment = {}, onDismissCancelDialog = {}, onConfirmCancelPayment = {},

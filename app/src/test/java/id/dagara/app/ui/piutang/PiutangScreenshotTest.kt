@@ -44,7 +44,7 @@ class PiutangScreenshotTest {
         PiutangScreen(
             state = state,
             onBack = {}, onSelectTab = {}, onOpenSearch = {}, onCloseSearch = {}, onQueryChange = {},
-            onApplyTagihanFilter = {}, onRemoveTagihanChip = {}, onResetTagihanFilter = {}, onToggleTagihanSort = {},
+            onApplyTagihanFilter = {}, onRemoveTagihanChip = {}, onResetTagihanFilter = {},
             onApplyPaymentFilter = {}, onRemovePaymentChip = {}, onResetPaymentFilter = {}, onShowAllPaymentDates = {},
             onRetryAging = {}, onCustomerClick = {}, onPaymentClick = {}, onClosePaymentDetail = {},
             onRequestCancelPayment = {}, onDismissCancelDialog = {}, onConfirmCancelPayment = {},

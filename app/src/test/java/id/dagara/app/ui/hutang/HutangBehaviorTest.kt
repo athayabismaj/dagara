@@ -49,7 +49,6 @@ class HutangBehaviorTest {
                 onApplyTagihanFilter = { state = state.copy(tagihanFilter = it) },
                 onRemoveTagihanChip = {},
                 onResetTagihanFilter = {},
-                onToggleTagihanSort = {},
                 onApplyPaymentFilter = { state = state.copy(paymentFilter = it) },
                 onRemovePaymentChip = {},
                 onResetPaymentFilter = {},
@@ -71,10 +70,16 @@ class HutangBehaviorTest {
             )
         }
 
-        // Aging card + ringkasan + daftar supplier
+        // Aging card + ringkasan SummaryOneRow tanpa label urutan di halaman + daftar supplier
         composeRule.onNodeWithTag("hutang-aging-card").assertIsDisplayed()
         composeRule.onNodeWithText("Lebih 60 hari").assertIsDisplayed()
-        composeRule.onNodeWithText("3 supplier · Rp 68.806.800").assertIsDisplayed()
+        composeRule.onNodeWithTag("hutang-tagihan-summary").assertIsDisplayed()
+        composeRule.onNodeWithText("Total hutang").assertIsDisplayed()
+        composeRule.onNodeWithText("Posisi 19 Des 2026").assertIsDisplayed()
+        composeRule.onNodeWithText("Rp 68.806.800").assertIsDisplayed()
+        composeRule.onNodeWithText("9 nota · 3 supplier").assertIsDisplayed()
+        composeRule.onNodeWithText("Tempo terdekat").assertDoesNotExist()
+        composeRule.onNodeWithTag("hutang-sort-toggle").assertDoesNotExist()
         composeRule.onNodeWithTag("hutang-supplier-row-sup-1").assertIsDisplayed()
 
         // Cari supplier
@@ -83,6 +88,13 @@ class HutangBehaviorTest {
         composeRule.onNodeWithTag("hutang-supplier-row-sup-2").assertIsDisplayed()
         composeRule.onNodeWithTag("hutang-supplier-row-sup-1").assertDoesNotExist()
         composeRule.onNodeWithTag("hutang-search-close").performClick()
+
+        // Tab pembayaran: " · 3 nota" tetap tampil di layar HP sempit
+        composeRule.onNodeWithTag("hutang-tab-pembayaran").performClick()
+        composeRule.onNodeWithTag("hutang-payment-row-sp-batch-1-nota", useUnmergedTree = true)
+            .assertIsDisplayed()
+        composeRule.onNodeWithText(" · 3 nota", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithTag("hutang-tab-tagihan").performClick()
 
         // Speed dial HP: Catat tagihan & Penyesuaian
         composeRule.onNodeWithTag("hutang-fab").performClick()
@@ -107,7 +119,7 @@ class HutangBehaviorTest {
                 onBack = {},
                 onSelectTab = { state = state.copy(activeTab = it) },
                 onOpenSearch = {}, onCloseSearch = {}, onQueryChange = {},
-                onApplyTagihanFilter = {}, onRemoveTagihanChip = {}, onResetTagihanFilter = {}, onToggleTagihanSort = {},
+                onApplyTagihanFilter = {}, onRemoveTagihanChip = {}, onResetTagihanFilter = {},
                 onApplyPaymentFilter = {}, onRemovePaymentChip = {}, onResetPaymentFilter = {}, onShowAllPaymentDates = {},
                 onRetryAging = {}, onRetryTagihan = {}, onSupplierClick = {},
                 onPaymentClick = { state = state.copy(selectedPayment = it) },
@@ -126,7 +138,9 @@ class HutangBehaviorTest {
         // Tab pembayaran: Total dibayar & 1 baris batch "3 nota"
         composeRule.onNodeWithText("Total dibayar").assertIsDisplayed()
         composeRule.onNodeWithText("2 pembayaran · 1 dibatalkan").assertIsDisplayed()
-        composeRule.onNodeWithText("Transfer · Hari ini, 09.41 · 3 nota").assertIsDisplayed()
+        composeRule.onNodeWithTag("hutang-payment-row-sp-batch-1-nota", useUnmergedTree = true)
+            .assertIsDisplayed()
+        composeRule.onNodeWithText(" · 3 nota", useUnmergedTree = true).assertIsDisplayed()
 
         // Tombol header tablet
         composeRule.onNodeWithTag("hutang-header-record-bill").assertIsDisplayed().performClick()

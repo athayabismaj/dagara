@@ -64,6 +64,7 @@ import id.dagara.app.ui.keuangan.shared.ListCard
 import id.dagara.app.ui.keuangan.shared.SkeletonCard
 import id.dagara.app.ui.keuangan.shared.SummaryOneRow
 import id.dagara.app.ui.keuangan.shared.formatDateRangeLabel
+import id.dagara.app.ui.keuangan.shared.formatDateWithYear
 import id.dagara.app.ui.keuangan.shared.formatPeriodChipLabel
 import id.dagara.app.ui.piutang.components.PiutangCancelPaymentDialog
 import id.dagara.app.ui.piutang.components.PiutangCustomerRow
@@ -73,7 +74,6 @@ import id.dagara.app.ui.piutang.components.PiutangPaymentRow
 import id.dagara.app.ui.piutang.components.PiutangSpeedDialFab
 import id.dagara.app.ui.piutang.components.PiutangTabletHeaderActions
 import id.dagara.app.ui.piutang.components.PiutangTagihanFilterSheet
-import id.dagara.app.ui.piutang.components.PiutangTagihanSummaryRow
 import id.dagara.app.ui.piutang.components.PiutangWhatsAppSheet
 import id.dagara.app.ui.piutang.components.PiutangWhatsAppTarget
 import id.dagara.app.ui.statussinkron.LocalSyncButtonController
@@ -101,7 +101,6 @@ internal fun PiutangScreen(
     onApplyTagihanFilter: (PiutangTagihanFilterState) -> Unit,
     onRemoveTagihanChip: (String) -> Unit,
     onResetTagihanFilter: () -> Unit,
-    onToggleTagihanSort: () -> Unit,
     onApplyPaymentFilter: (PiutangPaymentFilterState) -> Unit,
     onRemovePaymentChip: (String) -> Unit,
     onResetPaymentFilter: () -> Unit,
@@ -242,7 +241,6 @@ internal fun PiutangScreen(
                                     reduceMotion = reduceMotion,
                                     onRemoveChip = onRemoveTagihanChip,
                                     onResetFilter = onResetTagihanFilter,
-                                    onToggleSort = onToggleTagihanSort,
                                     onRetryAging = onRetryAging,
                                     onCustomerClick = onCustomerClick,
                                 )
@@ -567,7 +565,6 @@ private fun PiutangTagihanContent(
     reduceMotion: Boolean,
     onRemoveChip: (String) -> Unit,
     onResetFilter: () -> Unit,
-    onToggleSort: () -> Unit,
     onRetryAging: () -> Unit,
     onCustomerClick: (CustomerReceivableSummary) -> Unit,
 ) {
@@ -585,6 +582,7 @@ private fun PiutangTagihanContent(
         }
     }
     val totalRemaining = list.sumOf { it.totalRemaining.toLong().coerceAtLeast(0L) }
+    val totalNotas = list.sumOf { it.unpaidCount }
 
     LazyColumn(
         state = listState,
@@ -680,14 +678,16 @@ private fun PiutangTagihanContent(
             }
             else -> {
                 item(key = "tagihan-summary") {
-                    PiutangTagihanSummaryRow(
-                        count = list.size,
-                        totalRemaining = totalRemaining,
-                        sortLabel = filter.sort.label,
+                    SummaryOneRow(
+                        leftLabel = "Total piutang",
+                        leftSub = "Posisi ${formatDateWithYear(state.today)}",
+                        rightAmount = formatRupiahFull(totalRemaining),
+                        rightSub = "$totalNotas nota · ${list.size} pelanggan",
                         gutter = gutter,
                         colors = colors,
-                        onToggleSort = onToggleSort,
+                        testTag = "piutang-tagihan-summary",
                     )
+                    Spacer(modifier = Modifier.height(14.dp))
                 }
                 item(key = "tagihan-list") {
                     Box(modifier = Modifier.padding(horizontal = gutter)) {
@@ -883,7 +883,7 @@ internal fun PiutangTagihanPhoneLightPreview() {
     PiutangScreen(
         state = samplePiutangUiState(PiutangTab.TAGIHAN),
         onBack = {}, onSelectTab = {}, onOpenSearch = {}, onCloseSearch = {}, onQueryChange = {},
-        onApplyTagihanFilter = {}, onRemoveTagihanChip = {}, onResetTagihanFilter = {}, onToggleTagihanSort = {},
+        onApplyTagihanFilter = {}, onRemoveTagihanChip = {}, onResetTagihanFilter = {},
         onApplyPaymentFilter = {}, onRemovePaymentChip = {}, onResetPaymentFilter = {}, onShowAllPaymentDates = {},
         onRetryAging = {}, onCustomerClick = {}, onPaymentClick = {}, onClosePaymentDetail = {},
         onRequestCancelPayment = {}, onDismissCancelDialog = {}, onConfirmCancelPayment = {},
@@ -899,7 +899,7 @@ internal fun PiutangPembayaranPhoneDarkPreview() {
     PiutangScreen(
         state = samplePiutangUiState(PiutangTab.PEMBAYARAN),
         onBack = {}, onSelectTab = {}, onOpenSearch = {}, onCloseSearch = {}, onQueryChange = {},
-        onApplyTagihanFilter = {}, onRemoveTagihanChip = {}, onResetTagihanFilter = {}, onToggleTagihanSort = {},
+        onApplyTagihanFilter = {}, onRemoveTagihanChip = {}, onResetTagihanFilter = {},
         onApplyPaymentFilter = {}, onRemovePaymentChip = {}, onResetPaymentFilter = {}, onShowAllPaymentDates = {},
         onRetryAging = {}, onCustomerClick = {}, onPaymentClick = {}, onClosePaymentDetail = {},
         onRequestCancelPayment = {}, onDismissCancelDialog = {}, onConfirmCancelPayment = {},

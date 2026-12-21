@@ -77,8 +77,8 @@ import id.dagara.app.ui.keuangan.shared.TagihanPaymentRow
 import id.dagara.app.ui.keuangan.shared.TagihanPaymentStatusFilter
 import id.dagara.app.ui.keuangan.shared.TagihanPersonOption
 import id.dagara.app.ui.keuangan.shared.TagihanStatusFilter
-import id.dagara.app.ui.keuangan.shared.TagihanSummaryRow
 import id.dagara.app.ui.keuangan.shared.formatDateRangeLabel
+import id.dagara.app.ui.keuangan.shared.formatDateWithYear
 import id.dagara.app.ui.keuangan.shared.formatPeriodChipLabel
 import id.dagara.app.ui.statussinkron.LocalSyncButtonController
 import id.dagara.app.ui.statussinkron.RegisterShellSyncLayer
@@ -103,7 +103,6 @@ internal fun HutangScreen(
     onApplyTagihanFilter: (HutangTagihanFilterState) -> Unit,
     onRemoveTagihanChip: (String) -> Unit,
     onResetTagihanFilter: () -> Unit,
-    onToggleTagihanSort: () -> Unit,
     onApplyPaymentFilter: (HutangPaymentFilterState) -> Unit,
     onRemovePaymentChip: (String) -> Unit,
     onResetPaymentFilter: () -> Unit,
@@ -224,7 +223,6 @@ internal fun HutangScreen(
                             reduceMotion = reduceMotion,
                             onRemoveChip = onRemoveTagihanChip,
                             onResetFilter = onResetTagihanFilter,
-                            onToggleSort = onToggleTagihanSort,
                             onRetryAging = onRetryAging,
                             onRetryTagihan = onRetryTagihan,
                             onSupplierClick = onSupplierClick,
@@ -588,7 +586,6 @@ private fun HutangTagihanContent(
     reduceMotion: Boolean,
     onRemoveChip: (String) -> Unit,
     onResetFilter: () -> Unit,
-    onToggleSort: () -> Unit,
     onRetryAging: () -> Unit,
     onRetryTagihan: () -> Unit,
     onSupplierClick: (SupplierPayableSummary) -> Unit,
@@ -607,6 +604,7 @@ private fun HutangTagihanContent(
         }
     }
     val totalRemaining = list.sumOf { it.outstandingAmount.toLong().coerceAtLeast(0L) }
+    val totalNotas = list.sumOf { it.unpaidCount }
 
     LazyColumn(
         state = listState,
@@ -701,17 +699,16 @@ private fun HutangTagihanContent(
             }
             else -> {
                 item(key = "tagihan-summary") {
-                    TagihanSummaryRow(
-                        count = list.size,
-                        partyUnit = "supplier",
-                        totalRemaining = totalRemaining,
-                        sortLabel = filter.sort.label,
+                    SummaryOneRow(
+                        leftLabel = "Total hutang",
+                        leftSub = "Posisi ${formatDateWithYear(state.today)}",
+                        rightAmount = formatRupiahFull(totalRemaining),
+                        rightSub = "$totalNotas nota · ${list.size} supplier",
                         gutter = gutter,
                         colors = colors,
-                        summaryTestTag = "hutang-tagihan-summary",
-                        sortTestTag = "hutang-sort-toggle",
-                        onToggleSort = onToggleSort,
+                        testTag = "hutang-tagihan-summary",
                     )
+                    Spacer(modifier = Modifier.height(14.dp))
                 }
                 item(key = "tagihan-list") {
                     Box(modifier = Modifier.padding(horizontal = gutter)) {
@@ -908,7 +905,7 @@ internal fun HutangTagihanPhoneLightPreview() {
     HutangScreen(
         state = sampleHutangUiState(HutangTab.TAGIHAN),
         onBack = {}, onSelectTab = {}, onOpenSearch = {}, onCloseSearch = {}, onQueryChange = {},
-        onApplyTagihanFilter = {}, onRemoveTagihanChip = {}, onResetTagihanFilter = {}, onToggleTagihanSort = {},
+        onApplyTagihanFilter = {}, onRemoveTagihanChip = {}, onResetTagihanFilter = {},
         onApplyPaymentFilter = {}, onRemovePaymentChip = {}, onResetPaymentFilter = {}, onShowAllPaymentDates = {},
         onRetryAging = {}, onRetryTagihan = {}, onSupplierClick = {}, onPaymentClick = {},
         onClosePaymentDetail = {}, onRequestCancelPayment = {}, onDismissCancelDialog = {},
@@ -923,7 +920,7 @@ internal fun HutangPembayaranPhoneDarkPreview() {
     HutangScreen(
         state = sampleHutangUiState(HutangTab.PEMBAYARAN),
         onBack = {}, onSelectTab = {}, onOpenSearch = {}, onCloseSearch = {}, onQueryChange = {},
-        onApplyTagihanFilter = {}, onRemoveTagihanChip = {}, onResetTagihanFilter = {}, onToggleTagihanSort = {},
+        onApplyTagihanFilter = {}, onRemoveTagihanChip = {}, onResetTagihanFilter = {},
         onApplyPaymentFilter = {}, onRemovePaymentChip = {}, onResetPaymentFilter = {}, onShowAllPaymentDates = {},
         onRetryAging = {}, onRetryTagihan = {}, onSupplierClick = {}, onPaymentClick = {},
         onClosePaymentDetail = {}, onRequestCancelPayment = {}, onDismissCancelDialog = {},

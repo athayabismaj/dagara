@@ -58,7 +58,6 @@ internal fun HutangRoute(
         onApplyTagihanFilter = viewModel::applyTagihanFilter,
         onRemoveTagihanChip = viewModel::removeTagihanChip,
         onResetTagihanFilter = viewModel::resetTagihanFilter,
-        onToggleTagihanSort = viewModel::toggleTagihanSort,
         onApplyPaymentFilter = viewModel::applyPaymentFilter,
         onRemovePaymentChip = viewModel::removePaymentChip,
         onResetPaymentFilter = viewModel::resetPaymentFilter,

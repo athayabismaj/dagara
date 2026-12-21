@@ -11,33 +11,10 @@ import id.dagara.app.ui.keuangan.shared.KeuanganTabletHeaderActions
 import id.dagara.app.ui.keuangan.shared.KeuanganTabletMoreItem
 import id.dagara.app.ui.keuangan.shared.TagihanPartyRow
 import id.dagara.app.ui.keuangan.shared.TagihanPaymentRow
-import id.dagara.app.ui.keuangan.shared.TagihanSummaryRow
 import id.dagara.app.ui.piutang.toPartyRowModel
 import id.dagara.app.ui.piutang.toPaymentRowModel
 import id.dagara.app.ui.theme.DagaraColorTokens
 import java.time.LocalDate
-
-@Composable
-internal fun PiutangTagihanSummaryRow(
-    count: Int,
-    totalRemaining: Long,
-    sortLabel: String,
-    gutter: Dp,
-    colors: DagaraColorTokens,
-    onToggleSort: () -> Unit,
-) {
-    TagihanSummaryRow(
-        count = count,
-        partyUnit = "pelanggan",
-        totalRemaining = totalRemaining,
-        sortLabel = sortLabel,
-        gutter = gutter,
-        colors = colors,
-        summaryTestTag = "piutang-tagihan-summary",
-        sortTestTag = "piutang-sort-toggle",
-        onToggleSort = onToggleSort,
-    )
-}
 
 @Composable
 internal fun PiutangCustomerRow(
