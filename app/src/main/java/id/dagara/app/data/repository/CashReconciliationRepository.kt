@@ -125,6 +125,23 @@ interface CashReconciliationRepository {
         endDate: String? = null,
     ): RepositoryResult<CashExpensePage>
 
+    suspend fun getExpenseHistory(
+        page: Int,
+        limit: Int,
+        sessionId: String? = null,
+        startDate: String? = null,
+        endDate: String? = null,
+        cashierId: String? = null,
+        category: String? = null,
+        search: String? = null,
+    ): RepositoryResult<CashExpensePage> = getExpenseHistory(
+        page = page,
+        limit = limit,
+        sessionId = sessionId,
+        startDate = startDate,
+        endDate = endDate,
+    )
+
     suspend fun payTransactionDebt(
         transactionId: String,
         amount: BigDecimal,

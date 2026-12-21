@@ -12,6 +12,8 @@ import id.dagara.app.data.di.AppContainer
 import id.dagara.app.data.session.SessionManager
 import id.dagara.app.ui.cash.AdminCashReconciliationScreen
 import id.dagara.app.ui.cashier.session.CashierCloseShiftScreen
+import id.dagara.app.ui.kasharian.KasHarianRoute
+import id.dagara.app.ui.kasharian.KasHarianTab
 import id.dagara.app.ui.cashier.transactions.CashierReceiptDetailScreen
 import id.dagara.app.ui.cashier.transactions.CashierTransactionHistoryScreen
 import id.dagara.app.ui.cashier.transactions.CashierTransactionHistoryViewModel
@@ -255,7 +257,15 @@ internal fun NavGraphBuilder.salesGraph(navController: NavHostController, sessio
             }
         }
 
-        composable(AppRoute.CashReconciliation.route) {
+        composable(
+            route = AppRoute.CashReconciliation.routePattern,
+            arguments = listOf(
+                navArgument(AppRoute.CashReconciliation.TAB_ARG) {
+                    type = NavType.StringType
+                    defaultValue = ""
+                }
+            ),
+        ) { backStackEntry ->
             val sessionUser = sessionManager.readSessionUser()
 
             if (sessionUser == null) {
@@ -313,113 +323,18 @@ internal fun NavGraphBuilder.salesGraph(navController: NavHostController, sessio
                         onLogout = logout
                     )
                 } else {
-                AdminCashReconciliationScreen(
-                    name = sessionUser.name,
-                    role = sessionUser.role,
-                    cashReconciliationRepository = appContainer.cashReconciliationRepository,
-                    onDashboardClick = {
-                        navController.navigate(AppRoute.Dashboard.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onProductsClick = {
-                        navController.navigate(AppRoute.Products.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onAddProductClick = {
-                        navController.navigate(AppRoute.AddProduct.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onProductCategoriesClick = {
-                        navController.navigate(AppRoute.KategoriSatuan.kategoriRoute) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onProductUnitsClick = {
-                        navController.navigate(AppRoute.KategoriSatuan.satuanRoute) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onCashReconciliationClick = {},
-                    onSalesTransactionsClick = {
-                        navController.navigate(AppRoute.SalesTransactions.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onReportsClick = {
-                        navController.navigate(AppRoute.Reports.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onPriceManagementClick = {
-                        navController.navigate(AppRoute.PriceManagement.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onStockOpnameClick = {
-                        navController.navigate(AppRoute.StockOpname.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onStockOpnameFormClick = {
-                        navController.navigate(AppRoute.StockOpnameForm.createRoute()) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onIncomingGoodsClick = {
-                        navController.navigate(AppRoute.BackofficeTransactions.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onIncomingGoodsFormClick = {
-                        navController.navigate(AppRoute.IncomingGoodsForm.createRoute()) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onSupplierDebtsClick = {
-                        navController.navigate(AppRoute.SupplierDebts.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onReceivablesClick = {
-                        navController.navigate(AppRoute.Receivables.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onCustomersClick = {
-                        navController.navigate(AppRoute.Customers.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onOperationalAuditClick = {
-                        navController.navigate(AppRoute.OperationalAudit.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onCashSessionDetailClick = { sessionId ->
-                        navController.navigate(AppRoute.CashReconciliationDetail.createRoute(sessionId)) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onProfileClick = {
-                        navController.navigate(AppRoute.AdminProfile.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onSettingsClick = {
-                        navController.navigate(AppRoute.AdminSettings.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onBack = {
-                        if (!navController.popBackStack()) {
-                            navController.navigate(AppRoute.Dashboard.route) { launchSingleTop = true }
-                        }
-                    },
-                    onLogout = logout
-                )
+                    val tabArg = backStackEntry.arguments?.getString(AppRoute.CashReconciliation.TAB_ARG)
+                    val initialTab = KasHarianTab.fromKey(tabArg)
+                    KasHarianRoute(
+                        cashReconciliationRepository = appContainer.cashReconciliationRepository,
+                        userRepository = appContainer.userRepository,
+                        initialTab = initialTab,
+                        onBack = {
+                            if (!navController.popBackStack()) {
+                                navController.navigate(AppRoute.BackofficeFinance.route) { launchSingleTop = true }
+                            }
+                        },
+                    )
                 }
             }
         }
