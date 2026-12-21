@@ -559,9 +559,21 @@ internal fun PiutangDetailScreen(
             )
         }
 
-        state.selectedPayment?.let { payment ->
+        val cancelTarget = state.cancelTarget
+        val selectedPayment = state.selectedPayment
+        if (cancelTarget != null) {
+            PiutangCancelPaymentDialog(
+                payment = cancelTarget,
+                isSubmitting = state.isCancelling,
+                errorMessage = state.cancelError,
+                blockingItems = state.cancelBlockers,
+                colors = colors,
+                onDismiss = onDismissCancelDialog,
+                onConfirm = onConfirmCancelPayment,
+            )
+        } else if (selectedPayment != null) {
             PiutangPaymentDetailSheet(
-                payment = payment,
+                payment = selectedPayment,
                 today = state.today,
                 isTablet = isTablet,
                 canCancel = state.capabilities.canManageReceivables,
@@ -569,18 +581,6 @@ internal fun PiutangDetailScreen(
                 onDismiss = onClosePaymentDetail,
                 onRequestCancel = onRequestCancelPayment,
                 onPrintReceipt = onPrintPaymentReceipt,
-            )
-        }
-
-        state.cancelTarget?.let { target ->
-            PiutangCancelPaymentDialog(
-                payment = target,
-                isSubmitting = state.isCancelling,
-                errorMessage = state.cancelError,
-                blockingItems = state.cancelBlockers,
-                colors = colors,
-                onDismiss = onDismissCancelDialog,
-                onConfirm = onConfirmCancelPayment,
             )
         }
 

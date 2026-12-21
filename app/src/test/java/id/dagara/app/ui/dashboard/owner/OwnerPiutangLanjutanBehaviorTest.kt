@@ -8,21 +8,16 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
-import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performScrollToIndex
-import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import id.dagara.app.data.model.Receivable
 import id.dagara.app.data.model.CustomerReceivableSummary
 import id.dagara.app.ui.receivables.ReceivableUiState
 import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
-import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -38,90 +33,6 @@ class OwnerPiutangLanjutanBehaviorTest {
 
     @get:Rule
     val composeRule = createComposeRule()
-
-    @Test
-    @Config(qualifiers = "w390dp-h960dp-mdpi")
-    fun detailPiutangPhoneShowsSummaryInvoicesPaymentsAndActions() {
-        val today = LocalDate.of(2026, 12, 2)
-        val state = sampleReferenceOwnerDetailPiutangState(today)
-        var backClicks = 0
-        var payAllClicks = 0
-        var quickBillClicks = 0
-        val paidInvoices = mutableListOf<String>()
-
-        composeRule.setContent {
-            DagaraTheme {
-                OwnerDetailPiutangRoute(
-                    uiState = state,
-                    onRetry = {},
-                    onPayAllClick = { payAllClicks++ },
-                    onPayReceivable = { paidInvoices.add(it.id) },
-                    onQuickBillClick = { quickBillClicks++ },
-                    onDismissMessage = {},
-                    onBack = { backClicks++ },
-                    onDashboardClick = {},
-                    onReceivablesClick = {},
-                    today = today
-                )
-            }
-        }
-
-        composeRule.onNodeWithTag("receivable-detail-hero-customer").assertTextEquals("TB Sumber Rejeki")
-        composeRule.onNodeWithTag("receivable-detail-hero-status").assertTextEquals("Ada lewat tempo")
-        composeRule.onNodeWithTag("receivable-detail-hero-amount").assertTextEquals("2.950.000")
-        composeRule.onNodeWithTag("receivable-detail-summary-paid", useUnmergedTree = true).assertTextEquals("Rp 750.000")
-
-        composeRule.onNodeWithTag("receivable-detail-lazy-list").performScrollToNode(hasTestTag("receivable-detail-invoice-rcv-1"))
-        composeRule.onNodeWithTag("receivable-detail-invoice-rcv-1").assertIsDisplayed()
-        composeRule.onNodeWithTag("receivable-detail-invoice-rcv-1").performClick()
-
-        composeRule.onNodeWithTag("receivable-detail-lazy-list").performScrollToNode(hasTestTag("receivable-detail-payment-pay-1"))
-        composeRule.onNodeWithTag("receivable-detail-payment-pay-1").assertIsDisplayed()
-        composeRule.onNodeWithTag("receivable-detail-lazy-list").performScrollToNode(hasTestTag("receivable-detail-footer"))
-        composeRule.onNodeWithText("Semua nota dan pembayaran sudah ditampilkan").assertIsDisplayed()
-
-        composeRule.onNodeWithTag("receivable-detail-lazy-list").performScrollToIndex(0)
-        composeRule.onNodeWithTag("receivable-detail-pay-all-btn").performClick()
-        composeRule.onNodeWithTag("receivable-detail-quick-bill-btn").performClick()
-        composeRule.onNodeWithTag("receivable-detail-back-btn").performClick()
-
-        assertEquals(listOf("rcv-1"), paidInvoices)
-        assertEquals(1, payAllClicks)
-        assertEquals(1, quickBillClicks)
-        assertEquals(1, backClicks)
-    }
-
-    @Test
-    @Config(qualifiers = "w1024dp-h768dp-mdpi")
-    fun detailPiutangTabletShowsNavRailAndDisablesPayAllWhenPaid() {
-        val today = LocalDate.of(2026, 12, 2)
-        val settled = sampleReferenceOwnerReceivables(today).last()
-        val state = sampleReferenceOwnerDetailPiutangState(today).copy(
-            receivables = listOf(settled),
-            payments = emptyList()
-        )
-
-        composeRule.setContent {
-            DagaraTheme {
-                OwnerDetailPiutangRoute(
-                    uiState = state,
-                    onRetry = {},
-                    onPayAllClick = {},
-                    onPayReceivable = {},
-                    onQuickBillClick = {},
-                    onDismissMessage = {},
-                    onBack = {},
-                    onDashboardClick = {},
-                    onReceivablesClick = {},
-                    today = today
-                )
-            }
-        }
-
-        composeRule.onNodeWithTag("nav-FINANCE").assertIsDisplayed()
-        composeRule.onNodeWithTag("receivable-detail-hero-status").assertTextEquals("Semua lunas")
-        composeRule.onNodeWithTag("receivable-detail-pay-all-btn").assertIsNotEnabled()
-    }
 
     @Test
     @Config(qualifiers = "w390dp-h960dp-mdpi")

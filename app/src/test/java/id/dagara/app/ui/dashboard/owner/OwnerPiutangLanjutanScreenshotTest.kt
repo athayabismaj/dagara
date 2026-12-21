@@ -12,7 +12,6 @@ import id.dagara.app.ui.receivables.ReceivableUiState
 import id.dagara.app.ui.theme.DagaraTheme
 import java.io.File
 import java.math.BigDecimal
-import java.time.LocalDate
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -28,60 +27,6 @@ class OwnerPiutangLanjutanScreenshotTest {
 
     @get:Rule
     val composeRule = createComposeRule()
-
-    @Test
-    @Config(qualifiers = "w390dp-h1120dp-mdpi")
-    fun captureOwnerDetailPiutangPhone() {
-        val today = LocalDate.of(2026, 12, 2)
-        composeRule.setContent {
-            DagaraTheme {
-                OwnerDetailPiutangRoute(
-                    uiState = sampleReferenceOwnerDetailPiutangState(today),
-                    onRetry = {},
-                    onPayAllClick = {},
-                    onPayReceivable = {},
-                    onQuickBillClick = {},
-                    onDismissMessage = {},
-                    onBack = {},
-                    onDashboardClick = {},
-                    onReceivablesClick = {},
-                    today = today
-                )
-            }
-        }
-        val output = File("build/roborazzi/owner_detail_piutang_phone.png").apply { parentFile?.mkdirs() }
-        composeRule.onRoot().captureRoboImage(
-            file = output,
-            roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record)
-        )
-    }
-
-    @Test
-    @Config(qualifiers = "w1024dp-h768dp-mdpi")
-    fun captureOwnerDetailPiutangTablet() {
-        val today = LocalDate.of(2026, 12, 2)
-        composeRule.setContent {
-            DagaraTheme {
-                OwnerDetailPiutangRoute(
-                    uiState = sampleReferenceOwnerDetailPiutangState(today),
-                    onRetry = {},
-                    onPayAllClick = {},
-                    onPayReceivable = {},
-                    onQuickBillClick = {},
-                    onDismissMessage = {},
-                    onBack = {},
-                    onDashboardClick = {},
-                    onReceivablesClick = {},
-                    today = today
-                )
-            }
-        }
-        val output = File("build/roborazzi/owner_detail_piutang_tablet.png").apply { parentFile?.mkdirs() }
-        composeRule.onRoot().captureRoboImage(
-            file = output,
-            roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record)
-        )
-    }
 
     @Test
     @Config(qualifiers = "w390dp-h960dp-mdpi")

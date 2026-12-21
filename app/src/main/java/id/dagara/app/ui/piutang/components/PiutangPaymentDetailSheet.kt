@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -46,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import id.dagara.app.data.model.BatchReversalBlockerItem
 import id.dagara.app.data.model.ReceivablePaymentHistory
 import id.dagara.app.ui.keuangan.components.KeuanganIcons
@@ -119,6 +121,7 @@ internal fun PiutangPaymentDetailSheet(
             modifier = Modifier
                 .weight(1f, fill = false)
                 .verticalScroll(rememberScrollState())
+                .testTag("piutang-payment-detail-scroll")
                 .padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 16.dp),
         ) {
             // Kepala inisial 44dp
@@ -276,6 +279,7 @@ internal fun PiutangPaymentDetailSheet(
                 val pressed by interactionSource.collectIsPressedAsState()
                 Row(
                     modifier = Modifier
+                        .testTag("piutang-payment-cancel-btn")
                         .fillMaxWidth()
                         .height(50.dp)
                         .clip(RoundedCornerShape(12.dp))
@@ -287,8 +291,7 @@ internal fun PiutangPaymentDetailSheet(
                             role = Role.Button,
                             onClick = { onRequestCancel(payment) },
                         )
-                        .padding(horizontal = 16.dp)
-                        .testTag("piutang-payment-cancel-btn"),
+                        .padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
@@ -339,16 +342,36 @@ internal fun PiutangCancelPaymentDialog(
     val canConfirm = trimmed.length >= 5 && !isSubmitting
     val restoredBalance = payment.balanceBefore.toLong().coerceAtLeast(0L)
 
-    Dialog(onDismissRequest = { if (!isSubmitting) onDismiss() }) {
-        Surface(
-            color = colors.permukaan,
-            shape = RoundedCornerShape(16.dp),
+    Dialog(
+        onDismissRequest = { if (!isSubmitting) onDismiss() },
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Box(
             modifier = Modifier
-                .widthIn(max = 340.dp)
-                .fillMaxWidth()
-                .testTag("piutang-cancel-dialog"),
+                .fillMaxSize()
+                .background(colors.lapisanGelap)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = { if (!isSubmitting) onDismiss() },
+                )
+                .padding(horizontal = 24.dp),
+            contentAlignment = Alignment.Center,
         ) {
-            Column(modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 16.dp)) {
+            Surface(
+                color = colors.permukaan,
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier
+                    .widthIn(max = 340.dp)
+                    .fillMaxWidth()
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {},
+                    )
+                    .testTag("piutang-cancel-dialog"),
+            ) {
+                Column(modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 16.dp)) {
                 Text(
                     text = "Batalkan pembayaran?",
                     style = keuanganTextStyle(17.sp, 24.sp, FontWeight.Bold, colors.teks),
@@ -446,6 +469,7 @@ internal fun PiutangCancelPaymentDialog(
                             ),
                         )
                     }
+                }
                 }
             }
         }
