@@ -231,14 +231,16 @@ Layar: `OwnerPelanggan*`, `OwnerDetailPelanggan*`, `OwnerTambahPelanggan*`, `Own
 
 - [ ] P1 · A1-c — Pastikan halaman Pelanggan/Supplier mendukung pintu masuk baru dari laci (Kelola) dan tab
   Keuangan (Piutang/Hutang) tanpa daftar ganda. Tambah pelanggan maksimal 3 ketukan.
-- [ ] P1 · E3-e — `ui/dashboard/owner/OwnerPembayaranPiutangScreen.kt` (1.578): daftar, filter, detail sheet.
-- [ ] P1 · D3-e — Warna hardcoded & tema per fitur: `ui/receivables/ReceivablePaymentDialog.kt` (30),
-  `ReceivableCustomerDetailScreen.kt` (27), `ReceivablePaymentScreen.kt` (21), `SlidingCustomerSheetViews.kt` (20),
+- [x] P1 · E3-e — `ui/dashboard/owner/OwnerPembayaranPiutangScreen.kt` (1.578): dihapus & digantikan paket `ui/piutang/` (`feat/redesign-keuangan-k2`).
+- [ ] P1 · D3-e — Warna hardcoded & tema per fitur: ~~`ui/receivables/ReceivablePaymentDialog.kt` (30)~~,
+  ~~`ReceivableCustomerDetailScreen.kt` (27)~~, ~~`ReceivablePaymentScreen.kt` (21)~~, ~~`SlidingCustomerSheetViews.kt` (20)~~,
+  ~~`ui/receivables/ReceivableStyle.kt`~~ (dihapus di `feat/redesign-keuangan-k2`),
   `ui/suppliers/SupplierComponents.kt` (21), `ui/suppliers/SupplierTheme.kt`, `ui/customers/CustomerTheme.kt`,
-  `ui/receivables/ReceivableStyle.kt`, `ui/payables/SupplierDebtStyle.kt`, `ui/payables/SupplierDebtDetailScreen.kt` (16).
+  `ui/payables/SupplierDebtStyle.kt`, `ui/payables/SupplierDebtDetailScreen.kt` (16).
   Saran: hapus berkas tema per fitur, pakai token Dagara.
-- [ ] P1 · E7-e — Pasang `UnsyncedCustomerBadge` di daftar/detail pelanggan dan `CachedCreditLimitInfoRow` di
-  detail piutang saat offline (`ui/components/offline/OfflineStatusComponents.kt`).
+- [ ] P1 · E7-e — Pasang `UnsyncedCustomerBadge` di daftar/detail pelanggan dan ~~`CachedCreditLimitInfoRow` di
+  detail piutang saat offline~~ (terpasang di `ui/piutang/PiutangDetailScreen.kt` pada `feat/redesign-keuangan-k2`;
+  tersisa `UnsyncedCustomerBadge` untuk area Pelanggan) (`ui/components/offline/OfflineStatusComponents.kt`).
 - [ ] P1 · A9-e — Istilah: "Utang" → "Hutang", "Khusus Owner untuk koreksi saldo…" → "pemilik".
 - [ ] P2 · E2-e / E7-e — Ganti nama `AdminCustomerScreens.kt`, `AdminOpeningReceivableScreen.kt`,
   `AdminAdjustmentReceivableScreen.kt`, `AdminOpeningSupplierDebtScreen.kt`, `AdminAdjustmentSupplierDebtScreen.kt`;

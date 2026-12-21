@@ -52,7 +52,7 @@ internal fun samplePiutangCustomers(): List<CustomerReceivableSummary> = listOf(
     CustomerReceivableSummary(
         customerId = "cust-2",
         customerCode = "CUS-00002",
-        customerName = "Budi Santoso",
+        customerName = "Dedi Pratama",
         customerPhone = "0812-3104-2046",
         totalAmount = BigDecimal("418500"),
         totalPaid = BigDecimal("0"),

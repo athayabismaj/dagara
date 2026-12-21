@@ -661,3 +661,8 @@ internal class ReceivableCustomerDetailViewModel(
             }
     }
 }
+
+private fun Receivable.mobileReference(): String =
+    legacyInvoiceNumber?.takeIf(String::isNotBlank)
+        ?: transactionId?.take(10)?.uppercase()
+        ?: source
