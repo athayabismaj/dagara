@@ -31,10 +31,7 @@ import id.dagara.app.data.repository.toRepositoryResult
 import java.math.BigDecimal
 import java.util.Locale
 import kotlin.math.ceil
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonPrimitive
 
 /**
  * Piutang kasir & owner lewat `/api/v1` (Fase 11b-2 & 11c-2).
@@ -328,28 +325,12 @@ class V1ReceivableRepository(
         }
 
         /** Parser `details.blockingItems` untuk error `RECEIVABLE_PAYMENT_NOT_LATEST`. */
-        fun parseBatchReversalBlockers(details: JsonObject?): List<BatchReversalBlockerItem> {
-            val array = details?.get("blockingItems") as? JsonArray ?: return emptyList()
-            return array.mapNotNull { element ->
-                val obj = element as? JsonObject ?: return@mapNotNull null
-                BatchReversalBlockerItem(
-                    receivableId = obj["receivableId"]?.jsonPrimitive?.contentOrNull?.takeIf(String::isNotBlank),
-                    payableId = obj["payableId"]?.jsonPrimitive?.contentOrNull?.takeIf(String::isNotBlank),
-                    documentNumber = obj["documentNumber"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-                    latestPaymentId = obj["latestPaymentId"]?.jsonPrimitive?.contentOrNull?.takeIf(String::isNotBlank),
-                    latestPaymentNumber = obj["latestPaymentNumber"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-                    latestBatchId = obj["latestBatchId"]?.jsonPrimitive?.contentOrNull?.takeIf(String::isNotBlank),
-                )
-            }
-        }
+        fun parseBatchReversalBlockers(details: JsonObject?): List<BatchReversalBlockerItem> =
+            PaymentErrorDetailsParser.parseBatchReversalBlockers(details)
 
         /** Parser `details.batchId` & `details.paymentNumber` untuk error `RECEIVABLE_PAYMENT_PART_OF_BATCH`. */
-        fun parsePaymentPartOfBatch(details: JsonObject?): PaymentPartOfBatchInfo? {
-            val batchId = details?.get("batchId")?.jsonPrimitive?.contentOrNull?.takeIf(String::isNotBlank)
-                ?: return null
-            val paymentNumber = details["paymentNumber"]?.jsonPrimitive?.contentOrNull.orEmpty()
-            return PaymentPartOfBatchInfo(batchId = batchId, paymentNumber = paymentNumber)
-        }
+        fun parsePaymentPartOfBatch(details: JsonObject?): PaymentPartOfBatchInfo? =
+            PaymentErrorDetailsParser.parsePaymentPartOfBatch(details)
     }
 }
 
