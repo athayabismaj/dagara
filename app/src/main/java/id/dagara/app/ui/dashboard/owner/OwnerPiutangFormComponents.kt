@@ -23,7 +23,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -31,7 +30,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.dagara.app.data.model.Customer
@@ -42,7 +40,6 @@ import id.dagara.app.ui.theme.Ink
 import id.dagara.app.ui.theme.Muted
 import id.dagara.app.ui.theme.OwnerBorder
 import id.dagara.app.ui.theme.OwnerDivider
-import id.dagara.app.ui.theme.OwnerTextPrimary
 import id.dagara.app.ui.theme.SurfaceWhite
 import java.math.BigDecimal
 import java.time.LocalDate
@@ -295,66 +292,6 @@ internal fun sampleReferenceOwnerReceivableCustomer(): Customer = Customer(
     updatedAt = "2026-12-01T08:00:00Z"
 )
 
-internal fun formatReceivableShortDate(
-    raw: String?,
-    today: LocalDate = LocalDate.now(ZoneId.of("Asia/Jakarta"))
-): String {
-    val trimmed = raw?.trim().orEmpty()
-    if (trimmed.isEmpty()) return "-"
-    val date = runCatching { LocalDate.parse(trimmed.take(10)) }.getOrNull() ?: return trimmed.take(10)
-    return when {
-        date.isEqual(today) -> "hari ini"
-        date.year == today.year -> "${date.dayOfMonth} ${indonesianShortMonth(date.monthValue)}"
-        else -> formatIndonesianDateShort(date)
-    }
-}
-
-@Composable
-internal fun OwnerFinanceActionPill(
-    label: String,
-    icon: ImageVector,
-    onClick: () -> Unit,
-    testTag: String,
-    modifier: Modifier = Modifier,
-    minHeight: Dp = 40.dp
-) {
-    Row(
-        modifier = modifier
-            .heightIn(min = minHeight)
-            .clip(RoundedCornerShape(12.dp))
-            .background(SurfaceWhite)
-            .border(1.dp, OwnerBorder, RoundedCornerShape(12.dp))
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                role = Role.Button,
-                onClick = onClick
-            )
-            .padding(horizontal = 8.dp, vertical = 8.dp)
-            .testTag(testTag),
-        horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        OwnerVectorIcon(
-            imageVector = icon,
-            tint = OwnerTextPrimary,
-            size = 15.dp
-        )
-        Text(
-            text = label,
-            style = ownerTextStyle(
-                fontSize = 12.sp,
-                lineHeight = 16.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = OwnerTextPrimary
-            ),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.cssLineBoxHeight(16.dp)
-        )
-    }
-}
-
 internal fun resolveReceivableInvoiceDisplayTitle(receivable: Receivable): String {
     val legacy = receivable.legacyInvoiceNumber?.trim().orEmpty()
     if (legacy.isNotEmpty()) return legacy
@@ -365,127 +302,6 @@ internal fun resolveReceivableInvoiceDisplayTitle(receivable: Receivable): Strin
         "OPENING_BALANCE" -> "Saldo awal ($suffix)"
         "ADJUSTMENT" -> "Penyesuaian ($suffix)"
         else -> "Nota $suffix"
-    }
-}
-
-@Composable
-internal fun DetailLedgerActionChip(
-    label: String,
-    icon: ImageVector,
-    enabled: Boolean,
-    isPrimary: Boolean,
-    onClick: () -> Unit,
-    testTag: String,
-    modifier: Modifier = Modifier
-) {
-    val containerColor = SurfaceWhite
-    val borderColor = when {
-        !enabled -> OwnerBorder
-        isPrimary -> Brand
-        else -> OwnerBorder
-    }
-    val contentColor = when {
-        !enabled -> Muted
-        isPrimary -> Brand
-        else -> Ink
-    }
-
-    Row(
-        modifier = modifier
-            .heightIn(min = 44.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(containerColor)
-            .border(1.dp, borderColor, RoundedCornerShape(12.dp))
-            .clickable(
-                enabled = enabled,
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                role = Role.Button,
-                onClick = onClick
-            )
-            .padding(horizontal = 12.dp, vertical = 10.dp)
-            .testTag(testTag),
-        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        OwnerVectorIcon(
-            imageVector = icon,
-            tint = contentColor,
-            size = 18.dp
-        )
-        Text(
-            text = label,
-            style = ownerTextStyle(
-                fontSize = 13.sp,
-                lineHeight = 18.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = contentColor
-            ),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.cssLineBoxHeight(18.dp)
-        )
-    }
-}
-
-@Composable
-internal fun DetailLedgerDivider() {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(1.dp)
-            .background(OwnerDivider)
-    )
-}
-
-@Composable
-internal fun DetailLedgerSummaryRow(
-    label: String,
-    value: String,
-    labelWeight: FontWeight = FontWeight.Normal,
-    labelColor: Color = Muted,
-    valueColor: Color = Ink,
-    valueWeight: FontWeight = FontWeight.Medium,
-    valueSize: androidx.compose.ui.unit.TextUnit = 15.sp,
-    valueTestTag: String? = null
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = label,
-            style = ownerTextStyle(
-                fontSize = 14.sp,
-                lineHeight = 20.sp,
-                fontWeight = labelWeight,
-                color = labelColor
-            ),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier
-                .widthIn(min = 110.dp)
-                .cssLineBoxHeight(20.dp)
-        )
-        Text(
-            text = value,
-            style = ownerTextStyle(
-                fontSize = valueSize,
-                lineHeight = 20.sp,
-                fontWeight = valueWeight,
-                color = valueColor,
-                tabularNumbers = true
-            ),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.End,
-            modifier = Modifier
-                .weight(1f)
-                .let { if (valueTestTag != null) it.testTag(valueTestTag) else it }
-        )
     }
 }
 

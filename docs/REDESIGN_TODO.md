@@ -236,12 +236,12 @@ Layar: `OwnerPelanggan*`, `OwnerDetailPelanggan*`, `OwnerTambahPelanggan*`, `Own
   ~~`ReceivableCustomerDetailScreen.kt` (27)~~, ~~`ReceivablePaymentScreen.kt` (21)~~, ~~`SlidingCustomerSheetViews.kt` (20)~~,
   ~~`ui/receivables/ReceivableStyle.kt`~~ (dihapus di `feat/redesign-keuangan-k2`),
   `ui/suppliers/SupplierComponents.kt` (21), `ui/suppliers/SupplierTheme.kt`, `ui/customers/CustomerTheme.kt`,
-  `ui/payables/SupplierDebtStyle.kt`, `ui/payables/SupplierDebtDetailScreen.kt` (16).
+  ~~`ui/payables/SupplierDebtStyle.kt`~~, ~~`ui/payables/SupplierDebtDetailScreen.kt` (16)~~ (dihapus di `feat/redesign-keuangan-k3`).
   Saran: hapus berkas tema per fitur, pakai token Dagara.
 - [ ] P1 · E7-e — Pasang `UnsyncedCustomerBadge` di daftar/detail pelanggan dan ~~`CachedCreditLimitInfoRow` di
   detail piutang saat offline~~ (terpasang di `ui/piutang/PiutangDetailScreen.kt` pada `feat/redesign-keuangan-k2`;
   tersisa `UnsyncedCustomerBadge` untuk area Pelanggan) (`ui/components/offline/OfflineStatusComponents.kt`).
-- [ ] P1 · A9-e — Istilah: "Utang" → "Hutang", "Khusus Owner untuk koreksi saldo…" → "pemilik".
+- [ ] P1 · A9-e — Istilah: "Utang" → "Hutang" *(layar Hutang supplier/Detail/Bayar selesai di `feat/redesign-keuangan-k3`)*, "Khusus Owner untuk koreksi saldo…" → "pemilik".
 - [ ] P2 · E2-e / E7-e — Ganti nama `AdminCustomerScreens.kt`, `AdminOpeningReceivableScreen.kt`,
   `AdminAdjustmentReceivableScreen.kt`, `AdminOpeningSupplierDebtScreen.kt`, `AdminAdjustmentSupplierDebtScreen.kt`;
   hapus konstanta selalu-true `CUSTOMER_REACTIVATE_ENABLED` (`ui/customers/CustomerState.kt:7`) dan

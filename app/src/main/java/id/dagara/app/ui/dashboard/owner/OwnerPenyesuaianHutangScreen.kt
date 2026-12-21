@@ -38,6 +38,16 @@ import id.dagara.app.ui.theme.Ink
 import id.dagara.app.ui.theme.Muted
 import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
+import java.util.Locale
+
+internal fun resolveSupplierPayableDisplayTitle(payable: SupplierPayable): String {
+    payable.payableNumber?.trim()?.takeIf(String::isNotEmpty)?.let { return it }
+    payable.purchaseNumber?.trim()?.takeIf(String::isNotEmpty)?.let { return it }
+    val purchaseRef = payable.purchaseId.trim()
+    if (purchaseRef.isNotEmpty() && !purchaseRef.matches(Regex("[0-9a-fA-F-]{32,}"))) return purchaseRef
+    val shortId = payable.id.trim().takeLast(6).uppercase(Locale.ROOT)
+    return if (shortId.isNotEmpty()) "NOTA-$shortId" else "Nota hutang"
+}
 
 /**
  * Route Owner untuk halaman Penyesuaian Hutang Supplier:

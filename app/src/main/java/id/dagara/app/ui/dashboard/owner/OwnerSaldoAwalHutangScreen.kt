@@ -23,7 +23,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import id.dagara.app.data.model.Supplier
+import id.dagara.app.data.model.SupplierPayable
 import id.dagara.app.ui.common.parseWholeRupiahInput
+import java.time.LocalDate
 import id.dagara.app.ui.components.TopFloatingCapsule
 import id.dagara.app.ui.dashboard.LocalBackofficePageNavigation
 import id.dagara.app.ui.dashboard.admin.AdminDestination
@@ -292,6 +294,71 @@ internal fun sampleReferenceOwnerDebtSupplier(): Supplier = Supplier(
     isActive = true,
     createdAt = "2026-01-10T08:00:00Z",
     updatedAt = "2026-11-20T10:00:00Z"
+)
+
+internal fun sampleReferenceOwnerSupplierPayables(
+    today: LocalDate = LocalDate.of(2026, 12, 2)
+): List<SupplierPayable> = listOf(
+    SupplierPayable(
+        id = "sp-1",
+        supplierId = "sup-1",
+        supplierName = "PT Semen Nusantara",
+        purchaseId = "PO-20261115-001",
+        amount = BigDecimal("4500000"),
+        paidAmount = BigDecimal("1500000"),
+        remainingAmount = BigDecimal("3000000"),
+        dueDate = today.minusDays(4).toString(),
+        status = "sebagian",
+        createdAt = "2026-11-15T09:00:00Z"
+    ),
+    SupplierPayable(
+        id = "sp-2",
+        supplierId = "sup-1",
+        supplierName = "PT Semen Nusantara",
+        purchaseId = "PO-20261124-004",
+        amount = BigDecimal("1800000"),
+        paidAmount = BigDecimal.ZERO,
+        remainingAmount = BigDecimal("1800000"),
+        dueDate = today.plusDays(6).toString(),
+        status = "belum_lunas",
+        createdAt = "2026-11-24T11:30:00Z"
+    ),
+    SupplierPayable(
+        id = "sp-3",
+        supplierId = "sup-2",
+        supplierName = "CV Baja Makmur",
+        purchaseId = "PO-20261128-002",
+        amount = BigDecimal("2250000"),
+        paidAmount = BigDecimal.ZERO,
+        remainingAmount = BigDecimal("2250000"),
+        dueDate = today.toString(),
+        status = "belum_lunas",
+        createdAt = "2026-11-28T14:20:00Z"
+    ),
+    SupplierPayable(
+        id = "sp-4",
+        supplierId = "sup-3",
+        supplierName = "UD Pipa Sejahtera",
+        purchaseId = "PO-20261129-007",
+        amount = BigDecimal("1150000"),
+        paidAmount = BigDecimal.ZERO,
+        remainingAmount = BigDecimal("1150000"),
+        dueDate = today.plusDays(12).toString(),
+        status = "belum_lunas",
+        createdAt = "2026-11-29T10:15:00Z"
+    ),
+    SupplierPayable(
+        id = "sp-5",
+        supplierId = "sup-4",
+        supplierName = "PT Cat Warna Indah",
+        purchaseId = "PO-20261110-003",
+        amount = BigDecimal("1600000"),
+        paidAmount = BigDecimal("1600000"),
+        remainingAmount = BigDecimal.ZERO,
+        dueDate = today.minusDays(10).toString(),
+        status = "lunas",
+        createdAt = "2026-11-10T08:45:00Z"
+    )
 )
 
 @Preview(
