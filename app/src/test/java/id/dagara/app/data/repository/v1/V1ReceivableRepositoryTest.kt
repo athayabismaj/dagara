@@ -1,13 +1,16 @@
 package id.dagara.app.data.repository.v1
 
+import id.dagara.app.data.model.CreateBatchReceivablePaymentCommand
 import id.dagara.app.data.model.CreateOpeningReceivableCommand
 import id.dagara.app.data.model.CreateReceivableAdjustmentCommand
 import id.dagara.app.data.model.CreateReceivablePaymentCommand
 import id.dagara.app.data.model.ReverseReceivablePaymentCommand
 import id.dagara.app.data.remote.ApiEnvelope
+import id.dagara.app.data.remote.v1.CreateBatchReceivablePaymentV1RequestDto
 import id.dagara.app.data.remote.v1.CreateReceivablePaymentV1RequestDto
 import id.dagara.app.data.remote.v1.CreateStandaloneReceivableV1RequestDto
 import id.dagara.app.data.remote.v1.CustomerReceivableSummaryV1Dto
+import id.dagara.app.data.remote.v1.ReceivablePaymentAllocationV1Dto
 import id.dagara.app.data.remote.v1.ReceivablePaymentReceiptV1Dto
 import id.dagara.app.data.remote.v1.ReceivablePaymentV1Dto
 import id.dagara.app.data.remote.v1.ReceivableV1Api
@@ -17,6 +20,8 @@ import id.dagara.app.data.repository.ReceivableRepository
 import id.dagara.app.data.repository.RepositoryResult
 import java.math.BigDecimal
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import okhttp3.MediaType.Companion.toMediaType
@@ -30,13 +35,18 @@ class V1ReceivableRepositoryTest {
 
     private class FakeApi : ReceivableV1Api {
         val paymentRequests = mutableListOf<CreateReceivablePaymentV1RequestDto>()
+        val batchPaymentRequests = mutableListOf<CreateBatchReceivablePaymentV1RequestDto>()
         val openingRequests = mutableListOf<CreateStandaloneReceivableV1RequestDto>()
         val adjustmentRequests = mutableListOf<CreateStandaloneReceivableV1RequestDto>()
         val reverseRequests = mutableListOf<Pair<String, ReverseReceivablePaymentV1RequestDto>>()
         var paymentResponse: () -> Response<ApiEnvelope<ReceivablePaymentV1Dto>> = { error("unused") }
+        var batchPaymentResponse: () -> Response<ApiEnvelope<ReceivablePaymentV1Dto>> = { error("unused") }
+        var detailPaymentResponse: (String) -> Response<ApiEnvelope<ReceivablePaymentV1Dto>> = { error("unused") }
         var payments: List<ReceivablePaymentV1Dto> = emptyList()
         var summaries: List<CustomerReceivableSummaryV1Dto> = emptyList()
         var lastListMethod: String? = null
+        var lastListEntryType: String? = null
+        var lastListSearch: String? = null
         var lastDueFilter: String? = "unset"
 
         override suspend fun list(page: Int, limit: Int, customerId: String?, status: String?, dueFilter: String?, dueFrom: String?, dueTo: String?, search: String?): Response<ApiEnvelope<List<ReceivableV1Dto>>> {
@@ -98,8 +108,17 @@ class V1ReceivableRepositoryTest {
             paymentRequests += request
             return paymentResponse()
         }
-        override suspend fun listPayments(page: Int, limit: Int, dateFrom: String?, dateTo: String?, method: String?, receivedByUserId: String?, customerId: String?, receivableId: String?): Response<ApiEnvelope<List<ReceivablePaymentV1Dto>>> {
+        override suspend fun createBatchPayment(request: CreateBatchReceivablePaymentV1RequestDto): Response<ApiEnvelope<ReceivablePaymentV1Dto>> {
+            batchPaymentRequests += request
+            return batchPaymentResponse()
+        }
+        override suspend fun paymentDetail(id: String): Response<ApiEnvelope<ReceivablePaymentV1Dto>> {
+            return detailPaymentResponse(id)
+        }
+        override suspend fun listPayments(page: Int, limit: Int, dateFrom: String?, dateTo: String?, method: String?, receivedByUserId: String?, customerId: String?, receivableId: String?, entryType: String?, search: String?): Response<ApiEnvelope<List<ReceivablePaymentV1Dto>>> {
             lastListMethod = method
+            lastListEntryType = entryType
+            lastListSearch = search
             return Response.success(ApiEnvelope(payments))
         }
         override suspend fun paymentReceipt(id: String) =
@@ -249,6 +268,116 @@ class V1ReceivableRepositoryTest {
         assertEquals("08123", summary.customerPhone)
         assertTrue(summary.isContractor)
         assertEquals(0, BigDecimal("10000000").compareTo(summary.creditLimit))
+    }
+
+    @Test
+    fun batchPayment_handlesNullableReceivableIdAndMapsAllocations() = runBlocking {
+        val api = FakeApi()
+        api.batchPaymentResponse = {
+            Response.success(
+                ApiEnvelope(
+                    ReceivablePaymentV1Dto(
+                        id = "batch-1",
+                        paymentNumber = "RCP-21122026-010",
+                        isBatch = true,
+                        allocationCount = 2,
+                        receivableId = null,
+                        receivableSource = null,
+                        customerId = "c-1",
+                        customerName = "UD Sinar Abadi",
+                        amount = 250_000L,
+                        method = "TRANSFER",
+                        balanceBefore = 500_000L,
+                        balanceAfter = 250_000L,
+                        statusAfter = "PARTIAL",
+                        paidAt = "2026-12-21T03:00:00Z",
+                        receivedByName = "Hendra",
+                        allocations = listOf(
+                            ReceivablePaymentAllocationV1Dto(
+                                id = "al-1",
+                                allocationOrder = 1,
+                                receivableId = "r-1",
+                                receivableNumber = "TRX-01",
+                                amount = 150_000L,
+                                balanceBefore = 150_000L,
+                                balanceAfter = 0L,
+                                statusAfter = "PAID",
+                            ),
+                            ReceivablePaymentAllocationV1Dto(
+                                id = "al-2",
+                                allocationOrder = 2,
+                                receivableId = "r-2",
+                                receivableNumber = "TRX-02",
+                                amount = 100_000L,
+                                balanceBefore = 350_000L,
+                                balanceAfter = 250_000L,
+                                statusAfter = "PARTIAL",
+                            ),
+                        ),
+                    ),
+                    meta = buildJsonObject { put("idempotentReplay", JsonPrimitive(true)) },
+                ),
+            )
+        }
+        val res = repo(api).createBatchReceivablePayment(
+            CreateBatchReceivablePaymentCommand(
+                customerId = "c-1",
+                amount = BigDecimal("250000"),
+                method = "transfer",
+                reference = "TRF-123",
+                notes = "Cicilan",
+                receivableIds = listOf("r-1", "r-2"),
+                idempotencyKey = "batch-idem-1",
+            ),
+        ) as RepositoryResult.Success
+        assertTrue(res.data.isBatch)
+        assertEquals(2, res.data.allocationCount)
+        assertEquals(2, res.data.allocations.size)
+        assertEquals("", res.data.receivableId)
+        assertTrue(res.data.idempotentReplay)
+        assertEquals("TRANSFER", api.batchPaymentRequests.single().method)
+        assertEquals(listOf("r-1", "r-2"), api.batchPaymentRequests.single().receivableIds)
+    }
+
+    @Test
+    fun paymentDetail_andErrorDetailParsers_workAsContracted() = runBlocking {
+        val api = FakeApi()
+        api.detailPaymentResponse = { id ->
+            Response.success(
+                ApiEnvelope(
+                    payment(id, "UD Sinar Abadi", "Hendra", method = "QRIS", statusAfter = "PARTIAL").copy(
+                        isBatch = true,
+                        allocationCount = 3,
+                        receivableId = null,
+                        receivableSource = null,
+                        allocations = listOf(
+                            ReceivablePaymentAllocationV1Dto(id = "a1", receivableId = "r1", receivableNumber = "TRX-1", amount = 50_000L),
+                        ),
+                    ),
+                ),
+            )
+        }
+        val detail = (repo(api).getReceivablePaymentDetail("b-1") as RepositoryResult.Success).data
+        assertTrue(detail.isBatch)
+        assertEquals(3, detail.allocationCount)
+        assertEquals("qris", detail.method)
+        assertEquals("SALE", detail.source)
+        assertEquals(1, detail.allocations.size)
+
+        val blockerJson = Json.decodeFromString<JsonObject>(
+            """{"blockingItems":[{"receivableId":"r-1","documentNumber":"TRX-01122026-01-001","latestPaymentId":"p-2","latestPaymentNumber":"RCP-21122026-006","latestBatchId":null}]}"""
+        )
+        val blockers = V1ReceivableRepository.parseBatchReversalBlockers(blockerJson)
+        assertEquals(1, blockers.size)
+        assertEquals("TRX-01122026-01-001", blockers.single().documentNumber)
+        assertEquals("RCP-21122026-006", blockers.single().latestPaymentNumber)
+
+        val partOfBatchJson = Json.decodeFromString<JsonObject>(
+            """{"batchId":"batch-99","paymentNumber":"RCP-21122026-005"}"""
+        )
+        val partInfo = V1ReceivableRepository.parsePaymentPartOfBatch(partOfBatchJson)
+        assertEquals("batch-99", partInfo?.batchId)
+        assertEquals("RCP-21122026-005", partInfo?.paymentNumber)
     }
 }
 
