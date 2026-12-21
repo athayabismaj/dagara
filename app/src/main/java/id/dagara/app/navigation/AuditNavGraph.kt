@@ -16,7 +16,7 @@ import id.dagara.app.ui.csvimport.OwnerDataImportRoute
 import id.dagara.app.ui.dashboard.owner.OwnerDataExportRoute
 import id.dagara.app.ui.dashboard.isOwnerPersona
 import id.dagara.app.ui.pricemanagement.AdminPriceManagementScreen
-import id.dagara.app.ui.reports.AdminReportsRoute
+import id.dagara.app.ui.laporan.LaporanRoute
 import id.dagara.app.ui.security.ActiveSessionsRoute
 import id.dagara.app.ui.sync.SyncCenterRoute
 import id.dagara.app.ui.syncreviews.OwnerSyncReviewRoute
@@ -205,57 +205,37 @@ private fun AdminReportsNavRoute(
         return
     }
 
-    AdminReportsRoute(
-        name = sessionUser.name,
-        role = sessionUser.role,
+    if (!AppRouteAccessPolicy.isAllowed(AppRoute.Reports.route, sessionUser)) {
+        LaunchedEffect(sessionUser.userId) {
+            navController.navigate(resolveLandingRoute(sessionUser)) {
+                popUpTo(AppRoute.Reports.route) { inclusive = true }
+                launchSingleTop = true
+            }
+        }
+        return
+    }
+
+    LaporanRoute(
+        sessionUser = sessionUser,
         reportsRepository = appContainer.reportsRepository,
-        cashReconciliationRepository = appContainer.cashReconciliationRepository,
-        inventoryRepository = appContainer.inventoryRepository,
-        customerRepository = appContainer.customerRepository,
-        exportRepository = appContainer.exportRepository,
-        onDashboardClick = { navController.navigateAdminSingleTop(AppRoute.Dashboard.route) },
-        onProductsClick = { navController.navigateAdminSingleTop(AppRoute.Products.route) },
-        onAddProductClick = { navController.navigateAdminSingleTop(AppRoute.AddProduct.route) },
-        onProductCategoriesClick = { navController.navigateAdminSingleTop(AppRoute.KategoriSatuan.kategoriRoute) },
-        onProductUnitsClick = { navController.navigateAdminSingleTop(AppRoute.KategoriSatuan.satuanRoute) },
-        onCashReconciliationClick = { navController.navigateAdminSingleTop(AppRoute.CashReconciliation.route) },
-        onSalesTransactionsClick = { navController.navigateAdminSingleTop(AppRoute.SalesTransactions.route) },
-        onReportsClick = { navController.navigateAdminSingleTop(AppRoute.Reports.route) },
-        onPriceManagementClick = { navController.navigateAdminSingleTop(AppRoute.PriceManagement.route) },
-        onStockOpnameClick = { navController.navigateAdminSingleTop(AppRoute.StockOpname.route) },
-        onStockOpnameFormClick = { navController.navigateAdminSingleTop(AppRoute.StockOpnameForm.createRoute()) },
-        onIncomingGoodsClick = { navController.navigateAdminSingleTop(AppRoute.BackofficeTransactions.route) },
-        onIncomingGoodsFormClick = { navController.navigateAdminSingleTop(AppRoute.IncomingGoodsForm.createRoute()) },
-        onSupplierDebtsClick = { navController.navigateAdminSingleTop(AppRoute.SupplierDebts.route) },
-        onReceivablesClick = { navController.navigateAdminSingleTop(AppRoute.Receivables.route) },
-        onCustomersClick = { navController.navigateAdminSingleTop(AppRoute.Customers.route) },
-        onOperationalAuditClick = { navController.navigateAdminSingleTop(AppRoute.OperationalAudit.route) },
-        onUserManagementClick = { navController.navigateAdminSingleTop(AppRoute.UserManagement.route) },
-        onSecurityLogClick = {},
-        onProfileClick = { navController.navigateAdminSingleTop(AppRoute.AdminProfile.route) },
-        onSettingsClick = { navController.navigateAdminSingleTop(AppRoute.AdminSettings.route) },
-        onBackToPrevious = {
+        onBack = {
             if (!navController.popBackStack()) {
                 navController.returnToBackofficePage(AppRoute.BackofficeFinance.route, sessionUser.role)
             }
         },
-        onTransactionClick = { transactionId ->
-            navController.navigate(AppRoute.AdminReceiptDetail.createRoute(transactionId)) {
+        onOpenKasHarian = {
+            navController.navigateAdminSingleTop(AppRoute.CashReconciliation.route)
+        },
+        onOpenCustomerDetail = { customerId ->
+            navController.navigate(AppRoute.ReceivableCustomerDetail.createRoute(customerId)) {
                 launchSingleTop = true
             }
         },
-        onCashSessionClick = { sessionId ->
-            navController.navigate(AppRoute.CashReconciliationDetail.createRoute(sessionId)) {
+        onOpenSupplierDetail = { supplierId ->
+            navController.navigate(AppRoute.SupplierDebtDetail.createRoute(supplierId)) {
                 launchSingleTop = true
             }
         },
-        onLogout = {
-            sessionManager.logout()
-            navController.navigate(AppRoute.Login.route) {
-                popUpTo(0)
-                launchSingleTop = true
-            }
-        }
     )
 }
 
