@@ -276,6 +276,8 @@ internal object AppRouteAccessPolicy {
                 AppCapability.MANAGE_CUSTOMERS
             value == AppRoute.Receivables.route || value.matchesRoute(AppRoute.ReceivableCustomerDetail.route) ->
                 AppCapability.RECEIVABLES
+            value.matchesRoute(AppRoute.ReceivablePaymentForm.route) ->
+                AppCapability.RECEIVABLE_PAYMENTS
             value.matchesRoute(AppRoute.OpeningReceivableForm.route) ||
                 value.matchesRoute(AppRoute.AdjustmentReceivableForm.route) ->
                 AppCapability.ADJUST_RECEIVABLES

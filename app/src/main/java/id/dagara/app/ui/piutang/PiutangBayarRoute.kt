@@ -1,0 +1,85 @@
+package id.dagara.app.ui.piutang
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.viewmodel.compose.viewModel
+import id.dagara.app.data.local.database.PendingSubmissionStore
+import id.dagara.app.data.repository.CustomerRepository
+import id.dagara.app.data.repository.ReceivableRepository
+import id.dagara.app.data.session.SessionUser
+import id.dagara.app.data.sync.OfflineStatusRepository
+import id.dagara.app.ui.dashboard.cashier.CashierDestination
+import id.dagara.app.ui.dashboard.cashier.CashierOwnerScreenHost
+import id.dagara.app.ui.dashboard.isOwnerPersona
+import id.dagara.app.ui.keuangan.formatRupiahFull
+
+@Composable
+internal fun PiutangBayarRoute(
+    sessionUser: SessionUser,
+    customerId: String,
+    initialReceivableId: String?,
+    receivableRepository: ReceivableRepository,
+    customerRepository: CustomerRepository?,
+    offlineStatusRepository: OfflineStatusRepository?,
+    pendingSubmissionStore: PendingSubmissionStore?,
+    onBack: () -> Unit,
+    onPaymentSuccess: (String) -> Unit,
+    onDashboardClick: () -> Unit = {},
+    onReceivablesClick: () -> Unit = {},
+    onCustomersClick: () -> Unit = {},
+    onLogout: () -> Unit = {},
+) {
+    val isCashier = !isOwnerPersona(sessionUser.role)
+    val viewModel: PiutangBayarViewModel = viewModel(
+        key = "piutang-bayar-$customerId-${initialReceivableId.orEmpty()}",
+        factory = PiutangBayarViewModel.factory(
+            customerId = customerId,
+            initialReceivableId = initialReceivableId,
+            receivableRepository = receivableRepository,
+            customerRepository = customerRepository,
+            offlineStatusRepository = offlineStatusRepository,
+            pendingSubmissionStore = pendingSubmissionStore,
+        ),
+    )
+    val state by viewModel.uiState.collectAsState()
+
+    val content: @Composable () -> Unit = {
+        PiutangBayarScreen(
+            state = state,
+            onBack = onBack,
+            onAmountChanged = viewModel::onAmountChanged,
+            onSelectPresetOverdue = viewModel::selectPresetOverdue,
+            onSelectPresetFull = viewModel::selectPresetFull,
+            onMethodChanged = viewModel::onMethodChanged,
+            onReferenceChanged = viewModel::onReferenceChanged,
+            onNotesChanged = viewModel::onNotesChanged,
+            onToggleInvoice = viewModel::toggleInvoice,
+            onToggleSelectAll = viewModel::toggleSelectAll,
+            onSubmit = {
+                viewModel.submit { receipt ->
+                    onPaymentSuccess("Pembayaran ${formatRupiahFull(receipt.amount.toLong())} dicatat.")
+                }
+            },
+            onRetryLoad = viewModel::loadInvoices,
+        )
+    }
+
+    if (isCashier) {
+        CashierOwnerScreenHost(
+            userName = sessionUser.name,
+            role = sessionUser.role,
+            activeDestination = CashierDestination.Receivables,
+            showPhoneBottomBar = false,
+            onBack = onBack,
+            onLogout = onLogout,
+            onDashboardClick = onDashboardClick,
+            onReceivablesClick = onReceivablesClick,
+            onCustomersClick = onCustomersClick,
+        ) {
+            content()
+        }
+    } else {
+        content()
+    }
+}

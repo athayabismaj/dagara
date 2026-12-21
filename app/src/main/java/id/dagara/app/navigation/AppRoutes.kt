@@ -351,7 +351,25 @@ sealed interface AppRoute {
     }
 
     data object Receivables : AppRoute {
+        const val TAB_ARG = "tab"
         override val route = "admin/receivables"
+        val routePattern = "$route?$TAB_ARG={$TAB_ARG}"
+        val tagihanRoute = "$route?$TAB_ARG=tagihan"
+        val pembayaranRoute = "$route?$TAB_ARG=pembayaran"
+    }
+
+    data object ReceivablePaymentForm : AppRoute {
+        const val CUSTOMER_ID_ARG = "customerId"
+        const val RECEIVABLE_ID_ARG = "receivableId"
+        override val route = "admin/receivables/customer/{$CUSTOMER_ID_ARG}/pay?$RECEIVABLE_ID_ARG={$RECEIVABLE_ID_ARG}"
+
+        fun createRoute(customerId: String, receivableId: String? = null): String {
+            return if (receivableId.isNullOrBlank()) {
+                "admin/receivables/customer/$customerId/pay"
+            } else {
+                "admin/receivables/customer/$customerId/pay?$RECEIVABLE_ID_ARG=$receivableId"
+            }
+        }
     }
 
     data object OpeningReceivableForm : AppRoute {
