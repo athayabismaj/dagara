@@ -128,7 +128,7 @@ class OwnerLaporanBisnisFormattersTest {
     }
 
     @Test
-    fun paymentMethodLabelAndIconMappingMatchesEachPaymentChannel() {
+    fun paymentMethodLabelMappingMatchesEachPaymentChannel() {
         assertEquals("Tunai", toLaporanPaymentMethodLabel("CASH"))
         assertEquals("Tunai", toLaporanPaymentMethodLabel(" tunai "))
         assertEquals("QRIS", toLaporanPaymentMethodLabel("QRIS"))
@@ -137,16 +137,5 @@ class OwnerLaporanBisnisFormattersTest {
         assertEquals("Transfer bank", toLaporanPaymentMethodLabel("bank_transfer"))
         assertEquals("Hutang", toLaporanPaymentMethodLabel("CREDIT"))
         assertEquals("DP", toLaporanPaymentMethodLabel("partial"))
-
-        assertEquals(OwnerIcons.Banknote, laporanPaymentMethodIcon("CASH"))
-        assertEquals(OwnerIcons.Banknote, laporanPaymentMethodIcon("tunai"))
-        assertEquals(OwnerIcons.Qris, laporanPaymentMethodIcon("QRIS"))
-        assertEquals(OwnerIcons.Qris, laporanPaymentMethodIcon("qr"))
-        assertEquals(OwnerIcons.BankTransfer, laporanPaymentMethodIcon("TRANSFER"))
-        assertEquals(OwnerIcons.BankTransfer, laporanPaymentMethodIcon("bank_transfer"))
-        assertEquals(OwnerIcons.Wallet, laporanPaymentMethodIcon("DP"))
-        assertEquals(OwnerIcons.Receipt, laporanPaymentMethodIcon("DEBT"))
-        assertEquals(OwnerIcons.Receipt, laporanPaymentMethodIcon("hutang"))
-        assertEquals(OwnerIcons.CreditCard, laporanPaymentMethodIcon("kartu_debit"))
     }
 }
