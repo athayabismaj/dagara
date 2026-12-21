@@ -291,7 +291,11 @@ sealed interface AppRoute {
     }
 
     data object SupplierDebts : AppRoute {
+        const val TAB_ARG = "tab"
         override val route = "admin/supplier-debts"
+        val routePattern = "$route?$TAB_ARG={$TAB_ARG}"
+        val tagihanRoute = "$route?$TAB_ARG=tagihan"
+        val pembayaranRoute = "$route?$TAB_ARG=pembayaran"
     }
 
     data object SupplierDebtDetail : AppRoute {
@@ -300,6 +304,20 @@ sealed interface AppRoute {
 
         fun createRoute(supplierId: String): String {
             return "admin/supplier-debts/supplier/$supplierId"
+        }
+    }
+
+    data object SupplierDebtPaymentForm : AppRoute {
+        const val SUPPLIER_ID_ARG = "supplierId"
+        const val PAYABLE_ID_ARG = "payableId"
+        override val route = "admin/supplier-debts/supplier/{$SUPPLIER_ID_ARG}/pay?$PAYABLE_ID_ARG={$PAYABLE_ID_ARG}"
+
+        fun createRoute(supplierId: String, payableId: String? = null): String {
+            return if (payableId.isNullOrBlank()) {
+                "admin/supplier-debts/supplier/$supplierId/pay"
+            } else {
+                "admin/supplier-debts/supplier/$supplierId/pay?$PAYABLE_ID_ARG=$payableId"
+            }
         }
     }
     data object OpeningSupplierDebtForm : AppRoute {

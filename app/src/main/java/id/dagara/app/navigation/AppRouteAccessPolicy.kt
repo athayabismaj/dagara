@@ -266,6 +266,7 @@ internal object AppRouteAccessPolicy {
             value == AppRoute.Suppliers.route || value.matchesRoute(AppRoute.SupplierForm.route) ||
                 value.matchesRoute(AppRoute.SupplierDetail.route) -> AppCapability.SUPPLIERS
             value == AppRoute.SupplierDebts.route || value.matchesRoute(AppRoute.SupplierDebtDetail.route) ||
+                value.matchesRoute(AppRoute.SupplierDebtPaymentForm.route) ||
                 value.matchesRoute(AppRoute.OpeningSupplierDebtForm.route) ||
                 value.matchesRoute(AppRoute.AdjustmentSupplierDebtForm.route) ->
                 AppCapability.PAYABLES

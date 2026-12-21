@@ -1,0 +1,83 @@
+package id.dagara.app.ui.hutang
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.viewmodel.compose.viewModel
+import id.dagara.app.data.repository.PurchasingRepository
+import id.dagara.app.data.repository.UserRepository
+import id.dagara.app.data.repository.v1.ReportsRepository
+import id.dagara.app.data.session.SessionUser
+import id.dagara.app.ui.keuangan.shared.printTagihanPaymentReceipt
+import id.dagara.app.ui.statussinkron.OnSyncSucceeded
+
+@Composable
+internal fun HutangRoute(
+    sessionUser: SessionUser,
+    purchasingRepository: PurchasingRepository,
+    reportsRepository: ReportsRepository?,
+    userRepository: UserRepository?,
+    initialTab: HutangTab?,
+    onBack: () -> Unit,
+    onSupplierDetailClick: (String) -> Unit,
+    onRecordBillClick: () -> Unit,
+    onAdjustmentClick: () -> Unit,
+) {
+    val context = LocalContext.current
+    val capabilities = HutangCapabilities.fromUser(sessionUser)
+
+    val viewModel: HutangViewModel = viewModel(
+        key = "hutang-${sessionUser.userId}",
+        factory = HutangViewModel.factory(
+            purchasingRepository = purchasingRepository,
+            reportsRepository = reportsRepository,
+            userRepository = if (capabilities.canLoadMembers) userRepository else null,
+            capabilities = capabilities,
+            initialTab = initialTab,
+        ),
+    )
+    val state by viewModel.uiState.collectAsState()
+
+    LaunchedEffect(initialTab) {
+        if (initialTab != null) {
+            viewModel.selectTab(initialTab)
+        }
+    }
+
+    OnSyncSucceeded { viewModel.refresh() }
+
+    HutangScreen(
+        state = state,
+        onBack = onBack,
+        onSelectTab = viewModel::selectTab,
+        onOpenSearch = viewModel::openSearch,
+        onCloseSearch = viewModel::closeSearch,
+        onQueryChange = viewModel::updateQuery,
+        onApplyTagihanFilter = viewModel::applyTagihanFilter,
+        onRemoveTagihanChip = viewModel::removeTagihanChip,
+        onResetTagihanFilter = viewModel::resetTagihanFilter,
+        onToggleTagihanSort = viewModel::toggleTagihanSort,
+        onApplyPaymentFilter = viewModel::applyPaymentFilter,
+        onRemovePaymentChip = viewModel::removePaymentChip,
+        onResetPaymentFilter = viewModel::resetPaymentFilter,
+        onShowAllPaymentDates = viewModel::showAllPaymentDates,
+        onRetryAging = viewModel::retryAging,
+        onRetryTagihan = viewModel::retryTagihan,
+        onSupplierClick = { summary -> onSupplierDetailClick(summary.supplierId) },
+        onPaymentClick = viewModel::openPaymentDetail,
+        onClosePaymentDetail = viewModel::closePaymentDetail,
+        onRequestCancelPayment = viewModel::openCancelDialog,
+        onDismissCancelDialog = viewModel::dismissCancelDialog,
+        onConfirmCancelPayment = viewModel::confirmCancelPayment,
+        onPrintPaymentReceipt = { payment ->
+            printTagihanPaymentReceipt(context, payment.toPrintableReceipt())
+            viewModel.showFeedback("Mencetak bukti ${payment.paymentNumber}.")
+        },
+        onRecordBillClick = onRecordBillClick,
+        onAdjustmentClick = onAdjustmentClick,
+        onDismissFeedback = viewModel::dismissFeedback,
+        onRefresh = viewModel::refresh,
+    )
+}

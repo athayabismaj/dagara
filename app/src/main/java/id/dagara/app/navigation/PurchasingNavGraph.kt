@@ -1,6 +1,8 @@
 package id.dagara.app.navigation
 
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
@@ -9,14 +11,17 @@ import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import id.dagara.app.data.di.AppContainer
 import id.dagara.app.data.session.SessionManager
+import id.dagara.app.ui.hutang.HutangBayarRoute
+import id.dagara.app.ui.hutang.HutangDetailRoute
+import id.dagara.app.ui.hutang.HutangRoute
+import id.dagara.app.ui.hutang.HutangTab
 import id.dagara.app.ui.incominggoods.AdminIncomingGoodsFormScreen
 import id.dagara.app.ui.incominggoods.IncomingGoodsViewModel
-import id.dagara.app.ui.payables.AdminSupplierDebtDetailScreen
-import id.dagara.app.ui.payables.AdminSupplierDebtScreen
 import id.dagara.app.ui.payables.AdminOpeningSupplierDebtScreen
 import id.dagara.app.ui.payables.AdminAdjustmentSupplierDebtScreen
-import id.dagara.app.ui.payables.SupplierDebtDetailViewModel
 import id.dagara.app.ui.payables.SupplierDebtViewModel
+
+private const val HUTANG_PAYMENT_FEEDBACK_KEY = "hutang_payment_feedback"
 internal fun NavGraphBuilder.purchasingGraph(navController: NavHostController, sessionManager: SessionManager, appContainer: AppContainer) {
 
         composable(
@@ -175,7 +180,16 @@ internal fun NavGraphBuilder.purchasingGraph(navController: NavHostController, s
             }
         }
 
-        composable(AppRoute.SupplierDebts.route) {
+        composable(
+            route = AppRoute.SupplierDebts.routePattern,
+            arguments = listOf(
+                navArgument(AppRoute.SupplierDebts.TAB_ARG) {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                }
+            )
+        ) { backStackEntry ->
             val sessionUser = sessionManager.readSessionUser()
 
             if (sessionUser == null) {
@@ -186,91 +200,26 @@ internal fun NavGraphBuilder.purchasingGraph(navController: NavHostController, s
                         launchSingleTop = true
                     }
                 }
+            } else if (!AppRouteAccessPolicy.isAllowed(AppRoute.SupplierDebts.route, sessionUser)) {
+                LaunchedEffect(sessionUser.userId) {
+                    navController.navigate(resolveLandingRoute(sessionUser)) {
+                        popUpTo(AppRoute.SupplierDebts.routePattern) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                }
             } else {
-                val supplierDebtViewModel: SupplierDebtViewModel = viewModel(
-                    factory = SupplierDebtViewModel.factory(
-                        purchasingRepository = appContainer.purchasingRepository,
-                        pendingSubmissionStore = appContainer.pendingSubmissionStore
-                    )
-                )
-                AdminSupplierDebtScreen(
-                    name = sessionUser.name,
-                    role = sessionUser.role,
+                val tabArg = backStackEntry.arguments?.getString(AppRoute.SupplierDebts.TAB_ARG)
+                HutangRoute(
+                    sessionUser = sessionUser,
                     purchasingRepository = appContainer.purchasingRepository,
-                    viewModel = supplierDebtViewModel,
-                    onDashboardClick = {
-                        navController.navigate(AppRoute.Dashboard.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onProductsClick = {
-                        navController.navigate(AppRoute.Products.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onAddProductClick = {
-                        navController.navigate(AppRoute.AddProduct.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onProductCategoriesClick = {
-                        navController.navigate(AppRoute.KategoriSatuan.kategoriRoute) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onProductUnitsClick = {
-                        navController.navigate(AppRoute.KategoriSatuan.satuanRoute) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onCashReconciliationClick = {
-                        navController.navigate(AppRoute.CashReconciliation.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onSalesTransactionsClick = {
-                        navController.navigate(AppRoute.SalesTransactions.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onReportsClick = {
-                        navController.navigate(AppRoute.Reports.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onPriceManagementClick = {
-                        navController.navigate(AppRoute.PriceManagement.route) {
-                            launchSingleTop = true
-                        }
-                    },                                    onStockOpnameClick = {
-                        navController.navigate(AppRoute.StockOpname.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onStockOpnameFormClick = {
-                        navController.navigate(AppRoute.StockOpnameForm.createRoute()) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onIncomingGoodsClick = {
-                        navController.navigate(AppRoute.BackofficeTransactions.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onIncomingGoodsFormClick = {
-                        navController.navigate(AppRoute.IncomingGoodsForm.createRoute()) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onSupplierDebtsClick = {},
-                    onAddOpeningBalanceClick = {
-                        navController.navigate(AppRoute.OpeningSupplierDebtForm.createRoute()) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onAddAdjustmentClick = {
-                        navController.navigate(AppRoute.AdjustmentSupplierDebtForm.createRoute()) {
-                            launchSingleTop = true
+                    reportsRepository = appContainer.reportsRepository,
+                    userRepository = appContainer.userRepository,
+                    initialTab = HutangTab.fromKey(tabArg),
+                    onBack = {
+                        if (!navController.popBackStack()) {
+                            navController.navigate(AppRoute.Dashboard.route) {
+                                launchSingleTop = true
+                            }
                         }
                     },
                     onSupplierDetailClick = { supplierId ->
@@ -278,43 +227,16 @@ internal fun NavGraphBuilder.purchasingGraph(navController: NavHostController, s
                             launchSingleTop = true
                         }
                     },
-                    onReceivablesClick = {
-                        navController.navigate(AppRoute.Receivables.route) {
+                    onRecordBillClick = {
+                        navController.navigate(AppRoute.OpeningSupplierDebtForm.createRoute()) {
                             launchSingleTop = true
                         }
                     },
-                    onCustomersClick = {
-                        navController.navigate(AppRoute.Customers.route) {
+                    onAdjustmentClick = {
+                        navController.navigate(AppRoute.AdjustmentSupplierDebtForm.createRoute()) {
                             launchSingleTop = true
                         }
                     },
-                    onOperationalAuditClick = {
-                        navController.navigate(AppRoute.OperationalAudit.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onProfileClick = {
-                        navController.navigate(AppRoute.AdminProfile.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onSettingsClick = {
-                        navController.navigate(AppRoute.AdminSettings.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onBack = {
-                        if (!navController.popBackStack()) {
-                            navController.navigate(AppRoute.Dashboard.route) { launchSingleTop = true }
-                        }
-                    },
-                    onLogout = {
-                        sessionManager.logout()
-                        navController.navigate(AppRoute.Login.route) {
-                            popUpTo(0)
-                            launchSingleTop = true
-                        }
-                    }
                 )
             }
         }
@@ -339,41 +261,92 @@ internal fun NavGraphBuilder.purchasingGraph(navController: NavHostController, s
                         launchSingleTop = true
                     }
                 }
+            } else if (!AppRouteAccessPolicy.isAllowed(AppRoute.SupplierDebtDetail.route, sessionUser)) {
+                LaunchedEffect(sessionUser.userId) {
+                    navController.navigate(resolveLandingRoute(sessionUser)) {
+                        popUpTo(AppRoute.SupplierDebtDetail.route) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                }
             } else {
-                val supplierDebtDetailViewModel: SupplierDebtDetailViewModel = viewModel(
-                    factory = SupplierDebtDetailViewModel.factory(
-                        purchasingRepository = appContainer.purchasingRepository,
-                        supplierId = supplierId,
-                        pendingSubmissionStore = appContainer.pendingSubmissionStore
-                    )
-                )
-                AdminSupplierDebtDetailScreen(
-                    name = sessionUser.name,
-                    role = sessionUser.role,
+                val pendingFeedback by backStackEntry.savedStateHandle
+                    .getStateFlow<String?>(HUTANG_PAYMENT_FEEDBACK_KEY, null)
+                    .collectAsState()
+                HutangDetailRoute(
+                    sessionUser = sessionUser,
                     supplierId = supplierId,
                     purchasingRepository = appContainer.purchasingRepository,
-                    viewModel = supplierDebtDetailViewModel,
-                    onDashboardClick = { navController.navigate(AppRoute.Dashboard.route) { launchSingleTop = true } },
-                    onProductsClick = { navController.navigate(AppRoute.Products.route) { launchSingleTop = true } },
-                    onStockOpnameClick = { navController.navigate(AppRoute.StockOpname.route) { launchSingleTop = true } },
-                    onIncomingGoodsClick = { navController.navigate(AppRoute.BackofficeTransactions.route) { launchSingleTop = true } },
-                    onSupplierDebtsClick = { navController.navigate(AppRoute.SupplierDebts.route) { launchSingleTop = true } },
-                    onReceivablesClick = { navController.navigate(AppRoute.Receivables.route) { launchSingleTop = true } },
-                    onCustomersClick = { navController.navigate(AppRoute.Customers.route) { launchSingleTop = true } },
-                    onReportsClick = { navController.navigate(AppRoute.Reports.route) { launchSingleTop = true } },
-                    onOperationalAuditClick = { navController.navigate(AppRoute.OperationalAudit.route) { launchSingleTop = true } },
+                    pendingFeedback = pendingFeedback,
+                    onConsumeFeedback = {
+                        backStackEntry.savedStateHandle[HUTANG_PAYMENT_FEEDBACK_KEY] = null
+                    },
                     onBack = {
                         if (!navController.popBackStack()) {
-                            navController.navigate(AppRoute.SupplierDebts.route) { launchSingleTop = true }
+                            navController.navigate(AppRoute.SupplierDebts.tagihanRoute) { launchSingleTop = true }
                         }
                     },
-                    onLogout = {
-                        sessionManager.logout()
-                        navController.navigate(AppRoute.Login.route) {
-                            popUpTo(0)
+                    onPayAllClick = { sid ->
+                        navController.navigate(AppRoute.SupplierDebtPaymentForm.createRoute(sid)) {
                             launchSingleTop = true
                         }
+                    },
+                    onPaySingleNoteClick = { sid, pid ->
+                        navController.navigate(AppRoute.SupplierDebtPaymentForm.createRoute(sid, pid)) {
+                            launchSingleTop = true
+                        }
+                    },
+                )
+            }
+        }
+
+        composable(
+            route = AppRoute.SupplierDebtPaymentForm.route,
+            arguments = listOf(
+                navArgument(AppRoute.SupplierDebtPaymentForm.SUPPLIER_ID_ARG) {
+                    type = NavType.StringType
+                },
+                navArgument(AppRoute.SupplierDebtPaymentForm.PAYABLE_ID_ARG) {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                }
+            )
+        ) { backStackEntry ->
+            val sessionUser = sessionManager.readSessionUser()
+            val supplierId = backStackEntry.arguments
+                ?.getString(AppRoute.SupplierDebtPaymentForm.SUPPLIER_ID_ARG)
+            val payableId = backStackEntry.arguments
+                ?.getString(AppRoute.SupplierDebtPaymentForm.PAYABLE_ID_ARG)
+
+            if (sessionUser == null || supplierId.isNullOrBlank()) {
+                LaunchedEffect(Unit) {
+                    sessionManager.logout()
+                    navController.navigate(AppRoute.Login.route) {
+                        popUpTo(0)
+                        launchSingleTop = true
                     }
+                }
+            } else if (!AppRouteAccessPolicy.isAllowed(AppRoute.SupplierDebtPaymentForm.route, sessionUser)) {
+                LaunchedEffect(sessionUser.userId) {
+                    navController.navigate(resolveLandingRoute(sessionUser)) {
+                        popUpTo(AppRoute.SupplierDebtPaymentForm.route) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                }
+            } else {
+                HutangBayarRoute(
+                    supplierId = supplierId,
+                    initialPayableId = payableId,
+                    purchasingRepository = appContainer.purchasingRepository,
+                    offlineStatusRepository = appContainer.offlineStatusRepository,
+                    pendingSubmissionStore = appContainer.pendingSubmissionStore,
+                    onBack = { navController.popBackStack() },
+                    onPaymentSuccess = { feedback ->
+                        navController.previousBackStackEntry
+                            ?.savedStateHandle
+                            ?.set(HUTANG_PAYMENT_FEEDBACK_KEY, feedback)
+                        navController.popBackStack()
+                    },
                 )
             }
         }
@@ -397,6 +370,13 @@ internal fun NavGraphBuilder.purchasingGraph(navController: NavHostController, s
                     sessionManager.logout()
                     navController.navigate(AppRoute.Login.route) {
                         popUpTo(0)
+                        launchSingleTop = true
+                    }
+                }
+            } else if (!AppRouteAccessPolicy.isAllowed(AppRoute.OpeningSupplierDebtForm.route, sessionUser)) {
+                LaunchedEffect(sessionUser.userId) {
+                    navController.navigate(resolveLandingRoute(sessionUser)) {
+                        popUpTo(AppRoute.OpeningSupplierDebtForm.route) { inclusive = true }
                         launchSingleTop = true
                     }
                 }
@@ -461,6 +441,13 @@ internal fun NavGraphBuilder.purchasingGraph(navController: NavHostController, s
                     sessionManager.logout()
                     navController.navigate(AppRoute.Login.route) {
                         popUpTo(0)
+                        launchSingleTop = true
+                    }
+                }
+            } else if (!AppRouteAccessPolicy.isAllowed(AppRoute.AdjustmentSupplierDebtForm.route, sessionUser)) {
+                LaunchedEffect(sessionUser.userId) {
+                    navController.navigate(resolveLandingRoute(sessionUser)) {
+                        popUpTo(AppRoute.AdjustmentSupplierDebtForm.route) { inclusive = true }
                         launchSingleTop = true
                     }
                 }

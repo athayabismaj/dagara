@@ -1,0 +1,263 @@
+package id.dagara.app.ui.hutang
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import id.dagara.app.ui.dashboard.owner.OwnerBerandaDimens
+import id.dagara.app.ui.keuangan.components.KeuanganIcons
+import id.dagara.app.ui.keuangan.formatRupiahFull
+import id.dagara.app.ui.keuangan.keuanganTextStyle
+import id.dagara.app.ui.keuangan.shared.EmptyStateBlock
+import id.dagara.app.ui.keuangan.shared.HeaderIconButton
+import id.dagara.app.ui.keuangan.shared.TagihanFifoNotesCard
+import id.dagara.app.ui.keuangan.shared.TagihanFifoNotesHeader
+import id.dagara.app.ui.keuangan.shared.TagihanPartyHeader
+import id.dagara.app.ui.keuangan.shared.TagihanPayBottomBar
+import id.dagara.app.ui.keuangan.shared.TagihanPayFormCard
+import id.dagara.app.ui.keuangan.shared.TagihanPayOfflineBanner
+import id.dagara.app.ui.theme.DagaraColorTokens
+import id.dagara.app.ui.theme.DagaraSystemBarAppearance
+import id.dagara.app.ui.theme.DarkDagaraColors
+import id.dagara.app.ui.theme.LightDagaraColors
+import id.dagara.app.ui.theme.rememberDagaraColors
+
+@Composable
+internal fun HutangBayarScreen(
+    state: HutangBayarUiState,
+    onBack: () -> Unit,
+    onAmountChanged: (String) -> Unit,
+    onSelectPresetOverdue: () -> Unit,
+    onSelectPresetFull: () -> Unit,
+    onMethodChanged: (HutangPaymentMethod) -> Unit,
+    onReferenceChanged: (String) -> Unit,
+    onNotesChanged: (String) -> Unit,
+    onToggleInvoice: (String) -> Unit,
+    onToggleSelectAll: () -> Unit,
+    onSubmit: () -> Unit,
+    onRetryLoad: () -> Unit,
+    colors: DagaraColorTokens = rememberDagaraColors(),
+    modifier: Modifier = Modifier,
+) {
+    val preview = state.preview
+    val noteInputs = remember(state.invoices) { state.invoices.map { it.toFifoNoteInput() } }
+
+    DagaraSystemBarAppearance(
+        lightStatusBars = !colors.isDark,
+        lightNavigationBars = !colors.isDark,
+    )
+
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxSize()
+            .background(colors.latar)
+            .testTag("hutang-bayar-screen"),
+    ) {
+        val isTablet = maxWidth >= OwnerBerandaDimens.hpBreakpoint
+        val gutter = if (isTablet) maxOf(32.dp, (maxWidth - 880.dp) / 2) else 16.dp
+
+        Column(modifier = Modifier.fillMaxSize()) {
+            Surface(
+                color = colors.headerSidebarBilahBawah,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(modifier = Modifier.statusBarsPadding()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(if (isTablet) OwnerBerandaDimens.headerTinggiMinTablet else OwnerBerandaDimens.headerTinggiHP)
+                            .padding(
+                                start = if (isTablet) gutter - 10.dp else 6.dp,
+                                end = if (isTablet) gutter else 8.dp,
+                            ),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        HeaderIconButton(
+                            icon = KeuanganIcons.ChevronLeft,
+                            description = "Kembali",
+                            tint = colors.teks,
+                            colors = colors,
+                            onClick = onBack,
+                            testTag = "hutang-bayar-back",
+                        )
+                        Text(
+                            text = "Bayar hutang",
+                            style = keuanganTextStyle(
+                                if (isTablet) 20.sp else 17.sp,
+                                if (isTablet) 28.sp else 24.sp,
+                                FontWeight.Bold,
+                                colors.teks,
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(start = if (isTablet) 4.dp else 0.dp)
+                                .semantics { heading() },
+                        )
+                    }
+                    HorizontalDivider(thickness = 1.dp, color = colors.garisHeader)
+                }
+            }
+
+            if (!state.loadError.isNullOrBlank() && state.invoices.isEmpty()) {
+                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    EmptyStateBlock(
+                        icon = KeuanganIcons.Alert,
+                        title = "Nota belum bisa dimuat",
+                        message = state.loadError,
+                        actionLabel = "Coba lagi",
+                        onAction = onRetryLoad,
+                        colors = colors,
+                        actionTestTag = "hutang-bayar-retry",
+                    )
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    contentPadding = PaddingValues(
+                        start = gutter,
+                        end = gutter,
+                        top = if (isTablet) 24.dp else 16.dp,
+                        bottom = 24.dp,
+                    ),
+                ) {
+                    item(key = "pay-head") {
+                        TagihanPartyHeader(
+                            name = state.supplierName.ifBlank { "Supplier" },
+                            subtitle = "Sisa hutang ${formatRupiahFull(state.totalSupplierRemaining)}",
+                            colors = colors,
+                            modifier = Modifier.padding(bottom = 16.dp),
+                        )
+                    }
+
+                    if (!state.isOnline) {
+                        item(key = "pay-offline") {
+                            TagihanPayOfflineBanner(
+                                message = "Pembayaran hutang memerlukan koneksi internet. Sambungkan jaringan lalu coba lagi.",
+                                colors = colors,
+                                testTag = "hutang-bayar-offline-banner",
+                            )
+                        }
+                    }
+
+                    item(key = "pay-form-label") {
+                        Text(
+                            text = "Pembayaran",
+                            style = keuanganTextStyle(13.sp, 18.sp, FontWeight.SemiBold, colors.teksKedua),
+                            modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
+                        )
+                    }
+                    item(key = "pay-form-card") {
+                        TagihanPayFormCard(
+                            amountDigits = state.amountDigits,
+                            enteredAmount = state.enteredAmount,
+                            preview = preview,
+                            method = state.method,
+                            reference = state.reference,
+                            notes = state.notes,
+                            validationError = state.validationError,
+                            submitError = state.submitError,
+                            isTablet = isTablet,
+                            colors = colors,
+                            testTagPrefix = "hutang-bayar",
+                            onAmountChanged = onAmountChanged,
+                            onSelectPresetOverdue = onSelectPresetOverdue,
+                            onSelectPresetFull = onSelectPresetFull,
+                            onMethodChanged = onMethodChanged,
+                            onReferenceChanged = onReferenceChanged,
+                            onNotesChanged = onNotesChanged,
+                        )
+                    }
+
+                    item(key = "pay-notes-header") {
+                        Spacer(modifier = Modifier.height(20.dp))
+                        TagihanFifoNotesHeader(
+                            allSelected = state.selectedIds.size == state.invoices.size && state.invoices.isNotEmpty(),
+                            colors = colors,
+                            testTagPrefix = "hutang-bayar",
+                            onToggleSelectAll = onToggleSelectAll,
+                        )
+                    }
+
+                    item(key = "pay-notes-card") {
+                        TagihanFifoNotesCard(
+                            notes = noteInputs,
+                            selectedIds = state.selectedIds,
+                            preview = preview,
+                            today = state.today,
+                            colors = colors,
+                            testTagPrefix = "hutang-bayar",
+                            onToggleNote = onToggleInvoice,
+                        )
+                    }
+                }
+            }
+
+            TagihanPayBottomBar(
+                isOnline = state.isOnline,
+                isSubmitting = state.isSubmitting,
+                canSubmit = state.canSubmit,
+                enteredAmount = state.enteredAmount,
+                selectedEmpty = state.selectedIds.isEmpty(),
+                validationError = state.validationError,
+                remainingAfterPayment = preview.remainingAfterPayment,
+                isTablet = isTablet,
+                gutter = gutter,
+                colors = colors,
+                testTagPrefix = "hutang-bayar",
+                onSubmit = onSubmit,
+            )
+        }
+    }
+}
+
+@Preview(name = "Bayar hutang - HP terang", widthDp = 390, heightDp = 844)
+@Composable
+internal fun HutangBayarPhoneLightPreview() {
+    HutangBayarScreen(
+        state = sampleHutangBayarUiState(isOnline = true),
+        onBack = {}, onAmountChanged = {}, onSelectPresetOverdue = {}, onSelectPresetFull = {},
+        onMethodChanged = {}, onReferenceChanged = {}, onNotesChanged = {},
+        onToggleInvoice = {}, onToggleSelectAll = {}, onSubmit = {}, onRetryLoad = {},
+        colors = LightDagaraColors,
+    )
+}
+
+@Preview(name = "Bayar hutang offline - HP gelap", widthDp = 390, heightDp = 844)
+@Composable
+internal fun HutangBayarPhoneDarkOfflinePreview() {
+    HutangBayarScreen(
+        state = sampleHutangBayarUiState(isOnline = false),
+        onBack = {}, onAmountChanged = {}, onSelectPresetOverdue = {}, onSelectPresetFull = {},
+        onMethodChanged = {}, onReferenceChanged = {}, onNotesChanged = {},
+        onToggleInvoice = {}, onToggleSelectAll = {}, onSubmit = {}, onRetryLoad = {},
+        colors = DarkDagaraColors,
+    )
+}
