@@ -47,6 +47,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -415,7 +416,21 @@ internal fun SummaryOneRow(
     gutter: Dp,
     colors: DagaraColorTokens,
     testTag: String,
+    rightSubAnnotated: AnnotatedString? = null,
+    isLoading: Boolean = false,
+    reduceMotion: Boolean = false,
+    leftSubIsLoading: Boolean = isLoading,
 ) {
+    val alpha = if (!isLoading || reduceMotion) 1f else {
+        val transition = rememberInfiniteTransition(label = "keuangan_summary_skeleton")
+        val p by transition.animateFloat(
+            initialValue = 1f,
+            targetValue = 0.45f,
+            animationSpec = infiniteRepeatable(tween(1200), RepeatMode.Reverse),
+            label = "keuangan_summary_skeleton_alpha",
+        )
+        p
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -426,16 +441,49 @@ internal fun SummaryOneRow(
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.weight(1f)) {
             Text(leftLabel, style = keuanganTextStyle(15.sp, 22.sp, FontWeight.SemiBold, colors.teks))
-            Text(leftSub, style = keuanganTextStyle(13.sp, 18.sp, color = colors.teksKedua))
+            if (leftSubIsLoading) {
+                Box(
+                    modifier = Modifier
+                        .padding(vertical = 2.dp)
+                        .width(88.dp)
+                        .height(14.dp)
+                        .alpha(alpha)
+                        .clip(RoundedCornerShape(7.dp))
+                        .background(colors.kerangkaMemuat),
+                )
+            } else {
+                Text(leftSub, style = keuanganTextStyle(13.sp, 18.sp, color = colors.teksKedua))
+            }
         }
         Spacer(modifier = Modifier.width(12.dp))
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                rightAmount,
-                style = keuanganTextStyle(22.sp, 28.sp, FontWeight.Bold, colors.teks, tabularNumbers = true),
-                maxLines = 1,
-            )
-            Text(rightSub, style = keuanganTextStyle(13.sp, 18.sp, color = colors.teksKedua), maxLines = 1)
+            if (isLoading) {
+                Box(
+                    modifier = Modifier
+                        .padding(vertical = 3.dp)
+                        .width(104.dp)
+                        .height(22.dp)
+                        .alpha(alpha)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(colors.kerangkaMemuat),
+                )
+                Text("Memuat…", style = keuanganTextStyle(13.sp, 18.sp, color = colors.teksKedua), maxLines = 1)
+            } else {
+                Text(
+                    rightAmount,
+                    style = keuanganTextStyle(22.sp, 28.sp, FontWeight.Bold, colors.teks, tabularNumbers = true),
+                    maxLines = 1,
+                )
+                if (rightSubAnnotated != null) {
+                    Text(
+                        text = rightSubAnnotated,
+                        style = keuanganTextStyle(13.sp, 18.sp, color = colors.teksKedua),
+                        maxLines = 1,
+                    )
+                } else {
+                    Text(rightSub, style = keuanganTextStyle(13.sp, 18.sp, color = colors.teksKedua), maxLines = 1)
+                }
+            }
         }
     }
 }
