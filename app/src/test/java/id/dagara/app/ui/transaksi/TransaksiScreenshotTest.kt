@@ -13,6 +13,7 @@ import id.dagara.app.ui.theme.DagaraColorTokens
 import id.dagara.app.ui.theme.DarkDagaraColors
 import id.dagara.app.ui.theme.LightDagaraColors
 import id.dagara.app.ui.transaksi.components.FilterPreviewState
+import id.dagara.app.ui.transaksi.components.PurchaseHistoryFilterSheet
 import id.dagara.app.ui.transaksi.components.SalesHistoryFilterSheet
 import id.dagara.app.ui.transaksi.components.TransaksiPeriodeSheet
 import id.dagara.app.ui.transaksi.detail.DetailNotaPembelianScreen
@@ -308,6 +309,48 @@ class TransaksiScreenshotTest {
             initialDraft = SalesHistoryFilterDraft(paymentMethod = SalesPaymentMethodFilter.TEMPO),
             canViewReviewFlags = true,
             previewState = FilterPreviewState.Count(24),
+            colors = LightDagaraColors,
+            onDraftChanged = {},
+            onDismiss = {},
+            onApply = {},
+        )
+    }
+
+    @Test @Config(qualifiers = "w390dp-h844dp-mdpi")
+    fun filterPembelianSheetHpTerang() = capture("transaksi_filter_pembelian_hp_terang") {
+        PurchaseHistoryFilterSheet(
+            isTablet = false,
+            initialDraft = PurchaseHistoryFilterDraft(status = PurchaseStatusFilter.SEBAGIAN, supplierId = "sup-1", supplierName = "PT Sumber Makmur"),
+            suppliers = sampleSuppliers(),
+            previewState = FilterPreviewState.Count(8),
+            colors = LightDagaraColors,
+            onDraftChanged = {},
+            onDismiss = {},
+            onApply = {},
+        )
+    }
+
+    @Test @Config(qualifiers = "w390dp-h844dp-night-mdpi")
+    fun filterPembelianSheetHpGelap() = capture("transaksi_filter_pembelian_hp_gelap") {
+        PurchaseHistoryFilterSheet(
+            isTablet = false,
+            initialDraft = PurchaseHistoryFilterDraft(status = PurchaseStatusFilter.SEBAGIAN, supplierId = "sup-1", supplierName = "PT Sumber Makmur"),
+            suppliers = sampleSuppliers(),
+            previewState = FilterPreviewState.Count(8),
+            colors = DarkDagaraColors,
+            onDraftChanged = {},
+            onDismiss = {},
+            onApply = {},
+        )
+    }
+
+    @Test @Config(qualifiers = "w820dp-h1180dp-mdpi")
+    fun filterPembelianSheetTabletTerang() = capture("transaksi_filter_pembelian_tablet_terang") {
+        PurchaseHistoryFilterSheet(
+            isTablet = true,
+            initialDraft = PurchaseHistoryFilterDraft(status = PurchaseStatusFilter.SEBAGIAN, supplierId = "sup-1", supplierName = "PT Sumber Makmur"),
+            suppliers = sampleSuppliers(),
+            previewState = FilterPreviewState.Count(8),
             colors = LightDagaraColors,
             onDraftChanged = {},
             onDismiss = {},

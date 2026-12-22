@@ -7,6 +7,9 @@ import id.dagara.app.ui.keuangan.shared.KeuanganPeriodPreset
 import id.dagara.app.ui.theme.LightDagaraColors
 import id.dagara.app.ui.transaksi.components.FilterPreviewState
 import id.dagara.app.ui.transaksi.components.resolveFilterApplyButton
+import id.dagara.app.ui.transaksi.detail.components.buildInfoRows
+import id.dagara.app.ui.transaksi.detail.components.buildPaymentRows
+import id.dagara.app.ui.transaksi.detail.components.formatMarginPercent
 import java.math.BigDecimal
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
@@ -173,6 +176,89 @@ class TransaksiModelsTest {
     @Test
     fun periodLabelDisplaysSemuaWithoutRangeCap() {
         assertEquals("Semua", formatPeriodButtonLabel(KeuanganPeriodPreset.SEMUA, today, today, today))
+    }
+
+    @Test
+    fun filterDraftsTrackActiveChipsDirtyStateAndChipRemoval() {
+        val emptySales = SalesHistoryFilterDraft()
+        assertFalse(emptySales.hasActiveNonPeriodFilter)
+        assertFalse(emptySales.isDirty)
+        assertTrue(emptySales.activeChips().isEmpty())
+
+        val dirtySales = SalesHistoryFilterDraft(
+            status = SalesStatusFilter.DP,
+            paymentMethod = SalesPaymentMethodFilter.TEMPO,
+            reviewFlag = SalesReviewFlagFilter.CREDIT_LIMIT_EXCEEDED_OFFLINE,
+            sort = SalesHistorySort.NO_STRUK,
+        )
+        assertTrue(dirtySales.hasActiveNonPeriodFilter)
+        assertTrue(dirtySales.isDirty)
+        assertEquals(3, dirtySales.activeChips().size)
+        assertEquals(SalesPaymentMethodFilter.SEMUA, dirtySales.removeChip("method").paymentMethod)
+        assertEquals(SalesStatusFilter.SEMUA, dirtySales.removeChip("status").status)
+        assertEquals(SalesReviewFlagFilter.SEMUA, dirtySales.removeChip("flag").reviewFlag)
+
+        val dirtyPurchase = PurchaseHistoryFilterDraft(
+            status = PurchaseStatusFilter.SEBAGIAN,
+            supplierId = "sup-1",
+            supplierName = "PT Sumber Makmur",
+            sort = PurchaseHistorySort.TEMPO_TERDEKAT,
+        )
+        assertTrue(dirtyPurchase.hasActiveNonPeriodFilter)
+        assertTrue(dirtyPurchase.isDirty)
+        assertEquals(listOf("status" to "Sebagian", "supplier" to "PT Sumber Makmur"), dirtyPurchase.activeChips())
+        assertNull(dirtyPurchase.removeChip("supplier").supplierId)
+    }
+
+    @Test
+    fun paymentRowsInfoRowsAndMarginPercentMatchDetailSpec() {
+        val tx = sampleDetail(
+            taxEnabled = true,
+            taxLabel = "PPN",
+            taxRate = BigDecimal("12"),
+            taxMode = "EXCLUDE",
+            taxAmount = BigDecimal("12000"),
+        ).copy(
+            grossSubtotal = BigDecimal("110000"),
+            totalDiscountAmount = BigDecimal("10000"),
+            roundingAmount = BigDecimal("200"),
+            total = BigDecimal("112200"),
+            paidAmount = BigDecimal("112200"),
+            amountTendered = BigDecimal("120000"),
+            changeAmount = BigDecimal("7800"),
+            paymentMethods = listOf("CASH"),
+            cashierName = "Rina",
+        )
+        val (rows, emphasized) = buildPaymentRows(tx)
+        val map = rows.toMap()
+        assertEquals("Rp 110.000", map["Subtotal"])
+        assertEquals("−Rp 10.000", map["Diskon"])
+        assertEquals("Rp 100.000", map["DPP"])
+        assertEquals("Rp 12.000", map["PPN 12%"])
+        assertEquals("+Rp 200", map["Pembulatan tunai"])
+        assertEquals("Rp 112.200", map["Total"])
+        assertEquals("Rp 120.000", map["Uang diterima"])
+        assertEquals("Rp 7.800", map["Kembalian"])
+        assertEquals(setOf("Total"), emphasized)
+
+        val voidInfo = buildInfoRows(
+            tx.copy(status = "VOIDED", voidNumber = "VD-1", voidedByName = "Pemilik", voidReason = "Salah input"),
+            today,
+        ).toMap()
+        assertEquals("VD-1", voidInfo["No. pembatalan"])
+        assertEquals("Pemilik", voidInfo["Dibatalkan oleh"])
+        assertEquals("Salah input", voidInfo["Alasan pembatalan"])
+
+        val refundInfo = buildInfoRows(
+            tx.copy(status = "REFUNDED", refundNumber = "RF-1", refundRequestedByName = "Rina", refundReason = "Rusak"),
+            today,
+        ).toMap()
+        assertEquals("RF-1", refundInfo["No. refund"])
+        assertEquals("Rina", refundInfo["Direfund oleh"])
+        assertEquals("Rusak", refundInfo["Alasan refund"])
+
+        assertEquals("20%", formatMarginPercent(BigDecimal("20000"), BigDecimal("100000")))
+        assertNull(formatMarginPercent(BigDecimal("20000"), BigDecimal.ZERO))
     }
 
     private fun sampleDetail(

@@ -171,6 +171,68 @@ class RiwayatPenjualanViewModelTest {
         assertNull(calls.last().endDate)
     }
 
+    @Test
+    fun summaryCountUsesSummaryTransactionCountWhilePreviewAndPaginationUseMetaTotal() = runTest {
+        val repo = fakeRepo { call ->
+            if (call.limit == 1) {
+                RepositoryResult.Success(CashTransactionPage(emptyList(), 12L, 1, 1, 1))
+            } else {
+                RepositoryResult.Success(
+                    CashTransactionPage(
+                        data = listOf(sale("tx-1")),
+                        total = 12L,
+                        page = call.page,
+                        limit = call.limit,
+                        totalPages = 1,
+                        summary = HistoryListSummary(
+                            totalAmount = 1_000_000L,
+                            transactionCount = 10L,
+                            voidedCount = 2L,
+                            unpaidAmount = 0L,
+                            unpaidCount = 0L,
+                        ),
+                    )
+                )
+            }
+        }
+        val vm = RiwayatPenjualanViewModel(repository = repo, todayProvider = { today })
+        advanceUntilIdle()
+
+        assertEquals(10L, vm.uiState.value.summary?.transactionCount)
+        assertEquals(2L, vm.uiState.value.summary?.voidedCount)
+        assertEquals(12L, vm.uiState.value.totalCount)
+
+        vm.previewFilterCount(SalesHistoryFilterDraft())
+        advanceTimeBy(350L)
+        assertEquals(FilterPreviewState.Count(12L), vm.uiState.value.previewState)
+    }
+
+    @Test
+    fun receiptNumberSortPreservesExactServerOrderWithoutClientResorting() = runTest {
+        // Urutan server lintas hari: 22122026 lebih dulu daripada 01122026 (secara leksikal murni 01122026 lebih kecil).
+        val serverOrder = listOf(
+            sale("tx-1").copy(receiptId = "STR-22122026-001", createdAt = "2026-12-22T10:00:00+07:00"),
+            sale("tx-2").copy(receiptId = "STR-22122026-002", createdAt = "2026-12-22T09:00:00+07:00"),
+            sale("tx-3").copy(receiptId = "STR-01122026-001", createdAt = "2026-12-01T08:00:00+07:00"),
+        )
+        val calls = mutableListOf<Call>()
+        val repo = fakeRepo { call ->
+            calls += call
+            RepositoryResult.Success(CashTransactionPage(serverOrder, 3L, 1, 20, 1))
+        }
+        val vm = RiwayatPenjualanViewModel(repository = repo, todayProvider = { today })
+        advanceUntilIdle()
+
+        vm.applyFilter(SalesHistoryFilterDraft(sort = SalesHistorySort.NO_STRUK))
+        advanceUntilIdle()
+
+        assertEquals("receipt_number", calls.last().sort)
+        assertEquals(
+            listOf("STR-22122026-001", "STR-22122026-002", "STR-01122026-001"),
+            vm.uiState.value.items.map { it.receiptId },
+        )
+    }
+
     private data class Call(
         val page: Int,
         val limit: Int,

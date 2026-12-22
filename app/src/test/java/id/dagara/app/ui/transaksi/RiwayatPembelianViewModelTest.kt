@@ -147,6 +147,42 @@ class RiwayatPembelianViewModelTest {
         assertEquals(listOf("p-new", "p-1", "p-2", "p-3"), vm.uiState.value.items.map { it.id })
     }
 
+    @Test
+    fun summaryCountUsesSummaryTransactionCountWhilePreviewUsesMetaTotal() = runTest {
+        val repo = fakeRepo { call ->
+            if (call.limit == 1) {
+                RepositoryResult.Success(PurchaseSummaryPage(emptyList(), 15L, 1, 1, 1))
+            } else {
+                RepositoryResult.Success(
+                    PurchaseSummaryPage(
+                        data = listOf(purchase("p-1")),
+                        total = 15L,
+                        page = call.page,
+                        limit = call.limit,
+                        totalPages = 1,
+                        summary = HistoryListSummary(
+                            totalAmount = 2_500_000L,
+                            transactionCount = 12L,
+                            voidedCount = 3L,
+                            unpaidAmount = 0L,
+                            unpaidCount = 0L,
+                        ),
+                    )
+                )
+            }
+        }
+        val vm = RiwayatPembelianViewModel(purchasingRepository = repo, todayProvider = { today })
+        advanceUntilIdle()
+
+        assertEquals(12L, vm.uiState.value.summary?.transactionCount)
+        assertEquals(3L, vm.uiState.value.summary?.voidedCount)
+        assertEquals(15L, vm.uiState.value.totalCount)
+
+        vm.previewFilterCount(PurchaseHistoryFilterDraft())
+        advanceTimeBy(350L)
+        assertEquals(FilterPreviewState.Count(15L), vm.uiState.value.previewState)
+    }
+
     private data class Call(
         val page: Int,
         val limit: Int,

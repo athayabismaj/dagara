@@ -578,9 +578,11 @@ private fun PurchaseDataV1Dto.toSummaryDomain() = PurchaseSummary(
     outletName = outletName,
     paymentMethod = paymentMethod?.let(::mapPaymentMethodFromV1),
     amountPaid = BigDecimal.valueOf(amountPaid),
-    payableStatus = status?.let(::mapPayableStatusFromV1) ?: payable?.status?.let(::mapPayableStatusFromV1),
+    payableStatus = status?.takeIf(String::isNotBlank)?.let(::mapPayableStatusFromV1)
+        ?: payable?.status?.takeIf(String::isNotBlank)?.let(::mapPayableStatusFromV1),
     payableId = payable?.id,
-    status = status?.let(::mapPayableStatusFromV1) ?: payable?.status?.let(::mapPayableStatusFromV1),
+    status = status?.takeIf(String::isNotBlank)?.let(::mapPayableStatusFromV1)
+        ?: payable?.status?.takeIf(String::isNotBlank)?.let(::mapPayableStatusFromV1),
     remainingAmount = remainingAmount?.let(BigDecimal::valueOf) ?: payable?.remainingAmount?.let(BigDecimal::valueOf),
     dueDate = dueDate?.takeIf(String::isNotBlank) ?: payable?.dueDate?.takeIf(String::isNotBlank),
 )
@@ -611,10 +613,12 @@ private fun PurchaseDataV1Dto.toDetailDomain() = PurchaseDetail(
     outletName = outletName,
     paymentMethod = paymentMethod?.let(::mapPaymentMethodFromV1),
     amountPaid = BigDecimal.valueOf(amountPaid),
-    payableStatus = status?.let(::mapPayableStatusFromV1) ?: payable?.status?.let(::mapPayableStatusFromV1),
+    payableStatus = status?.takeIf(String::isNotBlank)?.let(::mapPayableStatusFromV1)
+        ?: payable?.status?.takeIf(String::isNotBlank)?.let(::mapPayableStatusFromV1),
     payableRemaining = remainingAmount?.let(BigDecimal::valueOf) ?: payable?.remainingAmount?.let(BigDecimal::valueOf),
     payableId = payable?.id,
-    status = status?.let(::mapPayableStatusFromV1) ?: payable?.status?.let(::mapPayableStatusFromV1),
+    status = status?.takeIf(String::isNotBlank)?.let(::mapPayableStatusFromV1)
+        ?: payable?.status?.takeIf(String::isNotBlank)?.let(::mapPayableStatusFromV1),
     remainingAmount = remainingAmount?.let(BigDecimal::valueOf) ?: payable?.remainingAmount?.let(BigDecimal::valueOf),
     dueDate = dueDate?.takeIf(String::isNotBlank) ?: payable?.dueDate?.takeIf(String::isNotBlank),
 )

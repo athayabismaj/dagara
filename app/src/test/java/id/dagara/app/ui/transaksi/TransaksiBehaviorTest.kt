@@ -1,17 +1,22 @@
 package id.dagara.app.ui.transaksi
 
 import android.app.Application
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.Density
+import id.dagara.app.data.model.HistoryListSummary
 import id.dagara.app.ui.keuangan.shared.KeuanganPeriodPreset
 import id.dagara.app.ui.theme.LightDagaraColors
 import id.dagara.app.ui.transaksi.components.FilterPreviewState
@@ -367,5 +372,322 @@ class TransaksiBehaviorTest {
         canManagePayables = false
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("detail-nota-pay-debt-btn").assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-mdpi")
+    fun riwayatPenjualanSummaryUsesSummaryCountNotMetaTotal() {
+        composeRule.setContent {
+            RiwayatPenjualanScreen(
+                state = sampleRiwayatPenjualanState().copy(
+                    summary = HistoryListSummary(
+                        totalAmount = 1_000_000L,
+                        transactionCount = 10L,
+                        voidedCount = 2L,
+                        unpaidAmount = 0L,
+                        unpaidCount = 0L,
+                    ),
+                    totalCount = 12L,
+                ),
+                canViewReviewFlags = true,
+                onBack = {},
+                onSearchQueryChange = {},
+                onApplyPeriod = { _, _, _ -> },
+                onSeeAllDates = {},
+                onApplyFilter = {},
+                onRemoveFilterChip = {},
+                onResetFilters = {},
+                onFilterDraftChanged = {},
+                onLoadNextPage = {},
+                onRetryLoadMore = {},
+                onRefresh = null,
+                onDismissError = {},
+                onSaleClick = {},
+                colors = LightDagaraColors,
+            )
+        }
+
+        composeRule.onNodeWithText("10 transaksi · 2 dibatalkan").assertIsDisplayed()
+        composeRule.onNodeWithText("12 transaksi", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-mdpi")
+    fun riwayatPenjualanReceiptNumberSortKeepsExactServerOrderWithoutDayHeaders() {
+        val serverItems = listOf(
+            sampleSalesList()[0].copy(id = "r1", receiptId = "STR-22122026-001", customerName = "Pelanggan umum", createdAt = "2026-12-22T10:00:00+07:00"),
+            sampleSalesList()[0].copy(id = "r2", receiptId = "STR-22122026-002", customerName = "Pelanggan umum", createdAt = "2026-12-22T09:00:00+07:00"),
+            sampleSalesList()[0].copy(id = "r3", receiptId = "STR-01122026-001", customerName = "Pelanggan umum", createdAt = "2026-12-01T08:00:00+07:00"),
+        )
+        composeRule.setContent {
+            RiwayatPenjualanScreen(
+                state = sampleRiwayatPenjualanState().copy(
+                    items = serverItems,
+                    dailyTotals = emptyMap(),
+                    filter = SalesHistoryFilterDraft(sort = SalesHistorySort.NO_STRUK),
+                ),
+                canViewReviewFlags = true,
+                onBack = {},
+                onSearchQueryChange = {},
+                onApplyPeriod = { _, _, _ -> },
+                onSeeAllDates = {},
+                onApplyFilter = {},
+                onRemoveFilterChip = {},
+                onResetFilters = {},
+                onFilterDraftChanged = {},
+                onLoadNextPage = {},
+                onRetryLoadMore = {},
+                onRefresh = null,
+                onDismissError = {},
+                onSaleClick = {},
+                colors = LightDagaraColors,
+            )
+        }
+
+        val y1 = composeRule.onNodeWithTag("transaksi-sale-row-r1").assertIsDisplayed().getBoundsInRoot().top
+        val y2 = composeRule.onNodeWithTag("transaksi-sale-row-r2").assertIsDisplayed().getBoundsInRoot().top
+        val y3 = composeRule.onNodeWithTag("transaksi-sale-row-r3").assertIsDisplayed().getBoundsInRoot().top
+        assertTrue("Expected server order r1 < r2 < r3, got $y1, $y2, $y3", y1 < y2 && y2 < y3)
+        composeRule.onNodeWithText("Hari ini").assertDoesNotExist()
+        composeRule.onNodeWithText("STR-22122026-001").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h800dp-mdpi")
+    fun transaksiEmptyAndNarrowLargeFontStatesRenderCleanly() {
+        var viewHistoryClicked = false
+        composeRule.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(density = 1f, fontScale = 1.3f)) {
+                TransaksiScreen(
+                    state = sampleTransaksiState(TransaksiTab.PENJUALAN).copy(recentSales = emptyList(), salesLoaded = true),
+                    onSelectTab = {},
+                    onToggleHideAmounts = {},
+                    onViewSalesHistory = { viewHistoryClicked = true },
+                    onViewPurchasesHistory = {},
+                    onSaleClick = {},
+                    onPurchaseClick = {},
+                    onAddIncomingGoods = {},
+                    colors = LightDagaraColors,
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Penjualan hari ini").assertIsDisplayed()
+        composeRule.onNodeWithText("Lihat riwayat").performClick()
+        assertTrue(viewHistoryClicked)
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h800dp-mdpi")
+    fun riwayatPenjualanEmptySearchAllLoadMoreRetryAndLargeFont() {
+        var resetClicked = false
+        var retriedMore = false
+        var state by mutableStateOf(
+            sampleRiwayatPenjualanState().copy(
+                items = emptyList(),
+                query = "zzz",
+            )
+        )
+        composeRule.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(density = 1f, fontScale = 1.3f)) {
+                RiwayatPenjualanScreen(
+                    state = state,
+                    canViewReviewFlags = true,
+                    onBack = {},
+                    onSearchQueryChange = {},
+                    onApplyPeriod = { _, _, _ -> },
+                    onSeeAllDates = {},
+                    onApplyFilter = {},
+                    onRemoveFilterChip = {},
+                    onResetFilters = { resetClicked = true },
+                    onFilterDraftChanged = {},
+                    onLoadNextPage = {},
+                    onRetryLoadMore = { retriedMore = true },
+                    onRefresh = null,
+                    onDismissError = {},
+                    onSaleClick = {},
+                    colors = LightDagaraColors,
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Tidak ada hasil untuk \"zzz\"").assertIsDisplayed()
+        composeRule.onNodeWithText("Hapus filter").performClick()
+        assertTrue(resetClicked)
+
+        state = state.copy(query = "", period = KeuanganPeriodPreset.SEMUA)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Belum ada penjualan").assertIsDisplayed()
+
+        state = state.copy(items = sampleSalesList(), hasMore = true, loadMoreError = "Gagal memuat berikutnya")
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Coba lagi").performScrollTo().performClick()
+        assertTrue(retriedMore)
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h800dp-mdpi")
+    fun riwayatPembelianEmptyLongSupplierAndLoadMoreRetry() {
+        var seeAllClicked = false
+        var retriedMore = false
+        var state by mutableStateOf(
+            sampleRiwayatPembelianState().copy(items = emptyList(), period = KeuanganPeriodPreset.BULAN_INI)
+        )
+        composeRule.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(density = 1f, fontScale = 1.3f)) {
+                RiwayatPembelianScreen(
+                    state = state,
+                    onBack = {},
+                    onSearchQueryChange = {},
+                    onApplyPeriod = { _, _, _ -> },
+                    onSeeAllDates = { seeAllClicked = true },
+                    onApplyFilter = {},
+                    onRemoveFilterChip = {},
+                    onResetFilters = {},
+                    onFilterDraftChanged = {},
+                    onLoadNextPage = {},
+                    onRetryLoadMore = { retriedMore = true },
+                    onRefresh = null,
+                    onDismissError = {},
+                    onPurchaseClick = {},
+                    colors = LightDagaraColors,
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Lihat semua").assertIsDisplayed().performClick()
+        assertTrue(seeAllClicked)
+
+        val longSupplier = samplePurchasesList().first().copy(
+            supplierName = "PT Distributor Material Bangunan Sejahtera Nusantara Abadi",
+        )
+        state = state.copy(items = listOf(longSupplier), hasMore = true, loadMoreError = "Gagal memuat nota")
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Coba lagi").performScrollTo().performClick()
+        assertTrue(retriedMore)
+    }
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-mdpi")
+    fun filterSheetsResetAndDismissDoNotApplyUnconfirmedDraft() {
+        var appliedSales: SalesHistoryFilterDraft? = null
+        var dismissedCount = 0
+
+        composeRule.setContent {
+            SalesHistoryFilterSheet(
+                isTablet = false,
+                initialDraft = SalesHistoryFilterDraft(paymentMethod = SalesPaymentMethodFilter.TEMPO),
+                canViewReviewFlags = true,
+                previewState = FilterPreviewState.Count(8),
+                colors = LightDagaraColors,
+                onDraftChanged = {},
+                onDismiss = { dismissedCount++ },
+                onApply = { appliedSales = it },
+            )
+        }
+
+        composeRule.onNodeWithTag("filter-reset-btn").performClick()
+        assertEquals(null, appliedSales)
+        composeRule.onNodeWithTag("filter-close-btn").performClick()
+        assertEquals(1, dismissedCount)
+        assertEquals(null, appliedSales)
+    }
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-mdpi")
+    fun purchaseFilterSheetSelectsSupplierAndApplies() {
+        var applied: PurchaseHistoryFilterDraft? = null
+        composeRule.setContent {
+            PurchaseHistoryFilterSheet(
+                isTablet = false,
+                initialDraft = PurchaseHistoryFilterDraft(),
+                suppliers = sampleSuppliers(),
+                previewState = FilterPreviewState.Count(3),
+                colors = LightDagaraColors,
+                onDraftChanged = {},
+                onDismiss = {},
+                onApply = { applied = it },
+            )
+        }
+
+        composeRule.onNodeWithTag("purchase-filter-supplier-sup-2").performScrollTo().performClick()
+        composeRule.onNodeWithTag("purchase-filter-apply-btn").performClick()
+        assertEquals("sup-2", applied?.supplierId)
+    }
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-mdpi")
+    fun periodeSheetShowsCustomDatePickersWhenPilihTanggalSelected() {
+        composeRule.setContent {
+            TransaksiPeriodeSheet(
+                isTablet = false,
+                initialPeriod = KeuanganPeriodPreset.BULAN_INI,
+                initialStart = sampleToday.withDayOfMonth(1),
+                initialEnd = sampleToday,
+                today = sampleToday,
+                colors = LightDagaraColors,
+                onDismiss = {},
+                onApply = { _, _, _ -> },
+            )
+        }
+
+        composeRule.onNodeWithTag("periode-option-pilih_tanggal").performClick()
+        composeRule.onNodeWithTag("periode-date-start", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("periode-date-end", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-mdpi")
+    fun detailStrukVoidedHidesBottomActionsAndErrorStateRetries() {
+        var retried = false
+        var showError by mutableStateOf(false)
+        composeRule.setContent {
+            DetailStrukScreen(
+                transaction = if (showError) null else sampleSaleDetail(status = "VOIDED", remaining = false).copy(
+                    voidNumber = "VD-001",
+                    voidedByName = "Pemilik",
+                    voidReason = "Salah input",
+                ),
+                isLoading = false,
+                errorMessage = if (showError) "Gagal memuat struk" else null,
+                offlineDataLabel = null,
+                isServerActionsDisabled = false,
+                serverActionsDisabledMessage = null,
+                canViewMargin = true,
+                canVoid = true,
+                canRefund = true,
+                canPayReceivable = false,
+                canOpenCustomer = true,
+                canReorder = false,
+                toastMessage = null,
+                onBack = {},
+                onRetry = { retried = true },
+                onCopyReceiptNo = {},
+                onWhatsAppClick = {},
+                onPdfClick = {},
+                onDeliveryOrderClick = {},
+                onShareClick = {},
+                onPrintClick = {},
+                onPayReceivableClick = {},
+                onCustomerClick = {},
+                onReorderClick = null,
+                onVoidClick = {},
+                onRefundClick = {},
+                today = sampleToday,
+                colors = LightDagaraColors,
+            )
+        }
+
+        composeRule.onNodeWithText("Dibatalkan").assertIsDisplayed()
+        composeRule.onNodeWithTag("detail-struk-print-btn").assertDoesNotExist()
+        composeRule.onNodeWithTag("detail-struk-void-btn").assertDoesNotExist()
+        composeRule.onNodeWithTag("detail-struk-refund-btn").assertDoesNotExist()
+        composeRule.onNodeWithText("VD-001").performScrollTo().assertIsDisplayed()
+
+        showError = true
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Gagal memuat struk").assertIsDisplayed()
+        composeRule.onNodeWithTag("detail-struk-retry-btn").performClick()
+        assertTrue(retried)
     }
 }

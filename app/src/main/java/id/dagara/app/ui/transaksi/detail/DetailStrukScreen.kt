@@ -225,7 +225,9 @@ internal fun DetailStrukScreen(
                                 Text(
                                     text = offlineDataLabel,
                                     style = keuanganTextStyle(12.sp, 16.sp, color = colors.teksKedua),
-                                    modifier = Modifier.padding(horizontal = 4.dp),
+                                    modifier = Modifier
+                                        .padding(horizontal = 4.dp)
+                                        .testTag("detail-struk-offline-label"),
                                 )
                             }
 
