@@ -151,7 +151,7 @@ class AdminTransactionHistoryViewModel(
         return when (order) {
             SalesSortOrder.Newest -> list.sortedByDescending { it.createdAt }
             SalesSortOrder.HighestAmount -> list.sortedByDescending { it.total }
-            SalesSortOrder.ReceiptAsc -> list.sortedBy { it.receiptNumber().lowercase() }
+            SalesSortOrder.ReceiptAsc -> list.sortedBy { it.receiptId.ifBlank { it.id }.lowercase() }
         }
     }
 

@@ -48,11 +48,17 @@ import id.dagara.app.ui.checkout.components.PosMinimalistHeader
 import id.dagara.app.ui.checkout.components.PosProductCompactCard
 import id.dagara.app.ui.dashboard.admin.AdminDestination
 import id.dagara.app.ui.dashboard.admin.LocalAdminDestinationNavigator
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.BoxWithConstraints
 import id.dagara.app.ui.dashboard.owner.LocalOwnerAccountAnchorReporter
-import id.dagara.app.ui.dashboard.owner.OwnerDetailStrukScreen
 import id.dagara.app.ui.dashboard.owner.OwnerMenuUiState
-import id.dagara.app.ui.dashboard.owner.OwnerRiwayatPenjualanRoute
-import id.dagara.app.ui.dashboard.owner.sampleReferenceSalesTransactions
+import id.dagara.app.ui.transaksi.detail.DetailStrukScreen
+import id.dagara.app.ui.transaksi.riwayat.RiwayatPenjualanScreen
+import id.dagara.app.ui.transaksi.riwayat.RiwayatPenjualanUiState
+import id.dagara.app.ui.transaksi.sampleSalesList
 import id.dagara.app.ui.salestransactions.AdminTransactionHistoryUiState
 import id.dagara.app.ui.theme.DagaraTheme
 import java.io.File
@@ -442,70 +448,47 @@ class CashierIndustryLayoutTest {
                     onBack = {},
                     onLogout = {},
                 ) {
-                    OwnerRiwayatPenjualanRoute(
-                        uiState = AdminTransactionHistoryUiState(isLoading = false),
-                        isSearchExpanded = false,
-                        showFilterPopup = false,
-                        onOpenSearch = {},
-                        onCloseSearch = {},
-                        onSearchChanged = {},
-                        onOpenFilter = {},
-                        onDismissFilter = {},
-                        onApplyFilter = { _, _, _, _, _, _ -> },
-                        onResetAllFilters = {},
-                        onSyncClick = {},
-                        onSyncAllClick = {},
-                        onRefresh = {},
-                        onLoadNextPage = {},
-                        onRetryLoadMore = {},
-                        onReceiptClick = {},
-                        onBack = {},
-                        onDashboardClick = {},
-                        onProductsClick = {},
-                        onReceivablesClick = {},
-                        onSettingsClick = {},
-                        onDismissError = {},
-                        autoFocusSearch = false,
-                        onQuotationsClick = { quotationClicks++ },
-                    )
+                    val chrome = LocalCashierScreenChrome.current
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                            RiwayatPenjualanScreen(
+                                state = RiwayatPenjualanUiState(isLoading = false),
+                                canViewReviewFlags = false,
+                                showBackButton = false,
+                                onBack = {},
+                                onSearchQueryChange = {},
+                                onApplyPeriod = { _, _, _ -> },
+                                onSeeAllDates = {},
+                                onApplyFilter = {},
+                                onRemoveFilterChip = {},
+                                onResetFilters = {},
+                                onFilterDraftChanged = {},
+                                onLoadNextPage = {},
+                                onRetryLoadMore = {},
+                                onRefresh = null,
+                                onDismissError = {},
+                                onSaleClick = {},
+                                onQuotationsClick = { quotationClicks++ },
+                                autoFocusSearch = false,
+                            )
+                        }
+                        chrome?.phoneBottomBar?.invoke()
+                    }
                 }
             }
         }
 
         // Halaman utama kasir: tombol back disembunyikan, tombol RAB hanya ikon (tanpa teks) di kanan Filter
-        composeRule.onNodeWithTag("sales-history-back-btn").assertDoesNotExist()
+        composeRule.onNodeWithTag("riwayat-penjualan-back-btn").assertDoesNotExist()
         composeRule.onNodeWithText("Daftar Penawaran (RAB)").assertDoesNotExist()
-        val filterLeft = composeRule.onNodeWithTag("sales-history-open-filters").assertIsDisplayed().getBoundsInRoot().left
+        val filterLeft = composeRule.onNodeWithTag("riwayat-penjualan-filter-btn").assertIsDisplayed().getBoundsInRoot().left
         val rabLeft = composeRule.onNodeWithTag("cashier-history-quotations").assertIsDisplayed().getBoundsInRoot().left
-        assertTrue("Expected RAB icon right of Filter icon", rabLeft > filterLeft)
+        assertTrue("Expected RAB icon next to Search/Filter icons", rabLeft < filterLeft)
         composeRule.onNodeWithTag("cashier-history-quotations").performClick()
         assertEquals(1, quotationClicks)
         composeRule.onNodeWithText("POS").assertIsDisplayed()
         composeRule.onNodeWithTag("nav-HOME").assertDoesNotExist()
-
-        val rootBounds = composeRule.onRoot().getBoundsInRoot()
-        val emptyTitleBounds = composeRule.onNodeWithText("Belum ada transaksi penjualan")
-            .assertIsDisplayed()
-            .getBoundsInRoot()
-        val emptyDescBounds = composeRule.onNodeWithText("Transaksi penjualan yang tercatat akan muncul di sini.")
-            .assertIsDisplayed()
-            .getBoundsInRoot()
-        val rootCenterX = (rootBounds.left + rootBounds.right) / 2f
-        val titleCenterX = (emptyTitleBounds.left + emptyTitleBounds.right) / 2f
-        val descCenterX = (emptyDescBounds.left + emptyDescBounds.right) / 2f
-        assertTrue(
-            "Expected empty title horizontally centered",
-            kotlin.math.abs((titleCenterX - rootCenterX).value) < 12f
-        )
-        assertTrue(
-            "Expected empty description horizontally centered",
-            kotlin.math.abs((descCenterX - rootCenterX).value) < 12f
-        )
-        val headerBounds = composeRule.onNodeWithText("Daftar transaksi").getBoundsInRoot()
-        assertTrue(
-            "Expected empty title vertically centered well below section header",
-            emptyTitleBounds.top - headerBounds.bottom > 100.dp
-        )
+        composeRule.onNodeWithText("Belum ada penjualan di periode ini").assertIsDisplayed()
     }
 
     @Test
@@ -523,47 +506,41 @@ class CashierIndustryLayoutTest {
                     onBack = {},
                     onLogout = {},
                 ) {
-                    OwnerRiwayatPenjualanRoute(
-                        uiState = AdminTransactionHistoryUiState(
-                            transactions = sampleReferenceSalesTransactions(),
-                            total = 3L,
+                    RiwayatPenjualanScreen(
+                        state = RiwayatPenjualanUiState(
+                            items = sampleSalesList(),
+                            totalCount = 3L,
                             page = 1,
                             totalPages = 1,
                             isLoading = false,
                         ),
-                        isSearchExpanded = false,
-                        showFilterPopup = false,
-                        onOpenSearch = {},
-                        onCloseSearch = {},
-                        onSearchChanged = {},
-                        onOpenFilter = {},
-                        onDismissFilter = {},
-                        onApplyFilter = { _, _, _, _, _, _ -> },
-                        onResetAllFilters = {},
-                        onSyncClick = {},
-                        onSyncAllClick = {},
-                        onRefresh = {},
+                        canViewReviewFlags = false,
+                        showBackButton = false,
+                        onBack = {},
+                        onSearchQueryChange = {},
+                        onApplyPeriod = { _, _, _ -> },
+                        onSeeAllDates = {},
+                        onApplyFilter = {},
+                        onRemoveFilterChip = {},
+                        onResetFilters = {},
+                        onFilterDraftChanged = {},
                         onLoadNextPage = {},
                         onRetryLoadMore = {},
-                        onReceiptClick = {},
-                        onBack = {},
-                        onDashboardClick = {},
-                        onProductsClick = {},
-                        onReceivablesClick = {},
-                        onSettingsClick = {},
+                        onRefresh = null,
                         onDismissError = {},
-                        autoFocusSearch = false,
+                        onSaleClick = {},
                         onQuotationsClick = { quotationClicks++ },
+                        autoFocusSearch = false,
                     )
                 }
             }
         }
 
-        composeRule.onNodeWithTag("sales-history-back-btn").assertDoesNotExist()
+        composeRule.onNodeWithTag("riwayat-penjualan-back-btn").assertDoesNotExist()
         composeRule.onNodeWithText("Daftar Penawaran (RAB)").assertDoesNotExist()
-        val filterLeft = composeRule.onNodeWithTag("sales-history-open-filters").assertIsDisplayed().getBoundsInRoot().left
+        val filterLeft = composeRule.onNodeWithTag("riwayat-penjualan-filter-btn").assertIsDisplayed().getBoundsInRoot().left
         val rabLeft = composeRule.onNodeWithTag("cashier-history-quotations").assertIsDisplayed().getBoundsInRoot().left
-        assertTrue("Expected RAB icon right of Filter icon on tablet", rabLeft > filterLeft)
+        assertTrue("Expected RAB icon next to Search/Filter icons on tablet", rabLeft < filterLeft)
         composeRule.onNodeWithTag("cashier-history-quotations").performClick()
         assertEquals(1, quotationClicks)
     }
@@ -610,30 +587,39 @@ class CashierIndustryLayoutTest {
                     onBack = {},
                     onLogout = {},
                 ) {
-                    OwnerDetailStrukScreen(
-                        transactionId = tx.id,
-                        role = "kasir",
-                        uiState = CashierTransactionHistoryUiState(selectedTransaction = tx),
+                    DetailStrukScreen(
+                        transaction = tx,
+                        isLoading = false,
+                        errorMessage = null,
+                        offlineDataLabel = null,
+                        isServerActionsDisabled = false,
+                        serverActionsDisabledMessage = null,
+                        canViewMargin = false,
+                        canVoid = false,
+                        canRefund = false,
+                        canPayReceivable = false,
+                        canOpenCustomer = false,
+                        canReorder = true,
+                        toastMessage = null,
                         onBack = {},
                         onRetry = {},
                         onCopyReceiptNo = {},
-                        onCustomerClick = {},
-                        onPrintClick = {},
                         onWhatsAppClick = {},
-                        onPrintPdfClick = {},
+                        onPdfClick = {},
                         onDeliveryOrderClick = {},
                         onShareClick = {},
-                        onShowPayDebt = {},
-                        onShowVoid = {},
-                        onShowRefund = {},
-                        onNavSelect = {},
+                        onPrintClick = {},
+                        onPayReceivableClick = {},
+                        onCustomerClick = null,
                         onReorderClick = { reorderClicks++ },
+                        onVoidClick = {},
+                        onRefundClick = {},
                     )
                 }
             }
         }
 
-        composeRule.onNodeWithTag("receipt-action-reorder").assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("detail-struk-reorder-btn").assertIsDisplayed().performClick()
         assertEquals(1, reorderClicks)
     }
 

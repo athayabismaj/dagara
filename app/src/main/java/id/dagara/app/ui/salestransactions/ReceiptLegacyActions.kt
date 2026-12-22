@@ -25,11 +25,16 @@ import id.dagara.app.ui.common.displayContactLine
 import id.dagara.app.ui.common.displayReceiptSubtitle
 import id.dagara.app.ui.common.displayReceiptTitle
 import id.dagara.app.ui.components.notifications.AppNotifier
-import id.dagara.app.ui.dashboard.owner.formatOwnerReceiptDateTime
+import id.dagara.app.ui.dashboard.owner.formatIndonesianDateShort
 import java.io.FileOutputStream
 import java.math.BigDecimal
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.OffsetDateTime
+import java.time.ZoneId
 import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -850,4 +855,34 @@ private class TransactionReceiptPrintAdapter(
         }
         canvas.drawText(footerText, pageWidth / 2f, y, footerPaint)
     }
+}
+
+private val RECEIPT_DETAIL_WIB_ZONE: ZoneId = ZoneId.of("Asia/Jakarta")
+
+internal fun formatOwnerReceiptDateTime(raw: String): String {
+    val trimmed = raw.trim()
+    if (trimmed.isEmpty()) return "-"
+    runCatching {
+        val zdt = OffsetDateTime.parse(trimmed).atZoneSameInstant(RECEIPT_DETAIL_WIB_ZONE)
+        val dateText = formatIndonesianDateShort(zdt.toLocalDate())
+        val timeText = String.format(Locale.ROOT, "%02d:%02d", zdt.hour, zdt.minute)
+        return "$dateText, $timeText"
+    }
+    runCatching {
+        val zdt = Instant.parse(trimmed).atZone(RECEIPT_DETAIL_WIB_ZONE)
+        val dateText = formatIndonesianDateShort(zdt.toLocalDate())
+        val timeText = String.format(Locale.ROOT, "%02d:%02d", zdt.hour, zdt.minute)
+        return "$dateText, $timeText"
+    }
+    runCatching {
+        val ldt = LocalDateTime.parse(trimmed)
+        val dateText = formatIndonesianDateShort(ldt.toLocalDate())
+        val timeText = String.format(Locale.ROOT, "%02d:%02d", ldt.hour, ldt.minute)
+        return "$dateText, $timeText"
+    }
+    runCatching {
+        val date = LocalDate.parse(trimmed.take(10))
+        return formatIndonesianDateShort(date)
+    }
+    return trimmed
 }

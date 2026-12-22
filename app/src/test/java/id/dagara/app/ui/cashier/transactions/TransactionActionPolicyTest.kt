@@ -8,7 +8,8 @@ import id.dagara.app.data.model.ManagerApprovalResourceType
 import id.dagara.app.data.model.ManagerApprovalStatus
 import id.dagara.app.ui.salestransactions.buildReceiptShareText
 import id.dagara.app.ui.salestransactions.getStatusBadgeStyle
-import id.dagara.app.ui.salestransactions.statusColor
+import id.dagara.app.ui.theme.LightDagaraColors
+import id.dagara.app.ui.transaksi.resolveSaleStatusDisplay
 import java.math.BigDecimal
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -109,7 +110,10 @@ class TransactionActionPolicyTest {
 
     @Test
     fun refundedStatusUsesRefundBadgeColorAndShareText() {
-        assertEquals(Color(0xFFE11D48), "refunded".statusColor())
+        val display = resolveSaleStatusDisplay("refunded", LightDagaraColors)
+        assertEquals("Direfund", display.label)
+        assertEquals(LightDagaraColors.merah, display.color)
+        assertTrue(display.isStruckThrough)
         val badge = getStatusBadgeStyle("refunded", BigDecimal.ZERO)
         assertTrue(badge.label == "REFUND")
         val shareText = buildReceiptShareText(transaction().copy(status = "REFUNDED"))

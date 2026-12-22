@@ -143,9 +143,7 @@ kas harian, cocokkan kas, pengeluaran kas, barang masuk, penawaran.
   Saran: hapus saat layar pemakainya diredesign (P2 bila tersisa setelah area ini).
 - [ ] P1 · E7-b — Parameter tak terpakai `onNewTransactionClick` (`ui/dashboard/owner/OwnerDashboardScreen.kt:97`).
 - [ ] P1 · E3-b — File gemuk:
-  - `ui/salestransactions/TransactionHistoryContent.kt` (2.120): banyak fungsi tidak dipakai dari luar
-    (`SalesFilterBottomSheet`, `SalesSummaryBottomSheet`, `SalesTransactionTable`, `SalesTransactionMobileItem`,
-    `SalesHistoryPagination`, `SalesHistoryLoading`) → periksa & hapus, sisanya pindah ke paket riwayat penjualan.
+  - [x] `ui/salestransactions/TransactionHistoryContent.kt` (2.120): dihapus bersama layar lama T1 Transaksi (`feat/redesign-transaksi-t1`).
   - [x] `ui/dashboard/owner/OwnerDashboardComponents.kt` (1.778 → 1.270): bilah navigasi ke `OwnerNavigationBars.kt`,
     pemilih periode ke `OwnerSelectorComponents.kt` (`feat/redesign-produk`). Kartu & grafik bisa dipisah lagi nanti.
   - `ui/dashboard/owner/OwnerSecondaryTemplateComponents.kt` (1.852): bagian yang masih berguna jadi
