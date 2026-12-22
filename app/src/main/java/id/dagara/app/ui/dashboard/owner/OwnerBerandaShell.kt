@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -130,8 +131,11 @@ internal fun OwnerBerandaShell(
     showNotificationBell: Boolean = true,
     /** Pengganti tombol tambah bawaan di header tablet (mis. "Tambah produk"). */
     tabletAddAction: (@Composable () -> Unit)? = null,
-    /** Pengganti FAB bawaan di HP; diletakkan kanan bawah, 16 dari tepi dan bilah bawah. */
+    /** Pengganti FAB bawaan di HP; diletakkan kanan bawah, 16 dari tepi dan [phoneFloatingActionBottomPadding] di atas bilah bawah. */
     phoneFloatingAction: (@Composable () -> Unit)? = null,
+    phoneFloatingActionBottomPadding: Dp = 16.dp,
+    headerTrailingActions: (@Composable RowScope.() -> Unit)? = null,
+    headerBottomContent: (@Composable () -> Unit)? = null,
     overlayContent: @Composable BoxScope.(layoutMode: OwnerBerandaLayoutMode) -> Unit = {},
     content: @Composable (layoutMode: OwnerBerandaLayoutMode, contentBottomPadding: Dp) -> Unit,
 ) {
@@ -268,6 +272,8 @@ internal fun OwnerBerandaShell(
                             onAddClick = onAddClick,
                             showNotificationBell = showNotificationBell,
                             tabletAddAction = tabletAddAction,
+                            trailingActions = headerTrailingActions,
+                            bottomContent = headerBottomContent,
                         )
                     }
 
@@ -284,7 +290,7 @@ internal fun OwnerBerandaShell(
                                 Box(
                                     modifier = Modifier
                                         .align(Alignment.BottomEnd)
-                                        .padding(end = 16.dp, bottom = 16.dp)
+                                        .padding(end = 16.dp, bottom = phoneFloatingActionBottomPadding)
                                         .syncButtonObstacle(SyncObstacleKind.FAB),
                                 ) {
                                     phoneFloatingAction()
@@ -295,7 +301,7 @@ internal fun OwnerBerandaShell(
                                     onClick = onAddClick,
                                     modifier = Modifier
                                         .align(Alignment.BottomEnd)
-                                        .padding(end = 16.dp, bottom = 16.dp)
+                                        .padding(end = 16.dp, bottom = phoneFloatingActionBottomPadding)
                                         .syncButtonObstacle(SyncObstacleKind.FAB),
                                 )
                             }
@@ -437,6 +443,8 @@ internal fun OwnerBerandaTopHeader(
     onAddClick: () -> Unit,
     showNotificationBell: Boolean = true,
     tabletAddAction: (@Composable () -> Unit)? = null,
+    trailingActions: (@Composable RowScope.() -> Unit)? = null,
+    bottomContent: (@Composable () -> Unit)? = null,
 ) {
     val titleVisible = !isPhone || showCollapsedTitle
     val headerTitleAlpha by animateFloatAsState(
@@ -580,6 +588,10 @@ internal fun OwnerBerandaTopHeader(
                     }
                 }
 
+                if (trailingActions != null) {
+                    trailingActions()
+                }
+
                 if (!isPhone && showPrimaryAddAction && tabletAddAction != null) {
                     tabletAddAction()
                 } else if (!isPhone && showPrimaryAddAction) {
@@ -613,6 +625,10 @@ internal fun OwnerBerandaTopHeader(
                         )
                     }
                 }
+            }
+
+            if (bottomContent != null) {
+                bottomContent()
             }
 
             HorizontalDivider(
