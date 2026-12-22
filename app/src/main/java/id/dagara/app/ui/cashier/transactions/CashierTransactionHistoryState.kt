@@ -70,6 +70,7 @@ data class CashierTransactionHistoryUiState(
     val pendingManagerApprovalAction: ManagerApprovalAction? = null,
     val isOfflineData: Boolean = false,
     val offlineDataLabel: String? = null,
+    val offlineDataCachedAtMillis: Long? = null,
     val isNetworkOffline: Boolean = false,
     val isLocalUnsyncedReceipt: Boolean = false,
 ) {

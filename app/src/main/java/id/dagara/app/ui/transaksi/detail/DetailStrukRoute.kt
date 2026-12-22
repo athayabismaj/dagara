@@ -224,11 +224,13 @@ internal fun DetailStrukRoute(
                 bankAccounts = documentProfile.bankAccounts.ifEmpty { receiptIdentity.bankAccounts },
             )
         }
-        val waMessage = remember(tx, effectiveProfile, uiState.offlineDataLabel) {
+        val waMessage = remember(tx, effectiveProfile, uiState.isLocalUnsyncedReceipt, uiState.offlineDataCachedAtMillis) {
             buildReceiptWhatsAppMessage(
                 tx = tx,
                 profile = effectiveProfile,
-                offlineDataLabel = uiState.offlineDataLabel,
+                offlineDataLabel = null,
+                isLocalUnsynced = uiState.isLocalUnsyncedReceipt,
+                cachedAtMillis = uiState.offlineDataCachedAtMillis,
             )
         }
         val customerName = tx.customerName?.trim()?.takeIf(String::isNotEmpty)

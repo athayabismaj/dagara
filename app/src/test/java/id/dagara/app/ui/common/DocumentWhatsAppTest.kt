@@ -3,8 +3,13 @@ package id.dagara.app.ui.common
 import id.dagara.app.data.model.CashTransactionDetail
 import id.dagara.app.data.model.CashTransactionItem
 import id.dagara.app.data.model.DocumentBusinessProfile
+import id.dagara.app.ui.transaksi.detail.ReceiptPaymentSummary
+import id.dagara.app.ui.transaksi.detail.UNKNOWN_BALANCE_CONNECT_INTERNET_LABEL
 import id.dagara.app.ui.transaksi.detail.buildReceiptWhatsAppMessage
+import id.dagara.app.ui.transaksi.detail.formatReceiptTimestamp
+import id.dagara.app.ui.transaksi.detail.resolveReceiptPaymentSummary
 import java.math.BigDecimal
+import java.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -123,14 +128,75 @@ class DocumentWhatsAppTest {
             receivableStatus = "PARTIAL",
             receivableRemainingAmount = null,
         )
-        val unknownMsg = buildReceiptWhatsAppMessage(
+        val cachedAtIso = "2026-12-23T04:45:00Z" // berbeda dari createdAt (2026-12-22T02:15:00Z)
+        val cachedAtMillis = Instant.parse(cachedAtIso).toEpochMilli()
+        val expectedCachedText = formatReceiptTimestamp(cachedAtIso)
+        val createdAtText = formatReceiptTimestamp(unknownBalance.createdAt)
+        val cachedMsg = buildReceiptWhatsAppMessage(
             unknownBalance,
             profile,
-            offlineDataLabel = "Data per 22 Des 2026, 09.15",
+            isLocalUnsynced = false,
+            cachedAtMillis = cachedAtMillis,
         )
-        assertTrue(unknownMsg.contains("Data per 22 Des 2026, 09.15"))
-        assertFalse(unknownMsg.contains("Dibayar Rp 100.000"))
-        assertFalse(unknownMsg.contains("Sisa Rp 400.000"))
+        val cachedSummary = resolveReceiptPaymentSummary(
+            unknownBalance,
+            isLocalUnsynced = false,
+            cachedAtMillis = cachedAtMillis,
+        )
+        assertTrue(cachedSummary is ReceiptPaymentSummary.UnsettledUnknownBalance)
+        val cachedLabel = (cachedSummary as ReceiptPaymentSummary.UnsettledUnknownBalance).dataAsOfLabel
+        assertEquals("Data per $expectedCachedText", cachedLabel)
+        assertFalse("Label tidak boleh memakai waktu struk dibuat", cachedLabel.contains(createdAtText))
+        assertTrue("Pesan WA harus memuat waktu simpan cache", cachedMsg.contains("Data per $expectedCachedText"))
+        assertFalse(cachedMsg.contains("Dibayar Rp 100.000"))
+        assertFalse(cachedMsg.contains("Sisa Rp 400.000"))
+
+        // Bila waktu simpan cache tidak diketahui -> tulis pesan sambungkan internet, bukan waktu struk dibuat.
+        val unknownTimeMsg = buildReceiptWhatsAppMessage(
+            unknownBalance,
+            profile,
+            offlineDataLabel = null,
+            isLocalUnsynced = false,
+            cachedAtMillis = null,
+        )
+        assertTrue(unknownTimeMsg.contains(UNKNOWN_BALANCE_CONNECT_INTERNET_LABEL))
+        assertFalse(unknownTimeMsg.contains("Data per"))
+        assertFalse(unknownTimeMsg.contains("Dibayar Rp 100.000"))
+    }
+
+    @Test
+    fun localUnsyncedTempoAndDpShowExactPaidAndRemaining() {
+        val profile = DocumentBusinessProfile(storeName = "TB Demo")
+        val localDp = baseTx(
+            paymentMethods = listOf("TEMPO"),
+            total = BigDecimal("500000"),
+            paidAmount = BigDecimal("150000"),
+            receivableId = null,
+            receivableRemainingAmount = null,
+        )
+        val dpMsg = buildReceiptWhatsAppMessage(
+            localDp,
+            profile,
+            isLocalUnsynced = true,
+            cachedAtMillis = null,
+        )
+        assertTrue(dpMsg.contains("Dibayar Rp 150.000 · Sisa Rp 350.000"))
+        assertFalse(dpMsg.contains("Data per"))
+        assertFalse(dpMsg.contains(UNKNOWN_BALANCE_CONNECT_INTERNET_LABEL))
+
+        val localPureTempo = baseTx(
+            paymentMethods = listOf("TEMPO"),
+            total = BigDecimal("500000"),
+            paidAmount = BigDecimal.ZERO,
+            receivableId = null,
+            receivableRemainingAmount = null,
+        )
+        val tempoMsg = buildReceiptWhatsAppMessage(
+            localPureTempo,
+            profile,
+            isLocalUnsynced = true,
+        )
+        assertTrue(tempoMsg.contains("Dibayar Rp 0 · Sisa Rp 500.000"))
     }
 
     private fun baseTx(

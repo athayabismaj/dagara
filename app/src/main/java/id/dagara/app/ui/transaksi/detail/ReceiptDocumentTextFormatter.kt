@@ -84,9 +84,13 @@ fun resolveReceiptTaxSnapshot(tx: CashTransactionDetail): ReceiptTaxSnapshot? {
     )
 }
 
+const val UNKNOWN_BALANCE_CONNECT_INTERNET_LABEL = "Sisa belum diketahui, sambungkan internet"
+
 fun resolveReceiptPaymentSummary(
     tx: CashTransactionDetail,
     fallbackDataAsOf: String? = null,
+    isLocalUnsynced: Boolean = false,
+    cachedAtMillis: Long? = null,
 ): ReceiptPaymentSummary {
     val docStatus = resolveReceiptDocumentStatus(tx)
     if (docStatus == ReceiptDocumentStatus.DIBATALKAN || docStatus == ReceiptDocumentStatus.DIREFUND) {
@@ -145,16 +149,34 @@ fun resolveReceiptPaymentSummary(
         }
     }
 
-    // Koreksi 6: transaksi belum lunas dan `receivableRemainingAmount` tidak tersedia.
-    val asOf = fallbackDataAsOf?.trim()?.takeIf(String::isNotEmpty)
-        ?: formatReceiptTimestamp(tx.createdAt)
-    return ReceiptPaymentSummary.UnsettledUnknownBalance(dataAsOfLabel = normalizeDataPerLabel(asOf))
+    // Struk tempo/DP lokal yang BELUM terkirim: sisa = total - pembayaran saat transaksi pasti benar
+    // karena transaksi belum pernah sampai ke server sehingga belum mungkin dicicil.
+    if (isLocalUnsynced) {
+        val paid = tx.paidAmount.toLongExactSafe().coerceIn(0L, total)
+        val remaining = (total - paid).coerceAtLeast(0L)
+        return ReceiptPaymentSummary.UnsettledKnown(paid = paid, remaining = remaining)
+    }
+
+    // Transaksi server belum lunas tanpa `receivableRemainingAmount`:
+    // tampilkan "Data per <waktu simpan cache>", bukan waktu struk dibuat.
+    // Bila waktu simpan cache tidak diketahui, tulis "Sisa belum diketahui, sambungkan internet".
+    if (cachedAtMillis != null && cachedAtMillis > 0L) {
+        val savedAtText = formatReceiptTimestamp(Instant.ofEpochMilli(cachedAtMillis).toString())
+        return ReceiptPaymentSummary.UnsettledUnknownBalance(dataAsOfLabel = "Data per $savedAtText")
+    }
+    val explicitAsOf = fallbackDataAsOf?.trim()?.takeIf(String::isNotEmpty)
+    if (explicitAsOf != null) {
+        return ReceiptPaymentSummary.UnsettledUnknownBalance(dataAsOfLabel = normalizeDataPerLabel(explicitAsOf))
+    }
+    return ReceiptPaymentSummary.UnsettledUnknownBalance(dataAsOfLabel = UNKNOWN_BALANCE_CONNECT_INTERNET_LABEL)
 }
 
 fun buildReceiptWhatsAppMessage(
     tx: CashTransactionDetail,
     profile: DocumentBusinessProfile,
     offlineDataLabel: String? = null,
+    isLocalUnsynced: Boolean = false,
+    cachedAtMillis: Long? = null,
 ): String {
     val storeName = profile.cleanStoreName
     val branch = profile.cleanBranchLabel
@@ -209,7 +231,12 @@ fun buildReceiptWhatsAppMessage(
             }
             appendLine("*Total ${formatRupiahFull(total)}*")
 
-            when (val summary = resolveReceiptPaymentSummary(tx, offlineDataLabel)) {
+            when (val summary = resolveReceiptPaymentSummary(
+                tx = tx,
+                fallbackDataAsOf = offlineDataLabel,
+                isLocalUnsynced = isLocalUnsynced,
+                cachedAtMillis = cachedAtMillis,
+            )) {
                 is ReceiptPaymentSummary.SettledCash -> {
                     appendLine("Tunai ${formatRupiahFull(summary.tendered)} · Kembalian ${formatRupiahFull(summary.change)}")
                 }
@@ -235,7 +262,12 @@ fun buildReceiptWhatsAppMessage(
 
 private fun normalizeDataPerLabel(raw: String): String {
     val clean = raw.trim()
-    return if (clean.startsWith("Data per", ignoreCase = true)) clean else "Data per $clean"
+    return when {
+        clean.startsWith("Data offline per ", ignoreCase = true) ->
+            "Data per " + clean.substringAfter("Data offline per ", missingDelimiterValue = "").trim()
+        clean.startsWith("Data per", ignoreCase = true) -> clean
+        else -> "Data per $clean"
+    }
 }
 
 private fun formatTaxRate(rate: BigDecimal): String {
