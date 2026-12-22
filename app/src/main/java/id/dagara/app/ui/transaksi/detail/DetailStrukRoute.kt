@@ -1,0 +1,225 @@
+package id.dagara.app.ui.transaksi.detail
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import id.dagara.app.data.model.CashTransactionDetail
+import id.dagara.app.data.model.ManagerApprovalGrant
+import id.dagara.app.data.model.RefundDisposition
+import id.dagara.app.data.model.remainingAmount
+import id.dagara.app.data.repository.ManagerApprovalRepository
+import id.dagara.app.data.session.SessionUser
+import id.dagara.app.navigation.AppAccessPolicy
+import id.dagara.app.navigation.AppCapability
+import id.dagara.app.ui.cashier.transactions.CashierTransactionHistoryUiState
+import id.dagara.app.ui.cashier.transactions.TransactionActionDialogs
+import id.dagara.app.ui.cashier.transactions.transactionActionAccess
+import id.dagara.app.ui.common.LocalReceiptIdentity
+import id.dagara.app.ui.common.LocalStoreIdentity
+import id.dagara.app.ui.common.displayStoreName
+import id.dagara.app.ui.dashboard.cashier.CashierExpandedBreakpoint
+import id.dagara.app.ui.dashboard.cashier.LocalCashierScreenChrome
+import id.dagara.app.ui.salestransactions.CetakStrukPreviewDialog
+import id.dagara.app.ui.salestransactions.DeliveryOrderScreen
+import id.dagara.app.ui.salestransactions.WhatsAppReceiptDialog
+import id.dagara.app.ui.salestransactions.WhatsAppReceiptHelper
+import id.dagara.app.ui.salestransactions.printTransactionReceiptPdf
+import id.dagara.app.ui.salestransactions.shareReceiptText
+import java.math.BigDecimal
+import kotlinx.coroutines.delay
+
+@Composable
+internal fun DetailStrukRoute(
+    sessionUser: SessionUser,
+    uiState: CashierTransactionHistoryUiState,
+    managerApprovalRepository: ManagerApprovalRepository,
+    onBack: () -> Unit,
+    onRetry: () -> Unit,
+    onPayReceivableClick: ((customerId: String, receivableId: String?) -> Unit)? = null,
+    onCustomerClick: ((String) -> Unit)? = null,
+    onReorderClick: ((CashTransactionDetail) -> Unit)? = null,
+    onShowVoid: () -> Unit,
+    onHideVoid: () -> Unit,
+    onVoidReasonChanged: (String) -> Unit,
+    onSubmitVoid: () -> Unit,
+    onShowRefund: () -> Unit,
+    onHideRefund: () -> Unit,
+    onRefundReasonChanged: (String) -> Unit,
+    onRefundDispositionChanged: (RefundDisposition) -> Unit,
+    onSubmitRefund: () -> Unit,
+    onApprovalGranted: (ManagerApprovalGrant) -> Unit,
+    onApprovalDismissed: () -> Unit,
+    onClearFeedback: () -> Unit,
+) {
+    val context = LocalContext.current
+    val storeIdentity = LocalStoreIdentity.current
+    val receiptIdentity = LocalReceiptIdentity.current
+    var showPrintDialog by remember { mutableStateOf(false) }
+    var showWhatsAppDialog by remember { mutableStateOf(false) }
+    var showDeliveryOrderPage by rememberSaveable { mutableStateOf(false) }
+    var toastMessage by remember { mutableStateOf<String?>(null) }
+
+    val tx = uiState.selectedTransaction
+
+    LaunchedEffect(uiState.receiptMessage) {
+        if (!uiState.receiptMessage.isNullOrBlank()) {
+            toastMessage = uiState.receiptMessage
+        }
+    }
+    LaunchedEffect(toastMessage) {
+        if (toastMessage != null) {
+            delay(2400L)
+            toastMessage = null
+            onClearFeedback()
+        }
+    }
+
+    // Tetap gunakan alur Surat jalan lama sampai T3.
+    if (showDeliveryOrderPage && tx != null) {
+        val cashierChrome = LocalCashierScreenChrome.current
+        if (cashierChrome != null) {
+            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                val showSidebar = maxWidth >= CashierExpandedBreakpoint
+                Row(modifier = Modifier.fillMaxSize()) {
+                    if (showSidebar) cashierChrome.tabletSidebar()
+                    DeliveryOrderScreen(
+                        transaction = tx,
+                        role = sessionUser.role,
+                        showOwnerNavRail = false,
+                        onNavSelect = {},
+                        onBack = { showDeliveryOrderPage = false },
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                    )
+                }
+            }
+        } else {
+            DeliveryOrderScreen(
+                transaction = tx,
+                role = sessionUser.role,
+                showOwnerNavRail = false,
+                onNavSelect = {},
+                onBack = { showDeliveryOrderPage = false },
+            )
+        }
+        return
+    }
+
+    val canViewMargin = remember(sessionUser) {
+        AppAccessPolicy.can(sessionUser, AppCapability.FINANCIAL_ANALYTICS)
+    }
+    val canOpenCustomer = remember(sessionUser) {
+        AppAccessPolicy.can(sessionUser, AppCapability.CUSTOMERS)
+    }
+    val canUseReceivablePay = remember(sessionUser) {
+        AppAccessPolicy.can(sessionUser, AppCapability.RECEIVABLE_PAYMENTS)
+    }
+    val canReorder = remember(sessionUser, onReorderClick) {
+        onReorderClick != null && AppAccessPolicy.can(sessionUser, AppCapability.POS)
+    }
+    val actionAccess = remember(sessionUser.role, tx?.status, tx?.type) {
+        if (tx != null) transactionActionAccess(sessionUser.role, tx.status, tx.type) else null
+    }
+    val canPayReceivable = tx != null &&
+        canUseReceivablePay &&
+        onPayReceivableClick != null &&
+        !tx.customerId.isNullOrBlank() &&
+        !tx.status.equals("VOIDED", ignoreCase = true) &&
+        !tx.status.equals("VOID", ignoreCase = true) &&
+        !tx.status.equals("REFUNDED", ignoreCase = true) &&
+        tx.remainingAmount() > BigDecimal.ZERO
+
+    DetailStrukScreen(
+        transaction = tx,
+        isLoading = uiState.isReceiptLoading,
+        errorMessage = uiState.errorMessage,
+        offlineDataLabel = uiState.offlineDataLabel,
+        isServerActionsDisabled = uiState.isServerActionsDisabled,
+        serverActionsDisabledMessage = uiState.serverActionsDisabledMessage,
+        canViewMargin = canViewMargin,
+        canVoid = actionAccess?.canVoid == true,
+        canRefund = actionAccess?.canRefund == true,
+        canPayReceivable = canPayReceivable,
+        canOpenCustomer = canOpenCustomer,
+        canReorder = canReorder,
+        toastMessage = toastMessage,
+        onBack = onBack,
+        onRetry = onRetry,
+        onCopyReceiptNo = { receiptNo ->
+            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+            clipboard?.setPrimaryClip(ClipData.newPlainText("Nomor struk", receiptNo))
+            toastMessage = "Nomor struk disalin"
+        },
+        // Tetap gunakan alur lama WA / Faktur PDF / Surat jalan / Bagikan / Cetak sampai T3.
+        onWhatsAppClick = { showWhatsAppDialog = true },
+        onPdfClick = { tx?.let { printTransactionReceiptPdf(context, it, storeIdentity) } },
+        onDeliveryOrderClick = { showDeliveryOrderPage = true },
+        onShareClick = {
+            tx?.let { shareReceiptText(context, it, storeIdentity.displayStoreName(), receiptIdentity.bankAccounts) }
+        },
+        onPrintClick = { showPrintDialog = true },
+        onPayReceivableClick = {
+            val customerId = tx?.customerId
+            if (!customerId.isNullOrBlank()) {
+                onPayReceivableClick?.invoke(customerId, tx.receivableId)
+            }
+        },
+        onCustomerClick = onCustomerClick,
+        onReorderClick = onReorderClick?.let { cb -> { tx?.let(cb) } },
+        onVoidClick = onShowVoid,
+        onRefundClick = onShowRefund,
+    )
+
+    if (showPrintDialog && tx != null) {
+        CetakStrukPreviewDialog(
+            transaction = tx,
+            refundResult = uiState.refundResult,
+            onDismiss = { showPrintDialog = false },
+        )
+    }
+
+    if (showWhatsAppDialog && tx != null) {
+        WhatsAppReceiptDialog(
+            transaction = tx,
+            storeName = storeIdentity.displayStoreName(),
+            bankAccounts = receiptIdentity.bankAccounts,
+            onDismiss = { showWhatsAppDialog = false },
+            onSendWhatsApp = { phone ->
+                WhatsAppReceiptHelper.sendViaWhatsApp(
+                    context = context,
+                    phone = phone,
+                    transaction = tx,
+                    storeName = storeIdentity.displayStoreName(),
+                    bankAccounts = receiptIdentity.bankAccounts,
+                )
+                showWhatsAppDialog = false
+            },
+        )
+    }
+
+    TransactionActionDialogs(
+        state = uiState,
+        managerApprovalRepository = managerApprovalRepository,
+        onDismissVoid = onHideVoid,
+        onVoidReasonChanged = onVoidReasonChanged,
+        onConfirmVoid = onSubmitVoid,
+        onDismissRefund = onHideRefund,
+        onRefundReasonChanged = onRefundReasonChanged,
+        onRefundDispositionChanged = onRefundDispositionChanged,
+        onConfirmRefund = onSubmitRefund,
+        onApprovalGranted = onApprovalGranted,
+        onApprovalDismissed = onApprovalDismissed,
+    )
+}
