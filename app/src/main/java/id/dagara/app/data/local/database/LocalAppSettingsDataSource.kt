@@ -271,14 +271,28 @@ class LocalAppSettingsDataSource(
         )
     }
 
-    suspend fun getCachedStoreConfig(): CachedStoreConfig {
+    suspend fun getCachedStoreConfig(expectedTenantId: String? = null): CachedStoreConfig {
+        val expected = expectedTenantId?.trim().orEmpty()
+        if (expected.isNotEmpty()) {
+            val storedTenant = appSettingDao.getValue(AppSettingKeys.ACTIVE_TENANT_ID)?.trim().orEmpty()
+            if (storedTenant.isNotEmpty() && !storedTenant.equals(expected, ignoreCase = true)) {
+                return CachedStoreConfig()
+            }
+        }
         return mapToCachedStoreConfig { key -> appSettingDao.getValue(key) }
     }
 
-    fun observeCachedStoreConfig(): Flow<CachedStoreConfig> {
+    fun observeCachedStoreConfig(expectedTenantId: String? = null): Flow<CachedStoreConfig> {
+        val expected = expectedTenantId?.trim().orEmpty()
         return appSettingDao.observeSettings()
             .map { settings ->
                 val byKey = settings.associate { it.key to it.value }
+                if (expected.isNotEmpty()) {
+                    val storedTenant = byKey[AppSettingKeys.ACTIVE_TENANT_ID]?.trim().orEmpty()
+                    if (storedTenant.isNotEmpty() && !storedTenant.equals(expected, ignoreCase = true)) {
+                        return@map CachedStoreConfig()
+                    }
+                }
                 mapToCachedStoreConfig { key -> byKey[key] }
             }
             .distinctUntilChanged()
@@ -728,14 +742,28 @@ class LocalAppSettingsDataSource(
         appSettingDao.deleteByKeyPrefix(AppSettingKeys.DELTA_CURSOR_PREFIX)
     }
 
-    suspend fun getReceiptIdentityExtras(): ReceiptIdentityExtras {
+    suspend fun getReceiptIdentityExtras(expectedTenantId: String? = null): ReceiptIdentityExtras {
+        val expected = expectedTenantId?.trim().orEmpty()
+        if (expected.isNotEmpty()) {
+            val storedTenant = appSettingDao.getValue(AppSettingKeys.ACTIVE_TENANT_ID)?.trim().orEmpty()
+            if (storedTenant.isNotEmpty() && !storedTenant.equals(expected, ignoreCase = true)) {
+                return ReceiptIdentityExtras()
+            }
+        }
         return mapToReceiptIdentityExtras { key -> appSettingDao.getValue(key) }
     }
 
-    fun observeReceiptIdentityExtras(): Flow<ReceiptIdentityExtras> {
+    fun observeReceiptIdentityExtras(expectedTenantId: String? = null): Flow<ReceiptIdentityExtras> {
+        val expected = expectedTenantId?.trim().orEmpty()
         return appSettingDao.observeSettings()
             .map { settings ->
                 val byKey = settings.associate { it.key to it.value }
+                if (expected.isNotEmpty()) {
+                    val storedTenant = byKey[AppSettingKeys.ACTIVE_TENANT_ID]?.trim().orEmpty()
+                    if (storedTenant.isNotEmpty() && !storedTenant.equals(expected, ignoreCase = true)) {
+                        return@map ReceiptIdentityExtras()
+                    }
+                }
                 mapToReceiptIdentityExtras { key -> byKey[key] }
             }
             .distinctUntilChanged()

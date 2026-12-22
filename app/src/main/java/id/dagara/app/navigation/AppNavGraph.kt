@@ -122,16 +122,16 @@ fun AppNavGraph(
             appContainer.offlineStatusRepository.status.map { it.isOfflineForStrip() },
         )
     }.collectAsState(initial = OfflineStripPhase.HIDDEN)
-    val storeIdentity by remember(appContainer) {
-        appContainer.localAppSettingsDataSource.observeCachedStoreConfig()
+    val activeTenantId = sessionUser?.tenantId
+    val storeIdentity by remember(appContainer, activeTenantId) {
+        appContainer.localAppSettingsDataSource.observeCachedStoreConfig(activeTenantId)
     }.collectAsState(initial = CachedStoreConfig())
     val terminalIdentity by remember(appContainer) {
         appContainer.localAppSettingsDataSource.observeTerminalConfig()
     }.collectAsState(initial = CachedTerminalConfig())
-    val receiptExtras by remember(appContainer) {
-        appContainer.localAppSettingsDataSource.observeReceiptIdentityExtras()
+    val receiptExtras by remember(appContainer, activeTenantId) {
+        appContainer.localAppSettingsDataSource.observeReceiptIdentityExtras(activeTenantId)
     }.collectAsState(initial = ReceiptIdentityExtras())
-    val activeTenantId = sessionUser?.tenantId
     val documentSettings by remember(appContainer, activeTenantId) {
         appContainer.localAppSettingsDataSource.observeCachedDocumentSettings(activeTenantId)
     }.collectAsState(initial = null as DocumentSettings?)
