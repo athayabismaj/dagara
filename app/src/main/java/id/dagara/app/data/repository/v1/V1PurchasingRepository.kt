@@ -22,6 +22,7 @@ import id.dagara.app.data.model.SupplierPaymentAllocation
 import id.dagara.app.data.model.SupplierPaymentEntry
 import id.dagara.app.data.model.SupplierPaymentPage
 import id.dagara.app.data.model.SupplierPaymentReceipt
+import id.dagara.app.data.remote.DailyTotalMetaDto
 import id.dagara.app.data.remote.safeApiCall
 import id.dagara.app.data.remote.v1.CreateBatchSupplierPaymentV1Request
 import id.dagara.app.data.remote.v1.CreatePurchaseItemV1Request
@@ -196,6 +197,28 @@ class V1PurchasingRepository(
         supplierId: String?,
         startDate: String?,
         endDate: String?,
+    ): RepositoryResult<PurchaseSummaryPage> = getPurchases(
+        page = page,
+        limit = limit,
+        supplierId = supplierId,
+        startDate = startDate,
+        endDate = endDate,
+        search = null,
+        status = null,
+        sort = null,
+        includeSummary = false,
+    )
+
+    override suspend fun getPurchases(
+        page: Int,
+        limit: Int,
+        supplierId: String?,
+        startDate: String?,
+        endDate: String?,
+        search: String?,
+        status: String?,
+        sort: String?,
+        includeSummary: Boolean,
     ): RepositoryResult<PurchaseSummaryPage> {
         val safeLimit = limit.coerceIn(1, 100)
         return safeApiCall {
@@ -205,6 +228,10 @@ class V1PurchasingRepository(
                 supplierId = supplierId?.takeIf(String::isNotBlank),
                 startDate = startDate?.takeIf(String::isNotBlank),
                 endDate = endDate?.takeIf(String::isNotBlank),
+                search = search?.trim()?.takeIf(String::isNotBlank),
+                status = status?.trim()?.takeIf(String::isNotBlank),
+                sort = sort?.trim()?.takeIf(String::isNotBlank),
+                includeSummary = if (includeSummary) true else null,
             )
         }.toRepositoryResult { envelope ->
             val meta = envelope.paginationMeta()
@@ -216,6 +243,8 @@ class V1PurchasingRepository(
                     page = meta?.page ?: page,
                     limit = meta?.limit ?: safeLimit,
                     totalPages = meta?.totalPages?.coerceAtLeast(1) ?: 1,
+                    summary = meta?.summary?.toDomain(),
+                    dailyTotals = meta?.dailyTotals?.map(DailyTotalMetaDto::toDomain),
                 )
             )
         }
@@ -549,7 +578,11 @@ private fun PurchaseDataV1Dto.toSummaryDomain() = PurchaseSummary(
     outletName = outletName,
     paymentMethod = paymentMethod?.let(::mapPaymentMethodFromV1),
     amountPaid = BigDecimal.valueOf(amountPaid),
-    payableStatus = payable?.status?.let(::mapPayableStatusFromV1),
+    payableStatus = status?.let(::mapPayableStatusFromV1) ?: payable?.status?.let(::mapPayableStatusFromV1),
+    payableId = payable?.id,
+    status = status?.let(::mapPayableStatusFromV1) ?: payable?.status?.let(::mapPayableStatusFromV1),
+    remainingAmount = remainingAmount?.let(BigDecimal::valueOf) ?: payable?.remainingAmount?.let(BigDecimal::valueOf),
+    dueDate = dueDate?.takeIf(String::isNotBlank) ?: payable?.dueDate?.takeIf(String::isNotBlank),
 )
 
 private fun PurchaseDataV1Dto.toDetailDomain() = PurchaseDetail(
@@ -578,8 +611,12 @@ private fun PurchaseDataV1Dto.toDetailDomain() = PurchaseDetail(
     outletName = outletName,
     paymentMethod = paymentMethod?.let(::mapPaymentMethodFromV1),
     amountPaid = BigDecimal.valueOf(amountPaid),
-    payableStatus = payable?.status?.let(::mapPayableStatusFromV1),
-    payableRemaining = payable?.remainingAmount?.let(BigDecimal::valueOf),
+    payableStatus = status?.let(::mapPayableStatusFromV1) ?: payable?.status?.let(::mapPayableStatusFromV1),
+    payableRemaining = remainingAmount?.let(BigDecimal::valueOf) ?: payable?.remainingAmount?.let(BigDecimal::valueOf),
+    payableId = payable?.id,
+    status = status?.let(::mapPayableStatusFromV1) ?: payable?.status?.let(::mapPayableStatusFromV1),
+    remainingAmount = remainingAmount?.let(BigDecimal::valueOf) ?: payable?.remainingAmount?.let(BigDecimal::valueOf),
+    dueDate = dueDate?.takeIf(String::isNotBlank) ?: payable?.dueDate?.takeIf(String::isNotBlank),
 )
 
 private fun SupplierPayableV1Dto.toDomain() = SupplierPayable(

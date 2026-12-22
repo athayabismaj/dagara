@@ -69,6 +69,10 @@ data class PurchaseSummary(
     val paymentMethod: String? = null,
     val amountPaid: BigDecimal = BigDecimal.ZERO,
     val payableStatus: String? = null,
+    val payableId: String? = null,
+    val status: String? = null,
+    val remainingAmount: BigDecimal? = null,
+    val dueDate: String? = null,
 )
 
 data class PurchaseSummaryPage(
@@ -76,7 +80,9 @@ data class PurchaseSummaryPage(
     val total: Long,
     val page: Int,
     val limit: Int,
-    val totalPages: Int
+    val totalPages: Int,
+    val summary: HistoryListSummary? = null,
+    val dailyTotals: List<HistoryDailyTotal>? = null,
 )
 
 data class PurchaseDetail(
@@ -95,6 +101,10 @@ data class PurchaseDetail(
     val amountPaid: BigDecimal = BigDecimal.ZERO,
     val payableStatus: String? = null,
     val payableRemaining: BigDecimal? = null,
+    val payableId: String? = null,
+    val status: String? = null,
+    val remainingAmount: BigDecimal? = null,
+    val dueDate: String? = null,
 )
 
 data class PurchaseItemDetail(

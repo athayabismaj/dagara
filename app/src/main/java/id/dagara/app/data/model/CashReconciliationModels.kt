@@ -94,6 +94,21 @@ data class TransactionPaymentDetail(
     val cashSessionId: String? = null,
 )
 
+data class HistoryListSummary(
+    val totalAmount: Long,
+    val transactionCount: Long,
+    val voidedCount: Long,
+    val unpaidAmount: Long,
+    val unpaidCount: Long,
+)
+
+data class HistoryDailyTotal(
+    val date: String,
+    val totalAmount: Long,
+    val transactionCount: Long,
+    val voidedCount: Long,
+)
+
 data class CashTransactionDetail(
     val id: String,
     val receiptId: String,
@@ -130,6 +145,7 @@ data class CashTransactionDetail(
     val totalCogs: BigDecimal? = null,
     val grossProfit: BigDecimal? = null,
     val flags: List<String> = emptyList(),
+    val receivableId: String? = null,
     val receivableStatus: String? = null,
     val receivableTotal: BigDecimal? = null,
     val receivablePaidAmount: BigDecimal? = null,
@@ -201,5 +217,7 @@ data class CashTransactionPage(
     val total: Long,
     val page: Int,
     val limit: Int,
-    val totalPages: Int
+    val totalPages: Int,
+    val summary: HistoryListSummary? = null,
+    val dailyTotals: List<HistoryDailyTotal>? = null,
 )

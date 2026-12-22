@@ -89,6 +89,36 @@ interface CashReconciliationRepository {
         endDate = endDate,
     )
 
+    suspend fun getTransactions(
+        page: Int,
+        limit: Int,
+        sessionId: String?,
+        search: String? = null,
+        receiptNumber: String? = null,
+        cashierId: String? = null,
+        customerId: String? = null,
+        paymentMethod: String? = null,
+        status: String? = null,
+        startDate: String? = null,
+        endDate: String? = null,
+        flags: List<String>? = null,
+        sort: String? = null,
+        includeSummary: Boolean = false,
+    ): RepositoryResult<CashTransactionPage> = getTransactions(
+        page = page,
+        limit = limit,
+        sessionId = sessionId,
+        search = search,
+        receiptNumber = receiptNumber,
+        cashierId = cashierId,
+        customerId = customerId,
+        paymentMethod = paymentMethod,
+        status = status,
+        startDate = startDate,
+        endDate = endDate,
+        flags = flags,
+    )
+
     suspend fun getTransactionById(id: String): RepositoryResult<CashTransactionDetail>
 
     suspend fun voidTransaction(

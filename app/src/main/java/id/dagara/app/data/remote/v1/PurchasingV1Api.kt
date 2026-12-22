@@ -58,6 +58,9 @@ interface PurchasingV1Api {
         @Query("startDate") startDate: String? = null,
         @Query("endDate") endDate: String? = null,
         @Query("search") search: String? = null,
+        @Query("status") status: String? = null,
+        @Query("sort") sort: String? = null,
+        @Query("includeSummary") includeSummary: Boolean? = null,
     ): Response<ApiEnvelope<List<PurchaseDataV1Dto>>>
 
     @POST("/api/v1/purchasing/purchases")
