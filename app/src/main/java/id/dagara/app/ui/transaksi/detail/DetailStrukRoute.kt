@@ -43,8 +43,11 @@ import id.dagara.app.ui.keuangan.components.KeuanganIcons
 import id.dagara.app.ui.keuangan.formatRupiahFull
 import id.dagara.app.ui.salestransactions.CetakStrukPreviewDialog
 import id.dagara.app.ui.salestransactions.DeliveryOrderScreen
-import id.dagara.app.ui.salestransactions.printTransactionReceiptPdf
 import id.dagara.app.ui.salestransactions.shareReceiptText
+import id.dagara.app.ui.transaksi.faktur.FakturPenjualanScreen
+import id.dagara.app.ui.transaksi.faktur.buildInvoiceA5Data
+import id.dagara.app.ui.transaksi.faktur.printInvoiceA5Pdf
+import id.dagara.app.ui.transaksi.faktur.shareInvoiceA5Pdf
 import java.math.BigDecimal
 import java.math.RoundingMode
 import kotlinx.coroutines.delay
@@ -80,6 +83,7 @@ internal fun DetailStrukRoute(
     val isTablet = LocalConfiguration.current.screenWidthDp >= 720
     var showPrintDialog by remember { mutableStateOf(false) }
     var showWhatsAppDialog by remember { mutableStateOf(false) }
+    var showInvoiceA5Page by rememberSaveable { mutableStateOf(false) }
     var showDeliveryOrderPage by rememberSaveable { mutableStateOf(false) }
     var toastMessage by remember { mutableStateOf<String?>(null) }
     var customerPhone by remember(uiState.selectedTransaction?.customerId) { mutableStateOf<String?>(null) }
@@ -109,6 +113,61 @@ internal fun DetailStrukRoute(
             toastMessage = null
             onClearFeedback()
         }
+    }
+
+    // Halaman Faktur penjualan A5 (satu fungsi gambar untuk pratinjau dan PDF).
+    if (showInvoiceA5Page && tx != null) {
+        val effectiveProfile = remember(documentProfile, storeIdentity, receiptIdentity) {
+            documentProfile.copy(
+                storeName = documentProfile.storeName.ifBlank { storeIdentity.displayStoreName() },
+                branchLabel = documentProfile.branchLabel ?: storeIdentity.branchLabel,
+                address = documentProfile.address ?: storeIdentity.address,
+                phone = documentProfile.phone ?: storeIdentity.phone,
+                bankAccounts = documentProfile.bankAccounts.ifEmpty { receiptIdentity.bankAccounts },
+            )
+        }
+        val invoiceData = remember(
+            tx,
+            effectiveProfile,
+            uiState.isLocalUnsyncedReceipt,
+            uiState.offlineDataCachedAtMillis,
+        ) {
+            buildInvoiceA5Data(
+                tx = tx,
+                profile = effectiveProfile,
+                isLocalUnsynced = uiState.isLocalUnsyncedReceipt,
+                cachedAtMillis = uiState.offlineDataCachedAtMillis,
+                offlineDataLabel = null,
+            )
+        }
+        val cashierChrome = LocalCashierScreenChrome.current
+        if (cashierChrome != null) {
+            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                val showSidebar = maxWidth >= CashierExpandedBreakpoint
+                Row(modifier = Modifier.fillMaxSize()) {
+                    if (showSidebar) cashierChrome.tabletSidebar()
+                    FakturPenjualanScreen(
+                        data = invoiceData,
+                        onBack = { showInvoiceA5Page = false },
+                        onSharePdf = {
+                            shareInvoiceA5Pdf(context, invoiceData) { msg -> toastMessage = msg }
+                        },
+                        onPrintPdf = { printInvoiceA5Pdf(context, invoiceData) },
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                    )
+                }
+            }
+        } else {
+            FakturPenjualanScreen(
+                data = invoiceData,
+                onBack = { showInvoiceA5Page = false },
+                onSharePdf = {
+                    shareInvoiceA5Pdf(context, invoiceData) { msg -> toastMessage = msg }
+                },
+                onPrintPdf = { printInvoiceA5Pdf(context, invoiceData) },
+            )
+        }
+        return
     }
 
     // Tetap gunakan alur Surat jalan lama sampai T3.
@@ -188,7 +247,7 @@ internal fun DetailStrukRoute(
         },
         // Tetap gunakan alur lama WA / Faktur PDF / Surat jalan / Bagikan / Cetak sampai T3.
         onWhatsAppClick = { showWhatsAppDialog = true },
-        onPdfClick = { tx?.let { printTransactionReceiptPdf(context, it, storeIdentity) } },
+        onPdfClick = { if (tx != null) showInvoiceA5Page = true },
         onDeliveryOrderClick = { showDeliveryOrderPage = true },
         onShareClick = {
             tx?.let { shareReceiptText(context, it, storeIdentity.displayStoreName(), receiptIdentity.bankAccounts) }

@@ -29,6 +29,12 @@ import id.dagara.app.ui.piutang.WhatsAppMessageFormat
 import id.dagara.app.ui.piutang.buildPiutangWhatsAppMessage
 import id.dagara.app.ui.salestransactions.buildReceiptShareText
 import id.dagara.app.ui.transaksi.detail.buildReceiptWhatsAppMessage
+import id.dagara.app.ui.transaksi.faktur.InvoiceA5Fonts
+import id.dagara.app.ui.transaksi.faktur.InvoiceA5Renderer
+import id.dagara.app.ui.transaksi.faktur.InvoiceA5TextRecord
+import id.dagara.app.ui.transaksi.faktur.buildInvoiceA5Data
+import id.dagara.app.ui.transaksi.faktur.writeInvoiceA5VectorPdf14
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.math.BigDecimal
 import kotlin.io.path.createTempDirectory
@@ -188,6 +194,7 @@ class TenantReceiptIdentityIsolationTest {
                 format = WhatsAppMessageFormat.RINCIAN_NOTA,
                 bankAccounts = receiptIdentityB.bankAccounts,
             ),
+            invoiceA5Text = renderInvoiceA5Text(sampleTx(), profileB),
         )
     }
 
@@ -307,11 +314,15 @@ class TenantReceiptIdentityIsolationTest {
             bankAccounts = receiptIdentityB.bankAccounts,
         )
 
-        assertOutputsContainNoTenantAData(receiptWa, receiptShare, piutangRingkas, piutangRincian)
+        val invoiceA5Text = renderInvoiceA5Text(sampleTx(), profileB)
+        assertOutputsContainNoTenantAData(receiptWa, receiptShare, piutangRingkas, piutangRincian, invoiceA5Text)
         assertTrue(receiptWa.contains(STORE_B_NAME))
         assertTrue(receiptShare.contains(BANK_B_NUMBER))
         assertTrue(piutangRingkas.contains(BANK_B_NUMBER))
         assertTrue(piutangRincian.contains(BANK_B_NUMBER))
+        assertTrue(invoiceA5Text.contains(BANK_B_NUMBER))
+        assertTrue(invoiceA5Text.contains(ADDRESS_B))
+        assertTrue(invoiceA5Text.contains(PHONE_B))
     }
 
     private suspend fun seedTenantA() {
@@ -353,11 +364,23 @@ class TenantReceiptIdentityIsolationTest {
         )
     }
 
+    private fun renderInvoiceA5Text(tx: CashTransactionDetail, profile: DocumentBusinessProfile): String {
+        val data = buildInvoiceA5Data(tx, profile, printedAtText = "22 Des 2026, 17.45")
+        val fonts = InvoiceA5Fonts.default()
+        val plan = InvoiceA5Renderer.planDocument(data, fonts)
+        val records = mutableListOf<InvoiceA5TextRecord>()
+        ByteArrayOutputStream().use { baos ->
+            writeInvoiceA5VectorPdf14(plan, fonts, baos) { records += it }
+        }
+        return records.joinToString("\n") { it.text }
+    }
+
     private fun assertOutputsContainNoTenantAData(
         receiptWa: String,
         receiptShare: String,
         piutangRingkas: String,
         piutangRincian: String,
+        invoiceA5Text: String,
     ) {
         val forbidden = listOf(STORE_A_NAME, ADDRESS_A, PHONE_A, BANK_A_NUMBER, BANK_A_HOLDER)
         listOf(
@@ -365,6 +388,7 @@ class TenantReceiptIdentityIsolationTest {
             "receiptShare" to receiptShare,
             "piutangRingkas" to piutangRingkas,
             "piutangRincian" to piutangRincian,
+            "invoiceA5Pdf" to invoiceA5Text,
         ).forEach { (label, text) ->
             forbidden.forEach { secret ->
                 assertFalse("$label usaha B tidak boleh memuat '$secret'", text.contains(secret))
