@@ -291,15 +291,15 @@ class CashierTransactionHistoryScreenUiTest {
         waitUntilIdle { !viewModel.uiState.value.isLoading }
         assertEquals(1, getTransactionsCalls)
 
-        // Pilih preset "Semua" lewat modal filter
-        composeRule.onNodeWithTag("sales-history-open-filters").performClick()
-        composeRule.onNodeWithTag("sales-filter-period-Semua").performClick()
-        composeRule.onNodeWithTag("sales-history-filter-done").performClick()
+        // Pilih preset "Semua" lewat lembar periode baru
+        composeRule.onNodeWithTag("riwayat-penjualan-period-btn").performClick()
+        composeRule.onNodeWithTag("periode-option-semua").performClick()
+        composeRule.onNodeWithTag("periode-apply-btn").performClick()
 
         waitUntilIdle { !viewModel.uiState.value.isLoading && viewModel.uiState.value.transactions.isNotEmpty() }
-        composeRule.onNodeWithTag("owner-sales-lazy-list")
-            .performScrollToNode(hasTestTag("sales-row-tx-semua-1"))
-        composeRule.onNodeWithText("TRX-SEMUA-001 \u00B7 Lunas").assertIsDisplayed()
+        composeRule.onNodeWithTag("transaksi-sale-row-tx-semua-1").assertIsDisplayed()
+        composeRule.onNodeWithText("Pak Suryadi").assertIsDisplayed()
+        composeRule.onNodeWithText("Lunas", substring = true).assertIsDisplayed()
         assertEquals(2, getTransactionsCalls)
     }
 
