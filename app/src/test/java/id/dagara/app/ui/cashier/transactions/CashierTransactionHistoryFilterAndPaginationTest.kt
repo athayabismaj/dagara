@@ -19,6 +19,7 @@ import id.dagara.app.data.repository.CashReconciliationRepository
 import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.repository.v1.IdempotencyKeyLedger
 import id.dagara.app.data.repository.v1.V1CashReconciliationRepository
+import id.dagara.app.ui.salestransactions.SalesSortOrder
 import java.lang.reflect.Proxy
 import java.math.BigDecimal
 import java.time.Instant
@@ -118,7 +119,7 @@ class CashierTransactionHistoryFilterAndPaginationTest {
             assertNull(allReq.requestUrl?.queryParameter("startDate"))
             assertNull(allReq.requestUrl?.queryParameter("endDate"))
 
-            // Rentang kustom terbalik -> dinormalisasi startDate <= endDate, dan Hutang memetakan status=UNPAID tanpa paymentMethod=HUTANG
+            // Rentang kustom terbalik -> dinormalisasi startDate <= endDate, dan Hutang memetakan paymentMethod=TEMPO tanpa status=UNPAID.
             viewModel.applyFilters(
                 status = "Semua",
                 paymentMethod = "hutang",
@@ -131,8 +132,10 @@ class CashierTransactionHistoryFilterAndPaginationTest {
             assertEquals("1", customDebtReq.requestUrl?.queryParameter("page"))
             assertEquals("2026-11-20", customDebtReq.requestUrl?.queryParameter("startDate"))
             assertEquals("2026-12-05", customDebtReq.requestUrl?.queryParameter("endDate"))
-            assertEquals("UNPAID", customDebtReq.requestUrl?.queryParameter("status"))
-            assertNull(customDebtReq.requestUrl?.queryParameter("paymentMethod"))
+            assertNull(customDebtReq.requestUrl?.queryParameter("status"))
+            assertEquals("TEMPO", customDebtReq.requestUrl?.queryParameter("paymentMethod"))
+            assertEquals("true", customDebtReq.requestUrl?.queryParameter("includeSummary"))
+            assertEquals("newest", customDebtReq.requestUrl?.queryParameter("sort"))
 
             // Payment method QRIS, TRANSFER, CASH
             viewModel.updatePaymentMethodFilter("qris")
@@ -260,6 +263,35 @@ class CashierTransactionHistoryFilterAndPaginationTest {
         val suspendingRepo = object : CashReconciliationRepository by (repo as CashReconciliationRepository) {
             override suspend fun getActiveSession(): RepositoryResult<CashSession?> =
                 RepositoryResult.Success(null)
+
+            override suspend fun getTransactions(
+                page: Int,
+                limit: Int,
+                sessionId: String?,
+                search: String?,
+                receiptNumber: String?,
+                cashierId: String?,
+                customerId: String?,
+                paymentMethod: String?,
+                status: String?,
+                startDate: String?,
+                endDate: String?,
+                flags: List<String>?,
+                sort: String?,
+                includeSummary: Boolean,
+            ): RepositoryResult<CashTransactionPage> = getTransactions(
+                page = page,
+                limit = limit,
+                sessionId = sessionId,
+                search = search,
+                receiptNumber = receiptNumber,
+                cashierId = cashierId,
+                customerId = customerId,
+                paymentMethod = paymentMethod,
+                status = status,
+                startDate = startDate,
+                endDate = endDate,
+            )
 
             override suspend fun getTransactions(
                 page: Int,
@@ -516,6 +548,127 @@ class CashierTransactionHistoryFilterAndPaginationTest {
         return MockResponse()
             .setResponseCode(200)
             .setBody("""{"data":[$items],"meta":{"page":$page,"limit":$limit,"total":$total,"totalPages":$totalPages}}""")
+    }
+
+    @Test
+    fun onlineRequestsSendSortIncludeSummaryTempoAndPreserveServerReceiptOrderAndSummary() = runTest(dispatcher) {
+        val server = MockWebServer()
+        server.start()
+        try {
+            val repository = createMockWebServerRepository(server)
+            val responseJson = """
+                {
+                  "data": [
+                    {
+                      "id": "tx-1",
+                      "receiptNumber": "STR-22122026-001",
+                      "cashSessionId": "sess-1",
+                      "cashierUserId": "u-kasir",
+                      "cashierName": "Rina",
+                      "status": "PAID",
+                      "paymentType": "PAID",
+                      "paymentMethods": ["CASH"],
+                      "total": 100000,
+                      "paidAmount": 100000,
+                      "remainingAmount": 0,
+                      "occurredAt": "2026-12-22T10:00:00Z",
+                      "createdAt": "2026-12-22T10:00:00Z"
+                    },
+                    {
+                      "id": "tx-2",
+                      "receiptNumber": "STR-22122026-002",
+                      "cashSessionId": "sess-1",
+                      "cashierUserId": "u-kasir",
+                      "cashierName": "Rina",
+                      "status": "VOIDED",
+                      "paymentType": "PAID",
+                      "paymentMethods": ["QRIS"],
+                      "total": 50000,
+                      "paidAmount": 50000,
+                      "remainingAmount": 0,
+                      "occurredAt": "2026-12-22T09:00:00Z",
+                      "createdAt": "2026-12-22T09:00:00Z"
+                    },
+                    {
+                      "id": "tx-3",
+                      "receiptNumber": "STR-01122026-001",
+                      "cashSessionId": "sess-0",
+                      "cashierUserId": "u-kasir",
+                      "cashierName": "Rina",
+                      "status": "UNPAID",
+                      "paymentType": "TEMPO",
+                      "paymentMethods": ["TEMPO"],
+                      "total": 200000,
+                      "paidAmount": 0,
+                      "remainingAmount": 200000,
+                      "occurredAt": "2026-12-01T08:00:00Z",
+                      "createdAt": "2026-12-01T08:00:00Z"
+                    }
+                  ],
+                  "meta": {
+                    "page": 1,
+                    "limit": 50,
+                    "total": 3,
+                    "totalPages": 1,
+                    "summary": {
+                      "totalAmount": 300000,
+                      "transactionCount": 2,
+                      "voidedCount": 1,
+                      "unpaidAmount": 200000,
+                      "unpaidCount": 1
+                    },
+                    "dailyTotals": [
+                      {"date": "2026-12-22", "totalAmount": 100000, "transactionCount": 1, "voidedCount": 1},
+                      {"date": "2026-12-01", "totalAmount": 200000, "transactionCount": 1, "voidedCount": 0}
+                    ]
+                  }
+                }
+            """.trimIndent()
+            repeat(3) {
+                server.enqueue(MockResponse().setResponseCode(200).setBody(responseJson))
+            }
+
+            val vm = CashierTransactionHistoryViewModel(repository = repository)
+            awaitLoaded(vm, testScheduler)
+            val initReq = takeNextTransactionListRequest(server)
+            assertEquals("true", initReq.requestUrl?.queryParameter("includeSummary"))
+            assertEquals("newest", initReq.requestUrl?.queryParameter("sort"))
+
+            // Ubah urutan saat online -> harus memicu request server dengan sort=receipt_number
+            vm.updateSortOrder(SalesSortOrder.ReceiptAsc)
+            awaitLoaded(vm, testScheduler)
+            val sortReq = takeNextTransactionListRequest(server)
+            assertEquals("receipt_number", sortReq.requestUrl?.queryParameter("sort"))
+            assertEquals("true", sortReq.requestUrl?.queryParameter("includeSummary"))
+            // Urutan lintas hari dari server tidak diacak ulang secara leksikal di klien
+            assertEquals(
+                listOf("STR-22122026-001", "STR-22122026-002", "STR-01122026-001"),
+                vm.uiState.value.transactions.map { it.receiptId },
+            )
+            // Summary & dailyTotals dari server terpetakan
+            assertEquals(300_000L, vm.uiState.value.serverSummary?.totalAmount)
+            assertEquals(2L, vm.uiState.value.serverSummary?.transactionCount)
+            assertEquals(1L, vm.uiState.value.serverSummary?.voidedCount)
+            assertEquals(100_000L, vm.uiState.value.serverDailyTotals["2026-12-22"]?.totalAmount)
+
+            // Filter Tempo + Direfund dikirim apa adanya ke server
+            vm.applyFilters(
+                status = "Direfund",
+                paymentMethod = "Tempo",
+                startDateStr = null,
+                endDateStr = null,
+                preset = "Semua",
+                sortOrder = SalesSortOrder.HighestAmount,
+            )
+            awaitLoaded(vm, testScheduler)
+            val filterReq = takeNextTransactionListRequest(server)
+            assertEquals("REFUNDED", filterReq.requestUrl?.queryParameter("status"))
+            assertEquals("TEMPO", filterReq.requestUrl?.queryParameter("paymentMethod"))
+            assertEquals("amount_desc", filterReq.requestUrl?.queryParameter("sort"))
+            assertEquals("true", filterReq.requestUrl?.queryParameter("includeSummary"))
+        } finally {
+            server.shutdown()
+        }
     }
 
     private fun sampleCashTx(id: String) = CashTransaction(

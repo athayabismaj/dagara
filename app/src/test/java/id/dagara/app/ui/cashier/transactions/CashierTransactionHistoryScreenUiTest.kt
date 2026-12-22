@@ -57,6 +57,35 @@ class CashierTransactionHistoryScreenUiTest {
                 status: String?,
                 startDate: String?,
                 endDate: String?,
+                flags: List<String>?,
+                sort: String?,
+                includeSummary: Boolean,
+            ): RepositoryResult<CashTransactionPage> = getTransactions(
+                page = page,
+                limit = limit,
+                sessionId = sessionId,
+                search = search,
+                receiptNumber = receiptNumber,
+                cashierId = cashierId,
+                customerId = customerId,
+                paymentMethod = paymentMethod,
+                status = status,
+                startDate = startDate,
+                endDate = endDate,
+            )
+
+            override suspend fun getTransactions(
+                page: Int,
+                limit: Int,
+                sessionId: String?,
+                search: String?,
+                receiptNumber: String?,
+                cashierId: String?,
+                customerId: String?,
+                paymentMethod: String?,
+                status: String?,
+                startDate: String?,
+                endDate: String?,
             ): RepositoryResult<CashTransactionPage> {
                 getTransactionsCalls++
                 val rows = if (startDate == null && endDate == null) {

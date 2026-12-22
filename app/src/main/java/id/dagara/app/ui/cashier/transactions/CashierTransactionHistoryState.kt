@@ -4,6 +4,8 @@ import id.dagara.app.data.local.database.LocalTransactionRouteId
 import id.dagara.app.data.model.CashSession
 import id.dagara.app.data.model.CashTransaction
 import id.dagara.app.data.model.CashTransactionDetail
+import id.dagara.app.data.model.HistoryDailyTotal
+import id.dagara.app.data.model.HistoryListSummary
 import id.dagara.app.ui.offline.LocalPendingTransactionUi
 import java.time.LocalDate
 import id.dagara.app.data.model.ManagerApprovalAction
@@ -40,6 +42,8 @@ data class CashierTransactionHistoryUiState(
     val summaryTransactionCount: Int = 0,
     val summaryPaidCount: Int = 0,
     val summaryDebtCount: Int = 0,
+    val serverSummary: HistoryListSummary? = null,
+    val serverDailyTotals: Map<String, HistoryDailyTotal> = emptyMap(),
     val isPayDebtDialogOpen: Boolean = false,
     val payDebtAmountInput: String = "",
     val payDebtMethodInput: String = "TUNAI",

@@ -3,6 +3,7 @@ package id.dagara.app.ui.transaksi
 import android.app.Application
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -13,6 +14,8 @@ import androidx.compose.ui.test.performTextInput
 import id.dagara.app.data.local.model.SyncStatus
 import id.dagara.app.data.model.CashTransactionDetail
 import id.dagara.app.data.model.CashTransactionItem
+import id.dagara.app.data.model.HistoryDailyTotal
+import id.dagara.app.data.model.HistoryListSummary
 import id.dagara.app.data.model.ManagerApprovalGrant
 import id.dagara.app.data.remote.ApiResponse
 import id.dagara.app.data.remote.NetworkResult
@@ -179,6 +182,24 @@ class KasirTransaksiIntegrationTest {
                 status: String?,
                 startDate: String?,
                 endDate: String?,
+                flags: List<String>?,
+                sort: String?,
+                includeSummary: Boolean,
+            ) = RepositoryResult.Success(
+                id.dagara.app.data.model.CashTransactionPage(emptyList(), 0L, page, limit, 1)
+            )
+            override suspend fun getTransactions(
+                page: Int,
+                limit: Int,
+                sessionId: String?,
+                search: String?,
+                receiptNumber: String?,
+                cashierId: String?,
+                customerId: String?,
+                paymentMethod: String?,
+                status: String?,
+                startDate: String?,
+                endDate: String?,
             ) = RepositoryResult.Success(
                 id.dagara.app.data.model.CashTransactionPage(emptyList(), 0L, page, limit, 1)
             )
@@ -227,7 +248,7 @@ class KasirTransaksiIntegrationTest {
         composeRule.onNodeWithTag("detail-struk-offline-label").assertIsDisplayed()
         composeRule.onNodeWithText("Data offline per 22 Des 10:15").assertIsDisplayed()
 
-        // Alur Batalkan -> sheet alasan -> konfirmasi -> dialog Persetujuan owner diperlukan
+        // Alur Batalkan -> sheet alasan -> konfirmasi -> dialog Persetujuan pemilik diperlukan
         composeRule.onNodeWithTag("detail-struk-void-btn").performScrollTo().performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Void transaksi?").assertIsDisplayed()
@@ -236,22 +257,83 @@ class KasirTransaksiIntegrationTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Konfirmasi").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Persetujuan owner diperlukan").assertIsDisplayed()
+        composeRule.onNodeWithText("Persetujuan pemilik diperlukan").assertIsDisplayed()
         composeRule.onNodeWithTag("approval-username-input").assertIsDisplayed()
         composeRule.onNodeWithTag("approval-pin-input").assertIsDisplayed()
         vm.cancelManagerApproval()
         vm.hideVoidDialog()
         composeRule.waitForIdle()
 
-        // Alur Refund penuh -> sheet alasan -> konfirmasi -> dialog Persetujuan owner diperlukan
+        // Alur Refund penuh -> sheet alasan -> konfirmasi -> dialog Persetujuan pemilik diperlukan
         composeRule.onNodeWithTag("detail-struk-refund-btn").performScrollTo().performClick()
         composeRule.waitForIdle()
         vm.onRefundReasonChanged("Barang dikembalikan pelanggan")
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Konfirmasi").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Persetujuan owner diperlukan").assertIsDisplayed()
+        composeRule.onNodeWithText("Persetujuan pemilik diperlukan").assertIsDisplayed()
         composeRule.onNodeWithTag("approval-username-input").assertIsDisplayed()
         composeRule.onNodeWithTag("approval-pin-input").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-mdpi")
+    fun cashierHistoryScreenDisplaysServerSummaryAndDailyTotalsOnlineAndHidesOffline() {
+        val summary = HistoryListSummary(
+            totalAmount = 650_000L,
+            transactionCount = 4L,
+            voidedCount = 1L,
+            unpaidAmount = 150_000L,
+            unpaidCount = 1L,
+        )
+        val dailyTotals = mapOf(
+            "2026-12-22" to HistoryDailyTotal("2026-12-22", 650_000L, 4L, 1L),
+        )
+        var isOffline by androidx.compose.runtime.mutableStateOf(false)
+
+        composeRule.setContent {
+            DagaraTheme {
+                RiwayatPenjualanScreen(
+                    state = RiwayatPenjualanUiState(
+                        items = listOf(sampleSalesList().first()),
+                        summary = if (isOffline) null else summary,
+                        dailyTotals = if (isOffline) emptyMap() else dailyTotals,
+                        totalCount = 4L,
+                        isLoading = false,
+                        isOfflineData = isOffline,
+                        offlineDataLabel = if (isOffline) "Data offline per 22 Des 10:15" else null,
+                        today = sampleToday,
+                    ),
+                    canViewReviewFlags = false,
+                    showBackButton = false,
+                    onBack = {},
+                    onSearchQueryChange = {},
+                    onApplyPeriod = { _, _, _ -> },
+                    onSeeAllDates = {},
+                    onApplyFilter = {},
+                    onRemoveFilterChip = {},
+                    onResetFilters = {},
+                    onFilterDraftChanged = {},
+                    onLoadNextPage = {},
+                    onRetryLoadMore = {},
+                    onRefresh = null,
+                    onDismissError = {},
+                    onSaleClick = {},
+                    colors = LightDagaraColors,
+                )
+            }
+        }
+
+        // Online: ringkasan server + voidedCount + total harian tampil.
+        composeRule.onNodeWithText("Rp 650.000").assertIsDisplayed()
+        composeRule.onNodeWithText("4 transaksi · 1 dibatalkan").assertIsDisplayed()
+        composeRule.onNodeWithText("4 transaksi · 1 dibatalkan · Rp 650.000").assertIsDisplayed()
+
+        // Offline: nominal ringkasan & total harian disembunyikan, label offline tampil.
+        isOffline = true
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("sales-history-offline-label").assertIsDisplayed()
+        composeRule.onNodeWithText("Rp 650.000").assertDoesNotExist()
+        composeRule.onNodeWithText("4 transaksi · 1 dibatalkan · Rp 650.000").assertDoesNotExist()
     }
 }

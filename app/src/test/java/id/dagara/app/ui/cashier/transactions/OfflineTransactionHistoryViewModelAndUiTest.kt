@@ -49,6 +49,7 @@ import id.dagara.app.navigation.AppRouteAccessPolicy
 import id.dagara.app.navigation.decodeRoutePathSegment
 import id.dagara.app.ui.salestransactions.AdminTransactionHistoryUiState
 import id.dagara.app.ui.salestransactions.AdminTransactionHistoryViewModel
+import id.dagara.app.ui.salestransactions.SalesSortOrder
 import id.dagara.app.ui.transaksi.detail.DetailStrukScreen
 import id.dagara.app.ui.transaksi.riwayat.RiwayatPenjualanScreen
 import id.dagara.app.ui.transaksi.riwayat.RiwayatPenjualanUiState
@@ -261,6 +262,38 @@ class OfflineTransactionHistoryViewModelAndUiTest {
             assertFalse("Code $code should not mark admin list offline", adminVm.uiState.value.isOfflineData)
             assertEquals(errorMsg, adminVm.uiState.value.error)
         }
+    }
+
+    @Test
+    fun cashierViewModel_offlineSortsLocallyWithoutNetworkAndHidesServerSummary() = runWithUnconfinedMain {
+        seedCachedTransactionsForUser("kasir-1")
+        insertLocalPendingTransaction("kasir-1", "client-offline-sort")
+
+        networkConnectivity.setOnline(false)
+        val fakeRepo = RecordingFakeRepo()
+        val vm = createCashierViewModel(fakeRepo)
+        vm.setDatePreset("Semua")
+        awaitCashierListLoaded(vm)
+
+        assertTrue(vm.uiState.value.isOfflineData)
+        assertNull(vm.uiState.value.serverSummary)
+        assertTrue(vm.uiState.value.serverDailyTotals.isEmpty())
+        assertTrue(vm.uiState.value.transactions.size >= 2)
+        val callsAfterOfflineLoad = fakeRepo.getTransactionsCalls
+
+        vm.updateSortOrder(SalesSortOrder.HighestAmount)
+        val highestTotals = vm.uiState.value.transactions.map { it.total }
+        assertEquals(highestTotals.sortedDescending(), highestTotals)
+        assertEquals(callsAfterOfflineLoad, fakeRepo.getTransactionsCalls)
+        assertNull(vm.uiState.value.serverSummary)
+        assertTrue(vm.uiState.value.serverDailyTotals.isEmpty())
+
+        vm.updateSortOrder(SalesSortOrder.ReceiptAsc)
+        val receiptKeys = vm.uiState.value.transactions.map { it.receiptId.ifBlank { it.id }.lowercase() }
+        assertEquals(receiptKeys.sorted(), receiptKeys)
+        assertEquals(callsAfterOfflineLoad, fakeRepo.getTransactionsCalls)
+        assertNull(vm.uiState.value.serverSummary)
+        assertTrue(vm.uiState.value.serverDailyTotals.isEmpty())
     }
 
     @Test

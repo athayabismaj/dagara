@@ -96,9 +96,9 @@ fun CashierTransactionHistoryScreen(
         RiwayatPenjualanUiState(
             items = uiState.transactions,
             localPendingTransactions = uiState.localPendingTransactions,
-            // CashierTransactionHistoryViewModel tidak diubah logikanya; jangan menjumlah dari baris termuat.
-            summary = null,
-            dailyTotals = emptyMap(),
+            // Saat online memakai meta.summary/dailyTotals dari server; saat offline disembunyikan.
+            summary = if (uiState.isOfflineData) null else uiState.serverSummary,
+            dailyTotals = if (uiState.isOfflineData) emptyMap() else uiState.serverDailyTotals,
             totalCount = uiState.total,
             page = uiState.page,
             totalPages = uiState.totalPages,

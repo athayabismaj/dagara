@@ -101,7 +101,7 @@ class TransactionActionPolicyTest {
 
     @Test
     fun v1BusinessCodesHaveSpecificMessages() {
-        assertTrue(transactionActionErrorMessage("VOID_REQUIRES_OWNER", "x").contains("owner"))
+        assertTrue(transactionActionErrorMessage("VOID_REQUIRES_OWNER", "x").contains("pemilik"))
         assertTrue(transactionActionErrorMessage("TRANSACTION_HAS_RECEIVABLE_PAYMENTS", "x").contains("piutang"))
         assertTrue(transactionActionErrorMessage("SESSION_NOT_OPEN", "x").contains("sesi kas"))
         assertEquals("fallback", transactionActionErrorMessage("SOMETHING_NEW", "fallback"))
