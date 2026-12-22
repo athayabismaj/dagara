@@ -128,6 +128,7 @@ interface AppContainer {
     val managerApprovalRepository: ManagerApprovalRepository
     val terminalRepository: id.dagara.app.data.repository.v1.TerminalRepository
     val storeSettingsRepository: id.dagara.app.data.repository.v1.StoreSettingsRepository
+    val documentSettingsRepository: id.dagara.app.data.repository.v1.DocumentSettingsRepository
     val bankAccountRepository: id.dagara.app.data.repository.v1.BankAccountRepository
     val onboardingRepository: id.dagara.app.data.repository.v1.OnboardingRepository
     val receiptMediaLocalCache: id.dagara.app.data.media.ReceiptMediaLocalCache
@@ -525,6 +526,10 @@ class DefaultAppContainer(
             localAppSettingsDataSource = localAppSettingsDataSource,
             offlinePinVerifierStore = offlinePinVerifierStore,
             clearReceiptMediaCacheAction = { receiptMediaLocalCache.clearAll() },
+            clearDocumentDraftsAction = {
+                id.dagara.app.data.local.document.DocumentSessionStore.clearAllDrafts()
+                id.dagara.app.data.local.document.DocumentSessionStore.clearTempDocumentFiles(appContext.cacheDir)
+            },
             ioDispatcher = Dispatchers.IO,
         )
     }
@@ -738,6 +743,14 @@ class DefaultAppContainer(
             localAppSettingsDataSource = localAppSettingsDataSource,
             sessionManager = sessionManager,
             receiptMediaLocalCache = receiptMediaLocalCache,
+        )
+    }
+
+    override val documentSettingsRepository: id.dagara.app.data.repository.v1.DocumentSettingsRepository by lazy {
+        id.dagara.app.data.repository.v1.V1DocumentSettingsRepository(
+            settingsApiProvider = { networkModule.settingsV1Api },
+            localAppSettingsDataSource = localAppSettingsDataSource,
+            sessionManager = sessionManager,
         )
     }
 

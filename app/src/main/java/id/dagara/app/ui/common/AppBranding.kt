@@ -3,6 +3,7 @@ package id.dagara.app.ui.common
 import androidx.compose.runtime.staticCompositionLocalOf
 import id.dagara.app.data.local.database.CachedStoreConfig
 import id.dagara.app.data.local.database.CachedTerminalConfig
+import id.dagara.app.data.model.DocumentBusinessProfile
 import id.dagara.app.data.remote.dto.ReceiptBankAccountDto
 import java.io.File
 
@@ -28,6 +29,7 @@ data class ReceiptIdentityUi(
 val LocalStoreIdentity = staticCompositionLocalOf { CachedStoreConfig() }
 val LocalTerminalIdentity = staticCompositionLocalOf { CachedTerminalConfig() }
 val LocalReceiptIdentity = staticCompositionLocalOf { ReceiptIdentityUi() }
+val LocalDocumentProfile = staticCompositionLocalOf { DocumentBusinessProfile() }
 
 fun CachedStoreConfig.displayStoreName(): String = storeName.trim()
 

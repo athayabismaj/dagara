@@ -95,6 +95,13 @@ class CatalogSyncStockDeltaTest {
         override suspend fun updateSettings(request: UpdateSettingsV1RequestDto): Response<ApiEnvelope<SettingsDataDto>> =
             error("unused")
 
+        override suspend fun getDocumentSettings(): Response<ApiEnvelope<id.dagara.app.data.remote.dto.DocumentSettingsResponseDto>> =
+            Response.success(ApiEnvelope(id.dagara.app.data.remote.dto.DocumentSettingsResponseDto()))
+
+        override suspend fun updateDocumentSettings(
+            request: kotlinx.serialization.json.JsonObject,
+        ): Response<ApiEnvelope<id.dagara.app.data.remote.dto.DocumentSettingsResponseDto>> = error("unused")
+
         override suspend fun updateTenantProfile(request: id.dagara.app.data.remote.v1.UpdateTenantProfileV1RequestDto) =
             error("unused")
 

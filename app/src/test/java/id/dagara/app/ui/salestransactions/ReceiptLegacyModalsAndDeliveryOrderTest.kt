@@ -334,9 +334,9 @@ class ReceiptLegacyModalsAndDeliveryOrderTest {
         composeRule.onNodeWithTag("cetak-struk-preview-modal").assertDoesNotExist()
 
         composeRule.onNodeWithTag("detail-struk-action-wa").performClick()
-        composeRule.onNodeWithTag("whatsapp-receipt-modal").assertIsDisplayed()
+        composeRule.onNodeWithTag("doc-wa-sheet").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Tutup").performClick()
-        composeRule.onNodeWithTag("whatsapp-receipt-modal").assertDoesNotExist()
+        composeRule.onNodeWithTag("doc-wa-sheet").assertDoesNotExist()
 
         composeRule.onNodeWithTag("detail-struk-action-sj").performClick()
         composeRule.onNodeWithTag("delivery-order-screen").assertIsDisplayed()

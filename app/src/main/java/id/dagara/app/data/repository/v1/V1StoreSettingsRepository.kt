@@ -172,6 +172,11 @@ class V1StoreSettingsRepository(
             receiptHeader = command.receiptHeader?.trim()?.takeIf { it.isNotEmpty() },
             receiptFooter = command.receiptFooter?.trim()?.takeIf { it.isNotEmpty() },
             showLogoOnReceipt = command.showLogoOnReceipt ?: currentDto.outlet.showLogoOnReceipt,
+            branchLabel = if (command.branchLabelSet) {
+                command.branchLabel?.trim().orEmpty()
+            } else {
+                null
+            },
         )
 
         val updatedOutletDto = when (
@@ -488,6 +493,7 @@ class V1StoreSettingsRepository(
             storeName = outlet.name,
             address = outlet.address,
             phone = outlet.phone,
+            branchLabel = outlet.branchLabel,
             receiptHeader = outlet.receiptHeader,
             receiptFooter = outlet.receiptFooter,
             printerSize = "58mm",
@@ -520,6 +526,7 @@ class V1StoreSettingsRepository(
                 name = updated.name,
                 address = updated.address,
                 phone = updated.phone,
+                branchLabel = updated.branchLabel,
                 receiptHeader = updated.receiptHeader,
                 receiptFooter = updated.receiptFooter,
                 showLogoOnReceipt = updated.showLogoOnReceipt,

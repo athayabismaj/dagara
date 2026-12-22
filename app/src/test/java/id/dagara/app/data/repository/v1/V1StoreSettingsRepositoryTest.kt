@@ -300,6 +300,14 @@ class V1StoreSettingsRepositoryTest {
 
         override suspend fun getMyTerminal(deviceId: String?): Response<ApiEnvelope<TerminalV1Dto?>> =
             Response.success(ApiEnvelope(data = null))
+
+        override suspend fun getDocumentSettings(): Response<ApiEnvelope<id.dagara.app.data.remote.dto.DocumentSettingsResponseDto>> =
+            Response.success(ApiEnvelope(data = id.dagara.app.data.remote.dto.DocumentSettingsResponseDto()))
+
+        override suspend fun updateDocumentSettings(
+            request: kotlinx.serialization.json.JsonObject,
+        ): Response<ApiEnvelope<id.dagara.app.data.remote.dto.DocumentSettingsResponseDto>> =
+            Response.success(ApiEnvelope(data = id.dagara.app.data.remote.dto.DocumentSettingsResponseDto()))
     }
 
     private class FakeOutletV1Api : OutletV1Api {

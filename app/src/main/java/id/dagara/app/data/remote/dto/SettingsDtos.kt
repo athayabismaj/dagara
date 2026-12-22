@@ -40,6 +40,7 @@ data class SettingsOutletDto(
     val name: String,
     val address: String? = null,
     val phone: String? = null,
+    val branchLabel: String? = null,
     val receiptHeader: String? = null,
     val receiptFooter: String? = null,
     val showLogoOnReceipt: Boolean = false,

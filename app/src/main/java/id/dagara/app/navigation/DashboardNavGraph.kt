@@ -781,6 +781,7 @@ internal fun NavGraphBuilder.dashboardGraph(
                     receiptMediaLocalCache = appContainer.receiptMediaLocalCache,
                     tenantIdProvider = { sessionManager.readSessionUser()?.tenantId },
                     bankAccountRepository = appContainer.bankAccountRepository,
+                    documentSettingsRepository = appContainer.documentSettingsRepository,
                     pinLockDeps = SettingsPinLockDeps(
                         pinUnlockService = appContainer.pinUnlockService,
                         authRepository = appContainer.authRepository,

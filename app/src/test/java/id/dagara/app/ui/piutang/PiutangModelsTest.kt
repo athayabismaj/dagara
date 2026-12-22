@@ -6,6 +6,7 @@ import id.dagara.app.data.repository.v1.AgingBuckets
 import id.dagara.app.data.repository.v1.AgingReport
 import java.math.BigDecimal
 import java.time.LocalDate
+import id.dagara.app.data.remote.dto.ReceiptBankAccountDto
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -104,10 +105,31 @@ class PiutangModelsTest {
         )
         assertTrue(rinci.contains("*PENGINGAT TAGIHAN*"))
         assertTrue(rinci.contains("*TRX-12112026-02-002*"))
+        assertTrue(rinci.contains("Pembayaran bisa langsung di kasir atau lewat transfer."))
+        assertTrue(ringkas.contains("Pembayaran bisa langsung di kasir atau lewat transfer."))
         val rendered = parseWhatsAppFormattedText(rinci)
         assertFalse(rendered.text.contains("*"))
         assertTrue(rendered.spanStyles.isNotEmpty())
         assertTrue(rendered.text.contains("TRX-12112026-02-002"))
+
+        val withBank = buildPiutangWhatsAppMessage(
+            customerName = "UD Sinar Abadi",
+            storeName = "Toko Bangunan Demo",
+            totalRemaining = 65_601L,
+            unpaidInvoices = listOf(inv),
+            nearestDueDate = "2026-11-26",
+            format = WhatsAppMessageFormat.RINGKAS,
+            bankAccounts = listOf(
+                ReceiptBankAccountDto(
+                    id = "b1",
+                    bankName = "BCA",
+                    accountNumber = "1234567890",
+                    accountHolder = "PT Demo",
+                    sortOrder = 0,
+                ),
+            ),
+        )
+        assertTrue(withBank.contains("BCA 1234567890 a.n. PT Demo"))
     }
 
     @Test

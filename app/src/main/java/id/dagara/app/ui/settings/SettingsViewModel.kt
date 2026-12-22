@@ -15,6 +15,7 @@ import id.dagara.app.data.local.receipt.TerminalReceiptSequenceManager
 import id.dagara.app.data.local.receipt.TerminalSyncResult
 import id.dagara.app.data.media.ReceiptMediaKind
 import id.dagara.app.data.media.ReceiptMediaLocalCache
+import id.dagara.app.data.model.DocumentSettingsValidator
 import id.dagara.app.data.model.PosTerminalDto
 import id.dagara.app.data.model.StoreSettings
 import id.dagara.app.data.model.UpdateStoreSettingsCommand
@@ -54,6 +55,8 @@ data class SettingsUiState(
     val error: String? = null,
     val message: String? = null,
     val storeName: String = "",
+    val branchLabel: String = "",
+    val branchLabelLoaded: Boolean = false,
     val address: String = "",
     val phone: String = "",
     val receiptHeader: String = "",
@@ -208,6 +211,12 @@ class SettingsViewModel(
             _uiState.update { it.copy(error = "Nama toko tidak boleh kosong.", message = null) }
             return
         }
+        if (state.branchLabelLoaded) {
+            DocumentSettingsValidator.validateBranchLabel(state.branchLabel)?.let { msg ->
+                _uiState.update { it.copy(error = msg, message = null) }
+                return
+            }
+        }
         val parsedTaxRate = state.taxRateInput.trim().replace(',', '.').toBigDecimalOrNull()
         if (parsedTaxRate == null || parsedTaxRate < BigDecimal.ZERO || parsedTaxRate > BigDecimal("100") || parsedTaxRate.scale() > 2) {
             _uiState.update { it.copy(error = "Tarif pajak harus antara 0 - 100 dan maksimal 2 desimal.", message = null) }
@@ -258,6 +267,8 @@ class SettingsViewModel(
                 cashRoundingRule = state.cashRoundingRule,
                 offlinePinValidDays = parsedOfflinePinDays,
                 managerApprovalTtlMinutes = parsedApprovalTtl,
+                branchLabel = if (state.branchLabelLoaded) state.branchLabel.trim() else null,
+                branchLabelSet = state.branchLabelLoaded,
             )
 
             when (val result = storeSettingsRepository.updateStoreSettings(command)) {
@@ -925,6 +936,7 @@ class SettingsViewModel(
     }
 
     fun onStoreNameChanged(value: String) = _uiState.update { it.copy(storeName = value, error = null) }
+    fun onBranchLabelChanged(value: String) = _uiState.update { it.copy(branchLabel = value, error = null) }
     fun onAddressChanged(value: String) = _uiState.update { it.copy(address = value, error = null) }
     fun onPhoneChanged(value: String) = _uiState.update { it.copy(phone = value, error = null) }
     fun onReceiptHeaderChanged(value: String) = _uiState.update { it.copy(receiptHeader = value, error = null) }
@@ -1482,6 +1494,8 @@ class SettingsViewModel(
                 error = null,
                 message = message,
                 storeName = settings.storeName,
+                branchLabel = settings.branchLabel.orEmpty(),
+                branchLabelLoaded = true,
                 address = settings.address.orEmpty(),
                 phone = settings.phone.orEmpty(),
                 receiptHeader = settings.receiptHeader.orEmpty(),
