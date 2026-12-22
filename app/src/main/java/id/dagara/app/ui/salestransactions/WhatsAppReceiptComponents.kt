@@ -3,47 +3,14 @@ package id.dagara.app.ui.salestransactions
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Send
-import androidx.compose.material.icons.outlined.Phone
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import id.dagara.app.data.model.CashTransactionDetail
 import id.dagara.app.data.model.receiptNumber
 import id.dagara.app.data.model.remainingAmount
 import id.dagara.app.data.printer.DeliveryOrderFormatter
 import id.dagara.app.data.remote.dto.ReceiptBankAccountDto
-import id.dagara.app.ui.common.LocalReceiptIdentity
-import id.dagara.app.ui.common.LocalStoreIdentity
-import id.dagara.app.ui.common.displayStoreName
 import id.dagara.app.ui.common.toDisplayDateTime
 import id.dagara.app.ui.common.toRupiahText
-import id.dagara.app.ui.dashboard.owner.OwnerIcons
-import id.dagara.app.ui.dashboard.owner.OwnerVectorIcon
-import id.dagara.app.ui.dashboard.owner.ownerTextStyle
-import id.dagara.app.ui.theme.Brand
-import id.dagara.app.ui.theme.BrandTint
-import id.dagara.app.ui.theme.Ink
-import id.dagara.app.ui.theme.Muted
-import id.dagara.app.ui.theme.OnBrand
-import id.dagara.app.ui.theme.OwnerBorder
-import id.dagara.app.ui.theme.SurfaceWhite
 import java.math.BigDecimal
 import java.net.URLEncoder
 
@@ -258,149 +225,6 @@ object WhatsAppReceiptHelper {
             }
             val chooser = Intent.createChooser(sendIntent, "Kirim Struk via")
             context.startActivity(chooser)
-        }
-    }
-}
-
-/**
- * Dialog input nomor WhatsApp pelanggan sebelum mengirim struk digital.
- */
-@Composable
-fun WhatsAppReceiptDialog(
-    transaction: CashTransactionDetail,
-    defaultPhoneNumber: String = "",
-    storeName: String = LocalStoreIdentity.current.displayStoreName(),
-    onDismissRequest: () -> Unit,
-    onSend: (String) -> Unit
-) {
-    var phoneInput by remember { mutableStateOf(defaultPhoneNumber) }
-
-    ReceiptAdaptiveModalContainer(
-        onDismiss = onDismissRequest,
-        containerColor = SurfaceWhite,
-        tabletMaxWidth = 440.dp,
-        modalTestTag = "whatsapp-receipt-modal"
-    ) { isTablet ->
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(
-                    start = if (isTablet) 24.dp else 20.dp,
-                    top = if (isTablet) 20.dp else 8.dp,
-                    end = if (isTablet) 24.dp else 20.dp,
-                    bottom = 24.dp
-                ),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    modifier = Modifier.weight(1f),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Surface(
-                        shape = CircleShape,
-                        color = BrandTint,
-                        modifier = Modifier.size(38.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Outlined.Phone,
-                                contentDescription = null,
-                                tint = Brand,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            text = "Kirim struk WhatsApp",
-                            style = ownerTextStyle(20.sp, 26.sp, FontWeight.SemiBold, Ink)
-                        )
-                        Text(
-                            text = transaction.receiptNumber(),
-                            style = ownerTextStyle(13.sp, 18.sp, FontWeight.Normal, Muted)
-                        )
-                        Text(
-                            text = transaction.total.toRupiahText(),
-                            style = ownerTextStyle(13.sp, 18.sp, FontWeight.SemiBold, Ink, tabularNumbers = true)
-                        )
-                    }
-                }
-
-                IconButton(
-                    onClick = onDismissRequest,
-                    modifier = Modifier
-                        .size(48.dp)
-                        .semantics { contentDescription = "Tutup" }
-                ) {
-                    OwnerVectorIcon(
-                        imageVector = OwnerIcons.CloseX,
-                        tint = Muted,
-                        size = 24.dp
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(14.dp))
-
-            OutlinedTextField(
-                value = phoneInput,
-                onValueChange = { phoneInput = it.filter { ch -> ch.isDigit() || ch == '+' || ch == ' ' || ch == '-' } },
-                label = { Text("Nomor WhatsApp", style = ownerTextStyle(13.sp, 18.sp, FontWeight.Medium, Muted)) },
-                placeholder = {
-                    Text(
-                        text = "812-8472-9315",
-                        style = ownerTextStyle(14.sp, 20.sp, FontWeight.Normal, Muted.copy(alpha = 0.7f))
-                    )
-                },
-                leadingIcon = {
-                    Text(
-                        "+62",
-                        style = ownerTextStyle(14.sp, 20.sp, FontWeight.SemiBold, Brand),
-                        modifier = Modifier.padding(start = 12.dp)
-                    )
-                },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                singleLine = true,
-                textStyle = ownerTextStyle(14.sp, 20.sp, FontWeight.Medium, Ink, tabularNumbers = true),
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = Brand,
-                    unfocusedBorderColor = OwnerBorder,
-                    focusedLabelColor = Brand
-                )
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            Button(
-                onClick = { onSend(phoneInput) },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Brand, contentColor = OnBrand),
-                elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
-                shape = RoundedCornerShape(16.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.Send,
-                    contentDescription = null,
-                    tint = OnBrand,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = if (phoneInput.isBlank()) "Pilih Kontak WhatsApp" else "Kirim WhatsApp",
-                    style = ownerTextStyle(16.sp, 20.sp, FontWeight.SemiBold, OnBrand)
-                )
-            }
         }
     }
 }
