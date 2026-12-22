@@ -107,8 +107,8 @@ private const val TAB_PREVIEW = 1
  * Halaman Surat Jalan baru sesuai SPESIFIKASI.md poin 19–22.
  * - Tab `Formulir | Pratinjau` selalu terlihat di bawah header (menggantikan dropdown lama).
  * - TANPA harga, total rupiah, modal (HPP), atau laba di layar, PDF, thermal, dan WhatsApp.
- * - Ongkos kirim hanya dicatat di formulir (disembunyikan saat Ambil sendiri), tidak menambah total struk,
- *   dan tidak ditampilkan pada dokumen keluaran sesuai SPESIFIKASI.md poin 20–21.
+ * - Ongkos kirim dicatat di formulir (disembunyikan saat Ambil sendiri), tidak menambah total struk,
+ *   dan tampil satu baris "Ongkos kirim Rp …" di bagian Armada pada pratinjau, PDF, thermal, dan WhatsApp bila > 0.
  * - Draf disimpan per struk di [DocumentSessionStore] (terikat tenant) sehingga bertahan saat pindah tab
  *   atau layar diputar, dan bersih saat pindah usaha atau keluar.
  */
@@ -1082,6 +1082,9 @@ internal fun SuratJalanPreviewCard(
                 if (!data.isSelfPickup) {
                     PreviewKeyValueRow("Sopir", data.displayDriverName, ink, muted, data.isDriverEmpty)
                     PreviewKeyValueRow("Nomor polisi", data.displayVehiclePlate, ink, muted, data.isVehiclePlateEmpty)
+                    data.deliveryFeeText?.let { fee ->
+                        PreviewKeyValueRow("Ongkos kirim", fee, ink, muted, false)
+                    }
                 }
             }
 

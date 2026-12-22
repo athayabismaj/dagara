@@ -211,6 +211,15 @@ object SuratJalanRenderer {
                         isMuted = data.isVehiclePlateEmpty,
                     ),
                 )
+                data.deliveryFeeText?.let { fee ->
+                    add(
+                        SuratJalanInfoRow(
+                            label = "Ongkos kirim",
+                            valueLines = A5TextLayout.wrapText(fee, p.valBold, valMaxW),
+                            isMuted = false,
+                        ),
+                    )
+                }
             }
         }
         val fleetBlockHeight = A5TextLayout.lineHeight(p.sectionHeader) + 3f + measureInfoRowsHeight(fleetRows, p)

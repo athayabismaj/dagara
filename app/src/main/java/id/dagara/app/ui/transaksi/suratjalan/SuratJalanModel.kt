@@ -148,7 +148,8 @@ data class SuratJalanLineItem(
 
 /**
  * Data dokumen Surat Jalan murni untuk Pratinjau, PDF A5, Thermal (58/80 mm), dan WhatsApp.
- * Sengaja TIDAK memuat harga satuan, subtotal, total rupiah, modal (HPP), laba, maupun ongkos kirim.
+ * Sengaja TIDAK memuat harga satuan, subtotal, total rupiah, modal (HPP), maupun laba.
+ * [deliveryFeeText] hanya terisi bila bukan Ambil sendiri dan ongkos kirim > 0.
  */
 data class SuratJalanData(
     val storeName: String,
@@ -164,6 +165,7 @@ data class SuratJalanData(
     val fleetLabel: String,
     val driverName: String,
     val vehiclePlate: String,
+    val deliveryFeeText: String? = null,
     val instructions: String?,
     val items: List<SuratJalanLineItem>,
     val totalMuatanText: String,
@@ -224,6 +226,12 @@ fun buildSuratJalanData(
     }
 
     val checkedValid = draft.checkedItemIndices.filter { it in lines.indices }.toSet()
+    val deliveryFeeLong = draft.deliveryFeeInput.filter(Char::isDigit).toLongOrNull() ?: 0L
+    val deliveryFeeText = if (!isSelfPickup && deliveryFeeLong > 0L) {
+        "Rp ${formatFeeDigitsForDisplay(deliveryFeeLong.toString())}"
+    } else {
+        null
+    }
 
     return SuratJalanData(
         storeName = profile.cleanStoreName,
@@ -234,12 +242,13 @@ fun buildSuratJalanData(
         cashierName = tx.cashierName?.trim()?.takeIf(String::isNotEmpty) ?: "Kasir",
         recipientName = draft.recipientName.trim(),
         recipientPhone = draft.recipientPhone.trim(),
-        // Ambil sendiri selalu menghapus alamat, sopir, dan nomor polisi dari dokumen walau sempat diisi.
+        // Ambil sendiri selalu menghapus alamat, sopir, nomor polisi, dan ongkos kirim walau sempat diisi.
         address = if (isSelfPickup) "" else draft.address.trim(),
         isSelfPickup = isSelfPickup,
         fleetLabel = fleetLabel,
         driverName = if (isSelfPickup) "" else draft.driverName.trim(),
         vehiclePlate = if (isSelfPickup) "" else normalizePlateInput(draft.vehiclePlate),
+        deliveryFeeText = deliveryFeeText,
         instructions = draft.instructions.trim().takeIf(String::isNotEmpty),
         items = lines,
         totalMuatanText = formatTotalMuatan(lines),

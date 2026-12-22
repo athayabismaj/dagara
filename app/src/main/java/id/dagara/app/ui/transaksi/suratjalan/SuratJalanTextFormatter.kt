@@ -4,7 +4,8 @@ import id.dagara.app.data.printer.EscPosBuilder
 
 /**
  * Menghasilkan teks pesan WhatsApp Surat Jalan sesuai SPESIFIKASI.md poin 21.
- * TANPA harga, total rupiah, modal, laba, maupun ongkos kirim.
+ * TANPA harga barang, total struk, modal, atau laba.
+ * Baris "Ongkos kirim Rp …" hanya ditampilkan bila diisi (> 0) dan bukan Ambil sendiri.
  */
 fun buildSuratJalanWhatsAppText(data: SuratJalanData): String {
     require(!data.isBlocked) { data.blockedReason ?: "Surat jalan tidak dapat dikirim." }
@@ -29,6 +30,9 @@ fun buildSuratJalanWhatsAppText(data: SuratJalanData): String {
                 if (data.vehiclePlate.isNotBlank()) add(data.vehiclePlate)
             }
             appendLine("Armada: ${armadaParts.joinToString(" · ")}")
+            data.deliveryFeeText?.let { fee ->
+                appendLine("Ongkos kirim $fee")
+            }
         }
 
         appendLine()
@@ -49,7 +53,8 @@ fun buildSuratJalanWhatsAppText(data: SuratJalanData): String {
 /**
  * Menghasilkan byte ESC/POS Surat Jalan untuk printer thermal 58 mm (32 kolom) atau 80 mm (48 kolom).
  * Memakai ulang [EscPosBuilder] dari mekanisme printer yang sudah ada.
- * TANPA harga, total rupiah, modal, laba, maupun ongkos kirim.
+ * TANPA harga barang, total struk, modal, atau laba.
+ * Baris "Ongkos kirim Rp …" hanya ditampilkan bila diisi (> 0) dan bukan Ambil sendiri.
  */
 fun buildSuratJalanThermalBytes(
     data: SuratJalanData,
@@ -98,6 +103,9 @@ fun buildSuratJalanThermalBytes(
     if (!data.isSelfPickup) {
         builder.labeledWrapped("Sopir", data.displayDriverName, maxChars)
         builder.labeledWrapped("No. polisi", data.displayVehiclePlate, maxChars)
+        data.deliveryFeeText?.let { fee ->
+            builder.twoColumnSafe("Ongkos kirim", fee, maxChars)
+        }
     }
 
     data.instructions?.let { ins ->

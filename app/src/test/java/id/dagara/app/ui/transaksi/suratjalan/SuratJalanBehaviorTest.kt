@@ -80,6 +80,12 @@ class SuratJalanBehaviorTest {
         composeRule.onNodeWithTag("sj-preset-0").performScrollTo().performClick()
         composeRule.onNodeWithTag("sj-preset-0").assertIsNotEnabled()
 
+        // Sebelum memilih Ambil sendiri, baris Ongkos kirim Rp 50.000 tampil di bagian Armada pada pratinjau.
+        composeRule.onNodeWithTag("surat-jalan-tab-preview").performClick()
+        composeRule.onNodeWithText("Ongkos kirim").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Rp 50.000").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("surat-jalan-tab-form").performClick()
+
         // Pilih Ambil sendiri -> alamat, sopir, nopol, ongkos kirim hilang & label instruksi jadi Catatan.
         composeRule.onNodeWithTag("sj-fleet-ambil-sendiri").performScrollTo().performClick()
         composeRule.onNodeWithTag("sj-field-address").assertDoesNotExist()

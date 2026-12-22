@@ -76,7 +76,7 @@ class SuratJalanPdfAndFormatterTest {
             val result = renderAndRecord(tx, fullProfile(), draft)
             assertValidPdfBytes(result.pdfBytes, result.plan.pageCount, "count=$count")
             assertNoTextOutOfBounds(result.records, "count=$count")
-            assertNoRupiahLeak(result.allTextJoined, "pdf-count=$count", listOf("77500", "77.500", "155000", "155.000", "75.000"))
+            assertNoRupiahLeak(result.allTextJoined, "pdf-count=$count", listOf("77500", "77.500", "155000", "155.000"), allowedDeliveryFee = "Rp 75.000")
 
             // Setiap nomor urut item muncul tepat satu kali.
             val itemNos = result.records
@@ -86,6 +86,10 @@ class SuratJalanPdfAndFormatterTest {
                 .sorted()
             assertEquals("Semua $count barang harus tercetak", (1..count).toList(), itemNos)
 
+            // Ongkos kirim tampil tepat satu kali di bagian Armada.
+            val feeRecords = result.records.filter { it.section == SuratJalanSection.FLEET && it.text == "Rp 75.000" }
+            assertEquals("Ongkos kirim Rp 75.000 harus tampil di bagian Armada (count=$count)", 1, feeRecords.size)
+
             // Total muatan dan seluruh tanda tangan berada pada halaman yang sama (halaman terakhir).
             val totalPages = result.records.filter { it.section == SuratJalanSection.TOTAL_MUATAN }.map { it.pageIndex }.distinct()
             val sigPages = result.records.filter { it.section == SuratJalanSection.SIGNATURE }.map { it.pageIndex }.distinct()
@@ -94,13 +98,14 @@ class SuratJalanPdfAndFormatterTest {
             assertEquals("Total muatan dan tanda tangan harus se-halaman (count=$count)", totalPages.first(), sigPages.first())
             assertEquals("Total muatan + tanda tangan di halaman terakhir", result.plan.pageCount - 1, totalPages.first())
 
-            // Cek keluaran WhatsApp dan thermal 58/80mm juga bebas rupiah.
+            // Cek keluaran WhatsApp dan thermal 58/80mm hanya memuat baris Ongkos kirim Rp 75.000.
             val wa = buildSuratJalanWhatsAppText(result.plan.data)
-            assertNoRupiahLeak(wa, "wa-count=$count", listOf("77500", "77.500", "155000", "155.000", "75.000"))
+            assertTrue("WA harus memuat baris Ongkos kirim Rp 75.000 (count=$count)", wa.contains("Ongkos kirim Rp 75.000"))
+            assertNoRupiahLeak(wa, "wa-count=$count", listOf("77500", "77.500", "155000", "155.000"), allowedDeliveryFee = "Rp 75.000")
             val th58 = extractThermalText(buildSuratJalanThermalBytes(result.plan.data, "58mm"))
             val th80 = extractThermalText(buildSuratJalanThermalBytes(result.plan.data, "80mm"))
-            assertNoRupiahLeak(th58, "th58-count=$count", listOf("77500", "77.500", "155000", "155.000", "75.000"))
-            assertNoRupiahLeak(th80, "th80-count=$count", listOf("77500", "77.500", "155000", "155.000", "75.000"))
+            assertNoRupiahLeak(th58, "th58-count=$count", listOf("77500", "77.500", "155000", "155.000"), allowedDeliveryFee = "Rp 75.000")
+            assertNoRupiahLeak(th80, "th80-count=$count", listOf("77500", "77.500", "155000", "155.000"), allowedDeliveryFee = "Rp 75.000")
             assertThermalLineWidths(th58, 32, "count=$count-58mm")
             assertThermalLineWidths(th80, 48, "count=$count-80mm")
         }
@@ -457,15 +462,69 @@ class SuratJalanPdfAndFormatterTest {
         }
     }
 
-    private fun assertNoRupiahLeak(text: String, tag: String, forbiddenNumbers: List<String>) {
-        assertFalse("$tag tidak boleh mengandung 'Rp'", Regex("\\bRp\\.?\\s*\\d", RegexOption.IGNORE_CASE).containsMatchIn(text))
-        assertFalse("$tag tidak boleh mengandung kata 'harga'", text.contains("harga", ignoreCase = true))
-        assertFalse("$tag tidak boleh mengandung kata 'modal'", text.contains("modal", ignoreCase = true))
-        assertFalse("$tag tidak boleh mengandung kata 'laba'", text.contains("laba", ignoreCase = true))
-        assertFalse("$tag tidak boleh mengandung kata 'ongkir'", text.contains("ongkir", ignoreCase = true))
-        assertFalse("$tag tidak boleh mengandung kata 'ongkos'", text.contains("ongkos", ignoreCase = true))
+    @Test
+    fun deliveryFee_emptyOrZero_notShownAnywhere_andPositiveShownOnlyInArmada() {
+        val tx = makeTx(receiptId = "TRX-FEE-001")
+        for (feeRaw in listOf("", "0", "000")) {
+            val draft = SuratJalanDraft(
+                recipientName = "Budi",
+                address = "Jl. Merdeka 10",
+                selectedFleet = "Truk engkel",
+                deliveryFeeInput = feeRaw,
+            )
+            val result = renderAndRecord(tx, fullProfile(), draft)
+            assertNull("Fee '$feeRaw' tidak boleh tampil", result.plan.data.deliveryFeeText)
+            val wa = buildSuratJalanWhatsAppText(result.plan.data)
+            val th58 = extractThermalText(buildSuratJalanThermalBytes(result.plan.data, "58mm"))
+            val th80 = extractThermalText(buildSuratJalanThermalBytes(result.plan.data, "80mm"))
+            listOf("pdf" to result.allTextJoined, "wa" to wa, "th58" to th58, "th80" to th80).forEach { (tag, text) ->
+                assertNoRupiahLeak(text, "fee=$feeRaw-$tag", listOf("65.000", "325.000"), allowedDeliveryFee = null)
+            }
+        }
+
+        val draftWithFee = SuratJalanDraft(
+            recipientName = "Budi",
+            address = "Jl. Merdeka 10",
+            selectedFleet = "Truk engkel",
+            deliveryFeeInput = "50000",
+        )
+        val resultWithFee = renderAndRecord(tx, fullProfile(), draftWithFee)
+        assertEquals("Rp 50.000", resultWithFee.plan.data.deliveryFeeText)
+        val fleetLabels = resultWithFee.records.filter { it.section == SuratJalanSection.FLEET }.map { it.text }
+        assertTrue("PDF bagian Armada harus memuat Ongkos kirim", fleetLabels.contains("Ongkos kirim"))
+        assertTrue("PDF bagian Armada harus memuat Rp 50.000", fleetLabels.contains("Rp 50.000"))
+        val waWithFee = buildSuratJalanWhatsAppText(resultWithFee.plan.data)
+        assertTrue(waWithFee.contains("Ongkos kirim Rp 50.000"))
+        val th58WithFee = extractThermalText(buildSuratJalanThermalBytes(resultWithFee.plan.data, "58mm"))
+        val th80WithFee = extractThermalText(buildSuratJalanThermalBytes(resultWithFee.plan.data, "80mm"))
+        listOf("pdf" to resultWithFee.allTextJoined, "wa" to waWithFee, "th58" to th58WithFee, "th80" to th80WithFee).forEach { (tag, text) ->
+            assertNoRupiahLeak(text, "fee=50000-$tag", listOf("65.000", "325.000"), allowedDeliveryFee = "Rp 50.000")
+        }
+    }
+
+    private fun assertNoRupiahLeak(
+        text: String,
+        tag: String,
+        forbiddenNumbers: List<String>,
+        allowedDeliveryFee: String? = null,
+    ) {
+        val scrubbed = if (allowedDeliveryFee != null) {
+            val escapedFee = Regex.escape(allowedDeliveryFee)
+            // Hanya izinkan tepat 1 kemunculan "Ongkos kirim <spasi/newline> Rp ..."
+            val matches = Regex("Ongkos kirim\\s+$escapedFee", RegexOption.IGNORE_CASE).findAll(text).toList()
+            assertEquals("$tag harus memuat tepat 1 baris Ongkos kirim $allowedDeliveryFee", 1, matches.size)
+            text.replaceFirst(matches.first().value, "")
+        } else {
+            assertFalse("$tag tidak boleh mengandung kata 'ongkos'", text.contains("ongkos", ignoreCase = true))
+            text
+        }
+        assertFalse("$tag tidak boleh mengandung 'Rp' selain baris ongkos kirim", Regex("\\bRp\\.?\\s*\\d", RegexOption.IGNORE_CASE).containsMatchIn(scrubbed))
+        assertFalse("$tag tidak boleh mengandung kata 'harga'", scrubbed.contains("harga", ignoreCase = true))
+        assertFalse("$tag tidak boleh mengandung kata 'modal'", scrubbed.contains("modal", ignoreCase = true))
+        assertFalse("$tag tidak boleh mengandung kata 'laba'", scrubbed.contains("laba", ignoreCase = true))
+        assertFalse("$tag tidak boleh mengandung kata 'ongkir'", scrubbed.contains("ongkir", ignoreCase = true))
         forbiddenNumbers.forEach { num ->
-            assertFalse("$tag tidak boleh mengandung angka rupiah '$num'", text.contains(num))
+            assertFalse("$tag tidak boleh mengandung angka rupiah '$num'", scrubbed.contains(num))
         }
     }
 
