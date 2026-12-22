@@ -24,7 +24,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.LocalShipping
-import androidx.compose.material.icons.outlined.ReceiptLong
+import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Button
@@ -56,7 +56,7 @@ import id.dagara.app.ui.dashboard.owner.DashboardNavDestination
 import id.dagara.app.ui.dashboard.owner.OwnerBerandaLayoutMode
 import id.dagara.app.ui.dashboard.owner.OwnerBerandaShell
 import id.dagara.app.ui.dashboard.owner.OwnerSidebarActiveItem
-import id.dagara.app.ui.dashboard.owner.isReduceMotionEnabled
+import id.dagara.app.ui.components.notifications.isReduceMotionEnabled
 import id.dagara.app.ui.keuangan.components.KeuanganIcons
 import id.dagara.app.ui.keuangan.keuanganTextStyle
 import id.dagara.app.ui.keuangan.shared.EmptyStateBlock
@@ -142,7 +142,6 @@ internal fun TransaksiScreen(
         },
         headerBottomContent = {
             val tabs = if (state.canViewPurchases) TransaksiTab.entries else listOf(TransaksiTab.PENJUALAN)
-            val isPhoneHeader = false
             TransaksiTabBarHost(
                 tabs = tabs,
                 activeTab = activeTab,
@@ -150,7 +149,6 @@ internal fun TransaksiScreen(
                 colors = colors,
                 onSelect = onSelectTab,
             )
-            @Suppress("UNUSED_VARIABLE") val unused = isPhoneHeader
         },
         tabletAddAction = {
             Button(
@@ -341,7 +339,7 @@ private fun TransaksiSalesTabBody(
                 reduceMotion = reduceMotion,
             )
             state.recentSales.isEmpty() -> EmptyStateBlock(
-                icon = Icons.Outlined.ReceiptLong,
+                icon = Icons.AutoMirrored.Outlined.ReceiptLong,
                 title = "Belum ada penjualan",
                 message = "Struk muncul di sini setelah kasir mencatat transaksi.",
                 actionLabel = null,

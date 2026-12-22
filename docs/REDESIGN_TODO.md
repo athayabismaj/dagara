@@ -124,7 +124,7 @@ kas harian, cocokkan kas, pengeluaran kas, barang masuk, penawaran.
   *Sisa:* ~~Kategori & Satuan masih dua halaman terpisah (belum halaman bertab).~~ Selesai di
   `feat/redesign-kategori-satuan` (lihat bagian f).
 - [ ] P1 · D4 — Hero hijau lama masih dipakai ketiga tab dan Menu kasir; pindah tab dari Beranda terasa
-  seperti aplikasi lain. *Stok/Produk selesai di `feat/redesign-produk`; tersisa Transaksi, Keuangan, Menu kasir.*
+  seperti aplikasi lain. *Stok/Produk selesai di `feat/redesign-produk`; Transaksi selesai di `feat/redesign-transaksi-t1`; tersisa Keuangan, Menu kasir.*
   Path: `ui/dashboard/owner/GreenCollapsingHeader.kt` (2.027), `OwnerTransaksiScreen.kt`,
   `OwnerKeuanganScreen.kt`, `OwnerStokScreen.kt`, `ui/dashboard/cashier/CashierMenuScreen.kt`.
   Saran: header & kartu gaya Beranda; setelah tidak ada pemakai, hapus `GreenCollapsingHeader.kt`

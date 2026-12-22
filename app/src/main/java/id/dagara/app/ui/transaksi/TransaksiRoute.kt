@@ -3,16 +3,19 @@ package id.dagara.app.ui.transaksi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import id.dagara.app.DagaraApplication
 import id.dagara.app.data.repository.CashReconciliationRepository
 import id.dagara.app.data.repository.PurchasingRepository
 import id.dagara.app.data.session.SessionUser
@@ -22,11 +25,14 @@ import id.dagara.app.navigation.AppCapability
 import id.dagara.app.ui.common.LocalStoreIdentity
 import id.dagara.app.ui.common.displayStoreName
 import id.dagara.app.ui.dashboard.owner.DashboardNavDestination
-import id.dagara.app.ui.dashboard.owner.OwnerAccountPopoverContainer
+import id.dagara.app.ui.dashboard.owner.LocalOwnerLockScreen
+import id.dagara.app.ui.auth.LocalOwnerSwitchTenant
 import id.dagara.app.ui.dashboard.owner.OwnerBarangMasukToastBridge
 import id.dagara.app.ui.dashboard.owner.normalizeOwnerDisplayName
 import id.dagara.app.ui.dashboard.owner.rememberOwnerAccountContextState
+import id.dagara.app.ui.statussinkron.OnSyncSucceeded
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @Composable
 internal fun TransaksiRoute(
@@ -42,28 +48,38 @@ internal fun TransaksiRoute(
     onSelectPrimaryTab: (DashboardNavDestination) -> Unit,
     onSettingsClick: () -> Unit = {},
     onProfileClick: () -> Unit = {},
-    onSwitchTenant: (() -> Unit)? = null,
-    onLockScreenClick: (() -> Unit)? = null,
     onLogout: () -> Unit = {},
 ) {
+    val context = LocalContext.current
+    val appContainer = (context.applicationContext as? DagaraApplication)?.appContainer
+    val switchTenantClick = LocalOwnerSwitchTenant.current
+    val lockScreenClick = LocalOwnerLockScreen.current
+    val accountContext = rememberOwnerAccountContextState()
+    val scope = rememberCoroutineScope()
+    val settingsDataSource = remember(appContainer) { appContainer?.localAppSettingsDataSource }
+    val sidebarCollapsed by (
+        settingsDataSource?.observeOwnerSidebarCollapsed()?.collectAsState(initial = false)
+            ?: remember { mutableStateOf(false) }
+        )
+
     val canViewPurchases = remember(sessionUser) {
         AppAccessPolicy.can(sessionUser, AppCapability.PURCHASES)
     }
     val viewModel: TransaksiViewModel = viewModel(
+        key = "transaksi-${sessionUser.userId ?: sessionUser.role}-$canViewPurchases",
         factory = TransaksiViewModel.factory(
             cashReconciliationRepository = cashReconciliationRepository,
             purchasingRepository = purchasingRepository,
             canViewPurchases = canViewPurchases,
             offlineStatusRepository = offlineStatusRepository,
-        )
+        ),
     )
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val accountContext = rememberOwnerAccountContextState()
     val storeIdentity = LocalStoreIdentity.current
     val displayName = remember(sessionUser.name) { normalizeOwnerDisplayName(sessionUser.name) }
-    var isSidebarCollapsed by rememberSaveable { mutableStateOf(false) }
-    var showAccountSheet by rememberSaveable { mutableStateOf(false) }
     var toastMessage by remember { mutableStateOf<String?>(null) }
+
+    OnSyncSucceeded { viewModel.loadAll() }
 
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
@@ -86,42 +102,33 @@ internal fun TransaksiRoute(
         }
     }
 
-    OwnerAccountPopoverContainer(
-        showSheet = showAccountSheet,
-        userName = displayName,
-        role = sessionUser.role,
-        offlineStatus = accountContext.offlineStatus,
-        devicePreferences = accountContext.devicePreferences,
-        onDismiss = { showAccountSheet = false },
-        onNavigate = { _, fallback -> fallback() },
-        onLogout = onLogout,
-    ) {
-        TransaksiScreen(
-            state = state.copy(
-                userName = displayName,
-                role = sessionUser.role,
-                storeName = storeIdentity.displayStoreName(),
-                isPrinterConfigured = accountContext.devicePreferences.printerBluetoothAddress.isNotBlank(),
-            ),
-            onSelectTab = viewModel::selectTab,
-            onToggleHideAmounts = viewModel::toggleHideAmounts,
-            onViewSalesHistory = onSalesHistoryClick,
-            onViewPurchasesHistory = onPurchasesHistoryClick,
-            onSaleClick = onSaleItemClick,
-            onPurchaseClick = onPurchaseItemClick,
-            onAddIncomingGoods = onNewPurchaseClick,
-            onRefresh = viewModel::refresh,
-            onRetryError = viewModel::refresh,
-            onDismissError = viewModel::dismissError,
-            toastMessage = toastMessage,
-            isLandscapeSidebarCollapsed = isSidebarCollapsed,
-            onToggleLandscapeSidebarCollapsed = { isSidebarCollapsed = !isSidebarCollapsed },
-            onSwitchTenant = onSwitchTenant,
-            onSelectPrimaryTab = onSelectPrimaryTab,
-            onSettingsClick = onSettingsClick,
-            onLockScreenClick = onLockScreenClick,
-            onProfileClick = onProfileClick,
-            onLogoutConfirm = onLogout,
-        )
-    }
+    TransaksiScreen(
+        state = state.copy(
+            userName = displayName,
+            role = sessionUser.role,
+            storeName = storeIdentity.displayStoreName(),
+            isPrinterConfigured = accountContext.devicePreferences.printerBluetoothAddress.isNotBlank(),
+        ),
+        onSelectTab = viewModel::selectTab,
+        onToggleHideAmounts = viewModel::toggleHideAmounts,
+        onViewSalesHistory = onSalesHistoryClick,
+        onViewPurchasesHistory = onPurchasesHistoryClick,
+        onSaleClick = onSaleItemClick,
+        onPurchaseClick = onPurchaseItemClick,
+        onAddIncomingGoods = onNewPurchaseClick,
+        onRefresh = viewModel::refresh,
+        onRetryError = viewModel::refresh,
+        onDismissError = viewModel::dismissError,
+        toastMessage = toastMessage,
+        isLandscapeSidebarCollapsed = sidebarCollapsed,
+        onToggleLandscapeSidebarCollapsed = {
+            scope.launch { settingsDataSource?.setOwnerSidebarCollapsed(!sidebarCollapsed) }
+        },
+        onSwitchTenant = switchTenantClick,
+        onSelectPrimaryTab = onSelectPrimaryTab,
+        onSettingsClick = onSettingsClick,
+        onLockScreenClick = lockScreenClick,
+        onProfileClick = onProfileClick,
+        onLogoutConfirm = onLogout,
+    )
 }

@@ -295,6 +295,8 @@ class V1CashReconciliationRepositoryTest {
             endDate: String?,
             includeItems: Boolean?,
             flags: List<String>?,
+            sort: String?,
+            includeSummary: Boolean?,
         ) = error("unused")
         var details: ArrayDeque<CashierTransactionDto> = ArrayDeque()
         override suspend fun detail(id: String): Response<ApiEnvelope<CashierTransactionDto>> = Response.success(ApiEnvelope(details.removeFirst()))

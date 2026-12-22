@@ -315,5 +315,3 @@ internal fun purchaseSubtitle(purchase: PurchaseSummary): String {
     val method = purchase.paymentMethod?.let(::formatPaymentMethodId)
     return if (!method.isNullOrBlank()) "$number · $method" else number
 }
-
-internal fun String.matchesFilterPreviewFallback(): String = this

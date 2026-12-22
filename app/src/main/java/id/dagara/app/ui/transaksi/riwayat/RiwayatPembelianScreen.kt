@@ -38,7 +38,7 @@ import id.dagara.app.data.model.PurchaseSummary
 import id.dagara.app.ui.auth.AlertType
 import id.dagara.app.ui.auth.AppAlert
 import id.dagara.app.ui.components.RefreshableContent
-import id.dagara.app.ui.dashboard.owner.isReduceMotionEnabled
+import id.dagara.app.ui.components.notifications.isReduceMotionEnabled
 import id.dagara.app.ui.keuangan.shared.ActiveFilterChipsRow
 import id.dagara.app.ui.keuangan.shared.DayGroupStickyHeader
 import id.dagara.app.ui.keuangan.shared.EmptyStateBlock

@@ -35,7 +35,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.dagara.app.ui.dashboard.owner.OwnerBerandaDimens
-import id.dagara.app.ui.dashboard.owner.isReduceMotionEnabled
+import id.dagara.app.ui.components.notifications.isReduceMotionEnabled
 import id.dagara.app.ui.keuangan.components.KeuanganIcons
 import id.dagara.app.ui.keuangan.keuanganTextStyle
 import id.dagara.app.ui.keuangan.shared.EmptyStateBlock
@@ -272,7 +272,7 @@ internal fun DetailNotaPembelianScreen(
                 }
             }
 
-            if (showPayDebtBar && purchase != null) {
+            if (showPayDebtBar) {
                 Surface(color = colors.permukaan, modifier = Modifier.fillMaxWidth()) {
                     Column {
                         HorizontalDivider(thickness = 1.dp, color = colors.garis)

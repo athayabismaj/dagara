@@ -20,7 +20,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.ReceiptLong
+import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
@@ -42,7 +42,7 @@ import id.dagara.app.data.model.CashTransaction
 import id.dagara.app.ui.auth.AlertType
 import id.dagara.app.ui.auth.AppAlert
 import id.dagara.app.ui.components.RefreshableContent
-import id.dagara.app.ui.dashboard.owner.isReduceMotionEnabled
+import id.dagara.app.ui.components.notifications.isReduceMotionEnabled
 import id.dagara.app.ui.keuangan.keuanganTextStyle
 import id.dagara.app.ui.keuangan.shared.ActiveFilterChipsRow
 import id.dagara.app.ui.keuangan.shared.DayGroupStickyHeader
@@ -199,7 +199,9 @@ internal fun RiwayatPenjualanScreen(
                                 Text(
                                     text = state.offlineDataLabel,
                                     style = keuanganTextStyle(12.sp, 16.sp, color = colors.teksKedua),
-                                    modifier = Modifier.padding(horizontal = gutter + 4.dp, vertical = 4.dp),
+                                    modifier = Modifier
+                                        .padding(horizontal = gutter + 4.dp, vertical = 4.dp)
+                                        .testTag("sales-history-offline-label"),
                                 )
                                 Spacer(modifier = Modifier.height(8.dp))
                             }
@@ -267,7 +269,7 @@ internal fun RiwayatPenjualanScreen(
                                         actionTestTag = "riwayat-penjualan-empty-reset",
                                     )
                                     hasFilterOrSearch -> EmptyStateBlock(
-                                        icon = Icons.Outlined.ReceiptLong,
+                                        icon = Icons.AutoMirrored.Outlined.ReceiptLong,
                                         title = "Tidak ada transaksi yang cocok",
                                         message = "Coba ganti atau hapus filternya.",
                                         actionLabel = "Hapus filter",
@@ -276,7 +278,7 @@ internal fun RiwayatPenjualanScreen(
                                         actionTestTag = "riwayat-penjualan-empty-reset",
                                     )
                                     state.period != KeuanganPeriodPreset.SEMUA -> EmptyStateBlock(
-                                        icon = Icons.Outlined.ReceiptLong,
+                                        icon = Icons.AutoMirrored.Outlined.ReceiptLong,
                                         title = "Belum ada penjualan di periode ini",
                                         message = "Ganti periode di atas, atau lihat semua riwayat.",
                                         actionLabel = "Lihat semua",
@@ -285,7 +287,7 @@ internal fun RiwayatPenjualanScreen(
                                         actionTestTag = "riwayat-penjualan-empty-all",
                                     )
                                     else -> EmptyStateBlock(
-                                        icon = Icons.Outlined.ReceiptLong,
+                                        icon = Icons.AutoMirrored.Outlined.ReceiptLong,
                                         title = "Belum ada penjualan",
                                         message = "Struk muncul di sini setelah kasir mencatat transaksi.",
                                         actionLabel = null,

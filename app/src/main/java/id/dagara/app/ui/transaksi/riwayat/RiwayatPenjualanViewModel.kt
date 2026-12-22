@@ -379,7 +379,7 @@ internal class RiwayatPenjualanViewModel(
                     }
                 }
                 is RepositoryResult.Error -> {
-                    if (ServerUnavailabilityClassifier.isServerUnavailableError(result) && offlineHistoryLoader != null) {
+                    if (ServerUnavailabilityClassifier.isServerUnavailable(result) && offlineHistoryLoader != null) {
                         loadOffline(s, startDate?.toString(), endDate?.toString())
                     } else {
                         _uiState.update {

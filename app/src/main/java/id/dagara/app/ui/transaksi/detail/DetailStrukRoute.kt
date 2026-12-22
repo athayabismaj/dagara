@@ -191,20 +191,20 @@ internal fun DetailStrukRoute(
     }
 
     if (showWhatsAppDialog && tx != null) {
+        val storeName = storeIdentity.displayStoreName()
         WhatsAppReceiptDialog(
             transaction = tx,
-            storeName = storeIdentity.displayStoreName(),
-            bankAccounts = receiptIdentity.bankAccounts,
-            onDismiss = { showWhatsAppDialog = false },
-            onSendWhatsApp = { phone ->
+            storeName = storeName,
+            onDismissRequest = { showWhatsAppDialog = false },
+            onSend = { phone ->
+                showWhatsAppDialog = false
                 WhatsAppReceiptHelper.sendViaWhatsApp(
                     context = context,
-                    phone = phone,
                     transaction = tx,
-                    storeName = storeIdentity.displayStoreName(),
+                    targetPhoneNumber = phone,
+                    storeName = storeName,
                     bankAccounts = receiptIdentity.bankAccounts,
                 )
-                showWhatsAppDialog = false
             },
         )
     }

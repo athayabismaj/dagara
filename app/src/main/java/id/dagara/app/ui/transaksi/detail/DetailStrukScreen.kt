@@ -22,7 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Print
-import androidx.compose.material.icons.outlined.ReceiptLong
+import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Replay
 import androidx.compose.material.icons.outlined.Wallet
 import androidx.compose.material3.HorizontalDivider
@@ -47,7 +47,7 @@ import id.dagara.app.data.model.CashTransactionDetail
 import id.dagara.app.data.model.receiptNumber
 import id.dagara.app.data.model.remainingAmount
 import id.dagara.app.ui.dashboard.owner.OwnerBerandaDimens
-import id.dagara.app.ui.dashboard.owner.isReduceMotionEnabled
+import id.dagara.app.ui.components.notifications.isReduceMotionEnabled
 import id.dagara.app.ui.keuangan.components.KeuanganIcons
 import id.dagara.app.ui.keuangan.keuanganTextStyle
 import id.dagara.app.ui.keuangan.shared.EmptyStateBlock
@@ -189,7 +189,7 @@ internal fun DetailStrukScreen(
                         SkeletonCard(count = 4, gutter = gutter, colors = colors, reduceMotion = reduceMotion)
                     }
                     transaction == null -> EmptyStateBlock(
-                        icon = Icons.Outlined.ReceiptLong,
+                        icon = Icons.AutoMirrored.Outlined.ReceiptLong,
                         title = "Detail struk gagal dimuat",
                         message = errorMessage ?: "Periksa koneksi lalu coba lagi.",
                         actionLabel = "Coba lagi",
