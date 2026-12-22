@@ -42,12 +42,12 @@ import id.dagara.app.ui.dashboard.cashier.LocalCashierScreenChrome
 import id.dagara.app.ui.keuangan.components.KeuanganIcons
 import id.dagara.app.ui.keuangan.formatRupiahFull
 import id.dagara.app.ui.salestransactions.CetakStrukPreviewDialog
-import id.dagara.app.ui.salestransactions.DeliveryOrderScreen
 import id.dagara.app.ui.salestransactions.shareReceiptText
 import id.dagara.app.ui.transaksi.faktur.FakturPenjualanScreen
 import id.dagara.app.ui.transaksi.faktur.buildInvoiceA5Data
 import id.dagara.app.ui.transaksi.faktur.printInvoiceA5Pdf
 import id.dagara.app.ui.transaksi.faktur.shareInvoiceA5Pdf
+import id.dagara.app.ui.transaksi.suratjalan.SuratJalanScreen
 import java.math.BigDecimal
 import java.math.RoundingMode
 import kotlinx.coroutines.delay
@@ -170,30 +170,39 @@ internal fun DetailStrukRoute(
         return
     }
 
-    // Tetap gunakan alur Surat jalan lama sampai T3.
+    // Halaman Surat jalan baru sesuai SPESIFIKASI.md poin 19–22.
     if (showDeliveryOrderPage && tx != null) {
+        val effectiveProfile = remember(documentProfile, storeIdentity, receiptIdentity) {
+            documentProfile.copy(
+                storeName = documentProfile.storeName.ifBlank { storeIdentity.displayStoreName() },
+                branchLabel = documentProfile.branchLabel ?: storeIdentity.branchLabel,
+                address = documentProfile.address ?: storeIdentity.address,
+                phone = documentProfile.phone ?: storeIdentity.phone,
+                bankAccounts = documentProfile.bankAccounts.ifEmpty { receiptIdentity.bankAccounts },
+            )
+        }
         val cashierChrome = LocalCashierScreenChrome.current
         if (cashierChrome != null) {
             BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                 val showSidebar = maxWidth >= CashierExpandedBreakpoint
                 Row(modifier = Modifier.fillMaxSize()) {
                     if (showSidebar) cashierChrome.tabletSidebar()
-                    DeliveryOrderScreen(
+                    SuratJalanScreen(
                         transaction = tx,
-                        role = sessionUser.role,
-                        showOwnerNavRail = false,
-                        onNavSelect = {},
+                        profile = effectiveProfile,
+                        tenantId = sessionUser.tenantId,
+                        customerPhone = customerPhone,
                         onBack = { showDeliveryOrderPage = false },
                         modifier = Modifier.weight(1f).fillMaxHeight(),
                     )
                 }
             }
         } else {
-            DeliveryOrderScreen(
+            SuratJalanScreen(
                 transaction = tx,
-                role = sessionUser.role,
-                showOwnerNavRail = false,
-                onNavSelect = {},
+                profile = effectiveProfile,
+                tenantId = sessionUser.tenantId,
+                customerPhone = customerPhone,
                 onBack = { showDeliveryOrderPage = false },
             )
         }

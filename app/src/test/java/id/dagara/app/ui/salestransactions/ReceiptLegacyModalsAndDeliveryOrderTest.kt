@@ -339,10 +339,10 @@ class ReceiptLegacyModalsAndDeliveryOrderTest {
         composeRule.onNodeWithTag("doc-wa-sheet").assertDoesNotExist()
 
         composeRule.onNodeWithTag("detail-struk-action-sj").performClick()
-        composeRule.onNodeWithTag("delivery-order-screen").assertIsDisplayed()
-        composeRule.onNodeWithTag("delivery-order-tablet").assertIsDisplayed()
-        composeRule.onNodeWithTag("delivery-order-form").assertIsDisplayed()
-        composeRule.onNodeWithTag("delivery-order-preview-doc").assertIsDisplayed()
+        composeRule.onNodeWithTag("surat-jalan-screen").assertIsDisplayed()
+        composeRule.onNodeWithTag("surat-jalan-tablet").assertIsDisplayed()
+        composeRule.onNodeWithTag("surat-jalan-form").assertIsDisplayed()
+        composeRule.onNodeWithTag("surat-jalan-preview-doc").assertIsDisplayed()
     }
 
     private fun sampleLunas() = CashTransactionDetail(

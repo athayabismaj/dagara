@@ -1,57 +1,26 @@
 package id.dagara.app.ui.transaksi.faktur
 
-import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
-import android.graphics.Typeface
-import androidx.core.content.res.ResourcesCompat
-import id.dagara.app.R
+import id.dagara.app.ui.transaksi.dokumen.A5DocumentFonts
+import id.dagara.app.ui.transaksi.dokumen.A5PageSpec
+import id.dagara.app.ui.transaksi.dokumen.A5TextLayout
+import id.dagara.app.ui.transaksi.dokumen.A5VectorSink
+import id.dagara.app.ui.transaksi.dokumen.drawA5Line
+import id.dagara.app.ui.transaksi.dokumen.drawA5Rect
+import id.dagara.app.ui.transaksi.dokumen.emitA5VectorText
+import id.dagara.app.ui.transaksi.dokumen.paginateA5Items
 import kotlin.math.max
 import kotlin.math.min
 
 /**
  * Ukuran kertas A5 standar (148 x 210 mm) dalam satuan PostScript points (72 pt/in).
  */
-object InvoiceA5PageSpec {
-    const val PAGE_WIDTH_PT = 420f
-    const val PAGE_HEIGHT_PT = 595f
-    const val MARGIN_X = 24f
-    const val MARGIN_TOP = 24f
-    const val MARGIN_BOTTOM = 24f
-    const val PRINTABLE_WIDTH = PAGE_WIDTH_PT - (MARGIN_X * 2f)
-    const val PAGE_FOOTER_RESERVE = 14f
-    const val CONTENT_BOTTOM = PAGE_HEIGHT_PT - MARGIN_BOTTOM - PAGE_FOOTER_RESERVE
-}
+typealias InvoiceA5PageSpec = A5PageSpec
 
-data class InvoiceA5Fonts(
-    val regular: Typeface,
-    val bold: Typeface,
-    val italic: Typeface,
-    val boldItalic: Typeface,
-) {
-    companion object {
-        fun default(): InvoiceA5Fonts = InvoiceA5Fonts(
-            regular = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL),
-            bold = Typeface.create(Typeface.DEFAULT, Typeface.BOLD),
-            italic = Typeface.create(Typeface.DEFAULT, Typeface.ITALIC),
-            boldItalic = Typeface.create(Typeface.DEFAULT, Typeface.BOLD_ITALIC),
-        )
-
-        fun loadFrom(context: Context): InvoiceA5Fonts {
-            val base = runCatching {
-                ResourcesCompat.getFont(context, R.font.plus_jakarta_sans)
-            }.getOrNull() ?: return default()
-            return InvoiceA5Fonts(
-                regular = Typeface.create(base, Typeface.NORMAL),
-                bold = Typeface.create(base, Typeface.BOLD),
-                italic = Typeface.create(base, Typeface.ITALIC),
-                boldItalic = Typeface.create(base, Typeface.BOLD_ITALIC),
-            )
-        }
-    }
-}
+typealias InvoiceA5Fonts = A5DocumentFonts
 
 enum class InvoiceA5Section {
     HEADER,
@@ -81,11 +50,7 @@ fun interface InvoiceA5DrawObserver {
     fun onTextDrawn(record: InvoiceA5TextRecord)
 }
 
-internal interface InvoiceA5VectorSink {
-    fun onLine(x1: Float, y1: Float, x2: Float, y2: Float, color: Int, strokeWidth: Float)
-    fun onRect(left: Float, top: Float, right: Float, bottom: Float, color: Int, fill: Boolean, strokeWidth: Float)
-    fun onText(text: String, x: Float, baselineY: Float, fontSize: Float, isBold: Boolean, isItalic: Boolean, color: Int, align: Paint.Align)
-}
+internal typealias InvoiceA5VectorSink = A5VectorSink
 
 internal data class InvoiceA5ColumnWidths(
     val no: Float,
@@ -299,45 +264,24 @@ object InvoiceA5Renderer {
             InvoiceA5DocumentPlan.SIGNATURE_GAP + signatureHeight +
             (if (footerHeight > 0f) InvoiceA5DocumentPlan.FOOTER_GAP + footerHeight else 0f)
 
-        // Bagi item & blok bawah ke halaman A5.
-        val pages = mutableListOf<InvoiceA5PagePlan>()
-        val contentBottom = InvoiceA5PageSpec.CONTENT_BOTTOM
+        // Bagi item & blok bawah ke halaman A5 memakai utilitas pembagi halaman bersama.
         val firstPageStartY = InvoiceA5PageSpec.MARGIN_TOP + headerHeight + HEADER_GAP + metaHeight + META_GAP
         val contPageStartY = InvoiceA5PageSpec.MARGIN_TOP + headerHeight + HEADER_GAP
-
-        var cursor = 0
-        var pageIndex = 0
-        if (measuredItems.isEmpty()) {
-            pages += InvoiceA5PagePlan(pageIndex = 0, items = emptyList(), includeBottomBlock = true)
-        } else {
-            while (cursor < measuredItems.size) {
-                val startY = if (pageIndex == 0) firstPageStartY else contPageStartY
-                var y = startY + tableHeaderHeight
-                val pageItems = mutableListOf<InvoiceA5MeasuredItem>()
-                while (cursor < measuredItems.size) {
-                    val item = measuredItems[cursor]
-                    if (y + item.height <= contentBottom || pageItems.isEmpty()) {
-                        pageItems += item
-                        y += item.height
-                        cursor++
-                    } else {
-                        break
-                    }
-                }
-                val isLastItemsPage = cursor >= measuredItems.size
-                if (isLastItemsPage) {
-                    val spaceLeft = contentBottom - (y + SUMMARY_GAP)
-                    if (spaceLeft >= totalBottomH) {
-                        pages += InvoiceA5PagePlan(pageIndex, pageItems, includeBottomBlock = true)
-                    } else {
-                        pages += InvoiceA5PagePlan(pageIndex, pageItems, includeBottomBlock = false)
-                        pages += InvoiceA5PagePlan(pageIndex + 1, emptyList(), includeBottomBlock = true)
-                    }
-                } else {
-                    pages += InvoiceA5PagePlan(pageIndex, pageItems, includeBottomBlock = false)
-                }
-                pageIndex++
-            }
+        val pages = paginateA5Items(
+            items = measuredItems,
+            itemHeight = { it.height },
+            firstPageStartY = firstPageStartY,
+            continuationPageStartY = contPageStartY,
+            tableHeaderHeight = tableHeaderHeight,
+            contentBottom = InvoiceA5PageSpec.CONTENT_BOTTOM,
+            summaryGap = SUMMARY_GAP,
+            totalBottomBlockHeight = totalBottomH,
+        ).map { p ->
+            InvoiceA5PagePlan(
+                pageIndex = p.pageIndex,
+                items = p.items,
+                includeBottomBlock = p.includeBottomBlock,
+            )
         }
 
         // Guard jika halaman pertama hanya berisi sedikit item & totalBottomH melebihi ruang 1 halaman (sangat jarang).
@@ -797,8 +741,7 @@ object InvoiceA5Renderer {
         paint: Paint,
         vectorSink: InvoiceA5VectorSink?,
     ) {
-        canvas.drawLine(x1, y1, x2, y2, paint)
-        vectorSink?.onLine(x1, y1, x2, y2, paint.color, paint.strokeWidth)
+        drawA5Line(canvas, x1, y1, x2, y2, paint, vectorSink)
     }
 
     private fun drawMeasuredRect(
@@ -807,16 +750,7 @@ object InvoiceA5Renderer {
         paint: Paint,
         vectorSink: InvoiceA5VectorSink?,
     ) {
-        canvas.drawRect(rect, paint)
-        vectorSink?.onRect(
-            rect.left,
-            rect.top,
-            rect.right,
-            rect.bottom,
-            paint.color,
-            paint.style == Paint.Style.FILL,
-            paint.strokeWidth,
-        )
+        drawA5Rect(canvas, rect, paint, vectorSink)
     }
 
     private fun drawMeasuredText(
@@ -832,19 +766,7 @@ object InvoiceA5Renderer {
         vectorSink: InvoiceA5VectorSink?,
     ) {
         canvas.drawText(text, x, baselineY, paint)
-        if (vectorSink != null && text.isNotEmpty()) {
-            val tf = paint.typeface
-            vectorSink.onText(
-                text = text,
-                x = x,
-                baselineY = baselineY,
-                fontSize = paint.textSize,
-                isBold = tf?.isBold == true,
-                isItalic = tf?.isItalic == true,
-                color = paint.color,
-                align = paint.textAlign,
-            )
-        }
+        emitA5VectorText(vectorSink, text, x, baselineY, paint)
         if (observer != null && text.isNotEmpty()) {
             val w = paint.measureText(text)
             val left = when (paint.textAlign) {
@@ -868,54 +790,15 @@ object InvoiceA5Renderer {
         }
     }
 
-    private fun linesHeight(lines: List<String>, paint: Paint, extraGap: Float): Float {
-        if (lines.isEmpty()) return 0f
-        val lh = paint.fontMetrics.let { it.descent - it.ascent }
-        return lines.size * lh + (lines.size - 1) * extraGap
-    }
+    private fun linesHeight(lines: List<String>, paint: Paint, extraGap: Float): Float =
+        A5TextLayout.linesHeight(lines, paint, extraGap)
 
     /**
      * Memecah teks berdasarkan lebar piksel sebenarnya dari [paint].
      * Mendukung baris baru eksplisit dan pemotongan karakter untuk kata panjang tanpa spasi (mis. 100 huruf).
      */
-    fun wrapText(text: String, paint: Paint, maxWidth: Float): List<String> {
-        val safeMax = maxWidth.coerceAtLeast(12f)
-        val result = mutableListOf<String>()
-        val paragraphs = text.replace("\r\n", "\n").split('\n')
-        for (para in paragraphs) {
-            val trimmed = para.trim()
-            if (trimmed.isEmpty()) {
-                result += ""
-                continue
-            }
-            var current = ""
-            val words = trimmed.split(Regex("\\s+"))
-            for (word in words) {
-                val candidate = if (current.isEmpty()) word else "$current $word"
-                if (paint.measureText(candidate) <= safeMax) {
-                    current = candidate
-                } else {
-                    if (current.isNotEmpty()) {
-                        result += current
-                        current = ""
-                    }
-                    if (paint.measureText(word) <= safeMax) {
-                        current = word
-                    } else {
-                        // Pecah kata yang lebih panjang dari lebar kolom (tanpa membuang huruf apa pun).
-                        var idx = 0
-                        while (idx < word.length) {
-                            val count = paint.breakText(word, idx, word.length, true, safeMax, null).coerceAtLeast(1)
-                            result += word.substring(idx, (idx + count).coerceAtMost(word.length))
-                            idx += count
-                        }
-                    }
-                }
-            }
-            if (current.isNotEmpty()) result += current
-        }
-        return result
-    }
+    fun wrapText(text: String, paint: Paint, maxWidth: Float): List<String> =
+        A5TextLayout.wrapText(text, paint, maxWidth)
 
     private class InvoicePaints(fonts: InvoiceA5Fonts, numericFontSize: Float) {
         val storeTitle = Paint(Paint.ANTI_ALIAS_FLAG).apply {
