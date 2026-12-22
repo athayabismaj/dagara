@@ -95,6 +95,7 @@ data class SalesReport(
     val byCashier: List<CashierReportItem>,
     val topProducts: List<TopProductReportItem>,
     val byCategory: List<CategoryReportItem>,
+    val totalProductsSold: Long? = null,
 )
 
 data class SalesReportFilter(
@@ -171,6 +172,7 @@ data class StockValuationReport(
     val totalQuantity: BigDecimal,
     val totalValuation: Long,
     val items: List<StockValuationItem>,
+    val zeroStockCount: Long? = null,
 )
 
 data class AgingBuckets(
@@ -188,6 +190,8 @@ data class AgingParty(
     val partyCode: String,
     val partyName: String,
     val buckets: AgingBuckets,
+    val earliestDueDate: String? = null,
+    val maxDaysOverdue: Int? = null,
 )
 
 data class AgingReport(

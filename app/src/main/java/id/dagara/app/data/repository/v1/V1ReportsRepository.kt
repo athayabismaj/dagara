@@ -362,6 +362,7 @@ private fun SalesReportV1Dto.toDomain() = SalesReport(
             grossProfit = it.grossProfit,
         )
     },
+    totalProductsSold = totalProductsSold,
 )
 
 private fun CashSessionReportSummaryV1Dto.toDomain() = CashSessionReportSummary(
@@ -442,6 +443,7 @@ private fun StockValuationReportV1Dto.toDomain() = StockValuationReport(
             valuation = it.valuation,
         )
     },
+    zeroStockCount = zeroStockCount,
 )
 
 private fun AgingBucketsV1Dto.toDomain() = AgingBuckets(
@@ -467,6 +469,8 @@ private fun AgingPartyV1Dto.toDomain() = AgingParty(
         totalOutstanding = totalOutstanding,
         documentCount = documentCount,
     ),
+    earliestDueDate = earliestDueDate,
+    maxDaysOverdue = maxDaysOverdue,
 )
 
 private fun AgingReportV1Dto.toDomain() = AgingReport(

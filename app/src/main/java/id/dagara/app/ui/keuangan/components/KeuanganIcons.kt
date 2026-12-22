@@ -30,6 +30,9 @@ internal object KeuanganIcons {
     val ChevronLeft: ImageVector by lazy {
         strokeIcon("KeuanganChevronLeft", "M15 6l-6 6 6 6")
     }
+    val ChevronDown: ImageVector by lazy {
+        strokeIcon("KeuanganChevronDown", "M6 9l6 6 6-6")
+    }
     val Search: ImageVector by lazy {
         strokeIcon("KeuanganSearch", "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4")
     }

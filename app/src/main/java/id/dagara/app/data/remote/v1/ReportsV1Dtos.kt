@@ -118,6 +118,7 @@ data class SalesReportV1Dto(
     val byCashier: List<CashierReportItemV1Dto> = emptyList(),
     val topProducts: List<TopProductReportItemV1Dto> = emptyList(),
     val byCategory: List<CategoryReportItemV1Dto> = emptyList(),
+    val totalProductsSold: Long? = null,
 )
 
 @Serializable
@@ -178,6 +179,7 @@ data class StockValuationReportV1Dto(
     @Serializable(with = FlexibleDecimalSerializer::class) val totalQuantity: BigDecimal = BigDecimal.ZERO,
     val totalValuation: Long = 0L,
     val items: List<StockValuationItemV1Dto> = emptyList(),
+    val zeroStockCount: Long? = null,
 )
 
 @Serializable
@@ -203,6 +205,8 @@ data class AgingPartyV1Dto(
     val over90: Long = 0L,
     val totalOutstanding: Long = 0L,
     val documentCount: Long = 0L,
+    val earliestDueDate: String? = null,
+    val maxDaysOverdue: Int? = null,
 )
 
 @Serializable
