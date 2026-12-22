@@ -101,7 +101,7 @@ internal fun TransaksiRoute(
                 userName = displayName,
                 role = sessionUser.role,
                 storeName = storeIdentity.displayStoreName(),
-                isPrinterConfigured = accountContext.devicePreferences.printerMacAddress.isNotBlank(),
+                isPrinterConfigured = accountContext.devicePreferences.printerBluetoothAddress.isNotBlank(),
             ),
             onSelectTab = viewModel::selectTab,
             onToggleHideAmounts = viewModel::toggleHideAmounts,
