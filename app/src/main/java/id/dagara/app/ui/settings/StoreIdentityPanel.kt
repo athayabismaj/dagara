@@ -243,9 +243,14 @@ internal fun StoreIdentityPanel(
                     )
                 }
 
-                val isStoreNameError = uiState.error?.contains("Nama toko", ignoreCase = true) == true
+                val storeNameError = uiState.fieldErrors["name"]
+                val phoneError = uiState.fieldErrors["phone"]
+                val addressError = uiState.fieldErrors["address"]
+                val taxRateError = uiState.fieldErrors["taxRate"]
+                val taxLabelError = uiState.fieldErrors["taxLabel"]
+                val npwpError = uiState.fieldErrors["npwp"]
                 val branchCount = DocumentSettingsValidator.codePointLength(uiState.branchLabel)
-                val branchError = uiState.error?.takeIf { it.contains("Label cabang", ignoreCase = true) }
+                val branchError = uiState.fieldErrors["branchLabel"]
                     ?: if (branchCount > DocumentSettingsValidator.MAX_BRANCH_LABEL_LENGTH) {
                         "Label cabang maksimal ${DocumentSettingsValidator.MAX_BRANCH_LABEL_LENGTH} karakter."
                     } else null
@@ -261,9 +266,9 @@ internal fun StoreIdentityPanel(
                             onValueChange = onStoreNameChanged,
                             placeholder = "Masukkan nama toko",
                             leadingIcon = Icons.Outlined.Storefront,
-                            isError = isStoreNameError,
-                            supportingText = if (isStoreNameError) "Nama toko tidak boleh kosong" else null,
-                            modifier = Modifier.weight(1f),
+                            isError = storeNameError != null,
+                            supportingText = storeNameError,
+                            modifier = Modifier.weight(1f).testTag("settings-store-name"),
                         )
                         StoreInputField(
                             label = "Nomor Telepon",
@@ -271,7 +276,9 @@ internal fun StoreIdentityPanel(
                             onValueChange = onPhoneChanged,
                             placeholder = "Nomor WhatsApp / Kasir",
                             leadingIcon = Icons.Outlined.Phone,
-                            modifier = Modifier.weight(1f),
+                            isError = phoneError != null,
+                            supportingText = phoneError,
+                            modifier = Modifier.weight(1f).testTag("settings-store-phone"),
                         )
                     }
                 } else {
@@ -281,8 +288,9 @@ internal fun StoreIdentityPanel(
                         onValueChange = onStoreNameChanged,
                         placeholder = "Masukkan nama toko",
                         leadingIcon = Icons.Outlined.Storefront,
-                        isError = isStoreNameError,
-                        supportingText = if (isStoreNameError) "Nama toko tidak boleh kosong" else null,
+                        isError = storeNameError != null,
+                        supportingText = storeNameError,
+                        modifier = Modifier.testTag("settings-store-name"),
                     )
                     StoreInputField(
                         label = "Nomor Telepon",
@@ -290,6 +298,9 @@ internal fun StoreIdentityPanel(
                         onValueChange = onPhoneChanged,
                         placeholder = "Nomor WhatsApp / Kasir",
                         leadingIcon = Icons.Outlined.Phone,
+                        isError = phoneError != null,
+                        supportingText = phoneError,
+                        modifier = Modifier.testTag("settings-store-phone"),
                     )
                 }
 
@@ -312,6 +323,9 @@ internal fun StoreIdentityPanel(
                     placeholder = "Alamat lengkap toko",
                     leadingIcon = Icons.Outlined.Place,
                     minLines = 2,
+                    isError = addressError != null,
+                    supportingText = addressError,
+                    modifier = Modifier.testTag("settings-store-address"),
                 )
 
                 HorizontalDivider(color = StoreSlate200)
@@ -402,6 +416,8 @@ internal fun StoreIdentityPanel(
                                 onValueChange = onTaxRateChanged,
                                 placeholder = "11",
                                 leadingIcon = Icons.AutoMirrored.Outlined.ReceiptLong,
+                                isError = taxRateError != null,
+                                supportingText = taxRateError,
                                 modifier = Modifier.weight(1f),
                             )
                             StoreInputField(
@@ -410,6 +426,8 @@ internal fun StoreIdentityPanel(
                                 onValueChange = onTaxLabelChanged,
                                 placeholder = "PPN",
                                 leadingIcon = Icons.Outlined.Storefront,
+                                isError = taxLabelError != null,
+                                supportingText = taxLabelError,
                                 modifier = Modifier.weight(1f),
                             )
                         }
@@ -420,6 +438,8 @@ internal fun StoreIdentityPanel(
                             onValueChange = onStoreNpwpChanged,
                             placeholder = "00.000.000.0-000.000",
                             leadingIcon = Icons.Outlined.PointOfSale,
+                            isError = npwpError != null,
+                            supportingText = npwpError,
                         )
                     }
                 }
@@ -525,15 +545,15 @@ internal fun StoreIdentityPanel(
                             color = StoreSlate500,
                         )
                     }
-                    val isDiscountLimitError = uiState.error?.contains("Batas diskon kasir", ignoreCase = true) == true
+                    val discountLimitError = uiState.fieldErrors["cashierDiscountLimitPct"]
                     StoreInputField(
                         label = "Batas Diskon Kasir Tanpa Approval (%)",
                         value = uiState.cashierDiscountLimitInput,
                         onValueChange = onCashierDiscountLimitChanged,
                         placeholder = "10",
                         leadingIcon = Icons.AutoMirrored.Outlined.ReceiptLong,
-                        isError = isDiscountLimitError,
-                        supportingText = if (isDiscountLimitError) uiState.error else "Nilai 0 - 100 (default 10%). Isi 0 jika semua diskon wajib approval.",
+                        isError = discountLimitError != null,
+                        supportingText = discountLimitError ?: "Nilai 0 - 100 (default 10%). Isi 0 jika semua diskon wajib approval.",
                     )
                 }
 

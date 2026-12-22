@@ -75,7 +75,11 @@ data class DocumentBusinessProfile(
 
 sealed interface DocumentValidationResult {
     data class Valid(val settings: DocumentSettings) : DocumentValidationResult
-    data class Invalid(val field: DocumentField, val message: String) : DocumentValidationResult
+    data class Invalid(
+        val field: DocumentField,
+        val message: String,
+        val index: Int? = null,
+    ) : DocumentValidationResult
 }
 
 enum class DocumentField {
@@ -195,23 +199,25 @@ object DocumentSettingsValidator {
         items.forEachIndexed { idx, raw ->
             val trimmed = raw.trim()
             if (trimmed.isEmpty()) {
-                return DocumentValidationResult.Invalid(field, "$label butir ${idx + 1} tidak boleh kosong.")
+                return DocumentValidationResult.Invalid(field, "$label butir ${idx + 1} tidak boleh kosong.", index = idx)
             }
             if (containsForbiddenControlChar(trimmed)) {
                 return DocumentValidationResult.Invalid(
                     field,
                     "$label butir ${idx + 1} tidak boleh berisi baris baru atau karakter kontrol.",
+                    index = idx,
                 )
             }
             if (codePointLength(trimmed) > maxLength) {
                 return DocumentValidationResult.Invalid(
                     field,
                     "$label butir ${idx + 1} maksimal $maxLength karakter.",
+                    index = idx,
                 )
             }
             val folded = trimmed.lowercase()
             if (!seen.add(folded)) {
-                return DocumentValidationResult.Invalid(field, "$label tidak boleh berisi butir ganda.")
+                return DocumentValidationResult.Invalid(field, "$label butir ${idx + 1} tidak boleh ganda.", index = idx)
             }
         }
         return null

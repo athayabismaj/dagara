@@ -1,6 +1,7 @@
 package id.dagara.app.ui.settings
 
 import id.dagara.app.data.model.DocumentSettings
+import id.dagara.app.data.remote.ApiErrorCodes
 import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.repository.v1.DocumentSettingsRepository
 import kotlinx.coroutines.Dispatchers
@@ -10,6 +11,8 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -103,11 +106,116 @@ class DocumentSettingsViewModelTest {
         assertEquals("Pengaturan dokumen berhasil disimpan.", vm.uiState.value.saveMessage)
     }
 
+    @Test
+    fun validationErrorRoutesByDetailsFieldAndIndexIgnoringMessageText() = runTest {
+        val fake = FakeDocumentSettingsRepository(
+            getResult = RepositoryResult.Success(
+                DocumentSettings(
+                    invoiceTerms = listOf("Syarat satu", "Syarat dua"),
+                    invoiceFooter = "Footer aman",
+                    fleetOptions = listOf("Pick-up"),
+                    driverInstructions = listOf("Hubungi dulu"),
+                    updatedAt = "2026-12-22T09:00:00Z",
+                ),
+            ),
+        )
+        val vm = DocumentSettingsViewModel(fake)
+        advanceUntilIdle()
+
+        // 1. Error di butir index 1 invoiceTerms meskipun teks message menyebut catatan kaki.
+        fake.putResult = RepositoryResult.Error(
+            code = ApiErrorCodes.VALIDATION_ERROR,
+            message = "Catatan kaki terlalu panjang",
+            details = buildJsonObject {
+                put("field", "invoiceTerms")
+                put("reason", "duplicate")
+                put("index", 1)
+            },
+        )
+        vm.save()
+        advanceUntilIdle()
+
+        val termState = vm.uiState.value
+        assertNull(termState.saveError)
+        assertNull(termState.invoiceFooterError)
+        assertNull(termState.invoiceTermErrors[0])
+        assertTrue(termState.invoiceTermErrors[1].orEmpty().contains("butir 2"))
+        assertTrue(termState.invoiceTermErrors[1].orEmpty().contains("ganda"))
+
+        // Edit butir 1 menghapus error butir 1.
+        vm.updateInvoiceTerm(1, "Syarat dua baru")
+        assertNull(vm.uiState.value.invoiceTermErrors[1])
+
+        // 2. Error di invoiceFooter tanpa index meskipun message menyebut armada.
+        fake.putResult = RepositoryResult.Error(
+            code = ApiErrorCodes.VALIDATION_ERROR,
+            message = "Pilihan armada tidak valid",
+            details = buildJsonObject {
+                put("field", "invoiceFooter")
+                put("reason", "too_long")
+            },
+        )
+        vm.save()
+        advanceUntilIdle()
+
+        assertNull(vm.uiState.value.saveError)
+        assertNull(vm.uiState.value.fleetOptionsError)
+        assertTrue(vm.uiState.value.invoiceFooterError.orEmpty().contains("Catatan kaki faktur"))
+        assertTrue(vm.uiState.value.invoiceFooterError.orEmpty().contains("panjang"))
+
+        // 3. Error level daftar fleetOptions tanpa index.
+        fake.putResult = RepositoryResult.Error(
+            code = ApiErrorCodes.VALIDATION_ERROR,
+            message = "Instruksi salah",
+            details = buildJsonObject {
+                put("field", "fleetOptions")
+                put("reason", "too_many")
+            },
+        )
+        vm.save()
+        advanceUntilIdle()
+
+        assertNull(vm.uiState.value.saveError)
+        assertTrue(vm.uiState.value.fleetOptionsError.orEmpty().contains("Pilihan armada"))
+        assertTrue(vm.uiState.value.fleetOptionsError.orEmpty().contains("maksimal"))
+    }
+
+    @Test
+    fun removingItemShiftsRemainingValidationErrorIndex() = runTest {
+        val fake = FakeDocumentSettingsRepository(
+            getResult = RepositoryResult.Success(
+                DocumentSettings(
+                    invoiceTerms = listOf("Satu", "Dua", "Tiga"),
+                    updatedAt = "2026-12-22T09:00:00Z",
+                ),
+            ),
+        )
+        fake.putResult = RepositoryResult.Error(
+            code = ApiErrorCodes.VALIDATION_ERROR,
+            message = "pesan acak",
+            details = buildJsonObject {
+                put("field", "invoiceTerms")
+                put("reason", "control_char")
+                put("index", 2)
+            },
+        )
+        val vm = DocumentSettingsViewModel(fake)
+        advanceUntilIdle()
+        vm.save()
+        advanceUntilIdle()
+
+        assertNotNull(vm.uiState.value.invoiceTermErrors[2])
+        vm.removeInvoiceTerm(0)
+        assertNull(vm.uiState.value.invoiceTermErrors[2])
+        assertNotNull(vm.uiState.value.invoiceTermErrors[1])
+    }
+
     private class FakeDocumentSettingsRepository(
         var getResult: RepositoryResult<DocumentSettings>,
     ) : DocumentSettingsRepository {
         var putCalls: Int = 0
         var lastSaved: DocumentSettings? = null
+        var putResult: RepositoryResult<DocumentSettings>? = null
 
         override suspend fun getDocumentSettings(): RepositoryResult<DocumentSettings> = getResult
 
@@ -116,7 +224,7 @@ class DocumentSettingsViewModelTest {
         ): RepositoryResult<DocumentSettings> {
             putCalls++
             lastSaved = settings
-            return RepositoryResult.Success(settings.copy(updatedAt = "2026-12-22T10:00:00Z"))
+            return putResult ?: RepositoryResult.Success(settings.copy(updatedAt = "2026-12-22T10:00:00Z"))
         }
     }
 }

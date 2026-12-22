@@ -171,6 +171,8 @@ internal fun DocumentSettingsCard(
                         helper = "Kosongkan bila tidak ingin menampilkan bagian ketentuan pada faktur.",
                         placeholder = "Contoh: Barang yang sudah dibeli tidak dapat ditukar",
                         items = uiState.invoiceTerms,
+                        sectionError = uiState.invoiceTermsError,
+                        itemErrors = uiState.invoiceTermErrors,
                         maxItems = DocumentSettingsValidator.MAX_INVOICE_TERMS,
                         maxLength = DocumentSettingsValidator.MAX_INVOICE_TERM_LENGTH,
                         addLabel = "Tambah ketentuan",
@@ -219,13 +221,20 @@ internal fun DocumentSettingsCard(
                             },
                             singleLine = false,
                             maxLines = 4,
-                            isError = footerOver,
+                            isError = footerOver || uiState.invoiceFooterError != null,
                             colors = documentFieldColors(colors),
                             shape = RoundedCornerShape(10.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("doc-footer-input"),
                         )
+                        if (!uiState.invoiceFooterError.isNullOrBlank()) {
+                            Text(
+                                text = uiState.invoiceFooterError,
+                                style = keuanganTextStyle(12.sp, 16.sp, FontWeight.Medium, colors.merah),
+                                modifier = Modifier.testTag("doc-footer-error"),
+                            )
+                        }
                         Text(
                             text = "Satu baris tanpa enter. Kosongkan bila tidak ingin ditampilkan.",
                             style = keuanganTextStyle(12.sp, 16.sp, color = colors.teksKedua),
@@ -239,6 +248,8 @@ internal fun DocumentSettingsCard(
                         helper = "Bila kosong, memakai bawaan: ${DocumentBusinessProfile.DEFAULT_FLEET_OPTIONS.joinToString(", ")}. Ambil sendiri selalu ada di akhir.",
                         placeholder = "Contoh: Pick-up toko",
                         items = uiState.fleetOptions,
+                        sectionError = uiState.fleetOptionsError,
+                        itemErrors = uiState.fleetOptionErrors,
                         maxItems = DocumentSettingsValidator.MAX_FLEET_OPTIONS,
                         maxLength = DocumentSettingsValidator.MAX_FLEET_OPTION_LENGTH,
                         addLabel = "Tambah armada",
@@ -256,6 +267,8 @@ internal fun DocumentSettingsCard(
                         helper = "Bila kosong, memakai bawaan: ${DocumentBusinessProfile.DEFAULT_DRIVER_INSTRUCTIONS.joinToString(", ")}.",
                         placeholder = "Contoh: Hubungi sebelum tiba",
                         items = uiState.driverInstructions,
+                        sectionError = uiState.driverInstructionsError,
+                        itemErrors = uiState.driverInstructionErrors,
                         maxItems = DocumentSettingsValidator.MAX_DRIVER_INSTRUCTIONS,
                         maxLength = DocumentSettingsValidator.MAX_DRIVER_INSTRUCTION_LENGTH,
                         addLabel = "Tambah instruksi",
@@ -324,6 +337,8 @@ private fun DocumentListEditor(
     helper: String,
     placeholder: String,
     items: List<String>,
+    sectionError: String?,
+    itemErrors: Map<Int, String>,
     maxItems: Int,
     maxLength: Int,
     addLabel: String,
@@ -352,9 +367,17 @@ private fun DocumentListEditor(
             text = helper,
             style = keuanganTextStyle(12.sp, 17.sp, color = colors.teksKedua),
         )
+        if (!sectionError.isNullOrBlank()) {
+            Text(
+                text = sectionError,
+                style = keuanganTextStyle(12.sp, 16.sp, FontWeight.Medium, colors.merah),
+                modifier = Modifier.testTag("$tagPrefix-error"),
+            )
+        }
         items.forEachIndexed { index, value ->
             val count = DocumentSettingsValidator.codePointLength(value)
             val isOver = count > maxLength
+            val itemError = itemErrors[index]
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -374,7 +397,7 @@ private fun DocumentListEditor(
                         },
                         singleLine = false,
                         maxLines = 4,
-                        isError = isOver,
+                        isError = isOver || itemError != null,
                         colors = documentFieldColors(colors),
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier
@@ -393,16 +416,30 @@ private fun DocumentListEditor(
                         )
                     }
                 }
-                Text(
-                    text = "$count/$maxLength",
-                    style = keuanganTextStyle(
-                        11.sp,
-                        14.sp,
-                        FontWeight.Medium,
-                        if (isOver) colors.merah else colors.teksKedua,
-                    ),
-                    modifier = Modifier.align(Alignment.End).padding(end = 52.dp),
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(end = 52.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    if (!itemError.isNullOrBlank()) {
+                        Text(
+                            text = itemError,
+                            style = keuanganTextStyle(11.sp, 15.sp, FontWeight.Medium, colors.merah),
+                            modifier = Modifier.weight(1f).padding(end = 8.dp).testTag("$tagPrefix-error-$index"),
+                        )
+                    } else {
+                        Spacer(Modifier.weight(1f))
+                    }
+                    Text(
+                        text = "$count/$maxLength",
+                        style = keuanganTextStyle(
+                            11.sp,
+                            14.sp,
+                            FontWeight.Medium,
+                            if (isOver || itemError != null) colors.merah else colors.teksKedua,
+                        ),
+                    )
+                }
             }
         }
         if (items.size < maxItems) {
