@@ -19,9 +19,10 @@ import id.dagara.app.ui.cashier.transactions.CashierTransactionHistoryScreen
 import id.dagara.app.ui.cashier.transactions.CashierTransactionHistoryViewModel
 import id.dagara.app.ui.cashier.transactions.resolveBusinessZoneId
 import id.dagara.app.ui.quotations.QuotationsScreen
-import id.dagara.app.ui.salestransactions.AdminReceiptDetailScreen
-import id.dagara.app.ui.salestransactions.AdminTransactionHistoryScreen
-import id.dagara.app.ui.salestransactions.AdminTransactionHistoryViewModel
+import id.dagara.app.ui.transaksi.detail.DetailStrukRoute
+import id.dagara.app.ui.transaksi.riwayat.RiwayatPenjualanRoute
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 internal fun NavGraphBuilder.salesGraph(navController: NavHostController, sessionManager: SessionManager, appContainer: AppContainer) {
         composable(AppRoute.CashierCashSession.route) {
             val sessionUser = sessionManager.readSessionUser()
@@ -252,7 +253,13 @@ internal fun NavGraphBuilder.salesGraph(navController: NavHostController, sessio
                             navController = navController,
                             isTablet = isTabletLayout,
                         )
-                    }
+                    },
+                    onPayReceivableClick = { customerId, receivableId ->
+                        navController.navigate(AppRoute.ReceivablePaymentForm.createRoute(customerId, receivableId)) {
+                            launchSingleTop = true
+                        }
+                    },
+                    sessionUser = sessionUser,
                 )
             }
         }
@@ -351,136 +358,22 @@ internal fun NavGraphBuilder.salesGraph(navController: NavHostController, sessio
                     }
                 }
             } else {
-                val adminHistoryViewModel: AdminTransactionHistoryViewModel = viewModel(
-                    factory = AdminTransactionHistoryViewModel.factory(
-                        repository = appContainer.cashReconciliationRepository,
-                        transactionDao = appContainer.localDatabase.transactionDao(),
-                        offlineSyncActions = appContainer.offlineSyncActions,
-                        offlineHistoryLoader = appContainer.offlineTransactionHistoryLoader,
-                        offlineStatusRepository = appContainer.offlineStatusRepository,
-                        ownerUserIdProvider = { sessionManager.resolveOwnerUserId() },
-                        includeActiveSessionMerge = !sessionUser.role.trim().equals("OWNER", ignoreCase = true),
-                    )
-                )
-                AdminTransactionHistoryScreen(
-                    name = sessionUser.name,
-                    role = sessionUser.role,
-                    cashReconciliationRepository = appContainer.cashReconciliationRepository,
+                RiwayatPenjualanRoute(
+                    sessionUser = sessionUser,
+                    repository = appContainer.cashReconciliationRepository,
                     transactionDao = appContainer.localDatabase.transactionDao(),
                     offlineSyncActions = appContainer.offlineSyncActions,
-                    viewModel = adminHistoryViewModel,
-                    onReceiptClick = { transactionId ->
-                        navController.navigate(AppRoute.AdminReceiptDetail.createRoute(transactionId)) { launchSingleTop = true }
-                    },
-                    onNewTransactionClick = {
-                        navController.navigate(AppRoute.CashierPos.route) { launchSingleTop = true }
-                    },
+                    offlineHistoryLoader = appContainer.offlineTransactionHistoryLoader,
+                    offlineStatusRepository = appContainer.offlineStatusRepository,
+                    ownerUserIdProvider = { sessionManager.resolveOwnerUserId() },
                     onBack = {
                         if (!navController.popBackStack()) {
-                            navController.navigate(AppRoute.Dashboard.route) { launchSingleTop = true }
+                            navController.navigate(AppRoute.BackofficeTransactions.route) { launchSingleTop = true }
                         }
                     },
-                    onDashboardClick = {
-                        navController.navigate(AppRoute.Dashboard.route) {
-                            launchSingleTop = true
-                        }
+                    onSaleClick = { transactionId ->
+                        navController.navigate(AppRoute.AdminReceiptDetail.createRoute(transactionId)) { launchSingleTop = true }
                     },
-                    onProductsClick = {
-                        navController.navigate(AppRoute.Products.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onAddProductClick = {
-                        navController.navigate(AppRoute.AddProduct.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onProductCategoriesClick = {
-                        navController.navigate(AppRoute.KategoriSatuan.kategoriRoute) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onProductUnitsClick = {
-                        navController.navigate(AppRoute.KategoriSatuan.satuanRoute) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onCashReconciliationClick = {
-                        navController.navigate(AppRoute.CashReconciliation.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onSalesTransactionsClick = {
-                        navController.navigate(AppRoute.SalesTransactions.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onReportsClick = {
-                        navController.navigate(AppRoute.Reports.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onPriceManagementClick = {
-                        navController.navigate(AppRoute.PriceManagement.route) {
-                            launchSingleTop = true
-                        }
-                    },                                    onStockOpnameClick = {
-                        navController.navigate(AppRoute.StockOpname.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onStockOpnameFormClick = {
-                        navController.navigate(AppRoute.StockOpnameForm.createRoute()) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onIncomingGoodsClick = {
-                        navController.navigate(AppRoute.BackofficeTransactions.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onIncomingGoodsFormClick = {
-                        navController.navigate(AppRoute.IncomingGoodsForm.createRoute()) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onSupplierDebtsClick = {
-                        navController.navigate(AppRoute.SupplierDebts.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onReceivablesClick = {},
-                    onCustomersClick = {
-                        navController.navigate(AppRoute.Customers.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onOperationalAuditClick = {
-                        navController.navigate(AppRoute.OperationalAudit.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onProfileClick = {
-                        navController.navigate(AppRoute.AdminProfile.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onSettingsClick = {
-                        navController.navigate(AppRoute.AdminSettings.route) {
-                            launchSingleTop = true
-                        }
-                    },                                    onLogout = {
-                        sessionManager.logout()
-                        navController.navigate(AppRoute.Login.route) {
-                            popUpTo(0)
-                            launchSingleTop = true
-                        }
-                    },
-                    onQuotationsClick = {
-                        navController.navigate(AppRoute.Quotations.route) {
-                            launchSingleTop = true
-                        }
-                    }
                 )
             }
         }
@@ -516,107 +409,18 @@ internal fun NavGraphBuilder.salesGraph(navController: NavHostController, sessio
                         },
                     )
                 )
-                AdminReceiptDetailScreen(
-                    name = sessionUser.name,
-                    role = sessionUser.role,
-                    transactionId = transactionId,
-                    cashReconciliationRepository = appContainer.cashReconciliationRepository,
+                val uiState by adminReceiptViewModel.uiState.collectAsStateWithLifecycle()
+                LaunchedEffect(transactionId) {
+                    adminReceiptViewModel.loadReceipt(transactionId)
+                }
+                DetailStrukRoute(
+                    sessionUser = sessionUser,
+                    uiState = uiState,
                     managerApprovalRepository = appContainer.managerApprovalRepository,
-                    viewModel = adminReceiptViewModel,
-                    onBackClick = { navController.popBackStack() },
-                    onDashboardClick = {
-                        navController.navigate(AppRoute.Dashboard.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onProductsClick = {
-                        navController.navigate(AppRoute.Products.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onAddProductClick = {
-                        navController.navigate(AppRoute.AddProduct.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onProductCategoriesClick = {
-                        navController.navigate(AppRoute.KategoriSatuan.kategoriRoute) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onProductUnitsClick = {
-                        navController.navigate(AppRoute.KategoriSatuan.satuanRoute) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onCashReconciliationClick = {
-                        navController.navigate(AppRoute.CashReconciliation.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onSalesTransactionsClick = {
-                        navController.navigate(AppRoute.SalesTransactions.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onReportsClick = {
-                        navController.navigate(AppRoute.Reports.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onPriceManagementClick = {
-                        navController.navigate(AppRoute.PriceManagement.route) {
-                            launchSingleTop = true
-                        }
-                    },                                    onStockOpnameClick = {
-                        navController.navigate(AppRoute.StockOpname.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onStockOpnameFormClick = {
-                        navController.navigate(AppRoute.StockOpnameForm.createRoute()) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onIncomingGoodsClick = {
-                        navController.navigate(AppRoute.BackofficeTransactions.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onIncomingGoodsFormClick = {
-                        navController.navigate(AppRoute.IncomingGoodsForm.createRoute()) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onSupplierDebtsClick = {
-                        navController.navigate(AppRoute.SupplierDebts.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onReceivablesClick = {},
-                    onCustomersClick = {
-                        navController.navigate(AppRoute.Customers.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onOperationalAuditClick = {
-                        navController.navigate(AppRoute.OperationalAudit.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onProfileClick = {
-                        navController.navigate(AppRoute.AdminProfile.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onSettingsClick = {
-                        navController.navigate(AppRoute.AdminSettings.route) {
-                            launchSingleTop = true
-                        }
-                    },                                    onLogout = {
-                        sessionManager.logout()
-                        navController.navigate(AppRoute.Login.route) {
-                            popUpTo(0)
+                    onBack = { navController.popBackStack() },
+                    onRetry = { adminReceiptViewModel.loadReceipt(transactionId) },
+                    onPayReceivableClick = { customerId, receivableId ->
+                        navController.navigate(AppRoute.ReceivablePaymentForm.createRoute(customerId, receivableId)) {
                             launchSingleTop = true
                         }
                     },
@@ -624,7 +428,19 @@ internal fun NavGraphBuilder.salesGraph(navController: NavHostController, sessio
                         navController.navigate(AppRoute.CustomerDetail.createRoute(customerId)) {
                             launchSingleTop = true
                         }
-                    }
+                    },
+                    onShowVoid = adminReceiptViewModel::showVoidDialog,
+                    onHideVoid = adminReceiptViewModel::hideVoidDialog,
+                    onVoidReasonChanged = adminReceiptViewModel::onVoidReasonChanged,
+                    onSubmitVoid = adminReceiptViewModel::submitVoid,
+                    onShowRefund = adminReceiptViewModel::showRefundDialog,
+                    onHideRefund = adminReceiptViewModel::hideRefundDialog,
+                    onRefundReasonChanged = adminReceiptViewModel::onRefundReasonChanged,
+                    onRefundDispositionChanged = adminReceiptViewModel::onRefundDispositionChanged,
+                    onSubmitRefund = adminReceiptViewModel::submitRefund,
+                    onApprovalGranted = adminReceiptViewModel::onManagerApprovalGranted,
+                    onApprovalDismissed = adminReceiptViewModel::cancelManagerApproval,
+                    onClearFeedback = adminReceiptViewModel::clearFeedback,
                 )
             }
         }

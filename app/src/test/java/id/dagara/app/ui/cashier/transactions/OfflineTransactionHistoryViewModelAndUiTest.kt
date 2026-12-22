@@ -2,6 +2,7 @@ package id.dagara.app.ui.cashier.transactions
 
 import android.app.Application
 import android.content.Context
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -46,12 +47,12 @@ import id.dagara.app.data.sync.OfflineStatusRepository
 import id.dagara.app.navigation.AppRoute
 import id.dagara.app.navigation.AppRouteAccessPolicy
 import id.dagara.app.navigation.decodeRoutePathSegment
-import id.dagara.app.ui.dashboard.owner.OwnerRiwayatPenjualanScreen
-import id.dagara.app.ui.dashboard.owner.OwnerSalesSummaryUiState
 import id.dagara.app.ui.salestransactions.AdminTransactionHistoryUiState
 import id.dagara.app.ui.salestransactions.AdminTransactionHistoryViewModel
-import id.dagara.app.ui.salestransactions.ReceiptActions
-import id.dagara.app.ui.salestransactions.TransactionHistoryContent
+import id.dagara.app.ui.salestransactions.SalesSortOrder
+import id.dagara.app.ui.transaksi.detail.DetailStrukScreen
+import id.dagara.app.ui.transaksi.riwayat.RiwayatPenjualanScreen
+import id.dagara.app.ui.transaksi.riwayat.RiwayatPenjualanUiState
 import id.dagara.app.ui.theme.DagaraTheme
 import java.io.IOException
 import java.math.BigDecimal
@@ -264,6 +265,38 @@ class OfflineTransactionHistoryViewModelAndUiTest {
     }
 
     @Test
+    fun cashierViewModel_offlineSortsLocallyWithoutNetworkAndHidesServerSummary() = runWithUnconfinedMain {
+        seedCachedTransactionsForUser("kasir-1")
+        insertLocalPendingTransaction("kasir-1", "client-offline-sort")
+
+        networkConnectivity.setOnline(false)
+        val fakeRepo = RecordingFakeRepo()
+        val vm = createCashierViewModel(fakeRepo)
+        vm.setDatePreset("Semua")
+        awaitCashierListLoaded(vm)
+
+        assertTrue(vm.uiState.value.isOfflineData)
+        assertNull(vm.uiState.value.serverSummary)
+        assertTrue(vm.uiState.value.serverDailyTotals.isEmpty())
+        assertTrue(vm.uiState.value.transactions.size >= 2)
+        val callsAfterOfflineLoad = fakeRepo.getTransactionsCalls
+
+        vm.updateSortOrder(SalesSortOrder.HighestAmount)
+        val highestTotals = vm.uiState.value.transactions.map { it.total }
+        assertEquals(highestTotals.sortedDescending(), highestTotals)
+        assertEquals(callsAfterOfflineLoad, fakeRepo.getTransactionsCalls)
+        assertNull(vm.uiState.value.serverSummary)
+        assertTrue(vm.uiState.value.serverDailyTotals.isEmpty())
+
+        vm.updateSortOrder(SalesSortOrder.ReceiptAsc)
+        val receiptKeys = vm.uiState.value.transactions.map { it.receiptId.ifBlank { it.id }.lowercase() }
+        assertEquals(receiptKeys.sorted(), receiptKeys)
+        assertEquals(callsAfterOfflineLoad, fakeRepo.getTransactionsCalls)
+        assertNull(vm.uiState.value.serverSummary)
+        assertTrue(vm.uiState.value.serverDailyTotals.isEmpty())
+    }
+
+    @Test
     fun cashierViewModel_blocksServerActionsOfflineAndForLocalUnsyncedReceiptOnline() = runWithUnconfinedMain {
         seedCachedTransactionsForUser("kasir-1")
         val localId = insertLocalPendingTransaction("kasir-1", "client-uuid-99")
@@ -336,99 +369,80 @@ class OfflineTransactionHistoryViewModelAndUiTest {
 
         composeRule.setContent {
             DagaraTheme {
-                ReceiptActions(
+                DetailStrukScreen(
                     transaction = tx,
-                    role = "KASIR",
-                    onPrintClick = {},
-                    onPrintPdfClick = {},
-                    onShareClick = {},
-                    onWhatsAppClick = {},
-                    onDeliveryOrderClick = {},
-                    onShowPayDebt = {},
-                    onShowVoid = {},
-                    onShowRefund = {},
+                    isLoading = false,
+                    errorMessage = null,
+                    offlineDataLabel = null,
                     isServerActionsDisabled = true,
                     serverActionsDisabledMessage = disabledMsg,
+                    canViewMargin = false,
+                    canVoid = true,
+                    canRefund = true,
+                    canPayReceivable = true,
+                    canOpenCustomer = false,
+                    canReorder = false,
+                    toastMessage = null,
+                    onBack = {},
+                    onRetry = {},
+                    onCopyReceiptNo = {},
+                    onWhatsAppClick = {},
+                    onPdfClick = {},
+                    onDeliveryOrderClick = {},
+                    onShareClick = {},
+                    onPrintClick = {},
+                    onPayReceivableClick = {},
+                    onCustomerClick = null,
+                    onReorderClick = null,
+                    onVoidClick = {},
+                    onRefundClick = {},
                 )
             }
         }
 
-        composeRule.onNodeWithTag("receipt-action-print").assertIsEnabled()
-        composeRule.onNodeWithTag("receipt-action-whatsapp").assertIsEnabled()
-        composeRule.onNodeWithTag("receipt-action-pdf").assertIsEnabled()
-        composeRule.onNodeWithTag("receipt-action-share").assertIsEnabled()
+        composeRule.onNodeWithTag("detail-struk-print-btn").assertIsEnabled()
+        composeRule.onNodeWithTag("detail-struk-action-wa").performScrollTo().assertIsEnabled()
+        composeRule.onNodeWithTag("detail-struk-action-pdf").assertIsEnabled()
+        composeRule.onNodeWithTag("detail-struk-action-sj").assertIsEnabled()
+        composeRule.onNodeWithTag("detail-struk-action-share").assertIsEnabled()
 
-        composeRule.onNodeWithTag("receipt-action-pay-debt").assertIsNotEnabled()
-        composeRule.onNodeWithTag("receipt-action-void").assertIsNotEnabled()
-        composeRule.onNodeWithTag("receipt-action-refund").assertIsNotEnabled()
-        composeRule.onNodeWithTag("receipt-server-actions-disabled-note").assertIsDisplayed()
-        composeRule.onNodeWithText(disabledMsg).assertIsDisplayed()
+        composeRule.onNodeWithTag("detail-struk-pay-receivable-btn").performScrollTo().assertIsNotEnabled()
+        composeRule.onNodeWithTag("detail-struk-void-btn").performScrollTo().assertIsNotEnabled()
+        composeRule.onNodeWithTag("detail-struk-refund-btn").performScrollTo().assertIsNotEnabled()
+        composeRule.onNodeWithText(disabledMsg).performScrollTo().assertIsDisplayed()
     }
 
     @Test
     fun historyScreens_displayOfflineLabelOnlyWhenNonNull() {
         val offlineLabel = "Data offline per 29 Nov 10:15"
-        val showOwner = androidx.compose.runtime.mutableStateOf(false)
         val offlineLabelState = androidx.compose.runtime.mutableStateOf<String?>(offlineLabel)
 
         composeRule.setContent {
             DagaraTheme {
-                if (!showOwner.value) {
-                    TransactionHistoryContent(
-                        state = AdminTransactionHistoryUiState(
-                            isLoading = false,
-                            isOfflineData = offlineLabelState.value != null,
-                            offlineDataLabel = offlineLabelState.value,
-                        ),
-                        onSearchChanged = {},
-                        onStatusChanged = {},
-                        onPaymentMethodChanged = {},
-                        onDatePresetSelected = {},
-                        onDateSelected = {},
-                        onSyncClick = {},
-                        onSyncAllClick = {},
-                        onRetry = {},
-                        onPreviousPage = {},
-                        onNextPage = {},
-                        onReceiptClick = {},
-                    )
-                } else {
-                    OwnerRiwayatPenjualanScreen(
-                        summary = OwnerSalesSummaryUiState(),
-                        sortLabel = "Terbaru",
-                        isSearchExpanded = false,
-                        searchQuery = "",
+                RiwayatPenjualanScreen(
+                    state = RiwayatPenjualanUiState(
                         isLoading = false,
-                        errorMessage = null,
-                        transactions = emptyList(),
-                        emptyTitle = "Kosong",
-                        emptyDescription = null,
-                        onBack = {},
-                        onOpenSearch = {},
-                        onCloseSearch = {},
-                        onSearchChanged = {},
-                        onOpenFilter = {},
-                        onNavSelect = {},
-                        autoFocusSearch = false,
+                        isOfflineData = offlineLabelState.value != null,
                         offlineDataLabel = offlineLabelState.value,
-                    )
-                }
+                    ),
+                    canViewReviewFlags = false,
+                    onBack = {},
+                    onSearchQueryChange = {},
+                    onApplyPeriod = { _, _, _ -> },
+                    onSeeAllDates = {},
+                    onApplyFilter = {},
+                    onRemoveFilterChip = {},
+                    onResetFilters = {},
+                    onFilterDraftChanged = {},
+                    onLoadNextPage = {},
+                    onRetryLoadMore = {},
+                    onRefresh = null,
+                    onDismissError = {},
+                    onSaleClick = {},
+                )
             }
         }
 
-        // Admin/Cashier content with label
-        composeRule.onNodeWithTag("sales-history-offline-label").assertIsDisplayed()
-        composeRule.onNodeWithText(offlineLabel).assertIsDisplayed()
-
-        // Admin/Cashier content online (null label) -> absent
-        offlineLabelState.value = null
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("sales-history-offline-label").assertDoesNotExist()
-
-        // Owner screen offline label -> visible, then null -> absent
-        showOwner.value = true
-        offlineLabelState.value = offlineLabel
-        composeRule.waitForIdle()
         composeRule.onNodeWithTag("sales-history-offline-label").assertIsDisplayed()
         composeRule.onNodeWithText(offlineLabel).assertIsDisplayed()
 

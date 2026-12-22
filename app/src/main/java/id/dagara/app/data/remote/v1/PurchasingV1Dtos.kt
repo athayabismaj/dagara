@@ -95,6 +95,9 @@ data class PurchaseDataV1Dto(
     val createdBy: String = "",
     val createdByName: String = "",
     val createdAt: String = "",
+    val status: String? = null,
+    val remainingAmount: Long? = null,
+    val dueDate: String? = null,
     val payable: PurchasePayableSummaryV1Dto? = null,
     val items: List<PurchaseItemV1Dto> = emptyList(),
 )

@@ -28,15 +28,16 @@ import id.dagara.app.ui.cashhistory.AdminCashSessionHistoryScreen
 import id.dagara.app.ui.cashier.sync.CashierSyncRoute
 import id.dagara.app.ui.dashboard.BackofficeSection
 import id.dagara.app.ui.dashboard.cashier.CashierMenuScreen
+import id.dagara.app.ui.dashboard.owner.DashboardNavDestination
 import id.dagara.app.ui.dashboard.owner.OwnerDashboardScreen
-import id.dagara.app.ui.dashboard.owner.OwnerDetailNotaPembelianRoute
 import id.dagara.app.ui.dashboard.owner.OwnerSettingsRoute
-import id.dagara.app.ui.dashboard.owner.OwnerTransaksiRoute
 import id.dagara.app.ui.keuangan.KeuanganRoute
 import id.dagara.app.ui.dashboard.isOwnerPersona
 import id.dagara.app.ui.onboarding.OwnerOnboardingRoute
 import id.dagara.app.ui.produk.ProdukRoute
-import id.dagara.app.ui.purchasehistory.AdminPurchaseHistoryScreen
+import id.dagara.app.ui.transaksi.TransaksiRoute
+import id.dagara.app.ui.transaksi.detail.DetailNotaPembelianRoute
+import id.dagara.app.ui.transaksi.riwayat.RiwayatPembelianRoute
 import id.dagara.app.ui.settings.CashierSettingsScreen
 import id.dagara.app.ui.settings.AdminSettingsScreen
 import id.dagara.app.ui.settings.SettingsPage
@@ -238,19 +239,11 @@ internal fun NavGraphBuilder.dashboardGraph(
                             }
                         }
                         BackofficeSection.TRANSACTIONS -> {
-                        OwnerTransaksiRoute(
-                            reportsRepository = appContainer.reportsRepository,
+                        TransaksiRoute(
+                            sessionUser = sessionUser,
                             cashReconciliationRepository = appContainer.cashReconciliationRepository,
                             purchasingRepository = appContainer.purchasingRepository,
-                            name = sessionUser.name,
-                            role = sessionUser.role,
-                            onLogout = logout,
-                            onNewSaleClick = {
-                                navController.navigate(AppRoute.CashierPos.route) { launchSingleTop = true }
-                            },
-                            onNewPurchaseClick = {
-                                navController.navigate(AppRoute.IncomingGoodsForm.createRoute()) { launchSingleTop = true }
-                            },
+                            offlineStatusRepository = appContainer.offlineStatusRepository,
                             onSalesHistoryClick = {
                                 navController.navigate(AppRoute.SalesTransactions.route) { launchSingleTop = true }
                             },
@@ -263,18 +256,28 @@ internal fun NavGraphBuilder.dashboardGraph(
                             onPurchaseItemClick = { purchaseId ->
                                 navController.navigate(AppRoute.PurchaseDetail.createRoute(purchaseId)) { launchSingleTop = true }
                             },
-                            onFallbackDashboard = {
-                                navController.navigateBackofficePage(AppRoute.Dashboard.route, sessionUser.role)
+                            onNewPurchaseClick = {
+                                navController.navigate(AppRoute.IncomingGoodsForm.createRoute()) { launchSingleTop = true }
                             },
-                            onFallbackFinance = {
-                                navController.navigateBackofficePage(AppRoute.BackofficeFinance.route, sessionUser.role)
+                            onSelectPrimaryTab = { dest ->
+                                when (dest) {
+                                    DashboardNavDestination.BERANDA ->
+                                        navController.navigateBackofficePage(AppRoute.Dashboard.route, sessionUser.role)
+                                    DashboardNavDestination.KEUANGAN ->
+                                        navController.navigateBackofficePage(AppRoute.BackofficeFinance.route, sessionUser.role)
+                                    DashboardNavDestination.STOK ->
+                                        navController.navigateBackofficePage(AppRoute.BackofficeStock.route, sessionUser.role)
+                                    DashboardNavDestination.TRANSAKSI,
+                                    DashboardNavDestination.MENU -> Unit
+                                }
                             },
-                            onFallbackStock = {
-                                navController.navigateBackofficePage(AppRoute.BackofficeStock.route, sessionUser.role)
-                            },
-                            onFallbackMenu = {
+                            onSettingsClick = {
                                 navController.navigateBackofficePage(AppRoute.AdminSettings.route, sessionUser.role)
-                            }
+                            },
+                            onProfileClick = {
+                                navController.navigate(AppRoute.AdminProfile.route) { launchSingleTop = true }
+                            },
+                            onLogout = logout,
                         )
                         }
                         BackofficeSection.FINANCE -> {
@@ -932,11 +935,23 @@ internal fun NavGraphBuilder.dashboardGraph(
         }
 
         composable(AppRoute.PurchaseHistory.route) {
-            AdminPurchaseHistoryRoute(
-                sessionManager = sessionManager,
-                navController = navController,
-                appContainer = appContainer
-            )
+            val sessionUser = sessionManager.readSessionUser()
+            if (sessionUser == null) {
+                RedirectToLogin(sessionManager, navController)
+            } else {
+                RiwayatPembelianRoute(
+                    purchasingRepository = appContainer.purchasingRepository,
+                    offlineStatusRepository = appContainer.offlineStatusRepository,
+                    onBack = {
+                        if (!navController.popBackStack()) {
+                            navController.navigate(AppRoute.BackofficeTransactions.route) { launchSingleTop = true }
+                        }
+                    },
+                    onPurchaseClick = { purchaseId ->
+                        navController.navigate(AppRoute.PurchaseDetail.createRoute(purchaseId)) { launchSingleTop = true }
+                    },
+                )
+            }
         }
 
         composable(
@@ -954,25 +969,20 @@ internal fun NavGraphBuilder.dashboardGraph(
                 val purchaseId = backStackEntry.arguments
                     ?.getString(AppRoute.PurchaseDetail.PURCHASE_ID_ARG)
                     .orEmpty()
-                OwnerDetailNotaPembelianRoute(
+                DetailNotaPembelianRoute(
+                    sessionUser = sessionUser,
                     purchaseId = purchaseId,
                     purchasingRepository = appContainer.purchasingRepository,
                     onBack = { navController.popBackStack() },
-                    onSupplierClick = { supplierId ->
+                    onSupplierDebtDetailClick = { supplierId ->
+                        navController.navigate(AppRoute.SupplierDebtDetail.createRoute(supplierId)) { launchSingleTop = true }
+                    },
+                    onSupplierProfileClick = { supplierId ->
                         navController.navigate(AppRoute.SupplierDetail.createRoute(supplierId)) { launchSingleTop = true }
                     },
-                    onDashboardClick = {
-                        navController.navigate(AppRoute.Dashboard.route) { launchSingleTop = true }
+                    onPayDebtClick = { supplierId, payableId ->
+                        navController.navigate(AppRoute.SupplierDebtPaymentForm.createRoute(supplierId, payableId)) { launchSingleTop = true }
                     },
-                    onProductsClick = {
-                        navController.navigate(AppRoute.Products.route) { launchSingleTop = true }
-                    },
-                    onReceivablesClick = {
-                        navController.navigate(AppRoute.Receivables.route) { launchSingleTop = true }
-                    },
-                    onSettingsClick = {
-                        navController.navigate(AppRoute.OperationalAudit.route) { launchSingleTop = true }
-                    }
                 )
             }
         }
@@ -1209,50 +1219,6 @@ private fun AdminStockReportRoute(
         onOperationalAuditClick = { navigate(AppRoute.OperationalAudit.route) },
         onLogout = { logout(sessionManager, navController) },
         initialLowStockOnly = initialLowStockOnly,
-    )
-}
-
-@Composable
-private fun AdminPurchaseHistoryRoute(
-    sessionManager: SessionManager,
-    navController: NavHostController,
-    appContainer: AppContainer
-) {
-    val sessionUser = sessionManager.readSessionUser()
-    if (sessionUser == null) {
-        RedirectToLogin(sessionManager, navController)
-        return
-    }
-    fun navigate(route: String) = navController.navigate(route) { launchSingleTop = true }
-    AdminPurchaseHistoryScreen(
-        name = sessionUser.name,
-        role = sessionUser.role,
-        purchasingRepository = appContainer.purchasingRepository,
-        onDashboardClick = { navigate(AppRoute.Dashboard.route) },
-        onTransactionsClick = { navigate(AppRoute.BackofficeTransactions.route) },
-        onProductsClick = { navigate(AppRoute.Products.route) },
-        onAddProductClick = { navigate(AppRoute.AddProduct.route) },
-        onProductCategoriesClick = { navigate(AppRoute.KategoriSatuan.kategoriRoute) },
-        onProductUnitsClick = { navigate(AppRoute.KategoriSatuan.satuanRoute) },
-        onStockOpnameClick = { navigate(AppRoute.StockOpname.route) },
-        onStockOpnameFormClick = { navigate(AppRoute.StockOpnameForm.createRoute()) },
-        onIncomingGoodsClick = { navigate(AppRoute.BackofficeTransactions.route) },
-        onIncomingGoodsFormClick = { navigate(AppRoute.IncomingGoodsForm.createRoute()) },
-        onSuppliersClick = { navigate(AppRoute.Suppliers.route) },
-        onPurchaseHistoryClick = {},
-        onStockReportClick = { navigate(AppRoute.StockReport.route) },
-        onSupplierDebtsClick = { navigate(AppRoute.SupplierDebts.route) },
-        onReceivablesClick = { navigate(AppRoute.Receivables.route) },
-        onCustomersClick = { navigate(AppRoute.Customers.route) },
-        onReportsClick = { navigate(AppRoute.Reports.route) },
-        onOperationalAuditClick = { navigate(AppRoute.OperationalAudit.route) },
-        onLogout = { logout(sessionManager, navController) },
-        onPurchaseDetailClick = { purchaseId ->
-            navigate(AppRoute.PurchaseDetail.createRoute(purchaseId))
-        },
-        onSupplierDetailClick = { supplierId ->
-            navigate(AppRoute.SupplierDetail.createRoute(supplierId))
-        }
     )
 }
 

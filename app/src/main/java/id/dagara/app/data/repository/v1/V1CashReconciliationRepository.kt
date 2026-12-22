@@ -6,6 +6,8 @@ import id.dagara.app.data.model.CashSession
 import id.dagara.app.data.model.CashSessionPage
 import id.dagara.app.data.model.CashTransactionDetail
 import id.dagara.app.data.model.CashTransactionPage
+import id.dagara.app.data.model.HistoryDailyTotal
+import id.dagara.app.data.model.HistoryListSummary
 import id.dagara.app.data.model.RefundDisposition
 import id.dagara.app.data.model.TransactionRefundResult
 import id.dagara.app.data.model.TransactionVoidResult
@@ -19,6 +21,8 @@ import id.dagara.app.data.remote.v1.CreateReceivablePaymentV1RequestDto
 import id.dagara.app.data.remote.v1.ReceivableV1Api
 import id.dagara.app.data.remote.v1.TransactionV1Api
 import id.dagara.app.data.remote.ApiEnvelope
+import id.dagara.app.data.remote.DailyTotalMetaDto
+import id.dagara.app.data.remote.HistorySummaryMetaDto
 import id.dagara.app.data.remote.ServerUnavailabilityClassifier
 import id.dagara.app.data.remote.safeApiCall
 import id.dagara.app.data.remote.v1.CashExpenseDto
@@ -258,6 +262,38 @@ class V1CashReconciliationRepository(
         startDate: String?,
         endDate: String?,
         flags: List<String>?,
+    ): RepositoryResult<CashTransactionPage> = getTransactions(
+        page = page,
+        limit = limit,
+        sessionId = sessionId,
+        search = search,
+        receiptNumber = receiptNumber,
+        cashierId = cashierId,
+        customerId = customerId,
+        paymentMethod = paymentMethod,
+        status = status,
+        startDate = startDate,
+        endDate = endDate,
+        flags = flags,
+        sort = null,
+        includeSummary = false,
+    )
+
+    override suspend fun getTransactions(
+        page: Int,
+        limit: Int,
+        sessionId: String?,
+        search: String?,
+        receiptNumber: String?,
+        cashierId: String?,
+        customerId: String?,
+        paymentMethod: String?,
+        status: String?,
+        startDate: String?,
+        endDate: String?,
+        flags: List<String>?,
+        sort: String?,
+        includeSummary: Boolean,
     ): RepositoryResult<CashTransactionPage> {
         val api = transactionApiProvider?.invoke()
             ?: return RepositoryResult.Error("CONFIG_ERROR", "Layanan transaksi v1 belum dikonfigurasi.")
@@ -266,8 +302,10 @@ class V1CashReconciliationRepository(
         val selectedFlags = flags?.mapNotNull { it.trim().takeIf(String::isNotEmpty) }?.takeIf { it.isNotEmpty() }
         val safePage = page.coerceAtLeast(1)
         val safeLimit = limit.coerceIn(1, 100)
+        val normalizedStatus = normalizeTransactionStatusParam(status)
+        val normalizedMethod = normalizePaymentMethodParam(paymentMethod)
         // Nomor nota lengkap: cari lewat by-receipt (lintas tanggal, satu outlet) agar nota lama bisa direfund.
-        if (safePage == 1 && query != null && FULL_RECEIPT_NUMBER.matches(query) && selectedFlags == null) {
+        if (safePage == 1 && query != null && FULL_RECEIPT_NUMBER.matches(query) && selectedFlags == null && !includeSummary && normalizedStatus == null && normalizedMethod == null) {
             return findByReceipt(api, query.uppercase(), safeLimit)
         }
         return safeApiCall {
@@ -275,14 +313,16 @@ class V1CashReconciliationRepository(
                 page = safePage,
                 limit = safeLimit,
                 search = query,
-                status = normalizeTransactionStatusParam(status),
-                paymentMethod = normalizePaymentMethodParam(paymentMethod),
+                status = normalizedStatus,
+                paymentMethod = normalizedMethod,
                 cashierId = cashierId?.trim()?.takeIf(String::isNotEmpty),
                 customerId = customerId?.trim()?.takeIf(String::isNotEmpty),
                 sessionId = serverSessionId,
                 startDate = startDate,
                 endDate = endDate,
                 flags = selectedFlags,
+                sort = sort?.trim()?.takeIf(String::isNotEmpty),
+                includeSummary = if (includeSummary) true else null,
             )
         }.toRepositoryResult { envelope ->
             val meta = envelope.paginationMeta()
@@ -294,6 +334,8 @@ class V1CashReconciliationRepository(
                     page = meta?.page ?: safePage,
                     limit = meta?.limit ?: safeLimit,
                     totalPages = meta?.totalPages?.coerceAtLeast(1) ?: 1,
+                    summary = meta?.summary?.toDomain(),
+                    dailyTotals = meta?.dailyTotals?.map(DailyTotalMetaDto::toDomain),
                 )
             )
         }.updateBackendHealth()
@@ -659,7 +701,7 @@ private fun normalizeTransactionStatusParam(raw: String?): String? = when (raw?.
     "dp", "partial" -> "PARTIAL"
     "hutang", "unpaid", "belum lunas", "credit" -> "UNPAID"
     "dibatalkan", "void", "voided" -> "VOIDED"
-    "dikembalikan", "refund", "refunded" -> "REFUNDED"
+    "direfund", "dikembalikan", "refund", "refunded" -> "REFUNDED"
     else -> raw.trim().uppercase(Locale.ROOT)
 }
 
@@ -668,5 +710,21 @@ private fun normalizePaymentMethodParam(raw: String?): String? = when (raw?.trim
     "tunai", "cash" -> "CASH"
     "transfer", "transfer bank", "bank_transfer" -> "TRANSFER"
     "qris", "qr" -> "QRIS"
+    "tempo", "credit", "kredit" -> "TEMPO"
     else -> raw.trim().uppercase(Locale.ROOT)
 }
+
+internal fun HistorySummaryMetaDto.toDomain(): HistoryListSummary = HistoryListSummary(
+    totalAmount = totalAmount,
+    transactionCount = transactionCount,
+    voidedCount = voidedCount,
+    unpaidAmount = unpaidAmount,
+    unpaidCount = unpaidCount,
+)
+
+internal fun DailyTotalMetaDto.toDomain(): HistoryDailyTotal = HistoryDailyTotal(
+    date = date,
+    totalAmount = totalAmount,
+    transactionCount = transactionCount,
+    voidedCount = voidedCount,
+)

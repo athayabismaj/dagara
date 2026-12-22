@@ -20,6 +20,8 @@ import id.dagara.app.data.local.model.AppDataMode
 import id.dagara.app.data.local.model.SyncEntityType
 import id.dagara.app.data.local.model.SyncStatus
 import id.dagara.app.data.model.CashTransaction
+import id.dagara.app.data.model.HistoryDailyTotal
+import id.dagara.app.data.model.HistoryListSummary
 import id.dagara.app.data.model.remainingAmount
 import id.dagara.app.data.model.ManagerApprovalAction
 import id.dagara.app.data.model.ManagerApprovalGrant
@@ -340,6 +342,9 @@ class CashierTransactionHistoryViewModel(
                     status = query.status,
                     startDate = query.startDate,
                     endDate = query.endDate,
+                    flags = null,
+                    sort = query.sort,
+                    includeSummary = true,
                 )
             ) {
                 is RepositoryResult.Success -> {
@@ -350,16 +355,17 @@ class CashierTransactionHistoryViewModel(
                     } else {
                         data
                     }
-                    val sortedData = sortTransactions(mergedData, requestState.sortOrder)
-                    syncLocalTransactionStatuses(sortedData)
+                    syncLocalTransactionStatuses(mergedData)
                     if (requestSeq != activeLoadSequence) return@launch
                     applyLoadedTransactions(
-                        sortedData = sortedData,
+                        sortedData = mergedData,
                         page = result.data.page.coerceAtLeast(1),
                         totalPages = result.data.totalPages.coerceAtLeast(1),
-                        total = maxOf(result.data.total, sortedData.size.toLong()),
+                        total = maxOf(result.data.total, mergedData.size.toLong()),
                         isOfflineData = false,
                         offlineDataLabel = null,
+                        serverSummary = result.data.summary,
+                        serverDailyTotals = result.data.dailyTotals.orEmpty().associateBy { it.date },
                     )
                 }
                 is RepositoryResult.Error -> {
@@ -401,6 +407,8 @@ class CashierTransactionHistoryViewModel(
                     summaryTransactionCount = 0,
                     summaryPaidCount = 0,
                     summaryDebtCount = 0,
+                    serverSummary = null,
+                    serverDailyTotals = emptyMap(),
                     isLoading = false,
                     isOfflineData = false,
                     offlineDataLabel = null,
@@ -454,6 +462,8 @@ class CashierTransactionHistoryViewModel(
                     summaryTransactionCount = 0,
                     summaryPaidCount = 0,
                     summaryDebtCount = 0,
+                    serverSummary = null,
+                    serverDailyTotals = emptyMap(),
                     isOfflineData = true,
                     offlineDataLabel = null,
                     isLoading = false,
@@ -486,6 +496,8 @@ class CashierTransactionHistoryViewModel(
         total: Long,
         isOfflineData: Boolean,
         offlineDataLabel: String?,
+        serverSummary: HistoryListSummary? = null,
+        serverDailyTotals: Map<String, HistoryDailyTotal> = emptyMap(),
     ) {
         _uiState.update {
             val totalSales = sortedData.fold(java.math.BigDecimal.ZERO) { acc, tx -> acc + tx.total }
@@ -508,6 +520,8 @@ class CashierTransactionHistoryViewModel(
                 summaryTransactionCount = sortedData.size,
                 summaryPaidCount = paidCount,
                 summaryDebtCount = debtCount,
+                serverSummary = if (isOfflineData) null else serverSummary,
+                serverDailyTotals = if (isOfflineData) emptyMap() else serverDailyTotals,
                 isOfflineData = isOfflineData,
                 offlineDataLabel = offlineDataLabel,
                 errorMessage = null,
@@ -547,9 +561,14 @@ class CashierTransactionHistoryViewModel(
 
         if (activeTransactions.isEmpty()) return remoteTransactions
 
-        val merged = (activeTransactions.filter { it.matchesCurrentFilter(requestState) } + remoteTransactions)
+        val remoteIds = remoteTransactions.map { it.id }.toSet()
+        val missingActive = activeTransactions.filter {
+            it.id !in remoteIds && it.matchesCurrentFilter(requestState)
+        }
+        if (missingActive.isEmpty()) return remoteTransactions
+        return (missingActive + remoteTransactions)
             .distinctBy { it.id }
-        return sortTransactions(merged, requestState.sortOrder).take(CASHIER_TRANSACTION_PAGE_SIZE)
+            .take(CASHIER_TRANSACTION_PAGE_SIZE)
     }
 
     private fun CashTransaction.matchesCurrentFilter(state: CashierTransactionHistoryUiState): Boolean {
@@ -728,10 +747,28 @@ class CashierTransactionHistoryViewModel(
     }
 
     fun updateSortOrder(order: SalesSortOrder) {
-        _uiState.update { state ->
-            val sorted = sortTransactions(state.transactions, order)
-            state.copy(sortOrder = order, transactions = sorted)
+        if (_uiState.value.isOfflineData) {
+            _uiState.update { state ->
+                val sorted = sortTransactions(state.transactions, order)
+                state.copy(
+                    sortOrder = order,
+                    transactions = sorted,
+                    serverSummary = null,
+                    serverDailyTotals = emptyMap(),
+                )
+            }
+            return
         }
+        searchJob?.cancel()
+        _uiState.update {
+            it.copy(
+                sortOrder = order,
+                page = 1,
+                isLoading = true,
+                errorMessage = null,
+            )
+        }
+        loadTransactions(page = 1)
     }
 
     fun applyFilters(

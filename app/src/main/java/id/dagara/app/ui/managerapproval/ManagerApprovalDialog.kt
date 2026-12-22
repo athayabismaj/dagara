@@ -174,8 +174,10 @@ internal fun ManagerApprovalDialogContent(
             val isUsernameError = currentError != null && (
                 currentError.contains("akun", ignoreCase = true) ||
                     currentError.contains("username", ignoreCase = true) ||
-                    ((currentError.contains("owner", ignoreCase = true) || currentError.contains("manager", ignoreCase = true)) &&
-                        !currentError.contains("PIN", ignoreCase = true))
+                ((currentError.contains("owner", ignoreCase = true) ||
+                    currentError.contains("pemilik", ignoreCase = true) ||
+                    currentError.contains("manager", ignoreCase = true)) &&
+                    !currentError.contains("PIN", ignoreCase = true))
                 )
             val isPinError = currentError != null && !isUsernameError
 
@@ -183,7 +185,7 @@ internal fun ManagerApprovalDialogContent(
                 value = state.approverUsername,
                 onValueChange = viewModel::onUsernameChanged,
                 enabled = !submitting,
-                label = { Text("Akun owner") },
+                label = { Text("Akun pemilik") },
                 leadingIcon = { Icon(Icons.Outlined.Person, contentDescription = null) },
                 singleLine = true,
                 isError = isUsernameError,
@@ -204,7 +206,7 @@ internal fun ManagerApprovalDialogContent(
                 value = state.approverPin,
                 onValueChange = viewModel::onPinChanged,
                 enabled = !submitting,
-                label = { Text("PIN owner") },
+                label = { Text("PIN pemilik") },
                 leadingIcon = { Icon(Icons.Outlined.Lock, contentDescription = null) },
                 singleLine = true,
                 visualTransformation = PasswordVisualTransformation(),
@@ -255,7 +257,7 @@ internal fun ManagerApprovalDialogContent(
 
     if (wrapInAlertDialog) {
         AppAlertDialog(
-            title = "Persetujuan owner diperlukan",
+            title = "Persetujuan pemilik diperlukan",
             onDismiss = ::dismissSafely,
             confirmText = if (submitting) "Memverifikasi" else "Setujui",
             onConfirm = {
@@ -289,7 +291,7 @@ internal fun ManagerApprovalDialogContent(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 Text(
-                    text = "Persetujuan owner diperlukan",
+                    text = "Persetujuan pemilik diperlukan",
                     style = ownerTextStyle(
                         fontSize = 20.sp,
                         lineHeight = 26.sp,
@@ -473,7 +475,7 @@ private fun OnDemandOwnerPinCreateDialog(
 
     if (wrapInAlertDialog) {
         AppAlertDialog(
-            title = "Buat PIN owner",
+            title = "Buat PIN pemilik",
             onDismiss = {
                 if (!isSaving) {
                     clearSensitive()
@@ -509,7 +511,7 @@ private fun OnDemandOwnerPinCreateDialog(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 Text(
-                    text = "Buat PIN owner",
+                    text = "Buat PIN pemilik",
                     style = ownerTextStyle(
                         fontSize = 20.sp,
                         lineHeight = 26.sp,

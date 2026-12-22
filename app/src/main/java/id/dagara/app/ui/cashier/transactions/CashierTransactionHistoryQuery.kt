@@ -1,5 +1,6 @@
 package id.dagara.app.ui.cashier.transactions
 
+import id.dagara.app.ui.salestransactions.SalesSortOrder
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -67,6 +68,7 @@ internal data class CashierTransactionServerQuery(
     val paymentMethod: String?,
     val startDate: String?,
     val endDate: String?,
+    val sort: String = "newest",
 )
 
 /**
@@ -102,7 +104,7 @@ internal fun buildCashierTransactionServerQuery(
         "dp", "partial" -> "PARTIAL"
         "belum lunas", "hutang", "unpaid", "credit" -> "UNPAID"
         "dibatalkan", "void", "voided" -> "VOIDED"
-        "dikembalikan", "refund", "refunded" -> "REFUNDED"
+        "dikembalikan", "direfund", "refund", "refunded" -> "REFUNDED"
         else -> state.statusFilter.trim()
     }
 
@@ -111,14 +113,14 @@ internal fun buildCashierTransactionServerQuery(
         "cash", "tunai" -> "CASH"
         "transfer", "transfer bank", "bank_transfer" -> "TRANSFER"
         "qris", "qr" -> "QRIS"
-        // Server hanya menerima paymentMethod = CASH | TRANSFER | QRIS; transaksi kredit difilter via status=UNPAID.
-        "hutang", "bon", "credit", "tempo" -> {
-            if (statusParam == null) {
-                statusParam = "UNPAID"
-            }
-            null
-        }
+        "hutang", "bon", "credit", "tempo" -> "TEMPO"
         else -> state.paymentMethodFilter.trim()
+    }
+
+    val sortParam = when (state.sortOrder) {
+        SalesSortOrder.Newest -> "newest"
+        SalesSortOrder.HighestAmount -> "amount_desc"
+        SalesSortOrder.ReceiptAsc -> "receipt_number"
     }
 
     return CashierTransactionServerQuery(
@@ -129,5 +131,6 @@ internal fun buildCashierTransactionServerQuery(
         paymentMethod = paymentParam,
         startDate = startDate,
         endDate = endDate,
+        sort = sortParam,
     )
 }

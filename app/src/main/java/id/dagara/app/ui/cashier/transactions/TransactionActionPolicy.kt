@@ -42,13 +42,13 @@ internal fun validateActionApproval(
     transaction: CashTransactionDetail,
     grant: ManagerApprovalGrant,
 ): String? = when {
-    grant.action != expectedAction -> "Persetujuan owner tidak sesuai dengan tindakan yang dipilih."
-    grant.resourceId != transaction.id -> "Persetujuan owner tidak sesuai dengan transaksi ini."
+    grant.action != expectedAction -> "Persetujuan pemilik tidak sesuai dengan tindakan yang dipilih."
+    grant.resourceId != transaction.id -> "Persetujuan pemilik tidak sesuai dengan transaksi ini."
     else -> null
 }
 
 internal fun transactionActionErrorMessage(code: String, fallback: String): String = when (code.trim().uppercase()) {
-    "MANAGER_APPROVAL_REQUIRED" -> "Tindakan ini memerlukan persetujuan owner."
+    "MANAGER_APPROVAL_REQUIRED" -> "Tindakan ini memerlukan persetujuan pemilik."
     "MANAGER_APPROVAL_EXPIRED" -> "Persetujuan telah kedaluwarsa. Minta persetujuan baru."
     "MANAGER_APPROVAL_ALREADY_USED" -> "Persetujuan sudah digunakan. Minta persetujuan baru."
     "MANAGER_APPROVAL_NOT_FOUND" -> "Persetujuan tidak ditemukan. Minta persetujuan baru."
@@ -59,7 +59,7 @@ internal fun transactionActionErrorMessage(code: String, fallback: String): Stri
     TRANSACTION_ALREADY_VOIDED -> "Transaksi sudah pernah dibatalkan."
     TRANSACTION_ALREADY_REFUNDED -> "Transaksi sudah pernah direfund."
     "TRANSACTION_ALREADY_FINAL" -> "Transaksi sudah berstatus final dan tidak dapat diproses ulang."
-    "VOID_REQUIRES_OWNER" -> "Void transaksi ini hanya bisa dilakukan owner (bukan transaksi Anda atau sesi kasnya sudah ditutup)."
+    "VOID_REQUIRES_OWNER" -> "Void transaksi ini hanya bisa dilakukan pemilik (bukan transaksi kamu atau sesi kasnya sudah ditutup)."
     "TRANSACTION_HAS_RECEIVABLE_PAYMENTS" -> "Transaksi sudah memiliki pembayaran piutang sehingga tidak dapat dibatalkan/direfund."
     "SESSION_NOT_OPEN" -> "Buka sesi kas terlebih dahulu untuk memproses refund."
     "STOCK_INSUFFICIENT" -> "Stok tidak mencukupi untuk memproses tindakan ini."

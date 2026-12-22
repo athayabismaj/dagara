@@ -57,7 +57,7 @@ class ManagerApprovalViewModelTest {
             dispatcher.scheduler.advanceUntilIdle()
 
             assertEquals(ManagerApprovalUiPhase.ERROR, viewModel.uiState.value.phase)
-            assertEquals("Persetujuan hanya dapat diberikan oleh akun owner.", viewModel.uiState.value.errorMessage)
+            assertEquals("Persetujuan hanya dapat diberikan oleh akun pemilik.", viewModel.uiState.value.errorMessage)
             assertNull(viewModel.uiState.value.grant)
         }
     }
@@ -80,7 +80,7 @@ class ManagerApprovalViewModelTest {
         dispatcher.scheduler.advanceUntilIdle()
 
         assertEquals(ManagerApprovalUiPhase.ERROR, viewModel.uiState.value.phase)
-        assertEquals("PIN atau akun owner tidak valid.", viewModel.uiState.value.errorMessage)
+        assertEquals("PIN atau akun pemilik tidak valid.", viewModel.uiState.value.errorMessage)
         assertEquals("", viewModel.uiState.value.approverPin)
     }
 
@@ -95,7 +95,7 @@ class ManagerApprovalViewModelTest {
         dispatcher.scheduler.advanceUntilIdle()
 
         assertEquals(
-            "Akun tersebut tidak dapat memberikan persetujuan. Hanya owner yang diizinkan.",
+            "Akun tersebut tidak dapat memberikan persetujuan. Hanya pemilik yang diizinkan.",
             viewModel.uiState.value.errorMessage,
         )
     }
@@ -111,11 +111,11 @@ class ManagerApprovalViewModelTest {
             managerApprovalErrorMessage("HTTP_429", "rate limited"),
         )
         assertEquals(
-            "Persetujuan owner sudah kedaluwarsa. Silakan minta persetujuan baru.",
+            "Persetujuan pemilik sudah kedaluwarsa. Silakan minta persetujuan baru.",
             managerApprovalErrorMessage("MANAGER_APPROVAL_EXPIRED", "expired"),
         )
         assertEquals(
-            "Terlalu banyak PIN owner salah. Persetujuan akun ini dikunci sementara. Coba lagi dalam 5 menit.",
+            "Terlalu banyak PIN pemilik salah. Persetujuan akun ini dikunci sementara. Coba lagi dalam 5 menit.",
             managerApprovalErrorMessage("MANAGER_APPROVER_LOCKED", "locked", retryAfterSeconds = 300L),
         )
         assertEquals(
@@ -201,7 +201,7 @@ class ManagerApprovalViewModelTest {
 
         assertEquals(0, repository.callCount)
         assertNull(viewModel.uiState.value.grant)
-        assertEquals("PIN owner harus terdiri dari 4 sampai 6 digit angka.", viewModel.uiState.value.errorMessage)
+        assertEquals("PIN pemilik harus terdiri dari 4 sampai 6 digit angka.", viewModel.uiState.value.errorMessage)
     }
 
     @Test

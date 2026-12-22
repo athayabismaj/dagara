@@ -517,4 +517,112 @@ class V1PurchasingRepositoryTest {
         assertEquals("batch-99", batchInfo?.batchId)
         assertEquals("SPY-21122026-099", batchInfo?.paymentNumber)
     }
+
+    @Test
+    fun listPurchasesAndDetailUseTopLevelStatusForDpInvoiceEvenWhenPayableIsUnpaid() = runBlocking {
+        val dpJson = """
+            {
+              "id": "pur-dp-1",
+              "purchaseNumber": "PB-22122026-001",
+              "outletId": "out-1",
+              "outletName": "Toko Pusat",
+              "supplierId": "sup-1",
+              "supplierName": "PT Sumber Makmur",
+              "invoiceNo": "INV-DP-001",
+              "paymentMethod": "CASH",
+              "subtotal": 1000000,
+              "total": 1000000,
+              "amountPaid": 400000,
+              "status": "PARTIAL",
+              "remainingAmount": 600000,
+              "dueDate": "2026-12-30",
+              "occurredAt": "2026-12-22T08:00:00Z",
+              "createdAt": "2026-12-22T08:00:00Z",
+              "payable": {
+                "id": "payb-dp-1",
+                "amount": 600000,
+                "paidAmount": 0,
+                "remainingAmount": 600000,
+                "status": "UNPAID",
+                "debtDate": "2026-12-22",
+                "dueDate": "2026-12-30",
+                "isActive": true
+              }
+            }
+        """.trimIndent()
+
+        server.enqueue(
+            MockResponse().setResponseCode(200).setBody(
+                """{"data":[$dpJson],"meta":{"page":1,"limit":20,"total":1,"totalPages":1}}"""
+            )
+        )
+        val page = (repository.getPurchases(page = 1, limit = 20, includeSummary = true) as RepositoryResult.Success).data
+        val summaryRow = page.data.single()
+        assertEquals("sebagian", summaryRow.status)
+        assertEquals("sebagian", summaryRow.payableStatus)
+        assertEquals(BigDecimal("600000"), summaryRow.remainingAmount)
+        assertEquals("2026-12-30", summaryRow.dueDate)
+        val summaryDisplay = id.dagara.app.ui.transaksi.resolvePurchaseStatusDisplay(
+            status = summaryRow.status,
+            remainingAmount = summaryRow.remainingAmount,
+            dueDate = summaryRow.dueDate,
+            today = java.time.LocalDate.of(2026, 12, 22),
+            colors = id.dagara.app.ui.theme.LightDagaraColors,
+        )
+        assertEquals("Sebagian", summaryDisplay.label)
+
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"data":$dpJson}"""))
+        val detail = (repository.getPurchaseById("pur-dp-1") as RepositoryResult.Success).data
+        assertEquals("sebagian", detail.status)
+        assertEquals(BigDecimal("600000"), detail.remainingAmount)
+        assertEquals("payb-dp-1", detail.payableId)
+        assertEquals("2026-12-30", detail.dueDate)
+    }
+
+    @Test
+    fun detailMapsDpPlusOneInstallmentCorrectly() = runBlocking {
+        server.enqueue(
+            MockResponse().setResponseCode(200).setBody(
+                """
+                {
+                  "data": {
+                    "id": "pur-dp-cicil",
+                    "purchaseNumber": "PB-22122026-002",
+                    "outletId": "out-1",
+                    "outletName": "Toko Pusat",
+                    "supplierId": "sup-1",
+                    "supplierName": "PT Sumber Makmur",
+                    "paymentMethod": "CASH",
+                    "subtotal": 1000000,
+                    "total": 1000000,
+                    "amountPaid": 300000,
+                    "status": "PARTIAL",
+                    "remainingAmount": 500000,
+                    "dueDate": "2026-12-30",
+                    "occurredAt": "2026-12-22T08:00:00Z",
+                    "createdAt": "2026-12-22T08:00:00Z",
+                    "payable": {
+                      "id": "payb-cicil-1",
+                      "amount": 700000,
+                      "paidAmount": 200000,
+                      "remainingAmount": 500000,
+                      "status": "PARTIAL",
+                      "debtDate": "2026-12-22",
+                      "dueDate": "2026-12-30",
+                      "isActive": true
+                    }
+                  }
+                }
+                """.trimIndent()
+            )
+        )
+        val detail = (repository.getPurchaseById("pur-dp-cicil") as RepositoryResult.Success).data
+        assertEquals(BigDecimal("1000000"), detail.total)
+        assertEquals(BigDecimal("300000"), detail.amountPaid)
+        assertEquals(BigDecimal("500000"), detail.remainingAmount)
+        assertEquals("sebagian", detail.status)
+        assertEquals("payb-cicil-1", detail.payableId)
+        // Total dibayar sebenarnya = total - remainingAmount = 500.000 (DP 300.000 + cicilan 200.000)
+        assertEquals(BigDecimal("500000"), detail.total.subtract(detail.remainingAmount!!))
+    }
 }

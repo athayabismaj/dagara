@@ -23,9 +23,9 @@ import id.dagara.app.ui.keuangan.KeuanganScreen
 import id.dagara.app.ui.keuangan.sampleKeuanganUiState
 import id.dagara.app.ui.dashboard.owner.OwnerBerandaShell
 import id.dagara.app.ui.dashboard.owner.OwnerSidebarActiveItem
-import id.dagara.app.ui.dashboard.owner.TransaksiScreen
-import id.dagara.app.ui.dashboard.owner.TransaksiTab
-import id.dagara.app.ui.dashboard.owner.sampleReferenceTransaksiState
+import id.dagara.app.ui.transaksi.TransaksiScreen
+import id.dagara.app.ui.transaksi.TransaksiTab
+import id.dagara.app.ui.transaksi.sampleTransaksiState
 import id.dagara.app.ui.produk.ProdukScreen
 import id.dagara.app.ui.produk.sampleProdukUiState
 import id.dagara.app.ui.settings.ProfileScreen
@@ -112,13 +112,14 @@ internal fun StripSampleScreenContent(screen: StripSampleScreen, isTablet: Boole
             showOwnerSidebar = isTablet,
         )
         StripSampleScreen.TRANSAKSI -> TransaksiScreen(
-            state = sampleReferenceTransaksiState(TransaksiTab.PENJUALAN, isTablet = isTablet),
-            onTabChange = {},
-            onToggleHidden = {},
-            onPrimaryAction = {},
-            onSeeHistory = {},
-            onItemClick = {},
-            onNavSelect = {},
+            state = sampleTransaksiState(TransaksiTab.PENJUALAN),
+            onSelectTab = {},
+            onToggleHideAmounts = {},
+            onViewSalesHistory = {},
+            onViewPurchasesHistory = {},
+            onSaleClick = {},
+            onPurchaseClick = {},
+            onAddIncomingGoods = {},
         )
         StripSampleScreen.KEUANGAN -> KeuanganScreen(
             state = sampleKeuanganUiState(),

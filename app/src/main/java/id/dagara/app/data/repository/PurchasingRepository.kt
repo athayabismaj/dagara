@@ -60,6 +60,24 @@ interface PurchasingRepository {
         endDate: String? = null
     ): RepositoryResult<PurchaseSummaryPage>
 
+    suspend fun getPurchases(
+        page: Int = 1,
+        limit: Int = 20,
+        supplierId: String? = null,
+        startDate: String? = null,
+        endDate: String? = null,
+        search: String? = null,
+        status: String? = null,
+        sort: String? = null,
+        includeSummary: Boolean = false,
+    ): RepositoryResult<PurchaseSummaryPage> = getPurchases(
+        page = page,
+        limit = limit,
+        supplierId = supplierId,
+        startDate = startDate,
+        endDate = endDate,
+    )
+
     suspend fun getPurchaseById(id: String): RepositoryResult<PurchaseDetail>
 
     suspend fun getPayables(

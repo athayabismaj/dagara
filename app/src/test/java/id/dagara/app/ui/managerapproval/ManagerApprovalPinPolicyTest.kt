@@ -53,7 +53,7 @@ class ManagerApprovalPinPolicyTest {
 
     @Test
     fun pinNotSetErrorMappingCoversCodesAndFallbackMessages() {
-        val expected = "Akun owner belum memiliki PIN. Buat PIN terlebih dahulu sebelum menyetujui."
+        val expected = "Akun pemilik belum memiliki PIN. Buat PIN terlebih dahulu sebelum menyetujui."
         assertTrue(isPinNotSetApprovalError("PIN_NOT_SET", ""))
         assertTrue(isPinNotSetApprovalError("NO_PIN", ""))
         assertTrue(isPinNotSetApprovalError("MANAGER_APPROVER_PIN_NOT_SET", ""))

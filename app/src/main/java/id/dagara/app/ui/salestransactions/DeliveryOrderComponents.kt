@@ -68,7 +68,7 @@ import id.dagara.app.ui.dashboard.owner.cssLineBoxHeight
 import id.dagara.app.ui.dashboard.owner.formatIndonesianDateShort
 import id.dagara.app.ui.common.LocalStoreIdentity
 import id.dagara.app.ui.common.displayStoreName
-import id.dagara.app.ui.dashboard.owner.formatOwnerReceiptDateTime
+import id.dagara.app.ui.salestransactions.formatOwnerReceiptDateTime
 import id.dagara.app.ui.dashboard.owner.ownerTextStyle
 import id.dagara.app.ui.theme.Brand
 import id.dagara.app.ui.theme.FieldErrorColor

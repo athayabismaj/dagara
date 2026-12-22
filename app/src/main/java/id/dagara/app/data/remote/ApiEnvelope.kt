@@ -30,12 +30,31 @@ data class ApiEnvelope<T>(
 }
 
 @Serializable
+data class HistorySummaryMetaDto(
+    val totalAmount: Long = 0L,
+    val transactionCount: Long = 0L,
+    val voidedCount: Long = 0L,
+    val unpaidAmount: Long = 0L,
+    val unpaidCount: Long = 0L,
+)
+
+@Serializable
+data class DailyTotalMetaDto(
+    val date: String = "",
+    val totalAmount: Long = 0L,
+    val transactionCount: Long = 0L,
+    val voidedCount: Long = 0L,
+)
+
+@Serializable
 data class PaginationMetaDto(
     val page: Int = 1,
     val limit: Int = 20,
     val total: Long = 0L,
     val totalPages: Int = 0,
     val serverTime: String? = null,
+    val summary: HistorySummaryMetaDto? = null,
+    val dailyTotals: List<DailyTotalMetaDto>? = null,
 )
 
 @Serializable

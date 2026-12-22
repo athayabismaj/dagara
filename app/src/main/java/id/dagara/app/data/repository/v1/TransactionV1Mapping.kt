@@ -102,6 +102,7 @@ internal fun CashierTransactionDto.toCashTransactionDetail(): CashTransactionDet
     totalCogs = totalCogs?.rp(),
     grossProfit = grossProfit?.rp(),
     flags = flags,
+    receivableId = receivable?.id,
     receivableStatus = receivable?.status ?: receivableStatus,
     receivableTotal = receivable?.amount?.rp(),
     receivablePaidAmount = receivable?.paidAmount?.rp(),
