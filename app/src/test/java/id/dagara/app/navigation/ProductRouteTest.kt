@@ -1,6 +1,7 @@
 package id.dagara.app.navigation
 
 import id.dagara.app.data.session.SessionUser
+import id.dagara.app.ui.dashboard.admin.AdminDestination
 import id.dagara.app.ui.produk.detail.DetailProdukAccess
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -54,5 +55,18 @@ class ProductRouteTest {
         assertFalse(access.canSeeCost)
         assertEquals(AppRouteAccessPolicy.isAllowed(AppRoute.PriceManagement.route, reader), access.canManage)
         assertEquals(AppRouteAccessPolicy.isAllowed(AppRoute.StockReport.route, reader), access.canOpenStockCard)
+    }
+
+    @Test
+    fun `restock notification opens the filtered list only after sign in and PIN`() {
+        assertEquals("admin/products?stok=restok", AdminDestination.ProductsRestock.adminRouteOrNull("OWNER"))
+        assertEquals(AppRoute.CashierPos.route, AdminDestination.ProductsRestock.adminRouteOrNull("KASIR"))
+
+        val owner = SessionUser(name = "O", role = "OWNER", isActive = true)
+        assertFalse(isReadyForNotificationTarget(AppRoute.Dashboard.route, null))
+        assertFalse(isReadyForNotificationTarget(AppRoute.Login.route, owner))
+        assertFalse(isReadyForNotificationTarget(AppRoute.Pin.route, owner))
+        assertFalse(isReadyForNotificationTarget(AppRoute.ForceChangePassword.route, owner.copy(mustChangePassword = true)))
+        assertTrue(isReadyForNotificationTarget(AppRoute.Dashboard.route, owner))
     }
 }

@@ -29,6 +29,7 @@ import id.dagara.app.data.model.DocumentBusinessProfile
 import id.dagara.app.data.model.DocumentSettings
 import id.dagara.app.data.sync.catalog.CatalogSyncRepository
 import id.dagara.app.BuildConfig
+import id.dagara.app.data.session.SessionUser
 import id.dagara.app.data.session.SessionEvent
 import id.dagara.app.data.session.SessionManager
 import id.dagara.app.data.sync.BackendStatus
@@ -100,6 +101,9 @@ fun AppNavGraph(
     forgotPinViewModel: ForgotPinViewModel? = null,
     accountSuspendedEvent: SessionEvent.AccountSuspended? = null,
     onClearAccountSuspended: () -> Unit = {},
+    /** Aplikasi dibuka dari notifikasi restok; dijalankan setelah pengguna masuk dan PIN terbuka. */
+    openRestock: Boolean = false,
+    onRestockOpened: () -> Unit = {},
 ) {
     val resolvedForgotPinViewModel: ForgotPinViewModel = forgotPinViewModel
         ?: androidx.lifecycle.viewmodel.compose.viewModel(
@@ -197,6 +201,14 @@ fun AppNavGraph(
                 popUpTo(currentRoute) { inclusive = true }
                 launchSingleTop = true
             }
+        }
+    }
+
+    LaunchedEffect(openRestock, currentRoute, sessionUser) {
+        if (openRestock && isReadyForNotificationTarget(currentRoute, sessionUser)) {
+            onRestockOpened()
+            val target = AppRoute.Products.createRoute(restockOnly = true)
+            if (AppRouteAccessPolicy.isAllowed(target, sessionUser)) navController.navigate(target)
         }
     }
 
@@ -477,6 +489,10 @@ fun AppNavGraph(
     }
 }
 
+/** Tujuan notifikasi baru dibuka setelah layar awal pengguna tampil, bukan di atas login atau PIN. */
+internal fun isReadyForNotificationTarget(currentRoute: String?, user: SessionUser?): Boolean =
+    user != null && !user.mustChangePassword && currentRoute == resolveLandingRoute(user)
+
 internal fun AdminDestination.adminRouteOrNull(role: String?): String? {
     if (!AppAccessPolicy.isSupportedRole(role)) return null
     val isCashier = role?.trim()?.equals("kasir", ignoreCase = true) == true
@@ -490,6 +506,8 @@ internal fun AdminDestination.adminRouteOrNull(role: String?): String? {
         AdminDestination.CashierCashSession -> AppRoute.CashierCashSession.route
         AdminDestination.CashierTransactionHistory -> AppRoute.CashierTransactionHistory.route
         AdminDestination.Products -> if (isCashier) AppRoute.CashierPos.route else AppRoute.Products.route
+        AdminDestination.ProductsRestock ->
+            if (isCashier) AppRoute.CashierPos.route else AppRoute.Products.createRoute(restockOnly = true)
         AdminDestination.AddProduct -> AppRoute.AddProduct.route
         AdminDestination.ProductCategories -> AppRoute.KategoriSatuan.kategoriRoute
         AdminDestination.ProductUnits -> AppRoute.KategoriSatuan.satuanRoute

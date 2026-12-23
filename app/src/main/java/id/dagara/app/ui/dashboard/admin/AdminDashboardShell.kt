@@ -140,7 +140,8 @@ fun AdminDashboardShell(
 
 internal fun AdminDestination.toCashierDestination(): CashierDestination = when (this) {
     AdminDestination.NewTransaction,
-    AdminDestination.Products -> CashierDestination.Pos
+    AdminDestination.Products,
+    AdminDestination.ProductsRestock -> CashierDestination.Pos
     AdminDestination.CashierCashSession,
     AdminDestination.CashReconciliation,
     AdminDestination.CashSessionHistory,
@@ -194,6 +195,9 @@ enum class AdminDestination {
     ExportData,
     ImportData,
     Products,
+
+    /** Daftar produk yang sudah tersaring Perlu restok. */
+    ProductsRestock,
     AddProduct,
     ProductCategories,
     ProductUnits,
@@ -276,6 +280,7 @@ internal fun AdminDestination.backofficeSection(@Suppress("UNUSED_PARAMETER") ro
     AdminDestination.Reports -> BackofficeSection.FINANCE
     AdminDestination.StockHub,
     AdminDestination.Products,
+    AdminDestination.ProductsRestock,
     AdminDestination.AddProduct,
     AdminDestination.ProductCategories,
     AdminDestination.ProductUnits,
@@ -294,7 +299,7 @@ internal fun AdminDestination.backofficePageTitle(): String? = when (this) {
     AdminDestination.Profile -> "Profil"
     AdminDestination.SalesTransactions, AdminDestination.CashierTransactionHistory -> "Penjualan"
     AdminDestination.PurchaseHistory -> "Pembelian"
-    AdminDestination.Products -> "Produk"
+    AdminDestination.Products, AdminDestination.ProductsRestock -> "Produk"
     AdminDestination.AddProduct -> "Tambah produk"
     AdminDestination.ProductCategories -> "Kategori"
     AdminDestination.ProductUnits -> "Satuan"
