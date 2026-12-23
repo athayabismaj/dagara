@@ -209,26 +209,3 @@ data class PriceHistoryPage(
     val limit: Int,
     val totalPages: Int,
 )
-
-data class ProductCsvRowPreview(
-    val rowNumber: Int,
-    val sku: String,
-    val name: String,
-    val category: String,
-    val unit: String,
-    val errors: List<String>
-) {
-    val valid: Boolean get() = errors.isEmpty()
-}
-
-data class ProductCsvPreview(
-    val totalRows: Int,
-    val validRows: Int,
-    val invalidRows: Int,
-    val rows: List<ProductCsvRowPreview>
-)
-
-data class ProductCsvImportResult(
-    val importedProducts: Int,
-    val openingBalances: Int
-)

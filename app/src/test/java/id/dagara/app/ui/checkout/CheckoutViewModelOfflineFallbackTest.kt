@@ -43,8 +43,6 @@ import id.dagara.app.data.model.CustomerPage
 import id.dagara.app.data.model.DiscountType
 import id.dagara.app.data.model.ProductCategory
 import id.dagara.app.data.model.ProductCategoryPage
-import id.dagara.app.data.model.ProductCsvImportResult
-import id.dagara.app.data.model.ProductCsvPreview
 import id.dagara.app.data.model.ProductDetail
 import id.dagara.app.data.model.ProductPage
 import id.dagara.app.data.model.ProductStock
@@ -961,8 +959,6 @@ private class FakeEmptyInventoryRepo : InventoryRepository {
     override suspend fun deleteProduct(id: String) = error("unused")
     override suspend fun activateProduct(id: String) = error("unused")
     override suspend fun executeStockOpname(productId: String, adjustmentType: String, actualQty: BigDecimal, notes: String?) = error("unused")
-    override suspend fun previewProductCsv(csv: String): RepositoryResult<ProductCsvPreview> = error("unused")
-    override suspend fun commitProductCsv(csv: String): RepositoryResult<ProductCsvImportResult> = error("unused")
     override suspend fun createOpeningStock(productId: String, date: String, quantity: BigDecimal, note: String) = error("unused")
     override suspend fun getCategories(): RepositoryResult<List<ProductCategory>> = error("unused")
     override suspend fun getCategoryPage(page: Int, limit: Int, search: String?): RepositoryResult<ProductCategoryPage> = error("unused")

@@ -4,12 +4,15 @@ import android.app.Application
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
-import id.dagara.app.data.model.Product
-import id.dagara.app.data.model.ProductDetail
 import id.dagara.app.data.model.ProductStock
 import id.dagara.app.data.remote.v1.StockLevelCashierDto
 import id.dagara.app.data.repository.v1.toProductStock
-import id.dagara.app.ui.dashboard.owner.OwnerDetailProdukRoute
+import id.dagara.app.data.model.ProductCatalogDetail
+import id.dagara.app.data.session.SessionUser
+import id.dagara.app.navigation.detailProdukAccess
+import id.dagara.app.ui.produk.detail.DetailProdukActions
+import id.dagara.app.ui.produk.detail.DetailProdukScreen
+import id.dagara.app.ui.produk.detail.DetailProdukUiState
 import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
 import org.junit.Assert.assertFalse
@@ -71,33 +74,17 @@ class CashierNoHppDisplayTest {
             isActive = true,
             avgCost = null,
         )
-        val detail = ProductDetail(
-            product = Product(
-                id = "p-1",
-                categoryId = "cat-1",
-                baseUnitId = "u-1",
-                sku = "PRD-001",
-                name = "Paku Beton",
-                priceBuy = BigDecimal.ZERO,
-                priceRetail = BigDecimal("25000"),
-                priceContractor = BigDecimal("23000"),
-                discount = BigDecimal.ZERO,
-                minStock = BigDecimal("5"),
-                isActive = true,
-            ),
-            stock = cashierStock,
-        )
-
+        val access = SessionUser(name = "Kasir", role = "KASIR", isActive = true).detailProdukAccess()
+        assertFalse(access.canSeeCost)
         composeRule.setContent {
             DagaraTheme {
-                OwnerDetailProdukRoute(
-                    uiState = ProductDetailUiState(detail = detail, isLoading = false),
-                    thermalPrinterManager = null,
-                    onBack = {},
-                    onRetry = {},
-                    onEditProductClick = {},
-                    onStockClick = {},
-                    onDashboardClick = {},
+                DetailProdukScreen(
+                    state = DetailProdukUiState(
+                        detail = ProductCatalogDetail(product = cashierStock, stock = null, retail = null),
+                        access = access,
+                        isLoading = false,
+                    ),
+                    actions = DetailProdukActions(),
                 )
             }
         }
@@ -105,5 +92,7 @@ class CashierNoHppDisplayTest {
         composeRule.onAllNodesWithText("HPP", substring = true, ignoreCase = true).assertCountEquals(0)
         composeRule.onAllNodesWithText("Harga beli", substring = true, ignoreCase = true).assertCountEquals(0)
         composeRule.onAllNodesWithText("Rp 0", substring = true).assertCountEquals(0)
+        composeRule.onAllNodesWithText("margin", substring = true, ignoreCase = true).assertCountEquals(0)
+        composeRule.onAllNodesWithText("Nilai stok", substring = true).assertCountEquals(0)
     }
 }

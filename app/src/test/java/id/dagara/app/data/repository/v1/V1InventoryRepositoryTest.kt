@@ -3,7 +3,6 @@ package id.dagara.app.data.repository.v1
 import id.dagara.app.data.local.dao.ProductDao
 import id.dagara.app.data.model.CreateProductCommand
 import id.dagara.app.data.model.ProductPriceTier
-import id.dagara.app.data.remote.v1.ImportV1Api
 import id.dagara.app.data.remote.v1.InventoryV1Api
 import id.dagara.app.data.remote.v1.OutletV1Api
 import id.dagara.app.data.repository.RepositoryResult
@@ -53,11 +52,9 @@ class V1InventoryRepositoryTest {
             .build()
         val inventoryApi = retrofit.create(InventoryV1Api::class.java)
         val outletApi = retrofit.create(OutletV1Api::class.java)
-        val importApi = retrofit.create(ImportV1Api::class.java)
         repository = V1InventoryRepository(
             inventoryApiProvider = { inventoryApi },
             outletApiProvider = { outletApi },
-            importApiProvider = { importApi },
             productDao = unusedProductDao,
         )
     }

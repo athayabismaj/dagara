@@ -5,7 +5,6 @@ import kotlinx.coroutines.flow.map
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -15,7 +14,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -37,7 +35,6 @@ import id.dagara.app.data.sync.OfflineStatus
 import id.dagara.app.ui.common.LocalProductTaxSettings
 import id.dagara.app.ui.common.toProductTaxSettings
 import id.dagara.app.ui.auth.AuthViewModel
-import id.dagara.app.ui.auth.DevServerConfigDialog
 import id.dagara.app.ui.auth.ForgotPinViewModel
 import id.dagara.app.ui.auth.LocalTenantRecoveryDependencies
 import id.dagara.app.ui.auth.TenantRecoveryDependencies
@@ -84,10 +81,6 @@ import id.dagara.app.ui.dashboard.LocalBackofficePageNavigation
 import id.dagara.app.ui.dashboard.isOwnerPersona
 import id.dagara.app.ui.dashboard.owner.LocalOwnerLockScreen
 import id.dagara.app.ui.dashboard.rememberBackofficeSidebarState
-
-internal val LocalPendingProductSearch = staticCompositionLocalOf<MutableState<String?>> {
-    mutableStateOf(null)
-}
 
 internal val LocalCashierSyncNavigator = staticCompositionLocalOf<(() -> Unit)?> { null }
 
@@ -176,7 +169,6 @@ fun AppNavGraph(
     }
     val backofficeSidebarState = rememberBackofficeSidebarState()
     val productTaxSettings = remember(storeIdentity) { storeIdentity.toProductTaxSettings() }
-    val pendingProductSearch = remember { mutableStateOf<String?>(null) }
     val appNotifier = remember { AppNotifier() }
 
     LaunchedEffect(activeTenantId, sessionRole, sessionUser?.mustChangePassword) {
@@ -300,7 +292,6 @@ fun AppNavGraph(
         LocalSyncButtonController provides syncButtonController,
         LocalStatusDetailNavigator provides onStatusDetailClick,
         LocalBackofficeSidebarState provides backofficeSidebarState,
-        LocalPendingProductSearch provides pendingProductSearch,
         LocalProductTaxSettings provides productTaxSettings,
         LocalCashierSyncNavigator provides cashierSyncNavigator,
         LocalPinUnlockService provides appContainer.pinUnlockService,

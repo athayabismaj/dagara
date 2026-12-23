@@ -650,7 +650,6 @@ class DefaultAppContainer(
         id.dagara.app.data.repository.v1.V1InventoryRepository(
             inventoryApiProvider = { networkModule.inventoryV1Api },
             outletApiProvider = { networkModule.outletV1Api },
-            importApiProvider = { networkModule.importV1Api },
             productDao = localDatabase.productDao(),
             categoryDao = localDatabase.categoryDao(),
             unitDao = localDatabase.unitDao(),

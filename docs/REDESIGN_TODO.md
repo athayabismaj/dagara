@@ -248,7 +248,7 @@ Layar: `OwnerPelanggan*`, `OwnerDetailPelanggan*`, `OwnerTambahPelanggan*`, `Own
 
 ## (f) Produk & stok
 
-Layar: `OwnerDaftarProduk*`, `OwnerDetailProduk*`, `OwnerTambahProduk*`, `OwnerEditHarga*`, `OwnerHargaProduk*`,
+Layar: ~~`OwnerDaftarProduk*`, `OwnerDetailProduk*`~~ (→ `ui/produk/daftar/`, `ui/produk/detail/`), `OwnerTambahProduk*`, `OwnerEditHarga*`, `OwnerHargaProduk*`,
 ~~`OwnerKategoriProduk*`, `OwnerSatuanProduk*`~~ (→ `ui/kategorisatuan/`), `OwnerRiwayatHarga*`, `OwnerKartuStok*`, `OwnerSesuaikanStok*`,
 `OwnerBarangMasuk*`, label harga; logika di `ui/products`, `ui/pricemanagement`, `ui/stockopname`,
 `ui/stockreport`, `ui/incominggoods`.
@@ -264,15 +264,23 @@ Layar: `OwnerDaftarProduk*`, `OwnerDetailProduk*`, `OwnerTambahProduk*`, `OwnerE
   Kode baru di paket `ui/kategorisatuan/`. Jumlah produk dari `productCount` server: HP "24 produk" / "Belum dipakai"
   ("kg · 18 produk"), tablet kolom "Dipakai di"; hapus yang masih dipakai langsung dialog "masih dipakai" tanpa DELETE;
   tablet tombol Tambah tetap tampil saat mencari.
-- [ ] P1 · E3-f — File gemuk: `ui/dashboard/owner/OwnerSesuaikanStokScreen.kt` (1.832) dan
-  `OwnerKartuStokScreen.kt` (1.661): daftar, filter, ringkasan, form dipisah; logika filter ke ViewModel.
-- [ ] P1 · D3-f — Tema per fitur & warna hardcoded: `ui/products/ProductTheme.kt`, ~~`ProductCategoryTheme.kt`~~,
+- [x] P1 · **Produk tahap 1** sesuai `docs/design/produk/` (`feat/redesign-produk-p1`): Beranda Produk, Daftar produk, Detail
+  produk, dan Riwayat harga (lembar di Detail). Angka, filter, dan urutan dari server; data tersimpan saat offline diberi
+  keterangan waktu; sakelar "Tampil di kasir"; Kartu stok/Mutasi stok, Sesuaikan stok, dan Edit harga dibuka langsung untuk
+  satu produk; notifikasi restok memakai stok minimum server. Layar, ViewModel, tema, dan dialog label massal lama dihapus.
+- [ ] P1 · Produk tahap 2–4: Harga & margin, Edit harga, Tambah/Edit produk (tahap 2, termasuk tab
+  "Semua produk | Harga & margin"); Stok (tahap 3); Label harga (tahap 4). Cacat lama untuk tahap 2: di Edit harga, produk yang
+  sudah punya jenis diskon tetap mengirim `catalogDiscountType/Value` lama sehingga diskon yang diketik diabaikan.
+- [ ] P1 · E3-f — File gemuk: `ui/dashboard/owner/OwnerSesuaikanStokScreen.kt` (1.832, tahap 3); ~~`OwnerKartuStokScreen.kt`
+  (1.661)~~ dipecah jadi 1.003 (`feat/redesign-produk-p1`): daftar, filter, ringkasan, form dipisah; logika filter ke ViewModel.
+- [ ] P1 · D3-f — Tema per fitur & warna hardcoded: ~~`ui/products/ProductTheme.kt`~~ (dihapus di `feat/redesign-produk-p1`), ~~`ProductCategoryTheme.kt`~~,
   ~~`ProductUnitTheme.kt`~~ (dihapus di `feat/redesign-kategori-satuan`), `ui/stockopname/StockOpnameStyle.kt`,
-  `ui/products/components/BatchPriceTagDialog.kt` (17).
-- [ ] P1 · A9-f — Istilah: "Stok opname/Opname" → "Sesuaikan stok", "HPP" → "Modal (HPP)", "Restok" →
-  "Barang masuk".
+  ~~`ui/products/components/BatchPriceTagDialog.kt` (17)~~ (dihapus di `feat/redesign-produk-p1`).
+- [ ] P1 · A9-f — Istilah: aksi "Stok opname" → "Sesuaikan stok" (jenis mutasi tetap "Opname"), harga beli per satuan
+  "HPP" → "Harga beli (HPP)", "Restok" → "Barang masuk" (status "Perlu restok" tetap). *Selesai di Beranda, Daftar, Detail,
+  Riwayat harga, dan Kartu stok (`feat/redesign-produk-p1`); tersisa layar harga, form produk, dan Sesuaikan stok.*
 - [ ] P2 · E2-f — `ui/pricemanagement/AdminPriceManagementScreen.kt` → nama fitur; hapus cabang non-pemilik
-  di `Product*Route` (BACKLOG).
+  di `ProductFormRoute` (BACKLOG; `ProductListRoute`/`ProductDetailRoute` dihapus di `feat/redesign-produk-p1`).
 
 ## (g) Laporan, riwayat aktivitas, ekspor/impor, notifikasi
 

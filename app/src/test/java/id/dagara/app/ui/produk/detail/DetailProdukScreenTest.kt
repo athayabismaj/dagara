@@ -126,4 +126,15 @@ class DetailProdukScreenTest {
         composeRule.onNodeWithTag("detail-produk-coba-lagi").performClick()
         assertEquals(listOf("coba-lagi"), events)
     }
+
+    @Test
+    fun photoOpensFullScreenAndCanBeClosed() {
+        val sample = sampleDetailProdukState()
+        val withPhoto = sample.detail?.copy(product = sample.detail.product.copy(photoUrl = "https://contoh.id/foto.jpg"))
+        setScreen(sample.copy(detail = withPhoto))
+        composeRule.onNodeWithTag("detail-produk-foto").performClick()
+        composeRule.onNodeWithTag("detail-produk-foto-penuh").assertIsDisplayed()
+        composeRule.onNodeWithTag("detail-produk-foto-tutup").performClick()
+        composeRule.onNodeWithTag("detail-produk-foto-penuh").assertDoesNotExist()
+    }
 }
