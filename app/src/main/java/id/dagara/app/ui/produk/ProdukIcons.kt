@@ -8,7 +8,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.unit.dp
 
-/** Ikon garis halaman Produk, path persis dari `docs/design/produk/produk-dagara.html`, garis 1,75. */
+/** Ikon garis halaman Produk, path persis dari `docs/design/produk-dagara`, garis 1,75. */
 internal object ProdukIcons {
     val Package: ImageVector by lazy {
         lineIcon("ProdukPackage", "M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9")
@@ -36,6 +36,13 @@ internal object ProdukIcons {
     }
     val Plus: ImageVector by lazy { lineIcon("ProdukPlus", "M12 5v14M5 12h14") }
     val ChevronRight: ImageVector by lazy { lineIcon("ProdukChevronRight", "M9 6l6 6-6 6") }
+
+    val Barcode: ImageVector by lazy {
+        lineIcon("ProdukBarcode", "M4 6v12M7 6v12M10.5 6v12M13 6v12M16.5 6v12M20 6v12")
+    }
+    val Pencil: ImageVector by lazy {
+        lineIcon("ProdukPencil", "M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3zM14 7.5l3 3")
+    }
 
     private fun lineIcon(name: String, pathData: String): ImageVector =
         ImageVector.Builder(

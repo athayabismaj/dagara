@@ -9,6 +9,7 @@ import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.captureScreenRoboImage
+import id.dagara.app.ui.produk.shared.ProdukSidebarModel
 import id.dagara.app.ui.theme.DarkDagaraColors
 import id.dagara.app.ui.theme.LightDagaraColors
 import java.io.File
@@ -33,7 +34,7 @@ class KategoriSatuanScreenshotTest {
     val composeRule = createComposeRule()
 
     private val options = RoborazziOptions(taskType = RoborazziTaskType.Record)
-    private val sidebar = KategoriSatuanSidebarModel(
+    private val sidebar = ProdukSidebarModel(
         userName = "Budi Santoso",
         role = "OWNER",
         storeName = "Toko Bangunan Jaya",

@@ -192,7 +192,14 @@ sealed interface AppRoute {
     }
 
     data object Products : AppRoute {
+        const val STOCK_ARG = "stok"
+        const val STOCK_RESTOCK = "restok"
         override val route = "admin/products"
+        /** Pola route dengan saringan opsional "perlu restok" (bawaan: semua produk). */
+        val routePattern = "$route?$STOCK_ARG={$STOCK_ARG}"
+
+        fun createRoute(restockOnly: Boolean = false): String =
+            if (restockOnly) "$route?$STOCK_ARG=$STOCK_RESTOCK" else route
     }
 
     data object AddProduct : AppRoute {

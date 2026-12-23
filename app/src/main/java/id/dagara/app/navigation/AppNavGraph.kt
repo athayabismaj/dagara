@@ -405,6 +405,7 @@ fun AppNavGraph(
                 )
                 checkoutGraph(navController, sessionManager, appContainer)
                 inventoryGraph(navController, sessionManager, appContainer)
+                productGraph(navController, sessionManager, appContainer)
                 salesGraph(navController, sessionManager, appContainer)
                 purchasingGraph(navController, sessionManager, appContainer)
                 receivableGraph(navController, sessionManager, appContainer)

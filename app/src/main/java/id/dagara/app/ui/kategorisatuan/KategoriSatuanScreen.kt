@@ -1,19 +1,15 @@
 package id.dagara.app.ui.kategorisatuan
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -37,12 +33,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import id.dagara.app.ui.components.notifications.isReduceMotionEnabled
-import id.dagara.app.ui.dashboard.owner.DashboardNavDestination
-import id.dagara.app.ui.dashboard.owner.OwnerBerandaDimens
-import id.dagara.app.ui.dashboard.owner.OwnerBerandaLayoutMode
-import id.dagara.app.ui.dashboard.owner.OwnerSidebarActiveItem
-import id.dagara.app.ui.dashboard.owner.OwnerSidebarPanel
-import id.dagara.app.ui.dashboard.owner.resolveOwnerBerandaLayoutMode
 import id.dagara.app.ui.kategorisatuan.components.KategoriSatuanDeleteDialogView
 import id.dagara.app.ui.kategorisatuan.components.KategoriSatuanEmptyState
 import id.dagara.app.ui.kategorisatuan.components.KategoriSatuanFormSheet
@@ -55,6 +45,8 @@ import id.dagara.app.ui.kategorisatuan.components.KategoriSatuanRow
 import id.dagara.app.ui.kategorisatuan.components.KategoriSatuanSkeletonRow
 import id.dagara.app.ui.kategorisatuan.components.KategoriSatuanTableHeader
 import id.dagara.app.ui.produk.ProdukAddProductFab
+import id.dagara.app.ui.produk.shared.ProdukPageShell
+import id.dagara.app.ui.produk.shared.ProdukSidebarModel
 import id.dagara.app.ui.settings.ProfileToastBanner
 import id.dagara.app.ui.statussinkron.SyncObstacleKind
 import id.dagara.app.ui.statussinkron.syncButtonObstacle
@@ -86,22 +78,6 @@ internal data class KategoriSatuanActions(
     val onConsumeHighlight: () -> Unit = {},
 )
 
-/** Sidebar/rel pemilik di tablet, sama dengan Profil dan Produk (aktif: Produk/STOK). */
-internal data class KategoriSatuanSidebarModel(
-    val userName: String,
-    val role: String,
-    val storeName: String,
-    val isPrinterConfigured: Boolean = true,
-    val isLandscapeCollapsed: Boolean = false,
-    val onToggleLandscapeCollapsed: () -> Unit = {},
-    val onSwitchTenant: (() -> Unit)? = null,
-    val onSelectPrimaryTab: (DashboardNavDestination) -> Unit = {},
-    val onSettingsClick: () -> Unit = {},
-    val onLockScreenClick: (() -> Unit)? = null,
-    val onProfileClick: () -> Unit = {},
-    val onLogoutClick: () -> Unit = {},
-)
-
 /**
  * Halaman "Kategori & satuan" bertab (stateless). HP: daftar kartu + tombol Tambah mengambang.
  * Tablet: tabel dalam satu kolom (paling lebar 960) di samping rel/sidebar pemilik.
@@ -111,7 +87,7 @@ internal fun KategoriSatuanScreen(
     state: KategoriSatuanUiState,
     actions: KategoriSatuanActions,
     modifier: Modifier = Modifier,
-    sidebar: KategoriSatuanSidebarModel? = null,
+    sidebar: ProdukSidebarModel? = null,
     colors: DagaraColorTokens = rememberDagaraColors(),
     listState: LazyListState = rememberLazyListState(),
 ) {
@@ -121,51 +97,9 @@ internal fun KategoriSatuanScreen(
 
     BackHandler(enabled = state.searchOpen && state.form == null) { actions.onCloseSearch() }
 
-    BoxWithConstraints(
-        modifier = modifier
-            .fillMaxSize()
-            .background(colors.latar)
-            .testTag("kategori-satuan-screen"),
-    ) {
-        val layoutMode = resolveOwnerBerandaLayoutMode(maxWidth)
-        val isTablet = layoutMode != OwnerBerandaLayoutMode.PHONE
-        Row(modifier = Modifier.fillMaxSize()) {
-            if (isTablet && sidebar != null) {
-                val isRail = layoutMode == OwnerBerandaLayoutMode.TABLET_PORTRAIT || sidebar.isLandscapeCollapsed
-                OwnerSidebarPanel(
-                    userName = sidebar.userName,
-                    role = sidebar.role,
-                    storeName = sidebar.storeName,
-                    activeItem = OwnerSidebarActiveItem.STOK,
-                    isPrinterConfigured = sidebar.isPrinterConfigured,
-                    colors = colors,
-                    isPhone = false,
-                    isRail = isRail,
-                    showPrimaryTabs = true,
-                    onToggleOrClose = sidebar.onToggleLandscapeCollapsed,
-                    onSwitchTenant = sidebar.onSwitchTenant,
-                    onSelectPrimaryTab = sidebar.onSelectPrimaryTab,
-                    onSettingsClick = sidebar.onSettingsClick,
-                    onLockScreenClick = sidebar.onLockScreenClick,
-                    onProfileClick = sidebar.onProfileClick,
-                    onLogoutClick = sidebar.onLogoutClick,
-                    modifier = Modifier
-                        .width(if (isRail) OwnerBerandaDimens.relTablet else OwnerBerandaDimens.sidebarTabletMendatar)
-                        .syncButtonObstacle(SyncObstacleKind.CONTENT_START)
-                        .testTag(if (isRail) "owner-sidebar-rail" else "owner-sidebar-full"),
-                )
-                Box(
-                    modifier = Modifier
-                        .width(1.dp)
-                        .fillMaxHeight()
-                        .background(colors.garis),
-                )
-            }
-            BoxWithConstraints(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight(),
-            ) {
+    Box(modifier = modifier.fillMaxSize().testTag("kategori-satuan-screen")) {
+        ProdukPageShell(sidebar = sidebar, colors = colors) { isTablet ->
+            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                 val gutter = if (isTablet) KategoriSatuanDimens.tabletGutter(maxWidth) else KategoriSatuanDimens.phoneGutter
                 KategoriSatuanMainArea(
                     state = state,
@@ -177,8 +111,8 @@ internal fun KategoriSatuanScreen(
                     listState = listState,
                 )
             }
+            KategoriSatuanOverlays(state = state, actions = actions, isTablet = isTablet, colors = colors)
         }
-        KategoriSatuanOverlays(state = state, actions = actions, isTablet = isTablet, colors = colors)
     }
 }
 
@@ -489,7 +423,7 @@ internal fun KategoriSatuanTabletPortraitLightPreview() {
     KategoriSatuanScreen(
         state = sampleKategoriSatuanUiState(activeTab = KategoriSatuanTab.SATUAN),
         actions = KategoriSatuanActions(),
-        sidebar = KategoriSatuanSidebarModel(userName = "Budi", role = "OWNER", storeName = "Toko Bangunan Jaya"),
+        sidebar = ProdukSidebarModel(userName = "Budi", role = "OWNER", storeName = "Toko Bangunan Jaya"),
         colors = LightDagaraColors,
     )
 }
@@ -500,7 +434,7 @@ internal fun KategoriSatuanTabletLandscapeDarkPreview() {
     KategoriSatuanScreen(
         state = sampleKategoriSatuanUiState(),
         actions = KategoriSatuanActions(),
-        sidebar = KategoriSatuanSidebarModel(userName = "Budi", role = "OWNER", storeName = "Toko Bangunan Jaya"),
+        sidebar = ProdukSidebarModel(userName = "Budi", role = "OWNER", storeName = "Toko Bangunan Jaya"),
         colors = DarkDagaraColors,
     )
 }

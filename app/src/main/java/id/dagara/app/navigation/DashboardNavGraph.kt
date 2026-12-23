@@ -335,7 +335,7 @@ internal fun NavGraphBuilder.dashboardGraph(
                                 navController.navigate(AppRoute.StockReport.route) { launchSingleTop = true }
                             },
                             onRestockProductsClick = {
-                                navController.navigate(AppRoute.StockReport.createRoute(lowStockOnly = true)) {
+                                navController.navigate(AppRoute.Products.createRoute(restockOnly = true)) {
                                     launchSingleTop = true
                                 }
                             },
