@@ -25,4 +25,21 @@ class ProductRouteTest {
             backofficeRouteTitle(AppRoute.Products.createRoute(restockOnly = true), "OWNER"),
         )
     }
+
+    @Test
+    fun `per product pages keep the guard of the page they come from and reject cashiers`() {
+        val stockCard = AppRoute.ProductStockCard.createRoute("p/1")
+        val priceEdit = AppRoute.ProductPriceEdit.createRoute("p/1")
+        assertEquals(AppCapability.STOCK, AppRouteAccessPolicy.requiredCapability(stockCard))
+        assertEquals(AppCapability.MANAGE_INVENTORY, AppRouteAccessPolicy.requiredCapability(priceEdit))
+        listOf(
+            stockCard,
+            priceEdit,
+            AppRoute.ProductStockCard.route,
+            AppRoute.ProductPriceEdit.route,
+        ).forEach { route ->
+            assertTrue(route, AppRouteAccessPolicy.isAllowed(route, "OWNER"))
+            assertFalse(route, AppRouteAccessPolicy.isAllowed(route, "KASIR"))
+        }
+    }
 }

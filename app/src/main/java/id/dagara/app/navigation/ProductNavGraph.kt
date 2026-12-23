@@ -10,9 +10,11 @@ import androidx.navigation.navArgument
 import id.dagara.app.data.di.AppContainer
 import id.dagara.app.data.session.SessionUser
 import id.dagara.app.data.session.SessionManager
+import id.dagara.app.ui.pricemanagement.ProductPriceEditRoute
 import id.dagara.app.ui.produk.daftar.DaftarProdukRoute
+import id.dagara.app.ui.stockreport.ProductStockCardRoute
 
-/** Halaman Produk pemilik: Daftar produk. */
+/** Halaman Produk pemilik: Daftar, mutasi stok per produk, dan edit harga per produk. */
 internal fun NavGraphBuilder.productGraph(
     navController: NavHostController,
     sessionManager: SessionManager,
@@ -42,6 +44,48 @@ internal fun NavGraphBuilder.productGraph(
                 onProfileClick = { navController.navigateOnTop(AppRoute.AdminProfile.route) },
                 onLogout = { navController.logout(sessionManager) },
             )
+        }
+    }
+
+    productIdRoute(navController, sessionManager, AppRoute.ProductStockCard.route) { _, productId ->
+        ProductStockCardRoute(
+            productId = productId,
+            catalogRepository = appContainer.productCatalogRepository,
+            inventoryRepository = appContainer.inventoryRepository,
+            onBack = { navController.returnToCaller(AppRoute.Products.route) },
+        )
+    }
+
+    productIdRoute(navController, sessionManager, AppRoute.ProductPriceEdit.route) { _, productId ->
+        ProductPriceEditRoute(
+            productId = productId,
+            inventoryRepository = appContainer.inventoryRepository,
+            onBack = { navController.returnToCaller(AppRoute.Products.route) },
+            onStockClick = { navController.navigateOnTop(AppRoute.BackofficeStock.route) },
+            onDashboardClick = { navController.navigateOnTop(AppRoute.Dashboard.route) },
+            onPriceHistoryClick = { navController.navigateOnTop(AppRoute.ProductPriceHistory.createRoute(productId)) },
+        )
+    }
+}
+
+private const val PRODUCT_ID_ARG = "productId"
+
+/** Rute dengan satu argumen `productId`; id kosong kembali ke Daftar produk. */
+private fun NavGraphBuilder.productIdRoute(
+    navController: NavHostController,
+    sessionManager: SessionManager,
+    route: String,
+    content: @Composable (SessionUser, String) -> Unit,
+) = composable(
+    route = route,
+    arguments = listOf(navArgument(PRODUCT_ID_ARG) { type = NavType.StringType }),
+) { entry ->
+    val productId = entry.arguments?.getString(PRODUCT_ID_ARG)
+    SignedInRoute(navController, sessionManager) { user ->
+        if (productId.isNullOrBlank()) {
+            LaunchedEffect(Unit) { navController.returnToCaller(AppRoute.Products.route) }
+        } else {
+            content(user, productId)
         }
     }
 }

@@ -694,8 +694,13 @@ internal fun NavGraphBuilder.inventoryGraph(navController: NavHostController, se
                             launchSingleTop = true
                         }
                     },                                    onStockOpnameClick = {
-                        navController.navigate(AppRoute.StockOpname.route) {
-                            launchSingleTop = true
+                        if (navController.previousBackStackEntry?.destination?.route == AppRoute.StockOpname.route) {
+                            // Daftar opname dibuat ulang supaya hasil yang baru disimpan langsung tampil.
+                            navController.navigate(AppRoute.StockOpname.route) {
+                                popUpTo(AppRoute.StockOpname.route) { inclusive = true }
+                            }
+                        } else {
+                            navController.returnToCaller(AppRoute.StockOpname.route)
                         }
                     },
                     onStockOpnameFormClick = {},

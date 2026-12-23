@@ -224,6 +224,24 @@ sealed interface AppRoute {
         }
     }
 
+    /** Mutasi stok satu produk. */
+    data object ProductStockCard : AppRoute {
+        const val PRODUCT_ID_ARG = "productId"
+        override val route = "admin/products/stock-card/{$PRODUCT_ID_ARG}"
+
+        fun createRoute(productId: String): String =
+            "admin/products/stock-card/${encodeRoutePathSegment(productId)}"
+    }
+
+    /** Edit harga satu produk. */
+    data object ProductPriceEdit : AppRoute {
+        const val PRODUCT_ID_ARG = "productId"
+        override val route = "admin/products/price/{$PRODUCT_ID_ARG}"
+
+        fun createRoute(productId: String): String =
+            "admin/products/price/${encodeRoutePathSegment(productId)}"
+    }
+
     data object ProductPriceHistory : AppRoute {
         const val PRODUCT_ID_ARG = "productId"
         override val route = "admin/products/price-history/{$PRODUCT_ID_ARG}"

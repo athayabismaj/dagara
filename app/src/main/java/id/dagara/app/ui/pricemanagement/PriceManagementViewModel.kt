@@ -57,7 +57,9 @@ data class PriceManagementUiState(
 internal const val ALL_PRICE_CATEGORIES = "Semua kategori"
 
 class PriceManagementViewModel(
-    private val inventoryRepository: InventoryRepository
+    private val inventoryRepository: InventoryRepository,
+    /** Terisi bila hanya mengedit satu produk (dari Detail produk); daftar harga tidak dimuat. */
+    private val editProductId: String? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(PriceManagementUiState())
@@ -66,8 +68,29 @@ class PriceManagementViewModel(
     private var searchJob: Job? = null
 
     init {
-        loadCategories()
-        loadProducts()
+        if (editProductId == null) {
+            loadCategories()
+            loadProducts()
+        } else {
+            openProduct(editProductId)
+        }
+    }
+
+    /** Membuka formulir harga langsung dari id produk. */
+    fun openProduct(productId: String) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, error = null) }
+            val result = inventoryRepository.getProductDetail(productId)
+            val stock = (result as? RepositoryResult.Success)?.data?.stock
+            if (stock != null) {
+                _uiState.update { it.copy(isLoading = false) }
+                openPriceDialog(stock)
+            } else {
+                val message = (result as? RepositoryResult.Error)?.message
+                    ?: "Data harga gagal dimuat. Periksa koneksi, lalu coba lagi."
+                _uiState.update { it.copy(isLoading = false, error = message) }
+            }
+        }
     }
 
     private fun loadCategories() {
@@ -173,6 +196,7 @@ class PriceManagementViewModel(
                         it.copy(
                             isDetailLoading = false,
                             selectedProductStock = null,
+                            error = if (editProductId != null) "Data harga gagal dimuat. Coba lagi." else it.error,
                             actionMessage = "Gagal memuat detail produk."
                         )
                     }
@@ -248,7 +272,7 @@ class PriceManagementViewModel(
                             actionMessage = "Harga untuk ${detail.name} berhasil diperbarui!"
                         )
                     }
-                    loadProducts(_uiState.value.currentPage)
+                    if (editProductId == null) loadProducts(_uiState.value.currentPage)
                 }
                 is RepositoryResult.Error -> {
                     _uiState.update { 
@@ -271,11 +295,14 @@ class PriceManagementViewModel(
     }
 
     companion object {
-        fun factory(inventoryRepository: InventoryRepository): ViewModelProvider.Factory {
+        fun factory(
+            inventoryRepository: InventoryRepository,
+            editProductId: String? = null,
+        ): ViewModelProvider.Factory {
             return object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")
                 override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                    return PriceManagementViewModel(inventoryRepository) as T
+                    return PriceManagementViewModel(inventoryRepository, editProductId) as T
                 }
             }
         }
