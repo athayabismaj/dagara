@@ -117,6 +117,7 @@ interface AppContainer {
     val checkoutRepository: CheckoutRepository
     val userRepository: UserRepository
     val inventoryRepository: InventoryRepository
+    val productCatalogRepository: id.dagara.app.data.repository.ProductCatalogRepository
     val importRepository: id.dagara.app.data.repository.v1.ImportRepository
     val purchasingRepository: PurchasingRepository
     val ownerSyncReviewRepository: id.dagara.app.data.repository.v1.OwnerSyncReviewRepository
@@ -653,6 +654,18 @@ class DefaultAppContainer(
             productDao = localDatabase.productDao(),
             categoryDao = localDatabase.categoryDao(),
             unitDao = localDatabase.unitDao(),
+        )
+    }
+
+    override val productCatalogRepository: id.dagara.app.data.repository.ProductCatalogRepository by lazy {
+        id.dagara.app.data.repository.v1.V1ProductCatalogRepository(
+            inventoryApiProvider = { networkModule.inventoryV1Api },
+            productDao = localDatabase.productDao(),
+            lastStockSyncProvider = {
+                localAppSettingsDataSource.getDeltaCursor(
+                    id.dagara.app.data.sync.catalog.CatalogSyncRepository.RESOURCE_STOCK,
+                )
+            },
         )
     }
 
