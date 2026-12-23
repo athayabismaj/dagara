@@ -3,8 +3,11 @@ package id.dagara.app.ui.produk
 import android.app.Application
 import androidx.compose.foundation.ScrollState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.Density
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
@@ -76,14 +79,32 @@ class ProdukScreenshotTest {
     fun hpTerangMemuat() = capture("produk_hp_terang_memuat") {
         Produk(
             LightDagaraColors,
-            state = sampleProdukUiState().copy(activeProductsCount = null, lowStockCount = null, loading = true),
+            state = sampleProdukUiState().copy(summary = ProdukSummaryState()),
         )
     }
 
     @Test
     @Config(qualifiers = "w390dp-h844dp-night-mdpi")
     fun hpGelapSemuaAman() = capture("produk_hp_gelap_semua_aman") {
-        Produk(DarkDagaraColors, state = sampleProdukUiState().copy(lowStockCount = 0))
+        Produk(DarkDagaraColors, state = sampleProdukUiState().let { it.copy(summary = it.summary.copy(restockCount = 0)) })
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h800dp-mdpi")
+    fun hpKecilOfflineHurufBesar() = capture("produk_hp360_offline_huruf_besar") {
+        CompositionLocalProvider(LocalDensity provides Density(1f, fontScale = 1.3f)) {
+            Produk(
+                LightDagaraColors,
+                state = sampleProdukUiState().let {
+                    it.copy(
+                        summary = it.summary.copy(
+                            totalCount = null,
+                            dataAsOf = "Tidak tersambung. Data per 22 Des 2026, 10.32.",
+                        ),
+                    )
+                },
+            )
+        }
     }
 
     // Tablet tegak & mendatar, terang & gelap.

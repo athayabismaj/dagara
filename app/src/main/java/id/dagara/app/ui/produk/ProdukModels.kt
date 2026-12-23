@@ -9,6 +9,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import id.dagara.app.ui.dashboard.owner.berandaTextStyle
+import id.dagara.app.ui.transaksi.formatCountId
 
 /** Aksi yang bisa dipicu dari halaman Produk. */
 enum class ProdukActionId {
@@ -16,26 +17,20 @@ enum class ProdukActionId {
     PRODUCTS,
     PRICES,
     CATEGORIES_AND_UNITS,
+    /** Daftar produk yang sudah tersaring produk aktif perlu restok. */
+    PRODUCTS_RESTOCK,
     STOCK_CARD,
-    STOCK_CARD_BELOW_MIN,
     ADJUST_STOCK,
 }
 
 @Immutable
-data class ProdukUiState(
+internal data class ProdukUiState(
     val userName: String = "Pemilik",
     val role: String = "OWNER",
     val storeName: String = "",
     val isPrinterConfigured: Boolean = true,
-    /** Null = belum pernah berhasil dimuat. */
-    val activeProductsCount: Int? = null,
-    val lowStockCount: Int? = null,
-    val loading: Boolean = false,
-    val error: String? = null,
-) {
-    /** Kerangka hanya saat angka belum ada; muat ulang di belakang tetap menampilkan angka lama. */
-    val summaryLoading: Boolean get() = loading && activeProductsCount == null
-}
+    val summary: ProdukSummaryState = ProdukSummaryState(),
+)
 
 @Immutable
 internal data class ProdukMenuRowModel(
@@ -98,29 +93,33 @@ internal fun buildProdukMenuGroups(): List<ProdukMenuGroupModel> = listOf(
     ),
 )
 
-/** Sel Perlu restok: ada produk di bawah minimum -> Kartu stok tersaring, selain itu Kartu stok biasa. */
-internal fun restockCellTarget(lowStockCount: Int?): ProdukActionId =
-    if ((lowStockCount ?: 0) > 0) ProdukActionId.STOCK_CARD_BELOW_MIN else ProdukActionId.STOCK_CARD
+/** Kotak Perlu restok: ada isinya -> Daftar tersaring, selain itu Daftar biasa. */
+internal fun restockBoxTarget(restockCount: Long?): ProdukActionId =
+    if ((restockCount ?: 0L) > 0L) ProdukActionId.PRODUCTS_RESTOCK else ProdukActionId.PRODUCTS
 
-internal fun restockCaption(state: ProdukUiState): String = when {
-    state.summaryLoading -> "Memuat…"
-    state.lowStockCount == null -> "Gagal dimuat"
-    state.lowStockCount > 0 -> "Di bawah stok minimum"
-    else -> "Semua di atas minimum"
+internal fun restockCaption(summary: ProdukSummaryState): String = when {
+    summary.showSkeleton -> "Memuat…"
+    summary.restockCount == null -> unknownCaption(summary)
+    summary.restockCount > 0L -> "Di bawah stok minimum"
+    else -> "Semua stok aman"
 }
 
-internal fun activeCaption(state: ProdukUiState): String = when {
-    state.summaryLoading -> "Memuat…"
-    state.activeProductsCount == null -> "Gagal dimuat"
-    else -> "Di katalog"
+internal fun activeCaption(summary: ProdukSummaryState): String = when {
+    summary.showSkeleton -> "Memuat…"
+    summary.activeCount == null -> unknownCaption(summary)
+    summary.totalCount == null -> "Tampil di kasir"
+    else -> "Dari ${formatCountId(summary.totalCount)} produk di katalog"
 }
+
+private fun unknownCaption(summary: ProdukSummaryState): String =
+    if (summary.neverLoaded || summary.dataAsOf != null) "Belum pernah dimuat" else "Gagal dimuat"
 
 /** Teks pembaca layar sel ringkasan, mis. "Perlu restok, 6 produk, di bawah stok minimum". */
-internal fun summaryCellDescription(label: String, count: Int?, caption: String): String =
+internal fun summaryCellDescription(label: String, count: Long?, caption: String): String =
     if (count == null) {
         "$label, ${caption.replaceFirstChar { it.lowercase() }}"
     } else {
-        "$label, $count produk, ${caption.replaceFirstChar { it.lowercase() }}"
+        "$label, ${formatCountId(count)} produk, ${caption.replaceFirstChar { it.lowercase() }}"
     }
 
 /** Ukuran halaman Produk dari `docs/design/produk` (px = dp). */
@@ -136,8 +135,6 @@ internal object ProdukDimens {
     val jarakKolomMendatar = 20.dp
     val sudutKartu = 12.dp
 
-    val tinggiSelHP = 88.dp
-    val tinggiSelTablet = 104.dp
     val tinggiBarisHP = 64.dp
     val tinggiBarisTablet = 68.dp
     val ikonBaris = 20.dp
@@ -146,7 +143,6 @@ internal object ProdukDimens {
     val kerangkaTinggi = 28.dp
 
     val fab = 56.dp
-    val tombolTambahTablet = 44.dp
 }
 
 /** Contoh data untuk preview dan screenshot (angka contoh dari desain). */
@@ -155,10 +151,7 @@ internal fun sampleProdukUiState(): ProdukUiState = ProdukUiState(
     role = "OWNER",
     storeName = "Toko Bahan Maju",
     isPrinterConfigured = false,
-    activeProductsCount = 60,
-    lowStockCount = 6,
-    loading = false,
-    error = null,
+    summary = ProdukSummaryState(activeCount = 57, totalCount = 60, restockCount = 7, loading = false),
 )
 
 /**

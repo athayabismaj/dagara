@@ -5,26 +5,27 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -32,15 +33,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -48,66 +46,67 @@ import androidx.compose.ui.unit.sp
 import id.dagara.app.ui.theme.DagaraColorTokens
 import id.dagara.app.ui.theme.DarkDagaraColors
 import id.dagara.app.ui.theme.LightDagaraColors
+import id.dagara.app.ui.transaksi.formatCountId
 
-/**
- * Ringkasan 2 sel: Produk aktif | Perlu restok. Satu kartu, dua sel sama lebar dipisah garis 1.
- */
+/** Dua kotak terpisah sama tinggi: Produk aktif dan Perlu restok. Angka dari server. */
 @Composable
-internal fun ProdukSummaryCard(
-    state: ProdukUiState,
+internal fun ProdukSummaryBoxes(
+    summary: ProdukSummaryState,
     isTablet: Boolean,
     colors: DagaraColorTokens,
     reduceMotion: Boolean,
-    onCellClick: (ProdukActionId) -> Unit,
+    onBoxClick: (ProdukActionId) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val loading = state.summaryLoading
-    ProdukCard(colors = colors, modifier = modifier.testTag("produk-ringkasan")) {
-        Row(modifier = Modifier.height(IntrinsicSize.Min)) {
-            ProdukSummaryCell(
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min)
+                .testTag("produk-ringkasan"),
+            horizontalArrangement = Arrangement.spacedBy(if (isTablet) 16.dp else 12.dp),
+        ) {
+            ProdukSummaryBox(
                 label = "Produk aktif",
-                count = state.activeProductsCount,
-                caption = activeCaption(state),
-                dotColor = null,
-                loading = loading,
+                count = summary.activeCount,
+                caption = activeCaption(summary),
+                showDot = false,
+                loading = summary.showSkeleton,
                 isTablet = isTablet,
                 colors = colors,
                 reduceMotion = reduceMotion,
-                onClick = { onCellClick(ProdukActionId.PRODUCTS) },
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag("produk-ringkasan-aktif"),
+                onClick = { onBoxClick(ProdukActionId.PRODUCTS) },
+                modifier = Modifier.weight(1f).testTag("produk-ringkasan-aktif"),
             )
-            VerticalDivider(thickness = 1.dp, color = colors.garis)
-            val low = state.lowStockCount
-            ProdukSummaryCell(
+            ProdukSummaryBox(
                 label = "Perlu restok",
-                count = low,
-                caption = restockCaption(state),
-                dotColor = when {
-                    loading || low == null -> null
-                    low > 0 -> colors.merah
-                    else -> colors.titikAman
-                },
-                loading = loading,
+                count = summary.restockCount,
+                caption = restockCaption(summary),
+                showDot = (summary.restockCount ?: 0L) > 0L,
+                loading = summary.showSkeleton,
                 isTablet = isTablet,
                 colors = colors,
                 reduceMotion = reduceMotion,
-                onClick = { onCellClick(restockCellTarget(low)) },
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag("produk-ringkasan-restok"),
+                onClick = { onBoxClick(restockBoxTarget(summary.restockCount)) },
+                modifier = Modifier.weight(1f).testTag("produk-ringkasan-restok"),
+            )
+        }
+        if (summary.dataAsOf != null) {
+            Text(
+                text = summary.dataAsOf,
+                style = produkTextStyle(fontSize = 12.sp, lineHeight = 16.sp, color = colors.teksKedua),
+                modifier = Modifier.padding(top = 8.dp).testTag("produk-data-per"),
             )
         }
     }
 }
 
 @Composable
-private fun ProdukSummaryCell(
+private fun ProdukSummaryBox(
     label: String,
-    count: Int?,
+    count: Long?,
     caption: String,
-    dotColor: Color?,
+    showDot: Boolean,
     loading: Boolean,
     isTablet: Boolean,
     colors: DagaraColorTokens,
@@ -118,37 +117,36 @@ private fun ProdukSummaryCell(
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val description = summaryCellDescription(label, if (loading) null else count, caption)
-    Row(
+    val shape = RoundedCornerShape(ProdukDimens.sudutKartu)
+    Surface(
+        color = if (pressed) colors.disentuh else colors.permukaan,
+        shape = shape,
+        border = BorderStroke(1.dp, colors.garis),
+        shadowElevation = if (colors.isDark) 0.dp else 1.dp,
         modifier = modifier
             .fillMaxHeight()
-            .heightIn(min = if (isTablet) ProdukDimens.tinggiSelTablet else ProdukDimens.tinggiSelHP)
-            .background(if (pressed) colors.disentuh else Color.Transparent)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                role = Role.Button,
-                onClick = onClick,
-            )
+            .clip(shape)
+            .clickable(interactionSource = interactionSource, indication = null, role = Role.Button, onClick = onClick)
             .clearAndSetSemantics {
                 contentDescription = description
                 role = Role.Button
-            }
-            .padding(
-                start = if (isTablet) 24.dp else 16.dp,
-                end = if (isTablet) 16.dp else 12.dp,
-                top = if (isTablet) 18.dp else 14.dp,
-                bottom = if (isTablet) 18.dp else 14.dp,
-            ),
-        verticalAlignment = Alignment.CenterVertically,
+            },
     ) {
-        Column(modifier = Modifier.weight(1f)) {
+        Column(
+            modifier = Modifier.padding(
+                start = if (isTablet) 20.dp else 16.dp,
+                end = if (isTablet) 20.dp else 16.dp,
+                top = if (isTablet) 18.dp else 14.dp,
+                bottom = if (isTablet) 20.dp else 16.dp,
+            ),
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (dotColor != null) {
+                if (showDot) {
                     Box(
                         modifier = Modifier
                             .size(ProdukDimens.titikStatus)
                             .clip(CircleShape)
-                            .background(dotColor)
+                            .background(colors.merah)
                             .testTag("produk-titik-restok"),
                     )
                     Spacer(modifier = Modifier.width(8.dp))
@@ -161,19 +159,17 @@ private fun ProdukSummaryCell(
                         fontWeight = FontWeight.Medium,
                         color = colors.teksKedua,
                     ),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                 )
             }
             Spacer(modifier = Modifier.height(4.dp))
             if (loading) {
-                Spacer(modifier = Modifier.height(6.dp))
-                ProdukSkeleton(colors = colors, reduceMotion = reduceMotion)
                 Spacer(modifier = Modifier.height(2.dp))
+                ProdukSkeleton(colors = colors, reduceMotion = reduceMotion)
+                Spacer(modifier = Modifier.height(if (isTablet) 6.dp else 2.dp))
             } else {
                 Row {
                     Text(
-                        text = count?.toString() ?: "—",
+                        text = count?.let(::formatCountId) ?: "—",
                         style = produkTextStyle(
                             fontSize = if (isTablet) 28.sp else 24.sp,
                             lineHeight = if (isTablet) 36.sp else 32.sp,
@@ -201,24 +197,12 @@ private fun ProdukSummaryCell(
                     }
                 }
             }
-            Spacer(modifier = Modifier.height(2.dp))
-            // Desain (HTML `.ft`) tidak memotong keterangan; di HP sempit turun ke baris kedua.
             Text(
                 text = caption,
-                style = produkTextStyle(
-                    fontSize = 12.sp,
-                    lineHeight = 16.sp,
-                    color = colors.teksKedua,
-                ),
+                style = produkTextStyle(fontSize = 12.sp, lineHeight = 16.sp, color = colors.teksKedua),
+                modifier = Modifier.padding(top = 4.dp),
             )
         }
-        Spacer(modifier = Modifier.width(8.dp))
-        Icon(
-            imageVector = ProdukIcons.ChevronRight,
-            contentDescription = null,
-            tint = colors.teksKedua,
-            modifier = Modifier.size(20.dp),
-        )
     }
 }
 
@@ -251,13 +235,7 @@ private fun ProdukSkeleton(colors: DagaraColorTokens, reduceMotion: Boolean) {
 @Composable
 internal fun ProdukSummaryLightPreview() {
     Box(modifier = Modifier.background(LightDagaraColors.latar).padding(16.dp)) {
-        ProdukSummaryCard(
-            state = sampleProdukUiState(),
-            isTablet = false,
-            colors = LightDagaraColors,
-            reduceMotion = true,
-            onCellClick = {},
-        )
+        ProdukSummaryBoxes(sampleProdukUiState().summary, false, LightDagaraColors, reduceMotion = true, onBoxClick = {})
     }
 }
 
@@ -265,12 +243,6 @@ internal fun ProdukSummaryLightPreview() {
 @Composable
 internal fun ProdukSummaryDarkLoadingPreview() {
     Box(modifier = Modifier.background(DarkDagaraColors.latar).padding(16.dp)) {
-        ProdukSummaryCard(
-            state = sampleProdukUiState().copy(activeProductsCount = null, lowStockCount = null, loading = true),
-            isTablet = false,
-            colors = DarkDagaraColors,
-            reduceMotion = true,
-            onCellClick = {},
-        )
+        ProdukSummaryBoxes(ProdukSummaryState(), false, DarkDagaraColors, reduceMotion = true, onBoxClick = {})
     }
 }

@@ -319,7 +319,7 @@ internal fun NavGraphBuilder.dashboardGraph(
                         }
                         BackofficeSection.STOCK -> {
                         ProdukRoute(
-                            inventoryRepository = appContainer.inventoryRepository,
+                            catalogRepository = appContainer.productCatalogRepository,
                             name = sessionUser.name,
                             role = sessionUser.role,
                             onAddProductClick = {
@@ -334,7 +334,7 @@ internal fun NavGraphBuilder.dashboardGraph(
                             onStockReportClick = {
                                 navController.navigate(AppRoute.StockReport.route) { launchSingleTop = true }
                             },
-                            onStockReportBelowMinimumClick = {
+                            onRestockProductsClick = {
                                 navController.navigate(AppRoute.StockReport.createRoute(lowStockOnly = true)) {
                                     launchSingleTop = true
                                 }

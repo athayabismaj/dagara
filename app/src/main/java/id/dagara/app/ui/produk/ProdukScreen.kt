@@ -11,15 +11,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -51,6 +48,7 @@ import id.dagara.app.ui.dashboard.owner.DashboardNavDestination
 import id.dagara.app.ui.dashboard.owner.OwnerBerandaLayoutMode
 import id.dagara.app.ui.dashboard.owner.OwnerBerandaShell
 import id.dagara.app.ui.dashboard.owner.OwnerSidebarActiveItem
+import id.dagara.app.ui.produk.shared.ProdukHeaderIconButton
 import id.dagara.app.ui.theme.DagaraColorTokens
 import id.dagara.app.ui.theme.DarkDagaraColors
 import id.dagara.app.ui.theme.LightDagaraColors
@@ -113,7 +111,13 @@ internal fun ProdukScreen(
         modifier = modifier.testTag("produk-screen"),
         showNotificationBell = false,
         tabletAddAction = {
-            ProdukAddProductButton(colors = colors, onClick = { onAction(ProdukActionId.ADD_PRODUCT) })
+            ProdukHeaderIconButton(
+                icon = ProdukIcons.Plus,
+                description = "Tambah produk",
+                colors = colors,
+                onClick = { onAction(ProdukActionId.ADD_PRODUCT) },
+                testTag = "produk-tambah-tablet",
+            )
         },
         phoneFloatingAction = {
             ProdukAddProductFab(colors = colors, onClick = { onAction(ProdukActionId.ADD_PRODUCT) })
@@ -123,12 +127,12 @@ internal fun ProdukScreen(
             AppAlert(
                 type = AlertType.Error,
                 title = "Gagal memuat produk",
-                message = state.error.orEmpty(),
+                message = state.summary.error.orEmpty(),
                 actionLabel = "Coba lagi",
-                isRetrying = state.loading,
+                isRetrying = state.summary.loading,
                 onAction = onRetryError,
                 onDismiss = onDismissError,
-                visible = !state.error.isNullOrBlank(),
+                visible = !state.summary.error.isNullOrBlank(),
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
@@ -149,7 +153,7 @@ internal fun ProdukScreen(
         }
         if (onRefresh != null) {
             RefreshableContent(
-                isRefreshing = state.loading && !state.summaryLoading,
+                isRefreshing = state.summary.loading && !state.summary.showSkeleton,
                 onRefresh = onRefresh,
                 modifier = Modifier.fillMaxSize(),
             ) { body() }
@@ -200,12 +204,12 @@ private fun ProdukBody(
                 ),
                 verticalArrangement = Arrangement.spacedBy(ProdukDimens.jarakBagianHP),
             ) {
-                ProdukSummaryCard(
-                    state = state,
+                ProdukSummaryBoxes(
+                    summary = state.summary,
                     isTablet = false,
                     colors = colors,
                     reduceMotion = reduceMotion,
-                    onCellClick = onAction,
+                    onBoxClick = onAction,
                 )
                 groups.forEach { group ->
                     ProdukMenuGroup(group = group, isTablet = false, colors = colors, onRowClick = onAction)
@@ -225,12 +229,12 @@ private fun ProdukBody(
                     .testTag("produk-isi-tablet"),
                 verticalArrangement = Arrangement.spacedBy(ProdukDimens.jarakBagianTablet),
             ) {
-                ProdukSummaryCard(
-                    state = state,
+                ProdukSummaryBoxes(
+                    summary = state.summary,
                     isTablet = true,
                     colors = colors,
                     reduceMotion = reduceMotion,
-                    onCellClick = onAction,
+                    onBoxClick = onAction,
                 )
                 if (layoutMode == OwnerBerandaLayoutMode.TABLET_LANDSCAPE) {
                     Row(
@@ -294,57 +298,6 @@ internal fun ProdukAddProductFab(
     }
 }
 
-/** Tombol tablet: tampak tinggi 44 sudut 10, isi 12/16, ikon 20 jarak 6, 15/22 tebal 600; area sentuh 48. */
-@Composable
-internal fun ProdukAddProductButton(
-    colors: DagaraColorTokens,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    Box(
-        modifier = modifier
-            .heightIn(min = 48.dp)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                role = Role.Button,
-                onClick = onClick,
-            )
-            .testTag("produk-tambah-tablet"),
-        contentAlignment = Alignment.Center,
-    ) {
-        Row(
-            modifier = Modifier
-                .height(ProdukDimens.tombolTambahTablet)
-                .clip(RoundedCornerShape(10.dp))
-                .background(if (pressed) colors.tombolHijauTekan else colors.tombolHijau)
-                .padding(start = 12.dp, end = 16.dp)
-                .testTag("produk-tambah-tablet-tampak"),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Icon(
-                imageVector = ProdukIcons.Plus,
-                contentDescription = null,
-                tint = colors.teksTombolHijau,
-                modifier = Modifier.size(20.dp),
-            )
-            Text(
-                text = "Tambah produk",
-                style = produkTextStyle(
-                    fontSize = 15.sp,
-                    lineHeight = 22.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = colors.teksTombolHijau,
-                ),
-                maxLines = 1,
-            )
-        }
-    }
-}
-
 @Preview(name = "Produk - HP terang (390x844)", widthDp = 390, heightDp = 844)
 @Composable
 internal fun ProdukPhoneLightPreview() {
@@ -361,7 +314,7 @@ internal fun ProdukPhoneDarkPreview() {
 @Composable
 internal fun ProdukPhoneLoadingPreview() {
     ProdukScreen(
-        state = sampleProdukUiState().copy(activeProductsCount = null, lowStockCount = null, loading = true),
+        state = sampleProdukUiState().copy(summary = ProdukSummaryState()),
         onAction = {},
         colors = LightDagaraColors,
     )
