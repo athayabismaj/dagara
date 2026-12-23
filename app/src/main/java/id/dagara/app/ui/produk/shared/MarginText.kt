@@ -19,3 +19,12 @@ internal fun marginText(percent: BigDecimal?, soldForNothing: Boolean, signed: B
         else -> MarginText("Rugi ${-rounded}%", isLoss = true)
     }
 }
+
+/** Aturan kasir yang mudah disalahpahami, ditulis di Detail dan Edit harga. */
+internal fun priceNotes(hasDiscount: Boolean, hasContractor: Boolean, hasTiers: Boolean): List<String> = buildList {
+    if (hasDiscount && (hasContractor || hasTiers)) {
+        val others = listOfNotNull("kontraktor".takeIf { hasContractor }, "grosir".takeIf { hasTiers })
+        add("Diskon juga berlaku untuk harga ${others.joinToString(" dan ")}.")
+    }
+    if (hasContractor && hasTiers) add("Pelanggan kontraktor memakai harga kontraktor, bukan harga grosir.")
+}

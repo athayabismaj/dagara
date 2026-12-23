@@ -155,8 +155,9 @@ internal fun DetailProdukScreen(
                 .padding(start = 16.dp, end = 16.dp, bottom = 96.dp),
         )
         DetailToast(state, isTablet, reduceMotion, colors, actions.onConsumeToast)
-        state.detail?.let { detail ->
-            RiwayatHargaSheet(history, detail.product, historyActions, isTablet, reduceMotion, colors)
+        state.detail?.product?.let { product ->
+            val head = RiwayatHargaProduct(product.productName, product.sku, product.unitName, product.photoUrl)
+            RiwayatHargaSheet(history, head, historyActions, isTablet, reduceMotion, colors)
         }
     }
     val photoUrl = state.detail?.product?.photoUrl

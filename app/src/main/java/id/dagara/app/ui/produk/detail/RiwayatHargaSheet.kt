@@ -29,7 +29,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import id.dagara.app.data.model.ProductStock
 import id.dagara.app.ui.keuangan.components.KeuanganIcons
 import id.dagara.app.ui.keuangan.shared.AdaptiveSheetContainer
 import id.dagara.app.ui.keuangan.shared.EmptyStateBlock
@@ -49,11 +48,13 @@ internal data class RiwayatHargaActions(
     val onRetry: () -> Unit = {},
 )
 
+internal data class RiwayatHargaProduct(val name: String, val sku: String, val unitName: String, val photoUrl: String?)
+
 /** Lembar bawah di HP, dialog di tablet. */
 @Composable
 internal fun RiwayatHargaSheet(
     state: RiwayatHargaUiState,
-    product: ProductStock,
+    product: RiwayatHargaProduct,
     actions: RiwayatHargaActions,
     isTablet: Boolean,
     reduceMotion: Boolean,
@@ -98,7 +99,7 @@ internal fun RiwayatHargaSheet(
 }
 
 @Composable
-private fun ProductHead(product: ProductStock, colors: DagaraColorTokens) {
+private fun ProductHead(product: RiwayatHargaProduct, colors: DagaraColorTokens) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -107,7 +108,7 @@ private fun ProductHead(product: ProductStock, colors: DagaraColorTokens) {
         ProdukTile(photoUrl = product.photoUrl, isLarge = false, colors = colors)
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = product.productName,
+                text = product.name,
                 style = produkTextStyle(17.sp, 24.sp, FontWeight.Bold, colors.teks),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

@@ -10,6 +10,7 @@ import id.dagara.app.ui.keuangan.shared.parseLocalDateTime
 import id.dagara.app.ui.produk.shared.formatProdukQty
 import id.dagara.app.ui.produk.shared.formatProdukQtyUnit
 import id.dagara.app.ui.produk.shared.marginText
+import id.dagara.app.ui.produk.shared.priceNotes
 import id.dagara.app.ui.settings.ProfileToastState
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -167,15 +168,11 @@ internal fun detailPriceRows(detail: ProductCatalogDetail, cost: CostDisplay): L
 }
 
 /** Keterangan di bawah kartu Harga; kosong bila tidak ada yang perlu dijelaskan. */
-internal fun detailPriceNotes(product: ProductStock): List<String> = buildList {
-    val hasContractor = product.priceContractor.signum() > 0
-    val hasTiers = product.priceTiers.isNotEmpty()
-    if (hasDiscount(product) && (hasContractor || hasTiers)) {
-        val others = listOfNotNull("kontraktor".takeIf { hasContractor }, "grosir".takeIf { hasTiers })
-        add("Diskon juga berlaku untuk harga ${others.joinToString(" dan ")}.")
-    }
-    if (hasContractor && hasTiers) add("Pelanggan kontraktor memakai harga kontraktor, bukan harga grosir.")
-}
+internal fun detailPriceNotes(product: ProductStock): List<String> = priceNotes(
+    hasDiscount = hasDiscount(product),
+    hasContractor = product.priceContractor.signum() > 0,
+    hasTiers = product.priceTiers.isNotEmpty(),
+)
 
 internal fun detailStockRows(detail: ProductCatalogDetail, cost: CostDisplay, isFromCache: Boolean): List<DetailRow> =
     buildList {
