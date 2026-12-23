@@ -48,12 +48,14 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import id.dagara.app.data.model.Product
 import id.dagara.app.data.model.ProductPriceTier
+import id.dagara.app.data.costing.ProductMargin
 import id.dagara.app.data.model.ProductStock
+import id.dagara.app.domain.pricing.PricingSettings
+import id.dagara.app.ui.common.LocalProductTaxSettings
 import id.dagara.app.ui.components.RefreshableContent
 import id.dagara.app.ui.components.TopFloatingCapsule
 import id.dagara.app.ui.pricemanagement.ALL_PRICE_CATEGORIES
 import id.dagara.app.ui.pricemanagement.PriceManagementUiState
-import id.dagara.app.ui.pricemanagement.computePriceMarginPercent
 import id.dagara.app.ui.pricemanagement.formatSignedMarginPercent
 import id.dagara.app.ui.theme.Brand
 import id.dagara.app.ui.theme.FieldErrorColor
@@ -67,7 +69,7 @@ import id.dagara.app.ui.theme.OwnerTextMuted
 import id.dagara.app.ui.theme.SurfaceWhite
 import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
-import kotlin.math.roundToInt
+import java.math.RoundingMode
 
 private val PriceWarningHeroText = Color(0xFFF7D78A)
 private val PriceNegativeDotColor = Color(0xFFE11D48)
@@ -91,7 +93,8 @@ internal data class OwnerPriceEmptySpec(
 internal fun computeOwnerPriceSummary(
     displayedProducts: List<ProductStock>,
     totalLoadedSourceCount: Int,
-    totalProductsFromServer: Long
+    totalProductsFromServer: Long,
+    tax: PricingSettings = PricingSettings(),
 ): OwnerPriceSummaryUiState {
     val totalCount = when {
         displayedProducts.isEmpty() -> 0L
@@ -100,27 +103,21 @@ internal fun computeOwnerPriceSummary(
     }
     var withHpp = 0
     var withoutHpp = 0
-    var marginSum = 0L
-    var marginCount = 0
+    val margins = mutableListOf<BigDecimal>()
 
     displayedProducts.forEach { product ->
         if (product.priceBuy.compareTo(BigDecimal.ZERO) > 0) {
             withHpp++
-            val pct = computePriceMarginPercent(product.priceBuy, product.priceRetail)
-            if (pct != null) {
-                marginSum += pct
-                marginCount++
-            }
+            ProductMargin.ofRetail(product, tax).percent?.let(margins::add)
         } else {
             withoutHpp++
         }
     }
 
-    val averageMargin = if (marginCount > 0) {
-        (marginSum.toDouble() / marginCount.toDouble()).roundToInt()
-    } else {
-        null
-    }
+    val averageMargin = margins.takeIf { it.isNotEmpty() }
+        ?.reduce(BigDecimal::add)
+        ?.divide(BigDecimal(margins.size), 0, RoundingMode.HALF_UP)
+        ?.toInt()
 
     return OwnerPriceSummaryUiState(
         totalProducts = totalCount,
@@ -328,13 +325,15 @@ internal fun OwnerHargaProdukRoute(
         promoFilter != PricePromoFilter.ALL ||
         sortOrder != PriceSortOrder.NAME_ASC
 
+    val taxSettings = LocalProductTaxSettings.current
     val displayedProducts = remember(
         sessionState.accumulatedProducts,
         uiState.searchQuery,
         uiState.selectedCategory,
         conditionFilter,
         promoFilter,
-        sortOrder
+        sortOrder,
+        taxSettings
     ) {
         filterAndSortOwnerPriceProducts(
             products = sessionState.accumulatedProducts,
@@ -342,7 +341,8 @@ internal fun OwnerHargaProdukRoute(
             category = uiState.selectedCategory,
             conditionFilter = conditionFilter,
             promoFilter = promoFilter,
-            sortOrder = sortOrder
+            sortOrder = sortOrder,
+            tax = taxSettings
         )
     }
 
@@ -383,11 +383,12 @@ internal fun OwnerHargaProdukRoute(
         else -> PelangganFooterStatus.NONE
     }
 
-    val summary = remember(displayedProducts, sessionState.accumulatedProducts.size, uiState.totalProducts) {
+    val summary = remember(displayedProducts, sessionState.accumulatedProducts.size, uiState.totalProducts, taxSettings) {
         computeOwnerPriceSummary(
             displayedProducts = displayedProducts,
             totalLoadedSourceCount = sessionState.accumulatedProducts.size,
-            totalProductsFromServer = uiState.totalProducts
+            totalProductsFromServer = uiState.totalProducts,
+            tax = taxSettings
         )
     }
 
@@ -792,10 +793,11 @@ internal fun OwnerHargaProdukRow(
     modifier: Modifier = Modifier,
     dotBorderColor: Color = SurfaceWhite
 ) {
-    val marginPct = computePriceMarginPercent(product.priceBuy, product.priceRetail)
-    val hasHpp = marginPct != null
-    val isNegativeMargin = marginPct != null && marginPct < 0
-    val isThinMargin = marginPct != null && marginPct < 10
+    val margin = ProductMargin.ofRetail(product, LocalProductTaxSettings.current)
+    val marginPct = margin.roundedPercent
+    val hasHpp = margin.hasCost
+    val isNegativeMargin = margin.isLoss
+    val isThinMargin = margin.isLow
 
     val dotColor = when {
         !product.isActive -> OwnerHistoryVoidedDotColor
@@ -862,9 +864,9 @@ internal fun OwnerHargaProdukRow(
         else -> "Margin ${formatSignedMarginPercent(marginPct)}"
     }
     val marginColor = when {
-        marginPct == null -> Muted
-        marginPct < 0 -> FieldErrorColor
-        marginPct < 10 -> OwnerAmberInk
+        !hasHpp -> Muted
+        isNegativeMargin -> FieldErrorColor
+        isThinMargin -> OwnerAmberInk
         else -> Brand
     }
 

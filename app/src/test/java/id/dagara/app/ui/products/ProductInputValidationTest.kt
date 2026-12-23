@@ -1,5 +1,8 @@
 package id.dagara.app.ui.products
 
+import id.dagara.app.domain.pricing.PricingSettings
+import id.dagara.app.domain.pricing.TaxMode
+import java.math.BigDecimal
 import org.junit.Test
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -73,7 +76,13 @@ class ProductInputValidationTest {
                 isEditMode = false
             )
         )
-        assertEquals("33%", "20.000".marginText("15.000"))
+        val priced = valid.copy(priceBuy = "15.000", priceRetail = "20.000", priceContractor = "0")
+        assertEquals("Margin 25%", priced.retailMarginText(PricingSettings()))
+        assertEquals("Ikut harga retail", priced.contractorMarginText(PricingSettings()))
+        assertEquals("Rugi 50%", priced.copy(priceContractor = "10.000").contractorMarginText(PricingSettings()))
+        assertEquals("Isi harga beli untuk margin", priced.copy(priceBuy = "").retailMarginText(PricingSettings()))
+        val includeTax = PricingSettings(taxEnabled = true, taxRate = BigDecimal("11"), taxMode = TaxMode.INCLUDE)
+        assertEquals("Margin 17%", priced.retailMarginText(includeTax))
 
         assertNotNull(validateProductFormInput(valid.copy(priceBuy = "1333.33"), false))
         assertNotNull(validateProductFormInput(valid.copy(priceBuy = "1.333,333"), false))

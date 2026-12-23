@@ -54,9 +54,11 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import id.dagara.app.data.model.Product
+import id.dagara.app.data.costing.ProductMargin
 import id.dagara.app.data.model.ProductPriceTier
 import id.dagara.app.data.model.ProductStock
 import id.dagara.app.ui.auth.RingsPattern
+import id.dagara.app.ui.common.LocalProductTaxSettings
 import id.dagara.app.ui.common.sanitizeIdrDecimalInput
 import id.dagara.app.ui.common.sanitizeWholeRupiahInput
 import id.dagara.app.ui.common.toIdrDecimalInputText
@@ -67,7 +69,7 @@ import id.dagara.app.ui.dashboard.admin.AdminDestination
 import id.dagara.app.ui.dashboard.admin.LocalAdminDestinationNavigator
 import id.dagara.app.ui.pricemanagement.PriceManagementUiState
 import id.dagara.app.ui.pricemanagement.PriceTierDraft
-import id.dagara.app.ui.pricemanagement.computePriceMarginPercent
+import id.dagara.app.ui.pricemanagement.formLabel
 import id.dagara.app.ui.pricemanagement.formatSignedMarginPercent
 import id.dagara.app.ui.pricemanagement.parseCatalogBuyPriceInput
 import id.dagara.app.ui.pricemanagement.parseCatalogWholeRupiahInput
@@ -89,6 +91,11 @@ import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
 
 private val NegativeMarginBg = Color(0xFFFDECEF)
+
+private fun ProductMargin?.heroValue(): String = when {
+    this == null || !hasCost -> "Belum ada HPP"
+    else -> roundedPercent?.takeIf { !isLoss }?.let(::formatSignedMarginPercent) ?: formLabel()
+}
 
 /**
  * Halaman terpisah Edit Harga Produk untuk persona Owner.
@@ -284,16 +291,23 @@ internal fun OwnerEditHargaScreen(
         discountValue != null &&
         tierError == null
 
-    val retailMarginPct = if (buyValue != null && retailValue != null) {
-        computePriceMarginPercent(buyValue, retailValue)
+    val taxSettings = LocalProductTaxSettings.current
+    // Selama isian diskon belum diubah, jenis aslinya (persen atau rupiah) tetap berlaku untuk harga kontraktor.
+    val keepsSavedDiscount = stock.catalogDiscountType != null &&
+        discountValue != null && discountValue.compareTo(stock.discount) == 0
+    fun marginOf(price: BigDecimal?): ProductMargin? = if (buyValue != null && price != null) {
+        ProductMargin.of(
+            price = price,
+            discountType = if (keepsSavedDiscount) stock.catalogDiscountType else "FIXED_AMOUNT",
+            discountValue = if (keepsSavedDiscount) stock.catalogDiscountValue else discountValue,
+            cost = buyValue,
+            tax = taxSettings,
+        )
     } else {
         null
     }
-    val contractorMarginPct = if (buyValue != null && contractorValue != null) {
-        computePriceMarginPercent(buyValue, contractorValue)
-    } else {
-        null
-    }
+    val retailMargin = marginOf(retailValue)
+    val contractorMargin = marginOf(contractorValue?.takeIf { it.signum() > 0 })
 
     val isRetailErrorMessage = !saveError.isNullOrBlank() && (
         saveError.contains("harga", ignoreCase = true) ||
@@ -319,8 +333,11 @@ internal fun OwnerEditHargaScreen(
     val unitDisplay = stock.unitName.trim().ifEmpty { "pcs" }
     val heroChecks = buildList {
         add("HPP saat ini: ${buyValue?.let(::formatRupiahWhole) ?: "\u2014"}")
-        add("Margin retail: ${retailMarginPct?.let(::formatSignedMarginPercent) ?: "Belum ada HPP"}")
-        add("Margin kontraktor: ${contractorMarginPct?.let(::formatSignedMarginPercent) ?: "Belum ada HPP"}")
+        add("Margin retail: ${retailMargin.heroValue()}")
+        add(
+            "Margin kontraktor: " +
+                if (contractorValue?.signum() == 0) "Ikut harga retail" else contractorMargin.heroValue()
+        )
     }
 
     Box(
@@ -402,8 +419,8 @@ internal fun OwnerEditHargaScreen(
                     discountStr = discountStr,
                     retailValue = retailValue,
                     discountValue = discountValue,
-                    retailMarginPct = retailMarginPct,
-                    contractorMarginPct = contractorMarginPct,
+                    retailMargin = retailMargin,
+                    contractorMargin = contractorMargin,
                     retailFieldError = retailFieldError,
                     tierDrafts = tierDrafts,
                     tierError = tierError,
@@ -501,8 +518,8 @@ private fun EditHargaFormFields(
     discountStr: String,
     retailValue: BigDecimal?,
     discountValue: BigDecimal?,
-    retailMarginPct: Int?,
-    contractorMarginPct: Int?,
+    retailMargin: ProductMargin?,
+    contractorMargin: ProductMargin?,
     retailFieldError: String?,
     tierDrafts: List<PriceTierDraft>,
     tierError: String?,
@@ -554,8 +571,8 @@ private fun EditHargaFormFields(
                 },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 labelEndAction = {
-                    if (retailMarginPct != null) {
-                        MarginStatusPill(marginPct = retailMarginPct)
+                    if (retailMargin?.hasCost == true) {
+                        MarginStatusPill(margin = retailMargin)
                     }
                 },
                 modifier = mod,
@@ -579,8 +596,8 @@ private fun EditHargaFormFields(
                 },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 labelEndAction = {
-                    if (contractorMarginPct != null) {
-                        MarginStatusPill(marginPct = contractorMarginPct)
+                    if (contractorMargin?.hasCost == true) {
+                        MarginStatusPill(margin = contractorMargin)
                     }
                 },
                 modifier = mod,
@@ -782,14 +799,14 @@ private fun EditHargaFormFields(
 }
 
 @Composable
-private fun MarginStatusPill(marginPct: Int) {
+private fun MarginStatusPill(margin: ProductMargin) {
     val (bg, fg) = when {
-        marginPct < 0 -> NegativeMarginBg to FieldErrorColor
-        marginPct < 10 -> OwnerAmberBg to OwnerAmberInk
+        margin.isLoss -> NegativeMarginBg to FieldErrorColor
+        margin.isLow -> OwnerAmberBg to OwnerAmberInk
         else -> BrandTint to Brand
     }
     MarginBadgePill(
-        margin = formatSignedMarginPercent(marginPct),
+        text = margin.formLabel(signed = true),
         backgroundColor = bg,
         textColor = fg
     )

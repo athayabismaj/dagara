@@ -33,6 +33,8 @@ import id.dagara.app.data.session.SessionEvent
 import id.dagara.app.data.session.SessionManager
 import id.dagara.app.data.sync.BackendStatus
 import id.dagara.app.data.sync.OfflineStatus
+import id.dagara.app.ui.common.LocalProductTaxSettings
+import id.dagara.app.ui.common.toProductTaxSettings
 import id.dagara.app.ui.auth.AuthViewModel
 import id.dagara.app.ui.auth.DevServerConfigDialog
 import id.dagara.app.ui.auth.ForgotPinViewModel
@@ -169,6 +171,7 @@ fun AppNavGraph(
         )
     }
     val backofficeSidebarState = rememberBackofficeSidebarState()
+    val productTaxSettings = remember(storeIdentity) { storeIdentity.toProductTaxSettings() }
     val pendingProductSearch = remember { mutableStateOf<String?>(null) }
     val appNotifier = remember { AppNotifier() }
 
@@ -286,6 +289,7 @@ fun AppNavGraph(
         LocalStatusDetailNavigator provides onStatusDetailClick,
         LocalBackofficeSidebarState provides backofficeSidebarState,
         LocalPendingProductSearch provides pendingProductSearch,
+        LocalProductTaxSettings provides productTaxSettings,
         LocalCashierSyncNavigator provides cashierSyncNavigator,
         LocalPinUnlockService provides appContainer.pinUnlockService,
         LocalOwnerSwitchTenant provides (

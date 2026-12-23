@@ -1,10 +1,12 @@
 package id.dagara.app.ui.products
 
+import id.dagara.app.data.costing.ProductMargin
 import id.dagara.app.data.model.ProductUnit
+import id.dagara.app.domain.pricing.PricingSettings
 import id.dagara.app.ui.common.parseIdrDecimalInput
 import id.dagara.app.ui.common.parseWholeRupiahInput
+import id.dagara.app.ui.pricemanagement.formLabel
 import java.math.BigDecimal
-import java.math.RoundingMode
 
 internal fun List<ProductUnit>.selectedUnitLabel(unitId: String): String {
     return firstOrNull { unit -> unit.id == unitId }?.let { unit ->
@@ -12,15 +14,26 @@ internal fun List<ProductUnit>.selectedUnitLabel(unitId: String): String {
     } ?: "Pilih satuan"
 }
 
-internal fun String.marginText(basePrice: String): String {
-    val buy = parseIdrDecimalInput(basePrice) ?: return "0%"
-    val sell = parseWholeRupiahInput(this) ?: return "0%"
-    if (buy.compareTo(BigDecimal.ZERO) <= 0) return "0%"
+/** Teks margin retail pada formulir produk; diskon katalog yang tersimpan di formulir ikut dihitung. */
+internal fun ProductFormInput.retailMarginText(tax: PricingSettings): String = marginText(priceRetail, tax)
 
-    val margin = sell.subtract(buy)
-        .multiply(BigDecimal(100))
-        .divide(buy, 0, RoundingMode.HALF_UP)
-    return "${margin.toPlainString()}%"
+/** Harga kontraktor kosong atau 0 berarti pelanggan kontraktor membayar harga retail. */
+internal fun ProductFormInput.contractorMarginText(tax: PricingSettings): String {
+    val price = parseWholeRupiahInput(priceContractor)
+    return if (price == null || price.signum() == 0) "Ikut harga retail" else marginText(priceContractor, tax)
+}
+
+private fun ProductFormInput.marginText(sellPrice: String, tax: PricingSettings): String {
+    val cost = parseIdrDecimalInput(priceBuy) ?: BigDecimal.ZERO
+    val price = parseWholeRupiahInput(sellPrice)
+    if (cost.signum() > 0 && (price == null || price.signum() == 0)) return "Isi harga jual untuk margin"
+    return ProductMargin.of(
+        price = price ?: BigDecimal.ZERO,
+        discountType = catalogDiscountType,
+        discountValue = catalogDiscountValue.toProductDecimalOrNull(),
+        cost = cost,
+        tax = tax,
+    ).formLabel()
 }
 
 internal fun generateSku(productName: String): String {

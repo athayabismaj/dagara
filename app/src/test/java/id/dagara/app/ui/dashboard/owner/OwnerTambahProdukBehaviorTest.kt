@@ -103,7 +103,7 @@ class OwnerTambahProdukBehaviorTest {
 
         composeRule.onNodeWithTag("product-form-price-buy").performScrollTo().performTextReplacement("50000")
         composeRule.onNodeWithTag("product-form-price-retail").performScrollTo().performTextReplacement("60000")
-        composeRule.onNodeWithText("Margin 20%").assertExists()
+        composeRule.onNodeWithText("Margin 17%").assertExists()
         composeRule.onNodeWithTag("product-form-price-contractor").performScrollTo().performTextReplacement("55000")
         composeRule.onNodeWithTag("product-form-min-stock").performScrollTo().performTextReplacement("5")
 

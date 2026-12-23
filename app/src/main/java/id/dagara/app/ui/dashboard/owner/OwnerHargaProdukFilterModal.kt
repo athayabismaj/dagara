@@ -12,9 +12,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import id.dagara.app.data.costing.ProductMargin
 import id.dagara.app.data.model.ProductStock
+import id.dagara.app.domain.pricing.PricingSettings
 import id.dagara.app.ui.pricemanagement.ALL_PRICE_CATEGORIES
-import id.dagara.app.ui.pricemanagement.computePriceMarginPercent
 import java.math.BigDecimal
 import java.util.Locale
 
@@ -54,9 +55,12 @@ internal fun filterAndSortOwnerPriceProducts(
     category: String,
     conditionFilter: PriceConditionFilter,
     promoFilter: PricePromoFilter,
-    sortOrder: PriceSortOrder
+    sortOrder: PriceSortOrder,
+    tax: PricingSettings = PricingSettings(),
 ): List<ProductStock> {
     val trimmedQuery = searchQuery.trim()
+    val margins = products.associateBy(ProductStock::productId) { ProductMargin.ofRetail(it, tax) }
+    fun marginOf(product: ProductStock) = margins.getValue(product.productId)
     val filtered = products
         .asSequence()
         .filter { product ->
@@ -67,10 +71,7 @@ internal fun filterAndSortOwnerPriceProducts(
             when (conditionFilter) {
                 PriceConditionFilter.ALL -> true
                 PriceConditionFilter.NO_HPP -> product.priceBuy.compareTo(BigDecimal.ZERO) <= 0
-                PriceConditionFilter.LOW_MARGIN -> {
-                    val margin = computePriceMarginPercent(product.priceBuy, product.priceRetail)
-                    margin != null && margin < 10
-                }
+                PriceConditionFilter.LOW_MARGIN -> marginOf(product).isLow
             }
         }
         .filter { product ->
@@ -102,14 +103,14 @@ internal fun filterAndSortOwnerPriceProducts(
                 .thenBy { it.productName.lowercase(Locale.ROOT) }
         )
         PriceSortOrder.MARGIN_ASC -> filtered.sortedWith(
-            compareBy<ProductStock> {
-                computePriceMarginPercent(it.priceBuy, it.priceRetail) ?: Int.MAX_VALUE
-            }.thenBy { it.productName.lowercase(Locale.ROOT) }
+            compareBy<ProductStock> { !marginOf(it).hasCost }
+                .thenBy(nullsFirst()) { marginOf(it).percent }
+                .thenBy { it.productName.lowercase(Locale.ROOT) }
         )
         PriceSortOrder.MARGIN_DESC -> filtered.sortedWith(
-            compareByDescending<ProductStock> {
-                computePriceMarginPercent(it.priceBuy, it.priceRetail) ?: Int.MIN_VALUE
-            }.thenBy { it.productName.lowercase(Locale.ROOT) }
+            compareBy<ProductStock> { !marginOf(it).hasCost }
+                .thenByDescending(nullsFirst()) { marginOf(it).percent }
+                .thenBy { it.productName.lowercase(Locale.ROOT) }
         )
     }
 }
