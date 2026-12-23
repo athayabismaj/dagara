@@ -19,6 +19,7 @@ object AppSettingKeys {
     const val SCANNER_SOUND_FEEDBACK = "device_scanner_sound_feedback"
     const val SCANNER_VIBRATE_FEEDBACK = "device_scanner_vibrate_feedback"
     const val CACHED_STORE_NAME = "store_cached_name"
+    const val CACHED_STORE_BRANCH_LABEL = "store_cached_branch_label"
     const val CACHED_STORE_ADDRESS = "store_cached_address"
     const val CACHED_STORE_PHONE = "store_cached_phone"
     const val CACHED_STORE_RECEIPT_HEADER = "store_cached_receipt_header"
@@ -61,5 +62,7 @@ object AppSettingKeys {
     const val CACHED_QRIS_URL = "cached_qris_url"
     const val CACHED_RECEIPT_BANK_ACCOUNTS_JSON = "cached_receipt_bank_accounts_json"
     const val CACHED_OUTLET_ID = "cached_outlet_id"
+    const val CACHED_DOCUMENT_SETTINGS_JSON = "cached_document_settings_json"
+    const val CACHED_DOCUMENT_SETTINGS_TENANT_ID = "cached_document_settings_tenant_id"
     const val ONBOARDING_FULLSCREEN_SEEN_PREFIX = "onboarding_fullscreen_seen_"
 }

@@ -36,6 +36,7 @@ data class StoreSettings(
     val storeName: String,
     val address: String? = null,
     val phone: String? = null,
+    val branchLabel: String? = null,
     val receiptHeader: String? = null,
     val receiptFooter: String? = null,
     val printerSize: String = "58mm",
@@ -81,4 +82,8 @@ data class UpdateStoreSettingsCommand(
     val offlinePinValidDays: Int? = null,
     val managerApprovalTtlMinutes: Int? = null,
     val showLogoOnReceipt: Boolean? = null,
+    /** Nilai `branchLabel` yang diinginkan; diabaikan bila [branchLabelSet] false. */
+    val branchLabel: String? = null,
+    /** `false` = belum termuat sehingga field tidak dikirim; `true` = kirim nilai ("" untuk mengosongkan). */
+    val branchLabelSet: Boolean = false,
 )

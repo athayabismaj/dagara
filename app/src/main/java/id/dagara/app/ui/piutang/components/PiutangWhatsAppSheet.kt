@@ -46,6 +46,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.dagara.app.data.model.Receivable
+import id.dagara.app.ui.common.LocalReceiptIdentity
 import id.dagara.app.ui.common.LocalStoreIdentity
 import id.dagara.app.ui.common.displayStoreName
 import id.dagara.app.ui.keuangan.components.KeuanganIcons
@@ -94,6 +95,7 @@ internal fun PiutangWhatsAppSheet(
 ) {
     val context = LocalContext.current
     val storeName = LocalStoreIdentity.current.displayStoreName()
+    val bankAccounts = LocalReceiptIdentity.current.bankAccounts
 
     var selectedId by remember(initialCustomerId, targets) {
         mutableStateOf(initialCustomerId ?: targets.firstOrNull()?.customerId)
@@ -105,7 +107,7 @@ internal fun PiutangWhatsAppSheet(
         selected?.customerId?.let(onSelectCustomer)
     }
 
-    val messageText = remember(selected, format, storeName) {
+    val messageText = remember(selected, format, storeName, bankAccounts) {
         if (selected == null) "" else {
             buildPiutangWhatsAppMessage(
                 customerName = selected.customerName,
@@ -114,6 +116,7 @@ internal fun PiutangWhatsAppSheet(
                 unpaidInvoices = selected.unpaidInvoices,
                 nearestDueDate = selected.nearestDueDate,
                 format = format,
+                bankAccounts = bankAccounts,
             )
         }
     }

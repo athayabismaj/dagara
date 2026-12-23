@@ -222,6 +222,44 @@ data class AmountPaidExceedsTotalDetails(
     val amountPaid: Long,
 )
 
+data class ValidationErrorDetail(
+    val field: String,
+    val reason: String? = null,
+    val index: Int? = null,
+)
+
+fun JsonObject.toValidationErrorDetail(): ValidationErrorDetail? {
+    val field = this["field"]?.jsonPrimitive?.contentOrNull?.trim()?.takeIf(String::isNotBlank)
+        ?: return null
+    val reason = this["reason"]?.jsonPrimitive?.contentOrNull?.trim()?.takeIf(String::isNotBlank)
+    val index = this["index"]?.jsonPrimitive?.intOrNull?.takeIf { it >= 0 }
+    return ValidationErrorDetail(field = field, reason = reason, index = index)
+}
+
+fun ParsedApiError.validationDetail(): ValidationErrorDetail? = details?.toValidationErrorDetail()
+
+fun formatValidationReasonIndonesian(
+    fieldLabel: String,
+    reason: String?,
+    index: Int? = null,
+): String {
+    val target = if (index != null && index >= 0) "$fieldLabel butir ${index + 1}" else fieldLabel
+    val desc = when (reason?.trim()?.lowercase(Locale.ROOT)) {
+        "required", "blank", "empty", "missing" -> "tidak boleh kosong."
+        "too_long", "max_length", "exceeds_max_length", "length" -> "terlalu panjang."
+        "too_short", "min_length" -> "terlalu pendek."
+        "too_many", "max_items", "exceeds_max_items" -> "melebihi jumlah maksimal butir."
+        "duplicate", "duplicated", "not_unique" -> "tidak boleh ganda."
+        "control_char", "control_character", "control_chars", "newline", "forbidden_char", "invalid_char", "invalid_characters" ->
+            "tidak boleh berisi baris baru atau karakter kontrol."
+        "out_of_range", "range", "min", "max" -> "di luar batas yang diizinkan."
+        "invalid_format", "format" -> "format tidak valid."
+        "invalid" -> "tidak valid."
+        else -> "tidak valid."
+    }
+    return "$target $desc"
+}
+
 fun ParsedApiError.stockVersionConflict(): StockVersionConflictDetails? {
     val obj = details ?: return null
     val productId = obj["productId"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()

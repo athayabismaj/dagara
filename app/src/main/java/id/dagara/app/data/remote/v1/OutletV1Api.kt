@@ -22,6 +22,7 @@ data class OutletV1Dto(
     val name: String,
     val address: String? = null,
     val phone: String? = null,
+    val branchLabel: String? = null,
     val receiptHeader: String? = null,
     val receiptFooter: String? = null,
     val showLogoOnReceipt: Boolean = false,
@@ -44,6 +45,13 @@ data class UpdateOutletV1RequestDto(
     val receiptFooter: String? = null,
     val showLogoOnReceipt: Boolean? = null,
     val isActive: Boolean? = null,
+    /**
+     * Dengan `NetworkModule.NETWORK_JSON` (`explicitNulls = false`):
+     * - `null` = field tidak dikirim (nilai lama di server dipertahankan).
+     * - `""` = field dikirim kosong (nilai di server dihapus).
+     * - teks = nilai baru disimpan.
+     */
+    val branchLabel: String? = null,
 )
 
 interface OutletV1Api {

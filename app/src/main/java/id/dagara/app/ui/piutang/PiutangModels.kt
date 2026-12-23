@@ -9,6 +9,7 @@ import id.dagara.app.data.model.BatchReversalBlockerItem
 import id.dagara.app.data.model.CustomerReceivableSummary
 import id.dagara.app.data.model.Receivable
 import id.dagara.app.data.model.ReceivablePaymentHistory
+import id.dagara.app.data.remote.dto.ReceiptBankAccountDto
 import id.dagara.app.data.repository.v1.AgingReport
 import id.dagara.app.data.session.SessionUser
 import id.dagara.app.navigation.AppAccessPolicy
@@ -446,10 +447,26 @@ internal fun buildPiutangWhatsAppMessage(
     unpaidInvoices: List<Receivable>,
     nearestDueDate: String?,
     format: WhatsAppMessageFormat,
+    bankAccounts: List<ReceiptBankAccountDto> = emptyList(),
 ): String {
     val cleanStore = storeName.trim().ifBlank { "Toko" }
     val nearestLabel = parseLocalDate(nearestDueDate)?.let(::formatDateWithYear) ?: "-"
     val totalLabel = formatRupiahFull(totalRemaining)
+    val sortedBanks = bankAccounts.sortedBy { it.sortOrder }.filter {
+        it.bankName.isNotBlank() && it.accountNumber.isNotBlank()
+    }
+    val transferLine = if (sortedBanks.isEmpty()) {
+        "Pembayaran bisa langsung di kasir atau lewat transfer."
+    } else {
+        buildString {
+            appendLine("Pembayaran bisa langsung di kasir atau lewat transfer ke:")
+            sortedBanks.forEachIndexed { idx, bank ->
+                val holder = bank.accountHolder.trim().takeIf(String::isNotEmpty)?.let { " a.n. $it" }.orEmpty()
+                append("${bank.bankName.trim()} ${bank.accountNumber.trim()}$holder")
+                if (idx < sortedBanks.lastIndex) appendLine()
+            }
+        }
+    }
 
     return when (format) {
         WhatsAppMessageFormat.RINGKAS -> buildString {
@@ -461,7 +478,7 @@ internal fun buildPiutangWhatsAppMessage(
             appendLine("• Jumlah nota: ${unpaidInvoices.size} nota belum lunas")
             appendLine("• Jatuh tempo terdekat: $nearestLabel")
             appendLine()
-            appendLine("Pembayaran bisa langsung di kasir toko atau lewat transfer.")
+            appendLine(transferLine)
             appendLine()
             appendLine("Terima kasih atas kerja samanya.")
             append(cleanStore)
@@ -490,7 +507,7 @@ internal fun buildPiutangWhatsAppMessage(
                 appendLine()
                 appendLine("*Total tagihan: $totalLabel*")
                 appendLine()
-                appendLine("Pembayaran bisa langsung di kasir toko atau lewat transfer (hubungi kami untuk nomor rekening).")
+                appendLine(transferLine)
                 appendLine("Bila sudah membayar, mohon kirim bukti transfer atau abaikan pesan ini.")
                 appendLine()
                 appendLine("Terima kasih,")

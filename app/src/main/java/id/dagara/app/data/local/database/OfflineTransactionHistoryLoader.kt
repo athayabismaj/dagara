@@ -99,6 +99,7 @@ sealed interface OfflineReceiptDetailResult {
         val refundResult: TransactionRefundResult?,
         val offlineDataLabel: String,
         val isLocalUnsynced: Boolean,
+        val dataCachedAtMillis: Long? = null,
     ) : OfflineReceiptDetailResult
 
     data class DetailNotCached(
@@ -227,6 +228,7 @@ class OfflineTransactionHistoryLoader(
                 refundResult = null,
                 offlineDataLabel = label,
                 isLocalUnsynced = true,
+                dataCachedAtMillis = null,
             )
         }
 
@@ -237,11 +239,13 @@ class OfflineTransactionHistoryLoader(
         if (cached != null && cached.hasDetail && !cached.detailJson.isNullOrBlank()) {
             val detail = cached.toCashTransactionDetail()
             if (detail != null) {
+                val cachedAtMillis = cached.detailCachedAt ?: cached.cachedAt
                 return@withContext OfflineReceiptDetailResult.Found(
                     detail = detail,
                     refundResult = cached.decodeRefundResult(),
-                    offlineDataLabel = formatOfflineDataLabel(cached.detailCachedAt ?: cached.cachedAt),
+                    offlineDataLabel = formatOfflineDataLabel(cachedAtMillis),
                     isLocalUnsynced = false,
+                    dataCachedAtMillis = cachedAtMillis,
                 )
             }
         }
@@ -256,12 +260,14 @@ class OfflineTransactionHistoryLoader(
                 routeTransactionId = cleanId,
                 cachedOverride = cached,
             )
-            val label = formatOfflineDataLabel(cached?.cachedAt ?: maxOf(localTx.updatedAt, localTx.occurredAt))
+            val cachedAtMillis = cached?.detailCachedAt ?: cached?.cachedAt
+            val label = formatOfflineDataLabel(cachedAtMillis ?: maxOf(localTx.updatedAt, localTx.occurredAt))
             return@withContext OfflineReceiptDetailResult.Found(
                 detail = detail,
                 refundResult = cached?.decodeRefundResult(),
                 offlineDataLabel = label,
                 isLocalUnsynced = false,
+                dataCachedAtMillis = cachedAtMillis,
             )
         }
 

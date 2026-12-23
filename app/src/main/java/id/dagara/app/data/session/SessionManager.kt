@@ -572,6 +572,7 @@ class SessionManager(
 
     fun clearSession() {
         notifyBeforeSessionClearedListeners()
+        id.dagara.app.data.local.document.DocumentSessionStore.clearAllDrafts()
         tokenStore.clearAccessToken()
         val previous = requiresPinUnlock
         requiresPinUnlock = false

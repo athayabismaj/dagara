@@ -25,6 +25,8 @@ import id.dagara.app.data.local.database.CachedStoreConfig
 import id.dagara.app.data.local.database.CachedTerminalConfig
 import id.dagara.app.data.local.database.ReceiptIdentityExtras
 import id.dagara.app.data.media.ReceiptMediaKind
+import id.dagara.app.data.model.DocumentBusinessProfile
+import id.dagara.app.data.model.DocumentSettings
 import id.dagara.app.data.sync.catalog.CatalogSyncRepository
 import id.dagara.app.BuildConfig
 import id.dagara.app.data.session.SessionEvent
@@ -43,6 +45,7 @@ import id.dagara.app.ui.auth.LocalPinUnlockService
 import id.dagara.app.ui.auth.SwitchTenantModalDialog
 import id.dagara.app.ui.managerapproval.LocalOwnerPinSetupBridge
 import id.dagara.app.ui.managerapproval.OwnerPinSetupBridge
+import id.dagara.app.ui.common.LocalDocumentProfile
 import id.dagara.app.ui.common.LocalReceiptIdentity
 import id.dagara.app.ui.common.LocalStoreIdentity
 import id.dagara.app.ui.common.LocalTerminalIdentity
@@ -119,18 +122,22 @@ fun AppNavGraph(
             appContainer.offlineStatusRepository.status.map { it.isOfflineForStrip() },
         )
     }.collectAsState(initial = OfflineStripPhase.HIDDEN)
-    val storeIdentity by remember(appContainer) {
-        appContainer.localAppSettingsDataSource.observeCachedStoreConfig()
+    val activeTenantId = sessionUser?.tenantId
+    val storeIdentity by remember(appContainer, activeTenantId) {
+        appContainer.localAppSettingsDataSource.observeCachedStoreConfig(activeTenantId)
     }.collectAsState(initial = CachedStoreConfig())
     val terminalIdentity by remember(appContainer) {
         appContainer.localAppSettingsDataSource.observeTerminalConfig()
     }.collectAsState(initial = CachedTerminalConfig())
-    val receiptExtras by remember(appContainer) {
-        appContainer.localAppSettingsDataSource.observeReceiptIdentityExtras()
+    val receiptExtras by remember(appContainer, activeTenantId) {
+        appContainer.localAppSettingsDataSource.observeReceiptIdentityExtras(activeTenantId)
     }.collectAsState(initial = ReceiptIdentityExtras())
+    val documentSettings by remember(appContainer, activeTenantId) {
+        appContainer.localAppSettingsDataSource.observeCachedDocumentSettings(activeTenantId)
+    }.collectAsState(initial = null as DocumentSettings?)
     val mediaCacheRevision by appContainer.receiptMediaLocalCache.revisionFlow.collectAsState()
-    val receiptIdentity = remember(receiptExtras, sessionUser?.tenantId, mediaCacheRevision) {
-        val tenantId = sessionUser?.tenantId
+    val receiptIdentity = remember(receiptExtras, activeTenantId, mediaCacheRevision) {
+        val tenantId = activeTenantId
         val outletId = receiptExtras.outletId
         val logoFile = if (!outletId.isNullOrBlank()) {
             appContainer.receiptMediaLocalCache.getFile(tenantId, outletId, ReceiptMediaKind.LOGO)
@@ -148,13 +155,27 @@ fun AppNavGraph(
             bankAccounts = CatalogSyncRepository.decodeBankAccounts(receiptExtras.bankAccountsJson),
         )
     }
+    val documentProfile = remember(storeIdentity, receiptIdentity.bankAccounts, documentSettings) {
+        DocumentBusinessProfile(
+            storeName = storeIdentity.storeName,
+            branchLabel = storeIdentity.branchLabel,
+            address = storeIdentity.address,
+            phone = storeIdentity.phone,
+            bankAccounts = receiptIdentity.bankAccounts,
+            invoiceTerms = documentSettings?.invoiceTerms.orEmpty(),
+            invoiceFooter = documentSettings?.invoiceFooter,
+            fleetOptions = documentSettings?.fleetOptions.orEmpty(),
+            driverInstructions = documentSettings?.driverInstructions.orEmpty(),
+        )
+    }
     val backofficeSidebarState = rememberBackofficeSidebarState()
     val pendingProductSearch = remember { mutableStateOf<String?>(null) }
     val appNotifier = remember { AppNotifier() }
 
-    LaunchedEffect(sessionRole, sessionUser?.mustChangePassword) {
+    LaunchedEffect(activeTenantId, sessionRole, sessionUser?.mustChangePassword) {
         if (!sessionRole.isNullOrBlank() && sessionUser?.mustChangePassword != true) {
             runCatching { appContainer.storeSettingsRepository.getStoreSettings() }
+            runCatching { appContainer.documentSettingsRepository.getDocumentSettings() }
         }
     }
 
@@ -309,6 +330,7 @@ fun AppNavGraph(
         LocalStoreIdentity provides storeIdentity,
         LocalTerminalIdentity provides terminalIdentity,
         LocalReceiptIdentity provides receiptIdentity,
+        LocalDocumentProfile provides documentProfile,
         LocalBackofficePageNavigation provides BackofficePageNavigation(
             title = if (isOwnerPersona(sessionRole)) {
                 backofficeRouteTitleRes(currentRoute, sessionRole)?.let { stringResource(it) }

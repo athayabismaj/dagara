@@ -15,6 +15,7 @@ import id.dagara.app.data.local.database.LocalAppSettingsDataSource
 import id.dagara.app.data.local.receipt.TerminalReceiptSequenceManager
 import id.dagara.app.data.media.ReceiptMediaLocalCache
 import id.dagara.app.data.repository.v1.BankAccountRepository
+import id.dagara.app.data.repository.v1.DocumentSettingsRepository
 import id.dagara.app.data.repository.v1.StoreSettingsRepository
 import id.dagara.app.data.repository.v1.TerminalRepository
 import id.dagara.app.ui.dashboard.admin.AdminDashboardShell
@@ -62,6 +63,7 @@ fun AdminSettingsScreen(
     receiptMediaLocalCache: ReceiptMediaLocalCache? = null,
     tenantIdProvider: () -> String? = { null },
     bankAccountRepository: BankAccountRepository? = null,
+    documentSettingsRepository: DocumentSettingsRepository? = null,
     pinLockDeps: SettingsPinLockDeps = SettingsPinLockDeps(),
     viewModel: SettingsViewModel = viewModel(
         factory = SettingsViewModel.factory(
@@ -83,6 +85,27 @@ fun AdminSettingsScreen(
 ) {
     val context = LocalContext.current
     val uiState = viewModel.uiState.collectAsStateWithLifecycle().value
+    val documentSettingsViewModel: DocumentSettingsViewModel? = documentSettingsRepository?.let { repo ->
+        viewModel(factory = DocumentSettingsViewModel.factory(repo))
+    }
+    val documentSettingsActions = documentSettingsViewModel?.let { docVm ->
+        val docState by docVm.uiState.collectAsStateWithLifecycle()
+        DocumentSettingsActions(
+            state = docState,
+            onRetry = docVm::load,
+            onInvoiceFooterChanged = docVm::onInvoiceFooterChanged,
+            onAddTerm = docVm::addInvoiceTerm,
+            onUpdateTerm = docVm::updateInvoiceTerm,
+            onRemoveTerm = docVm::removeInvoiceTerm,
+            onAddFleet = docVm::addFleetOption,
+            onUpdateFleet = docVm::updateFleetOption,
+            onRemoveFleet = docVm::removeFleetOption,
+            onAddInstruction = docVm::addDriverInstruction,
+            onUpdateInstruction = docVm::updateDriverInstruction,
+            onRemoveInstruction = docVm::removeDriverInstruction,
+            onSave = docVm::save,
+        )
+    }
     var selectedPage by rememberSaveable(initialPage) { mutableStateOf(initialPage ?: SettingsPage.STORE) }
     val activeDestination = when (selectedPage) {
         SettingsPage.STORE -> AdminDestination.StoreSettings
@@ -137,6 +160,7 @@ fun AdminSettingsScreen(
             onSaveStoreSettings = viewModel::saveStoreSettings,
             onSaveLocalPreferences = viewModel::saveLocalPreferences,
             onStoreNameChanged = viewModel::onStoreNameChanged,
+            onBranchLabelChanged = viewModel::onBranchLabelChanged,
             onAddressChanged = viewModel::onAddressChanged,
             onPhoneChanged = viewModel::onPhoneChanged,
             onReceiptHeaderChanged = viewModel::onReceiptHeaderChanged,
@@ -208,6 +232,7 @@ fun AdminSettingsScreen(
                 onMoveUp = { index -> viewModel.moveBankAccount(index, -1) },
                 onMoveDown = { index -> viewModel.moveBankAccount(index, +1) },
             ),
+            documentSettingsActions = documentSettingsActions,
             modifier = contentModifier
         )
     }

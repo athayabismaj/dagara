@@ -218,6 +218,7 @@ internal fun NavGraphBuilder.salesGraph(navController: NavHostController, sessio
                     transactionId = transactionId,
                     cashReconciliationRepository = appContainer.cashReconciliationRepository,
                     managerApprovalRepository = appContainer.managerApprovalRepository,
+                    customerRepository = appContainer.customerRepository,
                     viewModel = cashierReceiptViewModel,
                     onBackClick = { navController.popBackStack() },
                     onDashboardClick = {
@@ -417,6 +418,7 @@ internal fun NavGraphBuilder.salesGraph(navController: NavHostController, sessio
                     sessionUser = sessionUser,
                     uiState = uiState,
                     managerApprovalRepository = appContainer.managerApprovalRepository,
+                    customerRepository = appContainer.customerRepository,
                     onBack = { navController.popBackStack() },
                     onRetry = { adminReceiptViewModel.loadReceipt(transactionId) },
                     onPayReceivableClick = { customerId, receivableId ->

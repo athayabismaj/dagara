@@ -14,6 +14,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import id.dagara.app.data.model.CashTransactionDetail
 import id.dagara.app.data.repository.CashReconciliationRepository
+import id.dagara.app.data.repository.CustomerRepository
 import id.dagara.app.data.repository.ManagerApprovalRepository
 import id.dagara.app.data.session.SessionUser
 import id.dagara.app.ui.dashboard.cashier.CashierDestination
@@ -30,6 +31,7 @@ fun CashierReceiptDetailScreen(
     transactionId: String,
     cashReconciliationRepository: CashReconciliationRepository,
     managerApprovalRepository: ManagerApprovalRepository,
+    customerRepository: CustomerRepository? = null,
     onBackClick: () -> Unit,
     onDashboardClick: () -> Unit,
     onPosClick: () -> Unit,
@@ -79,6 +81,7 @@ fun CashierReceiptDetailScreen(
                 sessionUser = effectiveUser,
                 uiState = uiState,
                 managerApprovalRepository = managerApprovalRepository,
+                customerRepository = customerRepository,
                 onBack = onBackClick,
                 onRetry = { viewModel.loadReceipt(transactionId) },
                 onPayReceivableClick = onPayReceivableClick,

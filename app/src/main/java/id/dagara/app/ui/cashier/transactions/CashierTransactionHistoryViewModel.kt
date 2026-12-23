@@ -995,6 +995,7 @@ class CashierTransactionHistoryViewModel(
                             isReceiptLoading = false,
                             isOfflineData = false,
                             offlineDataLabel = null,
+                            offlineDataCachedAtMillis = null,
                             isLocalUnsyncedReceipt = false,
                             receiptMessage = if (preserveMessage) state.receiptMessage else null,
                             payDebtAmountInput = pendingForReceipt?.amountInput ?: state.payDebtAmountInput,
@@ -1048,6 +1049,7 @@ class CashierTransactionHistoryViewModel(
                         isReceiptLoading = false,
                         isOfflineData = !offlineDetail.isLocalUnsynced,
                         offlineDataLabel = offlineDetail.offlineDataLabel,
+                        offlineDataCachedAtMillis = offlineDetail.dataCachedAtMillis,
                         isLocalUnsyncedReceipt = offlineDetail.isLocalUnsynced,
                         errorMessage = null,
                         receiptMessage = if (preserveMessage) state.receiptMessage else null,
@@ -1061,6 +1063,7 @@ class CashierTransactionHistoryViewModel(
                         isReceiptLoading = false,
                         isOfflineData = true,
                         offlineDataLabel = offlineDetail.offlineDataLabel,
+                        offlineDataCachedAtMillis = null,
                         isLocalUnsyncedReceipt = false,
                         errorMessage = offlineDetail.message,
                     )
@@ -1073,6 +1076,7 @@ class CashierTransactionHistoryViewModel(
                         isReceiptLoading = false,
                         isOfflineData = true,
                         offlineDataLabel = null,
+                        offlineDataCachedAtMillis = null,
                         isLocalUnsyncedReceipt = LocalTransactionRouteId.isLocalUnsyncedId(transactionId),
                         errorMessage = offlineDetail.message,
                     )

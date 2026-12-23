@@ -271,6 +271,7 @@ internal fun SettingsDataDto.toStoreSettings(): StoreSettings = StoreSettings(
     storeName = outlet.name,
     address = outlet.address,
     phone = outlet.phone,
+    branchLabel = outlet.branchLabel,
     receiptHeader = outlet.receiptHeader,
     receiptFooter = outlet.receiptFooter,
     cashierDiscountLimitPercent = cashierDiscountLimitPct.toScale2(),

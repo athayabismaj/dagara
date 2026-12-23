@@ -15,9 +15,13 @@ import id.dagara.app.data.local.receipt.TerminalReceiptSequenceManager
 import id.dagara.app.data.local.receipt.TerminalSyncResult
 import id.dagara.app.data.media.ReceiptMediaKind
 import id.dagara.app.data.media.ReceiptMediaLocalCache
+import id.dagara.app.data.model.DocumentSettingsValidator
 import id.dagara.app.data.model.PosTerminalDto
 import id.dagara.app.data.model.StoreSettings
 import id.dagara.app.data.model.UpdateStoreSettingsCommand
+import id.dagara.app.data.remote.ApiErrorCodes
+import id.dagara.app.data.remote.formatValidationReasonIndonesian
+import id.dagara.app.data.remote.toValidationErrorDetail
 import id.dagara.app.data.printer.PrinterConnectionType
 import id.dagara.app.data.printer.PrinterDeviceItem
 import id.dagara.app.data.printer.PrinterResult
@@ -52,8 +56,11 @@ data class SettingsUiState(
     val isLoading: Boolean = false,
     val isSaving: Boolean = false,
     val error: String? = null,
+    val fieldErrors: Map<String, String> = emptyMap(),
     val message: String? = null,
     val storeName: String = "",
+    val branchLabel: String = "",
+    val branchLabelLoaded: Boolean = false,
     val address: String = "",
     val phone: String = "",
     val receiptHeader: String = "",
@@ -205,42 +212,55 @@ class SettingsViewModel(
         val state = _uiState.value
         val storeName = state.storeName.trim()
         if (storeName.isBlank()) {
-            _uiState.update { it.copy(error = "Nama toko tidak boleh kosong.", message = null) }
+            val msg = "Nama toko tidak boleh kosong."
+            _uiState.update { it.copy(error = null, fieldErrors = mapOf("name" to msg), message = null) }
             return
+        }
+        if (state.branchLabelLoaded) {
+            DocumentSettingsValidator.validateBranchLabel(state.branchLabel)?.let { msg ->
+                _uiState.update { it.copy(error = null, fieldErrors = mapOf("branchLabel" to msg), message = null) }
+                return
+            }
         }
         val parsedTaxRate = state.taxRateInput.trim().replace(',', '.').toBigDecimalOrNull()
         if (parsedTaxRate == null || parsedTaxRate < BigDecimal.ZERO || parsedTaxRate > BigDecimal("100") || parsedTaxRate.scale() > 2) {
-            _uiState.update { it.copy(error = "Tarif pajak harus antara 0 - 100 dan maksimal 2 desimal.", message = null) }
+            val msg = "Tarif pajak harus antara 0 - 100 dan maksimal 2 desimal."
+            _uiState.update { it.copy(error = null, fieldErrors = mapOf("taxRate" to msg), message = null) }
             return
         }
         val cleanedTaxLabel = state.taxLabel.trim().ifBlank { "PPN" }
         if (cleanedTaxLabel.length > 50) {
-            _uiState.update { it.copy(error = "Label pajak maksimal 50 karakter.", message = null) }
+            val msg = "Label pajak maksimal 50 karakter."
+            _uiState.update { it.copy(error = null, fieldErrors = mapOf("taxLabel" to msg), message = null) }
             return
         }
         val cleanedNpwp = state.storeNpwp.trim()
         if (cleanedNpwp.length > 50) {
-            _uiState.update { it.copy(error = "NPWP toko maksimal 50 karakter.", message = null) }
+            val msg = "NPWP toko maksimal 50 karakter."
+            _uiState.update { it.copy(error = null, fieldErrors = mapOf("npwp" to msg), message = null) }
             return
         }
         val parsedDiscountLimit = state.cashierDiscountLimitInput.trim().replace(',', '.').toBigDecimalOrNull()
         if (parsedDiscountLimit == null || parsedDiscountLimit < BigDecimal.ZERO || parsedDiscountLimit > BigDecimal("100") || parsedDiscountLimit.scale() > 2) {
-            _uiState.update { it.copy(error = "Batas diskon kasir harus antara 0 - 100 dan maksimal 2 desimal.", message = null) }
+            val msg = "Batas diskon kasir harus antara 0 - 100 dan maksimal 2 desimal."
+            _uiState.update { it.copy(error = null, fieldErrors = mapOf("cashierDiscountLimitPct" to msg), message = null) }
             return
         }
         val parsedOfflinePinDays = state.offlinePinValidDaysInput.trim().toIntOrNull()
         if (parsedOfflinePinDays == null || parsedOfflinePinDays !in 1..90) {
-            _uiState.update { it.copy(error = "Masa berlaku PIN offline harus antara 1 sampai 90 hari.", message = null) }
+            val msg = "Masa berlaku PIN offline harus antara 1 sampai 90 hari."
+            _uiState.update { it.copy(error = null, fieldErrors = mapOf("offlinePinValidDays" to msg), message = null) }
             return
         }
         val parsedApprovalTtl = state.managerApprovalTtlInput.trim().takeIf { it.isNotEmpty() }?.toIntOrNull()
         if (state.managerApprovalTtlInput.trim().isNotEmpty() && (parsedApprovalTtl == null || parsedApprovalTtl <= 0)) {
-            _uiState.update { it.copy(error = "TTL persetujuan manajer harus berupa angka menit lebih dari 0.", message = null) }
+            val msg = "TTL persetujuan manajer harus berupa angka menit lebih dari 0."
+            _uiState.update { it.copy(error = null, fieldErrors = mapOf("managerApprovalTtlMinutes" to msg), message = null) }
             return
         }
 
         viewModelScope.launch {
-            _uiState.update { it.copy(isSaving = true, error = null, message = null) }
+            _uiState.update { it.copy(isSaving = true, error = null, fieldErrors = emptyMap(), message = null) }
             val command = UpdateStoreSettingsCommand(
                 storeName = storeName,
                 address = state.address.trim().takeIf(String::isNotBlank),
@@ -258,6 +278,8 @@ class SettingsViewModel(
                 cashRoundingRule = state.cashRoundingRule,
                 offlinePinValidDays = parsedOfflinePinDays,
                 managerApprovalTtlMinutes = parsedApprovalTtl,
+                branchLabel = if (state.branchLabelLoaded) state.branchLabel.trim() else null,
+                branchLabelSet = state.branchLabelLoaded,
             )
 
             when (val result = storeSettingsRepository.updateStoreSettings(command)) {
@@ -265,7 +287,19 @@ class SettingsViewModel(
                     applyStoreSettings(result.data, "Pengaturan toko dan struk berhasil disimpan.")
                 }
                 is RepositoryResult.Error -> {
-                    _uiState.update { it.copy(isSaving = false, error = result.message) }
+                    val detail = if (result.code.equals(ApiErrorCodes.VALIDATION_ERROR, ignoreCase = true)) {
+                        (result.details ?: result.parsedError?.details)?.toValidationErrorDetail()
+                    } else null
+                    val mapped = detail?.let { mapStoreFieldDetail(it.field) }
+                    if (detail != null && mapped != null) {
+                        val (key, label) = mapped
+                        val msg = formatValidationReasonIndonesian(label, detail.reason, detail.index)
+                        _uiState.update {
+                            it.copy(isSaving = false, error = null, fieldErrors = mapOf(key to msg), message = null)
+                        }
+                    } else {
+                        _uiState.update { it.copy(isSaving = false, error = result.message, fieldErrors = emptyMap()) }
+                    }
                 }
                 is RepositoryResult.Exception -> {
                     _uiState.update {
@@ -924,9 +958,10 @@ class SettingsViewModel(
         }
     }
 
-    fun onStoreNameChanged(value: String) = _uiState.update { it.copy(storeName = value, error = null) }
-    fun onAddressChanged(value: String) = _uiState.update { it.copy(address = value, error = null) }
-    fun onPhoneChanged(value: String) = _uiState.update { it.copy(phone = value, error = null) }
+    fun onStoreNameChanged(value: String) = _uiState.update { it.copy(storeName = value, error = null, fieldErrors = it.fieldErrors - "name") }
+    fun onBranchLabelChanged(value: String) = _uiState.update { it.copy(branchLabel = value, error = null, fieldErrors = it.fieldErrors - "branchLabel") }
+    fun onAddressChanged(value: String) = _uiState.update { it.copy(address = value, error = null, fieldErrors = it.fieldErrors - "address") }
+    fun onPhoneChanged(value: String) = _uiState.update { it.copy(phone = value, error = null, fieldErrors = it.fieldErrors - "phone") }
     fun onReceiptHeaderChanged(value: String) = _uiState.update { it.copy(receiptHeader = value, error = null) }
     fun onReceiptFooterChanged(value: String) = _uiState.update { it.copy(receiptFooter = value, error = null) }
 
@@ -1276,20 +1311,20 @@ class SettingsViewModel(
         }
     }
     fun onTaxEnabledChanged(value: Boolean) = _uiState.update { it.copy(taxEnabled = value, error = null) }
-    fun onTaxRateChanged(value: String) = _uiState.update { it.copy(taxRateInput = value.filter { c -> c.isDigit() || c == '.' || c == ',' }.take(6), error = null) }
+    fun onTaxRateChanged(value: String) = _uiState.update { it.copy(taxRateInput = value.filter { c -> c.isDigit() || c == '.' || c == ',' }.take(6), error = null, fieldErrors = it.fieldErrors - "taxRate") }
     fun onTaxModeChanged(value: String) = _uiState.update { it.copy(taxMode = value, error = null) }
-    fun onTaxLabelChanged(value: String) = _uiState.update { it.copy(taxLabel = value.take(50), error = null) }
-    fun onStoreNpwpChanged(value: String) = _uiState.update { it.copy(storeNpwp = value.take(50), error = null) }
+    fun onTaxLabelChanged(value: String) = _uiState.update { it.copy(taxLabel = value.take(50), error = null, fieldErrors = it.fieldErrors - "taxLabel") }
+    fun onStoreNpwpChanged(value: String) = _uiState.update { it.copy(storeNpwp = value.take(50), error = null, fieldErrors = it.fieldErrors - "npwp") }
     fun onCashierDiscountLimitChanged(value: String) = _uiState.update {
-        it.copy(cashierDiscountLimitInput = value.filter { c -> c.isDigit() || c == '.' || c == ',' }.take(6), error = null)
+        it.copy(cashierDiscountLimitInput = value.filter { c -> c.isDigit() || c == '.' || c == ',' }.take(6), error = null, fieldErrors = it.fieldErrors - "cashierDiscountLimitPct")
     }
     fun onCashRoundingUnitChanged(value: Int) = _uiState.update { it.copy(cashRoundingUnit = value, error = null) }
     fun onCashRoundingRuleChanged(value: String) = _uiState.update { it.copy(cashRoundingRule = value, error = null) }
     fun onOfflinePinValidDaysChanged(value: String) = _uiState.update {
-        it.copy(offlinePinValidDaysInput = value.filter(Char::isDigit).take(3), error = null)
+        it.copy(offlinePinValidDaysInput = value.filter(Char::isDigit).take(3), error = null, fieldErrors = it.fieldErrors - "offlinePinValidDays")
     }
     fun onManagerApprovalTtlChanged(value: String) = _uiState.update {
-        it.copy(managerApprovalTtlInput = value.filter(Char::isDigit).take(4), error = null)
+        it.copy(managerApprovalTtlInput = value.filter(Char::isDigit).take(4), error = null, fieldErrors = it.fieldErrors - "managerApprovalTtlMinutes")
     }
     fun onPrinterSizeChanged(value: String) = _uiState.update { it.copy(printerSize = value, error = null) }
     fun onCashToleranceChanged(value: String) = _uiState.update {
@@ -1480,8 +1515,11 @@ class SettingsViewModel(
                 isUploadingLogo = false,
                 isUploadingQris = false,
                 error = null,
+                fieldErrors = emptyMap(),
                 message = message,
                 storeName = settings.storeName,
+                branchLabel = settings.branchLabel.orEmpty(),
+                branchLabelLoaded = true,
                 address = settings.address.orEmpty(),
                 phone = settings.phone.orEmpty(),
                 receiptHeader = settings.receiptHeader.orEmpty(),
@@ -1514,6 +1552,21 @@ class SettingsViewModel(
     }
 
     companion object {
+        internal fun mapStoreFieldDetail(rawField: String): Pair<String, String>? =
+            when (rawField.trim().lowercase(java.util.Locale.ROOT).replace("_", "")) {
+                "name", "storename" -> "name" to "Nama toko"
+                "branchlabel" -> "branchLabel" to "Label cabang"
+                "address" -> "address" to "Alamat toko"
+                "phone" -> "phone" to "Nomor telepon"
+                "taxrate" -> "taxRate" to "Tarif pajak"
+                "taxlabel" -> "taxLabel" to "Label pajak"
+                "npwp", "storenpwp" -> "npwp" to "NPWP toko"
+                "cashierdiscountlimitpct", "cashierdiscountlimitpercent" -> "cashierDiscountLimitPct" to "Batas diskon kasir"
+                "offlinepinvaliddays" -> "offlinePinValidDays" to "Masa berlaku PIN offline"
+                "managerapprovalttlminutes" -> "managerApprovalTtlMinutes" to "TTL persetujuan manajer"
+                else -> null
+            }
+
         fun factory(
             storeSettingsRepository: StoreSettingsRepository,
             localAppSettingsDataSource: LocalAppSettingsDataSource,

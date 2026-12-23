@@ -6,11 +6,14 @@ import id.dagara.app.data.local.mapper.toAppDataMode
 import id.dagara.app.data.local.mapper.toSettingEntity
 import id.dagara.app.data.local.model.AppDataMode
 import id.dagara.app.data.local.model.AppSettingKeys
+import id.dagara.app.data.model.DocumentSettings
 import id.dagara.app.data.model.StoreSettings
 import java.math.BigDecimal
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 
 object AutoLockPolicy {
     val ALLOWED_MINUTES: List<Int> = listOf(0, 1, 5, 15)
@@ -51,6 +54,7 @@ data class DevicePreferences(
 
 data class CachedStoreConfig(
     val storeName: String = "",
+    val branchLabel: String? = null,
     val address: String? = null,
     val phone: String? = null,
     val receiptHeader: String? = null,
@@ -267,14 +271,28 @@ class LocalAppSettingsDataSource(
         )
     }
 
-    suspend fun getCachedStoreConfig(): CachedStoreConfig {
+    suspend fun getCachedStoreConfig(expectedTenantId: String? = null): CachedStoreConfig {
+        val expected = expectedTenantId?.trim().orEmpty()
+        if (expected.isNotEmpty()) {
+            val storedTenant = appSettingDao.getValue(AppSettingKeys.ACTIVE_TENANT_ID)?.trim().orEmpty()
+            if (storedTenant.isNotEmpty() && !storedTenant.equals(expected, ignoreCase = true)) {
+                return CachedStoreConfig()
+            }
+        }
         return mapToCachedStoreConfig { key -> appSettingDao.getValue(key) }
     }
 
-    fun observeCachedStoreConfig(): Flow<CachedStoreConfig> {
+    fun observeCachedStoreConfig(expectedTenantId: String? = null): Flow<CachedStoreConfig> {
+        val expected = expectedTenantId?.trim().orEmpty()
         return appSettingDao.observeSettings()
             .map { settings ->
                 val byKey = settings.associate { it.key to it.value }
+                if (expected.isNotEmpty()) {
+                    val storedTenant = byKey[AppSettingKeys.ACTIVE_TENANT_ID]?.trim().orEmpty()
+                    if (storedTenant.isNotEmpty() && !storedTenant.equals(expected, ignoreCase = true)) {
+                        return@map CachedStoreConfig()
+                    }
+                }
                 mapToCachedStoreConfig { key -> byKey[key] }
             }
             .distinctUntilChanged()
@@ -283,6 +301,7 @@ class LocalAppSettingsDataSource(
     private inline fun mapToCachedStoreConfig(lookup: (String) -> String?): CachedStoreConfig {
         return CachedStoreConfig(
             storeName = lookup(AppSettingKeys.CACHED_STORE_NAME)?.trim().orEmpty(),
+            branchLabel = lookup(AppSettingKeys.CACHED_STORE_BRANCH_LABEL)?.trim()?.takeIf(String::isNotBlank),
             address = lookup(AppSettingKeys.CACHED_STORE_ADDRESS)?.trim()?.takeIf(String::isNotBlank),
             phone = lookup(AppSettingKeys.CACHED_STORE_PHONE)?.trim()?.takeIf(String::isNotBlank),
             receiptHeader = lookup(AppSettingKeys.CACHED_STORE_RECEIPT_HEADER)?.trim()?.takeIf(String::isNotBlank),
@@ -302,6 +321,7 @@ class LocalAppSettingsDataSource(
         appSettingDao.upsertAll(
             listOf(
                 AppSettingEntity(AppSettingKeys.CACHED_STORE_NAME, settings.storeName.trim(), now),
+                AppSettingEntity(AppSettingKeys.CACHED_STORE_BRANCH_LABEL, settings.branchLabel?.trim().orEmpty(), now),
                 AppSettingEntity(AppSettingKeys.CACHED_STORE_ADDRESS, settings.address?.trim().orEmpty(), now),
                 AppSettingEntity(AppSettingKeys.CACHED_STORE_PHONE, settings.phone?.trim().orEmpty(), now),
                 AppSettingEntity(AppSettingKeys.CACHED_STORE_RECEIPT_HEADER, settings.receiptHeader?.trim().orEmpty(), now),
@@ -722,14 +742,28 @@ class LocalAppSettingsDataSource(
         appSettingDao.deleteByKeyPrefix(AppSettingKeys.DELTA_CURSOR_PREFIX)
     }
 
-    suspend fun getReceiptIdentityExtras(): ReceiptIdentityExtras {
+    suspend fun getReceiptIdentityExtras(expectedTenantId: String? = null): ReceiptIdentityExtras {
+        val expected = expectedTenantId?.trim().orEmpty()
+        if (expected.isNotEmpty()) {
+            val storedTenant = appSettingDao.getValue(AppSettingKeys.ACTIVE_TENANT_ID)?.trim().orEmpty()
+            if (storedTenant.isNotEmpty() && !storedTenant.equals(expected, ignoreCase = true)) {
+                return ReceiptIdentityExtras()
+            }
+        }
         return mapToReceiptIdentityExtras { key -> appSettingDao.getValue(key) }
     }
 
-    fun observeReceiptIdentityExtras(): Flow<ReceiptIdentityExtras> {
+    fun observeReceiptIdentityExtras(expectedTenantId: String? = null): Flow<ReceiptIdentityExtras> {
+        val expected = expectedTenantId?.trim().orEmpty()
         return appSettingDao.observeSettings()
             .map { settings ->
                 val byKey = settings.associate { it.key to it.value }
+                if (expected.isNotEmpty()) {
+                    val storedTenant = byKey[AppSettingKeys.ACTIVE_TENANT_ID]?.trim().orEmpty()
+                    if (storedTenant.isNotEmpty() && !storedTenant.equals(expected, ignoreCase = true)) {
+                        return@map ReceiptIdentityExtras()
+                    }
+                }
                 mapToReceiptIdentityExtras { key -> byKey[key] }
             }
             .distinctUntilChanged()
@@ -789,6 +823,57 @@ class LocalAppSettingsDataSource(
 
     // endregion
 
+    suspend fun getCachedDocumentSettings(expectedTenantId: String?): DocumentSettings? {
+        val cleanedExpected = expectedTenantId?.trim().orEmpty()
+        if (cleanedExpected.isEmpty()) return null
+        val storedTenant = appSettingDao.getValue(AppSettingKeys.CACHED_DOCUMENT_SETTINGS_TENANT_ID)?.trim().orEmpty()
+        if (!storedTenant.equals(cleanedExpected, ignoreCase = true)) return null
+        return decodeDocumentSettings(appSettingDao.getValue(AppSettingKeys.CACHED_DOCUMENT_SETTINGS_JSON))
+    }
+
+    fun observeCachedDocumentSettings(expectedTenantId: String?): Flow<DocumentSettings?> {
+        val cleanedExpected = expectedTenantId?.trim().orEmpty()
+        if (cleanedExpected.isEmpty()) return kotlinx.coroutines.flow.flowOf(null)
+        return appSettingDao.observeSettings()
+            .map { settings ->
+                val byKey = settings.associate { it.key to it.value }
+                val storedTenant = byKey[AppSettingKeys.CACHED_DOCUMENT_SETTINGS_TENANT_ID]?.trim().orEmpty()
+                if (!storedTenant.equals(cleanedExpected, ignoreCase = true)) {
+                    null
+                } else {
+                    decodeDocumentSettings(byKey[AppSettingKeys.CACHED_DOCUMENT_SETTINGS_JSON])
+                }
+            }
+            .distinctUntilChanged()
+    }
+
+    suspend fun setCachedDocumentSettings(tenantId: String, settings: DocumentSettings) {
+        val cleanedTenant = tenantId.trim()
+        if (cleanedTenant.isEmpty()) return
+        val now = System.currentTimeMillis()
+        val encoded = DOCUMENT_JSON.encodeToString(settings)
+        appSettingDao.upsertAll(
+            listOf(
+                AppSettingEntity(AppSettingKeys.CACHED_DOCUMENT_SETTINGS_TENANT_ID, cleanedTenant, now),
+                AppSettingEntity(AppSettingKeys.CACHED_DOCUMENT_SETTINGS_JSON, encoded, now),
+            )
+        )
+    }
+
+    suspend fun clearCachedDocumentSettings() {
+        appSettingDao.deleteByKeys(
+            listOf(
+                AppSettingKeys.CACHED_DOCUMENT_SETTINGS_TENANT_ID,
+                AppSettingKeys.CACHED_DOCUMENT_SETTINGS_JSON,
+            )
+        )
+    }
+
+    private fun decodeDocumentSettings(raw: String?): DocumentSettings? {
+        val trimmed = raw?.trim()?.takeIf(String::isNotEmpty) ?: return null
+        return runCatching { DOCUMENT_JSON.decodeFromString<DocumentSettings>(trimmed) }.getOrNull()
+    }
+
     suspend fun clearTenantScopedSettings() {
         appSettingDao.deleteByKeys(
             listOf(
@@ -797,6 +882,7 @@ class LocalAppSettingsDataSource(
                 AppSettingKeys.ACTIVE_TENANT_NAME,
                 AppSettingKeys.OFFLINE_PIN_VALID_DAYS,
                 AppSettingKeys.CACHED_STORE_NAME,
+                AppSettingKeys.CACHED_STORE_BRANCH_LABEL,
                 AppSettingKeys.CACHED_STORE_ADDRESS,
                 AppSettingKeys.CACHED_STORE_PHONE,
                 AppSettingKeys.CACHED_STORE_RECEIPT_HEADER,
@@ -826,6 +912,8 @@ class LocalAppSettingsDataSource(
                 AppSettingKeys.CACHED_RECEIPT_LOGO_URL,
                 AppSettingKeys.CACHED_QRIS_URL,
                 AppSettingKeys.CACHED_RECEIPT_BANK_ACCOUNTS_JSON,
+                AppSettingKeys.CACHED_DOCUMENT_SETTINGS_TENANT_ID,
+                AppSettingKeys.CACHED_DOCUMENT_SETTINGS_JSON,
             )
         )
         appSettingDao.deleteByKeyPrefix(AppSettingKeys.DELTA_CURSOR_PREFIX)
@@ -861,5 +949,6 @@ class LocalAppSettingsDataSource(
         const val DEFAULT_OFFLINE_PIN_VALID_DAYS = 7
         const val MIN_OFFLINE_PIN_VALID_DAYS = 1
         const val MAX_OFFLINE_PIN_VALID_DAYS = 30
+        private val DOCUMENT_JSON = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     }
 }

@@ -221,9 +221,9 @@ internal fun loadPdfReceiptMediaSnapshot(context: Context): PdfReceiptMediaSnaps
     val container = (context.applicationContext as? DagaraApplication)?.appContainer ?: return PdfReceiptMediaSnapshot()
     return runCatching {
         runBlocking(Dispatchers.IO) {
-            val extras = container.localAppSettingsDataSource.getReceiptIdentityExtras()
             val tenantId = container.sessionManager.readSessionUser()?.tenantId
                 ?: container.localAppSettingsDataSource.getActiveTenantId()
+            val extras = container.localAppSettingsDataSource.getReceiptIdentityExtras(tenantId)
             val outletId = extras.outletId
             val logoBmp = if (extras.showLogoOnReceipt && !outletId.isNullOrBlank()) {
                 container.receiptMediaLocalCache.getFile(tenantId, outletId, ReceiptMediaKind.LOGO)

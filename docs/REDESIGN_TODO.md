@@ -105,7 +105,7 @@ Layar: `ui/checkout/` (POS, keranjang, pembayaran), `ui/cashier/session/`, `ui/c
   - `ui/salestransactions/AdminReceiptDetailScreen.kt` (2.540): pindahkan teks bagikan, PDF, dan cetak ke
     `ui/receipt/print` atau `data/printer`; dipakai ulang area (b).
   - `ui/dashboard/owner/OwnerDetailStrukComponents.kt` (1.607): bagian struk, aksi, dialog batalkan/refund.
-  - `ui/salestransactions/DeliveryOrderComponents.kt` (1.653): pratinjau surat jalan vs formatter cetak.
+  - ~~`ui/salestransactions/DeliveryOrderComponents.kt` (1.653): pratinjau surat jalan vs formatter cetak.~~ *(dihapus di `feat/redesign-transaksi-t3`, digantikan paket `ui/transaksi/dokumen/`, `ui/transaksi/faktur/`, dan `ui/transaksi/suratjalan/`)*
 - [ ] P2 · E2-a — Nama `Admin*` di detail struk: `ui/salestransactions/AdminReceiptDetailScreen.kt`
   → nama fitur saat dipindah ke paket `kasir/` atau `transaksi/`.
 
@@ -142,6 +142,7 @@ kas harian, cocokkan kas, pengeluaran kas, barang masuk, penawaran.
   `navigation/DashboardNavGraph.kt:211-218`, contoh handler `ui/dashboard/owner/OwnerDetailNotaPembelianScreen.kt:268`.
   Saran: hapus saat layar pemakainya diredesign (P2 bila tersisa setelah area ini).
 - [ ] P1 · E7-b — Parameter tak terpakai `onNewTransactionClick` (`ui/dashboard/owner/OwnerDashboardScreen.kt:97`).
+- [x] P1 · Dokumen transaksi (profil usaha dokumen, lembar WhatsApp, faktur penjualan A5, dan surat jalan A5/thermal/WhatsApp) selesai di `feat/redesign-transaksi-t3`: utilitas PDF A5 bersama (`ui/transaksi/dokumen/`), faktur A5 fungsi gambar tunggal (`ui/transaksi/faktur/`), surat jalan baru dengan ongkos kirim opsional di bagian Armada (`ui/transaksi/suratjalan/`), dan `androidTest` `PdfDocument` + `PdfRenderer` asli. Kode lama `DeliveryOrderScreen`, `DeliveryOrderComponents`, `DeliveryOrderPrintAdapter`, dan `WhatsAppReceiptDialog` dihapus; `WhatsAppReceiptComponents` (`WhatsAppGreen`/`WhatsAppReceiptHelper`) dan `printTransactionReceiptPdf`/`TransactionReceiptPrintAdapter` tetap disimpan karena masih dipakai `ShiftSettlementDialog` dan `CetakStrukPreviewDialog`.
 - [ ] P1 · E3-b — File gemuk:
   - [x] `ui/salestransactions/TransactionHistoryContent.kt` (2.120): dihapus bersama layar lama T1 Transaksi (`feat/redesign-transaksi-t1`).
   - [x] `ui/dashboard/owner/OwnerDashboardComponents.kt` (1.778 → 1.270): bilah navigasi ke `OwnerNavigationBars.kt`,

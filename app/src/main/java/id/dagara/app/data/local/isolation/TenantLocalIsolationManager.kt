@@ -66,6 +66,7 @@ class TenantLocalIsolationManager(
     private val cancelSyncWorkAction: () -> Unit = {},
     private val clearCoilMemoryCacheAction: () -> Unit = {},
     private val clearReceiptMediaCacheAction: () -> Unit = {},
+    private val clearDocumentDraftsAction: () -> Unit = {},
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     private val mutex = Mutex()
@@ -76,6 +77,7 @@ class TenantLocalIsolationManager(
         localAppSettingsDataSource: LocalAppSettingsDataSource,
         offlinePinVerifierStore: OfflinePinVerifierStore,
         clearReceiptMediaCacheAction: () -> Unit = {},
+        clearDocumentDraftsAction: () -> Unit = {},
         ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     ) : this(
         database = database,
@@ -105,6 +107,7 @@ class TenantLocalIsolationManager(
             Unit
         },
         clearReceiptMediaCacheAction = clearReceiptMediaCacheAction,
+        clearDocumentDraftsAction = clearDocumentDraftsAction,
         ioDispatcher = ioDispatcher,
     )
 
@@ -288,6 +291,7 @@ class TenantLocalIsolationManager(
     private fun clearCachesAndTempFiles() {
         clearCoilMemoryCacheAction()
         clearReceiptMediaCacheAction()
+        clearDocumentDraftsAction()
         filesDirProvider()?.let { filesDir ->
             val receiptMediaDir = File(filesDir, id.dagara.app.data.media.ReceiptMediaLocalCache.DIR_NAME)
             if (receiptMediaDir.exists()) {
@@ -316,7 +320,7 @@ class TenantLocalIsolationManager(
     companion object {
         const val CONFIRM_DELETE_KEYWORD = "HAPUS"
         private const val IMAGE_CACHE_DIR = "image_cache"
-        val TEMP_SUBDIRS = listOf("camera", "pdf", "receipts", "struk", "exports", "temp")
+        val TEMP_SUBDIRS = listOf("camera", "pdf", "receipts", "struk", "exports", "temp", "documents")
         val BUSINESS_TABLES = listOf(
             "local_transaction_items",
             "local_payments",
