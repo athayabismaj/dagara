@@ -27,6 +27,7 @@ import id.dagara.app.ui.transaksi.detail.DetailNotaPembelianScreen
 import id.dagara.app.ui.transaksi.detail.DetailStrukScreen
 import id.dagara.app.ui.transaksi.riwayat.RiwayatPembelianScreen
 import id.dagara.app.ui.transaksi.riwayat.RiwayatPenjualanScreen
+import java.math.BigDecimal
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -330,6 +331,69 @@ class TransaksiBehaviorTest {
         status = "REFUNDED"
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Direfund").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-mdpi")
+    fun detailStrukProfitPercentIsDividedBySalesBeforeTax() {
+        fun sale(mode: String, total: Long, tax: Long, base: Long, cogs: Long, profit: Long) = sampleSaleDetail(
+            status = "PAID",
+            remaining = false,
+        ).copy(
+            taxMode = mode,
+            total = BigDecimal(total),
+            taxAmount = BigDecimal(tax),
+            taxableBase = BigDecimal(base),
+            totalCogs = BigDecimal(cogs),
+            grossProfit = BigDecimal(profit),
+        )
+        var transaction by mutableStateOf(sale("INCLUDE", 63_000, 6_243, 56_757, 54_000, 2_757))
+        composeRule.setContent {
+            DetailStrukScreen(
+                transaction = transaction,
+                isLoading = false,
+                errorMessage = null,
+                offlineDataLabel = null,
+                isServerActionsDisabled = false,
+                serverActionsDisabledMessage = null,
+                canViewMargin = true,
+                canVoid = false,
+                canRefund = false,
+                canPayReceivable = false,
+                canOpenCustomer = false,
+                canReorder = false,
+                toastMessage = null,
+                onBack = {},
+                onRetry = {},
+                onCopyReceiptNo = {},
+                onWhatsAppClick = {},
+                onPdfClick = {},
+                onDeliveryOrderClick = {},
+                onShareClick = {},
+                onPrintClick = {},
+                onPayReceivableClick = {},
+                onCustomerClick = {},
+                onReorderClick = {},
+                onVoidClick = {},
+                onRefundClick = {},
+                today = sampleToday,
+                colors = LightDagaraColors,
+            )
+        }
+
+        // Harga sudah termasuk pajak: bukan 2.757 / 63.000 = 4,4%.
+        composeRule.onNodeWithText("(4,9%)", substring = true).performScrollTo().assertIsDisplayed()
+
+        // Pajak terpisah: pembulatan tunai tidak ikut jadi penjualan (bukan 14,6%).
+        transaction = sale("EXCLUDE", 70_500, 6_963, 63_300, 54_000, 9_300)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("(14,7%)", substring = true).performScrollTo().assertIsDisplayed()
+
+        // Penjualan 0: laba tetap tampil, tanpa persen.
+        transaction = sale("EXCLUDE", 0, 0, 0, 54_000, -54_000)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("detail-struk-margin-section").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("%)", substring = true).assertDoesNotExist()
     }
 
     @Test
