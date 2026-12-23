@@ -41,16 +41,24 @@ interface ProductDao {
     )
     suspend fun countCachedProducts(query: String?): Long
 
+    @Query("SELECT COUNT(*) FROM local_products WHERE deletedAt IS NULL AND isActive = 1")
+    suspend fun countCachedActiveProducts(): Long
+
+    /** Sama dengan aturan server: aktif dan stok <= stok minimum, termasuk 0. */
+    @Query("SELECT COUNT(*) FROM local_products WHERE deletedAt IS NULL AND isActive = 1 AND stockUpdatedAt IS NOT NULL AND stock <= minimumStock")
+    suspend fun countCachedRestockProducts(): Long
+
     @Query("SELECT * FROM local_products WHERE localId = :localId LIMIT 1")
     suspend fun getByLocalId(localId: Long): LocalProductEntity?
 
     @Query("SELECT * FROM local_products WHERE serverId = :serverId LIMIT 1")
     suspend fun getByServerId(serverId: String): LocalProductEntity?
 
+    /** Aturan server untuk "perlu restok"; produk yang stoknya belum pernah diterima dari server dilewati. */
     @Query(
         """
         SELECT * FROM local_products
-        WHERE deletedAt IS NULL AND isActive = 1 AND stock <= CASE WHEN minimumStock > 0 THEN minimumStock ELSE 500 END
+        WHERE deletedAt IS NULL AND isActive = 1 AND stockUpdatedAt IS NOT NULL AND stock <= minimumStock
         ORDER BY stock ASC
         """
     )

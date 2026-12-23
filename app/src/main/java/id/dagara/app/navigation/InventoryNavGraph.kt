@@ -8,142 +8,12 @@ import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import id.dagara.app.data.di.AppContainer
 import id.dagara.app.data.session.SessionManager
-import id.dagara.app.ui.products.AdminProductDetailScreen
 import id.dagara.app.ui.products.AdminProductFormScreen
-import id.dagara.app.ui.products.AdminProductListScreen
 import id.dagara.app.ui.kategorisatuan.KategoriSatuanRoute
 import id.dagara.app.ui.products.pricehistory.AdminProductPriceHistoryScreen
 import id.dagara.app.ui.stockopname.AdminStockOpnameFormScreen
 import id.dagara.app.ui.stockopname.AdminStockOpnameScreen
 internal fun NavGraphBuilder.inventoryGraph(navController: NavHostController, sessionManager: SessionManager, appContainer: AppContainer) {
-        composable(AppRoute.Products.route) {
-            val sessionUser = sessionManager.readSessionUser()
-
-            if (sessionUser == null) {
-                LaunchedEffect(Unit) {
-                    sessionManager.logout()
-                    navController.navigate(AppRoute.Login.route) {
-                        popUpTo(0)
-                        launchSingleTop = true
-                    }
-                }
-            } else {
-                AdminProductListScreen(
-                    name = sessionUser.name,
-                    role = sessionUser.role,
-                    inventoryRepository = appContainer.inventoryRepository,
-                    thermalPrinterManager = appContainer.thermalPrinterManager,
-                    onDashboardClick = {
-                        navController.navigate(AppRoute.Dashboard.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onProductsClick = {},
-                    onAddProductClick = {
-                        navController.navigate(AppRoute.AddProduct.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onEditProductClick = { productId ->
-                        navController.navigate(AppRoute.EditProduct.createRoute(productId)) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onProductDetailClick = { productId ->
-                        navController.navigate(AppRoute.ProductDetail.createRoute(productId)) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onCategoriesClick = {
-                        navController.navigate(AppRoute.KategoriSatuan.kategoriRoute) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onUnitsClick = {
-                        navController.navigate(AppRoute.KategoriSatuan.satuanRoute) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onCashReconciliationClick = {
-                        navController.navigate(AppRoute.CashReconciliation.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onSalesTransactionsClick = {
-                        navController.navigate(AppRoute.SalesTransactions.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onReportsClick = {
-                        navController.navigate(AppRoute.Reports.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onPriceManagementClick = {
-                        navController.navigate(AppRoute.PriceManagement.route) {
-                            launchSingleTop = true
-                        }
-                    },                                    onStockOpnameClick = {
-                        navController.navigate(AppRoute.StockOpname.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onStockOpnameFormClick = {
-                        navController.navigate(AppRoute.StockOpnameForm.createRoute()) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onIncomingGoodsClick = {
-                        navController.navigate(AppRoute.BackofficeTransactions.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onIncomingGoodsFormClick = {
-                        navController.navigate(AppRoute.IncomingGoodsForm.createRoute()) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onSupplierDebtsClick = {
-                        navController.navigate(AppRoute.SupplierDebts.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onReceivablesClick = {
-                        navController.navigate(AppRoute.Receivables.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onCustomersClick = {
-                        navController.navigate(AppRoute.Customers.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onOperationalAuditClick = {
-                        navController.navigate(AppRoute.OperationalAudit.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onProfileClick = {
-                        navController.navigate(AppRoute.AdminProfile.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onSettingsClick = {
-                        navController.navigate(AppRoute.AdminSettings.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                        onLogout = {
-                        sessionManager.logout()
-                        navController.navigate(AppRoute.Login.route) {
-                            popUpTo(0)
-                            launchSingleTop = true
-                        }
-                    }
-                )
-            }
-        }
-
         composable(AppRoute.AddProduct.route) {
             val sessionUser = sessionManager.readSessionUser()
 
@@ -168,10 +38,7 @@ internal fun NavGraphBuilder.inventoryGraph(navController: NavHostController, se
                         }
                     },
                     onProductsClick = {
-                        navController.navigate(AppRoute.Products.route) {
-                            popUpTo(AppRoute.Products.route) { inclusive = true }
-                            launchSingleTop = true
-                        }
+                        navController.returnToCaller(AppRoute.Products.route)
                     },
                     onAddProductClick = {
                         navController.navigate(AppRoute.AddProduct.route) {
@@ -257,10 +124,7 @@ internal fun NavGraphBuilder.inventoryGraph(navController: NavHostController, se
                             launchSingleTop = true
                         }
                     },                                    onBackToProducts = {
-                        navController.navigate(AppRoute.Products.route) {
-                            popUpTo(AppRoute.Products.route) { inclusive = true }
-                            launchSingleTop = true
-                        }
+                        navController.returnToCaller(AppRoute.Products.route)
                     },
                     onLogout = {
                         sessionManager.logout()
@@ -305,10 +169,7 @@ internal fun NavGraphBuilder.inventoryGraph(navController: NavHostController, se
                         }
                     },
                     onProductsClick = {
-                        navController.navigate(AppRoute.Products.route) {
-                            popUpTo(AppRoute.Products.route) { inclusive = true }
-                            launchSingleTop = true
-                        }
+                        navController.returnToCaller(AppRoute.Products.route)
                     },
                     onAddProductClick = {
                         navController.navigate(AppRoute.AddProduct.route) {
@@ -394,157 +255,7 @@ internal fun NavGraphBuilder.inventoryGraph(navController: NavHostController, se
                             launchSingleTop = true
                         }
                     },                                    onBackToProducts = {
-                        navController.navigate(AppRoute.Products.route) {
-                            popUpTo(AppRoute.Products.route) { inclusive = true }
-                            launchSingleTop = true
-                        }
-                    },
-                    onLogout = {
-                        sessionManager.logout()
-                        navController.navigate(AppRoute.Login.route) {
-                            popUpTo(0)
-                            launchSingleTop = true
-                        }
-                    }
-                )
-            }
-        }
-
-        composable(
-            route = AppRoute.ProductDetail.route,
-            arguments = listOf(
-                navArgument(AppRoute.ProductDetail.PRODUCT_ID_ARG) {
-                    type = NavType.StringType
-                }
-            )
-        ) { backStackEntry ->
-            val sessionUser = sessionManager.readSessionUser()
-            val productId = backStackEntry.arguments?.getString(AppRoute.ProductDetail.PRODUCT_ID_ARG)
-
-            if (sessionUser == null || productId.isNullOrBlank()) {
-                LaunchedEffect(Unit) {
-                    sessionManager.logout()
-                    navController.navigate(AppRoute.Login.route) {
-                        popUpTo(0)
-                        launchSingleTop = true
-                    }
-                }
-            } else {
-                AdminProductDetailScreen(
-                    name = sessionUser.name,
-                    role = sessionUser.role,
-                    inventoryRepository = appContainer.inventoryRepository,
-                    productId = productId,
-                    thermalPrinterManager = appContainer.thermalPrinterManager,
-                    onDashboardClick = {
-                        navController.navigate(AppRoute.Dashboard.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onProductsClick = {
-                        navController.navigate(AppRoute.Products.route) {
-                            popUpTo(AppRoute.Products.route) { inclusive = true }
-                            launchSingleTop = true
-                        }
-                    },
-                    onAddProductClick = {
-                        navController.navigate(AppRoute.AddProduct.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onProductCategoriesClick = {
-                        navController.navigate(AppRoute.KategoriSatuan.kategoriRoute) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onProductUnitsClick = {
-                        navController.navigate(AppRoute.KategoriSatuan.satuanRoute) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onCashReconciliationClick = {
-                        navController.navigate(AppRoute.CashReconciliation.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onSalesTransactionsClick = {
-                        navController.navigate(AppRoute.SalesTransactions.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onReportsClick = {
-                        navController.navigate(AppRoute.Reports.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onPriceManagementClick = {
-                        navController.navigate(AppRoute.PriceManagement.route) {
-                            launchSingleTop = true
-                        }
-                    },                                    onStockOpnameClick = {
-                        navController.navigate(AppRoute.StockOpname.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onStockOpnameFormClick = {
-                        navController.navigate(AppRoute.StockOpnameForm.createRoute()) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onIncomingGoodsClick = {
-                        navController.navigate(AppRoute.BackofficeTransactions.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onIncomingGoodsFormClick = {
-                        navController.navigate(AppRoute.IncomingGoodsForm.createRoute()) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onSupplierDebtsClick = {
-                        navController.navigate(AppRoute.SupplierDebts.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onReceivablesClick = {
-                        navController.navigate(AppRoute.Receivables.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onCustomersClick = {
-                        navController.navigate(AppRoute.Customers.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onOperationalAuditClick = {
-                        navController.navigate(AppRoute.OperationalAudit.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onProfileClick = {
-                        navController.navigate(AppRoute.AdminProfile.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onSettingsClick = {
-                        navController.navigate(AppRoute.AdminSettings.route) {
-                            launchSingleTop = true
-                        }
-                    },                                    onBackToProducts = {
-                        navController.navigate(AppRoute.Products.route) {
-                            popUpTo(AppRoute.Products.route) { inclusive = true }
-                            launchSingleTop = true
-                        }
-                    },
-                    onEditProductClick = { targetProductId ->
-                        navController.navigate(AppRoute.EditProduct.createRoute(targetProductId)) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onPriceHistoryClick = { targetProductId ->
-                        navController.navigate(AppRoute.ProductPriceHistory.createRoute(targetProductId)) {
-                            launchSingleTop = true
-                        }
+                        navController.returnToCaller(AppRoute.Products.route)
                     },
                     onLogout = {
                         sessionManager.logout()
@@ -841,8 +552,13 @@ internal fun NavGraphBuilder.inventoryGraph(navController: NavHostController, se
                             launchSingleTop = true
                         }
                     },                                    onStockOpnameClick = {
-                        navController.navigate(AppRoute.StockOpname.route) {
-                            launchSingleTop = true
+                        if (navController.previousBackStackEntry?.destination?.route == AppRoute.StockOpname.route) {
+                            // Daftar opname dibuat ulang supaya hasil yang baru disimpan langsung tampil.
+                            navController.navigate(AppRoute.StockOpname.route) {
+                                popUpTo(AppRoute.StockOpname.route) { inclusive = true }
+                            }
+                        } else {
+                            navController.returnToCaller(AppRoute.StockOpname.route)
                         }
                     },
                     onStockOpnameFormClick = {},

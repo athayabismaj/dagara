@@ -192,7 +192,14 @@ sealed interface AppRoute {
     }
 
     data object Products : AppRoute {
+        const val STOCK_ARG = "stok"
+        const val STOCK_RESTOCK = "restok"
         override val route = "admin/products"
+        /** Pola route dengan saringan opsional "perlu restok" (bawaan: semua produk). */
+        val routePattern = "$route?$STOCK_ARG={$STOCK_ARG}"
+
+        fun createRoute(restockOnly: Boolean = false): String =
+            if (restockOnly) "$route?$STOCK_ARG=$STOCK_RESTOCK" else route
     }
 
     data object AddProduct : AppRoute {
@@ -215,6 +222,24 @@ sealed interface AppRoute {
         fun createRoute(productId: String): String {
             return "admin/products/detail/$productId"
         }
+    }
+
+    /** Mutasi stok satu produk. */
+    data object ProductStockCard : AppRoute {
+        const val PRODUCT_ID_ARG = "productId"
+        override val route = "admin/products/stock-card/{$PRODUCT_ID_ARG}"
+
+        fun createRoute(productId: String): String =
+            "admin/products/stock-card/${encodeRoutePathSegment(productId)}"
+    }
+
+    /** Edit harga satu produk. */
+    data object ProductPriceEdit : AppRoute {
+        const val PRODUCT_ID_ARG = "productId"
+        override val route = "admin/products/price/{$PRODUCT_ID_ARG}"
+
+        fun createRoute(productId: String): String =
+            "admin/products/price/${encodeRoutePathSegment(productId)}"
     }
 
     data object ProductPriceHistory : AppRoute {

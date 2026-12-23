@@ -1,7 +1,5 @@
 package id.dagara.app.ui.produk
 
-import id.dagara.app.data.model.ProductStock
-import java.math.BigDecimal
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -52,30 +50,32 @@ class ProdukModelsTest {
     }
 
     @Test
-    fun `restock cell opens filtered stock card only when something is below minimum`() {
-        assertEquals(ProdukActionId.STOCK_CARD_BELOW_MIN, restockCellTarget(6))
-        assertEquals(ProdukActionId.STOCK_CARD, restockCellTarget(0))
-        assertEquals(ProdukActionId.STOCK_CARD, restockCellTarget(null))
+    fun `restock box opens filtered list only when something is below minimum`() {
+        assertEquals(ProdukActionId.PRODUCTS_RESTOCK, restockBoxTarget(7))
+        assertEquals(ProdukActionId.PRODUCTS, restockBoxTarget(0))
+        assertEquals(ProdukActionId.PRODUCTS, restockBoxTarget(null))
     }
 
     @Test
-    fun `captions follow design for loaded, zero, loading, and failed states`() {
-        val loaded = sampleProdukUiState()
-        assertEquals("Di katalog", activeCaption(loaded))
+    fun `captions follow design for loaded, zero, loading, failed, and never loaded states`() {
+        val loaded = sampleProdukUiState().summary
+        assertEquals("Dari 60 produk di katalog", activeCaption(loaded))
         assertEquals("Di bawah stok minimum", restockCaption(loaded))
-        assertEquals("Semua di atas minimum", restockCaption(loaded.copy(lowStockCount = 0)))
+        assertEquals("Semua stok aman", restockCaption(loaded.copy(restockCount = 0)))
+        assertFalse(loaded.copy(loading = true).showSkeleton)
 
-        val loading = ProdukUiState(loading = true)
-        assertTrue(loading.summaryLoading)
+        val loading = ProdukSummaryState()
+        assertTrue(loading.showSkeleton)
         assertEquals("Memuat…", activeCaption(loading))
         assertEquals("Memuat…", restockCaption(loading))
 
-        val refreshing = loaded.copy(loading = true)
-        assertFalse(refreshing.summaryLoading)
-
-        val failed = ProdukUiState(loading = false, error = "Gagal")
+        val failed = ProdukSummaryState(loading = false, error = "Gagal")
         assertEquals("Gagal dimuat", activeCaption(failed))
         assertEquals("Gagal dimuat", restockCaption(failed))
+
+        val never = ProdukSummaryState(loading = false, neverLoaded = true)
+        assertEquals("Belum pernah dimuat", activeCaption(never))
+        assertEquals("Belum pernah dimuat", restockCaption(never))
     }
 
     @Test
@@ -86,30 +86,4 @@ class ProdukModelsTest {
         )
         assertEquals("Produk aktif, memuat…", summaryCellDescription("Produk aktif", null, "Memuat…"))
     }
-
-    @Test
-    fun `below minimum count uses active products at or under minimum stock`() {
-        val products = listOf(
-            stock("a", qty = "4", min = "5", active = true),
-            stock("b", qty = "5", min = "5", active = true),
-            stock("c", qty = "9", min = "5", active = true),
-            stock("d", qty = "1", min = "5", active = false),
-        )
-        assertEquals(2, countBelowMinimum(products))
-    }
-
-    private fun stock(id: String, qty: String, min: String, active: Boolean) = ProductStock(
-        productId = id,
-        sku = "SKU-$id",
-        productName = "Produk $id",
-        categoryName = "Material",
-        unitName = "pcs",
-        quantity = BigDecimal(qty),
-        minStock = BigDecimal(min),
-        priceBuy = BigDecimal.ZERO,
-        priceRetail = BigDecimal.ONE,
-        priceContractor = BigDecimal.ONE,
-        discount = BigDecimal.ZERO,
-        isActive = active,
-    )
 }

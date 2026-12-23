@@ -5,7 +5,6 @@ import kotlinx.coroutines.flow.map
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -15,7 +14,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -29,12 +27,14 @@ import id.dagara.app.data.model.DocumentBusinessProfile
 import id.dagara.app.data.model.DocumentSettings
 import id.dagara.app.data.sync.catalog.CatalogSyncRepository
 import id.dagara.app.BuildConfig
+import id.dagara.app.data.session.SessionUser
 import id.dagara.app.data.session.SessionEvent
 import id.dagara.app.data.session.SessionManager
 import id.dagara.app.data.sync.BackendStatus
 import id.dagara.app.data.sync.OfflineStatus
+import id.dagara.app.ui.common.LocalProductTaxSettings
+import id.dagara.app.ui.common.toProductTaxSettings
 import id.dagara.app.ui.auth.AuthViewModel
-import id.dagara.app.ui.auth.DevServerConfigDialog
 import id.dagara.app.ui.auth.ForgotPinViewModel
 import id.dagara.app.ui.auth.LocalTenantRecoveryDependencies
 import id.dagara.app.ui.auth.TenantRecoveryDependencies
@@ -82,10 +82,6 @@ import id.dagara.app.ui.dashboard.isOwnerPersona
 import id.dagara.app.ui.dashboard.owner.LocalOwnerLockScreen
 import id.dagara.app.ui.dashboard.rememberBackofficeSidebarState
 
-internal val LocalPendingProductSearch = staticCompositionLocalOf<MutableState<String?>> {
-    mutableStateOf(null)
-}
-
 internal val LocalCashierSyncNavigator = staticCompositionLocalOf<(() -> Unit)?> { null }
 
 @Composable
@@ -98,6 +94,9 @@ fun AppNavGraph(
     forgotPinViewModel: ForgotPinViewModel? = null,
     accountSuspendedEvent: SessionEvent.AccountSuspended? = null,
     onClearAccountSuspended: () -> Unit = {},
+    /** Aplikasi dibuka dari notifikasi restok; dijalankan setelah pengguna masuk dan PIN terbuka. */
+    openRestock: Boolean = false,
+    onRestockOpened: () -> Unit = {},
 ) {
     val resolvedForgotPinViewModel: ForgotPinViewModel = forgotPinViewModel
         ?: androidx.lifecycle.viewmodel.compose.viewModel(
@@ -169,7 +168,7 @@ fun AppNavGraph(
         )
     }
     val backofficeSidebarState = rememberBackofficeSidebarState()
-    val pendingProductSearch = remember { mutableStateOf<String?>(null) }
+    val productTaxSettings = remember(storeIdentity) { storeIdentity.toProductTaxSettings() }
     val appNotifier = remember { AppNotifier() }
 
     LaunchedEffect(activeTenantId, sessionRole, sessionUser?.mustChangePassword) {
@@ -194,6 +193,14 @@ fun AppNavGraph(
                 popUpTo(currentRoute) { inclusive = true }
                 launchSingleTop = true
             }
+        }
+    }
+
+    LaunchedEffect(openRestock, currentRoute, sessionUser) {
+        if (openRestock && isReadyForNotificationTarget(currentRoute, sessionUser)) {
+            onRestockOpened()
+            val target = AppRoute.Products.createRoute(restockOnly = true)
+            if (AppRouteAccessPolicy.isAllowed(target, sessionUser)) navController.navigate(target)
         }
     }
 
@@ -285,7 +292,7 @@ fun AppNavGraph(
         LocalSyncButtonController provides syncButtonController,
         LocalStatusDetailNavigator provides onStatusDetailClick,
         LocalBackofficeSidebarState provides backofficeSidebarState,
-        LocalPendingProductSearch provides pendingProductSearch,
+        LocalProductTaxSettings provides productTaxSettings,
         LocalCashierSyncNavigator provides cashierSyncNavigator,
         LocalPinUnlockService provides appContainer.pinUnlockService,
         LocalOwnerSwitchTenant provides (
@@ -401,6 +408,7 @@ fun AppNavGraph(
                 )
                 checkoutGraph(navController, sessionManager, appContainer)
                 inventoryGraph(navController, sessionManager, appContainer)
+                productGraph(navController, sessionManager, appContainer)
                 salesGraph(navController, sessionManager, appContainer)
                 purchasingGraph(navController, sessionManager, appContainer)
                 receivableGraph(navController, sessionManager, appContainer)
@@ -472,6 +480,10 @@ fun AppNavGraph(
     }
 }
 
+/** Tujuan notifikasi baru dibuka setelah layar awal pengguna tampil, bukan di atas login atau PIN. */
+internal fun isReadyForNotificationTarget(currentRoute: String?, user: SessionUser?): Boolean =
+    user != null && !user.mustChangePassword && currentRoute == resolveLandingRoute(user)
+
 internal fun AdminDestination.adminRouteOrNull(role: String?): String? {
     if (!AppAccessPolicy.isSupportedRole(role)) return null
     val isCashier = role?.trim()?.equals("kasir", ignoreCase = true) == true
@@ -485,6 +497,8 @@ internal fun AdminDestination.adminRouteOrNull(role: String?): String? {
         AdminDestination.CashierCashSession -> AppRoute.CashierCashSession.route
         AdminDestination.CashierTransactionHistory -> AppRoute.CashierTransactionHistory.route
         AdminDestination.Products -> if (isCashier) AppRoute.CashierPos.route else AppRoute.Products.route
+        AdminDestination.ProductsRestock ->
+            if (isCashier) AppRoute.CashierPos.route else AppRoute.Products.createRoute(restockOnly = true)
         AdminDestination.AddProduct -> AppRoute.AddProduct.route
         AdminDestination.ProductCategories -> AppRoute.KategoriSatuan.kategoriRoute
         AdminDestination.ProductUnits -> AppRoute.KategoriSatuan.satuanRoute

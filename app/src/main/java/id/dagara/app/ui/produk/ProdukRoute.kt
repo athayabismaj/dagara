@@ -1,51 +1,43 @@
 package id.dagara.app.ui.produk
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import id.dagara.app.DagaraApplication
-import id.dagara.app.data.model.ProductStock
-import id.dagara.app.data.repository.InventoryRepository
-import id.dagara.app.data.repository.RepositoryResult
+import id.dagara.app.data.repository.ProductCatalogRepository
 import id.dagara.app.ui.auth.LocalOwnerSwitchTenant
 import id.dagara.app.ui.common.LocalStoreIdentity
 import id.dagara.app.ui.common.displayStoreName
 import id.dagara.app.ui.dashboard.admin.AdminDestination
 import id.dagara.app.ui.dashboard.admin.LocalAdminDestinationNavigator
-import id.dagara.app.ui.dashboard.loadAllProductStocks
 import id.dagara.app.ui.dashboard.owner.DashboardNavDestination
 import id.dagara.app.ui.dashboard.owner.LocalOwnerLockScreen
 import id.dagara.app.ui.dashboard.owner.normalizeOwnerDisplayName
 import id.dagara.app.ui.dashboard.owner.rememberOwnerAccountContextState
+import id.dagara.app.ui.produk.shared.OnScreenResumed
 import id.dagara.app.ui.statussinkron.OnSyncSucceeded
 import kotlinx.coroutines.launch
 
-/** Produk di bawah atau sama dengan stok minimum (hitungan sama dengan halaman Stok lama). */
-internal fun countBelowMinimum(products: List<ProductStock>): Int =
-    products.count { it.isActive && it.quantity <= it.minStock }
-
 /**
- * Route halaman Produk. Memuat ringkasan setiap halaman dibuka, saat tarik-untuk-muat, dan setelah
- * sinkron selesai berhasil (logika data sama dengan halaman Stok lama), lalu memetakan aksi ke navigasi.
+ * Route halaman Produk. Ringkasan dimuat setiap halaman tampil lagi (termasuk kembali dari Edit harga,
+ * opname, dan lainnya), saat tarik-untuk-muat, dan setelah sinkron selesai berhasil.
  */
 @Composable
 internal fun ProdukRoute(
-    inventoryRepository: InventoryRepository,
+    catalogRepository: ProductCatalogRepository,
     name: String,
     role: String,
     onAddProductClick: () -> Unit,
     onProductsClick: () -> Unit,
     onPriceManagementClick: () -> Unit,
     onStockReportClick: () -> Unit,
-    onStockReportBelowMinimumClick: () -> Unit,
+    onRestockProductsClick: () -> Unit,
     onStockOpnameClick: () -> Unit,
     onKategoriSatuanClick: () -> Unit,
     onDashboardClick: () -> Unit,
@@ -70,35 +62,23 @@ internal fun ProdukRoute(
         )
     val storeName = LocalStoreIdentity.current.displayStoreName()
 
-    var refreshTrigger by rememberSaveable { mutableIntStateOf(0) }
-    var summary by remember { mutableStateOf(ProdukUiState(loading = true)) }
+    val viewModel: ProdukViewModel = viewModel(factory = ProdukViewModel.factory(catalogRepository))
+    val summary by viewModel.state.collectAsStateWithLifecycle()
 
+    OnScreenResumed(viewModel::refresh)
     // Stok bisa berubah setelah transaksi offline terkirim; angka ringkasan ikut diperbarui.
-    OnSyncSucceeded { refreshTrigger++ }
-
-    LaunchedEffect(inventoryRepository, refreshTrigger) {
-        summary = summary.copy(loading = true, error = null)
-        summary = when (val result = runCatching { loadAllProductStocks(inventoryRepository) }.getOrNull()) {
-            is RepositoryResult.Success -> summary.copy(
-                activeProductsCount = result.data.totalProducts,
-                lowStockCount = countBelowMinimum(result.data.products),
-                loading = false,
-                error = null,
-            )
-            is RepositoryResult.Error -> summary.copy(loading = false, error = result.message)
-            else -> summary.copy(loading = false, error = "Gagal memuat data produk.")
-        }
-    }
+    OnSyncSucceeded(viewModel::refresh)
 
     fun navigateDest(dest: AdminDestination, fallback: () -> Unit) {
         destinationNavigator?.invoke(dest) ?: fallback()
     }
 
-    val state = summary.copy(
+    val state = ProdukUiState(
         userName = normalizeOwnerDisplayName(name),
         role = role,
         storeName = storeName,
         isPrinterConfigured = accountContext.devicePreferences.printerBluetoothAddress.isNotBlank(),
+        summary = summary,
     )
 
     ProdukScreen(
@@ -109,7 +89,7 @@ internal fun ProdukRoute(
                 ProdukActionId.PRODUCTS -> navigateDest(AdminDestination.Products, onProductsClick)
                 ProdukActionId.PRICES -> navigateDest(AdminDestination.PriceManagement, onPriceManagementClick)
                 ProdukActionId.STOCK_CARD -> navigateDest(AdminDestination.StockReport, onStockReportClick)
-                ProdukActionId.STOCK_CARD_BELOW_MIN -> onStockReportBelowMinimumClick()
+                ProdukActionId.PRODUCTS_RESTOCK -> onRestockProductsClick()
                 ProdukActionId.ADJUST_STOCK -> navigateDest(AdminDestination.StockOpname, onStockOpnameClick)
                 // Langsung membuka halaman bertab di tab terakhir yang dipakai.
                 ProdukActionId.CATEGORIES_AND_UNITS -> onKategoriSatuanClick()
@@ -132,8 +112,8 @@ internal fun ProdukRoute(
         onLockScreenClick = lockScreenClick,
         onProfileClick = onProfileClick,
         onLogoutConfirm = onLogout,
-        onRefresh = { refreshTrigger++ },
-        onDismissError = { summary = summary.copy(error = null) },
-        onRetryError = { refreshTrigger++ },
+        onRefresh = viewModel::refresh,
+        onDismissError = viewModel::dismissError,
+        onRetryError = viewModel::refresh,
     )
 }

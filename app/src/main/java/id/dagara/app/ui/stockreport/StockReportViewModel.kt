@@ -81,7 +81,7 @@ class StockReportViewModel(
                     }
                 }
                 is RepositoryResult.Error -> setError(result.message)
-                is RepositoryResult.Exception -> setError("Laporan stok gagal dimuat karena koneksi bermasalah.")
+                is RepositoryResult.Exception -> setError("Kartu stok gagal dimuat karena koneksi bermasalah.")
             }
         }
     }

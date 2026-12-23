@@ -80,6 +80,27 @@ interface InventoryV1Api {
         @Query("updatedSince") updatedSince: String? = null,
     ): Response<ApiEnvelope<List<ProductDataDto>>>
 
+    /** Daftar katalog dengan filter, ringkasan, dan facet. Tidak boleh digabung dengan `updatedSince`/`isActive`. */
+    @GET("/api/v1/inventory/products")
+    suspend fun listCatalogProducts(
+        @Query("page") page: Int,
+        @Query("limit") limit: Int,
+        @Query("search") search: String?,
+        @Query("categoryId") categoryId: String?,
+        @Query("status") status: String,
+        @Query("stockStatus") stockStatus: String?,
+        @Query("sort") sort: String,
+        @Query("includeStock") includeStock: Boolean,
+        @Query("includeSummary") includeSummary: Boolean,
+        @Query("includeFacets") includeFacets: Boolean,
+    ): Response<ApiEnvelope<List<ProductCatalogItemDto>>>
+
+    @GET("/api/v1/inventory/products/{id}")
+    suspend fun getCatalogProduct(
+        @Path("id") id: String,
+        @Query("includeStock") includeStock: Boolean = true,
+    ): Response<ApiEnvelope<ProductCatalogDetailDto>>
+
     @POST("/api/v1/inventory/products")
     suspend fun createProduct(
         @Body request: ProductV1Request,
@@ -117,6 +138,15 @@ interface InventoryV1Api {
         @Query("page") page: Int = 1,
         @Query("limit") limit: Int = 20,
     ): Response<ApiEnvelope<List<PriceHistoryV1Dto>>>
+
+    /** Riwayat dengan DISCOUNT dan COST; `fields` dipisah koma dan tidak boleh digabung dengan `field`. */
+    @GET("/api/v1/inventory/products/{id}/price-history")
+    suspend fun getCatalogPriceHistory(
+        @Path("id") id: String,
+        @Query("fields") fields: String,
+        @Query("page") page: Int,
+        @Query("limit") limit: Int,
+    ): Response<ApiEnvelope<List<CatalogPriceHistoryDto>>>
 
     // Product photos (multipart field name = "file", DELETE returns 204)
     @Multipart

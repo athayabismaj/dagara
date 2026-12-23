@@ -454,7 +454,7 @@ internal fun OwnerSettingsRoute(
                 }
             }
             when (item.destination) {
-                OwnerNotificationDestination.LOW_STOCK -> navigateDest(AdminDestination.Products)
+                OwnerNotificationDestination.LOW_STOCK -> navigateDest(AdminDestination.ProductsRestock)
                 OwnerNotificationDestination.RECEIVABLES_OVERDUE -> navigateDest(AdminDestination.Receivables)
                 OwnerNotificationDestination.PAYABLES_OVERDUE -> navigateDest(AdminDestination.SupplierDebts)
                 OwnerNotificationDestination.CASH_SESSIONS -> navigateDest(AdminDestination.CashReconciliation)

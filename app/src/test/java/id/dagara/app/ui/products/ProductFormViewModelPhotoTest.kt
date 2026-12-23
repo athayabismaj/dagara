@@ -11,8 +11,6 @@ import id.dagara.app.data.model.CreateProductCommand
 import id.dagara.app.data.model.Product
 import id.dagara.app.data.model.ProductCategory
 import id.dagara.app.data.model.ProductCategoryPage
-import id.dagara.app.data.model.ProductCsvImportResult
-import id.dagara.app.data.model.ProductCsvPreview
 import id.dagara.app.data.model.ProductDetail
 import id.dagara.app.data.model.ProductPage
 import id.dagara.app.data.model.ProductStockPage
@@ -185,8 +183,6 @@ class ProductFormViewModelPhotoTest {
         override suspend fun getStockAdjustments(page: Int, limit: Int, search: String?, type: String?): RepositoryResult<StockAdjustmentPage> = TODO()
         override suspend fun getStockCard(page: Int, limit: Int, productId: String?, search: String?, type: String?, startDate: String?, endDate: String?): RepositoryResult<StockCard> = TODO()
         override suspend fun executeStockOpname(productId: String, adjustmentType: String, actualQty: BigDecimal, notes: String?): RepositoryResult<Unit> = TODO()
-        override suspend fun previewProductCsv(csv: String): RepositoryResult<ProductCsvPreview> = TODO()
-        override suspend fun commitProductCsv(csv: String): RepositoryResult<ProductCsvImportResult> = TODO()
         override suspend fun createOpeningStock(productId: String, date: String, quantity: BigDecimal, note: String): RepositoryResult<Unit> = TODO()
         override suspend fun getCategoryPage(page: Int, limit: Int, search: String?): RepositoryResult<ProductCategoryPage> = TODO()
         override suspend fun createCategory(name: String): RepositoryResult<ProductCategory> = TODO()

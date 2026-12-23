@@ -30,7 +30,6 @@ import id.dagara.app.data.remote.v1.AuthApi
 import id.dagara.app.data.remote.v1.CashSessionV1Api
 import id.dagara.app.data.remote.v1.CatalogV1Api
 import id.dagara.app.data.remote.v1.ExportsV1Api
-import id.dagara.app.data.remote.v1.ImportV1Api
 import id.dagara.app.data.remote.v1.InventoryV1Api
 import id.dagara.app.data.remote.v1.MembersV1Api
 import id.dagara.app.data.remote.v1.OutletV1Api
@@ -197,7 +196,6 @@ class V1PaginationLimitEnforcementTest {
         val inventoryRepo = V1InventoryRepository(
             inventoryApiProvider = { retrofit.create(InventoryV1Api::class.java) },
             outletApiProvider = { retrofit.create(OutletV1Api::class.java) },
-            importApiProvider = { retrofit.create(ImportV1Api::class.java) },
             productDao = unusedProductDao,
         )
         val customerRepo = V1CustomerRepository(

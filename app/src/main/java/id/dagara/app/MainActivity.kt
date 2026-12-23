@@ -26,6 +26,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
+import id.dagara.app.data.worker.StockAlertWorker
 import id.dagara.app.data.remote.AppConfigCheckOutcome
 import id.dagara.app.ui.auth.AppUpdateRequiredDialog
 import id.dagara.app.ui.auth.ForgotPinViewModel
@@ -140,6 +141,7 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val appContainer = (application as DagaraApplication).appContainer
+        val openRestock = mutableStateOf(savedInstanceState == null && intent.consumeOpenRestock())
         setContent {
             DagaraTheme {
                 val isDarkCapableRoute = remember { mutableStateOf(false) }
@@ -536,6 +538,8 @@ class MainActivity : FragmentActivity() {
                         forgotPinViewModel = forgotPinViewModel,
                         accountSuspendedEvent = accountSuspendedState.value,
                         onClearAccountSuspended = { accountSuspendedState.value = null },
+                        openRestock = openRestock.value,
+                        onRestockOpened = { openRestock.value = false },
                     )
                         } else {
                             StartupLoadingFallback()
@@ -567,3 +571,10 @@ class MainActivity : FragmentActivity() {
     }
 }
 
+/** Hanya berlaku sekali; dibuka lagi dari daftar aplikasi terakhir tidak mengulang tujuan notifikasi. */
+private fun Intent.consumeOpenRestock(): Boolean {
+    val requested = getBooleanExtra(StockAlertWorker.EXTRA_OPEN_RESTOCK, false) &&
+        flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0
+    removeExtra(StockAlertWorker.EXTRA_OPEN_RESTOCK)
+    return requested
+}

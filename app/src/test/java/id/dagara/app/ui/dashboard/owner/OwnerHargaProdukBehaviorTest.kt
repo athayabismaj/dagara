@@ -24,9 +24,10 @@ import id.dagara.app.data.model.Product
 import id.dagara.app.data.model.ProductCategory
 import id.dagara.app.data.model.ProductPriceTier
 import id.dagara.app.data.model.ProductStock
+import id.dagara.app.domain.pricing.PricingSettings
+import id.dagara.app.domain.pricing.TaxMode
 import id.dagara.app.ui.pricemanagement.ALL_PRICE_CATEGORIES
 import id.dagara.app.ui.pricemanagement.PriceManagementUiState
-import id.dagara.app.ui.pricemanagement.computePriceMarginPercent
 import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
 import org.junit.Assert.assertEquals
@@ -58,10 +59,23 @@ class OwnerHargaProdukBehaviorTest {
         assertEquals(128L, summary.totalProducts)
         assertEquals(5, summary.withHppCount)
         assertEquals(1, summary.withoutHppCount)
-        assertEquals(19, summary.averageMarginPercent)
+        assertEquals(15, summary.averageMarginPercent)
 
-        assertNull(computePriceMarginPercent(BigDecimal.ZERO, BigDecimal("50000")))
-        assertEquals(20, computePriceMarginPercent(BigDecimal("50000"), BigDecimal("60000")))
+        val includeTax = PricingSettings(taxEnabled = true, taxRate = BigDecimal("11"), taxMode = TaxMode.INCLUDE)
+        val withTax = computeOwnerPriceSummary(sample, sample.size, 128L, includeTax)
+        assertTrue(withTax.averageMarginPercent!! < summary.averageMarginPercent!!)
+        val byMargin = { order: PriceSortOrder ->
+            filterAndSortOwnerPriceProducts(
+                products = sample,
+                searchQuery = "",
+                category = ALL_PRICE_CATEGORIES,
+                conditionFilter = PriceConditionFilter.ALL,
+                promoFilter = PricePromoFilter.ALL,
+                sortOrder = order,
+            ).map { it.productId }
+        }
+        assertEquals("p5", byMargin(PriceSortOrder.MARGIN_ASC).last())
+        assertEquals("p5", byMargin(PriceSortOrder.MARGIN_DESC).last())
 
         val noHppOnly = filterAndSortOwnerPriceProducts(
             products = sample,
@@ -322,11 +336,11 @@ class OwnerHargaProdukBehaviorTest {
 
         composeRule.onNodeWithTag("owner-edit-harga-screen").assertIsDisplayed()
         composeRule.onNodeWithText("Edit harga").assertIsDisplayed()
-        composeRule.onNodeWithText("Margin +20%").assertIsDisplayed()
+        composeRule.onNodeWithText("Margin +17%").assertIsDisplayed()
 
         composeRule.onNodeWithTag("price-edit-retail").performTextClearance()
         composeRule.onNodeWithTag("price-edit-retail").performTextInput("75000")
-        composeRule.onNodeWithText("Margin +50%").assertIsDisplayed()
+        composeRule.onNodeWithText("Margin +33%").assertIsDisplayed()
 
         // Back while dirty shows discard confirmation dialog
         composeRule.onNodeWithTag("price-edit-back-btn").performClick()

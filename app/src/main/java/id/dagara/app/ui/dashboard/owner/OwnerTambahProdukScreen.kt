@@ -81,6 +81,7 @@ import id.dagara.app.data.model.ProductCategory
 import id.dagara.app.data.model.ProductUnit
 import id.dagara.app.data.remote.UserFacingErrorMapper
 import id.dagara.app.ui.auth.RingsPattern
+import id.dagara.app.ui.common.LocalProductTaxSettings
 import id.dagara.app.ui.common.sanitizeIdrDecimalInput
 import id.dagara.app.ui.components.SkeletonBox
 import id.dagara.app.ui.components.TopFloatingCapsule
@@ -90,8 +91,9 @@ import id.dagara.app.ui.products.ProductFormInput
 import id.dagara.app.ui.products.ProductFormUiState
 import id.dagara.app.ui.products.ProductPhotoUploadStatus
 import id.dagara.app.ui.products.components.ProductPhotoThumbnail
+import id.dagara.app.ui.products.contractorMarginText
 import id.dagara.app.ui.products.generateSku
-import id.dagara.app.ui.products.marginText
+import id.dagara.app.ui.products.retailMarginText
 import id.dagara.app.ui.products.validateProductFormInput
 import id.dagara.app.ui.theme.Brand
 import id.dagara.app.ui.theme.BrandTint
@@ -789,7 +791,7 @@ private fun OwnerProductFormFields(
                 },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 labelEndAction = {
-                    MarginBadgePill(margin = input.priceRetail.marginText(input.priceBuy))
+                    MarginBadgePill(text = input.retailMarginText(LocalProductTaxSettings.current))
                 },
                 modifier = mod,
                 testTag = "product-form-price-retail"
@@ -815,7 +817,7 @@ private fun OwnerProductFormFields(
                 },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 labelEndAction = {
-                    MarginBadgePill(margin = input.priceContractor.marginText(input.priceBuy))
+                    MarginBadgePill(text = input.contractorMarginText(LocalProductTaxSettings.current))
                 },
                 modifier = mod,
                 testTag = "product-form-price-contractor"
@@ -865,7 +867,7 @@ private fun OwnerProductFormFields(
 
 @Composable
 internal fun MarginBadgePill(
-    margin: String,
+    text: String,
     backgroundColor: Color = BrandTint,
     textColor: Color = Brand
 ) {
@@ -876,7 +878,7 @@ internal fun MarginBadgePill(
             .padding(horizontal = 8.dp, vertical = 2.dp)
     ) {
         Text(
-            text = "Margin $margin",
+            text = text,
             style = ownerTextStyle(
                 fontSize = 12.sp,
                 lineHeight = 16.sp,

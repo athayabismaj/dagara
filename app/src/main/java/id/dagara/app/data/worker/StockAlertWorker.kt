@@ -18,7 +18,8 @@ import androidx.work.WorkerParameters
 import id.dagara.app.MainActivity
 import id.dagara.app.R
 import id.dagara.app.data.local.database.TbTerminalDatabase
-import id.dagara.app.data.local.model.ScaledDecimal2
+import id.dagara.app.data.local.entity.LocalProductEntity
+import java.math.BigDecimal
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 
@@ -33,9 +34,12 @@ class StockAlertWorker(
 
     companion object {
         const val CHANNEL_ID = "dagara_stock_alerts"
-        const val CHANNEL_NAME = "Peringatan Stok Kritis"
+        const val CHANNEL_NAME = "Produk perlu restok"
         const val NOTIFICATION_ID = 2001
         const val UNIQUE_WORK_NAME = "dagara_stock_alert_worker"
+
+        /** Penanda intent: buka Daftar produk yang sudah tersaring Perlu restok. */
+        const val EXTRA_OPEN_RESTOCK = "id.dagara.app.OPEN_RESTOCK"
     }
 
     override suspend fun doWork(): Result {
@@ -45,7 +49,7 @@ class StockAlertWorker(
 
             if (lowStockProducts.isNotEmpty()) {
                 createNotificationChannel()
-                sendStockNotification(lowStockProducts.size, lowStockProducts.first().name, lowStockProducts.first().stock)
+                sendStockNotification(restockAlertText(lowStockProducts))
             }
 
             Result.success()
@@ -63,7 +67,7 @@ class StockAlertWorker(
                 CHANNEL_NAME,
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = "Notifikasi peringatan otomatis untuk produk dengan stok kritis / menipis"
+                description = "Pemberitahuan saat ada produk yang habis atau di bawah stok minimum"
                 enableVibration(true)
             }
             val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
@@ -71,9 +75,10 @@ class StockAlertWorker(
         }
     }
 
-    private fun sendStockNotification(count: Int, sampleName: String, sampleStock: ScaledDecimal2) {
+    private fun sendStockNotification(text: RestockAlertText) {
         val intent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+            putExtra(EXTRA_OPEN_RESTOCK, true)
         }
         val pendingIntent = PendingIntent.getActivity(
             context,
@@ -82,18 +87,11 @@ class StockAlertWorker(
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val stockDisplay = sampleStock.toBigDecimal().stripTrailingZeros().toPlainString()
-        val contentText = if (count == 1) {
-            "Produk \"$sampleName\" tersisa $stockDisplay. Segera lakukan restock!"
-        } else {
-            "\"$sampleName\" (sisa $stockDisplay) dan ${count - 1} barang lainnya menipis."
-        }
-
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification_dagara)
-            .setContentTitle("⚠️ Stok Menipis ($count Barang Kritis)")
-            .setContentText(contentText)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(contentText))
+            .setContentTitle(text.title)
+            .setContentText(text.body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text.body))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setContentIntent(pendingIntent)
             .setAutoCancel(true)
@@ -106,6 +104,25 @@ class StockAlertWorker(
         }
     }
 }
+
+internal data class RestockAlertText(val title: String, val body: String)
+
+/** [products] tidak kosong dan berurutan dari stok paling sedikit. */
+internal fun restockAlertText(products: List<LocalProductEntity>): RestockAlertText {
+    val first = products.first()
+    val stock = first.stock.toBigDecimal()
+    val condition = if (stock.signum() <= 0) "${first.name} habis" else {
+        val unit = first.unitName?.trim().orEmpty()
+        "Stok ${first.name} tinggal ${formatStock(stock)}${if (unit.isEmpty()) "" else " $unit"}"
+    }
+    val others = products.size - 1
+    return RestockAlertText(
+        title = "${products.size} produk perlu restok",
+        body = if (others == 0) "$condition." else "$condition, dan $others produk lain perlu restok.",
+    )
+}
+
+private fun formatStock(stock: BigDecimal): String = stock.stripTrailingZeros().toPlainString().replace('.', ',')
 
 /**
  * Utilitas untuk mengaktifkan dan mengelola penjadwalan StockAlertWorker.

@@ -1,10 +1,10 @@
 package id.dagara.app.ui.pricemanagement
 
+import id.dagara.app.data.costing.ProductMargin
 import id.dagara.app.data.model.ProductPriceTier
 import id.dagara.app.ui.common.parseIdrDecimalInput
 import id.dagara.app.ui.common.parseWholeRupiahInput
 import java.math.BigDecimal
-import java.math.RoundingMode
 
 internal data class PriceTierDraft(
     val id: String? = null,
@@ -20,16 +20,20 @@ internal fun parseCatalogWholeRupiahInput(raw: String): BigDecimal? {
     return parseWholeRupiahInput(raw)?.takeIf { it >= BigDecimal.ZERO }
 }
 
-internal fun computePriceMarginPercent(priceBuy: BigDecimal, priceSell: BigDecimal): Int? {
-    if (priceBuy.compareTo(BigDecimal.ZERO) <= 0) return null
-    return priceSell.subtract(priceBuy)
-        .multiply(BigDecimal(100))
-        .divide(priceBuy, 0, RoundingMode.HALF_UP)
-        .toInt()
-}
-
 internal fun formatSignedMarginPercent(marginPercent: Int): String =
     if (marginPercent > 0) "+$marginPercent%" else "$marginPercent%"
+
+/** Teks margin di sebelah isian harga: "Margin +14%", "Rugi 5%", atau "Rugi" bila harga neto 0. */
+internal fun ProductMargin.formLabel(signed: Boolean = false): String {
+    val rounded = roundedPercent
+    return when {
+        !hasCost -> "Isi harga beli untuk margin"
+        rounded == null -> "Rugi"
+        isLoss -> if (rounded == 0) "Rugi <1%" else "Rugi ${-rounded}%"
+        signed -> "Margin ${formatSignedMarginPercent(rounded)}"
+        else -> "Margin $rounded%"
+    }
+}
 
 internal fun validatePriceTierDrafts(drafts: List<PriceTierDraft>): Pair<List<ProductPriceTier>, String?> {
     val parsed = mutableListOf<ProductPriceTier>()

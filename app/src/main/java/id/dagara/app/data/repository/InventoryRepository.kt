@@ -6,8 +6,6 @@ import id.dagara.app.data.model.PriceHistoryPage
 import id.dagara.app.data.model.Product
 import id.dagara.app.data.model.ProductCategory
 import id.dagara.app.data.model.ProductCategoryPage
-import id.dagara.app.data.model.ProductCsvImportResult
-import id.dagara.app.data.model.ProductCsvPreview
 import id.dagara.app.data.model.ProductDetail
 import id.dagara.app.data.model.ProductPage
 import id.dagara.app.data.model.ProductPriceTier
@@ -182,8 +180,6 @@ interface InventoryRepository {
         }
     }
 
-    suspend fun previewProductCsv(csv: String): RepositoryResult<ProductCsvPreview>
-    suspend fun commitProductCsv(csv: String): RepositoryResult<ProductCsvImportResult>
     suspend fun createOpeningStock(
         productId: String,
         date: String,

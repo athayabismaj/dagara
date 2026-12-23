@@ -46,6 +46,9 @@ class ProdukBehaviorTest {
     private val actions = mutableListOf<ProdukActionId>()
     private var lastTab: DashboardNavDestination? = null
 
+    private fun withSummary(change: (ProdukSummaryState) -> ProdukSummaryState): ProdukUiState =
+        sampleProdukUiState().let { it.copy(summary = change(it.summary)) }
+
     private fun setScreen(
         state: ProdukUiState = sampleProdukUiState(),
         colors: DagaraColorTokens = LightDagaraColors,
@@ -102,30 +105,35 @@ class ProdukBehaviorTest {
     fun summaryCellsShowCountsAndNavigate() {
         setScreen()
 
-        composeRule.onNodeWithContentDescription("Produk aktif, 60 produk, di katalog").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("Perlu restok, 6 produk, di bawah stok minimum").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Produk aktif, 57 produk, dari 60 produk di katalog").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Perlu restok, 7 produk, di bawah stok minimum").assertIsDisplayed()
         composeRule.onNodeWithTag("produk-titik-restok", useUnmergedTree = true).assertExists()
-        composeRule.onNodeWithTag("produk-ringkasan-aktif").assertHeightIsAtLeast(88.dp)
+        // Dua kotak terpisah berjarak 12 dan sama tinggi walau keterangannya beda panjang.
+        val aktif = composeRule.onNodeWithTag("produk-ringkasan-aktif").getBoundsInRoot()
+        val restok = composeRule.onNodeWithTag("produk-ringkasan-restok").getBoundsInRoot()
+        assertEquals(12f, (restok.left - aktif.right).value, 0.5f)
+        assertEquals((aktif.bottom - aktif.top).value, (restok.bottom - restok.top).value, 0.5f)
 
         composeRule.onNodeWithTag("produk-ringkasan-aktif").performClick()
         composeRule.onNodeWithTag("produk-ringkasan-restok").performClick()
-        assertEquals(listOf(ProdukActionId.PRODUCTS, ProdukActionId.STOCK_CARD_BELOW_MIN), actions)
+        assertEquals(listOf(ProdukActionId.PRODUCTS, ProdukActionId.PRODUCTS_RESTOCK), actions)
     }
 
     @Test
     @Config(qualifiers = "w390dp-h844dp-mdpi")
-    fun zeroRestockShowsSafeCaptionAndOpensPlainStockCard() {
-        setScreen(state = sampleProdukUiState().copy(lowStockCount = 0))
+    fun zeroRestockShowsSafeCaptionWithoutDotAndOpensPlainList() {
+        setScreen(state = withSummary { it.copy(restockCount = 0) })
 
-        composeRule.onNodeWithContentDescription("Perlu restok, 0 produk, semua di atas minimum").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Perlu restok, 0 produk, semua stok aman").assertIsDisplayed()
+        composeRule.onNodeWithTag("produk-titik-restok", useUnmergedTree = true).assertDoesNotExist()
         composeRule.onNodeWithTag("produk-ringkasan-restok").performClick()
-        assertEquals(listOf(ProdukActionId.STOCK_CARD), actions)
+        assertEquals(listOf(ProdukActionId.PRODUCTS), actions)
     }
 
     @Test
     @Config(qualifiers = "w390dp-h844dp-mdpi")
     fun loadingShowsSkeletonsAndHidesDotButMenuDoesNotWait() {
-        setScreen(state = sampleProdukUiState().copy(activeProductsCount = null, lowStockCount = null, loading = true))
+        setScreen(state = withSummary { ProdukSummaryState() })
 
         composeRule.onAllNodesWithTag("produk-kerangka", useUnmergedTree = true).assertCountEquals(2)
         composeRule.onAllNodesWithTag("produk-kerangka", useUnmergedTree = true)[0]
@@ -134,6 +142,26 @@ class ProdukBehaviorTest {
         composeRule.onNodeWithTag("produk-titik-restok", useUnmergedTree = true).assertDoesNotExist()
         composeRule.onNodeWithContentDescription("Perlu restok, memuat…").assertExists()
         composeRule.onNodeWithText("Daftar produk").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-mdpi")
+    fun neverLoadedOfflineShowsDashInsteadOfZeroOrSafe() {
+        setScreen(state = withSummary { ProdukSummaryState(neverLoaded = true, loading = false) })
+
+        composeRule.onNodeWithContentDescription("Produk aktif, belum pernah dimuat").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Perlu restok, belum pernah dimuat").assertIsDisplayed()
+        composeRule.onNodeWithTag("produk-titik-restok", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-mdpi")
+    fun offlineSummaryTellsWhenDataWasSaved() {
+        val label = "Tidak tersambung. Data per 22 Des 2026, 10.32."
+        setScreen(state = withSummary { it.copy(totalCount = null, dataAsOf = label) })
+
+        composeRule.onNodeWithText(label).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Produk aktif, 57 produk, tampil di kasir").assertIsDisplayed()
     }
 
     @Test
@@ -221,11 +249,9 @@ class ProdukBehaviorTest {
         composeRule.onNodeWithTag("produk-judul-besar").assertDoesNotExist()
 
         composeRule.onNodeWithTag("produk-tambah-tablet").assertHeightIsAtLeast(48.dp)
-        composeRule.onNodeWithTag("produk-tambah-tablet-tampak", useUnmergedTree = true).assertHeightIsEqualTo(44.dp)
-        composeRule.onNodeWithText("Tambah produk").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Tambah produk").assertIsDisplayed()
         composeRule.onNodeWithTag("produk-tambah-tablet").performClick()
 
-        composeRule.onNodeWithTag("produk-ringkasan-aktif").assertHeightIsAtLeast(104.dp)
         composeRule.onNodeWithTag("produk-baris-PRODUCTS").assertHeightIsAtLeast(68.dp)
 
         // Satu kolom: Kontrol stok di bawah Katalog.

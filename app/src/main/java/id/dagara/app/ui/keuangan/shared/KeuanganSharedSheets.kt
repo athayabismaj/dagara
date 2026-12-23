@@ -460,6 +460,8 @@ internal fun PrimarySheetButton(
     height: Dp = 48.dp,
     cornerRadius: Dp = 10.dp,
     modifier: Modifier = Modifier,
+    /** Bilah aksi bawah memakai teks 16 tebal, bukan 15. */
+    isPageAction: Boolean = false,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
@@ -492,7 +494,8 @@ internal fun PrimarySheetButton(
         }
         Text(
             text = label,
-            style = keuanganTextStyle(15.sp, 22.sp, FontWeight.SemiBold, fg),
+            style = if (isPageAction) keuanganTextStyle(16.sp, 24.sp, FontWeight.Bold, fg)
+            else keuanganTextStyle(15.sp, 22.sp, FontWeight.SemiBold, fg),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )

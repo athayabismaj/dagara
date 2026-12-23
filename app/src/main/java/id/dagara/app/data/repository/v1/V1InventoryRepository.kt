@@ -19,9 +19,6 @@ import id.dagara.app.data.model.PriceHistoryPage
 import id.dagara.app.data.model.Product
 import id.dagara.app.data.model.ProductCategory
 import id.dagara.app.data.model.ProductCategoryPage
-import id.dagara.app.data.model.ProductCsvImportResult
-import id.dagara.app.data.model.ProductCsvPreview
-import id.dagara.app.data.model.ProductCsvRowPreview
 import id.dagara.app.data.model.ProductDetail
 import id.dagara.app.data.model.ProductPage
 import id.dagara.app.data.model.ProductPriceTier
@@ -39,12 +36,10 @@ import id.dagara.app.data.remote.safeApiCall
 import id.dagara.app.data.remote.safeUnitApiCall
 import id.dagara.app.data.remote.v1.CategoryDataDto
 import id.dagara.app.data.remote.v1.CategoryV1Request
-import id.dagara.app.data.remote.v1.ImportV1Api
 import id.dagara.app.data.remote.v1.InventoryV1Api
 import id.dagara.app.data.remote.v1.OpeningBalanceV1Request
 import id.dagara.app.data.remote.v1.OutletV1Api
 import id.dagara.app.data.remote.v1.PriceTierInputItemDto
-import id.dagara.app.data.remote.v1.ProductCsvImportV1Request
 import id.dagara.app.data.remote.v1.ProductDataDto
 import id.dagara.app.data.remote.v1.ProductV1Request
 import id.dagara.app.data.remote.v1.ReplacePriceTiersV1Request
@@ -71,7 +66,6 @@ import okhttp3.RequestBody.Companion.toRequestBody
 class V1InventoryRepository(
     private val inventoryApiProvider: () -> InventoryV1Api,
     private val outletApiProvider: () -> OutletV1Api = { error("OutletV1Api not configured") },
-    private val importApiProvider: () -> ImportV1Api = { error("ImportV1Api not configured") },
     private val productDao: ProductDao,
     private val categoryDao: CategoryDao? = null,
     private val unitDao: UnitDao? = null,
@@ -628,47 +622,6 @@ class V1InventoryRepository(
             val dto = envelope.data
                 ?: return@toRepositoryResult RepositoryResult.Error("EMPTY_BODY", "Respons saldo awal stok kosong.")
             RepositoryResult.Success(dto.toDomain())
-        }
-    }
-
-    override suspend fun previewProductCsv(csv: String): RepositoryResult<ProductCsvPreview> {
-        return safeApiCall {
-            importApiProvider().previewProductsCsv(ProductCsvImportV1Request(csv = csv))
-        }.toRepositoryResult { envelope ->
-            val dto = envelope.data
-                ?: return@toRepositoryResult RepositoryResult.Error("EMPTY_BODY", "Respons preview CSV kosong.")
-            RepositoryResult.Success(
-                ProductCsvPreview(
-                    totalRows = dto.totalRows,
-                    validRows = dto.validRows,
-                    invalidRows = dto.invalidRows,
-                    rows = dto.errors.map { err ->
-                        ProductCsvRowPreview(
-                            rowNumber = err.row,
-                            sku = err.sku,
-                            name = "",
-                            category = "",
-                            unit = "",
-                            errors = listOf(err.message),
-                        )
-                    },
-                )
-            )
-        }
-    }
-
-    override suspend fun commitProductCsv(csv: String): RepositoryResult<ProductCsvImportResult> {
-        return safeApiCall {
-            importApiProvider().commitProductsCsv(ProductCsvImportV1Request(csv = csv))
-        }.toRepositoryResult { envelope ->
-            val dto = envelope.data
-                ?: return@toRepositoryResult RepositoryResult.Error("EMPTY_BODY", "Respons impor CSV kosong.")
-            RepositoryResult.Success(
-                ProductCsvImportResult(
-                    importedProducts = dto.importedProducts,
-                    openingBalances = dto.openingBalances,
-                )
-            )
         }
     }
 

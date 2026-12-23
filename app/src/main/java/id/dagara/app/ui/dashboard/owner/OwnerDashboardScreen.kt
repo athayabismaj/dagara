@@ -312,7 +312,7 @@ fun OwnerDashboardScreen(
                     }
                 }
                 when (item.destination) {
-                    OwnerNotificationDestination.LOW_STOCK -> navigateDestination(AdminDestination.Products, onProductsClick)
+                    OwnerNotificationDestination.LOW_STOCK -> navigateDestination(AdminDestination.ProductsRestock, onProductsClick)
                     OwnerNotificationDestination.RECEIVABLES_OVERDUE -> onReceivablesClick()
                     OwnerNotificationDestination.PAYABLES_OVERDUE -> onSupplierDebtsClick()
                     OwnerNotificationDestination.CASH_SESSIONS -> onCashReconciliationClick()

@@ -255,9 +255,11 @@ internal object AppRouteAccessPolicy {
                 value.matchesRoute(AppRoute.ProductPriceHistory.route) -> AppCapability.PRODUCTS
             value == AppRoute.AddProduct.route || value.matchesRoute(AppRoute.EditProduct.route) ||
                 value == AppRoute.KategoriSatuan.route ||
-                value == AppRoute.PriceManagement.route -> AppCapability.MANAGE_INVENTORY
+                value == AppRoute.PriceManagement.route ||
+                value.matchesRoute(AppRoute.ProductPriceEdit.route) -> AppCapability.MANAGE_INVENTORY
 
-            value == AppRoute.StockReport.route -> AppCapability.STOCK
+            value == AppRoute.StockReport.route ||
+                value.matchesRoute(AppRoute.ProductStockCard.route) -> AppCapability.STOCK
             value == AppRoute.StockOpname.route || value.matchesRoute(AppRoute.StockOpnameForm.route) ->
                 AppCapability.MANAGE_INVENTORY
             value.matchesRoute(AppRoute.IncomingGoodsForm.route) ||
