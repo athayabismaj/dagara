@@ -25,7 +25,10 @@ data class ProductMargin(
 
     val isLow: Boolean get() = hasCost && (percent == null || percent < LOW_MARGIN_PERCENT)
 
-    val roundedPercent: Int? get() = percent?.setScale(0, RoundingMode.HALF_UP)?.toInt()
+    /** Dibulatkan seperti `marginPct` dari server (2 desimal). */
+    val serverPercent: BigDecimal? get() = percent?.setScale(2, RoundingMode.HALF_UP)
+
+    val roundedPercent: Int? get() = serverPercent?.setScale(0, RoundingMode.HALF_UP)?.toInt()
 
     companion object {
         private val LOW_MARGIN_PERCENT = BigDecimal.TEN

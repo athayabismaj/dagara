@@ -17,6 +17,7 @@ import id.dagara.app.data.local.database.CheckoutDraftStore
 import id.dagara.app.data.local.database.CustomerLocalDataSource
 import id.dagara.app.data.local.database.LocalAppSettingsDataSource
 import id.dagara.app.data.local.database.OfflineTransactionHistoryLoader
+import id.dagara.app.data.local.database.PendingSubmissionScopes
 import id.dagara.app.data.local.database.PendingSubmissionStore
 import id.dagara.app.data.local.database.ProductLocalDataSource
 import id.dagara.app.data.local.database.RoomCheckoutDraftStore
@@ -118,6 +119,7 @@ interface AppContainer {
     val userRepository: UserRepository
     val inventoryRepository: InventoryRepository
     val productCatalogRepository: id.dagara.app.data.repository.ProductCatalogRepository
+    val productPricingRepository: id.dagara.app.data.repository.ProductPricingRepository
     val importRepository: id.dagara.app.data.repository.v1.ImportRepository
     val purchasingRepository: PurchasingRepository
     val ownerSyncReviewRepository: id.dagara.app.data.repository.v1.OwnerSyncReviewRepository
@@ -186,6 +188,10 @@ class DefaultAppContainer(
             idleLockTracker.clearAsync()
             runCatching { catalogSyncScheduler.cancelAll() }
             containerIoScope.launch {
+                runCatching {
+                    localDatabase.pendingSubmissionDao()
+                        .deleteByScopePrefix(PendingSubmissionScopes.PRODUCT_PRICING_PREFIX)
+                }
                 runCatching {
                     tenantLocalIsolationManager.reconcileRecoveryVerifiersOnSessionCleared(outgoing)
                 }
@@ -665,6 +671,13 @@ class DefaultAppContainer(
                     id.dagara.app.data.sync.catalog.CatalogSyncRepository.RESOURCE_STOCK,
                 )
             },
+        )
+    }
+
+    override val productPricingRepository: id.dagara.app.data.repository.ProductPricingRepository by lazy {
+        id.dagara.app.data.repository.v1.V1ProductPricingRepository(
+            inventoryApiProvider = { networkModule.inventoryV1Api },
+            productDao = localDatabase.productDao(),
         )
     }
 

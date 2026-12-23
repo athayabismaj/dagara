@@ -16,6 +16,15 @@ object PendingSubmissionScopes {
     const val CASHIER_VOID = "cashier-void"
     const val CASHIER_REFUND = "cashier-refund"
 
+    /** Awalan simpan harga produk; bukan antrean sinkron, jadi tidak ikut dihitung sebagai data belum terkirim. */
+    const val PRODUCT_PRICING_PREFIX = "product-pricing:"
+
+    /** Terpisah per usaha dan per produk; pemilik barisnya (`ownerUserId`) memisahkan per pengguna. */
+    fun productPricing(tenantId: String?, productId: String): String =
+        "$PRODUCT_PRICING_PREFIX${tenantId?.trim().orEmpty()}:${productId.trim()}"
+
+    fun isProductPricing(scope: String): Boolean = scope.trim().startsWith(PRODUCT_PRICING_PREFIX)
+
     fun supplierPayment(payableId: String): String = "$SUPPLIER_PAYMENT_PREFIX${payableId.trim()}"
 
     fun supplierBatchPayment(supplierId: String): String = "supplier-pay:supplier:${supplierId.trim()}:batch"

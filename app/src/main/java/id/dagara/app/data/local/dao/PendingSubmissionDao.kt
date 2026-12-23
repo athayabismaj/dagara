@@ -27,6 +27,10 @@ interface PendingSubmissionDao {
     @Query("DELETE FROM pending_submissions WHERE ownerUserId = :ownerUserId AND scope = :scope")
     suspend fun delete(ownerUserId: String, scope: String)
 
+    /** Semua pengguna di perangkat ini; dipakai saat sesi berakhir. */
+    @Query("DELETE FROM pending_submissions WHERE scope LIKE :scopePrefix || '%'")
+    suspend fun deleteByScopePrefix(scopePrefix: String)
+
     @Query("DELETE FROM pending_submissions WHERE createdAt < :cutoffEpochMillis")
     suspend fun deleteExpired(cutoffEpochMillis: Long): Int
 

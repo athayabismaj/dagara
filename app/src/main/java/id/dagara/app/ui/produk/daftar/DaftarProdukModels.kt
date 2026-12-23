@@ -56,7 +56,17 @@ internal val CatalogSort.label: String
         CatalogSort.PRICE_DESC -> "Harga tertinggi"
         CatalogSort.PRICE_ASC -> "Harga terendah"
         CatalogSort.STOCK_RATIO_ASC -> "Stok paling tipis"
+        CatalogSort.MARGIN_ASC -> "Margin terendah"
+        CatalogSort.MARGIN_DESC -> "Margin tertinggi"
     }
+
+internal val PRODUCT_SORTS = listOf(
+    CatalogSort.NAME_ASC,
+    CatalogSort.NAME_DESC,
+    CatalogSort.PRICE_DESC,
+    CatalogSort.PRICE_ASC,
+    CatalogSort.STOCK_RATIO_ASC,
+)
 
 /** Persiapan label massal: semua produk aktif harus termuat utuh sebelum pemilih label dibuka. */
 @Immutable

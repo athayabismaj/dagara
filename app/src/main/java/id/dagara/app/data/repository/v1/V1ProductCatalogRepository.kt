@@ -10,8 +10,11 @@ import id.dagara.app.data.model.CatalogDiscount
 import id.dagara.app.data.model.CatalogEffectivePrice
 import id.dagara.app.data.model.CatalogEffectiveTier
 import id.dagara.app.data.model.CatalogPriceChange
+import id.dagara.app.data.model.CatalogPriceCondition
 import id.dagara.app.data.model.CatalogPriceField
 import id.dagara.app.data.model.CatalogPriceHistoryPage
+import id.dagara.app.data.model.CatalogPricingSummary
+import id.dagara.app.data.model.CatalogPromoFilter
 import id.dagara.app.data.model.CatalogStock
 import id.dagara.app.data.model.CatalogStockStatus
 import id.dagara.app.data.model.ProductCatalogDetail
@@ -64,6 +67,8 @@ class V1ProductCatalogRepository(
             includeStock = true,
             includeSummary = includeSummary,
             includeFacets = includeFacets,
+            priceCondition = query.priceCondition.apiValue,
+            promo = query.promo.apiValue,
         )
     }.toRepositoryResult { envelope ->
         val meta = envelope.productListMeta()
@@ -260,16 +265,27 @@ private fun ProductCatalogItemDto.toItem() = ProductCatalogItem(
     effectiveRetail = effective?.retail?.toDomain(),
 )
 
-private fun ProductCatalogItemDto.toDetail() = ProductCatalogDetail(
+internal fun ProductCatalogItemDto.toDetail() = ProductCatalogDetail(
     product = toProductStock(),
     stock = stock?.toDomain(),
     retail = effective?.retail?.toDomain(),
     contractor = effective?.contractor?.toDomain(),
     tiers = effective?.tiers.orEmpty().mapNotNull(EffectiveTierDto::toDomain).sortedBy { it.minQty },
+    updatedAt = product.updatedAt,
+    baseUnitLocked = baseUnitLocked,
 )
 
 private fun ProductSummaryMetaDto.toDomain() =
-    ProductCatalogSummary(totalCount, activeCount, inactiveCount, categoryCount, restockCount)
+    ProductCatalogSummary(totalCount, activeCount, inactiveCount, categoryCount, restockCount, pricingSummary())
+
+private fun ProductSummaryMetaDto.pricingSummary(): CatalogPricingSummary? {
+    return CatalogPricingSummary(
+        avgMarginPct = avgMarginPct?.toBigDecimalOrNull(),
+        costedCount = costedCount ?: return null,
+        noCostCount = noCostCount ?: return null,
+        lowMarginCount = lowMarginCount ?: return null,
+    )
+}
 
 private fun ProductFacetsMetaDto.toDomain() = ProductCatalogFacets(
     statusAll = status.all,
@@ -279,6 +295,16 @@ private fun ProductFacetsMetaDto.toDomain() = ProductCatalogFacets(
     stockRestock = stockStatus.restock,
     stockSafe = stockStatus.safe,
     categories = categories.map { CatalogCategoryFacet(it.id, it.name, it.count) },
+    priceConditions = priceCondition?.let {
+        mapOf(
+            CatalogPriceCondition.ALL to it.all,
+            CatalogPriceCondition.NO_COST to it.noCost,
+            CatalogPriceCondition.LOW_MARGIN to it.lowMargin,
+        )
+    }.orEmpty(),
+    promos = promo?.let {
+        mapOf(CatalogPromoFilter.ALL to it.all, CatalogPromoFilter.DISCOUNT to it.discount, CatalogPromoFilter.TIER to it.tier)
+    }.orEmpty(),
 )
 
 private fun CatalogDiscountValueDto.toDomain(): CatalogDiscount? =

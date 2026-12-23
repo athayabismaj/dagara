@@ -16,13 +16,29 @@ enum class CatalogStockFilter(val apiValue: String?) {
     SAFE("safe"),
 }
 
-/** Urutan yang boleh dipakai semua peran. Urutan margin khusus pemilik dan belum dipakai layar mana pun. */
+/** Kondisi harga (`priceCondition`), khusus pemilik; `null` = tidak dikirim. */
+enum class CatalogPriceCondition(val apiValue: String?) {
+    ALL(null),
+    NO_COST("no_cost"),
+    LOW_MARGIN("low_margin"),
+}
+
+/** Diskon katalog dan harga grosir (`promo`); `null` = tidak dikirim. */
+enum class CatalogPromoFilter(val apiValue: String?) {
+    ALL(null),
+    DISCOUNT("discount"),
+    TIER("tier"),
+}
+
+/** Urutan margin khusus pemilik. */
 enum class CatalogSort(val apiValue: String) {
     NAME_ASC("name_asc"),
     NAME_DESC("name_desc"),
     PRICE_DESC("price_desc"),
     PRICE_ASC("price_asc"),
     STOCK_RATIO_ASC("stock_ratio_asc"),
+    MARGIN_ASC("margin_asc"),
+    MARGIN_DESC("margin_desc"),
 }
 
 data class ProductCatalogQuery(
@@ -31,6 +47,8 @@ data class ProductCatalogQuery(
     val status: CatalogStatusFilter = CatalogStatusFilter.ALL,
     val stock: CatalogStockFilter = CatalogStockFilter.ALL,
     val sort: CatalogSort = CatalogSort.NAME_ASC,
+    val priceCondition: CatalogPriceCondition = CatalogPriceCondition.ALL,
+    val promo: CatalogPromoFilter = CatalogPromoFilter.ALL,
 )
 
 enum class CatalogStockStatus { OUT, LOW, SAFE }
@@ -81,6 +99,16 @@ data class ProductCatalogSummary(
     val inactiveCount: Long,
     val categoryCount: Long,
     val restockCount: Long,
+    /** `null` bila tidak dikirim (bukan pemilik). */
+    val pricing: CatalogPricingSummary? = null,
+)
+
+/** Angka margin seluruh hasil filter. [avgMarginPct] `null` bila belum ada produk dengan harga beli. */
+data class CatalogPricingSummary(
+    val avgMarginPct: BigDecimal?,
+    val costedCount: Long,
+    val noCostCount: Long,
+    val lowMarginCount: Long,
 )
 
 data class CatalogCategoryFacet(val id: String, val name: String, val count: Long)
@@ -93,6 +121,8 @@ data class ProductCatalogFacets(
     val stockRestock: Long,
     val stockSafe: Long,
     val categories: List<CatalogCategoryFacet>,
+    val priceConditions: Map<CatalogPriceCondition, Long> = emptyMap(),
+    val promos: Map<CatalogPromoFilter, Long> = emptyMap(),
 ) {
     val categoryAll: Long get() = categories.sumOf(CatalogCategoryFacet::count)
 }
@@ -112,6 +142,10 @@ data class ProductCatalogDetail(
     val retail: CatalogEffectivePrice?,
     val contractor: CatalogEffectivePrice? = null,
     val tiers: List<CatalogEffectiveTier> = emptyList(),
+    /** Persis seperti dikirim server; dipakai sebagai `expectedUpdatedAt`. Kosong bila dari data tersimpan. */
+    val updatedAt: String = "",
+    /** `true` bila satuan dasar tidak boleh diganti; `null` bila tidak diketahui. */
+    val baseUnitLocked: Boolean? = null,
 )
 
 /** Data tersimpan di perangkat. [savedAt] = `serverTime` sinkron terakhir (ISO), `null` bila tidak diketahui. */

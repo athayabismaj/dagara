@@ -21,7 +21,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import id.dagara.app.data.model.CatalogCategoryFacet
-import id.dagara.app.data.model.CatalogSort
 import id.dagara.app.data.model.CatalogStatusFilter
 import id.dagara.app.data.model.CatalogStockFilter
 import id.dagara.app.data.model.ProductCatalogFacets
@@ -124,7 +123,7 @@ internal fun DaftarProdukFilterSheet(
             FilterDivider(colors)
             FilterSectionHeader(title = "Urutkan", colors = colors)
             ChipFlow {
-                CatalogSort.entries.forEach { option ->
+                PRODUCT_SORTS.forEach { option ->
                     Chip(option.label, null, draft.sort == option, colors, "urut-${option.apiValue}") {
                         draft = draft.copy(sort = option)
                     }
