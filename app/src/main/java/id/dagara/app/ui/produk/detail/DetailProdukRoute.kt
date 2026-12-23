@@ -23,7 +23,6 @@ internal data class DetailProdukNavigation(
     val onStockCard: () -> Unit,
     val onAdjustStock: () -> Unit,
     val onEditPrice: () -> Unit,
-    val onPriceHistory: () -> Unit,
     val onProfile: () -> Unit,
     val onLogout: () -> Unit,
 )
@@ -42,7 +41,11 @@ internal fun DetailProdukRoute(
     val viewModel: DetailProdukViewModel = viewModel(
         factory = DetailProdukViewModel.factory(productId, access, catalogRepository, inventoryRepository),
     )
+    val historyViewModel: RiwayatHargaViewModel = viewModel(
+        factory = RiwayatHargaViewModel.factory(productId, catalogRepository),
+    )
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val history by historyViewModel.state.collectAsStateWithLifecycle()
     val colors = rememberDagaraColors()
     var showLabel by rememberSaveable { mutableStateOf(false) }
 
@@ -66,12 +69,19 @@ internal fun DetailProdukRoute(
                 onStockCard = navigation.onStockCard,
                 onAdjustStock = navigation.onAdjustStock,
                 onEditPrice = navigation.onEditPrice,
-                onPriceHistory = navigation.onPriceHistory,
+                onPriceHistory = historyViewModel::open,
                 onActiveChange = viewModel::setActive,
                 onRefresh = viewModel::refresh,
                 onRetry = viewModel::retry,
                 onDismissError = viewModel::dismissError,
                 onConsumeToast = viewModel::consumeToast,
+            ),
+            history = history,
+            historyActions = RiwayatHargaActions(
+                onDismiss = historyViewModel::close,
+                onFilter = historyViewModel::selectFilter,
+                onLoadNextPage = historyViewModel::loadNextPage,
+                onRetry = historyViewModel::retry,
             ),
             sidebar = sidebar,
             colors = colors,

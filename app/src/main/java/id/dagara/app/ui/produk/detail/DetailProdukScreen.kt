@@ -83,6 +83,8 @@ internal fun DetailProdukScreen(
     state: DetailProdukUiState,
     actions: DetailProdukActions,
     modifier: Modifier = Modifier,
+    history: RiwayatHargaUiState = RiwayatHargaUiState(),
+    historyActions: RiwayatHargaActions = RiwayatHargaActions(),
     sidebar: ProdukSidebarModel? = null,
     scrollState: ScrollState = rememberScrollState(),
     colors: DagaraColorTokens = rememberDagaraColors(),
@@ -153,6 +155,9 @@ internal fun DetailProdukScreen(
                 .padding(start = 16.dp, end = 16.dp, bottom = 96.dp),
         )
         DetailToast(state, isTablet, reduceMotion, colors, actions.onConsumeToast)
+        state.detail?.let { detail ->
+            RiwayatHargaSheet(history, detail.product, historyActions, isTablet, reduceMotion, colors)
+        }
     }
     val photoUrl = state.detail?.product?.photoUrl
     if (showPhoto && !photoUrl.isNullOrBlank()) {

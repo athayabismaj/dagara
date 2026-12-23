@@ -65,7 +65,6 @@ internal fun NavGraphBuilder.productGraph(
                 onStockCard = { navController.navigateOnTop(AppRoute.ProductStockCard.createRoute(productId)) },
                 onAdjustStock = { navController.navigateOnTop(AppRoute.StockOpnameForm.createRoute(productId)) },
                 onEditPrice = { navController.navigateOnTop(AppRoute.ProductPriceEdit.createRoute(productId)) },
-                onPriceHistory = { navController.navigateOnTop(AppRoute.ProductPriceHistory.createRoute(productId)) },
                 onProfile = { navController.navigateOnTop(AppRoute.AdminProfile.route) },
                 onLogout = { navController.logout(sessionManager) },
             ),

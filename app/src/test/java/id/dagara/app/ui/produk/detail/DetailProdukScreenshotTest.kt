@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.compose.foundation.ScrollState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
@@ -15,6 +16,8 @@ import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
 import id.dagara.app.data.model.CatalogEffectivePrice
 import id.dagara.app.data.model.CatalogEffectiveTier
+import id.dagara.app.data.model.CatalogPriceChange
+import id.dagara.app.data.model.CatalogPriceField
 import id.dagara.app.data.model.CatalogStockStatus
 import id.dagara.app.data.model.ProductPriceTier
 import id.dagara.app.ui.produk.shared.ProdukSidebarModel
@@ -82,12 +85,14 @@ class DetailProdukScreenshotTest {
         state: DetailProdukUiState = sample,
         fontScale: Float = 1f,
         scrollToEnd: Boolean = false,
+        history: RiwayatHargaUiState = RiwayatHargaUiState(),
     ) {
         composeRule.setContent {
             CompositionLocalProvider(LocalDensity provides Density(1f, fontScale)) {
                 DetailProdukScreen(
                     state = state,
                     actions = DetailProdukActions(),
+                    history = history,
                     sidebar = ProdukSidebarModel(userName = "Hendra Wijaya", role = "OWNER", storeName = "Toko Bangunan Dewi"),
                     scrollState = ScrollState(0),
                     colors = colors,
@@ -97,7 +102,8 @@ class DetailProdukScreenshotTest {
         if (scrollToEnd) composeRule.onNodeWithTag("detail-produk-sakelar").performScrollTo()
         composeRule.waitForIdle()
         val file = File("build/roborazzi/detail_produk_$name.png").apply { parentFile?.mkdirs() }
-        composeRule.onRoot().captureRoboImage(file = file, roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record))
+        val root = if (history.isOpen) composeRule.onNode(isDialog()) else composeRule.onRoot()
+        root.captureRoboImage(file = file, roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record))
     }
 
     @Test @Config(qualifiers = "w390dp-h844dp-mdpi")
@@ -140,4 +146,34 @@ class DetailProdukScreenshotTest {
 
     @Test @Config(qualifiers = "w1180dp-h820dp-night-mdpi")
     fun tabletMendatarGelap() = capture("tablet_mendatar_gelap", DarkDagaraColors, discounted)
+
+    private val history = RiwayatHargaUiState(
+        isOpen = true,
+        items = listOf(
+            CatalogPriceChange(
+                "1", CatalogPriceField.RETAIL, oldValue = 56_000, newValue = 58_000,
+                changedByName = "Hendra Wijaya", changedAt = "2026-12-12T10:20:00",
+            ),
+            CatalogPriceChange(
+                "2", CatalogPriceField.COST, oldValue = 44_500, newValue = 46_000, source = "PURCHASE",
+                documentNumber = "PB-20261128-001", changedByName = "Hendra Wijaya", changedAt = "2026-11-28T16:05:00",
+            ),
+            CatalogPriceChange(
+                "3", CatalogPriceField.CONTRACTOR, newValue = 55_000,
+                changedByName = "Rina Kartika", changedAt = "2026-10-03T09:12:00",
+            ),
+        ),
+    )
+
+    @Test @Config(qualifiers = "w390dp-h844dp-mdpi")
+    fun hpRiwayat() = capture("hp_riwayat", LightDagaraColors, history = history)
+
+    @Test @Config(qualifiers = "w360dp-h800dp-night-mdpi")
+    fun hp360RiwayatHurufBesar() = capture("hp360_riwayat_huruf_besar", DarkDagaraColors, fontScale = 1.3f, history = history)
+
+    @Test @Config(qualifiers = "w390dp-h844dp-mdpi")
+    fun hpRiwayatKosong() = capture("hp_riwayat_kosong", LightDagaraColors, history = RiwayatHargaUiState(isOpen = true))
+
+    @Test @Config(qualifiers = "w1180dp-h820dp-mdpi")
+    fun tabletRiwayat() = capture("tablet_riwayat", LightDagaraColors, history = history)
 }
