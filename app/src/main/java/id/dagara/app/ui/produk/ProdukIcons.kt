@@ -44,6 +44,12 @@ internal object ProdukIcons {
         lineIcon("ProdukPencil", "M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3zM14 7.5l3 3")
     }
 
+    /** Kotak arsip untuk produk tanpa foto. */
+    val Box: ImageVector by lazy { lineIcon("ProdukBox", "M3 4h18v5H3zM5 9v11h14V9M10 13h4") }
+    val PlusMinus: ImageVector by lazy {
+        lineIcon("ProdukPlusMinus", "M7.5 4.5v6M4.5 7.5h6M13.5 16.5h6M18 6L6 18")
+    }
+
     private fun lineIcon(name: String, pathData: String): ImageVector =
         ImageVector.Builder(
             name = name,

@@ -12,9 +12,12 @@ import id.dagara.app.data.session.SessionUser
 import id.dagara.app.data.session.SessionManager
 import id.dagara.app.ui.pricemanagement.ProductPriceEditRoute
 import id.dagara.app.ui.produk.daftar.DaftarProdukRoute
+import id.dagara.app.ui.produk.detail.DetailProdukAccess
+import id.dagara.app.ui.produk.detail.DetailProdukNavigation
+import id.dagara.app.ui.produk.detail.DetailProdukRoute
 import id.dagara.app.ui.stockreport.ProductStockCardRoute
 
-/** Halaman Produk pemilik: Daftar, mutasi stok per produk, dan edit harga per produk. */
+/** Halaman Produk pemilik: Daftar, Detail, mutasi stok per produk, dan edit harga per produk. */
 internal fun NavGraphBuilder.productGraph(
     navController: NavHostController,
     sessionManager: SessionManager,
@@ -47,6 +50,28 @@ internal fun NavGraphBuilder.productGraph(
         }
     }
 
+    productIdRoute(navController, sessionManager, AppRoute.ProductDetail.route) { user, productId ->
+        DetailProdukRoute(
+            productId = productId,
+            name = user.name,
+            role = user.role,
+            access = user.detailProdukAccess(),
+            catalogRepository = appContainer.productCatalogRepository,
+            inventoryRepository = appContainer.inventoryRepository,
+            thermalPrinterManager = appContainer.thermalPrinterManager,
+            navigation = DetailProdukNavigation(
+                onBack = { navController.returnToCaller(AppRoute.Products.route) },
+                onEdit = { navController.navigateOnTop(AppRoute.EditProduct.createRoute(productId)) },
+                onStockCard = { navController.navigateOnTop(AppRoute.ProductStockCard.createRoute(productId)) },
+                onAdjustStock = { navController.navigateOnTop(AppRoute.StockOpnameForm.createRoute(productId)) },
+                onEditPrice = { navController.navigateOnTop(AppRoute.ProductPriceEdit.createRoute(productId)) },
+                onPriceHistory = { navController.navigateOnTop(AppRoute.ProductPriceHistory.createRoute(productId)) },
+                onProfile = { navController.navigateOnTop(AppRoute.AdminProfile.route) },
+                onLogout = { navController.logout(sessionManager) },
+            ),
+        )
+    }
+
     productIdRoute(navController, sessionManager, AppRoute.ProductStockCard.route) { _, productId ->
         ProductStockCardRoute(
             productId = productId,
@@ -67,6 +92,13 @@ internal fun NavGraphBuilder.productGraph(
         )
     }
 }
+
+/** Aksi Detail produk memakai izin yang sama dengan penjaga halaman tujuannya; harga beli hanya untuk pemilik. */
+internal fun SessionUser.detailProdukAccess() = DetailProdukAccess(
+    canSeeCost = role.trim().equals("OWNER", ignoreCase = true),
+    canManage = AppRouteAccessPolicy.isAllowed(AppRoute.ProductPriceEdit.route, this),
+    canOpenStockCard = AppRouteAccessPolicy.isAllowed(AppRoute.ProductStockCard.route, this),
+)
 
 private const val PRODUCT_ID_ARG = "productId"
 

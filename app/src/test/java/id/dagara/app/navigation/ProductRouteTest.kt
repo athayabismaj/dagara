@@ -1,5 +1,7 @@
 package id.dagara.app.navigation
 
+import id.dagara.app.data.session.SessionUser
+import id.dagara.app.ui.produk.detail.DetailProdukAccess
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -41,5 +43,16 @@ class ProductRouteTest {
             assertTrue(route, AppRouteAccessPolicy.isAllowed(route, "OWNER"))
             assertFalse(route, AppRouteAccessPolicy.isAllowed(route, "KASIR"))
         }
+    }
+
+    @Test
+    fun `detail actions follow the same permissions as the pages they open`() {
+        val owner = SessionUser(name = "O", role = "OWNER", isActive = true)
+        assertEquals(DetailProdukAccess(canSeeCost = true, canManage = true, canOpenStockCard = true), owner.detailProdukAccess())
+        val reader = owner.copy(role = "ADMIN", capabilities = setOf(AppCapability.PRODUCTS.serverCapabilities.first()))
+        val access = reader.detailProdukAccess()
+        assertFalse(access.canSeeCost)
+        assertEquals(AppRouteAccessPolicy.isAllowed(AppRoute.PriceManagement.route, reader), access.canManage)
+        assertEquals(AppRouteAccessPolicy.isAllowed(AppRoute.StockReport.route, reader), access.canOpenStockCard)
     }
 }
