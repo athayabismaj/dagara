@@ -5,7 +5,6 @@ import id.dagara.app.data.model.ProductUnit
 import id.dagara.app.domain.pricing.PricingSettings
 import id.dagara.app.ui.common.parseIdrDecimalInput
 import id.dagara.app.ui.common.parseWholeRupiahInput
-import id.dagara.app.ui.pricemanagement.formLabel
 import java.math.BigDecimal
 
 internal fun List<ProductUnit>.selectedUnitLabel(unitId: String): String {
@@ -34,6 +33,17 @@ private fun ProductFormInput.marginText(sellPrice: String, tax: PricingSettings)
         cost = cost,
         tax = tax,
     ).formLabel()
+}
+
+/** Teks margin di sebelah isian harga: "Margin 14%", "Rugi 5%", atau "Rugi" bila harga neto 0. */
+internal fun ProductMargin.formLabel(): String {
+    val rounded = roundedPercent
+    return when {
+        !hasCost -> "Isi harga beli untuk margin"
+        rounded == null -> "Rugi"
+        isLoss -> if (rounded == 0) "Rugi <1%" else "Rugi ${-rounded}%"
+        else -> "Margin $rounded%"
+    }
 }
 
 internal fun generateSku(productName: String): String {

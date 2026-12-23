@@ -59,19 +59,6 @@ data class ReplacePriceTiersV1Request(
 )
 
 @Serializable
-data class PriceHistoryV1Dto(
-    val id: String,
-    val productId: String,
-    val field: String,
-    val tierMinQty: String? = null,
-    val oldValue: Long? = null,
-    val newValue: Long? = null,
-    val changedBy: String = "",
-    val changedByName: String = "",
-    val changedAt: String = "",
-)
-
-@Serializable
 data class StockLevelV1Dto(
     val outletId: String = "",
     val productId: String,

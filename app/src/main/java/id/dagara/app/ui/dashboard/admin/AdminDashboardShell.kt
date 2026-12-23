@@ -303,7 +303,7 @@ internal fun AdminDestination.backofficePageTitle(): String? = when (this) {
     AdminDestination.AddProduct -> "Tambah produk"
     AdminDestination.ProductCategories -> "Kategori"
     AdminDestination.ProductUnits -> "Satuan"
-    AdminDestination.PriceManagement -> "Harga produk"
+    AdminDestination.PriceManagement -> "Harga & margin"
     AdminDestination.StockOpname, AdminDestination.StockOpnameForm -> "Sesuaikan stok"
     AdminDestination.IncomingGoodsForm -> "Barang masuk"
     AdminDestination.StockReport -> "Kartu stok"

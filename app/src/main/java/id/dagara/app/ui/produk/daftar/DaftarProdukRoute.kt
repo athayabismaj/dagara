@@ -14,6 +14,7 @@ import id.dagara.app.data.repository.ProductCatalogRepository
 import id.dagara.app.ui.dashboard.owner.OwnerBatchPriceTagModal
 import id.dagara.app.ui.produk.shared.OnScreenResumed
 import id.dagara.app.ui.produk.shared.ProdukSidebarHost
+import id.dagara.app.ui.produk.shared.rememberSavedToast
 import id.dagara.app.ui.statussinkron.OnSyncSucceeded
 import id.dagara.app.ui.theme.rememberDagaraColors
 
@@ -37,6 +38,8 @@ internal fun DaftarProdukRoute(
     onImportClick: () -> Unit,
     onProfileClick: () -> Unit,
     onLogout: () -> Unit,
+    savedMessage: String? = null,
+    onSavedMessageShown: () -> Unit = {},
 ) {
     val tabs = if (canManagePrices) DaftarProdukTab.entries else listOf(DaftarProdukTab.SEMUA)
     val products: DaftarProdukViewModel = viewModel(
@@ -118,6 +121,8 @@ internal fun DaftarProdukRoute(
             sidebar = sidebar,
             tabs = tabs,
             onSelectTab = selectTab,
+            toast = rememberSavedToast(savedMessage),
+            onConsumeToast = onSavedMessageShown,
             listState = if (tab == DaftarProdukTab.HARGA) pricesList else productsList,
             colors = colors,
         )

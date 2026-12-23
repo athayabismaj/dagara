@@ -38,6 +38,7 @@ class ProductRouteTest {
         listOf(
             stockCard,
             priceEdit,
+            AppRoute.PriceManagement.route,
             AppRoute.ProductStockCard.route,
             AppRoute.ProductPriceEdit.route,
         ).forEach { route ->

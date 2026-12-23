@@ -53,7 +53,6 @@ class CashierNoHppDisplayTest {
         )
         val stock: ProductStock = dto.toProductStock(local = null)
         assertNull(stock.avgCost)
-        assertFalse(stock.hasHpp)
         assertNull(stock.effectiveAvgCost)
     }
 

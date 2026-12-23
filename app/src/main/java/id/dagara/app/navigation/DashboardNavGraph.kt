@@ -328,9 +328,6 @@ internal fun NavGraphBuilder.dashboardGraph(
                             onProductsClick = {
                                 navController.navigate(AppRoute.Products.route) { launchSingleTop = true }
                             },
-                            onPriceManagementClick = {
-                                navController.navigate(AppRoute.PriceManagement.route) { launchSingleTop = true }
-                            },
                             onStockReportClick = {
                                 navController.navigate(AppRoute.StockReport.route) { launchSingleTop = true }
                             },

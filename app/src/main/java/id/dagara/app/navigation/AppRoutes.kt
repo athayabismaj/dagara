@@ -104,6 +104,7 @@ sealed interface AppRoute {
             if (lowStockOnly) "$route?$LOW_STOCK_ARG=true" else route
     }
 
+    /** Daftar produk yang langsung terbuka di tab Harga & margin. */
     data object PriceManagement : AppRoute {
         override val route = "admin/price-management"
     }
@@ -240,15 +241,6 @@ sealed interface AppRoute {
 
         fun createRoute(productId: String): String =
             "admin/products/price/${encodeRoutePathSegment(productId)}"
-    }
-
-    data object ProductPriceHistory : AppRoute {
-        const val PRODUCT_ID_ARG = "productId"
-        override val route = "admin/products/price-history/{$PRODUCT_ID_ARG}"
-
-        fun createRoute(productId: String): String {
-            return "admin/products/price-history/${encodeRoutePathSegment(productId)}"
-        }
     }
 
     data object KategoriSatuan : AppRoute {

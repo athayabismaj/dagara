@@ -14,8 +14,6 @@ import id.dagara.app.data.local.mapper.toProductUnit as toCachedProductUnit
 import id.dagara.app.data.local.model.ScaledDecimal2
 import id.dagara.app.data.model.CreateProductCommand
 import id.dagara.app.data.model.OutletSummary
-import id.dagara.app.data.model.PriceHistoryEntry
-import id.dagara.app.data.model.PriceHistoryPage
 import id.dagara.app.data.model.Product
 import id.dagara.app.data.model.ProductCategory
 import id.dagara.app.data.model.ProductCategoryPage
@@ -424,13 +422,6 @@ class V1InventoryRepository(
         }
     }
 
-    override suspend fun getProductPriceTiers(productId: String): RepositoryResult<List<ProductPriceTier>> {
-        return safeApiCall { inventoryApiProvider().getPriceTiers(productId) }.toRepositoryResult { envelope ->
-            val tiers = envelope.data.orEmpty().map { it.toDomain() }
-            RepositoryResult.Success(tiers)
-        }
-    }
-
     override suspend fun updateProductPriceTiers(
         productId: String,
         tiers: List<ProductPriceTier>,
@@ -456,47 +447,6 @@ class V1InventoryRepository(
                 }
             }
             RepositoryResult.Success(updatedDtos.map { it.toDomain() })
-        }
-    }
-
-    override suspend fun getProductPriceHistory(
-        productId: String,
-        field: String?,
-        page: Int,
-        limit: Int,
-    ): RepositoryResult<PriceHistoryPage> {
-        val safeLimit = limit.coerceIn(1, 100)
-        return safeApiCall {
-            inventoryApiProvider().getPriceHistory(
-                id = productId,
-                field = field?.takeIf(String::isNotBlank),
-                page = page,
-                limit = safeLimit,
-            )
-        }.toRepositoryResult { envelope ->
-            val meta = envelope.paginationMeta()
-            val entries = envelope.data.orEmpty().map { dto ->
-                PriceHistoryEntry(
-                    id = dto.id,
-                    productId = dto.productId,
-                    field = dto.field,
-                    tierMinQty = dto.tierMinQty?.toBigDecimalOrNull(),
-                    oldValue = dto.oldValue?.let(BigDecimal::valueOf),
-                    newValue = dto.newValue?.let(BigDecimal::valueOf),
-                    changedBy = dto.changedBy,
-                    changedByName = dto.changedByName,
-                    changedAt = dto.changedAt,
-                )
-            }
-            RepositoryResult.Success(
-                PriceHistoryPage(
-                    data = entries,
-                    total = meta?.total ?: entries.size.toLong(),
-                    page = meta?.page ?: page,
-                    limit = meta?.limit ?: safeLimit,
-                    totalPages = meta?.totalPages?.coerceAtLeast(1) ?: 1,
-                )
-            )
         }
     }
 

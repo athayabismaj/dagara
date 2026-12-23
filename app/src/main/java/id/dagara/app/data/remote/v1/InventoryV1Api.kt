@@ -132,22 +132,11 @@ interface InventoryV1Api {
     suspend fun activateProduct(@Path("id") id: String): Response<ApiEnvelope<ProductDataDto>>
 
     // Price tiers & price history
-    @GET("/api/v1/inventory/products/{id}/price-tiers")
-    suspend fun getPriceTiers(@Path("id") id: String): Response<ApiEnvelope<List<ProductPriceTierDto>>>
-
     @PUT("/api/v1/inventory/products/{id}/price-tiers")
     suspend fun replacePriceTiers(
         @Path("id") id: String,
         @Body request: ReplacePriceTiersV1Request,
     ): Response<ApiEnvelope<List<ProductPriceTierDto>>>
-
-    @GET("/api/v1/inventory/products/{id}/price-history")
-    suspend fun getPriceHistory(
-        @Path("id") id: String,
-        @Query("field") field: String? = null,
-        @Query("page") page: Int = 1,
-        @Query("limit") limit: Int = 20,
-    ): Response<ApiEnvelope<List<PriceHistoryV1Dto>>>
 
     /** Riwayat dengan DISCOUNT dan COST; `fields` dipisah koma dan tidak boleh digabung dengan `field`. */
     @GET("/api/v1/inventory/products/{id}/price-history")

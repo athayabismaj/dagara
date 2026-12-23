@@ -1,6 +1,5 @@
 package id.dagara.app.data.costing
 
-import id.dagara.app.data.model.ProductStock
 import id.dagara.app.domain.pricing.PricingEngine
 import id.dagara.app.domain.pricing.PricingSettings
 import java.math.BigDecimal
@@ -58,18 +57,6 @@ data class ProductMargin(
                 null
             }
             return ProductMargin(effective, net, percent, hasCost)
-        }
-
-        /** Margin harga retail; diskon tanpa jenis (data lama) dianggap nominal rupiah. */
-        fun ofRetail(product: ProductStock, tax: PricingSettings): ProductMargin {
-            val type = product.catalogDiscountType
-            return of(
-                price = product.priceRetail,
-                discountType = type ?: "FIXED_AMOUNT",
-                discountValue = if (type != null) product.catalogDiscountValue else product.discount,
-                cost = product.priceBuy,
-                tax = tax,
-            )
         }
     }
 }

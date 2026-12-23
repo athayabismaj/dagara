@@ -2,7 +2,6 @@ package id.dagara.app.data.repository
 
 import id.dagara.app.data.model.CreateProductCommand
 import id.dagara.app.data.model.OutletSummary
-import id.dagara.app.data.model.PriceHistoryPage
 import id.dagara.app.data.model.Product
 import id.dagara.app.data.model.ProductCategory
 import id.dagara.app.data.model.ProductCategoryPage
@@ -114,21 +113,10 @@ interface InventoryRepository {
 
     suspend fun activateProduct(id: String): RepositoryResult<Product>
 
-    suspend fun getProductPriceTiers(productId: String): RepositoryResult<List<ProductPriceTier>> =
-        RepositoryResult.Success(emptyList())
-
     suspend fun updateProductPriceTiers(
         productId: String,
         tiers: List<ProductPriceTier>
     ): RepositoryResult<List<ProductPriceTier>> = RepositoryResult.Success(tiers)
-
-    suspend fun getProductPriceHistory(
-        productId: String,
-        field: String? = null,
-        page: Int = 1,
-        limit: Int = 20,
-    ): RepositoryResult<PriceHistoryPage> =
-        RepositoryResult.Success(PriceHistoryPage(emptyList(), 0L, page, limit, 1))
 
     suspend fun uploadProductPhoto(
         productId: String,

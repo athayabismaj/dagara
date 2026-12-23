@@ -10,7 +10,6 @@ import id.dagara.app.data.di.AppContainer
 import id.dagara.app.data.session.SessionManager
 import id.dagara.app.ui.products.AdminProductFormScreen
 import id.dagara.app.ui.kategorisatuan.KategoriSatuanRoute
-import id.dagara.app.ui.products.pricehistory.AdminProductPriceHistoryScreen
 import id.dagara.app.ui.stockopname.AdminStockOpnameFormScreen
 import id.dagara.app.ui.stockopname.AdminStockOpnameScreen
 internal fun NavGraphBuilder.inventoryGraph(navController: NavHostController, sessionManager: SessionManager, appContainer: AppContainer) {
@@ -264,49 +263,6 @@ internal fun NavGraphBuilder.inventoryGraph(navController: NavHostController, se
                             launchSingleTop = true
                         }
                     }
-                )
-            }
-        }
-
-        composable(
-            route = AppRoute.ProductPriceHistory.route,
-            arguments = listOf(
-                navArgument(AppRoute.ProductPriceHistory.PRODUCT_ID_ARG) {
-                    type = NavType.StringType
-                }
-            )
-        ) { backStackEntry ->
-            val sessionUser = sessionManager.readSessionUser()
-            val productId = backStackEntry.arguments?.getString(AppRoute.ProductPriceHistory.PRODUCT_ID_ARG)
-
-            if (sessionUser == null || productId.isNullOrBlank()) {
-                LaunchedEffect(Unit) {
-                    sessionManager.logout()
-                    navController.navigate(AppRoute.Login.route) {
-                        popUpTo(0)
-                        launchSingleTop = true
-                    }
-                }
-            } else {
-                AdminProductPriceHistoryScreen(
-                    inventoryRepository = appContainer.inventoryRepository,
-                    productId = productId,
-                    onBack = { navController.popBackStack() },
-                    onDashboardClick = {
-                        navController.navigate(AppRoute.Dashboard.route) { launchSingleTop = true }
-                    },
-                    onTransactionsClick = {
-                        navController.navigate(AppRoute.BackofficeTransactions.route) { launchSingleTop = true }
-                    },
-                    onFinanceClick = {
-                        navController.navigate(AppRoute.BackofficeFinance.route) { launchSingleTop = true }
-                    },
-                    onStockClick = {
-                        navController.navigate(AppRoute.BackofficeStock.route) { launchSingleTop = true }
-                    },
-                    onMenuClick = {
-                        navController.navigate(AppRoute.AdminSettings.route) { launchSingleTop = true }
-                    },
                 )
             }
         }

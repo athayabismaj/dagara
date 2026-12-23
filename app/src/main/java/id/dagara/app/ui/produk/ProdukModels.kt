@@ -15,7 +15,6 @@ import id.dagara.app.ui.transaksi.formatCountId
 enum class ProdukActionId {
     ADD_PRODUCT,
     PRODUCTS,
-    PRICES,
     CATEGORIES_AND_UNITS,
     /** Daftar produk yang sudah tersaring produk aktif perlu restok. */
     PRODUCTS_RESTOCK,
@@ -56,14 +55,8 @@ internal fun buildProdukMenuGroups(): List<ProdukMenuGroupModel> = listOf(
             ProdukMenuRowModel(
                 id = ProdukActionId.PRODUCTS,
                 title = "Daftar produk",
-                subtitle = "Cari, tambah, dan ubah produk",
+                subtitle = "Cari dan ubah produk, harga, dan margin",
                 icon = ProdukIcons.Package,
-            ),
-            ProdukMenuRowModel(
-                id = ProdukActionId.PRICES,
-                title = "Harga & margin",
-                subtitle = "Atur harga jual, modal, dan untung",
-                icon = ProdukIcons.PriceTag,
             ),
             ProdukMenuRowModel(
                 id = ProdukActionId.CATEGORIES_AND_UNITS,

@@ -4,7 +4,6 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -53,8 +52,8 @@ import id.dagara.app.ui.produk.shared.ProdukBackHeader
 import id.dagara.app.ui.produk.shared.ProdukHeaderIconButton
 import id.dagara.app.ui.produk.shared.ProdukPageShell
 import id.dagara.app.ui.produk.shared.ProdukSidebarModel
+import id.dagara.app.ui.produk.shared.ProdukToast
 import id.dagara.app.ui.products.components.ProductPhotoThumbnail
-import id.dagara.app.ui.settings.ProfileToastBanner
 import id.dagara.app.ui.statussinkron.SyncObstacleKind
 import id.dagara.app.ui.statussinkron.syncButtonObstacle
 import id.dagara.app.ui.theme.DagaraColorTokens
@@ -154,7 +153,7 @@ internal fun DetailProdukScreen(
                 .navigationBarsPadding()
                 .padding(start = 16.dp, end = 16.dp, bottom = 96.dp),
         )
-        DetailToast(state, isTablet, reduceMotion, colors, actions.onConsumeToast)
+        ProdukToast(state.toast, isTablet, reduceMotion, colors, "detail-produk-pesan", actions.onConsumeToast)
         state.detail?.product?.let { product ->
             val head = RiwayatHargaProduct(product.productName, product.sku, product.unitName, product.photoUrl)
             RiwayatHargaSheet(history, head, historyActions, isTablet, reduceMotion, colors)
@@ -269,25 +268,6 @@ private fun EditBar(isTablet: Boolean, colors: DagaraColorTokens, onClick: () ->
         )
     }
 }
-
-@Composable
-private fun BoxScope.DetailToast(
-    state: DetailProdukUiState,
-    isTablet: Boolean,
-    reduceMotion: Boolean,
-    colors: DagaraColorTokens,
-    onConsume: () -> Unit,
-) = ProfileToastBanner(
-    toast = state.toast,
-    onDismiss = onConsume,
-    colors = colors,
-    reduceMotion = reduceMotion,
-    testTag = "detail-produk-pesan",
-    modifier = Modifier
-        .align(Alignment.TopCenter)
-        .statusBarsPadding()
-        .padding(top = if (isTablet) 16.dp else 8.dp, start = 16.dp, end = 16.dp),
-)
 
 @Composable
 private fun PhotoViewer(photoUrl: String, name: String, colors: DagaraColorTokens, onDismiss: () -> Unit) {

@@ -166,12 +166,11 @@ class ProdukBehaviorTest {
 
     @Test
     @Config(qualifiers = "w390dp-h844dp-mdpi")
-    fun fiveMenuRowsTriggerTheirActions() {
+    fun fourMenuRowsTriggerTheirActions() {
         setScreen()
 
         listOf(
-            "Daftar produk" to "Cari, tambah, dan ubah produk",
-            "Harga & margin" to "Atur harga jual, modal, dan untung",
+            "Daftar produk" to "Cari dan ubah produk, harga, dan margin",
             "Kategori & satuan" to "Atur kelompok dan satuan produk",
             "Kartu stok" to "Lihat sisa dan riwayat stok",
             "Sesuaikan stok" to "Catat opname, koreksi, dan retur",
@@ -184,7 +183,6 @@ class ProdukBehaviorTest {
 
         listOf(
             ProdukActionId.PRODUCTS,
-            ProdukActionId.PRICES,
             ProdukActionId.STOCK_CARD,
             ProdukActionId.ADJUST_STOCK,
         ).forEach { id ->
@@ -196,7 +194,6 @@ class ProdukBehaviorTest {
         assertEquals(
             listOf(
                 ProdukActionId.PRODUCTS,
-                ProdukActionId.PRICES,
                 ProdukActionId.STOCK_CARD,
                 ProdukActionId.ADJUST_STOCK,
             ),

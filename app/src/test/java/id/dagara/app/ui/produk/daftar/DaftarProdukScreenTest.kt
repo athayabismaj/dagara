@@ -33,6 +33,8 @@ import id.dagara.app.data.model.CatalogPromoFilter
 import id.dagara.app.data.model.CatalogStatusFilter
 import id.dagara.app.data.model.CatalogStockFilter
 import id.dagara.app.ui.produk.shared.testItem
+import id.dagara.app.ui.settings.ProfileToastState
+import id.dagara.app.ui.settings.ProfileToastTone
 import id.dagara.app.ui.theme.LightDagaraColors
 import id.dagara.app.ui.transaksi.components.FilterPreviewState
 import kotlinx.coroutines.runBlocking
@@ -59,6 +61,7 @@ class DaftarProdukScreenTest {
     private lateinit var searchState: ProdukSearchState
     private var state by mutableStateOf(sampleDaftarProdukState())
     private var tabs = DaftarProdukTab.entries.toList()
+    private var toast by mutableStateOf<ProfileToastState?>(null)
 
     private fun setScreen(initial: DaftarProdukUiState = sampleDaftarProdukState(), listState: LazyListState = LazyListState()) {
         state = initial
@@ -91,6 +94,8 @@ class DaftarProdukScreenTest {
                 searchState = searchState,
                 tabs = tabs,
                 onSelectTab = { events += "tab:${it.key}" },
+                toast = toast,
+                onConsumeToast = { toast = null },
                 listState = listState,
                 colors = LightDagaraColors,
             )
@@ -346,5 +351,17 @@ class DaftarProdukScreenTest {
         setScreen()
         composeRule.onNodeWithTag("produk-tab-harga").assertDoesNotExist()
         composeRule.onNodeWithTag("produk-tab-semua").assertDoesNotExist()
+    }
+
+    @Test
+    fun savedMessageIsShownThenDisappears() {
+        setScreen(sampleHargaMarginState())
+        toast = ProfileToastState(1L, "Harga disimpan", ProfileToastTone.SUCCESS)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("daftar-produk-pesan").assertIsDisplayed()
+        composeRule.mainClock.advanceTimeBy(3_000)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("daftar-produk-pesan").assertDoesNotExist()
+        assertEquals(null, toast)
     }
 }
