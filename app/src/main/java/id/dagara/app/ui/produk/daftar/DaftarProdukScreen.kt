@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,6 +41,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import id.dagara.app.data.model.CatalogPriceCondition
+import id.dagara.app.data.model.ProductCatalogSummary
 import id.dagara.app.ui.auth.AlertType
 import id.dagara.app.ui.auth.AppAlert
 import id.dagara.app.ui.theme.DagaraSystemBarAppearance
@@ -55,6 +58,8 @@ import id.dagara.app.ui.produk.produkTextStyle
 import id.dagara.app.ui.produk.shared.OnScreenResumed
 import id.dagara.app.ui.produk.shared.ProdukPageShell
 import id.dagara.app.ui.produk.shared.ProdukSidebarModel
+import id.dagara.app.ui.produk.shared.ProdukTabBar
+import id.dagara.app.ui.produk.shared.ProdukTabItem
 import id.dagara.app.ui.statussinkron.SyncObstacleKind
 import id.dagara.app.ui.statussinkron.syncButtonObstacle
 import id.dagara.app.ui.theme.DagaraColorTokens
@@ -74,6 +79,7 @@ internal data class DaftarProdukActions(
     val onFilterDraftChanged: (ProdukFilter) -> Unit = {},
     val onFilterSheetClosed: () -> Unit = {},
     val onShowRestock: () -> Unit = {},
+    val onShowPriceCondition: (CatalogPriceCondition) -> Unit = {},
     val onClearFilter: () -> Unit = {},
     val onLoadNextPage: () -> Unit = {},
     val onRefresh: () -> Unit = {},
@@ -88,6 +94,9 @@ internal fun DaftarProdukScreen(
     searchState: ProdukSearchState,
     modifier: Modifier = Modifier,
     sidebar: ProdukSidebarModel? = null,
+    /** Kosong = tanpa tab (pengguna tidak berhak mengatur harga). */
+    tabs: List<DaftarProdukTab> = emptyList(),
+    onSelectTab: (DaftarProdukTab) -> Unit = {},
     listState: LazyListState = rememberLazyListState(),
     colors: DagaraColorTokens = rememberDagaraColors(),
 ) {
@@ -129,20 +138,34 @@ internal fun DaftarProdukScreen(
                 onOpenFilter = { showFilter = true },
                 onLabelMassal = actions.onLabelMassal,
                 onAdd = actions.onAdd,
+                tabs = {
+                    if (tabs.size > 1) {
+                        ProdukTabBar(
+                            tabs = tabs.map { ProdukTabItem(it.key, it.label) },
+                            selectedKey = state.tab.key,
+                            isTablet = isTablet,
+                            reduceMotion = reduceMotion,
+                            colors = colors,
+                            onSelect = { key -> tabs.firstOrNull { it.key == key }?.let(onSelectTab) },
+                        )
+                    }
+                },
             )
             RefreshableContent(
                 isRefreshing = state.isRefreshing,
                 onRefresh = actions.onRefresh,
                 modifier = Modifier.weight(1f).fillMaxWidth(),
             ) {
-                DaftarProdukList(
-                    state = state,
-                    actions = actions,
-                    isTablet = isTablet,
-                    listState = listState,
-                    reduceMotion = reduceMotion,
-                    colors = colors,
-                )
+                key(state.tab) {
+                    DaftarProdukList(
+                        state = state,
+                        actions = actions,
+                        isTablet = isTablet,
+                        listState = listState,
+                        reduceMotion = reduceMotion,
+                        colors = colors,
+                    )
+                }
             }
         }
         if (!isTablet) {
@@ -173,6 +196,7 @@ internal fun DaftarProdukScreen(
         )
         if (showFilter) {
             DaftarProdukFilterSheet(
+                tab = state.tab,
                 isTablet = isTablet,
                 initial = state.filter,
                 preview = state.preview,
@@ -254,12 +278,11 @@ private fun DaftarProdukList(
             }
             if (state.summary != null && state.items.isNotEmpty()) {
                 item(key = "summary", contentType = "summary") {
-                    DaftarProdukSummary(summary = state.summary, colors = colors)
-                    val restock = state.restockShortcutCount
-                    if (restock != null) {
-                        RestockShortcutRow(count = restock, colors = colors, onClick = actions.onShowRestock)
+                    val hasShortcut = when (state.tab) {
+                        DaftarProdukTab.SEMUA -> StockSummary(state.summary, state, actions, colors)
+                        DaftarProdukTab.HARGA -> PriceSummary(state.summary, state, actions, colors)
                     }
-                    Spacer(modifier = Modifier.height(if (restock != null) 4.dp else 16.dp))
+                    Spacer(modifier = Modifier.height(if (hasShortcut) 4.dp else 16.dp))
                 }
             }
             when {
@@ -275,6 +298,43 @@ private fun DaftarProdukList(
     }
 }
 
+/** @return `true` bila baris pintasan tampil. */
+@Composable
+private fun StockSummary(
+    summary: ProductCatalogSummary,
+    state: DaftarProdukUiState,
+    actions: DaftarProdukActions,
+    colors: DagaraColorTokens,
+): Boolean {
+    DaftarProdukSummary(summary = summary, colors = colors)
+    val restock = state.restockShortcutCount ?: return false
+    DaftarProdukShortcut(
+        title = "Perlu restok",
+        description = "Stok di bawah minimum",
+        count = restock,
+        actionLabel = "Tampilkan produk perlu restok",
+        testTag = "daftar-produk-pintasan-restok",
+        colors = colors,
+        onClick = actions.onShowRestock,
+    )
+    return true
+}
+
+/** @return `true` bila baris pintasan tampil. */
+@Composable
+private fun PriceSummary(
+    summary: ProductCatalogSummary,
+    state: DaftarProdukUiState,
+    actions: DaftarProdukActions,
+    colors: DagaraColorTokens,
+): Boolean {
+    val pricing = summary.pricing ?: return false
+    HargaMarginSummary(summary = summary, pricing = pricing, colors = colors)
+    val shortcut = state.priceShortcut ?: return false
+    PriceShortcutRow(shortcut, colors) { actions.onShowPriceCondition(shortcut.condition) }
+    return true
+}
+
 private fun LazyListScope.productRows(
     state: DaftarProdukUiState,
     actions: DaftarProdukActions,
@@ -283,14 +343,13 @@ private fun LazyListScope.productRows(
     colors: DagaraColorTokens,
 ) {
     itemsIndexed(state.items, key = { _, item -> item.id }, contentType = { _, _ -> "product" }) { index, item ->
-        DaftarProdukRow(
-            item = item,
-            isFirst = index == 0,
-            isLast = index == state.items.lastIndex,
-            isTablet = isTablet,
-            colors = colors,
-            onClick = { actions.onProductClick(item.id) },
-        )
+        val isFirst = index == 0
+        val isLast = index == state.items.lastIndex
+        val onClick = { actions.onProductClick(item.id) }
+        when (state.tab) {
+            DaftarProdukTab.SEMUA -> DaftarProdukRow(item, isFirst, isLast, isTablet, colors, onClick)
+            DaftarProdukTab.HARGA -> HargaMarginRow(item, isFirst, isLast, isTablet, colors, onClick)
+        }
     }
     item(key = "footer", contentType = "footer") {
         RiwayatLoadMoreFooter(
@@ -349,7 +408,10 @@ private fun LazyListScope.emptyContent(
             EmptyStateBlock(
                 icon = ProdukIcons.Package,
                 title = "Belum ada produk",
-                message = "Tambahkan produk pertama supaya bisa dijual di kasir.",
+                message = when (state.tab) {
+                    DaftarProdukTab.SEMUA -> "Tambahkan produk pertama supaya bisa dijual di kasir."
+                    DaftarProdukTab.HARGA -> "Harga muncul di sini setelah produk ditambahkan."
+                },
                 actionLabel = "Tambah produk",
                 onAction = actions.onAdd,
                 colors = colors,
@@ -369,6 +431,18 @@ private fun LazyListScope.emptyContent(
 @Composable
 internal fun DaftarProdukPhonePreview() {
     DaftarProdukScreen(sampleDaftarProdukState(), DaftarProdukActions(), ProdukSearchState(), colors = LightDagaraColors)
+}
+
+@Preview(name = "Harga & margin - HP terang", widthDp = 390, heightDp = 844)
+@Composable
+internal fun HargaMarginPhonePreview() {
+    DaftarProdukScreen(
+        state = sampleHargaMarginState(),
+        actions = DaftarProdukActions(),
+        searchState = ProdukSearchState(),
+        tabs = DaftarProdukTab.entries,
+        colors = LightDagaraColors,
+    )
 }
 
 @Preview(name = "Daftar produk - tablet gelap", widthDp = 1180, heightDp = 820)

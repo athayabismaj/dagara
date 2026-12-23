@@ -51,7 +51,14 @@ class DaftarProdukScreenshotTest {
     ) {
         composeRule.setContent {
             Scaled(fontScale) {
-                DaftarProdukScreen(state, DaftarProdukActions(), search, sidebar = sidebar, colors = colors)
+                DaftarProdukScreen(
+                    state = state,
+                    actions = DaftarProdukActions(),
+                    searchState = search,
+                    sidebar = sidebar,
+                    tabs = DaftarProdukTab.entries,
+                    colors = colors,
+                )
             }
         }
         if (openFilter) composeRule.onNodeWithTag("daftar-produk-filter").performClick()
@@ -112,4 +119,28 @@ class DaftarProdukScreenshotTest {
 
     @Test @Config(qualifiers = "w1180dp-h820dp-mdpi")
     fun tabletFilter() = capture("tablet_filter", LightDagaraColors, filterState, openFilter = true)
+
+    private val priceFilterState = sampleHargaMarginState().copy(
+        facets = sampleProductFacets(),
+        preview = FilterPreviewState.Count(60),
+    )
+
+    @Test @Config(qualifiers = "w390dp-h844dp-mdpi")
+    fun hargaHpTerang() = capture("harga_hp_terang", LightDagaraColors, sampleHargaMarginState())
+
+    @Test @Config(qualifiers = "w390dp-h844dp-night-mdpi")
+    fun hargaHpGelap() = capture("harga_hp_gelap", DarkDagaraColors, sampleHargaMarginState())
+
+    @Test @Config(qualifiers = "w360dp-h800dp-mdpi")
+    fun hargaHp360HurufBesar() =
+        capture("harga_hp360_huruf_besar", LightDagaraColors, sampleHargaMarginState(), fontScale = 1.3f)
+
+    @Test @Config(qualifiers = "w390dp-h844dp-night-mdpi")
+    fun hargaHpFilterGelap() = capture("harga_hp_filter_gelap", DarkDagaraColors, priceFilterState, openFilter = true)
+
+    @Test @Config(qualifiers = "w820dp-h1180dp-mdpi")
+    fun hargaTabletTegak() = capture("harga_tablet_tegak", LightDagaraColors, sampleHargaMarginState())
+
+    @Test @Config(qualifiers = "w1180dp-h820dp-night-mdpi")
+    fun hargaTabletMendatarGelap() = capture("harga_tablet_mendatar_gelap", DarkDagaraColors, sampleHargaMarginState())
 }
