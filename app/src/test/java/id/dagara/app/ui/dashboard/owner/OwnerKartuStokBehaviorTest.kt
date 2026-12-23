@@ -42,6 +42,17 @@ class OwnerKartuStokBehaviorTest {
     val composeRule = createComposeRule()
 
     @Test
+    fun movementLabelsAreIndonesianForEveryServerType() {
+        val labels = listOf("PURCHASE_VOID", "REFUND", "OPNAME", "COST_ADJUSTMENT", "LEGACY_IMPORT").map(::stockMovementTypeLabel)
+        assertEquals(
+            listOf("Pembatalan pembelian", "Refund", "Opname", "Koreksi harga beli", "Impor data lama"),
+            labels,
+        )
+        assertEquals("Pembatalan pembelian", stockMovementReferenceLabel("PURCHASE_VOID"))
+        assertEquals("Penyesuaian stok", stockMovementReferenceLabel("STOCK_ADJUSTMENT"))
+    }
+
+    @Test
     fun stockCardFilterAndSummaryHelpersComputeAccurateStatsAndOrder() {
         val sample = sampleReferenceOwnerStockCardProducts()
         val summary = computeOwnerStockCardSummary(
