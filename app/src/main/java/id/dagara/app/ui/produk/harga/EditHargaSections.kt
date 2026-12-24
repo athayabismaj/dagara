@@ -50,9 +50,9 @@ import id.dagara.app.ui.produk.shared.marginText
 import id.dagara.app.ui.produk.shared.priceNotes
 import id.dagara.app.ui.theme.DagaraColorTokens
 
-private val moneyStyle = ProdukFieldStyle(prefix = "Rp", visualTransformation = ThousandSeparatorVisualTransformation)
+internal val moneyStyle = ProdukFieldStyle(prefix = "Rp", visualTransformation = ThousandSeparatorVisualTransformation)
 
-/** Isian, hasil pemeriksaan, dan pratinjau yang dipakai ketiga kartu. */
+/** Isian, hasil pemeriksaan, dan pratinjau yang dipakai kartu harga di Edit harga dan formulir produk. */
 internal class EditHargaContent(
     val base: PriceBase,
     val form: PriceForm,
@@ -65,6 +65,10 @@ internal class EditHargaContent(
     /** Huruf besar di HP: kolom berdampingan disusun ke bawah. */
     val isStacked: Boolean,
     val colors: DagaraColorTokens,
+    /** Awalan `testTag` layar yang memakainya. */
+    val tag: String = "edit-harga",
+    /** Harga kontraktor ditolak server. */
+    val contractorError: String? = null,
     val onEdit: ((PriceForm) -> PriceForm) -> Unit,
 )
 
@@ -103,46 +107,50 @@ internal fun CostSection(content: EditHargaContent, historyEnabled: Boolean, onH
             colors = colors,
             linkLabel = "Riwayat harga",
             linkEnabled = historyEnabled,
-            linkTestTag = "edit-harga-riwayat",
+            linkTestTag = "$tag-riwayat",
             onLinkClick = onHistory,
         )
-        ProdukFormCard(isTablet = isTablet, colors = colors) {
-            if (base.cost == null) {
-                Text("Harga beli tidak tersedia untuk akun ini.", style = produkTextStyle(14.sp, 20.sp, color = colors.teksKedua))
-                return@ProdukFormCard
-            }
+        ProdukFormCard(isTablet = isTablet, colors = colors) { CostFields(content) }
+    }
+}
+
+/** Harga beli dan, bila diubah, alasannya. */
+@Composable
+internal fun CostFields(content: EditHargaContent) = with(content) {
+    if (base.cost == null) {
+        Text("Harga beli tidak tersedia untuk akun ini.", style = produkTextStyle(14.sp, 20.sp, color = colors.teksKedua))
+    } else {
+        ProdukFormField(
+            label = "Harga beli (HPP) per ${base.unit}",
+            value = form.cost,
+            onValueChange = { typed -> onEdit { it.copy(cost = cleanMoney(typed)) } },
+            colors = colors,
+            testTag = "$tag-hpp",
+            style = moneyStyle.copy(isLarge = true, placeholder = "Belum diisi"),
+            enabled = enabled,
+            error = costNote,
+            helper = { ProdukFieldNote("Dipakai untuk menghitung margin dan nilai stok.", colors.teksKedua) },
+        )
+        if (isCostChanged(form, base)) {
             ProdukFormField(
-                label = "Harga beli (HPP) per ${base.unit}",
-                value = form.cost,
-                onValueChange = { typed -> onEdit { it.copy(cost = cleanMoney(typed)) } },
+                label = "Alasan mengubah harga beli",
+                value = form.costReason,
+                onValueChange = { typed -> onEdit { it.copy(costReason = typed.take(MAX_REASON)) } },
                 colors = colors,
-                testTag = "edit-harga-hpp",
-                style = moneyStyle.copy(isLarge = true, placeholder = "Belum diisi"),
+                testTag = "$tag-alasan",
+                style = ProdukFieldStyle(
+                    placeholder = "Misalnya nota supplier salah ketik",
+                    singleLine = false,
+                    keyboardType = KeyboardType.Text,
+                ),
                 enabled = enabled,
-                error = costNote,
-                helper = { ProdukFieldNote("Dipakai untuk menghitung margin dan nilai stok.", colors.teksKedua) },
+                helper = {
+                    ProdukFieldNote(
+                        "Laba pada nota lama tidak berubah. Harga beli baru dipakai untuk penjualan berikutnya.",
+                        colors.teksKedua,
+                    )
+                },
             )
-            if (isCostChanged(form, base)) {
-                ProdukFormField(
-                    label = "Alasan mengubah harga beli",
-                    value = form.costReason,
-                    onValueChange = { typed -> onEdit { it.copy(costReason = typed.take(MAX_REASON)) } },
-                    colors = colors,
-                    testTag = "edit-harga-alasan",
-                    style = ProdukFieldStyle(
-                        placeholder = "Misalnya nota supplier salah ketik",
-                        singleLine = false,
-                        keyboardType = KeyboardType.Text,
-                    ),
-                    enabled = enabled,
-                    helper = {
-                        ProdukFieldNote(
-                            "Laba pada nota lama tidak berubah. Harga beli baru dipakai untuk penjualan berikutnya.",
-                            colors.teksKedua,
-                        )
-                    },
-                )
-            }
         }
     }
 }
@@ -151,44 +159,49 @@ internal fun CostSection(content: EditHargaContent, historyEnabled: Boolean, onH
 internal fun SellingSection(content: EditHargaContent) = with(content) {
     Column {
         ProdukSectionHeader(title = "Harga jual", colors = colors)
-        ProdukFormCard(isTablet = isTablet, colors = colors) {
-            FieldPair(
-                isStacked = isStacked,
-                first = { modifier ->
-                    ProdukFormField(
-                        label = "Harga retail",
-                        value = form.retail,
-                        onValueChange = { typed -> onEdit { it.copy(retail = cleanMoney(typed)) } },
-                        colors = colors,
-                        testTag = "edit-harga-retail",
-                        modifier = modifier,
-                        style = moneyStyle,
-                        enabled = enabled,
-                        error = check.retail?.message,
-                        helper = { MarginNote(preview.retail, colors) },
-                    )
-                },
-                second = { modifier ->
-                    ProdukFormField(
-                        label = "Harga kontraktor",
-                        value = form.contractor,
-                        onValueChange = { typed -> onEdit { it.copy(contractor = cleanMoney(typed)) } },
-                        colors = colors,
-                        testTag = "edit-harga-kontraktor",
-                        modifier = modifier,
-                        style = moneyStyle.copy(placeholder = "Opsional"),
-                        enabled = enabled,
-                        helper = {
-                            if (preview.contractor == null) ProdukFieldNote("Ikut harga retail", colors.teksKedua)
-                            else MarginNote(preview.contractor, colors)
-                        },
-                    )
+        ProdukFormCard(isTablet = isTablet, colors = colors) { SellingFields(content) }
+    }
+}
+
+/** Harga retail, kontraktor, diskon, dan hasilnya di kasir. */
+@Composable
+internal fun SellingFields(content: EditHargaContent) = with(content) {
+    FieldPair(
+        isStacked = isStacked,
+        first = { modifier ->
+            ProdukFormField(
+                label = "Harga retail",
+                value = form.retail,
+                onValueChange = { typed -> onEdit { it.copy(retail = cleanMoney(typed)) } },
+                colors = colors,
+                testTag = "$tag-retail",
+                modifier = modifier,
+                style = moneyStyle,
+                enabled = enabled,
+                error = check.retail?.message,
+                helper = { if (form.retailValue != null) MarginNote(preview.retail, colors) },
+            )
+        },
+        second = { modifier ->
+            ProdukFormField(
+                label = "Harga kontraktor",
+                value = form.contractor,
+                onValueChange = { typed -> onEdit { it.copy(contractor = cleanMoney(typed)) } },
+                colors = colors,
+                testTag = "$tag-kontraktor",
+                modifier = modifier,
+                style = moneyStyle.copy(placeholder = "Opsional"),
+                enabled = enabled,
+                error = contractorError,
+                helper = {
+                    if (preview.contractor == null) ProdukFieldNote("Ikut harga retail", colors.teksKedua)
+                    else MarginNote(preview.contractor, colors)
                 },
             )
-            DiscountFields(content)
-            CashierResult(content)
-        }
-    }
+        },
+    )
+    DiscountFields(content)
+    CashierResult(content)
 }
 
 @Composable
@@ -204,7 +217,7 @@ private fun DiscountFields(content: EditHargaContent) = with(content) {
             selected = form.discountKind,
             enabled = enabled,
             colors = colors,
-            testTag = "edit-harga-jenis-diskon",
+            testTag = "$tag-jenis-diskon",
             onSelect = { kind ->
                 onEdit {
                     // Kembali ke jenis semula memulihkan nilainya; jenis lain mulai dari kosong.
@@ -223,7 +236,7 @@ private fun DiscountFields(content: EditHargaContent) = with(content) {
                     onEdit { it.copy(discountValue = if (isPercent) cleanDecimal(typed, maxDigits = 3) else cleanMoney(typed)) }
                 },
                 colors = colors,
-                testTag = "edit-harga-diskon",
+                testTag = "$tag-diskon",
                 modifier = Modifier.padding(top = 12.dp),
                 style = if (isPercent) ProdukFieldStyle(suffix = "%", keyboardType = KeyboardType.Decimal) else moneyStyle,
                 enabled = enabled,
@@ -251,22 +264,25 @@ private fun CashierResult(content: EditHargaContent) = with(content) {
             .clip(RoundedCornerShape(12.dp))
             .background(colors.disentuh)
             .padding(horizontal = 14.dp, vertical = 12.dp)
-            .testTag("edit-harga-hasil"),
+            .testTag("$tag-hasil"),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        val margin = preview.retail.asText()
-        ResultRow("Harga di kasir", formatRupiahFull(preview.retail.effectivePrice), isLoss = false, colors)
+        // Harga retail belum diisi: belum ada harga jual, jadi belum ada margin atau rugi.
+        val hasPrice = form.retailValue != null
+        val margin = preview.retail.asText().takeIf { hasPrice }
+        val price = if (hasPrice) formatRupiahFull(preview.retail.effectivePrice) else "–"
+        ResultRow("Harga di kasir", price, isLoss = false, colors)
         ResultRow(
             label = "Margin di kasir",
-            value = margin?.text?.removePrefix("Margin ") ?: "Isi harga beli",
+            value = margin?.text?.removePrefix("Margin ") ?: if (preview.retail.hasCost) "–" else "Isi harga beli",
             isLoss = margin?.isLoss == true,
             colors = colors,
         )
-        if (preview.hasLoss) {
+        if (hasPrice && preview.hasLoss) {
             Text(
                 text = "Ada harga di bawah harga beli, jadi penjualannya rugi. Tetap bisa disimpan.",
                 style = produkTextStyle(13.sp, 18.sp, FontWeight.Medium, colors.merah),
-                modifier = Modifier.testTag("edit-harga-rugi"),
+                modifier = Modifier.testTag("$tag-rugi"),
             )
         }
     }
@@ -297,38 +313,42 @@ internal fun TierSection(content: EditHargaContent) = with(content) {
             colors = colors,
             note = if (form.tiers.isEmpty()) "Opsional" else "${form.tiers.size} tingkat",
         )
-        ProdukFormCard(isTablet = isTablet, colors = colors) {
-            val explanation = listOf("Harga lebih murah bila jumlah beli mencapai batas tingkat.") +
-                priceNotes(false, form.contractorValue != null, form.tiers.isNotEmpty())
-            Text(
-                text = explanation.joinToString(" "),
-                style = produkTextStyle(13.sp, 18.sp, color = colors.teksKedua),
-            )
-            form.tiers.forEachIndexed { index, tier ->
-                key(tier.id) {
-                    HorizontalDivider(thickness = 1.dp, color = colors.garis)
-                    TierFields(content, index, tier)
-                }
-            }
-            if (form.tiers.size < MAX_TIERS) {
-                OutlinedButton(
-                    onClick = { onEdit(PriceForm::withNewTier) },
-                    enabled = enabled,
-                    shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(1.dp, colors.garisKolom),
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("edit-harga-tambah-tingkat"),
-                ) {
-                    Icon(ProdukIcons.Plus, contentDescription = null, tint = colors.teks, modifier = Modifier.size(18.dp))
-                    Text(
-                        text = "Tambah tingkat",
-                        style = produkTextStyle(15.sp, 22.sp, FontWeight.SemiBold, colors.teks),
-                        modifier = Modifier.padding(start = 8.dp),
-                    )
-                }
-            } else {
-                Text("Paling banyak $MAX_TIERS tingkat.", style = produkTextStyle(13.sp, 18.sp, color = colors.teksKedua))
-            }
+        ProdukFormCard(isTablet = isTablet, colors = colors) { TierList(content) }
+    }
+}
+
+/** Penjelasan, tiap tingkat, dan tombol tambah. */
+@Composable
+internal fun TierList(content: EditHargaContent) = with(content) {
+    val explanation = listOf("Harga lebih murah bila jumlah beli mencapai batas tingkat.") +
+        priceNotes(false, form.contractorValue != null, form.tiers.isNotEmpty())
+    Text(
+        text = explanation.joinToString(" "),
+        style = produkTextStyle(13.sp, 18.sp, color = colors.teksKedua),
+    )
+    form.tiers.forEachIndexed { index, tier ->
+        key(tier.id) {
+            HorizontalDivider(thickness = 1.dp, color = colors.garis)
+            TierFields(content, index, tier)
         }
+    }
+    if (form.tiers.size < MAX_TIERS) {
+        OutlinedButton(
+            onClick = { onEdit(PriceForm::withNewTier) },
+            enabled = enabled,
+            shape = RoundedCornerShape(10.dp),
+            border = BorderStroke(1.dp, colors.garisKolom),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("$tag-tambah-tingkat"),
+        ) {
+            Icon(ProdukIcons.Plus, contentDescription = null, tint = colors.teks, modifier = Modifier.size(18.dp))
+            Text(
+                text = "Tambah tingkat",
+                style = produkTextStyle(15.sp, 22.sp, FontWeight.SemiBold, colors.teks),
+                modifier = Modifier.padding(start = 8.dp),
+            )
+        }
+    } else {
+        Text("Paling banyak $MAX_TIERS tingkat.", style = produkTextStyle(13.sp, 18.sp, color = colors.teksKedua))
     }
 }
 
@@ -340,7 +360,7 @@ private fun TierFields(content: EditHargaContent, index: Int, tier: TierInput) =
     fun edit(change: (TierInput) -> TierInput) =
         onEdit { it.copy(tiers = it.tiers.map { row -> if (row.id == tier.id) change(row) else row }) }
 
-    Column(modifier = Modifier.testTag("edit-harga-tingkat-$number")) {
+    Column(modifier = Modifier.testTag("$tag-tingkat-$number")) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = "Tingkat $number",
@@ -363,7 +383,7 @@ private fun TierFields(content: EditHargaContent, index: Int, tier: TierInput) =
                     .heightIn(min = 48.dp)
                     .wrapContentHeight()
                     .padding(horizontal = 12.dp)
-                    .testTag("edit-harga-hapus-tingkat-$number"),
+                    .testTag("$tag-hapus-tingkat-$number"),
             )
         }
         FieldPair(
@@ -374,7 +394,7 @@ private fun TierFields(content: EditHargaContent, index: Int, tier: TierInput) =
                     value = tier.minQty,
                     onValueChange = { typed -> edit { it.copy(minQty = cleanDecimal(typed)) } },
                     colors = colors,
-                    testTag = "edit-harga-jumlah-$number",
+                    testTag = "$tag-jumlah-$number",
                     modifier = modifier,
                     style = ProdukFieldStyle(suffix = base.unit, keyboardType = KeyboardType.Decimal),
                     enabled = enabled,
@@ -387,7 +407,7 @@ private fun TierFields(content: EditHargaContent, index: Int, tier: TierInput) =
                     value = tier.price,
                     onValueChange = { typed -> edit { it.copy(price = cleanMoney(typed)) } },
                     colors = colors,
-                    testTag = "edit-harga-grosir-$number",
+                    testTag = "$tag-grosir-$number",
                     modifier = modifier,
                     style = moneyStyle,
                     enabled = enabled,
@@ -404,7 +424,7 @@ private fun TierFields(content: EditHargaContent, index: Int, tier: TierInput) =
                 ProdukFieldNote(
                     text = parts.joinToString(" · "),
                     color = if (text?.isLoss == true) colors.merah else colors.teksKedua,
-                    modifier = Modifier.testTag("edit-harga-margin-tingkat-$number"),
+                    modifier = Modifier.testTag("$tag-margin-tingkat-$number"),
                 )
             }
         }
@@ -412,7 +432,7 @@ private fun TierFields(content: EditHargaContent, index: Int, tier: TierInput) =
 }
 
 @Composable
-private fun FieldPair(
+internal fun FieldPair(
     isStacked: Boolean,
     first: @Composable (Modifier) -> Unit,
     second: @Composable (Modifier) -> Unit,

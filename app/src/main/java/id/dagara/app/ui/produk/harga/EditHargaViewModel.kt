@@ -15,6 +15,7 @@ import id.dagara.app.data.remote.v1.ProductPricingBody
 import id.dagara.app.data.repository.ProductCatalogRepository
 import id.dagara.app.data.repository.ProductPricingRepository
 import id.dagara.app.data.repository.RepositoryResult
+import id.dagara.app.ui.produk.shared.isServerError
 import java.util.UUID
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -141,10 +142,9 @@ internal class EditHargaViewModel(
         _state.update { it.copy(phase = SavePhase.CHECKING) }
         viewModelScope.launch {
             val result = pricingRepository.savePricing(productId, pending.content, pending.key)
-            val isServerError = (result as? RepositoryResult.Error)?.httpStatus == 500
             when (val outcome = classifySave(result, isRecheck = true)) {
                 // Server hidup tetapi terus gagal: baca datanya untuk memastikan.
-                SaveOutcome.Unknown -> if (isServerError) verifyByReading() else lock()
+                SaveOutcome.Unknown -> if (result.isServerError) verifyByReading() else lock()
                 else -> settle(outcome, mayRetryWithNewVersion = false)
             }
         }
@@ -285,7 +285,7 @@ internal class EditHargaViewModel(
         val title = if (costOnly && costChanged) "Harga beli baru saja berubah" else "Produk ini baru saja diubah"
         val message = when {
             changes.isEmpty() -> "Data produk sudah diperbarui. Periksa lagi, lalu simpan."
-            else -> "Yang berubah: ${changes.joinToString(", ")}. Isian Anda tetap ada. Periksa lagi, lalu simpan."
+            else -> "Yang berubah: ${changes.joinToString(", ")}. Isian kamu tetap ada. Periksa lagi, lalu simpan."
         }
         _state.update {
             it.copy(

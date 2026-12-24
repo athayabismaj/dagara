@@ -53,6 +53,7 @@ import id.dagara.app.ui.produk.shared.ProdukBackHeader
 import id.dagara.app.ui.produk.shared.ProdukNoticeCard
 import id.dagara.app.ui.produk.shared.ProdukPageShell
 import id.dagara.app.ui.produk.shared.ProdukSidebarModel
+import id.dagara.app.ui.produk.shared.guardedBy
 import id.dagara.app.ui.statussinkron.SyncObstacleKind
 import id.dagara.app.ui.statussinkron.syncButtonObstacle
 import id.dagara.app.ui.theme.DagaraColorTokens
@@ -154,7 +155,7 @@ internal fun EditHargaScreen(
             spec = AppConfirmationSpec(
                 title = "Buang perubahan harga?",
                 target = state.base?.name?.ifBlank { null } ?: "Edit harga",
-                consequence = "Harga yang Anda ubah belum disimpan dan akan hilang.",
+                consequence = "Harga yang kamu ubah belum disimpan dan akan hilang.",
                 confirmLabel = "Buang",
             ),
             onDismiss = { pendingLeave = null },
@@ -165,14 +166,6 @@ internal fun EditHargaScreen(
         )
     }
 }
-
-private fun ProdukSidebarModel.guardedBy(leave: (() -> Unit) -> Unit) = copy(
-    onSwitchTenant = onSwitchTenant?.let { action -> { leave(action) } },
-    onSelectPrimaryTab = { destination -> leave { onSelectPrimaryTab(destination) } },
-    onSettingsClick = { leave(onSettingsClick) },
-    onProfileClick = { leave(onProfileClick) },
-    onLogoutClick = { leave(onLogoutClick) },
-)
 
 @Composable
 private fun EditHargaBody(
