@@ -63,6 +63,7 @@ internal fun NavGraphBuilder.productGraph(
                 onBack = { navController.returnToCaller(AppRoute.Products.route) },
                 onEdit = { navController.navigateOnTop(AppRoute.EditProduct.createRoute(productId)) },
                 onStockCard = { navController.navigateOnTop(AppRoute.ProductStockCard.createRoute(productId)) },
+                onRecordPurchase = { navController.navigateOnTop(AppRoute.IncomingGoodsForm.createRoute(productId)) },
                 onAdjustStock = { navController.navigateOnTop(AppRoute.StockOpnameForm.createRoute(productId)) },
                 onEditPrice = { navController.navigateOnTop(AppRoute.ProductPriceEdit.createRoute(productId)) },
                 onProfile = { navController.navigateOnTop(AppRoute.AdminProfile.route) },
@@ -219,6 +220,7 @@ internal fun SessionUser.detailProdukAccess() = DetailProdukAccess(
     canSeeCost = role.trim().equals("OWNER", ignoreCase = true),
     canManage = AppRouteAccessPolicy.isAllowed(AppRoute.ProductPriceEdit.route, this),
     canOpenStockCard = AppRouteAccessPolicy.isAllowed(AppRoute.ProductStockCard.route, this),
+    canRecordPurchase = AppRouteAccessPolicy.isAllowed(AppRoute.IncomingGoodsForm.route, this),
 )
 
 private const val PRODUCT_ID_ARG = "productId"

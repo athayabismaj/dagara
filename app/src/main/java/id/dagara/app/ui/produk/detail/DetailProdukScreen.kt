@@ -67,6 +67,7 @@ internal data class DetailProdukActions(
     val onEdit: () -> Unit = {},
     val onPrintLabel: () -> Unit = {},
     val onStockCard: () -> Unit = {},
+    val onRecordPurchase: () -> Unit = {},
     val onAdjustStock: () -> Unit = {},
     val onEditPrice: () -> Unit = {},
     val onPriceHistory: () -> Unit = {},
@@ -227,8 +228,9 @@ private fun DetailContent(
 
 private fun detailActions(access: DetailProdukAccess, actions: DetailProdukActions): List<DetailAction> = buildList {
     add(DetailAction(ProdukIcons.Barcode, "Cetak label", "detail-produk-label", actions.onPrintLabel))
-    if (access.canOpenStockCard) {
-        add(DetailAction(ProdukIcons.Clipboard, "Kartu stok", "detail-produk-kartu-stok", actions.onStockCard))
+    // Mutasi stok sudah ada sebagai tautan di bagian "Stok dan satuan".
+    if (access.canRecordPurchase) {
+        add(DetailAction(KeuanganIcons.Truck, "Barang masuk", "detail-produk-barang-masuk", actions.onRecordPurchase))
     }
     if (access.canManage) {
         add(DetailAction(ProdukIcons.PlusMinus, "Sesuaikan", "detail-produk-sesuaikan", actions.onAdjustStock))

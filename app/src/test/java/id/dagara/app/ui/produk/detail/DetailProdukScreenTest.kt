@@ -38,7 +38,8 @@ class DetailProdukScreenTest {
                 onBack = { events += "kembali" },
                 onEdit = { events += "edit" },
                 onPrintLabel = { events += "label" },
-                onStockCard = { events += "kartu-stok" },
+                onStockCard = { events += "mutasi-stok" },
+                onRecordPurchase = { events += "barang-masuk" },
                 onAdjustStock = { events += "sesuaikan" },
                 onEditPrice = { events += "edit-harga" },
                 onPriceHistory = { events += "riwayat" },
@@ -55,7 +56,7 @@ class DetailProdukScreenTest {
         composeRule.onNodeWithTag("produk-kembali").performClick()
         listOf(
             "detail-produk-label",
-            "detail-produk-kartu-stok",
+            "detail-produk-barang-masuk",
             "detail-produk-sesuaikan",
             "detail-produk-edit-harga",
             "detail-produk-riwayat-harga",
@@ -67,8 +68,8 @@ class DetailProdukScreenTest {
         composeRule.onNodeWithTag("detail-produk-edit").performClick()
         assertEquals(
             listOf(
-                "kembali", "label", "kartu-stok", "sesuaikan", "edit-harga",
-                "riwayat", "kartu-stok", "aktif:false", "edit",
+                "kembali", "label", "barang-masuk", "sesuaikan", "edit-harga",
+                "riwayat", "mutasi-stok", "aktif:false", "edit",
             ),
             events,
         )
@@ -108,7 +109,7 @@ class DetailProdukScreenTest {
         )
         composeRule.onNodeWithTag("detail-produk-label").assertHasClickAction()
         listOf(
-            "detail-produk-kartu-stok",
+            "detail-produk-barang-masuk",
             "detail-produk-sesuaikan",
             "detail-produk-edit-harga",
             "detail-produk-riwayat-harga",
