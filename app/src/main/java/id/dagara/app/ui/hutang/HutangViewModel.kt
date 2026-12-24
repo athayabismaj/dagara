@@ -118,6 +118,12 @@ class HutangViewModel(
         loadPayments()
     }
 
+    /** Kembali dari layar lain (misalnya setelah nota pembelian dibatalkan): angka hutang ikut segar. */
+    fun refreshOnResume() {
+        if (listOf(tagihanJob, agingJob, paymentsJob).any { it?.isActive == true }) return
+        refresh()
+    }
+
     fun retryAging() {
         loadAging()
     }

@@ -93,6 +93,11 @@ class HutangDetailViewModel(
         }
     }
 
+    /** Kembali dari layar lain (misalnya setelah nota pembelian dibatalkan): tagihan ikut segar. */
+    fun refreshOnResume() {
+        if (capabilities.canManagePayables && loadJob?.isActive != true) load()
+    }
+
     fun load() {
         loadJob?.cancel()
         loadJob = viewModelScope.launch {

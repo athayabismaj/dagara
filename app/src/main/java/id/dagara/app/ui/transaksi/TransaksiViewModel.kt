@@ -40,7 +40,6 @@ internal data class TransaksiUiState(
     val salesLoading: Boolean = true,
     val salesError: String? = null,
     val purchasesSummary: HistoryListSummary? = null,
-    val purchasesCountFallback: Long? = null,
     val recentPurchases: List<PurchaseSummary> = emptyList(),
     val purchasesLoaded: Boolean = false,
     val purchasesLoading: Boolean = false,
@@ -105,6 +104,12 @@ internal class TransaksiViewModel(
             TransaksiTab.PENJUALAN -> loadSales()
             TransaksiTab.PEMBELIAN -> if (canViewPurchases) loadPurchases()
         }
+    }
+
+    /** Kembali dari catat atau batal nota: daftar pembelian ikut segar tanpa mengosongkan layar. */
+    fun refreshPurchasesOnResume() {
+        val state = _uiState.value
+        if (canViewPurchases && state.purchasesLoaded && !state.purchasesLoading) loadPurchases()
     }
 
     fun loadAll() {
@@ -185,6 +190,7 @@ internal class TransaksiViewModel(
                         endDate = todayIso,
                         sort = PurchaseHistorySort.TERBARU.apiValue,
                         includeSummary = true,
+                        includeVoided = true,
                     )
                 }
                 val recentDeferred = async {
@@ -193,6 +199,7 @@ internal class TransaksiViewModel(
                         limit = RECENT_LIMIT,
                         sort = PurchaseHistorySort.TERBARU.apiValue,
                         includeSummary = false,
+                        includeVoided = true,
                     )
                 }
 
@@ -204,14 +211,12 @@ internal class TransaksiViewModel(
                 } else {
                     null
                 }
-                val countFallback = if (summaryRes is RepositoryResult.Success) summaryRes.data.total else null
                 val recent = if (recentRes is RepositoryResult.Success) recentRes.data.data.take(RECENT_LIMIT) else _uiState.value.recentPurchases
                 val error = extractError(summaryRes, recentRes, "Data pembelian gagal dimuat. Coba lagi.")
 
                 _uiState.update {
                     it.copy(
                         purchasesSummary = summary,
-                        purchasesCountFallback = countFallback,
                         recentPurchases = recent,
                         purchasesLoaded = true,
                         purchasesLoading = false,

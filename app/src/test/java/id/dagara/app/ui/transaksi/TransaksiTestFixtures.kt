@@ -154,7 +154,6 @@ internal fun sampleTransaksiState(tab: TransaksiTab = TransaksiTab.PENJUALAN) = 
         unpaidAmount = 3_000_000L,
         unpaidCount = 1L,
     ),
-    purchasesCountFallback = 9L,
     recentPurchases = samplePurchasesList(),
     purchasesLoaded = true,
     purchasesLoading = false,

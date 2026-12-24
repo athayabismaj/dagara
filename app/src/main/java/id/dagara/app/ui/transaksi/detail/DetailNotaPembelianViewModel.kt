@@ -27,7 +27,12 @@ internal data class DetailNotaPembelianUiState(
     val isLoading: Boolean = true,
     val errorMessage: String? = null,
     val today: LocalDate = LocalDate.now(ZoneId.of("Asia/Jakarta")),
-)
+) {
+    val isVoided: Boolean get() = purchase?.isVoided == true
+
+    /** Nota batal tidak punya hutang lagi, apa pun sisa yang masih tercatat di jawaban lama. */
+    val isUnpaid: Boolean get() = !isVoided && remainingAmount > BigDecimal.ZERO
+}
 
 internal class DetailNotaPembelianViewModel(
     private val purchasingRepository: PurchasingRepository,
@@ -40,6 +45,11 @@ internal class DetailNotaPembelianViewModel(
 
     init {
         loadDetail()
+    }
+
+    /** Kembali dari layar lain (bayar hutang, catat ulang): isi nota ikut segar. */
+    fun refreshOnResume() {
+        if (!_uiState.value.isLoading) loadDetail()
     }
 
     fun loadDetail() {
@@ -55,7 +65,7 @@ internal class DetailNotaPembelianViewModel(
                     var dueDate = detail.dueDate
 
                     // Fallback aman bila server lama belum mengembalikan payable summary lengkap.
-                    if (payableId == null && remaining == null) {
+                    if (!detail.isVoided && payableId == null && remaining == null) {
                         val payablesRes = purchasingRepository.getPayables(
                             page = 1,
                             limit = 50,

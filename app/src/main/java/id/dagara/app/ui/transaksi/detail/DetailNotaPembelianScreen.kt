@@ -50,6 +50,7 @@ import id.dagara.app.ui.keuangan.shared.parseLocalDate
 import id.dagara.app.ui.theme.DagaraColorTokens
 import id.dagara.app.ui.theme.DagaraSystemBarAppearance
 import id.dagara.app.ui.theme.rememberDagaraColors
+import id.dagara.app.ui.transaksi.PURCHASE_VOIDED_STATUS
 import id.dagara.app.ui.transaksi.detail.components.DetailEntityHeader
 import id.dagara.app.ui.transaksi.detail.components.DetailKeyValueCard
 import id.dagara.app.ui.transaksi.detail.components.DetailSectionTitle
@@ -84,7 +85,7 @@ internal fun DetailNotaPembelianScreen(
     )
 
     val purchase = state.purchase
-    val isUnpaid = state.remainingAmount > BigDecimal.ZERO
+    val isUnpaid = state.isUnpaid
     val showPayDebtBar = purchase != null && isUnpaid && canManagePayables
 
     BoxWithConstraints(
@@ -154,7 +155,7 @@ internal fun DetailNotaPembelianScreen(
                     )
                     else -> {
                         val status = resolvePurchaseStatusDisplay(
-                            status = state.status,
+                            status = if (state.isVoided) PURCHASE_VOIDED_STATUS else state.status,
                             remainingAmount = state.remainingAmount,
                             dueDate = state.dueDate,
                             today = state.today,
@@ -165,10 +166,10 @@ internal fun DetailNotaPembelianScreen(
                         val paidAmount = purchase.total.subtract(state.remainingAmount).coerceAtLeast(BigDecimal.ZERO)
                         val dueLocalDate = parseLocalDate(state.dueDate)
                         val isOverdue = isUnpaid && dueLocalDate != null && dueLocalDate.isBefore(state.today)
-                        val heroFooter = if (isUnpaid) {
-                            "Dibayar ${formatRoundedRupiah(paidAmount)} · sisa ${formatRoundedRupiah(state.remainingAmount)}"
-                        } else {
-                            "Dibayar ${formatPaymentMethodId(purchase.paymentMethod).lowercase()} ${formatRoundedRupiah(paidAmount)}"
+                        val heroFooter = when {
+                            state.isVoided -> "Tidak dihitung di total pembelian"
+                            isUnpaid -> "Dibayar ${formatRoundedRupiah(paidAmount)} · sisa ${formatRoundedRupiah(state.remainingAmount)}"
+                            else -> "Dibayar ${formatPaymentMethodId(purchase.paymentMethod).lowercase()} ${formatRoundedRupiah(paidAmount)}"
                         }
                         val dueFooter = if (isUnpaid && dueLocalDate != null) {
                             "Jatuh tempo ${formatDateWithYear(dueLocalDate)}"
@@ -201,6 +202,8 @@ internal fun DetailNotaPembelianScreen(
                                 colors = colors,
                                 testTag = "detail-nota-hero",
                             )
+
+                            purchase.void?.let { DetailNotaVoidInfo(void = it, today = state.today, colors = colors) }
 
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 DetailSectionTitle(

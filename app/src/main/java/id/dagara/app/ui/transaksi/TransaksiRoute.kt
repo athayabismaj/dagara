@@ -30,6 +30,7 @@ import id.dagara.app.ui.auth.LocalOwnerSwitchTenant
 import id.dagara.app.ui.dashboard.owner.OwnerBarangMasukToastBridge
 import id.dagara.app.ui.dashboard.owner.normalizeOwnerDisplayName
 import id.dagara.app.ui.dashboard.owner.rememberOwnerAccountContextState
+import id.dagara.app.ui.produk.shared.OnScreenResumed
 import id.dagara.app.ui.statussinkron.OnSyncSucceeded
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -80,6 +81,7 @@ internal fun TransaksiRoute(
     var toastMessage by remember { mutableStateOf<String?>(null) }
 
     OnSyncSucceeded { viewModel.loadAll() }
+    OnScreenResumed { viewModel.refreshPurchasesOnResume() }
 
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {

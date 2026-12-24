@@ -382,7 +382,6 @@ private fun TransaksiPurchasesTabBody(
             unit = "nota",
             voidedCount = state.purchasesSummary.voidedCount,
         )
-        state.purchasesCountFallback != null -> formatHistoryCountSubtitle(state.purchasesCountFallback, "nota")
         else -> ""
     }
     val monthRangeLabel = formatDateRangeLabel(

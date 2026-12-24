@@ -9,6 +9,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import id.dagara.app.data.repository.PurchasingRepository
 import id.dagara.app.data.session.SessionUser
 import id.dagara.app.ui.keuangan.shared.printTagihanPaymentReceipt
+import id.dagara.app.ui.produk.shared.OnScreenResumed
 import id.dagara.app.ui.statussinkron.OnSyncSucceeded
 
 @Composable
@@ -44,6 +45,7 @@ internal fun HutangDetailRoute(
     }
 
     OnSyncSucceeded { viewModel.load() }
+    OnScreenResumed(viewModel::refreshOnResume)
 
     HutangDetailScreen(
         state = state,

@@ -16,6 +16,7 @@ import id.dagara.app.data.repository.PurchasingRepository
 import id.dagara.app.data.session.SessionUser
 import id.dagara.app.navigation.AppAccessPolicy
 import id.dagara.app.navigation.AppCapability
+import id.dagara.app.ui.produk.shared.OnScreenResumed
 import kotlinx.coroutines.delay
 
 @Composable
@@ -40,6 +41,8 @@ internal fun DetailNotaPembelianRoute(
         )
     )
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+    OnScreenResumed(viewModel::refreshOnResume)
     var toastMessage by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(toastMessage) {
