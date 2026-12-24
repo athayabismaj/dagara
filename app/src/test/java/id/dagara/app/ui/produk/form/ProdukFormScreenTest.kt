@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -108,6 +109,19 @@ class ProdukFormScreenTest {
         node("sku").assertIsFocused()
         assertEquals("8991234567890", state.form!!.sku)
         assertTrue(events.isEmpty())
+    }
+
+    @Test
+    fun changingSkuWarnsThatOldLabelsStopWorking() {
+        setScreen(sampleEditProdukState())
+        val oldSku = state.form!!.sku
+        node("sku-label-lama").assertDoesNotExist()
+        node("sku").performScrollTo().performTextReplacement("BARU-01")
+        node("sku-label-lama").performScrollTo().assertIsDisplayed().assertTextContains(oldSku, substring = true)
+        node("sku").performTextReplacement(oldSku)
+        node("sku-label-lama").assertDoesNotExist()
+        composeRule.runOnIdle { state = new(ProdukForm(sku = "BARU-01")) }
+        node("sku-label-lama").assertDoesNotExist()
     }
 
     @Test

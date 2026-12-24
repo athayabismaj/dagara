@@ -15,6 +15,9 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -113,6 +116,16 @@ private fun SkuField(content: ProdukFormContent) = with(content) {
             onDone = { keyboard?.hide() },
             helper = { ProdukFieldNote("Dipakai untuk barcode dan pencarian di kasir.", colors.teksKedua) },
         )
+        state.base?.form?.sku?.takeIf { it.isNotBlank() && it != form.sku.trim() }?.let { oldSku ->
+            ProdukFieldNote(
+                text = "Label barcode lama ($oldSku) tidak bisa dipindai lagi. Cetak dan tempel label baru setelah disimpan.",
+                color = colors.teksPeringatan,
+                modifier = Modifier
+                    .semantics { liveRegion = LiveRegionMode.Polite }
+                    .testTag("produk-form-sku-label-lama"),
+                fontWeight = FontWeight.Medium,
+            )
+        }
         val inactive = state.issues.inactiveProduct
         if (inactive != null) {
             Row(modifier = Modifier.padding(top = 10.dp)) {
