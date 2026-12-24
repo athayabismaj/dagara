@@ -29,6 +29,7 @@ internal data class CatalogPageCall(
 internal class FakeProductCatalogRepository : ProductCatalogRepository {
     val pageCalls = mutableListOf<CatalogPageCall>()
     val detailCalls = mutableListOf<String>()
+    val detailOutlets = mutableListOf<String?>()
     val historyCalls = mutableListOf<Triple<Set<CatalogPriceField>, Int, Int>>()
 
     var onPage: suspend (CatalogPageCall) -> RepositoryResult<ProductCatalogPage> = { offline() }
@@ -51,8 +52,9 @@ internal class FakeProductCatalogRepository : ProductCatalogRepository {
         return onPage(call)
     }
 
-    override suspend fun getDetail(productId: String): RepositoryResult<ProductCatalogDetail> {
+    override suspend fun getDetail(productId: String, outletId: String?): RepositoryResult<ProductCatalogDetail> {
         detailCalls += productId
+        detailOutlets += outletId
         return onDetail(productId)
     }
 
