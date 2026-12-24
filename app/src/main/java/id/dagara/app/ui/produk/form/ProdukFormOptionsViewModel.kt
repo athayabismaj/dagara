@@ -8,7 +8,11 @@ import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.ui.kategorisatuan.KategoriSatuanErrorMapper
 import id.dagara.app.ui.kategorisatuan.KategoriSatuanFormState
 import id.dagara.app.ui.kategorisatuan.KategoriSatuanItem
+import id.dagara.app.ui.kategorisatuan.KategoriSatuanSaveCheck
 import id.dagara.app.ui.kategorisatuan.KategoriSatuanTab
+import id.dagara.app.ui.kategorisatuan.kategoriSatuanCheckSaved
+import id.dagara.app.ui.kategorisatuan.kategoriSatuanDuplicateAfterUnknown
+import id.dagara.app.ui.kategorisatuan.kategoriSatuanOutcomeUnknown
 import id.dagara.app.ui.kategorisatuan.normalizeKategoriSatuanText
 import id.dagara.app.ui.kategorisatuan.validateKategoriSatuanForm
 import kotlinx.coroutines.Job
@@ -68,13 +72,16 @@ internal class ProdukFormOptionsViewModel(private val inventoryRepository: Inven
         loads[tab] = viewModelScope.launch {
             update(tab) { it.copy(isLoading = true, error = null) }
             when (val result = loadAll(tab)) {
-                is RepositoryResult.Success -> update(tab) { OptionList(result.data.sortedBy { option -> option.name.lowercase() }) }
+                is RepositoryResult.Success -> showLoaded(tab, result.data)
                 else -> update(tab) {
                     it.copy(isLoading = false, error = KategoriSatuanErrorMapper.loadFailureMessage(result, tab))
                 }
             }
         }
     }
+
+    private fun showLoaded(tab: KategoriSatuanTab, options: List<FormOption>) =
+        update(tab) { OptionList(options.sortedBy { option -> option.name.lowercase() }) }
 
     private suspend fun loadAll(tab: KategoriSatuanTab): RepositoryResult<List<FormOption>> {
         val collected = mutableListOf<FormOption>()
@@ -107,21 +114,29 @@ internal class ProdukFormOptionsViewModel(private val inventoryRepository: Inven
         _state.update { it.copy(picker = null, addingFor = kind, addForm = KategoriSatuanFormState(tab = kind.tab)) }
 
     fun closeAdd() {
-        if (_state.value.addForm?.saving != true) _state.update { it.copy(addForm = null, addingFor = null) }
+        val form = _state.value.addForm ?: return
+        if (form.saving) return
+        _state.update { it.copy(addForm = null, addingFor = null) }
+        // Nasib simpanan belum diketahui: pilihan disegarkan supaya hasilnya terlihat di sana.
+        if (form.unverified) load(form.tab)
     }
 
-    fun editAddName(value: String) = editAdd { it.copy(name = value, nameError = null, alert = null) }
+    fun editAddName(value: String) = editAdd { it.copy(name = value, nameError = null, alert = null, sentBefore = false) }
 
-    fun editAddSymbol(value: String) = editAdd { it.copy(symbol = value, symbolError = null, alert = null) }
+    fun editAddSymbol(value: String) = editAdd { it.copy(symbol = value, symbolError = null, alert = null, sentBefore = false) }
 
     private fun editAdd(change: (KategoriSatuanFormState) -> KategoriSatuanFormState) =
-        _state.update { it.copy(addForm = it.addForm?.takeIf { form -> !form.saving }?.let(change) ?: it.addForm) }
+        _state.update { it.copy(addForm = it.addForm?.takeIf { form -> !form.locked }?.let(change) ?: it.addForm) }
 
     fun submitAdd() {
         val current = _state.value
         val form = current.addForm ?: return
         val kind = current.addingFor ?: return
         if (form.saving) return
+        if (form.unverified) {
+            verifyAdd(kind, form)
+            return
+        }
         val known = current.listOf(form.tab).items.map { KategoriSatuanItem(it.id, it.name, it.symbol) }
         val checked = validateKategoriSatuanForm(form, known)
         if (checked.nameError != null || checked.symbolError != null) {
@@ -146,9 +161,9 @@ internal class ProdukFormOptionsViewModel(private val inventoryRepository: Inven
                 }
             }
             if (result is RepositoryResult.Success) {
-                val option = result.data
-                update(form.tab) { it.copy(items = (it.items + option).distinctBy(FormOption::id), error = null) }
-                _state.update { it.copy(addForm = null, addingFor = null, created = kind to option) }
+                onAdded(kind, result.data)
+            } else if (kategoriSatuanOutcomeUnknown(result) || kategoriSatuanDuplicateAfterUnknown(form, result)) {
+                verifyAdd(kind, form)
             } else {
                 val failure = KategoriSatuanErrorMapper.saveFailure(result, form.tab, name, symbol, known)
                 _state.update {
@@ -162,6 +177,37 @@ internal class ProdukFormOptionsViewModel(private val inventoryRepository: Inven
                     )
                 }
                 if (failure.reloadList) load(form.tab)
+            }
+        }
+    }
+
+    private fun onAdded(kind: PickerKind, option: FormOption) {
+        update(kind.tab) { it.copy(items = (it.items + option).distinctBy(FormOption::id), error = null) }
+        _state.update { it.copy(addForm = null, addingFor = null, created = kind to option) }
+    }
+
+    /** Jawaban simpan hilang: cari hasilnya di daftar terbaru, baru boleh kirim lagi. */
+    private fun verifyAdd(kind: PickerKind, form: KategoriSatuanFormState) {
+        val checking = form.copy(saving = true, unverified = true, sentBefore = true, alert = null)
+        _state.update { it.copy(addForm = checking) }
+        viewModelScope.launch {
+            val loaded = loadAll(form.tab)
+            if (loaded !is RepositoryResult.Success) {
+                _state.update { it.copy(addForm = checking.copy(saving = false, alert = KategoriSatuanErrorMapper.SAVE_UNKNOWN)) }
+                return@launch
+            }
+            showLoaded(form.tab, loaded.data)
+            val check = kategoriSatuanCheckSaved(form, loaded.data.map { KategoriSatuanItem(it.id, it.name, it.symbol) })
+            if (check is KategoriSatuanSaveCheck.Saved) {
+                onAdded(kind, loaded.data.first { it.id == check.item.id })
+            } else {
+                _state.update {
+                    it.copy(
+                        addForm = checking.copy(
+                            saving = false, unverified = false, alert = KategoriSatuanErrorMapper.SAVE_NOT_FOUND_IN_LIST,
+                        ),
+                    )
+                }
             }
         }
     }

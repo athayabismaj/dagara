@@ -288,6 +288,21 @@ class KategoriSatuanBehaviorTest {
         assertText("kategori-satuan-form-alert", KategoriSatuanErrorMapper.SAVE_CONNECTION)
     }
 
+    @Test
+    fun lostSaveAnswerOffersCheckAgain() {
+        val repo = FakeKategoriSatuanRepository().apply { saveResult = RepositoryResult.Error("NETWORK_TIMEOUT", "x") }
+        setScreen(repo = repo)
+        openAdd()
+        composeRule.onNodeWithTag("kategori-satuan-name-input").performTextInput("Keramik")
+        repo.categoryPageFailure = { RepositoryResult.Error("NETWORK_UNAVAILABLE", "x") }
+        composeRule.onNodeWithTag("kategori-satuan-submit").performClick()
+        composeRule.waitForIdle()
+        assertText("kategori-satuan-form-alert", KategoriSatuanErrorMapper.SAVE_UNKNOWN)
+        assertText("kategori-satuan-submit", "Periksa lagi")
+        composeRule.onNodeWithTag("kategori-satuan-name-input").performTextInput("x")
+        composeRule.onNodeWithTag("kategori-satuan-name-input").assertTextContains("Keramik")
+    }
+
     // ---- Hapus: tiga kasus dialog ----
 
     private fun openDeleteDialogFor(rowId: String) {

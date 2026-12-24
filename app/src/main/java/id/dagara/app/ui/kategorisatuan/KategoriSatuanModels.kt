@@ -82,7 +82,13 @@ internal data class KategoriSatuanFormState(
     /** Baris merah di atas tombol simpan. */
     val alert: String? = null,
     val saving: Boolean = false,
+    /** Jawaban simpan hilang dan daftar belum bisa diperiksa: isian terkunci, tombol jadi "Periksa lagi". */
+    val unverified: Boolean = false,
+    /** Isian ini pernah dikirim tanpa jawaban. */
+    val sentBefore: Boolean = false,
 ) {
+    val locked: Boolean get() = saving || unverified
+
     val isEdit: Boolean get() = editing != null
 
     /** Desain: ubah dianggap berubah bila isi tanpa spasi ujung berbeda dari yang tersimpan. */
@@ -93,8 +99,8 @@ internal data class KategoriSatuanFormState(
             return tab == KategoriSatuanTab.SATUAN && symbol.trim() != current.symbol.orEmpty()
         }
 
-    /** Tambah selalu aktif; ubah aktif setelah ada perubahan. */
-    val canSubmit: Boolean get() = !saving && (!isEdit || hasChanges)
+    /** Tambah selalu aktif; ubah aktif setelah ada perubahan; "Periksa lagi" selalu aktif. */
+    val canSubmit: Boolean get() = !saving && (unverified || !isEdit || hasChanges)
 }
 
 /**
@@ -110,6 +116,8 @@ internal sealed interface KategoriSatuanDeleteDialog {
         override val item: KategoriSatuanItem,
         val busy: Boolean = false,
         val error: String? = null,
+        /** Jawaban hapus hilang dan daftar belum bisa diperiksa: tombol jadi "Periksa lagi". */
+        val unverified: Boolean = false,
     ) : KategoriSatuanDeleteDialog
 
     data class InUse(

@@ -28,7 +28,7 @@ internal fun kategoriSatuanDeleteCopy(dialog: KategoriSatuanDeleteDialog): Kateg
         } else {
             " akan dihapus. Ini tidak bisa dibatalkan."
         },
-        confirmLabel = "Hapus",
+        confirmLabel = if (dialog.unverified) "Periksa lagi" else "Hapus",
         dismissLabel = "Batal",
     )
     is KategoriSatuanDeleteDialog.InUse -> KategoriSatuanDeleteCopy(

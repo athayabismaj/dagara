@@ -59,13 +59,7 @@ internal class KategoriSatuanViewModel(
         }
         viewModelScope.launch {
             when (val result = loadAll(tab)) {
-                is RepositoryResult.Success -> updateTab(tab) {
-                    KategoriSatuanTabData(
-                        items = sortKategoriSatuan(result.data.first),
-                        total = result.data.second,
-                        status = KategoriSatuanLoadStatus.LOADED,
-                    )
-                }
+                is RepositoryResult.Success -> showLoaded(tab, result.data)
                 else -> if (!silent || _uiState.value.data(tab).status != KategoriSatuanLoadStatus.LOADED) {
                     updateTab(tab) {
                         it.copy(
@@ -76,6 +70,14 @@ internal class KategoriSatuanViewModel(
                 }
             }
         }
+    }
+
+    private fun showLoaded(tab: KategoriSatuanTab, loaded: Pair<List<KategoriSatuanItem>, Long>) = updateTab(tab) {
+        KategoriSatuanTabData(
+            items = sortKategoriSatuan(loaded.first),
+            total = loaded.second,
+            status = KategoriSatuanLoadStatus.LOADED,
+        )
     }
 
     /** Semua halaman (limit 100) sampai `totalPages`; jumlah tab dari `meta.total`. */
@@ -165,23 +167,31 @@ internal class KategoriSatuanViewModel(
     }
 
     fun onNameChange(value: String) = updateForm { form ->
-        form.copy(name = value.take(KategoriSatuanLimits.nameMax(form.tab)), nameError = null, alert = null)
+        if (form.locked) return@updateForm form
+        form.copy(name = value.take(KategoriSatuanLimits.nameMax(form.tab)), nameError = null, alert = null, sentBefore = false)
     }
 
     fun onSymbolChange(value: String) = updateForm { form ->
-        form.copy(symbol = value.take(KategoriSatuanLimits.UNIT_SYMBOL_MAX), symbolError = null, alert = null)
+        if (form.locked) return@updateForm form
+        form.copy(symbol = value.take(KategoriSatuanLimits.UNIT_SYMBOL_MAX), symbolError = null, alert = null, sentBefore = false)
     }
 
     fun dismissForm() {
         val form = _uiState.value.form ?: return
         if (form.saving) return
         _uiState.update { it.copy(form = null, deleteDialog = null) }
+        // Nasib simpanan belum diketahui: daftar disegarkan supaya hasilnya terlihat di sana.
+        if (form.unverified) load(form.tab, silent = true)
     }
 
     fun submit() {
         val state = _uiState.value
         val form = state.form ?: return
         if (!form.canSubmit) return
+        if (form.unverified) {
+            verifySave(form)
+            return
+        }
         val tabItems = state.data(form.tab).items
         val validation = validateKategoriSatuanForm(form, tabItems)
         if (!validation.isValid) {
@@ -211,9 +221,30 @@ internal class KategoriSatuanViewModel(
                     r.mapItem { it.toKategoriSatuanItem() }
                 }
             }
-            when (result) {
-                is RepositoryResult.Success -> onSaved(form, result.data)
+            when {
+                result is RepositoryResult.Success -> onSaved(form, result.data)
+                kategoriSatuanOutcomeUnknown(result) || kategoriSatuanDuplicateAfterUnknown(form, result) -> verifySave(form)
                 else -> onSaveFailed(form, result, name, symbol)
+            }
+        }
+    }
+
+    /** Jawaban simpan hilang: cari hasilnya di daftar terbaru, baru boleh kirim lagi. */
+    private fun verifySave(form: KategoriSatuanFormState) {
+        updateForm { it.copy(saving = true, unverified = true, sentBefore = true, alert = null) }
+        viewModelScope.launch {
+            val loaded = loadAll(form.tab)
+            if (loaded !is RepositoryResult.Success) {
+                updateForm { it.copy(saving = false, alert = KategoriSatuanErrorMapper.SAVE_UNKNOWN) }
+                return@launch
+            }
+            showLoaded(form.tab, loaded.data)
+            when (val check = kategoriSatuanCheckSaved(form, loaded.data.first)) {
+                is KategoriSatuanSaveCheck.Saved -> onSaved(form, check.item)
+                KategoriSatuanSaveCheck.Gone -> onEditedGone(form, KategoriSatuanErrorMapper.notFoundToast(form.tab))
+                KategoriSatuanSaveCheck.NotSaved -> updateForm {
+                    it.copy(saving = false, unverified = false, alert = KategoriSatuanErrorMapper.SAVE_NOT_FOUND_IN_LIST)
+                }
             }
         }
     }
@@ -223,7 +254,9 @@ internal class KategoriSatuanViewModel(
         _uiState.update { state ->
             val data = state.data(form.tab)
             val items = sortKategoriSatuan(data.items.filterNot { it.id == saved.id || it.id == form.editing?.id } + saved)
-            val newData = data.copy(items = items, total = if (isNew) data.total + 1 else data.total)
+            // Setelah pemeriksaan, daftar sudah memuat yang baru dan tidak dihitung dua kali.
+            val listed = data.items.any { it.id == saved.id }
+            val newData = data.copy(items = items, total = if (isNew && !listed) data.total + 1 else data.total)
             val stillMatches = !state.isSearching || filterKategoriSatuan(listOf(saved), state.query).isNotEmpty()
             state.withTab(form.tab, newData).copy(
                 form = null,
@@ -244,13 +277,7 @@ internal class KategoriSatuanViewModel(
         val failure = KategoriSatuanErrorMapper.saveFailure(result, form.tab, name, symbol, others)
         val notFound = failure.notFoundToast
         if (notFound != null) {
-            val goneId = form.editing?.id
-            _uiState.update { state ->
-                val data = state.data(form.tab)
-                val items = if (goneId != null) data.items.filterNot { it.id == goneId } else data.items
-                state.withTab(form.tab, data.copy(items = items, total = if (goneId != null) (data.total - 1).coerceAtLeast(0) else data.total))
-                    .copy(form = null, toast = ProfileToastState(nextId(), notFound, ProfileToastTone.INFO))
-            }
+            onEditedGone(form, notFound)
             load(form.tab, silent = true)
             return
         }
@@ -260,13 +287,19 @@ internal class KategoriSatuanViewModel(
         if (failure.reloadList) load(form.tab, silent = true)
     }
 
+    /** Data yang sedang diubah sudah dihapus dari perangkat lain. */
+    private fun onEditedGone(form: KategoriSatuanFormState, message: String) = _uiState.update { state ->
+        state.without(form.tab, form.editing?.id)
+            .copy(form = null, toast = ProfileToastState(nextId(), message, ProfileToastTone.INFO))
+    }
+
     // ---------- hapus ----------
 
     fun requestDelete() {
         val form = _uiState.value.form ?: return
         val item = form.editing ?: return
         // Masih dipakai produk: server pasti menolak (RESOURCE_IN_USE); tombolnya mati dan alasannya di lembar.
-        if (form.saving || _uiState.value.formUsedByProducts != null) return
+        if (form.locked || _uiState.value.formUsedByProducts != null) return
         val latest = _uiState.value.data(form.tab).items.firstOrNull { it.id == item.id } ?: item
         _uiState.update { it.copy(deleteDialog = KategoriSatuanDeleteDialog.Confirm(form.tab, latest)) }
     }
@@ -274,13 +307,21 @@ internal class KategoriSatuanViewModel(
     /** Batal / Mengerti: kembali ke lembar ubah. */
     fun dismissDeleteDialog() {
         val dialog = _uiState.value.deleteDialog ?: return
-        if (dialog is KategoriSatuanDeleteDialog.Confirm && dialog.busy) return
-        _uiState.update { it.copy(deleteDialog = null) }
+        val confirm = dialog as? KategoriSatuanDeleteDialog.Confirm
+        if (confirm?.busy == true) return
+        // Belum pasti terhapus: jangan kembali ke lembar ubah untuk data yang mungkin sudah tidak ada.
+        val unverified = confirm?.unverified == true
+        _uiState.update { it.copy(deleteDialog = null, form = if (unverified) null else it.form) }
+        if (unverified) load(dialog.tab, silent = true)
     }
 
     fun confirmDelete() {
         val dialog = _uiState.value.deleteDialog as? KategoriSatuanDeleteDialog.Confirm ?: return
         if (dialog.busy) return
+        if (dialog.unverified) {
+            verifyDelete(dialog)
+            return
+        }
         _uiState.update { it.copy(deleteDialog = dialog.copy(busy = true, error = null)) }
         viewModelScope.launch {
             val result = when (dialog.tab) {
@@ -289,6 +330,10 @@ internal class KategoriSatuanViewModel(
             }
             if (result is RepositoryResult.Success) {
                 removeAfterDelete(dialog, "${dialog.tab.cap} dihapus.", ProfileToastTone.SUCCESS)
+                return@launch
+            }
+            if (kategoriSatuanOutcomeUnknown(result)) {
+                verifyDelete(dialog)
                 return@launch
             }
             when (val failure = KategoriSatuanErrorMapper.deleteFailure(result, dialog.tab)) {
@@ -310,15 +355,39 @@ internal class KategoriSatuanViewModel(
         }
     }
 
+    /** Jawaban hapus hilang: sudah tidak ada di daftar terbaru berarti terhapus. */
+    private fun verifyDelete(dialog: KategoriSatuanDeleteDialog.Confirm) {
+        _uiState.update { it.copy(deleteDialog = dialog.copy(busy = true, error = null, unverified = true)) }
+        viewModelScope.launch {
+            val loaded = loadAll(dialog.tab)
+            if (loaded !is RepositoryResult.Success) {
+                _uiState.update {
+                    it.copy(
+                        deleteDialog = dialog.copy(
+                            busy = false, error = KategoriSatuanErrorMapper.DELETE_UNKNOWN, unverified = true,
+                        ),
+                    )
+                }
+                return@launch
+            }
+            showLoaded(dialog.tab, loaded.data)
+            if (loaded.data.first.none { it.id == dialog.item.id }) {
+                removeAfterDelete(dialog, "${dialog.tab.cap} dihapus.", ProfileToastTone.SUCCESS)
+            } else {
+                _uiState.update {
+                    it.copy(
+                        deleteDialog = dialog.copy(
+                            busy = false, error = KategoriSatuanErrorMapper.DELETE_STILL_IN_LIST, unverified = false,
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
     private fun removeAfterDelete(dialog: KategoriSatuanDeleteDialog, message: String, tone: ProfileToastTone) {
         _uiState.update { state ->
-            val data = state.data(dialog.tab)
-            val present = data.items.any { it.id == dialog.item.id }
-            val newData = data.copy(
-                items = data.items.filterNot { it.id == dialog.item.id },
-                total = if (present) (data.total - 1).coerceAtLeast(0) else data.total,
-            )
-            state.withTab(dialog.tab, newData).copy(
+            state.without(dialog.tab, dialog.item.id).copy(
                 form = null,
                 deleteDialog = null,
                 toast = ProfileToastState(id = nextId(), message = message, tone = tone),
@@ -346,6 +415,12 @@ internal class KategoriSatuanViewModel(
 
     private fun KategoriSatuanUiState.withTab(tab: KategoriSatuanTab, data: KategoriSatuanTabData) =
         if (tab == KategoriSatuanTab.KATEGORI) copy(categories = data) else copy(units = data)
+
+    private fun KategoriSatuanUiState.without(tab: KategoriSatuanTab, id: String?): KategoriSatuanUiState {
+        val data = data(tab)
+        if (data.items.none { it.id == id }) return this
+        return withTab(tab, data.copy(items = data.items.filterNot { it.id == id }, total = (data.total - 1).coerceAtLeast(0)))
+    }
 
     private inline fun <T> RepositoryResult<T>.mapItem(transform: (T) -> KategoriSatuanItem): RepositoryResult<KategoriSatuanItem> =
         when (this) {

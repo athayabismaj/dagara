@@ -447,4 +447,27 @@ class KategoriSatuanScreenshotTest {
             KategoriSatuanScreen(usedSheetState(KategoriSatuanTab.SATUAN), KategoriSatuanActions(), colors = LightDagaraColors)
         }
     }
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-mdpi")
+    fun lembarBelumPastiHpTerang() = captureScreen("ks_hp_terang_lembar_belum_pasti") {
+        val state = sheetState()
+        KategoriSatuanScreen(
+            state.copy(form = state.form!!.copy(unverified = true, alert = KategoriSatuanErrorMapper.SAVE_UNKNOWN)),
+            KategoriSatuanActions(),
+            colors = LightDagaraColors,
+        )
+    }
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-night-mdpi")
+    fun dialogBelumPastiHpGelap() = captureScreen("ks_hp_gelap_dialog_belum_pasti") {
+        val state = dialogState()
+        val dialog = state.deleteDialog as KategoriSatuanDeleteDialog.Confirm
+        KategoriSatuanScreen(
+            state.copy(deleteDialog = dialog.copy(unverified = true, error = KategoriSatuanErrorMapper.DELETE_UNKNOWN)),
+            KategoriSatuanActions(),
+            colors = DarkDagaraColors,
+        )
+    }
 }

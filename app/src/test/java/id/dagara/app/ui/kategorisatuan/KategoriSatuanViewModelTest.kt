@@ -3,7 +3,6 @@ package id.dagara.app.ui.kategorisatuan
 import id.dagara.app.data.model.ProductCategory
 import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.ui.settings.ProfileToastTone
-import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -237,7 +236,7 @@ class KategoriSatuanViewModelTest {
         assertEquals("Kategori ini sudah ada.", vm.state.form?.nameError)
         assertFalse(vm.state.form!!.saving)
 
-        repo.saveResult = RepositoryResult.Exception(IOException("putus"))
+        repo.saveResult = RepositoryResult.Error("NETWORK_UNAVAILABLE", "x")
         vm.onNameChange("Kayu Jati")
         vm.submit()
         advanceUntilIdle()
@@ -312,7 +311,7 @@ class KategoriSatuanViewModelTest {
 
     @Test
     fun hapus_gagal_koneksi_tetap_di_dialog() = runTest(dispatcher) {
-        val repo = FakeKategoriSatuanRepository().apply { deleteResult = RepositoryResult.Exception(IOException()) }
+        val repo = FakeKategoriSatuanRepository().apply { deleteResult = RepositoryResult.Error("NETWORK_UNAVAILABLE", "x") }
         val vm = viewModel(repo)
         vm.openEdit(vm.state.categories.items.first())
         vm.requestDelete()

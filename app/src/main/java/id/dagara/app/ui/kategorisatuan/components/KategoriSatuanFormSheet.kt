@@ -130,8 +130,8 @@ internal fun KategoriSatuanFormContent(
             }
         }
     }
-    val fieldsAlpha = if (form.saving) 0.6f else 1f
-    val ignoreWhileSaving: ((String) -> Unit) -> (String) -> Unit = { change -> { value -> if (!form.saving) change(value) } }
+    val fieldsAlpha = if (form.locked) 0.6f else 1f
+    val ignoreWhileLocked: ((String) -> Unit) -> (String) -> Unit = { change -> { value -> if (!form.locked) change(value) } }
 
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
@@ -156,7 +156,7 @@ internal fun KategoriSatuanFormContent(
         ProfileFormField(
             label = "Nama ${tab.one}",
             value = form.name,
-            onValueChange = ignoreWhileSaving(onNameChange),
+            onValueChange = ignoreWhileLocked(onNameChange),
             colors = colors,
             placeholder = if (tab == KategoriSatuanTab.KATEGORI) "Contoh: Cat & Pelapis" else "Contoh: Kilogram",
             errorMessage = form.nameError,
@@ -180,7 +180,7 @@ internal fun KategoriSatuanFormContent(
             ProfileFormField(
                 label = "Singkatan di struk",
                 value = form.symbol,
-                onValueChange = ignoreWhileSaving(onSymbolChange),
+                onValueChange = ignoreWhileLocked(onSymbolChange),
                 colors = colors,
                 placeholder = "Contoh: kg",
                 helperAnnotated = buildAnnotatedString {
@@ -237,7 +237,7 @@ internal fun KategoriSatuanFormContent(
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             if (form.isEdit) {
                 KategoriSatuanDeleteButton(
-                    enabled = !form.saving && usedByProducts == null,
+                    enabled = !form.locked && usedByProducts == null,
                     description = "Hapus ${tab.one}",
                     colors = colors,
                     onClick = onRequestDelete,
@@ -245,8 +245,12 @@ internal fun KategoriSatuanFormContent(
                 )
             }
             ProfilePrimaryButton(
-                text = if (form.isEdit) "Simpan" else "Simpan ${tab.one}",
-                loadingText = "Menyimpan…",
+                text = when {
+                    form.unverified -> "Periksa lagi"
+                    form.isEdit -> "Simpan"
+                    else -> "Simpan ${tab.one}"
+                },
+                loadingText = if (form.unverified) "Memeriksa…" else "Menyimpan…",
                 isLoading = form.saving,
                 enabled = form.canSubmit,
                 colors = colors,
