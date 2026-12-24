@@ -2,6 +2,7 @@ package id.dagara.app.navigation
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
@@ -10,12 +11,18 @@ import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import id.dagara.app.data.di.AppContainer
 import id.dagara.app.data.session.SessionManager
+import id.dagara.app.data.session.SessionUser
 import id.dagara.app.ui.produk.mutasi.MutasiStokNavigation
 import id.dagara.app.ui.produk.mutasi.MutasiStokRoute
+import id.dagara.app.ui.produk.sesuaikan.PendingAdjustments
+import id.dagara.app.ui.produk.sesuaikan.SesuaikanStokDependencies
+import id.dagara.app.ui.produk.sesuaikan.SesuaikanStokNavigation
+import id.dagara.app.ui.produk.sesuaikan.SesuaikanStokRoute
+import id.dagara.app.ui.produk.sesuaikan.SesuaikanStokSources
 import id.dagara.app.ui.produk.stok.StokNavigation
 import id.dagara.app.ui.produk.stok.StokRoute
 import id.dagara.app.ui.produk.stok.StokTab
-import id.dagara.app.ui.stockopname.AdminStockOpnameFormScreen
+import kotlinx.coroutines.flow.map
 
 /** Halaman Stok (Kartu stok dan Opname), Mutasi stok, dan form Sesuaikan stok. */
 internal fun NavGraphBuilder.stockGraph(
@@ -71,21 +78,57 @@ internal fun NavGraphBuilder.stockGraph(
         route = AppRoute.StockOpnameForm.route,
         arguments = listOf(AppRoute.StockOpnameForm.PRODUCT_ID_ARG, AppRoute.StockOpnameForm.OUTLET_ID_ARG).map(::optionalText),
     ) { entry ->
-        SignedInRoute(navController, sessionManager) {
-            AdminStockOpnameFormScreen(
-                inventoryRepository = appContainer.inventoryRepository,
-                catalogRepository = appContainer.productCatalogRepository,
+        SignedInRoute(navController, sessionManager) { user ->
+            // Layar sebelumnya menyegarkan isinya sendiri saat tampil lagi; filter dan posisi gulirnya tetap.
+            val goBack = { navController.returnToCaller(AppRoute.StockOpname.route) }
+            SesuaikanStokRoute(
                 productId = entry.arguments?.getString(AppRoute.StockOpnameForm.PRODUCT_ID_ARG),
                 outletId = entry.arguments?.getString(AppRoute.StockOpnameForm.OUTLET_ID_ARG),
-                onStockChanged = { appContainer.catalogSyncScheduler.syncNow() },
-                // Layar sebelumnya menyegarkan isinya sendiri saat tampil lagi; filter dan posisi gulirnya tetap.
-                onBack = { navController.returnToCaller(AppRoute.StockOpname.route) },
-                onProductsClick = { navController.navigateOnTop(AppRoute.Products.route) },
-                onDashboardClick = { navController.navigateOnTop(AppRoute.Dashboard.route) },
+                user = user,
+                dependencies = remember(appContainer, user) { appContainer.sesuaikanStokDependencies(user) },
+                navigation = SesuaikanStokNavigation(
+                    onBack = goBack,
+                    onSaved = navController::finishStockAdjustment,
+                    onProfile = { navController.navigateOnTop(AppRoute.AdminProfile.route) },
+                    onLogout = { navController.logout(sessionManager) },
+                ),
             )
         }
     }
 }
+
+private val showsSavedAdjustment = setOf(
+    AppRoute.StockReport.routePattern,
+    AppRoute.StockOpname.route,
+    AppRoute.ProductStockCard.route,
+    AppRoute.Products.routePattern,
+    AppRoute.ProductDetail.route,
+    AppRoute.PurchaseDetail.route,
+)
+
+/** Kembali ke layar asal yang bisa menampilkan pesannya; dari layar lain, mis. Beranda, menuju daftar Opname. */
+internal fun NavHostController.finishStockAdjustment(message: String) {
+    if (previousBackStackEntry?.destination?.route in showsSavedAdjustment) return returnWithProductMessage(message)
+    navigate(AppRoute.StockOpname.route) { popUpTo(AppRoute.StockOpnameForm.route) { inclusive = true } }
+    currentBackStackEntry?.showProductMessage(message)
+}
+
+private fun AppContainer.pendingAdjustments(user: SessionUser) = PendingAdjustments(pendingSubmissionStore, user.tenantId)
+
+private fun AppContainer.sesuaikanStokDependencies(user: SessionUser) = SesuaikanStokDependencies(
+    sources = SesuaikanStokSources(
+        adjustments = stockAdjustmentRepository,
+        stock = stockCatalogRepository,
+        products = productCatalogRepository,
+        unsentSales = unsentSalesRepository,
+        pending = pendingAdjustments(user),
+        outlets = inventoryRepository::getOutlets,
+        sync = { syncManager.runOnce(includeFailed = false) },
+    ),
+    online = offlineStatusRepository.status.map { it.isOnline },
+    now = trustedOfflineClock::nowMillis,
+    onStockChanged = { catalogSyncScheduler.syncNow() },
+)
 
 @Composable
 private fun StokDestination(
@@ -101,6 +144,7 @@ private fun StokDestination(
         user = user,
         stockRepository = appContainer.stockCatalogRepository,
         inventoryRepository = appContainer.inventoryRepository,
+        pendingAdjustments = remember(appContainer, user) { appContainer.pendingAdjustments(user) },
         startTab = startTab,
         restockOnly = restockOnly,
         navigation = StokNavigation(
