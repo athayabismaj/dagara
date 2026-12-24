@@ -7,9 +7,10 @@ import id.dagara.app.data.model.CashTransactionDetail
 import id.dagara.app.data.model.CashTransactionItem
 import id.dagara.app.data.printer.CashSessionSummaryFormatter
 import id.dagara.app.data.printer.DeliveryOrderFormatter
-import id.dagara.app.data.printer.PriceTagItem
-import id.dagara.app.data.printer.PriceTagLabelFormatter
 import id.dagara.app.data.printer.ReceiptEscPosFormatter
+import id.dagara.app.data.printer.label.LabelContent
+import id.dagara.app.data.printer.label.TextLabelEncoder
+import id.dagara.app.domain.pricing.LabelPrice
 import id.dagara.app.ui.salestransactions.WhatsAppReceiptHelper
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -164,16 +165,11 @@ class StoreIdentityNoHardcodeTest {
         assertTrue(shiftText.startsWith("*LAPORAN TUTUP SHIFT KASIR*"))
         assertFalse(shiftText.contains("TB TERMINAL", ignoreCase = false))
 
-        val priceTagBytes = String(
-            PriceTagLabelFormatter.buildPriceTagBytes(
-                productName = "Paku Beton",
-                sku = "SKU-01",
-                price = BigDecimal("15000"),
-                storeName = "",
-            ),
+        val labelBytes = String(
+            TextLabelEncoder("58mm", cutsPaper = true).encode(LabelContent("", "Paku Beton", "SKU-01", "dus", LabelPrice(15_000))),
             Charsets.ISO_8859_1,
         )
-        assertFalse(priceTagBytes.contains("TB TERMINAL"))
+        assertFalse(labelBytes.contains("TB TERMINAL"))
 
         val testReceiptBytes = String(
             ReceiptEscPosFormatter.buildTestReceipt(storeName = ""),

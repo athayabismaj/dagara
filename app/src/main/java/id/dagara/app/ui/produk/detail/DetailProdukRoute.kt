@@ -7,10 +7,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import id.dagara.app.data.printer.ThermalPrinterManager
 import id.dagara.app.data.repository.InventoryRepository
 import id.dagara.app.data.repository.ProductCatalogRepository
-import id.dagara.app.ui.dashboard.owner.OwnerCetakLabelModal
+import id.dagara.app.ui.produk.label.CetakLabelHost
+import id.dagara.app.ui.produk.label.LabelDependencies
 import id.dagara.app.ui.produk.shared.OnScreenResumed
 import id.dagara.app.ui.produk.shared.ProdukSidebarHost
 import id.dagara.app.ui.produk.shared.rememberSavedToast
@@ -25,6 +25,7 @@ internal data class DetailProdukNavigation(
     val onRecordPurchase: () -> Unit,
     val onAdjustStock: () -> Unit,
     val onEditPrice: () -> Unit,
+    val onOpenPrinterSettings: () -> Unit,
     val onProfile: () -> Unit,
     val onLogout: () -> Unit,
 )
@@ -37,7 +38,7 @@ internal fun DetailProdukRoute(
     access: DetailProdukAccess,
     catalogRepository: ProductCatalogRepository,
     inventoryRepository: InventoryRepository,
-    thermalPrinterManager: ThermalPrinterManager?,
+    label: LabelDependencies,
     navigation: DetailProdukNavigation,
     savedMessage: String? = null,
     onSavedMessageShown: () -> Unit = {},
@@ -91,19 +92,18 @@ internal fun DetailProdukRoute(
             ),
             sidebar = sidebar,
             colors = colors,
-        )
-    }
-
-    val product = state.detail?.product
-    if (showLabel && product != null) {
-        OwnerCetakLabelModal(
-            productName = product.productName,
-            sku = product.sku,
-            barcode = product.sku,
-            price = product.priceRetail,
-            unitName = product.unitName.ifBlank { "Pcs" },
-            thermalPrinterManager = thermalPrinterManager,
-            onDismissRequest = { showLabel = false },
+            sheet = { isTablet ->
+                if (showLabel) {
+                    CetakLabelHost(
+                        productId = productId,
+                        dependencies = label,
+                        isTablet = isTablet,
+                        colors = colors,
+                        onOpenPrinterSettings = navigation.onOpenPrinterSettings,
+                        onClosed = { showLabel = false },
+                    )
+                }
+            },
         )
     }
 }

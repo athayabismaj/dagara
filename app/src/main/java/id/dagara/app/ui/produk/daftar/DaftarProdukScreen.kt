@@ -78,7 +78,6 @@ internal data class DaftarProdukActions(
     val onAdd: () -> Unit = {},
     val onImport: () -> Unit = {},
     val onLabelMassal: () -> Unit = {},
-    val onCloseLabelMassal: () -> Unit = {},
     val onApplyFilter: (ProdukFilter) -> Unit = {},
     val onFilterDraftChanged: (ProdukFilter) -> Unit = {},
     val onFilterSheetClosed: () -> Unit = {},
@@ -220,12 +219,6 @@ internal fun DaftarProdukScreen(
                 },
             )
         }
-        LabelMassalProgressDialog(
-            state = state.labelMassal,
-            colors = colors,
-            onRetry = actions.onLabelMassal,
-            onClose = actions.onCloseLabelMassal,
-        )
     }
 }
 

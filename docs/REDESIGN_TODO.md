@@ -318,7 +318,18 @@ Layar: ~~`OwnerDaftarProduk*`, `OwnerDetailProduk*`~~ (→ `ui/produk/daftar/`, 
     Jangan memakai contoh tanpa stok awal (masuk 10, pecah 2, sisa 8): pembatalan yang menarik 10 ditolak karena stok kurang.
   - Sudah disetujui: peringatan jumlah tidak wajar, konfirmasi bila stok berubah selagi mengisi, harga beli boleh kosong
     kecuali Saldo awal, isian dengan satuan kedua, kembali ke daftar setelah simpan, dan "Simpan dan hitung berikutnya".
-- [ ] P1 · Produk tahap 4: Label harga.
+- [x] P1 · **Produk tahap 4** (`feat/redesign-produk-p4`): lembar Cetak label dan halaman Label massal di `ui/produk/label/`,
+  serta Kategori & satuan mengikuti desain terbaru. Layar dan pembuat label lama dihapus; tempat baru tiap field ada di
+  `docs/archive/LABEL_LAMA_KE_BARU.md`.
+  - Harga di label sama dengan harga satu barang di kasir (pajak dan diskon ikut), selalu dengan satuannya. Harga beli tidak
+    pernah tampil di label atau pratinjau.
+  - Barcode EAN-13 hanya untuk SKU 13 angka dengan angka pemeriksa benar; selain itu Code 128 yang terbaca persis SKU.
+  - Cetak per label: ada kemajuan, bisa dihentikan, dan sisanya bisa dilanjutkan selama 24 jam. Antrean terpisah per usaha dan
+    pengguna, dan dihapus saat keluar akun. Data yang berubah sejak terputus diberitahukan dan sisanya memakai data terbaru.
+  - Label dicetak sebagai gambar; "Pakai cara teks" untuk printer yang tidak mendukung gambar, tanpa kehilangan antrean.
+  - Kategori & satuan: tujuh perbedaan desain diikuti. Dipertahankan: tabel di tablet, "Belum dipakai", dan sorotan hasil cari.
+  - Jawaban simpan atau hapus yang hilang diperiksa dari daftar dulu, baru boleh dikirim lagi. Berlaku juga untuk "Tambah baru"
+    di formulir produk.
 - [x] P1 · E3-f — File gemuk: ~~`ui/dashboard/owner/OwnerSesuaikanStokScreen.kt` (1.838)~~ dihapus di `feat/redesign-produk-p3b`; ~~`OwnerKartuStokScreen.kt`
   (1.661)~~ dihapus di `feat/redesign-produk-p3`.
 - [x] P1 · D3-f — Tema per fitur & warna hardcoded: ~~`ui/products/ProductTheme.kt`~~ (dihapus di `feat/redesign-produk-p1`), ~~`ProductCategoryTheme.kt`~~,
@@ -400,6 +411,8 @@ Dikerjakan bersamaan dengan area (a) supaya layar berikutnya tinggal merakit.
   Path: `navigation/DashboardNavGraph.kt` (1.332), `navigation/InventoryNavGraph.kt` (1.105),
   `ui/dashboard/admin/AdminDashboardShell.kt`.
   Saran: satu `DagaraNavigator` yang di-inject; layar hanya memanggil `navigate(Destination)`.
+  Sisa dari Produk: alias route lama dan callback `onStockOpnameFormClick` di layar laci, serta nama berkas
+  `OwnerCatalogComponents.kt`, dibereskan di sini.
 - [ ] P1 · A9 — Istilah global: `docs/ISTILAH.md` berlaku untuk semua area; teks dipindah ke `strings.xml`
   saat layarnya diredesign.
 - [ ] P1 · E1 — Paket tidak per fitur: `ui/dashboard/owner/` 119 file / 82.047 baris, ViewModel fitur yang sama

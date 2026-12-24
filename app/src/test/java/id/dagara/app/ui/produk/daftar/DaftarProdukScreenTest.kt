@@ -268,15 +268,6 @@ class DaftarProdukScreenTest {
     }
 
     @Test
-    fun labelFailureIsShownInsteadOfOpeningThePrinter() {
-        setScreen(sampleDaftarProdukState().copy(labelMassal = LabelMassalState.Failed("Koneksi terputus.")))
-        composeRule.onNodeWithText("Label belum bisa disiapkan").assertIsDisplayed()
-        composeRule.onNodeWithText("Koneksi terputus.").assertIsDisplayed()
-        composeRule.onNodeWithTag("daftar-produk-label-coba-lagi").performClick()
-        assertEquals(listOf("label"), events.filter { it != "lanjut" })
-    }
-
-    @Test
     fun refreshedRowsKeepScrollAndNewFilterGoesToTop() {
         val listState = LazyListState()
         val many = sampleDaftarProdukState().copy(items = (1..60).map { testItem("p$it") }, hasMore = false)

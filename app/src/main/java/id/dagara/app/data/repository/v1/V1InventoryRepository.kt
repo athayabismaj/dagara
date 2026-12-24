@@ -7,15 +7,12 @@ import id.dagara.app.data.local.entity.LocalProductEntity
 import id.dagara.app.data.local.mapper.toLocalCategoryEntity
 import id.dagara.app.data.local.mapper.toLocalProductEntity
 import id.dagara.app.data.local.mapper.toLocalUnitEntity
-import id.dagara.app.data.local.mapper.toProductCategory as toCachedProductCategory
-import id.dagara.app.data.local.mapper.toProductUnit as toCachedProductUnit
 import id.dagara.app.data.local.model.ScaledDecimal2
 import id.dagara.app.data.model.OutletSummary
 import id.dagara.app.data.model.Product
 import id.dagara.app.data.model.ProductCategory
 import id.dagara.app.data.model.ProductCategoryPage
 import id.dagara.app.data.model.ProductDetail
-import id.dagara.app.data.model.ProductPage
 import id.dagara.app.data.model.ProductStock
 import id.dagara.app.data.model.ProductStockPage
 import id.dagara.app.data.model.ProductUnit
@@ -163,38 +160,6 @@ class V1InventoryRepository(
         }
     }
 
-    override suspend fun getProductsPage(
-        page: Int,
-        limit: Int,
-        search: String?,
-    ): RepositoryResult<ProductPage> {
-        val query = search?.trim()?.takeIf(String::isNotEmpty)
-        val safeLimit = limit.coerceIn(1, 100)
-        return safeApiCall {
-            inventoryApiProvider().listProducts(page = page, limit = safeLimit, search = query)
-        }.toRepositoryResult { envelope ->
-            val meta = envelope.paginationMeta()
-            val dtos = envelope.data.orEmpty()
-            val now = clockMillis()
-            runSuspendCatching {
-                dtos.forEach { dto ->
-                    val existing = productDao.getByServerId(dto.id)
-                    productDao.upsert(dto.toLocalProductEntity(existing, now))
-                }
-            }
-            val items = dtos.map { it.toDomain() }
-            RepositoryResult.Success(
-                ProductPage(
-                    data = items,
-                    total = meta?.total ?: items.size.toLong(),
-                    page = meta?.page ?: page,
-                    limit = meta?.limit ?: safeLimit,
-                    totalPages = meta?.totalPages?.coerceAtLeast(1) ?: 1,
-                )
-            )
-        }
-    }
-
     override suspend fun deleteProduct(id: String): RepositoryResult<Unit> {
         return safeApiCall { inventoryApiProvider().deleteProduct(id) }.toRepositoryResult {
             runSuspendCatching {
@@ -213,23 +178,6 @@ class V1InventoryRepository(
             cacheProductDtoBestEffort(dto)
             RepositoryResult.Success(dto.toDomain())
         }
-    }
-
-    override suspend fun getCategories(): RepositoryResult<List<ProductCategory>> {
-        val remote = safeApiCall {
-            inventoryApiProvider().listCategories(page = 1, limit = 100, isActive = true)
-        }.toRepositoryResult { envelope ->
-            val dtos = envelope.data.orEmpty()
-            cacheCategoriesBestEffort(dtos)
-            RepositoryResult.Success(dtos.map { it.toDomain() })
-        }
-        if (remote is RepositoryResult.Success || !ServerUnavailabilityClassifier.isServerUnavailable(remote)) {
-            return remote
-        }
-        val cached = runSuspendCatching {
-            categoryDao?.getCachedCategories()?.filter { it.isActive }?.map { it.toCachedProductCategory() }
-        }.getOrNull()
-        return if (!cached.isNullOrEmpty()) RepositoryResult.Success(cached) else remote
     }
 
     override suspend fun getCategoryPage(
@@ -286,23 +234,6 @@ class V1InventoryRepository(
         return safeApiCall { inventoryApiProvider().deleteCategory(id) }.toRepositoryResult {
             RepositoryResult.Success(Unit)
         }
-    }
-
-    override suspend fun getUnits(): RepositoryResult<List<ProductUnit>> {
-        val remote = safeApiCall {
-            inventoryApiProvider().listUnits(page = 1, limit = 100, isActive = true)
-        }.toRepositoryResult { envelope ->
-            val dtos = envelope.data.orEmpty()
-            cacheUnitsBestEffort(dtos)
-            RepositoryResult.Success(dtos.map { it.toDomain() })
-        }
-        if (remote is RepositoryResult.Success || !ServerUnavailabilityClassifier.isServerUnavailable(remote)) {
-            return remote
-        }
-        val cached = runSuspendCatching {
-            unitDao?.getCachedUnits()?.filter { it.isActive }?.map { it.toCachedProductUnit() }
-        }.getOrNull()
-        return if (!cached.isNullOrEmpty()) RepositoryResult.Success(cached) else remote
     }
 
     override suspend fun getUnitPage(

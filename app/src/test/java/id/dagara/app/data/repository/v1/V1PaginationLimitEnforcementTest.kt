@@ -208,14 +208,12 @@ class V1PaginationLimitEnforcementTest {
 
         assertTrue(cashRepo.getTransactions(page = 1, limit = 1000, sessionId = null) is RepositoryResult.Success)
         assertTrue(inventoryRepo.getProductStocks(page = 1, limit = 200) is RepositoryResult.Success)
-        assertTrue(inventoryRepo.getProductsPage(page = 1, limit = 200) is RepositoryResult.Success)
         assertTrue(customerRepo.getCustomers(page = 1, limit = 200) is RepositoryResult.Success)
         assertTrue(exportRepo.listDataExports(page = 1, limit = 200) is RepositoryResult.Success)
 
         listOf(
             "/api/v1/sales/transactions",
             "/api/v1/inventory/stock",
-            "/api/v1/inventory/products",
             "/api/v1/customers",
             "/api/v1/data-exports",
         ).forEach { expectedPath ->

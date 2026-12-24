@@ -5,7 +5,6 @@ import id.dagara.app.data.model.Product
 import id.dagara.app.data.model.ProductCategory
 import id.dagara.app.data.model.ProductCategoryPage
 import id.dagara.app.data.model.ProductDetail
-import id.dagara.app.data.model.ProductPage
 import id.dagara.app.data.model.ProductStockPage
 import id.dagara.app.data.model.ProductUnit
 import id.dagara.app.data.model.ProductUnitPage
@@ -37,17 +36,9 @@ interface InventoryRepository {
 
     suspend fun getProductDetail(id: String): RepositoryResult<ProductDetail>
 
-    suspend fun getProductsPage(
-        page: Int = 1,
-        limit: Int = 20,
-        search: String? = null
-    ): RepositoryResult<ProductPage>
-
     suspend fun deleteProduct(id: String): RepositoryResult<Unit>
 
     suspend fun activateProduct(id: String): RepositoryResult<Product>
-
-    suspend fun getCategories(): RepositoryResult<List<ProductCategory>>
 
     suspend fun getCategoryPage(
         page: Int = 1,
@@ -63,8 +54,6 @@ interface InventoryRepository {
     ): RepositoryResult<ProductCategory>
 
     suspend fun deleteCategory(id: String): RepositoryResult<Unit>
-
-    suspend fun getUnits(): RepositoryResult<List<ProductUnit>>
 
     suspend fun getUnitPage(
         page: Int = 1,

@@ -15,7 +15,6 @@ class EscPosBuilder(val paperSize: String = "58mm") {
     }
 
     enum class BarcodeSymbology {
-        AUTO,
         CODE128,
         EAN13
     }
@@ -148,7 +147,7 @@ class EscPosBuilder(val paperSize: String = "58mm") {
      */
     fun barcode(
         content: String,
-        symbology: BarcodeSymbology = BarcodeSymbology.AUTO,
+        symbology: BarcodeSymbology,
         heightDots: Int = 60,
         moduleWidth: Int = 2,
         hriBelow: Boolean = true,
@@ -163,8 +162,7 @@ class EscPosBuilder(val paperSize: String = "58mm") {
         barcodeHriPosition(if (hriBelow) 2 else 0)
 
         val useEan13 = when (symbology) {
-            BarcodeSymbology.EAN13 -> clean.length in 12..13 && clean.all(Char::isDigit)
-            BarcodeSymbology.AUTO -> isValidEan13Input(clean)
+            BarcodeSymbology.EAN13 -> clean.length == 13 && clean.all(Char::isDigit)
             BarcodeSymbology.CODE128 -> false
         }
 
@@ -178,21 +176,6 @@ class EscPosBuilder(val paperSize: String = "58mm") {
             val length = dataBytes.size.coerceAtMost(255)
             buffer.write(byteArrayOf(0x1D, 0x6B, 73, length.toByte()))
             buffer.write(dataBytes, 0, length)
-        }
-    }
-
-    internal companion object {
-        internal fun isValidEan13Input(code: String): Boolean {
-            if (!code.all(Char::isDigit)) return false
-            if (code.length == 12) return true
-            if (code.length != 13) return false
-            var sum = 0
-            for (i in 0 until 12) {
-                val d = code[i] - '0'
-                sum += if (i % 2 == 0) d else d * 3
-            }
-            val expectedCheck = (10 - (sum % 10)) % 10
-            return (code[12] - '0') == expectedCheck
         }
     }
 

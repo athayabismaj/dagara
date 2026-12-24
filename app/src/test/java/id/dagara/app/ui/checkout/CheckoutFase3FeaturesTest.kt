@@ -2,7 +2,6 @@ package id.dagara.app.ui.checkout
 
 import id.dagara.app.data.model.CashTransactionDetail
 import id.dagara.app.data.model.CashTransactionItem
-import id.dagara.app.data.printer.PriceTagLabelFormatter
 import id.dagara.app.data.worker.StockAlertWorker
 import id.dagara.app.ui.salestransactions.WhatsAppReceiptHelper
 import java.math.BigDecimal
@@ -73,34 +72,6 @@ class CheckoutFase3FeaturesTest {
         assertTrue(receiptText.contains("Paku 5cm"))
         assertTrue(receiptText.contains("LUNAS"))
         assertTrue(receiptText.contains("Tunai"))
-    }
-
-    @Test
-    fun priceTagLabelFormatter_buildsEscPosCommands() {
-        val bytes = PriceTagLabelFormatter.buildPriceTagBytes(
-            productName = "Cat Avian 1kg Putih",
-            sku = "CAT-AVI-1KG",
-            price = BigDecimal("65000"),
-            unitName = "Kaleng",
-            storeName = "TB TERMINAL",
-            copies = 2
-        )
-
-        assertNotNull(bytes)
-        assertTrue(bytes.isNotEmpty())
-
-        // Memeriksa keberadaan byte ESC @ (0x1B, 0x40) untuk inisialisasi printer thermal
-        val containsEscAt = bytes.toList().windowed(2).any { it[0] == 0x1B.toByte() && it[1] == 0x40.toByte() }
-        assertTrue(containsEscAt)
-
-        // Memeriksa keberadaan byte GS V (0x1D, 0x56) untuk pemotongan kertas
-        val containsCutPaper = bytes.toList().windowed(2).any { it[0] == 0x1D.toByte() && it[1] == 0x56.toByte() }
-        assertTrue(containsCutPaper)
-
-        // Memeriksa nama produk dalam charset CP437/ASCII
-        val textRepresentation = String(bytes, Charsets.ISO_8859_1)
-        assertTrue(textRepresentation.contains("CAT AVIAN 1KG PUTIH"))
-        assertTrue(textRepresentation.contains("TB TERMINAL"))
     }
 
     @Test

@@ -231,3 +231,20 @@ Temuan kontrak dan kode `dagara-be` saat P3a dan P3b (`feat/redesign-produk-p3`,
 - [SEDANG] Backend: `VALIDATION_ERROR` pada penyesuaian stok tidak membawa `details.field` (koreksi harga beli sudah), jadi
   Android tidak bisa menempelkan galat di kolom yang salah.
 - [RENDAH] OpenAPI: daftar 409 `POST /inventory/stock/opname` memuat `OPENING_BALANCE_EXISTS` yang tidak pernah dikirim endpoint itu.
+
+## Label harga (Redesain)
+
+Temuan saat P4 (`feat/redesign-produk-p4`), tidak diubah di sana.
+
+- [TINGGI] Kasir: barcode yang tidak cocok bisa memasukkan **produk lain** ke keranjang.
+  - Lokasi: `onScanBarcode` di `app/src/main/java/id/dagara/app/ui/checkout/CheckoutViewModel.kt` (mulai baris 1475), langkah 2.
+    Bila tidak ada SKU yang sama persis, kode mencari ke server (`getProductStocks(page = 1, limit = 5, search = …)`), lalu
+    `?: result.data.data.firstOrNull { it.isActive }` mengambil hasil aktif **pertama**. Pencarian server mencocokkan sebagian
+    nama atau SKU, jadi hasil pertama bisa barang yang sama sekali berbeda.
+  - Cara mengulang: (1) buat produk aktif berstok dengan SKU `SMN-0012`; pastikan tidak ada produk dengan SKU `0012`. (2) Masuk sebagai
+    kasir, buka shift, buka pemindai, lalu ketik manual atau pindai kode `0012`. (3) Terdengar bunyi berhasil, muncul
+    "Ditambahkan: … (+1)", dan `SMN-0012` masuk keranjang. Seharusnya: "Barcode "0012" tidak ditemukan."
+  - Saran: hanya terima SKU, barcode, atau id yang sama persis; selain itu tampilkan "tidak ditemukan" atau hasil pencarian untuk
+    dipilih kasir. Tambah test untuk hasil server yang hanya cocok sebagian.
+- [RENDAH] `CategoryLocalDataSource` dan `UnitLocalDataSource` (beserta fungsi baca di `CategoryDao`/`UnitDao`) tidak dipakai layar mana
+  pun. Tabelnya tetap diisi sinkron katalog. Putuskan: dipakai untuk pilihan saat offline, atau dihapus.

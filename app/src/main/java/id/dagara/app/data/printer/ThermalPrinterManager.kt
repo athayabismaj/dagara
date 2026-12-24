@@ -1,6 +1,7 @@
 package id.dagara.app.data.printer
 
 import android.content.Context
+import id.dagara.app.data.local.database.DevicePreferences
 import id.dagara.app.data.local.database.LocalAppSettingsDataSource
 import id.dagara.app.data.media.ReceiptMediaKind
 import id.dagara.app.data.media.ReceiptMediaLocalCache
@@ -37,7 +38,7 @@ class ThermalPrinterManager(
         context: Context,
         transaction: CashTransactionDetail,
         storeSettings: StoreSettings? = null,
-        sender: suspend (bytes: ByteArray, prefs: id.dagara.app.data.local.database.DevicePreferences) -> PrinterResult,
+        sender: suspend (bytes: ByteArray, prefs: DevicePreferences) -> PrinterResult,
     ): PrinterResult = withContext(Dispatchers.IO) {
         val prefs = localAppSettingsDataSource.getDevicePreferences()
 
@@ -152,38 +153,47 @@ class ThermalPrinterManager(
         sendDataToConfiguredPrinter(context, prefs.printerConnectionType, prefs.printerBluetoothAddress, data)
     }
 
-    suspend fun getPaperSize(): String = withContext(Dispatchers.IO) {
-        localAppSettingsDataSource.getDevicePreferences().paperSize
+    suspend fun getPrinterPreferences(): DevicePreferences = withContext(Dispatchers.IO) {
+        localAppSettingsDataSource.getDevicePreferences()
+    }
+
+    suspend fun getPaperSize(): String = getPrinterPreferences().paperSize
+
+    /** Sambungan ke printer yang dipilih di Pengaturan, untuk kiriman bertahap seperti label. */
+    suspend fun openConfiguredPrinter(context: Context): PrinterOpenResult {
+        val prefs = getPrinterPreferences()
+        return open(context, prefs.printerConnectionType, prefs.printerBluetoothAddress)
     }
 
     private suspend fun sendDataToConfiguredPrinter(
         context: Context,
         connectionType: String,
         address: String,
-        data: ByteArray
-    ): PrinterResult {
-        return when (connectionType) {
-            "BLUETOOTH" -> {
-                if (address.isBlank()) {
-                    PrinterResult.Error("Printer Bluetooth belum dipilih. Silakan pilih printer di menu Pengaturan.")
-                } else {
-                    BluetoothPrinterDriver.print(context, address, data)
-                }
+        data: ByteArray,
+    ): PrinterResult = open(context, connectionType, address).sendOnce(data)
+
+    private suspend fun open(context: Context, connectionType: String, address: String): PrinterOpenResult =
+        when (connectionType) {
+            "BLUETOOTH" -> if (address.isBlank()) {
+                failed("Printer Bluetooth belum dipilih. Silakan pilih printer di menu Pengaturan.", PrinterErrorReason.NOT_CONFIGURED)
+            } else {
+                BluetoothPrinterDriver.open(context, address)
             }
             "USB" -> {
-                if (address.isBlank()) {
-                    // Try first connected printer
-                    val usbDevices = UsbPrinterDriver.getConnectedUsbPrinters(context)
-                    if (usbDevices.isEmpty()) {
-                        PrinterResult.Error("Tidak ada printer USB yang terdeteksi. Pastikan kabel OTG terhubung.")
-                    } else {
-                        UsbPrinterDriver.print(context, usbDevices.first().address, data)
-                    }
+                // Tanpa pilihan, pakai printer USB pertama yang terpasang.
+                val target = address.ifBlank { UsbPrinterDriver.getConnectedUsbPrinters(context).firstOrNull()?.address }
+                if (target == null) {
+                    failed("Tidak ada printer USB yang terdeteksi. Pastikan kabel OTG terhubung.", PrinterErrorReason.NOT_CONFIGURED)
                 } else {
-                    UsbPrinterDriver.print(context, address, data)
+                    UsbPrinterDriver.open(context, target)
                 }
             }
-            else -> PrinterResult.Error("Tipe koneksi printer tidak dikenali: $connectionType")
-        }
-    }
+            "SYSTEM" -> failed(
+                "Pencetakan label / slip thermal membutuhkan printer Bluetooth atau USB.",
+                PrinterErrorReason.SYSTEM_ONLY,
+            )
+            else -> failed("Tipe koneksi printer tidak dikenali: $connectionType", PrinterErrorReason.OTHER)
+        }.let(PrinterRecovery::guard)
+
+    private fun failed(message: String, reason: PrinterErrorReason) = PrinterOpenResult.Failed(PrinterResult.Error(message, reason))
 }

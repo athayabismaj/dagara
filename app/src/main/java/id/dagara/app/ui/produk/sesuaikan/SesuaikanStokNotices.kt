@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -20,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -76,17 +78,21 @@ internal fun NoticeButton(
     colors: DagaraColorTokens,
     testTag: String,
     modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
     onClick: () -> Unit,
 ) = OutlinedButton(
     onClick = onClick,
     enabled = enabled,
     shape = RoundedCornerShape(10.dp),
     border = BorderStroke(1.dp, colors.garisKolom),
+    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
     modifier = modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(testTag),
 ) {
+    val color = if (enabled) colors.teks else colors.teksKedua
+    if (icon != null) Icon(icon, contentDescription = null, tint = color, modifier = Modifier.padding(end = 8.dp).size(20.dp))
     Text(
         text = label,
-        style = produkTextStyle(14.sp, 20.sp, FontWeight.SemiBold, if (enabled) colors.teks else colors.teksKedua),
+        style = produkTextStyle(14.sp, 20.sp, FontWeight.SemiBold, color),
         textAlign = TextAlign.Center,
     )
 }

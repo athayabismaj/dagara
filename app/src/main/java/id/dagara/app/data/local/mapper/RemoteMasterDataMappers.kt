@@ -1,13 +1,9 @@
 package id.dagara.app.data.local.mapper
 
-import id.dagara.app.data.local.entity.LocalCategoryEntity
 import id.dagara.app.data.local.entity.LocalCustomerEntity
 import id.dagara.app.data.local.entity.LocalProductEntity
-import id.dagara.app.data.local.entity.LocalUnitEntity
 import id.dagara.app.data.model.Customer
 import id.dagara.app.data.model.Product
-import id.dagara.app.data.model.ProductCategory
-import id.dagara.app.data.model.ProductUnit
 
 fun LocalProductEntity.toProduct(): Product {
     return Product(
@@ -25,23 +21,6 @@ fun LocalProductEntity.toProduct(): Product {
         isActive = isActive,
         secondaryUnitId = secondaryUnitServerId,
         secondaryUnitFactor = secondaryUnitFactor
-    )
-}
-
-fun LocalCategoryEntity.toProductCategory(): ProductCategory {
-    return ProductCategory(
-        id = serverId.orEmpty(),
-        name = name,
-        createdAt = remoteCreatedAt.orEmpty()
-    )
-}
-
-fun LocalUnitEntity.toProductUnit(): ProductUnit {
-    return ProductUnit(
-        id = serverId.orEmpty(),
-        name = name,
-        symbol = symbol,
-        createdAt = remoteCreatedAt.orEmpty()
     )
 }
 

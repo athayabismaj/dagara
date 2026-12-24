@@ -9,9 +9,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import id.dagara.app.data.printer.ThermalPrinterManager
 import id.dagara.app.data.repository.ProductCatalogRepository
-import id.dagara.app.ui.dashboard.owner.OwnerBatchPriceTagModal
 import id.dagara.app.ui.produk.shared.OnScreenResumed
 import id.dagara.app.ui.produk.shared.ProdukSidebarHost
 import id.dagara.app.ui.produk.shared.rememberProdukSearchState
@@ -26,7 +24,6 @@ import id.dagara.app.ui.theme.rememberDagaraColors
 @Composable
 internal fun DaftarProdukRoute(
     catalogRepository: ProductCatalogRepository,
-    thermalPrinterManager: ThermalPrinterManager?,
     name: String,
     role: String,
     restockOnly: Boolean,
@@ -36,6 +33,7 @@ internal fun DaftarProdukRoute(
     onProductClick: (String) -> Unit,
     onEditPriceClick: (String) -> Unit,
     onAddProductClick: () -> Unit,
+    onLabelMassalClick: () -> Unit,
     onImportClick: () -> Unit,
     onProfileClick: () -> Unit,
     onLogout: () -> Unit,
@@ -85,14 +83,13 @@ internal fun DaftarProdukRoute(
         }
     }
 
-    val actions = remember(viewModel, tab, onBack, onProductClick, onEditPriceClick, onAddProductClick, onImportClick) {
+    val actions = remember(viewModel, tab, onBack, onProductClick, onEditPriceClick, onAddProductClick, onLabelMassalClick, onImportClick) {
         DaftarProdukActions(
             onBack = onBack,
             onProductClick = if (tab == DaftarProdukTab.HARGA) onEditPriceClick else onProductClick,
             onAdd = onAddProductClick,
             onImport = onImportClick,
-            onLabelMassal = products::openLabelMassal,
-            onCloseLabelMassal = products::closeLabelMassal,
+            onLabelMassal = onLabelMassalClick,
             onApplyFilter = viewModel::applyFilter,
             onFilterDraftChanged = viewModel::previewFilter,
             onFilterSheetClosed = viewModel::cancelPreview,
@@ -115,8 +112,7 @@ internal fun DaftarProdukRoute(
         colors = colors,
     ) { sidebar ->
         DaftarProdukScreen(
-            // Label massal dikerjakan satu ViewModel supaya tetap berjalan walau tab berganti.
-            state = state.copy(labelMassal = productsState.labelMassal),
+            state = state,
             actions = actions,
             searchState = searchState,
             sidebar = sidebar,
@@ -126,15 +122,6 @@ internal fun DaftarProdukRoute(
             onConsumeToast = onSavedMessageShown,
             listState = if (tab == DaftarProdukTab.HARGA) pricesList else productsList,
             colors = colors,
-        )
-    }
-
-    val label = productsState.labelMassal
-    if (label is LabelMassalState.Ready) {
-        OwnerBatchPriceTagModal(
-            products = label.products,
-            thermalPrinterManager = thermalPrinterManager,
-            onDismissRequest = products::closeLabelMassal,
         )
     }
 }

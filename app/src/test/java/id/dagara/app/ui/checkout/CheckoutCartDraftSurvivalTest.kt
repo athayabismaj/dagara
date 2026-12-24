@@ -41,7 +41,6 @@ import id.dagara.app.data.model.DiscountType
 import id.dagara.app.data.model.ProductCategory
 import id.dagara.app.data.model.ProductCategoryPage
 import id.dagara.app.data.model.ProductDetail
-import id.dagara.app.data.model.ProductPage
 import id.dagara.app.data.model.ProductStock
 import id.dagara.app.data.model.ProductStockPage
 import id.dagara.app.data.model.ProductUnit
@@ -719,15 +718,12 @@ class CheckoutCartDraftSurvivalTest {
             RepositoryResult.Exception(IOException("offline"))
         override suspend fun getProductDetail(id: String): RepositoryResult<ProductDetail> =
             RepositoryResult.Exception(IOException("offline"))
-        override suspend fun getProductsPage(page: Int, limit: Int, search: String?): RepositoryResult<ProductPage> = error("unused")
         override suspend fun deleteProduct(id: String): RepositoryResult<Unit> = error("unused")
         override suspend fun activateProduct(id: String) = error("unused")
-        override suspend fun getCategories(): RepositoryResult<List<ProductCategory>> = error("unused")
         override suspend fun getCategoryPage(page: Int, limit: Int, search: String?): RepositoryResult<ProductCategoryPage> = error("unused")
         override suspend fun createCategory(name: String): RepositoryResult<ProductCategory> = error("unused")
         override suspend fun updateCategory(id: String, name: String): RepositoryResult<ProductCategory> = error("unused")
         override suspend fun deleteCategory(id: String): RepositoryResult<Unit> = error("unused")
-        override suspend fun getUnits(): RepositoryResult<List<ProductUnit>> = error("unused")
         override suspend fun getUnitPage(page: Int, limit: Int, search: String?): RepositoryResult<ProductUnitPage> = error("unused")
         override suspend fun createUnit(name: String, symbol: String): RepositoryResult<ProductUnit> = error("unused")
         override suspend fun updateUnit(id: String, name: String, symbol: String): RepositoryResult<ProductUnit> = error("unused")

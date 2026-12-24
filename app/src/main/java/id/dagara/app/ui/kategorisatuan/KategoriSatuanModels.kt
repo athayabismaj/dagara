@@ -82,7 +82,13 @@ internal data class KategoriSatuanFormState(
     /** Baris merah di atas tombol simpan. */
     val alert: String? = null,
     val saving: Boolean = false,
+    /** Jawaban simpan hilang dan daftar belum bisa diperiksa: isian terkunci, tombol jadi "Periksa lagi". */
+    val unverified: Boolean = false,
+    /** Isian ini pernah dikirim tanpa jawaban. */
+    val sentBefore: Boolean = false,
 ) {
+    val locked: Boolean get() = saving || unverified
+
     val isEdit: Boolean get() = editing != null
 
     /** Desain: ubah dianggap berubah bila isi tanpa spasi ujung berbeda dari yang tersimpan. */
@@ -93,13 +99,13 @@ internal data class KategoriSatuanFormState(
             return tab == KategoriSatuanTab.SATUAN && symbol.trim() != current.symbol.orEmpty()
         }
 
-    /** Tambah selalu aktif; ubah aktif setelah ada perubahan. */
-    val canSubmit: Boolean get() = !saving && (!isEdit || hasChanges)
+    /** Tambah selalu aktif; ubah aktif setelah ada perubahan; "Periksa lagi" selalu aktif. */
+    val canSubmit: Boolean get() = !saving && (unverified || !isEdit || hasChanges)
 }
 
 /**
- * Dialog hapus. "Masih dipakai" langsung dari `productCount > 0` (tanpa DELETE), atau dari `409 RESOURCE_IN_USE`
- * (mis. satuan tercatat di riwayat transaksi) dengan [InUse.productCount] `null`.
+ * Dialog hapus. [InUse] hanya dari `409 RESOURCE_IN_USE` (mis. satuan tercatat di riwayat transaksi);
+ * yang jumlah produknya sudah diketahui tidak sampai ke sini karena tombol Hapus di lembar mati.
  */
 internal sealed interface KategoriSatuanDeleteDialog {
     val tab: KategoriSatuanTab
@@ -110,13 +116,13 @@ internal sealed interface KategoriSatuanDeleteDialog {
         override val item: KategoriSatuanItem,
         val busy: Boolean = false,
         val error: String? = null,
+        /** Jawaban hapus hilang dan daftar belum bisa diperiksa: tombol jadi "Periksa lagi". */
+        val unverified: Boolean = false,
     ) : KategoriSatuanDeleteDialog
 
     data class InUse(
         override val tab: KategoriSatuanTab,
         override val item: KategoriSatuanItem,
-        /** Jumlah produk dari daftar; `null` bila diketahui dari jawaban `RESOURCE_IN_USE` server. */
-        val productCount: Long? = null,
     ) : KategoriSatuanDeleteDialog
 }
 
@@ -145,6 +151,16 @@ internal data class KategoriSatuanUiState(
     val visibleItems: List<KategoriSatuanItem> get() = filterKategoriSatuan(active.items, query)
 
     val isSearching: Boolean get() = normalizeKategoriSatuanText(query).isNotEmpty()
+
+    /** Jumlah produk terbaru yang memakai data di lembar ubah; `null` bila tidak dipakai atau tidak diketahui. */
+    val formUsedByProducts: Long?
+        get() {
+            val form = form ?: return null
+            val editing = form.editing ?: return null
+            // Daftar bisa sudah dimuat ulang sejak lembar dibuka.
+            val latest = data(form.tab).items.firstOrNull { it.id == editing.id } ?: editing
+            return latest.productCount?.takeIf { it > 0 }
+        }
 
     /** Kata cari dipakai sebagai nama awal lembar tambah hanya saat tidak ada yang cocok. */
     val addPrefill: String
@@ -226,6 +242,10 @@ internal fun validateKategoriSatuanForm(
     }
     return KategoriSatuanValidation(nameError, symbolError)
 }
+
+/** Alasan tombol Hapus mati, ditulis di lembar ubah. */
+internal fun kategoriSatuanDeleteBlockedText(tab: KategoriSatuanTab, productCount: Long): String =
+    "Dipakai $productCount produk. ${tab.cap} hanya bisa dihapus setelah produknya dipindah."
 
 /** Contoh harga di bawah kolom singkatan: "Rp 62.000/kg". */
 internal fun kategoriSatuanPricePreview(symbol: String): String {

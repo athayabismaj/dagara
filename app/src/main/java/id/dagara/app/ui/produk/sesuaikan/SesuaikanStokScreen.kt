@@ -400,7 +400,7 @@ private fun SaveButtons(state: SesuaikanStokUiState, isTablet: Boolean, colors: 
     }
     val other: @Composable (Modifier) -> Unit = { modifier ->
         if (secondary != null) {
-            NoticeButton(secondary.label, secondary.enabled, colors, "sesuaikan-simpan-kedua", modifier, secondary.onClick)
+            NoticeButton(secondary.label, secondary.enabled, colors, "sesuaikan-simpan-kedua", modifier, onClick = secondary.onClick)
         }
     }
     if (isTablet && secondary != null) {

@@ -32,6 +32,10 @@ internal object ProdukIcons {
         )
     }
     val Plus: ImageVector by lazy { lineIcon("ProdukPlus", "M12 5v14M5 12h14") }
+    val Minus: ImageVector by lazy { lineIcon("ProdukMinus", "M5 12h14") }
+    val Document: ImageVector by lazy {
+        lineIcon("ProdukDocument", "M6 3h8l4 4v14H6zM14 3v4h4M9 11h6M9 14.5h6M9 18h4")
+    }
     val ChevronRight: ImageVector by lazy { lineIcon("ProdukChevronRight", "M9 6l6 6-6 6") }
 
     val Barcode: ImageVector by lazy {

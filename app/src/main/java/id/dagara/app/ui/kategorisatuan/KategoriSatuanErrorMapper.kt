@@ -35,10 +35,14 @@ internal object KategoriSatuanErrorMapper {
 
     const val SAVE_CONNECTION = "Belum tersimpan. Periksa koneksi lalu coba lagi."
     const val SAVE_GENERIC = "Belum tersimpan. Coba lagi sebentar lagi."
+    const val SAVE_NOT_FOUND_IN_LIST = "Belum tersimpan. Coba simpan lagi."
+    const val SAVE_UNKNOWN = "Belum pasti tersimpan. Periksa koneksi lalu ketuk Periksa lagi."
     const val SAVE_INVALID = "Isinya belum sesuai. Periksa lagi lalu simpan."
     const val UNIT_DUPLICATE_UNKNOWN = "Nama atau singkatan ini sudah dipakai satuan lain."
     const val DELETE_CONNECTION = "Belum terhapus. Periksa koneksi lalu coba lagi."
     const val DELETE_GENERIC = "Belum terhapus. Coba lagi sebentar lagi."
+    const val DELETE_STILL_IN_LIST = "Belum terhapus. Coba hapus lagi."
+    const val DELETE_UNKNOWN = "Belum pasti terhapus. Periksa koneksi lalu ketuk Periksa lagi."
     const val LOAD_CONNECTION = "Periksa koneksi lalu coba lagi."
     const val LOAD_GENERIC = "Coba lagi sebentar lagi."
 
@@ -117,7 +121,7 @@ internal object KategoriSatuanErrorMapper {
         return KategoriSatuanSaveFailure(alert = UNIT_DUPLICATE_UNKNOWN, reloadList = true)
     }
 
-    private fun notFoundToast(tab: KategoriSatuanTab) = "${tab.cap} ini sudah dihapus."
+    fun notFoundToast(tab: KategoriSatuanTab) = "${tab.cap} ini sudah dihapus."
 
     private fun isConnectionFailure(result: RepositoryResult<*>): Boolean =
         result is RepositoryResult.Exception || ServerUnavailabilityClassifier.isServerUnavailable(result)

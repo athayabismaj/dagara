@@ -48,12 +48,12 @@ import id.dagara.app.ui.keuangan.shared.SkeletonCard
 import id.dagara.app.ui.produk.ProdukDimens
 import id.dagara.app.ui.produk.ProdukIcons
 import id.dagara.app.ui.produk.produkTextStyle
+import id.dagara.app.ui.produk.shared.ProductPhotoThumbnail
 import id.dagara.app.ui.produk.shared.ProdukBackHeader
 import id.dagara.app.ui.produk.shared.ProdukHeaderIconButton
 import id.dagara.app.ui.produk.shared.ProdukPageShell
 import id.dagara.app.ui.produk.shared.ProdukSidebarModel
 import id.dagara.app.ui.produk.shared.ProdukToast
-import id.dagara.app.ui.products.components.ProductPhotoThumbnail
 import id.dagara.app.ui.statussinkron.SyncObstacleKind
 import id.dagara.app.ui.statussinkron.syncButtonObstacle
 import id.dagara.app.ui.theme.DagaraColorTokens
@@ -88,6 +88,8 @@ internal fun DetailProdukScreen(
     sidebar: ProdukSidebarModel? = null,
     scrollState: ScrollState = rememberScrollState(),
     colors: DagaraColorTokens = rememberDagaraColors(),
+    /** Lembar tambahan di atas halaman, mis. Cetak label. */
+    sheet: @Composable (isTablet: Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
     val reduceMotion = remember(context) { isReduceMotionEnabled(context) }
@@ -159,6 +161,7 @@ internal fun DetailProdukScreen(
             val head = RiwayatHargaProduct(product.productName, product.sku, product.unitName, product.photoUrl)
             RiwayatHargaSheet(history, head, historyActions, isTablet, reduceMotion, colors)
         }
+        sheet(isTablet)
     }
     val photoUrl = state.detail?.product?.photoUrl
     if (showPhoto && !photoUrl.isNullOrBlank()) {

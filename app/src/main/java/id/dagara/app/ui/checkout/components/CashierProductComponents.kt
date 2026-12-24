@@ -64,7 +64,7 @@ import id.dagara.app.ui.checkout.Product
 import id.dagara.app.ui.common.toRupiahText
 import id.dagara.app.ui.components.TbPagination
 import id.dagara.app.ui.dashboard.owner.OwnerIcons
-import id.dagara.app.ui.products.components.ProductPhotoThumbnail
+import id.dagara.app.ui.produk.shared.ProductPhotoThumbnail
 import id.dagara.app.ui.theme.Brand
 import id.dagara.app.ui.theme.BrandTint
 import id.dagara.app.ui.theme.ChipBg
