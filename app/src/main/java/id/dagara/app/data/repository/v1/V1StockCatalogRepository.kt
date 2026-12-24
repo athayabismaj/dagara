@@ -183,7 +183,7 @@ private fun StockCardV1Dto.toDomain(total: Long) = StockMutationPage(
     summary = summary?.toDomain(),
 )
 
-private fun StockMovementV1Dto.toMutation() = StockMutation(
+internal fun StockMovementV1Dto.toMutation() = StockMutation(
     id = id,
     seq = seq,
     type = movementType,

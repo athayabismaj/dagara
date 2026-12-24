@@ -36,7 +36,6 @@ import id.dagara.app.data.model.ProductStockPage
 import id.dagara.app.data.model.ProductUnit
 import id.dagara.app.data.model.ProductUnitPage
 import id.dagara.app.data.model.RefundDisposition
-import id.dagara.app.data.model.StockAdjustmentPage
 import id.dagara.app.data.model.StockCard
 import id.dagara.app.data.model.StoreSettings
 import id.dagara.app.data.model.TransactionRefundResult
@@ -324,14 +323,10 @@ class CheckoutStoreSettingsRegressionTest {
 
     private class FakeRegInventoryRepo : InventoryRepository {
         override suspend fun getProductStocks(page: Int, limit: Int, search: String?): RepositoryResult<ProductStockPage> = RepositoryResult.Success(ProductStockPage(emptyList(), 0L, page, limit, 1))
-        override suspend fun getStockAdjustments(page: Int, limit: Int, search: String?, type: String?): RepositoryResult<StockAdjustmentPage> = error("unused")
-        override suspend fun getStockCard(page: Int, limit: Int, productId: String?, search: String?, type: String?, startDate: String?, endDate: String?) = error("unused")
         override suspend fun getProductDetail(id: String) = error("unused")
         override suspend fun getProductsPage(page: Int, limit: Int, search: String?): RepositoryResult<ProductPage> = error("unused")
         override suspend fun deleteProduct(id: String) = error("unused")
         override suspend fun activateProduct(id: String) = error("unused")
-        override suspend fun executeStockOpname(productId: String, adjustmentType: String, actualQty: BigDecimal, notes: String?) = error("unused")
-        override suspend fun createOpeningStock(productId: String, date: String, quantity: BigDecimal, note: String) = error("unused")
         override suspend fun getCategories(): RepositoryResult<List<ProductCategory>> = error("unused")
         override suspend fun getCategoryPage(page: Int, limit: Int, search: String?) = error("unused")
         override suspend fun createCategory(name: String) = error("unused")

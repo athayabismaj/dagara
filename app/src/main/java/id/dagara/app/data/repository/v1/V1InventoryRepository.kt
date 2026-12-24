@@ -20,9 +20,6 @@ import id.dagara.app.data.model.ProductStock
 import id.dagara.app.data.model.ProductStockPage
 import id.dagara.app.data.model.ProductUnit
 import id.dagara.app.data.model.ProductUnitPage
-import id.dagara.app.data.model.StockAdjustment
-import id.dagara.app.data.model.StockAdjustmentPage
-import id.dagara.app.data.model.StockCard
 import id.dagara.app.data.model.StockMovement
 import id.dagara.app.data.remote.NetworkResult
 import id.dagara.app.data.remote.ServerUnavailabilityClassifier
@@ -30,10 +27,8 @@ import id.dagara.app.data.remote.safeApiCall
 import id.dagara.app.data.remote.v1.CategoryDataDto
 import id.dagara.app.data.remote.v1.CategoryV1Request
 import id.dagara.app.data.remote.v1.InventoryV1Api
-import id.dagara.app.data.remote.v1.OpeningBalanceV1Request
 import id.dagara.app.data.remote.v1.OutletV1Api
 import id.dagara.app.data.remote.v1.ProductDataDto
-import id.dagara.app.data.remote.v1.StockOpnameV1Request
 import id.dagara.app.data.remote.v1.UnitDataDto
 import id.dagara.app.data.remote.v1.UnitV1Request
 import id.dagara.app.data.remote.v1.UpdateCategoryV1Request
@@ -137,112 +132,6 @@ class V1InventoryRepository(
         return remote
     }
 
-    override suspend fun getStockAdjustments(
-        page: Int,
-        limit: Int,
-        search: String?,
-        type: String?,
-    ): RepositoryResult<StockAdjustmentPage> = getStockAdjustments(
-        page = page,
-        limit = limit,
-        search = search,
-        type = type,
-        outletId = null,
-        productId = null,
-        number = null,
-        startDate = null,
-        endDate = null,
-    )
-
-    override suspend fun getStockAdjustments(
-        page: Int,
-        limit: Int,
-        search: String?,
-        type: String?,
-        outletId: String?,
-        productId: String?,
-        number: String?,
-        startDate: String?,
-        endDate: String?,
-    ): RepositoryResult<StockAdjustmentPage> {
-        val safeLimit = limit.coerceIn(1, 100)
-        return safeApiCall {
-            inventoryApiProvider().listStockAdjustments(
-                page = page,
-                limit = safeLimit,
-                outletId = outletId?.takeIf(String::isNotBlank),
-                productId = productId?.takeIf(String::isNotBlank),
-                type = type?.takeIf(String::isNotBlank),
-                number = number?.takeIf(String::isNotBlank),
-                search = search?.trim()?.takeIf(String::isNotBlank),
-                startDate = startDate?.takeIf(String::isNotBlank),
-                endDate = endDate?.takeIf(String::isNotBlank),
-            )
-        }.toRepositoryResult { envelope ->
-            val meta = envelope.paginationMeta()
-            val items = envelope.data.orEmpty().map { it.toDomain() }
-            RepositoryResult.Success(
-                StockAdjustmentPage(
-                    data = items,
-                    total = meta?.total ?: items.size.toLong(),
-                    page = meta?.page ?: page,
-                    limit = meta?.limit ?: safeLimit,
-                    totalPages = meta?.totalPages?.coerceAtLeast(1) ?: 1,
-                )
-            )
-        }
-    }
-
-    override suspend fun getStockCard(
-        page: Int,
-        limit: Int,
-        productId: String?,
-        search: String?,
-        type: String?,
-        startDate: String?,
-        endDate: String?,
-    ): RepositoryResult<StockCard> = getStockCard(
-        page = page,
-        limit = limit,
-        productId = productId,
-        search = search,
-        type = type,
-        startDate = startDate,
-        endDate = endDate,
-        outletId = null,
-    )
-
-    override suspend fun getStockCard(
-        page: Int,
-        limit: Int,
-        productId: String?,
-        search: String?,
-        type: String?,
-        startDate: String?,
-        endDate: String?,
-        outletId: String?,
-    ): RepositoryResult<StockCard> {
-        val resolvedProductId = productId?.takeIf(String::isNotBlank)
-            ?: return RepositoryResult.Error("VALIDATION_ERROR", "Produk wajib dipilih untuk melihat kartu stok.")
-        val safeLimit = limit.coerceIn(1, 100)
-        return safeApiCall {
-            inventoryApiProvider().getStockCard(
-                productId = resolvedProductId,
-                outletId = outletId?.takeIf(String::isNotBlank),
-                type = type?.takeIf(String::isNotBlank),
-                startDate = startDate?.takeIf(String::isNotBlank),
-                endDate = endDate?.takeIf(String::isNotBlank),
-                page = page,
-                limit = safeLimit,
-            )
-        }.toRepositoryResult { envelope ->
-            val dto = envelope.data
-                ?: return@toRepositoryResult RepositoryResult.Error("EMPTY_BODY", "Data kartu stok kosong.")
-            val meta = envelope.paginationMeta()
-            RepositoryResult.Success(dto.toDomain(meta?.page ?: page, meta?.limit ?: safeLimit, meta?.total, meta?.totalPages))
-        }
-    }
-
     override suspend fun getPurchaseMovements(productId: String, limit: Int): RepositoryResult<List<StockMovement>> =
         safeApiCall {
             inventoryApiProvider().getStockCard(productId = productId, type = "PURCHASE", limit = limit, includeSummary = true)
@@ -322,96 +211,6 @@ class V1InventoryRepository(
             val dto = envelope.data
                 ?: return@toRepositoryResult RepositoryResult.Error("EMPTY_BODY", "Respons aktivasi produk kosong.")
             cacheProductDtoBestEffort(dto)
-            RepositoryResult.Success(dto.toDomain())
-        }
-    }
-
-    override suspend fun executeStockOpname(
-        productId: String,
-        adjustmentType: String,
-        actualQty: BigDecimal,
-        notes: String?,
-    ): RepositoryResult<Unit> {
-        return when (
-            val res = executeStockOpnameV1(
-                productId = productId,
-                adjustmentType = adjustmentType,
-                actualQty = actualQty,
-                expectedVersion = 0L,
-                notes = notes,
-            )
-        ) {
-            is RepositoryResult.Success -> RepositoryResult.Success(Unit)
-            is RepositoryResult.Error -> res
-            is RepositoryResult.Exception -> res
-        }
-    }
-
-    override suspend fun executeStockOpnameV1(
-        productId: String,
-        adjustmentType: String,
-        actualQty: BigDecimal,
-        expectedVersion: Long,
-        outletId: String?,
-        unitCost: Long?,
-        notes: String?,
-    ): RepositoryResult<StockAdjustment> {
-        val request = StockOpnameV1Request(
-            outletId = outletId?.takeIf(String::isNotBlank),
-            productId = productId,
-            adjustmentType = adjustmentType,
-            actualQty = actualQty.stripTrailingZeros().toPlainString(),
-            expectedVersion = expectedVersion,
-            unitCost = unitCost,
-            notes = notes?.trim()?.takeIf(String::isNotBlank),
-        )
-        return safeApiCall { inventoryApiProvider().executeStockOpname(request) }.toRepositoryResult { envelope ->
-            val dto = envelope.data
-                ?: return@toRepositoryResult RepositoryResult.Error("EMPTY_BODY", "Respons penyesuaian stok kosong.")
-            RepositoryResult.Success(dto.toDomain())
-        }
-    }
-
-    override suspend fun createOpeningStock(
-        productId: String,
-        date: String,
-        quantity: BigDecimal,
-        note: String,
-    ): RepositoryResult<Unit> {
-        return when (
-            val res = createOpeningStockV1(
-                productId = productId,
-                date = date,
-                quantity = quantity,
-                unitCost = 0L,
-                note = note,
-            )
-        ) {
-            is RepositoryResult.Success -> RepositoryResult.Success(Unit)
-            is RepositoryResult.Error -> res
-            is RepositoryResult.Exception -> res
-        }
-    }
-
-    override suspend fun createOpeningStockV1(
-        productId: String,
-        date: String,
-        quantity: BigDecimal,
-        unitCost: Long,
-        note: String,
-        outletId: String?,
-    ): RepositoryResult<StockAdjustment> {
-        val request = OpeningBalanceV1Request(
-            outletId = outletId?.takeIf(String::isNotBlank),
-            productId = productId,
-            date = date.trim(),
-            quantity = quantity.stripTrailingZeros().toPlainString(),
-            unitCost = unitCost,
-            note = note.trim(),
-        )
-        return safeApiCall { inventoryApiProvider().createOpeningBalance(request) }.toRepositoryResult { envelope ->
-            val dto = envelope.data
-                ?: return@toRepositoryResult RepositoryResult.Error("EMPTY_BODY", "Respons saldo awal stok kosong.")
             RepositoryResult.Success(dto.toDomain())
         }
     }

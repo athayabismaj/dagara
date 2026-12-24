@@ -31,6 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import id.dagara.app.data.model.OutletSummary
 import id.dagara.app.data.repository.v1.CsvImportPreviewData
 import id.dagara.app.data.repository.v1.CsvImportRowError
 import id.dagara.app.data.repository.v1.CsvImportType
@@ -126,7 +127,7 @@ internal fun OwnerDataImportScreen(
 
             if (uiState.selectedType == CsvImportType.PRODUCTS && uiState.outlets.size > 1) {
                 item(key = "outlet-selector") {
-                    OwnerStockOutletChipStrip(
+                    ImportOutletChipStrip(
                         outlets = uiState.outlets,
                         selectedOutletId = uiState.selectedOutletId,
                         onSelectOutlet = onSelectOutlet,
@@ -318,5 +319,45 @@ private fun ImportRowErrorCard(error: CsvImportRowError) {
         }
         Text(text = header, style = ownerTextStyle(13.sp, 18.sp, FontWeight.SemiBold, FieldErrorColor))
         Text(text = error.message, style = ownerTextStyle(13.sp, 18.sp, FontWeight.Normal, Ink))
+    }
+}
+
+@Composable
+private fun ImportOutletChipStrip(
+    outlets: List<OutletSummary>,
+    selectedOutletId: String?,
+    onSelectOutlet: (String) -> Unit,
+) {
+    if (outlets.size <= 1) return
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        outlets.forEach { outlet ->
+            val selected = outlet.id == selectedOutletId
+            Box(
+                modifier = Modifier
+                    .heightIn(min = 38.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(if (selected) BrandTint else SurfaceWhite)
+                    .border(1.dp, if (selected) Brand else OwnerBorder, RoundedCornerShape(999.dp))
+                    .clickable(role = Role.Tab) { onSelectOutlet(outlet.id) }
+                    .padding(horizontal = 14.dp, vertical = 8.dp)
+                    .testTag("import-outlet-chip-${outlet.id}"),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = outlet.name,
+                    style = ownerTextStyle(
+                        fontSize = 13.sp,
+                        lineHeight = 18.sp,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                        color = if (selected) Brand else Ink,
+                    ),
+                )
+            }
+        }
     }
 }

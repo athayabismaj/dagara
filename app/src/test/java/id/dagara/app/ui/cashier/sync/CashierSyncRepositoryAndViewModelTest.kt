@@ -194,6 +194,40 @@ class CashierSyncRepositoryAndViewModelTest {
         }
     }
 
+    /** Penyesuaian stok yang belum pasti: satu baris per barang, hanya untuk pengirimnya di usaha yang sama. */
+    @Test
+    fun uncertainStockAdjustmentsNameTheProductAndStayWithTheirTenant() = runBlocking {
+        withTimeout(10_000L) {
+            fun login(userId: String, role: String, tenantId: String) = sessionManager.updateSessionUser(
+                SessionUser(name = userId, role = role, isActive = true, userId = userId, tenantId = tenantId),
+            )
+            listOf("usaha-1" to "p-1", "usaha-1" to "p-2", "usaha-2" to "p-3").forEach { (tenant, product) ->
+                database.pendingSubmissionDao().upsert(
+                    PendingSubmissionEntity(
+                        ownerUserId = "pemilik",
+                        scope = PendingSubmissionScopes.stockAdjust(tenant, "outlet-1", product),
+                        idempotencyKey = "kunci-$product",
+                        intentJson = "{}",
+                        payloadJson = """{"stock":{"name":"Barang $product","avgCost":77123}}""",
+                        status = PendingSubmissionStatus.AMBIGUOUS.name,
+                        createdAt = fakeClockMillis,
+                        updatedAt = fakeClockMillis,
+                        createdAtElapsedMillis = fakeClockMillis,
+                        bootCount = 1L,
+                    ),
+                )
+            }
+            login("pemilik", "OWNER", "usaha-1")
+            val own = repository.observeSnapshot().first { it.items.isNotEmpty() }.items
+            assertEquals(setOf("Barang p-1", "Barang p-2"), own.map { it.summary }.toSet())
+            assertTrue(own.all { it.title == "Sesuaikan stok" && it.failureReason!!.contains("ketuk Stok") })
+            assertFalse(own.joinToString().contains("77123"))
+
+            login("kasir-a", "KASIR", "usaha-1")
+            assertTrue(repository.observeSnapshot().first().items.isEmpty())
+        }
+    }
+
     @After
     fun tearDown() {
         Dispatchers.resetMain()

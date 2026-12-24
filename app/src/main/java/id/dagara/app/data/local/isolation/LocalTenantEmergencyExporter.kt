@@ -559,14 +559,21 @@ private fun SyncQueueEntity.toExportDto() = LocalTenantEmergencyExportPayload.Ex
 )
 
 private const val HIDDEN_PURCHASE_CONTENT = "{\"keterangan\":\"Isi barang masuk hanya diekspor oleh pemilik\"}"
+private const val HIDDEN_ADJUSTMENT_CONTENT = "{\"keterangan\":\"Isi penyesuaian stok hanya diekspor oleh pemilik\"}"
 
 private fun PendingSubmissionEntity.toExportDto(
     includesPurchaseContent: Boolean,
 ): LocalTenantEmergencyExportPayload.ExportPendingSubmission {
-    val isHidden = !includesPurchaseContent && PendingSubmissionScopes.isPurchase(scope)
+    // Keduanya memuat harga beli.
+    val hiddenContent = when {
+        includesPurchaseContent -> null
+        PendingSubmissionScopes.isPurchase(scope) -> HIDDEN_PURCHASE_CONTENT
+        PendingSubmissionScopes.isStockAdjust(scope) -> HIDDEN_ADJUSTMENT_CONTENT
+        else -> null
+    }
     return toExportDto(
-        intentJson = if (isHidden) HIDDEN_PURCHASE_CONTENT else intentJson,
-        payloadJson = payloadJson.takeUnless { isHidden },
+        intentJson = hiddenContent ?: intentJson,
+        payloadJson = payloadJson.takeIf { hiddenContent == null },
     )
 }
 

@@ -56,8 +56,6 @@ import id.dagara.app.data.model.ProductStockPage
 import id.dagara.app.data.model.ProductUnit
 import id.dagara.app.data.model.ProductUnitPage
 import id.dagara.app.data.model.RefundDisposition
-import id.dagara.app.data.model.StockAdjustmentPage
-import id.dagara.app.data.model.StockCard
 import id.dagara.app.data.model.TransactionRefundResult
 import id.dagara.app.data.model.TransactionVoidResult
 import id.dagara.app.data.remote.ApiEnvelope
@@ -697,14 +695,10 @@ class CashierShellQuickPinLockTest {
     private fun fakeInventoryRepository(): InventoryRepository = object : InventoryRepository {
         override suspend fun getProductStocks(page: Int, limit: Int, search: String?): RepositoryResult<ProductStockPage> =
             RepositoryResult.Success(ProductStockPage(emptyList(), 0L, page, limit, 1))
-        override suspend fun getStockAdjustments(page: Int, limit: Int, search: String?, type: String?): RepositoryResult<StockAdjustmentPage> = error("unused")
-        override suspend fun getStockCard(page: Int, limit: Int, productId: String?, search: String?, type: String?, startDate: String?, endDate: String?): RepositoryResult<StockCard> = error("unused")
         override suspend fun getProductDetail(id: String): RepositoryResult<ProductDetail> = error("unused")
         override suspend fun getProductsPage(page: Int, limit: Int, search: String?): RepositoryResult<ProductPage> = error("unused")
         override suspend fun deleteProduct(id: String): RepositoryResult<Unit> = error("unused")
         override suspend fun activateProduct(id: String): RepositoryResult<Product> = error("unused")
-        override suspend fun executeStockOpname(productId: String, adjustmentType: String, actualQty: BigDecimal, notes: String?): RepositoryResult<Unit> = error("unused")
-        override suspend fun createOpeningStock(productId: String, date: String, quantity: BigDecimal, note: String): RepositoryResult<Unit> = error("unused")
         override suspend fun getCategories(): RepositoryResult<List<ProductCategory>> = error("unused")
         override suspend fun getCategoryPage(page: Int, limit: Int, search: String?): RepositoryResult<ProductCategoryPage> = error("unused")
         override suspend fun createCategory(name: String): RepositoryResult<ProductCategory> = error("unused")

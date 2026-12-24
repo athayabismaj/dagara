@@ -2,16 +2,23 @@ package id.dagara.app.ui.produk.stok
 
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import id.dagara.app.data.repository.InventoryRepository
 import id.dagara.app.data.repository.StockCatalogRepository
 import id.dagara.app.data.session.SessionUser
 import id.dagara.app.ui.cashier.transactions.resolveBusinessZoneId
+import id.dagara.app.ui.produk.sesuaikan.PendingAdjustments
+import id.dagara.app.ui.produk.sesuaikan.PendingAdjustmentsViewModel
 import id.dagara.app.ui.produk.shared.OnScreenResumed
 import id.dagara.app.ui.produk.shared.OutletChoiceViewModel
 import id.dagara.app.ui.produk.shared.ProdukSidebarHost
@@ -39,6 +46,7 @@ internal fun StokRoute(
     user: SessionUser,
     stockRepository: StockCatalogRepository,
     inventoryRepository: InventoryRepository,
+    pendingAdjustments: PendingAdjustments,
     startTab: StokTab,
     restockOnly: Boolean,
     navigation: StokNavigation,
@@ -60,6 +68,10 @@ internal fun StokRoute(
         factory = StokViewModel.factory(stockRepository, StokTab.OPNAME, canSeeValue),
     )
     val outletChoice: OutletChoiceViewModel = viewModel(factory = OutletChoiceViewModel.factory(inventoryRepository))
+    val pendingViewModel: PendingAdjustmentsViewModel = viewModel(
+        factory = viewModelFactory { initializer { PendingAdjustmentsViewModel(pendingAdjustments) } },
+    )
+    val pending by pendingViewModel.items.collectAsStateWithLifecycle()
     val stockState by stock.state.collectAsStateWithLifecycle()
     val opnameState by opname.state.collectAsStateWithLifecycle()
     val outlets by outletChoice.outlets.collectAsStateWithLifecycle()
@@ -71,13 +83,23 @@ internal fun StokRoute(
     val searchState = rememberProdukSearchState(
         initialText = state.appliedSearch,
         onTextChanged = { viewModel.onSearchChanged(it) },
-        onSubmit = { viewModel.submitSearch(it) },
+        onSubmit = { if (tab == StokTab.OPNAME) opname.submitCode(it) else stock.submitSearch(it) },
     )
     val colors = rememberDagaraColors()
 
     OnScreenResumed {
         viewModel.onScreenResumed()
         outletChoice.load()
+        pendingViewModel.refresh()
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { opname.cancelCode() }
+    LaunchedEffect(opnameState.scanned) {
+        opnameState.scanned?.let { item ->
+            opname.cancelCode()
+            // Kata carinya dikosongkan supaya daftar tidak tersaring ke barang tadi saat kembali.
+            searchState.close()
+            navigation.onAdjustStock(item.productId, item.outletId)
+        }
     }
     OnSyncSucceeded { viewModel.onSyncSucceeded() }
 
@@ -110,6 +132,7 @@ internal fun StokRoute(
         onRefresh = viewModel::refresh,
         onRetry = viewModel::retry,
         onDismissError = viewModel::dismissError,
+        onOpenPending = { navigation.onAdjustStock(it.productId, it.outletId) },
     )
 
     ProdukSidebarHost(user.name, user.role, navigation.onBack, navigation.onProfile, navigation.onLogout, colors) { sidebar ->
@@ -120,6 +143,7 @@ internal fun StokRoute(
             today = LocalDate.now(resolveBusinessZoneId(user.tenantTimezone)),
             outlets = outlets,
             sidebar = sidebar,
+            pending = pending,
             toast = rememberSavedToast(savedMessage),
             onConsumeToast = onSavedMessageShown,
             listState = if (tab == StokTab.OPNAME) opnameList else stockList,

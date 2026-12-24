@@ -222,10 +222,10 @@ Komponen berikut **siap dipakai** (belum dipasang ke layar bisnis selain label B
 
 ## Stok & Sesuaikan stok (Redesain)
 
-Temuan kontrak dan kode `dagara-be` saat P3a (`feat/redesign-produk-p3`). Android tidak menunggu perbaikannya.
+Temuan kontrak dan kode `dagara-be` saat P3a dan P3b (`feat/redesign-produk-p3`, `feat/redesign-produk-p3b`). Android tidak menunggu perbaikannya.
 
 - [SEDANG] Backend: Koreksi dan Rusak masih diterima tanpa alasan. OpenAPI memang menunda kewajiban minimal 3 karakter sampai
-  semua perangkat memakai aplikasi yang mewajibkannya. Setelah P3b terpasang: naikkan `minSupportedVersion`, lalu aktifkan di server.
+  semua perangkat memakai aplikasi yang mewajibkannya. Aplikasi sudah mewajibkannya sejak P3b. Setelah P3b terpasang di semua perangkat: naikkan `minSupportedVersion`, lalu aktifkan di server.
 - [RENDAH] Backend: catatan penyesuaian dibatasi 500 dengan `len()` (byte) di `ValidateAdjustmentNotes`, sedangkan OpenAPI
   menulis `maxLength: 500` (karakter). Teks dengan huruf non-ASCII bisa ditolak walau belum 500 karakter.
 - [SEDANG] Backend: `VALIDATION_ERROR` pada penyesuaian stok tidak membawa `details.field` (koreksi harga beli sudah), jadi

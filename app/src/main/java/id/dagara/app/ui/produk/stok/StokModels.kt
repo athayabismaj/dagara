@@ -120,6 +120,8 @@ internal data class StokUiState(
     val facets: StockListFacets? = null,
     /** Naik setiap isi diganti karena filter, pencarian, atau outlet; daftar digulir ke atas. */
     val contentToken: Int = 0,
+    /** Tab Opname: barang yang kodenya baru dipindai; formnya langsung dibuka. */
+    val scanned: StockListItem? = null,
 ) {
     val effectiveOutletId: String? get() = outletId ?: shownOutletId
 }

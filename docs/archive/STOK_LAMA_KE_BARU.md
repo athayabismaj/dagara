@@ -1,8 +1,9 @@
-# Kartu stok, Mutasi stok, dan daftar Sesuaikan stok lama → halaman Stok baru
+# Kartu stok, Mutasi stok, dan Sesuaikan stok lama → halaman Stok dan form baru
 
-Ditulis sebelum `OwnerKartuStok*`, `OwnerMutasiStokScreen`, dan `ui/stockreport/` dihapus (P3a, `feat/redesign-produk-p3`),
-supaya tidak ada field atau aksi yang hilang tanpa disadari. Layar baru: `ui/produk/stok/` (tab Kartu stok dan Opname) dan
-`ui/produk/mutasi/`. Form Sesuaikan stok lama masih dipakai; tabelnya ditulis di P3b (`feat/redesign-produk-p3b`).
+Ditulis sebelum berkas lama dihapus, supaya tidak ada field atau aksi yang hilang tanpa disadari:
+`OwnerKartuStok*`, `OwnerMutasiStokScreen`, dan `ui/stockreport/` di P3a (`feat/redesign-produk-p3`), lalu
+`OwnerSesuaikanStok*` dan `ui/stockopname/` di P3b (`feat/redesign-produk-p3b`). Layar baru: `ui/produk/stok/` (tab Kartu
+stok dan Opname), `ui/produk/mutasi/`, dan `ui/produk/sesuaikan/` (form Sesuaikan stok).
 
 ## Kartu stok
 
@@ -47,6 +48,28 @@ supaya tidak ada field atau aksi yang hilang tanpa disadari. Layar baru: `ui/pro
 | Tombol buat penyesuaian | Tombol "Sesuaikan stok" | Form terbuka dengan pilihan produk kosong; dulu terisi produk pertama |
 | Ketuk baris | Form Sesuaikan stok | Produk dan outlet baris itu sudah terpilih |
 
+## Form Sesuaikan stok
+
+| Lama | Tempat baru | Yang berubah |
+|---|---|---|
+| Kepala produk: foto, nama, SKU, kategori, outlet | Kartu Produk | Ditambah kapan terakhir dihitung; outlet tampil bila lebih dari satu |
+| Kepala produk: label Tersedia/Habis | – | **Dihapus.** Stok sistem tertulis di bawah kolom jumlah |
+| Pilih produk (daftar termuat, dicari di perangkat) | Lembar "Pilih produk" | Dicari di server; bisa pindai barcode, juga langsung di form |
+| Jenis: Opname, Koreksi, Rusak/Retur, Saldo Awal | Jenis penyesuaian | Tiap jenis menjelaskan apa yang diisi; ada bantuan memilih jenis |
+| Stok fisik (semua jenis, termasuk Rusak) | Kolom jumlah | **Berubah.** Rusak diisi jumlah yang rusak, aplikasi mengirim sisa stoknya |
+| – | Satuan hitung | Baru: bisa menghitung dengan satuan kedua, misalnya dus |
+| Pratinjau: Stok sistem, Stok fisik, Selisih, Jenis | Kartu hasil | Ditambah nilai selisih dan harga beli rata-rata baru (hanya yang boleh melihat harga beli) |
+| – | Peringatan jumlah tidak wajar | Baru: mungkin salah satuan, selisih besar, nilainya besar, sebagian besar rusak |
+| HPP per unit saat stok bertambah (opsional) | "Harga beli per {satuan}" | Sama: kosong berarti memakai harga beli sekarang |
+| HPP per unit untuk saldo awal (wajib) | "Harga beli per {satuan}" | Rp 0 kini ditolak |
+| Tanggal saldo awal (WIB) | Tanggal saldo awal | "Hari ini" memakai zona waktu usaha; tanggal di masa depan ditolak |
+| Saldo awal hanya bila stok nol | Saldo awal hanya bila belum ada mutasi | Mengikuti aturan server; ditawarkan pindah ke Opname |
+| Alasan / catatan (wajib hanya untuk saldo awal) | Alasan (Koreksi, Rusak) atau Catatan (Opname, Saldo awal) | **Berubah.** Alasan wajib minimal 3 huruf; catatan opsional |
+| Kartu "Konflik versi stok" | Pemberitahuan stok berubah | Menyebut mutasi yang terjadi, menanyakan apakah hitungan sudah termasuk, dan tidak mengirim ulang sendiri |
+| Koneksi putus saat menyimpan: pesan gagal | "Belum pasti tersimpan" → Periksa lagi | Status dicocokkan ke server; tetap terlihat di form, halaman Stok, dan pusat sinkron |
+| – | "Sinkronkan dulu" | Baru: bila ada penjualan offline barang itu yang belum terkirim di HP ini |
+| Simpan penyesuaian | Simpan penyesuaian | Kembali ke halaman asal dengan pesan; ada "Simpan dan hitung berikutnya" untuk Opname |
+
 ## Pintu masuk
 
 | Dari | Tujuan sekarang |
@@ -56,7 +79,9 @@ supaya tidak ada field atau aksi yang hilang tanpa disadari. Layar baru: `ui/pro
 | Detail produk → Mutasi stok | Mutasi stok baru |
 | Detail produk → Sesuaikan | Form dengan produk itu |
 | Detail produk → Kartu stok | Diganti "Barang masuk" dengan produk itu terpilih |
-| Tombol + Beranda → Sesuaikan stok | Form, produk dipilih sendiri |
+| Tombol + Beranda → Sesuaikan stok | Form, produk dipilih sendiri; setelah simpan ke tab Opname |
+| Pindai SKU di tab Opname | Form dengan produk itu |
+| Pemberitahuan "Belum pasti tersimpan" di halaman Stok | Form dengan penyesuaian itu |
 | Hasil pembatalan pembelian → Sesuaikan stok | Form dengan produk dan outlet nota itu |
 | Tambah produk, stok awal gagal | Form dengan produk itu |
 | `admin/reports/stock`, `?lowStock=true` | Halaman Stok tab Kartu stok (tersaring Perlu restok) |

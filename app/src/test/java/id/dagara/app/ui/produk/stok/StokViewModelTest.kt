@@ -155,6 +155,41 @@ class StokViewModelTest {
     }
 
     @Test
+    fun `exact code on the opname tab opens that product without filtering the list`() = scope.runTest {
+        server = server + testStockItem("p045-besar", name = "SKU-p045 besar")
+        repository.onPage = { call ->
+            val found = server.filter { it.sku.contains(call.query.search, true) || it.name.contains(call.query.search, true) }
+            RepositoryResult.Success(stockPage(found, call.copy(query = call.query.copy(search = ""))))
+        }
+        val vm = opened(StokTab.OPNAME)
+        vm.onSearchChanged("sku-p045")
+        vm.submitCode("sku-p045")
+        advanceUntilIdle()
+        assertEquals("p045", vm.state.value.scanned?.productId)
+        assertEquals("", vm.state.value.appliedSearch)
+        vm.cancelCode()
+        assertNull(vm.state.value.scanned)
+
+        vm.submitCode("p04")
+        advanceUntilIdle()
+        assertNull(vm.state.value.scanned)
+        assertEquals("p04", vm.state.value.appliedSearch)
+    }
+
+    @Test
+    fun `a late code answer opens nothing after leaving the page`() = scope.runTest {
+        val vm = opened(StokTab.OPNAME)
+        val gate = CompletableDeferred<Unit>()
+        repository.onPage = { gate.await(); RepositoryResult.Success(stockPage(server, it.copy(query = it.query.copy(search = "")))) }
+        vm.submitCode("SKU-p001")
+        runCurrent()
+        vm.cancelCode()
+        gate.complete(Unit)
+        advanceUntilIdle()
+        assertNull(vm.state.value.scanned)
+    }
+
+    @Test
     fun `outlet is sent and survives process recreation`() = scope.runTest {
         val saved = SavedStateHandle()
         val vm = viewModel(saved = saved)

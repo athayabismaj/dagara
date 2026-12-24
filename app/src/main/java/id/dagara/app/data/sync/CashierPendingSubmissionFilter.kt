@@ -11,7 +11,7 @@ private const val RECEIVABLE_PAYMENT_PREFIX = "receivable-pay:"
 internal fun isUserPendingSubmissionScope(scope: String, tenantId: String?): Boolean {
     return scope.trim().isNotBlank() &&
         !PendingSubmissionScopes.isProductSave(scope) &&
-        !PendingSubmissionScopes.isPurchaseOfOtherTenant(scope, tenantId)
+        !PendingSubmissionScopes.isOfOtherTenant(scope, tenantId)
 }
 
 internal fun isCashierPendingSubmissionScope(scope: String): Boolean {

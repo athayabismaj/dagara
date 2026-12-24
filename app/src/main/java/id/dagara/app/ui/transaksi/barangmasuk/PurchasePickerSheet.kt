@@ -155,14 +155,16 @@ private fun Message(text: String, colors: DagaraColorTokens) = Text(
     modifier = Modifier.padding(vertical = 12.dp).testTag("barang-masuk-pilihan-pesan"),
 )
 
+/** Satu baris pilihan; [id] ikut di tag pengujian. */
 @Composable
-private fun PickerRow(
+internal fun PickerRow(
     title: String,
     note: String,
     trailing: String,
     isSelected: Boolean,
     colors: DagaraColorTokens,
     id: String,
+    tagPrefix: String = "barang-masuk-pilihan",
     onClick: () -> Unit,
 ) {
     Row(
@@ -172,7 +174,7 @@ private fun PickerRow(
             .semantics { selected = isSelected }
             .heightIn(min = 52.dp)
             .padding(vertical = 8.dp)
-            .testTag("barang-masuk-pilihan-$id"),
+            .testTag("$tagPrefix-$id"),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {

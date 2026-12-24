@@ -57,6 +57,9 @@ import id.dagara.app.ui.produk.shared.ProdukHeaderIconButton
 import id.dagara.app.ui.produk.shared.ProdukListHeader
 import id.dagara.app.ui.produk.shared.ProdukListRow
 import id.dagara.app.ui.produk.shared.ProdukPageShell
+import id.dagara.app.ui.produk.sesuaikan.AdjustTarget
+import id.dagara.app.ui.produk.sesuaikan.OtherAdjustment
+import id.dagara.app.ui.produk.sesuaikan.OtherAdjustmentsNotice
 import id.dagara.app.ui.produk.shared.ProdukSearchState
 import id.dagara.app.ui.produk.shared.ProdukShortcutRow
 import id.dagara.app.ui.produk.shared.ProdukSidebarModel
@@ -93,6 +96,8 @@ internal data class StokActions(
     val onRefresh: () -> Unit = {},
     val onRetry: () -> Unit = {},
     val onDismissError: () -> Unit = {},
+    /** Membuka form penyesuaian yang belum pasti tersimpan. */
+    val onOpenPending: (AdjustTarget) -> Unit = {},
 )
 
 @Composable
@@ -104,6 +109,7 @@ internal fun StokScreen(
     modifier: Modifier = Modifier,
     outlets: List<OutletSummary> = emptyList(),
     sidebar: ProdukSidebarModel? = null,
+    pending: List<OtherAdjustment> = emptyList(),
     toast: ProfileToastState? = null,
     onConsumeToast: () -> Unit = {},
     listState: LazyListState = rememberLazyListState(),
@@ -174,7 +180,7 @@ internal fun StokScreen(
                 onRefresh = actions.onRefresh,
                 modifier = Modifier.weight(1f).fillMaxWidth(),
             ) {
-                key(state.tab) { StokList(state, actions, outlets, today, isTablet, listState, reduceMotion, colors) }
+                key(state.tab) { StokList(state, actions, outlets, pending, today, isTablet, listState, reduceMotion, colors) }
             }
         }
         if (!isTablet) {
@@ -230,6 +236,7 @@ private fun StokList(
     state: StokUiState,
     actions: StokActions,
     outlets: List<OutletSummary>,
+    pending: List<OtherAdjustment>,
     today: LocalDate,
     isTablet: Boolean,
     listState: LazyListState,
@@ -260,6 +267,19 @@ private fun StokList(
                 .fillMaxSize()
                 .testTag("stok-list"),
         ) {
+            if (pending.isNotEmpty()) {
+                item(key = "pending", contentType = "pending") {
+                    Box(modifier = Modifier.padding(bottom = 16.dp)) {
+                        OtherAdjustmentsNotice(
+                            others = pending,
+                            isOnline = true,
+                            colors = colors,
+                            testTag = "stok-belum-pasti",
+                            onOpen = { id -> pending.firstOrNull { it.id == id }?.let { actions.onOpenPending(it.target) } },
+                        )
+                    }
+                }
+            }
             if (outlets.size > 1) {
                 item(key = "outlet", contentType = "outlet") {
                     OutletChoiceButton(outlets, state.effectiveOutletId, isTablet, "stok", colors, actions.onSelectOutlet)

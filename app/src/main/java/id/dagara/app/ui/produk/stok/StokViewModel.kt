@@ -52,6 +52,7 @@ internal class StokViewModel(
 
     private var loadJob: Job? = null
     private var searchJob: Job? = null
+    private var codeJob: Job? = null
     private var previewJob: Job? = null
     private var started = false
 
@@ -76,6 +77,7 @@ internal class StokViewModel(
     /** Dipanggil tiap huruf; permintaan dikirim setelah jeda. */
     fun onSearchChanged(text: String) {
         searchJob?.cancel()
+        codeJob?.cancel()
         searchJob = viewModelScope.launch {
             delay(SEARCH_DEBOUNCE_MS)
             applySearch(text)
@@ -86,6 +88,26 @@ internal class StokViewModel(
     fun submitSearch(text: String) {
         searchJob?.cancel()
         applySearch(text)
+    }
+
+    /** Tab Opname: kode yang sama persis membuka form barangnya. Selain itu menjadi pencarian biasa. */
+    fun submitCode(text: String) {
+        searchJob?.cancel()
+        cancelCode()
+        val code = text.trim()
+        if (code.isEmpty()) return applySearch(text)
+        codeJob = viewModelScope.launch {
+            val query = StockListQuery(outletId = _state.value.outletId, search = code)
+            val result = repository.getPage(query, page = 1, limit = CODE_LIMIT)
+            val item = (result as? RepositoryResult.Success)?.data?.items?.singleOrNull { it.sku.equals(code, ignoreCase = true) }
+            if (item == null) applySearch(text) else _state.update { it.copy(scanned = item) }
+        }
+    }
+
+    /** Layar ditinggalkan: jawaban yang terlambat tidak boleh membuka form. */
+    fun cancelCode() {
+        codeJob?.cancel()
+        _state.update { it.copy(scanned = null) }
     }
 
     private fun applySearch(text: String) {
@@ -263,6 +285,7 @@ internal class StokViewModel(
     companion object {
         const val PAGE_SIZE = 20
         const val MAX_PAGE_SIZE = 200
+        private const val CODE_LIMIT = 50
         private const val SEARCH_DEBOUNCE_MS = 300L
         private const val KEY_SEARCH = "cari"
         private const val KEY_FILTER = "filter"

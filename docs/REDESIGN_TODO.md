@@ -255,8 +255,8 @@ Layar: `OwnerPelanggan*`, `OwnerDetailPelanggan*`, `OwnerTambahPelanggan*`, `Own
 Layar: ~~`OwnerDaftarProduk*`, `OwnerDetailProduk*`~~ (→ `ui/produk/daftar/`, `ui/produk/detail/`), ~~`OwnerTambahProduk*`~~ (→ `ui/produk/form/`),
 ~~`OwnerEditHarga*`, `OwnerHargaProduk*`, `OwnerRiwayatHarga*`~~ (→ `ui/produk/harga/` dan tab Harga & margin),
 ~~`OwnerKategoriProduk*`, `OwnerSatuanProduk*`~~ (→ `ui/kategorisatuan/`), ~~`OwnerKartuStok*`, `OwnerMutasiStok*`~~ (→ `ui/produk/stok/`,
-`ui/produk/mutasi/`), `OwnerSesuaikanStok*` (tinggal form, tahap 3b),
-~~`OwnerBarangMasuk*`~~ (→ `ui/transaksi/barangmasuk/`), label harga; logika di `ui/products`, `ui/stockopname`,
+`ui/produk/mutasi/`), ~~`OwnerSesuaikanStok*`~~ (→ `ui/produk/sesuaikan/`),
+~~`OwnerBarangMasuk*`~~ (→ `ui/transaksi/barangmasuk/`), label harga; logika di `ui/products`, ~~`ui/stockopname`~~ (dihapus di `feat/redesign-produk-p3b`),
 ~~`ui/stockreport`~~ (dihapus di `feat/redesign-produk-p3`), ~~`ui/incominggoods`~~ (dihapus di `feat/redesign-transaksi-t2`).
 
 - [x] P1 · Kategori & Satuan jadi satu halaman bertab **"Kategori & satuan"** sesuai `docs/design/kategori-satuan/`
@@ -298,9 +298,13 @@ Layar: ~~`OwnerDaftarProduk*`, `OwnerDetailProduk*`~~ (→ `ui/produk/daftar/`, 
   - Daftar mutasi yang bergeser saat ada mutasi baru dimuat ulang, jadi tidak ada yang ganda atau terlewat (diuji 120, 310,
     dan 450 mutasi).
   - Memilih outlet tertentu tidak lagi menimpa stok katalog kasir di perangkat.
-- [ ] P1 · **Produk tahap 3b** (`feat/redesign-produk-p3b`): form Sesuaikan stok baru. Hapus sesudahnya:
-  `OwnerSesuaikanStokScreen.kt` (daftar lamanya sudah tidak dipakai), `ui/stockopname/`, dan
-  `InventoryRepository.getStockCard` yang tidak punya pemanggil layar lagi.
+- [x] P1 · **Produk tahap 3b** (`feat/redesign-produk-p3b`): form Sesuaikan stok baru di `ui/produk/sesuaikan/`. Layar lama,
+  `ui/stockopname/`, dan fungsi stok di `InventoryRepository` yang tidak punya pemanggil dihapus; tempat baru tiap field ada
+  di `docs/archive/STOK_LAMA_KE_BARU.md`.
+  - Stok berubah selagi mengisi: isian tetap ada, tidak ada kirim ulang otomatis, dan mutasi yang terjadi disebutkan.
+  - "Belum pasti tersimpan" tidak menahan barang lain dan tetap terlihat di form, halaman Stok, dan pusat sinkron.
+  - Hanya kasir yang bisa punya penjualan offline, dan sinkron hanya mengirim milik akun yang sedang masuk. Bila penjualan itu
+    milik akun lain, form menjelaskan untuk masuk sebagai kasirnya di HP itu.
   - Penjualan belum terkirim di perangkat ini, untuk Opname dan Koreksi: tombol utama "Sinkronkan dulu". Menyimpan tanpa
     sinkron hanya lewat konfirmasi yang menjelaskan akibatnya: stok 9, terjual offline 2, dihitung 7, setelah sinkron
     menjadi 5. Untuk Rusak cukup peringatan.
@@ -315,15 +319,15 @@ Layar: ~~`OwnerDaftarProduk*`, `OwnerDetailProduk*`~~ (→ `ui/produk/daftar/`, 
   - Sudah disetujui: peringatan jumlah tidak wajar, konfirmasi bila stok berubah selagi mengisi, harga beli boleh kosong
     kecuali Saldo awal, isian dengan satuan kedua, kembali ke daftar setelah simpan, dan "Simpan dan hitung berikutnya".
 - [ ] P1 · Produk tahap 4: Label harga.
-- [ ] P1 · E3-f — File gemuk: `ui/dashboard/owner/OwnerSesuaikanStokScreen.kt` (1.838, tahap 3b); ~~`OwnerKartuStokScreen.kt`
+- [x] P1 · E3-f — File gemuk: ~~`ui/dashboard/owner/OwnerSesuaikanStokScreen.kt` (1.838)~~ dihapus di `feat/redesign-produk-p3b`; ~~`OwnerKartuStokScreen.kt`
   (1.661)~~ dihapus di `feat/redesign-produk-p3`.
-- [ ] P1 · D3-f — Tema per fitur & warna hardcoded: ~~`ui/products/ProductTheme.kt`~~ (dihapus di `feat/redesign-produk-p1`), ~~`ProductCategoryTheme.kt`~~,
-  ~~`ProductUnitTheme.kt`~~ (dihapus di `feat/redesign-kategori-satuan`), `ui/stockopname/StockOpnameStyle.kt` (tahap 3b),
+- [x] P1 · D3-f — Tema per fitur & warna hardcoded: ~~`ui/products/ProductTheme.kt`~~ (dihapus di `feat/redesign-produk-p1`), ~~`ProductCategoryTheme.kt`~~,
+  ~~`ProductUnitTheme.kt`~~ (dihapus di `feat/redesign-kategori-satuan`), ~~`ui/stockopname/StockOpnameStyle.kt`~~ (dihapus di `feat/redesign-produk-p3b`),
   ~~`ui/products/components/BatchPriceTagDialog.kt` (17)~~ (dihapus di `feat/redesign-produk-p1`).
-- [ ] P1 · A9-f — Istilah: aksi "Stok opname" → "Sesuaikan stok" (jenis mutasi tetap "Opname"), harga beli per satuan
+- [x] P1 · A9-f — Istilah: aksi "Stok opname" → "Sesuaikan stok" (jenis mutasi tetap "Opname"), harga beli per satuan
   "HPP" → "Harga beli (HPP)", "Restok" → "Barang masuk" (status "Perlu restok" tetap). *Selesai di Beranda, Daftar, Detail,
   Riwayat harga, dan Kartu stok (`feat/redesign-produk-p1`); layar harga selesai (`feat/redesign-produk-p2`); form produk selesai (`feat/redesign-produk-p2b`); Stok dan Mutasi stok selesai
-  (`feat/redesign-produk-p3`); tersisa form Sesuaikan stok (tahap 3b).*
+  (`feat/redesign-produk-p3`); form Sesuaikan stok selesai (`feat/redesign-produk-p3b`).*
 - [x] P2 · E2-f — ~~`ui/pricemanagement/AdminPriceManagementScreen.kt` → nama fitur~~ (dihapus di `feat/redesign-produk-p2`); `ProductFormRoute`
   dihapus di `feat/redesign-produk-p2b` (BACKLOG; `ProductListRoute`/`ProductDetailRoute` dihapus di `feat/redesign-produk-p1`).
 

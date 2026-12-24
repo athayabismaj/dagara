@@ -118,6 +118,8 @@ interface AppContainer {
     val inventoryRepository: InventoryRepository
     val productCatalogRepository: id.dagara.app.data.repository.ProductCatalogRepository
     val stockCatalogRepository: id.dagara.app.data.repository.StockCatalogRepository
+    val stockAdjustmentRepository: id.dagara.app.data.repository.StockAdjustmentRepository
+    val unsentSalesRepository: id.dagara.app.data.repository.UnsentSalesRepository
     val productPricingRepository: id.dagara.app.data.repository.ProductPricingRepository
     val productWriteRepository: id.dagara.app.data.repository.ProductWriteRepository
     val importRepository: id.dagara.app.data.repository.v1.ImportRepository
@@ -660,6 +662,17 @@ class DefaultAppContainer(
 
     override val stockCatalogRepository: id.dagara.app.data.repository.StockCatalogRepository by lazy {
         id.dagara.app.data.repository.v1.V1StockCatalogRepository({ networkModule.inventoryV1Api })
+    }
+
+    override val stockAdjustmentRepository: id.dagara.app.data.repository.StockAdjustmentRepository by lazy {
+        id.dagara.app.data.repository.v1.V1StockAdjustmentRepository({ networkModule.inventoryV1Api })
+    }
+
+    override val unsentSalesRepository: id.dagara.app.data.repository.UnsentSalesRepository by lazy {
+        id.dagara.app.data.repository.LocalUnsentSalesRepository(
+            itemDao = { localDatabase.transactionItemDao() },
+            activeUserId = { sessionManager.resolveOwnerUserId() },
+        )
     }
 
     override val productCatalogRepository: id.dagara.app.data.repository.ProductCatalogRepository by lazy {

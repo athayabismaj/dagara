@@ -7,13 +7,11 @@ import id.dagara.app.data.model.ProductCategory
 import id.dagara.app.data.model.ProductPriceTier
 import id.dagara.app.data.model.ProductStock
 import id.dagara.app.data.model.ProductUnit
-import id.dagara.app.data.model.StockAdjustment
 import id.dagara.app.data.model.StockCard
 import id.dagara.app.data.model.StockMovement
 import id.dagara.app.data.remote.v1.CategoryDataDto
 import id.dagara.app.data.remote.v1.ProductDataDto
 import id.dagara.app.data.remote.v1.ProductPriceTierDto
-import id.dagara.app.data.remote.v1.StockAdjustmentV1Dto
 import id.dagara.app.data.remote.v1.StockCardV1Dto
 import id.dagara.app.data.remote.v1.StockLevelCashierDto
 import id.dagara.app.data.remote.v1.StockLevelV1Dto
@@ -168,38 +166,6 @@ internal fun ProductDataDto.toDomain(): Product {
         priceTiers = priceTiers.map { it.toDomain() },
         catalogDiscountType = catalogDiscountType,
         catalogDiscountValue = discountValue,
-    )
-}
-
-internal fun StockAdjustmentV1Dto.toDomain(): StockAdjustment {
-    val diff = qtyAfter.subtract(qtyBefore)
-    val label = when (adjustmentType.uppercase()) {
-        "OPNAME" -> "Opname"
-        "CORRECTION" -> "Koreksi"
-        "DAMAGE" -> "Rusak/Retur"
-        "OPENING_BALANCE" -> "Saldo Awal"
-        else -> adjustmentType
-    }
-    return StockAdjustment(
-        id = id,
-        productId = productId,
-        sku = sku,
-        productName = productName,
-        categoryName = "",
-        unitName = baseUnitSymbol,
-        adjustmentType = adjustmentType,
-        adjustmentTypeLabel = label,
-        qtyBefore = qtyBefore,
-        qtyAfter = qtyAfter,
-        difference = diff,
-        reason = notes,
-        userId = createdByName.ifBlank { createdBy },
-        source = source,
-        occurredOn = occurredOn,
-        createdAt = createdAt,
-        adjustmentNumber = adjustmentNumber.takeIf(String::isNotBlank),
-        unitCost = unitCost?.let(BigDecimal::valueOf),
-        createdByName = createdByName.takeIf(String::isNotBlank),
     )
 }
 
