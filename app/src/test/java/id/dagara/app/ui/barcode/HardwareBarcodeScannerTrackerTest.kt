@@ -134,4 +134,78 @@ class HardwareBarcodeScannerTrackerTest {
         assertFalse(handled)
         assertEquals(null, scannedBarcode)
     }
+
+    @Test
+    fun pauseInTheMiddle_neverCutsTheCode() {
+        val scans = mutableListOf<String>()
+        val tracker = HardwareBarcodeScannerTracker(onBarcodeScanned = scans::add)
+        val end = tracker.send("89912345", start = 1_000L)
+        tracker.send("0012\n", start = end + 700L)
+        assertEquals(listOf("899123450012"), scans)
+    }
+
+    @Test
+    fun strayKeyLongBeforeTheScan_isDropped() {
+        val scans = mutableListOf<String>()
+        val tracker = HardwareBarcodeScannerTracker(onBarcodeScanned = scans::add)
+        tracker.send("7", start = 1_000L)
+        tracker.send("8991\n", start = 9_000L)
+        assertEquals(listOf("8991"), scans)
+    }
+
+    @Test
+    fun backToBackScans_areKeptApart() {
+        val scans = mutableListOf<String>()
+        val tracker = HardwareBarcodeScannerTracker(onBarcodeScanned = scans::add)
+        tracker.send("A-1\nB-2\nA-1\n", start = 1_000L)
+        assertEquals(listOf("A-1", "B-2", "A-1"), scans)
+    }
+
+    @Test
+    fun unusualCharacters_areNotSilentlyRemoved() {
+        val scans = mutableListOf<String>()
+        HardwareBarcodeScannerTracker(onBarcodeScanned = scans::add).send("12*34\n", start = 1_000L)
+        assertEquals(listOf("12*34"), scans)
+    }
+
+    @Test
+    fun numpadEnter_endsTheScan() {
+        val scans = mutableListOf<String>()
+        val tracker = HardwareBarcodeScannerTracker(onBarcodeScanned = scans::add)
+        tracker.send("8991", start = 1_000L)
+        assertTrue(tracker.processKey(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_NUMPAD_ENTER, 0, timestamp = 1_050L))
+        assertEquals(listOf("8991"), scans)
+    }
+
+    @Test
+    fun insideAField_handTypingIsLeftToTheField() {
+        val scans = mutableListOf<String>()
+        val tracker = HardwareBarcodeScannerTracker(onBarcodeScanned = scans::add)
+        assertFalse(tracker.sendHandled("semen\n", start = 1_000L, gap = 180L, isInField = true))
+        assertTrue(scans.isEmpty())
+        assertTrue(tracker.sendHandled("8991\n", start = 5_000L, gap = 10L, isInField = true))
+        assertEquals(listOf("8991"), scans)
+    }
+
+    /** Mengembalikan waktu huruf terakhir. */
+    private fun HardwareBarcodeScannerTracker.send(text: String, start: Long): Long {
+        sendHandled(text, start, gap = 10L, isInField = false)
+        return start + (text.length - 1) * 10L
+    }
+
+    /** `true` bila tombol terakhir ditangani pelacak. */
+    private fun HardwareBarcodeScannerTracker.sendHandled(text: String, start: Long, gap: Long, isInField: Boolean): Boolean {
+        var handled = false
+        text.forEachIndexed { index, char ->
+            val isEnter = char == '\n'
+            handled = processKey(
+                action = KeyEvent.ACTION_DOWN,
+                keyCode = if (isEnter) KeyEvent.KEYCODE_ENTER else KeyEvent.KEYCODE_UNKNOWN,
+                unicodeChar = char.code,
+                timestamp = start + index * gap,
+                isInField = isInField,
+            )
+        }
+        return handled
+    }
 }

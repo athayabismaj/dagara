@@ -200,7 +200,10 @@ fun CashierCartScreen(
     ) { contentModifier ->
         Scaffold(
             containerColor = OwnerHeroGreen,
-            modifier = contentModifier.hardwareBarcodeScanner { barcode -> onScanBarcode(barcode) },
+            modifier = contentModifier.hardwareBarcodeScanner(
+                enabled = !state.isScreenLocked,
+                onBarcodeScanned = onScanBarcode,
+            ),
             contentWindowInsets = WindowInsets(0.dp)
         ) { contentPadding ->
             val totalItems = state.cartItems.sumOf { it.quantity }

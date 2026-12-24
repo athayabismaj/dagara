@@ -236,15 +236,15 @@ Temuan kontrak dan kode `dagara-be` saat P3a dan P3b (`feat/redesign-produk-p3`,
 
 Temuan saat P4 (`feat/redesign-produk-p4`), tidak diubah di sana.
 
-- [TINGGI] Kasir: barcode yang tidak cocok bisa memasukkan **produk lain** ke keranjang.
-  - Lokasi: `onScanBarcode` di `app/src/main/java/id/dagara/app/ui/checkout/CheckoutViewModel.kt` (mulai baris 1475), langkah 2.
-    Bila tidak ada SKU yang sama persis, kode mencari ke server (`getProductStocks(page = 1, limit = 5, search = …)`), lalu
-    `?: result.data.data.firstOrNull { it.isActive }` mengambil hasil aktif **pertama**. Pencarian server mencocokkan sebagian
-    nama atau SKU, jadi hasil pertama bisa barang yang sama sekali berbeda.
-  - Cara mengulang: (1) buat produk aktif berstok dengan SKU `SMN-0012`; pastikan tidak ada produk dengan SKU `0012`. (2) Masuk sebagai
-    kasir, buka shift, buka pemindai, lalu ketik manual atau pindai kode `0012`. (3) Terdengar bunyi berhasil, muncul
-    "Ditambahkan: … (+1)", dan `SMN-0012` masuk keranjang. Seharusnya: "Barcode "0012" tidak ditemukan."
-  - Saran: hanya terima SKU, barcode, atau id yang sama persis; selain itu tampilkan "tidak ditemukan" atau hasil pencarian untuk
-    dipilih kasir. Tambah test untuk hasil server yang hanya cocok sebagian.
+- [SELESAI] Kasir: barcode yang tidak cocok bisa memasukkan **produk lain** ke keranjang (`fix/barcode-kasir`).
+  - Penyebab: bila tidak ada SKU yang sama persis, `onScanBarcode` mengambil hasil pencarian server yang **pertama**, padahal
+    server mencocokkan sebagian nama atau SKU.
+  - Sekarang: hanya SKU yang sama persis milik satu produk aktif yang masuk (`BarcodeProductLookup.kt`). Selain itu tampil
+    "Barcode … tidak ditemukan", atau alasannya bila produknya nonaktif, stoknya habis, atau server tidak menjawab.
+- [RENDAH] Pemindai kamera kasir: bila dua barcode terlihat sekaligus di gambar, yang dipakai adalah yang pertama dilaporkan ML Kit,
+  bukan yang paling tengah (`CameraBarcodeScannerDialog.kt`). Barangnya selalu sesuai salah satu barcode itu.
+- [RENDAH] Pindai di Barang Masuk, Sesuaikan Stok, dan Hitung stok hanya memeriksa halaman pertama hasil pencarian dan tidak mengenali
+  UPC-A 12 angka sebagai EAN-13 berawalan nol. Tidak pernah memilih barang yang salah, tetapi bisa menjawab "tidak ditemukan" untuk
+  SKU pendek yang ada. Kasir sudah memakai `BarcodeProductLookup`; bisa dipakai bersama.
 - [RENDAH] `CategoryLocalDataSource` dan `UnitLocalDataSource` (beserta fungsi baca di `CategoryDao`/`UnitDao`) tidak dipakai layar mana
   pun. Tabelnya tetap diisi sinkron katalog. Putuskan: dipakai untuk pilihan saat offline, atau dihapus.

@@ -137,6 +137,7 @@ fun CashierPosScreen(
     onDismissQuickAddCustomer: () -> Unit = {},
     onQuickCreateCustomer: (String, String, String, Boolean) -> Unit = { _, _, _, _ -> },
     onScanBarcode: (String) -> Unit = {},
+    onSubmitSearch: () -> Unit = {},
     onClearScanNotification: () -> Unit = {},
     onOpenHoldCartDialog: () -> Unit = {},
     onOpenHeldCarts: () -> Unit = {},
@@ -234,12 +235,22 @@ fun CashierPosScreen(
         }
     }
 
+    val guardedScan: (String) -> Unit = { barcode ->
+        if (state.hasActiveCashSession) onScanBarcode(barcode)
+    }
+
     Scaffold(
         modifier = modifier
             .fillMaxSize()
-            .hardwareBarcodeScanner { barcode ->
-                if (state.hasActiveCashSession) onScanBarcode(barcode)
-            },
+            .hardwareBarcodeScanner(
+                enabled = !state.isScreenLocked,
+                onScannedInField = { barcode ->
+                    // Kolom cari berisi kode ini saja, bukan sambungan dari teks sebelumnya.
+                    onSearchChanged(cleanBarcode(barcode))
+                    guardedScan(barcode)
+                },
+                onBarcodeScanned = guardedScan,
+            ),
         containerColor = OwnerPageBg,
         contentWindowInsets = WindowInsets(0.dp)
     ) { paddingValues ->
@@ -470,6 +481,7 @@ fun CashierPosScreen(
                         isTabletSplit = isTabletSplit,
                         searchQuery = state.searchQuery,
                         onSearchChanged = onSearchChanged,
+                        onSubmitSearch = { if (state.hasActiveCashSession) onSubmitSearch() },
                         onOpenCameraScanner = { showCameraScanner = true },
                         heldCartsCount = state.heldCarts.size,
                         cartItemCount = cartItemCount,
@@ -602,7 +614,7 @@ fun CashierPosScreen(
             onDismissRequest = { showCameraScanner = false },
             onBarcodeScanned = { barcode ->
                 showCameraScanner = false
-                onScanBarcode(barcode)
+                guardedScan(barcode)
             }
         )
     }

@@ -752,6 +752,23 @@ class CheckoutViewModelOfflineFallbackTest {
         advanceUntilIdle()
     }
 
+    @Test
+    fun offlineScan_sellsOutOfStockProductLikeATap() = runTest(dispatcher) {
+        seedProductAndOpenSession(serverSessionId = "srv-sess-1")
+        backendHealthMonitor.markUnreachable()
+        val vm = buildVm()
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.isOfflineMode)
+        vm.clearErrorEvent() // Pemberitahuan sesi lokal saat dibuka; layar menghapusnya setelah ditampilkan.
+
+        vm.replaceProducts(listOf(sampleProduct().copy(sku = "SMN-0012", stockQty = BigDecimal.ZERO)))
+        vm.onScanBarcode("SMN-0012")
+        advanceUntilIdle()
+
+        assertEquals(1, vm.uiState.value.cartItems.single().quantity)
+        assertNull(vm.uiState.value.errorEvent)
+    }
+
     private suspend fun seedProductAndOpenSession(serverSessionId: String) {
         database.productDao().upsert(
             LocalProductEntity(

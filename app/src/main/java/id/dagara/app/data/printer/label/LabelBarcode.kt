@@ -38,7 +38,7 @@ class LabelBarcode private constructor(val sku: String, val symbology: LabelSymb
         fun symbologyOf(sku: String): LabelSymbology =
             if (isEan13(sku) && sku[0] != '0') LabelSymbology.EAN_13 else LabelSymbology.CODE_128
 
-        private fun isEan13(code: String): Boolean {
+        internal fun isEan13(code: String): Boolean {
             if (code.length != 13 || !code.all { it in '0'..'9' }) return false
             val sum = (0 until 12).sumOf { (code[it] - '0') * if (it % 2 == 0) 1 else 3 }
             return code[12] - '0' == (10 - sum % 10) % 10
