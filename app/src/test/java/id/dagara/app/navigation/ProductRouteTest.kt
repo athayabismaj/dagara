@@ -50,12 +50,16 @@ class ProductRouteTest {
     @Test
     fun `detail actions follow the same permissions as the pages they open`() {
         val owner = SessionUser(name = "O", role = "OWNER", isActive = true)
-        assertEquals(DetailProdukAccess(canSeeCost = true, canManage = true, canOpenStockCard = true), owner.detailProdukAccess())
+        assertEquals(
+            DetailProdukAccess(canSeeCost = true, canManage = true, canOpenStockCard = true, canRecordPurchase = true),
+            owner.detailProdukAccess(),
+        )
         val reader = owner.copy(role = "ADMIN", capabilities = setOf(AppCapability.PRODUCTS.serverCapabilities.first()))
         val access = reader.detailProdukAccess()
         assertFalse(access.canSeeCost)
         assertEquals(AppRouteAccessPolicy.isAllowed(AppRoute.PriceManagement.route, reader), access.canManage)
         assertEquals(AppRouteAccessPolicy.isAllowed(AppRoute.StockReport.route, reader), access.canOpenStockCard)
+        assertEquals(AppRouteAccessPolicy.isAllowed(AppRoute.IncomingGoodsForm.route, reader), access.canRecordPurchase)
     }
 
     @Test

@@ -24,4 +24,15 @@ class ProdukFormatTest {
         assertEquals("Data per 22 Des 2026, 10.32", formatDataAsOf(saved, LocalDate.of(2026, 12, 23)))
         assertEquals("Waktu data tidak diketahui", formatDataAsOf(null, LocalDate.of(2026, 12, 23)))
     }
+
+    @Test
+    fun `short rupiah keeps enough digits and never says 1000 jt`() {
+        assertEquals("Rp 0", formatRupiahRingkas(0))
+        assertEquals("Rp 420.000", formatRupiahRingkas(420_000))
+        assertEquals("Rp 3,52 jt", formatRupiahRingkas(3_520_000))
+        assertEquals("Rp 283,1 jt", formatRupiahRingkas(283_120_000))
+        assertEquals("Rp 1 M", formatRupiahRingkas(999_990_000))
+        assertEquals("Rp 1,25 M", formatRupiahRingkas(1_250_000_000))
+        assertEquals("−Rp 3,5 jt", formatRupiahRingkas(-3_500_000))
+    }
 }

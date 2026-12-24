@@ -90,8 +90,11 @@ class V1ProductCatalogRepository(
         }
     }
 
-    override suspend fun getDetail(productId: String): RepositoryResult<ProductCatalogDetail> = safeApiCall {
-        inventoryApiProvider().getCatalogProduct(productId, includeStock = true)
+    override suspend fun getDetail(
+        productId: String,
+        outletId: String?,
+    ): RepositoryResult<ProductCatalogDetail> = safeApiCall {
+        inventoryApiProvider().getCatalogProduct(productId, includeStock = true, outletId = outletId?.takeIf(String::isNotBlank))
     }.toRepositoryResult { envelope ->
         val dto = envelope.data
             ?: return@toRepositoryResult RepositoryResult.Error("PRODUCT_NOT_FOUND", "Produk tidak ditemukan.")

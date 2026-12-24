@@ -7,9 +7,11 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -35,6 +37,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -46,6 +49,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -323,7 +327,10 @@ private fun FieldBox(
     }
 }
 
-/** Pilihan satu dari beberapa, gaya pil Keuangan; area sentuh tiap pilihan 48. */
+/**
+ * Pilihan satu dari beberapa, gaya pil Keuangan; area sentuh tiap pilihan 48. Bila tulisannya tidak muat
+ * sebaris (layar sempit atau huruf besar), pilihan turun ke dua kolom, lalu satu kolom, tanpa dipotong.
+ */
 @Composable
 internal fun <T> ProdukSegmented(
     options: List<Pair<T, String>>,
@@ -333,44 +340,69 @@ internal fun <T> ProdukSegmented(
     testTag: String,
     onSelect: (T) -> Unit,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(colors.disentuh)
-            .alpha(if (enabled) 1f else 0.6f)
-            .selectableGroup(),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        options.forEachIndexed { index, (option, label) ->
-            val active = option == selected
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = 48.dp)
-                    .selectable(
-                        selected = active,
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        enabled = enabled,
-                        role = Role.RadioButton,
-                        onClick = { onSelect(option) },
-                    )
-                    .padding(3.dp)
-                    .segmentPillStyle(active = active, colors = colors)
-                    .testTag("$testTag-$index"),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = label,
-                    style = produkTextStyle(14.sp, 20.sp, FontWeight.SemiBold, if (active) colors.teks else colors.teksKedua),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+    val labelStyle = produkTextStyle(14.sp, 20.sp, FontWeight.SemiBold, colors.teksKedua)
+    val measurer = rememberTextMeasurer()
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val columns = with(LocalDensity.current) {
+            val widest = options.maxOfOrNull { (_, label) -> measurer.measure(label, labelStyle, maxLines = 1).size.width } ?: 0
+            segmentColumns(
+                available = constraints.maxWidth,
+                widestOption = widest + (SegmentInset * 2 + SegmentTextGap * 2).roundToPx(),
+                count = options.size,
+            )
+        }
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(colors.disentuh)
+                .alpha(if (enabled) 1f else 0.6f)
+                .selectableGroup(),
+        ) {
+            options.withIndex().chunked(columns).forEach { row ->
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    row.forEach { (index, option) ->
+                        val active = option.first == selected
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .selectable(
+                                    selected = active,
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    enabled = enabled,
+                                    role = Role.RadioButton,
+                                    onClick = { onSelect(option.first) },
+                                )
+                                .padding(SegmentInset)
+                                .segmentPillStyle(active = active, colors = colors)
+                                .testTag("$testTag-$index"),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = option.second,
+                                style = if (active) labelStyle.copy(color = colors.teks) else labelStyle,
+                                textAlign = TextAlign.Center,
+                                maxLines = if (columns == 1) 2 else 1,
+                            )
+                        }
+                    }
+                    repeat(columns - row.size) { Spacer(modifier = Modifier.weight(1f)) }
+                }
             }
         }
     }
+}
+
+private val SegmentInset = 3.dp
+private val SegmentTextGap = 4.dp
+
+/** Jumlah kolom terbanyak yang masih memuat pilihan terlebar: semua sebaris, dua, atau satu. */
+internal fun segmentColumns(available: Int, widestOption: Int, count: Int): Int = when {
+    count <= 1 || widestOption * count <= available -> count.coerceAtLeast(1)
+    count > 2 && widestOption * 2 <= available -> 2
+    else -> 1
 }
 
 /** Pemberitahuan di atas isian; [isWarning] kuning (belum pasti), selain itu merah (gagal). */

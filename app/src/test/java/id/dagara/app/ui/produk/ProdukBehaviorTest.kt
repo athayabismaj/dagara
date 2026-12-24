@@ -172,8 +172,7 @@ class ProdukBehaviorTest {
         listOf(
             "Daftar produk" to "Cari dan ubah produk, harga, dan margin",
             "Kategori & satuan" to "Atur kelompok dan satuan produk",
-            "Kartu stok" to "Lihat sisa dan riwayat stok",
-            "Sesuaikan stok" to "Catat opname, koreksi, dan retur",
+            "Stok" to "Sisa stok, mutasi, dan opname",
         ).forEach { (title, subtitle) ->
             composeRule.onNodeWithText(title).performScrollTo().assertIsDisplayed()
             composeRule.onNodeWithText(subtitle).assertIsDisplayed()
@@ -183,8 +182,7 @@ class ProdukBehaviorTest {
 
         listOf(
             ProdukActionId.PRODUCTS,
-            ProdukActionId.STOCK_CARD,
-            ProdukActionId.ADJUST_STOCK,
+            ProdukActionId.STOCK,
         ).forEach { id ->
             composeRule.onNodeWithTag("produk-baris-${id.name}")
                 .performScrollTo()
@@ -194,8 +192,7 @@ class ProdukBehaviorTest {
         assertEquals(
             listOf(
                 ProdukActionId.PRODUCTS,
-                ProdukActionId.STOCK_CARD,
-                ProdukActionId.ADJUST_STOCK,
+                ProdukActionId.STOCK,
             ),
             actions,
         )
@@ -226,7 +223,7 @@ class ProdukBehaviorTest {
 
         runBlocking { scrollState.scrollTo(scrollState.maxValue) }
         composeRule.waitForIdle()
-        val lastRow = composeRule.onNodeWithTag("produk-baris-ADJUST_STOCK").getBoundsInRoot()
+        val lastRow = composeRule.onNodeWithTag("produk-baris-STOCK").getBoundsInRoot()
         val gap = fabBounds.top - lastRow.bottom
         assertEquals(24f, gap.value, 1f)
 

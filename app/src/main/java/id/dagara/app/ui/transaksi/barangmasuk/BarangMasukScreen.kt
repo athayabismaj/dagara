@@ -51,13 +51,13 @@ import id.dagara.app.ui.keuangan.shared.EmptyStateBlock
 import id.dagara.app.ui.keuangan.shared.PrimarySheetButton
 import id.dagara.app.ui.keuangan.shared.SkeletonCard
 import id.dagara.app.ui.produk.ProdukDimens
-import id.dagara.app.ui.produk.daftar.ProdukSearchState
 import id.dagara.app.ui.produk.harga.FieldIssue
 import id.dagara.app.ui.produk.produkTextStyle
 import id.dagara.app.ui.produk.shared.OnScreenResumed
 import id.dagara.app.ui.produk.shared.ProdukBackHeader
 import id.dagara.app.ui.produk.shared.ProdukNoticeCard
 import id.dagara.app.ui.produk.shared.ProdukPageShell
+import id.dagara.app.ui.produk.shared.ProdukSearchState
 import id.dagara.app.ui.produk.shared.ProdukSidebarModel
 import id.dagara.app.ui.produk.shared.ProdukToast
 import id.dagara.app.ui.produk.shared.guardedBy

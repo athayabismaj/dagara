@@ -6,6 +6,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NamedNavArgument
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
@@ -23,10 +24,9 @@ import id.dagara.app.ui.produk.form.ProdukFormNavigation
 import id.dagara.app.ui.produk.form.ProdukFormRepositories
 import id.dagara.app.ui.produk.form.ProdukFormRoute
 import id.dagara.app.ui.produk.harga.EditHargaRoute
-import id.dagara.app.ui.stockreport.ProductStockCardRoute
 import kotlinx.coroutines.flow.map
 
-/** Halaman Produk pemilik: Daftar, Detail, mutasi stok per produk, dan edit harga per produk. */
+/** Halaman Produk pemilik: Daftar, Detail, Tambah, Edit, dan Edit harga. */
 internal fun NavGraphBuilder.productGraph(
     navController: NavHostController,
     sessionManager: SessionManager,
@@ -63,6 +63,7 @@ internal fun NavGraphBuilder.productGraph(
                 onBack = { navController.returnToCaller(AppRoute.Products.route) },
                 onEdit = { navController.navigateOnTop(AppRoute.EditProduct.createRoute(productId)) },
                 onStockCard = { navController.navigateOnTop(AppRoute.ProductStockCard.createRoute(productId)) },
+                onRecordPurchase = { navController.navigateOnTop(AppRoute.IncomingGoodsForm.createRoute(productId)) },
                 onAdjustStock = { navController.navigateOnTop(AppRoute.StockOpnameForm.createRoute(productId)) },
                 onEditPrice = { navController.navigateOnTop(AppRoute.ProductPriceEdit.createRoute(productId)) },
                 onProfile = { navController.navigateOnTop(AppRoute.AdminProfile.route) },
@@ -70,15 +71,6 @@ internal fun NavGraphBuilder.productGraph(
             ),
             savedMessage = savedMessage,
             onSavedMessageShown = entry::clearProductMessage,
-        )
-    }
-
-    productIdRoute(navController, sessionManager, AppRoute.ProductStockCard.route) { _, _, productId ->
-        ProductStockCardRoute(
-            productId = productId,
-            catalogRepository = appContainer.productCatalogRepository,
-            inventoryRepository = appContainer.inventoryRepository,
-            onBack = { navController.returnToCaller(AppRoute.Products.route) },
         )
     }
 
@@ -219,19 +211,21 @@ internal fun SessionUser.detailProdukAccess() = DetailProdukAccess(
     canSeeCost = role.trim().equals("OWNER", ignoreCase = true),
     canManage = AppRouteAccessPolicy.isAllowed(AppRoute.ProductPriceEdit.route, this),
     canOpenStockCard = AppRouteAccessPolicy.isAllowed(AppRoute.ProductStockCard.route, this),
+    canRecordPurchase = AppRouteAccessPolicy.isAllowed(AppRoute.IncomingGoodsForm.route, this),
 )
 
 private const val PRODUCT_ID_ARG = "productId"
 
-/** Rute dengan satu argumen `productId`; id kosong kembali ke Daftar produk. */
-private fun NavGraphBuilder.productIdRoute(
+/** Rute dengan argumen `productId`; id kosong kembali ke Daftar produk. */
+internal fun NavGraphBuilder.productIdRoute(
     navController: NavHostController,
     sessionManager: SessionManager,
     route: String,
+    optionalArguments: List<String> = emptyList(),
     content: @Composable (NavBackStackEntry, SessionUser, String) -> Unit,
 ) = composable(
     route = route,
-    arguments = listOf(navArgument(PRODUCT_ID_ARG) { type = NavType.StringType }),
+    arguments = listOf(navArgument(PRODUCT_ID_ARG) { type = NavType.StringType }) + optionalArguments.map(::optionalText),
 ) { entry ->
     val productId = entry.arguments?.getString(PRODUCT_ID_ARG)
     SignedInRoute(navController, sessionManager) { user ->
@@ -241,6 +235,13 @@ private fun NavGraphBuilder.productIdRoute(
             content(entry, user, productId)
         }
     }
+}
+
+/** Argumen teks yang boleh tidak dikirim. */
+internal fun optionalText(name: String): NamedNavArgument = navArgument(name) {
+    type = NavType.StringType
+    nullable = true
+    defaultValue = null
 }
 
 /**

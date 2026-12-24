@@ -87,6 +87,9 @@ data class StockCardV1Dto(
     val avgCost: Long? = null,
     val version: Long = 0L,
     val movements: List<StockMovementV1Dto> = emptyList(),
+    /** Dua bidang ini hanya dikirim bila `includeSummary=true`. */
+    val categoryName: String? = null,
+    val summary: StockCardSummaryDto? = null,
 )
 
 @Serializable

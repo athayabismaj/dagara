@@ -17,6 +17,8 @@ import id.dagara.app.data.model.ProductCatalogQuery
 import id.dagara.app.data.remote.ServerUnavailabilityClassifier
 import id.dagara.app.data.repository.ProductCatalogRepository
 import id.dagara.app.data.repository.RepositoryResult
+import id.dagara.app.ui.produk.shared.PagedWindow
+import id.dagara.app.ui.produk.shared.fetchPagedWindow
 import id.dagara.app.ui.produk.shared.formatDataAsOf
 import id.dagara.app.ui.transaksi.components.FilterPreviewState
 import java.time.LocalDateTime
@@ -227,46 +229,24 @@ internal class DaftarProdukViewModel(
         }
     }
 
-    /**
-     * Baris 1..[rows] dalam sesedikit mungkin permintaan. Bila total berubah di tengah, diulang supaya
-     * halaman-halamannya berasal dari keadaan yang sama.
-     */
-    private suspend fun fetchWindow(query: ProductCatalogQuery, rows: Int): RepositoryResult<CatalogWindow> {
-        val limit = rows.coerceAtMost(MAX_PAGE_SIZE)
-        val pages = (rows + limit - 1) / limit
-        var latest: CatalogWindow? = null
-        repeat(MAX_WINDOW_ATTEMPTS) {
-            val collected = mutableListOf<ProductCatalogPage>()
-            var consistent = true
-            for (page in 1..pages) {
-                val data = when (val result = repository.getPage(query, page, limit, includeSummary = page == 1)) {
-                    is RepositoryResult.Success -> result.data
-                    is RepositoryResult.Error -> return result
-                    is RepositoryResult.Exception -> return result
-                }
-                consistent = consistent && collected.all { it.total == data.total }
-                collected += data
-                if (page.toLong() * limit >= data.total) break
-            }
-            val window = CatalogWindow(collected, requestedRows = collected.size * limit)
-            if (consistent) return RepositoryResult.Success(window)
-            latest = window
+    private suspend fun fetchWindow(query: ProductCatalogQuery, rows: Int): RepositoryResult<PagedWindow<ProductCatalogPage>> =
+        fetchPagedWindow(rows, MAX_PAGE_SIZE, ProductCatalogPage::total) { page, limit ->
+            repository.getPage(query, page, limit, includeSummary = page == 1)
         }
-        return RepositoryResult.Success(requireNotNull(latest))
-    }
 
-    private suspend fun showWindow(result: RepositoryResult<CatalogWindow>, query: ProductCatalogQuery) {
+    private suspend fun showWindow(result: RepositoryResult<PagedWindow<ProductCatalogPage>>, query: ProductCatalogQuery) {
         when {
             result is RepositoryResult.Success -> {
                 val window = result.data
+                val total = window.pages.last().total
                 requestedRows = window.requestedRows
-                knownTotal = window.total
+                knownTotal = total
                 loadedAt = nowProvider()
                 _state.update {
                     it.copy(
-                        items = window.items,
-                        summary = window.summary,
-                        hasMore = window.requestedRows < window.total,
+                        items = window.pages.flatMap { page -> page.items }.distinctBy { item -> item.id },
+                        summary = window.pages.first().summary,
+                        hasMore = window.requestedRows < total,
                         isOffline = false,
                         note = null,
                         error = null,
@@ -351,16 +331,9 @@ internal class DaftarProdukViewModel(
 
     private val DaftarProdukUiState.query: ProductCatalogQuery get() = filter.toQuery(appliedSearch)
 
-    private data class CatalogWindow(val pages: List<ProductCatalogPage>, val requestedRows: Int) {
-        val items = pages.flatMap { it.items }.distinctBy { it.id }
-        val total = pages.last().total
-        val summary = pages.first().summary
-    }
-
     companion object {
         const val PAGE_SIZE = 20
         const val MAX_PAGE_SIZE = 200
-        private const val MAX_WINDOW_ATTEMPTS = 3
         private const val SEARCH_DEBOUNCE_MS = 300L
         private const val KEY_SEARCH = "cari"
         private const val KEY_FILTER = "filter"

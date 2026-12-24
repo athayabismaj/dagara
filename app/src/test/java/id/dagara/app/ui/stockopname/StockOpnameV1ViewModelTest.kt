@@ -74,6 +74,9 @@ class StockOpnameV1ViewModelTest {
         var nextOpeningErrorCode: String? = null
         val requestedOutletIds = mutableListOf<String?>()
 
+        var pages = 1
+        val requestedPages = mutableListOf<Int>()
+
         override suspend fun getOutlets(): RepositoryResult<List<OutletSummary>> = RepositoryResult.Success(
             listOf(
                 OutletSummary("out-1", "MAIN", "Toko Pusat", true),
@@ -94,11 +97,12 @@ class StockOpnameV1ViewModelTest {
             isActive: Boolean?,
         ): RepositoryResult<ProductStockPage> {
             requestedOutletIds += outletId
+            requestedPages += page
             return RepositoryResult.Success(
                 ProductStockPage(
                     data = listOf(
                         ProductStock(
-                            productId = "p-1",
+                            productId = "p-$page",
                             sku = "PRD-01",
                             productName = "Semen 50kg",
                             categoryName = "Material",
@@ -115,10 +119,10 @@ class StockOpnameV1ViewModelTest {
                             version = currentVersion,
                         )
                     ),
-                    total = 1L,
-                    page = 1,
+                    total = pages.toLong(),
+                    page = page,
                     limit = limit,
-                    totalPages = 1,
+                    totalPages = pages,
                 )
             )
         }
@@ -272,5 +276,122 @@ class StockOpnameV1ViewModelTest {
         advanceUntilIdle()
         assertEquals(48000L, repo.openingCalls.single().unitCost)
         assertEquals("Saldo awal sudah pernah dicatat.", vm.uiState.value.errorMessage)
+    }
+
+    private fun farProduct(outletId: String?, version: Long = 7L) = ProductStock(
+        productId = "p-900",
+        sku = "PRD-900",
+        productName = "Pipa PVC",
+        categoryName = "Pipa",
+        unitName = "batang",
+        quantity = BigDecimal("20"),
+        minStock = BigDecimal.ZERO,
+        priceBuy = BigDecimal.ZERO,
+        priceRetail = BigDecimal.ONE,
+        priceContractor = BigDecimal.ZERO,
+        discount = BigDecimal.ZERO,
+        isActive = true,
+        outletId = outletId ?: "out-1",
+        version = version,
+    )
+
+    @Test
+    fun requestedProductAndOutletAreSelectedEvenWhenNotInTheFirstPage() = runTest {
+        val repo = FakeStockRepo()
+        var version = 7L
+        var changed = 0
+        val asked = mutableListOf<Pair<String, String?>>()
+        val vm = StockOpnameViewModel(
+            repo,
+            initialProductId = "p-900",
+            initialOutletId = "out-2",
+            loadProduct = { id, outlet ->
+                asked += id to outlet
+                RepositoryResult.Success(farProduct(outlet, version))
+            },
+            onStockChanged = { changed++ },
+        )
+        advanceUntilIdle()
+        assertEquals("p-900", vm.uiState.value.selectedProduct?.productId)
+        assertEquals("Cabang Selatan", vm.uiState.value.outletNameOf(vm.uiState.value.selectedProduct!!))
+        assertTrue(repo.requestedOutletIds.all { it == "out-2" })
+
+        vm.onActualQtyChanged("18")
+        version = 8L
+        vm.submitOpname()
+        advanceUntilIdle()
+        val call = repo.opnameCalls.single()
+        assertEquals("p-900", call.productId)
+        assertEquals("out-2", call.outletId)
+        assertEquals(7L, call.expectedVersion)
+        assertEquals(1, changed)
+        // Tetap di produk yang sama dengan versi terbaru, tidak berpindah ke produk pertama.
+        assertEquals("p-900", vm.uiState.value.selectedProduct?.productId)
+        assertEquals(8L, vm.uiState.value.selectedProduct?.version)
+        assertTrue(asked.all { it == "p-900" to "out-2" })
+    }
+
+    @Test
+    fun conflictRefreshesTheRequestedProductAndDoesNotReportAChange() = runTest {
+        val repo = FakeStockRepo().apply { nextOpnameErrorCode = ApiErrorCodes.STOCK_VERSION_CONFLICT }
+        var version = 7L
+        var changed = 0
+        val vm = StockOpnameViewModel(
+            repo, "p-900", "out-2", { _, outlet -> RepositoryResult.Success(farProduct(outlet, version)) }, { changed++ },
+        )
+        advanceUntilIdle()
+        vm.onActualQtyChanged("18")
+        version = 9L
+        vm.submitOpname()
+        advanceUntilIdle()
+        assertEquals(9L, vm.uiState.value.selectedProduct?.version)
+        assertEquals("18", vm.uiState.value.actualQtyInput)
+        assertEquals(0, changed)
+    }
+
+    @Test
+    fun nothingIsSelectedWithoutARequestedProduct() = runTest {
+        val vm = StockOpnameViewModel(FakeStockRepo(), initialOutletId = "out-2")
+        advanceUntilIdle()
+        assertNull(vm.uiState.value.selectedProduct)
+        assertEquals("out-2", vm.uiState.value.selectedOutletId)
+        vm.onActualQtyChanged("5")
+        vm.submitOpname()
+        assertEquals("Pilih produk terlebih dahulu.", vm.uiState.value.errorMessage)
+    }
+
+    @Test
+    fun requestedProductThatFailsToLoadIsNotReplacedByAnother() = runTest {
+        val vm = StockOpnameViewModel(
+            FakeStockRepo(), "p-900", "out-2", { _, _ -> RepositoryResult.Error("PRODUCT_NOT_FOUND", "Produk tidak ditemukan") },
+        )
+        advanceUntilIdle()
+        assertNull(vm.uiState.value.selectedProduct)
+        assertEquals("Produk tidak ditemukan", vm.uiState.value.errorMessage)
+    }
+
+    @Test
+    fun outletFollowsTheServerWhenNoneWasRequested() = runTest {
+        val repo = FakeStockRepo()
+        val vm = StockOpnameViewModel(
+            repo, "p-900", null, { _, outlet -> RepositoryResult.Success(farProduct(outlet ?: "out-2")) },
+        )
+        advanceUntilIdle()
+        vm.onActualQtyChanged("18")
+        vm.submitOpname()
+        advanceUntilIdle()
+        // Versi dibaca dari outlet out-2, jadi penyesuaiannya juga ke out-2.
+        assertEquals("out-2", repo.opnameCalls.single().outletId)
+    }
+
+    @Test
+    fun openingThePickerLoadsEveryPage() = runTest {
+        val repo = FakeStockRepo().apply { pages = 4 }
+        val vm = StockOpnameViewModel(repo)
+        advanceUntilIdle()
+        assertEquals(listOf(1), repo.requestedPages)
+        vm.loadAllProducts()
+        advanceUntilIdle()
+        assertEquals(listOf("p-1", "p-2", "p-3", "p-4"), vm.uiState.value.products.map { it.productId })
     }
 }

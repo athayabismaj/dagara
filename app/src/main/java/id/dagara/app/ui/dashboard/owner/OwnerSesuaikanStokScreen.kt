@@ -1020,6 +1020,7 @@ internal fun OwnerSesuaikanStokFormRoute(
     onDashboardClick: () -> Unit,
     modifier: Modifier = Modifier,
     onUnitCostChanged: (String) -> Unit = {},
+    onOpenProductPicker: () -> Unit = {},
 ) {
     val (navigateBack, handleNavSelect) = rememberCatalogBackHandler(
         onBack = onBack,
@@ -1039,7 +1040,10 @@ internal fun OwnerSesuaikanStokFormRoute(
         OwnerSesuaikanStokFormScreen(
             uiState = uiState,
             onBack = navigateBack,
-            onProductFieldClick = { showProductPicker = true },
+            onProductFieldClick = {
+                onOpenProductPicker()
+                showProductPicker = true
+            },
             onAdjustmentTypeSelect = onAdjustmentTypeChanged,
             onActualQtyChange = onActualQtyChanged,
             onOpeningDateFieldClick = { showDatePicker = true },
@@ -1309,6 +1313,7 @@ private fun OpnameFormFieldsContent(
             Spacer(modifier = Modifier.height(12.dp))
             OwnerOpnameProductMetaBlock(
                 product = product,
+                outletName = uiState.outletNameOf(product),
                 difference = uiState.difference,
                 showPhoneMetrics = !isTablet
             )
@@ -1402,6 +1407,7 @@ private fun OpnameFormFieldsContent(
 @Composable
 private fun OwnerOpnameProductMetaBlock(
     product: ProductStock,
+    outletName: String?,
     difference: BigDecimal?,
     showPhoneMetrics: Boolean
 ) {
@@ -1427,7 +1433,7 @@ private fun OwnerOpnameProductMetaBlock(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "$skuText \u00B7 $categoryText",
+                text = listOfNotNull(outletName?.let { "Outlet $it" }, skuText, categoryText).joinToString(" \u00B7 "),
                 style = ownerTextStyle(
                     fontSize = 13.sp,
                     lineHeight = 18.sp,

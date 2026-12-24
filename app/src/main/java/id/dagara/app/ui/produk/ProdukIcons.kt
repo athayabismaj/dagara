@@ -31,9 +31,6 @@ internal object ProdukIcons {
             "M9 3.5h6v3H9zM15 5h3a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h3M8.5 11h7M8.5 15h5",
         )
     }
-    val Sliders: ImageVector by lazy {
-        lineIcon("ProdukSliders", "M4 8h10M18 8h2M16 6v4M4 16h3M11 16h9M9 14v4")
-    }
     val Plus: ImageVector by lazy { lineIcon("ProdukPlus", "M12 5v14M5 12h14") }
     val ChevronRight: ImageVector by lazy { lineIcon("ProdukChevronRight", "M9 6l6 6-6 6") }
 

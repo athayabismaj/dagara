@@ -24,7 +24,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -45,7 +44,6 @@ import id.dagara.app.data.model.CatalogPriceCondition
 import id.dagara.app.data.model.ProductCatalogSummary
 import id.dagara.app.ui.auth.AlertType
 import id.dagara.app.ui.auth.AppAlert
-import id.dagara.app.ui.theme.DagaraSystemBarAppearance
 import id.dagara.app.ui.components.RefreshableContent
 import id.dagara.app.ui.components.notifications.isReduceMotionEnabled
 import id.dagara.app.ui.keuangan.components.KeuanganIcons
@@ -56,7 +54,10 @@ import id.dagara.app.ui.produk.ProdukDimens
 import id.dagara.app.ui.produk.ProdukIcons
 import id.dagara.app.ui.produk.produkTextStyle
 import id.dagara.app.ui.produk.shared.OnScreenResumed
+import id.dagara.app.ui.produk.shared.PagedListEffects
 import id.dagara.app.ui.produk.shared.ProdukPageShell
+import id.dagara.app.ui.produk.shared.ProdukSearchState
+import id.dagara.app.ui.produk.shared.ProdukShortcutRow
 import id.dagara.app.ui.produk.shared.ProdukSidebarModel
 import id.dagara.app.ui.produk.shared.ProdukTabBar
 import id.dagara.app.ui.produk.shared.ProdukTabItem
@@ -65,6 +66,7 @@ import id.dagara.app.ui.settings.ProfileToastState
 import id.dagara.app.ui.statussinkron.SyncObstacleKind
 import id.dagara.app.ui.statussinkron.syncButtonObstacle
 import id.dagara.app.ui.theme.DagaraColorTokens
+import id.dagara.app.ui.theme.DagaraSystemBarAppearance
 import id.dagara.app.ui.theme.DarkDagaraColors
 import id.dagara.app.ui.theme.LightDagaraColors
 import id.dagara.app.ui.theme.rememberDagaraColors
@@ -237,24 +239,14 @@ private fun DaftarProdukList(
     colors: DagaraColorTokens,
 ) {
     val gutter = if (isTablet) ProdukDimens.tepiTablet else ProdukDimens.tepiHP
-    var shownToken by rememberSaveable { mutableIntStateOf(state.contentToken) }
-    LaunchedEffect(state.contentToken) {
-        // Hanya saat filter/pencarian berganti; kembali dari Detail tidak mengubah posisi gulir.
-        if (shownToken != state.contentToken) {
-            shownToken = state.contentToken
-            listState.scrollToItem(0)
-        }
-    }
-    val nearEnd by remember(listState) {
-        derivedStateOf {
-            val info = listState.layoutInfo
-            val last = info.visibleItemsInfo.lastOrNull()?.index ?: return@derivedStateOf false
-            last >= info.totalItemsCount - 4
-        }
-    }
-    LaunchedEffect(nearEnd, state.items.size, state.hasMore, state.isLoading, state.isRefreshing, state.isLoadingMore) {
-        if (nearEnd && state.hasMore && state.loadMoreError == null) actions.onLoadNextPage()
-    }
+    PagedListEffects(
+        listState = listState,
+        contentToken = state.contentToken,
+        loadedCount = state.items.size,
+        canLoadMore = state.hasMore && state.loadMoreError == null,
+        isBusy = state.isLoading || state.isRefreshing || state.isLoadingMore,
+        onLoadNextPage = actions.onLoadNextPage,
+    )
 
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
@@ -313,7 +305,7 @@ private fun StockSummary(
 ): Boolean {
     DaftarProdukSummary(summary = summary, colors = colors)
     val restock = state.restockShortcutCount ?: return false
-    DaftarProdukShortcut(
+    ProdukShortcutRow(
         title = "Perlu restok",
         description = "Stok di bawah minimum",
         count = restock,

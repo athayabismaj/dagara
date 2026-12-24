@@ -8,7 +8,7 @@ import org.junit.Test
 class ProdukModelsTest {
 
     @Test
-    fun `menu has two groups and four rows with design text and icons`() {
+    fun `menu has two groups and three rows with design text and icons`() {
         val groups = buildProdukMenuGroups()
         assertEquals(listOf("Katalog", "Kontrol stok"), groups.map { it.title })
         val rows = groups.flatMap { it.rows }
@@ -16,8 +16,7 @@ class ProdukModelsTest {
             listOf(
                 "Daftar produk" to "Cari dan ubah produk, harga, dan margin",
                 "Kategori & satuan" to "Atur kelompok dan satuan produk",
-                "Kartu stok" to "Lihat sisa dan riwayat stok",
-                "Sesuaikan stok" to "Catat opname, koreksi, dan retur",
+                "Stok" to "Sisa stok, mutasi, dan opname",
             ),
             rows.map { it.title to it.subtitle },
         )
@@ -26,7 +25,6 @@ class ProdukModelsTest {
                 ProdukIcons.Package,
                 ProdukIcons.Folder,
                 ProdukIcons.Clipboard,
-                ProdukIcons.Sliders,
             ),
             rows.map { it.icon },
         )
@@ -34,8 +32,7 @@ class ProdukModelsTest {
             listOf(
                 ProdukActionId.PRODUCTS,
                 ProdukActionId.CATEGORIES_AND_UNITS,
-                ProdukActionId.STOCK_CARD,
-                ProdukActionId.ADJUST_STOCK,
+                ProdukActionId.STOCK,
             ),
             rows.map { it.id },
         )

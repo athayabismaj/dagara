@@ -37,7 +37,6 @@ internal fun ProdukRoute(
     onProductsClick: () -> Unit,
     onStockReportClick: () -> Unit,
     onRestockProductsClick: () -> Unit,
-    onStockOpnameClick: () -> Unit,
     onKategoriSatuanClick: () -> Unit,
     onDashboardClick: () -> Unit,
     onTransactionsClick: () -> Unit,
@@ -86,9 +85,8 @@ internal fun ProdukRoute(
             when (action) {
                 ProdukActionId.ADD_PRODUCT -> navigateDest(AdminDestination.AddProduct, onAddProductClick)
                 ProdukActionId.PRODUCTS -> navigateDest(AdminDestination.Products, onProductsClick)
-                ProdukActionId.STOCK_CARD -> navigateDest(AdminDestination.StockReport, onStockReportClick)
+                ProdukActionId.STOCK -> navigateDest(AdminDestination.StockReport, onStockReportClick)
                 ProdukActionId.PRODUCTS_RESTOCK -> onRestockProductsClick()
-                ProdukActionId.ADJUST_STOCK -> navigateDest(AdminDestination.StockOpname, onStockOpnameClick)
                 // Langsung membuka halaman bertab di tab terakhir yang dipakai.
                 ProdukActionId.CATEGORIES_AND_UNITS -> onKategoriSatuanClick()
             }

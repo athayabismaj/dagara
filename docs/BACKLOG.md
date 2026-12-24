@@ -219,3 +219,15 @@ Komponen berikut **siap dipakai** (belum dipasang ke layar bisnis selain label B
   `len()` (byte), bukan `utf8.RuneCountInString` (karakter). Huruf non-ASCII seperti `m³` atau `²` dihitung lebih dari
   satu, sehingga teks yang lolos penghitung karakter di Android bisa ditolak server (`VALIDATION_ERROR`). OpenAPI
   menulis `maxLength` (karakter); samakan implementasi Go dengan kontraknya.
+
+## Stok & Sesuaikan stok (Redesain)
+
+Temuan kontrak dan kode `dagara-be` saat P3a (`feat/redesign-produk-p3`). Android tidak menunggu perbaikannya.
+
+- [SEDANG] Backend: Koreksi dan Rusak masih diterima tanpa alasan. OpenAPI memang menunda kewajiban minimal 3 karakter sampai
+  semua perangkat memakai aplikasi yang mewajibkannya. Setelah P3b terpasang: naikkan `minSupportedVersion`, lalu aktifkan di server.
+- [RENDAH] Backend: catatan penyesuaian dibatasi 500 dengan `len()` (byte) di `ValidateAdjustmentNotes`, sedangkan OpenAPI
+  menulis `maxLength: 500` (karakter). Teks dengan huruf non-ASCII bisa ditolak walau belum 500 karakter.
+- [SEDANG] Backend: `VALIDATION_ERROR` pada penyesuaian stok tidak membawa `details.field` (koreksi harga beli sudah), jadi
+  Android tidak bisa menempelkan galat di kolom yang salah.
+- [RENDAH] OpenAPI: daftar 409 `POST /inventory/stock/opname` memuat `OPENING_BALANCE_EXISTS` yang tidak pernah dikirim endpoint itu.

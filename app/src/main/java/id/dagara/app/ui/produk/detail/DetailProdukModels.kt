@@ -20,6 +20,7 @@ internal data class DetailProdukAccess(
     val canSeeCost: Boolean,
     val canManage: Boolean,
     val canOpenStockCard: Boolean,
+    val canRecordPurchase: Boolean = false,
 )
 
 internal data class DetailProdukUiState(

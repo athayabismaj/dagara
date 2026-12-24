@@ -1,0 +1,120 @@
+package id.dagara.app.navigation
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavGraphBuilder
+import androidx.navigation.NavHostController
+import androidx.navigation.NavType
+import androidx.navigation.compose.composable
+import androidx.navigation.navArgument
+import id.dagara.app.data.di.AppContainer
+import id.dagara.app.data.session.SessionManager
+import id.dagara.app.ui.produk.mutasi.MutasiStokNavigation
+import id.dagara.app.ui.produk.mutasi.MutasiStokRoute
+import id.dagara.app.ui.produk.stok.StokNavigation
+import id.dagara.app.ui.produk.stok.StokRoute
+import id.dagara.app.ui.produk.stok.StokTab
+import id.dagara.app.ui.stockopname.AdminStockOpnameFormScreen
+
+/** Halaman Stok (Kartu stok dan Opname), Mutasi stok, dan form Sesuaikan stok. */
+internal fun NavGraphBuilder.stockGraph(
+    navController: NavHostController,
+    sessionManager: SessionManager,
+    appContainer: AppContainer,
+) {
+    composable(
+        route = AppRoute.StockReport.routePattern,
+        arguments = listOf(
+            navArgument(AppRoute.StockReport.LOW_STOCK_ARG) {
+                type = NavType.BoolType
+                defaultValue = false
+            },
+        ),
+    ) { entry ->
+        val restockOnly = entry.arguments?.getBoolean(AppRoute.StockReport.LOW_STOCK_ARG, false) == true
+        StokDestination(entry, navController, sessionManager, appContainer, StokTab.KARTU, restockOnly)
+    }
+
+    composable(AppRoute.StockOpname.route) { entry ->
+        StokDestination(entry, navController, sessionManager, appContainer, StokTab.OPNAME, restockOnly = false)
+    }
+
+    productIdRoute(
+        navController,
+        sessionManager,
+        AppRoute.ProductStockCard.route,
+        optionalArguments = listOf(AppRoute.ProductStockCard.OUTLET_ID_ARG),
+    ) { entry, user, productId ->
+        val savedMessage by entry.savedProductMessage()
+        MutasiStokRoute(
+            productId = productId,
+            outletId = entry.arguments?.getString(AppRoute.ProductStockCard.OUTLET_ID_ARG),
+            user = user,
+            stockRepository = appContainer.stockCatalogRepository,
+            catalogRepository = appContainer.productCatalogRepository,
+            inventoryRepository = appContainer.inventoryRepository,
+            navigation = MutasiStokNavigation(
+                onBack = { navController.returnToCaller(AppRoute.StockReport.route) },
+                onAdjustStock = { outletId ->
+                    navController.navigateOnTop(AppRoute.StockOpnameForm.createRoute(productId, outletId))
+                },
+                onProfile = { navController.navigateOnTop(AppRoute.AdminProfile.route) },
+                onLogout = { navController.logout(sessionManager) },
+            ),
+            savedMessage = savedMessage,
+            onSavedMessageShown = entry::clearProductMessage,
+        )
+    }
+
+    composable(
+        route = AppRoute.StockOpnameForm.route,
+        arguments = listOf(AppRoute.StockOpnameForm.PRODUCT_ID_ARG, AppRoute.StockOpnameForm.OUTLET_ID_ARG).map(::optionalText),
+    ) { entry ->
+        SignedInRoute(navController, sessionManager) {
+            AdminStockOpnameFormScreen(
+                inventoryRepository = appContainer.inventoryRepository,
+                catalogRepository = appContainer.productCatalogRepository,
+                productId = entry.arguments?.getString(AppRoute.StockOpnameForm.PRODUCT_ID_ARG),
+                outletId = entry.arguments?.getString(AppRoute.StockOpnameForm.OUTLET_ID_ARG),
+                onStockChanged = { appContainer.catalogSyncScheduler.syncNow() },
+                // Layar sebelumnya menyegarkan isinya sendiri saat tampil lagi; filter dan posisi gulirnya tetap.
+                onBack = { navController.returnToCaller(AppRoute.StockOpname.route) },
+                onProductsClick = { navController.navigateOnTop(AppRoute.Products.route) },
+                onDashboardClick = { navController.navigateOnTop(AppRoute.Dashboard.route) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun StokDestination(
+    entry: NavBackStackEntry,
+    navController: NavHostController,
+    sessionManager: SessionManager,
+    appContainer: AppContainer,
+    startTab: StokTab,
+    restockOnly: Boolean,
+) = SignedInRoute(navController, sessionManager) { user ->
+    val savedMessage by entry.savedProductMessage()
+    StokRoute(
+        user = user,
+        stockRepository = appContainer.stockCatalogRepository,
+        inventoryRepository = appContainer.inventoryRepository,
+        startTab = startTab,
+        restockOnly = restockOnly,
+        navigation = StokNavigation(
+            onBack = { navController.returnToCaller(AppRoute.BackofficeStock.route) },
+            onOpenMutations = { productId, outletId ->
+                navController.navigateOnTop(AppRoute.ProductStockCard.createRoute(productId, outletId))
+            },
+            onAdjustStock = { productId, outletId ->
+                navController.navigateOnTop(AppRoute.StockOpnameForm.createRoute(productId, outletId))
+            },
+            onProfile = { navController.navigateOnTop(AppRoute.AdminProfile.route) },
+            onLogout = { navController.logout(sessionManager) },
+        ),
+        savedMessage = savedMessage,
+        onSavedMessageShown = entry::clearProductMessage,
+    )
+}

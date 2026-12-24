@@ -102,6 +102,7 @@ interface InventoryV1Api {
     suspend fun getCatalogProduct(
         @Path("id") id: String,
         @Query("includeStock") includeStock: Boolean = true,
+        @Query("outletId") outletId: String? = null,
     ): Response<ApiEnvelope<ProductCatalogDetailDto>>
 
     /** Semua bidang harga sekaligus. Isi disusun [ProductPricingBody] supaya `null` ikut terkirim. */
@@ -163,6 +164,22 @@ interface InventoryV1Api {
         @Query("isActive") isActive: Boolean? = null,
         @Query("updatedSince") updatedSince: String? = null,
     ): Response<ApiEnvelope<List<StockLevelV1Dto>>>
+
+    /** Daftar stok dengan filter, ringkasan, dan facet. Tidak boleh digabung dengan `updatedSince`/`isActive`. */
+    @GET("/api/v1/inventory/stock")
+    suspend fun listStockItems(
+        @Query("page") page: Int,
+        @Query("limit") limit: Int,
+        @Query("outletId") outletId: String?,
+        @Query("search") search: String?,
+        @Query("categoryId") categoryId: String?,
+        @Query("status") status: String,
+        @Query("stockStatus") stockStatus: String?,
+        @Query("opnameStatus") opnameStatus: String?,
+        @Query("sort") sort: String,
+        @Query("includeSummary") includeSummary: Boolean,
+        @Query("includeFacets") includeFacets: Boolean,
+    ): Response<ApiEnvelope<List<StockListItemDto>>>
 
     @GET("/api/v1/inventory/stock/card")
     suspend fun getStockCard(

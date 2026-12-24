@@ -22,7 +22,8 @@ interface ProductCatalogRepository {
         includeFacets: Boolean = false,
     ): RepositoryResult<ProductCatalogPage>
 
-    suspend fun getDetail(productId: String): RepositoryResult<ProductCatalogDetail>
+    /** [outletId] kosong = outlet utama. */
+    suspend fun getDetail(productId: String, outletId: String? = null): RepositoryResult<ProductCatalogDetail>
 
     /** Khusus pemilik. [fields] kosong = semua jenis. */
     suspend fun getPriceHistory(

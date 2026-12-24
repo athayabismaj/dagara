@@ -39,6 +39,10 @@ data class StockOpnameUiState(
     val difference: BigDecimal?
         get() = selectedProduct?.let { product -> actualQty?.subtract(product.quantity) }
 
+    /** Nama outlet asal stok [product]; `null` bila hanya ada satu outlet. */
+    fun outletNameOf(product: ProductStock): String? =
+        outlets.takeIf { it.size > 1 }?.firstOrNull { it.id == (product.outletId ?: selectedOutletId) }?.name
+
     val requiresUnitCostForOpening: Boolean
         get() = adjustmentType == StockAdjustmentType.OPENING_BALANCE
 

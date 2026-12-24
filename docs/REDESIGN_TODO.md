@@ -254,9 +254,10 @@ Layar: `OwnerPelanggan*`, `OwnerDetailPelanggan*`, `OwnerTambahPelanggan*`, `Own
 
 Layar: ~~`OwnerDaftarProduk*`, `OwnerDetailProduk*`~~ (→ `ui/produk/daftar/`, `ui/produk/detail/`), ~~`OwnerTambahProduk*`~~ (→ `ui/produk/form/`),
 ~~`OwnerEditHarga*`, `OwnerHargaProduk*`, `OwnerRiwayatHarga*`~~ (→ `ui/produk/harga/` dan tab Harga & margin),
-~~`OwnerKategoriProduk*`, `OwnerSatuanProduk*`~~ (→ `ui/kategorisatuan/`), `OwnerKartuStok*`, `OwnerSesuaikanStok*`,
+~~`OwnerKategoriProduk*`, `OwnerSatuanProduk*`~~ (→ `ui/kategorisatuan/`), ~~`OwnerKartuStok*`, `OwnerMutasiStok*`~~ (→ `ui/produk/stok/`,
+`ui/produk/mutasi/`), `OwnerSesuaikanStok*` (tinggal form, tahap 3b),
 ~~`OwnerBarangMasuk*`~~ (→ `ui/transaksi/barangmasuk/`), label harga; logika di `ui/products`, `ui/stockopname`,
-`ui/stockreport`, ~~`ui/incominggoods`~~ (dihapus di `feat/redesign-transaksi-t2`).
+~~`ui/stockreport`~~ (dihapus di `feat/redesign-produk-p3`), ~~`ui/incominggoods`~~ (dihapus di `feat/redesign-transaksi-t2`).
 
 - [x] P1 · Kategori & Satuan jadi satu halaman bertab **"Kategori & satuan"** sesuai `docs/design/kategori-satuan/`
   (`feat/redesign-kategori-satuan`): header putih + tab dengan pil jumlah (tab terakhir diingat), cari satu kata untuk
@@ -289,15 +290,40 @@ Layar: ~~`OwnerDaftarProduk*`, `OwnerDetailProduk*`~~ (→ `ui/produk/daftar/`, 
     selalu mengirim nilai yang ada. Uji: ganti nama saja, semua field lain, grosir, dan harga beli tetap.
   - Harga beli awal tercatat satu kali di riwayat, tidak dobel dari produk dan stok awal.
   - Kolom SKU menerima alat pemindai; Enter tidak menekan Simpan.
-- [ ] P1 · Produk tahap 3 dan 4: Stok (tahap 3); Label harga (tahap 4).
-- [ ] P1 · E3-f — File gemuk: `ui/dashboard/owner/OwnerSesuaikanStokScreen.kt` (1.832, tahap 3); ~~`OwnerKartuStokScreen.kt`
-  (1.661)~~ dipecah jadi 1.003 (`feat/redesign-produk-p1`): daftar, filter, ringkasan, form dipisah; logika filter ke ViewModel.
+- [x] P1 · **Produk tahap 3a** (`feat/redesign-produk-p3`): halaman Stok (tab Kartu stok dan Opname) di `ui/produk/stok/` dan
+  Mutasi stok di `ui/produk/mutasi/`. Saringan, urutan, ringkasan, dan jumlah dari server. Beranda Produk punya satu baris
+  "Stok"; Detail produk punya tombol "Barang masuk". Layar Kartu stok dan Mutasi lama dihapus; tempat baru tiap field dan
+  aksinya ada di `docs/archive/STOK_LAMA_KE_BARU.md`.
+  - Form Sesuaikan stok lama membuka produk dan outlet yang diminta, tidak lagi jatuh ke produk pertama.
+  - Daftar mutasi yang bergeser saat ada mutasi baru dimuat ulang, jadi tidak ada yang ganda atau terlewat (diuji 120, 310,
+    dan 450 mutasi).
+  - Memilih outlet tertentu tidak lagi menimpa stok katalog kasir di perangkat.
+- [ ] P1 · **Produk tahap 3b** (`feat/redesign-produk-p3b`): form Sesuaikan stok baru. Hapus sesudahnya:
+  `OwnerSesuaikanStokScreen.kt` (daftar lamanya sudah tidak dipakai), `ui/stockopname/`, dan
+  `InventoryRepository.getStockCard` yang tidak punya pemanggil layar lagi.
+  - Penjualan belum terkirim di perangkat ini, untuk Opname dan Koreksi: tombol utama "Sinkronkan dulu". Menyimpan tanpa
+    sinkron hanya lewat konfirmasi yang menjelaskan akibatnya: stok 9, terjual offline 2, dihitung 7, setelah sinkron
+    menjadi 5. Untuk Rusak cukup peringatan.
+  - Kirim ulang aman, sudah diperiksa di kode `dagara-be`: jawaban `POST /inventory/stock/opname` dan baris
+    `GET /inventory/stock/adjustments` memuat `expectedVersion`, jumlah sebelum dan sesudah, jenis, pembuat, dan waktu;
+    opname berselisih 0 juga menaikkan versi. Versi diperiksa saat baris stok terkunci, jadi kiriman kedua dengan versi yang
+    sama ditolak. Saldo awal tidak membawa versi, tetapi hanya bisa sekali per produk dan outlet.
+  - Koreksi dan Rusak mewajibkan alasan minimal 3 huruf di aplikasi; server baru akan mewajibkannya nanti (lihat BACKLOG).
+  - Retur ke supplier: jelaskan bahwa stok berkurang, tetapi hutang ke supplier tidak ikut berkurang.
+  - Contoh Rusak di teks bantuan dan test: stok awal 20, masuk 10, pecah 2, sisa 28, lalu pembelian dibatalkan, sisa 18.
+    Jangan memakai contoh tanpa stok awal (masuk 10, pecah 2, sisa 8): pembatalan yang menarik 10 ditolak karena stok kurang.
+  - Sudah disetujui: peringatan jumlah tidak wajar, konfirmasi bila stok berubah selagi mengisi, harga beli boleh kosong
+    kecuali Saldo awal, isian dengan satuan kedua, kembali ke daftar setelah simpan, dan "Simpan dan hitung berikutnya".
+- [ ] P1 · Produk tahap 4: Label harga.
+- [ ] P1 · E3-f — File gemuk: `ui/dashboard/owner/OwnerSesuaikanStokScreen.kt` (1.838, tahap 3b); ~~`OwnerKartuStokScreen.kt`
+  (1.661)~~ dihapus di `feat/redesign-produk-p3`.
 - [ ] P1 · D3-f — Tema per fitur & warna hardcoded: ~~`ui/products/ProductTheme.kt`~~ (dihapus di `feat/redesign-produk-p1`), ~~`ProductCategoryTheme.kt`~~,
-  ~~`ProductUnitTheme.kt`~~ (dihapus di `feat/redesign-kategori-satuan`), `ui/stockopname/StockOpnameStyle.kt`,
+  ~~`ProductUnitTheme.kt`~~ (dihapus di `feat/redesign-kategori-satuan`), `ui/stockopname/StockOpnameStyle.kt` (tahap 3b),
   ~~`ui/products/components/BatchPriceTagDialog.kt` (17)~~ (dihapus di `feat/redesign-produk-p1`).
 - [ ] P1 · A9-f — Istilah: aksi "Stok opname" → "Sesuaikan stok" (jenis mutasi tetap "Opname"), harga beli per satuan
   "HPP" → "Harga beli (HPP)", "Restok" → "Barang masuk" (status "Perlu restok" tetap). *Selesai di Beranda, Daftar, Detail,
-  Riwayat harga, dan Kartu stok (`feat/redesign-produk-p1`); layar harga selesai (`feat/redesign-produk-p2`); form produk selesai (`feat/redesign-produk-p2b`); tersisa Sesuaikan stok.*
+  Riwayat harga, dan Kartu stok (`feat/redesign-produk-p1`); layar harga selesai (`feat/redesign-produk-p2`); form produk selesai (`feat/redesign-produk-p2b`); Stok dan Mutasi stok selesai
+  (`feat/redesign-produk-p3`); tersisa form Sesuaikan stok (tahap 3b).*
 - [x] P2 · E2-f — ~~`ui/pricemanagement/AdminPriceManagementScreen.kt` → nama fitur~~ (dihapus di `feat/redesign-produk-p2`); `ProductFormRoute`
   dihapus di `feat/redesign-produk-p2b` (BACKLOG; `ProductListRoute`/`ProductDetailRoute` dihapus di `feat/redesign-produk-p1`).
 

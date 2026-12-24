@@ -36,6 +36,6 @@ internal fun sampleDetailProdukState(): DetailProdukUiState = DetailProdukUiStat
         retail = CatalogEffectivePrice(58_000, 58_000, BigDecimal("20.69"), false),
         contractor = CatalogEffectivePrice(55_000, 55_000, BigDecimal("16.36"), false),
     ),
-    access = DetailProdukAccess(canSeeCost = true, canManage = true, canOpenStockCard = true),
+    access = DetailProdukAccess(canSeeCost = true, canManage = true, canOpenStockCard = true, canRecordPurchase = true),
     isLoading = false,
 )
