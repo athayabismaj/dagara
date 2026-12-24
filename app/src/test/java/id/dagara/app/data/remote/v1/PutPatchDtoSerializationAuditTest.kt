@@ -13,7 +13,6 @@ import id.dagara.app.data.session.SessionManager
 import id.dagara.app.data.session.SessionUser
 import id.dagara.app.data.session.TokenStore
 import id.dagara.app.ui.users.EditUserViewModel
-import java.math.BigDecimal
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -111,8 +110,7 @@ class PutPatchDtoSerializationAuditTest {
         ).jsonObject
         assertEquals(setOf("name", "role", "status"), memberJson.keys)
 
-        // 7. UpdateCustomerV1RequestDto, ProductV1Request, ReplacePriceTiersV1Request,
-        //    UpdateSettingsV1RequestDto, UpdateQuotationStatusV1RequestDto, ChangePasswordRequestDto, ChangePinRequestDto
+        // 7. UpdateCustomerV1RequestDto, UpdateSettingsV1RequestDto, UpdateQuotationStatusV1RequestDto, ChangePasswordRequestDto, ChangePinRequestDto
         val customerJson = networkJson.parseToJsonElement(
             networkJson.encodeToString(
                 UpdateCustomerV1RequestDto(
@@ -126,25 +124,6 @@ class PutPatchDtoSerializationAuditTest {
             )
         ).jsonObject
         assertEquals(setOf("name", "isContractor", "creditLimit", "paymentTermDays"), customerJson.keys)
-
-        val productJson = networkJson.parseToJsonElement(
-            networkJson.encodeToString(
-                ProductV1Request(
-                    categoryId = "cat-1",
-                    baseUnitId = "unit-1",
-                    name = "Semen 50kg",
-                    priceRetail = 65000L,
-                )
-            )
-        ).jsonObject
-        assertEquals(setOf("categoryId", "baseUnitId", "name", "priceRetail"), productJson.keys)
-
-        val tiersJson = networkJson.parseToJsonElement(
-            networkJson.encodeToString(
-                ReplacePriceTiersV1Request(listOf(PriceTierInputItemDto(minQty = "10", unitPrice = 62000L)))
-            )
-        ).jsonObject
-        assertEquals(setOf("tiers"), tiersJson.keys)
 
         val settingsJson = networkJson.parseToJsonElement(
             networkJson.encodeToString(

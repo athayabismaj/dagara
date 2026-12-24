@@ -12,6 +12,7 @@ import id.dagara.app.ui.produk.shared.offline
 import id.dagara.app.ui.produk.shared.testProduct
 import id.dagara.app.ui.produk.shared.testStock
 import java.math.BigDecimal
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -257,6 +258,20 @@ class EditProdukViewModelTest {
         assertEquals("Nama baru", vm.now.form!!.name)
         assertEquals("8500", vm.now.form!!.price.tiers.single().price)
         assertEquals("v3", vm.now.base!!.updatedAt)
+    }
+
+    @Test
+    fun `photo taken while the form was reloading is not lost`() = scope.runTest {
+        val gate = CompletableDeferred<Unit>()
+        catalog.onDetail = { gate.await(); RepositoryResult.Success(server) }
+        val vm = viewModel()
+        assertNull(vm.now.form)
+        vm.pickPhoto("content://kamera", "kamera.jpg")
+        advanceUntilIdle()
+        gate.complete(Unit)
+        advanceUntilIdle()
+        assertNotNull(vm.now.form!!.photo.newPath)
+        assertTrue(vm.now.canSave)
     }
 
     @Test

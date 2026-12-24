@@ -4,22 +4,18 @@ import id.dagara.app.data.local.dao.CategoryDao
 import id.dagara.app.data.local.dao.ProductDao
 import id.dagara.app.data.local.dao.UnitDao
 import id.dagara.app.data.local.entity.LocalProductEntity
-import id.dagara.app.data.local.mapper.encodePriceTiers
 import id.dagara.app.data.local.mapper.toLocalCategoryEntity
 import id.dagara.app.data.local.mapper.toLocalProductEntity
 import id.dagara.app.data.local.mapper.toLocalUnitEntity
-import id.dagara.app.data.local.mapper.toProduct as toCachedProduct
 import id.dagara.app.data.local.mapper.toProductCategory as toCachedProductCategory
 import id.dagara.app.data.local.mapper.toProductUnit as toCachedProductUnit
 import id.dagara.app.data.local.model.ScaledDecimal2
-import id.dagara.app.data.model.CreateProductCommand
 import id.dagara.app.data.model.OutletSummary
 import id.dagara.app.data.model.Product
 import id.dagara.app.data.model.ProductCategory
 import id.dagara.app.data.model.ProductCategoryPage
 import id.dagara.app.data.model.ProductDetail
 import id.dagara.app.data.model.ProductPage
-import id.dagara.app.data.model.ProductPriceTier
 import id.dagara.app.data.model.ProductStock
 import id.dagara.app.data.model.ProductStockPage
 import id.dagara.app.data.model.ProductUnit
@@ -27,20 +23,15 @@ import id.dagara.app.data.model.ProductUnitPage
 import id.dagara.app.data.model.StockAdjustment
 import id.dagara.app.data.model.StockAdjustmentPage
 import id.dagara.app.data.model.StockCard
-import id.dagara.app.data.model.UpdateProductCommand
 import id.dagara.app.data.remote.NetworkResult
 import id.dagara.app.data.remote.ServerUnavailabilityClassifier
 import id.dagara.app.data.remote.safeApiCall
-import id.dagara.app.data.remote.safeUnitApiCall
 import id.dagara.app.data.remote.v1.CategoryDataDto
 import id.dagara.app.data.remote.v1.CategoryV1Request
 import id.dagara.app.data.remote.v1.InventoryV1Api
 import id.dagara.app.data.remote.v1.OpeningBalanceV1Request
 import id.dagara.app.data.remote.v1.OutletV1Api
-import id.dagara.app.data.remote.v1.PriceTierInputItemDto
 import id.dagara.app.data.remote.v1.ProductDataDto
-import id.dagara.app.data.remote.v1.ProductV1Request
-import id.dagara.app.data.remote.v1.ReplacePriceTiersV1Request
 import id.dagara.app.data.remote.v1.StockOpnameV1Request
 import id.dagara.app.data.remote.v1.UnitDataDto
 import id.dagara.app.data.remote.v1.UnitV1Request
@@ -52,9 +43,6 @@ import id.dagara.app.data.repository.toRepositoryResult
 import id.dagara.app.data.sync.runSuspendCatching
 import java.math.BigDecimal
 import java.math.RoundingMode
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.MultipartBody
-import okhttp3.RequestBody.Companion.toRequestBody
 
 /**
  * Implementasi `/api/v1` penuh untuk Inventori, Katalog, Harga/Tier/Riwayat Harga, Foto, dan Stok.
@@ -253,34 +241,6 @@ class V1InventoryRepository(
         }
     }
 
-    override suspend fun getProduct(id: String): RepositoryResult<Product> {
-        val productRes = safeApiCall { inventoryApiProvider().getProduct(id) }.toRepositoryResult { envelope ->
-            val dto = envelope.data
-                ?: return@toRepositoryResult RepositoryResult.Error("PRODUCT_NOT_FOUND", "Produk tidak ditemukan.")
-            cacheProductDtoBestEffort(dto)
-            RepositoryResult.Success(dto.toDomain())
-        }
-        return when (productRes) {
-            is RepositoryResult.Success -> {
-                val product = productRes.data
-                val avgCost = resolveAvgCostForProductBestEffort(product.id, product.sku)
-                if (avgCost != null) {
-                    RepositoryResult.Success(product.copy(priceBuy = avgCost))
-                } else {
-                    productRes
-                }
-            }
-            is RepositoryResult.Error,
-            is RepositoryResult.Exception -> {
-                if (ServerUnavailabilityClassifier.isServerUnavailable(productRes)) {
-                    val cached = runSuspendCatching { productDao.getByServerId(id) }.getOrNull()
-                    if (cached != null) return RepositoryResult.Success(cached.toCachedProduct())
-                }
-                productRes
-            }
-        }
-    }
-
     override suspend fun getProductDetail(id: String): RepositoryResult<ProductDetail> {
         val productRes = safeApiCall { inventoryApiProvider().getProduct(id) }.toRepositoryResult { envelope ->
             val dto = envelope.data
@@ -335,73 +295,6 @@ class V1InventoryRepository(
         }
     }
 
-    override suspend fun createProduct(command: CreateProductCommand): RepositoryResult<Product> {
-        val discount = resolveCatalogDiscountRequest(command.catalogDiscountType, command.catalogDiscountValue, command.discount)
-        val request = ProductV1Request(
-            categoryId = command.categoryId,
-            baseUnitId = command.baseUnitId,
-            sku = command.sku.trim().takeIf(String::isNotEmpty),
-            name = command.name.trim(),
-            priceRetail = command.priceRetail.setScale(0, RoundingMode.HALF_UP).toLong(),
-            priceContractor = command.priceContractor.setScale(0, RoundingMode.HALF_UP).toLong(),
-            catalogDiscountType = discount.first,
-            catalogDiscountValue = discount.second,
-            minStock = command.minStock.stripTrailingZeros().toPlainString(),
-            secondaryUnitId = command.secondaryUnitId?.takeIf(String::isNotBlank),
-            secondaryUnitFactor = command.secondaryUnitFactor?.stripTrailingZeros()?.toPlainString(),
-        )
-        return safeApiCall { inventoryApiProvider().createProduct(request) }.toRepositoryResult { envelope ->
-            val dto = envelope.data
-                ?: return@toRepositoryResult RepositoryResult.Error("EMPTY_BODY", "Respons pembuatan produk kosong.")
-            cacheProductDtoBestEffort(dto)
-            RepositoryResult.Success(dto.toDomain())
-        }
-    }
-
-    override suspend fun updateProduct(
-        id: String,
-        command: UpdateProductCommand,
-    ): RepositoryResult<Product> {
-        val resolvedSku = command.sku?.trim()?.takeIf(String::isNotBlank)
-            ?: runSuspendCatching { productDao.getByServerId(id)?.sku }.getOrNull()?.takeIf(String::isNotBlank)
-            ?: when (val fetched = safeApiCall { inventoryApiProvider().getProduct(id) }) {
-                is NetworkResult.Success -> fetched.data.data?.sku?.takeIf(String::isNotBlank)
-                else -> null
-            }
-        val discount = resolveCatalogDiscountRequest(command.catalogDiscountType, command.catalogDiscountValue, command.discount)
-        val request = ProductV1Request(
-            categoryId = command.categoryId,
-            baseUnitId = command.baseUnitId,
-            sku = resolvedSku,
-            name = command.name.trim(),
-            priceRetail = command.priceRetail.setScale(0, RoundingMode.HALF_UP).toLong(),
-            priceContractor = command.priceContractor.setScale(0, RoundingMode.HALF_UP).toLong(),
-            catalogDiscountType = discount.first,
-            catalogDiscountValue = discount.second,
-            minStock = command.minStock.stripTrailingZeros().toPlainString(),
-            secondaryUnitId = command.secondaryUnitId?.takeIf(String::isNotBlank),
-            secondaryUnitFactor = command.secondaryUnitFactor?.stripTrailingZeros()?.toPlainString(),
-        )
-        val updatedResult = safeApiCall { inventoryApiProvider().updateProduct(id, request) }.toRepositoryResult { envelope ->
-            val dto = envelope.data
-                ?: return@toRepositoryResult RepositoryResult.Error("EMPTY_BODY", "Respons pembaruan produk kosong.")
-            cacheProductDtoBestEffort(dto)
-            RepositoryResult.Success(dto)
-        }
-        val dto = when (updatedResult) {
-            is RepositoryResult.Success -> updatedResult.data
-            is RepositoryResult.Error -> return updatedResult
-            is RepositoryResult.Exception -> return updatedResult
-        }
-
-        val requestedTiers = command.priceTiers ?: return RepositoryResult.Success(dto.toDomain())
-        return when (val tiersResult = updateProductPriceTiers(id, requestedTiers)) {
-            is RepositoryResult.Success -> RepositoryResult.Success(dto.toDomain().copy(priceTiers = tiersResult.data))
-            is RepositoryResult.Error -> tiersResult
-            is RepositoryResult.Exception -> tiersResult
-        }
-    }
-
     override suspend fun deleteProduct(id: String): RepositoryResult<Unit> {
         return safeApiCall { inventoryApiProvider().deleteProduct(id) }.toRepositoryResult {
             runSuspendCatching {
@@ -419,69 +312,6 @@ class V1InventoryRepository(
                 ?: return@toRepositoryResult RepositoryResult.Error("EMPTY_BODY", "Respons aktivasi produk kosong.")
             cacheProductDtoBestEffort(dto)
             RepositoryResult.Success(dto.toDomain())
-        }
-    }
-
-    override suspend fun updateProductPriceTiers(
-        productId: String,
-        tiers: List<ProductPriceTier>,
-    ): RepositoryResult<List<ProductPriceTier>> {
-        val request = ReplacePriceTiersV1Request(
-            tiers = tiers.map { tier ->
-                PriceTierInputItemDto(
-                    minQty = tier.minQty.stripTrailingZeros().toPlainString(),
-                    unitPrice = tier.unitPrice.setScale(0, RoundingMode.HALF_UP).toLong(),
-                )
-            }
-        )
-        return safeApiCall { inventoryApiProvider().replacePriceTiers(productId, request) }.toRepositoryResult { envelope ->
-            val updatedDtos = envelope.data.orEmpty()
-            runSuspendCatching {
-                productDao.getByServerId(productId)?.let { existing ->
-                    productDao.upsert(
-                        existing.copy(
-                            priceTiersJson = encodePriceTiers(updatedDtos),
-                            updatedAt = clockMillis(),
-                        )
-                    )
-                }
-            }
-            RepositoryResult.Success(updatedDtos.map { it.toDomain() })
-        }
-    }
-
-    override suspend fun uploadProductPhoto(
-        productId: String,
-        bytes: ByteArray,
-        fileName: String,
-    ): RepositoryResult<String> {
-        val part = MultipartBody.Part.createFormData(
-            name = "file",
-            filename = fileName.ifBlank { "product.jpg" },
-            body = bytes.toRequestBody("image/jpeg".toMediaType()),
-        )
-        return safeApiCall { inventoryApiProvider().uploadProductPhoto(productId, part) }.toRepositoryResult { envelope ->
-            val dto = envelope.data
-                ?: return@toRepositoryResult RepositoryResult.Error("EMPTY_BODY", "Respons unggah foto kosong.")
-            cacheProductDtoBestEffort(dto)
-            RepositoryResult.Success(dto.photoUrl.orEmpty())
-        }
-    }
-
-    override suspend fun deleteProductPhoto(productId: String): RepositoryResult<Unit> {
-        return safeUnitApiCall { inventoryApiProvider().deleteProductPhoto(productId) }.toRepositoryResult {
-            runSuspendCatching {
-                productDao.getByServerId(productId)?.let { existing ->
-                    productDao.upsert(
-                        existing.copy(
-                            photoUrl = null,
-                            photoFilename = null,
-                            updatedAt = clockMillis(),
-                        )
-                    )
-                }
-            }
-            RepositoryResult.Success(Unit)
         }
     }
 
@@ -721,37 +551,6 @@ class V1InventoryRepository(
         }
     }
 
-    private suspend fun resolveAvgCostForProductBestEffort(productId: String, sku: String): BigDecimal? {
-        val byStock = runSuspendCatching {
-            val res = safeApiCall {
-                inventoryApiProvider().listStock(
-                    page = 1,
-                    limit = 50,
-                    search = sku.takeIf(String::isNotBlank),
-                    isActive = null,
-                )
-            }
-            if (res is NetworkResult.Success) {
-                res.data.data.orEmpty().firstOrNull { it.productId == productId }?.avgCost
-            } else {
-                null
-            }
-        }.getOrNull()
-        if (byStock != null) return BigDecimal.valueOf(byStock)
-
-        val cardAvg = runSuspendCatching {
-            val res = safeApiCall {
-                inventoryApiProvider().getStockCard(productId = productId, page = 1, limit = 1)
-            }
-            if (res is NetworkResult.Success) {
-                res.data.data?.avgCost
-            } else {
-                null
-            }
-        }.getOrNull()
-        return cardAvg?.let(BigDecimal::valueOf)
-    }
-
     private suspend fun resolveProductStockBestEffort(dto: ProductDataDto): ProductStock? {
         val local = runSuspendCatching { productDao.getByServerId(dto.id) }.getOrNull()
         val stockDto = runSuspendCatching {
@@ -867,19 +666,4 @@ class V1InventoryRepository(
         val totalPages = ((total + safeLimit - 1) / safeLimit).toInt().coerceAtLeast(1)
         return RepositoryResult.Success(ProductStockPage(items, total.toLong(), safePage, safeLimit, totalPages))
     }
-}
-
-private fun resolveCatalogDiscountRequest(
-    type: String?,
-    value: BigDecimal?,
-    legacyFixedDiscount: BigDecimal,
-): Pair<String?, String?> {
-    val normalizedType = type?.trim()?.uppercase()?.takeIf { it == "PERCENTAGE" || it == "FIXED_AMOUNT" }
-    if (normalizedType != null && value != null && value > BigDecimal.ZERO) {
-        return normalizedType to value.stripTrailingZeros().toPlainString()
-    }
-    if (normalizedType == null && legacyFixedDiscount > BigDecimal.ZERO) {
-        return "FIXED_AMOUNT" to legacyFixedDiscount.setScale(0, RoundingMode.HALF_UP).toPlainString()
-    }
-    return null to null
 }

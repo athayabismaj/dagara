@@ -1,8 +1,6 @@
 package id.dagara.app.data.repository.v1
 
 import id.dagara.app.data.local.dao.ProductDao
-import id.dagara.app.data.model.CreateProductCommand
-import id.dagara.app.data.model.ProductPriceTier
 import id.dagara.app.data.remote.v1.InventoryV1Api
 import id.dagara.app.data.remote.v1.OutletV1Api
 import id.dagara.app.data.repository.RepositoryResult
@@ -65,60 +63,6 @@ class V1InventoryRepositoryTest {
     }
 
     @Test
-    fun createProductWithBlankSkuSendsNullSkuAndReceivesAutoPrdCode() = runBlocking {
-        server.enqueue(
-            MockResponse().setResponseCode(201).setBody(
-                """
-                {
-                  "data": {
-                    "id": "p-new",
-                    "sku": "PRD-0001",
-                    "name": "Semen Tiga Roda",
-                    "categoryId": "cat-1",
-                    "categoryName": "Material",
-                    "baseUnitId": "u-1",
-                    "baseUnitName": "Sak",
-                    "baseUnitSymbol": "sak",
-                    "priceRetail": 75000,
-                    "priceContractor": 72000,
-                    "minStock": "5",
-                    "isActive": true,
-                    "catalogDiscountType": "PERCENTAGE",
-                    "catalogDiscountValue": "5",
-                    "priceTiers": [
-                      {"id": "t-1", "minQty": "10", "unitPrice": 70000}
-                    ]
-                  }
-                }
-                """.trimIndent()
-            )
-        )
-
-        val result = repository.createProduct(
-            CreateProductCommand(
-                sku = "   ",
-                categoryId = "cat-1",
-                baseUnitId = "u-1",
-                name = "Semen Tiga Roda",
-                priceBuy = BigDecimal.ZERO,
-                priceRetail = BigDecimal("75000"),
-                priceContractor = BigDecimal("72000"),
-                discount = BigDecimal.ZERO,
-                catalogDiscountType = "PERCENTAGE",
-                catalogDiscountValue = BigDecimal("5"),
-                minStock = BigDecimal("5"),
-                priceTiers = listOf(ProductPriceTier(minQty = BigDecimal("10"), unitPrice = BigDecimal("70000"))),
-            )
-        ) as RepositoryResult.Success
-
-        val request = server.takeRequest()
-        assertEquals("/api/v1/inventory/products", request.path)
-        assertTrue(request.body.readUtf8().contains("PERCENTAGE"))
-        assertEquals("PRD-0001", result.data.sku)
-        assertEquals(1, result.data.priceTiers.size)
-    }
-
-    @Test
     fun deleteCategoryReturnsResourceInUseErrorCodeAndMessage() = runBlocking {
         server.enqueue(
             MockResponse().setResponseCode(409).setBody(
@@ -128,27 +72,6 @@ class V1InventoryRepositoryTest {
         val err = repository.deleteCategory("cat-1") as RepositoryResult.Error
         assertEquals("RESOURCE_IN_USE", err.code)
         assertTrue(err.message.isNotBlank())
-    }
-
-    @Test
-    fun uploadPhotoUsesFileMultipartFieldAndHandlesFeatureDisabled503() = runBlocking {
-        server.enqueue(
-            MockResponse().setResponseCode(503).setBody(
-                """{"error":{"code":"FEATURE_DISABLED","message":"storage off"}}"""
-            )
-        )
-        val err = repository.uploadProductPhoto("p-1", byteArrayOf(1, 2, 3), "semen.jpg") as RepositoryResult.Error
-        val recorded = server.takeRequest()
-        assertEquals("/api/v1/inventory/products/p-1/photo", recorded.path)
-        assertTrue(recorded.body.readUtf8().contains("name=\"file\""))
-        assertEquals("FEATURE_DISABLED", err.code)
-    }
-
-    @Test
-    fun deletePhotoAccepts204NoContent() = runBlocking {
-        server.enqueue(MockResponse().setResponseCode(204))
-        val res = repository.deleteProductPhoto("p-1")
-        assertTrue(res is RepositoryResult.Success)
     }
 
     @Test

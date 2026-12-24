@@ -33,32 +33,6 @@ data class UpdateUnitV1Request(
 )
 
 @Serializable
-data class ProductV1Request(
-    val categoryId: String,
-    val baseUnitId: String,
-    val sku: String? = null,
-    val name: String,
-    val priceRetail: Long,
-    val priceContractor: Long? = null,
-    val catalogDiscountType: String? = null,
-    val catalogDiscountValue: String? = null,
-    val minStock: String? = null,
-    val secondaryUnitId: String? = null,
-    val secondaryUnitFactor: String? = null,
-)
-
-@Serializable
-data class PriceTierInputItemDto(
-    val minQty: String,
-    val unitPrice: Long,
-)
-
-@Serializable
-data class ReplacePriceTiersV1Request(
-    val tiers: List<PriceTierInputItemDto>,
-)
-
-@Serializable
 data class StockLevelV1Dto(
     val outletId: String = "",
     val productId: String,

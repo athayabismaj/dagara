@@ -248,7 +248,7 @@ Layar: `OwnerPelanggan*`, `OwnerDetailPelanggan*`, `OwnerTambahPelanggan*`, `Own
 
 ## (f) Produk & stok
 
-Layar: ~~`OwnerDaftarProduk*`, `OwnerDetailProduk*`~~ (→ `ui/produk/daftar/`, `ui/produk/detail/`), `OwnerTambahProduk*`,
+Layar: ~~`OwnerDaftarProduk*`, `OwnerDetailProduk*`~~ (→ `ui/produk/daftar/`, `ui/produk/detail/`), ~~`OwnerTambahProduk*`~~ (→ `ui/produk/form/`),
 ~~`OwnerEditHarga*`, `OwnerHargaProduk*`, `OwnerRiwayatHarga*`~~ (→ `ui/produk/harga/` dan tab Harga & margin),
 ~~`OwnerKategoriProduk*`, `OwnerSatuanProduk*`~~ (→ `ui/kategorisatuan/`), `OwnerKartuStok*`, `OwnerSesuaikanStok*`,
 `OwnerBarangMasuk*`, label harga; logika di `ui/products`, `ui/stockopname`,
@@ -274,7 +274,8 @@ Layar: ~~`OwnerDaftarProduk*`, `OwnerDetailProduk*`~~ (→ `ui/produk/daftar/`, 
   `PUT /inventory/products/{id}/pricing`. Cacat lama tertutup: harga beli tersimpan, diskon bisa diubah dan dihapus
   (`null` benar-benar terkirim), grosir ikut dalam simpan yang sama. Layar harga lama, halaman Riwayat harga lama, dan
   route `admin/products/price-history/{productId}` dihapus; `admin/price-management` membuka tab Harga & margin.
-- [ ] P1 · **Produk tahap 2b** (`feat/redesign-produk-p2b`, dari main setelah 2a di-merge): Tambah produk dan Edit produk.
+- [x] P1 · **Produk tahap 2b** (`feat/redesign-produk-p2b`): Tambah produk dan Edit produk di `ui/produk/form/`. Form lama
+  dihapus; tujuan tiap field dan aksinya ada di `docs/archive/FORM_PRODUK_LAMA_KE_BARU.md`.
   - Grosir ada di Tambah produk; stok awal di kartu Stok (tanggal hari ini, catatan "Stok awal"); tombol "Buat SKU"
     dihapus (server memberi `PRD-…`); harga di Edit produk tetap bisa diubah, dan bila bentrok dengan grosir simpan
     ditahan lalu diarahkan ke Edit harga; "Tampil di kasir" ikut tombol Simpan.
@@ -292,9 +293,9 @@ Layar: ~~`OwnerDaftarProduk*`, `OwnerDetailProduk*`~~ (→ `ui/produk/daftar/`, 
   ~~`ui/products/components/BatchPriceTagDialog.kt` (17)~~ (dihapus di `feat/redesign-produk-p1`).
 - [ ] P1 · A9-f — Istilah: aksi "Stok opname" → "Sesuaikan stok" (jenis mutasi tetap "Opname"), harga beli per satuan
   "HPP" → "Harga beli (HPP)", "Restok" → "Barang masuk" (status "Perlu restok" tetap). *Selesai di Beranda, Daftar, Detail,
-  Riwayat harga, dan Kartu stok (`feat/redesign-produk-p1`); layar harga selesai (`feat/redesign-produk-p2`); tersisa form produk dan Sesuaikan stok.*
-- [ ] P2 · E2-f — ~~`ui/pricemanagement/AdminPriceManagementScreen.kt` → nama fitur~~ (dihapus di `feat/redesign-produk-p2`); hapus cabang non-pemilik
-  di `ProductFormRoute` (BACKLOG; `ProductListRoute`/`ProductDetailRoute` dihapus di `feat/redesign-produk-p1`).
+  Riwayat harga, dan Kartu stok (`feat/redesign-produk-p1`); layar harga selesai (`feat/redesign-produk-p2`); form produk selesai (`feat/redesign-produk-p2b`); tersisa Sesuaikan stok.*
+- [x] P2 · E2-f — ~~`ui/pricemanagement/AdminPriceManagementScreen.kt` → nama fitur~~ (dihapus di `feat/redesign-produk-p2`); `ProductFormRoute`
+  dihapus di `feat/redesign-produk-p2b` (BACKLOG; `ProductListRoute`/`ProductDetailRoute` dihapus di `feat/redesign-produk-p1`).
 
 ## (g) Laporan, riwayat aktivitas, ekspor/impor, notifikasi
 

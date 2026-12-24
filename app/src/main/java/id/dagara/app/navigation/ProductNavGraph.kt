@@ -19,6 +19,9 @@ import id.dagara.app.ui.produk.daftar.DaftarProdukRoute
 import id.dagara.app.ui.produk.detail.DetailProdukAccess
 import id.dagara.app.ui.produk.detail.DetailProdukNavigation
 import id.dagara.app.ui.produk.detail.DetailProdukRoute
+import id.dagara.app.ui.produk.form.ProdukFormNavigation
+import id.dagara.app.ui.produk.form.ProdukFormRepositories
+import id.dagara.app.ui.produk.form.ProdukFormRoute
 import id.dagara.app.ui.produk.harga.EditHargaRoute
 import id.dagara.app.ui.stockreport.ProductStockCardRoute
 import kotlinx.coroutines.flow.map
@@ -79,6 +82,20 @@ internal fun NavGraphBuilder.productGraph(
         )
     }
 
+    composable(AppRoute.AddProduct.route) {
+        SignedInRoute(navController, sessionManager) { user ->
+            ProdukFormDestination(null, user, navController, sessionManager, appContainer) { productId, message ->
+                navController.showNewProduct(productId, message)
+            }
+        }
+    }
+
+    productIdRoute(navController, sessionManager, AppRoute.EditProduct.route) { _, user, productId ->
+        ProdukFormDestination(productId, user, navController, sessionManager, appContainer) { _, message ->
+            navController.returnWithProductMessage(message)
+        }
+    }
+
     productIdRoute(navController, sessionManager, AppRoute.ProductPriceEdit.route) { _, user, productId ->
         val online = remember(appContainer) { appContainer.offlineStatusRepository.status.map { it.isOnline } }
         EditHargaRoute(
@@ -94,6 +111,39 @@ internal fun NavGraphBuilder.productGraph(
             onLogout = { navController.logout(sessionManager) },
         )
     }
+}
+
+@Composable
+private fun ProdukFormDestination(
+    productId: String?,
+    user: SessionUser,
+    navController: NavHostController,
+    sessionManager: SessionManager,
+    appContainer: AppContainer,
+    onSaved: (productId: String, message: String) -> Unit,
+) {
+    val online = remember(appContainer) { appContainer.offlineStatusRepository.status.map { it.isOnline } }
+    ProdukFormRoute(
+        productId = productId,
+        user = user,
+        repositories = ProdukFormRepositories(
+            catalog = appContainer.productCatalogRepository,
+            write = appContainer.productWriteRepository,
+            pricing = appContainer.productPricingRepository,
+            inventory = appContainer.inventoryRepository,
+            pendingSubmissions = appContainer.pendingSubmissionStore,
+        ),
+        online = online,
+        navigation = ProdukFormNavigation(
+            onBack = { navController.returnToCaller(AppRoute.Products.route) },
+            onSaved = onSaved,
+            onOpenProduct = { id -> navController.navigateOnTop(AppRoute.ProductDetail.createRoute(id)) },
+            onEditPrice = { id -> navController.navigateOnTop(AppRoute.ProductPriceEdit.createRoute(id)) },
+            onAdjustStock = { id -> navController.navigateOnTop(AppRoute.StockOpnameForm.createRoute(id)) },
+            onProfile = { navController.navigateOnTop(AppRoute.AdminProfile.route) },
+            onLogout = { navController.logout(sessionManager) },
+        ),
+    )
 }
 
 @Composable
@@ -140,6 +190,14 @@ internal fun NavBackStackEntry.clearProductMessage() {
 internal fun NavHostController.returnWithProductMessage(message: String) {
     previousBackStackEntry?.savedStateHandle?.set(PRODUCT_MESSAGE_KEY, message)
     returnToCaller(AppRoute.Products.route)
+}
+
+/** Ganti layar Tambah dengan Detail produk yang baru dibuat; kembali dari sana menuju layar sebelum Tambah. */
+internal fun NavHostController.showNewProduct(productId: String, message: String) {
+    navigate(AppRoute.ProductDetail.createRoute(productId)) {
+        popUpTo(AppRoute.AddProduct.route) { inclusive = true }
+    }
+    currentBackStackEntry?.savedStateHandle?.set(PRODUCT_MESSAGE_KEY, message)
 }
 
 /** Aksi Detail produk memakai izin yang sama dengan penjaga halaman tujuannya; harga beli hanya untuk pemilik. */

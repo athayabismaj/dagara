@@ -136,6 +136,8 @@ internal class ProdukFormViewModel(
         viewModelScope.launch {
             val path = photoFiles.prepare(source)
             temporaryPath?.let { photoFiles.delete(it) }
+            // Aplikasi bisa ditutup sistem selama kamera terbuka; fotonya menunggu formulir selesai dimuat lagi.
+            loadJob?.join()
             _state.update { it.copy(isPreparingPhoto = false, photoError = if (path == null) UNREADABLE_PHOTO else null) }
             if (path != null) replacePhoto(FormPhoto(newPath = path))
         }

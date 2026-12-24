@@ -3,7 +3,6 @@ package id.dagara.app.ui.incominggoods
 import id.dagara.app.data.model.CreateOpeningPayableCommand
 import id.dagara.app.data.model.CreatePayableAdjustmentCommand
 import id.dagara.app.data.model.CreatePurchaseCommand
-import id.dagara.app.data.model.CreateProductCommand
 import id.dagara.app.data.model.CreateSupplierPaymentCommand
 import id.dagara.app.data.model.Product
 import id.dagara.app.data.model.ProductCategory
@@ -23,7 +22,6 @@ import id.dagara.app.data.model.Supplier
 import id.dagara.app.data.model.SupplierPage
 import id.dagara.app.data.model.SupplierPayablePage
 import id.dagara.app.data.model.SupplierPaymentReceipt
-import id.dagara.app.data.model.UpdateProductCommand
 import id.dagara.app.data.numbering.DocumentNumberGenerator
 import id.dagara.app.data.numbering.DocumentNumberType
 import id.dagara.app.data.remote.v1.CreatePurchaseItemV1Request
@@ -409,11 +407,8 @@ class IncomingGoodsIdempotencyViewModelTest {
 
         override suspend fun getStockAdjustments(page: Int, limit: Int, search: String?, type: String?): RepositoryResult<StockAdjustmentPage> = error("unused")
         override suspend fun getStockCard(page: Int, limit: Int, productId: String?, search: String?, type: String?, startDate: String?, endDate: String?): RepositoryResult<StockCard> = error("unused")
-        override suspend fun getProduct(id: String): RepositoryResult<Product> = error("unused")
         override suspend fun getProductDetail(id: String): RepositoryResult<ProductDetail> = error("unused")
         override suspend fun getProductsPage(page: Int, limit: Int, search: String?): RepositoryResult<ProductPage> = error("unused")
-        override suspend fun createProduct(command: CreateProductCommand): RepositoryResult<Product> = error("unused")
-        override suspend fun updateProduct(id: String, command: UpdateProductCommand): RepositoryResult<Product> = error("unused")
         override suspend fun deleteProduct(id: String): RepositoryResult<Unit> = error("unused")
         override suspend fun activateProduct(id: String): RepositoryResult<Product> = error("unused")
         override suspend fun executeStockOpname(productId: String, adjustmentType: String, actualQty: BigDecimal, notes: String?): RepositoryResult<Unit> = error("unused")

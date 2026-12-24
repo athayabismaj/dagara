@@ -121,19 +121,8 @@ interface InventoryV1Api {
         @Body request: JsonObject,
     ): Response<ApiEnvelope<ProductDataDto>>
 
-    @POST("/api/v1/inventory/products")
-    suspend fun createProduct(
-        @Body request: ProductV1Request,
-    ): Response<ApiEnvelope<ProductDataDto>>
-
     @GET("/api/v1/inventory/products/{id}")
     suspend fun getProduct(@Path("id") id: String): Response<ApiEnvelope<ProductDataDto>>
-
-    @PUT("/api/v1/inventory/products/{id}")
-    suspend fun updateProduct(
-        @Path("id") id: String,
-        @Body request: ProductV1Request,
-    ): Response<ApiEnvelope<ProductDataDto>>
 
     @DELETE("/api/v1/inventory/products/{id}")
     suspend fun deleteProduct(@Path("id") id: String): Response<ApiEnvelope<DeletedFlagDataDto>>
@@ -141,13 +130,7 @@ interface InventoryV1Api {
     @PATCH("/api/v1/inventory/products/{id}/activate")
     suspend fun activateProduct(@Path("id") id: String): Response<ApiEnvelope<ProductDataDto>>
 
-    // Price tiers & price history
-    @PUT("/api/v1/inventory/products/{id}/price-tiers")
-    suspend fun replacePriceTiers(
-        @Path("id") id: String,
-        @Body request: ReplacePriceTiersV1Request,
-    ): Response<ApiEnvelope<List<ProductPriceTierDto>>>
-
+    // Price history
     /** Riwayat dengan DISCOUNT dan COST; `fields` dipisah koma dan tidak boleh digabung dengan `field`. */
     @GET("/api/v1/inventory/products/{id}/price-history")
     suspend fun getCatalogPriceHistory(
