@@ -53,6 +53,7 @@ import id.dagara.app.data.sync.BackendHealthMonitor
 import id.dagara.app.data.sync.BackendStatus
 import id.dagara.app.data.sync.NetworkMonitor
 import id.dagara.app.data.local.customer.LocalCustomerService
+import id.dagara.app.data.printer.label.labelOwner
 import id.dagara.app.data.sync.v1.OfflineSyncActions
 import id.dagara.app.data.sync.v1.V1SyncEngine
 import id.dagara.app.data.sync.OfflineSyncScheduler
@@ -138,6 +139,9 @@ interface AppContainer {
     val receiptMediaLocalCache: id.dagara.app.data.media.ReceiptMediaLocalCache
     val auditLogRepository: id.dagara.app.data.repository.v1.AuditLogRepository
     val thermalPrinterManager: id.dagara.app.data.printer.ThermalPrinterManager
+    val labelPrinter: id.dagara.app.data.printer.label.LabelPrinter
+    val labelQueueStore: id.dagara.app.data.printer.label.LabelQueueStore
+    val labelPrintJob: id.dagara.app.data.printer.label.LabelPrintJob
     val posReorderBridge: id.dagara.app.ui.checkout.PosReorderBridge
     val activeServerBaseUrlProvider: () -> String
     val mediaAccessTokenProvider: () -> String?
@@ -188,6 +192,7 @@ class DefaultAppContainer(
             posReorderBridge.clear()
             idleLockTracker.clearAsync()
             runCatching { catalogSyncScheduler.cancelAll() }
+            runCatching { labelPrintJob.onSignedOut() }
             containerIoScope.launch {
                 PendingSubmissionScopes.PRODUCT_SAVE_PREFIXES.forEach { prefix ->
                     runCatching { localDatabase.pendingSubmissionDao().deleteByScopePrefix(prefix) }
@@ -287,6 +292,22 @@ class DefaultAppContainer(
             receiptMediaLocalCache = receiptMediaLocalCache,
             tenantIdProvider = { sessionManager.readSessionUser()?.tenantId },
         )
+    }
+
+    override val labelPrinter: id.dagara.app.data.printer.label.LabelPrinter by lazy {
+        id.dagara.app.data.printer.label.ThermalLabelPrinter(appContext, thermalPrinterManager)
+    }
+
+    override val labelQueueStore: id.dagara.app.data.printer.label.LabelQueueStore by lazy {
+        id.dagara.app.data.printer.label.PreferencesLabelQueueStore(appContext)
+    }
+
+    override val labelPrintJob: id.dagara.app.data.printer.label.LabelPrintJob by lazy {
+        id.dagara.app.data.printer.label.LabelPrintJob(labelPrinter, labelQueueStore, containerIoScope).also { job ->
+            containerIoScope.launch {
+                sessionManager.activeSessionFlow.collect { user -> job.onOwnerChanged(user?.labelOwner()) }
+            }
+        }
     }
 
     override val productLocalDataSource: ProductLocalDataSource by lazy {
