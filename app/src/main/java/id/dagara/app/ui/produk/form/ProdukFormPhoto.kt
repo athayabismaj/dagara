@@ -50,9 +50,9 @@ import id.dagara.app.ui.dashboard.owner.OwnerIcons
 import id.dagara.app.ui.kategorisatuan.KategoriSatuanIcons
 import id.dagara.app.ui.keuangan.components.KeuanganIcons
 import id.dagara.app.ui.keuangan.shared.ListCard
-import id.dagara.app.ui.products.components.ProductPhotoThumbnail
 import id.dagara.app.ui.produk.ProdukIcons
 import id.dagara.app.ui.produk.produkTextStyle
+import id.dagara.app.ui.produk.shared.ProductPhotoThumbnail
 import id.dagara.app.ui.produk.shared.ProdukFieldNote
 import id.dagara.app.ui.settings.ProfileModalSheetOrDialog
 import id.dagara.app.ui.theme.DagaraColorTokens

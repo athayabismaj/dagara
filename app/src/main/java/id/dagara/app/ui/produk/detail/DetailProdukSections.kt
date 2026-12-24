@@ -51,9 +51,9 @@ import id.dagara.app.data.model.ProductStock
 import id.dagara.app.ui.keuangan.shared.ListCard
 import id.dagara.app.ui.produk.ProdukIcons
 import id.dagara.app.ui.produk.produkTextStyle
+import id.dagara.app.ui.produk.shared.ProductPhotoThumbnail
 import id.dagara.app.ui.produk.shared.ProdukSectionHeader
 import id.dagara.app.ui.produk.shared.ProdukSwitchRow
-import id.dagara.app.ui.products.components.ProductPhotoThumbnail
 import id.dagara.app.ui.theme.DagaraColorTokens
 
 private fun DetailTone.color(colors: DagaraColorTokens): Color = when (this) {

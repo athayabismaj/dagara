@@ -71,16 +71,6 @@ interface InventoryV1Api {
     suspend fun deleteUnit(@Path("id") id: String): Response<ApiEnvelope<DeletedFlagDataDto>>
 
     // Products
-    @GET("/api/v1/inventory/products")
-    suspend fun listProducts(
-        @Query("page") page: Int = 1,
-        @Query("limit") limit: Int = 20,
-        @Query("search") search: String? = null,
-        @Query("categoryId") categoryId: String? = null,
-        @Query("isActive") isActive: Boolean? = null,
-        @Query("updatedSince") updatedSince: String? = null,
-    ): Response<ApiEnvelope<List<ProductDataDto>>>
-
     /** Daftar katalog dengan filter, ringkasan, dan facet. Tidak boleh digabung dengan `updatedSince`/`isActive`. */
     @GET("/api/v1/inventory/products")
     suspend fun listCatalogProducts(

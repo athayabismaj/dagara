@@ -1,4 +1,4 @@
-package id.dagara.app.ui.products.components
+package id.dagara.app.ui.produk.shared
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize

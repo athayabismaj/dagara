@@ -97,6 +97,10 @@ Sumber: review `docs/review/REVIEW-UX-SAAS.md` (lampiran C, temuan A9) dan spesi
 | Menipis / Habis | Low, Out of stock | Status per produk: Habis bila stok 0 atau kurang. |
 | Tampil di kasir | Aktif/Nonaktif (sebagai sakelar) | Sakelar Detail produk. Status di daftar tetap "Nonaktif". |
 | Kategori, Satuan | Category, Unit | |
+| Singkatan di struk | Simbol, Symbol | Kolom di lembar satuan. Di baris daftar ditulis "Singkatan kg". |
+| Cetak label | Price tag, Label harga (sebagai aksi) | Aksi mencetak label **satu** produk. |
+| Label massal | Batch label, Cetak massal | Halaman mencetak label banyak produk sekaligus. |
+| Cara gambar / Cara teks | Raster, ESC/POS mode | Cara mencetak label thermal. Cara teks untuk printer yang tidak mendukung gambar. |
 | Harga & margin | Manajemen harga | |
 | Harga beli (HPP) | HPP saja, Cost | Harga beli **per satuan** satu produk. Nilai 0 ditulis "Belum diisi", bukan Rp 0. |
 | Modal (HPP) | HPP saja, COGS | **Total** modal barang terjual di laporan. Tulis "Modal (HPP)" pada kemunculan pertama. |
