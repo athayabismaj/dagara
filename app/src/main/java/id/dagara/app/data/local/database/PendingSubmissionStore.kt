@@ -16,14 +16,23 @@ object PendingSubmissionScopes {
     const val CASHIER_VOID = "cashier-void"
     const val CASHIER_REFUND = "cashier-refund"
 
-    /** Awalan simpan harga produk; bukan antrean sinkron, jadi tidak ikut dihitung sebagai data belum terkirim. */
     const val PRODUCT_PRICING_PREFIX = "product-pricing:"
+    const val PRODUCT_CREATE_PREFIX = "product-create:"
+    const val PRODUCT_EDIT_PREFIX = "product-edit:"
+
+    /** Simpan produk dan harganya; bukan antrean sinkron, jadi tidak ikut dihitung sebagai data belum terkirim. */
+    val PRODUCT_SAVE_PREFIXES = listOf(PRODUCT_PRICING_PREFIX, PRODUCT_CREATE_PREFIX, PRODUCT_EDIT_PREFIX)
 
     /** Terpisah per usaha dan per produk; pemilik barisnya (`ownerUserId`) memisahkan per pengguna. */
     fun productPricing(tenantId: String?, productId: String): String =
         "$PRODUCT_PRICING_PREFIX${tenantId?.trim().orEmpty()}:${productId.trim()}"
 
-    fun isProductPricing(scope: String): Boolean = scope.trim().startsWith(PRODUCT_PRICING_PREFIX)
+    fun productCreate(tenantId: String?): String = "$PRODUCT_CREATE_PREFIX${tenantId?.trim().orEmpty()}"
+
+    fun productEdit(tenantId: String?, productId: String): String =
+        "$PRODUCT_EDIT_PREFIX${tenantId?.trim().orEmpty()}:${productId.trim()}"
+
+    fun isProductSave(scope: String): Boolean = PRODUCT_SAVE_PREFIXES.any(scope.trim()::startsWith)
 
     fun supplierPayment(payableId: String): String = "$SUPPLIER_PAYMENT_PREFIX${payableId.trim()}"
 

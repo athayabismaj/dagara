@@ -111,6 +111,16 @@ interface InventoryV1Api {
         @Body request: JsonObject,
     ): Response<ApiEnvelope<ProductCatalogDetailDto>>
 
+    /** Isi disusun [ProductWriteBody] supaya `null` ikut terkirim. */
+    @POST("/api/v1/inventory/products")
+    suspend fun createProduct(@Body request: JsonObject): Response<ApiEnvelope<ProductDataDto>>
+
+    @PUT("/api/v1/inventory/products/{id}")
+    suspend fun updateProduct(
+        @Path("id") id: String,
+        @Body request: JsonObject,
+    ): Response<ApiEnvelope<ProductDataDto>>
+
     @POST("/api/v1/inventory/products")
     suspend fun createProduct(
         @Body request: ProductV1Request,

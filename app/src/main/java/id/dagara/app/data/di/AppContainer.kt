@@ -120,6 +120,7 @@ interface AppContainer {
     val inventoryRepository: InventoryRepository
     val productCatalogRepository: id.dagara.app.data.repository.ProductCatalogRepository
     val productPricingRepository: id.dagara.app.data.repository.ProductPricingRepository
+    val productWriteRepository: id.dagara.app.data.repository.ProductWriteRepository
     val importRepository: id.dagara.app.data.repository.v1.ImportRepository
     val purchasingRepository: PurchasingRepository
     val ownerSyncReviewRepository: id.dagara.app.data.repository.v1.OwnerSyncReviewRepository
@@ -188,9 +189,8 @@ class DefaultAppContainer(
             idleLockTracker.clearAsync()
             runCatching { catalogSyncScheduler.cancelAll() }
             containerIoScope.launch {
-                runCatching {
-                    localDatabase.pendingSubmissionDao()
-                        .deleteByScopePrefix(PendingSubmissionScopes.PRODUCT_PRICING_PREFIX)
+                PendingSubmissionScopes.PRODUCT_SAVE_PREFIXES.forEach { prefix ->
+                    runCatching { localDatabase.pendingSubmissionDao().deleteByScopePrefix(prefix) }
                 }
                 runCatching {
                     tenantLocalIsolationManager.reconcileRecoveryVerifiersOnSessionCleared(outgoing)
@@ -676,6 +676,13 @@ class DefaultAppContainer(
 
     override val productPricingRepository: id.dagara.app.data.repository.ProductPricingRepository by lazy {
         id.dagara.app.data.repository.v1.V1ProductPricingRepository(
+            inventoryApiProvider = { networkModule.inventoryV1Api },
+            productDao = localDatabase.productDao(),
+        )
+    }
+
+    override val productWriteRepository: id.dagara.app.data.repository.ProductWriteRepository by lazy {
+        id.dagara.app.data.repository.v1.V1ProductWriteRepository(
             inventoryApiProvider = { networkModule.inventoryV1Api },
             productDao = localDatabase.productDao(),
         )

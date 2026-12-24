@@ -146,6 +146,7 @@ data class ProductCatalogDetail(
     val updatedAt: String = "",
     /** `true` bila satuan dasar tidak boleh diganti; `null` bila tidak diketahui. */
     val baseUnitLocked: Boolean? = null,
+    val categoryId: String = "",
 )
 
 /** Data tersimpan di perangkat. [savedAt] = `serverTime` sinkron terakhir (ISO), `null` bila tidak diketahui. */
