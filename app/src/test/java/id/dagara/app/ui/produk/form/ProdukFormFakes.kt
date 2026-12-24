@@ -115,6 +115,8 @@ internal class FakeStore : PendingSubmissionStore {
 
     override suspend fun load(scope: String) = records[scope]
 
+    override suspend fun loadByScopePrefix(scopePrefix: String) = records.values.filter { it.scope.startsWith(scopePrefix) }
+
     override suspend fun save(record: PendingSubmissionRecord): Boolean {
         if (canSave) records[record.scope] = record
         return canSave
