@@ -24,6 +24,7 @@ import id.dagara.app.ui.produk.form.ProdukFormNavigation
 import id.dagara.app.ui.produk.form.ProdukFormRepositories
 import id.dagara.app.ui.produk.form.ProdukFormRoute
 import id.dagara.app.ui.produk.harga.EditHargaRoute
+import id.dagara.app.ui.produk.label.labelDependencies
 import kotlinx.coroutines.flow.map
 
 /** Halaman Produk pemilik: Daftar, Detail, Tambah, Edit, dan Edit harga. */
@@ -58,7 +59,7 @@ internal fun NavGraphBuilder.productGraph(
             access = user.detailProdukAccess(),
             catalogRepository = appContainer.productCatalogRepository,
             inventoryRepository = appContainer.inventoryRepository,
-            thermalPrinterManager = appContainer.thermalPrinterManager,
+            label = remember(user) { appContainer.labelDependencies(user) },
             navigation = DetailProdukNavigation(
                 onBack = { navController.returnToCaller(AppRoute.Products.route) },
                 onEdit = { navController.navigateOnTop(AppRoute.EditProduct.createRoute(productId)) },
@@ -66,6 +67,7 @@ internal fun NavGraphBuilder.productGraph(
                 onRecordPurchase = { navController.navigateOnTop(AppRoute.IncomingGoodsForm.createRoute(productId)) },
                 onAdjustStock = { navController.navigateOnTop(AppRoute.StockOpnameForm.createRoute(productId)) },
                 onEditPrice = { navController.navigateOnTop(AppRoute.ProductPriceEdit.createRoute(productId)) },
+                onOpenPrinterSettings = { navController.navigateOnTop(AppRoute.AdminDeviceSettings.route) },
                 onProfile = { navController.navigateOnTop(AppRoute.AdminProfile.route) },
                 onLogout = { navController.logout(sessionManager) },
             ),

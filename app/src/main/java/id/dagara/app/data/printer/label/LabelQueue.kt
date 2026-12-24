@@ -50,21 +50,43 @@ data class LabelQueue(
     /** Produk dan nomor salinan untuk label ke-[number] (mulai 1), mis. "label 2 dari 3". */
     fun positionOf(number: Int): LabelPosition? {
         var before = 0
-        items.forEach { item ->
-            if (number in before + 1..before + item.copies) return LabelPosition(item, number - before)
+        items.forEachIndexed { index, item ->
+            if (number in before + 1..before + item.copies) {
+                // Produk yang harganya berubah di tengah cetakan tercatat dua kali; salinannya tetap dihitung bersambung.
+                val earlier = items.take(index).filter { it.productId == item.productId }.sumOf(LabelQueueItem::copies)
+                return LabelPosition(item, number - before + earlier, items.filter { it.productId == item.productId }.sumOf(LabelQueueItem::copies))
+            }
             before += item.copies
         }
         return null
     }
 
-    /** Berapa label produk ini yang sudah terkirim bila cetakan berhenti setelah [sent] label. */
+    /** Tiap isi antrean dan berapa labelnya yang sudah terkirim. */
     fun sentCopies(): List<Pair<LabelQueueItem, Int>> {
         var before = 0
         return items.map { item -> (item to (sent - before).coerceIn(0, item.copies)).also { before += item.copies } }
     }
+
+    /** Mengubah isi label yang belum terkirim; `null` = tidak jadi dicetak. Yang sudah terkirim tetap tercatat apa adanya. */
+    fun mapUnsent(transform: (LabelQueueItem) -> LabelQueueItem?): LabelQueue {
+        val changed = sentCopies().flatMap { (item, printed) ->
+            val rest = item.copies - printed
+            listOfNotNull(
+                item.copy(copies = printed).takeIf { printed > 0 },
+                if (rest > 0) transform(item.copy(copies = rest)) else null,
+            )
+        }
+        val merged = changed.fold(emptyList<LabelQueueItem>()) { done, item ->
+            val last = done.lastOrNull()
+            if (last != null && last.copy(copies = item.copies) == item) done.dropLast(1) + item.copy(copies = last.copies + item.copies)
+            else done + item
+        }
+        return copy(items = merged)
+    }
 }
 
-data class LabelPosition(val item: LabelQueueItem, val copy: Int)
+/** Salinan ke-[copy] dari [copies] label produk ini. */
+data class LabelPosition(val item: LabelQueueItem, val copy: Int, val copies: Int)
 
 fun LabelQueueItem.toContent(storeName: String) = LabelContent(
     storeName = storeName,

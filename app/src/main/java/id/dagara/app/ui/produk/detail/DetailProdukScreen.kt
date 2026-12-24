@@ -88,6 +88,8 @@ internal fun DetailProdukScreen(
     sidebar: ProdukSidebarModel? = null,
     scrollState: ScrollState = rememberScrollState(),
     colors: DagaraColorTokens = rememberDagaraColors(),
+    /** Lembar tambahan di atas halaman, mis. Cetak label. */
+    sheet: @Composable (isTablet: Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
     val reduceMotion = remember(context) { isReduceMotionEnabled(context) }
@@ -159,6 +161,7 @@ internal fun DetailProdukScreen(
             val head = RiwayatHargaProduct(product.productName, product.sku, product.unitName, product.photoUrl)
             RiwayatHargaSheet(history, head, historyActions, isTablet, reduceMotion, colors)
         }
+        sheet(isTablet)
     }
     val photoUrl = state.detail?.product?.photoUrl
     if (showPhoto && !photoUrl.isNullOrBlank()) {
