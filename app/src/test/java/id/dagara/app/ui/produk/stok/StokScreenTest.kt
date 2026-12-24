@@ -21,6 +21,9 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.unit.dp
 import id.dagara.app.data.model.OutletSummary
+import id.dagara.app.ui.produk.sesuaikan.AdjustTarget
+import id.dagara.app.ui.produk.sesuaikan.OtherAdjustment
+import id.dagara.app.ui.produk.sesuaikan.OtherStatus
 import id.dagara.app.ui.produk.shared.ProdukSearchState
 import id.dagara.app.ui.theme.LightDagaraColors
 import id.dagara.app.ui.transaksi.components.FilterPreviewState
@@ -44,7 +47,7 @@ class StokScreenTest {
     private var state by mutableStateOf(sampleKartuStokState())
     private val searchState = ProdukSearchState().apply { onSubmit = { events += "cari:$it" } }
 
-    private fun setScreen(initial: StokUiState = sampleKartuStokState(), outlets: List<OutletSummary> = emptyList()) {
+    private fun setScreen(initial: StokUiState = sampleKartuStokState(), outlets: List<OutletSummary> = emptyList(), pending: List<OtherAdjustment> = emptyList()) {
         state = initial
         composeRule.setContent {
             StokScreen(
@@ -60,10 +63,12 @@ class StokScreenTest {
                     onClearFilter = { events += "hapus-filter" },
                     onRetry = { events += "coba-lagi" },
                     onLoadNextPage = { events += "lanjut" },
+                    onOpenPending = { events += "belum-pasti:${it.productId}@${it.outletId}" },
                 ),
                 searchState = searchState,
                 today = sampleStokToday,
                 outlets = outlets,
+                pending = pending,
                 colors = LightDagaraColors,
             )
         }
@@ -158,5 +163,15 @@ class StokScreenTest {
         composeRule.onNodeWithText("Stok butuh internet.").assertIsDisplayed()
         tap("stok-coba-lagi")
         assertEquals(listOf("hapus-filter", "coba-lagi"), events)
+    }
+
+    @Test
+    fun unconfirmedAdjustmentStaysVisibleAndOpensItsForm() {
+        val other = OtherAdjustment("kirim-1", AdjustTarget("p-9", "outlet-2"), "Semen Tiga Roda 40 kg", OtherStatus.UNCONFIRMED)
+        setScreen(sampleOpnameState(), pending = listOf(other))
+        composeRule.onNodeWithText("Semen Tiga Roda 40 kg").assertIsDisplayed()
+        composeRule.onNodeWithText("Belum pasti tersimpan").assertIsDisplayed()
+        tap("stok-belum-pasti-kirim-1-aksi")
+        assertEquals(listOf("belum-pasti:p-9@outlet-2"), events)
     }
 }

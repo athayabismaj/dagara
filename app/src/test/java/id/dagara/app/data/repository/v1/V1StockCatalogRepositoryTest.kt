@@ -172,4 +172,14 @@ class V1StockCatalogRepositoryTest {
         assertNull(page.mutations.single().notes)
         assertEquals("Atap", page.categoryName)
     }
+
+    @Test
+    fun `page size never exceeds what the server accepts`() = runBlocking {
+        enqueue("""{"data":[],"meta":{"page":1,"limit":200,"total":0,"totalPages":1}}""")
+        repository.getPage(StockListQuery(), 1, 1000)
+        assertEquals("200", requestUrl().queryParameter("limit"))
+        enqueue("""{"data":[],"meta":{"page":1,"limit":200,"total":0,"totalPages":1}}""")
+        repository.getMutations(StockMutationQuery("p-1"), 1, 1000)
+        assertEquals("200", requestUrl().queryParameter("limit"))
+    }
 }
