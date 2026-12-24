@@ -77,7 +77,7 @@ Sumber: review `docs/review/REVIEW-UX-SAAS.md` (lampiran C, temuan A9) dan spesi
 | Pembayaran piutang | Pelunasan, Bayar hutang (untuk pelanggan) | |
 | Hutang | Utang, Payable | Uang toko ke supplier; nama menu "Hutang supplier". |
 | Pembayaran hutang | Pelunasan supplier | |
-| Saldo awal | Opening balance | "Saldo awal piutang", "Saldo awal hutang". |
+| Saldo awal | Opening balance | "Saldo awal piutang", "Saldo awal hutang". Untuk stok: jenis penyesuaian untuk stok pertama satu produk. |
 | Penyesuaian | Adjustment, Koreksi saldo | |
 | Barang masuk | Penerimaan barang, Incoming goods, Restok | "Catat barang masuk". |
 | Pembelian | Purchase | Riwayat dan nota pembelian. |
@@ -90,7 +90,8 @@ Sumber: review `docs/review/REVIEW-UX-SAAS.md` (lampiran C, temuan A9) dan spesi
 | Mutasi stok | Stock movement, Pergerakan | Catatan keluar-masuk stok **satu** produk, dibuka dari Kartu stok atau Detail produk. |
 | Pembatalan penjualan / Pembatalan pembelian | Void | Jenis mutasi. |
 | Koreksi, Koreksi harga beli | Correction, Cost adjustment | Jenis mutasi. Koreksi harga beli tidak mengubah jumlah: "Stok tetap". |
-| Rusak atau retur | Damage, Return | Jenis mutasi barang rusak atau dikembalikan ke supplier. |
+| Rusak atau retur | Damage, Return | Jenis mutasi barang rusak atau dikembalikan ke supplier. Di pilihan jenis ditulis "Rusak / retur". |
+| Belum pasti tersimpan | Pending, Timeout | Kiriman yang jawabannya tidak sampai. Tombolnya "Periksa lagi". |
 | Belum dihitung / Sesuai / Ada selisih | Pending, Match, Variance | Hasil opname bulan ini per produk. |
 | Perlu restok | Stok kritis, Stok rendah, Low stock | Gabungan Menipis dan Habis. Hitungannya dari server: stok ≤ stok minimum. Kartu di Beranda masih "Stok kritis", menyusul saat Beranda disentuh. |
 | Menipis / Habis | Low, Out of stock | Status per produk: Habis bila stok 0 atau kurang. |
