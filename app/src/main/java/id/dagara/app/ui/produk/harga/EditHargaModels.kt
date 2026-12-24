@@ -2,9 +2,11 @@ package id.dagara.app.ui.produk.harga
 
 import androidx.compose.runtime.Immutable
 import id.dagara.app.data.remote.ApiErrorCodes
-import id.dagara.app.data.remote.ServerUnavailabilityClassifier
 import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.model.ProductCatalogDetail
+import id.dagara.app.ui.produk.shared.SendStatus
+import id.dagara.app.ui.produk.shared.rejectionMessage
+import id.dagara.app.ui.produk.shared.sendStatus
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
@@ -86,53 +88,30 @@ internal sealed interface SaveOutcome {
     data class Rejected(val message: String) : SaveOutcome
 }
 
-private val NOT_SENT_CODES = setOf(
-    ApiErrorCodes.NETWORK_UNAVAILABLE,
-    ApiErrorCodes.CONNECT_TIMEOUT,
-    ApiErrorCodes.CONNECTION_FAILED,
-)
-private val UNKNOWN_CODES = setOf(
-    ApiErrorCodes.NETWORK_TIMEOUT,
-    ApiErrorCodes.CONNECTION_INTERRUPTED,
-    ApiErrorCodes.INVALID_RESPONSE,
-    ApiErrorCodes.EMPTY_BODY,
-    // Permintaan dengan kunci yang sama masih dikerjakan server.
-    ApiErrorCodes.CONFLICT,
-)
-
-/** Ditolak sebelum server memeriksa kunci; tidak menjawab nasib permintaan sebelumnya. */
-private val STATUS_BEFORE_KEY_CHECK = setOf(401, 403, 426, 429)
-
-/**
- * [isRecheck] = kunci yang sama pernah dikirim dan jawabannya hilang. Saat itu hanya jawaban yang membuktikan nasib
- * permintaan pertama yang boleh membuka kunci isian.
- */
+/** [isRecheck] = kunci yang sama pernah dikirim dan jawabannya hilang. */
 internal fun classifySave(result: RepositoryResult<ProductCatalogDetail>, isRecheck: Boolean): SaveOutcome {
-    val error = when (result) {
-        is RepositoryResult.Success -> return SaveOutcome.Saved(result.data)
-        is RepositoryResult.Exception -> {
-            val neverSent = ServerUnavailabilityClassifier.isDefinitelyUnprocessedServerUnavailable(result)
-            return if (neverSent && !isRecheck) SaveOutcome.NotSent else SaveOutcome.Unknown
-        }
-        is RepositoryResult.Error -> result
+    if (result is RepositoryResult.Success) return SaveOutcome.Saved(result.data)
+    when (result.sendStatus(isRecheck)) {
+        SendStatus.NOT_SENT -> return SaveOutcome.NotSent
+        SendStatus.UNKNOWN -> return SaveOutcome.Unknown
+        SendStatus.ANSWERED -> Unit
     }
-    val status = error.httpStatus
-    return when {
-        error.code in NOT_SENT_CODES -> if (isRecheck) SaveOutcome.Unknown else SaveOutcome.NotSent
-        error.code in UNKNOWN_CODES || status == 408 || (status != null && status >= 500) -> SaveOutcome.Unknown
-        isRecheck && status in STATUS_BEFORE_KEY_CHECK -> SaveOutcome.Unknown
-        error.code == ApiErrorCodes.IDEMPOTENCY_KEY_REUSED -> SaveOutcome.KeyReused
-        error.code == ApiErrorCodes.PRODUCT_CHANGED -> SaveOutcome.ProductChanged
-        error.code == ApiErrorCodes.COST_CHANGED -> SaveOutcome.CostChanged
-        error.code == ApiErrorCodes.PRICE_RULE_INVALID ->
+    val error = result as? RepositoryResult.Error ?: return SaveOutcome.Unknown
+    return when (error.code) {
+        ApiErrorCodes.IDEMPOTENCY_KEY_REUSED -> SaveOutcome.KeyReused
+        ApiErrorCodes.PRODUCT_CHANGED -> SaveOutcome.ProductChanged
+        ApiErrorCodes.COST_CHANGED -> SaveOutcome.CostChanged
+        ApiErrorCodes.PRICE_RULE_INVALID ->
             ruleIssue(error)?.let { SaveOutcome.RuleInvalid(it) } ?: SaveOutcome.Rejected(RULE_FALLBACK)
-        else -> SaveOutcome.Rejected(rejectionMessage(error))
+        else -> SaveOutcome.Rejected(
+            rejectionMessage(error, "Akun ini tidak boleh mengubah harga.", "Harga belum bisa disimpan. Coba lagi."),
+        )
     }
 }
 
 private const val RULE_FALLBACK = "Harga grosir atau diskon belum sesuai aturan. Periksa lagi isinya."
 
-private fun ruleIssue(error: RepositoryResult.Error): ServerIssue? {
+internal fun ruleIssue(error: RepositoryResult.Error): ServerIssue? {
     val rule = error.details?.get("rule").text()
     val tierIndex = (error.details?.get("tierIndex") as? JsonPrimitive)?.intOrNull ?: -1
     fun tier(field: ServerIssueField, message: String) = ServerIssue(field, message, tierIndex).takeIf { tierIndex >= 0 }
@@ -148,13 +127,3 @@ private fun ruleIssue(error: RepositoryResult.Error): ServerIssue? {
 }
 
 private fun JsonElement?.text(): String? = (this as? JsonPrimitive)?.contentOrNull
-
-private fun rejectionMessage(error: RepositoryResult.Error): String = when {
-    error.httpStatus == 429 -> error.retryAfterSeconds
-        ?.let { "Terlalu banyak percobaan. Tunggu $it detik, lalu coba lagi." }
-        ?: "Terlalu banyak percobaan. Tunggu sebentar, lalu coba lagi."
-    error.code == ApiErrorCodes.PRODUCT_NOT_FOUND || error.code == ApiErrorCodes.NOT_FOUND ->
-        "Produk ini sudah tidak ada. Kembali ke Daftar produk dan muat ulang."
-    error.code == ApiErrorCodes.FORBIDDEN -> "Akun ini tidak boleh mengubah harga."
-    else -> error.message.ifBlank { "Harga belum bisa disimpan. Coba lagi." }
-}

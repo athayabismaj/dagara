@@ -2,7 +2,6 @@ package id.dagara.app.data.costing
 
 import id.dagara.app.domain.pricing.PricingSettings
 import id.dagara.app.domain.pricing.TaxMode
-import id.dagara.app.ui.products.formLabel
 import java.math.BigDecimal
 import java.math.RoundingMode
 import org.junit.Assert.assertEquals
@@ -53,20 +52,19 @@ class ProductMarginTest {
         val noCost = margin(63_000, cost = 0)
         assertFalse(noCost.hasCost)
         assertFalse(noCost.isLoss)
-        assertEquals("Isi harga beli untuk margin", noCost.formLabel())
 
         val free = margin(63_000, "FIXED_AMOUNT", "999999")
         assertTrue(free.isLoss)
         assertNull(free.roundedPercent)
-        assertEquals("Rugi", free.formLabel())
     }
 
     @Test
-    fun `labels round but status keeps the original value`() {
-        assertEquals("Margin 10%", margin(63_000, "PERCENTAGE", "5").formLabel())
+    fun `percent rounds but status keeps the original value`() {
+        assertEquals(10, margin(63_000, "PERCENTAGE", "5").roundedPercent)
         assertTrue(margin(63_000, "PERCENTAGE", "5").isLow)
-        assertEquals("Rugi <1%", margin(63_000, "PERCENTAGE", "5", include).formLabel())
-        assertEquals("Rugi 11%", margin(59_000, "FIXED_AMOUNT", "5000", include).formLabel())
-        assertEquals("Margin 14%", margin(63_000).formLabel())
+        assertEquals(0, margin(63_000, "PERCENTAGE", "5", include).roundedPercent)
+        assertTrue(margin(63_000, "PERCENTAGE", "5", include).isLoss)
+        assertEquals(-11, margin(59_000, "FIXED_AMOUNT", "5000", include).roundedPercent)
+        assertEquals(14, margin(63_000).roundedPercent)
     }
 }

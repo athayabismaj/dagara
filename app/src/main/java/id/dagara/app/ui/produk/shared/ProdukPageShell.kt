@@ -57,6 +57,15 @@ internal data class ProdukSidebarModel(
     val onLogoutClick: () -> Unit = {},
 )
 
+/** Semua jalan keluar lewat menu samping melewati pemeriksaan [leave] yang sama dengan tombol kembali. */
+internal fun ProdukSidebarModel.guardedBy(leave: (() -> Unit) -> Unit) = copy(
+    onSwitchTenant = onSwitchTenant?.let { action -> { leave(action) } },
+    onSelectPrimaryTab = { destination -> leave { onSelectPrimaryTab(destination) } },
+    onSettingsClick = { leave(onSettingsClick) },
+    onProfileClick = { leave(onProfileClick) },
+    onLogoutClick = { leave(onLogoutClick) },
+)
+
 /**
  * Kerangka halaman turunan Produk (Kategori & satuan, Daftar, Detail): HP isi penuh; tablet dengan
  * rel/sidebar pemilik di kiri. [content] menerima `isTablet`.

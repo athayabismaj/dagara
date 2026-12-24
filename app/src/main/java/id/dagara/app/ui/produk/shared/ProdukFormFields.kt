@@ -2,6 +2,7 @@ package id.dagara.app.ui.produk.shared
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -10,13 +11,17 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -42,6 +47,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -89,21 +95,114 @@ internal fun ProdukFormField(
     style: ProdukFieldStyle = ProdukFieldStyle(),
     enabled: Boolean = true,
     error: String? = null,
+    /** Dipasang pada kolom ketikannya, misalnya untuk menangkap tombol alat pemindai. */
+    inputModifier: Modifier = Modifier,
+    /** Diisi bila tombol keyboard menyelesaikan isian, bukan pindah ke kolom berikutnya. */
+    onDone: (() -> Unit)? = null,
     helper: @Composable (() -> Unit)? = null,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
-        Text(
-            text = label,
-            style = produkTextStyle(13.sp, 18.sp, FontWeight.SemiBold, colors.teksKedua),
-            modifier = Modifier.padding(bottom = 8.dp),
-        )
-        FieldBox(label, value, onValueChange, colors, testTag, style, enabled, error)
-        when {
-            error != null -> ProdukFieldNote(error, colors.merah, Modifier.testTag("$testTag-salah"), FontWeight.Medium)
-            helper != null -> helper()
-        }
+        ProdukFieldLabel(label, colors)
+        FieldBox(label, value, onValueChange, colors, testTag, style, enabled, error, inputModifier, onDone)
+        FieldFooter(error, helper, colors, testTag)
     }
 }
+
+@Composable
+private fun ProdukFieldLabel(label: String, colors: DagaraColorTokens, modifier: Modifier = Modifier) = Text(
+    text = label,
+    style = produkTextStyle(13.sp, 18.sp, FontWeight.SemiBold, colors.teksKedua),
+    modifier = modifier.padding(bottom = 8.dp),
+)
+
+@Composable
+private fun FieldFooter(error: String?, helper: @Composable (() -> Unit)?, colors: DagaraColorTokens, testTag: String) {
+    when {
+        error != null -> ProdukFieldNote(error, colors.merah, Modifier.testTag("$testTag-salah"), FontWeight.Medium)
+        helper != null -> helper()
+    }
+}
+
+/** Kolom yang isinya dipilih dari daftar; bentuknya sama dengan [ProdukFormField]. */
+@Composable
+internal fun ProdukPickerField(
+    label: String,
+    value: String?,
+    placeholder: String,
+    onClick: () -> Unit,
+    colors: DagaraColorTokens,
+    testTag: String,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    error: String? = null,
+    /** Tautan di kanan label, mis. "Tambah baru". */
+    linkLabel: String? = null,
+    onLinkClick: () -> Unit = {},
+    helper: @Composable (() -> Unit)? = null,
+) {
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row {
+            ProdukFieldLabel(label, colors, Modifier.weight(1f))
+            if (linkLabel != null) ProdukTextLink(linkLabel, enabled, colors, "$testTag-tautan", onLinkClick)
+        }
+        val shape = RoundedCornerShape(10.dp)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .clip(shape)
+                .background(colors.disentuh)
+                .border(if (error != null) 2.dp else 0.dp, if (error != null) colors.merah else Color.Transparent, shape)
+                .clickable(enabled = enabled, role = Role.DropdownList, onClick = onClick)
+                .semantics(mergeDescendants = true) {
+                    contentDescription = label
+                    if (error != null) error(error)
+                }
+                .padding(horizontal = 14.dp, vertical = 8.dp)
+                .alpha(if (enabled) 1f else 0.6f)
+                .testTag(testTag),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = value ?: placeholder,
+                style = produkTextStyle(15.sp, 24.sp, FontWeight.Medium, colors.teks),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Icon(KeuanganIcons.ChevronDown, contentDescription = null, tint = colors.teksKedua, modifier = Modifier.size(16.dp))
+        }
+        FieldFooter(error, helper, colors, testTag)
+    }
+}
+
+/** Tautan kecil bergaris bawah; area sentuhnya 48 tanpa menambah tinggi baris. */
+@Composable
+internal fun ProdukTextLink(
+    label: String,
+    enabled: Boolean,
+    colors: DagaraColorTokens,
+    testTag: String,
+    onClick: () -> Unit,
+) = Text(
+    text = label,
+    style = produkTextStyle(13.sp, 18.sp, FontWeight.SemiBold, colors.teks).copy(textDecoration = TextDecoration.Underline),
+    modifier = Modifier
+        .height(18.dp)
+        .requiredHeight(48.dp)
+        .clickable(
+            interactionSource = remember { MutableInteractionSource() },
+            indication = null,
+            enabled = enabled,
+            role = Role.Button,
+            onClick = onClick,
+        )
+        .wrapContentHeight()
+        .padding(horizontal = 4.dp)
+        .alpha(if (enabled) 1f else 0.5f)
+        .testTag(testTag),
+)
 
 /** Keterangan kecil di bawah kolom isian. */
 @Composable
@@ -128,6 +227,8 @@ private fun FieldBox(
     style: ProdukFieldStyle,
     enabled: Boolean,
     error: String?,
+    inputModifier: Modifier,
+    onDone: (() -> Unit)?,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val focused by interactionSource.collectIsFocusedAsState()
@@ -164,13 +265,19 @@ private fun FieldBox(
             interactionSource = interactionSource,
             keyboardOptions = KeyboardOptions(
                 keyboardType = style.keyboardType,
-                imeAction = if (style.singleLine) ImeAction.Next else ImeAction.Default,
+                imeAction = when {
+                    onDone != null -> ImeAction.Done
+                    style.singleLine -> ImeAction.Next
+                    else -> ImeAction.Default
+                },
             ),
+            keyboardActions = if (onDone != null) KeyboardActions(onDone = { onDone() }) else KeyboardActions.Default,
             visualTransformation = style.visualTransformation,
             textStyle = textStyle,
             cursorBrush = SolidColor(colors.fokus),
             modifier = Modifier
                 .weight(1f)
+                .then(inputModifier)
                 .semantics {
                     contentDescription = label
                     if (error != null) error(error)

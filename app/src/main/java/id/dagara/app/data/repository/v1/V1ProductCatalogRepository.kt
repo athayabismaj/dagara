@@ -273,6 +273,7 @@ internal fun ProductCatalogItemDto.toDetail() = ProductCatalogDetail(
     tiers = effective?.tiers.orEmpty().mapNotNull(EffectiveTierDto::toDomain).sortedBy { it.minQty },
     updatedAt = product.updatedAt,
     baseUnitLocked = baseUnitLocked,
+    categoryId = product.categoryId,
 )
 
 private fun ProductSummaryMetaDto.toDomain() =

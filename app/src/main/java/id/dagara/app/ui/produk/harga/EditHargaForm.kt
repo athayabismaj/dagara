@@ -110,12 +110,12 @@ internal fun cleanMoney(input: String): String {
     return digits.trimStart('0').ifEmpty { if (digits.isEmpty()) "" else "0" }
 }
 
-/** Jumlah atau persen: angka dengan satu koma dan paling banyak dua angka di belakangnya. */
-internal fun cleanDecimal(input: String, maxDigits: Int = MAX_QTY_DIGITS): String {
+/** Jumlah atau persen: angka dengan satu koma dan paling banyak [maxFraction] angka di belakangnya. */
+internal fun cleanDecimal(input: String, maxDigits: Int = MAX_QTY_DIGITS, maxFraction: Int = 2): String {
     val allowed = input.replace('.', ',').filter { it in '0'..'9' || it == ',' }
     val whole = allowed.substringBefore(',').take(maxDigits).trimStart('0')
     if (',' !in allowed) return whole.ifEmpty { if (allowed.isEmpty()) "" else "0" }
-    return whole.ifEmpty { "0" } + "," + allowed.substringAfter(',').replace(",", "").take(2)
+    return whole.ifEmpty { "0" } + "," + allowed.substringAfter(',').replace(",", "").take(maxFraction)
 }
 
 internal fun PriceForm.withNewTier(): PriceForm {
@@ -248,7 +248,7 @@ internal fun countChanges(form: PriceForm, base: PriceBase): Int {
 internal fun hasUnsavedInput(form: PriceForm, base: PriceBase): Boolean =
     countChanges(form, base) > 0 || form.discountKind != base.form.discountKind
 
-private fun sameDiscount(a: PriceForm, b: PriceForm): Boolean {
+internal fun sameDiscount(a: PriceForm, b: PriceForm): Boolean {
     val x = a.discount
     val y = b.discount
     if (x == null || y == null) return x == null && y == null
@@ -273,6 +273,10 @@ internal fun buildPricingUpdate(form: PriceForm, base: PriceBase): ProductPricin
 
 /** `true` bila data server sudah sama dengan yang diminta [form]. */
 internal fun PriceBase.matches(form: PriceForm): Boolean = countChanges(form, this) == 0
+
+/** Harga jual selain grosir sama dengan isian [form]. */
+internal fun PriceBase.hasSameSellingPrices(form: PriceForm): Boolean =
+    form.retailValue == this.form.retailValue && form.contractorValue == this.form.contractorValue && sameDiscount(form, this.form)
 
 /** Harga di server sama persis; hanya `updatedAt` yang bergeser (foto, sakelar aktif, …). */
 internal fun PriceBase.hasSamePrices(other: PriceBase): Boolean =

@@ -262,7 +262,7 @@ class TenantLocalIsolationManager(
             failedSyncCount = syncQueueDao.countByStatus(SyncStatus.FAILED),
             inReviewSyncCount = syncQueueDao.countByStatus(SyncStatus.IN_REVIEW),
             pendingSubmissionsCount = database.pendingSubmissionDao().getAll()
-                .count { !PendingSubmissionScopes.isProductPricing(it.scope) },
+                .count { !PendingSubmissionScopes.isProductSave(it.scope) },
             openCashSessionsCount = database.cashSessionDao().countOpenSessions(),
         )
     }

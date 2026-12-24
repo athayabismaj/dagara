@@ -57,4 +57,27 @@ class ProductSavedMessageTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithText("daftar:-").assertIsDisplayed()
     }
+
+    /** Setelah produk dibuat: Detail menggantikan layar Tambah, jadi kembali menuju Daftar dan bukan formulir kosong. */
+    @Test
+    fun newProductOpensItsDetailInPlaceOfTheForm() {
+        lateinit var nav: NavHostController
+        composeRule.setContent {
+            nav = rememberNavController()
+            NavHost(nav, startDestination = "daftar") {
+                composable("daftar") { Text("daftar") }
+                composable(AppRoute.AddProduct.route) { Text("tambah") }
+                composable(AppRoute.ProductDetail.route) { entry ->
+                    val message by entry.savedProductMessage()
+                    Text("${entry.arguments?.getString("productId")}:${message ?: "-"}")
+                }
+            }
+        }
+        composeRule.runOnIdle { nav.navigate(AppRoute.AddProduct.route) }
+        composeRule.waitForIdle()
+        composeRule.runOnIdle { nav.showNewProduct("p-9", "Produk tersimpan") }
+        composeRule.onNodeWithText("p-9:Produk tersimpan").assertIsDisplayed()
+        composeRule.runOnIdle { nav.popBackStack() }
+        composeRule.onNodeWithText("daftar").assertIsDisplayed()
+    }
 }

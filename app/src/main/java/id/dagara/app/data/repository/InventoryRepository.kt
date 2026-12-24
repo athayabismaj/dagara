@@ -1,21 +1,17 @@
 package id.dagara.app.data.repository
 
-import id.dagara.app.data.model.CreateProductCommand
 import id.dagara.app.data.model.OutletSummary
 import id.dagara.app.data.model.Product
 import id.dagara.app.data.model.ProductCategory
 import id.dagara.app.data.model.ProductCategoryPage
 import id.dagara.app.data.model.ProductDetail
 import id.dagara.app.data.model.ProductPage
-import id.dagara.app.data.model.ProductPriceTier
-import id.dagara.app.data.model.ProductStock
 import id.dagara.app.data.model.ProductStockPage
 import id.dagara.app.data.model.ProductUnit
 import id.dagara.app.data.model.ProductUnitPage
 import id.dagara.app.data.model.StockAdjustment
 import id.dagara.app.data.model.StockAdjustmentPage
 import id.dagara.app.data.model.StockCard
-import id.dagara.app.data.model.UpdateProductCommand
 import java.math.BigDecimal
 
 interface InventoryRepository {
@@ -91,8 +87,6 @@ interface InventoryRepository {
         endDate = endDate,
     )
 
-    suspend fun getProduct(id: String): RepositoryResult<Product>
-
     suspend fun getProductDetail(id: String): RepositoryResult<ProductDetail>
 
     suspend fun getProductsPage(
@@ -101,30 +95,9 @@ interface InventoryRepository {
         search: String? = null
     ): RepositoryResult<ProductPage>
 
-
-    suspend fun createProduct(command: CreateProductCommand): RepositoryResult<Product>
-
-    suspend fun updateProduct(
-        id: String,
-        command: UpdateProductCommand
-    ): RepositoryResult<Product>
-
     suspend fun deleteProduct(id: String): RepositoryResult<Unit>
 
     suspend fun activateProduct(id: String): RepositoryResult<Product>
-
-    suspend fun updateProductPriceTiers(
-        productId: String,
-        tiers: List<ProductPriceTier>
-    ): RepositoryResult<List<ProductPriceTier>> = RepositoryResult.Success(tiers)
-
-    suspend fun uploadProductPhoto(
-        productId: String,
-        bytes: ByteArray,
-        fileName: String = "product.jpg"
-    ): RepositoryResult<String> = RepositoryResult.Error("UNSUPPORTED", "Upload foto produk tidak didukung.")
-
-    suspend fun deleteProductPhoto(productId: String): RepositoryResult<Unit> = RepositoryResult.Success(Unit)
 
     suspend fun executeStockOpname(
         productId: String,

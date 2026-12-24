@@ -36,7 +36,6 @@ import id.dagara.app.data.model.CheckoutPreviewCommand
 import id.dagara.app.data.model.CheckoutPreviewItem
 import id.dagara.app.data.model.CheckoutReceipt
 import id.dagara.app.data.model.CheckoutSubmitCommand
-import id.dagara.app.data.model.CreateProductCommand
 import id.dagara.app.data.model.Customer
 import id.dagara.app.data.model.CustomerCommand
 import id.dagara.app.data.model.CustomerPage
@@ -54,7 +53,6 @@ import id.dagara.app.data.model.StockAdjustmentPage
 import id.dagara.app.data.model.StockCard
 import id.dagara.app.data.model.TransactionRefundResult
 import id.dagara.app.data.model.TransactionVoidResult
-import id.dagara.app.data.model.UpdateProductCommand
 import id.dagara.app.data.remote.v1.HealthApi
 import id.dagara.app.data.remote.ApiEnvelope
 import id.dagara.app.data.remote.dto.ReadinessDataDto
@@ -951,11 +949,8 @@ private class FakeEmptyInventoryRepo : InventoryRepository {
         RepositoryResult.Success(ProductStockPage(emptyList(), 0L, page, limit, 1))
     override suspend fun getStockAdjustments(page: Int, limit: Int, search: String?, type: String?): RepositoryResult<StockAdjustmentPage> = error("unused")
     override suspend fun getStockCard(page: Int, limit: Int, productId: String?, search: String?, type: String?, startDate: String?, endDate: String?): RepositoryResult<StockCard> = error("unused")
-    override suspend fun getProduct(id: String) = error("unused")
     override suspend fun getProductDetail(id: String): RepositoryResult<ProductDetail> = error("unused")
     override suspend fun getProductsPage(page: Int, limit: Int, search: String?): RepositoryResult<ProductPage> = error("unused")
-    override suspend fun createProduct(command: CreateProductCommand) = error("unused")
-    override suspend fun updateProduct(id: String, command: UpdateProductCommand) = error("unused")
     override suspend fun deleteProduct(id: String) = error("unused")
     override suspend fun activateProduct(id: String) = error("unused")
     override suspend fun executeStockOpname(productId: String, adjustmentType: String, actualQty: BigDecimal, notes: String?) = error("unused")

@@ -1,8 +1,5 @@
 package id.dagara.app.ui.produk.detail
 
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -18,12 +15,9 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
@@ -34,7 +28,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -59,6 +52,7 @@ import id.dagara.app.ui.keuangan.shared.ListCard
 import id.dagara.app.ui.produk.ProdukIcons
 import id.dagara.app.ui.produk.produkTextStyle
 import id.dagara.app.ui.produk.shared.ProdukSectionHeader
+import id.dagara.app.ui.produk.shared.ProdukSwitchRow
 import id.dagara.app.ui.products.components.ProductPhotoThumbnail
 import id.dagara.app.ui.theme.DagaraColorTokens
 
@@ -371,43 +365,16 @@ internal fun ActiveSwitchCard(
     onChange: (Boolean) -> Unit,
 ) {
     ListCard(colors = colors) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .toggleable(value = isActive, enabled = enabled, role = Role.Switch, onValueChange = onChange)
-                .heightIn(min = 48.dp)
-                .padding(horizontal = 16.dp, vertical = 12.dp)
-                .testTag("detail-produk-sakelar"),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(text = "Tampil di kasir", style = produkTextStyle(15.sp, 22.sp, FontWeight.SemiBold, colors.teks))
-                Text(
-                    text = if (isActive) ACTIVE_HINT else INACTIVE_HINT,
-                    style = produkTextStyle(13.sp, 18.sp, color = colors.teksKedua),
-                )
-            }
-            val knob by animateDpAsState(
-                targetValue = if (isActive) 21.dp else 3.dp,
-                animationSpec = if (reduceMotion) snap() else tween(180),
-                label = "sakelar",
-            )
-            Box(
-                modifier = Modifier
-                    .size(width = 44.dp, height = 26.dp)
-                    .alpha(if (enabled) 1f else 0.5f)
-                    .clip(CircleShape)
-                    .background(if (isActive) colors.tombolHijau else colors.garisHeader),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .offset(x = knob, y = 3.dp)
-                        .size(20.dp)
-                        .clip(CircleShape)
-                        .background(colors.teksTombolHijau),
-                )
-            }
-        }
+        ProdukSwitchRow(
+            label = "Tampil di kasir",
+            hint = if (isActive) ACTIVE_HINT else INACTIVE_HINT,
+            checked = isActive,
+            enabled = enabled,
+            reduceMotion = reduceMotion,
+            colors = colors,
+            testTag = "detail-produk-sakelar",
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            onChange = onChange,
+        )
     }
 }

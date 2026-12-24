@@ -146,40 +146,6 @@ data class ProductDetail(
     val stock: ProductStock?
 )
 
-data class CreateProductCommand(
-    val categoryId: String,
-    val baseUnitId: String,
-    val sku: String,
-    val name: String,
-    val priceBuy: BigDecimal,
-    val priceRetail: BigDecimal,
-    val priceContractor: BigDecimal,
-    val discount: BigDecimal,
-    val minStock: BigDecimal,
-    val secondaryUnitId: String? = null,
-    val secondaryUnitFactor: BigDecimal? = null,
-    val priceTiers: List<ProductPriceTier>? = null,
-    val catalogDiscountType: String? = null,
-    val catalogDiscountValue: BigDecimal? = null,
-)
-
-data class UpdateProductCommand(
-    val categoryId: String,
-    val baseUnitId: String,
-    val name: String,
-    val priceBuy: BigDecimal,
-    val priceRetail: BigDecimal,
-    val priceContractor: BigDecimal,
-    val discount: BigDecimal,
-    val minStock: BigDecimal,
-    val secondaryUnitId: String? = null,
-    val secondaryUnitFactor: BigDecimal? = null,
-    val priceTiers: List<ProductPriceTier>? = null,
-    val sku: String? = null,
-    val catalogDiscountType: String? = null,
-    val catalogDiscountValue: BigDecimal? = null,
-)
-
 data class OutletSummary(
     val id: String,
     val code: String,
