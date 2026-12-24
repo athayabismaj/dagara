@@ -84,9 +84,14 @@ Sumber: review `docs/review/REVIEW-UX-SAAS.md` (lampiran C, temuan A9) dan spesi
 | Nota pembelian | Faktur supplier, Invoice | |
 | Produk | Item, SKU, Barang (di judul) | "SKU" hanya sebagai label kolom kode produk. |
 | Sesuaikan stok | Stok opname, Stock adjustment | Nama aksi dan halaman. |
-| Opname | Stok opname, Stock opname | Hanya nama jenis mutasi (hasil hitung fisik) di Kartu stok. |
-| Kartu stok | Stock card, Laporan stok | Halaman stok dan pergerakannya. |
-| Mutasi stok | Stock movement, Pergerakan | Catatan keluar-masuk stok **satu** produk, dibuka dari Detail produk. |
+| Stok | Laporan stok, Inventory | Halaman berisi tab "Kartu stok" dan "Opname". |
+| Opname | Stok opname, Stock opname | Nama jenis mutasi (hasil hitung fisik) dan nama tab di halaman Stok. Aksinya tetap "Sesuaikan stok". |
+| Kartu stok | Stock card, Laporan stok | Tab daftar sisa stok per produk. |
+| Mutasi stok | Stock movement, Pergerakan | Catatan keluar-masuk stok **satu** produk, dibuka dari Kartu stok atau Detail produk. |
+| Pembatalan penjualan / Pembatalan pembelian | Void | Jenis mutasi. |
+| Koreksi, Koreksi harga beli | Correction, Cost adjustment | Jenis mutasi. Koreksi harga beli tidak mengubah jumlah: "Stok tetap". |
+| Rusak atau retur | Damage, Return | Jenis mutasi barang rusak atau dikembalikan ke supplier. |
+| Belum dihitung / Sesuai / Ada selisih | Pending, Match, Variance | Hasil opname bulan ini per produk. |
 | Perlu restok | Stok kritis, Stok rendah, Low stock | Gabungan Menipis dan Habis. Hitungannya dari server: stok ≤ stok minimum. Kartu di Beranda masih "Stok kritis", menyusul saat Beranda disentuh. |
 | Menipis / Habis | Low, Out of stock | Status per produk: Habis bila stok 0 atau kurang. |
 | Tampil di kasir | Aktif/Nonaktif (sebagai sakelar) | Sakelar Detail produk. Status di daftar tetap "Nonaktif". |
