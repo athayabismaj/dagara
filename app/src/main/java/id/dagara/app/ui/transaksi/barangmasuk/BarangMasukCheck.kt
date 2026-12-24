@@ -15,7 +15,7 @@ internal data class ItemCheck(
     val quantity: FieldIssue? = null,
     val price: FieldIssue? = null,
 ) {
-    val first: FieldIssue? get() = product ?: quantity ?: price
+    val first: FieldIssue? get() = listOfNotNull(product, quantity, price).let { all -> all.firstOrNull { !it.isMissing } ?: all.firstOrNull() }
 }
 
 internal data class BarangMasukCheck(
@@ -28,12 +28,15 @@ internal data class BarangMasukCheck(
     val downPaymentMethod: FieldIssue? = null,
     val due: FieldIssue? = null,
 ) {
-    /** Yang pertama perlu dibetulkan, urut dari atas layar. */
-    val firstBlocker: String?
+    private val issues: List<FieldIssue>
         get() = (listOf(noItems) + items.values.map { it.first } + listOf(supplier, outlet, date, paid, downPaymentMethod, due))
-            .firstNotNullOfOrNull { it?.message }
+            .filterNotNull()
 
-    val isValid: Boolean get() = firstBlocker == null
+    /** Yang perlu dibetulkan, urut dari atas layar; isian yang salah disebut lebih dulu daripada yang belum diisi. */
+    val firstIssue: FieldIssue? get() = issues.firstOrNull { !it.isMissing } ?: issues.firstOrNull()
+    val firstBlocker: String? get() = firstIssue?.message
+
+    val isValid: Boolean get() = issues.isEmpty()
 }
 
 /**

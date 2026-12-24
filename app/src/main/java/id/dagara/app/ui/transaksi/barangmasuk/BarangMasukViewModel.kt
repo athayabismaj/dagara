@@ -215,6 +215,12 @@ internal class BarangMasukViewModel(
         viewModelScope.launch { refreshProducts(listOf(product.id)) }
     }
 
+    /** Memindai barang yang sama dua kali tidak menambah baris dengan satuan lain. */
+    fun addScanned(product: FormProduct) {
+        val isAdded = _state.value.form?.items.orEmpty().any { it.product.id == product.id }
+        if (isAdded) showMessage("${product.name} sudah ada di nota. Ubah jumlahnya di kartunya.") else addProduct(product)
+    }
+
     /** Produk yang baru dibuat dari form ini. */
     fun addNewProduct(productId: String) {
         viewModelScope.launch {
