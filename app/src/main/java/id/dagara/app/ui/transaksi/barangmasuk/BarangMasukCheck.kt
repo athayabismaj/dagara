@@ -74,6 +74,7 @@ private fun checkItem(item: ItemInput, form: BarangMasukForm): ItemCheck {
     val base = item.product.baseUnit
     return ItemCheck(
         product = when {
+            item.product.isMissing -> FieldIssue("${item.product.name} sudah tidak ada. Hapus dari nota.")
             !item.product.isActive -> FieldIssue("${item.product.name} nonaktif. Aktifkan dulu produknya, atau hapus dari nota.")
             isDuplicate -> FieldIssue("${item.product.name} dengan satuan ini sudah ada di nota. Gabungkan jumlahnya.")
             else -> null

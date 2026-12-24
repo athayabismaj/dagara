@@ -43,6 +43,8 @@ internal data class FormProduct(
     /** Harga jual per satuan dasar yang berlaku di kasir. */
     val sellingPrice: Long = 0,
     val isActive: Boolean = true,
+    /** Sudah tidak ada di server. */
+    val isMissing: Boolean = false,
 ) {
     val factor: BigDecimal? get() = secondFactor?.toBigDecimalOrNull()?.takeIf { it.signum() > 0 }
     val hasSecondUnit: Boolean get() = !secondUnitId.isNullOrBlank() && factor != null
