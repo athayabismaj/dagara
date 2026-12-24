@@ -207,6 +207,7 @@ internal fun OutletPickerSheet(
     isTablet: Boolean,
     colors: DagaraColorTokens,
     onDismiss: () -> Unit,
+    title: String = "Pilih outlet tujuan",
     onSelect: (String) -> Unit,
 ) = ProfileModalSheetOrDialog(
     isTablet = isTablet,
@@ -217,7 +218,7 @@ internal fun OutletPickerSheet(
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
-            text = "Pilih outlet tujuan",
+            text = title,
             style = produkTextStyle(18.sp, 26.sp, FontWeight.Bold, colors.teks),
             modifier = Modifier.padding(bottom = 12.dp).semantics { heading() },
         )

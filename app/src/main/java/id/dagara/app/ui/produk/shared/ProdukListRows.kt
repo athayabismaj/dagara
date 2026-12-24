@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
@@ -46,6 +47,8 @@ internal fun ProdukSummaryRow(
     note: String,
     colors: DagaraColorTokens,
     testTag: String = "daftar-produk-ringkasan",
+    /** Pengganti [caption], mis. tombol periode. */
+    captionSlot: (@Composable () -> Unit)? = null,
 ) {
     Row(
         modifier = Modifier
@@ -61,10 +64,14 @@ internal fun ProdukSummaryRow(
                 text = title,
                 style = produkTextStyle(15.sp, 22.sp, FontWeight.SemiBold, colors.teks),
             )
-            Text(
-                text = caption,
-                style = produkTextStyle(13.sp, 18.sp, color = colors.teksKedua),
-            )
+            if (captionSlot != null) {
+                captionSlot()
+            } else {
+                Text(
+                    text = caption,
+                    style = produkTextStyle(13.sp, 18.sp, color = colors.teksKedua),
+                )
+            }
         }
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row {
@@ -168,8 +175,13 @@ internal fun ProdukListRow(
     isLast: Boolean,
     isTablet: Boolean,
     colors: DagaraColorTokens,
+    /** Huruf besar memakai dua baris supaya nama dan keterangan tidak terpotong. */
+    wrapsLargeText: Boolean = false,
+    /** Kotak di kiri teks, mis. tanggal. */
+    leading: (@Composable () -> Unit)? = null,
     onClick: () -> Unit,
 ) {
+    val textLines = if (wrapsLargeText && LocalDensity.current.fontScale > LARGE_FONT_SCALE) 2 else 1
     val mainColor = if (isMuted) colors.teksKedua else colors.teks
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
@@ -190,17 +202,18 @@ internal fun ProdukListRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        leading?.invoke()
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 text = title,
                 style = produkTextStyle(15.sp, 22.sp, FontWeight.SemiBold, mainColor),
-                maxLines = 1,
+                maxLines = textLines,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = caption,
                 style = produkTextStyle(13.sp, 18.sp, color = colors.teksKedua),
-                maxLines = 1,
+                maxLines = textLines,
                 overflow = TextOverflow.Ellipsis,
             )
         }
@@ -237,3 +250,5 @@ private fun RowStatusLabel(status: RowStatus, colors: DagaraColorTokens) {
         )
     }
 }
+
+private const val LARGE_FONT_SCALE = 1.15f

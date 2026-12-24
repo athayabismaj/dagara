@@ -27,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -262,7 +263,7 @@ private fun ProdukBody(
     }
 }
 
-/** FAB HP: bundar 56, ikon + 24, latar tombol hijau, bayangan; dibacakan "Tambah produk". */
+/** FAB HP: bundar 56, ikon 24, latar tombol hijau, bayangan; bawaannya "Tambah produk". */
 @Composable
 internal fun ProdukAddProductFab(
     colors: DagaraColorTokens,
@@ -270,6 +271,7 @@ internal fun ProdukAddProductFab(
     modifier: Modifier = Modifier,
     contentDescription: String = "Tambah produk",
     testTag: String = "produk-fab",
+    icon: ImageVector = ProdukIcons.Plus,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
@@ -290,7 +292,7 @@ internal fun ProdukAddProductFab(
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            imageVector = ProdukIcons.Plus,
+            imageVector = icon,
             contentDescription = null,
             tint = colors.teksTombolHijau,
             modifier = Modifier.size(24.dp),

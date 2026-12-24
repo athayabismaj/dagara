@@ -238,10 +238,9 @@ internal class MutasiStokViewModel(
             target: MutasiStokTarget,
             stockRepository: StockCatalogRepository,
             catalogRepository: ProductCatalogRepository,
-            nowMillis: () -> Long,
         ): ViewModelProvider.Factory = viewModelFactory {
             initializer {
-                MutasiStokViewModel(target, stockRepository, catalogRepository, createSavedStateHandle(), nowMillis)
+                MutasiStokViewModel(target, stockRepository, catalogRepository, createSavedStateHandle())
             }
         }
     }

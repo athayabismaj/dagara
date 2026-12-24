@@ -78,8 +78,8 @@ class MutasiStokModelsTest {
     @Test
     fun `cost and value are only for the owner`() {
         val format = { amount: Long -> "Rp $amount" }
-        assertEquals("Rp 80000", unitCostText(state(), format))
-        assertEquals("Belum diisi", unitCostText(state(avgCost = 0), format))
+        assertEquals("Harga beli Rp 80000 per sak", unitCostText(state(), format))
+        assertEquals("Harga beli belum diisi", unitCostText(state(avgCost = 0), format))
         assertNull(unitCostText(state(canSeeValue = false), format))
         assertEquals("Minimum 10 sak · nilai Rp 3,2 jt", stockNote(state()))
         assertEquals("Minimum 10 sak", stockNote(state(canSeeValue = false)))
