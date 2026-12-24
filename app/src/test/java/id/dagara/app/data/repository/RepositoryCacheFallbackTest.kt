@@ -126,6 +126,44 @@ class RepositoryCacheFallbackTest {
     }
 
     @Test
+    fun stockOfARequestedOutletDoesNotReplaceTheStockUsedByTheCashier() = runBlocking {
+        database.productDao().upsert(
+            LocalProductEntity(
+                serverId = "prod-1",
+                clientGeneratedId = "PROD-1",
+                name = "Semen Tiga Roda",
+                sku = "SMN-01",
+                unitServerId = "unit-1",
+                unitName = "Sak",
+                priceSell = ScaledDecimal2.ofExact(BigDecimal("70000")),
+                priceBuy = ScaledDecimal2.ofExact(BigDecimal("60000")),
+                priceRetail = ScaledDecimal2.ofExact(BigDecimal("70000")),
+                priceContractor = ScaledDecimal2.ofExact(BigDecimal("68000")),
+                stock = ScaledDecimal2.ofExact(BigDecimal("25")),
+                minimumStock = ScaledDecimal2.ofExact(BigDecimal("5")),
+                syncStatus = SyncStatus.SYNCED,
+            ),
+        )
+        val api = Proxy.newProxyInstance(
+            InventoryV1Api::class.java.classLoader,
+            arrayOf(InventoryV1Api::class.java),
+        ) { _, _, _ ->
+            Response.success(ApiEnvelope(data = listOf(StockLevelV1Dto(outletId = "out-2", productId = "prod-1", quantity = BigDecimal("3")))))
+        } as InventoryV1Api
+        val repository = V1InventoryRepository(
+            inventoryApiProvider = { api },
+            productDao = database.productDao(),
+            categoryDao = database.categoryDao(),
+            unitDao = database.unitDao(),
+        )
+
+        val shown = repository.getProductStocks(page = 1, limit = 20, outletId = "out-2") as RepositoryResult.Success
+        assertEquals(0, BigDecimal("3").compareTo(shown.data.data.single().quantity))
+        val expected = ScaledDecimal2.ofExact(BigDecimal("25"))
+        assertEquals(expected, database.productDao().getByServerId("prod-1")?.stock)
+    }
+
+    @Test
     fun customers_fallbackOnTransportAndGateway502_503_504_butNotOn500OrAuthErrors() = runBlocking {
         database.customerDao().upsert(
             LocalCustomerEntity(

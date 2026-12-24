@@ -24,7 +24,7 @@ internal fun AppContainer.detailNotaDependencies(user: SessionUser) = DetailNota
 internal fun NavHostController.detailNotaCorrection(purchaseId: String) = DetailNotaCorrectionNavigation(
     onRecordAgain = { navigateOnTop(AppRoute.IncomingGoodsForm.createReplacementRoute(purchaseId, RecordMode.AGAIN.name)) },
     onRecordCorrect = { navigateOnTop(AppRoute.IncomingGoodsForm.createReplacementRoute(purchaseId, RecordMode.CORRECT.name)) },
-    onAdjustStock = { productId -> navigate(AppRoute.StockOpnameForm.createRoute(productId)) { launchSingleTop = true } },
+    onAdjustStock = { productId, outletId -> navigateOnTop(AppRoute.StockOpnameForm.createRoute(productId, outletId)) },
     onOpenHistory = {
         if (!popBackStack(AppRoute.PurchaseHistory.route, inclusive = false)) {
             navigate(AppRoute.PurchaseHistory.route) {

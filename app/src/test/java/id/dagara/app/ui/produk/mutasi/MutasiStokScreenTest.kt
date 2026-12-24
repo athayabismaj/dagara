@@ -96,7 +96,7 @@ class MutasiStokScreenTest {
         setScreen()
         composeRule.onNodeWithTag("mutasi-stok-saat-ini")
             .assertTextContains("9").assertTextContains("Menipis")
-            .assertTextContains("Harga beli Rp 46.000 per lembar")
+            .assertTextContains("Harga beli (HPP) Rp 46.000 per lembar")
         composeRule.onNodeWithTag("mutasi-stok-ringkasan").assertTextContains("−29").assertTextContains("Masuk 19 · keluar 48")
         row("m12").assertTextContains("−6 lembar").assertTextContains("Sisa 9 lembar")
         row("m8").assertTextContains("Koreksi harga beli").assertTextContains("Stok tetap")

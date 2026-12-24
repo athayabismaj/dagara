@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import id.dagara.app.data.model.ProductStock
 import id.dagara.app.data.remote.ApiErrorCodes
 import id.dagara.app.data.repository.InventoryRepository
+import id.dagara.app.data.repository.ProductCatalogRepository
 import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.ui.common.parseWholeRupiahInput
 import id.dagara.app.ui.common.sanitizeWholeRupiahInput
@@ -19,20 +20,65 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+/**
+ * Form Sesuaikan stok. Produk hanya terpilih bila diminta [initialProductId] atau dipilih pengguna; tidak pernah
+ * jatuh ke produk pertama. [loadProduct] mengambil satu produk beserta stok dan versinya di outlet tertentu.
+ */
 class StockOpnameViewModel(
     private val inventoryRepository: InventoryRepository,
     private val initialProductId: String? = null,
-    private val autoSelectFirst: Boolean = true
+    initialOutletId: String? = null,
+    private val loadProduct: suspend (productId: String, outletId: String?) -> RepositoryResult<ProductStock>? = { _, _ -> null },
+    private val onStockChanged: () -> Unit = {},
 ) : ViewModel() {
-    private val _uiState = MutableStateFlow(StockOpnameUiState(isLoading = true))
+    private val _uiState = MutableStateFlow(StockOpnameUiState(isLoading = true, selectedOutletId = initialOutletId))
     val uiState: StateFlow<StockOpnameUiState> = _uiState.asStateFlow()
     private var searchJob: Job? = null
-    private var initialSelectionApplied = false
+    private var loadJob: Job? = null
+    private var allProductsJob: Job? = null
 
     init {
         loadOutlets()
         loadCategories()
         loadProducts()
+        initialProductId?.let { loadInitialProduct(it, initialOutletId) }
+    }
+
+    /** [outletId] hanya yang diminta halaman asal; tanpa itu server yang menentukan, bukan daftar yang kebetulan lebih dulu tiba. */
+    private fun loadInitialProduct(productId: String, outletId: String?) {
+        viewModelScope.launch {
+            when (val result = loadProduct(productId, outletId)) {
+                is RepositoryResult.Success -> _uiState.update { state ->
+                    // Pengguna sudah memilih produk lain selagi menunggu.
+                    if (state.selectedProduct != null) return@update state.withFresh(result.data)
+                    state.copy(selectedProduct = result.data, selectedOutletId = state.selectedOutletId ?: result.data.outletId)
+                }
+                is RepositoryResult.Error -> initialProductFailed(result.message)
+                is RepositoryResult.Exception ->
+                    initialProductFailed("Produk gagal dimuat karena koneksi bermasalah. Buka lagi halaman ini atau pilih produknya.")
+                null -> Unit
+            }
+        }
+    }
+
+    private fun initialProductFailed(message: String) {
+        if (_uiState.value.selectedProduct == null) setActionError(message)
+    }
+
+    /** Stok dan versi terbaru produk terpilih; produknya bisa tidak ada di halaman daftar yang dimuat. */
+    private fun refreshSelectedProduct() {
+        val selected = _uiState.value.selectedProduct ?: return
+        viewModelScope.launch {
+            val result = loadProduct(selected.productId, selected.outletId ?: _uiState.value.selectedOutletId)
+            if (result is RepositoryResult.Success) _uiState.update { it.withFresh(result.data) }
+        }
+    }
+
+    /** Jawaban yang lebih lama dari yang sudah tampil diabaikan. */
+    private fun StockOpnameUiState.withFresh(product: ProductStock): StockOpnameUiState {
+        val current = selectedProduct ?: return this
+        val isSame = current.productId == product.productId && (current.outletId ?: product.outletId) == product.outletId
+        return if (isSame && product.version >= current.version) copy(selectedProduct = product) else this
     }
 
     private fun loadOutlets() {
@@ -41,9 +87,8 @@ class StockOpnameViewModel(
             if (result is RepositoryResult.Success) {
                 val active = result.data.filter { it.isActive }.ifEmpty { result.data }
                 _uiState.update { state ->
-                    val chosen = state.selectedOutletId?.takeIf { id -> active.any { it.id == id } }
-                        ?: active.firstOrNull()?.id
-                    state.copy(outlets = active, selectedOutletId = chosen)
+                    // Tanpa pilihan, outletnya mengikuti jawaban stok server, bukan outlet pertama di daftar.
+                    state.copy(outlets = active)
                 }
             }
         }
@@ -72,6 +117,20 @@ class StockOpnameViewModel(
         loadStocksPage(page = state.page + 1, append = true, silent = false)
     }
 
+    /** Pemilih produk mencari di daftar yang sudah dimuat, jadi semua halaman harus terambil. */
+    fun loadAllProducts() {
+        if (allProductsJob?.isActive == true) return
+        allProductsJob = viewModelScope.launch {
+            loadJob?.join()
+            while (_uiState.value.page < _uiState.value.totalPages) {
+                val before = _uiState.value.page
+                loadNextServerPage()
+                loadJob?.join()
+                if (_uiState.value.page <= before) break
+            }
+        }
+    }
+
     fun retryLoadMore(page: Int) {
         val state = _uiState.value
         if (state.isLoading || state.isLoadingMore) return
@@ -80,7 +139,7 @@ class StockOpnameViewModel(
     }
 
     private fun loadStocksPage(page: Int, append: Boolean, silent: Boolean) {
-        viewModelScope.launch {
+        loadJob = viewModelScope.launch {
             val query = _uiState.value.searchQuery.trim().takeIf(String::isNotBlank)
             val safePage = page.coerceAtLeast(1)
             _uiState.update { state ->
@@ -114,9 +173,6 @@ class StockOpnameViewModel(
                         totalProducts = stockPage.total.coerceAtLeast(0L),
                         append = append
                     )
-                    if (!append) {
-                        loadLatestAdjustments(query)
-                    }
                 }
                 is RepositoryResult.Error -> {
                     if (append) {
@@ -239,6 +295,8 @@ class StockOpnameViewModel(
         }
         if (state.isSubmitting) return
 
+        // Outlet dan versi harus berasal dari jawaban server yang sama.
+        val outletId = product.outletId ?: state.selectedOutletId
         viewModelScope.launch {
             _uiState.update { it.copy(isSubmitting = true, message = null, errorMessage = null, versionConflictMessage = null) }
             val result = if (state.adjustmentType == StockAdjustmentType.OPENING_BALANCE) {
@@ -249,7 +307,7 @@ class StockOpnameViewModel(
                     quantity = actualQty,
                     unitCost = openingUnitCost,
                     note = state.notesInput,
-                    outletId = state.selectedOutletId,
+                    outletId = outletId,
                 )
             } else {
                 val optionalUnitCost = if (state.allowsOptionalUnitCost && state.unitCostInput.isNotBlank()) {
@@ -262,7 +320,7 @@ class StockOpnameViewModel(
                     adjustmentType = state.adjustmentType.apiValue,
                     actualQty = actualQty,
                     expectedVersion = product.version,
-                    outletId = state.selectedOutletId,
+                    outletId = outletId,
                     unitCost = optionalUnitCost,
                     notes = state.notesInput,
                 )
@@ -289,6 +347,8 @@ class StockOpnameViewModel(
                             }
                         )
                     }
+                    onStockChanged()
+                    refreshSelectedProduct()
                     loadProducts()
                 }
                 is RepositoryResult.Error -> {
@@ -300,6 +360,7 @@ class StockOpnameViewModel(
                                 errorMessage = result.message,
                             )
                         }
+                        refreshSelectedProduct()
                         loadProducts()
                     } else {
                         setActionError(result.message)
@@ -337,6 +398,7 @@ class StockOpnameViewModel(
             state.copy(
                 products = combinedProducts,
                 selectedProduct = selected,
+                selectedOutletId = state.selectedOutletId ?: combinedProducts.firstNotNullOfOrNull(ProductStock::outletId),
                 categoryFilter = categoryFilter,
                 page = page,
                 totalPages = totalPages,
@@ -344,49 +406,15 @@ class StockOpnameViewModel(
                 isLoading = false,
                 isLoadingMore = false,
                 loadMoreError = null,
-                errorMessage = null
             )
-        }
-        initialSelectionApplied = true
-    }
-
-    private suspend fun loadLatestAdjustments(query: String?) {
-        when (
-            val result = inventoryRepository.getStockAdjustments(
-                page = 1,
-                limit = STOCK_OPNAME_ADJUSTMENT_LOOKUP_LIMIT,
-                search = query,
-                outletId = _uiState.value.selectedOutletId,
-            )
-        ) {
-            is RepositoryResult.Success -> {
-                val latestByProduct = result.data.data
-                    .distinctBy { adjustment -> adjustment.productId }
-                    .associateBy { adjustment -> adjustment.productId }
-                _uiState.update { state -> state.copy(latestAdjustmentsByProductId = latestByProduct) }
-            }
-            is RepositoryResult.Error,
-            is RepositoryResult.Exception -> {
-                _uiState.update { state -> state.copy(latestAdjustmentsByProductId = emptyMap()) }
-            }
         }
     }
 
-    private fun resolveSelectedProduct(
-        state: StockOpnameUiState,
-        products: List<ProductStock>
-    ): ProductStock? {
-        val current = state.selectedProduct
-            ?.let { selected -> products.firstOrNull { it.productId == selected.productId } }
-        if (current != null) return current
-
-        val initial = if (!initialSelectionApplied) {
-            initialProductId?.let { id -> products.firstOrNull { it.productId == id } }
-        } else {
-            null
-        }
-
-        return initial ?: products.firstOrNull().takeIf { autoSelectFirst }
+    /** Pilihan pengguna tidak pernah berpindah hanya karena produknya tidak ada di halaman ini. */
+    private fun resolveSelectedProduct(state: StockOpnameUiState, products: List<ProductStock>): ProductStock? {
+        val wantedId = state.selectedProduct?.productId ?: initialProductId ?: return null
+        val listed = products.firstOrNull { it.productId == wantedId } ?: return state.selectedProduct
+        return if (state.selectedProduct == null) listed else state.withFresh(listed).selectedProduct
     }
 
     private fun setLoadError(message: String) {
@@ -400,16 +428,24 @@ class StockOpnameViewModel(
     companion object {
         fun factory(
             inventoryRepository: InventoryRepository,
-            initialProductId: String? = null,
-            autoSelectFirst: Boolean = true
-        ): ViewModelProvider.Factory {
-            return viewModelFactory {
-                StockOpnameViewModel(
-                    inventoryRepository = inventoryRepository,
-                    initialProductId = initialProductId,
-                    autoSelectFirst = autoSelectFirst
-                )
-            }
+            catalogRepository: ProductCatalogRepository,
+            initialProductId: String?,
+            initialOutletId: String?,
+            onStockChanged: () -> Unit,
+        ): ViewModelProvider.Factory = viewModelFactory {
+            StockOpnameViewModel(
+                inventoryRepository = inventoryRepository,
+                initialProductId = initialProductId,
+                initialOutletId = initialOutletId,
+                loadProduct = { productId, outletId ->
+                    when (val result = catalogRepository.getDetail(productId, outletId)) {
+                        is RepositoryResult.Success -> RepositoryResult.Success(result.data.product)
+                        is RepositoryResult.Error -> result
+                        is RepositoryResult.Exception -> result
+                    }
+                },
+                onStockChanged = onStockChanged,
+            )
         }
     }
 }

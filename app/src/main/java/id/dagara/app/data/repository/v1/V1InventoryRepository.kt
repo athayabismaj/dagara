@@ -114,7 +114,8 @@ class V1InventoryRepository(
             val now = clockMillis()
             val items = rows.map { dto ->
                 val local = runSuspendCatching { productDao.getByServerId(dto.productId) }.getOrNull()
-                if (local != null) storeStockBestEffort(local, dto.quantity, dto.avgCost, now)
+                // Katalog perangkat dipakai kasir; stok outlet yang diminta khusus tidak boleh menimpanya.
+                if (local != null && outletId.isNullOrBlank()) storeStockBestEffort(local, dto.quantity, dto.avgCost, now)
                 dto.toProductStock(local)
             }
             RepositoryResult.Success(

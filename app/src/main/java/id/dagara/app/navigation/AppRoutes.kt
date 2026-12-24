@@ -233,10 +233,12 @@ sealed interface AppRoute {
     /** Mutasi stok satu produk. */
     data object ProductStockCard : AppRoute {
         const val PRODUCT_ID_ARG = "productId"
-        override val route = "admin/products/stock-card/{$PRODUCT_ID_ARG}"
+        const val OUTLET_ID_ARG = "outletId"
+        override val route = "admin/products/stock-card/{$PRODUCT_ID_ARG}?$OUTLET_ID_ARG={$OUTLET_ID_ARG}"
 
-        fun createRoute(productId: String): String =
-            "admin/products/stock-card/${encodeRoutePathSegment(productId)}"
+        /** [outletId] kosong = outlet bawaan server. */
+        fun createRoute(productId: String, outletId: String? = null): String =
+            "admin/products/stock-card/${encodeRoutePathSegment(productId)}" + outletQuery("?", outletId)
     }
 
     /** Edit harga satu produk. */
@@ -262,15 +264,17 @@ sealed interface AppRoute {
 
     data object StockOpnameForm : AppRoute {
         const val PRODUCT_ID_ARG = "productId"
-        override val route = "admin/stock-opname/form?$PRODUCT_ID_ARG={$PRODUCT_ID_ARG}"
+        const val OUTLET_ID_ARG = "outletId"
+        override val route =
+            "admin/stock-opname/form?$PRODUCT_ID_ARG={$PRODUCT_ID_ARG}&$OUTLET_ID_ARG={$OUTLET_ID_ARG}"
 
-        fun createRoute(productId: String? = null): String {
-            return if (productId.isNullOrBlank()) {
-                "admin/stock-opname/form"
+        /** Tanpa [productId], produknya dipilih di form. [outletId] kosong = outlet bawaan server. */
+        fun createRoute(productId: String? = null, outletId: String? = null): String =
+            if (productId.isNullOrBlank()) {
+                "admin/stock-opname/form" + outletQuery("?", outletId)
             } else {
-                "admin/stock-opname/form?$PRODUCT_ID_ARG=$productId"
+                "admin/stock-opname/form?$PRODUCT_ID_ARG=${encodeRoutePathSegment(productId)}" + outletQuery("&", outletId)
             }
-        }
     }
 
     data object Suppliers : AppRoute {
@@ -563,3 +567,6 @@ internal fun SessionManager.resolveStartDestination(): String {
         resolveLandingRoute(sessionUser)
     }
 }
+
+private fun outletQuery(separator: String, outletId: String?): String =
+    if (outletId.isNullOrBlank()) "" else "${separator}outletId=${encodeRoutePathSegment(outletId)}"

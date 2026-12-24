@@ -40,7 +40,8 @@ internal class DetailNotaPembelianDependencies(
 internal class DetailNotaCorrectionNavigation(
     val onRecordAgain: () -> Unit,
     val onRecordCorrect: () -> Unit,
-    val onAdjustStock: (productId: String) -> Unit,
+    /** Outlet nota ikut dibawa supaya yang dihitung stok di outlet itu. */
+    val onAdjustStock: (productId: String, outletId: String?) -> Unit,
     val onOpenHistory: () -> Unit,
 )
 
@@ -155,7 +156,7 @@ internal fun DetailNotaPembelianRoute(
                 correction.onRecordCorrect()
             },
             onOpenDebt = { state.purchase?.let { onSupplierDebtDetailClick(it.supplierId) } },
-            onAdjustStock = correction.onAdjustStock,
+            onAdjustStock = { productId -> correction.onAdjustStock(productId, state.purchase?.outletId) },
             onOpenHistory = correction.onOpenHistory,
         ),
     )

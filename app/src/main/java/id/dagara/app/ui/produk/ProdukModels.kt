@@ -18,8 +18,8 @@ enum class ProdukActionId {
     CATEGORIES_AND_UNITS,
     /** Daftar produk yang sudah tersaring produk aktif perlu restok. */
     PRODUCTS_RESTOCK,
-    STOCK_CARD,
-    ADJUST_STOCK,
+    /** Halaman Stok: sisa stok, mutasi, dan opname. */
+    STOCK,
 }
 
 @Immutable
@@ -71,16 +71,10 @@ internal fun buildProdukMenuGroups(): List<ProdukMenuGroupModel> = listOf(
         title = "Kontrol stok",
         rows = listOf(
             ProdukMenuRowModel(
-                id = ProdukActionId.STOCK_CARD,
-                title = "Kartu stok",
-                subtitle = "Lihat sisa dan riwayat stok",
+                id = ProdukActionId.STOCK,
+                title = "Stok",
+                subtitle = "Sisa stok, mutasi, dan opname",
                 icon = ProdukIcons.Clipboard,
-            ),
-            ProdukMenuRowModel(
-                id = ProdukActionId.ADJUST_STOCK,
-                title = "Sesuaikan stok",
-                subtitle = "Catat opname, koreksi, dan retur",
-                icon = ProdukIcons.Sliders,
             ),
         ),
     ),

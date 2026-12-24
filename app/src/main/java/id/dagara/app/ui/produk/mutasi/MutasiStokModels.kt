@@ -130,7 +130,7 @@ internal fun stockNote(state: MutasiStokUiState): String? {
 /** Harga beli per satuan; kosong tidak ditulis Rp 0. `null` bila tidak berhak atau tidak diketahui. */
 internal fun unitCostText(state: MutasiStokUiState, format: (Long) -> String): String? {
     val cost = state.stock?.avgCost?.takeIf { state.canSeeValue } ?: return null
-    return if (cost <= 0L) "Harga beli belum diisi" else "Harga beli ${format(cost)} per ${state.unitName.ifEmpty { "satuan" }}"
+    return if (cost <= 0L) "Harga beli (HPP) belum diisi" else "Harga beli (HPP) ${format(cost)} per ${state.unitName.ifEmpty { "satuan" }}"
 }
 
 internal data class LedgerCheck(val text: String, val isMatched: Boolean)

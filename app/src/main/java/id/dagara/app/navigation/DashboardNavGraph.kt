@@ -42,7 +42,6 @@ import id.dagara.app.ui.settings.CashierSettingsScreen
 import id.dagara.app.ui.settings.AdminSettingsScreen
 import id.dagara.app.ui.settings.SettingsPage
 import id.dagara.app.ui.settings.SettingsPinLockDeps
-import id.dagara.app.ui.stockreport.AdminStockReportScreen
 import id.dagara.app.ui.suppliers.AdminSupplierDetailScreen
 import id.dagara.app.ui.suppliers.AdminSupplierFormScreen
 import id.dagara.app.ui.suppliers.AdminSupplierScreen
@@ -337,9 +336,6 @@ internal fun NavGraphBuilder.dashboardGraph(
                                 navController.navigate(AppRoute.Products.createRoute(restockOnly = true)) {
                                     launchSingleTop = true
                                 }
-                            },
-                            onStockOpnameClick = {
-                                navController.navigate(AppRoute.StockOpname.route) { launchSingleTop = true }
                             },
                             onKategoriSatuanClick = {
                                 navController.navigate(AppRoute.KategoriSatuan.route) { launchSingleTop = true }
@@ -990,24 +986,6 @@ internal fun NavGraphBuilder.dashboardGraph(
             }
         }
 
-        composable(
-            route = AppRoute.StockReport.routePattern,
-            arguments = listOf(
-                navArgument(AppRoute.StockReport.LOW_STOCK_ARG) {
-                    type = NavType.BoolType
-                    defaultValue = false
-                }
-            ),
-        ) { backStackEntry ->
-            AdminStockReportRoute(
-                sessionManager = sessionManager,
-                navController = navController,
-                appContainer = appContainer,
-                initialLowStockOnly = backStackEntry.arguments
-                    ?.getBoolean(AppRoute.StockReport.LOW_STOCK_ARG, false) == true,
-            )
-        }
-
         composable(AppRoute.CashSessionHistory.route) {
             LaunchedEffect(Unit) {
                 navController.navigate(AppRoute.CashReconciliation.shiftRoute) {
@@ -1183,45 +1161,6 @@ private fun AdminSupplierDetailRoute(
             navigate(AppRoute.SupplierForm.route)
         },
         onLogout = { logout(sessionManager, navController) },
-    )
-}
-
-@Composable
-private fun AdminStockReportRoute(
-    sessionManager: SessionManager,
-    navController: NavHostController,
-    appContainer: AppContainer,
-    initialLowStockOnly: Boolean = false,
-) {
-    val sessionUser = sessionManager.readSessionUser()
-    if (sessionUser == null) {
-        RedirectToLogin(sessionManager, navController)
-        return
-    }
-    fun navigate(route: String) = navController.navigate(route) { launchSingleTop = true }
-    AdminStockReportScreen(
-        name = sessionUser.name,
-        role = sessionUser.role,
-        inventoryRepository = appContainer.inventoryRepository,
-        onDashboardClick = { navigate(AppRoute.Dashboard.route) },
-        onProductsClick = { navigate(AppRoute.Products.route) },
-        onAddProductClick = { navigate(AppRoute.AddProduct.route) },
-        onProductCategoriesClick = { navigate(AppRoute.KategoriSatuan.kategoriRoute) },
-        onProductUnitsClick = { navigate(AppRoute.KategoriSatuan.satuanRoute) },
-        onStockOpnameClick = { navigate(AppRoute.StockOpname.route) },
-        onStockOpnameFormClick = { navigate(AppRoute.StockOpnameForm.createRoute()) },
-        onIncomingGoodsClick = { navigate(AppRoute.BackofficeTransactions.route) },
-        onIncomingGoodsFormClick = { navigate(AppRoute.IncomingGoodsForm.createRoute()) },
-        onSuppliersClick = { navigate(AppRoute.Suppliers.route) },
-        onPurchaseHistoryClick = { navigate(AppRoute.PurchaseHistory.route) },
-        onStockReportClick = {},
-        onSupplierDebtsClick = { navigate(AppRoute.SupplierDebts.route) },
-        onReceivablesClick = { navigate(AppRoute.Receivables.route) },
-        onCustomersClick = { navigate(AppRoute.Customers.route) },
-        onReportsClick = { navigate(AppRoute.Reports.route) },
-        onOperationalAuditClick = { navigate(AppRoute.OperationalAudit.route) },
-        onLogout = { logout(sessionManager, navController) },
-        initialLowStockOnly = initialLowStockOnly,
     )
 }
 
