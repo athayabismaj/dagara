@@ -207,6 +207,11 @@ sealed interface AppRoute {
         override val route = "admin/products/add"
     }
 
+    /** Tambah produk dari form Barang masuk; setelah disimpan kembali ke form itu. */
+    data object AddProductForPurchase : AppRoute {
+        override val route = "admin/products/add-for-purchase"
+    }
+
     data object EditProduct : AppRoute {
         const val PRODUCT_ID_ARG = "productId"
         override val route = "admin/products/edit/{$PRODUCT_ID_ARG}"
@@ -296,15 +301,18 @@ sealed interface AppRoute {
 
     data object IncomingGoodsForm : AppRoute {
         const val PRODUCT_ID_ARG = "productId"
-        override val route = "admin/incoming-goods/form?$PRODUCT_ID_ARG={$PRODUCT_ID_ARG}"
+        const val SOURCE_PURCHASE_ARG = "notaLama"
+        const val MODE_ARG = "mode"
+        private const val PATH = "admin/incoming-goods/form"
+        override val route =
+            "$PATH?$PRODUCT_ID_ARG={$PRODUCT_ID_ARG}&$SOURCE_PURCHASE_ARG={$SOURCE_PURCHASE_ARG}&$MODE_ARG={$MODE_ARG}"
 
-        fun createRoute(productId: String? = null): String {
-            return if (productId.isNullOrBlank()) {
-                "admin/incoming-goods/form"
-            } else {
-                "admin/incoming-goods/form?$PRODUCT_ID_ARG=$productId"
-            }
-        }
+        fun createRoute(productId: String? = null): String =
+            if (productId.isNullOrBlank()) PATH else "$PATH?$PRODUCT_ID_ARG=$productId"
+
+        /** Terisi dari nota lama; [mode] = nama `RecordMode`. */
+        fun createReplacementRoute(purchaseId: String, mode: String): String =
+            "$PATH?$SOURCE_PURCHASE_ARG=$purchaseId&$MODE_ARG=$mode"
     }
 
     data object SupplierDebts : AppRoute {

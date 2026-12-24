@@ -51,6 +51,8 @@ internal fun ProdukFormRoute(
     repositories: ProdukFormRepositories,
     online: Flow<Boolean>,
     navigation: ProdukFormNavigation,
+    /** `false` dari Barang masuk: stoknya datang dari nota yang sedang dicatat. */
+    asksOpeningStock: Boolean = true,
 ) {
     val context = LocalContext.current.applicationContext
     val viewModel: ProdukFormViewModel = viewModel(
@@ -139,6 +141,7 @@ internal fun ProdukFormRoute(
             ),
             tax = LocalProductTaxSettings.current,
             sidebar = sidebar,
+            asksOpeningStock = asksOpeningStock,
             colors = colors,
         )
     }

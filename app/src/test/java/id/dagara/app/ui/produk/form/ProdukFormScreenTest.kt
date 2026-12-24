@@ -79,6 +79,19 @@ class ProdukFormScreenTest {
         }
     }
 
+    /** Dari Barang masuk stoknya datang dari nota, tetapi isian lama yang dipulihkan tidak disembunyikan. */
+    @Test
+    fun openingStockIsHiddenWhenOpenedFromPurchase() {
+        state = ProdukFormUiState(isNew = true, form = ProdukForm())
+        composeRule.setContent {
+            ProdukFormScreen(state, options, ProdukFormActions(), PricingSettings(), asksOpeningStock = false, colors = LightDagaraColors)
+        }
+        node("stok-awal").assertDoesNotExist()
+        node("stok-minimum").assertExists()
+        composeRule.runOnIdle { state = ProdukFormUiState(isNew = true, form = ProdukForm(openingStock = "5")) }
+        node("stok-awal").assertExists()
+    }
+
     private fun new(form: ProdukForm = ProdukForm()) = ProdukFormUiState(isNew = true, form = form)
     private fun node(tag: String) = composeRule.onNodeWithTag("produk-form-$tag")
 

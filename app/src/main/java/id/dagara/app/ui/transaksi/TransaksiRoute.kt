@@ -1,7 +1,6 @@
 package id.dagara.app.ui.transaksi
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -10,9 +9,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import id.dagara.app.DagaraApplication
@@ -27,7 +23,6 @@ import id.dagara.app.ui.common.displayStoreName
 import id.dagara.app.ui.dashboard.owner.DashboardNavDestination
 import id.dagara.app.ui.dashboard.owner.LocalOwnerLockScreen
 import id.dagara.app.ui.auth.LocalOwnerSwitchTenant
-import id.dagara.app.ui.dashboard.owner.OwnerBarangMasukToastBridge
 import id.dagara.app.ui.dashboard.owner.normalizeOwnerDisplayName
 import id.dagara.app.ui.dashboard.owner.rememberOwnerAccountContextState
 import id.dagara.app.ui.produk.shared.OnScreenResumed
@@ -46,6 +41,9 @@ internal fun TransaksiRoute(
     onSaleItemClick: (String) -> Unit,
     onPurchaseItemClick: (String) -> Unit,
     onNewPurchaseClick: () -> Unit,
+    /** Mis. "Barang masuk tersimpan (PO-…)" dari form yang baru ditutup. */
+    savedMessage: String? = null,
+    onSavedMessageShown: () -> Unit = {},
     onSelectPrimaryTab: (DashboardNavDestination) -> Unit,
     onSettingsClick: () -> Unit = {},
     onProfileClick: () -> Unit = {},
@@ -83,18 +81,11 @@ internal fun TransaksiRoute(
     OnSyncSucceeded { viewModel.loadAll() }
     OnScreenResumed { viewModel.refreshPurchasesOnResume() }
 
-    val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                OwnerBarangMasukToastBridge.consumePendingSuccess()?.let { msg ->
-                    toastMessage = msg
-                    viewModel.loadAll()
-                }
-            }
+    LaunchedEffect(savedMessage) {
+        savedMessage?.let {
+            toastMessage = it
+            onSavedMessageShown()
         }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     LaunchedEffect(toastMessage) {

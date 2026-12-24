@@ -4,6 +4,7 @@ import androidx.navigation.NavHostController
 import id.dagara.app.data.di.AppContainer
 import id.dagara.app.data.local.database.PurchaseVoidReminderStore
 import id.dagara.app.data.session.SessionUser
+import id.dagara.app.ui.transaksi.barangmasuk.RecordMode
 import id.dagara.app.ui.transaksi.detail.DetailNotaCorrectionNavigation
 import id.dagara.app.ui.transaksi.detail.DetailNotaPembelianDependencies
 import kotlinx.coroutines.flow.map
@@ -21,8 +22,8 @@ internal fun AppContainer.detailNotaDependencies(user: SessionUser) = DetailNota
 )
 
 internal fun NavHostController.detailNotaCorrection(purchaseId: String) = DetailNotaCorrectionNavigation(
-    onRecordAgain = { navigate(AppRoute.IncomingGoodsForm.createRoute()) { launchSingleTop = true } },
-    onRecordCorrect = { navigate(AppRoute.IncomingGoodsForm.createRoute()) { launchSingleTop = true } },
+    onRecordAgain = { navigateOnTop(AppRoute.IncomingGoodsForm.createReplacementRoute(purchaseId, RecordMode.AGAIN.name)) },
+    onRecordCorrect = { navigateOnTop(AppRoute.IncomingGoodsForm.createReplacementRoute(purchaseId, RecordMode.CORRECT.name)) },
     onAdjustStock = { productId -> navigate(AppRoute.StockOpnameForm.createRoute(productId)) { launchSingleTop = true } },
     onOpenHistory = {
         if (!popBackStack(AppRoute.PurchaseHistory.route, inclusive = false)) {

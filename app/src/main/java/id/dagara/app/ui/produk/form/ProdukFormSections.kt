@@ -51,6 +51,7 @@ internal class ProdukFormContent(
     val isStacked: Boolean,
     val reduceMotion: Boolean,
     val colors: DagaraColorTokens,
+    val asksOpeningStock: Boolean = true,
 ) {
     val enabled: Boolean get() = state.isEditable
 
@@ -287,7 +288,8 @@ internal fun StockSection(content: ProdukFormContent) = with(content) {
     Column {
         ProdukSectionHeader(title = "Stok", colors = colors)
         ProdukFormCard(isTablet = isTablet, colors = colors) {
-            if (state.isNew) {
+            // Isian yang dipulihkan tetap ditampilkan supaya tidak ada stok awal yang terkirim diam-diam.
+            if (state.isNew && (asksOpeningStock || form.openingStock.isNotEmpty())) {
                 ProdukFormField(
                     label = "Stok awal",
                     value = form.openingStock,

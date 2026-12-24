@@ -54,6 +54,9 @@ internal fun DetailNotaPembelianRoute(
     onSupplierProfileClick: (String) -> Unit,
     onPayDebtClick: (supplierId: String, payableId: String?) -> Unit,
     correction: DetailNotaCorrectionNavigation,
+    /** Mis. "Barang masuk tersimpan (PO-…)" dari form yang baru ditutup. */
+    savedMessage: String? = null,
+    onSavedMessageShown: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val canManagePayables = remember(sessionUser) {
@@ -101,6 +104,13 @@ internal fun DetailNotaPembelianRoute(
         void.message?.let {
             toastMessage = it
             voidViewModel.messageShown()
+        }
+    }
+
+    LaunchedEffect(savedMessage) {
+        savedMessage?.let {
+            toastMessage = it
+            onSavedMessageShown()
         }
     }
 
