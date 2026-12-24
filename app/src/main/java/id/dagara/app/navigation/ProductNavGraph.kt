@@ -24,10 +24,11 @@ import id.dagara.app.ui.produk.form.ProdukFormNavigation
 import id.dagara.app.ui.produk.form.ProdukFormRepositories
 import id.dagara.app.ui.produk.form.ProdukFormRoute
 import id.dagara.app.ui.produk.harga.EditHargaRoute
+import id.dagara.app.ui.produk.label.LabelMassalRoute
 import id.dagara.app.ui.produk.label.labelDependencies
 import kotlinx.coroutines.flow.map
 
-/** Halaman Produk pemilik: Daftar, Detail, Tambah, Edit, dan Edit harga. */
+/** Halaman Produk pemilik: Daftar, Detail, Tambah, Edit, Edit harga, dan Label massal. */
 internal fun NavGraphBuilder.productGraph(
     navController: NavHostController,
     sessionManager: SessionManager,
@@ -48,6 +49,20 @@ internal fun NavGraphBuilder.productGraph(
 
     composable(AppRoute.PriceManagement.route) { entry ->
         DaftarProdukDestination(entry, navController, sessionManager, appContainer, openPriceTab = true)
+    }
+
+    composable(AppRoute.ProductLabels.route) {
+        SignedInRoute(navController, sessionManager) { user ->
+            LabelMassalRoute(
+                name = user.name,
+                role = user.role,
+                dependencies = remember(user) { appContainer.labelDependencies(user) },
+                onBack = { navController.returnToCaller(AppRoute.Products.route) },
+                onOpenPrinterSettings = { navController.navigateOnTop(AppRoute.AdminDeviceSettings.route) },
+                onProfileClick = { navController.navigateOnTop(AppRoute.AdminProfile.route) },
+                onLogout = { navController.logout(sessionManager) },
+            )
+        }
     }
 
     productIdRoute(navController, sessionManager, AppRoute.ProductDetail.route) { entry, user, productId ->
@@ -161,7 +176,6 @@ private fun DaftarProdukDestination(
     val savedMessage by entry.savedProductMessage()
     DaftarProdukRoute(
         catalogRepository = appContainer.productCatalogRepository,
-        thermalPrinterManager = appContainer.thermalPrinterManager,
         name = user.name,
         role = user.role,
         restockOnly = entry.arguments?.getString(AppRoute.Products.STOCK_ARG) == AppRoute.Products.STOCK_RESTOCK,
@@ -173,6 +187,7 @@ private fun DaftarProdukDestination(
         onBack = { navController.returnToCaller(AppRoute.BackofficeStock.route) },
         onProductClick = { id -> navController.navigateOnTop(AppRoute.ProductDetail.createRoute(id)) },
         onAddProductClick = { navController.navigateOnTop(AppRoute.AddProduct.route) },
+        onLabelMassalClick = { navController.navigateOnTop(AppRoute.ProductLabels.route) },
         onImportClick = { navController.navigateOnTop(AppRoute.DataImport.route) },
         onProfileClick = { navController.navigateOnTop(AppRoute.AdminProfile.route) },
         onLogout = { navController.logout(sessionManager) },

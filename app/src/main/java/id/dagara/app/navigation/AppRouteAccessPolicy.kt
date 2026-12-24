@@ -251,7 +251,8 @@ internal object AppRouteAccessPolicy {
             value == AppRoute.CashierTransactionHistory.route ||
                 value.matchesRoute(AppRoute.CashierReceiptDetail.route) -> AppCapability.OWN_TRANSACTIONS
 
-            value == AppRoute.Products.route || value.matchesRoute(AppRoute.ProductDetail.route) -> AppCapability.PRODUCTS
+            value == AppRoute.Products.route || value == AppRoute.ProductLabels.route ||
+                value.matchesRoute(AppRoute.ProductDetail.route) -> AppCapability.PRODUCTS
             value == AppRoute.AddProduct.route || value == AppRoute.AddProductForPurchase.route ||
                 value.matchesRoute(AppRoute.EditProduct.route) ||
                 value == AppRoute.KategoriSatuan.route ||

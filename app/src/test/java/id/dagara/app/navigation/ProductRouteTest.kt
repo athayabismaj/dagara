@@ -18,7 +18,7 @@ class ProductRouteTest {
 
     @Test
     fun `filtered product list keeps the PRODUCTS guard and rejects cashiers`() {
-        listOf(AppRoute.Products.createRoute(restockOnly = true), AppRoute.Products.routePattern).forEach { route ->
+        listOf(AppRoute.Products.createRoute(restockOnly = true), AppRoute.Products.routePattern, AppRoute.ProductLabels.route).forEach { route ->
             assertEquals(AppCapability.PRODUCTS, AppRouteAccessPolicy.requiredCapability(route))
             assertTrue(AppRouteAccessPolicy.isAllowed(route, "OWNER"))
             assertFalse(AppRouteAccessPolicy.isAllowed(route, "kasir"))

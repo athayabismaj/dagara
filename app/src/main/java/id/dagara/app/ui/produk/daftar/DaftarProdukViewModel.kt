@@ -38,7 +38,6 @@ internal class DaftarProdukViewModel(
     private val nowProvider: () -> LocalDateTime = LocalDateTime::now,
 ) : ViewModel() {
 
-    private val labelLoader = LabelProductLoader(repository)
     private val _state = MutableStateFlow(
         DaftarProdukUiState(
             tab = tab,
@@ -51,7 +50,6 @@ internal class DaftarProdukViewModel(
     private var loadJob: Job? = null
     private var searchJob: Job? = null
     private var previewJob: Job? = null
-    private var labelJob: Job? = null
     private var started = false
 
     /** Jumlah baris server yang sudah diminta (kelipatan [PAGE_SIZE]). */
@@ -301,29 +299,6 @@ internal class DaftarProdukViewModel(
 
     private fun offlineNote(savedAt: String?): String =
         "Tidak tersambung. ${formatDataAsOf(savedAt, nowProvider().toLocalDate())}."
-
-    fun openLabelMassal() {
-        labelJob?.cancel()
-        labelJob = viewModelScope.launch {
-            _state.update { it.copy(labelMassal = LabelMassalState.Loading(loaded = 0, total = null)) }
-            val result = labelLoader.loadAll { loaded, total ->
-                _state.update { it.copy(labelMassal = LabelMassalState.Loading(loaded, total)) }
-            }
-            _state.update {
-                it.copy(
-                    labelMassal = when (result) {
-                        is LabelProductResult.Success -> LabelMassalState.Ready(result.products)
-                        is LabelProductResult.Failure -> LabelMassalState.Failed(result.message)
-                    },
-                )
-            }
-        }
-    }
-
-    fun closeLabelMassal() {
-        labelJob?.cancel()
-        _state.update { it.copy(labelMassal = LabelMassalState.Closed) }
-    }
 
     fun dismissError() = _state.update { it.copy(error = null) }
 

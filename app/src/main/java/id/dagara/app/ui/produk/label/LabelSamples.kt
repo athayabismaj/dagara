@@ -28,6 +28,16 @@ internal fun sampleCetakLabel() = CetakLabelState(
     data = LabelData(sampleLabelProducts()[1], sampleLabelStore(), loadedAtMillis = 0),
 )
 
+internal fun sampleLabelMassal(step: LabelStep = LabelStep.CHOOSE) = LabelMassalState(
+    step = step,
+    isLoading = false,
+    products = sampleLabelProducts(),
+    store = sampleLabelStore(),
+    selectedIds = setOf("p1", "p2", "p3"),
+    copies = 2,
+    specialCopies = if (step == LabelStep.ARRANGE) mapOf("p3" to 5) else emptyMap(),
+)
+
 internal fun sampleLabelJob(
     sent: Int = 3,
     status: LabelJobStatus = LabelJobStatus.STOPPED,

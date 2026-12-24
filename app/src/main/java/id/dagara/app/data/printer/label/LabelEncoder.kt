@@ -2,6 +2,9 @@ package id.dagara.app.data.printer.label
 
 import id.dagara.app.data.printer.EscPosBuilder
 import id.dagara.app.data.printer.RasterMonoImage
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /** Perintah printer untuk satu label. Setiap label berdiri sendiri: diawali dan diakhiri penyetelan ulang printer. */
 interface LabelEncoder {
@@ -45,7 +48,11 @@ class ImageLabelEncoder(
 }
 
 /** Label dengan huruf bawaan printer, untuk printer yang tidak bisa mencetak gambar. */
-class TextLabelEncoder(private val paperSize: String, private val cutsPaper: Boolean) : LabelEncoder {
+class TextLabelEncoder(
+    private val paperSize: String,
+    private val cutsPaper: Boolean,
+    private val now: () -> LocalDateTime = LocalDateTime::now,
+) : LabelEncoder {
 
     override fun encode(content: LabelContent): ByteArray {
         val builder = EscPosBuilder(paperSize).align(EscPosBuilder.Alignment.CENTER)
@@ -83,11 +90,13 @@ class TextLabelEncoder(private val paperSize: String, private val cutsPaper: Boo
         }
         builder.textLine(content.sku)
         if (content.price == null && content.unitName.isNotBlank()) lines("Satuan: ${content.unitName}", maxLines = 1)
+        builder.textLine("Cetak: ${now().format(PRINTED_AT)}")
         return builder.endLabel(cutsPaper)
     }
 
     companion object {
         private const val BARCODE_HEIGHT = 64
+        private val PRINTED_AT = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm", Locale.ROOT)
         private const val MODULE_DOTS = 2
 
         /** Printer menulis Code 128 satu huruf satu simbol, jadi SKU angka tidak bisa sepadat cara gambar. */

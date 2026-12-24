@@ -203,6 +203,11 @@ sealed interface AppRoute {
             if (restockOnly) "$route?$STOCK_ARG=$STOCK_RESTOCK" else route
     }
 
+    /** Label massal: pilih produk, lalu atur dan cetak labelnya. */
+    data object ProductLabels : AppRoute {
+        override val route = "admin/products/labels"
+    }
+
     data object AddProduct : AppRoute {
         override val route = "admin/products/add"
     }

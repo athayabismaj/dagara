@@ -10,7 +10,6 @@ import id.dagara.app.data.model.ProductCatalogFacets
 import id.dagara.app.data.model.ProductCatalogItem
 import id.dagara.app.data.model.ProductCatalogQuery
 import id.dagara.app.data.model.ProductCatalogSummary
-import id.dagara.app.data.model.ProductStock
 import id.dagara.app.ui.transaksi.components.FilterPreviewState
 
 /** Tab Daftar produk; masing-masing menyimpan filternya sendiri, kata cari berlaku untuk keduanya. */
@@ -113,15 +112,6 @@ internal val DaftarProdukTab.sorts: List<CatalogSort>
 /** Pintasan tab Harga & margin ke produk yang perlu dibetulkan. */
 internal data class PriceShortcut(val condition: CatalogPriceCondition, val count: Long)
 
-/** Persiapan label massal: semua produk aktif harus termuat utuh sebelum pemilih label dibuka. */
-@Immutable
-internal sealed interface LabelMassalState {
-    data object Closed : LabelMassalState
-    data class Loading(val loaded: Int, val total: Long?) : LabelMassalState
-    data class Failed(val message: String) : LabelMassalState
-    data class Ready(val products: List<ProductStock>) : LabelMassalState
-}
-
 @Immutable
 internal data class DaftarProdukUiState(
     val tab: DaftarProdukTab = DaftarProdukTab.SEMUA,
@@ -143,7 +133,6 @@ internal data class DaftarProdukUiState(
     val note: String? = null,
     val preview: FilterPreviewState = FilterPreviewState.Idle,
     val facets: ProductCatalogFacets? = null,
-    val labelMassal: LabelMassalState = LabelMassalState.Closed,
     /** Naik setiap isi diganti karena filter atau pencarian; daftar digulir ke atas. */
     val contentToken: Int = 0,
 ) {
