@@ -99,7 +99,31 @@ data class PurchaseDataV1Dto(
     val remainingAmount: Long? = null,
     val dueDate: String? = null,
     val payable: PurchasePayableSummaryV1Dto? = null,
-    val items: List<PurchaseItemV1Dto> = emptyList(),
+    /** Hanya ada bila `status` = `VOIDED`. */
+    val void: PurchaseVoidV1Dto? = null,
+    val items: List<PurchaseItemV1Dto>? = null,
+)
+
+@Serializable
+data class PurchaseVoidV1Dto(
+    val voidNumber: String = "",
+    val reason: String = "",
+    val voidedAt: String = "",
+    val voidedByName: String = "",
+    /** Hanya pada detail dan respons pembatalan. */
+    val recountedProducts: List<PurchaseVoidProductV1Dto>? = null,
+)
+
+@Serializable
+data class PurchaseVoidProductV1Dto(
+    val productId: String,
+    val productName: String = "",
+)
+
+@Serializable
+data class VoidPurchaseV1Request(
+    val idempotencyKey: String,
+    val reason: String,
 )
 
 @Serializable

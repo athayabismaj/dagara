@@ -173,6 +173,7 @@ interface InventoryV1Api {
         @Query("endDate") endDate: String? = null,
         @Query("page") page: Int = 1,
         @Query("limit") limit: Int = 20,
+        @Query("includeSummary") includeSummary: Boolean? = null,
     ): Response<ApiEnvelope<StockCardV1Dto>>
 
     @GET("/api/v1/inventory/stock/adjustments")

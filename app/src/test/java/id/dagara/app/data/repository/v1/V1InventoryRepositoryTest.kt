@@ -75,6 +75,21 @@ class V1InventoryRepositoryTest {
     }
 
     @Test
+    fun purchaseMovementsCarryThePurchaseNumberInBaseUnits() = runBlocking {
+        server.enqueue(
+            MockResponse().setResponseCode(200).setBody(
+                """{"data":{"productId":"p-1","movements":[{"id":"m-1","movementType":"PURCHASE","qtyChange":"400",
+                    "documentNumber":"PO-1","occurredAt":"2026-12-01T05:00:00Z"}]}}""",
+            ),
+        )
+        val rows = (repository.getPurchaseMovements("p-1", 20) as RepositoryResult.Success).data
+        val path = server.takeRequest().path!!
+        assertTrue(path.contains("type=PURCHASE") && path.contains("includeSummary=true") && path.contains("limit=20"))
+        assertEquals("PO-1", rows.single().referenceNumber)
+        assertEquals(0, BigDecimal(400).compareTo(rows.single().qtyIn))
+    }
+
+    @Test
     fun stockListParsesOwnerAvgCostAndCashierNullAvgCost() = runBlocking {
         server.enqueue(
             MockResponse().setResponseCode(200).setBody(

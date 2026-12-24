@@ -13,6 +13,8 @@ import id.dagara.app.data.model.PurchaseItemDetail
 import id.dagara.app.data.model.PurchaseReceipt
 import id.dagara.app.data.model.PurchaseSummary
 import id.dagara.app.data.model.PurchaseSummaryPage
+import id.dagara.app.data.model.PurchaseVoid
+import id.dagara.app.data.model.RecountedProduct
 import id.dagara.app.data.model.Supplier
 import id.dagara.app.data.model.SupplierPage
 import id.dagara.app.data.model.SupplierPayable
@@ -30,6 +32,8 @@ import id.dagara.app.data.remote.v1.CreatePurchaseV1Request
 import id.dagara.app.data.remote.v1.CreateStandalonePayableV1Request
 import id.dagara.app.data.remote.v1.CreateSupplierPaymentV1Request
 import id.dagara.app.data.remote.v1.PurchaseDataV1Dto
+import id.dagara.app.data.remote.v1.PurchaseVoidV1Dto
+import id.dagara.app.data.remote.v1.VoidPurchaseV1Request
 import id.dagara.app.data.remote.v1.PurchasingV1Api
 import id.dagara.app.data.remote.v1.ReverseSupplierPaymentV1Request
 import id.dagara.app.data.remote.v1.SupplierPayableSummaryV1Dto
@@ -168,7 +172,7 @@ class V1PurchasingRepository(
             },
             amountPaid = paidLong,
             paymentMethod = v1PaymentMethod,
-            dueDays = command.dueDays.takeIf { it > 0 },
+            dueDays = command.dueDays,
             notes = command.notes?.trim()?.takeIf(String::isNotBlank),
         )
         return safeApiCall { purchasingApiProvider().createPurchase(request) }.toRepositoryResult { envelope ->
@@ -207,6 +211,7 @@ class V1PurchasingRepository(
         status = null,
         sort = null,
         includeSummary = false,
+        includeVoided = false,
     )
 
     override suspend fun getPurchases(
@@ -219,6 +224,7 @@ class V1PurchasingRepository(
         status: String?,
         sort: String?,
         includeSummary: Boolean,
+        includeVoided: Boolean,
     ): RepositoryResult<PurchaseSummaryPage> {
         val safeLimit = limit.coerceIn(1, 100)
         return safeApiCall {
@@ -232,6 +238,7 @@ class V1PurchasingRepository(
                 status = status?.trim()?.takeIf(String::isNotBlank),
                 sort = sort?.trim()?.takeIf(String::isNotBlank),
                 includeSummary = if (includeSummary) true else null,
+                includeVoided = if (includeVoided) true else null,
             )
         }.toRepositoryResult { envelope ->
             val meta = envelope.paginationMeta()
@@ -254,6 +261,19 @@ class V1PurchasingRepository(
         return safeApiCall { purchasingApiProvider().getPurchase(id) }.toRepositoryResult { envelope ->
             val dto = envelope.data
                 ?: return@toRepositoryResult RepositoryResult.Error("PURCHASE_NOT_FOUND", "Detail pembelian tidak ditemukan.")
+            RepositoryResult.Success(dto.toDetailDomain())
+        }
+    }
+
+    override suspend fun voidPurchase(
+        purchaseId: String,
+        reason: String,
+        idempotencyKey: String,
+    ): RepositoryResult<PurchaseDetail> {
+        val request = VoidPurchaseV1Request(idempotencyKey = idempotencyKey, reason = reason.trim())
+        return safeApiCall { purchasingApiProvider().voidPurchase(purchaseId, request) }.toRepositoryResult { envelope ->
+            val dto = envelope.data
+                ?: return@toRepositoryResult RepositoryResult.Error("EMPTY_BODY", "Respons pembatalan pembelian kosong.")
             RepositoryResult.Success(dto.toDetailDomain())
         }
     }
@@ -596,7 +616,7 @@ private fun PurchaseDataV1Dto.toDetailDomain() = PurchaseDetail(
     notes = notes,
     receivedAt = occurredAt.ifBlank { createdAt },
     createdAt = createdAt,
-    items = items.map { item ->
+    items = items.orEmpty().map { item ->
         PurchaseItemDetail(
             productId = item.productId,
             productName = item.productNameSnapshot,
@@ -607,6 +627,8 @@ private fun PurchaseDataV1Dto.toDetailDomain() = PurchaseDetail(
             baseQty = item.baseQty,
             avgCostBefore = item.avgCostBefore?.let(BigDecimal::valueOf),
             avgCostAfter = item.avgCostAfter?.let(BigDecimal::valueOf),
+            unitId = item.unitId.takeIf(String::isNotBlank),
+            unitFactor = item.unitFactor.toBigDecimalOrNull()?.takeIf { it.signum() > 0 } ?: BigDecimal.ONE,
         )
     },
     purchaseNumber = purchaseNumber,
@@ -621,6 +643,19 @@ private fun PurchaseDataV1Dto.toDetailDomain() = PurchaseDetail(
         ?: payable?.status?.takeIf(String::isNotBlank)?.let(::mapPayableStatusFromV1),
     remainingAmount = remainingAmount?.let(BigDecimal::valueOf) ?: payable?.remainingAmount?.let(BigDecimal::valueOf),
     dueDate = dueDate?.takeIf(String::isNotBlank) ?: payable?.dueDate?.takeIf(String::isNotBlank),
+    supplierInvoiceNo = invoiceNo?.trim()?.takeIf(String::isNotBlank),
+    outletId = outletId.takeIf(String::isNotBlank),
+    void = void?.toDomain(),
+    debtDate = payable?.debtDate?.takeIf(String::isNotBlank),
+    debtDueDate = payable?.dueDate?.takeIf(String::isNotBlank),
+)
+
+private fun PurchaseVoidV1Dto.toDomain() = PurchaseVoid(
+    voidNumber = voidNumber,
+    reason = reason,
+    voidedAt = voidedAt,
+    voidedByName = voidedByName,
+    recountedProducts = recountedProducts.orEmpty().map { RecountedProduct(it.productId, it.productName) },
 )
 
 private fun SupplierPayableV1Dto.toDomain() = SupplierPayable(

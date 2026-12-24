@@ -183,6 +183,88 @@ class V1PurchasingRepositoryTest {
         assertEquals(0, BigDecimal("110000").compareTo(detail.items.single().avgCostAfter))
     }
 
+    private fun enqueue(code: Int, body: String) =
+        server.enqueue(MockResponse().setResponseCode(code).setBody(body.trimIndent()))
+
+    /** Jatuh tempo 0 hari harus terkirim: tanpa itu server memakai termin supplier. */
+    @Test
+    fun purchaseDueTodayIsSentAndMethodIsLeftOutWithoutPayment() = runBlocking {
+        enqueue(201, """{"data":{"id":"pur-1","purchaseNumber":"PO-1","supplierId":"sup-1","total":100000,"items":null}}""")
+        val command = CreatePurchaseCommand(
+            supplierId = "sup-1",
+            invoiceNo = " ",
+            paymentMethod = "tunai",
+            amountPaid = BigDecimal.ZERO,
+            notes = null,
+            dueDays = 0,
+            items = listOf(PurchaseItemCommand("p-1", BigDecimal("2.50"), BigDecimal("40000"))),
+            idempotencyKey = "pur-key-1",
+            occurredAt = "2026-12-01T05:00:00Z",
+        )
+        repository.createPurchase(command)
+        val body = server.takeRequest().body.readUtf8()
+        assertTrue(body.contains("\"dueDays\":0"))
+        assertTrue(body.contains("\"qty\":\"2.5\""))
+        assertTrue(body.contains("\"occurredAt\":\"2026-12-01T05:00:00Z\""))
+        assertFalse(body.contains("paymentMethod"))
+        assertFalse(body.contains("invoiceNo"))
+    }
+
+    @Test
+    fun voidedPurchasesAreOnlyRequestedWhenAskedFor() = runBlocking {
+        val page = """{"data":[{"id":"pur-1","supplierId":"sup-1","status":"VOIDED","total":5000,"remainingAmount":0}],
+            "meta":{"page":1,"limit":20,"total":1,"totalPages":1,
+            "summary":{"totalAmount":0,"transactionCount":0,"voidedCount":1}}}"""
+        repeat(2) { enqueue(200, page) }
+        val result = repository.getPurchases(search = null, includeSummary = true, includeVoided = true)
+        val data = (result as RepositoryResult.Success).data
+        assertTrue(server.takeRequest().path!!.contains("includeVoided=true"))
+        assertTrue(data.data.single().isVoided)
+        assertEquals(0L, data.summary!!.transactionCount)
+        assertEquals(1L, data.summary!!.voidedCount)
+
+        repository.getPurchases(search = null, includeSummary = true)
+        assertFalse(server.takeRequest().path!!.contains("includeVoided"))
+    }
+
+    @Test
+    fun voidSendsReasonAndKeyAndReturnsWhatReallyHappened() = runBlocking {
+        enqueue(
+            201,
+            """
+            {"data":{"id":"pur-1","purchaseNumber":"PO-1","supplierId":"sup-1","status":"VOIDED","total":560000,
+              "payable":{"id":"pay-1","amount":560000,"debtDate":"2026-12-01","dueDate":"2026-12-15","isActive":false},
+              "void":{"voidNumber":"VPO-1","reason":"Salah jumlah","voidedAt":"2026-12-24T03:00:00Z","voidedBy":"u-1",
+                "voidedByName":"Budi","recountedProducts":[{"productId":"p-1","productName":"Semen"}]},
+              "items":[{"productId":"p-1","productNameSnapshot":"Semen","unitId":"u-dus","unitSymbolSnapshot":"dus",
+                "unitFactor":"40","qty":"10","baseQty":"400","unitCost":56000,"subtotal":560000}]}}
+            """,
+        )
+        val detail = (repository.voidPurchase("pur-1", "  Salah jumlah ", "void-key-1") as RepositoryResult.Success).data
+        val request = server.takeRequest()
+        assertEquals("/api/v1/purchasing/purchases/pur-1/void", request.path)
+        assertEquals("""{"idempotencyKey":"void-key-1","reason":"Salah jumlah"}""", request.body.readUtf8())
+        assertTrue(detail.isVoided)
+        assertEquals("VPO-1", detail.void!!.voidNumber)
+        assertEquals("Semen", detail.void!!.recountedProducts.single().productName)
+        assertEquals("2026-12-15", detail.debtDueDate)
+        assertNull("nomor pembelian bukan nomor nota supplier", detail.supplierInvoiceNo)
+        assertEquals("u-dus", detail.items.single().unitId)
+        assertEquals(0, BigDecimal(40).compareTo(detail.items.single().unitFactor))
+    }
+
+    @Test
+    fun voidRejectionKeepsCodeAndDetails() = runBlocking {
+        enqueue(
+            422,
+            """{"error":{"code":"STOCK_INSUFFICIENT","message":"kurang",
+                "details":{"items":[{"productId":"p-1","available":"3.00","requested":"100.00"}]}}}""",
+        )
+        val error = repository.voidPurchase("pur-1", "Salah jumlah", "void-key-1") as RepositoryResult.Error
+        assertEquals(ApiErrorCodes.STOCK_INSUFFICIENT, error.code)
+        assertTrue(error.details.toString().contains("100.00"))
+    }
+
     @Test
     fun payablesAndSupplierPaymentsAndReversalMapPrefixesAndStatusCleanly() = runBlocking {
         server.enqueue(

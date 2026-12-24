@@ -65,6 +65,8 @@ data class StockMovementV1Dto(
     val avgCostAfter: Long? = null,
     val sourceType: String = "",
     val sourceId: String = "",
+    /** Hanya dikirim bila `includeSummary=true`. */
+    val documentNumber: String? = null,
     val notes: String = "",
     val occurredAt: String = "",
     val createdAt: String = "",

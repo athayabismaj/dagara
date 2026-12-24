@@ -234,6 +234,7 @@ class RiwayatPembelianViewModelTest {
                 status: String?,
                 sort: String?,
                 includeSummary: Boolean,
+                includeVoided: Boolean,
             ): RepositoryResult<PurchaseSummaryPage> = handler(
                 Call(page, limit, supplierId, status, sort, includeSummary)
             )

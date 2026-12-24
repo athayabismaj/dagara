@@ -223,6 +223,7 @@ class TransaksiViewModelTest {
                 status: String?,
                 sort: String?,
                 includeSummary: Boolean,
+                includeVoided: Boolean,
             ): RepositoryResult<PurchaseSummaryPage> = handler(PurchaseCall(page, limit, startDate, endDate, includeSummary))
         }
     }

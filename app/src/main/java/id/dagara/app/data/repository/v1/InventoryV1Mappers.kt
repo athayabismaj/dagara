@@ -225,7 +225,7 @@ internal fun StockCardV1Dto.toDomain(
             qtyOut = qtyOut,
             balanceAfter = m.qtyAfter,
             referenceType = m.sourceType,
-            referenceNumber = null,
+            referenceNumber = m.documentNumber?.takeIf(String::isNotBlank),
             occurredAt = m.occurredAt,
             unitCost = m.unitCost?.let(BigDecimal::valueOf),
             avgCostAfter = m.avgCostAfter?.let(BigDecimal::valueOf),
