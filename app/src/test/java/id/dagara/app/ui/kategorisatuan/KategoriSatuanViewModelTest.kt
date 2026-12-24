@@ -351,33 +351,23 @@ class KategoriSatuanViewModelTest {
     }
 
     @Test
-    fun hapus_kategori_dipakai_langsung_dialog_masih_dipakai_tanpa_delete() = runTest(dispatcher) {
+    fun data_yang_masih_dipakai_tidak_bisa_diminta_hapus() = runTest(dispatcher) {
         val repo = countedRepo()
         val vm = viewModel(repo)
         vm.openEdit(vm.category("Besi & Baja"))
+        assertEquals(24L, vm.state.formUsedByProducts)
         vm.requestDelete()
-        val dialog = vm.state.deleteDialog as KategoriSatuanDeleteDialog.InUse
-        assertEquals(24L, dialog.productCount)
-        assertEquals(KategoriSatuanTab.KATEGORI, dialog.tab)
-        vm.confirmDelete()
-        advanceUntilIdle()
-        assertTrue("DELETE tidak dipanggil", repo.deleted.isEmpty())
-        vm.dismissDeleteDialog()
-        assertNull(vm.state.deleteDialog)
-        assertNotNull("Mengerti kembali ke lembar ubah", vm.state.form)
-    }
+        assertNull("Alasan sudah ada di lembar, tanpa dialog", vm.state.deleteDialog)
+        vm.dismissForm()
 
-    @Test
-    fun hapus_satuan_dipakai_langsung_dialog_masih_dipakai_tanpa_delete() = runTest(dispatcher) {
-        val repo = countedRepo()
-        val vm = viewModel(repo)
         vm.selectTab(KategoriSatuanTab.SATUAN)
         vm.openEdit(vm.unit("Sak"))
+        assertEquals(18L, vm.state.formUsedByProducts)
         vm.requestDelete()
-        val dialog = vm.state.deleteDialog as KategoriSatuanDeleteDialog.InUse
-        assertEquals(18L, dialog.productCount)
-        assertEquals(KategoriSatuanTab.SATUAN, dialog.tab)
-        assertTrue(repo.deleted.isEmpty())
+        vm.confirmDelete()
+        advanceUntilIdle()
+        assertNull(vm.state.deleteDialog)
+        assertTrue("DELETE tidak dipanggil", repo.deleted.isEmpty())
     }
 
     @Test
@@ -409,8 +399,7 @@ class KategoriSatuanViewModelTest {
         repo.units.replaceAll { if (it.name == "Lusin") it.copy(productCount = 2) else it }
         vm.confirmDelete()
         advanceUntilIdle()
-        val dialog = vm.state.deleteDialog as KategoriSatuanDeleteDialog.InUse
-        assertNull("Jumlah tidak diketahui dari 409", dialog.productCount)
+        assertTrue(vm.state.deleteDialog is KategoriSatuanDeleteDialog.InUse)
         assertEquals(2L, vm.unit("Lusin").productCount)
     }
 
@@ -428,9 +417,10 @@ class KategoriSatuanViewModelTest {
         vm.confirmDelete()
         advanceUntilIdle()
         vm.dismissDeleteDialog()
-        // Lembar masih memegang item lama (0); dialog memakai angka dari daftar yang dimuat ulang.
+        // Lembar masih memegang item lama (0); angkanya dari daftar yang dimuat ulang, jadi Hapus mati.
+        assertEquals(3L, vm.state.formUsedByProducts)
         vm.requestDelete()
-        assertEquals(3L, (vm.state.deleteDialog as KategoriSatuanDeleteDialog.InUse).productCount)
+        assertNull(vm.state.deleteDialog)
         assertEquals(listOf(lusin.id), repo.deleted)
     }
 

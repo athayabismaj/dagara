@@ -4,9 +4,12 @@ import android.app.Application
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -81,13 +84,16 @@ class KategoriSatuanBehaviorTest {
     // ---- Tab ----
 
     @Test
-    fun firstVisitOpensKategoriWithCountPills() {
+    fun firstVisitOpensKategoriWithCountAboveList() {
         setScreen()
         tab(KategoriSatuanTab.KATEGORI).assertIsSelected()
         tab(KategoriSatuanTab.SATUAN).assertIsNotSelected()
-        assertText("kategori-satuan-tab-count-kategori", "6")
-        assertText("kategori-satuan-tab-count-satuan", "5")
+        assertText("kategori-satuan-list-label", "6 kategori")
+        assertText("kategori-satuan-list-label", "Urut nama")
         row("c-2").assertExists()
+        tab(KategoriSatuanTab.SATUAN).performClick()
+        composeRule.waitForIdle()
+        assertText("kategori-satuan-list-label", "5 satuan")
     }
 
     @Test
@@ -360,7 +366,7 @@ class KategoriSatuanBehaviorTest {
     fun phoneFabOpensBottomSheetForActiveTab() {
         setScreen(preference = MemoryTabPreference("satuan"))
         composeRule.onNodeWithTag("kategori-satuan-add-header").assertDoesNotExist()
-        composeRule.onNodeWithTag("kategori-satuan-fab").performClick()
+        composeRule.onNodeWithTag("kategori-satuan-fab").assertTextEquals("Tambah satuan").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("kategori-satuan-form").assertExists()
         assertText("kategori-satuan-form-title", "Tambah satuan")
@@ -417,36 +423,46 @@ class KategoriSatuanBehaviorTest {
         assertText("kategori-satuan-subline-c-0", "Belum dipakai")
         tab(KategoriSatuanTab.SATUAN).performClick()
         composeRule.waitForIdle()
-        assertText("kategori-satuan-subline-u-0", "sak · 18 produk")
+        assertText("kategori-satuan-subline-u-0", "Singkatan sak · 18 produk")
         row("u-0").assertContentDescriptionEquals("Ubah Sak, singkatan sak, 18 produk")
     }
 
     @Test
-    fun deleteCategoryUsedShowsCountWithoutCallingDelete() {
+    fun usedCategoryCannotBeDeletedAndSaysWhy() {
         val repo = countedRepo()
         setScreen(repo = repo)
-        openDeleteDialogFor("c-2") // Besi & Baja, 24 produk
-        composeRule.onNodeWithText("Kategori masih dipakai").assertExists()
-        composeRule.onNode(
-            hasText("Besi & Baja dipakai 24 produk. Ganti kategori di produk itu dulu, lalu hapus kategori ini."),
-        ).assertExists()
-        composeRule.onNode(hasTestTag("kategori-satuan-delete-confirm")).assertDoesNotExist()
-        composeRule.onNodeWithText("Mengerti").performClick()
+        row("c-2").performClick() // Besi & Baja, 24 produk
         composeRule.waitForIdle()
+        assertText(
+            "kategori-satuan-delete-blocked",
+            "Dipakai 24 produk. Kategori hanya bisa dihapus setelah produknya dipindah.",
+        )
+        composeRule.onNodeWithTag("kategori-satuan-delete").assertIsNotEnabled().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("kategori-satuan-delete-dialog").assertDoesNotExist()
         assertTrue(repo.deleted.isEmpty())
-        composeRule.onNodeWithTag("kategori-satuan-form").assertExists()
     }
 
     @Test
-    fun deleteUnitUsedShowsCountWithoutCallingDelete() {
+    fun usedUnitCannotBeDeletedAndSaysWhy() {
         val repo = countedRepo()
         setScreen(repo = repo, preference = MemoryTabPreference("satuan"))
-        openDeleteDialogFor("u-0") // Sak, 18 produk
-        composeRule.onNodeWithText("Satuan masih dipakai").assertExists()
-        composeRule.onNode(
-            hasText("Sak dipakai 18 produk. Ganti satuan di produk itu dulu, lalu hapus satuan ini."),
-        ).assertExists()
-        assertTrue(repo.deleted.isEmpty())
+        row("u-0").performClick() // Sak, 18 produk
+        composeRule.waitForIdle()
+        assertText(
+            "kategori-satuan-delete-blocked",
+            "Dipakai 18 produk. Satuan hanya bisa dihapus setelah produknya dipindah.",
+        )
+        composeRule.onNodeWithTag("kategori-satuan-delete").assertIsNotEnabled()
+    }
+
+    @Test
+    fun unusedCategoryShowsNoReasonAndDeleteIsOn() {
+        setScreen(repo = countedRepo())
+        row("c-0").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("kategori-satuan-delete-blocked").assertDoesNotExist()
+        composeRule.onNodeWithTag("kategori-satuan-delete").assertIsEnabled()
     }
 
     @Test
