@@ -47,7 +47,24 @@ import java.math.RoundingMode
 
 /** Ringkasan tanpa kartu; angkanya mengikuti filter dan pencarian. */
 @Composable
-internal fun DaftarProdukSummary(summary: ProductCatalogSummary, colors: DagaraColorTokens) {
+internal fun DaftarProdukSummary(summary: ProductCatalogSummary, colors: DagaraColorTokens) = SummaryRow(
+    title = "Total produk",
+    caption = "${formatCountId(summary.categoryCount)} kategori",
+    value = formatCountId(summary.totalCount),
+    unit = "produk",
+    note = "${formatCountId(summary.activeCount)} aktif · ${formatCountId(summary.inactiveCount)} nonaktif",
+    colors = colors,
+)
+
+@Composable
+internal fun SummaryRow(
+    title: String,
+    caption: String,
+    value: String,
+    unit: String?,
+    note: String,
+    colors: DagaraColorTokens,
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -57,41 +74,51 @@ internal fun DaftarProdukSummary(summary: ProductCatalogSummary, colors: DagaraC
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.Bottom,
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(modifier = Modifier.weight(1f).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
-                text = "Total produk",
+                text = title,
                 style = produkTextStyle(15.sp, 22.sp, FontWeight.SemiBold, colors.teks),
             )
             Text(
-                text = "${formatCountId(summary.categoryCount)} kategori",
+                text = caption,
                 style = produkTextStyle(13.sp, 18.sp, color = colors.teksKedua),
             )
         }
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row {
                 Text(
-                    text = formatCountId(summary.totalCount),
+                    text = value,
                     style = produkTextStyle(22.sp, 28.sp, FontWeight.Bold, colors.teks, tabularNumbers = true),
                     modifier = Modifier.alignByBaseline(),
                 )
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(
-                    text = "produk",
-                    style = produkTextStyle(14.sp, 20.sp, FontWeight.Medium, colors.teks),
-                    modifier = Modifier.alignByBaseline(),
-                )
+                if (unit != null) {
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = unit,
+                        style = produkTextStyle(14.sp, 20.sp, FontWeight.Medium, colors.teks),
+                        modifier = Modifier.alignByBaseline(),
+                    )
+                }
             }
             Text(
-                text = "${formatCountId(summary.activeCount)} aktif · ${formatCountId(summary.inactiveCount)} nonaktif",
+                text = note,
                 style = produkTextStyle(13.sp, 18.sp, color = colors.teksKedua),
             )
         }
     }
 }
 
-/** Pintasan ke produk aktif yang perlu restok. */
+/** Pintasan di bawah ringkasan ke produk yang perlu diperhatikan. */
 @Composable
-internal fun RestockShortcutRow(count: Long, colors: DagaraColorTokens, onClick: () -> Unit) {
+internal fun DaftarProdukShortcut(
+    title: String,
+    description: String,
+    count: Long,
+    actionLabel: String,
+    testTag: String,
+    colors: DagaraColorTokens,
+    onClick: () -> Unit,
+) {
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     Column(modifier = Modifier.fillMaxWidth().padding(top = 14.dp)) {
@@ -105,20 +132,20 @@ internal fun RestockShortcutRow(count: Long, colors: DagaraColorTokens, onClick:
                     interactionSource = interactionSource,
                     indication = null,
                     role = Role.Button,
-                    onClickLabel = "Tampilkan produk perlu restok",
+                    onClickLabel = actionLabel,
                     onClick = onClick,
                 )
                 .padding(horizontal = 4.dp, vertical = 12.dp)
-                .testTag("daftar-produk-pintasan-restok"),
+                .testTag(testTag),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Perlu restok",
+                    text = title,
                     style = produkTextStyle(14.sp, 20.sp, FontWeight.Medium, colors.teks),
                 )
                 Text(
-                    text = "Stok di bawah minimum",
+                    text = description,
                     style = produkTextStyle(12.sp, 16.sp, color = colors.teksKedua),
                 )
             }
@@ -137,10 +164,7 @@ internal fun RestockShortcutRow(count: Long, colors: DagaraColorTokens, onClick:
     }
 }
 
-/**
- * Satu baris produk. Kartu daftar digambar per baris (bukan satu kartu besar) supaya daftar panjang
- * tetap ringan; [isFirst]/[isLast] menentukan sudut kartunya.
- */
+/** Baris tab Semua produk: SKU dan kategori di kiri, harga retail dan stok di kanan. */
 @Composable
 internal fun DaftarProdukRow(
     item: ProductCatalogItem,
@@ -149,21 +173,67 @@ internal fun DaftarProdukRow(
     isTablet: Boolean,
     colors: DagaraColorTokens,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier,
+) = ProductRow(
+    item = item,
+    caption = skuAndCategory(item),
+    status = stockLabel(item),
+    clickLabel = "Buka detail",
+    isFirst = isFirst,
+    isLast = isLast,
+    isTablet = isTablet,
+    colors = colors,
+    onClick = onClick,
+)
+
+internal fun skuAndCategory(item: ProductCatalogItem): String =
+    listOf(item.product.sku, item.product.categoryName).filter(String::isNotBlank).joinToString(" · ")
+
+internal enum class RowTone { MUTED, WARNING, DANGER }
+
+/** Tulisan kecil di kanan bawah baris; [RowTone.WARNING] dan [RowTone.DANGER] diberi titik. */
+internal data class RowStatus(val text: String, val tone: RowTone = RowTone.MUTED)
+
+private fun stockLabel(item: ProductCatalogItem): RowStatus {
+    val stock = item.stock
+    return when {
+        !item.product.isActive -> RowStatus("Nonaktif")
+        stock == null -> RowStatus("Stok belum diketahui")
+        stock.status == CatalogStockStatus.OUT -> RowStatus("Habis", RowTone.DANGER)
+        stock.status == CatalogStockStatus.LOW ->
+            RowStatus(formatProdukQtyUnit(stock.quantity, item.product.unitName), RowTone.WARNING)
+        else -> RowStatus(formatProdukQtyUnit(stock.quantity, item.product.unitName))
+    }
+}
+
+/**
+ * Satu baris produk. Kartu daftar digambar per baris (bukan satu kartu besar) supaya daftar panjang
+ * tetap ringan; [isFirst]/[isLast] menentukan sudut kartunya.
+ */
+@Composable
+internal fun ProductRow(
+    item: ProductCatalogItem,
+    caption: String,
+    status: RowStatus?,
+    clickLabel: String,
+    isFirst: Boolean,
+    isLast: Boolean,
+    isTablet: Boolean,
+    colors: DagaraColorTokens,
+    onClick: () -> Unit,
 ) {
     val product = item.product
     val mainColor = if (product.isActive) colors.teks else colors.teksKedua
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     Row(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxWidth()
             .cardSegment(isFirst, isLast, if (pressed) colors.disentuh else colors.permukaan, colors.garis)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
                 role = Role.Button,
-                onClickLabel = "Buka detail",
+                onClickLabel = clickLabel,
                 onClick = onClick,
             )
             .heightIn(min = 68.dp)
@@ -180,7 +250,7 @@ internal fun DaftarProdukRow(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = listOf(product.sku, product.categoryName).filter(String::isNotBlank).joinToString(" · "),
+                text = caption,
                 style = produkTextStyle(13.sp, 18.sp, color = colors.teksKedua),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -192,26 +262,22 @@ internal fun DaftarProdukRow(
                 style = produkTextStyle(15.sp, 22.sp, FontWeight.SemiBold, mainColor, tabularNumbers = true),
                 maxLines = 1,
             )
-            StockLabel(item = item, colors = colors)
+            if (status != null) RowStatusLabel(status, colors)
         }
     }
 }
 
 @Composable
-private fun StockLabel(item: ProductCatalogItem, colors: DagaraColorTokens) {
-    val stock = item.stock
-    val (text, color) = when {
-        !item.product.isActive -> "Nonaktif" to null
-        stock == null -> "Stok belum diketahui" to null
-        stock.status == CatalogStockStatus.OUT -> "Habis" to colors.merah
-        stock.status == CatalogStockStatus.LOW ->
-            formatProdukQtyUnit(stock.quantity, item.product.unitName) to colors.kuning
-        else -> formatProdukQtyUnit(stock.quantity, item.product.unitName) to null
+private fun RowStatusLabel(status: RowStatus, colors: DagaraColorTokens) {
+    val color = when (status.tone) {
+        RowTone.MUTED -> null
+        RowTone.WARNING -> colors.kuning
+        RowTone.DANGER -> colors.merah
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         if (color != null) Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(color))
         Text(
-            text = text,
+            text = status.text,
             style = produkTextStyle(
                 fontSize = 13.sp,
                 lineHeight = 18.sp,

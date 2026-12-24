@@ -248,4 +248,10 @@ class LaporanModelsTest {
         )
         assertEquals("Belum jatuh tempo" to LaporanBadgeTone.NEUTRAL, agingPartyStatusBadge(currentOnly))
     }
+
+    @Test
+    fun productMarginUsesNetSalesFromServer_includingLoss() {
+        assertEquals("-5,7%", formatLaporanPercent(-2_919L, 51_081L))
+        assertEquals("16,7%", formatLaporanPercent(5_000L, 30_000L))
+    }
 }

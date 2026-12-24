@@ -2,6 +2,7 @@ package id.dagara.app.ui.produk.daftar
 
 import androidx.lifecycle.SavedStateHandle
 import id.dagara.app.data.model.CachedCatalog
+import id.dagara.app.data.model.CatalogPriceCondition
 import id.dagara.app.data.model.CatalogSort
 import id.dagara.app.data.model.CatalogStatusFilter
 import id.dagara.app.data.model.CatalogStockFilter
@@ -328,5 +329,27 @@ class DaftarProdukViewModelTest {
         advanceUntilIdle()
         assertEquals(40, vm.ids.size)
         assertNull(vm.state.value.loadMoreError)
+    }
+
+    @Test
+    fun `price tab keeps its own filter across process death and explains missing cost offline`() = scope.runTest {
+        val saved = SavedStateHandle()
+        fun priceTab() = DaftarProdukViewModel(repository, saved, tab = DaftarProdukTab.HARGA)
+        val vm = priceTab()
+        vm.onScreenResumed()
+        advanceUntilIdle()
+        vm.showPriceCondition(CatalogPriceCondition.NO_COST)
+        advanceUntilIdle()
+        assertEquals(CatalogPriceCondition.NO_COST, repository.pageCalls.last().query.priceCondition)
+
+        val restored = priceTab()
+        assertEquals(CatalogPriceCondition.NO_COST, restored.state.value.filter.priceCondition)
+        repository.onPage = { offline() }
+        repository.onCachedPage = { _, _, _ ->
+            CachedCatalog(ProductCatalogPage(items(1..2), 2, 1, 1), savedAt = "2026-12-23T03:00:00Z")
+        }
+        restored.onScreenResumed()
+        advanceUntilIdle()
+        assertTrue(restored.state.value.note!!.contains("Harga beli dan margin butuh internet."))
     }
 }

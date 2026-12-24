@@ -336,12 +336,7 @@ internal fun DetailStrukScreen(
                                     val marginRows = buildList {
                                         transaction.totalCogs?.let { add("Modal (HPP)" to formatRoundedRupiah(it)) }
                                         transaction.grossProfit?.let { profit ->
-                                            val revenueBase = if (transaction.taxMode.equals("EXCLUDE", ignoreCase = true)) {
-                                                transaction.total.subtract(transaction.taxAmount)
-                                            } else {
-                                                transaction.total
-                                            }
-                                            val pct = formatMarginPercent(profit, revenueBase)
+                                            val pct = formatMarginPercent(profit, transaction.taxableBase)
                                             val valueText = if (pct != null) {
                                                 "${formatRoundedRupiah(profit)} ($pct)"
                                             } else {

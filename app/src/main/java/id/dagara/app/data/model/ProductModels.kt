@@ -98,9 +98,6 @@ data class ProductStock(
     val version: Long = 0L,
     val lowStock: Boolean = false,
 ) {
-    val hasHpp: Boolean
-        get() = avgCost != null
-
     /** Nilai HPP efektif untuk Owner (`avgCost` v1 atau `priceBuy > 0`), `null` bila tidak boleh/belum ada HPP. */
     val effectiveAvgCost: BigDecimal?
         get() = avgCost ?: priceBuy.takeIf { it > BigDecimal.ZERO }
@@ -188,24 +185,4 @@ data class OutletSummary(
     val code: String,
     val name: String,
     val isActive: Boolean = true,
-)
-
-data class PriceHistoryEntry(
-    val id: String,
-    val productId: String,
-    val field: String,
-    val tierMinQty: BigDecimal? = null,
-    val oldValue: BigDecimal? = null,
-    val newValue: BigDecimal? = null,
-    val changedBy: String,
-    val changedByName: String,
-    val changedAt: String,
-)
-
-data class PriceHistoryPage(
-    val data: List<PriceHistoryEntry>,
-    val total: Long,
-    val page: Int,
-    val limit: Int,
-    val totalPages: Int,
 )

@@ -207,33 +207,4 @@ class V1InventoryRepositoryTest {
         assertNull(page.data[1].effectiveAvgCost)
         assertTrue(page.data[1].lowStock)
     }
-
-    @Test
-    fun priceHistoryParsesEntriesAndFieldQueryParam() = runBlocking {
-        server.enqueue(
-            MockResponse().setResponseCode(200).setBody(
-                """
-                {
-                  "data": [
-                    {
-                      "id": "ph-1",
-                      "productId": "p-1",
-                      "field": "RETAIL",
-                      "oldValue": 60000,
-                      "newValue": 65000,
-                      "changedBy": "u-1",
-                      "changedByName": "Owner Demo",
-                      "changedAt": "2026-12-13T10:00:00Z"
-                    }
-                  ],
-                  "meta": {"page": 1, "limit": 20, "total": 1, "totalPages": 1}
-                }
-                """.trimIndent()
-            )
-        )
-        val page = (repository.getProductPriceHistory("p-1", field = "RETAIL", page = 1, limit = 20) as RepositoryResult.Success).data
-        val req = server.takeRequest()
-        assertTrue(req.path!!.contains("field=RETAIL"))
-        assertEquals("Owner Demo", page.data.single().changedByName)
-    }
 }

@@ -1,6 +1,7 @@
 package id.dagara.app.data.remote.v1
 
 import id.dagara.app.data.remote.ApiEnvelope
+import kotlinx.serialization.json.JsonObject
 import okhttp3.MultipartBody
 import retrofit2.Response
 import retrofit2.http.Body
@@ -93,12 +94,21 @@ interface InventoryV1Api {
         @Query("includeStock") includeStock: Boolean,
         @Query("includeSummary") includeSummary: Boolean,
         @Query("includeFacets") includeFacets: Boolean,
+        @Query("priceCondition") priceCondition: String?,
+        @Query("promo") promo: String?,
     ): Response<ApiEnvelope<List<ProductCatalogItemDto>>>
 
     @GET("/api/v1/inventory/products/{id}")
     suspend fun getCatalogProduct(
         @Path("id") id: String,
         @Query("includeStock") includeStock: Boolean = true,
+    ): Response<ApiEnvelope<ProductCatalogDetailDto>>
+
+    /** Semua bidang harga sekaligus. Isi disusun [ProductPricingBody] supaya `null` ikut terkirim. */
+    @PUT("/api/v1/inventory/products/{id}/pricing")
+    suspend fun updateProductPricing(
+        @Path("id") id: String,
+        @Body request: JsonObject,
     ): Response<ApiEnvelope<ProductCatalogDetailDto>>
 
     @POST("/api/v1/inventory/products")
@@ -122,22 +132,11 @@ interface InventoryV1Api {
     suspend fun activateProduct(@Path("id") id: String): Response<ApiEnvelope<ProductDataDto>>
 
     // Price tiers & price history
-    @GET("/api/v1/inventory/products/{id}/price-tiers")
-    suspend fun getPriceTiers(@Path("id") id: String): Response<ApiEnvelope<List<ProductPriceTierDto>>>
-
     @PUT("/api/v1/inventory/products/{id}/price-tiers")
     suspend fun replacePriceTiers(
         @Path("id") id: String,
         @Body request: ReplacePriceTiersV1Request,
     ): Response<ApiEnvelope<List<ProductPriceTierDto>>>
-
-    @GET("/api/v1/inventory/products/{id}/price-history")
-    suspend fun getPriceHistory(
-        @Path("id") id: String,
-        @Query("field") field: String? = null,
-        @Query("page") page: Int = 1,
-        @Query("limit") limit: Int = 20,
-    ): Response<ApiEnvelope<List<PriceHistoryV1Dto>>>
 
     /** Riwayat dengan DISCOUNT dan COST; `fields` dipisah koma dan tidak boleh digabung dengan `field`. */
     @GET("/api/v1/inventory/products/{id}/price-history")

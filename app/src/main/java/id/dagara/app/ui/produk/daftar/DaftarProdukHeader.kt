@@ -69,6 +69,7 @@ internal fun DaftarProdukHeader(
     onOpenFilter: () -> Unit,
     onLabelMassal: () -> Unit,
     onAdd: () -> Unit,
+    tabs: @Composable () -> Unit = {},
 ) {
     Surface(
         color = colors.headerSidebarBilahBawah,
@@ -154,7 +155,15 @@ internal fun DaftarProdukHeader(
                     }
                 }
             }
-            HorizontalDivider(thickness = 1.dp, color = colors.garisHeader)
+            // Garis bawah digambar lebih dulu; garis penanda tab aktif menutupinya.
+            Box {
+                HorizontalDivider(
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                    thickness = 1.dp,
+                    color = colors.garisHeader,
+                )
+                Box(modifier = Modifier.padding(bottom = 1.dp)) { tabs() }
+            }
         }
     }
 }

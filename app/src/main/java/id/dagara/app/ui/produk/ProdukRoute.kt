@@ -35,7 +35,6 @@ internal fun ProdukRoute(
     role: String,
     onAddProductClick: () -> Unit,
     onProductsClick: () -> Unit,
-    onPriceManagementClick: () -> Unit,
     onStockReportClick: () -> Unit,
     onRestockProductsClick: () -> Unit,
     onStockOpnameClick: () -> Unit,
@@ -87,7 +86,6 @@ internal fun ProdukRoute(
             when (action) {
                 ProdukActionId.ADD_PRODUCT -> navigateDest(AdminDestination.AddProduct, onAddProductClick)
                 ProdukActionId.PRODUCTS -> navigateDest(AdminDestination.Products, onProductsClick)
-                ProdukActionId.PRICES -> navigateDest(AdminDestination.PriceManagement, onPriceManagementClick)
                 ProdukActionId.STOCK_CARD -> navigateDest(AdminDestination.StockReport, onStockReportClick)
                 ProdukActionId.PRODUCTS_RESTOCK -> onRestockProductsClick()
                 ProdukActionId.ADJUST_STOCK -> navigateDest(AdminDestination.StockOpname, onStockOpnameClick)

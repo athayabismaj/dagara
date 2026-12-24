@@ -2,6 +2,11 @@ package id.dagara.app.navigation
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -10,12 +15,13 @@ import androidx.navigation.navArgument
 import id.dagara.app.data.di.AppContainer
 import id.dagara.app.data.session.SessionUser
 import id.dagara.app.data.session.SessionManager
-import id.dagara.app.ui.pricemanagement.ProductPriceEditRoute
 import id.dagara.app.ui.produk.daftar.DaftarProdukRoute
 import id.dagara.app.ui.produk.detail.DetailProdukAccess
 import id.dagara.app.ui.produk.detail.DetailProdukNavigation
 import id.dagara.app.ui.produk.detail.DetailProdukRoute
+import id.dagara.app.ui.produk.harga.EditHargaRoute
 import id.dagara.app.ui.stockreport.ProductStockCardRoute
+import kotlinx.coroutines.flow.map
 
 /** Halaman Produk pemilik: Daftar, Detail, mutasi stok per produk, dan edit harga per produk. */
 internal fun NavGraphBuilder.productGraph(
@@ -33,24 +39,15 @@ internal fun NavGraphBuilder.productGraph(
             },
         ),
     ) { entry ->
-        SignedInRoute(navController, sessionManager) { user ->
-            DaftarProdukRoute(
-                catalogRepository = appContainer.productCatalogRepository,
-                thermalPrinterManager = appContainer.thermalPrinterManager,
-                name = user.name,
-                role = user.role,
-                restockOnly = entry.arguments?.getString(AppRoute.Products.STOCK_ARG) == AppRoute.Products.STOCK_RESTOCK,
-                onBack = { navController.returnToCaller(AppRoute.BackofficeStock.route) },
-                onProductClick = { id -> navController.navigateOnTop(AppRoute.ProductDetail.createRoute(id)) },
-                onAddProductClick = { navController.navigateOnTop(AppRoute.AddProduct.route) },
-                onImportClick = { navController.navigateOnTop(AppRoute.DataImport.route) },
-                onProfileClick = { navController.navigateOnTop(AppRoute.AdminProfile.route) },
-                onLogout = { navController.logout(sessionManager) },
-            )
-        }
+        DaftarProdukDestination(entry, navController, sessionManager, appContainer, openPriceTab = false)
     }
 
-    productIdRoute(navController, sessionManager, AppRoute.ProductDetail.route) { user, productId ->
+    composable(AppRoute.PriceManagement.route) { entry ->
+        DaftarProdukDestination(entry, navController, sessionManager, appContainer, openPriceTab = true)
+    }
+
+    productIdRoute(navController, sessionManager, AppRoute.ProductDetail.route) { entry, user, productId ->
+        val savedMessage by entry.savedProductMessage()
         DetailProdukRoute(
             productId = productId,
             name = user.name,
@@ -68,10 +65,12 @@ internal fun NavGraphBuilder.productGraph(
                 onProfile = { navController.navigateOnTop(AppRoute.AdminProfile.route) },
                 onLogout = { navController.logout(sessionManager) },
             ),
+            savedMessage = savedMessage,
+            onSavedMessageShown = entry::clearProductMessage,
         )
     }
 
-    productIdRoute(navController, sessionManager, AppRoute.ProductStockCard.route) { _, productId ->
+    productIdRoute(navController, sessionManager, AppRoute.ProductStockCard.route) { _, _, productId ->
         ProductStockCardRoute(
             productId = productId,
             catalogRepository = appContainer.productCatalogRepository,
@@ -80,16 +79,67 @@ internal fun NavGraphBuilder.productGraph(
         )
     }
 
-    productIdRoute(navController, sessionManager, AppRoute.ProductPriceEdit.route) { _, productId ->
-        ProductPriceEditRoute(
+    productIdRoute(navController, sessionManager, AppRoute.ProductPriceEdit.route) { _, user, productId ->
+        val online = remember(appContainer) { appContainer.offlineStatusRepository.status.map { it.isOnline } }
+        EditHargaRoute(
             productId = productId,
-            inventoryRepository = appContainer.inventoryRepository,
+            user = user,
+            catalogRepository = appContainer.productCatalogRepository,
+            pricingRepository = appContainer.productPricingRepository,
+            pendingSubmissionStore = appContainer.pendingSubmissionStore,
+            online = online,
             onBack = { navController.returnToCaller(AppRoute.Products.route) },
-            onStockClick = { navController.navigateOnTop(AppRoute.BackofficeStock.route) },
-            onDashboardClick = { navController.navigateOnTop(AppRoute.Dashboard.route) },
-            onPriceHistoryClick = { navController.navigateOnTop(AppRoute.ProductPriceHistory.createRoute(productId)) },
+            onSaved = navController::returnWithProductMessage,
+            onProfileClick = { navController.navigateOnTop(AppRoute.AdminProfile.route) },
+            onLogout = { navController.logout(sessionManager) },
         )
     }
+}
+
+@Composable
+private fun DaftarProdukDestination(
+    entry: NavBackStackEntry,
+    navController: NavHostController,
+    sessionManager: SessionManager,
+    appContainer: AppContainer,
+    openPriceTab: Boolean,
+) = SignedInRoute(navController, sessionManager) { user ->
+    val savedMessage by entry.savedProductMessage()
+    DaftarProdukRoute(
+        catalogRepository = appContainer.productCatalogRepository,
+        thermalPrinterManager = appContainer.thermalPrinterManager,
+        name = user.name,
+        role = user.role,
+        restockOnly = entry.arguments?.getString(AppRoute.Products.STOCK_ARG) == AppRoute.Products.STOCK_RESTOCK,
+        canManagePrices = AppRouteAccessPolicy.isAllowed(AppRoute.ProductPriceEdit.route, user),
+        openPriceTab = openPriceTab,
+        savedMessage = savedMessage,
+        onSavedMessageShown = entry::clearProductMessage,
+        onEditPriceClick = { id -> navController.navigateOnTop(AppRoute.ProductPriceEdit.createRoute(id)) },
+        onBack = { navController.returnToCaller(AppRoute.BackofficeStock.route) },
+        onProductClick = { id -> navController.navigateOnTop(AppRoute.ProductDetail.createRoute(id)) },
+        onAddProductClick = { navController.navigateOnTop(AppRoute.AddProduct.route) },
+        onImportClick = { navController.navigateOnTop(AppRoute.DataImport.route) },
+        onProfileClick = { navController.navigateOnTop(AppRoute.AdminProfile.route) },
+        onLogout = { navController.logout(sessionManager) },
+    )
+}
+
+/** Pesan hasil simpan yang dititipkan layar berikutnya, mis. "Harga tersimpan"; tampil sekali. */
+private const val PRODUCT_MESSAGE_KEY = "product_message"
+
+@Composable
+internal fun NavBackStackEntry.savedProductMessage(): State<String?> =
+    savedStateHandle.getStateFlow<String?>(PRODUCT_MESSAGE_KEY, null).collectAsStateWithLifecycle()
+
+internal fun NavBackStackEntry.clearProductMessage() {
+    savedStateHandle[PRODUCT_MESSAGE_KEY] = null
+}
+
+/** Tutup layar simpan dan tampilkan [message] di layar yang membukanya (Daftar atau Detail produk). */
+internal fun NavHostController.returnWithProductMessage(message: String) {
+    previousBackStackEntry?.savedStateHandle?.set(PRODUCT_MESSAGE_KEY, message)
+    returnToCaller(AppRoute.Products.route)
 }
 
 /** Aksi Detail produk memakai izin yang sama dengan penjaga halaman tujuannya; harga beli hanya untuk pemilik. */
@@ -106,7 +156,7 @@ private fun NavGraphBuilder.productIdRoute(
     navController: NavHostController,
     sessionManager: SessionManager,
     route: String,
-    content: @Composable (SessionUser, String) -> Unit,
+    content: @Composable (NavBackStackEntry, SessionUser, String) -> Unit,
 ) = composable(
     route = route,
     arguments = listOf(navArgument(PRODUCT_ID_ARG) { type = NavType.StringType }),
@@ -116,7 +166,7 @@ private fun NavGraphBuilder.productIdRoute(
         if (productId.isNullOrBlank()) {
             LaunchedEffect(Unit) { navController.returnToCaller(AppRoute.Products.route) }
         } else {
-            content(user, productId)
+            content(entry, user, productId)
         }
     }
 }

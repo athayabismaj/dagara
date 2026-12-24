@@ -7,6 +7,8 @@ import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import id.dagara.app.data.model.CatalogPriceCondition
+import id.dagara.app.data.model.CatalogPromoFilter
 import id.dagara.app.data.model.CatalogSort
 import id.dagara.app.data.model.CatalogStatusFilter
 import id.dagara.app.data.model.CatalogStockFilter
@@ -30,12 +32,14 @@ internal class DaftarProdukViewModel(
     private val repository: ProductCatalogRepository,
     private val savedState: SavedStateHandle = SavedStateHandle(),
     initialFilter: ProdukFilter = ProdukFilter(),
+    tab: DaftarProdukTab = DaftarProdukTab.SEMUA,
     private val nowProvider: () -> LocalDateTime = LocalDateTime::now,
 ) : ViewModel() {
 
     private val labelLoader = LabelProductLoader(repository)
     private val _state = MutableStateFlow(
         DaftarProdukUiState(
+            tab = tab,
             filter = savedState.readFilter() ?: initialFilter,
             appliedSearch = savedState.get<String>(KEY_SEARCH).orEmpty(),
         ),
@@ -98,6 +102,9 @@ internal class DaftarProdukViewModel(
     }
 
     fun showRestock() = applyFilter(_state.value.filter.toRestock())
+
+    fun showPriceCondition(condition: CatalogPriceCondition) =
+        applyFilter(_state.value.filter.copy(priceCondition = condition))
 
     /** Tombol "Hapus filter" di keadaan kosong; kata cari tetap berlaku. */
     fun clearFilter() = applyFilter(ProdukFilter())
@@ -304,6 +311,7 @@ internal class DaftarProdukViewModel(
                         if (it.filter.isDefault) " Filter dan urutan butuh internet; pencarian tetap bisa dipakai."
                         else " Filter tidak diterapkan karena butuh internet; pencarian tetap bisa dipakai.",
                     )
+                    if (it.tab == DaftarProdukTab.HARGA) append(" Harga beli dan margin butuh internet.")
                     append(" Produk nonaktif bisa belum lengkap.")
                 },
                 error = null,
@@ -364,11 +372,13 @@ internal class DaftarProdukViewModel(
                 filter.sort.name,
                 filter.categoryId.orEmpty(),
                 filter.categoryName.orEmpty(),
+                filter.priceCondition.name,
+                filter.promo.name,
             )
         }
 
         private fun SavedStateHandle.readFilter(): ProdukFilter? {
-            val saved = get<ArrayList<String>>(KEY_FILTER)?.takeIf { it.size == 5 } ?: return null
+            val saved = get<ArrayList<String>>(KEY_FILTER)?.takeIf { it.size == 7 } ?: return null
             return runCatching {
                 ProdukFilter(
                     status = CatalogStatusFilter.valueOf(saved[0]),
@@ -376,14 +386,19 @@ internal class DaftarProdukViewModel(
                     sort = CatalogSort.valueOf(saved[2]),
                     categoryId = saved[3].ifEmpty { null },
                     categoryName = saved[4].ifEmpty { null },
+                    priceCondition = CatalogPriceCondition.valueOf(saved[5]),
+                    promo = CatalogPromoFilter.valueOf(saved[6]),
                 )
             }.getOrNull()
         }
 
-        fun factory(repository: ProductCatalogRepository, initialFilter: ProdukFilter): ViewModelProvider.Factory =
-            viewModelFactory {
-                initializer { DaftarProdukViewModel(repository, createSavedStateHandle(), initialFilter) }
-            }
+        fun factory(
+            repository: ProductCatalogRepository,
+            tab: DaftarProdukTab,
+            initialFilter: ProdukFilter = ProdukFilter(),
+        ): ViewModelProvider.Factory = viewModelFactory {
+            initializer { DaftarProdukViewModel(repository, createSavedStateHandle(), initialFilter, tab) }
+        }
     }
 }
 

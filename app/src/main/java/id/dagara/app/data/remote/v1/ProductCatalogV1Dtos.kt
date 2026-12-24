@@ -2,6 +2,7 @@ package id.dagara.app.data.remote.v1
 
 import id.dagara.app.data.remote.ApiEnvelope
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.encoding.Decoder
@@ -49,6 +50,7 @@ data class CatalogEffectiveDto(
 private data class CatalogExtrasDto(
     val stock: ProductStockDto? = null,
     val effective: CatalogEffectiveDto? = null,
+    val baseUnitLocked: Boolean? = null,
 )
 
 /** `ProductData` + `stock` + `effective` (skema `allOf`): isi produknya tetap memakai [ProductDataDto]. */
@@ -57,6 +59,7 @@ data class ProductCatalogItemDto(
     val product: ProductDataDto,
     val stock: ProductStockDto? = null,
     val effective: CatalogEffectiveDto? = null,
+    val baseUnitLocked: Boolean? = null,
 ) {
     internal object Serializer : KSerializer<ProductCatalogItemDto> {
         override val descriptor: SerialDescriptor = JsonObject.serializer().descriptor
@@ -69,6 +72,7 @@ data class ProductCatalogItemDto(
                 product = input.json.decodeFromJsonElement(element),
                 stock = extras.stock,
                 effective = extras.effective,
+                baseUnitLocked = extras.baseUnitLocked,
             )
         }
 
@@ -87,6 +91,10 @@ data class ProductSummaryMetaDto(
     val inactiveCount: Long,
     val categoryCount: Long,
     val restockCount: Long,
+    val avgMarginPct: String? = null,
+    val costedCount: Long? = null,
+    val noCostCount: Long? = null,
+    val lowMarginCount: Long? = null,
 )
 
 @Serializable
@@ -96,12 +104,24 @@ data class ProductStatusFacetDto(val all: Long, val active: Long, val inactive: 
 data class ProductStockFacetDto(val all: Long, val restock: Long, val safe: Long)
 
 @Serializable
+data class ProductPriceConditionFacetDto(
+    val all: Long,
+    @SerialName("no_cost") val noCost: Long,
+    @SerialName("low_margin") val lowMargin: Long,
+)
+
+@Serializable
+data class ProductPromoFacetDto(val all: Long, val discount: Long, val tier: Long)
+
+@Serializable
 data class ProductCategoryFacetDto(val id: String, val name: String, val count: Long)
 
 @Serializable
 data class ProductFacetsMetaDto(
     val status: ProductStatusFacetDto,
     val stockStatus: ProductStockFacetDto,
+    val priceCondition: ProductPriceConditionFacetDto? = null,
+    val promo: ProductPromoFacetDto? = null,
     val categories: List<ProductCategoryFacetDto> = emptyList(),
 )
 

@@ -7,6 +7,7 @@ import coil.Coil
 import id.dagara.app.data.auth.OfflinePinVerifierRecord
 import id.dagara.app.data.auth.OfflinePinVerifierStore
 import id.dagara.app.data.local.database.LocalAppSettingsDataSource
+import id.dagara.app.data.local.database.PendingSubmissionScopes
 import id.dagara.app.data.local.database.TbTerminalDatabase
 import id.dagara.app.data.local.model.SyncStatus
 import id.dagara.app.data.local.retention.LocalTempFileCleaner
@@ -260,7 +261,8 @@ class TenantLocalIsolationManager(
             pendingSyncCount = syncQueueDao.countByStatus(SyncStatus.PENDING),
             failedSyncCount = syncQueueDao.countByStatus(SyncStatus.FAILED),
             inReviewSyncCount = syncQueueDao.countByStatus(SyncStatus.IN_REVIEW),
-            pendingSubmissionsCount = database.pendingSubmissionDao().getAll().size,
+            pendingSubmissionsCount = database.pendingSubmissionDao().getAll()
+                .count { !PendingSubmissionScopes.isProductPricing(it.scope) },
             openCashSessionsCount = database.cashSessionDao().countOpenSessions(),
         )
     }

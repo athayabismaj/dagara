@@ -6,7 +6,9 @@ import androidx.test.core.app.ApplicationProvider
 import id.dagara.app.data.local.database.TbTerminalDatabase
 import id.dagara.app.data.local.entity.LocalProductEntity
 import id.dagara.app.data.local.model.ScaledDecimal2
+import id.dagara.app.data.model.CatalogPriceCondition
 import id.dagara.app.data.model.CatalogPriceField
+import id.dagara.app.data.model.CatalogPromoFilter
 import id.dagara.app.data.model.CatalogSort
 import id.dagara.app.data.model.CatalogStatusFilter
 import id.dagara.app.data.model.CatalogStockFilter
@@ -136,6 +138,39 @@ class V1ProductCatalogRepositoryTest {
         assertEquals("all", url.queryParameter("status"))
         assertNull(url.queryParameter("stockStatus"))
         assertNull(url.queryParameter("search"))
+    }
+
+    @Test
+    fun `price tab sends its own filters and reads margin summary and facets`() = runBlocking {
+        enqueue(
+            """{"data":[${product(ownerExtras)}],"meta":{"page":1,"limit":20,"total":1,"totalPages":1,
+              "summary":{"totalCount":60,"activeCount":57,"inactiveCount":3,"categoryCount":6,"restockCount":8,
+                         "avgMarginPct":"18.40","costedCount":55,"noCostCount":5,"lowMarginCount":4},
+              "facets":{"status":{"all":60,"active":57,"inactive":3},
+                        "stockStatus":{"all":60,"restock":8,"low":5,"out":3,"safe":52},
+                        "priceCondition":{"all":60,"no_cost":5,"low_margin":4},
+                        "promo":{"all":60,"discount":7,"tier":9},"categories":[]}}}"""
+        )
+        val page = (
+            repository.getPage(
+                ProductCatalogQuery(
+                    sort = CatalogSort.MARGIN_ASC,
+                    priceCondition = CatalogPriceCondition.LOW_MARGIN,
+                    promo = CatalogPromoFilter.TIER,
+                ),
+                page = 1, limit = 20, includeSummary = true, includeFacets = true,
+            ) as RepositoryResult.Success
+            ).data
+        val url = server.takeRequest().requestUrl!!
+        assertEquals("low_margin", url.queryParameter("priceCondition"))
+        assertEquals("tier", url.queryParameter("promo"))
+        assertEquals("margin_asc", url.queryParameter("sort"))
+
+        val pricing = page.summary!!.pricing!!
+        assertEquals(BigDecimal("18.40"), pricing.avgMarginPct)
+        assertEquals(listOf(55L, 5L, 4L), listOf(pricing.costedCount, pricing.noCostCount, pricing.lowMarginCount))
+        assertEquals(5L, page.facets!!.priceConditions[CatalogPriceCondition.NO_COST])
+        assertEquals(9L, page.facets!!.promos[CatalogPromoFilter.TIER])
     }
 
     @Test

@@ -1,6 +1,5 @@
 package id.dagara.app.data.costing
 
-import id.dagara.app.data.model.ProductStock
 import id.dagara.app.domain.pricing.PricingEngine
 import id.dagara.app.domain.pricing.PricingSettings
 import java.math.BigDecimal
@@ -25,7 +24,10 @@ data class ProductMargin(
 
     val isLow: Boolean get() = hasCost && (percent == null || percent < LOW_MARGIN_PERCENT)
 
-    val roundedPercent: Int? get() = percent?.setScale(0, RoundingMode.HALF_UP)?.toInt()
+    /** Dibulatkan seperti `marginPct` dari server (2 desimal). */
+    val serverPercent: BigDecimal? get() = percent?.setScale(2, RoundingMode.HALF_UP)
+
+    val roundedPercent: Int? get() = serverPercent?.setScale(0, RoundingMode.HALF_UP)?.toInt()
 
     companion object {
         private val LOW_MARGIN_PERCENT = BigDecimal.TEN
@@ -55,18 +57,6 @@ data class ProductMargin(
                 null
             }
             return ProductMargin(effective, net, percent, hasCost)
-        }
-
-        /** Margin harga retail; diskon tanpa jenis (data lama) dianggap nominal rupiah. */
-        fun ofRetail(product: ProductStock, tax: PricingSettings): ProductMargin {
-            val type = product.catalogDiscountType
-            return of(
-                price = product.priceRetail,
-                discountType = type ?: "FIXED_AMOUNT",
-                discountValue = if (type != null) product.catalogDiscountValue else product.discount,
-                cost = product.priceBuy,
-                tax = tax,
-            )
         }
     }
 }

@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
@@ -59,6 +58,7 @@ import id.dagara.app.data.model.ProductStock
 import id.dagara.app.ui.keuangan.shared.ListCard
 import id.dagara.app.ui.produk.ProdukIcons
 import id.dagara.app.ui.produk.produkTextStyle
+import id.dagara.app.ui.produk.shared.ProdukSectionHeader
 import id.dagara.app.ui.products.components.ProductPhotoThumbnail
 import id.dagara.app.ui.theme.DagaraColorTokens
 
@@ -294,29 +294,14 @@ internal fun DetailSection(
     notes: List<String> = emptyList(),
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
-        // Tinggi baris mengikuti teks; tautan punya area sentuh 48 tanpa menambah jarak yang terlihat.
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 8.dp)
-                .height(with(LocalDensity.current) { 18.sp.toDp() }),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = title,
-                style = produkTextStyle(13.sp, 18.sp, FontWeight.SemiBold, colors.teksKedua),
-                modifier = Modifier.weight(1f).padding(start = 4.dp).semantics { heading() },
-            )
-            if (linkLabel != null) {
-                DetailSectionLink(
-                    label = linkLabel,
-                    enabled = linkEnabled,
-                    colors = colors,
-                    onClick = onLinkClick,
-                    testTag = linkTestTag,
-                )
-            }
-        }
+        ProdukSectionHeader(
+            title = title,
+            colors = colors,
+            linkLabel = linkLabel,
+            linkEnabled = linkEnabled,
+            linkTestTag = linkTestTag,
+            onLinkClick = onLinkClick,
+        )
         ListCard(colors = colors) {
             rows.forEachIndexed { index, row ->
                 if (index > 0) {
@@ -332,40 +317,6 @@ internal fun DetailSection(
                 modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 8.dp).testTag("detail-produk-keterangan-harga"),
             )
         }
-    }
-}
-
-@Composable
-private fun DetailSectionLink(
-    label: String,
-    enabled: Boolean,
-    colors: DagaraColorTokens,
-    onClick: () -> Unit,
-    testTag: String,
-) {
-    Row(
-        modifier = Modifier
-            .requiredHeight(48.dp)
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                enabled = enabled,
-                role = Role.Button,
-                onClick = onClick,
-            )
-            .padding(horizontal = 4.dp)
-            .alpha(if (enabled) 1f else 0.5f)
-            .testTag(testTag),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        Text(text = label, style = produkTextStyle(13.sp, 18.sp, FontWeight.Medium, colors.teksKedua))
-        Icon(
-            imageVector = ProdukIcons.ChevronRight,
-            contentDescription = null,
-            tint = colors.teksKedua,
-            modifier = Modifier.size(16.dp),
-        )
     }
 }
 

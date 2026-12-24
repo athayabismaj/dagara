@@ -8,14 +8,13 @@ import org.junit.Test
 class ProdukModelsTest {
 
     @Test
-    fun `menu has two groups and five rows with design text and icons`() {
+    fun `menu has two groups and four rows with design text and icons`() {
         val groups = buildProdukMenuGroups()
         assertEquals(listOf("Katalog", "Kontrol stok"), groups.map { it.title })
         val rows = groups.flatMap { it.rows }
         assertEquals(
             listOf(
-                "Daftar produk" to "Cari, tambah, dan ubah produk",
-                "Harga & margin" to "Atur harga jual, modal, dan untung",
+                "Daftar produk" to "Cari dan ubah produk, harga, dan margin",
                 "Kategori & satuan" to "Atur kelompok dan satuan produk",
                 "Kartu stok" to "Lihat sisa dan riwayat stok",
                 "Sesuaikan stok" to "Catat opname, koreksi, dan retur",
@@ -25,7 +24,6 @@ class ProdukModelsTest {
         assertEquals(
             listOf(
                 ProdukIcons.Package,
-                ProdukIcons.PriceTag,
                 ProdukIcons.Folder,
                 ProdukIcons.Clipboard,
                 ProdukIcons.Sliders,
@@ -35,17 +33,16 @@ class ProdukModelsTest {
         assertEquals(
             listOf(
                 ProdukActionId.PRODUCTS,
-                ProdukActionId.PRICES,
                 ProdukActionId.CATEGORIES_AND_UNITS,
                 ProdukActionId.STOCK_CARD,
                 ProdukActionId.ADJUST_STOCK,
             ),
             rows.map { it.id },
         )
-        // Keterangan tanpa angka dan paling panjang sekitar 34 huruf (spesifikasi).
+        // Keterangan tanpa angka dan paling panjang 39 huruf (teks Daftar produk di spesifikasi).
         rows.forEach { row ->
             assertFalse(row.subtitle.any(Char::isDigit))
-            assertTrue(row.subtitle.length <= 34)
+            assertTrue(row.subtitle.length <= 39)
         }
     }
 

@@ -21,7 +21,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import id.dagara.app.data.model.CatalogCategoryFacet
-import id.dagara.app.data.model.CatalogSort
+import id.dagara.app.data.model.CatalogPriceCondition
+import id.dagara.app.data.model.CatalogPromoFilter
 import id.dagara.app.data.model.CatalogStatusFilter
 import id.dagara.app.data.model.CatalogStockFilter
 import id.dagara.app.data.model.ProductCatalogFacets
@@ -45,6 +46,7 @@ internal fun filterCategories(facets: ProductCatalogFacets?, draft: ProdukFilter
 
 @Composable
 internal fun DaftarProdukFilterSheet(
+    tab: DaftarProdukTab,
     isTablet: Boolean,
     initial: ProdukFilter,
     preview: FilterPreviewState,
@@ -66,7 +68,7 @@ internal fun DaftarProdukFilterSheet(
         testTag = "daftar-produk-lembar-filter",
     ) {
         TagihanFilterSheetHeader(
-            title = "Filter produk",
+            title = if (tab == DaftarProdukTab.HARGA) "Filter harga" else "Filter produk",
             isDirty = !draft.isDefault,
             colors = colors,
             onDismiss = onDismiss,
@@ -78,36 +80,9 @@ internal fun DaftarProdukFilterSheet(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp, vertical = 4.dp),
         ) {
-            FilterSectionHeader(title = "Status produk", colors = colors, topPadding = 6.dp)
-            ChipFlow {
-                CatalogStatusFilter.entries.forEach { option ->
-                    val count = facets?.let {
-                        when (option) {
-                            CatalogStatusFilter.ALL -> it.statusAll
-                            CatalogStatusFilter.ACTIVE -> it.statusActive
-                            CatalogStatusFilter.INACTIVE -> it.statusInactive
-                        }
-                    }
-                    Chip(option.label, count, draft.status == option, colors, "status-${option.apiValue}") {
-                        draft = draft.copy(status = option)
-                    }
-                }
-            }
-            FilterDivider(colors)
-            FilterSectionHeader(title = "Kondisi stok", colors = colors)
-            ChipFlow {
-                CatalogStockFilter.entries.forEach { option ->
-                    val count = facets?.let {
-                        when (option) {
-                            CatalogStockFilter.ALL -> it.stockAll
-                            CatalogStockFilter.RESTOCK -> it.stockRestock
-                            CatalogStockFilter.SAFE -> it.stockSafe
-                        }
-                    }
-                    Chip(option.label, count, draft.stock == option, colors, "stok-${option.name.lowercase()}") {
-                        draft = draft.copy(stock = option)
-                    }
-                }
+            when (tab) {
+                DaftarProdukTab.SEMUA -> StockFilterSections(draft, facets, colors) { draft = it }
+                DaftarProdukTab.HARGA -> PriceFilterSections(draft, facets, colors) { draft = it }
             }
             FilterDivider(colors)
             FilterSectionHeader(title = "Kategori", colors = colors)
@@ -124,7 +99,7 @@ internal fun DaftarProdukFilterSheet(
             FilterDivider(colors)
             FilterSectionHeader(title = "Urutkan", colors = colors)
             ChipFlow {
-                CatalogSort.entries.forEach { option ->
+                tab.sorts.forEach { option ->
                     Chip(option.label, null, draft.sort == option, colors, "urut-${option.apiValue}") {
                         draft = draft.copy(sort = option)
                     }
@@ -145,6 +120,74 @@ internal fun DaftarProdukFilterSheet(
                 onClick = { onApply(draft) },
                 testTag = "daftar-produk-terapkan-filter",
             )
+        }
+    }
+}
+
+@Composable
+private fun StockFilterSections(
+    draft: ProdukFilter,
+    facets: ProductCatalogFacets?,
+    colors: DagaraColorTokens,
+    onChange: (ProdukFilter) -> Unit,
+) {
+    FilterSectionHeader(title = "Status produk", colors = colors, topPadding = 6.dp)
+    ChipFlow {
+        CatalogStatusFilter.entries.forEach { option ->
+            val count = facets?.let {
+                when (option) {
+                    CatalogStatusFilter.ALL -> it.statusAll
+                    CatalogStatusFilter.ACTIVE -> it.statusActive
+                    CatalogStatusFilter.INACTIVE -> it.statusInactive
+                }
+            }
+            Chip(option.label, count, draft.status == option, colors, "status-${option.apiValue}") {
+                onChange(draft.copy(status = option))
+            }
+        }
+    }
+    FilterDivider(colors)
+    FilterSectionHeader(title = "Kondisi stok", colors = colors)
+    ChipFlow {
+        CatalogStockFilter.entries.forEach { option ->
+            val count = facets?.let {
+                when (option) {
+                    CatalogStockFilter.ALL -> it.stockAll
+                    CatalogStockFilter.RESTOCK -> it.stockRestock
+                    CatalogStockFilter.SAFE -> it.stockSafe
+                }
+            }
+            Chip(option.label, count, draft.stock == option, colors, "stok-${option.name.lowercase()}") {
+                onChange(draft.copy(stock = option))
+            }
+        }
+    }
+}
+
+@Composable
+private fun PriceFilterSections(
+    draft: ProdukFilter,
+    facets: ProductCatalogFacets?,
+    colors: DagaraColorTokens,
+    onChange: (ProdukFilter) -> Unit,
+) {
+    FilterSectionHeader(title = "Kondisi harga", colors = colors, topPadding = 6.dp)
+    ChipFlow {
+        CatalogPriceCondition.entries.forEach { option ->
+            val tag = "harga-${option.name.lowercase()}"
+            Chip(option.label, facets?.priceConditions?.get(option), draft.priceCondition == option, colors, tag) {
+                onChange(draft.copy(priceCondition = option))
+            }
+        }
+    }
+    FilterDivider(colors)
+    FilterSectionHeader(title = "Diskon dan grosir", colors = colors)
+    ChipFlow {
+        CatalogPromoFilter.entries.forEach { option ->
+            val tag = "promo-${option.name.lowercase()}"
+            Chip(option.label, facets?.promos?.get(option), draft.promo == option, colors, tag) {
+                onChange(draft.copy(promo = option))
+            }
         }
     }
 }

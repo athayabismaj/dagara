@@ -6,11 +6,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.KeyInjectionScope
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertWidthIsAtLeast
@@ -22,12 +24,17 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.unit.dp
+import id.dagara.app.data.model.CatalogPriceCondition
+import id.dagara.app.data.model.CatalogPromoFilter
 import id.dagara.app.data.model.CatalogStatusFilter
 import id.dagara.app.data.model.CatalogStockFilter
 import id.dagara.app.ui.produk.shared.testItem
+import id.dagara.app.ui.settings.ProfileToastState
+import id.dagara.app.ui.settings.ProfileToastTone
 import id.dagara.app.ui.theme.LightDagaraColors
 import id.dagara.app.ui.transaksi.components.FilterPreviewState
 import kotlinx.coroutines.runBlocking
@@ -53,6 +60,8 @@ class DaftarProdukScreenTest {
     private val submitted = mutableListOf<String>()
     private lateinit var searchState: ProdukSearchState
     private var state by mutableStateOf(sampleDaftarProdukState())
+    private var tabs = DaftarProdukTab.entries.toList()
+    private var toast by mutableStateOf<ProfileToastState?>(null)
 
     private fun setScreen(initial: DaftarProdukUiState = sampleDaftarProdukState(), listState: LazyListState = LazyListState()) {
         state = initial
@@ -70,12 +79,23 @@ class DaftarProdukScreenTest {
                     onImport = { events += "impor" },
                     onLabelMassal = { events += "label" },
                     onShowRestock = { events += "restok" },
+                    onShowPriceCondition = { events += "harga:$it" },
                     onClearFilter = { events += "hapus-filter" },
                     onRetry = { events += "coba-lagi" },
-                    onApplyFilter = { events += "filter:${it.status}/${it.stock}/${it.categoryName}" },
+                    onApplyFilter = {
+                        events += if (it.priceCondition == CatalogPriceCondition.ALL && it.promo == CatalogPromoFilter.ALL) {
+                            "filter:${it.status}/${it.stock}/${it.categoryName}"
+                        } else {
+                            "filter:${it.priceCondition}/${it.promo}/${it.sort}"
+                        }
+                    },
                     onLoadNextPage = { events += "lanjut" },
                 ),
                 searchState = searchState,
+                tabs = tabs,
+                onSelectTab = { events += "tab:${it.key}" },
+                toast = toast,
+                onConsumeToast = { toast = null },
                 listState = listState,
                 colors = LightDagaraColors,
             )
@@ -269,5 +289,79 @@ class DaftarProdukScreenTest {
         state = state.copy(contentToken = state.contentToken + 1)
         composeRule.waitForIdle()
         assertEquals(0, listState.firstVisibleItemIndex)
+    }
+
+    @Test
+    fun priceTabShowsCostPromoAndMargin() {
+        setScreen(sampleHargaMarginState())
+        composeRule.onNodeWithTag("produk-tab-harga").assertIsSelected().assertHeightIsAtLeast(48.dp)
+        composeRule.onNodeWithTag("daftar-produk-ringkasan").assertTextContains("+18%")
+        composeRule.onNodeWithTag("daftar-produk-ringkasan").assertTextContains("Dari 58 produk dengan harga beli")
+        composeRule.onNodeWithTag("daftar-produk-baris-SMN-005").assertTextContains("Harga beli Rp 88.000")
+        composeRule.onNodeWithTag("daftar-produk-baris-SMN-005").assertTextContains("Margin +19%")
+        composeRule.onNodeWithTag("daftar-produk-baris-ATP-005").assertTextContains("Harga beli belum diisi")
+        composeRule.onNodeWithTag("daftar-produk-baris-ATP-005").assertTextContains("Tanpa HPP")
+        composeRule.onNodeWithTag("daftar-produk-baris-BSI-004").assertTextContains("Harga beli Rp 85.000 · diskon 5%")
+        composeRule.onNodeWithTag("daftar-produk-baris-PSR-005").assertTextContains("Harga beli Rp 7.400 · grosir 2 tingkat")
+        composeRule.onNodeWithTag("daftar-produk-baris-PKU-003").assertTextContains("Rugi 4%")
+
+        composeRule.onNodeWithTag("daftar-produk-pintasan-harga").performClick()
+        composeRule.onNodeWithTag("produk-tab-semua").performClick()
+        assertEquals(listOf("harga:NO_COST", "tab:semua"), events.filter { it != "lanjut" })
+    }
+
+    @Test
+    fun priceShortcutFallsBackToLowMarginAndHidesWhenFiltered() {
+        val state = sampleHargaMarginState()
+        val summary = state.summary!!
+        val costed = state.copy(summary = summary.copy(pricing = summary.pricing!!.copy(noCostCount = 0)))
+        assertEquals(PriceShortcut(CatalogPriceCondition.LOW_MARGIN, 4), costed.priceShortcut)
+        assertEquals(null, costed.copy(filter = ProdukFilter(priceCondition = CatalogPriceCondition.LOW_MARGIN)).priceShortcut)
+        assertEquals(null, costed.restockShortcutCount)
+    }
+
+    @Test
+    fun offlinePriceRowsDoNotClaimMissingCost() {
+        setScreen(
+            sampleHargaMarginState().copy(
+                items = listOf(testItem("a").copy(effectiveRetail = null)), summary = null, hasMore = false, isOffline = true,
+            ),
+        )
+        composeRule.onNodeWithTag("daftar-produk-baris-a").assertTextContains("SKU-a · Semen & Perekat")
+        composeRule.onNodeWithText("Tanpa HPP").assertDoesNotExist()
+    }
+
+    @Test
+    fun priceFilterHasItsOwnOptions() {
+        setScreen(sampleHargaMarginState().copy(facets = sampleProductFacets(), preview = FilterPreviewState.Count(3)))
+        composeRule.onNodeWithTag("daftar-produk-filter").performClick()
+        composeRule.onNodeWithText("Filter harga").assertIsDisplayed()
+        composeRule.onNodeWithText("Status produk").assertDoesNotExist()
+        composeRule.onNodeWithTag("daftar-produk-filter-harga-low_margin").performClick()
+        composeRule.onNodeWithTag("daftar-produk-filter-promo-tier").performClick()
+        // Chip ini belum terlihat sebelum digulir; ketukan biasa di test akan jatuh di luar lembar.
+        composeRule.onNodeWithTag("daftar-produk-filter-urut-margin_asc").performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.onNodeWithText("Tampilkan 3 produk").performClick()
+        assertEquals(listOf("filter:LOW_MARGIN/TIER/MARGIN_ASC"), events.filter { it != "lanjut" })
+    }
+
+    @Test
+    fun tabsAreHiddenWithoutPriceAccess() {
+        tabs = listOf(DaftarProdukTab.SEMUA)
+        setScreen()
+        composeRule.onNodeWithTag("produk-tab-harga").assertDoesNotExist()
+        composeRule.onNodeWithTag("produk-tab-semua").assertDoesNotExist()
+    }
+
+    @Test
+    fun savedMessageIsShownThenDisappears() {
+        setScreen(sampleHargaMarginState())
+        toast = ProfileToastState(1L, "Harga disimpan", ProfileToastTone.SUCCESS)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("daftar-produk-pesan").assertIsDisplayed()
+        composeRule.mainClock.advanceTimeBy(3_000)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("daftar-produk-pesan").assertDoesNotExist()
+        assertEquals(null, toast)
     }
 }

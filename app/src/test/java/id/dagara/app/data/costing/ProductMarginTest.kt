@@ -2,7 +2,7 @@ package id.dagara.app.data.costing
 
 import id.dagara.app.domain.pricing.PricingSettings
 import id.dagara.app.domain.pricing.TaxMode
-import id.dagara.app.ui.pricemanagement.formLabel
+import id.dagara.app.ui.products.formLabel
 import java.math.BigDecimal
 import java.math.RoundingMode
 import org.junit.Assert.assertEquals
@@ -63,7 +63,7 @@ class ProductMarginTest {
 
     @Test
     fun `labels round but status keeps the original value`() {
-        assertEquals("Margin +10%", margin(63_000, "PERCENTAGE", "5").formLabel(signed = true))
+        assertEquals("Margin 10%", margin(63_000, "PERCENTAGE", "5").formLabel())
         assertTrue(margin(63_000, "PERCENTAGE", "5").isLow)
         assertEquals("Rugi <1%", margin(63_000, "PERCENTAGE", "5", include).formLabel())
         assertEquals("Rugi 11%", margin(59_000, "FIXED_AMOUNT", "5000", include).formLabel())
