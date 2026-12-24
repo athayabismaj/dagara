@@ -9,11 +9,7 @@ import id.dagara.app.data.model.ProductPage
 import id.dagara.app.data.model.ProductStockPage
 import id.dagara.app.data.model.ProductUnit
 import id.dagara.app.data.model.ProductUnitPage
-import id.dagara.app.data.model.StockAdjustment
-import id.dagara.app.data.model.StockAdjustmentPage
-import id.dagara.app.data.model.StockCard
 import id.dagara.app.data.model.StockMovement
-import java.math.BigDecimal
 
 interface InventoryRepository {
     suspend fun getProductStocks(
@@ -35,59 +31,6 @@ interface InventoryRepository {
     suspend fun getOutlets(): RepositoryResult<List<OutletSummary>> =
         RepositoryResult.Success(emptyList())
 
-    suspend fun getStockAdjustments(
-        page: Int = 1,
-        limit: Int = 20,
-        search: String? = null,
-        type: String? = null
-    ): RepositoryResult<StockAdjustmentPage>
-
-    suspend fun getStockAdjustments(
-        page: Int = 1,
-        limit: Int = 20,
-        search: String? = null,
-        type: String? = null,
-        outletId: String? = null,
-        productId: String? = null,
-        number: String? = null,
-        startDate: String? = null,
-        endDate: String? = null,
-    ): RepositoryResult<StockAdjustmentPage> = getStockAdjustments(
-        page = page,
-        limit = limit,
-        search = search,
-        type = type,
-    )
-
-    suspend fun getStockCard(
-        page: Int = 1,
-        limit: Int = 20,
-        productId: String? = null,
-        search: String? = null,
-        type: String? = null,
-        startDate: String? = null,
-        endDate: String? = null
-    ): RepositoryResult<StockCard>
-
-    suspend fun getStockCard(
-        page: Int = 1,
-        limit: Int = 20,
-        productId: String? = null,
-        search: String? = null,
-        type: String? = null,
-        startDate: String? = null,
-        endDate: String? = null,
-        outletId: String? = null,
-    ): RepositoryResult<StockCard> = getStockCard(
-        page = page,
-        limit = limit,
-        productId = productId,
-        search = search,
-        type = type,
-        startDate = startDate,
-        endDate = endDate,
-    )
-
     /** Barang masuk terakhir satu produk dalam satuan dasar, terbaru dulu; `referenceNumber` = nomor pembelian. */
     suspend fun getPurchaseMovements(productId: String, limit: Int): RepositoryResult<List<StockMovement>> =
         RepositoryResult.Success(emptyList())
@@ -103,89 +46,6 @@ interface InventoryRepository {
     suspend fun deleteProduct(id: String): RepositoryResult<Unit>
 
     suspend fun activateProduct(id: String): RepositoryResult<Product>
-
-    suspend fun executeStockOpname(
-        productId: String,
-        adjustmentType: String,
-        actualQty: java.math.BigDecimal,
-        notes: String?
-    ): RepositoryResult<Unit>
-
-    suspend fun executeStockOpnameV1(
-        productId: String,
-        adjustmentType: String,
-        actualQty: BigDecimal,
-        expectedVersion: Long,
-        outletId: String? = null,
-        unitCost: Long? = null,
-        notes: String? = null,
-    ): RepositoryResult<StockAdjustment> {
-        return when (val legacy = executeStockOpname(productId, adjustmentType, actualQty, notes)) {
-            is RepositoryResult.Success -> RepositoryResult.Success(
-                StockAdjustment(
-                    id = "",
-                    productId = productId,
-                    sku = "",
-                    productName = "",
-                    categoryName = "",
-                    unitName = "",
-                    adjustmentType = adjustmentType,
-                    adjustmentTypeLabel = adjustmentType,
-                    qtyBefore = BigDecimal.ZERO,
-                    qtyAfter = actualQty,
-                    difference = BigDecimal.ZERO,
-                    reason = notes.orEmpty(),
-                    userId = "",
-                    source = "MANUAL",
-                    occurredOn = "",
-                    createdAt = "",
-                )
-            )
-            is RepositoryResult.Error -> legacy
-            is RepositoryResult.Exception -> legacy
-        }
-    }
-
-    suspend fun createOpeningStock(
-        productId: String,
-        date: String,
-        quantity: BigDecimal,
-        note: String
-    ): RepositoryResult<Unit>
-
-    suspend fun createOpeningStockV1(
-        productId: String,
-        date: String,
-        quantity: BigDecimal,
-        unitCost: Long,
-        note: String,
-        outletId: String? = null,
-    ): RepositoryResult<StockAdjustment> {
-        return when (val legacy = createOpeningStock(productId, date, quantity, note)) {
-            is RepositoryResult.Success -> RepositoryResult.Success(
-                StockAdjustment(
-                    id = "",
-                    productId = productId,
-                    sku = "",
-                    productName = "",
-                    categoryName = "",
-                    unitName = "",
-                    adjustmentType = "OPENING_BALANCE",
-                    adjustmentTypeLabel = "Saldo Awal",
-                    qtyBefore = BigDecimal.ZERO,
-                    qtyAfter = quantity,
-                    difference = quantity,
-                    reason = note,
-                    userId = "",
-                    source = "MANUAL",
-                    occurredOn = date,
-                    createdAt = "",
-                )
-            )
-            is RepositoryResult.Error -> legacy
-            is RepositoryResult.Exception -> legacy
-        }
-    }
 
     suspend fun getCategories(): RepositoryResult<List<ProductCategory>>
 

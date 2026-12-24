@@ -23,44 +23,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import id.dagara.app.ui.dashboard.LocalBackofficePageNavigation
-import id.dagara.app.ui.dashboard.admin.AdminDestination
-import id.dagara.app.ui.dashboard.admin.LocalAdminDestinationNavigator
 import id.dagara.app.ui.theme.OnBrand
 import id.dagara.app.ui.theme.OwnerHeroGreen
 import id.dagara.app.ui.theme.OwnerTextMuted
-
-@Composable
-internal fun rememberCatalogBackHandler(
-    onBack: (() -> Unit)?,
-    onStockClick: () -> Unit,
-    onDashboardClick: () -> Unit,
-    activeNavDestination: DashboardNavDestination
-): Pair<() -> Unit, (DashboardNavDestination) -> Unit> {
-    val destinationNavigator = LocalAdminDestinationNavigator.current
-    val pageBack = LocalBackofficePageNavigation.current.onBack
-    val navigateBack: () -> Unit = pageBack ?: onBack ?: {
-        destinationNavigator?.invoke(AdminDestination.StockHub) ?: onStockClick()
-    }
-
-    val handleNavSelect: (DashboardNavDestination) -> Unit = { destination ->
-        when (destination) {
-            DashboardNavDestination.BERANDA ->
-                destinationNavigator?.invoke(AdminDestination.Dashboard) ?: onDashboardClick()
-            DashboardNavDestination.TRANSAKSI ->
-                destinationNavigator?.invoke(AdminDestination.TransactionsHub)
-            DashboardNavDestination.KEUANGAN ->
-                destinationNavigator?.invoke(AdminDestination.FinanceHub)
-            DashboardNavDestination.STOK ->
-                if (activeNavDestination == DashboardNavDestination.STOK) navigateBack()
-                else destinationNavigator?.invoke(AdminDestination.StockHub) ?: onStockClick()
-            DashboardNavDestination.MENU ->
-                if (activeNavDestination == DashboardNavDestination.MENU) navigateBack()
-                else destinationNavigator?.invoke(AdminDestination.MoreHub)
-        }
-    }
-    return navigateBack to handleNavSelect
-}
 
 @Composable
 internal fun OwnerCatalogEmptyScreen(

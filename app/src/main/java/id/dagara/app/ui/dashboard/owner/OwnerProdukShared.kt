@@ -25,14 +25,6 @@ import id.dagara.app.ui.theme.ChipBg
 import id.dagara.app.ui.theme.OwnerBorder
 import id.dagara.app.ui.theme.SurfaceWhite
 import java.math.BigDecimal
-import java.math.RoundingMode
-
-internal fun formatProductQtyDisplay(quantity: BigDecimal): String =
-    if (quantity.stripTrailingZeros().scale() <= 0) {
-        quantity.setScale(0, RoundingMode.HALF_UP).toPlainString()
-    } else {
-        quantity.stripTrailingZeros().toPlainString()
-    }
 
 @Composable
 internal fun OwnerProductThumbnail(

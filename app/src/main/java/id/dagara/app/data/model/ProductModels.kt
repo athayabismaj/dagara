@@ -111,36 +111,6 @@ data class ProductStockPage(
     val totalPages: Int
 )
 
-data class StockAdjustment(
-    val id: String,
-    val productId: String,
-    val sku: String,
-    val productName: String,
-    val categoryName: String,
-    val unitName: String,
-    val adjustmentType: String,
-    val adjustmentTypeLabel: String,
-    val qtyBefore: BigDecimal,
-    val qtyAfter: BigDecimal,
-    val difference: BigDecimal,
-    val reason: String,
-    val userId: String,
-    val source: String,
-    val occurredOn: String,
-    val createdAt: String,
-    val adjustmentNumber: String? = null,
-    val unitCost: BigDecimal? = null,
-    val createdByName: String? = null,
-)
-
-data class StockAdjustmentPage(
-    val data: List<StockAdjustment>,
-    val total: Long,
-    val page: Int,
-    val limit: Int,
-    val totalPages: Int
-)
-
 data class ProductDetail(
     val product: Product,
     val stock: ProductStock?

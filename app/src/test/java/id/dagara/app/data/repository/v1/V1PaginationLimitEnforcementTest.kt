@@ -181,7 +181,6 @@ class V1PaginationLimitEnforcementTest {
         server.enqueue(MockResponse().setResponseCode(200).setBody("""{"data":[],"meta":{"page":1,"limit":100,"total":0,"totalPages":1}}"""))
         server.enqueue(MockResponse().setResponseCode(200).setBody("""{"data":[],"meta":{"page":1,"limit":100,"total":0,"totalPages":1}}"""))
         server.enqueue(MockResponse().setResponseCode(200).setBody("""{"data":[],"meta":{"page":1,"limit":100,"total":0,"totalPages":1}}"""))
-        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"data":{"productId":"p-1","movements":[]},"meta":{"page":1,"limit":100,"total":0,"totalPages":1}}"""))
         server.enqueue(MockResponse().setResponseCode(200).setBody("""{"data":[],"meta":{"page":1,"limit":100,"total":0,"totalPages":1}}"""))
         server.enqueue(MockResponse().setResponseCode(200).setBody("""{"data":[],"meta":{"page":1,"limit":100,"total":0,"totalPages":1}}"""))
 
@@ -210,7 +209,6 @@ class V1PaginationLimitEnforcementTest {
         assertTrue(cashRepo.getTransactions(page = 1, limit = 1000, sessionId = null) is RepositoryResult.Success)
         assertTrue(inventoryRepo.getProductStocks(page = 1, limit = 200) is RepositoryResult.Success)
         assertTrue(inventoryRepo.getProductsPage(page = 1, limit = 200) is RepositoryResult.Success)
-        assertTrue(inventoryRepo.getStockCard(page = 1, limit = 200, productId = "p-1") is RepositoryResult.Success)
         assertTrue(customerRepo.getCustomers(page = 1, limit = 200) is RepositoryResult.Success)
         assertTrue(exportRepo.listDataExports(page = 1, limit = 200) is RepositoryResult.Success)
 
@@ -218,7 +216,6 @@ class V1PaginationLimitEnforcementTest {
             "/api/v1/sales/transactions",
             "/api/v1/inventory/stock",
             "/api/v1/inventory/products",
-            "/api/v1/inventory/stock/card",
             "/api/v1/customers",
             "/api/v1/data-exports",
         ).forEach { expectedPath ->
