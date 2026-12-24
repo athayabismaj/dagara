@@ -32,6 +32,7 @@ import id.dagara.app.data.model.CatalogPriceCondition
 import id.dagara.app.data.model.CatalogPromoFilter
 import id.dagara.app.data.model.CatalogStatusFilter
 import id.dagara.app.data.model.CatalogStockFilter
+import id.dagara.app.ui.produk.shared.ProdukSearchState
 import id.dagara.app.ui.produk.shared.testItem
 import id.dagara.app.ui.settings.ProfileToastState
 import id.dagara.app.ui.settings.ProfileToastTone

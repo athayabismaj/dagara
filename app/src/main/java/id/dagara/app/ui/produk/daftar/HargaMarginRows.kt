@@ -6,6 +6,10 @@ import id.dagara.app.data.model.CatalogPricingSummary
 import id.dagara.app.data.model.ProductCatalogItem
 import id.dagara.app.data.model.ProductCatalogSummary
 import id.dagara.app.ui.keuangan.formatRupiahFull
+import id.dagara.app.ui.produk.shared.ProdukShortcutRow
+import id.dagara.app.ui.produk.shared.ProdukSummaryRow
+import id.dagara.app.ui.produk.shared.RowStatus
+import id.dagara.app.ui.produk.shared.RowTone
 import id.dagara.app.ui.produk.shared.formatProdukCount
 import id.dagara.app.ui.produk.shared.formatProdukQty
 import id.dagara.app.ui.produk.shared.marginText
@@ -19,7 +23,7 @@ internal fun HargaMarginSummary(
     summary: ProductCatalogSummary,
     pricing: CatalogPricingSummary,
     colors: DagaraColorTokens,
-) = SummaryRow(
+) = ProdukSummaryRow(
     title = "Margin rata-rata",
     caption = if (pricing.costedCount > 0L) {
         "Dari ${formatCountId(pricing.costedCount)} produk dengan harga beli"
@@ -40,7 +44,7 @@ internal fun averageMarginText(pricing: CatalogPricingSummary): String {
 @Composable
 internal fun PriceShortcutRow(shortcut: PriceShortcut, colors: DagaraColorTokens, onClick: () -> Unit) {
     val noCost = shortcut.condition == CatalogPriceCondition.NO_COST
-    DaftarProdukShortcut(
+    ProdukShortcutRow(
         title = if (noCost) "Tanpa harga beli" else "Margin di bawah 10%",
         description = if (noCost) "Margin dan nilai stok belum bisa dihitung" else "Cek lagi harga jualnya",
         count = shortcut.count,

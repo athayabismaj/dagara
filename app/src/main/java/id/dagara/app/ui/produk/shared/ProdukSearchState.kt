@@ -1,4 +1,4 @@
-package id.dagara.app.ui.produk.daftar
+package id.dagara.app.ui.produk.shared
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable

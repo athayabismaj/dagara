@@ -93,9 +93,7 @@ data class StockListFacets(
     val conditions: Map<StockCondition, Long>,
     val opname: Map<StockOpnameFilter, Long>,
     val categories: List<CatalogCategoryFacet>,
-) {
-    val categoryAll: Long get() = categories.sumOf(CatalogCategoryFacet::count)
-}
+)
 
 data class StockListPage(
     val items: List<StockListItem>,
