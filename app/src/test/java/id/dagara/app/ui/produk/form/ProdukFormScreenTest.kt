@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -78,6 +79,19 @@ class ProdukFormScreenTest {
         }
     }
 
+    /** Dari Barang masuk stoknya datang dari nota, tetapi isian lama yang dipulihkan tidak disembunyikan. */
+    @Test
+    fun openingStockIsHiddenWhenOpenedFromPurchase() {
+        state = ProdukFormUiState(isNew = true, form = ProdukForm())
+        composeRule.setContent {
+            ProdukFormScreen(state, options, ProdukFormActions(), PricingSettings(), asksOpeningStock = false, colors = LightDagaraColors)
+        }
+        node("stok-awal").assertDoesNotExist()
+        node("stok-minimum").assertExists()
+        composeRule.runOnIdle { state = ProdukFormUiState(isNew = true, form = ProdukForm(openingStock = "5")) }
+        node("stok-awal").assertExists()
+    }
+
     private fun new(form: ProdukForm = ProdukForm()) = ProdukFormUiState(isNew = true, form = form)
     private fun node(tag: String) = composeRule.onNodeWithTag("produk-form-$tag")
 
@@ -108,6 +122,19 @@ class ProdukFormScreenTest {
         node("sku").assertIsFocused()
         assertEquals("8991234567890", state.form!!.sku)
         assertTrue(events.isEmpty())
+    }
+
+    @Test
+    fun changingSkuWarnsThatOldLabelsStopWorking() {
+        setScreen(sampleEditProdukState())
+        val oldSku = state.form!!.sku
+        node("sku-label-lama").assertDoesNotExist()
+        node("sku").performScrollTo().performTextReplacement("BARU-01")
+        node("sku-label-lama").performScrollTo().assertIsDisplayed().assertTextContains(oldSku, substring = true)
+        node("sku").performTextReplacement(oldSku)
+        node("sku-label-lama").assertDoesNotExist()
+        composeRule.runOnIdle { state = new(ProdukForm(sku = "BARU-01")) }
+        node("sku-label-lama").assertDoesNotExist()
     }
 
     @Test

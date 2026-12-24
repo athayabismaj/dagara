@@ -34,6 +34,26 @@ object PendingSubmissionScopes {
 
     fun isProductSave(scope: String): Boolean = PRODUCT_SAVE_PREFIXES.any(scope.trim()::startsWith)
 
+    const val PURCHASE_CREATE_PREFIX = "purchase-create:"
+    const val PURCHASE_VOID_PREFIX = "purchase-void:"
+
+    /** Barang masuk dan pembatalannya: terpisah per usaha, dan per pengguna lewat pemilik barisnya. */
+    fun purchaseCreate(tenantId: String?): String = "$PURCHASE_CREATE_PREFIX${tenantId?.trim().orEmpty()}"
+
+    fun purchaseVoid(tenantId: String?, purchaseId: String): String =
+        "$PURCHASE_VOID_PREFIX${tenantId?.trim().orEmpty()}:${purchaseId.trim()}"
+
+    fun isPurchase(scope: String): Boolean = scope.trim().let {
+        it == PURCHASE || it.startsWith(PURCHASE_CREATE_PREFIX) || it.startsWith(PURCHASE_VOID_PREFIX)
+    }
+
+    /** Barang masuk usaha lain tidak pernah dihitung atau ditampilkan, walau penggunanya sama. */
+    fun isPurchaseOfOtherTenant(scope: String, tenantId: String?): Boolean {
+        val normalized = scope.trim()
+        val prefix = listOf(PURCHASE_CREATE_PREFIX, PURCHASE_VOID_PREFIX).firstOrNull(normalized::startsWith) ?: return false
+        return normalized.removePrefix(prefix).substringBefore(':') != tenantId?.trim().orEmpty()
+    }
+
     fun supplierPayment(payableId: String): String = "$SUPPLIER_PAYMENT_PREFIX${payableId.trim()}"
 
     fun supplierBatchPayment(supplierId: String): String = "supplier-pay:supplier:${supplierId.trim()}:batch"

@@ -93,6 +93,21 @@ class TransaksiModelsTest {
     }
 
     @Test
+    fun voidedPurchaseIsStruckThroughEvenWithRemainingAndPastDueDate() {
+        val voided = resolvePurchaseStatusDisplay(
+            status = "VOIDED",
+            remainingAmount = BigDecimal("500000"),
+            dueDate = "2026-12-10",
+            today = today,
+            colors = colors,
+        )
+        assertEquals("Dibatalkan", voided.label)
+        assertEquals(colors.teksKedua, voided.color)
+        assertTrue(voided.isStruckThrough)
+        assertEquals("VOIDED", PurchaseStatusFilter.DIBATALKAN.apiValue)
+    }
+
+    @Test
     fun dynamicTaxLabelUsesSnapshotValuesWithoutHardcoding11Percent() {
         val excludeTax = sampleDetail(
             taxEnabled = true,

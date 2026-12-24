@@ -70,6 +70,8 @@ interface PurchasingRepository {
         status: String? = null,
         sort: String? = null,
         includeSummary: Boolean = false,
+        /** Nota batal ikut di daftar, tetapi tidak pernah masuk ringkasan; `total` halaman tetap menghitungnya. */
+        includeVoided: Boolean = false,
     ): RepositoryResult<PurchaseSummaryPage> = getPurchases(
         page = page,
         limit = limit,
@@ -79,6 +81,14 @@ interface PurchasingRepository {
     )
 
     suspend fun getPurchaseById(id: String): RepositoryResult<PurchaseDetail>
+
+    /** Membatalkan seluruh nota. Hasilnya nota yang sama, lengkap dengan [PurchaseDetail.void]. */
+    suspend fun voidPurchase(
+        purchaseId: String,
+        reason: String,
+        idempotencyKey: String,
+    ): RepositoryResult<PurchaseDetail> =
+        RepositoryResult.Error("UNSUPPORTED", "Pembatalan pembelian belum didukung.")
 
     suspend fun getPayables(
         page: Int = 1,

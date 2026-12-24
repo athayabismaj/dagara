@@ -15,6 +15,9 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -48,6 +51,7 @@ internal class ProdukFormContent(
     val isStacked: Boolean,
     val reduceMotion: Boolean,
     val colors: DagaraColorTokens,
+    val asksOpeningStock: Boolean = true,
 ) {
     val enabled: Boolean get() = state.isEditable
 
@@ -113,6 +117,16 @@ private fun SkuField(content: ProdukFormContent) = with(content) {
             onDone = { keyboard?.hide() },
             helper = { ProdukFieldNote("Dipakai untuk barcode dan pencarian di kasir.", colors.teksKedua) },
         )
+        state.base?.form?.sku?.takeIf { it.isNotBlank() && it != form.sku.trim() }?.let { oldSku ->
+            ProdukFieldNote(
+                text = "Label barcode lama ($oldSku) tidak bisa dipindai lagi. Cetak dan tempel label baru setelah disimpan.",
+                color = colors.teksPeringatan,
+                modifier = Modifier
+                    .semantics { liveRegion = LiveRegionMode.Polite }
+                    .testTag("produk-form-sku-label-lama"),
+                fontWeight = FontWeight.Medium,
+            )
+        }
         val inactive = state.issues.inactiveProduct
         if (inactive != null) {
             Row(modifier = Modifier.padding(top = 10.dp)) {
@@ -274,7 +288,8 @@ internal fun StockSection(content: ProdukFormContent) = with(content) {
     Column {
         ProdukSectionHeader(title = "Stok", colors = colors)
         ProdukFormCard(isTablet = isTablet, colors = colors) {
-            if (state.isNew) {
+            // Isian yang dipulihkan tetap ditampilkan supaya tidak ada stok awal yang terkirim diam-diam.
+            if (state.isNew && (asksOpeningStock || form.openingStock.isNotEmpty())) {
                 ProdukFormField(
                     label = "Stok awal",
                     value = form.openingStock,

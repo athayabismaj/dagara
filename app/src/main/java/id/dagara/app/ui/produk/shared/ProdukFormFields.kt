@@ -99,10 +99,13 @@ internal fun ProdukFormField(
     inputModifier: Modifier = Modifier,
     /** Diisi bila tombol keyboard menyelesaikan isian, bukan pindah ke kolom berikutnya. */
     onDone: (() -> Unit)? = null,
+    /** Tautan di kanan label, mis. "Bayar penuh". */
+    linkLabel: String? = null,
+    onLinkClick: () -> Unit = {},
     helper: @Composable (() -> Unit)? = null,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
-        ProdukFieldLabel(label, colors)
+        LabelRow(label, linkLabel, enabled, colors, testTag, onLinkClick)
         FieldBox(label, value, onValueChange, colors, testTag, style, enabled, error, inputModifier, onDone)
         FieldFooter(error, helper, colors, testTag)
     }
@@ -114,6 +117,19 @@ private fun ProdukFieldLabel(label: String, colors: DagaraColorTokens, modifier:
     style = produkTextStyle(13.sp, 18.sp, FontWeight.SemiBold, colors.teksKedua),
     modifier = modifier.padding(bottom = 8.dp),
 )
+
+@Composable
+private fun LabelRow(
+    label: String,
+    linkLabel: String?,
+    enabled: Boolean,
+    colors: DagaraColorTokens,
+    testTag: String,
+    onLinkClick: () -> Unit,
+) = Row {
+    ProdukFieldLabel(label, colors, Modifier.weight(1f))
+    if (linkLabel != null) ProdukTextLink(linkLabel, enabled, colors, "$testTag-tautan", onLinkClick)
+}
 
 @Composable
 private fun FieldFooter(error: String?, helper: @Composable (() -> Unit)?, colors: DagaraColorTokens, testTag: String) {
@@ -141,10 +157,7 @@ internal fun ProdukPickerField(
     helper: @Composable (() -> Unit)? = null,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
-        Row {
-            ProdukFieldLabel(label, colors, Modifier.weight(1f))
-            if (linkLabel != null) ProdukTextLink(linkLabel, enabled, colors, "$testTag-tautan", onLinkClick)
-        }
+        LabelRow(label, linkLabel, enabled, colors, testTag, onLinkClick)
         val shape = RoundedCornerShape(10.dp)
         Row(
             modifier = Modifier

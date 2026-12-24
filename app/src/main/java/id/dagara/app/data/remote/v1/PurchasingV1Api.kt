@@ -61,6 +61,7 @@ interface PurchasingV1Api {
         @Query("status") status: String? = null,
         @Query("sort") sort: String? = null,
         @Query("includeSummary") includeSummary: Boolean? = null,
+        @Query("includeVoided") includeVoided: Boolean? = null,
     ): Response<ApiEnvelope<List<PurchaseDataV1Dto>>>
 
     @POST("/api/v1/purchasing/purchases")
@@ -71,6 +72,12 @@ interface PurchasingV1Api {
     @GET("/api/v1/purchasing/purchases/{id}")
     suspend fun getPurchase(
         @Path("id") id: String,
+    ): Response<ApiEnvelope<PurchaseDataV1Dto>>
+
+    @POST("/api/v1/purchasing/purchases/{id}/void")
+    suspend fun voidPurchase(
+        @Path("id") id: String,
+        @Body request: VoidPurchaseV1Request,
     ): Response<ApiEnvelope<PurchaseDataV1Dto>>
 
     // Payables

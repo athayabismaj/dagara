@@ -194,7 +194,8 @@ internal fun RiwayatPembelianScreen(
                                 periodLabel = periodLabel,
                                 unitLabel = "nota",
                                 summary = state.summary,
-                                totalCountFallback = state.totalCount,
+                                // `meta.total` ikut menghitung nota batal, jadi jumlah nota hanya dari ringkasan server.
+                                totalCountFallback = null,
                                 isOffline = state.isOffline,
                                 isLoading = state.isLoading,
                                 gutter = gutter,

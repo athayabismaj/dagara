@@ -23,6 +23,7 @@ import id.dagara.app.data.model.ProductUnitPage
 import id.dagara.app.data.model.StockAdjustment
 import id.dagara.app.data.model.StockAdjustmentPage
 import id.dagara.app.data.model.StockCard
+import id.dagara.app.data.model.StockMovement
 import id.dagara.app.data.remote.NetworkResult
 import id.dagara.app.data.remote.ServerUnavailabilityClassifier
 import id.dagara.app.data.remote.safeApiCall
@@ -240,6 +241,15 @@ class V1InventoryRepository(
             RepositoryResult.Success(dto.toDomain(meta?.page ?: page, meta?.limit ?: safeLimit, meta?.total, meta?.totalPages))
         }
     }
+
+    override suspend fun getPurchaseMovements(productId: String, limit: Int): RepositoryResult<List<StockMovement>> =
+        safeApiCall {
+            inventoryApiProvider().getStockCard(productId = productId, type = "PURCHASE", limit = limit, includeSummary = true)
+        }.toRepositoryResult { envelope ->
+            val dto = envelope.data
+                ?: return@toRepositoryResult RepositoryResult.Error("EMPTY_BODY", "Data kartu stok kosong.")
+            RepositoryResult.Success(dto.toDomain(page = 1, limit = limit, total = null, totalPages = null).data)
+        }
 
     override suspend fun getProductDetail(id: String): RepositoryResult<ProductDetail> {
         val productRes = safeApiCall { inventoryApiProvider().getProduct(id) }.toRepositoryResult { envelope ->

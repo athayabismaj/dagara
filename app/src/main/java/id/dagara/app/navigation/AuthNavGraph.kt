@@ -230,7 +230,7 @@ internal fun NavGraphBuilder.authGraph(
             LaunchedEffect(appContainer, sessionUser.userId, isOwner, guardRefreshSeq) {
                 if (appContainer != null) {
                     blockingSummary = runCatching {
-                        appContainer.tenantLocalIsolationManager.readBlockingSummary()
+                        appContainer.tenantLocalIsolationManager.readBlockingSummary(sessionManager.resolveOwnerUserId())
                     }.getOrDefault(
                         TenantLocalIsolationManager.TenantBlockingSummary(),
                     )

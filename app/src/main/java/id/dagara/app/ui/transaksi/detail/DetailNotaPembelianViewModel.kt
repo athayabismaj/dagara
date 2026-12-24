@@ -11,6 +11,7 @@ import id.dagara.app.ui.common.viewModelFactory
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -27,7 +28,12 @@ internal data class DetailNotaPembelianUiState(
     val isLoading: Boolean = true,
     val errorMessage: String? = null,
     val today: LocalDate = LocalDate.now(ZoneId.of("Asia/Jakarta")),
-)
+) {
+    val isVoided: Boolean get() = purchase?.isVoided == true
+
+    /** Nota batal tidak punya hutang lagi, apa pun sisa yang masih tercatat di jawaban lama. */
+    val isUnpaid: Boolean get() = !isVoided && remainingAmount > BigDecimal.ZERO
+}
 
 internal class DetailNotaPembelianViewModel(
     private val purchasingRepository: PurchasingRepository,
@@ -38,13 +44,37 @@ internal class DetailNotaPembelianViewModel(
     private val _uiState = MutableStateFlow(DetailNotaPembelianUiState(today = todayProvider()))
     val uiState: StateFlow<DetailNotaPembelianUiState> = _uiState.asStateFlow()
 
+    private var loadJob: Job? = null
+
     init {
         loadDetail()
     }
 
+    /** Kembali dari layar lain (bayar hutang, catat ulang): isi nota ikut segar. */
+    fun refreshOnResume() {
+        if (!_uiState.value.isLoading) loadDetail()
+    }
+
+    /** Jawaban pembatalan langsung ditampilkan tanpa menunggu muat ulang. */
+    fun showVoided(voided: PurchaseDetail) {
+        loadJob?.cancel()
+        _uiState.update {
+            it.copy(
+                purchase = if (voided.items.isEmpty()) voided.copy(items = it.purchase?.items.orEmpty()) else voided,
+                payableId = null,
+                status = voided.status,
+                remainingAmount = BigDecimal.ZERO,
+                dueDate = null,
+                isLoading = false,
+                errorMessage = null,
+            )
+        }
+    }
+
     fun loadDetail() {
         val today = todayProvider()
-        viewModelScope.launch {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null, today = today) }
             when (val res = purchasingRepository.getPurchaseById(purchaseId)) {
                 is RepositoryResult.Success -> {
@@ -55,7 +85,7 @@ internal class DetailNotaPembelianViewModel(
                     var dueDate = detail.dueDate
 
                     // Fallback aman bila server lama belum mengembalikan payable summary lengkap.
-                    if (payableId == null && remaining == null) {
+                    if (!detail.isVoided && payableId == null && remaining == null) {
                         val payablesRes = purchasingRepository.getPayables(
                             page = 1,
                             limit = 50,

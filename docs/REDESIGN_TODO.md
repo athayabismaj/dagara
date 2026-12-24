@@ -143,6 +143,10 @@ kas harian, cocokkan kas, pengeluaran kas, barang masuk, penawaran.
   Saran: hapus saat layar pemakainya diredesign (P2 bila tersisa setelah area ini).
 - [ ] P1 · E7-b — Parameter tak terpakai `onNewTransactionClick` (`ui/dashboard/owner/OwnerDashboardScreen.kt:97`).
 - [x] P1 · Dokumen transaksi (profil usaha dokumen, lembar WhatsApp, faktur penjualan A5, dan surat jalan A5/thermal/WhatsApp) selesai di `feat/redesign-transaksi-t3`: utilitas PDF A5 bersama (`ui/transaksi/dokumen/`), faktur A5 fungsi gambar tunggal (`ui/transaksi/faktur/`), surat jalan baru dengan ongkos kirim opsional di bagian Armada (`ui/transaksi/suratjalan/`), dan `androidTest` `PdfDocument` + `PdfRenderer` asli. Kode lama `DeliveryOrderScreen`, `DeliveryOrderComponents`, `DeliveryOrderPrintAdapter`, dan `WhatsAppReceiptDialog` dihapus; `WhatsAppReceiptComponents` (`WhatsAppGreen`/`WhatsAppReceiptHelper`) dan `printTransactionReceiptPdf`/`TransactionReceiptPrintAdapter` tetap disimpan karena masih dipakai `ShiftSettlementDialog` dan `CetakStrukPreviewDialog`.
+- [x] P1 · **Barang masuk (T2)** sesuai `docs/design/transaksi/` (`feat/redesign-transaksi-t2`): form catat, nota batal di
+  daftar (`includeVoided`) dan detail, Batalkan pembelian, Catat ulang, dan "Catat yang benar dulu" di `ui/transaksi/`.
+  Simpan dan batal memakai kunci idempotensi dengan "Periksa lagi"; kiriman yang belum pasti terpisah per usaha dan pengguna.
+  Layar lama (`OwnerBarangMasuk*`, `ui/incominggoods`) dan "Buat nomor" dihapus.
 - [ ] P1 · E3-b — File gemuk:
   - [x] `ui/salestransactions/TransactionHistoryContent.kt` (2.120): dihapus bersama layar lama T1 Transaksi (`feat/redesign-transaksi-t1`).
   - [x] `ui/dashboard/owner/OwnerDashboardComponents.kt` (1.778 → 1.270): bilah navigasi ke `OwnerNavigationBars.kt`,
@@ -151,9 +155,9 @@ kas harian, cocokkan kas, pengeluaran kas, barang masuk, penawaran.
     `ui/designsystem` (area i), sisanya hapus bersama hero hijau.
   - `ui/cash/CashReconciliationViewModel.kt` (1.179): pantau; pecah bila disentuh.
 - [ ] P1 · A9-c — Istilah tab: "Rekonsiliasi", "Kas Harian", "HPP", "Total nilai aset (HPP)" → sesuai ISTILAH.
-  *"Total nilai aset (HPP)" sudah hilang dari halaman Produk (`feat/redesign-produk`); tersisa Transaksi/Keuangan.*
+  *"Total nilai aset (HPP)" sudah hilang dari halaman Produk (`feat/redesign-produk`); Barang masuk memakai "Harga beli (HPP)" (`feat/redesign-transaksi-t2`); tersisa Transaksi/Keuangan.*
 - [ ] P2 · E2-b — Nama `Admin*`: `AdminTransactionHistoryScreen/ViewModel`, `AdminCashReconciliationScreen`,
-  `AdminIncomingGoodsScreen` → nama fitur; hapus cabang non-pemilik yang tak terjangkau (BACKLOG).
+  ~~`AdminIncomingGoodsScreen`~~ (dihapus di `feat/redesign-transaksi-t2`) → nama fitur; hapus cabang non-pemilik yang tak terjangkau (BACKLOG).
 
 ## (c) Halaman Pengaturan, laci, dan halaman turunannya
 
@@ -251,8 +255,8 @@ Layar: `OwnerPelanggan*`, `OwnerDetailPelanggan*`, `OwnerTambahPelanggan*`, `Own
 Layar: ~~`OwnerDaftarProduk*`, `OwnerDetailProduk*`~~ (→ `ui/produk/daftar/`, `ui/produk/detail/`), ~~`OwnerTambahProduk*`~~ (→ `ui/produk/form/`),
 ~~`OwnerEditHarga*`, `OwnerHargaProduk*`, `OwnerRiwayatHarga*`~~ (→ `ui/produk/harga/` dan tab Harga & margin),
 ~~`OwnerKategoriProduk*`, `OwnerSatuanProduk*`~~ (→ `ui/kategorisatuan/`), `OwnerKartuStok*`, `OwnerSesuaikanStok*`,
-`OwnerBarangMasuk*`, label harga; logika di `ui/products`, `ui/stockopname`,
-`ui/stockreport`, `ui/incominggoods`.
+~~`OwnerBarangMasuk*`~~ (→ `ui/transaksi/barangmasuk/`), label harga; logika di `ui/products`, `ui/stockopname`,
+`ui/stockreport`, ~~`ui/incominggoods`~~ (dihapus di `feat/redesign-transaksi-t2`).
 
 - [x] P1 · Kategori & Satuan jadi satu halaman bertab **"Kategori & satuan"** sesuai `docs/design/kategori-satuan/`
   (`feat/redesign-kategori-satuan`): header putih + tab dengan pil jumlah (tab terakhir diingat), cari satu kata untuk

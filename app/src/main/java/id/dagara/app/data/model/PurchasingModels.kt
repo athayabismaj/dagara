@@ -36,7 +36,8 @@ data class CreatePurchaseCommand(
     val paymentMethod: String,
     val amountPaid: BigDecimal,
     val notes: String?,
-    val dueDays: Int,
+    /** Hari dari tanggal pembelian ke jatuh tempo; `null` = termin supplier, hanya bila tidak ada sisa hutang. */
+    val dueDays: Int?,
     val items: List<PurchaseItemCommand>,
     val idempotencyKey: String? = null,
     val outletId: String? = null,
@@ -73,7 +74,23 @@ data class PurchaseSummary(
     val status: String? = null,
     val remainingAmount: BigDecimal? = null,
     val dueDate: String? = null,
+) {
+    val isVoided: Boolean get() = isVoidedPurchase(status)
+}
+
+/** Pembatalan satu nota pembelian; selalu seluruh nota. */
+data class PurchaseVoid(
+    val voidNumber: String,
+    val reason: String,
+    val voidedAt: String,
+    val voidedByName: String,
+    /** Barang yang sudah diopname setelah pembelian: stoknya tidak ditarik, jadi perlu diperiksa lagi. */
+    val recountedProducts: List<RecountedProduct> = emptyList(),
 )
+
+data class RecountedProduct(val productId: String, val productName: String)
+
+internal fun isVoidedPurchase(status: String?): Boolean = status?.trim().equals("VOIDED", ignoreCase = true)
 
 data class PurchaseSummaryPage(
     val data: List<PurchaseSummary>,
@@ -105,7 +122,16 @@ data class PurchaseDetail(
     val status: String? = null,
     val remainingAmount: BigDecimal? = null,
     val dueDate: String? = null,
-)
+    /** Nomor dari kertas supplier; [invoiceNo] bisa berisi nomor pembelian sebagai gantinya. */
+    val supplierInvoiceNo: String? = null,
+    val outletId: String? = null,
+    val void: PurchaseVoid? = null,
+    /** Tanggal hutang dan jatuh temponya; tetap ada setelah nota dibatalkan. */
+    val debtDate: String? = null,
+    val debtDueDate: String? = null,
+) {
+    val isVoided: Boolean get() = void != null || isVoidedPurchase(status)
+}
 
 data class PurchaseItemDetail(
     val productId: String,
@@ -117,6 +143,8 @@ data class PurchaseItemDetail(
     val baseQty: BigDecimal? = null,
     val avgCostBefore: BigDecimal? = null,
     val avgCostAfter: BigDecimal? = null,
+    val unitId: String? = null,
+    val unitFactor: BigDecimal = BigDecimal.ONE,
 )
 
 data class SupplierPaymentAllocation(

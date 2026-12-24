@@ -6,6 +6,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import id.dagara.app.data.repository.PurchasingRepository
 import id.dagara.app.data.sync.OfflineStatusRepository
+import id.dagara.app.ui.produk.shared.OnScreenResumed
 
 @Composable
 internal fun RiwayatPembelianRoute(
@@ -21,6 +22,8 @@ internal fun RiwayatPembelianRoute(
         )
     )
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+    OnScreenResumed(viewModel::refreshOnResume)
 
     RiwayatPembelianScreen(
         state = state,

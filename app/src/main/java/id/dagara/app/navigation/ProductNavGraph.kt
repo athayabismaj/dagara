@@ -90,6 +90,14 @@ internal fun NavGraphBuilder.productGraph(
         }
     }
 
+    composable(AppRoute.AddProductForPurchase.route) {
+        SignedInRoute(navController, sessionManager) { user ->
+            ProdukFormDestination(null, user, navController, sessionManager, appContainer, asksOpeningStock = false) { productId, _ ->
+                navController.returnCreatedProduct(productId)
+            }
+        }
+    }
+
     productIdRoute(navController, sessionManager, AppRoute.EditProduct.route) { _, user, productId ->
         ProdukFormDestination(productId, user, navController, sessionManager, appContainer) { _, message ->
             navController.returnWithProductMessage(message)
@@ -120,6 +128,7 @@ private fun ProdukFormDestination(
     navController: NavHostController,
     sessionManager: SessionManager,
     appContainer: AppContainer,
+    asksOpeningStock: Boolean = true,
     onSaved: (productId: String, message: String) -> Unit,
 ) {
     val online = remember(appContainer) { appContainer.offlineStatusRepository.status.map { it.isOnline } }
@@ -134,6 +143,7 @@ private fun ProdukFormDestination(
             pendingSubmissions = appContainer.pendingSubmissionStore,
         ),
         online = online,
+        asksOpeningStock = asksOpeningStock,
         navigation = ProdukFormNavigation(
             onBack = { navController.returnToCaller(AppRoute.Products.route) },
             onSaved = onSaved,
@@ -181,6 +191,10 @@ private const val PRODUCT_MESSAGE_KEY = "product_message"
 @Composable
 internal fun NavBackStackEntry.savedProductMessage(): State<String?> =
     savedStateHandle.getStateFlow<String?>(PRODUCT_MESSAGE_KEY, null).collectAsStateWithLifecycle()
+
+internal fun NavBackStackEntry.showProductMessage(message: String) {
+    savedStateHandle[PRODUCT_MESSAGE_KEY] = message
+}
 
 internal fun NavBackStackEntry.clearProductMessage() {
     savedStateHandle[PRODUCT_MESSAGE_KEY] = null
@@ -237,9 +251,9 @@ internal fun NavHostController.returnToCaller(fallbackRoute: String) {
     if (previousBackStackEntry == null || !popBackStack()) navigateOnTop(fallbackRoute)
 }
 
-private fun NavHostController.navigateOnTop(route: String) = navigate(route) { launchSingleTop = true }
+internal fun NavHostController.navigateOnTop(route: String) = navigate(route) { launchSingleTop = true }
 
-private fun NavHostController.logout(sessionManager: SessionManager) {
+internal fun NavHostController.logout(sessionManager: SessionManager) {
     sessionManager.logout()
     navigate(AppRoute.Login.route) {
         popUpTo(0)
@@ -248,7 +262,7 @@ private fun NavHostController.logout(sessionManager: SessionManager) {
 }
 
 @Composable
-private fun SignedInRoute(
+internal fun SignedInRoute(
     navController: NavHostController,
     sessionManager: SessionManager,
     content: @Composable (SessionUser) -> Unit,

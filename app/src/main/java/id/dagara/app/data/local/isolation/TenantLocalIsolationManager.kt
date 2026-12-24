@@ -9,6 +9,7 @@ import id.dagara.app.data.auth.OfflinePinVerifierStore
 import id.dagara.app.data.local.database.LocalAppSettingsDataSource
 import id.dagara.app.data.local.database.PendingSubmissionScopes
 import id.dagara.app.data.local.database.TbTerminalDatabase
+import id.dagara.app.data.local.entity.PendingSubmissionEntity
 import id.dagara.app.data.local.model.SyncStatus
 import id.dagara.app.data.local.retention.LocalTempFileCleaner
 import id.dagara.app.data.sync.SyncWorker
@@ -182,8 +183,13 @@ class TenantLocalIsolationManager(
         val unsyncedDataCount: Int = 0,
     )
 
-    suspend fun readBlockingSummary(): TenantBlockingSummary = withContext(ioDispatcher) {
-        val counts = readBlockingCounts()
+    /**
+     * Pengingat sebelum keluar akun. Kiriman yang belum pasti hanya diingatkan ke pemiliknya ([ownerUserId]);
+     * pindah usaha tetap menghitung kiriman semua pengguna.
+     */
+    suspend fun readBlockingSummary(ownerUserId: String?): TenantBlockingSummary = withContext(ioDispatcher) {
+        val owner = ownerUserId?.trim().orEmpty()
+        val counts = readBlockingCounts { it.ownerUserId.trim() == owner }
         TenantBlockingSummary(
             openCashSessionsCount = counts.openCashSessionsCount,
             unsyncedDataCount = counts.totalBlockingSyncCount,
@@ -255,14 +261,16 @@ class TenantLocalIsolationManager(
         clearCachesAndTempFiles()
     }
 
-    private suspend fun readBlockingCounts(): BlockingCounts {
+    private suspend fun readBlockingCounts(
+        countsSubmission: (PendingSubmissionEntity) -> Boolean = { true },
+    ): BlockingCounts {
         val syncQueueDao = database.syncQueueDao()
         return BlockingCounts(
             pendingSyncCount = syncQueueDao.countByStatus(SyncStatus.PENDING),
             failedSyncCount = syncQueueDao.countByStatus(SyncStatus.FAILED),
             inReviewSyncCount = syncQueueDao.countByStatus(SyncStatus.IN_REVIEW),
             pendingSubmissionsCount = database.pendingSubmissionDao().getAll()
-                .count { !PendingSubmissionScopes.isProductSave(it.scope) },
+                .count { !PendingSubmissionScopes.isProductSave(it.scope) && countsSubmission(it) },
             openCashSessionsCount = database.cashSessionDao().countOpenSessions(),
         )
     }

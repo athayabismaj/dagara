@@ -159,7 +159,7 @@ internal fun ProfileRoute(
     LaunchedEffect(appContainer, profile?.id, isOwnerRole, guardRefreshSeq) {
         if (appContainer != null) {
             blockingSummary = runCatching {
-                appContainer.tenantLocalIsolationManager.readBlockingSummary()
+                appContainer.tenantLocalIsolationManager.readBlockingSummary(appContainer.sessionManager.resolveOwnerUserId())
             }.getOrDefault(TenantLocalIsolationManager.TenantBlockingSummary())
             val userId = profile?.id ?: appContainer.sessionManager.readSessionUser()?.userId
             hasActiveCashierShift = if (!isOwnerRole && !userId.isNullOrBlank()) {

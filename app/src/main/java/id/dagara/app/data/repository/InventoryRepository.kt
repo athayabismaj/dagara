@@ -12,6 +12,7 @@ import id.dagara.app.data.model.ProductUnitPage
 import id.dagara.app.data.model.StockAdjustment
 import id.dagara.app.data.model.StockAdjustmentPage
 import id.dagara.app.data.model.StockCard
+import id.dagara.app.data.model.StockMovement
 import java.math.BigDecimal
 
 interface InventoryRepository {
@@ -86,6 +87,10 @@ interface InventoryRepository {
         startDate = startDate,
         endDate = endDate,
     )
+
+    /** Barang masuk terakhir satu produk dalam satuan dasar, terbaru dulu; `referenceNumber` = nomor pembelian. */
+    suspend fun getPurchaseMovements(productId: String, limit: Int): RepositoryResult<List<StockMovement>> =
+        RepositoryResult.Success(emptyList())
 
     suspend fun getProductDetail(id: String): RepositoryResult<ProductDetail>
 

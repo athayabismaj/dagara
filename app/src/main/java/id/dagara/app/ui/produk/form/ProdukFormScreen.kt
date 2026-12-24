@@ -102,6 +102,7 @@ internal fun ProdukFormScreen(
     modifier: Modifier = Modifier,
     sidebar: ProdukSidebarModel? = null,
     scrollState: ScrollState = rememberScrollState(),
+    asksOpeningStock: Boolean = true,
     colors: DagaraColorTokens = rememberDagaraColors(),
 ) {
     val context = LocalContext.current
@@ -156,6 +157,7 @@ internal fun ProdukFormScreen(
                                 isStacked = !isTablet && LocalDensity.current.fontScale > 1.15f,
                                 reduceMotion = reduceMotion,
                                 colors = colors,
+                                asksOpeningStock = asksOpeningStock,
                             )
                             FormBody(content, tax) { isPhotoSheetOpen = true }
                         }

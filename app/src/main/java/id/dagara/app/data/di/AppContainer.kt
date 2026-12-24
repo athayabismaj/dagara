@@ -31,8 +31,6 @@ import id.dagara.app.data.local.id.DeviceIdProvider
 import id.dagara.app.data.local.receipt.TerminalReceiptSequenceManager
 import id.dagara.app.data.local.retention.LocalDataRetentionManager
 import id.dagara.app.data.local.retention.LocalTempFileCleaner
-import id.dagara.app.data.numbering.DailyDocumentNumberGenerator
-import id.dagara.app.data.numbering.DocumentNumberGenerator
 import id.dagara.app.data.remote.NetworkModule
 import id.dagara.app.data.repository.AuthRepository
 import id.dagara.app.data.repository.CashReconciliationRepository
@@ -126,7 +124,6 @@ interface AppContainer {
     val ownerSyncReviewRepository: id.dagara.app.data.repository.v1.OwnerSyncReviewRepository
     val customerRepository: CustomerRepository
     val receivableRepository: ReceivableRepository
-    val documentNumberGenerator: DocumentNumberGenerator
     val reportsRepository: id.dagara.app.data.repository.v1.ReportsRepository
     val exportRepository: id.dagara.app.data.repository.v1.ExportRepository
     val managerApprovalRepository: ManagerApprovalRepository
@@ -441,6 +438,7 @@ class DefaultAppContainer(
             transactionDao = localDatabase.transactionDao(),
             cashExpenseDao = localDatabase.cashExpenseDao(),
             activeUserIdFlow = sessionManager.activeUserIdFlow,
+            activeTenantIdProvider = { sessionManager.readSessionUser()?.tenantId },
             pendingSubmissionDao = localDatabase.pendingSubmissionDao(),
             monotonicClockMillis = { SystemClock.elapsedRealtime() },
             bootCountProvider = { readDeviceBootCount(appContext) },
@@ -458,6 +456,7 @@ class DefaultAppContainer(
             localAppSettingsDataSource = localAppSettingsDataSource,
             activeUserIdFlow = sessionManager.activeUserIdFlow,
             activeUserIdProvider = { sessionManager.resolveOwnerUserId() },
+            activeTenantIdProvider = { sessionManager.readSessionUser()?.tenantId },
             monotonicClockMillis = { SystemClock.elapsedRealtime() },
             bootCountProvider = { readDeviceBootCount(appContext) },
             trustedOfflineClock = trustedOfflineClock,
@@ -511,10 +510,6 @@ class DefaultAppContainer(
             networkMonitor = networkMonitor,
             backendHealthMonitor = backendHealthMonitor,
         )
-    }
-
-    override val documentNumberGenerator: DocumentNumberGenerator by lazy {
-        DailyDocumentNumberGenerator()
     }
 
     override val idleLockTracker: IdleLockTracker by lazy {

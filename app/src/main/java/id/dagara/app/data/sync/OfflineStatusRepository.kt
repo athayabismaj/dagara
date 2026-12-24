@@ -56,6 +56,7 @@ class OfflineStatusRepository(
     private val clockMillis: () -> Long = { System.currentTimeMillis() },
     private val monotonicClockMillis: () -> Long = clockMillis,
     private val bootCountProvider: () -> Long? = { 1L },
+    private val activeTenantIdProvider: () -> String? = { null },
 ) {
     private val connectivityStatus: Flow<ConnectivityStatus> = combine(
         networkMonitor.observeOnline(),
@@ -113,7 +114,7 @@ class OfflineStatusRepository(
                             val elapsedNow = monotonicClockMillis()
                             val bootNow = bootCountProvider()
                             entities.count { entity ->
-                                isUserPendingSubmissionScope(entity.scope) &&
+                                isUserPendingSubmissionScope(entity.scope, activeTenantIdProvider()) &&
                                     isPendingSubmissionActive(
                                         entity = entity,
                                         wallNow = wallNow,

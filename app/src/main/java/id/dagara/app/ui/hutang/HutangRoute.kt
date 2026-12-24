@@ -11,6 +11,7 @@ import id.dagara.app.data.repository.UserRepository
 import id.dagara.app.data.repository.v1.ReportsRepository
 import id.dagara.app.data.session.SessionUser
 import id.dagara.app.ui.keuangan.shared.printTagihanPaymentReceipt
+import id.dagara.app.ui.produk.shared.OnScreenResumed
 import id.dagara.app.ui.statussinkron.OnSyncSucceeded
 
 @Composable
@@ -47,6 +48,7 @@ internal fun HutangRoute(
     }
 
     OnSyncSucceeded { viewModel.refresh() }
+    OnScreenResumed(viewModel::refreshOnResume)
 
     HutangScreen(
         state = state,

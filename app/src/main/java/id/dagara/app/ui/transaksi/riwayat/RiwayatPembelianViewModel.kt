@@ -143,6 +143,7 @@ internal class RiwayatPembelianViewModel(
                 status = draft.status.apiValue,
                 sort = draft.sort.apiValue,
                 includeSummary = false,
+                includeVoided = true,
             )
             _uiState.update {
                 when (result) {
@@ -159,6 +160,17 @@ internal class RiwayatPembelianViewModel(
     }
 
     fun refresh() = reloadFromStart(isRefresh = true)
+
+    /** Kembali dari detail nota: muat ulang halaman yang sudah terbuka supaya posisi gulir tidak hilang. */
+    fun refreshOnResume() {
+        val state = _uiState.value
+        if (state.isLoading || state.isRefreshing || state.isLoadingMore) return
+        val generation = ++loadGeneration
+        activeLoadJob?.cancel()
+        activeLoadJob = viewModelScope.launch {
+            if (!isOfflineNow()) silentReloadThroughPage(state.page, generation, reportFailure = false)
+        }
+    }
 
     fun dismissError() = _uiState.update { it.copy(error = null, loadMoreError = null) }
 
@@ -180,6 +192,7 @@ internal class RiwayatPembelianViewModel(
                 status = state.filter.status.apiValue,
                 sort = state.filter.sort.apiValue,
                 includeSummary = true,
+                includeVoided = true,
             )
             if (gen != loadGeneration) return@launch
             when (result) {
@@ -217,7 +230,7 @@ internal class RiwayatPembelianViewModel(
         }
     }
 
-    private suspend fun silentReloadThroughPage(targetPage: Int, generation: Long) {
+    private suspend fun silentReloadThroughPage(targetPage: Int, generation: Long, reportFailure: Boolean = true) {
         val state = _uiState.value
         val (startDate, endDate) = resolvePeriodRange(state.period, state.customStart, state.customEnd, state.today)
         val collected = mutableListOf<PurchaseSummary>()
@@ -238,6 +251,7 @@ internal class RiwayatPembelianViewModel(
                 status = state.filter.status.apiValue,
                 sort = state.filter.sort.apiValue,
                 includeSummary = true,
+                includeVoided = true,
             )
             if (generation != loadGeneration) return
             when (res) {
@@ -251,7 +265,9 @@ internal class RiwayatPembelianViewModel(
                     if (p >= latestTotalPages) break
                 }
                 else -> {
-                    _uiState.update { it.copy(isLoadingMore = false, loadMoreError = "Gagal menyegarkan daftar.") }
+                    if (reportFailure) {
+                        _uiState.update { it.copy(isLoadingMore = false, loadMoreError = "Gagal menyegarkan daftar.") }
+                    }
                     return
                 }
             }
@@ -267,6 +283,7 @@ internal class RiwayatPembelianViewModel(
                 totalPages = latestTotalPages,
                 hasMore = loadedPage < latestTotalPages,
                 isLoadingMore = false,
+                error = null,
                 loadMoreError = null,
             )
         }
@@ -301,6 +318,7 @@ internal class RiwayatPembelianViewModel(
                 status = s.filter.status.apiValue,
                 sort = s.filter.sort.apiValue,
                 includeSummary = true,
+                includeVoided = true,
             )
             if (gen != loadGeneration) return@launch
             when (result) {

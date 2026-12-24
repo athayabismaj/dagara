@@ -7,6 +7,7 @@ import id.dagara.app.data.model.CashTransactionDetail
 import id.dagara.app.data.model.HistoryDailyTotal
 import id.dagara.app.data.model.HistoryListSummary
 import id.dagara.app.data.model.PurchaseSummary
+import id.dagara.app.data.model.isVoidedPurchase
 import id.dagara.app.ui.keuangan.formatRupiahFull
 import id.dagara.app.ui.keuangan.shared.KeuanganPeriodPreset
 import id.dagara.app.ui.keuangan.shared.formatDateRangeLabel
@@ -58,6 +59,7 @@ internal enum class PurchaseStatusFilter(val label: String, val apiValue: String
     LUNAS("Lunas", "PAID"),
     SEBAGIAN("Sebagian", "PARTIAL"),
     BELUM_LUNAS("Belum lunas", "UNPAID"),
+    DIBATALKAN("Dibatalkan", PURCHASE_VOIDED_STATUS),
 }
 
 internal enum class PurchaseHistorySort(val label: String, val apiValue: String) {
@@ -163,6 +165,8 @@ internal fun resolveSaleStatusDisplay(
     )
 }
 
+internal const val PURCHASE_VOIDED_STATUS = "VOIDED"
+
 internal fun resolvePurchaseStatusDisplay(
     status: String?,
     remainingAmount: BigDecimal?,
@@ -170,6 +174,9 @@ internal fun resolvePurchaseStatusDisplay(
     today: LocalDate,
     colors: DagaraColorTokens,
 ): TransaksiStatusDisplay {
+    if (isVoidedPurchase(status)) {
+        return TransaksiStatusDisplay(label = "Dibatalkan", color = colors.teksKedua, isStruckThrough = true)
+    }
     val normalized = status?.trim()?.lowercase(Locale.ROOT).orEmpty()
     val hasRemaining = (remainingAmount ?: BigDecimal.ZERO) > BigDecimal.ZERO
     val isUnpaid = normalized in setOf("unpaid", "belum_lunas", "belum lunas", "hutang") ||

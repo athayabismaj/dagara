@@ -10,7 +10,9 @@ import java.math.RoundingMode
  *
  * Standar Akuntansi Persediaan (Inventory Valuation):
  * HPP Baru = ((Stok Lama * HPP Lama) + (Qty Masuk * Harga Beli Masuk)) / (Stok Lama + Qty Masuk)
- * Jika Stok Lama <= 0: HPP Baru = Harga Beli Masuk
+ * Aturan server: HPP 0 berarti belum diisi, jadi stok tanpa HPP tidak ikut menarik rata-rata ke bawah.
+ * - Stok lama <= 0 atau HPP lama 0: HPP baru = harga beli masuk.
+ * - Harga beli masuk 0 (barang tanpa nilai): HPP lama tetap.
  */
 object MovingAverageCalculator {
 
@@ -28,9 +30,13 @@ object MovingAverageCalculator {
             return existingCogs.setScale(scale, RoundingMode.HALF_UP)
         }
 
-        // Jika stok lama kosong atau negatif (akibat overselling sebelum restok tercatat),
-        // maka HPP baru sepenuhnya ditentukan oleh batch pembelian baru.
-        if (existingStock <= BigDecimal.ZERO) {
+        if (incomingPrice <= BigDecimal.ZERO) {
+            return existingCogs.setScale(scale, RoundingMode.HALF_UP)
+        }
+
+        // Stok kosong atau negatif (terjual sebelum restok tercatat) dan stok yang HPP-nya belum diisi:
+        // HPP baru sepenuhnya dari pembelian ini.
+        if (existingStock <= BigDecimal.ZERO || existingCogs <= BigDecimal.ZERO) {
             return incomingPrice.setScale(scale, RoundingMode.HALF_UP)
         }
 

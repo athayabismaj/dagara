@@ -115,6 +115,13 @@ class TransaksiViewModelTest {
         assertEquals(2, state.recentSales.size)
         assertEquals(12_500_000L, state.purchasesSummary?.totalAmount)
         assertEquals(1, state.recentPurchases.size)
+        assertTrue(purchaseCalls.all { it.includeVoided })
+
+        val callsBefore = purchaseCalls.size
+        vm.refreshPurchasesOnResume()
+        advanceUntilIdle()
+        assertEquals(callsBefore + 2, purchaseCalls.size)
+        assertEquals(2, salesCalls.size)
     }
 
     @Test
@@ -155,7 +162,6 @@ class TransaksiViewModelTest {
         assertNull(vm.uiState.value.salesSummary)
         assertNull(vm.uiState.value.purchasesSummary)
         assertEquals(2L, vm.uiState.value.salesCountFallback)
-        assertEquals(1L, vm.uiState.value.purchasesCountFallback)
         assertTrue(vm.uiState.value.recentSales.isNotEmpty())
     }
 
@@ -180,7 +186,7 @@ class TransaksiViewModelTest {
     }
 
     private data class SalesCall(val page: Int, val limit: Int, val startDate: String?, val endDate: String?, val includeSummary: Boolean)
-    private data class PurchaseCall(val page: Int, val limit: Int, val startDate: String?, val endDate: String?, val includeSummary: Boolean)
+    private data class PurchaseCall(val page: Int, val limit: Int, val startDate: String?, val endDate: String?, val includeSummary: Boolean, val includeVoided: Boolean)
 
     private fun fakeCashRepo(handler: (SalesCall) -> RepositoryResult<CashTransactionPage>): CashReconciliationRepository {
         val proxy = Proxy.newProxyInstance(
@@ -223,7 +229,8 @@ class TransaksiViewModelTest {
                 status: String?,
                 sort: String?,
                 includeSummary: Boolean,
-            ): RepositoryResult<PurchaseSummaryPage> = handler(PurchaseCall(page, limit, startDate, endDate, includeSummary))
+                includeVoided: Boolean,
+            ): RepositoryResult<PurchaseSummaryPage> = handler(PurchaseCall(page, limit, startDate, endDate, includeSummary, includeVoided))
         }
     }
 

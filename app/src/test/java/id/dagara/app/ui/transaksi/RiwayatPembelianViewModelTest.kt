@@ -84,6 +84,42 @@ class RiwayatPembelianViewModelTest {
         assertEquals("UNPAID", filtered.status)
         assertEquals("sup-1", filtered.supplierId)
         assertEquals("due_date", filtered.sort)
+        assertTrue(calls.all { it.includeVoided })
+    }
+
+    @Test
+    fun resumeReloadsOpenPagesWithoutClearingAndIgnoresFailure() = runTest {
+        val calls = mutableListOf<Int>()
+        var voided = false
+        var fail = false
+        val repo = fakeRepo { call ->
+            calls += call.page
+            if (fail) return@fakeRepo RepositoryResult.Exception(RuntimeException("offline"))
+            val item = purchase("p-${call.page}")
+            RepositoryResult.Success(
+                PurchaseSummaryPage(listOf(if (voided) item.copy(status = "VOIDED") else item), 2L, call.page, 1, 2)
+            )
+        }
+        val vm = RiwayatPembelianViewModel(purchasingRepository = repo, todayProvider = { today })
+        vm.refreshOnResume()
+        advanceUntilIdle()
+        assertEquals("Muat pertama tidak dobel", listOf(1), calls)
+        vm.loadNextPage()
+        advanceUntilIdle()
+
+        voided = true
+        vm.refreshOnResume()
+        assertEquals(2, vm.uiState.value.items.size)
+        advanceUntilIdle()
+        assertEquals(listOf(1, 2, 1, 2), calls)
+        assertTrue(vm.uiState.value.items.all { it.isVoided })
+        assertEquals(2, vm.uiState.value.page)
+
+        fail = true
+        vm.refreshOnResume()
+        advanceUntilIdle()
+        assertEquals(2, vm.uiState.value.items.size)
+        assertEquals(null, vm.uiState.value.loadMoreError)
     }
 
     @Test
@@ -190,6 +226,7 @@ class RiwayatPembelianViewModelTest {
         val status: String?,
         val sort: String?,
         val includeSummary: Boolean,
+        val includeVoided: Boolean,
     )
 
     private fun fakeRepo(handler: (Call) -> RepositoryResult<PurchaseSummaryPage>): PurchasingRepository {
@@ -234,8 +271,9 @@ class RiwayatPembelianViewModelTest {
                 status: String?,
                 sort: String?,
                 includeSummary: Boolean,
+                includeVoided: Boolean,
             ): RepositoryResult<PurchaseSummaryPage> = handler(
-                Call(page, limit, supplierId, status, sort, includeSummary)
+                Call(page, limit, supplierId, status, sort, includeSummary, includeVoided)
             )
         }
     }

@@ -1,5 +1,6 @@
 package id.dagara.app.data.local.isolation
 
+import id.dagara.app.data.local.database.PendingSubmissionScopes
 import id.dagara.app.data.local.database.TbTerminalDatabase
 import id.dagara.app.data.local.entity.CheckoutDraftEntity
 import id.dagara.app.data.local.entity.LocalCashExpenseEntity
@@ -262,6 +263,8 @@ class LocalTenantEmergencyExporter(
         tenantCode: String?,
         tenantName: String?,
         now: ZonedDateTime = ZonedDateTime.now(WIB_ZONE),
+        /** Hanya untuk pemilik: harga beli dan supplier di kiriman barang masuk ikut ditulis. */
+        includesPurchaseContent: Boolean = false,
     ): String = withContext(ioDispatcher) {
         val sessions = database.cashSessionDao().getUnsyncedOrOpenSessions()
         val transactions = database.transactionDao().getUnsyncedTransactionsForExport()
@@ -301,7 +304,7 @@ class LocalTenantEmergencyExporter(
             unsyncedCashExpenses = expenses.map { it.toExportDto() },
             unsyncedCustomers = customers.map { it.toExportDto() },
             unsyncedQueueItems = queueItems.map { it.toExportDto() },
-            pendingSubmissions = pendingSubmissions.map { it.toExportDto() },
+            pendingSubmissions = pendingSubmissions.map { it.toExportDto(includesPurchaseContent) },
             checkoutDrafts = checkoutDrafts.map { it.toExportDto() },
         )
 
@@ -555,7 +558,22 @@ private fun SyncQueueEntity.toExportDto() = LocalTenantEmergencyExportPayload.Ex
     payloadJson = LocalTenantEmergencyExporter.scrubEmbeddedJsonSecrets(payloadJson),
 )
 
-private fun PendingSubmissionEntity.toExportDto() = LocalTenantEmergencyExportPayload.ExportPendingSubmission(
+private const val HIDDEN_PURCHASE_CONTENT = "{\"keterangan\":\"Isi barang masuk hanya diekspor oleh pemilik\"}"
+
+private fun PendingSubmissionEntity.toExportDto(
+    includesPurchaseContent: Boolean,
+): LocalTenantEmergencyExportPayload.ExportPendingSubmission {
+    val isHidden = !includesPurchaseContent && PendingSubmissionScopes.isPurchase(scope)
+    return toExportDto(
+        intentJson = if (isHidden) HIDDEN_PURCHASE_CONTENT else intentJson,
+        payloadJson = payloadJson.takeUnless { isHidden },
+    )
+}
+
+private fun PendingSubmissionEntity.toExportDto(
+    intentJson: String,
+    payloadJson: String?,
+) = LocalTenantEmergencyExportPayload.ExportPendingSubmission(
     ownerUserId = ownerUserId,
     scope = scope,
     idempotencyKey = idempotencyKey,
