@@ -47,12 +47,23 @@ object PendingSubmissionScopes {
         it == PURCHASE || it.startsWith(PURCHASE_CREATE_PREFIX) || it.startsWith(PURCHASE_VOID_PREFIX)
     }
 
-    /** Barang masuk usaha lain tidak pernah dihitung atau ditampilkan, walau penggunanya sama. */
-    fun isPurchaseOfOtherTenant(scope: String, tenantId: String?): Boolean {
+    /** Barang masuk dan penyesuaian stok usaha lain tidak pernah dihitung atau ditampilkan, walau penggunanya sama. */
+    fun isOfOtherTenant(scope: String, tenantId: String?): Boolean {
         val normalized = scope.trim()
-        val prefix = listOf(PURCHASE_CREATE_PREFIX, PURCHASE_VOID_PREFIX).firstOrNull(normalized::startsWith) ?: return false
+        val prefix = listOf(PURCHASE_CREATE_PREFIX, PURCHASE_VOID_PREFIX, STOCK_ADJUST_PREFIX)
+            .firstOrNull(normalized::startsWith) ?: return false
         return normalized.removePrefix(prefix).substringBefore(':') != tenantId?.trim().orEmpty()
     }
+
+    const val STOCK_ADJUST_PREFIX = "stock-adjust:"
+
+    /** Penyesuaian stok: satu catatan per usaha, outlet, dan produk, jadi barang lain tetap bisa dihitung. */
+    fun stockAdjust(tenantId: String?, outletId: String, productId: String): String =
+        "${stockAdjustPrefix(tenantId)}${outletId.trim()}:${productId.trim()}"
+
+    fun stockAdjustPrefix(tenantId: String?): String = "$STOCK_ADJUST_PREFIX${tenantId?.trim().orEmpty()}:"
+
+    fun isStockAdjust(scope: String): Boolean = scope.trim().startsWith(STOCK_ADJUST_PREFIX)
 
     fun supplierPayment(payableId: String): String = "$SUPPLIER_PAYMENT_PREFIX${payableId.trim()}"
 

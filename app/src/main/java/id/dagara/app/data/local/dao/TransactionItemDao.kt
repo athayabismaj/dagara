@@ -5,7 +5,10 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import id.dagara.app.data.local.entity.LocalTransactionItemEntity
+import id.dagara.app.data.local.model.ScaledDecimal2
+import id.dagara.app.data.local.model.SyncEntityType
 import id.dagara.app.data.local.model.SyncStatus
+import java.math.BigDecimal
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -18,6 +21,29 @@ interface TransactionItemDao {
 
     @Query("SELECT * FROM local_transaction_items WHERE syncStatus = :status ORDER BY createdAt ASC LIMIT :limit")
     suspend fun getBySyncStatus(status: SyncStatus, limit: Int): List<LocalTransactionItemEntity>
+
+    /** Baris [productServerId] di penjualan offline yang belum masuk ke stok server, milik akun mana pun di perangkat ini. */
+    @Query(
+        """
+        SELECT DISTINCT i.localId AS itemLocalId, i.transactionLocalId AS transactionLocalId, i.quantity AS quantity,
+            i.baseQuantity AS baseQuantity, i.conversionFactor AS conversionFactor, q.status AS status,
+            COALESCE(q.ownerUserId, t.cashierUserId) AS ownerUserId
+        FROM local_transaction_items i
+        INNER JOIN local_transactions t ON t.localId = i.transactionLocalId
+        INNER JOIN sync_queue q ON q.entityLocalId = t.localId AND q.entityType = :entityType
+        WHERE i.productServerId = :productServerId
+            AND i.deletedAt IS NULL
+            AND t.deletedAt IS NULL
+            AND q.status != :syncedStatus
+            AND COALESCE(q.lastErrorCode, '') != :rejectedCode
+        """
+    )
+    suspend fun getUnsentSaleLines(
+        productServerId: String,
+        rejectedCode: String,
+        entityType: SyncEntityType = SyncEntityType.TRANSACTION,
+        syncedStatus: SyncStatus = SyncStatus.SYNCED,
+    ): List<UnsentSaleLine>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(item: LocalTransactionItemEntity): Long
@@ -105,3 +131,14 @@ interface TransactionItemDao {
         syncedStatus: SyncStatus = SyncStatus.SYNCED,
     ): Int
 }
+
+/** Hasil [TransactionItemDao.getUnsentSaleLines]. */
+data class UnsentSaleLine(
+    val itemLocalId: Long,
+    val transactionLocalId: Long,
+    val quantity: ScaledDecimal2,
+    val baseQuantity: BigDecimal?,
+    val conversionFactor: BigDecimal?,
+    val status: SyncStatus,
+    val ownerUserId: String?,
+)

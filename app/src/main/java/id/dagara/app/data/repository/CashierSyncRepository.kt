@@ -70,6 +70,7 @@ enum class CashierSyncItemKind {
     REFUND_TRANSACTION,
     RECEIVABLE_PAYMENT,
     PURCHASE,
+    STOCK_ADJUSTMENT,
     SUPPLIER_PAYMENT,
     OTHER_SUBMISSION,
 }
@@ -606,6 +607,11 @@ class CashierSyncRepository(
             PendingSubmissionScopes.isPurchase(entity.scope) ->
                 Triple(CashierSyncItemKind.PURCHASE, "Barang masuk", "Nota barang masuk")
 
+            PendingSubmissionScopes.isStockAdjust(entity.scope) -> {
+                val productName = payloadObj?.get("stock")?.jsonObjectOrNull()?.stringField("name")?.takeIf(String::isNotBlank)
+                Triple(CashierSyncItemKind.STOCK_ADJUSTMENT, "Sesuaikan stok", productName ?: "Penyesuaian stok")
+            }
+
             entity.scope.startsWith(PendingSubmissionScopes.SUPPLIER_PAYMENT_PREFIX) -> {
                 val amount = intentObj?.stringField("normalizedAmount")?.toBigDecimalOrNull()?.toRupiahText()
                 val method = intentObj?.stringField("method")?.uppercase()?.takeIf(String::isNotBlank)
@@ -633,6 +639,8 @@ class CashierSyncRepository(
         val isCashierScope = isCashierPendingSubmissionScope(entity.scope)
         val reasonText = if (PendingSubmissionScopes.isPurchase(entity.scope)) {
             purchaseCheckHint(entity.scope)
+        } else if (PendingSubmissionScopes.isStockAdjust(entity.scope)) {
+            "Belum pasti tersimpan karena koneksi sempat terputus. Buka Produk, ketuk Stok, lalu ketuk Buka di pemberitahuan atas untuk memastikannya."
         } else if (status == CashierSyncItemStatus.NEEDS_CHECK) {
             if (isCashierScope) {
                 "Status di server belum pasti karena koneksi sempat terputus. Cek dulu di riwayat transaksi sebelum kirim ulang."

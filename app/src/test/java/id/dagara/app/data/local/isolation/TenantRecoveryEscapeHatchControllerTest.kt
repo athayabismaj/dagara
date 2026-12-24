@@ -128,6 +128,18 @@ class TenantRecoveryEscapeHatchControllerTest {
                 updatedAt = 1L,
             ),
         )
+        db.pendingSubmissionDao().upsert(
+            PendingSubmissionEntity(
+                ownerUserId = "owner-1",
+                scope = PendingSubmissionScopes.stockAdjust("tenant-old", "o-1", "p-1"),
+                idempotencyKey = "k-stok",
+                intentJson = """{"unitCost":77123}""",
+                payloadJson = """{"stock":{"avgCost":77123}}""",
+                status = "AMBIGUOUS",
+                createdAt = 1L,
+                updatedAt = 1L,
+            ),
+        )
         verifierStore.saveTenantRecoveryVerifier(
             verifierStore.deriveVerifierRecord(
                 userId = "tenant-old:u-1",
@@ -148,7 +160,8 @@ class TenantRecoveryEscapeHatchControllerTest {
     @Test
     fun cashierExportHidesPurchasePricesAndSupplier() = runBlocking {
         val json = exportAs("KASIR")
-        assertTrue(json.contains("k-beli"))
+        assertTrue(json.contains("k-beli") && json.contains("k-stok"))
+        assertFalse(json.contains("77123"))
         assertFalse(json.contains("PT Rahasia"))
         assertFalse(json.contains("46500"))
     }
@@ -156,7 +169,7 @@ class TenantRecoveryEscapeHatchControllerTest {
     @Test
     fun ownerExportKeepsPurchaseContent() = runBlocking {
         val json = exportAs("OWNER")
-        assertTrue(json.contains("PT Rahasia") && json.contains("46500"))
+        assertTrue(json.contains("PT Rahasia") && json.contains("46500") && json.contains("77123"))
     }
 
     @Test
