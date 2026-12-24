@@ -73,6 +73,34 @@ class MovingAverageCalculatorTest {
         assertEquals(BigDecimal("12000"), newCogs)
     }
 
+    /** Contoh yang sama dengan test `CalculateMovingAverageCost` di dagara-be. */
+    @Test
+    fun calculateNewCogs_matchesServerExamples() {
+        val examples = listOf(
+            // stok lama, HPP lama, jumlah masuk, harga beli, HPP baru
+            listOf("0", "0", "10", "1000", "1000"),
+            listOf("10", "1000", "10", "1200", "1100"),
+            listOf("0", "1100", "8", "1500", "1500"),
+            listOf("20", "0", "100", "56000", "56000"),
+            listOf("115", "56000", "5", "0", "56000"),
+            listOf("0", "50000", "20", "0", "50000"),
+            listOf("-8", "0", "10", "58000", "58000"),
+            listOf("20", "0", "5", "0", "0"),
+            listOf("20", "50000", "100", "56000", "55000"),
+            listOf("1", "1000", "1", "1001", "1001"),
+            listOf("2", "1000", "1", "1001", "1000"),
+            listOf("1.50", "1000", "0.50", "1400", "1100"),
+        )
+        examples.forEach { row ->
+            val (stock, cogs, qty, price, expected) = row.map(::BigDecimal)
+            assertEquals(
+                row.toString(),
+                expected,
+                MovingAverageCalculator.calculateNewCogs(stock, cogs, qty, price, scale = 0),
+            )
+        }
+    }
+
     @Test
     fun calculateDetails_returnsCompleteMetricsAndValuations() {
         val result = MovingAverageCalculator.calculateDetails(
