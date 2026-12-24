@@ -1,5 +1,7 @@
 package id.dagara.app.data.local.isolation
 
+import id.dagara.app.data.local.entity.PendingSubmissionEntity
+import id.dagara.app.data.local.database.PendingSubmissionScopes
 import android.app.Application
 import android.content.Context
 import androidx.room.Room
@@ -65,6 +67,26 @@ class TenantLocalIsolationManagerTest {
     fun tearDown() {
         db.close()
         cacheRoot.deleteRecursively()
+    }
+
+    /** Keluar akun hanya mengingatkan pengirimnya; pindah usaha tetap menunggu kiriman siapa pun. */
+    @Test
+    fun uncertainPurchaseRemindsOnlyItsSenderButBlocksTenantSwitch() = runBlocking {
+        settings.setActiveTenant("tenant-a", "toko-a", "Toko A")
+        db.pendingSubmissionDao().upsert(
+            PendingSubmissionEntity(
+                ownerUserId = "pemilik",
+                scope = PendingSubmissionScopes.purchaseCreate("tenant-a"),
+                idempotencyKey = "k",
+                intentJson = "{}",
+                status = "AMBIGUOUS",
+                createdAt = 1L,
+                updatedAt = 1L,
+            ),
+        )
+        assertEquals(1, manager.readBlockingSummary("pemilik").unsyncedDataCount)
+        assertEquals(0, manager.readBlockingSummary("kasir-1").unsyncedDataCount)
+        assertTrue(manager.prepareForTenant("tenant-b") is TenantIsolationResult.Blocked)
     }
 
     @Test

@@ -55,6 +55,8 @@ class TenantRecoveryEscapeHatchController(
     private val _uiState = MutableStateFlow(TenantRecoveryUiState())
     val uiState: StateFlow<TenantRecoveryUiState> = _uiState.asStateFlow()
 
+    private var isVerifiedOwner = false
+
     suspend fun initialize() {
         _uiState.update { it.copy(step = TenantRecoveryStep.LOADING, isBusy = true, errorMessage = null) }
         val availability = pinVerifier.inspectAvailability(blocked.currentTenantId)
@@ -86,6 +88,7 @@ class TenantRecoveryEscapeHatchController(
         _uiState.update { it.copy(isBusy = true, errorMessage = null) }
         return when (val result = pinVerifier.verifyPin(blocked.currentTenantId, pin)) {
             is TenantRecoveryPinResult.Verified -> {
+                isVerifiedOwner = result.role?.trim().equals("OWNER", ignoreCase = true)
                 val label = result.displayName?.takeIf(String::isNotBlank)
                     ?: result.role?.takeIf(String::isNotBlank)
                     ?: result.userId
@@ -170,6 +173,7 @@ class TenantRecoveryEscapeHatchController(
                 tenantId = blocked.currentTenantId,
                 tenantCode = blocked.currentTenantCode,
                 tenantName = blocked.currentTenantName,
+                includesPurchaseContent = isVerifiedOwner,
             )
             val stream = outputStreamProvider()
                 ?: error("File tujuan ekspor tidak dapat dibuka.")

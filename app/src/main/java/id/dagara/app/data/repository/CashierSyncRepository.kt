@@ -149,6 +149,7 @@ class CashierSyncRepository(
     private val localAppSettingsDataSource: LocalAppSettingsDataSource,
     private val activeUserIdFlow: Flow<String?>,
     private val activeUserIdProvider: () -> String?,
+    private val activeTenantIdProvider: () -> String? = { null },
     private val clockMillis: () -> Long = { System.currentTimeMillis() },
     private val monotonicClockMillis: () -> Long = clockMillis,
     private val bootCountProvider: () -> Long? = { 1L },
@@ -273,9 +274,10 @@ class CashierSyncRepository(
         val wallNow = clockMillis()
         val elapsedNow = monotonicClockMillis()
         val bootNow = bootCountProvider()
+        val activeTenantId = activeTenantIdProvider()
         val submissionUiItems = userScoped.pendingSubmissions
             .filter { entity ->
-                isUserPendingSubmissionScope(entity.scope) &&
+                isUserPendingSubmissionScope(entity.scope, activeTenantId) &&
                     isPendingSubmissionActive(
                         entity = entity,
                         wallNow = wallNow,
@@ -597,17 +599,12 @@ class CashierSyncRepository(
                 Triple(CashierSyncItemKind.REFUND_TRANSACTION, "Refund Transaksi", summaryText)
             }
 
-            entity.scope == PendingSubmissionScopes.PURCHASE -> {
-                val itemCount = intentObj?.get("items")?.jsonArrayOrNull()?.size ?: 0
-                val invoiceNo = intentObj?.stringField("invoiceNo")?.takeIf(String::isNotBlank)
-                val amount = intentObj?.stringField("normalizedAmountPaid")?.toBigDecimalOrNull()?.toRupiahText()
-                val summaryText = buildList {
-                    if (invoiceNo != null) add("Nota $invoiceNo")
-                    if (itemCount > 0) add("$itemCount item")
-                    if (amount != null) add("Bayar $amount")
-                }.joinToString(" · ").ifBlank { "Pencatatan pembelian barang masuk" }
-                Triple(CashierSyncItemKind.PURCHASE, "Pembelian / Barang Masuk", summaryText)
-            }
+            // Harga beli dan nama supplier tidak pernah ditulis di sini; isinya dilihat di form Barang masuk.
+            entity.scope.startsWith(PendingSubmissionScopes.PURCHASE_VOID_PREFIX) ->
+                Triple(CashierSyncItemKind.PURCHASE, "Batalkan pembelian", "Pembatalan nota pembelian")
+
+            PendingSubmissionScopes.isPurchase(entity.scope) ->
+                Triple(CashierSyncItemKind.PURCHASE, "Barang masuk", "Nota barang masuk")
 
             entity.scope.startsWith(PendingSubmissionScopes.SUPPLIER_PAYMENT_PREFIX) -> {
                 val amount = intentObj?.stringField("normalizedAmount")?.toBigDecimalOrNull()?.toRupiahText()
@@ -634,7 +631,9 @@ class CashierSyncRepository(
         }
 
         val isCashierScope = isCashierPendingSubmissionScope(entity.scope)
-        val reasonText = if (status == CashierSyncItemStatus.NEEDS_CHECK) {
+        val reasonText = if (PendingSubmissionScopes.isPurchase(entity.scope)) {
+            purchaseCheckHint(entity.scope)
+        } else if (status == CashierSyncItemStatus.NEEDS_CHECK) {
             if (isCashierScope) {
                 "Status di server belum pasti karena koneksi sempat terputus. Cek dulu di riwayat transaksi sebelum kirim ulang."
             } else {
@@ -654,6 +653,17 @@ class CashierSyncRepository(
             failureReason = reasonText,
             isPendingSubmission = true,
         )
+    }
+
+    private fun purchaseCheckHint(scope: String): String {
+        val nextStep = when {
+            scope.startsWith(PendingSubmissionScopes.PURCHASE_CREATE_PREFIX) ->
+                "Buka Transaksi, ketuk Barang masuk, lalu ketuk Periksa lagi."
+            scope.startsWith(PendingSubmissionScopes.PURCHASE_VOID_PREFIX) ->
+                "Buka nota pembeliannya di Riwayat pembelian, lalu ketuk Periksa lagi."
+            else -> "Cek Riwayat pembelian dulu sebelum mencatatnya lagi."
+        }
+        return "Belum pasti tersimpan karena koneksi sempat terputus. $nextStep"
     }
 
     private fun parseJsonObjectOrNull(raw: String): JsonObject? {

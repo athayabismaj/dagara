@@ -131,6 +131,7 @@ class CashierSyncRepositoryAndViewModelTest {
             clockMillis = { fakeClockMillis },
             monotonicClockMillis = { fakeClockMillis },
             bootCountProvider = { 1L },
+            activeTenantIdProvider = { sessionManager.readSessionUser()?.tenantId },
         )
 
         repository = CashierSyncRepository(
@@ -143,11 +144,54 @@ class CashierSyncRepositoryAndViewModelTest {
             localAppSettingsDataSource = settings,
             activeUserIdFlow = sessionManager.activeUserIdFlow,
             activeUserIdProvider = { sessionManager.resolveOwnerUserId() },
+            activeTenantIdProvider = { sessionManager.readSessionUser()?.tenantId },
             clockMillis = { fakeClockMillis },
             monotonicClockMillis = { fakeClockMillis },
             bootCountProvider = { 1L },
             ioDispatcher = testDispatcher,
         )
+    }
+
+    /** Barang masuk yang belum pasti hanya terlihat oleh pengirimnya di usaha yang sama, tanpa harga atau supplier. */
+    @Test
+    fun uncertainPurchasesStayWithTheirSenderAndTenant() = runBlocking {
+        withTimeout(10_000L) {
+            fun login(userId: String, role: String, tenantId: String) = sessionManager.updateSessionUser(
+                SessionUser(name = userId, role = role, isActive = true, userId = userId, tenantId = tenantId),
+            )
+            listOf(
+                PendingSubmissionScopes.purchaseCreate("usaha-1"),
+                PendingSubmissionScopes.purchaseVoid("usaha-1", "nota-9"),
+                PendingSubmissionScopes.purchaseCreate("usaha-2"),
+            ).forEach { scope ->
+                database.pendingSubmissionDao().upsert(
+                    PendingSubmissionEntity(
+                        ownerUserId = "pemilik",
+                        scope = scope,
+                        idempotencyKey = "kunci-$scope",
+                        intentJson = """{"supplierId":"s","amountPaid":465000,"items":[{"price":46500}]}""",
+                        payloadJson = """{"form":{"supplier":{"name":"PT Rahasia"}}}""",
+                        status = PendingSubmissionStatus.AMBIGUOUS.name,
+                        createdAt = fakeClockMillis,
+                        updatedAt = fakeClockMillis,
+                        createdAtElapsedMillis = fakeClockMillis,
+                        bootCount = 1L,
+                    ),
+                )
+            }
+
+            login("pemilik", "OWNER", "usaha-1")
+            val own = repository.observeSnapshot().first { it.items.isNotEmpty() }.items
+            assertEquals(setOf("Barang masuk", "Batalkan pembelian"), own.map { it.title }.toSet())
+            assertTrue(own.all { it.failureReason!!.contains("Periksa lagi") })
+            val text = own.joinToString()
+            listOf("PT Rahasia", "465", "46500").forEach { assertFalse(text, text.contains(it)) }
+            assertEquals(2, offlineStatusRepository.status.first().pendingSubmissionCount)
+
+            login("kasir-a", "KASIR", "usaha-1")
+            assertTrue(repository.observeSnapshot().first().items.isEmpty())
+            assertEquals(0, offlineStatusRepository.status.first().pendingSubmissionCount)
+        }
     }
 
     @After
@@ -976,8 +1020,8 @@ class CashierSyncRepositoryAndViewModelTest {
             assertEquals("Pembayaran Hutang Supplier", supItem.title)
             assertTrue(supItem.summary.contains("TRANSFER"))
             val purItem = snapshot.items.first { it.kind == CashierSyncItemKind.PURCHASE }
-            assertEquals("Pembelian / Barang Masuk", purItem.title)
-            assertTrue(purItem.summary.contains("Nota INV-88"))
+            assertEquals("Barang masuk", purItem.title)
+            assertFalse("Harga beli tidak ditulis di Status sinkron", purItem.summary.contains("150"))
         }
     }
 

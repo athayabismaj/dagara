@@ -1,5 +1,7 @@
 package id.dagara.app.data.local.isolation
 
+import id.dagara.app.data.local.entity.PendingSubmissionEntity
+import id.dagara.app.data.local.database.PendingSubmissionScopes
 import android.app.Application
 import android.content.Context
 import androidx.room.Room
@@ -110,6 +112,51 @@ class TenantRecoveryEscapeHatchControllerTest {
             verifierStore.saveTenantRecoveryVerifier(ownerRecord)
         }
         return isolationManager.prepareForTenant("tenant-new", "TOKO-BARU", "Toko Baru") as TenantIsolationResult.Blocked
+    }
+
+    private suspend fun exportAs(role: String): String {
+        val blocked = seedBlockedOldTenant(withOwnerVerifier = false)
+        db.pendingSubmissionDao().upsert(
+            PendingSubmissionEntity(
+                ownerUserId = "owner-1",
+                scope = PendingSubmissionScopes.purchaseCreate("tenant-old"),
+                idempotencyKey = "k-beli",
+                intentJson = """{"price":46500}""",
+                payloadJson = """{"supplier":"PT Rahasia"}""",
+                status = "AMBIGUOUS",
+                createdAt = 1L,
+                updatedAt = 1L,
+            ),
+        )
+        verifierStore.saveTenantRecoveryVerifier(
+            verifierStore.deriveVerifierRecord(
+                userId = "tenant-old:u-1",
+                pin = "246810",
+                verifiedAtMillis = 1_800_000_000_000L,
+                verifiedAtElapsedMillis = 10_000L,
+                verifiedAtBootCount = 1L,
+            )!!.copy(tenantId = "tenant-old", role = role),
+        )
+        val controller = TenantRecoveryEscapeHatchController(blocked, pinVerifier, exporter, isolationManager)
+        controller.initialize()
+        assertTrue(controller.submitPin("246810"))
+        val bytes = ByteArrayOutputStream()
+        assertTrue(controller.exportToSafStream("x.json") { bytes })
+        return bytes.toString(Charsets.UTF_8.name())
+    }
+
+    @Test
+    fun cashierExportHidesPurchasePricesAndSupplier() = runBlocking {
+        val json = exportAs("KASIR")
+        assertTrue(json.contains("k-beli"))
+        assertFalse(json.contains("PT Rahasia"))
+        assertFalse(json.contains("46500"))
+    }
+
+    @Test
+    fun ownerExportKeepsPurchaseContent() = runBlocking {
+        val json = exportAs("OWNER")
+        assertTrue(json.contains("PT Rahasia") && json.contains("46500"))
     }
 
     @Test

@@ -7,8 +7,11 @@ import id.dagara.app.data.local.entity.PendingSubmissionEntity
 
 private const val RECEIVABLE_PAYMENT_PREFIX = "receivable-pay:"
 
-internal fun isUserPendingSubmissionScope(scope: String): Boolean {
-    return scope.trim().isNotBlank() && !PendingSubmissionScopes.isProductSave(scope)
+/** Kiriman yang ditampilkan ke pemilik barisnya di usaha [tenantId]. */
+internal fun isUserPendingSubmissionScope(scope: String, tenantId: String?): Boolean {
+    return scope.trim().isNotBlank() &&
+        !PendingSubmissionScopes.isProductSave(scope) &&
+        !PendingSubmissionScopes.isPurchaseOfOtherTenant(scope, tenantId)
 }
 
 internal fun isCashierPendingSubmissionScope(scope: String): Boolean {
