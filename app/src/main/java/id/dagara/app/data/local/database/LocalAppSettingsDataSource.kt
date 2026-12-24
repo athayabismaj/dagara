@@ -920,6 +920,7 @@ class LocalAppSettingsDataSource(
         appSettingDao.deleteByKeyPrefix(AppSettingKeys.PIN_CONFIRMED_PREFIX)
         appSettingDao.deleteByKeyPrefix(AppSettingKeys.SYNC_LAST_SUCCESS_PREFIX)
         appSettingDao.deleteByKeyPrefix(AppSettingKeys.SYNC_TIME_CONFLICT_RECOVERED_PREFIX)
+        appSettingDao.deleteByKeyPrefix(AppSettingKeys.PURCHASE_VOID_REMINDER_PREFIX)
     }
 
     /**

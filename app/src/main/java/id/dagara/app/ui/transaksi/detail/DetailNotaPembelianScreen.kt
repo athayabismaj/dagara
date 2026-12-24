@@ -10,13 +10,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.LocalShipping
 import androidx.compose.material.icons.outlined.Wallet
 import androidx.compose.material3.HorizontalDivider
@@ -42,7 +42,6 @@ import id.dagara.app.ui.keuangan.shared.EmptyStateBlock
 import id.dagara.app.ui.keuangan.shared.HeaderIconButton
 import id.dagara.app.ui.keuangan.shared.KeuanganToast
 import id.dagara.app.ui.keuangan.shared.ListCard
-import id.dagara.app.ui.keuangan.shared.PrimarySheetButton
 import id.dagara.app.ui.keuangan.shared.SkeletonCard
 import id.dagara.app.ui.keuangan.shared.formatDateWithYear
 import id.dagara.app.ui.keuangan.shared.formatRelativeDateTime
@@ -72,6 +71,9 @@ internal fun DetailNotaPembelianScreen(
     onSupplierClick: (supplierId: String, isUnpaid: Boolean) -> Unit,
     onPayDebtClick: (supplierId: String, payableId: String?) -> Unit,
     modifier: Modifier = Modifier,
+    canVoid: Boolean = false,
+    void: VoidPurchaseUiState = VoidPurchaseUiState(),
+    voidActions: VoidPurchaseActions = VoidPurchaseActions(),
     colors: DagaraColorTokens = rememberDagaraColors(),
 ) {
     val context = LocalContext.current
@@ -87,6 +89,7 @@ internal fun DetailNotaPembelianScreen(
     val purchase = state.purchase
     val isUnpaid = state.isUnpaid
     val showPayDebtBar = purchase != null && isUnpaid && canManagePayables
+    val showRecordAgainBar = canVoid && state.isVoided && void.isJustVoided
 
     BoxWithConstraints(
         modifier = modifier
@@ -192,6 +195,10 @@ internal fun DetailNotaPembelianScreen(
                                 testTag = "detail-nota-copy-number",
                             )
 
+                            if (canVoid && !state.isVoided) {
+                                DetailNotaVoidNotices(void = void, actions = voidActions, colors = colors)
+                            }
+
                             DetailTotalHeroCard(
                                 label = "Total pembelian",
                                 amountText = formatRoundedRupiah(purchase.total),
@@ -204,6 +211,15 @@ internal fun DetailNotaPembelianScreen(
                             )
 
                             purchase.void?.let { DetailNotaVoidInfo(void = it, today = state.today, colors = colors) }
+                            if (state.isVoided) {
+                                DetailNotaVoidResult(
+                                    purchase = purchase,
+                                    stockAfter = void.stockAfter,
+                                    canAdjustStock = canVoid,
+                                    onAdjustStock = voidActions.onAdjustStock,
+                                    colors = colors,
+                                )
+                            }
 
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 DetailSectionTitle(
@@ -269,6 +285,15 @@ internal fun DetailNotaPembelianScreen(
                                 )
                             }
 
+                            if (canVoid && !showRecordAgainBar) {
+                                DetailNotaCorrection(
+                                    isVoided = state.isVoided,
+                                    onVoid = voidActions.onOpen,
+                                    onRecordAgain = voidActions.onRecordAgain,
+                                    colors = colors,
+                                )
+                            }
+
                             Spacer(modifier = Modifier.height(8.dp))
                         }
                     }
@@ -276,31 +301,34 @@ internal fun DetailNotaPembelianScreen(
             }
 
             if (showPayDebtBar) {
-                Surface(color = colors.permukaan, modifier = Modifier.fillMaxWidth()) {
-                    Column {
-                        HorizontalDivider(thickness = 1.dp, color = colors.garis)
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .navigationBarsPadding()
-                                .padding(horizontal = gutter, vertical = 12.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            PrimarySheetButton(
-                                label = "Bayar hutang",
-                                enabled = true,
-                                colors = colors,
-                                onClick = { onPayDebtClick(purchase.supplierId, state.payableId) },
-                                testTag = "detail-nota-pay-debt-btn",
-                                icon = Icons.Outlined.Wallet,
-                                height = 52.dp,
-                                cornerRadius = 12.dp,
-                                modifier = Modifier.widthIn(max = 880.dp),
-                            )
-                        }
-                    }
-                }
+                DetailNotaBottomBar(
+                    label = "Bayar hutang",
+                    icon = Icons.Outlined.Wallet,
+                    gutter = gutter,
+                    colors = colors,
+                    testTag = "detail-nota-pay-debt-btn",
+                    onClick = { onPayDebtClick(purchase.supplierId, state.payableId) },
+                )
+            } else if (showRecordAgainBar) {
+                DetailNotaBottomBar(
+                    label = "Catat ulang",
+                    icon = Icons.Outlined.EditNote,
+                    gutter = gutter,
+                    colors = colors,
+                    testTag = "detail-nota-record-again-btn",
+                    onClick = voidActions.onRecordAgain,
+                )
             }
+        }
+
+        if (void.isOpen && purchase != null && !state.isVoided) {
+            VoidPurchaseDialog(
+                purchase = purchase,
+                remainingDebt = state.remainingAmount,
+                state = void,
+                actions = voidActions,
+                colors = colors,
+            )
         }
 
         if (!toastMessage.isNullOrBlank()) {

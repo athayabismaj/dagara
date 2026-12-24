@@ -64,5 +64,7 @@ object AppSettingKeys {
     const val CACHED_OUTLET_ID = "cached_outlet_id"
     const val CACHED_DOCUMENT_SETTINGS_JSON = "cached_document_settings_json"
     const val CACHED_DOCUMENT_SETTINGS_TENANT_ID = "cached_document_settings_tenant_id"
+    /** Ajakan membatalkan nota pembelian yang sudah ada gantinya, per usaha, pengguna, dan nota. */
+    const val PURCHASE_VOID_REMINDER_PREFIX = "purchase_void_reminder_"
     const val ONBOARDING_FULLSCREEN_SEEN_PREFIX = "onboarding_fullscreen_seen_"
 }

@@ -482,7 +482,7 @@ internal fun DetailCorrectionButtons(
 }
 
 @Composable
-private fun CorrectionActionRow(
+internal fun CorrectionActionRow(
     icon: ImageVector,
     label: String,
     tint: Color,

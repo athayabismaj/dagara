@@ -11,6 +11,7 @@ import id.dagara.app.ui.common.viewModelFactory
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -43,6 +44,8 @@ internal class DetailNotaPembelianViewModel(
     private val _uiState = MutableStateFlow(DetailNotaPembelianUiState(today = todayProvider()))
     val uiState: StateFlow<DetailNotaPembelianUiState> = _uiState.asStateFlow()
 
+    private var loadJob: Job? = null
+
     init {
         loadDetail()
     }
@@ -52,9 +55,26 @@ internal class DetailNotaPembelianViewModel(
         if (!_uiState.value.isLoading) loadDetail()
     }
 
+    /** Jawaban pembatalan langsung ditampilkan tanpa menunggu muat ulang. */
+    fun showVoided(voided: PurchaseDetail) {
+        loadJob?.cancel()
+        _uiState.update {
+            it.copy(
+                purchase = if (voided.items.isEmpty()) voided.copy(items = it.purchase?.items.orEmpty()) else voided,
+                payableId = null,
+                status = voided.status,
+                remainingAmount = BigDecimal.ZERO,
+                dueDate = null,
+                isLoading = false,
+                errorMessage = null,
+            )
+        }
+    }
+
     fun loadDetail() {
         val today = todayProvider()
-        viewModelScope.launch {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null, today = today) }
             when (val res = purchasingRepository.getPurchaseById(purchaseId)) {
                 is RepositoryResult.Success -> {

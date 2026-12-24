@@ -970,7 +970,7 @@ internal fun NavGraphBuilder.dashboardGraph(
                 DetailNotaPembelianRoute(
                     sessionUser = sessionUser,
                     purchaseId = purchaseId,
-                    purchasingRepository = appContainer.purchasingRepository,
+                    dependencies = remember(appContainer, sessionUser) { appContainer.detailNotaDependencies(sessionUser) },
                     onBack = { navController.popBackStack() },
                     onSupplierDebtDetailClick = { supplierId ->
                         navController.navigate(AppRoute.SupplierDebtDetail.createRoute(supplierId)) { launchSingleTop = true }
@@ -981,6 +981,7 @@ internal fun NavGraphBuilder.dashboardGraph(
                     onPayDebtClick = { supplierId, payableId ->
                         navController.navigate(AppRoute.SupplierDebtPaymentForm.createRoute(supplierId, payableId)) { launchSingleTop = true }
                     },
+                    correction = navController.detailNotaCorrection(purchaseId),
                 )
             }
         }
