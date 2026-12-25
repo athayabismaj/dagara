@@ -9,11 +9,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.viewmodel.compose.viewModel
-import id.dagara.app.ui.auth.AuthViewModel
-import id.dagara.app.ui.auth.ForgotPinViewModel
-import id.dagara.app.ui.settings.EditProfileRoute
-import id.dagara.app.ui.settings.ProfileRoute
-import id.dagara.app.ui.settings.ProfileViewModel
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
@@ -22,26 +17,30 @@ import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import id.dagara.app.data.di.AppContainer
 import id.dagara.app.data.session.SessionManager
+import id.dagara.app.ui.auth.AuthViewModel
+import id.dagara.app.ui.auth.ForgotPinViewModel
 import id.dagara.app.ui.cashdetail.AdminCashReconciliationDetailScreen
 import id.dagara.app.ui.cashexpenses.AdminCashExpenseHistoryScreen
 import id.dagara.app.ui.cashhistory.AdminCashSessionHistoryScreen
-import id.dagara.app.ui.cashier.sync.CashierSyncRoute
 import id.dagara.app.ui.dashboard.BackofficeSection
 import id.dagara.app.ui.dashboard.cashier.CashierMenuScreen
+import id.dagara.app.ui.dashboard.isOwnerPersona
 import id.dagara.app.ui.dashboard.owner.DashboardNavDestination
 import id.dagara.app.ui.dashboard.owner.OwnerDashboardScreen
 import id.dagara.app.ui.keuangan.KeuanganRoute
-import id.dagara.app.ui.dashboard.isOwnerPersona
 import id.dagara.app.ui.onboarding.OwnerOnboardingRoute
 import id.dagara.app.ui.produk.ProdukRoute
-import id.dagara.app.ui.transaksi.TransaksiRoute
-import id.dagara.app.ui.transaksi.detail.DetailNotaPembelianRoute
-import id.dagara.app.ui.transaksi.riwayat.RiwayatPembelianRoute
+import id.dagara.app.ui.settings.EditProfileRoute
+import id.dagara.app.ui.settings.ProfileRoute
+import id.dagara.app.ui.settings.ProfileViewModel
 import id.dagara.app.ui.suppliers.AdminSupplierDetailScreen
 import id.dagara.app.ui.suppliers.AdminSupplierFormScreen
 import id.dagara.app.ui.suppliers.AdminSupplierScreen
 import id.dagara.app.ui.suppliers.SupplierViewModel
 import id.dagara.app.ui.terminal.TerminalGateRoute
+import id.dagara.app.ui.transaksi.TransaksiRoute
+import id.dagara.app.ui.transaksi.detail.DetailNotaPembelianRoute
+import id.dagara.app.ui.transaksi.riwayat.RiwayatPembelianRoute
 internal fun NavGraphBuilder.dashboardGraph(
     navController: NavHostController,
     sessionManager: SessionManager,
@@ -414,80 +413,6 @@ internal fun NavGraphBuilder.dashboardGraph(
                     externalToastMessage = externalToast,
                     onConsumeExternalToast = {
                         backStackEntry.savedStateHandle["profile_pin_reset_success"] = false
-                    },
-                )
-            }
-        }
-
-        composable(AppRoute.CashierSync.route) {
-            val sessionUser = sessionManager.readSessionUser()
-
-            if (sessionUser == null) {
-                LaunchedEffect(Unit) {
-                    sessionManager.logout()
-                    navController.navigate(AppRoute.Login.route) {
-                        popUpTo(0)
-                        launchSingleTop = true
-                    }
-                }
-            } else if (!AppRouteAccessPolicy.isAllowed(AppRoute.CashierSync.route, sessionUser.role)) {
-                LaunchedEffect(sessionUser.role) {
-                    navController.navigate(AppRoute.Dashboard.route) {
-                        popUpTo(AppRoute.CashierSync.route) { inclusive = true }
-                        launchSingleTop = true
-                    }
-                }
-            } else {
-                CashierSyncRoute(
-                    name = sessionUser.name,
-                    role = sessionUser.role,
-                    cashierSyncRepository = appContainer.cashierSyncRepository,
-                    offlineSyncScheduler = appContainer.offlineSyncScheduler,
-                    syncManager = appContainer.syncManager,
-                    backendHealthMonitor = appContainer.backendHealthMonitor,
-                    syncEngine = appContainer.v1SyncEngine,
-                    ownerUserIdProvider = { sessionManager.resolveOwnerUserId() },
-                    onBack = {
-                        if (!navController.popBackStack()) {
-                            navController.navigate(AppRoute.Dashboard.route) {
-                                popUpTo(AppRoute.Dashboard.route) { inclusive = true }
-                            }
-                        }
-                    },
-                    onDashboardClick = {
-                        navController.navigateToCashierPosRoot()
-                    },
-                    onPosClick = {
-                        navController.navigateToCashierPosRoot()
-                    },
-                    onCashSessionClick = {
-                        navController.navigate(AppRoute.CashierCashSession.route) {
-                            popUpTo(AppRoute.Dashboard.route)
-                            launchSingleTop = true
-                        }
-                    },
-                    onTransactionHistoryClick = {
-                        navController.navigate(AppRoute.CashierTransactionHistory.route) {
-                            popUpTo(AppRoute.Dashboard.route)
-                            launchSingleTop = true
-                        }
-                    },
-                    onProfileClick = {
-                        navController.navigate(AppRoute.CashierProfile.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onSettingsClick = {
-                        navController.navigate(AppRoute.CashierSettings.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onLogout = {
-                        sessionManager.logout()
-                        navController.navigate(AppRoute.Login.route) {
-                            popUpTo(0)
-                            launchSingleTop = true
-                        }
                     },
                 )
             }

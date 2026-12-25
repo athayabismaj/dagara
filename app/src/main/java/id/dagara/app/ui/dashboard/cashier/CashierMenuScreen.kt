@@ -9,8 +9,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -20,34 +22,30 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.dagara.app.DagaraApplication
 import id.dagara.app.data.auth.PinUnlockService
-import id.dagara.app.data.local.database.DevicePreferences
-import id.dagara.app.data.remote.NetworkResult
 import id.dagara.app.data.repository.AuthRepository
 import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.repository.SyncMonitoringSnapshot
 import id.dagara.app.data.sync.BackendStatus
-import id.dagara.app.data.sync.OfflineStatus
 import id.dagara.app.navigation.LocalCashierSyncNavigator
 import id.dagara.app.ui.auth.AlertType
 import id.dagara.app.ui.auth.AppAlert
+import id.dagara.app.ui.auth.LogoutConfirmation
 import id.dagara.app.ui.common.LocalStoreIdentity
-import id.dagara.app.ui.common.LocalTerminalIdentity
 import id.dagara.app.ui.common.displayStoreName
-import id.dagara.app.ui.common.displayTerminalCode
 import id.dagara.app.ui.components.notifications.LocalOfflineStatus
+import id.dagara.app.ui.dashboard.AccountSheet
 import id.dagara.app.ui.dashboard.admin.AdminDestination
 import id.dagara.app.ui.dashboard.admin.LocalAdminDestinationNavigator
 import id.dagara.app.ui.dashboard.owner.GreenCollapsingHeader
 import id.dagara.app.ui.dashboard.owner.GreenHeaderAvatar
 import id.dagara.app.ui.dashboard.owner.GreenTabletSplitScaffold
-import id.dagara.app.ui.dashboard.owner.LocalOwnerAccountAnchorReporter
 import id.dagara.app.ui.dashboard.owner.OwnerIcons
 import id.dagara.app.ui.dashboard.owner.OwnerMenuNotificationButton
 import id.dagara.app.ui.dashboard.owner.OwnerMenuProfileCard
@@ -57,11 +55,11 @@ import id.dagara.app.ui.dashboard.owner.OwnerPlainMenuGroup
 import id.dagara.app.ui.dashboard.owner.OwnerPlainMenuItem
 import id.dagara.app.ui.dashboard.owner.formatMenuSyncSubtitle
 import id.dagara.app.ui.settings.resolveProfileStoreName
+import id.dagara.app.ui.theme.DagaraTheme
 import id.dagara.app.ui.theme.OwnerGreenInk
 import id.dagara.app.ui.theme.OwnerPageBg
 import id.dagara.app.ui.theme.OwnerTabletSheetBg
 import id.dagara.app.ui.theme.SurfaceWhite
-import id.dagara.app.ui.theme.DagaraTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -69,7 +67,7 @@ private val CASHIER_MENU_TABLET_BREAKPOINT = 600.dp
 
 /**
  * Halaman penuh Menu Kasir untuk mode HP dan Tablet, senada dengan Menu Owner:
- * mengetuk avatar/kartu profil di header membuka pop-up [CashierAccountBottomSheet].
+ * mengetuk avatar/kartu profil di header membuka [AccountSheet].
  */
 @Composable
 fun CashierMenuScreen(
@@ -106,24 +104,16 @@ fun CashierMenuScreen(
             ?: remember { mutableStateOf(SyncMonitoringSnapshot()) }
         )
 
-    var hasActiveShift by remember { mutableStateOf(false) }
-    var devicePreferences by remember { mutableStateOf(DevicePreferences()) }
+    var isPrinterConfigured by remember { mutableStateOf(true) }
     LaunchedEffect(appContainer) {
         if (appContainer != null) {
-            val session = withContext(Dispatchers.IO) {
-                val cashierId = appContainer.sessionManager.resolveOwnerUserId()
-                if (cashierId.isNullOrBlank()) null
-                else appContainer.cashSessionLocalDataSource.getLatestOpenSession(cashierId)
-            }
-            hasActiveShift = session != null
-            devicePreferences = withContext(Dispatchers.IO) {
-                appContainer.localAppSettingsDataSource.getDevicePreferences()
+            isPrinterConfigured = withContext(Dispatchers.IO) {
+                appContainer.localAppSettingsDataSource.getDevicePreferences().isPrinterConfigured
             }
         }
     }
 
     val initialStoreName = LocalStoreIdentity.current.displayStoreName()
-    val terminalCode = LocalTerminalIdentity.current.displayTerminalCode()
     var resolvedName by remember(name) { mutableStateOf(name.trim().ifBlank { "Kasir" }) }
     var resolvedRole by remember(role) { mutableStateOf(role.ifBlank { "KASIR" }) }
     var storeName by remember(initialStoreName) { mutableStateOf(initialStoreName) }
@@ -195,7 +185,7 @@ fun CashierMenuScreen(
     )
 
     var showAccountSheet by rememberSaveable { mutableStateOf(false) }
-    var showTerminalModal by rememberSaveable { mutableStateOf(false) }
+    var showLogoutConfirm by rememberSaveable { mutableStateOf(false) }
     var showNotificationAlert by rememberSaveable { mutableStateOf(false) }
 
     val hasSyncAttention = !isSynced ||
@@ -206,124 +196,141 @@ fun CashierMenuScreen(
 
     val syncBadgeCount = offlineStatus.totalSyncBadgeCount
 
-    var avatarAnchorBounds by remember { mutableStateOf<IntRect?>(null) }
-    val reportAnchor = remember {
-        { bounds: IntRect -> avatarAnchorBounds = bounds }
-    }
+    val openHelp: () -> Unit = { adminNavigator?.invoke(AdminDestination.Help) }
 
-    CompositionLocalProvider(
-        LocalOwnerAccountAnchorReporter provides reportAnchor
-    ) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            CashierMenuScreenContent(
-                state = uiState,
-                syncBadgeCount = syncBadgeCount,
-                onProfileAvatarClick = { showAccountSheet = true },
-                onNotificationClick = { showNotificationAlert = true },
-                onTerminalInfoClick = { showTerminalModal = true },
-                onPosClick = onPosClick,
-                onTransactionHistoryClick = onTransactionHistoryClick,
-                onReceivablesClick = openReceivables,
-                onCashSessionClick = onCashSessionClick,
-                onCustomersClick = openCustomers,
-                onSyncDataClick = openSyncData,
-                onSettingsClick = onSettingsClick,
-                onProfileClick = onProfileClick,
-                notificationVisible = showNotificationAlert,
-                notificationType = if (hasSyncAttention) AlertType.Warning else AlertType.Success,
-                notificationTitle = if (hasSyncAttention) "Perlu perhatian sinkronisasi" else "Semua sistem normal",
-                notificationMessage = if (hasSyncAttention) {
-                    syncSubtitle
-                } else {
-                    "Tidak ada notifikasi baru. Status sinkronisasi kasir aktif."
-                },
-                notificationActionLabel = if (hasSyncAttention) "Lihat" else null,
-                onNotificationAction = {
-                    showNotificationAlert = false
-                    openSyncData()
-                },
-                onDismissNotification = { showNotificationAlert = false },
-            )
+    Box(modifier = Modifier.fillMaxSize()) {
+        CashierMenuScreenContent(
+            state = uiState,
+            syncBadgeCount = syncBadgeCount,
+            onProfileAvatarClick = { showAccountSheet = true },
+            onNotificationClick = { showNotificationAlert = true },
+            onHelpClick = openHelp,
+            onAboutClick = { adminNavigator?.invoke(AdminDestination.About) },
+            onLockScreenClick = lockHost.onLock,
+            onLogoutClick = { showLogoutConfirm = true },
+            isPrinterConfigured = isPrinterConfigured,
+            onPosClick = onPosClick,
+            onTransactionHistoryClick = onTransactionHistoryClick,
+            onReceivablesClick = openReceivables,
+            onCashSessionClick = onCashSessionClick,
+            onCustomersClick = openCustomers,
+            onSyncDataClick = openSyncData,
+            onSettingsClick = onSettingsClick,
+            onProfileClick = onProfileClick,
+            notificationVisible = showNotificationAlert,
+            notificationType = if (hasSyncAttention) AlertType.Warning else AlertType.Success,
+            notificationTitle = if (hasSyncAttention) "Perlu perhatian sinkronisasi" else "Semua sistem normal",
+            notificationMessage = if (hasSyncAttention) {
+                syncSubtitle
+            } else {
+                "Tidak ada notifikasi baru. Status sinkronisasi kasir aktif."
+            },
+            notificationActionLabel = if (hasSyncAttention) "Lihat" else null,
+            onNotificationAction = {
+                showNotificationAlert = false
+                openSyncData()
+            },
+            onDismissNotification = { showNotificationAlert = false },
+        )
 
-            if (showAccountSheet) {
-                CashierAccountBottomSheet(
-                    userName = resolvedName,
-                    role = resolvedRole,
-                    terminalId = terminalCode,
-                    storeName = storeName,
-                    offlineStatus = offlineStatus,
-                    hasActiveShift = hasActiveShift,
-                    onDismiss = { showAccountSheet = false },
-                    onLockScreen = lockHost.onLock,
-                    onSwitchCashier = lockHost.onLock,
-                    onChangePin = onProfileClick,
-                    onSyncDataClick = openSyncData,
-                    syncBadgeCount = syncBadgeCount,
-                    onLogout = onLogout,
-                    devicePreferences = devicePreferences,
-                    onProfileClick = onProfileClick,
-                    onCashSessionClick = onCashSessionClick,
-                    onSettingsClick = onSettingsClick,
-                    anchorBounds = avatarAnchorBounds,
-                )
-            }
-
-            if (showTerminalModal) {
-                CashierTerminalInfoModalSheet(
-                    userName = resolvedName,
-                    storeName = storeName,
-                    terminalCode = terminalCode,
-                    syncBadgeCount = syncBadgeCount,
-                    onSyncDataClick = openSyncData,
-                    onDismiss = { showTerminalModal = false }
-                )
-            }
-
-            CashierQuickPinLockHostOverlay(
+        if (showAccountSheet) {
+            AccountSheet(
                 userName = resolvedName,
-                enabled = onLockScreen == null,
-                lockHost = lockHost,
+                role = resolvedRole,
+                unsentCount = syncBadgeCount,
+                onDismiss = { showAccountSheet = false },
+                onProfileClick = onProfileClick,
+                onLockScreen = lockHost.onLock,
+                onSyncClick = openSyncData,
+                onLogout = onLogout,
             )
         }
+
+        if (showLogoutConfirm) {
+            LogoutConfirmation(onDismiss = { showLogoutConfirm = false }, onLogout = onLogout)
+        }
+
+        CashierQuickPinLockHostOverlay(
+            userName = resolvedName,
+            enabled = onLockScreen == null,
+            lockHost = lockHost,
+        )
     }
 }
 
-internal fun buildCashierMenuGroups(
-    syncSubtitle: String,
-    onCustomersClick: () -> Unit,
-    onSyncDataClick: () -> Unit,
-): List<OwnerPlainMenuGroup> = listOf(
-    OwnerPlainMenuGroup(
-        title = "Data & operasional",
-        items = listOf(
-            OwnerPlainMenuItem(
-                tag = "cashier-menu-item-customers",
-                title = "Pelanggan",
-                subtitle = "Data & riwayat belanja pelanggan",
-                icon = OwnerIcons.Customers,
-                iconTint = OwnerGreenInk,
-                onClick = onCustomersClick
-            ),
-            OwnerPlainMenuItem(
-                tag = "cashier-menu-item-sync",
-                title = "Sinkron Data",
-                subtitle = syncSubtitle,
-                icon = OwnerIcons.SyncArrows,
-                iconTint = OwnerGreenInk,
-                onClick = onSyncDataClick
-            ),
-        )
-    ),
+internal data class CashierMenuActions(
+    val onCustomers: () -> Unit = {},
+    val onSync: () -> Unit = {},
+    val onDeviceSettings: () -> Unit = {},
+    val onProfile: () -> Unit = {},
+    val onLockScreen: () -> Unit = {},
+    val onHelp: () -> Unit = {},
+    val onAbout: () -> Unit = {},
+    val onLogout: () -> Unit = {},
 )
 
-@Suppress("UNUSED_PARAMETER")
+internal fun buildCashierMenuGroups(
+    syncSubtitle: String,
+    isPrinterConfigured: Boolean,
+    actions: CashierMenuActions,
+): List<OwnerPlainMenuGroup> {
+    fun item(tag: String, title: String, subtitle: String, icon: ImageVector, onClick: () -> Unit) =
+        OwnerPlainMenuItem("cashier-menu-item-$tag", title, subtitle, icon, OwnerGreenInk, onClick)
+
+    return listOf(
+        OwnerPlainMenuGroup(
+            title = "Tugas",
+            items = listOf(
+                item("customers", "Pelanggan", "Data dan riwayat belanja pelanggan", OwnerIcons.Customers, actions.onCustomers),
+                item("sync", "Sinkronisasi", syncSubtitle, OwnerIcons.SyncArrows, actions.onSync),
+            ),
+        ),
+        OwnerPlainMenuGroup(
+            title = "HP ini",
+            items = listOf(
+                item(
+                    tag = "device-settings",
+                    title = "Perangkat & printer",
+                    subtitle = if (isPrinterConfigured) "Printer, pemindai, dan kunci layar" else "Printer belum diatur",
+                    icon = if (isPrinterConfigured) OwnerIcons.Printer else OwnerIcons.PrinterOff,
+                    onClick = actions.onDeviceSettings,
+                ),
+            ),
+        ),
+        OwnerPlainMenuGroup(
+            title = "Akun",
+            items = listOf(
+                item("profile", "Profil", "Kata sandi dan PIN", OwnerIcons.UserSingle, actions.onProfile),
+                item("pin-lock", "Kunci layar", "Buka lagi dengan PIN", OwnerIcons.LockClosed, actions.onLockScreen),
+            ),
+        ),
+        OwnerPlainMenuGroup(
+            title = "Bantuan",
+            items = listOf(
+                item("help", "Bantuan & dukungan", "Salin info aplikasi untuk bantuan", Icons.AutoMirrored.Outlined.HelpOutline, actions.onHelp),
+                item("about", "Tentang Dagara", "Versi aplikasi", Icons.Outlined.Info, actions.onAbout),
+            ),
+        ),
+        OwnerPlainMenuGroup(
+            title = "Keluar",
+            items = listOf(
+                item("logout", "Keluar dari akun", "Kamu perlu masuk lagi untuk berjualan", OwnerIcons.Logout, actions.onLogout),
+            ),
+        ),
+    )
+}
+
 @Composable
 internal fun CashierMenuScreenContent(
     state: OwnerMenuUiState,
     syncBadgeCount: Int = 0,
     onProfileAvatarClick: () -> Unit,
     onNotificationClick: () -> Unit = {},
-    onTerminalInfoClick: () -> Unit = {},
+    onHelpClick: () -> Unit = {},
+    onAboutClick: () -> Unit = {},
+    onLockScreenClick: () -> Unit = {},
+    onLogoutClick: () -> Unit = {},
+    isPrinterConfigured: Boolean = true,
     onPosClick: () -> Unit,
     onTransactionHistoryClick: () -> Unit,
     onReceivablesClick: () -> Unit,
@@ -343,17 +350,20 @@ internal fun CashierMenuScreenContent(
     phoneScrollState: ScrollState? = null,
     initialPhoneHeaderCollapsed: Boolean = false,
 ) {
-    val groups = remember(
-        state.syncSubtitle,
-        onCustomersClick,
-        onSyncDataClick,
-    ) {
-        buildCashierMenuGroups(
-            syncSubtitle = state.syncSubtitle,
-            onCustomersClick = onCustomersClick,
-            onSyncDataClick = onSyncDataClick,
-        )
-    }
+    val groups = buildCashierMenuGroups(
+        syncSubtitle = state.syncSubtitle,
+        isPrinterConfigured = isPrinterConfigured,
+        actions = CashierMenuActions(
+            onCustomers = onCustomersClick,
+            onSync = onSyncDataClick,
+            onDeviceSettings = onSettingsClick,
+            onProfile = onProfileClick,
+            onLockScreen = onLockScreenClick,
+            onHelp = onHelpClick,
+            onAbout = onAboutClick,
+            onLogout = onLogoutClick,
+        ),
+    )
 
     BoxWithConstraints(
         modifier = modifier
@@ -371,7 +381,7 @@ internal fun CashierMenuScreenContent(
                         onReceivablesClick = onReceivablesClick,
                         onCashSessionClick = onCashSessionClick,
                         onMenuClick = {},
-                        onTerminalInfoClick = onTerminalInfoClick,
+                        onHelpClick = onHelpClick,
                         syncBadgeCount = syncBadgeCount,
                     )
                 },
@@ -488,7 +498,7 @@ internal fun CashierMenuPhonePreview() {
                 role = "KASIR",
                 storeName = "TB Maju Jaya",
                 synced = true,
-                syncSubtitle = "Semua data tersinkron",
+                syncSubtitle = "Semua data terkirim",
             ),
             onProfileAvatarClick = {},
             onPosClick = {},
@@ -518,7 +528,7 @@ internal fun CashierMenuTabletPreview() {
                 role = "KASIR",
                 storeName = "TB Maju Jaya",
                 synced = true,
-                syncSubtitle = "Semua data tersinkron",
+                syncSubtitle = "Semua data terkirim",
             ),
             onProfileAvatarClick = {},
             onPosClick = {},

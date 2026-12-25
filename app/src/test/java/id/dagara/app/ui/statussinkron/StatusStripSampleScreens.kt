@@ -6,8 +6,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import id.dagara.app.ui.cashier.sync.CashierSyncScreen
-import id.dagara.app.ui.cashier.sync.CashierSyncUiState
 import id.dagara.app.ui.checkout.ActiveCashSessionUi
 import id.dagara.app.ui.checkout.CartItem
 import id.dagara.app.ui.checkout.CashierCartScreen
@@ -30,14 +28,15 @@ import id.dagara.app.ui.produk.ProdukScreen
 import id.dagara.app.ui.produk.sampleProdukUiState
 import id.dagara.app.ui.settings.ProfileScreen
 import id.dagara.app.ui.settings.ProfileScreenUiModel
-import id.dagara.app.ui.sync.SyncCenterScreen
-import id.dagara.app.ui.sync.sampleOwnerSyncState
+import id.dagara.app.ui.settings.pages.SettingsPageFrame
+import id.dagara.app.ui.sync.SyncPageContent
+import id.dagara.app.ui.sync.previewSyncState
+import id.dagara.app.ui.theme.rememberDagaraColors
 import java.math.BigDecimal
 
 /** Layar asli (stateless) yang punya penanganan status bar sendiri, untuk uji strip Offline. */
 internal enum class StripSampleScreen {
-    BERANDA, PRODUK, PROFIL, TRANSAKSI, KEUANGAN, MENU_KASIR, POS, KERANJANG, PEMBAYARAN, SINKRONISASI_PEMILIK,
-    SINKRONISASI_KASIR,
+    BERANDA, PRODUK, PROFIL, TRANSAKSI, KEUANGAN, MENU_KASIR, POS, KERANJANG, PEMBAYARAN, SINKRONISASI,
 }
 
 private val sampleProducts = listOf(
@@ -185,27 +184,11 @@ internal fun StripSampleScreenContent(screen: StripSampleScreen, isTablet: Boole
             onCheckout = {},
             onBackToCart = {},
         )
-        StripSampleScreen.SINKRONISASI_PEMILIK -> SyncCenterScreen(
-            uiState = sampleOwnerSyncState(),
-            onRetryItem = {},
-            onMarkConflictReviewed = {},
-            onRetryAllPending = {},
-            onRetryAllFailed = {},
-            onDismissMessage = {},
-        )
-        StripSampleScreen.SINKRONISASI_KASIR -> CashierShell(
-            CashierDestination.SyncData,
-            showHeader = true,
-            showBottomBar = false,
-            pageTitle = "Sinkron Data",
-        ) { modifier ->
-            CashierSyncScreen(
-                uiState = CashierSyncUiState(isInitialLoading = false, isServerOnline = true),
-                onSyncNowClick = {},
-                onRefreshServerStatus = {},
-                onDismissFeedback = {},
-                modifier = modifier,
-            )
+        StripSampleScreen.SINKRONISASI -> {
+            val colors = rememberDagaraColors()
+            SettingsPageFrame(title = "Sinkronisasi", sidebar = null, colors = colors, onBack = {}) {
+                SyncPageContent(previewSyncState, colors, {}, {}, {}, { _, _ -> }, null)
+            }
         }
     }
 }

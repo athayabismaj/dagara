@@ -18,10 +18,9 @@ import androidx.work.WorkerFactory
 import androidx.work.WorkerParameters
 import id.dagara.app.data.local.database.LocalAppSettingsDataSource
 import id.dagara.app.data.local.database.TbTerminalDatabase
-import id.dagara.app.data.local.model.AppDataMode
-import id.dagara.app.data.remote.v1.HealthApi
 import id.dagara.app.data.remote.ApiEnvelope
 import id.dagara.app.data.remote.dto.ReadinessDataDto
+import id.dagara.app.data.remote.v1.HealthApi
 import java.io.IOException
 import java.util.concurrent.Executors
 import kotlinx.coroutines.CompletableDeferred
@@ -31,7 +30,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
@@ -67,7 +65,6 @@ class CashierSyncSchedulerAndWorkerTest {
             .allowMainThreadQueries()
             .build()
         settings = LocalAppSettingsDataSource(database.appSettingDao())
-        runBlocking { settings.setDataMode(AppDataMode.SYNC_SERVER) }
         workerReleaseGate = CompletableDeferred()
 
         if (!WorkManager.isInitialized()) {

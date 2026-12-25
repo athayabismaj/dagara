@@ -115,7 +115,7 @@ object SyncOutcomeClassifier {
 
     private fun unreadable(httpStatus: Int?) = SyncItemOutcome.Transient(
         code = SyncRetryPolicy.INVALID_RESPONSE,
-        message = "Respons sinkronisasi tidak dikenali.",
+        message = "Jawaban server tidak dikenali.",
         retryAfterSeconds = null,
         httpStatus = httpStatus,
         itemLevel = true,

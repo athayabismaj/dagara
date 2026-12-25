@@ -55,7 +55,7 @@ internal fun OwnerSyncReviewAttentionCard(
                 style = ownerTextStyle(14.sp, 20.sp, FontWeight.SemiBold, OwnerAmberInk),
             )
             Text(
-                text = "$pendingCount item sinkronisasi kasir menunggu keputusan Anda",
+                text = "$pendingCount data kasir menunggu keputusanmu",
                 style = ownerTextStyle(12.sp, 17.sp, FontWeight.Normal, OwnerAmberInk),
             )
         }

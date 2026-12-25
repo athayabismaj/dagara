@@ -14,6 +14,7 @@ import id.dagara.app.ui.auth.AuthViewModel
 import id.dagara.app.ui.dashboard.owner.OwnerSettingsRoute
 import id.dagara.app.ui.help.AboutRoute
 import id.dagara.app.ui.help.HelpRoute
+import id.dagara.app.ui.security.ActiveSessionsRoute
 import id.dagara.app.ui.settings.pages.CashierDevicesRoute
 import id.dagara.app.ui.settings.pages.CashierRulesRoute
 import id.dagara.app.ui.settings.pages.DeviceSettingsRoute
@@ -23,6 +24,7 @@ import id.dagara.app.ui.settings.pages.ReceiptSettingsRoute
 import id.dagara.app.ui.settings.pages.SettingsPageHost
 import id.dagara.app.ui.settings.pages.StoreIdentityRoute
 import id.dagara.app.ui.settings.pages.TaxSettingsRoute
+import id.dagara.app.ui.sync.SyncRoute
 
 /** Menu Pengaturan pemilik, semua halamannya, serta Bantuan dan Tentang untuk kedua peran. */
 internal fun NavGraphBuilder.settingsGraph(
@@ -38,7 +40,8 @@ internal fun NavGraphBuilder.settingsGraph(
         val user = observedUser ?: sessionManager.readSessionUser()
         if (user == null) {
             LaunchedEffect(Unit) { logout(sessionManager, navController) }
-        } else {
+        } else if (AppRouteAccessPolicy.isAllowed(route.route, user)) {
+            // Selain itu AppNavGraph mengalihkan ke halaman awal akun ini.
             content(
                 SettingsPageHost(
                     container = appContainer,
@@ -75,6 +78,16 @@ internal fun NavGraphBuilder.settingsGraph(
     page(AppRoute.AdminCashierDevices) { CashierDevicesRoute(it) }
     page(AppRoute.AdminDeviceSettings) { DeviceSettingsRoute(it) }
     page(AppRoute.CashierSettings) { DeviceSettingsRoute(it) }
+    page(AppRoute.ActiveSessions) { ActiveSessionsRoute(it) }
+    listOf(AppRoute.SyncCenter, AppRoute.CashierSync).forEach { route ->
+        page(route) { host ->
+            SyncRoute(
+                host = host,
+                onOpenReviews = { open(AppRoute.OwnerSyncReviews.route) }
+                    .takeIf { AppRouteAccessPolicy.isAllowed(AppRoute.OwnerSyncReviews.route, host.user) },
+            )
+        }
+    }
     page(AppRoute.About) { AboutRoute(it) }
     page(AppRoute.Help) { host ->
         HelpRoute(

@@ -3,7 +3,6 @@ package id.dagara.app.data.local.database
 import id.dagara.app.data.local.dao.AppSettingDao
 import id.dagara.app.data.local.entity.AppSettingEntity
 import id.dagara.app.data.local.mapper.toAppDataMode
-import id.dagara.app.data.local.mapper.toSettingEntity
 import id.dagara.app.data.local.model.AppDataMode
 import id.dagara.app.data.local.model.AppSettingKeys
 import id.dagara.app.data.model.DocumentSettings
@@ -110,23 +109,6 @@ class LocalAppSettingsDataSource(
                     ?: AppDataMode.SYNC_SERVER
             }
             .distinctUntilChanged()
-    }
-
-    suspend fun setDataMode(mode: AppDataMode) {
-        appSettingDao.upsert(mode.toSettingEntity())
-    }
-
-    suspend fun getServerBaseUrl(): String? {
-        return appSettingDao.getValue(AppSettingKeys.SERVER_BASE_URL)
-    }
-
-    suspend fun setServerBaseUrl(baseUrl: String) {
-        appSettingDao.upsert(
-            AppSettingEntity(
-                key = AppSettingKeys.SERVER_BASE_URL,
-                value = baseUrl
-            )
-        )
     }
 
     suspend fun getDevicePreferences(role: String? = null): DevicePreferences {

@@ -38,9 +38,9 @@ internal object SyncErrorResponseParser {
         val retryAfterSeconds = parseRetryAfterSeconds(response.headers()["Retry-After"], clockMillis)
         val message = when {
             parsedMessage != null -> parsedMessage
-            response.code() == 401 -> "Sesi login tidak valid. Login ulang sebelum sinkronisasi."
-            response.code() == 403 -> "Peran akun tidak diizinkan untuk melakukan sinkronisasi ini."
-            response.code() == 429 -> "Terlalu banyak permintaan sinkronisasi. Akan dicoba ulang otomatis."
+            response.code() == 401 -> "Masuk lagi supaya data bisa dikirim."
+            response.code() == 403 -> "Akun ini tidak boleh mengirim data ini."
+            response.code() == 429 -> "Server sedang sibuk. Akan dicoba lagi otomatis."
             jsonObj == null && rawBody.isNotBlank() && !rawBody.trimStart().startsWith("{") -> rawBody.trim()
             else -> defaultMessage
         }

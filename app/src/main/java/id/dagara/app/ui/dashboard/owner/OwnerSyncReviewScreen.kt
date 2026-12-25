@@ -122,7 +122,7 @@ internal fun OwnerSyncReviewScreen(
                         style = ownerTextStyle(20.sp, 26.sp, FontWeight.Bold, OnBrand),
                     )
                     Text(
-                        text = "Konflik & item sinkronisasi offline kasir yang perlu keputusan pemilik.",
+                        text = "Data kasir yang belum bisa dicatat dan perlu keputusanmu.",
                         style = ownerTextStyle(13.sp, 18.sp, FontWeight.Normal, OwnerOnGreenMuted),
                     )
                 }
@@ -207,7 +207,7 @@ internal fun OwnerSyncReviewScreen(
             if (uiState.isLoading) {
                 item(key = "loading") {
                     Text(
-                        text = "Memuat antrean tinjauan...",
+                        text = "Memuat data…",
                         style = ownerTextStyle(14.sp, 20.sp, FontWeight.Normal, Muted),
                         modifier = Modifier.padding(vertical = 24.dp),
                     )
@@ -244,7 +244,7 @@ internal fun OwnerSyncReviewScreen(
                             style = ownerTextStyle(15.sp, 21.sp, FontWeight.SemiBold, Ink),
                         )
                         Text(
-                            text = "Belum ada konflik atau antrean sinkronisasi pada filter saat ini.",
+                            text = "Tidak ada data yang perlu ditinjau di pilihan ini.",
                             style = ownerTextStyle(13.sp, 18.sp, FontWeight.Normal, Muted),
                         )
                     }
@@ -434,5 +434,5 @@ internal fun formatSyncReviewKindLabel(kind: String): String = when (kind.trim()
     "CASH_SESSION_OPEN" -> "Buka shift"
     "CASH_SESSION_CLOSE" -> "Tutup shift"
     "CASH_EXPENSE" -> "Pengeluaran kas"
-    else -> kind.ifBlank { "Aktivitas sinkronisasi" }
+    else -> kind.ifBlank { "Data kasir" }
 }

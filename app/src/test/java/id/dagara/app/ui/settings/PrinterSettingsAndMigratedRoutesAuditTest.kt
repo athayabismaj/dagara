@@ -13,10 +13,8 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
-import id.dagara.app.data.local.database.DevicePreferences
 import id.dagara.app.data.model.AuditLogItem
 import id.dagara.app.data.model.AuditLogPage
 import id.dagara.app.data.model.AuthenticatedSession
@@ -30,7 +28,6 @@ import id.dagara.app.data.printer.BluetoothPrinterDriver
 import id.dagara.app.data.printer.PrinterResult
 import id.dagara.app.data.printer.UsbPrinterDriver
 import id.dagara.app.data.remote.NetworkModule
-import id.dagara.app.data.remote.dto.DeviceSessionDto
 import id.dagara.app.data.remote.dto.TerminalV1Dto
 import id.dagara.app.data.repository.AuthRepository
 import id.dagara.app.data.repository.PinUnlockResult
@@ -38,19 +35,14 @@ import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.repository.UserRepository
 import id.dagara.app.data.repository.v1.AuditLogRepository
 import id.dagara.app.data.repository.v1.SecurityEventPage
-import id.dagara.app.data.sync.BackendStatus
-import id.dagara.app.data.sync.OfflineStatus
 import id.dagara.app.ui.audit.AdminOperationalAuditRoute
 import id.dagara.app.ui.audit.AdminOperationalAuditViewModel
 import id.dagara.app.ui.auth.BiometricPromptMode
 import id.dagara.app.ui.auth.resolveOwnerBiometricMode
-import id.dagara.app.ui.dashboard.BackofficeAccountBottomSheet
 import id.dagara.app.ui.dashboard.admin.AdminDestination
 import id.dagara.app.ui.dashboard.admin.LocalAdminDestinationNavigator
-import id.dagara.app.ui.dashboard.cashier.CashierAccountBottomSheet
 import id.dagara.app.ui.dashboard.cashier.CashierMenuScreen
 import id.dagara.app.ui.dashboard.owner.OwnerSettingsRoute
-import id.dagara.app.ui.security.ActiveSessionsRoute
 import id.dagara.app.ui.theme.DagaraTheme
 import id.dagara.app.ui.users.OwnerAddUserScreen
 import id.dagara.app.ui.users.OwnerEditUserScreen
@@ -112,48 +104,6 @@ class PrinterSettingsAndMigratedRoutesAuditTest {
         assertEquals("", dto.label)
         assertEquals(null, dto.lastSeenAt)
         assertEquals(null, dto.appVersion)
-    }
-
-    @Test
-    @Config(qualifiers = "w390dp-h844dp-mdpi")
-    fun printerRow_inBothAccountSheets_opensDeviceSettings() {
-        var backofficeDeviceClicks = 0
-        var cashierDeviceClicks = 0
-        var activeStep by mutableIntStateOf(0)
-        composeRule.setContent {
-            DagaraTheme {
-                when (activeStep) {
-                    0 -> BackofficeAccountBottomSheet(
-                        userName = "Owner Toko",
-                        role = "OWNER",
-                        offlineStatus = OfflineStatus(backendStatus = BackendStatus.CONNECTED),
-                        devicePreferences = DevicePreferences(),
-                        onDismiss = {},
-                        onProfileClick = {},
-                        onSettingsClick = {},
-                        onDeviceSettingsClick = { backofficeDeviceClicks++ },
-                        onLogout = {},
-                    )
-                    1 -> CashierAccountBottomSheet(
-                        userName = "Budi Kasir",
-                        offlineStatus = OfflineStatus(backendStatus = BackendStatus.CONNECTED),
-                        hasActiveShift = true,
-                        onDismiss = {},
-                        onChangePin = {},
-                        onLockScreen = {},
-                        onSwitchCashier = {},
-                        onSettingsClick = { cashierDeviceClicks++ },
-                        onLogout = {},
-                    )
-                }
-            }
-        }
-
-        composeRule.onNodeWithText("Perangkat & printer").performClick()
-        assertEquals(1, backofficeDeviceClicks)
-        activeStep = 1
-        composeRule.onNodeWithText("Perangkat & printer").performClick()
-        assertEquals(1, cashierDeviceClicks)
     }
 
     @Test
@@ -268,11 +218,6 @@ class PrinterSettingsAndMigratedRoutesAuditTest {
                         onLogout = {},
                         viewModel = auditVm,
                     )
-                    11 -> ActiveSessionsRoute(
-                        authRepository = fakeAuthRepo,
-                        onBack = {},
-                        onLoggedOutAll = {},
-                    )
                 }
             }
         }
@@ -300,8 +245,6 @@ class PrinterSettingsAndMigratedRoutesAuditTest {
 
         // E. Audit & Active Sessions
         routeStep = 10
-        composeRule.waitForIdle()
-        routeStep = 11
         composeRule.waitForIdle()
     }
 
@@ -335,22 +278,6 @@ class PrinterSettingsAndMigratedRoutesAuditTest {
         override suspend fun changeMyPin(oldPin: String, newPin: String): RepositoryResult<Unit> =
             RepositoryResult.Success(Unit)
 
-        override suspend fun getActiveSessions(): RepositoryResult<List<DeviceSessionDto>> =
-            RepositoryResult.Success(
-                listOf(
-                    DeviceSessionDto(
-                        familyId = "fam-1",
-                        deviceId = "dev-1",
-                        clientType = "ANDROID",
-                        terminalCode = "T1",
-                        terminalLabel = "Kasir Utama",
-                        createdAt = "2026-01-01T00:00:00Z",
-                        lastUsedAt = "2026-01-01T00:00:00Z",
-                        expiresAt = "2026-02-01T00:00:00Z",
-                        current = true,
-                    )
-                )
-            )
     }
 
     private class FakeAuditUserRepository : UserRepository {

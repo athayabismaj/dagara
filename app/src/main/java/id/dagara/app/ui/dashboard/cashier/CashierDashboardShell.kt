@@ -69,14 +69,14 @@ import id.dagara.app.data.sync.OfflineStatus
 import id.dagara.app.navigation.LocalCashierSyncNavigator
 import id.dagara.app.ui.auth.LocalPinUnlockService
 import id.dagara.app.ui.auth.LocalQuickPinLockClockConfig
+import id.dagara.app.ui.auth.LogoutConfirmation
 import id.dagara.app.ui.auth.QuickPinLockController
 import id.dagara.app.ui.auth.QuickPinLockUiState
 import id.dagara.app.ui.auth.QuickPinLockViewModel
 import id.dagara.app.ui.common.AppBranding
 import id.dagara.app.ui.common.LocalStoreIdentity
-import id.dagara.app.ui.common.LocalTerminalIdentity
 import id.dagara.app.ui.common.displayStoreName
-import id.dagara.app.ui.common.displayTerminalCode
+import id.dagara.app.ui.dashboard.AccountSheet
 import id.dagara.app.ui.dashboard.BrandedRoleTopBar
 import id.dagara.app.ui.dashboard.RoleHeaderMenuItem
 import id.dagara.app.ui.dashboard.admin.AdminDestination
@@ -285,19 +285,6 @@ fun CashierDashboardShell(
             appContainer?.localAppSettingsDataSource?.getDevicePreferences() ?: DevicePreferences()
         }
     }
-    var hasActiveShift by remember { mutableStateOf(false) }
-    LaunchedEffect(activeDestination, appContainer) {
-        val session = withContext(Dispatchers.IO) {
-            val cashierId = appContainer?.sessionManager?.resolveOwnerUserId()
-            if (cashierId.isNullOrBlank()) {
-                null
-            } else {
-                appContainer.cashSessionLocalDataSource.getLatestOpenSession(cashierId)
-            }
-        }
-        hasActiveShift = (session != null)
-    }
-
     var showAccountBottomSheet by rememberSaveable { mutableStateOf(false) }
     val effectiveShowProfileMenu = false
     val adminNavigator = LocalAdminDestinationNavigator.current
@@ -324,11 +311,10 @@ fun CashierDashboardShell(
         Unit
     }
 
-    var showTerminalModal by rememberSaveable { mutableStateOf(false) }
+    val openHelp: () -> Unit = { adminNavigator?.invoke(AdminDestination.Help) }
+    var showLogoutConfirm by rememberSaveable { mutableStateOf(false) }
     val storeIdentity = LocalStoreIdentity.current
-    val terminalIdentity = LocalTerminalIdentity.current
     val resolvedStoreName = storeIdentity.displayStoreName()
-    val resolvedTerminalCode = terminalIdentity.displayTerminalCode()
     val lockHost = rememberCashierQuickPinLockHostState(
         keySuffix = activeDestination.name,
         onLockScreen = onLockScreen,
@@ -352,7 +338,7 @@ fun CashierDashboardShell(
                     onReceivablesClick = openReceivables,
                     onCashSessionClick = onCashSessionClick,
                     onMenuClick = openMenu,
-                    onTerminalInfoClick = { showTerminalModal = true },
+                    onHelpClick = openHelp,
                     syncBadgeCount = syncBadgeCount,
                     modifier = Modifier.syncButtonObstacle(SyncObstacleKind.CONTENT_START),
                 )
@@ -391,7 +377,7 @@ fun CashierDashboardShell(
                                 CashierDestination.Receivables -> "Piutang Pelanggan"
                                 CashierDestination.ReceivablePayments -> "Riwayat Pembayaran Piutang"
                                 CashierDestination.Customers -> "Pelanggan"
-                                CashierDestination.SyncData -> "Sinkron Data"
+                                CashierDestination.SyncData -> "Sinkronisasi"
                                 CashierDestination.Menu -> "Menu"
                                 else -> "POS"
                             },
@@ -400,10 +386,10 @@ fun CashierDashboardShell(
                             topBarActions = topBarActions,
                             showProfileMenu = false,
                             onBackClick = onBackClick,
-                            onTerminalInfoClick = { showTerminalModal = true },
+                            onBrandClick = openHelp,
                             onProfileClick = onProfileClick,
                             onSettingsClick = onSettingsClick,
-                            onLogout = onLogout,
+                            onLogout = { showLogoutConfirm = true },
                             onLockClick = handleLock
                         )
                     }
@@ -432,36 +418,20 @@ fun CashierDashboardShell(
         }
 
         if (showAccountBottomSheet) {
-            CashierAccountBottomSheet(
+            AccountSheet(
                 userName = userName,
                 role = role,
-                terminalId = resolvedTerminalCode,
-                storeName = resolvedStoreName,
-                offlineStatus = offlineStatus,
-                hasActiveShift = hasActiveShift,
+                unsentCount = syncBadgeCount,
                 onDismiss = { showAccountBottomSheet = false },
-                onLockScreen = handleLock,
-                onSwitchCashier = handleLock,
-                onChangePin = onProfileClick,
-                onSyncDataClick = openSyncData,
-                syncBadgeCount = syncBadgeCount,
-                onLogout = onLogout,
-                devicePreferences = devicePreferences,
                 onProfileClick = onProfileClick,
-                onCashSessionClick = onCashSessionClick,
-                onSettingsClick = onSettingsClick,
+                onLockScreen = handleLock,
+                onSyncClick = openSyncData,
+                onLogout = onLogout,
             )
         }
 
-        if (showTerminalModal) {
-            CashierTerminalInfoModalSheet(
-                userName = userName,
-                storeName = resolvedStoreName,
-                terminalCode = resolvedTerminalCode,
-                syncBadgeCount = syncBadgeCount,
-                onSyncDataClick = openSyncData,
-                onDismiss = { showTerminalModal = false }
-            )
+        if (showLogoutConfirm) {
+            LogoutConfirmation(onDismiss = { showLogoutConfirm = false }, onLogout = onLogout)
         }
 
         CashierQuickPinLockHostOverlay(
@@ -675,12 +645,12 @@ private fun CashierCompactTopBar(
     role: String,
     offlineStatus: OfflineStatus = OfflineStatus(),
     title: String = AppBranding.PRODUCT_NAME,
-    subtitle: String = "Terminal Kasir",
+    subtitle: String = "Kasir",
     storeName: String = "",
     topBarActions: (@Composable () -> Unit)? = null,
     showProfileMenu: Boolean = true,
     onBackClick: (() -> Unit)? = null,
-    onTerminalInfoClick: () -> Unit,
+    onBrandClick: () -> Unit,
     onProfileClick: () -> Unit,
     onSettingsClick: () -> Unit,
     onLogout: () -> Unit,
@@ -718,7 +688,7 @@ private fun CashierCompactTopBar(
         title = title,
         subtitle = subtitle,
         onBackClick = onBackClick,
-        onBrandClick = onTerminalInfoClick,
+        onBrandClick = onBrandClick,
         showProfileMenu = showProfileMenu,
         actions = barActions,
         menuItems = listOf(
@@ -929,7 +899,7 @@ internal fun CashierPosTabletNavRail(
     onReceivablesClick: () -> Unit,
     onCashSessionClick: () -> Unit,
     onMenuClick: () -> Unit = {},
-    onTerminalInfoClick: () -> Unit,
+    onHelpClick: () -> Unit,
     syncBadgeCount: Int = 0,
     modifier: Modifier = Modifier,
 ) {
@@ -968,12 +938,12 @@ internal fun CashierPosTabletNavRail(
                 .size(40.dp)
                 .clip(RoundedCornerShape(12.dp))
                 .background(OwnerHeroGreen)
-                .clickable(role = Role.Button, onClick = onTerminalInfoClick),
+                .clickable(role = Role.Button, onClick = onHelpClick),
             contentAlignment = Alignment.Center
         ) {
             OwnerVectorIcon(
                 imageVector = OwnerIcons.Storefront,
-                contentDescription = "Info Terminal",
+                contentDescription = "Bantuan & dukungan",
                 tint = OnBrand,
                 size = 20.dp
             )

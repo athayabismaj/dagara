@@ -490,7 +490,6 @@ class DefaultAppContainer(
     override val syncMonitoringRepository: SyncMonitoringRepository by lazy {
         SyncMonitoringRepository(
             syncQueueDao = localDatabase.syncQueueDao(),
-            offlineSyncActions = offlineSyncActions,
             cashSessionDao = localDatabase.cashSessionDao(),
             transactionDao = localDatabase.transactionDao(),
             cashExpenseDao = localDatabase.cashExpenseDao(),

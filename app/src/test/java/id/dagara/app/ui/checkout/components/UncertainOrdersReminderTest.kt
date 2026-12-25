@@ -12,7 +12,7 @@ import androidx.compose.ui.test.performScrollTo
 import id.dagara.app.ui.cash.CashReconciliationUiState
 import id.dagara.app.ui.cashier.session.components.ShiftClosureBottomSheetModal
 import id.dagara.app.ui.checkout.openShift
-import id.dagara.app.ui.dashboard.cashier.CashierLogoutConfirmDialog
+import id.dagara.app.ui.auth.LogoutConfirmation
 import id.dagara.app.ui.settings.ProfileLogoutConfirmDialog
 import id.dagara.app.ui.theme.DagaraTheme
 import id.dagara.app.ui.theme.LocalDagaraColors
@@ -61,7 +61,7 @@ class UncertainOrdersReminderTest {
     }
 
     @Test fun `keluar dari menu kasir mengingatkan dan menawarkan pemeriksaan`() {
-        show(2) { CashierLogoutConfirmDialog(false, 0, onDismiss = { left++ }, onConfirmLogout = {}) }
+        show(2) { LogoutConfirmation(onDismiss = { left++ }, onLogout = {}) }
         composeRule.onNodeWithText("Tetap keluar").assertIsDisplayed()
         composeRule.onNodeWithTag("uncertain-orders-check").performClick()
         assertEquals(listOf(1, 1), listOf(checked, left))

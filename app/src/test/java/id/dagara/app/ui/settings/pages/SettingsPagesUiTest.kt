@@ -29,6 +29,9 @@ import id.dagara.app.ui.help.HelpContent
 import id.dagara.app.ui.help.SupportContact
 import id.dagara.app.ui.help.previewSupportInfo
 import id.dagara.app.ui.produk.shared.ProdukSidebarModel
+import id.dagara.app.ui.security.ActiveSessionsContent
+import id.dagara.app.ui.security.ActiveSessionsUiState
+import id.dagara.app.ui.security.previewSessions
 import id.dagara.app.ui.settings.BankAccountsUiState
 import id.dagara.app.ui.settings.CashierDeviceUiState
 import id.dagara.app.ui.settings.DeviceSettingsForm
@@ -184,6 +187,22 @@ class SettingsPagesUiTest {
         composeRule.onNodeWithTag("help-email").assertDoesNotExist()
     }
 
+    @Test
+    fun revokingAnotherPhoneAsksFirstAndThisPhoneCannotBeRevoked() {
+        val revoked = mutableListOf<String>()
+        show("Sesi login aktif") {
+            ActiveSessionsContent(
+                ActiveSessionsUiState(isLoading = false, sessions = previewSessions), "Asia/Jakarta", LightDagaraColors, {}, { revoked += it },
+            )
+        }
+
+        composeRule.onNodeWithTag("revoke-session-fam-1").assertDoesNotExist()
+        composeRule.onNodeWithTag("revoke-session-fam-2").performScrollTo().performClick()
+        assertEquals(emptyList<String>(), revoked)
+        composeRule.onNodeWithTag("session-revoke-confirm").performClick()
+        assertEquals(listOf("fam-2"), revoked)
+    }
+
     // ─── Gambar ───────────────────────────────────────────────────────────────
 
     private fun captureIdentity(name: String, colors: DagaraColorTokens, withSidebar: Boolean = false) {
@@ -202,6 +221,13 @@ class SettingsPagesUiTest {
     private fun captureHelp(name: String, colors: DagaraColorTokens, withSidebar: Boolean = false) {
         show("Bantuan & dukungan", colors, withSidebar) {
             HelpContent(previewSupportInfo, SupportContact("6281234567890", "bantuan@contoh.id"), null, colors, {}, {}, {}, {})
+        }
+        capture(name)
+    }
+
+    private fun captureSessions(name: String, colors: DagaraColorTokens) {
+        show("Sesi login aktif", colors) {
+            ActiveSessionsContent(ActiveSessionsUiState(isLoading = false, sessions = previewSessions), "Asia/Jakarta", colors, {}, {})
         }
         capture(name)
     }
@@ -257,6 +283,8 @@ class SettingsPagesUiTest {
     @Test fun perangkatKasirHpGelap() = captureCashierDevices("perangkat_kasir_hp_gelap", DarkDagaraColors)
     @Test fun printerHpTerang() = captureDevice("printer_hp_terang", LightDagaraColors)
     @Test fun printerHpGelap() = captureDevice("printer_hp_gelap", DarkDagaraColors)
+    @Test fun sesiHpTerang() = captureSessions("sesi_hp_terang", LightDagaraColors)
+    @Test fun sesiHpGelap() = captureSessions("sesi_hp_gelap", DarkDagaraColors)
     @Test fun bantuanHpTerang() = captureHelp("bantuan_hp_terang", LightDagaraColors)
     @Test fun bantuanHpGelap() = captureHelp("bantuan_hp_gelap", DarkDagaraColors)
 

@@ -33,13 +33,14 @@ import id.dagara.app.data.repository.v1.ReportsRepository
 import id.dagara.app.ui.auth.AlertType
 import id.dagara.app.ui.auth.AppAlert
 import id.dagara.app.ui.components.RefreshableContent
+import id.dagara.app.ui.dashboard.AccountSheet
 import id.dagara.app.ui.dashboard.admin.AdminDestination
 import id.dagara.app.ui.dashboard.admin.LocalAdminDestinationNavigator
+import id.dagara.app.ui.theme.DagaraTheme
 import id.dagara.app.ui.theme.OwnerOnlineDot
 import id.dagara.app.ui.theme.OwnerPageBg
 import id.dagara.app.ui.theme.OwnerTabletSheetBg
 import id.dagara.app.ui.theme.SurfaceWhite
-import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
 import java.time.LocalDate
 import kotlinx.coroutines.async
@@ -202,45 +203,46 @@ internal fun OwnerKeuanganRoute(
         }
     }
 
-    OwnerAccountPopoverContainer(
-        showSheet = showAccountSheet,
-        userName = displayName,
-        role = role,
-        offlineStatus = accountContext.offlineStatus,
-        devicePreferences = accountContext.devicePreferences,
-        onDismiss = { showAccountSheet = false },
-        onNavigate = ::navigateDest,
-        onLogout = onLogout,
-        onReportsClick = onReportsClick
+    RefreshableContent(
+        isRefreshing = uiState.loading,
+        onRefresh = { refreshTrigger++ },
+        modifier = Modifier.fillMaxSize()
     ) {
-        RefreshableContent(
-            isRefreshing = uiState.loading,
-            onRefresh = { refreshTrigger++ },
-            modifier = Modifier.fillMaxSize()
-        ) {
-            KeuanganScreen(
-                state = uiState.copy(
-                    userName = displayName,
-                    synced = accountContext.isSynced,
-                    balanceHidden = balanceHidden
-                ),
-                onToggleHidden = { balanceHidden = !balanceHidden },
-                onActionClick = handleAction,
-                onNavSelect = { nav ->
-                    when (nav) {
-                        DashboardNavDestination.BERANDA -> navigateDest(AdminDestination.Dashboard, onFallbackDashboard)
-                        DashboardNavDestination.TRANSAKSI ->
-                            navigateDest(AdminDestination.TransactionsHub, onFallbackTransactions)
-                        DashboardNavDestination.KEUANGAN -> Unit
-                        DashboardNavDestination.STOK -> navigateDest(AdminDestination.StockHub, onFallbackStock)
-                        DashboardNavDestination.MENU -> navigateDest(AdminDestination.MoreHub, onFallbackMenu)
-                    }
-                },
-                onProfile = { showAccountSheet = true },
-                onDismissError = { uiState = uiState.copy(error = null) },
-                onRetryError = { refreshTrigger++ }
-            )
-        }
+        KeuanganScreen(
+            state = uiState.copy(
+                userName = displayName,
+                synced = accountContext.isSynced,
+                balanceHidden = balanceHidden
+            ),
+            onToggleHidden = { balanceHidden = !balanceHidden },
+            onActionClick = handleAction,
+            onNavSelect = { nav ->
+                when (nav) {
+                    DashboardNavDestination.BERANDA -> navigateDest(AdminDestination.Dashboard, onFallbackDashboard)
+                    DashboardNavDestination.TRANSAKSI ->
+                        navigateDest(AdminDestination.TransactionsHub, onFallbackTransactions)
+                    DashboardNavDestination.KEUANGAN -> Unit
+                    DashboardNavDestination.STOK -> navigateDest(AdminDestination.StockHub, onFallbackStock)
+                    DashboardNavDestination.MENU -> navigateDest(AdminDestination.MoreHub, onFallbackMenu)
+                }
+            },
+            onProfile = { showAccountSheet = true },
+            onDismissError = { uiState = uiState.copy(error = null) },
+            onRetryError = { refreshTrigger++ }
+        )
+    }
+
+    if (showAccountSheet) {
+        AccountSheet(
+            userName = displayName,
+            role = role,
+            unsentCount = accountContext.offlineStatus.totalSyncBadgeCount,
+            onDismiss = { showAccountSheet = false },
+            onProfileClick = { navigateDest(AdminDestination.Profile) {} },
+            onLockScreen = LocalOwnerLockScreen.current,
+            onSyncClick = { navigateDest(AdminDestination.SyncCenter) {} },
+            onLogout = onLogout,
+        )
     }
 }
 

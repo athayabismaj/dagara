@@ -46,7 +46,6 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,12 +64,13 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import id.dagara.app.BuildConfig
 import id.dagara.app.DagaraApplication
-import id.dagara.app.data.local.isolation.TenantLocalIsolationManager
 import id.dagara.app.data.sync.OfflineStatus
 import id.dagara.app.ui.auth.ForgotPinEntryState
 import id.dagara.app.ui.auth.ForgotPinViewModel
 import id.dagara.app.ui.auth.LocalOwnerSwitchTenant
+import id.dagara.app.ui.auth.LogoutConfirmation
 import id.dagara.app.ui.common.LocalStoreIdentity
 import id.dagara.app.ui.common.displayStoreName
 import id.dagara.app.ui.dashboard.admin.AdminDestination
@@ -150,32 +150,6 @@ internal fun ProfileRoute(
     val profile = uiState.profile
     val resolvedRole = profile?.role?.takeIf { it.isNotBlank() } ?: fallbackRole
     val isOwnerRole = resolvedRole.trim().equals("OWNER", ignoreCase = true)
-
-    var guardRefreshSeq by remember { mutableIntStateOf(0) }
-    var blockingSummary by remember {
-        mutableStateOf(TenantLocalIsolationManager.TenantBlockingSummary())
-    }
-    var hasActiveCashierShift by remember { mutableStateOf(false) }
-    LaunchedEffect(appContainer, profile?.id, isOwnerRole, guardRefreshSeq) {
-        if (appContainer != null) {
-            blockingSummary = runCatching {
-                appContainer.tenantLocalIsolationManager.readBlockingSummary(appContainer.sessionManager.resolveOwnerUserId())
-            }.getOrDefault(TenantLocalIsolationManager.TenantBlockingSummary())
-            val userId = profile?.id ?: appContainer.sessionManager.readSessionUser()?.userId
-            hasActiveCashierShift = if (!isOwnerRole && !userId.isNullOrBlank()) {
-                runCatching {
-                    appContainer.cashSessionLocalDataSource.getLatestOpenSession(userId) != null
-                }.getOrDefault(false)
-            } else {
-                false
-            }
-        }
-    }
-    val hasActiveShift = hasActiveCashierShift || blockingSummary.openCashSessionsCount > 0
-    val unsyncedDataCount = maxOf(
-        blockingSummary.unsyncedDataCount,
-        offlineStatus.totalSyncBadgeCount + offlineStatus.otherUsersPendingSyncCount,
-    )
 
     var activeSheet by remember { mutableStateOf<ProfileCredentialSheet?>(null) }
     var showLogoutConfirm by remember { mutableStateOf(false) }
@@ -311,13 +285,10 @@ internal fun ProfileRoute(
             } else {
                 null
             },
-            onCopyUserId = { handleCopyUserId() },
+            onCopyUserId = { if (BuildConfig.DEBUG) handleCopyUserId() },
             onChangePasswordClick = { handleOpenPasswordSheet() },
             onChangePinClick = { handleOpenPinSheet() },
-            onLogoutClick = {
-                guardRefreshSeq++
-                showLogoutConfirm = true
-            },
+            onLogoutClick = { showLogoutConfirm = true },
             onSwitchTenant = switchTenantClick,
             onSelectPrimaryTab = { dest ->
                 val target = when (dest) {
@@ -347,15 +318,10 @@ internal fun ProfileRoute(
         )
 
         if (showLogoutConfirm) {
-            ProfileLogoutConfirmDialog(
+            LogoutConfirmation(
+                onDismiss = { showLogoutConfirm = false },
+                onLogout = onLogout,
                 isBusy = uiState.isSaving,
-                hasActiveShift = hasActiveShift,
-                unsyncedDataCount = unsyncedDataCount,
-                onDismiss = { if (!uiState.isSaving) showLogoutConfirm = false },
-                onConfirm = {
-                    showLogoutConfirm = false
-                    onLogout()
-                },
                 colors = colors,
             )
         }
@@ -811,59 +777,62 @@ private fun ProfileAccountCard(
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = ProfileDimens.accountRowMinHeight)
-                    .background(if (isCopyPressed) colors.hover else colors.permukaan)
-                    .clickable(
-                        interactionSource = copyInteraction,
-                        indication = null,
-                        role = Role.Button,
-                        onClick = onCopyUserId,
+            // Hanya untuk pengembang; pengguna cukup memakai info di halaman Bantuan.
+            if (BuildConfig.DEBUG) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = ProfileDimens.accountRowMinHeight)
+                        .background(if (isCopyPressed) colors.hover else colors.permukaan)
+                        .clickable(
+                            interactionSource = copyInteraction,
+                            indication = null,
+                            role = Role.Button,
+                            onClick = onCopyUserId,
+                        )
+                        .semantics { contentDescription = "Salin ID pengguna" }
+                        .padding(horizontal = 16.dp)
+                        .testTag("profile-copy-id-btn"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text(
+                        text = "ID pengguna",
+                        style = profileTextStyle(
+                            fontSize = 14.sp,
+                            lineHeight = 20.sp,
+                            fontWeight = FontWeight.Normal,
+                            color = colors.teksKedua,
+                        ),
                     )
-                    .semantics { contentDescription = "Salin ID pengguna" }
-                    .padding(horizontal = 16.dp)
-                    .testTag("profile-copy-id-btn"),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Text(
-                    text = "ID pengguna",
-                    style = profileTextStyle(
-                        fontSize = 14.sp,
-                        lineHeight = 20.sp,
-                        fontWeight = FontWeight.Normal,
-                        color = colors.teksKedua,
-                    ),
-                )
-                Text(
-                    text = model.userId,
-                    style = profileTextStyle(
-                        fontSize = 14.sp,
-                        lineHeight = 20.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = colors.teks,
-                        tabularNumbers = true,
-                    ),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("profile-user-id"),
-                    textAlign = androidx.compose.ui.text.style.TextAlign.End,
-                )
-                Icon(
-                    imageVector = if (isCopied) Icons.Outlined.Check else Icons.Outlined.ContentCopy,
-                    contentDescription = if (isCopied) "Tersalin" else "Salin",
-                    tint = if (isCopied) colors.fokus else colors.teksKedua,
-                    modifier = Modifier
-                        .size(20.dp)
-                        .testTag(if (isCopied) "profile-copy-check-icon" else "profile-copy-icon"),
-                )
-            }
+                    Text(
+                        text = model.userId,
+                        style = profileTextStyle(
+                            fontSize = 14.sp,
+                            lineHeight = 20.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.teks,
+                            tabularNumbers = true,
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("profile-user-id"),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                    )
+                    Icon(
+                        imageVector = if (isCopied) Icons.Outlined.Check else Icons.Outlined.ContentCopy,
+                        contentDescription = if (isCopied) "Tersalin" else "Salin",
+                        tint = if (isCopied) colors.fokus else colors.teksKedua,
+                        modifier = Modifier
+                            .size(20.dp)
+                            .testTag(if (isCopied) "profile-copy-check-icon" else "profile-copy-icon"),
+                    )
+                }
 
-            ProfileCardDivider(colors = colors)
+                ProfileCardDivider(colors = colors)
+            }
 
             ProfileReadOnlyAccountRow(
                 label = "Peran",

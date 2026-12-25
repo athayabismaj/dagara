@@ -76,8 +76,7 @@ class StatusStripTopSpacingTest {
     @Test fun pos() = assertStripShiftsContentExactly(StripSampleScreen.POS)
     @Test fun keranjang() = assertStripShiftsContentExactly(StripSampleScreen.KERANJANG)
     @Test fun pembayaran() = assertStripShiftsContentExactly(StripSampleScreen.PEMBAYARAN)
-    @Test fun sinkronisasiPemilik() = assertStripShiftsContentExactly(StripSampleScreen.SINKRONISASI_PEMILIK)
-    @Test fun sinkronisasiKasir() = assertStripShiftsContentExactly(StripSampleScreen.SINKRONISASI_KASIR)
+    @Test fun sinkronisasi() = assertStripShiftsContentExactly(StripSampleScreen.SINKRONISASI)
 
     @Test
     @Config(qualifiers = "w1280dp-h800dp-mdpi")

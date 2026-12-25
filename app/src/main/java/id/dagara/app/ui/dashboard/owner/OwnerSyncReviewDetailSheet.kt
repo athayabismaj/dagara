@@ -25,7 +25,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -295,7 +294,7 @@ internal fun OwnerSyncReviewDetailDialog(
                             .fillMaxWidth()
                             .testTag("sync-review-retry-btn"),
                     ) {
-                        Text(if (isActionRunning) "Memproses..." else "Coba ulang sinkronisasi")
+                        Text(if (isActionRunning) "Memproses…" else "Proses lagi")
                     }
 
                     if (review.summary.canAcceptClientValues || review.summary.canAcceptAdjustedTime) {

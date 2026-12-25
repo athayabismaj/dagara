@@ -22,6 +22,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import id.dagara.app.DagaraApplication
 import id.dagara.app.ui.auth.LocalOwnerSwitchTenant
+import id.dagara.app.ui.auth.LogoutConfirmation
 import id.dagara.app.ui.common.LocalStoreIdentity
 import id.dagara.app.ui.common.displayStoreName
 import id.dagara.app.ui.dashboard.admin.AdminDestination
@@ -35,7 +36,6 @@ import id.dagara.app.ui.dashboard.owner.OwnerSidebarPanel
 import id.dagara.app.ui.dashboard.owner.normalizeOwnerDisplayName
 import id.dagara.app.ui.dashboard.owner.rememberOwnerAccountContextState
 import id.dagara.app.ui.dashboard.owner.resolveOwnerBerandaLayoutMode
-import id.dagara.app.ui.settings.ProfileLogoutConfirmDialog
 import id.dagara.app.ui.statussinkron.SyncObstacleKind
 import id.dagara.app.ui.statussinkron.syncButtonObstacle
 import id.dagara.app.ui.theme.DagaraColorTokens
@@ -170,14 +170,6 @@ internal fun ProdukSidebarHost(
     )
 
     if (showLogoutConfirm) {
-        ProfileLogoutConfirmDialog(
-            isBusy = false,
-            onDismiss = { showLogoutConfirm = false },
-            onConfirm = {
-                showLogoutConfirm = false
-                onLogout()
-            },
-            colors = colors,
-        )
+        LogoutConfirmation(onDismiss = { showLogoutConfirm = false }, onLogout = onLogout, colors = colors)
     }
 }

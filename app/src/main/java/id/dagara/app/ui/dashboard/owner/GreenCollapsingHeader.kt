@@ -6,11 +6,9 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -113,17 +111,10 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
 import id.dagara.app.ui.auth.DotsPattern
 import id.dagara.app.ui.auth.RingsPattern
-import id.dagara.app.ui.components.notifications.LocalOfflineStatus
-import id.dagara.app.ui.components.notifications.resolveHeaderStatusDotColor
 import id.dagara.app.ui.dashboard.cashier.CashierExpandedBreakpoint
 import id.dagara.app.ui.dashboard.cashier.LocalCashierScreenChrome
-import id.dagara.app.ui.theme.FieldBorder
-import id.dagara.app.ui.theme.NotificationTheme
 import id.dagara.app.ui.theme.OnBrand
 import id.dagara.app.ui.theme.OwnerHeaderGlass
 import id.dagara.app.ui.theme.OwnerHeaderGlassBorder
@@ -134,6 +125,9 @@ import id.dagara.app.ui.theme.OwnerOnGreenStatLabel
 import id.dagara.app.ui.theme.OwnerOnlineDot
 import id.dagara.app.ui.theme.OwnerPageBg
 import id.dagara.app.ui.theme.OwnerTabletSheetBg
+import kotlin.math.roundToInt
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
 @Immutable
 internal data class GreenHeaderStatSpec(
@@ -370,7 +364,6 @@ internal fun GreenHeaderAvatar(
             Box(
                 modifier = Modifier
                     .size(avatarSize)
-                    .reportOwnerAvatarAnchor(LocalOwnerAccountAnchorReporter.current)
             ) {
                 Box(
                     modifier = Modifier

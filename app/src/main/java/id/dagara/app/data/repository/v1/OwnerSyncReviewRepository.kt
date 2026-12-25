@@ -225,7 +225,7 @@ class V1OwnerSyncReviewRepository(
     }
 
     companion object {
-        const val MSG_RETRY_TERMINAL_INACTIVE = "Aktifkan terminal dulu sebelum memproses ulang"
+        const val MSG_RETRY_TERMINAL_INACTIVE = "Aktifkan perangkat kasirnya dulu di Perangkat kasir, lalu proses lagi"
         private const val MAX_PRODUCTS_TO_CHECK = 5
         private const val PRODUCT_LOOKUP_TIMEOUT_MILLIS = 5_000L
     }

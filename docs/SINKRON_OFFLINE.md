@@ -19,7 +19,7 @@ diputuskan dari status HTTP, `error.code`, dan `details.retryable`, tidak pernah
 | 500 atau jawaban tidak terbaca pada satu data | Data itu ditunda, data lain tetap dikirim. Jeda 30 detik, makin panjang sampai 6 jam |
 | Tiga data yang sebelumnya sehat gagal 500 dalam satu putaran | Dianggap gangguan server, putaran berhenti |
 | 409 karena data yang ditunggu belum ada | Ditunda 30 detik sampai 1 jam, dipercepat begitu induknya tersinkron |
-| "Sinkronkan sekarang" | Melewati jeda, kecuali server meminta menunggu (429, 503) |
+| "Kirim sekarang" (termasuk data yang gagal) | Melewati jeda, kecuali server meminta menunggu (429, 503) |
 
 Yang saling bergantung tetap berurutan (`SyncDependencyGate`):
 
@@ -75,3 +75,13 @@ pernah dipotong diam-diam saat dikirim.
 
 HP tidak menyimpan penjualan online. Shift yang sudah dikenal server lalu ditutup offline ditulis "Perkiraan"
 beserta alasannya, dan selisihnya "Belum pasti". Angka pasti dihitung server saat sinkron.
+
+## Pindah usaha dan salinan darurat
+
+Pindah usaha di HP yang sama ditahan selama masih ada data yang belum selesai: menunggu, sedang dikirim, gagal,
+bentrok, atau menunggu tinjauan. Bila usaha lama tidak bisa dimasuki lagi, pemilik memakai "Simpan salinan lalu hapus":
+
+1. Masukkan PIN pengguna usaha lama.
+2. Simpan salinan. Aplikasi membuka lagi berkasnya dan mencocokkan isinya.
+3. Ketik HAPUS. Sebelum menghapus, berkas dibaca sekali lagi dan dicocokkan dengan data di HP. Bila berkas
+   hilang, rusak, atau datanya sudah berubah, tidak ada yang dihapus dan salinan harus disimpan ulang.

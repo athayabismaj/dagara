@@ -19,6 +19,7 @@ import id.dagara.app.data.local.database.TbTerminalDatabase
 import id.dagara.app.data.local.entity.CheckoutDraftEntity
 import id.dagara.app.data.local.entity.LocalCustomerEntity
 import id.dagara.app.data.local.entity.LocalProductEntity
+import id.dagara.app.data.local.mapper.toSettingEntity
 import id.dagara.app.data.local.model.AppDataMode
 import id.dagara.app.data.local.model.ScaledDecimal2
 import id.dagara.app.data.local.model.SyncStatus
@@ -41,16 +42,15 @@ import id.dagara.app.data.model.DiscountType
 import id.dagara.app.data.model.ProductCategory
 import id.dagara.app.data.model.ProductCategoryPage
 import id.dagara.app.data.model.ProductDetail
-import id.dagara.app.data.model.ProductStock
 import id.dagara.app.data.model.ProductStockPage
 import id.dagara.app.data.model.ProductUnit
 import id.dagara.app.data.model.ProductUnitPage
 import id.dagara.app.data.model.RefundDisposition
 import id.dagara.app.data.model.TransactionRefundResult
 import id.dagara.app.data.model.TransactionVoidResult
-import id.dagara.app.data.remote.v1.HealthApi
 import id.dagara.app.data.remote.ApiEnvelope
 import id.dagara.app.data.remote.dto.ReadinessDataDto
+import id.dagara.app.data.remote.v1.HealthApi
 import id.dagara.app.data.repository.CashReconciliationRepository
 import id.dagara.app.data.repository.CheckoutRepository
 import id.dagara.app.data.repository.CustomerRepository
@@ -297,7 +297,7 @@ class CheckoutCartDraftSurvivalTest {
         // 2. Local offline checkout also clears active cart, keeps held cart
         val cashSessionLocalDs = CashSessionLocalDataSource(database.cashSessionDao())
         val appSettingsDs = LocalAppSettingsDataSource(database.appSettingDao())
-        appSettingsDs.setDataMode(AppDataMode.OFFLINE_ONLY)
+        database.appSettingDao().upsert(AppDataMode.OFFLINE_ONLY.toSettingEntity())
         val offlineStatusRepo = OfflineStatusRepository(
             networkMonitor = NetworkMonitor(context),
             backendHealthMonitor = BackendHealthMonitor(

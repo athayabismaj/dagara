@@ -1,9 +1,5 @@
 package id.dagara.app.data.repository
 
-import id.dagara.app.data.remote.v1.CreateCustomerRequestDto
-import id.dagara.app.data.sync.v1.GeneralCustomerFallback
-import id.dagara.app.data.sync.v1.SyncDeadEnd
-import id.dagara.app.data.sync.v1.SyncPayloads
 import id.dagara.app.BuildConfig
 import id.dagara.app.data.local.dao.CashExpenseDao
 import id.dagara.app.data.local.dao.CashSessionDao
@@ -20,6 +16,7 @@ import id.dagara.app.data.local.model.ScaledDecimal2
 import id.dagara.app.data.local.model.SyncEntityType
 import id.dagara.app.data.local.model.SyncOperation
 import id.dagara.app.data.local.model.SyncStatus
+import id.dagara.app.data.remote.v1.CreateCustomerRequestDto
 import id.dagara.app.data.sync.BackendStatus
 import id.dagara.app.data.sync.OfflineSessionAgeAlert
 import id.dagara.app.data.sync.OfflineSessionAgePolicy
@@ -33,9 +30,11 @@ import id.dagara.app.data.sync.isCashierPendingSubmissionScope
 import id.dagara.app.data.sync.isPendingSubmissionActive
 import id.dagara.app.data.sync.isUserPendingSubmissionScope
 import id.dagara.app.data.sync.partitionSyncQueueByUser
+import id.dagara.app.data.sync.v1.GeneralCustomerFallback
+import id.dagara.app.data.sync.v1.SyncDeadEnd
+import id.dagara.app.data.sync.v1.SyncPayloads
 import id.dagara.app.ui.cashier.sync.CashierSyncErrorFormatter
 import id.dagara.app.ui.common.toRupiahText
-import java.math.BigDecimal
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -361,18 +360,18 @@ class CashierSyncRepository(
                 val direction = if (skewMillis >= 0L) "lebih cepat" else "lebih lambat"
                 CashierClockWarning(
                     kind = CashierClockWarningKind.DEVICE_CLOCK_SKEWED,
-                    message = "Jam HP $direction $diffMinutes menit dari jam server. Data offline tetap memakai jam terpercaya; sesuaikan jam perangkat.",
+                    message = "Jam HP $direction $diffMinutes menit dari jam server. Data offline tetap memakai jam server. Sesuaikan jam HP ini.",
                 )
             }
             TrustedClockStatus.UNCALIBRATED_AFTER_REBOOT -> CashierClockWarning(
                 kind = CashierClockWarningKind.UNCALIBRATED_AFTER_REBOOT,
-                message = "Jam belum terkalibrasi sejak perangkat dinyalakan ulang. Hubungkan ke server untuk menyelaraskan jam.",
+                message = "Jam HP ini belum dicocokkan sejak dinyalakan ulang. Sambungkan internet untuk mencocokkannya.",
             )
             TrustedClockStatus.NO_ANCHOR -> {
                 if (isServerOnline) {
                     CashierClockWarning(
                         kind = CashierClockWarningKind.NOT_CALIBRATED_ONLINE,
-                        message = "Jam belum terkalibrasi dengan server",
+                        message = "Jam HP ini belum dicocokkan dengan server.",
                     )
                 } else {
                     null
@@ -404,7 +403,7 @@ class CashierSyncRepository(
                 val tx = transactionDao.getByLocalId(item.entityLocalId)
                 val code = tx?.transactionCode?.takeIf(String::isNotBlank) ?: "Transaksi #${item.entityLocalId}"
                 val totalText = tx?.total?.toBigDecimal()?.toRupiahText() ?: "-"
-                val paymentStatus = if (tx != null && tx.remainingAmount.isPositive) "Piutang/DP" else "Lunas"
+                val paymentStatus = if (tx != null && tx.remainingAmount.isPositive) "Belum lunas" else "Lunas"
                 val session = tx?.cashSessionLocalId?.let { sid ->
                     sessionsById[sid] ?: cashSessionDao.getByLocalId(sid)
                 }
@@ -413,7 +412,7 @@ class CashierSyncRepository(
                     queue = item,
                     meta = ItemMeta(
                         kind = CashierSyncItemKind.TRANSACTION,
-                        title = "Transaksi offline",
+                        title = "Penjualan",
                         summary = "$code · $totalText ($paymentStatus)",
                         createdAtMillis = occurredAt,
                         amountText = tx?.total?.toBigDecimal()?.toRupiahText(),
@@ -421,7 +420,7 @@ class CashierSyncRepository(
                     sessionLocalId = tx?.cashSessionLocalId,
                     sessionServerId = session?.serverId ?: tx?.cashSessionServerId,
                     sessionOpenedAtMillis = session?.openedAt,
-                    displayLabel = "Transaksi offline · $code",
+                    displayLabel = "Penjualan · $code",
                     localDocumentNumber = tx?.transactionCode?.takeIf(String::isNotBlank),
                     isShiftOpenNotRecorded = session.isOpenNotRecorded(),
                 )
@@ -476,7 +475,7 @@ class CashierSyncRepository(
                 val amountText = (expense?.amount ?: ScaledDecimal2.ZERO).toBigDecimal().toRupiahText()
                 val note = expense?.description?.trim()?.takeIf(String::isNotBlank)
                 val fallbackLabel = if (isCashIn) "Kas masuk" else "Pengeluaran kas"
-                val title = if (isCashIn) "Kas masuk offline" else "Pengeluaran kas offline"
+                val title = if (isCashIn) "Kas masuk" else "Pengeluaran kas"
                 val session = expense?.cashSessionLocalId?.let { sid ->
                     sessionsById[sid] ?: cashSessionDao.getByLocalId(sid)
                 }
@@ -507,7 +506,7 @@ class CashierSyncRepository(
                     queue = item,
                     meta = ItemMeta(
                         kind = CashierSyncItemKind.CUSTOMER,
-                        title = "Pelanggan baru offline",
+                        title = "Pelanggan baru",
                         summary = name,
                         createdAtMillis = item.eventAt.takeIf { it > 0 } ?: item.createdAt,
                     ),
@@ -607,28 +606,28 @@ class CashierSyncRepository(
                 val summaryText = buildList {
                     if (cartCount > 0) add("$cartCount item")
                     if (amount != null) add("Bayar $amount")
-                }.joinToString(" · ").ifBlank { "Checkout kasir online" }
-                Triple(CashierSyncItemKind.ONLINE_CHECKOUT, "Checkout Online", summaryText)
+                }.joinToString(" · ").ifBlank { "Penjualan online" }
+                Triple(CashierSyncItemKind.ONLINE_CHECKOUT, "Penjualan", summaryText)
             }
 
             entity.scope == PendingSubmissionScopes.CASHIER_PAY_DEBT -> {
                 val amount = intentObj?.stringField("amountInput")?.toBigDecimalOrNull()?.toRupiahText()
                 val method = intentObj?.stringField("method")?.uppercase()?.takeIf(String::isNotBlank)
                 val summaryText = listOfNotNull(amount, method).joinToString(" · ")
-                    .ifBlank { "Pelunasan hutang transaksi" }
-                Triple(CashierSyncItemKind.PAY_DEBT, "Bayar Hutang Transaksi", summaryText)
+                    .ifBlank { "Pembayaran piutang" }
+                Triple(CashierSyncItemKind.PAY_DEBT, "Pembayaran piutang", summaryText)
             }
 
             entity.scope == PendingSubmissionScopes.CASHIER_VOID -> {
                 val reason = intentObj?.stringField("reason")?.takeIf(String::isNotBlank)
-                val summaryText = reason ?: "Pembatalan transaksi (void)"
-                Triple(CashierSyncItemKind.VOID_TRANSACTION, "Void Transaksi", summaryText)
+                val summaryText = reason ?: "Pembatalan transaksi"
+                Triple(CashierSyncItemKind.VOID_TRANSACTION, "Batalkan transaksi", summaryText)
             }
 
             entity.scope == PendingSubmissionScopes.CASHIER_REFUND -> {
                 val reason = intentObj?.stringField("reason")?.takeIf(String::isNotBlank)
-                val summaryText = reason ?: "Pengembalian transaksi (refund)"
-                Triple(CashierSyncItemKind.REFUND_TRANSACTION, "Refund Transaksi", summaryText)
+                val summaryText = reason ?: "Refund transaksi"
+                Triple(CashierSyncItemKind.REFUND_TRANSACTION, "Refund", summaryText)
             }
 
             // Harga beli dan nama supplier tidak pernah ditulis di sini; isinya dilihat di form Barang masuk.
@@ -649,7 +648,7 @@ class CashierSyncRepository(
                 val reference = intentObj?.stringField("reference")?.takeIf(String::isNotBlank)
                 val summaryText = listOfNotNull(amount, method, reference).joinToString(" · ")
                     .ifBlank { "Pembayaran hutang supplier" }
-                Triple(CashierSyncItemKind.SUPPLIER_PAYMENT, "Pembayaran Hutang Supplier", summaryText)
+                Triple(CashierSyncItemKind.SUPPLIER_PAYMENT, "Pembayaran hutang supplier", summaryText)
             }
 
             entity.scope.startsWith("receivable-pay:") -> {
@@ -659,11 +658,11 @@ class CashierSyncRepository(
                     if (amount != null) add(amount)
                     if (invoiceCount > 0) add("$invoiceCount nota")
                 }.joinToString(" · ").ifBlank { "Pembayaran piutang pelanggan" }
-                Triple(CashierSyncItemKind.RECEIVABLE_PAYMENT, "Pembayaran Piutang", summaryText)
+                Triple(CashierSyncItemKind.RECEIVABLE_PAYMENT, "Pembayaran piutang", summaryText)
             }
 
             else -> {
-                Triple(CashierSyncItemKind.OTHER_SUBMISSION, "Pengiriman Data", "Data menunggu konfirmasi server")
+                Triple(CashierSyncItemKind.OTHER_SUBMISSION, "Data lain", "Data menunggu konfirmasi server")
             }
         }
 

@@ -15,8 +15,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -38,15 +36,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.Assessment
 import androidx.compose.material.icons.outlined.ExpandMore
-import androidx.compose.material.icons.outlined.Sync
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -70,19 +63,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
-import id.dagara.app.R
-import id.dagara.app.ui.common.LocalStoreIdentity
-import id.dagara.app.ui.common.displayStoreName
-import id.dagara.app.ui.components.AppSheetFooter
-import id.dagara.app.ui.components.AppSheetModal
-import id.dagara.app.ui.dashboard.owner.OWNER_FILTER_MAX_PHONE_HEIGHT_FRACTION
-import id.dagara.app.ui.dashboard.owner.ownerTextStyle
-import id.dagara.app.ui.theme.Brand
-import id.dagara.app.ui.theme.BrandTint
-import id.dagara.app.ui.theme.ChipBg
-import id.dagara.app.ui.theme.Ink
-import id.dagara.app.ui.theme.Muted
-import id.dagara.app.ui.theme.OwnerBorder
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -91,6 +71,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
+import id.dagara.app.R
 
 private val TopBarBrandGreen = Color(0xFF10533C)
 private val TopBarSheetGreen = Color(0xFF1B5E3C)
@@ -587,258 +568,6 @@ fun RoleHeaderDropdownItem(
                         fontSize = 10.sp,
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Medium,
-                        color = TopBarSlate500,
-                    )
-                }
-            }
-        }
-    }
-}
-
-/**
- * Sheet info toko & sistem untuk role Owner (senada dengan CashierTerminalInfoModalSheet).
- */
-@Composable
-fun BackofficeSystemInfoModalSheet(
-    userName: String,
-    role: String,
-    onSecondaryActionClick: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val displayName = remember(userName) {
-        val trimmed = userName.trim()
-        when {
-            trimmed.isEmpty() -> "Pemilik Toko"
-            trimmed.equals("owner", ignoreCase = true) || trimmed.equals("pemilik", ignoreCase = true) -> "Pemilik Toko"
-            else -> trimmed
-        }
-    }
-
-    AppSheetModal(
-        title = "Ringkasan Sistem & Toko",
-        subtitle = "Online · Kendali Eksekutif",
-        onDismiss = onDismiss,
-        maxPhoneHeightFraction = OWNER_FILTER_MAX_PHONE_HEIGHT_FRACTION,
-        footer = { isTablet ->
-            AppSheetFooter(
-                isTablet = isTablet,
-                primaryText = "Tutup",
-                onPrimaryClick = onDismiss,
-                secondaryText = "Buka Laporan Bisnis",
-                onSecondaryClick = {
-                    onDismiss()
-                    onSecondaryActionClick()
-                },
-                secondaryWeight = 1.4f,
-                primaryWeight = 1f
-            )
-        }
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            // Status Card
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(BrandTint)
-                    .border(1.dp, OwnerBorder, RoundedCornerShape(14.dp))
-                    .padding(14.dp),
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        text = "STATUS SERVER & BACKOFFICE",
-                        style = ownerTextStyle(11.sp, 14.sp, FontWeight.SemiBold, Muted, letterSpacing = 0.5.sp),
-                    )
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Text(
-                            text = "ONLINE",
-                            style = ownerTextStyle(15.sp, 20.sp, FontWeight.Bold, Brand),
-                        )
-                        Text(
-                            text = "· Tersambung Cloud Server",
-                            style = ownerTextStyle(13.sp, 18.sp, FontWeight.SemiBold, Ink),
-                        )
-                    }
-                    Text(
-                        text = "Laporan bisnis, keuangan, gudang, dan log keamanan toko tersinkronisasi real-time.",
-                        style = ownerTextStyle(12.sp, 17.sp, FontWeight.Normal, Muted),
-                    )
-                }
-            }
-
-            // Detail Rows
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                val storeName = LocalStoreIdentity.current.displayStoreName()
-                BackofficeSystemDetailRow(
-                    label = "Nama Toko",
-                    value = storeName.ifBlank { "Belum diatur" },
-                    subValue = "",
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(ChipBg)
-                            .border(1.dp, OwnerBorder, RoundedCornerShape(12.dp))
-                            .padding(12.dp),
-                    ) {
-                        Column {
-                            Text(
-                                text = "Peran Akses",
-                                style = ownerTextStyle(11.sp, 15.sp, FontWeight.Medium, Muted),
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    text = "OWNER ",
-                                    style = ownerTextStyle(13.sp, 18.sp, FontWeight.Bold, Ink),
-                                )
-                                Text(
-                                    text = "(Penuh)",
-                                    style = ownerTextStyle(11.sp, 15.sp, FontWeight.Normal, Muted),
-                                )
-                            }
-                        }
-                    }
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(ChipBg)
-                            .border(1.dp, OwnerBorder, RoundedCornerShape(12.dp))
-                            .padding(12.dp),
-                    ) {
-                        Column {
-                            Text(
-                                text = "Versi Aplikasi",
-                                style = ownerTextStyle(11.sp, 15.sp, FontWeight.Medium, Muted),
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    text = "v1.0.0 ",
-                                    style = ownerTextStyle(13.sp, 18.sp, FontWeight.Bold, Ink),
-                                )
-                                Text(
-                                    text = "(Build 1)",
-                                    style = ownerTextStyle(11.sp, 15.sp, FontWeight.SemiBold, Brand),
-                                )
-                            }
-                        }
-                    }
-                }
-
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(ChipBg)
-                        .border(1.dp, OwnerBorder, RoundedCornerShape(12.dp))
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(6.dp)
-                                    .clip(CircleShape)
-                                    .background(Brand),
-                            )
-                            Text(
-                                text = "Keamanan",
-                                style = ownerTextStyle(12.sp, 16.sp, FontWeight.Medium, Muted),
-                            )
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = "Audit & Cloud",
-                                style = ownerTextStyle(13.sp, 18.sp, FontWeight.Bold, Ink),
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(BrandTint)
-                                    .border(1.dp, OwnerBorder, RoundedCornerShape(6.dp))
-                                    .padding(horizontal = 6.dp, vertical = 2.dp),
-                            ) {
-                                Text(
-                                    text = "Aktif",
-                                    style = ownerTextStyle(11.sp, 14.sp, FontWeight.SemiBold, Brand),
-                                )
-                            }
-                        }
-                    }
-                }
-
-                BackofficeSystemDetailRow(
-                    label = "Pemilik Bertugas",
-                    value = displayName,
-                    subValue = "(Aktif)",
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun BackofficeSystemDetailRow(
-    label: String,
-    value: String,
-    subValue: String = "",
-) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(TopBarSlate50)
-            .border(1.dp, TopBarSlate200, RoundedCornerShape(12.dp))
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(
-                text = label,
-                fontSize = 12.sp,
-                color = TopBarSlate500,
-                fontWeight = FontWeight.Medium,
-            )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = value,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = TopBarSlate900,
-                )
-                if (subValue.isNotEmpty()) {
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = subValue,
-                        fontSize = 10.sp,
                         color = TopBarSlate500,
                     )
                 }

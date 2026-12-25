@@ -118,7 +118,7 @@ class OwnerSyncReviewViewModel(
                         it.copy(
                             isLoading = false,
                             isLoadingMore = false,
-                            error = res.throwable.message ?: "Gagal memuat antrean tinjauan.",
+                            error = res.throwable.message ?: "Gagal memuat data yang perlu ditinjau.",
                         )
                     }
                 }
@@ -217,7 +217,7 @@ class OwnerSyncReviewViewModel(
     fun retrySelectedReview() {
         val review = _uiState.value.selectedReview ?: return
         executeReviewAction(
-            successMessage = "Item tinjauan berhasil diproses ulang dan tersinkron.",
+            successMessage = "Data berhasil diproses lagi dan tercatat.",
             block = { repository.retryReview(review.id) },
         )
     }
@@ -230,7 +230,7 @@ class OwnerSyncReviewViewModel(
             return
         }
         executeReviewAction(
-            successMessage = "Nilai dari kasir diterima dan disinkronkan.",
+            successMessage = "Nilai dari kasir diterima dan tercatat.",
             block = { repository.acceptClientValues(review.id, trimmed) },
         )
     }
@@ -243,7 +243,7 @@ class OwnerSyncReviewViewModel(
             return
         }
         executeReviewAction(
-            successMessage = "Waktu transaksi disesuaikan dan disinkronkan.",
+            successMessage = "Waktu transaksi disesuaikan dan tercatat.",
             block = { repository.acceptAdjustedTime(review.id, trimmed) },
         )
     }

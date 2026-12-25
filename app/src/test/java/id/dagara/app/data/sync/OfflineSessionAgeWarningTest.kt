@@ -1,8 +1,6 @@
 package id.dagara.app.data.sync
 
 import android.app.Application
-import androidx.lifecycle.ViewModelProvider
-import androidx.lifecycle.ViewModelStore
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import id.dagara.app.data.local.database.CashSessionLocalDataSource
@@ -21,9 +19,7 @@ import id.dagara.app.data.model.TransactionRefundResult
 import id.dagara.app.data.model.TransactionVoidResult
 import id.dagara.app.data.repository.CashReconciliationRepository
 import id.dagara.app.data.repository.RepositoryResult
-import id.dagara.app.data.repository.SyncMonitoringRepository
 import id.dagara.app.ui.cash.CashReconciliationViewModel
-import id.dagara.app.ui.sync.SyncCenterViewModel
 import java.io.IOException
 import java.math.BigDecimal
 import kotlinx.coroutines.Dispatchers
@@ -33,8 +29,6 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
-import kotlinx.serialization.json.Json
-import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -47,8 +41,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import retrofit2.Retrofit
-import retrofit2.converter.kotlinx.serialization.asConverterFactory
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -102,7 +94,7 @@ class OfflineSessionAgeWarningTest {
         assertEquals(48L, at48h.ageHours)
         assertEquals(24L, at48h.remainingHours)
         assertFalse(at48h.isExpired)
-        assertTrue(at48h.message.contains("Segera sambungkan internet agar transaksi bisa tersinkron"))
+        assertTrue(at48h.message.contains("Segera sambungkan internet supaya transaksinya terkirim"))
 
         val at65h59m = OfflineSessionAgePolicy.evaluateOpenedAt(
             openedAtMillis = openedAt,
@@ -118,7 +110,7 @@ class OfflineSessionAgeWarningTest {
         assertEquals(66L, at66h.ageHours)
         assertEquals(6L, at66h.remainingHours)
         assertFalse(at66h.isExpired)
-        assertTrue(at66h.message.contains("Segera sambungkan internet agar transaksi bisa tersinkron"))
+        assertTrue(at66h.message.contains("Segera sambungkan internet supaya transaksinya terkirim"))
 
         val at72h = OfflineSessionAgePolicy.evaluateOpenedAt(
             openedAtMillis = openedAt,
@@ -126,7 +118,7 @@ class OfflineSessionAgeWarningTest {
         )!!
         assertEquals(OfflineSessionAgeSeverity.CRITICAL, at72h.severity)
         assertTrue(at72h.isExpired)
-        assertTrue(at72h.message.contains("Segera sambungkan internet agar transaksi bisa tersinkron"))
+        assertTrue(at72h.message.contains("Segera sambungkan internet supaya transaksinya terkirim"))
     }
 
     @Test
@@ -210,7 +202,7 @@ class OfflineSessionAgeWarningTest {
         val warning = vm.uiState.value.offlineSessionAgeAlert
         assertNotNull(warning)
         assertEquals(OfflineSessionAgeSeverity.WARNING, warning!!.severity)
-        assertTrue(warning.message.contains("Segera sambungkan internet agar transaksi bisa tersinkron"))
+        assertTrue(warning.message.contains("Segera sambungkan internet supaya transaksinya terkirim"))
 
         fakeClock = openedAt + (66 * hourMs)
         vm.refresh()
@@ -218,7 +210,7 @@ class OfflineSessionAgeWarningTest {
         val critical = vm.uiState.value.offlineSessionAgeAlert
         assertNotNull(critical)
         assertEquals(OfflineSessionAgeSeverity.CRITICAL, critical!!.severity)
-        assertTrue(critical.message.contains("Segera sambungkan internet agar transaksi bisa tersinkron"))
+        assertTrue(critical.message.contains("Segera sambungkan internet supaya transaksinya terkirim"))
     }
 
     @Test

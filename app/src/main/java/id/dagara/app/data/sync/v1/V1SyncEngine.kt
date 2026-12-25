@@ -122,7 +122,7 @@ class V1SyncEngine(
                 Endpoint.CLOSE -> api.closeCashSession(body, deviceId).toSyncResult { it.sessionNumber }
                 Endpoint.EXPENSE -> api.cashExpense(body, deviceId).toSyncResult { it.expenseNumber }
                 Endpoint.CHECKOUT -> api.checkout(body, deviceId).toSyncResult { it.receiptNumber }
-                null -> SyncHttpResult.Error(httpStatus = 400, code = "UNSUPPORTED_QUEUE_ITEM", message = "Jenis antrean tidak dikenal.")
+                null -> SyncHttpResult.Error(httpStatus = 400, code = "UNSUPPORTED_QUEUE_ITEM", message = "Jenis data tidak dikenal.")
             }
         } catch (e: CancellationException) {
             throw e

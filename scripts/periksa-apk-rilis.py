@@ -21,6 +21,7 @@ TERLARANG = {
     b"DevServerConfig": "kelas server pengembang",
     b"dev_base_url": "alamat server pengembang",
     b"Data mentah (pengembang)": "isi kiriman mentah",
+    b"ID pengguna disalin": "ID pengguna di Profil",
     b"okhttp3/logging": "pencatat isi permintaan jaringan",
 }
 # Bukti bahwa berkas yang dibaca memang APK Dagara dan isinya terbaca.

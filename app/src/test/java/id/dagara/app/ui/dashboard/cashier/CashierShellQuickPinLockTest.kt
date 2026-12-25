@@ -1,7 +1,6 @@
 package id.dagara.app.ui.dashboard.cashier
 
 import android.app.Application
-import android.content.Context
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Text
@@ -22,23 +21,11 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-import id.dagara.app.ui.dashboard.admin.LocalAdminDestinationNavigator
-import androidx.room.Room
-import androidx.test.core.app.ApplicationProvider
-import androidx.work.Configuration
-import androidx.work.CoroutineWorker
-import androidx.work.ListenableWorker
-import androidx.work.WorkManager
-import androidx.work.WorkerFactory
-import androidx.work.WorkerParameters
+import androidx.compose.ui.test.performScrollTo
 import id.dagara.app.data.auth.DefaultPinUnlockService
 import id.dagara.app.data.auth.InMemoryOfflinePinVerifierStore
 import id.dagara.app.data.auth.PinUnlockService
-import id.dagara.app.data.local.database.LocalAppSettingsDataSource
-import id.dagara.app.data.local.database.TbTerminalDatabase
-import id.dagara.app.data.local.model.AppDataMode
 import id.dagara.app.data.model.CashExpense
 import id.dagara.app.data.model.CashExpensePage
 import id.dagara.app.data.model.CashSession
@@ -59,54 +46,40 @@ import id.dagara.app.data.model.TransactionRefundResult
 import id.dagara.app.data.model.TransactionVoidResult
 import id.dagara.app.data.remote.ApiEnvelope
 import id.dagara.app.data.remote.ApiResponse
-import id.dagara.app.data.remote.v1.AuthApi
-import id.dagara.app.data.remote.v1.HealthApi
-import id.dagara.app.data.remote.dto.ReadinessDataDto
 import id.dagara.app.data.remote.NetworkResult
 import id.dagara.app.data.remote.dto.UnlockDataDto
 import id.dagara.app.data.remote.dto.UnlockRequestDto
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonObject
+import id.dagara.app.data.remote.v1.AuthApi
 import id.dagara.app.data.repository.CashReconciliationRepository
-import id.dagara.app.data.repository.CashierSyncRepository
 import id.dagara.app.data.repository.InventoryRepository
 import id.dagara.app.data.repository.ManagerApprovalRepository
-import id.dagara.app.data.repository.PinUnlockResult
 import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.session.SessionManager
 import id.dagara.app.data.session.SessionUser
 import id.dagara.app.data.session.TokenStore
-import id.dagara.app.data.sync.BackendHealthMonitor
-import id.dagara.app.data.sync.NetworkConnectivity
-import id.dagara.app.data.sync.OfflineStatus
-import id.dagara.app.data.sync.OfflineStatusRepository
-import id.dagara.app.data.sync.OfflineSyncScheduler
-import id.dagara.app.data.sync.SyncManager
-import id.dagara.app.data.sync.SyncWorker
 import id.dagara.app.ui.auth.LocalPinUnlockService
 import id.dagara.app.ui.auth.LocalQuickPinLockClockConfig
 import id.dagara.app.ui.auth.QuickPinLockClockConfig
 import id.dagara.app.ui.cashier.session.CashierCashSessionRoute
 import id.dagara.app.ui.cashier.session.CashierCloseShiftScreen
-import id.dagara.app.ui.cashier.sync.CashierSyncRoute
 import id.dagara.app.ui.cashier.transactions.CashierReceiptDetailScreen
 import id.dagara.app.ui.cashier.transactions.CashierTransactionHistoryScreen
+import id.dagara.app.ui.dashboard.AccountSheet
 import id.dagara.app.ui.dashboard.admin.AdminDashboardShell
 import id.dagara.app.ui.dashboard.admin.AdminDestination
+import id.dagara.app.ui.dashboard.admin.LocalAdminDestinationNavigator
 import id.dagara.app.ui.dashboard.owner.OwnerMenuUiState
 import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
 import java.net.ConnectException
-import java.util.concurrent.Executors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
-import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.After
@@ -118,8 +91,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import retrofit2.Response
-import retrofit2.Retrofit
-import retrofit2.converter.kotlinx.serialization.asConverterFactory
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -164,7 +135,7 @@ class CashierShellQuickPinLockTest {
                 }
             }
         }
-        assertMenuAccountSheetWithoutLockItems()
+        assertMenuAccountSheetLocksScreen()
     }
 
     @Test
@@ -189,7 +160,7 @@ class CashierShellQuickPinLockTest {
                 }
             }
         }
-        assertMenuAccountSheetWithoutLockItems()
+        assertMenuAccountSheetLocksScreen()
     }
 
     @Test
@@ -215,7 +186,7 @@ class CashierShellQuickPinLockTest {
                 }
             }
         }
-        assertMenuAccountSheetWithoutLockItems()
+        assertMenuAccountSheetLocksScreen()
     }
 
     @Test
@@ -247,7 +218,7 @@ class CashierShellQuickPinLockTest {
                 }
             }
         }
-        assertMenuAccountSheetWithoutLockItems()
+        assertMenuAccountSheetLocksScreen()
     }
 
     @Test
@@ -276,7 +247,7 @@ class CashierShellQuickPinLockTest {
                 }
             }
         }
-        assertMenuAccountSheetWithoutLockItems()
+        assertMenuAccountSheetLocksScreen()
     }
 
     @Test
@@ -328,12 +299,9 @@ class CashierShellQuickPinLockTest {
             }
         }
 
-        // Halaman Menu tidak menduplikasi Kunci Layar (PIN), Keluar Akun, atau grup Pengaturan & akun
-        composeRule.onNodeWithTag("cashier-menu-item-pin-lock").assertDoesNotExist()
-        composeRule.onNodeWithTag("cashier-menu-item-logout").assertDoesNotExist()
-        composeRule.onNodeWithText("Pengaturan & akun").assertDoesNotExist()
+        composeRule.onNodeWithTag("cashier-menu-item-pin-lock").performScrollTo().assertIsDisplayed()
 
-        assertMenuAccountSheetWithoutLockItems()
+        assertMenuAccountSheetLocksScreen()
     }
 
     @Test
@@ -349,7 +317,7 @@ class CashierShellQuickPinLockTest {
                             role = "KASIR",
                             storeName = "TB Maju Jaya",
                             synced = true,
-                            syncSubtitle = "Semua data tersinkron",
+                            syncSubtitle = "Semua data terkirim",
                         ),
                         onProfileAvatarClick = { showAccountSheet = true },
                         onPosClick = {},
@@ -363,18 +331,7 @@ class CashierShellQuickPinLockTest {
                         initialPhoneHeaderCollapsed = true,
                     )
                     if (showAccountSheet) {
-                        CashierAccountBottomSheet(
-                            userName = "Kasir",
-                            role = "KASIR",
-                            offlineStatus = OfflineStatus(isInternetOnline = true),
-                            hasActiveShift = false,
-                            onDismiss = { showAccountSheet = false },
-                            onLockScreen = {},
-                            onSwitchCashier = {},
-                            onChangePin = {},
-                            onLogout = {},
-                            onSettingsClick = {},
-                        )
+                        AccountSheet("Kasir", "KASIR", 0, { showAccountSheet = false }, {}, {}, {}, {})
                     }
                 }
             }
@@ -382,7 +339,7 @@ class CashierShellQuickPinLockTest {
 
         composeRule.onNodeWithTag("cashier-menu-collapsed-avatar-btn").assertIsDisplayed().performClick()
         composeRule.waitForIdle()
-        assertAccountSheetOnlyShowsDeviceSettingsAndProfile()
+        assertAccountSheetRows()
     }
 
     @Test
@@ -414,7 +371,7 @@ class CashierShellQuickPinLockTest {
             }
         }
 
-        assertMenuAccountSheetWithoutLockItems()
+        assertMenuAccountSheetLocksScreen()
     }
 
     @Composable
@@ -444,7 +401,7 @@ class CashierShellQuickPinLockTest {
         }
     }
 
-    private fun assertMenuAccountSheetWithoutLockItems() {
+    private fun assertMenuAccountSheetLocksScreen() {
         composeRule.waitForIdle()
         if (!hasMenuHeaderAvatarNode()) {
             composeRule.onNode(hasText("Menu") and hasClickAction()).performClick()
@@ -459,17 +416,15 @@ class CashierShellQuickPinLockTest {
         }
         composeRule.onNodeWithTag(avatarTag).performClick()
         composeRule.waitForIdle()
-        assertAccountSheetOnlyShowsDeviceSettingsAndProfile()
+        assertAccountSheetRows()
+        composeRule.onNodeWithTag("account-row-lock").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Layar Terkunci Sementara").assertIsDisplayed()
     }
 
-    private fun assertAccountSheetOnlyShowsDeviceSettingsAndProfile() {
-        composeRule.onNodeWithTag("cashier-account-bottom-sheet").assertIsDisplayed()
-        composeRule.onNodeWithTag("account-row-profile").assertIsDisplayed()
-        composeRule.onNodeWithTag("account-row-device-settings").assertIsDisplayed()
-        composeRule.onNodeWithTag("account-sheet-logout-btn").assertIsDisplayed()
-        composeRule.onNodeWithTag("account-row-lock").assertDoesNotExist()
-        composeRule.onNodeWithTag("account-row-switch-cashier").assertDoesNotExist()
-        composeRule.onNodeWithTag("account-row-shift-status").assertDoesNotExist()
+    private fun assertAccountSheetRows() {
+        composeRule.onNodeWithTag("account-sheet").assertIsDisplayed()
+        listOf("profile", "lock", "sync", "logout").forEach { composeRule.onNodeWithTag("account-row-$it").assertIsDisplayed() }
     }
 
     private fun assertQuickPinLockFlow(harness: PinTestHarness) {

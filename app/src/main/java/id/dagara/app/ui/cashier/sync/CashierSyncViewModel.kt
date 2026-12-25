@@ -180,7 +180,7 @@ class CashierSyncViewModel(
             _uiState.update {
                 it.copy(
                     isSyncing = true,
-                    feedbackMessage = "Sedang sinkron…",
+                    feedbackMessage = "Sedang mengirim…",
                     isFeedbackError = false,
                 )
             }
@@ -236,7 +236,7 @@ class CashierSyncViewModel(
                     _uiState.update {
                         it.copy(
                             isSyncing = latestRunnerRunning,
-                            feedbackMessage = "Mode sinkronisasi server belum aktif.",
+                            feedbackMessage = "Pengiriman data belum aktif di HP ini.",
                             isFeedbackError = true,
                         )
                     }
@@ -279,16 +279,16 @@ class CashierSyncViewModel(
         if (!hasNewSummary || summary == null) {
             return when {
                 remainingFailedCount > 0 ->
-                    "Sinkron selesai. Masih ada $remainingFailedCount data gagal. Tekan lagi untuk mencoba ulang data yang gagal." to true
+                    "Selesai. Masih ada $remainingFailedCount data gagal terkirim. Ketuk Kirim sekarang untuk mencoba lagi." to true
                 snapshot.items.isEmpty() ->
-                    "Semua data sudah tersinkron." to false
+                    "Semua data sudah terkirim." to false
                 else ->
-                    "Sinkron selesai." to false
+                    "Selesai mengirim." to false
             }
         }
 
         val retryFailedHint = if (remainingFailedCount > 0 && !summary.includedFailed) {
-            " Tekan lagi untuk mencoba ulang data yang gagal."
+            " Ketuk Kirim sekarang untuk mencoba lagi."
         } else {
             ""
         }
@@ -307,31 +307,31 @@ class CashierSyncViewModel(
                             "Belum ada data yang terkirim. ${snapshot.blockedCount} data tertahan oleh $cause." to true
                         }
                         snapshot.needsCheckCount > 0 -> {
-                            "Belum ada data yang terkirim. ${snapshot.needsCheckCount} data perlu dicek — hubungi pemilik." to true
+                            "Belum ada data yang terkirim. ${snapshot.needsCheckCount} data perlu dicek pemilik." to true
                         }
                         snapshot.deferredClockCount > 0 -> {
                             "Belum ada data yang terkirim. ${snapshot.deferredClockCount} data menunggu jam server." to false
                         }
-                        snapshot.items.isEmpty() -> "Semua data sudah tersinkron." to false
-                        else -> "Sinkron selesai: berhasil 0, gagal 0.$retryFailedHint" to false
+                        snapshot.items.isEmpty() -> "Semua data sudah terkirim." to false
+                        else -> "Tidak ada data yang perlu dikirim.$retryFailedHint" to false
                     }
                 } else {
-                    val base = "Sinkron selesai: berhasil ${summary.syncedCount}, gagal ${summary.failedCount}."
+                    val base = "${summary.syncedCount} data terkirim, ${summary.failedCount} gagal."
                     "$base$retryFailedHint" to (summary.failedCount > 0)
                 }
             }
 
             SyncRunOutcome.RETRY -> {
                 val reason = summary.reason?.takeIf(String::isNotBlank) ?: "Koneksi server belum stabil."
-                "Sinkron belum selesai: berhasil ${summary.syncedCount}, gagal ${summary.failedCount}. $reason$retryFailedHint" to true
+                "Belum selesai: ${summary.syncedCount} data terkirim, ${summary.failedCount} gagal. $reason$retryFailedHint" to true
             }
 
             SyncRunOutcome.AUTH_REQUIRED -> {
-                "Sesi login habis. Silakan login ulang sebelum sinkronisasi." to true
+                "Masuk lagi supaya data bisa dikirim." to true
             }
 
             SyncRunOutcome.SKIPPED -> {
-                (summary.reason ?: "Sinkronisasi dilewati.") to false
+                (summary.reason ?: "Belum ada data yang dikirim.") to false
             }
 
             SyncRunOutcome.PAUSED -> {
@@ -339,16 +339,16 @@ class CashierSyncViewModel(
                 val cause = when (summary.reason) {
                     ApiErrorCodes.TENANT_SUSPENDED -> "akun usaha sedang ditangguhkan"
                     ApiErrorCodes.MEMBERSHIP_DISABLED -> "akses akun ini dinonaktifkan pemilik"
-                    ApiErrorCodes.PASSWORD_CHANGE_REQUIRED -> "password wajib diganti terlebih dahulu"
+                    ApiErrorCodes.PASSWORD_CHANGE_REQUIRED -> "kata sandi harus diganti dulu"
                     ApiErrorCodes.APP_UPDATE_REQUIRED -> "aplikasi wajib diperbarui"
-                    else -> "server menahan sinkronisasi"
+                    else -> "server meminta menunggu"
                 }
-                "Sinkron dijeda karena $cause. Data tetap tersimpan dan akan dikirim otomatis setelah beres." to true
+                "Pengiriman berhenti sementara karena $cause. Data tersimpan aman dan terkirim sendiri setelah beres." to true
             }
 
             SyncRunOutcome.FAILED -> {
-                val reason = summary.reason?.takeIf(String::isNotBlank) ?: "Silakan coba beberapa saat lagi."
-                "Sinkron gagal: berhasil ${summary.syncedCount}, gagal ${summary.failedCount}. $reason$retryFailedHint" to true
+                val reason = summary.reason?.takeIf(String::isNotBlank) ?: "Coba lagi beberapa saat lagi."
+                "Gagal mengirim: ${summary.syncedCount} data terkirim, ${summary.failedCount} gagal. $reason$retryFailedHint" to true
             }
         }
     }

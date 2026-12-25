@@ -39,6 +39,8 @@ import id.dagara.app.ui.auth.ForgotPinViewModel
 import id.dagara.app.ui.auth.LocalTenantRecoveryDependencies
 import id.dagara.app.ui.auth.TenantRecoveryDependencies
 import id.dagara.app.ui.auth.LocalLogoutAllDevices
+import id.dagara.app.ui.auth.LocalSignOut
+import id.dagara.app.ui.auth.logoutAllDevicesMessage
 import id.dagara.app.ui.auth.LocalOwnerSwitchTenant
 import id.dagara.app.ui.auth.LocalPinUnlockService
 import id.dagara.app.ui.auth.SwitchTenantModalDialog
@@ -321,6 +323,7 @@ fun AppNavGraph(
                 }
             } else null
         ),
+        LocalSignOut provides { signOut(authViewModel, sessionManager, navController) },
         LocalLogoutAllDevices provides (
             if (sessionManager.hasAccessToken()) {
                 { showLogoutAllConfirmDialog.value = true }
@@ -367,7 +370,10 @@ fun AppNavGraph(
                 } else if (navController.currentBackStackEntry?.destination?.route != destinationRoute) {
                     navController.navigate(destinationRoute) {
                         launchSingleTop = true
-                        popUpTo(AppRoute.CashierPos.route) { inclusive = false }
+                        // Bantuan dibuka dari halaman mana saja, jadi kembalinya ke halaman itu.
+                        if (destination != AdminDestination.Help && destination != AdminDestination.About) {
+                            popUpTo(AppRoute.CashierPos.route) { inclusive = false }
+                        }
                     }
                 }
             }
@@ -452,7 +458,7 @@ fun AppNavGraph(
                 val logoutAllInFlight = remember { mutableStateOf(false) }
                 id.dagara.app.ui.dashboard.owner.OwnerConfirmActionDialog(
                     title = "Keluar semua perangkat?",
-                    message = "Semua sesi aktif pada perangkat ini dan perangkat lain akan diakhiri.",
+                    message = logoutAllDevicesMessage(offlineStatus.totalSyncBadgeCount + offlineStatus.otherUsersPendingSyncCount),
                     confirmLabel = "Keluar semua",
                     isDanger = true,
                     isBusy = logoutAllInFlight.value,
