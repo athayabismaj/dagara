@@ -89,6 +89,29 @@ class TenantLocalIsolationManagerTest {
         assertTrue(manager.prepareForTenant("tenant-b") is TenantIsolationResult.Blocked)
     }
 
+    /** Status baru yang belum terkirim tidak boleh lolos dari hitungan ini: datanya ikut terhapus saat pindah usaha. */
+    @Test
+    fun everyUnsentStatusBlocksTenantSwitchAndKeepsTheData() = runBlocking {
+        SyncStatus.entries.filter { it.isUnsent }.forEachIndexed { index, status ->
+            db.clearAllTables()
+            settings.setActiveTenant("tenant-a", "toko-a", "Toko A")
+            db.syncQueueDao().enqueue(
+                SyncQueueEntity(
+                    tenantId = "tenant-a",
+                    entityType = SyncEntityType.TRANSACTION,
+                    entityLocalId = index + 1L,
+                    operation = SyncOperation.CREATE,
+                    payloadJson = "{}",
+                    status = status,
+                ),
+            )
+            val outcome = manager.prepareForTenant("tenant-b")
+            assertTrue("$status", outcome is TenantIsolationResult.Blocked)
+            assertEquals("$status", 1, (outcome as TenantIsolationResult.Blocked).totalBlockingSyncCount)
+            assertEquals("$status", 1, db.syncQueueDao().countByStatus(status))
+        }
+    }
+
     @Test
     fun scenario1_sameTenantDifferentUserPreservesMasterDataAndSyncQueue() = runBlocking {
         settings.setActiveTenant("tenant-a", "toko-a", "Toko A")

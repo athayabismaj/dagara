@@ -15,9 +15,11 @@ import id.dagara.app.data.local.entity.SyncQueueEntity
 import id.dagara.app.data.local.model.SyncEntityType
 import id.dagara.app.data.local.model.SyncOperation
 import id.dagara.app.data.local.model.SyncStatus
+import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
 import java.io.OutputStream
 import kotlin.io.path.createTempDirectory
 import kotlinx.coroutines.Dispatchers
@@ -153,7 +155,7 @@ class TenantRecoveryEscapeHatchControllerTest {
         controller.initialize()
         assertTrue(controller.submitPin("246810"))
         val bytes = ByteArrayOutputStream()
-        assertTrue(controller.exportToSafStream("x.json") { bytes })
+        assertTrue(controller.exportTo(bytes, "x.json"))
         return bytes.toString(Charsets.UTF_8.name())
     }
 
@@ -186,7 +188,7 @@ class TenantRecoveryEscapeHatchControllerTest {
 
         // Cannot bypass export or delete without verifier
         assertFalse(controller.submitPin("123456"))
-        assertFalse(controller.exportToSafStream("test.json") { ByteArrayOutputStream() })
+        assertFalse(controller.exportTo(ByteArrayOutputStream()))
         assertFalse(controller.confirmDelete())
         assertTrue(isolationManager.hasBlockingLocalData())
     }
@@ -199,7 +201,7 @@ class TenantRecoveryEscapeHatchControllerTest {
         assertEquals(TenantRecoveryStep.VERIFY_PIN, controller.uiState.value.step)
 
         // Step 1 not complete -> export & delete blocked (Adjustment #2: no export without PIN)
-        assertFalse(controller.exportToSafStream("test.json") { ByteArrayOutputStream() })
+        assertFalse(controller.exportTo(ByteArrayOutputStream()))
         assertFalse(controller.confirmDelete())
 
         // Wrong PIN keeps step at VERIFY_PIN
@@ -223,14 +225,14 @@ class TenantRecoveryEscapeHatchControllerTest {
                 throw IOException("Disk penuh")
             }
         }
-        assertFalse(controller.exportToSafStream("test.json") { failingStream })
+        assertFalse(controller.exportToSafStream("test.json", { null }) { failingStream })
         assertEquals(TenantRecoveryStep.EXPORT_REQUIRED, controller.uiState.value.step)
         assertFalse(controller.confirmDelete())
 
         // Successful SAF export -> moves to CONFIRM_DELETE
         val exportedBytes = ByteArrayOutputStream()
         val exportName = controller.suggestedExportFileName()
-        assertTrue(controller.exportToSafStream(exportName) { exportedBytes })
+        assertTrue(controller.exportTo(exportedBytes, exportName))
         assertEquals(TenantRecoveryStep.CONFIRM_DELETE, controller.uiState.value.step)
         assertTrue(exportedBytes.toString(Charsets.UTF_8.name()).contains("TOKO-LAMA"))
 
@@ -257,4 +259,74 @@ class TenantRecoveryEscapeHatchControllerTest {
         assertEquals(TenantIsolationResult.Allowed, switchOutcome)
         assertEquals("tenant-new", settings.getActiveTenantId())
     }
+
+    @Test
+    fun copyThatCannotBeReadBackNeverUnlocksDelete() = runBlocking {
+        val controller = verifiedController()
+
+        val truncated = { ByteArrayInputStream("{".toByteArray()) }
+        listOf<() -> InputStream?>({ null }, truncated, { throw IOException("Berkas tidak ada") }).forEach { reader ->
+            assertFalse(controller.exportToSafStream("test.json", reader) { ByteArrayOutputStream() })
+            assertEquals(TenantRecoveryStep.EXPORT_REQUIRED, controller.uiState.value.step)
+            controller.onConfirmationInputChanged("HAPUS")
+            assertFalse(controller.confirmDelete())
+        }
+        assertTrue(isolationManager.hasBlockingLocalData())
+    }
+
+    @Test
+    fun fileDeletedBeforeConfirmationStopsTheWipe() = runBlocking {
+        val controller = verifiedController()
+        val bytes = ByteArrayOutputStream()
+        assertTrue(controller.exportTo(bytes))
+        bytes.reset()
+        controller.onConfirmationInputChanged("HAPUS")
+
+        assertFalse(controller.confirmDelete())
+        assertEquals(TenantRecoveryStep.EXPORT_REQUIRED, controller.uiState.value.step)
+        assertTrue(isolationManager.hasBlockingLocalData())
+    }
+
+    @Test
+    fun dataAddedAfterExportMustBeSavedAgainBeforeDelete() = runBlocking {
+        val controller = verifiedController()
+        assertTrue(controller.exportTo(ByteArrayOutputStream()))
+        db.syncQueueDao().enqueue(
+            SyncQueueEntity(
+                tenantId = "tenant-old",
+                entityType = SyncEntityType.TRANSACTION,
+                entityLocalId = 9L,
+                operation = SyncOperation.CREATE,
+                payloadJson = "{}",
+                status = SyncStatus.PENDING,
+            ),
+        )
+        controller.onConfirmationInputChanged("HAPUS")
+        assertFalse(controller.confirmDelete())
+        assertTrue(isolationManager.hasBlockingLocalData())
+
+        assertTrue(controller.exportTo(ByteArrayOutputStream()))
+        controller.onConfirmationInputChanged("HAPUS")
+        assertTrue(controller.confirmDelete())
+        assertFalse(isolationManager.hasBlockingLocalData())
+    }
+
+    @Test
+    fun guidanceNeverSuggestsClearingTheApp() {
+        assertTrue(TenantRecoveryEscapeHatchController.LAST_RESORT_GUIDANCE.contains("Jangan hapus aplikasi"))
+        assertFalse(TenantRecoveryEscapeHatchController.LAST_RESORT_GUIDANCE.contains("Penyimpanan"))
+    }
+
+    private suspend fun verifiedController(): TenantRecoveryEscapeHatchController {
+        val blocked = seedBlockedOldTenant(withOwnerVerifier = true)
+        return TenantRecoveryEscapeHatchController(blocked, pinVerifier, exporter, isolationManager).also {
+            it.initialize()
+            assertTrue(it.submitPin("246810"))
+        }
+    }
+
+    private suspend fun TenantRecoveryEscapeHatchController.exportTo(
+        bytes: ByteArrayOutputStream,
+        fileName: String = "test.json",
+    ): Boolean = exportToSafStream(fileName, { ByteArrayInputStream(bytes.toByteArray()) }) { bytes }
 }

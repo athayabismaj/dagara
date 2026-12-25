@@ -1,34 +1,40 @@
 package id.dagara.app.ui.auth
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import id.dagara.app.data.local.isolation.TenantIsolationResult
-import id.dagara.app.ui.theme.Brand
-import id.dagara.app.ui.theme.Ink
-import id.dagara.app.ui.theme.KawanSans
-import id.dagara.app.ui.theme.Muted
-import id.dagara.app.ui.theme.OnBrand
-import id.dagara.app.ui.theme.RadiusControl
-import id.dagara.app.ui.theme.SurfaceWhite
+import id.dagara.app.ui.settings.ProfileDimens
+import id.dagara.app.ui.settings.ProfilePrimaryButton
+import id.dagara.app.ui.settings.pages.SettingsOutlineButton
+import id.dagara.app.ui.settings.profileTextStyle
+import id.dagara.app.ui.theme.DagaraColorTokens
+import id.dagara.app.ui.theme.rememberDagaraColors
 
-/**
- * Warning dialog shown when switching or logging into a different tenant while local
- * `PENDING`/`FAILED`/`IN_REVIEW` sync items or an `OPEN` cash session still exist.
- */
+/** Data usaha sebelumnya di HP ini belum terkirim, sehingga masuk atau pindah usaha ditahan dulu. */
 @Composable
 fun TenantIsolationBlockedDialog(
     blocked: TenantIsolationResult.Blocked,
@@ -36,92 +42,103 @@ fun TenantIsolationBlockedDialog(
     onExportAndClearClick: (() -> Unit)? = null,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = SurfaceWhite,
-        title = {
-            Text(
-                text = "Selesaikan Data Usaha Sebelumnya",
-                fontFamily = KawanSans,
-                fontWeight = FontWeight.Bold,
-                fontSize = 18.sp,
-                color = Ink,
+    val colors = rememberDagaraColors()
+    TenantDialog(
+        title = "Data usaha sebelumnya belum terkirim",
+        colors = colors,
+        onDismiss = onDismiss,
+        confirmLabel = if (onSyncFirstClick != null) "Kirim dulu" else "Mengerti",
+        onConfirm = onSyncFirstClick ?: onDismiss,
+        dismissLabel = "Batal".takeIf { onSyncFirstClick != null },
+    ) {
+        TenantDialogText(blocked.toIndonesianMessage(), colors)
+        if (onExportAndClearClick != null) {
+            TenantDialogText("Tidak bisa masuk lagi ke usaha itu? Simpan salinan datanya dulu, baru hapus dari HP ini.", colors)
+            SettingsOutlineButton(
+                text = "Simpan salinan lalu hapus",
+                onClick = onExportAndClearClick,
+                colors = colors,
+                modifier = Modifier.fillMaxWidth().testTag("tenant-isolation-export-clear-button"),
             )
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = blocked.toIndonesianMessage(),
-                    fontFamily = KawanSans,
-                    fontSize = 14.sp,
-                    color = Ink,
-                )
-                val breakdown = buildString {
-                    if (blocked.totalBlockingSyncCount > 0) {
-                        append("Antrean sinkronisasi: ${blocked.totalBlockingSyncCount}")
-                    }
-                    if (blocked.openCashSessionsCount > 0) {
-                        if (isNotEmpty()) append("\n")
-                        append("Sesi kas terbuka: ${blocked.openCashSessionsCount}")
-                    }
-                }
-                if (breakdown.isNotEmpty()) {
-                    Text(
-                        text = breakdown,
-                        fontFamily = KawanSans,
-                        fontSize = 12.sp,
-                        color = Muted,
-                    )
-                }
-                if (onExportAndClearClick != null) {
-                    OutlinedButton(
-                        onClick = onExportAndClearClick,
+        }
+    }
+}
+
+/** Bingkai dialog usaha: isi bisa digulir, tombol selalu terlihat di bawahnya. */
+@Composable
+internal fun TenantDialog(
+    title: String,
+    colors: DagaraColorTokens,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+    confirmLabel: String? = null,
+    onConfirm: () -> Unit = {},
+    confirmEnabled: Boolean = true,
+    isDanger: Boolean = false,
+    dismissLabel: String? = null,
+    canDismiss: Boolean = true,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Dialog(
+        onDismissRequest = { if (canDismiss) onDismiss() },
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    ) {
+        Box(
+            modifier = Modifier.fillMaxSize().background(colors.lapisanGelap).safeDrawingPadding().padding(24.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Surface(
+                color = colors.permukaan,
+                shape = RoundedCornerShape(ProfileDimens.confirmDialogCorner),
+                border = BorderStroke(1.dp, colors.garis),
+                modifier = modifier.widthIn(max = ProfileDimens.confirmDialogMaxWidth).fillMaxWidth().testTag("tenant-dialog"),
+            ) {
+                Column(modifier = Modifier.padding(24.dp)) {
+                    Text(title, style = profileTextStyle(18.sp, 26.sp, FontWeight.Bold, colors.teks))
+                    Column(
                         modifier = Modifier
+                            .weight(1f, fill = false)
+                            .padding(vertical = 16.dp)
                             .fillMaxWidth()
-                            .testTag("tenant-isolation-export-clear-button"),
-                        shape = RoundedCornerShape(RadiusControl),
-                    ) {
-                        Text(
-                            text = "Ekspor data lokal lalu hapus",
-                            fontFamily = KawanSans,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Ink,
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        content = content,
+                    )
+                    if (confirmLabel != null) {
+                        ProfilePrimaryButton(
+                            text = confirmLabel,
+                            loadingText = confirmLabel,
+                            isLoading = false,
+                            enabled = confirmEnabled,
+                            colors = colors,
+                            onClick = onConfirm,
+                            testTag = "tenant-dialog-confirm",
+                            accentColor = if (isDanger) colors.merah else colors.tombol,
+                            accentPressedColor = if (isDanger) colors.merah else colors.tombolTekan,
+                            onAccentColor = if (isDanger) colors.permukaan else colors.teksTombol,
+                        )
+                    }
+                    if (dismissLabel != null) {
+                        SettingsOutlineButton(
+                            text = dismissLabel,
+                            onClick = onDismiss,
+                            colors = colors,
+                            enabled = canDismiss,
+                            modifier = Modifier.padding(top = 8.dp).fillMaxWidth(),
                         )
                     }
                 }
             }
-        },
-        confirmButton = {
-            if (onSyncFirstClick != null) {
-                Button(
-                    onClick = onSyncFirstClick,
-                    shape = RoundedCornerShape(RadiusControl),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Brand,
-                        contentColor = OnBrand,
-                    ),
-                ) {
-                    Text("Sinkronkan Dulu", fontFamily = KawanSans)
-                }
-            } else {
-                Button(
-                    onClick = onDismiss,
-                    shape = RoundedCornerShape(RadiusControl),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Brand,
-                        contentColor = OnBrand,
-                    ),
-                ) {
-                    Text("Mengerti", fontFamily = KawanSans)
-                }
-            }
-        },
-        dismissButton = {
-            if (onSyncFirstClick != null) {
-                TextButton(onClick = onDismiss) {
-                    Text("Batal", fontFamily = KawanSans, color = Ink)
-                }
-            }
-        },
-    )
+        }
+    }
+}
+
+@Composable
+internal fun TenantDialogText(
+    text: String,
+    colors: DagaraColorTokens,
+    modifier: Modifier = Modifier,
+    color: Color = colors.teks,
+) {
+    Text(text = text, style = profileTextStyle(14.sp, 20.sp, color = color), modifier = modifier)
 }

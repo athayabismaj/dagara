@@ -2,22 +2,8 @@ package id.dagara.app.ui.auth
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -28,17 +14,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import id.dagara.app.DagaraApplication
 import id.dagara.app.data.local.isolation.LocalTenantEmergencyExporter
 import id.dagara.app.data.local.isolation.TenantIsolationResult
@@ -46,15 +26,13 @@ import id.dagara.app.data.local.isolation.TenantLocalIsolationManager
 import id.dagara.app.data.local.isolation.TenantRecoveryEscapeHatchController
 import id.dagara.app.data.local.isolation.TenantRecoveryPinVerifier
 import id.dagara.app.data.local.isolation.TenantRecoveryStep
+import id.dagara.app.data.local.isolation.TenantRecoveryUiState
 import id.dagara.app.data.local.isolation.TenantRecoveryVerifierMode
-import id.dagara.app.ui.theme.Brand
-import id.dagara.app.ui.theme.FieldErrorColor
-import id.dagara.app.ui.theme.Ink
-import id.dagara.app.ui.theme.KawanSans
-import id.dagara.app.ui.theme.Muted
-import id.dagara.app.ui.theme.OnBrand
-import id.dagara.app.ui.theme.RadiusControl
-import id.dagara.app.ui.theme.SurfaceWhite
+import id.dagara.app.ui.settings.ProfileFormField
+import id.dagara.app.ui.settings.pages.SettingsLoading
+import id.dagara.app.ui.theme.DagaraColorTokens
+import id.dagara.app.ui.theme.rememberDagaraColors
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 data class TenantRecoveryDependencies(
@@ -66,6 +44,7 @@ data class TenantRecoveryDependencies(
 internal val LocalTenantRecoveryDependencies =
     staticCompositionLocalOf<TenantRecoveryDependencies?> { null }
 
+/** Tiga langkah: PIN usaha lama, simpan salinan data, lalu ketik HAPUS. */
 @Composable
 fun TenantRecoveryEscapeHatchDialog(
     blocked: TenantIsolationResult.Blocked,
@@ -74,6 +53,7 @@ fun TenantRecoveryEscapeHatchDialog(
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
+    val colors = rememberDagaraColors()
     val resolvedDeps = dependencies
         ?: LocalTenantRecoveryDependencies.current
         ?: remember(context) {
@@ -87,31 +67,11 @@ fun TenantRecoveryEscapeHatchDialog(
         }
 
     if (resolvedDeps == null) {
-        AlertDialog(
-            onDismissRequest = onDismiss,
-            containerColor = SurfaceWhite,
-            title = {
-                Text(
-                    text = "Ekspor & Hapus Data Usaha Lama",
-                    fontFamily = KawanSans,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 18.sp,
-                    color = Ink,
-                )
-            },
-            text = {
-                Text(
-                    text = TenantRecoveryEscapeHatchController.LAST_RESORT_GUIDANCE,
-                    fontFamily = KawanSans,
-                    fontSize = 14.sp,
-                    color = Ink,
-                )
-            },
-            confirmButton = {
-                Button(onClick = onDismiss) {
-                    Text("Tutup", fontFamily = KawanSans)
-                }
-            },
+        TenantRecoveryContent(
+            state = TenantRecoveryUiState(step = TenantRecoveryStep.NO_VERIFIER),
+            storeLabel = blocked.storeLabel(),
+            colors = colors,
+            onDismiss = onDismiss,
         )
         return
     }
@@ -124,270 +84,149 @@ fun TenantRecoveryEscapeHatchDialog(
             isolationManager = resolvedDeps.isolationManager,
         )
     }
-    val uiState by controller.uiState.collectAsState()
+    val state by controller.uiState.collectAsState()
     val scope = rememberCoroutineScope()
-    var pinInput by remember { mutableStateOf("") }
-    var suggestedFileName by remember { mutableStateOf(controller.suggestedExportFileName()) }
+    var fileName by remember { mutableStateOf(controller.suggestedExportFileName()) }
 
-    DisposableEffect(Unit) {
-        onDispose { pinInput = "" }
+    LaunchedEffect(controller) { controller.initialize() }
+    LaunchedEffect(state.step) {
+        if (state.step == TenantRecoveryStep.COMPLETED) onCompleted()
     }
 
-    LaunchedEffect(controller) {
-        controller.initialize()
-    }
-
-    LaunchedEffect(uiState.step) {
-        if (uiState.step == TenantRecoveryStep.COMPLETED) {
-            pinInput = ""
-            onCompleted()
-        }
-    }
-
-    val safLauncher = rememberLauncherForActivityResult(
+    val saveLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json"),
     ) { uri ->
         if (uri == null) {
             controller.onSafCancelled()
-            return@rememberLauncherForActivityResult
-        }
-        scope.launch {
-            controller.exportToSafStream(suggestedFileName) {
-                context.contentResolver.openOutputStream(uri, "wt")
+        } else {
+            val resolver = context.contentResolver
+            scope.launch(Dispatchers.IO) {
+                controller.exportToSafStream(
+                    fileName = fileName,
+                    inputStreamProvider = { resolver.openInputStream(uri) },
+                    outputStreamProvider = { resolver.openOutputStream(uri, "wt") },
+                )
             }
         }
     }
 
-    val storeLabel = blocked.currentTenantName?.takeIf(String::isNotBlank)
-        ?: blocked.currentTenantCode?.takeIf(String::isNotBlank)
-        ?: "usaha sebelumnya"
-
-    AlertDialog(
-        onDismissRequest = {
-            if (!uiState.isBusy) {
-                pinInput = ""
-                onDismiss()
-            }
+    TenantRecoveryContent(
+        state = state,
+        storeLabel = blocked.storeLabel(),
+        colors = colors,
+        onDismiss = onDismiss,
+        onSubmitPin = { pin -> scope.launch { controller.submitPin(pin) } },
+        onSaveCopy = {
+            fileName = controller.suggestedExportFileName()
+            saveLauncher.launch(fileName)
         },
-        containerColor = SurfaceWhite,
-        title = {
-            Text(
-                text = "Ekspor & Hapus Data \"$storeLabel\"",
-                fontFamily = KawanSans,
-                fontWeight = FontWeight.Bold,
-                fontSize = 18.sp,
-                color = Ink,
-            )
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                when (uiState.step) {
-                    TenantRecoveryStep.LOADING -> {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center,
-                        ) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(18.dp),
-                                strokeWidth = 2.dp,
-                                color = Brand,
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Memeriksa verifier PIN...", fontFamily = KawanSans, fontSize = 13.sp, color = Muted)
-                        }
-                    }
-
-                    TenantRecoveryStep.NO_VERIFIER -> {
-                        if (!uiState.errorMessage.isNullOrBlank()) {
-                            Text(
-                                text = uiState.errorMessage.orEmpty(),
-                                fontFamily = KawanSans,
-                                fontSize = 13.sp,
-                                color = FieldErrorColor,
-                            )
-                        }
-                        Text(
-                            text = uiState.lastResortGuidance ?: TenantRecoveryEscapeHatchController.LAST_RESORT_GUIDANCE,
-                            fontFamily = KawanSans,
-                            fontSize = 14.sp,
-                            color = Ink,
-                            modifier = Modifier.testTag("tenant-recovery-last-resort-guidance"),
-                        )
-                    }
-
-                    TenantRecoveryStep.VERIFY_PIN -> {
-                        val pinPrompt = if (uiState.verifierMode == TenantRecoveryVerifierMode.OWNER_REQUIRED) {
-                            "Langkah 1 dari 3: Masukkan PIN Pemilik usaha \"$storeLabel\" yang tersimpan offline di perangkat ini untuk membuka ekspor dan penghapusan."
-                        } else {
-                            "Langkah 1 dari 3: Masukkan PIN pengguna usaha \"$storeLabel\" yang pernah login di perangkat ini untuk membuka ekspor dan penghapusan."
-                        }
-                        Text(
-                            text = pinPrompt,
-                            fontFamily = KawanSans,
-                            fontSize = 13.sp,
-                            color = Ink,
-                        )
-                        OutlinedTextField(
-                            value = pinInput,
-                            onValueChange = { raw ->
-                                if (raw.length <= 6 && raw.all { it.isDigit() }) {
-                                    pinInput = raw
-                                }
-                            },
-                            label = { Text("PIN Usaha Lama (4-6 digit)") },
-                            singleLine = true,
-                            enabled = !uiState.isBusy && !uiState.isLockedOut,
-                            visualTransformation = PasswordVisualTransformation(),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("tenant-recovery-pin-input"),
-                        )
-                    }
-
-                    TenantRecoveryStep.EXPORT_REQUIRED -> {
-                        Text(
-                            text = "Langkah 2 dari 3: Ekspor wajib seluruh data lokal yang belum tersinkron (tanpa token/PIN/kata sandi) ke file JSON sebelum penghapusan.",
-                            fontFamily = KawanSans,
-                            fontSize = 13.sp,
-                            color = Ink,
-                        )
-                        uiState.verifiedByLabel?.let { label ->
-                            Text(
-                                text = "PIN terverifikasi ($label).",
-                                fontFamily = KawanSans,
-                                fontSize = 12.sp,
-                                color = Muted,
-                            )
-                        }
-                    }
-
-                    TenantRecoveryStep.CONFIRM_DELETE -> {
-                        Text(
-                            text = "Langkah 3 dari 3: File cadangan \"${uiState.exportedFileName.orEmpty()}\" berhasil disimpan. Ketik HAPUS untuk menghapus permanen data lokal usaha \"$storeLabel\" dari perangkat ini.",
-                            fontFamily = KawanSans,
-                            fontSize = 13.sp,
-                            color = Ink,
-                        )
-                        OutlinedTextField(
-                            value = uiState.confirmationInput,
-                            onValueChange = controller::onConfirmationInputChanged,
-                            label = { Text("Ketik HAPUS") },
-                            placeholder = { Text("HAPUS") },
-                            singleLine = true,
-                            enabled = !uiState.isBusy,
-                            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("tenant-recovery-confirm-input"),
-                        )
-                    }
-
-                    TenantRecoveryStep.COMPLETED -> {
-                        Text(
-                            text = "Data usaha sebelumnya telah dihapus.",
-                            fontFamily = KawanSans,
-                            fontSize = 14.sp,
-                            color = Ink,
-                        )
-                    }
-                }
-
-                if (uiState.step != TenantRecoveryStep.NO_VERIFIER && !uiState.errorMessage.isNullOrBlank()) {
-                    Text(
-                        text = uiState.errorMessage.orEmpty(),
-                        fontFamily = KawanSans,
-                        fontSize = 12.sp,
-                        color = FieldErrorColor,
-                        modifier = Modifier.testTag("tenant-recovery-error"),
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            when (uiState.step) {
-                TenantRecoveryStep.VERIFY_PIN -> {
-                    Button(
-                        onClick = {
-                            val submitted = pinInput
-                            pinInput = ""
-                            scope.launch {
-                                controller.submitPin(submitted)
-                            }
-                        },
-                        enabled = !uiState.isBusy && !uiState.isLockedOut && pinInput.length in 4..6,
-                        shape = RoundedCornerShape(RadiusControl),
-                        colors = ButtonDefaults.buttonColors(containerColor = Brand, contentColor = OnBrand),
-                    ) {
-                        Text("Verifikasi PIN", fontFamily = KawanSans)
-                    }
-                }
-
-                TenantRecoveryStep.EXPORT_REQUIRED -> {
-                    Button(
-                        onClick = {
-                            val nextName = controller.suggestedExportFileName()
-                            suggestedFileName = nextName
-                            safLauncher.launch(nextName)
-                        },
-                        enabled = uiState.canTriggerExport,
-                        shape = RoundedCornerShape(RadiusControl),
-                        colors = ButtonDefaults.buttonColors(containerColor = Brand, contentColor = OnBrand),
-                    ) {
-                        Text("Simpan File Ekspor", fontFamily = KawanSans)
-                    }
-                }
-
-                TenantRecoveryStep.CONFIRM_DELETE -> {
-                    Button(
-                        onClick = {
-                            scope.launch {
-                                controller.confirmDelete()
-                            }
-                        },
-                        enabled = uiState.canConfirmDelete,
-                        shape = RoundedCornerShape(RadiusControl),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFFB91C1C),
-                            contentColor = Color.White,
-                        ),
-                    ) {
-                        Text("Hapus Data Lama", fontFamily = KawanSans)
-                    }
-                }
-
-                TenantRecoveryStep.NO_VERIFIER,
-                TenantRecoveryStep.LOADING,
-                TenantRecoveryStep.COMPLETED -> {
-                    Button(
-                        onClick = {
-                            pinInput = ""
-                            onDismiss()
-                        },
-                        shape = RoundedCornerShape(RadiusControl),
-                        colors = ButtonDefaults.buttonColors(containerColor = Brand, contentColor = OnBrand),
-                    ) {
-                        Text("Tutup", fontFamily = KawanSans)
-                    }
-                }
-            }
-        },
-        dismissButton = {
-            if (uiState.step == TenantRecoveryStep.VERIFY_PIN ||
-                uiState.step == TenantRecoveryStep.EXPORT_REQUIRED ||
-                uiState.step == TenantRecoveryStep.CONFIRM_DELETE
-            ) {
-                TextButton(
-                    onClick = {
-                        pinInput = ""
-                        onDismiss()
-                    },
-                    enabled = !uiState.isBusy,
-                ) {
-                    Text("Batal", fontFamily = KawanSans, color = Ink)
-                }
-            }
-        },
+        onConfirmationChange = controller::onConfirmationInputChanged,
+        onDelete = { scope.launch(Dispatchers.IO) { controller.confirmDelete() } },
     )
 }
+
+@Composable
+internal fun TenantRecoveryContent(
+    state: TenantRecoveryUiState,
+    storeLabel: String,
+    colors: DagaraColorTokens,
+    onDismiss: () -> Unit,
+    onSubmitPin: (String) -> Unit = {},
+    onSaveCopy: () -> Unit = {},
+    onConfirmationChange: (String) -> Unit = {},
+    onDelete: () -> Unit = {},
+) {
+    // PIN hanya hidup di memori dan dibuang begitu dikirim atau dialog ditutup.
+    var pin by remember { mutableStateOf("") }
+    DisposableEffect(Unit) { onDispose { pin = "" } }
+
+    val confirmLabel = when (state.step) {
+        TenantRecoveryStep.VERIFY_PIN -> "Lanjut"
+        TenantRecoveryStep.EXPORT_REQUIRED -> "Simpan salinan"
+        TenantRecoveryStep.CONFIRM_DELETE -> "Hapus dari HP ini"
+        TenantRecoveryStep.LOADING, TenantRecoveryStep.NO_VERIFIER, TenantRecoveryStep.COMPLETED -> "Tutup"
+    }
+    val confirmEnabled = when (state.step) {
+        TenantRecoveryStep.VERIFY_PIN -> !state.isBusy && !state.isLockedOut && pin.length in PIN_LENGTH
+        TenantRecoveryStep.EXPORT_REQUIRED -> state.canTriggerExport
+        TenantRecoveryStep.CONFIRM_DELETE -> state.canConfirmDelete
+        else -> true
+    }
+    TenantDialog(
+        title = "Simpan salinan lalu hapus",
+        colors = colors,
+        onDismiss = onDismiss,
+        confirmLabel = confirmLabel,
+        confirmEnabled = confirmEnabled,
+        isDanger = state.step == TenantRecoveryStep.CONFIRM_DELETE,
+        dismissLabel = "Batal".takeIf { confirmLabel != "Tutup" },
+        canDismiss = !state.isBusy,
+        onConfirm = {
+            when (state.step) {
+                TenantRecoveryStep.VERIFY_PIN -> {
+                    val submitted = pin
+                    pin = ""
+                    onSubmitPin(submitted)
+                }
+                TenantRecoveryStep.EXPORT_REQUIRED -> onSaveCopy()
+                TenantRecoveryStep.CONFIRM_DELETE -> onDelete()
+                else -> onDismiss()
+            }
+        },
+    ) {
+        when (state.step) {
+            TenantRecoveryStep.LOADING -> SettingsLoading(colors)
+            TenantRecoveryStep.NO_VERIFIER -> TenantDialogText(
+                text = state.lastResortGuidance ?: TenantRecoveryEscapeHatchController.LAST_RESORT_GUIDANCE,
+                colors = colors,
+                modifier = Modifier.testTag("tenant-recovery-last-resort-guidance"),
+            )
+            TenantRecoveryStep.VERIFY_PIN -> {
+                val who = if (state.verifierMode == TenantRecoveryVerifierMode.OWNER_REQUIRED) "pemilik" else "pengguna"
+                TenantDialogText("Langkah 1 dari 3. Masukkan PIN $who $storeLabel yang pernah masuk di HP ini.", colors)
+                ProfileFormField(
+                    label = "PIN (4–6 angka)",
+                    value = pin,
+                    onValueChange = { raw -> if (raw.length <= PIN_LENGTH.last && raw.all(Char::isDigit)) pin = raw },
+                    colors = colors,
+                    enabled = !state.isBusy && !state.isLockedOut,
+                    isPassword = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    fieldTestTag = "tenant-recovery-pin-input",
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            TenantRecoveryStep.EXPORT_REQUIRED -> TenantDialogText(
+                "Langkah 2 dari 3. Simpan salinan semua data $storeLabel yang belum terkirim. Berkasnya memuat transaksi " +
+                    "dan pelanggan, jadi simpan di tempat yang aman. Data di HP ini belum dihapus.",
+                colors,
+            )
+            TenantRecoveryStep.CONFIRM_DELETE -> {
+                TenantDialogText(
+                    "Langkah 3 dari 3. Salinan \"${state.exportedFileName.orEmpty()}\" sudah tersimpan dan bisa dibaca. " +
+                        "Setelah dihapus, data $storeLabel di HP ini tidak bisa dikirim lagi dari aplikasi. Ketik HAPUS untuk melanjutkan.",
+                    colors,
+                )
+                ProfileFormField(
+                    label = "Ketik HAPUS",
+                    value = state.confirmationInput,
+                    onValueChange = onConfirmationChange,
+                    colors = colors,
+                    enabled = !state.isBusy,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
+                    fieldTestTag = "tenant-recovery-confirm-input",
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            TenantRecoveryStep.COMPLETED -> TenantDialogText("Data $storeLabel sudah dihapus dari HP ini.", colors)
+        }
+        state.errorMessage?.takeIf(String::isNotBlank)?.let {
+            TenantDialogText(it, colors, Modifier.testTag("tenant-recovery-error"), color = colors.merah)
+        }
+    }
+}
+
+private fun TenantIsolationResult.Blocked.storeLabel(): String =
+    listOf(currentTenantName, currentTenantCode).firstOrNull { !it.isNullOrBlank() }?.let { "usaha $it" } ?: "usaha sebelumnya"
+
+private val PIN_LENGTH = 4..6

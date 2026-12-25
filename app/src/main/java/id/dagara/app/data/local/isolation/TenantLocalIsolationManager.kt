@@ -38,16 +38,12 @@ sealed interface TenantIsolationResult {
             get() = pendingSyncCount + failedSyncCount + inReviewSyncCount + pendingSubmissionsCount
 
         fun toIndonesianMessage(): String {
-            val parts = mutableListOf<String>()
-            if (totalBlockingSyncCount > 0) {
-                parts += "$totalBlockingSyncCount transaksi/data menunggu sinkronisasi"
-            }
-            if (openCashSessionsCount > 0) {
-                parts += "$openCashSessionsCount sesi kas masih terbuka"
-            }
-            val summary = parts.joinToString(" dan ").ifBlank { "data lokal belum selesai disinkronkan" }
-            val storeLabel = currentTenantName?.takeIf(String::isNotBlank)?.let { " di usaha \"$it\"" }.orEmpty()
-            return "Tidak dapat berpindah usaha karena masih ada $summary$storeLabel. Sinkronkan atau tutup sesi terlebih dahulu."
+            val unfinished = listOfNotNull(
+                "$totalBlockingSyncCount data belum terkirim".takeIf { totalBlockingSyncCount > 0 },
+                "$openCashSessionsCount shift belum ditutup".takeIf { openCashSessionsCount > 0 },
+            ).joinToString(" dan ").ifBlank { "data yang belum terkirim" }
+            val store = currentTenantName?.takeIf(String::isNotBlank)?.let { "Usaha $it" } ?: "Usaha sebelumnya"
+            return "$store masih punya $unfinished di HP ini. Selesaikan dulu supaya tidak ada transaksi yang hilang."
         }
     }
 }
@@ -229,7 +225,7 @@ class TenantLocalIsolationManager(
     }
 
     /**
-     * Escape hatch wipe after PIN verification, SAF JSON export, and exact "HAPUS" confirmation.
+     * Penghapusan setelah PIN cocok, salinan data terbukti tersimpan dan terbaca, dan kata HAPUS diketik.
      */
     suspend fun forceClearOldTenantAfterExport(
         expectedTenantId: String?,
@@ -237,16 +233,16 @@ class TenantLocalIsolationManager(
         exportCompleted: Boolean,
         confirmationText: String,
     ) = withContext(ioDispatcher) {
-        require(pinVerified) { "Verifikasi PIN usaha lama wajib diselesaikan sebelum menghapus data." }
-        require(exportCompleted) { "Ekspor data lokal via SAF wajib diselesaikan sebelum menghapus data." }
+        require(pinVerified) { "PIN usaha lama harus cocok sebelum menghapus data." }
+        require(exportCompleted) { "Salinan data harus tersimpan dan terbaca sebelum menghapus data." }
         require(confirmationText == CONFIRM_DELETE_KEYWORD) {
-            "Ketik $CONFIRM_DELETE_KEYWORD untuk mengonfirmasi penghapusan data lokal."
+            "Ketik $CONFIRM_DELETE_KEYWORD untuk menghapus data."
         }
         mutex.withLock {
             val activeTenantId = localAppSettingsDataSource.getActiveTenantId()
             if (!expectedTenantId.isNullOrBlank() && !activeTenantId.isNullOrBlank()) {
                 require(activeTenantId.equals(expectedTenantId.trim(), ignoreCase = true)) {
-                    "Data usaha aktif berubah; batalkan dan ulangi proses."
+                    "Usaha di HP ini sudah berganti. Tutup lalu ulangi."
                 }
             }
             performTenantDataWipe()
@@ -264,10 +260,11 @@ class TenantLocalIsolationManager(
     private suspend fun readBlockingCounts(
         countsSubmission: (PendingSubmissionEntity) -> Boolean = { true },
     ): BlockingCounts {
+        // Semua status `isUnsent` harus terhitung: data yang tidak terhitung ikut terhapus saat pindah usaha.
         val syncQueueDao = database.syncQueueDao()
         return BlockingCounts(
-            pendingSyncCount = syncQueueDao.countByStatus(SyncStatus.PENDING),
-            failedSyncCount = syncQueueDao.countByStatus(SyncStatus.FAILED),
+            pendingSyncCount = syncQueueDao.countByStatus(SyncStatus.PENDING) + syncQueueDao.countByStatus(SyncStatus.SYNCING),
+            failedSyncCount = syncQueueDao.countByStatus(SyncStatus.FAILED) + syncQueueDao.countByStatus(SyncStatus.CONFLICT),
             inReviewSyncCount = syncQueueDao.countByStatus(SyncStatus.IN_REVIEW),
             pendingSubmissionsCount = database.pendingSubmissionDao().getAll()
                 .count { !PendingSubmissionScopes.isProductSave(it.scope) && countsSubmission(it) },
