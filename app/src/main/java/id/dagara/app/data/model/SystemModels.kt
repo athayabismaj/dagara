@@ -61,18 +61,20 @@ data class StoreSettings(
     val timezone: String = "Asia/Jakarta",
 )
 
-@Serializable
+/**
+ * Perubahan pengaturan toko. `null` = kolom tidak diubah, `""` = kolom dikosongkan.
+ * Tiap halaman hanya mengisi kolom miliknya supaya tidak menimpa perubahan dari halaman atau HP lain.
+ */
 data class UpdateStoreSettingsCommand(
-    val storeName: String,
-    val address: String?,
-    val phone: String?,
-    val receiptHeader: String?,
-    val receiptFooter: String?,
-    val printerSize: String,
-    @Serializable(with = BigDecimalStringSerializer::class)
+    val storeName: String? = null,
+    val branchLabel: String? = null,
+    val address: String? = null,
+    val phone: String? = null,
+    val receiptHeader: String? = null,
+    val receiptFooter: String? = null,
+    val showLogoOnReceipt: Boolean? = null,
     val cashierDiscountLimitPercent: BigDecimal? = null,
     val taxEnabled: Boolean? = null,
-    @Serializable(with = BigDecimalStringSerializer::class)
     val taxRate: BigDecimal? = null,
     val taxMode: String? = null,
     val taxLabel: String? = null,
@@ -81,9 +83,17 @@ data class UpdateStoreSettingsCommand(
     val cashRoundingRule: String? = null,
     val offlinePinValidDays: Int? = null,
     val managerApprovalTtlMinutes: Int? = null,
-    val showLogoOnReceipt: Boolean? = null,
-    /** Nilai `branchLabel` yang diinginkan; diabaikan bila [branchLabelSet] false. */
-    val branchLabel: String? = null,
-    /** `false` = belum termuat sehingga field tidak dikirim; `true` = kirim nilai ("" untuk mengosongkan). */
-    val branchLabelSet: Boolean = false,
-)
+) {
+    /** Kolom milik outlet (`PUT /outlets/{id}`). */
+    val changesOutlet: Boolean
+        get() = listOf(
+            storeName, branchLabel, address, phone, receiptHeader, receiptFooter, showLogoOnReceipt,
+        ).any { it != null }
+
+    /** Kolom milik usaha (`PUT /settings`). */
+    val changesBusiness: Boolean
+        get() = listOf(
+            cashierDiscountLimitPercent, taxEnabled, taxRate, taxMode, taxLabel, storeNpwp,
+            cashRoundingUnit, cashRoundingRule, offlinePinValidDays, managerApprovalTtlMinutes,
+        ).any { it != null }
+}

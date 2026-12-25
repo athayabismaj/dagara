@@ -55,10 +55,8 @@ import id.dagara.app.data.model.ReassignTerminalRequestDto
 import id.dagara.app.data.model.ReassignTerminalResponseDto
 import id.dagara.app.data.model.RefundDisposition
 import id.dagara.app.data.model.RegisterTerminalRequestDto
-import id.dagara.app.data.model.StoreSettings
 import id.dagara.app.data.model.TransactionRefundResult
 import id.dagara.app.data.model.TransactionVoidResult
-import id.dagara.app.data.model.UpdateStoreSettingsCommand
 import id.dagara.app.data.remote.v1.HealthApi
 import id.dagara.app.data.remote.ApiEnvelope
 import id.dagara.app.data.remote.dto.ReadinessDataDto
@@ -78,7 +76,7 @@ import id.dagara.app.data.repository.CheckoutRepository
 import id.dagara.app.data.repository.CustomerRepository
 import id.dagara.app.data.repository.InventoryRepository
 import id.dagara.app.data.repository.RepositoryResult
-import id.dagara.app.data.repository.v1.StoreSettingsRepository
+import id.dagara.app.data.repository.v1.V1TerminalRepository
 import id.dagara.app.data.sync.BackendHealthMonitor
 import id.dagara.app.data.sync.NetworkConnectivity
 import id.dagara.app.data.sync.OfflineStatusRepository
@@ -88,7 +86,7 @@ import id.dagara.app.ui.checkout.PaymentMethod
 import id.dagara.app.ui.checkout.Product
 import id.dagara.app.ui.common.UiText
 import id.dagara.app.ui.salestransactions.AdminTransactionHistoryViewModel
-import id.dagara.app.ui.settings.SettingsViewModel
+import id.dagara.app.ui.settings.CashierDeviceViewModel
 import java.io.IOException
 import java.math.BigDecimal
 import java.net.ConnectException
@@ -589,7 +587,7 @@ class ReceiptTerminalSequenceTest {
     }
 
     @Test
-    fun settingsViewModel_autoFillsNextAvailableCodeAndSurfacesReassignWarning() = runTest(dispatcher) {
+    fun cashierDeviceViewModel_suggestsNextCodeAndShowsServerWarningAfterMove() = runTest(dispatcher) {
         fakeTerminalState.myTerminal = null
         fakeTerminalState.allTerminals = listOf(
             PosTerminalDto("t1", "01", "dev-1", "Kasir 1", isActive = true),
@@ -599,22 +597,42 @@ class ReceiptTerminalSequenceTest {
         fakeSalesApi.maxSequence = 12
         fakeSalesApi.serverTimeIso = "2026-11-29T13:00:00+07:00"
         val manager = buildSequenceManager()
-
-        val vm = SettingsViewModel(
-            storeSettingsRepository = FakeSeqStoreSettingsRepository(),
-            localAppSettingsDataSource = settingsDataSource,
-            loadRemoteSettings = false,
-            terminalReceiptSequenceManager = manager,
+        val terminalApi = FakeSeqTerminalV1Api(fakeTerminalState)
+        val vm = CashierDeviceViewModel(
+            sequenceManager = manager,
+            terminalRepository = V1TerminalRepository({ terminalApi }, manager::getDeviceId, dispatcher),
+            canManageDevices = true,
         )
         advanceUntilIdle()
-        assertEquals("03", vm.uiState.value.terminalCodeInput)
-        assertNull(vm.uiState.value.terminalCode)
+        assertEquals("03", vm.uiState.value.suggestedCode)
+        assertFalse(vm.uiState.value.isRegistered)
 
-        // Reassign terminal 01 -> saves code 01 and surfaces server warning
-        vm.reassignTerminal("01", "HP Pengganti")
+        vm.rename("02", "Kasir belakang")
         advanceUntilIdle()
-        assertEquals("01", vm.uiState.value.terminalCode)
-        assertTrue(vm.uiState.value.reassignWarningMessage?.contains("dev-1") == true)
+        assertEquals("Kasir belakang", vm.uiState.value.devices?.first { it.terminalCode == "02" }?.label)
+
+        vm.moveToThisDevice("01", "HP Pengganti")
+        advanceUntilIdle()
+        assertEquals("01", vm.uiState.value.ownCode)
+        assertTrue(vm.uiState.value.moveWarning?.contains("dev-1") == true)
+
+        vm.setActive("02", false)
+        advanceUntilIdle()
+        assertEquals(false, vm.uiState.value.devices?.first { it.terminalCode == "02" }?.isActive)
+    }
+
+    @Test
+    fun cashierDeviceViewModel_withoutManageRightNeverLoadsOtherDevices() = runTest(dispatcher) {
+        fakeTerminalState.allTerminals = listOf(PosTerminalDto("t1", "01", "dev-1", "Kasir 1", isActive = true))
+        val manager = buildSequenceManager()
+        val vm = CashierDeviceViewModel(
+            sequenceManager = manager,
+            terminalRepository = V1TerminalRepository({ error("Daftar perangkat tidak boleh diminta") }, manager::getDeviceId, dispatcher),
+            canManageDevices = false,
+        )
+        advanceUntilIdle()
+        assertNull(vm.uiState.value.devices)
+        assertNull(vm.uiState.value.listError)
     }
 
     @Test
@@ -903,11 +921,6 @@ class ReceiptTerminalSequenceTest {
         override suspend fun updateCustomer(id: String, command: CustomerCommand) = error("unused")
         override suspend fun deactivateCustomer(id: String) = error("unused")
         override suspend fun activateCustomer(id: String) = error("unused")
-    }
-
-    private class FakeSeqStoreSettingsRepository : StoreSettingsRepository {
-        override suspend fun getStoreSettings(): RepositoryResult<StoreSettings> = RepositoryResult.Error("UNUSED", "unused")
-        override suspend fun updateStoreSettings(command: UpdateStoreSettingsCommand): RepositoryResult<StoreSettings> = RepositoryResult.Error("UNUSED", "unused")
     }
 
     private class FakeSeqTerminalState {

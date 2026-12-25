@@ -113,92 +113,100 @@ class V1StoreSettingsRepository(
             }
         }
 
+    /**
+     * Server mewajibkan isi lengkap pada kedua endpoint dan mengosongkan kolom outlet yang tidak dikirim.
+     * Karena itu nilai terbaru diambil dulu, lalu hanya kolom pada [command] yang diganti.
+     */
     override suspend fun updateStoreSettings(
         command: UpdateStoreSettingsCommand,
     ): RepositoryResult<StoreSettings> = withContext(ioDispatcher) {
-        val currentDtoRes = safeApiCall { settingsApi.getSettings() }.toRepositoryResult { envelope ->
-            val dto = envelope.data ?: return@toRepositoryResult RepositoryResult.Error(
+        var latest = when (val res = fetchSettingsDto()) {
+            is RepositoryResult.Success -> res.data
+            is RepositoryResult.Error -> return@withContext res
+            is RepositoryResult.Exception -> return@withContext res
+        }
+
+        if (command.changesBusiness) {
+            latest = when (val res = putBusinessSettings(latest, command)) {
+                is RepositoryResult.Success -> res.data
+                is RepositoryResult.Error -> return@withContext res
+                is RepositoryResult.Exception -> return@withContext res
+            }
+        }
+        if (command.changesOutlet) {
+            latest = when (val res = putOutlet(latest, command)) {
+                is RepositoryResult.Success -> latest.mergeOutlet(res.data)
+                is RepositoryResult.Error -> return@withContext res
+                is RepositoryResult.Exception -> return@withContext res
+            }
+        }
+
+        val mapped = latest.toStoreSettings()
+        persistLocally(latest, mapped)
+        RepositoryResult.Success(mapped)
+    }
+
+    private suspend fun fetchSettingsDto(): RepositoryResult<SettingsDataDto> =
+        safeApiCall { settingsApi.getSettings() }.toRepositoryResult { envelope ->
+            envelope.data?.let { RepositoryResult.Success(it) } ?: RepositoryResult.Error(
                 code = "SETTINGS_FAILED",
                 message = "Pengaturan saat ini gagal dimuat.",
             )
-            RepositoryResult.Success(dto)
-        }
-        val currentDto = when (currentDtoRes) {
-            is RepositoryResult.Success -> currentDtoRes.data
-            is RepositoryResult.Error -> return@withContext currentDtoRes
-            is RepositoryResult.Exception -> return@withContext currentDtoRes
         }
 
-        val resolvedOutletId = resolveOutletId(currentDto.outlet.id)
-            ?: return@withContext RepositoryResult.Error(
-                code = "OUTLET_NOT_FOUND",
-                message = "Outlet aktif tidak ditemukan.",
-            )
-
-        val settingsReq = UpdateSettingsV1RequestDto(
-            cashierDiscountLimitPct = (command.cashierDiscountLimitPercent
-                ?: BigDecimal.valueOf(currentDto.cashierDiscountLimitPct)).toDouble(),
-            taxEnabled = command.taxEnabled ?: currentDto.taxEnabled,
-            taxRate = (command.taxRate ?: BigDecimal.valueOf(currentDto.taxRate)).toDouble(),
-            taxMode = normalizeTaxMode(command.taxMode ?: currentDto.taxMode),
-            taxLabel = (command.taxLabel ?: currentDto.taxLabel).trim().ifBlank { DEFAULT_TAX_LABEL },
-            npwp = command.storeNpwp ?: currentDto.npwp,
-            cashRoundingUnit = command.cashRoundingUnit ?: currentDto.cashRoundingUnit,
-            cashRoundingRule = normalizeCashRoundingRule(command.cashRoundingRule ?: currentDto.cashRoundingRule),
-            offlinePinValidDays = command.offlinePinValidDays ?: currentDto.offlinePinValidDays,
+    private suspend fun putBusinessSettings(
+        current: SettingsDataDto,
+        command: UpdateStoreSettingsCommand,
+    ): RepositoryResult<SettingsDataDto> {
+        val request = UpdateSettingsV1RequestDto(
+            cashierDiscountLimitPct = command.cashierDiscountLimitPercent?.toDouble() ?: current.cashierDiscountLimitPct,
+            taxEnabled = command.taxEnabled ?: current.taxEnabled,
+            taxRate = command.taxRate?.toDouble() ?: current.taxRate,
+            taxMode = normalizeTaxMode(command.taxMode ?: current.taxMode),
+            taxLabel = (command.taxLabel ?: current.taxLabel).trim().ifBlank { DEFAULT_TAX_LABEL },
+            npwp = command.storeNpwp?.trim() ?: current.npwp,
+            cashRoundingUnit = command.cashRoundingUnit ?: current.cashRoundingUnit,
+            cashRoundingRule = normalizeCashRoundingRule(command.cashRoundingRule ?: current.cashRoundingRule),
+            offlinePinValidDays = command.offlinePinValidDays ?: current.offlinePinValidDays,
             managerApprovalTtlMinutes = command.managerApprovalTtlMinutes
-                ?: currentDto.managerApprovalTtlMinutes
+                ?: current.managerApprovalTtlMinutes
                 ?: DEFAULT_MANAGER_APPROVAL_TTL_MINUTES,
         )
-
-        val updatedSettingsDto = when (
-            val res = safeApiCall { settingsApi.updateSettings(settingsReq) }.toRepositoryResult { envelope ->
-                val dto = envelope.data ?: return@toRepositoryResult RepositoryResult.Error(
-                    code = "SETTINGS_UPDATE_FAILED",
-                    message = "Pengaturan usaha gagal diperbarui.",
-                )
-                RepositoryResult.Success(dto)
-            }
-        ) {
-            is RepositoryResult.Success -> res.data
-            is RepositoryResult.Error -> return@withContext res
-            is RepositoryResult.Exception -> return@withContext res
+        return safeApiCall { settingsApi.updateSettings(request) }.toRepositoryResult { envelope ->
+            envelope.data?.let { RepositoryResult.Success(it) } ?: RepositoryResult.Error(
+                code = "SETTINGS_UPDATE_FAILED",
+                message = "Pengaturan usaha gagal diperbarui.",
+            )
         }
-
-        val outletReq = UpdateOutletV1RequestDto(
-            name = command.storeName.trim(),
-            address = command.address?.trim()?.takeIf { it.isNotEmpty() },
-            phone = command.phone?.trim()?.takeIf { it.isNotEmpty() },
-            receiptHeader = command.receiptHeader?.trim()?.takeIf { it.isNotEmpty() },
-            receiptFooter = command.receiptFooter?.trim()?.takeIf { it.isNotEmpty() },
-            showLogoOnReceipt = command.showLogoOnReceipt ?: currentDto.outlet.showLogoOnReceipt,
-            branchLabel = if (command.branchLabelSet) {
-                command.branchLabel?.trim().orEmpty()
-            } else {
-                null
-            },
-        )
-
-        val updatedOutletDto = when (
-            val res = safeApiCall { outletApi.updateOutlet(resolvedOutletId, outletReq) }
-                .toRepositoryResult { envelope ->
-                    val dto = envelope.data ?: return@toRepositoryResult RepositoryResult.Error(
-                        code = "OUTLET_UPDATE_FAILED",
-                        message = "Data outlet gagal diperbarui.",
-                    )
-                    RepositoryResult.Success(dto)
-                }
-        ) {
-            is RepositoryResult.Success -> res.data
-            is RepositoryResult.Error -> return@withContext res
-            is RepositoryResult.Exception -> return@withContext res
-        }
-
-        val mergedDto = updatedSettingsDto.mergeOutlet(updatedOutletDto)
-        val mapped = mergedDto.toStoreSettings()
-        persistLocally(mergedDto, mapped)
-        RepositoryResult.Success(mapped)
     }
+
+    private suspend fun putOutlet(
+        current: SettingsDataDto,
+        command: UpdateStoreSettingsCommand,
+    ): RepositoryResult<OutletV1Dto> {
+        val outletId = resolveOutletId(current.outlet.id) ?: return RepositoryResult.Error(
+            code = "OUTLET_NOT_FOUND",
+            message = "Outlet aktif tidak ditemukan.",
+        )
+        val outlet = current.outlet
+        val request = UpdateOutletV1RequestDto(
+            name = command.storeName?.trim() ?: outlet.name,
+            address = (command.address ?: outlet.address).trimmedOrNull(),
+            phone = (command.phone ?: outlet.phone).trimmedOrNull(),
+            receiptHeader = (command.receiptHeader ?: outlet.receiptHeader).trimmedOrNull(),
+            receiptFooter = (command.receiptFooter ?: outlet.receiptFooter).trimmedOrNull(),
+            showLogoOnReceipt = command.showLogoOnReceipt ?: outlet.showLogoOnReceipt,
+            branchLabel = command.branchLabel?.trim(),
+        )
+        return safeApiCall { outletApi.updateOutlet(outletId, request) }.toRepositoryResult { envelope ->
+            envelope.data?.let { RepositoryResult.Success(it) } ?: RepositoryResult.Error(
+                code = "OUTLET_UPDATE_FAILED",
+                message = "Data outlet gagal diperbarui.",
+            )
+        }
+    }
+
+    private fun String?.trimmedOrNull(): String? = this?.trim()?.takeIf(String::isNotEmpty)
 
     override suspend fun uploadReceiptLogo(
         bytes: ByteArray,
@@ -233,50 +241,7 @@ class V1StoreSettingsRepository(
     )
 
     override suspend fun setShowLogoOnReceipt(show: Boolean): RepositoryResult<StoreSettings> =
-        withContext(ioDispatcher) {
-            val settingsRes = safeApiCall { settingsApi.getSettings() }.toRepositoryResult { envelope ->
-                val dto = envelope.data ?: return@toRepositoryResult RepositoryResult.Error(
-                    code = "SETTINGS_FAILED",
-                    message = "Pengaturan saat ini gagal dimuat.",
-                )
-                RepositoryResult.Success(dto)
-            }
-            val currentDto = when (settingsRes) {
-                is RepositoryResult.Success -> settingsRes.data
-                is RepositoryResult.Error -> return@withContext settingsRes
-                is RepositoryResult.Exception -> return@withContext settingsRes
-            }
-            val outletId = resolveOutletId(currentDto.outlet.id)
-                ?: return@withContext RepositoryResult.Error(
-                    code = "OUTLET_NOT_FOUND",
-                    message = "Outlet aktif tidak ditemukan.",
-                )
-            val req = UpdateOutletV1RequestDto(
-                name = currentDto.outlet.name,
-                address = currentDto.outlet.address,
-                phone = currentDto.outlet.phone,
-                receiptHeader = currentDto.outlet.receiptHeader,
-                receiptFooter = currentDto.outlet.receiptFooter,
-                showLogoOnReceipt = show,
-            )
-            val updatedOutlet = when (
-                val res = safeApiCall { outletApi.updateOutlet(outletId, req) }.toRepositoryResult { envelope ->
-                    val dto = envelope.data ?: return@toRepositoryResult RepositoryResult.Error(
-                        code = "OUTLET_UPDATE_FAILED",
-                        message = "Pengaturan logo struk gagal diperbarui.",
-                    )
-                    RepositoryResult.Success(dto)
-                }
-            ) {
-                is RepositoryResult.Success -> res.data
-                is RepositoryResult.Error -> return@withContext res
-                is RepositoryResult.Exception -> return@withContext res
-            }
-            val merged = currentDto.mergeOutlet(updatedOutlet)
-            val mapped = merged.toStoreSettings()
-            persistLocally(merged, mapped)
-            RepositoryResult.Success(mapped)
-        }
+        updateStoreSettings(UpdateStoreSettingsCommand(showLogoOnReceipt = show))
 
     override suspend fun updateTenantProfile(name: String): RepositoryResult<TenantProfile> =
         withContext(ioDispatcher) {

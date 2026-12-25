@@ -263,11 +263,10 @@ class SettingsViewModel(
             _uiState.update { it.copy(isSaving = true, error = null, fieldErrors = emptyMap(), message = null) }
             val command = UpdateStoreSettingsCommand(
                 storeName = storeName,
-                address = state.address.trim().takeIf(String::isNotBlank),
-                phone = state.phone.trim().takeIf(String::isNotBlank),
-                receiptHeader = state.receiptHeader.trim().takeIf(String::isNotBlank),
-                receiptFooter = state.receiptFooter.trim().takeIf(String::isNotBlank),
-                printerSize = state.printerSize,
+                address = state.address.trim(),
+                phone = state.phone.trim(),
+                receiptHeader = state.receiptHeader.trim(),
+                receiptFooter = state.receiptFooter.trim(),
                 cashierDiscountLimitPercent = parsedDiscountLimit.setScale(2, java.math.RoundingMode.HALF_UP),
                 taxEnabled = state.taxEnabled,
                 taxRate = parsedTaxRate.setScale(2, java.math.RoundingMode.HALF_UP),
@@ -279,7 +278,6 @@ class SettingsViewModel(
                 offlinePinValidDays = parsedOfflinePinDays,
                 managerApprovalTtlMinutes = parsedApprovalTtl,
                 branchLabel = if (state.branchLabelLoaded) state.branchLabel.trim() else null,
-                branchLabelSet = state.branchLabelLoaded,
             )
 
             when (val result = storeSettingsRepository.updateStoreSettings(command)) {
