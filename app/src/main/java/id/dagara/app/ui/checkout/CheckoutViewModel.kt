@@ -55,6 +55,7 @@ import id.dagara.app.data.sync.OfflineStatusRepository
 import id.dagara.app.navigation.AppAccessPolicy
 import id.dagara.app.ui.auth.QuickPinLockController
 import id.dagara.app.ui.checkout.controller.CatalogController
+import id.dagara.app.ui.checkout.controller.CustomerSelectionController
 import id.dagara.app.ui.common.UiText
 import id.dagara.app.ui.common.parseWholeRupiahInput
 import id.dagara.app.ui.common.sanitizeWholeRupiahInput
@@ -144,7 +145,13 @@ class CheckoutViewModel(
 
     /** Naik setiap kali isi keranjang diganti seluruhnya, supaya jawaban pindaian lama tidak masuk ke keranjang baru. */
     private var cartGeneration = 0
-    private var customerSearchJob: Job? = null
+    private val customerSelection = CustomerSelectionController(
+        uiState = _uiState,
+        scope = viewModelScope,
+        customerRepository = customerRepository,
+        allowChange = ::allowCheckoutIntentMutation,
+        setError = ::setError,
+    )
     private val quickPinLockController = QuickPinLockController(
         scope = viewModelScope,
         pinUnlockService = pinUnlockService,
@@ -720,194 +727,22 @@ class CheckoutViewModel(
 
     fun onProductPageChanged(page: Int) = catalog.onProductPageChanged(page)
 
-    fun loadCustomers() {
-        viewModelScope.launch {
-            val search = _uiState.value.customerSearchQuery.trim().takeIf(String::isNotBlank)
-            _uiState.update { state ->
-                state.copy(isCustomerLoading = true, customerError = null)
-            }
+    fun loadCustomers() = customerSelection.loadCustomers()
 
-            when (
-                val result = customerRepository.getCustomers(
-                    page = 1,
-                    limit = CUSTOMER_PAGE_LIMIT,
-                    search = search
-                )
-            ) {
-                is RepositoryResult.Success -> {
-                    _uiState.update { state ->
-                        state.copy(
-                            customers = result.data.data.filter(Customer::isActive),
-                            isCustomerLoading = false,
-                            customerError = null
-                        )
-                    }
-                }
-                is RepositoryResult.Error -> {
-                    _uiState.update { state ->
-                        if (result.isCustomerLookupAccessDenied()) {
-                            state.copy(
-                                customers = emptyList(),
-                                isCustomerLoading = false,
-                                customerError = null
-                            )
-                        } else {
-                            state.copy(
-                                isCustomerLoading = false,
-                                customerError = UiText.DynamicString(result.message)
-                            )
-                        }
-                    }
-                }
-                is RepositoryResult.Exception -> {
-                    _uiState.update { state ->
-                        state.copy(
-                            isCustomerLoading = false,
-                            customerError = UiText.DynamicString("Koneksi bermasalah. Pelanggan gagal dimuat.")
-                        )
-                    }
-                }
-            }
-        }
-    }
+    fun onCustomerSearchChanged(query: String) = customerSelection.onCustomerSearchChanged(query)
 
-    fun onCustomerSearchChanged(query: String) {
-        if (!allowCheckoutIntentMutation()) return
-        _uiState.update { state ->
-            state.copy(
-                customerSearchQuery = query.limitChars(ServerTextLimit.CUSTOMER_NAME),
-                selectedCustomer = null,
-                customerError = null
-            )
-        }
-        customerSearchJob?.cancel()
-        customerSearchJob = viewModelScope.launch {
-            delay(300)
-            loadCustomers()
-        }
-    }
+    fun selectCustomer(customer: Customer) = customerSelection.selectCustomer(customer)
 
-    fun selectCustomer(customer: Customer) {
-        if (!allowCheckoutIntentMutation()) return
-        _uiState.update { state ->
-            val updatedRecipientPhone = customer.phone?.takeIf { it.isNotBlank() } ?: state.deliveryRecipientPhone
-            val updatedAddress = if (state.deliveryAddress.isBlank() && !customer.address.isNullOrBlank()) {
-                customer.address
-            } else {
-                state.deliveryAddress
-            }
-            state.copy(
-                selectedCustomer = customer,
-                customerSearchQuery = customer.name,
-                customerError = null,
-                deliveryRecipientPhone = updatedRecipientPhone,
-                deliveryAddress = updatedAddress
-            ).recalculateCheckoutState(state.cartItems, state.transactionDiscount)
-        }
-    }
+    fun clearSelectedCustomer() = customerSelection.clearSelectedCustomer()
 
-    fun clearSelectedCustomer() {
-        if (!allowCheckoutIntentMutation()) return
-        _uiState.update { state ->
-            state.copy(
-                selectedCustomer = null,
-                customerSearchQuery = ""
-            ).recalculateCheckoutState(state.cartItems, state.transactionDiscount)
-        }
-        loadCustomers()
-    }
+    fun useQuickCustomerName() = customerSelection.useQuickCustomerName()
 
-    fun useQuickCustomerName() {
-        if (!allowCheckoutIntentMutation()) return
-        val name = _uiState.value.customerSearchQuery.trim()
-        if (name.isBlank()) {
-            setError(UiText.DynamicString("Nama pelanggan belum diisi."))
-            return
-        }
+    fun openQuickAddCustomer() = customerSelection.openQuickAddCustomer()
 
-        _uiState.update { state ->
-            state.copy(
-                customerSearchQuery = name,
-                selectedCustomer = null,
-                customerError = null
-            )
-        }
-    }
+    fun dismissQuickAddCustomer() = customerSelection.dismissQuickAddCustomer()
 
-    fun openQuickAddCustomer() {
-        if (!allowCheckoutIntentMutation()) return
-        _uiState.update { it.copy(isQuickAddCustomerOpen = true) }
-    }
-
-    fun dismissQuickAddCustomer() {
-        _uiState.update { it.copy(isQuickAddCustomerOpen = false, isQuickCustomerSubmitting = false) }
-    }
-
-    fun quickCreateCustomer(
-        name: String,
-        phone: String,
-        address: String
-    ) {
-        val cleanName = name.trim()
-        if (cleanName.isBlank()) {
-            _uiState.update { it.copy(customerError = UiText.DynamicString("Nama pelanggan wajib diisi.")) }
-            return
-        }
-
-        viewModelScope.launch {
-            _uiState.update { it.copy(isQuickCustomerSubmitting = true) }
-            val command = id.dagara.app.data.model.CustomerCommand(
-                name = cleanName,
-                phone = phone.trim().takeIf(String::isNotBlank),
-                address = address.trim().takeIf(String::isNotBlank),
-                isContractor = false,
-                creditLimit = BigDecimal.ZERO,
-                paymentTermDays = 0
-            )
-
-            when (val result = customerRepository.createCustomer(command)) {
-                is RepositoryResult.Success -> {
-                    val created = result.data
-                    val updatedCustomers = listOf(created) + _uiState.value.customers.filter { it.id != created.id }
-                    _uiState.update {
-                        val updatedRecipientPhone = created.phone?.takeIf { p -> p.isNotBlank() } ?: it.deliveryRecipientPhone
-                        val updatedAddress = if (it.deliveryAddress.isBlank() && !created.address.isNullOrBlank()) {
-                            created.address
-                        } else {
-                            it.deliveryAddress
-                        }
-                        it.copy(
-                            customers = updatedCustomers,
-                            selectedCustomer = created,
-                            customerSearchQuery = created.name,
-                            isQuickAddCustomerOpen = false,
-                            isQuickCustomerSubmitting = false,
-                            customerError = null,
-                            deliveryRecipientPhone = updatedRecipientPhone,
-                            deliveryAddress = updatedAddress,
-                            quickFeedbackMessage = "Pelanggan \"${created.name}\" berhasil didaftarkan!"
-                        ).recalculateCheckoutState(it.cartItems, it.transactionDiscount)
-                    }
-                }
-                is RepositoryResult.Error -> {
-                    _uiState.update {
-                        it.copy(
-                            isQuickCustomerSubmitting = false,
-                            customerError = UiText.DynamicString(result.message)
-                        )
-                    }
-                }
-                is RepositoryResult.Exception -> {
-                    _uiState.update {
-                        it.copy(
-                            isQuickCustomerSubmitting = false,
-                            customerError = UiText.DynamicString(result.throwable.message ?: "Gagal mendaftarkan pelanggan.")
-                        )
-                    }
-                }
-            }
-        }
-    }
+    fun quickCreateCustomer(name: String, phone: String, address: String) =
+        customerSelection.quickCreateCustomer(name, phone, address)
 
     fun replaceCart(items: List<CartItem>) {
         if (!allowCheckoutIntentMutation()) return
@@ -2853,7 +2688,6 @@ class CheckoutViewModel(
     }
 
     companion object {
-        private const val CUSTOMER_PAGE_LIMIT = 12
 
         fun factory(
             checkoutRepository: CheckoutRepository,
