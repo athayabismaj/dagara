@@ -174,6 +174,25 @@ class CheckoutLocalCatalogTest {
         assertEquals(listOf("A3", "A2", "B1"), vm.shown)
     }
 
+    @Test fun `kata cari mencari di semua kategori dan jumlahnya ikut dihitung`() = runTest(dispatcher) {
+        save(product("A1", stock = 0), product("A2"), product("B1", category = "c2"), product("B2", category = "c2", active = false))
+        markComplete()
+        val vm = openApp()
+        fun counts() = vm.uiState.value.catalog.let { it.matchCount to it.inStockCount }
+        assertEquals(3 to 2, counts())
+        vm.selectCategory("c1")
+        advanceUntilIdle()
+        assertEquals(2 to 1, counts())
+
+        vm.onSearchChanged("b1")
+        advanceUntilIdle()
+        assertEquals(listOf("B1"), vm.shown)
+        assertEquals(1 to 1, counts())
+        vm.onSearchChanged("")
+        advanceUntilIdle()
+        assertEquals("kategori yang dipilih kembali berlaku", listOf("A1", "A2"), vm.shown)
+    }
+
     @Test fun `daftar panjang bertambah saat digulir`() = runTest(dispatcher) {
         save(*Array(130) { product("%03d".format(it)) })
         markComplete()

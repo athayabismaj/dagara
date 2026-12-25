@@ -1,12 +1,7 @@
 package id.dagara.app.ui.cashier.transactions
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
@@ -23,9 +18,7 @@ import id.dagara.app.data.repository.CashReconciliationRepository
 import id.dagara.app.data.sync.v1.OfflineSyncActions
 import id.dagara.app.ui.components.TopFloatingCapsule
 import id.dagara.app.ui.dashboard.cashier.CashierDestination
-import id.dagara.app.ui.dashboard.cashier.CashierExpandedBreakpoint
 import id.dagara.app.ui.dashboard.cashier.CashierOwnerScreenHost
-import id.dagara.app.ui.dashboard.cashier.LocalCashierScreenChrome
 import id.dagara.app.ui.keuangan.shared.KeuanganPeriodPreset
 import id.dagara.app.ui.keuangan.shared.parseLocalDate
 import id.dagara.app.ui.salestransactions.SalesSortOrder
@@ -46,13 +39,7 @@ fun CashierTransactionHistoryScreen(
     cashReconciliationRepository: CashReconciliationRepository,
     transactionDao: TransactionDao? = null,
     offlineSyncActions: OfflineSyncActions? = null,
-    onDashboardClick: () -> Unit,
-    onPosClick: () -> Unit,
-    onCashSessionClick: () -> Unit = {},
-    onTransactionHistoryClick: () -> Unit = {},
-    onStockCheckClick: () -> Unit = {},
-    onProfileClick: () -> Unit = {},
-    onSettingsClick: () -> Unit = {},
+    onBack: () -> Unit,
     onReceiptClick: (String) -> Unit,
     onQuotationsClick: () -> Unit = {},
     onLogout: () -> Unit,
@@ -146,111 +133,79 @@ fun CashierTransactionHistoryScreen(
         userName = name,
         role = role,
         activeDestination = CashierDestination.TransactionHistory,
-        showPhoneBottomBar = true,
-        onBack = onPosClick,
+        onBack = onBack,
         onLogout = onLogout,
-        onDashboardClick = onDashboardClick,
-        onPosClick = onPosClick,
-        onCashSessionClick = onCashSessionClick,
-        onTransactionHistoryClick = onTransactionHistoryClick,
-        onStockCheckClick = onStockCheckClick,
-        onProfileClick = onProfileClick,
-        onSettingsClick = onSettingsClick,
     ) {
-        val cashierChrome = LocalCashierScreenChrome.current
-        val screenBody: @Composable () -> Unit = {
-            Box(modifier = Modifier.fillMaxSize()) {
-                RiwayatPenjualanScreen(
-                    state = mappedState,
-                    canViewReviewFlags = false,
-                    showBackButton = false,
-                    onBack = onPosClick,
-                    onSearchQueryChange = viewModel::updateSearchQuery,
-                    onApplyPeriod = { preset, start, end ->
-                        val presetLabel = if (preset == KeuanganPeriodPreset.SEMUA) "Semua" else preset.label
-                        applyFilterDraft(
-                            draft = mappedState.filter,
-                            periodPreset = presetLabel,
-                            start = if (preset == KeuanganPeriodPreset.PILIH_TANGGAL) start.toString() else null,
-                            end = if (preset == KeuanganPeriodPreset.PILIH_TANGGAL) end.toString() else null,
-                        )
-                    },
-                    onSeeAllDates = {
-                        applyFilterDraft(
-                            draft = mappedState.filter,
-                            periodPreset = "Semua",
-                            start = null,
-                            end = null,
-                        )
-                    },
-                    onApplyFilter = { draft ->
-                        val presetLabel = if (mappedState.period == KeuanganPeriodPreset.SEMUA) "Semua" else mappedState.period.label
-                        applyFilterDraft(
-                            draft = draft,
-                            periodPreset = presetLabel,
-                            start = uiState.startDate,
-                            end = uiState.endDate,
-                        )
-                    },
-                    onRemoveFilterChip = { key ->
-                        val next = mappedState.filter.removeChip(key)
-                        val presetLabel = if (mappedState.period == KeuanganPeriodPreset.SEMUA) "Semua" else mappedState.period.label
-                        applyFilterDraft(
-                            draft = next,
-                            periodPreset = presetLabel,
-                            start = uiState.startDate,
-                            end = uiState.endDate,
-                        )
-                    },
-                    onResetFilters = {
-                        viewModel.updateSearchQuery("")
-                        viewModel.resetFilters()
-                    },
-                    onFilterDraftChanged = {},
-                    onLoadNextPage = viewModel::nextPage,
-                    onRetryLoadMore = { viewModel.loadTransactions(uiState.page) },
-                    onRefresh = viewModel::refresh,
-                    onDismissError = viewModel::clearFeedback,
-                    onSaleClick = onReceiptClick,
-                    onSyncLocalClick = viewModel::syncLocalTransaction,
-                    onSyncAllLocalClick = viewModel::syncAllLocalTransactions,
-                    onQuotationsClick = onQuotationsClick,
-                    autoFocusSearch = false,
-                )
-
-                if (!uiState.receiptMessage.isNullOrBlank()) {
-                    TopFloatingCapsule(
-                        message = uiState.receiptMessage,
-                        error = null,
-                        onDismiss = viewModel::clearFeedback,
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .statusBarsPadding()
-                            .padding(horizontal = 16.dp, vertical = 20.dp)
-                            .zIndex(99f),
+        Box(modifier = Modifier.fillMaxSize()) {
+            RiwayatPenjualanScreen(
+                state = mappedState,
+                canViewReviewFlags = false,
+                onBack = onBack,
+                onSearchQueryChange = viewModel::updateSearchQuery,
+                onApplyPeriod = { preset, start, end ->
+                    val presetLabel = if (preset == KeuanganPeriodPreset.SEMUA) "Semua" else preset.label
+                    applyFilterDraft(
+                        draft = mappedState.filter,
+                        periodPreset = presetLabel,
+                        start = if (preset == KeuanganPeriodPreset.PILIH_TANGGAL) start.toString() else null,
+                        end = if (preset == KeuanganPeriodPreset.PILIH_TANGGAL) end.toString() else null,
                     )
-                }
+                },
+                onSeeAllDates = {
+                    applyFilterDraft(
+                        draft = mappedState.filter,
+                        periodPreset = "Semua",
+                        start = null,
+                        end = null,
+                    )
+                },
+                onApplyFilter = { draft ->
+                    val presetLabel = if (mappedState.period == KeuanganPeriodPreset.SEMUA) "Semua" else mappedState.period.label
+                    applyFilterDraft(
+                        draft = draft,
+                        periodPreset = presetLabel,
+                        start = uiState.startDate,
+                        end = uiState.endDate,
+                    )
+                },
+                onRemoveFilterChip = { key ->
+                    val next = mappedState.filter.removeChip(key)
+                    val presetLabel = if (mappedState.period == KeuanganPeriodPreset.SEMUA) "Semua" else mappedState.period.label
+                    applyFilterDraft(
+                        draft = next,
+                        periodPreset = presetLabel,
+                        start = uiState.startDate,
+                        end = uiState.endDate,
+                    )
+                },
+                onResetFilters = {
+                    viewModel.updateSearchQuery("")
+                    viewModel.resetFilters()
+                },
+                onFilterDraftChanged = {},
+                onLoadNextPage = viewModel::nextPage,
+                onRetryLoadMore = { viewModel.loadTransactions(uiState.page) },
+                onRefresh = viewModel::refresh,
+                onDismissError = viewModel::clearFeedback,
+                onSaleClick = onReceiptClick,
+                onSyncLocalClick = viewModel::syncLocalTransaction,
+                onSyncAllLocalClick = viewModel::syncAllLocalTransactions,
+                onQuotationsClick = onQuotationsClick,
+                autoFocusSearch = false,
+            )
+
+            if (!uiState.receiptMessage.isNullOrBlank()) {
+                TopFloatingCapsule(
+                    message = uiState.receiptMessage,
+                    error = null,
+                    onDismiss = viewModel::clearFeedback,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .statusBarsPadding()
+                        .padding(horizontal = 16.dp, vertical = 20.dp)
+                        .zIndex(99f),
+                )
             }
-        }
-        if (cashierChrome != null) {
-            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-                val showSidebar = maxWidth >= CashierExpandedBreakpoint
-                if (showSidebar) {
-                    Row(modifier = Modifier.fillMaxSize()) {
-                        cashierChrome.tabletSidebar()
-                        Box(modifier = Modifier.weight(1f).fillMaxHeight()) { screenBody() }
-                    }
-                } else {
-                    Column(modifier = Modifier.fillMaxSize()) {
-                        Box(modifier = Modifier.weight(1f).fillMaxWidth()) { screenBody() }
-                        if (cashierChrome.showPhoneBottomBar) {
-                            cashierChrome.phoneBottomBar()
-                        }
-                    }
-                }
-            }
-        } else {
-            screenBody()
         }
     }
 }

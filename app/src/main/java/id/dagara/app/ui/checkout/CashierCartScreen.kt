@@ -30,7 +30,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.History
@@ -38,7 +37,6 @@ import androidx.compose.material.icons.outlined.LocalOffer
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.PauseCircleOutline
 import androidx.compose.material.icons.outlined.QrCodeScanner
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
@@ -46,12 +44,10 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -93,13 +89,13 @@ import id.dagara.app.ui.components.AppAlertDialog
 import id.dagara.app.ui.components.AppModalSecondaryButton
 import id.dagara.app.ui.components.AppSheetFooterContainer
 import id.dagara.app.ui.components.AppSheetModal
-import id.dagara.app.ui.dashboard.cashier.CashierDashboardShell
-import id.dagara.app.ui.dashboard.cashier.CashierDestination
 import id.dagara.app.ui.dashboard.owner.OWNER_FILTER_MAX_PHONE_HEIGHT_FRACTION
 import id.dagara.app.ui.dashboard.owner.OwnerIcons
 import id.dagara.app.ui.dashboard.owner.OwnerLightStatusBarIcons
 import id.dagara.app.ui.dashboard.owner.ownerTextStyle
 import id.dagara.app.ui.dashboard.owner.rememberGreenHeaderStatusBarTopDp
+import id.dagara.app.ui.kasir.shell.KasirMenu
+import id.dagara.app.ui.kasir.shell.KasirShell
 import id.dagara.app.ui.statussinkron.SyncObstacleKind
 import id.dagara.app.ui.statussinkron.syncButtonObstacle
 import id.dagara.app.ui.theme.Brand
@@ -158,13 +154,6 @@ fun CashierCartScreen(
     onDeliveryFeeChanged: (String) -> Unit = {},
     onDeliveryAddressChanged: (String) -> Unit = {},
     onDeliveryCourierChanged: (String) -> Unit = {},
-    onDashboardClick: () -> Unit = {},
-    onPosClick: () -> Unit = {},
-    onCashSessionClick: () -> Unit = {},
-    onTransactionHistoryClick: () -> Unit = {},
-    onStockCheckClick: () -> Unit = {},
-    onProfileClick: () -> Unit = {},
-    onSettingsClick: () -> Unit = {},
     onLogout: () -> Unit = {},
     onScanBarcode: (String) -> Unit = {},
     onOpenQrisDialog: () -> Unit = {},
@@ -185,25 +174,17 @@ fun CashierCartScreen(
 
     OwnerLightStatusBarIcons()
 
-    CashierDashboardShell(
+    KasirShell(
         userName = name,
         role = role,
-        activeDestination = CashierDestination.Pos,
-        onDashboardClick = onDashboardClick,
-        onPosClick = onPosClick,
-        onCashSessionClick = onCashSessionClick,
-        onTransactionHistoryClick = onTransactionHistoryClick,
-        onStockCheckClick = onStockCheckClick,
-        onProfileClick = onProfileClick,
-        onSettingsClick = onSettingsClick,
+        activeMenu = KasirMenu.KASIR,
+        lockKey = "keranjang",
         onLogout = onLogout,
         onLockScreen = onLockScreen,
-        showHeader = false,
-        showBottomBar = false
-    ) { contentModifier ->
+    ) {
         Scaffold(
             containerColor = OwnerHeroGreen,
-            modifier = contentModifier.hardwareBarcodeScanner(
+            modifier = Modifier.fillMaxSize().hardwareBarcodeScanner(
                 enabled = !state.isScreenLocked,
                 onBarcodeScanned = onScanBarcode,
             ),
@@ -955,7 +936,7 @@ private fun PhoneCartStickyFooter(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = if (heldCartsCount > 0) "Parkir ($heldCartsCount)" else "Parkir",
+                                text = if (heldCartsCount > 0) "Diparkir ($heldCartsCount)" else "Tahan",
                                 style = PosTypography.bodyMedium(OwnerTextPrimary)
                             )
                         }
@@ -1180,7 +1161,7 @@ private fun CartParkirOptionsDialog(
     onDismiss: () -> Unit,
 ) {
     AppAlertDialog(
-        title = "Parkir transaksi",
+        title = "Tahan transaksi",
         message = "Ada $heldCount transaksi yang sedang diparkir:",
         onDismiss = onDismiss,
         confirmText = "Tutup",
@@ -1217,7 +1198,7 @@ private fun CartParkirOptionsDialog(
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
-                        text = "Parkir pesanan ini",
+                        text = "Tahan transaksi ini",
                         style = PosTypography.bodyMedium(OwnerAmberInk)
                     )
                 }
@@ -1242,7 +1223,7 @@ private fun CartParkirOptionsDialog(
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
-                        text = "Buka daftar parkir ($heldCount)",
+                        text = "Transaksi diparkir ($heldCount)",
                         style = PosTypography.bodyMedium(OwnerGreenInk)
                     )
                 }

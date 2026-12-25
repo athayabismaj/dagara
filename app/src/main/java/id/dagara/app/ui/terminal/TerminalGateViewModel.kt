@@ -8,7 +8,6 @@ import id.dagara.app.data.local.receipt.TerminalSyncResult
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 sealed interface TerminalGateState {
@@ -48,15 +47,24 @@ class TerminalGateViewModel(
     val state: StateFlow<TerminalGateState> = _state.asStateFlow()
 
     init {
-        check()
+        viewModelScope.launch {
+            // HP yang sudah terdaftar langsung berjualan; server diperiksa di belakang layar.
+            cachedTerminalCode()?.let { code -> _state.value = TerminalGateState.Registered(code) }
+            refresh()
+        }
     }
 
     fun check() {
-        _state.update { TerminalGateState.Checking }
-        viewModelScope.launch {
-            val result = terminalManager.syncFromServer()
-            val cached = terminalManager.getCachedTerminalConfig().terminalCode
-            _state.value = resolveTerminalGate(result, cached, terminalManager.getDeviceId())
-        }
+        _state.value = TerminalGateState.Checking
+        viewModelScope.launch { refresh() }
     }
+
+    private suspend fun refresh() {
+        val result = terminalManager.syncFromServer()
+        _state.value = resolveTerminalGate(result, cachedTerminalCode(), terminalManager.getDeviceId())
+    }
+
+    private suspend fun cachedTerminalCode(): String? =
+        terminalManager.getCachedTerminalConfig().terminalCode?.trim()
+            ?.takeIf(ReceiptNumberFormatter::isValidTerminalCode)
 }

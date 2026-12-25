@@ -185,6 +185,10 @@ sealed interface AppRoute {
         override val route = "cashier/menu"
     }
 
+    data object CashierReports : AppRoute {
+        override val route = "cashier/reports"
+    }
+
     data object CashierTransactionHistory : AppRoute {
         override val route = "cashier/transactions"
     }

@@ -63,6 +63,7 @@ internal class CatalogController(
             }
         }
         observeLocalProducts(source)
+        observeLocalCounts(source)
         scope.launch {
             if (!source.status.first().isReady) loadProducts()
         }
@@ -97,8 +98,24 @@ internal class CatalogController(
         }
     }
 
-    private fun CheckoutUiState.localQueryOrNull(): PosCatalogQuery? =
-        if (catalog.isLocal) PosCatalogQuery(searchQuery.trim(), catalog.categoryId, catalog.onlyInStock, catalog.sort) else null
+    /** Jumlah untuk lembar filter; tidak bergantung pada saringan stok dan urutan. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun observeLocalCounts(source: PosCatalogRepository) {
+        scope.launch {
+            uiState.map { state -> state.localQueryOrNull()?.let { it.search to it.categoryId } }.distinctUntilChanged()
+                .flatMapLatest { query ->
+                    if (query == null) emptyFlow() else source.observeCount(search = query.first, categoryId = query.second)
+                }
+                .collect { count -> updateCatalog { it.copy(matchCount = count.total, inStockCount = count.inStock) } }
+        }
+    }
+
+    /** Kata cari mencari di semua kategori; kategori yang dipilih berlaku lagi setelah kata carinya dihapus. */
+    private fun CheckoutUiState.localQueryOrNull(): PosCatalogQuery? {
+        if (!catalog.isLocal) return null
+        val search = searchQuery.trim()
+        return PosCatalogQuery(search, catalog.categoryId.takeIf { search.isEmpty() }, catalog.onlyInStock, catalog.sort)
+    }
 
     /** Kasir kembali ke layar ini atau baru tersambung lagi; tidak lebih sering dari [REFRESH_INTERVAL_MILLIS] kecuali yang terakhir gagal. */
     fun refreshIfDue() {

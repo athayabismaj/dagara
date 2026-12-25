@@ -4,18 +4,10 @@ import android.app.Application
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onLast
@@ -64,11 +56,11 @@ import id.dagara.app.ui.cashier.session.CashierCashSessionRoute
 import id.dagara.app.ui.cashier.session.CashierCloseShiftScreen
 import id.dagara.app.ui.cashier.transactions.CashierReceiptDetailScreen
 import id.dagara.app.ui.cashier.transactions.CashierTransactionHistoryScreen
-import id.dagara.app.ui.dashboard.AccountSheet
 import id.dagara.app.ui.dashboard.admin.AdminDashboardShell
 import id.dagara.app.ui.dashboard.admin.AdminDestination
-import id.dagara.app.ui.dashboard.admin.LocalAdminDestinationNavigator
-import id.dagara.app.ui.dashboard.owner.OwnerMenuUiState
+import id.dagara.app.ui.kasir.shell.KasirMenu
+import id.dagara.app.ui.kasir.shell.KasirShell
+import id.dagara.app.ui.kasir.shell.rememberKasirDrawerState
 import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
 import java.net.ConnectException
@@ -122,20 +114,19 @@ class CashierShellQuickPinLockTest {
                 LocalQuickPinLockClockConfig provides harness.clockConfig,
             ) {
                 DagaraTheme {
-                    CashierShellMenuNavHost {
+                    Box {
                         CashierCashSessionRoute(
                             name = "Kasir",
                             role = "KASIR",
                             cashReconciliationRepository = fakeCashReconciliationRepository(),
-                            onDashboardClick = {},
-                            onPosClick = {},
+                            onBack = {},
                             onLogout = {},
                         )
                     }
                 }
             }
         }
-        assertMenuAccountSheetLocksScreen()
+        assertQuickPinLockFlow(harness)
     }
 
     @Test
@@ -147,20 +138,19 @@ class CashierShellQuickPinLockTest {
                 LocalQuickPinLockClockConfig provides harness.clockConfig,
             ) {
                 DagaraTheme {
-                    CashierShellMenuNavHost {
+                    Box {
                         CashierCloseShiftScreen(
                             name = "Kasir",
                             role = "KASIR",
                             cashReconciliationRepository = fakeCashReconciliationRepository(),
-                            onDashboardClick = {},
-                            onPosClick = {},
+                            onBack = {},
                             onLogout = {},
                         )
                     }
                 }
             }
         }
-        assertMenuAccountSheetLocksScreen()
+        assertQuickPinLockFlow(harness)
     }
 
     @Test
@@ -172,13 +162,12 @@ class CashierShellQuickPinLockTest {
                 LocalQuickPinLockClockConfig provides harness.clockConfig,
             ) {
                 DagaraTheme {
-                    CashierShellMenuNavHost {
+                    Box {
                         CashierTransactionHistoryScreen(
                             name = "Kasir",
                             role = "KASIR",
                             cashReconciliationRepository = fakeCashReconciliationRepository(),
-                            onDashboardClick = {},
-                            onPosClick = {},
+                            onBack = {},
                             onReceiptClick = {},
                             onLogout = {},
                         )
@@ -186,7 +175,7 @@ class CashierShellQuickPinLockTest {
                 }
             }
         }
-        assertMenuAccountSheetLocksScreen()
+        assertQuickPinLockFlow(harness)
     }
 
     @Test
@@ -198,7 +187,7 @@ class CashierShellQuickPinLockTest {
                 LocalQuickPinLockClockConfig provides harness.clockConfig,
             ) {
                 DagaraTheme {
-                    CashierShellMenuNavHost {
+                    Box {
                         CashierReceiptDetailScreen(
                             name = "Kasir",
                             role = "KASIR",
@@ -210,15 +199,13 @@ class CashierShellQuickPinLockTest {
                                 ): NetworkResult<ApiResponse<ManagerApprovalGrant>> = error("unused")
                             },
                             onBackClick = {},
-                            onDashboardClick = {},
-                            onPosClick = {},
                             onLogout = {},
                         )
                     }
                 }
             }
         }
-        assertMenuAccountSheetLocksScreen()
+        assertQuickPinLockFlow(harness)
     }
 
     @Test
@@ -230,7 +217,7 @@ class CashierShellQuickPinLockTest {
                 LocalQuickPinLockClockConfig provides harness.clockConfig,
             ) {
                 DagaraTheme {
-                    CashierShellMenuNavHost {
+                    Box {
                         AdminDashboardShell(
                             userName = "Kasir",
                             role = "kasir",
@@ -247,28 +234,23 @@ class CashierShellQuickPinLockTest {
                 }
             }
         }
-        assertMenuAccountSheetLocksScreen()
+        assertQuickPinLockFlow(harness)
     }
 
     @Test
     @Config(qualifiers = "w412dp-h915dp-mdpi")
-    fun cashierDashboardShell_failsClosedWhenPinUnlockServiceUnavailable() {
+    fun kasirShell_failsClosedWhenPinUnlockServiceUnavailable() {
         composeRule.setContent {
             CompositionLocalProvider(LocalPinUnlockService provides null) {
                 DagaraTheme {
-                    CashierDashboardShell(
+                    KasirShell(
                         userName = "Kasir",
                         role = "KASIR",
-                        activeDestination = CashierDestination.CashSession,
-                        onDashboardClick = {},
-                        onPosClick = {},
+                        activeMenu = KasirMenu.KASIR,
+                        lockKey = "uji",
                         onLogout = {},
-                        pinUnlockService = null,
-                    ) { modifier ->
-                        Box(modifier = modifier.fillMaxSize()) {
-                            Text("Konten Kasir")
-                        }
-                    }
+                        drawer = rememberKasirDrawerState(initialOpen = true),
+                    ) { Text("Konten Kasir") }
                 }
             }
         }
@@ -305,46 +287,8 @@ class CashierShellQuickPinLockTest {
     }
 
     @Test
-    @Config(qualifiers = "w412dp-h480dp-mdpi")
-    fun cashierMenuScreen_collapsedHeaderAvatarPopupTriggersQuickPinLock() {
-        composeRule.setContent {
-            var showAccountSheet by remember { mutableStateOf(false) }
-            DagaraTheme {
-                Box(modifier = Modifier.fillMaxSize()) {
-                    CashierMenuScreenContent(
-                        state = OwnerMenuUiState(
-                            userName = "Kasir",
-                            role = "KASIR",
-                            storeName = "TB Maju Jaya",
-                            synced = true,
-                            syncSubtitle = "Semua data terkirim",
-                        ),
-                        onProfileAvatarClick = { showAccountSheet = true },
-                        onPosClick = {},
-                        onTransactionHistoryClick = {},
-                        onReceivablesClick = {},
-                        onCashSessionClick = {},
-                        onCustomersClick = {},
-                        onSyncDataClick = {},
-                        onSettingsClick = {},
-                        onProfileClick = {},
-                        initialPhoneHeaderCollapsed = true,
-                    )
-                    if (showAccountSheet) {
-                        AccountSheet("Kasir", "KASIR", 0, { showAccountSheet = false }, {}, {}, {}, {})
-                    }
-                }
-            }
-        }
-
-        composeRule.onNodeWithTag("cashier-menu-collapsed-avatar-btn").assertIsDisplayed().performClick()
-        composeRule.waitForIdle()
-        assertAccountSheetRows()
-    }
-
-    @Test
     @Config(qualifiers = "w412dp-h915dp-mdpi")
-    fun cashierDashboardShell_phoneBottomNavMenuTriggersQuickPinLock() {
+    fun kasirShell_phoneDrawerLocksScreen_rejectsWrongPin_andAcceptsValidPin() {
         val harness = createPinHarness()
         composeRule.setContent {
             CompositionLocalProvider(
@@ -352,69 +296,24 @@ class CashierShellQuickPinLockTest {
                 LocalQuickPinLockClockConfig provides harness.clockConfig,
             ) {
                 DagaraTheme {
-                    CashierShellMenuNavHost {
-                        CashierDashboardShell(
-                            userName = "Kasir",
-                            role = "KASIR",
-                            activeDestination = CashierDestination.Pos,
-                            onDashboardClick = {},
-                            onPosClick = {},
-                            onLogout = {},
-                            showHeader = false,
-                        ) { modifier ->
-                            Box(modifier = modifier.fillMaxSize()) {
-                                Text("Konten POS HP")
-                            }
-                        }
-                    }
+                    KasirShell(
+                        userName = "Kasir",
+                        role = "KASIR",
+                        activeMenu = KasirMenu.KASIR,
+                        lockKey = "uji",
+                        onLogout = {},
+                        drawer = rememberKasirDrawerState(initialOpen = true),
+                    ) { Text("Konten Kasir") }
                 }
             }
         }
 
-        assertMenuAccountSheetLocksScreen()
-    }
-
-    @Composable
-    private fun CashierShellMenuNavHost(
-        name: String = "Kasir",
-        role: String = "KASIR",
-        content: @Composable () -> Unit,
-    ) {
-        var showMenuScreen by remember { mutableStateOf(false) }
-        CompositionLocalProvider(
-            LocalAdminDestinationNavigator provides { destination ->
-                if (destination == AdminDestination.MoreHub) {
-                    showMenuScreen = true
-                }
-            }
-        ) {
-            if (showMenuScreen) {
-                CashierMenuScreen(
-                    name = name,
-                    role = role,
-                    onPosClick = { showMenuScreen = false },
-                    onLogout = {},
-                )
-            } else {
-                content()
-            }
-        }
+        assertQuickPinLockFlow(harness)
     }
 
     private fun assertMenuAccountSheetLocksScreen() {
         composeRule.waitForIdle()
-        if (!hasMenuHeaderAvatarNode()) {
-            composeRule.onNode(hasText("Menu") and hasClickAction()).performClick()
-            composeRule.waitForIdle()
-        }
-        val avatarTag = if (
-            composeRule.onAllNodes(hasTestTag("owner-menu-avatar-btn")).fetchSemanticsNodes().isNotEmpty()
-        ) {
-            "owner-menu-avatar-btn"
-        } else {
-            "cashier-menu-collapsed-avatar-btn"
-        }
-        composeRule.onNodeWithTag(avatarTag).performClick()
+        composeRule.onNodeWithTag("owner-menu-avatar-btn").performClick()
         composeRule.waitForIdle()
         assertAccountSheetRows()
         composeRule.onNodeWithTag("account-row-lock").performClick()
@@ -428,7 +327,7 @@ class CashierShellQuickPinLockTest {
     }
 
     private fun assertQuickPinLockFlow(harness: PinTestHarness) {
-        // 1. Trigger quick lock from CashierDashboardShell
+        // 1. Trigger quick lock dari sidebar kasir
         triggerShellPinLock()
 
         // 2. Arbitrary 4-digit wrong PIN must be rejected (online)
@@ -464,56 +363,9 @@ class CashierShellQuickPinLockTest {
 
     private fun triggerShellPinLock() {
         composeRule.waitForIdle()
-        val hasHeaderLockIcon = composeRule
-            .onAllNodes(hasContentDescription("Kunci Layar (PIN)"))
-            .fetchSemanticsNodes()
-            .isNotEmpty()
-        val hasMenuHeaderAvatar = hasMenuHeaderAvatarNode()
-        when {
-            hasHeaderLockIcon -> {
-                composeRule.onNode(hasContentDescription("Kunci Layar (PIN)")).performClick()
-            }
-            hasMenuHeaderAvatar -> {
-                openMenuHeaderAvatarAndLock()
-            }
-            composeRule.onAllNodes(hasText("Menu") and hasClickAction()).fetchSemanticsNodes().isNotEmpty() -> {
-                composeRule.onNode(hasText("Menu") and hasClickAction()).performClick()
-                composeRule.waitForIdle()
-                openMenuHeaderAvatarAndLock()
-            }
-            else -> {
-                composeRule.onNode(hasText("KASIR") and hasClickAction()).performClick()
-                composeRule.waitForIdle()
-                composeRule.onNodeWithTag("account-row-lock").performClick()
-            }
-        }
+        composeRule.onNodeWithTag("kasir-sidebar-KUNCI_LAYAR").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Layar Terkunci Sementara").assertIsDisplayed()
-    }
-
-    private fun hasMenuHeaderAvatarNode(): Boolean {
-        val expanded = composeRule
-            .onAllNodes(hasTestTag("owner-menu-avatar-btn"))
-            .fetchSemanticsNodes()
-            .isNotEmpty()
-        val collapsed = composeRule
-            .onAllNodes(hasTestTag("cashier-menu-collapsed-avatar-btn"))
-            .fetchSemanticsNodes()
-            .isNotEmpty()
-        return expanded || collapsed
-    }
-
-    private fun openMenuHeaderAvatarAndLock() {
-        val avatarTag = if (
-            composeRule.onAllNodes(hasTestTag("owner-menu-avatar-btn")).fetchSemanticsNodes().isNotEmpty()
-        ) {
-            "owner-menu-avatar-btn"
-        } else {
-            "cashier-menu-collapsed-avatar-btn"
-        }
-        composeRule.onNodeWithTag(avatarTag).performClick()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("account-row-lock").performClick()
     }
 
     private fun enterPinDigits(pin: String) {

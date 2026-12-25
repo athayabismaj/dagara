@@ -106,6 +106,22 @@ class CheckoutDiscountPolicyTest {
     }
 
     @Test
+    fun serverPreview_rowsAddUpToTheServerTotal() {
+        val state = CheckoutUiState(taxAmount = BigDecimal("999"), roundingAmount = BigDecimal("999")).withAuthoritativePreview(
+            preview().copy(
+                taxableBase = BigDecimal("85.00"),
+                taxAmount = BigDecimal("9.35"),
+                totalWithTax = BigDecimal("94.35"),
+                serverTotal = 100L,
+            ),
+        )
+        assertMoney("9.35", state.taxAmount)
+        assertMoney("5.65", state.roundingAmount)
+        assertMoney("100", state.subtotal - state.totalDiscount + state.taxAmount + state.roundingAmount)
+        assertMoney("100", state.finalTotal)
+    }
+
+    @Test
     fun loadingGateBlocksDoubleCheckoutAndApprovalErrorsRequireFreshPreview() {
         assertTrue(CheckoutUiState().canStartCheckout())
         assertFalse(CheckoutUiState(isLoading = true).canStartCheckout())

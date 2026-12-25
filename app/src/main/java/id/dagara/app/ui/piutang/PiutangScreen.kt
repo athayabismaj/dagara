@@ -47,7 +47,6 @@ import id.dagara.app.data.model.CustomerReceivableSummary
 import id.dagara.app.data.model.ReceivablePaymentHistory
 import id.dagara.app.ui.components.RefreshableContent
 import id.dagara.app.ui.components.notifications.isReduceMotionEnabled
-import id.dagara.app.ui.dashboard.cashier.LocalCashierScreenChrome
 import id.dagara.app.ui.dashboard.owner.OwnerBerandaDimens
 import id.dagara.app.ui.keuangan.components.KeuanganIcons
 import id.dagara.app.ui.keuangan.formatRupiahFull
@@ -126,7 +125,6 @@ internal fun PiutangScreen(
 ) {
     val context = LocalContext.current
     val reduceMotion = remember(context) { isReduceMotionEnabled(context) }
-    val cashierChrome = LocalCashierScreenChrome.current
 
     var filterOpen by remember { mutableStateOf(false) }
     var fabExpanded by remember { mutableStateOf(false) }
@@ -162,14 +160,8 @@ internal fun PiutangScreen(
             .testTag("piutang-screen"),
     ) {
         val isTablet = maxWidth >= OwnerBerandaDimens.hpBreakpoint
-        val showCashierBottomBar = !isTablet && cashierChrome?.showPhoneBottomBar == true
-        val showCashierRail = isTablet && cashierChrome != null
 
         Row(modifier = Modifier.fillMaxSize()) {
-            if (showCashierRail) {
-                cashierChrome?.tabletSidebar?.invoke()
-            }
-
             BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxSize()) {
                 val contentWidth = maxWidth
                 val gutter = if (isTablet) maxOf(32.dp, (contentWidth - 880.dp) / 2) else 16.dp
@@ -234,7 +226,7 @@ internal fun PiutangScreen(
                                     state = state,
                                     gutter = gutter,
                                     isTablet = isTablet,
-                                    bottomInset = if (isTablet) 48.dp else if (showCashierBottomBar) 96.dp else 112.dp,
+                                    bottomInset = if (isTablet) 48.dp else 112.dp,
                                     listState = tagihanListState,
                                     colors = colors,
                                     reduceMotion = reduceMotion,
@@ -248,7 +240,7 @@ internal fun PiutangScreen(
                                     state = state,
                                     gutter = gutter,
                                     isTablet = isTablet,
-                                    bottomInset = if (isTablet) 48.dp else if (showCashierBottomBar) 96.dp else 112.dp,
+                                    bottomInset = if (isTablet) 48.dp else 112.dp,
                                     listState = paymentListState,
                                     colors = colors,
                                     reduceMotion = reduceMotion,
@@ -276,17 +268,14 @@ internal fun PiutangScreen(
                         }
                     }
 
-                    if (showCashierBottomBar) {
-                        cashierChrome?.phoneBottomBar?.invoke()
-                    }
                 }
 
-                // FAB HP ( kanan 16dp, bawah 42dp untuk pemilik; di atas bilah bawah untuk kasir )
+                // FAB HP ( kanan 16dp, bawah 42dp )
                 if (!isTablet) {
                     PiutangSpeedDialFab(
                         canManage = state.capabilities.canManageReceivables,
                         expanded = fabExpanded,
-                        bottomPadding = if (showCashierBottomBar) 96.dp else 42.dp,
+                        bottomPadding = 42.dp,
                         reduceMotion = reduceMotion,
                         colors = colors,
                         onToggle = { fabExpanded = !fabExpanded },

@@ -4,14 +4,6 @@ import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.annotation.OptIn
-import androidx.camera.core.Camera
-import androidx.camera.core.CameraSelector
-import androidx.camera.core.ExperimentalGetImage
-import androidx.camera.core.ImageAnalysis
-import androidx.camera.core.Preview
-import androidx.camera.lifecycle.ProcessCameraProvider
-import androidx.camera.view.PreviewView
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -31,21 +23,14 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
-import com.google.mlkit.vision.barcode.BarcodeScannerOptions
-import com.google.mlkit.vision.barcode.BarcodeScanning
-import com.google.mlkit.vision.barcode.common.Barcode
-import com.google.mlkit.vision.common.InputImage
 import id.dagara.app.ui.dashboard.owner.ownerTextStyle
 import id.dagara.app.ui.theme.Brand
 import id.dagara.app.ui.theme.Ink
@@ -53,7 +38,6 @@ import id.dagara.app.ui.theme.Muted
 import id.dagara.app.ui.theme.OnBrand
 import id.dagara.app.ui.theme.OwnerBorder
 import id.dagara.app.ui.theme.SurfaceWhite
-import java.util.concurrent.Executors
 
 private val Brand600 = Brand
 private val Brand700 = Brand
@@ -117,27 +101,15 @@ fun CameraBarcodeScannerDialog(
     }
 }
 
-@OptIn(ExperimentalGetImage::class)
 @Composable
 private fun CameraPreviewContent(
     onDismissRequest: () -> Unit,
     onBarcodeScanned: (String) -> Unit
 ) {
-    val context = LocalContext.current
-    val lifecycleOwner = LocalLifecycleOwner.current
-    var camera by remember { mutableStateOf<Camera?>(null) }
     var isTorchOn by remember { mutableStateOf(false) }
     var manualInput by remember { mutableStateOf("") }
-    var isProcessingBarcode by remember { mutableStateOf(false) }
-
-    // Kamera terikat ke layar di belakang dialog, jadi tanpa ini ia tetap memindai setelah dialognya ditutup.
-    var stopCamera by remember { mutableStateOf({}) }
-    DisposableEffect(Unit) {
-        onDispose {
-            isProcessingBarcode = true
-            stopCamera()
-        }
-    }
+    // Dialog ini hanya menerima satu barcode, lalu ditutup.
+    var isDone by remember { mutableStateOf(false) }
 
     // Animasi garis laser pemindai
     val infiniteTransition = rememberInfiniteTransition(label = "LaserTransition")
@@ -152,84 +124,15 @@ private fun CameraPreviewContent(
     )
 
     Box(modifier = Modifier.fillMaxSize()) {
-        // CameraX Preview
-        AndroidView(
-            factory = { ctx ->
-                val previewView = PreviewView(ctx).apply {
-                    scaleType = PreviewView.ScaleType.FILL_CENTER
+        BarcodeCameraPreview(
+            onBarcode = { barcode ->
+                if (!isDone) {
+                    isDone = true
+                    onBarcodeScanned(barcode)
                 }
-                val cameraProviderFuture = ProcessCameraProvider.getInstance(ctx)
-
-                cameraProviderFuture.addListener({
-                    // Dialog sudah ditutup sebelum kameranya siap.
-                    if (isProcessingBarcode) return@addListener
-                    val cameraExecutor = Executors.newSingleThreadExecutor()
-                    val cameraProvider = cameraProviderFuture.get()
-                    val preview = Preview.Builder().build().also {
-                        it.setSurfaceProvider(previewView.surfaceProvider)
-                    }
-
-                    val options = BarcodeScannerOptions.Builder()
-                        .setBarcodeFormats(
-                            Barcode.FORMAT_EAN_13,
-                            Barcode.FORMAT_EAN_8,
-                            Barcode.FORMAT_UPC_A,
-                            Barcode.FORMAT_UPC_E,
-                            Barcode.FORMAT_CODE_128,
-                            Barcode.FORMAT_CODE_39,
-                            Barcode.FORMAT_QR_CODE
-                        )
-                        .build()
-                    val scanner = BarcodeScanning.getClient(options)
-
-                    val imageAnalysis = ImageAnalysis.Builder()
-                        .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-                        .build()
-
-                    imageAnalysis.setAnalyzer(cameraExecutor) { imageProxy ->
-                        val mediaImage = imageProxy.image
-                        if (mediaImage != null && !isProcessingBarcode) {
-                            val image = InputImage.fromMediaImage(
-                                mediaImage,
-                                imageProxy.imageInfo.rotationDegrees
-                            )
-                            scanner.process(image)
-                                .addOnSuccessListener { barcodes ->
-                                    val detected = barcodes.firstOrNull()?.rawValue
-                                    if (!detected.isNullOrBlank() && !isProcessingBarcode) {
-                                        isProcessingBarcode = true
-                                        onBarcodeScanned(detected)
-                                    }
-                                }
-                                .addOnCompleteListener {
-                                    imageProxy.close()
-                                }
-                        } else {
-                            imageProxy.close()
-                        }
-                    }
-
-                    stopCamera = {
-                        cameraProvider.unbind(preview, imageAnalysis)
-                        imageAnalysis.clearAnalyzer()
-                        cameraExecutor.shutdown()
-                    }
-
-                    try {
-                        cameraProvider.unbindAll()
-                        camera = cameraProvider.bindToLifecycle(
-                            lifecycleOwner,
-                            CameraSelector.DEFAULT_BACK_CAMERA,
-                            preview,
-                            imageAnalysis
-                        )
-                    } catch (_: Exception) {
-                    }
-                }, ContextCompat.getMainExecutor(ctx))
-
-                previewView
             },
-            modifier = Modifier.fillMaxSize()
+            isTorchOn = isTorchOn,
+            modifier = Modifier.fillMaxSize(),
         )
 
         // Overlay Viewfinder Framing
@@ -266,10 +169,7 @@ private fun CameraPreviewContent(
                 )
 
                 IconButton(
-                    onClick = {
-                        isTorchOn = !isTorchOn
-                        camera?.cameraControl?.enableTorch(isTorchOn)
-                    },
+                    onClick = { isTorchOn = !isTorchOn },
                     modifier = Modifier
                         .size(44.dp)
                         .background(

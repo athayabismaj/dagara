@@ -149,6 +149,7 @@ class CheckoutViewModel(
 
     /** Naik setiap kali isi keranjang diganti seluruhnya, supaya jawaban pindaian lama tidak masuk ke keranjang baru. */
     private var cartGeneration = 0
+    private var scanCount = 0
     private val customerSelection = CustomerSelectionController(
         uiState = _uiState,
         scope = viewModelScope,
@@ -1182,30 +1183,51 @@ class CheckoutViewModel(
     private fun findAndAdd(code: String, context: android.content.Context?, isTyped: Boolean) {
         val generation = cartGeneration
         viewModelScope.launch {
-            val match = runSuspendCatching {
-                barcodeLookup.find(code, _uiState.value.products, acceptsTwin = !isTyped)
-            }.getOrDefault(BarcodeMatch.Failed)
-            val problem = when {
-                match !is BarcodeMatch.Found -> match.problemMessage(code)
-                    ?.takeUnless { isTyped && (match is BarcodeMatch.NotFound || match is BarcodeMatch.Failed) }
-                generation != cartGeneration ->
-                    "Barcode \"$code\" belum masuk keranjang karena keranjangnya sudah berganti. Pindai lagi."
-                _uiState.value.isLoading ->
-                    "Barcode \"$code\" belum masuk keranjang karena pembayaran sedang diproses. Pindai lagi."
-                else -> return@launch addScanned(match.product, code, context)
-            } ?: return@launch
-            id.dagara.app.ui.barcode.BarcodeFeedbackHelper.playErrorBeep()
-            setError(UiText.DynamicString(problem))
+            findAndAddNow(code, generation, scanNumber = ++scanCount, context, isTyped)
         }
     }
 
-    private fun addScanned(product: Product, code: String, context: android.content.Context?) {
+    private suspend fun findAndAddNow(
+        code: String,
+        generation: Int,
+        scanNumber: Int,
+        context: android.content.Context?,
+        isTyped: Boolean,
+    ) {
+        if (!isTyped) _uiState.update { it.copy(lastScan = ScanOutcome(code)) }
+        val match = runSuspendCatching {
+            barcodeLookup.find(code, _uiState.value.products, acceptsTwin = !isTyped)
+        }.getOrDefault(BarcodeMatch.Failed)
+        val problem = when {
+            match !is BarcodeMatch.Found -> match.problemMessage(code)
+                ?.takeUnless { isTyped && (match is BarcodeMatch.NotFound || match is BarcodeMatch.Failed) }
+            generation != cartGeneration ->
+                "Barcode \"$code\" belum masuk keranjang karena keranjangnya sudah berganti. Pindai lagi."
+            _uiState.value.isLoading ->
+                "Barcode \"$code\" belum masuk keranjang karena pembayaran sedang diproses. Pindai lagi."
+            else -> return addScanned(match.product, code, scanNumber, context)
+        } ?: return
+        id.dagara.app.ui.barcode.BarcodeFeedbackHelper.playErrorBeep()
+        _uiState.update { it.copy(lastScan = ScanOutcome(code, problem = problem)) }
+        setError(UiText.DynamicString(problem))
+    }
+
+    private fun addScanned(product: Product, code: String, scanNumber: Int, context: android.content.Context?) {
         // Menghitung ulang keranjang menghapus errorEvent; kegagalan pindaian sebelumnya belum tentu sempat tampil.
         val unseenError = _uiState.value.errorEvent
-        if (!tryAddProduct(product)) return
+        if (!tryAddProduct(product)) {
+            val reason = (_uiState.value.errorEvent as? UiText.DynamicString)?.value
+            _uiState.update { it.copy(lastScan = ScanOutcome(code, product, problem = reason ?: "${product.name} belum masuk keranjang.")) }
+            return
+        }
         id.dagara.app.ui.barcode.BarcodeFeedbackHelper.playSuccessBeep()
         context?.let { id.dagara.app.ui.barcode.BarcodeFeedbackHelper.vibrate(it) }
-        _uiState.update { it.copy(scanNotification = "Ditambahkan: ${product.name} (+1)", errorEvent = unseenError) }
+        _uiState.update { it.copy(
+                scanNotification = "Ditambahkan: ${product.name} (+1)",
+                // Jawaban lambat dari pindaian lama tidak menimpa hasil pindaian yang lebih baru di lembar pindai.
+                lastScan = if (scanNumber == scanCount) ScanOutcome(code, product) else it.lastScan,
+                errorEvent = unseenError,
+            ) }
         // Kolom cari dikosongkan supaya pindaian berikutnya tidak menyambung kode ini.
         if (_uiState.value.searchQuery.trim().equals(code, ignoreCase = true)) onSearchChanged("")
     }
@@ -1626,7 +1648,7 @@ class CheckoutViewModel(
     }
 
     fun openCameraScanner() {
-        _uiState.update { it.copy(isCameraScannerOpen = true) }
+        _uiState.update { it.copy(isCameraScannerOpen = true, lastScan = null) }
     }
 
     fun dismissCameraScanner() {
@@ -1801,7 +1823,7 @@ class CheckoutViewModel(
             return
         }
         if (initialState.checkingOrderId != null) {
-            setError(UiText.DynamicString("Tunggu pemeriksaan pesanan parkir selesai, lalu bayar lagi."))
+            setError(UiText.DynamicString("Tunggu pemeriksaan transaksi diparkir selesai, lalu bayar lagi."))
             return
         }
         if (!initialState.canStartCheckout()) return

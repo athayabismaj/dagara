@@ -70,11 +70,8 @@ internal fun PiutangBayarRoute(
             userName = sessionUser.name,
             role = sessionUser.role,
             activeDestination = CashierDestination.Receivables,
-            showPhoneBottomBar = false,
             onBack = onBack,
             onLogout = onLogout,
-            onDashboardClick = onDashboardClick,
-            onReceivablesClick = onReceivablesClick,
             onCustomersClick = onCustomersClick,
         ) {
             content()

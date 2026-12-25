@@ -113,4 +113,5 @@ internal fun ProductStock.toCheckoutProduct(): Product = Product(
     baseUnitId = baseUnitId,
     catalogDiscountType = catalogDiscountType,
     catalogDiscountValue = catalogDiscountValue,
+    minStock = minStock,
 )

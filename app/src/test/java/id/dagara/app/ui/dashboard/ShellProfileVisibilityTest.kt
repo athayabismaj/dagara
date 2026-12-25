@@ -3,8 +3,6 @@ package id.dagara.app.ui.dashboard
 import id.dagara.app.ui.dashboard.admin.AdminDestination
 import id.dagara.app.ui.dashboard.admin.isBackofficeRootDestination
 import id.dagara.app.ui.dashboard.admin.isCashierPrimaryDestination
-import id.dagara.app.ui.dashboard.cashier.CashierDestination
-import id.dagara.app.ui.dashboard.cashier.isCashierRootDestination
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -26,25 +24,6 @@ class ShellProfileVisibilityTest {
         val secondary = AdminDestination.entries.filterNot { it in roots }
         secondary.forEach { destination ->
             assertFalse("Expected secondary $destination", destination.isBackofficeRootDestination())
-        }
-    }
-
-    @Test
-    fun `cashier root destinations show profile icon only on main tabs`() {
-        val roots = setOf(
-            CashierDestination.Dashboard,
-            CashierDestination.Pos,
-            CashierDestination.CashSession,
-            CashierDestination.TransactionHistory,
-            CashierDestination.Receivables,
-            CashierDestination.Menu,
-        )
-        CashierDestination.entries.forEach { destination ->
-            if (destination in roots) {
-                assertTrue("Expected cashier root $destination", destination.isCashierRootDestination())
-            } else {
-                assertFalse("Expected cashier secondary $destination", destination.isCashierRootDestination())
-            }
         }
     }
 

@@ -1,5 +1,6 @@
 package id.dagara.app.ui.customers
 
+
 import id.dagara.app.ui.common.sanitizeWholeRupiahInput
 
 import androidx.compose.animation.AnimatedVisibility
@@ -249,11 +250,8 @@ fun AdminCustomerListScreen(
         userName = name,
         role = role,
         activeDestination = CashierDestination.Customers,
-        showPhoneBottomBar = true,
         onBack = onBackToPrevious ?: onDashboardClick,
         onLogout = onLogout,
-        onDashboardClick = onDashboardClick,
-        onReceivablesClick = onReceivablesClick,
         onCustomersClick = {},
     ) {
         renderCustomers()
@@ -314,11 +312,8 @@ fun AdminCustomerFormScreen(
         userName = name,
         role = role,
         activeDestination = CashierDestination.Customers,
-        showPhoneBottomBar = false,
         onBack = onBackToCustomers,
         onLogout = onLogout,
-        onDashboardClick = onDashboardClick,
-        onReceivablesClick = onReceivablesClick,
         onCustomersClick = onCustomersClick,
     ) {
         renderCustomerForm()
@@ -391,11 +386,8 @@ fun AdminCustomerDetailScreen(
         userName = name,
         role = role,
         activeDestination = CashierDestination.Customers,
-        showPhoneBottomBar = false,
         onBack = onCustomersClick,
         onLogout = onLogout,
-        onDashboardClick = onDashboardClick,
-        onReceivablesClick = onReceivablesClick,
         onCustomersClick = onCustomersClick,
     ) {
         renderCustomerDetail()

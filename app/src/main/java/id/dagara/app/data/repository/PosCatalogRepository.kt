@@ -1,6 +1,7 @@
 package id.dagara.app.data.repository
 
 import id.dagara.app.data.local.dao.AppSettingDao
+import id.dagara.app.data.local.dao.PosCatalogCountRow
 import id.dagara.app.data.local.dao.PosCategoryRow
 import id.dagara.app.data.local.dao.ProductDao
 import id.dagara.app.data.local.model.AppSettingKeys
@@ -55,7 +56,7 @@ class PosCatalogRepository(
 
     /** Produk aktif saja; daftarnya ikut berubah setiap kali data di HP berubah. */
     fun observe(query: PosCatalogQuery, limit: Int): Flow<PosCatalogPage> = productDao.observePosCatalog(
-        pattern = query.search.trim().takeIf(String::isNotEmpty)?.let(::containsPattern),
+        pattern = query.search.toPattern(),
         categoryId = query.categoryId,
         onlyInStock = query.onlyInStock,
         sort = query.sort.name,
@@ -66,6 +67,10 @@ class PosCatalogRepository(
         .map { rows -> PosCatalogPage(rows.take(limit).map { it.toProductStock() }, hasMore = rows.size > limit) }
         .distinctUntilChanged()
         .flowOn(mappingDispatcher)
+
+    /** Banyaknya produk yang cocok dengan pencarian dan kategori, sebelum disaring stoknya. */
+    fun observeCount(search: String, categoryId: String?): Flow<PosCatalogCountRow> =
+        productDao.observePosCatalogCount(search.toPattern(), categoryId).distinctUntilChanged()
 
     /** `null` bila daftar di HP belum lengkap, jadi hasilnya tidak bisa dipercaya. */
     suspend fun findBySku(code: String, twin: String?): List<ProductStock>? {
@@ -83,6 +88,8 @@ class PosCatalogRepository(
     private companion object {
         val CURSOR_RESOURCES = listOf(CatalogSyncRepository.RESOURCE_PRODUCTS, CatalogSyncRepository.RESOURCE_STOCK)
         val CURSOR_KEYS = CURSOR_RESOURCES.map { AppSettingKeys.DELTA_CURSOR_PREFIX + it }
+
+        fun String.toPattern(): String? = trim().takeIf(String::isNotEmpty)?.let(::containsPattern)
 
         /** `%` dan `_` yang diketik kasir dicari apa adanya. */
         fun containsPattern(text: String): String =

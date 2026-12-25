@@ -6,16 +6,12 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import id.dagara.app.ui.dashboard.admin.AdminDestination
 import id.dagara.app.ui.dashboard.admin.LocalAdminDestinationNavigator
 import id.dagara.app.data.model.CreateOpeningReceivableCommand
 import id.dagara.app.data.model.CreateReceivableAdjustmentCommand
 import id.dagara.app.data.model.CreateReceivablePaymentCommand
-import id.dagara.app.data.model.Customer
-import id.dagara.app.data.model.CustomerCommand
-import id.dagara.app.data.model.CustomerPage
 import id.dagara.app.data.model.CustomerReceivableSummaryPage
 import id.dagara.app.data.model.QuotationStatus
 import id.dagara.app.data.model.Receivable
@@ -24,7 +20,6 @@ import id.dagara.app.data.model.ReceivablePaymentHistory
 import id.dagara.app.data.model.ReceivablePaymentHistoryPage
 import id.dagara.app.data.model.ReceivablePaymentReceipt
 import id.dagara.app.data.model.ReverseReceivablePaymentCommand
-import id.dagara.app.data.repository.CustomerRepository
 import id.dagara.app.data.repository.ReceivableRepository
 import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.session.SessionUser
@@ -71,7 +66,6 @@ class CashierUnifiedOwnerScreensTest {
     @Composable
     private fun CashierHostWrapper(
         activeDestination: CashierDestination,
-        showPhoneBottomBar: Boolean,
         onBack: () -> Unit = {},
         onCustomersClick: () -> Unit = {},
         onReceivablePaymentsClick: () -> Unit = {},
@@ -82,19 +76,10 @@ class CashierUnifiedOwnerScreensTest {
                 userName = "Kasir Andi",
                 role = "kasir",
                 activeDestination = activeDestination,
-                showPhoneBottomBar = showPhoneBottomBar,
                 onBack = onBack,
                 onLogout = {},
-                onDashboardClick = {},
-                onPosClick = {},
-                onCashSessionClick = {},
-                onTransactionHistoryClick = {},
-                onReceivablesClick = {},
                 onCustomersClick = onCustomersClick,
                 onReceivablePaymentsClick = onReceivablePaymentsClick,
-                onProfileClick = {},
-                onSettingsClick = {},
-                onSyncDataClick = {},
                 onLockScreen = {},
             ) {
                 content()
@@ -104,7 +89,7 @@ class CashierUnifiedOwnerScreensTest {
 
     @Test
     @Config(qualifiers = "w412dp-h915dp-mdpi")
-    fun phonePiutangShowsCashierBottomBarAndShortcutsHidesAdjustmentAndNavRail() {
+    fun phonePiutangHasBackButtonAndCashierShortcutsWithoutAdjustment() {
         var backClicks = 0
         var quickBillClicks = 0
         val visitedAdminDest = mutableListOf<AdminDestination>()
@@ -121,12 +106,11 @@ class CashierUnifiedOwnerScreensTest {
             ) {
                 CashierHostWrapper(
                     activeDestination = CashierDestination.Receivables,
-                    showPhoneBottomBar = true,
                     onBack = { backClicks++ },
                 ) {
                     PiutangScreen(
                         state = samplePiutangUiState(PiutangTab.TAGIHAN, cashierCaps),
-                        showBackButton = false,
+                        showBackButton = true,
                         autoFocusSearch = false,
                         onBack = { backClicks++ },
                         onSelectTab = {}, onOpenSearch = {}, onCloseSearch = {}, onQueryChange = {},
@@ -144,13 +128,8 @@ class CashierUnifiedOwnerScreensTest {
             }
         }
 
-        // Bottom bar kasir tampil tanpa sidebar owner dan tanpa tombol back header
+        // Tanpa sidebar owner; pulang lewat tombol kembali.
         composeRule.onNodeWithTag("nav-HOME").assertDoesNotExist()
-        composeRule.onNodeWithTag("piutang-back").assertDoesNotExist()
-        composeRule.onNodeWithTag("cashier-bottom-nav").assertIsDisplayed()
-        composeRule.onNodeWithText("POS").assertIsDisplayed()
-        composeRule.onNodeWithText("Kas").assertIsDisplayed()
-        composeRule.onNodeWithTag("cashier-bottom-nav-menu").assertIsDisplayed()
 
         // FAB kasir langsung Tagih cepat, tanpa Saldo awal & Penyesuaian
         composeRule.onNodeWithTag("piutang-fab").assertIsDisplayed().performClick()
@@ -159,8 +138,9 @@ class CashierUnifiedOwnerScreensTest {
         assertEquals(1, quickBillClicks)
         assertEquals(0, backClicks)
 
-        composeRule.onNodeWithTag("cashier-bottom-nav-menu").performClick()
-        assertEquals(listOf(AdminDestination.MoreHub), visitedAdminDest)
+        composeRule.onNodeWithTag("piutang-back").performClick()
+        assertEquals(1, backClicks)
+        assertEquals(emptyList<AdminDestination>(), visitedAdminDest)
     }
 
     @Test
@@ -177,7 +157,6 @@ class CashierUnifiedOwnerScreensTest {
         composeRule.setContent {
             CashierHostWrapper(
                 activeDestination = CashierDestination.Receivables,
-                showPhoneBottomBar = true,
             ) {
                 PiutangScreen(
                     state = samplePiutangUiState(PiutangTab.TAGIHAN, cashierCaps).copy(customers = emptyList()),
@@ -217,7 +196,6 @@ class CashierUnifiedOwnerScreensTest {
         composeRule.setContent {
             CashierHostWrapper(
                 activeDestination = CashierDestination.Receivables,
-                showPhoneBottomBar = true,
                 onBack = { backClicks++ },
             ) {
                 PiutangScreen(
@@ -236,9 +214,7 @@ class CashierUnifiedOwnerScreensTest {
             }
         }
 
-        composeRule.onNodeWithTag("cashier-tablet-nav-rail").assertIsDisplayed()
-        composeRule.onNodeWithText("POS").assertIsDisplayed()
-        composeRule.onNodeWithText("Kas").assertIsDisplayed()
+        composeRule.onNodeWithTag("kasir-sidebar-full").assertIsDisplayed()
         composeRule.onNodeWithTag("nav-HOME").assertDoesNotExist()
         composeRule.onNodeWithTag("nav-FINANCE").assertDoesNotExist()
         composeRule.onNodeWithTag("piutang-header-more").assertDoesNotExist()
@@ -280,7 +256,6 @@ class CashierUnifiedOwnerScreensTest {
         composeRule.setContent {
             CashierHostWrapper(
                 activeDestination = CashierDestination.Customers,
-                showPhoneBottomBar = true,
                 onBack = { listBackClicks++ },
             ) {
                 OwnerPelangganRoute(
@@ -312,7 +287,6 @@ class CashierUnifiedOwnerScreensTest {
             }
         }
 
-        composeRule.onNodeWithText("POS").assertIsDisplayed()
         composeRule.onNodeWithTag("nav-HOME").assertDoesNotExist()
         composeRule.onNodeWithTag("pelanggan-back-btn").performClick()
         assertEquals(1, listBackClicks)
@@ -327,7 +301,6 @@ class CashierUnifiedOwnerScreensTest {
         composeRule.setContent {
             CashierHostWrapper(
                 activeDestination = CashierDestination.Customers,
-                showPhoneBottomBar = false,
                 onBack = { detailBackClicks++ },
             ) {
                 OwnerDetailPelangganRoute(
@@ -360,7 +333,6 @@ class CashierUnifiedOwnerScreensTest {
         composeRule.setContent {
             CashierHostWrapper(
                 activeDestination = CashierDestination.Customers,
-                showPhoneBottomBar = false,
                 onBack = { formBackClicks++ },
             ) {
                 OwnerTambahPelangganRoute(
@@ -387,7 +359,6 @@ class CashierUnifiedOwnerScreensTest {
         composeRule.setContent {
             CashierHostWrapper(
                 activeDestination = CashierDestination.Customers,
-                showPhoneBottomBar = true,
                 onBack = { backClicks++ },
             ) {
                 OwnerPelangganRoute(
@@ -419,7 +390,7 @@ class CashierUnifiedOwnerScreensTest {
             }
         }
 
-        composeRule.onNodeWithTag("cashier-tablet-nav-rail").assertIsDisplayed()
+        composeRule.onNodeWithTag("kasir-sidebar-full").assertIsDisplayed()
         composeRule.onNodeWithTag("nav-HOME").assertDoesNotExist()
         composeRule.onNodeWithTag("pelanggan-back-btn").performClick()
         assertEquals(1, backClicks)
@@ -433,7 +404,6 @@ class CashierUnifiedOwnerScreensTest {
         composeRule.setContent {
             CashierHostWrapper(
                 activeDestination = CashierDestination.Receivables,
-                showPhoneBottomBar = false,
                 onBack = { detailBackClicks++ },
             ) {
                 PiutangDetailScreen(
@@ -455,7 +425,7 @@ class CashierUnifiedOwnerScreensTest {
             }
         }
 
-        composeRule.onNodeWithTag("cashier-tablet-nav-rail").assertIsDisplayed()
+        composeRule.onNodeWithTag("kasir-sidebar-full").assertIsDisplayed()
         composeRule.onNodeWithTag("nav-FINANCE").assertDoesNotExist()
         composeRule.onNodeWithTag("piutang-detail-back").performClick()
         assertEquals(1, detailBackClicks)
@@ -469,7 +439,6 @@ class CashierUnifiedOwnerScreensTest {
         composeRule.setContent {
             CashierHostWrapper(
                 activeDestination = CashierDestination.Receivables,
-                showPhoneBottomBar = false,
                 onBack = { openingBackClicks++ },
             ) {
                 OwnerSaldoAwalPiutangRoute(
@@ -489,7 +458,7 @@ class CashierUnifiedOwnerScreensTest {
             }
         }
 
-        composeRule.onNodeWithTag("cashier-tablet-nav-rail").assertIsDisplayed()
+        composeRule.onNodeWithTag("kasir-sidebar-full").assertIsDisplayed()
         composeRule.onNodeWithTag("nav-FINANCE").assertDoesNotExist()
         composeRule.onNodeWithTag("opening-receivable-back-btn").performClick()
         assertEquals(1, openingBackClicks)
@@ -510,7 +479,6 @@ class CashierUnifiedOwnerScreensTest {
         composeRule.setContent {
             CashierHostWrapper(
                 activeDestination = CashierDestination.ReceivablePayments,
-                showPhoneBottomBar = true,
             ) {
                 PiutangScreen(
                     state = state,
@@ -527,7 +495,6 @@ class CashierUnifiedOwnerScreensTest {
             }
         }
 
-        composeRule.onNodeWithText("POS").assertIsDisplayed()
         composeRule.onNodeWithTag("nav-FINANCE").assertDoesNotExist()
         composeRule.onNodeWithTag("piutang-payment-cancel-btn").assertDoesNotExist()
     }
@@ -543,7 +510,6 @@ class CashierUnifiedOwnerScreensTest {
         composeRule.setContent {
             CashierHostWrapper(
                 activeDestination = CashierDestination.TransactionHistory,
-                showPhoneBottomBar = false,
                 onBack = { backClicks++ },
             ) {
                 OwnerPenawaranRoute(
@@ -579,7 +545,7 @@ class CashierUnifiedOwnerScreensTest {
             }
         }
 
-        composeRule.onNodeWithTag("cashier-tablet-nav-rail").assertIsDisplayed()
+        composeRule.onNodeWithTag("kasir-sidebar-full").assertIsDisplayed()
         composeRule.onNodeWithTag("nav-TRANSACTIONS").assertDoesNotExist()
         composeRule.onNodeWithTag("quotation-detail-convert").assertIsDisplayed().performClick()
         assertEquals(1, convertedCount)
@@ -672,13 +638,11 @@ class CashierUnifiedOwnerScreensTest {
         composeRule.onNodeWithTag("piutang-tab-tagihan").assertIsDisplayed()
         composeRule.onNodeWithTag("piutang-tab-pembayaran").assertIsDisplayed()
         composeRule.onNodeWithTag("piutang-screen").assertIsDisplayed()
-        composeRule.onNodeWithTag("piutang-back").assertDoesNotExist()
-        composeRule.onNodeWithTag("cashier-bottom-nav").assertIsDisplayed()
+        composeRule.onNodeWithTag("piutang-back").assertIsDisplayed()
 
-        // Pindah ke tab Pembayaran tetap tanpa tombol back dan bilah bawah kasir tampil
+        // Pindah ke tab Pembayaran: tombol kembali tetap ada.
         composeRule.onNodeWithTag("piutang-tab-pembayaran").performClick()
-        composeRule.onNodeWithTag("piutang-back").assertDoesNotExist()
-        composeRule.onNodeWithTag("cashier-bottom-nav").assertIsDisplayed()
+        composeRule.onNodeWithTag("piutang-back").assertIsDisplayed()
 
         // Kembali ke tab Tagihan
         composeRule.onNodeWithTag("piutang-tab-tagihan").performClick()

@@ -11,6 +11,8 @@ import kotlinx.coroutines.flow.Flow
 
 data class PosCategoryRow(val id: String, val name: String)
 
+data class PosCatalogCountRow(val total: Int, val inStock: Int)
+
 @Dao
 interface ProductDao {
     /** Daftar Kasir. [sort] berisi nama `PosCatalogSort`; [pattern] sudah berupa pola LIKE dengan `\` sebagai escape. */
@@ -36,6 +38,16 @@ interface ProductDao {
         sort: String,
         limit: Int,
     ): Flow<List<LocalProductEntity>>
+
+    @Query(
+        """
+        SELECT COUNT(*) AS total, COALESCE(SUM(stock > 0), 0) AS inStock FROM local_products
+        WHERE deletedAt IS NULL AND isActive = 1 AND serverId IS NOT NULL
+            AND (:pattern IS NULL OR name LIKE :pattern ESCAPE '\' OR sku LIKE :pattern ESCAPE '\')
+            AND (:categoryId IS NULL OR categoryServerId = :categoryId)
+        """
+    )
+    fun observePosCatalogCount(pattern: String?, categoryId: String?): Flow<PosCatalogCountRow>
 
     /** Kategori yang punya produk aktif, dengan nama terbarunya. */
     @Query(

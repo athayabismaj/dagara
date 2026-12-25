@@ -18,7 +18,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -46,9 +45,9 @@ import id.dagara.app.ui.checkout.components.PaymentTotalSummaryCard
 import id.dagara.app.ui.checkout.components.PosMetrics
 import id.dagara.app.ui.checkout.components.QuickAddCustomerSheet
 import id.dagara.app.ui.checkout.components.hasPaymentBreakdown
-import id.dagara.app.ui.dashboard.cashier.CashierDashboardShell
-import id.dagara.app.ui.dashboard.cashier.CashierDestination
 import id.dagara.app.ui.dashboard.owner.OwnerLightStatusBarIcons
+import id.dagara.app.ui.kasir.shell.KasirMenu
+import id.dagara.app.ui.kasir.shell.KasirShell
 import id.dagara.app.ui.statussinkron.SyncObstacleKind
 import id.dagara.app.ui.statussinkron.syncButtonObstacle
 import id.dagara.app.ui.theme.OwnerHeroGreen
@@ -93,13 +92,6 @@ fun CashierPaymentScreen(
     onDeliveryVehiclePlateChanged: (String) -> Unit = {},
     onDeliverySpecialInstructionsChanged: (String) -> Unit = {},
     onOpenHoldCartDialog: () -> Unit = {},
-    onDashboardClick: () -> Unit = {},
-    onPosClick: () -> Unit = {},
-    onCashSessionClick: () -> Unit = {},
-    onTransactionHistoryClick: () -> Unit = {},
-    onStockCheckClick: () -> Unit = {},
-    onProfileClick: () -> Unit = {},
-    onSettingsClick: () -> Unit = {},
     onLogout: () -> Unit = {},
     onOpenQrisDialog: () -> Unit = {},
     onOpenQuickAddCustomer: () -> Unit = {},
@@ -151,25 +143,17 @@ fun CashierPaymentScreen(
 
     OwnerLightStatusBarIcons()
 
-    CashierDashboardShell(
+    KasirShell(
         userName = name,
         role = role,
-        activeDestination = CashierDestination.Pos,
-        onDashboardClick = onDashboardClick,
-        onPosClick = onPosClick,
-        onCashSessionClick = onCashSessionClick,
-        onTransactionHistoryClick = onTransactionHistoryClick,
-        onStockCheckClick = onStockCheckClick,
-        onProfileClick = onProfileClick,
-        onSettingsClick = onSettingsClick,
+        activeMenu = KasirMenu.KASIR,
+        lockKey = "pembayaran",
         onLogout = onLogout,
         onLockScreen = onLockScreen,
-        showHeader = false,
-        showBottomBar = false
-    ) { contentModifier ->
+    ) {
         Scaffold(
             containerColor = OwnerHeroGreen,
-            modifier = contentModifier,
+            modifier = Modifier.fillMaxSize(),
             contentWindowInsets = WindowInsets(0.dp)
         ) { contentPadding ->
             Column(

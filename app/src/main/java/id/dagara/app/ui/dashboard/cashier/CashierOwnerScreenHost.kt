@@ -1,159 +1,73 @@
 package id.dagara.app.ui.dashboard.cashier
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import id.dagara.app.DagaraApplication
 import id.dagara.app.data.auth.PinUnlockService
-import id.dagara.app.data.sync.OfflineStatus
-import id.dagara.app.navigation.LocalCashierSyncNavigator
 import id.dagara.app.ui.dashboard.admin.AdminDestination
 import id.dagara.app.ui.dashboard.admin.LocalAdminDestinationNavigator
+import id.dagara.app.ui.kasir.shell.KasirMenu
+import id.dagara.app.ui.kasir.shell.KasirShell
 
 /**
- * Navigasi & chrome khusus role kasir yang disuntikkan ke layar `Owner*`
- * tanpa mengubah tampilan visual atau top bar layar Owner tersebut.
+ * Tindakan khusus peran kasir untuk layar `Owner*` yang dipakai bersama.
+ * `null` = layar dibuka pemilik.
  */
 internal data class CashierScreenChrome(
     val activeDestination: CashierDestination,
-    val showPhoneBottomBar: Boolean,
     val onBack: () -> Unit,
     val onCustomersClick: () -> Unit,
     val onReceivablePaymentsClick: () -> Unit,
-    val tabletSidebar: @Composable () -> Unit,
-    val phoneBottomBar: @Composable () -> Unit,
 )
 
 internal val LocalCashierScreenChrome = staticCompositionLocalOf<CashierScreenChrome?> { null }
 
-/**
- * Pembungkus layar `Owner*` saat dibuka oleh role kasir:
- * menyediakan [LocalCashierScreenChrome] (sidebar tablet, bottom bar HP, aksi back, dan pintasan),
- * jumlah data belum terkirim, serta [QuickPinLockOverlay].
- */
+/** Menu sidebar yang ditandai aktif untuk halaman kasir. */
+internal fun CashierDestination.toKasirMenu(): KasirMenu = when (this) {
+    CashierDestination.Dashboard,
+    CashierDestination.Pos -> KasirMenu.KASIR
+    CashierDestination.CashSession -> KasirMenu.KAS_SHIFT
+    CashierDestination.TransactionHistory,
+    CashierDestination.Receivables,
+    CashierDestination.ReceivablePayments -> KasirMenu.LAPORAN
+    CashierDestination.Customers,
+    CashierDestination.SyncData,
+    CashierDestination.Menu,
+    CashierDestination.Profile,
+    CashierDestination.Settings -> KasirMenu.PENGATURAN
+}
+
+/** Pembungkus layar `Owner*` saat dibuka kasir: sidebar, kunci layar, dan arah kembali. */
 @Composable
 internal fun CashierOwnerScreenHost(
     userName: String,
     role: String,
     activeDestination: CashierDestination,
-    showPhoneBottomBar: Boolean,
     onBack: () -> Unit,
     onLogout: () -> Unit,
-    onDashboardClick: (() -> Unit)? = null,
-    onPosClick: (() -> Unit)? = null,
-    onCashSessionClick: (() -> Unit)? = null,
-    onTransactionHistoryClick: (() -> Unit)? = null,
-    onStockCheckClick: (() -> Unit)? = null,
-    onReceivablesClick: (() -> Unit)? = null,
     onCustomersClick: (() -> Unit)? = null,
     onReceivablePaymentsClick: (() -> Unit)? = null,
-    onProfileClick: (() -> Unit)? = null,
-    onSettingsClick: (() -> Unit)? = null,
-    onSyncDataClick: (() -> Unit)? = null,
-    onMenuClick: (() -> Unit)? = null,
     onLockScreen: (() -> Unit)? = null,
     pinUnlockService: PinUnlockService? = null,
     content: @Composable () -> Unit,
 ) {
-    val context = LocalContext.current
-    val app = context.applicationContext as? DagaraApplication
-    val appContainer = app?.appContainer
-    val offlineStatusFlow = remember(appContainer) { appContainer?.offlineStatusRepository?.status }
-    val offlineStatus by (offlineStatusFlow?.collectAsState(initial = OfflineStatus()) ?: remember { mutableStateOf(OfflineStatus()) })
     val adminNavigator = LocalAdminDestinationNavigator.current
-    val cashierSyncNavigator = LocalCashierSyncNavigator.current
-    val openDashboard: () -> Unit = onDashboardClick ?: {
-        adminNavigator?.invoke(AdminDestination.Dashboard)
-        Unit
-    }
-    val openPos: () -> Unit = onPosClick ?: {
-        adminNavigator?.invoke(AdminDestination.NewTransaction)
-        Unit
-    }
-    val openCashSession: () -> Unit = onCashSessionClick ?: {
-        adminNavigator?.invoke(AdminDestination.CashierCashSession)
-        Unit
-    }
-    val openTransactionHistory: () -> Unit = onTransactionHistoryClick ?: {
-        adminNavigator?.invoke(AdminDestination.CashierTransactionHistory)
-        Unit
-    }
-    val openReceivables: () -> Unit = onReceivablesClick ?: {
-        adminNavigator?.invoke(AdminDestination.Receivables)
-        Unit
-    }
-    val openCustomers: () -> Unit = onCustomersClick ?: {
-        adminNavigator?.invoke(AdminDestination.Customers)
-        Unit
-    }
-    val openReceivablePayments: () -> Unit = onReceivablePaymentsClick ?: {
-        adminNavigator?.invoke(AdminDestination.ReceivablePayments)
-        Unit
-    }
-    val openMenu: () -> Unit = onMenuClick ?: {
-        adminNavigator?.invoke(AdminDestination.MoreHub)
-        Unit
-    }
-    val syncBadgeCount = offlineStatus.totalSyncBadgeCount
-
-    val lockHost = rememberCashierQuickPinLockHostState(
-        keySuffix = "owner_host_${activeDestination.name}",
-        onLockScreen = onLockScreen,
-        pinUnlockService = pinUnlockService,
-    )
-
     val chrome = CashierScreenChrome(
         activeDestination = activeDestination,
-        showPhoneBottomBar = showPhoneBottomBar,
         onBack = onBack,
-        onCustomersClick = openCustomers,
-        onReceivablePaymentsClick = openReceivablePayments,
-        tabletSidebar = {
-            CashierPosTabletNavRail(
-                activeDestination = activeDestination,
-                onPosClick = openPos,
-                onTransactionHistoryClick = openTransactionHistory,
-                onReceivablesClick = openReceivables,
-                onCashSessionClick = openCashSession,
-                onMenuClick = openMenu,
-                onHelpClick = { adminNavigator?.invoke(AdminDestination.Help) },
-                syncBadgeCount = syncBadgeCount,
-            )
-        },
-        phoneBottomBar = {
-            CashierBottomNavigation(
-                activeDestination = activeDestination,
-                onDashboardClick = openDashboard,
-                onPosClick = openPos,
-                onCashSessionClick = openCashSession,
-                onTransactionHistoryClick = openTransactionHistory,
-                onReceivablesClick = openReceivables,
-                onMenuClick = openMenu,
-                syncBadgeCount = syncBadgeCount,
-            )
-        }
+        onCustomersClick = onCustomersClick ?: { adminNavigator?.invoke(AdminDestination.Customers) ?: Unit },
+        onReceivablePaymentsClick = onReceivablePaymentsClick
+            ?: { adminNavigator?.invoke(AdminDestination.ReceivablePayments) ?: Unit },
     )
-
-    Box(modifier = Modifier.fillMaxSize()) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            CompositionLocalProvider(LocalCashierScreenChrome provides chrome) {
-                content()
-            }
-        }
-
-        CashierQuickPinLockHostOverlay(
-            userName = userName,
-            enabled = onLockScreen == null,
-            lockHost = lockHost,
-        )
+    KasirShell(
+        userName = userName,
+        role = role,
+        activeMenu = activeDestination.toKasirMenu(),
+        lockKey = "owner_host_${activeDestination.name}",
+        onLogout = onLogout,
+        onLockScreen = onLockScreen,
+        pinUnlockService = pinUnlockService,
+    ) {
+        CompositionLocalProvider(LocalCashierScreenChrome provides chrome) { content() }
     }
 }

@@ -212,11 +212,8 @@ fun AdminOpeningReceivableScreen(
         userName = name,
         role = role,
         activeDestination = CashierDestination.Receivables,
-        showPhoneBottomBar = false,
         onBack = onBackToReceivables,
         onLogout = onLogout,
-        onDashboardClick = onDashboardClick,
-        onReceivablesClick = onReceivablesClick,
         onCustomersClick = onCustomersClick,
     ) {
         renderOpeningReceivable()

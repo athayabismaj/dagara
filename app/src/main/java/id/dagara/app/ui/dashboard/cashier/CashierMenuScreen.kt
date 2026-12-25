@@ -2,7 +2,6 @@ package id.dagara.app.ui.dashboard.cashier
 
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,13 +25,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import id.dagara.app.DagaraApplication
 import id.dagara.app.data.auth.PinUnlockService
 import id.dagara.app.data.repository.AuthRepository
 import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.repository.SyncMonitoringSnapshot
-import id.dagara.app.data.sync.BackendStatus
 import id.dagara.app.navigation.LocalCashierSyncNavigator
 import id.dagara.app.ui.auth.AlertType
 import id.dagara.app.ui.auth.AppAlert
@@ -44,7 +41,6 @@ import id.dagara.app.ui.dashboard.AccountSheet
 import id.dagara.app.ui.dashboard.admin.AdminDestination
 import id.dagara.app.ui.dashboard.admin.LocalAdminDestinationNavigator
 import id.dagara.app.ui.dashboard.owner.GreenCollapsingHeader
-import id.dagara.app.ui.dashboard.owner.GreenHeaderAvatar
 import id.dagara.app.ui.dashboard.owner.GreenTabletSplitScaffold
 import id.dagara.app.ui.dashboard.owner.OwnerIcons
 import id.dagara.app.ui.dashboard.owner.OwnerMenuNotificationButton
@@ -53,7 +49,12 @@ import id.dagara.app.ui.dashboard.owner.OwnerMenuSection
 import id.dagara.app.ui.dashboard.owner.OwnerMenuUiState
 import id.dagara.app.ui.dashboard.owner.OwnerPlainMenuGroup
 import id.dagara.app.ui.dashboard.owner.OwnerPlainMenuItem
+import id.dagara.app.ui.dashboard.owner.OwnerSecondaryBackTopBar
 import id.dagara.app.ui.dashboard.owner.formatMenuSyncSubtitle
+import id.dagara.app.ui.kasir.shell.KasirMenu
+import id.dagara.app.ui.kasir.shell.KasirShell
+import id.dagara.app.ui.kasir.shell.isKasirSynced
+import id.dagara.app.ui.kasir.shell.kasirSyncNotice
 import id.dagara.app.ui.settings.resolveProfileStoreName
 import id.dagara.app.ui.theme.DagaraTheme
 import id.dagara.app.ui.theme.OwnerGreenInk
@@ -74,10 +75,9 @@ fun CashierMenuScreen(
     name: String,
     role: String = "KASIR",
     authRepository: AuthRepository? = null,
-    onPosClick: () -> Unit = {},
-    onTransactionHistoryClick: () -> Unit = {},
-    onReceivablesClick: (() -> Unit)? = null,
-    onCashSessionClick: () -> Unit = {},
+    onBack: () -> Unit = {},
+    /** `null` = akun ini tidak boleh membuka Penawaran. */
+    onQuotationsClick: (() -> Unit)? = null,
     onCustomersClick: (() -> Unit)? = null,
     onSyncDataClick: (() -> Unit)? = null,
     onProfileClick: () -> Unit = {},
@@ -142,10 +142,6 @@ fun CashierMenuScreen(
         }
     }
 
-    val openReceivables: () -> Unit = onReceivablesClick ?: {
-        adminNavigator?.invoke(AdminDestination.Receivables)
-        Unit
-    }
     val openCustomers: () -> Unit = onCustomersClick ?: {
         adminNavigator?.invoke(AdminDestination.Customers)
         Unit
@@ -155,10 +151,7 @@ fun CashierMenuScreen(
         Unit
     }
 
-    val isSynced = remember(offlineStatus, syncSnapshot) {
-        val networkOk = offlineStatus.isInternetOnline && offlineStatus.backendStatus != BackendStatus.UNREACHABLE
-        networkOk && offlineStatus.failedSyncCount == 0 && syncSnapshot.totalFailed == 0 && syncSnapshot.totalConflict == 0
-    }
+    val isSynced = remember(offlineStatus, syncSnapshot) { isKasirSynced(offlineStatus, syncSnapshot) }
     val syncSubtitle = remember(offlineStatus, syncSnapshot, isSynced) {
         formatMenuSyncSubtitle(
             offlineStatus = offlineStatus,
@@ -188,20 +181,23 @@ fun CashierMenuScreen(
     var showLogoutConfirm by rememberSaveable { mutableStateOf(false) }
     var showNotificationAlert by rememberSaveable { mutableStateOf(false) }
 
-    val hasSyncAttention = !isSynced ||
-        syncSnapshot.totalFailed > 0 ||
-        syncSnapshot.totalPending > 0 ||
-        offlineStatus.pendingSyncCount > 0 ||
-        offlineStatus.failedSyncCount > 0
+    val hasSyncAttention = kasirSyncNotice(offlineStatus, syncSnapshot).needsAttention
 
     val syncBadgeCount = offlineStatus.totalSyncBadgeCount
 
     val openHelp: () -> Unit = { adminNavigator?.invoke(AdminDestination.Help) }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    KasirShell(
+        userName = resolvedName,
+        role = resolvedRole,
+        activeMenu = KasirMenu.PENGATURAN,
+        lockKey = CashierDestination.Menu.name,
+        onLogout = onLogout,
+        onLockScreen = lockHost.onLock,
+    ) {
         CashierMenuScreenContent(
             state = uiState,
-            syncBadgeCount = syncBadgeCount,
+            onBack = onBack,
             onProfileAvatarClick = { showAccountSheet = true },
             onNotificationClick = { showNotificationAlert = true },
             onHelpClick = openHelp,
@@ -209,11 +205,8 @@ fun CashierMenuScreen(
             onLockScreenClick = lockHost.onLock,
             onLogoutClick = { showLogoutConfirm = true },
             isPrinterConfigured = isPrinterConfigured,
-            onPosClick = onPosClick,
-            onTransactionHistoryClick = onTransactionHistoryClick,
-            onReceivablesClick = openReceivables,
-            onCashSessionClick = onCashSessionClick,
             onCustomersClick = openCustomers,
+            onQuotationsClick = onQuotationsClick,
             onSyncDataClick = openSyncData,
             onSettingsClick = onSettingsClick,
             onProfileClick = onProfileClick,
@@ -258,8 +251,19 @@ fun CashierMenuScreen(
     }
 }
 
+@Composable
+private fun MenuTopBar(onBack: () -> Unit, onNotificationClick: () -> Unit) {
+    OwnerSecondaryBackTopBar(
+        title = "Pengaturan",
+        onBack = onBack,
+        backTestTag = "cashier-menu-back",
+        trailingContent = { OwnerMenuNotificationButton(onClick = onNotificationClick) },
+    )
+}
+
 internal data class CashierMenuActions(
     val onCustomers: () -> Unit = {},
+    val onQuotations: (() -> Unit)? = null,
     val onSync: () -> Unit = {},
     val onDeviceSettings: () -> Unit = {},
     val onProfile: () -> Unit = {},
@@ -280,8 +284,11 @@ internal fun buildCashierMenuGroups(
     return listOf(
         OwnerPlainMenuGroup(
             title = "Tugas",
-            items = listOf(
+            items = listOfNotNull(
                 item("customers", "Pelanggan", "Data dan riwayat belanja pelanggan", OwnerIcons.Customers, actions.onCustomers),
+                actions.onQuotations?.let { open ->
+                    item("quotations", "Penawaran (RAB)", "Simpan harga untuk pelanggan, lalu jadikan transaksi", OwnerIcons.DocumentReport, open)
+                },
                 item("sync", "Sinkronisasi", syncSubtitle, OwnerIcons.SyncArrows, actions.onSync),
             ),
         ),
@@ -323,7 +330,7 @@ internal fun buildCashierMenuGroups(
 @Composable
 internal fun CashierMenuScreenContent(
     state: OwnerMenuUiState,
-    syncBadgeCount: Int = 0,
+    onBack: () -> Unit = {},
     onProfileAvatarClick: () -> Unit,
     onNotificationClick: () -> Unit = {},
     onHelpClick: () -> Unit = {},
@@ -331,11 +338,8 @@ internal fun CashierMenuScreenContent(
     onLockScreenClick: () -> Unit = {},
     onLogoutClick: () -> Unit = {},
     isPrinterConfigured: Boolean = true,
-    onPosClick: () -> Unit,
-    onTransactionHistoryClick: () -> Unit,
-    onReceivablesClick: () -> Unit,
-    onCashSessionClick: () -> Unit,
     onCustomersClick: () -> Unit,
+    onQuotationsClick: (() -> Unit)? = null,
     onSyncDataClick: () -> Unit,
     onSettingsClick: () -> Unit,
     onProfileClick: () -> Unit,
@@ -355,6 +359,7 @@ internal fun CashierMenuScreenContent(
         isPrinterConfigured = isPrinterConfigured,
         actions = CashierMenuActions(
             onCustomers = onCustomersClick,
+            onQuotations = onQuotationsClick,
             onSync = onSyncDataClick,
             onDeviceSettings = onSettingsClick,
             onProfile = onProfileClick,
@@ -373,23 +378,9 @@ internal fun CashierMenuScreenContent(
         val isTablet = maxWidth >= CASHIER_MENU_TABLET_BREAKPOINT
         if (isTablet) {
             GreenTabletSplitScaffold(
-                navRail = {
-                    CashierPosTabletNavRail(
-                        activeDestination = CashierDestination.Menu,
-                        onPosClick = onPosClick,
-                        onTransactionHistoryClick = onTransactionHistoryClick,
-                        onReceivablesClick = onReceivablesClick,
-                        onCashSessionClick = onCashSessionClick,
-                        onMenuClick = {},
-                        onHelpClick = onHelpClick,
-                        syncBadgeCount = syncBadgeCount,
-                    )
-                },
-                title = "Menu",
-                titleFontSize = 20.sp,
-                trailingAction = {
-                    OwnerMenuNotificationButton(onClick = onNotificationClick)
-                },
+                navRail = {},
+                title = "Pengaturan",
+                customTopBar = { MenuTopBar(onBack, onNotificationClick) },
                 avatar = {},
                 summaryAtBottom = true,
                 summaryContent = {
@@ -414,45 +405,20 @@ internal fun CashierMenuScreenContent(
             }
         } else {
             GreenCollapsingHeader(
-                expandedTitle = "Menu",
-                collapsedTitle = "Menu",
-                expandedTitleFontSize = 24.sp,
-                collapsedTitleFontSize = 20.sp,
+                expandedTitle = "Pengaturan",
+                collapsedTitle = "Pengaturan",
                 scrollState = phoneScrollState ?: rememberScrollState(),
                 initialCollapsed = initialPhoneHeaderCollapsed,
                 heroTopPadding = 8.dp,
                 heroBottomPadding = 28.dp,
                 sheetBackgroundColor = OwnerPageBg,
-                trailingAction = {
-                    OwnerMenuNotificationButton(onClick = onNotificationClick)
-                },
-                collapsedTrailingAction = {
-                    GreenHeaderAvatar(
-                        userName = state.userName,
-                        synced = state.synced,
-                        avatarSize = 36.dp,
-                        onClick = onProfileAvatarClick,
-                        testTag = "cashier-menu-collapsed-avatar-btn",
-                    )
-                },
+                customTopBar = { MenuTopBar(onBack, onNotificationClick) },
                 avatar = {},
                 summaryContent = {
                     OwnerMenuProfileCard(
                         state = state,
                         isTablet = false,
                         onClick = onProfileAvatarClick,
-                    )
-                },
-                bottomBar = {
-                    CashierBottomNavigation(
-                        activeDestination = CashierDestination.Menu,
-                        onDashboardClick = onPosClick,
-                        onPosClick = onPosClick,
-                        onCashSessionClick = onCashSessionClick,
-                        onTransactionHistoryClick = onTransactionHistoryClick,
-                        onReceivablesClick = onReceivablesClick,
-                        onMenuClick = {},
-                        syncBadgeCount = syncBadgeCount,
                     )
                 },
             ) {
@@ -478,7 +444,7 @@ internal fun CashierMenuScreenContent(
             visible = notificationVisible,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(start = 16.dp, end = 16.dp, bottom = if (isTablet) 24.dp else 96.dp)
+                .padding(start = 16.dp, end = 16.dp, bottom = 24.dp)
         )
     }
 }
@@ -501,10 +467,6 @@ internal fun CashierMenuPhonePreview() {
                 syncSubtitle = "Semua data terkirim",
             ),
             onProfileAvatarClick = {},
-            onPosClick = {},
-            onTransactionHistoryClick = {},
-            onReceivablesClick = {},
-            onCashSessionClick = {},
             onCustomersClick = {},
             onSyncDataClick = {},
             onSettingsClick = {},
@@ -531,10 +493,6 @@ internal fun CashierMenuTabletPreview() {
                 syncSubtitle = "Semua data terkirim",
             ),
             onProfileAvatarClick = {},
-            onPosClick = {},
-            onTransactionHistoryClick = {},
-            onReceivablesClick = {},
-            onCashSessionClick = {},
             onCustomersClick = {},
             onSyncDataClick = {},
             onSettingsClick = {},

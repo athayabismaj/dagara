@@ -1,0 +1,125 @@
+package id.dagara.app.ui.kasir.shell
+
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.staticCompositionLocalOf
+import id.dagara.app.data.repository.SyncMonitoringSnapshot
+import id.dagara.app.data.sync.BackendStatus
+import id.dagara.app.data.sync.OfflineStatus
+import id.dagara.app.navigation.AppAccessPolicy
+import id.dagara.app.navigation.AppCapability
+import id.dagara.app.ui.dashboard.owner.formatMenuSyncSubtitle
+
+/** Menu di sidebar kasir, urut dari atas. */
+internal enum class KasirMenu(val label: String) {
+    KASIR("Kasir"),
+    NOTIFIKASI("Notifikasi"),
+    LAPORAN("Laporan"),
+    PENGATURAN("Pengaturan"),
+    KAS_SHIFT("Kas shift"),
+    KUNCI_LAYAR("Kunci layar"),
+}
+
+/** Halaman yang bisa dibuka dari kerangka kasir. */
+internal enum class KasirTujuan {
+    KASIR,
+    LAPORAN,
+    RIWAYAT,
+    PIUTANG,
+    PENGATURAN,
+    KAS_SHIFT,
+    PROFIL,
+    PRINTER,
+    SINKRON,
+}
+
+/** Pembuka halaman kasir; `null` di luar aplikasi yang berjalan (pratinjau dan test layar). */
+internal val LocalKasirNavigator = staticCompositionLocalOf<((KasirTujuan) -> Unit)?> { null }
+
+/** Keadaan yang ditandai di sidebar. Nilai `null` = belum diketahui, jadi tidak ditandai. */
+@Immutable
+internal data class KasirSidebarSignals(
+    val outletName: String? = null,
+    val isPrinterConfigured: Boolean? = null,
+    val isShiftOpen: Boolean? = null,
+    val unsentCount: Int = 0,
+    /** Data kasir lain di HP ini yang belum terkirim. */
+    val otherUsersUnsentCount: Int = 0,
+    val sync: KasirSyncNotice = KasirSyncNotice(),
+)
+
+internal val LocalKasirSidebarSignals = staticCompositionLocalOf { KasirSidebarSignals() }
+
+/** Isi pop up notifikasi: status sinkron HP ini. */
+@Immutable
+internal data class KasirSyncNotice(
+    val needsAttention: Boolean = false,
+    val message: String = "",
+)
+
+@Immutable
+internal data class KasirSidebarItem(
+    val menu: KasirMenu,
+    val hasDot: Boolean = false,
+    val badgeCount: Int = 0,
+)
+
+/** Kelompok menu yang boleh dilihat kasir; antarkelompok dipisah garis. Kelompok kosong tidak ikut. */
+internal fun buildKasirSidebar(
+    capabilities: Set<String>,
+    signals: KasirSidebarSignals,
+): List<List<KasirSidebarItem>> {
+    fun can(capability: AppCapability) = AppAccessPolicy.can(capabilities, capability)
+    return listOf(
+        listOfNotNull(
+            KasirSidebarItem(KasirMenu.KASIR).takeIf { can(AppCapability.POS) },
+            KasirSidebarItem(KasirMenu.NOTIFIKASI, hasDot = signals.sync.needsAttention),
+        ),
+        listOfNotNull(
+            KasirSidebarItem(KasirMenu.LAPORAN).takeIf { canOpenKasirReports(capabilities) },
+            KasirSidebarItem(
+                menu = KasirMenu.PENGATURAN,
+                hasDot = signals.isPrinterConfigured == false && can(AppCapability.DEVICE_SETTINGS),
+                badgeCount = signals.unsentCount,
+            ).takeIf { can(AppCapability.ACCOUNT) },
+        ),
+        listOfNotNull(
+            KasirSidebarItem(KasirMenu.KAS_SHIFT, hasDot = signals.isShiftOpen == false)
+                .takeIf { can(AppCapability.CASHIER_SHIFT) },
+            KasirSidebarItem(KasirMenu.KUNCI_LAYAR),
+        ),
+    ).filter { it.isNotEmpty() }
+}
+
+internal fun canOpenKasirReports(capabilities: Set<String>): Boolean =
+    AppAccessPolicy.can(capabilities, AppCapability.OWN_TRANSACTIONS) ||
+        AppAccessPolicy.can(capabilities, AppCapability.RECEIVABLES)
+
+/** Titik kuning di tombol menu HP: ada tanda di salah satu menu. */
+internal fun List<List<KasirSidebarItem>>.hasAnyMark(): Boolean =
+    any { group -> group.any { it.hasDot || it.badgeCount > 0 } }
+
+/** Baris kecil di bawah nama toko, mis. "Pusat · Kasir 04". */
+internal fun kasirStoreCaption(outletName: String?, terminalLabel: String?): String =
+    listOfNotNull(outletName, terminalLabel)
+        .map(String::trim)
+        .filter(String::isNotEmpty)
+        .distinct()
+        .joinToString(" · ")
+        .ifEmpty { "Kasir" }
+
+internal fun kasirSyncNotice(offlineStatus: OfflineStatus, snapshot: SyncMonitoringSnapshot): KasirSyncNotice {
+    val isSynced = isKasirSynced(offlineStatus, snapshot)
+    return KasirSyncNotice(
+        needsAttention = !isSynced ||
+            snapshot.totalPending > 0 ||
+            offlineStatus.pendingSyncCount > 0,
+        message = formatMenuSyncSubtitle(offlineStatus, snapshot, isSynced),
+    )
+}
+
+internal fun isKasirSynced(offlineStatus: OfflineStatus, snapshot: SyncMonitoringSnapshot): Boolean =
+    offlineStatus.isInternetOnline &&
+        offlineStatus.backendStatus != BackendStatus.UNREACHABLE &&
+        offlineStatus.failedSyncCount == 0 &&
+        snapshot.totalFailed == 0 &&
+        snapshot.totalConflict == 0

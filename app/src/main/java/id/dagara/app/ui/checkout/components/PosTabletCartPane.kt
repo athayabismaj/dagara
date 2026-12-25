@@ -7,11 +7,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -30,11 +28,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import id.dagara.app.ui.theme.PlusJakartaSans
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -43,47 +44,43 @@ import id.dagara.app.ui.checkout.CheckoutUiState
 import id.dagara.app.ui.checkout.toQuantityText
 import id.dagara.app.ui.common.toRupiahText
 import id.dagara.app.ui.dashboard.owner.OwnerIcons
-import id.dagara.app.ui.theme.Brand
-import id.dagara.app.ui.theme.BrandTint
-import id.dagara.app.ui.theme.ChipBg
-import id.dagara.app.ui.theme.OnBrand
-import id.dagara.app.ui.theme.OwnerGreenInk
-import id.dagara.app.ui.theme.OwnerIconTintSoft
-import id.dagara.app.ui.theme.OwnerLine
-import id.dagara.app.ui.theme.OwnerPageBg
-import id.dagara.app.ui.theme.OwnerTextMuted
-import id.dagara.app.ui.theme.OwnerTextPrimary
-import id.dagara.app.ui.theme.SurfaceWhite
 import java.math.BigDecimal
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
+import id.dagara.app.ui.checkout.productKindCount
+import id.dagara.app.ui.kasir.jual.KasirJualActions
+import id.dagara.app.ui.kasir.jual.KasirPayBar
+import id.dagara.app.ui.kasir.jual.KasirPayButton
+import id.dagara.app.ui.kasir.jual.KasirShiftNeeded
+import id.dagara.app.ui.kasir.jual.PayBarNote
+import id.dagara.app.ui.theme.rememberDagaraColors
 
 /**
  * Panel pesanan langsung untuk tampilan POS kasir di tablet (>= 720dp),
  * penuh tinggi tanpa border dengan gaya Owner yang bersih.
  */
 @Composable
-fun PosTabletCartPane(
+internal fun PosTabletCartPane(
     state: CheckoutUiState,
-    cartItemCount: Int,
-    cartSubtotal: BigDecimal,
-    onUpdateQty: (String, BigDecimal) -> Unit,
-    onToggleUnit: (String, Boolean) -> Unit,
-    onClearCustomer: () -> Unit,
-    onOpenCustomerPicker: () -> Unit = {},
-    onOpenHoldCartDialog: () -> Unit,
-    onNavigateToPayment: () -> Unit,
+    payBar: KasirPayBar,
+    actions: KasirJualActions,
     modifier: Modifier = Modifier,
     shape: Shape = RectangleShape,
 ) {
+    val colors = rememberDagaraColors()
+    val cartItemCount = state.cartItems.productKindCount()
+    // Tanpa shift aktif isi keranjang tidak boleh berubah.
+    val canEdit = state.hasActiveCashSession
     Surface(
         modifier = modifier
             .fillMaxHeight()
             .testTag("pos-tablet-cart-pane"),
         shape = shape,
-        color = SurfaceWhite,
+        color = colors.permukaan,
         shadowElevation = 0.dp
     ) {
         Column(
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier.fillMaxSize().statusBarsPadding()
         ) {
             // Header
             Row(
@@ -99,17 +96,17 @@ fun PosTabletCartPane(
                 ) {
                     Text(
                         text = "Pesanan",
-                        style = PosTypography.section(OwnerTextPrimary)
+                        style = PaneTypography.section(colors.teks)
                     )
                     Surface(
                         shape = RoundedCornerShape(999.dp),
-                        color = if (cartItemCount > 0) BrandTint else ChipBg,
+                        color = if (cartItemCount > 0) colors.latarHijau else colors.hover,
                         shadowElevation = 0.dp
                     ) {
                         Text(
-                            text = "$cartItemCount item",
-                            style = PosTypography.caption(
-                                color = if (cartItemCount > 0) OwnerGreenInk else OwnerTextMuted,
+                            text = "$cartItemCount barang",
+                            style = PaneTypography.caption(
+                                color = if (cartItemCount > 0) colors.hijau else colors.teksKedua,
                                 fontWeight = FontWeight.SemiBold
                             ),
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -119,8 +116,8 @@ fun PosTabletCartPane(
 
                 if (state.heldCarts.isNotEmpty()) {
                     Text(
-                        text = "${state.heldCarts.size} parkir",
-                        style = PosTypography.caption(OwnerGreenInk, FontWeight.Medium)
+                        text = "${state.heldCarts.size} diparkir",
+                        style = PaneTypography.caption(colors.hijau, FontWeight.Medium)
                     )
                 }
             }
@@ -134,9 +131,9 @@ fun PosTabletCartPane(
                     .padding(bottom = 16.dp)
                     .heightIn(min = 56.dp)
                     .testTag("pos-tablet-customer-picker"),
-                onClick = onOpenCustomerPicker,
+                onClick = { if (canEdit) actions.onPickCustomer() },
                 shape = RoundedCornerShape(PosMetrics.ControlRadius),
-                color = OwnerPageBg,
+                color = colors.latar,
                 shadowElevation = 0.dp
             ) {
                 Row(
@@ -155,24 +152,24 @@ fun PosTabletCartPane(
                             modifier = Modifier
                                 .size(40.dp)
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(if (selectedCustomer != null) OwnerIconTintSoft else ChipBg),
+                                .background(if (selectedCustomer != null) colors.latarHijau else colors.hover),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = OwnerIcons.Customers,
                                 contentDescription = null,
-                                tint = if (selectedCustomer != null) OwnerGreenInk else OwnerTextMuted,
+                                tint = if (selectedCustomer != null) colors.hijau else colors.teksKedua,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "Pelanggan",
-                                style = PosTypography.caption(OwnerTextMuted)
+                                style = PaneTypography.caption(colors.teksKedua)
                             )
                             Text(
-                                text = selectedCustomer?.name ?: "Pelanggan Umum",
-                                style = PosTypography.bodyMedium(OwnerTextPrimary),
+                                text = selectedCustomer?.name ?: "Pelanggan umum",
+                                style = PaneTypography.bodyMedium(colors.teks),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -184,13 +181,13 @@ fun PosTabletCartPane(
                             modifier = Modifier
                                 .size(PosMetrics.MinTouchTarget)
                                 .clip(CircleShape)
-                                .clickable(role = Role.Button, onClick = onClearCustomer),
+                                .clickable(role = Role.Button, onClick = { if (canEdit) actions.onClearCustomer() }),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = OwnerIcons.CloseX,
                                 contentDescription = "Hapus pelanggan",
-                                tint = OwnerTextMuted,
+                                tint = colors.teksKedua,
                                 modifier = Modifier.size(16.dp)
                             )
                         }
@@ -202,7 +199,7 @@ fun PosTabletCartPane(
                             Icon(
                                 imageVector = OwnerIcons.ChevronRight,
                                 contentDescription = "Pilih pelanggan",
-                                tint = OwnerTextMuted,
+                                tint = colors.teksKedua,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -210,7 +207,7 @@ fun PosTabletCartPane(
                 }
             }
 
-            HorizontalDivider(color = OwnerLine, thickness = 1.dp)
+            HorizontalDivider(color = colors.garis, thickness = 1.dp)
 
             if (state.cartItems.isEmpty()) {
                 Box(
@@ -228,24 +225,24 @@ fun PosTabletCartPane(
                             modifier = Modifier
                                 .size(48.dp)
                                 .clip(CircleShape)
-                                .background(BrandTint),
+                                .background(colors.latarHijau),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = OwnerIcons.Cart,
                                 contentDescription = null,
-                                tint = OwnerGreenInk,
+                                tint = colors.hijau,
                                 modifier = Modifier.size(22.dp)
                             )
                         }
                         Text(
                             text = "Belum ada produk",
-                            style = PosTypography.section(OwnerTextPrimary),
+                            style = PaneTypography.section(colors.teks),
                             textAlign = TextAlign.Center
                         )
                         Text(
                             text = "Ketuk produk untuk menambahkan ke pesanan.",
-                            style = PosTypography.supporting(OwnerTextMuted),
+                            style = PaneTypography.supporting(colors.teksKedua),
                             textAlign = TextAlign.Center
                         )
                     }
@@ -263,27 +260,28 @@ fun PosTabletCartPane(
                     ) { index, item ->
                         if (index > 0) {
                             HorizontalDivider(
-                                color = OwnerLine,
+                                color = colors.garis,
                                 thickness = 1.dp,
                                 modifier = Modifier.padding(vertical = 12.dp)
                             )
                         }
                         PosTabletCartItemRow(
                             item = item,
-                            onDecreaseQty = { onUpdateQty(item.cartItemId, item.quantity - BigDecimal.ONE) },
-                            onIncreaseQty = { onUpdateQty(item.cartItemId, item.quantity + BigDecimal.ONE) },
+                            onDecreaseQty = { if (canEdit) actions.onUpdateQty(item.cartItemId, item.quantity - BigDecimal.ONE) },
+                            onIncreaseQty = { if (canEdit) actions.onUpdateQty(item.cartItemId, item.quantity + BigDecimal.ONE) },
                             onToggleUnit = {
-                                onToggleUnit(item.cartItemId, !item.isSecondaryUnit)
+                                if (canEdit) actions.onToggleUnit(item.cartItemId, !item.isSecondaryUnit)
                             }
                         )
                     }
                 }
 
-                // Summary & Primary CTA footer (hanya tampil saat ada item)
-                HorizontalDivider(color = OwnerLine, thickness = 1.dp)
+                // Ringkasan dan tombol (hanya tampil saat ada barang)
+                HorizontalDivider(color = colors.garis, thickness = 1.dp)
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .then(if (payBar is KasirPayBar.Pay) Modifier.navigationBarsPadding() else Modifier)
                         .padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(PosMetrics.SmallGap)
                 ) {
@@ -294,11 +292,11 @@ fun PosTabletCartPane(
                     ) {
                         Text(
                             text = "Subtotal",
-                            style = PosTypography.body(OwnerTextMuted)
+                            style = PaneTypography.body(colors.teksKedua)
                         )
                         Text(
-                            text = cartSubtotal.toRupiahText(),
-                            style = PosTypography.bodyMedium(OwnerTextPrimary)
+                            text = state.subtotal.toRupiahText(),
+                            style = PaneTypography.bodyMedium(colors.teks)
                         )
                     }
 
@@ -310,11 +308,11 @@ fun PosTabletCartPane(
                         ) {
                             Text(
                                 text = "Diskon",
-                                style = PosTypography.body(OwnerTextMuted)
+                                style = PaneTypography.body(colors.teksKedua)
                             )
                             Text(
                                 text = "-${state.totalDiscount.toRupiahText()}",
-                                style = PosTypography.bodyMedium(OwnerGreenInk)
+                                style = PaneTypography.bodyMedium(colors.hijau)
                             )
                         }
                     }
@@ -327,19 +325,27 @@ fun PosTabletCartPane(
                         ) {
                             Text(
                                 text = state.taxLabel,
-                                style = PosTypography.body(OwnerTextMuted)
+                                style = PaneTypography.body(colors.teksKedua)
                             )
                             Text(
                                 text = state.taxAmount.toRupiahText(),
-                                style = PosTypography.bodyMedium(OwnerTextPrimary)
+                                style = PaneTypography.bodyMedium(colors.teks)
                             )
                         }
                     }
 
-                    val displayTotal = if (state.finalTotal > BigDecimal.ZERO || cartSubtotal == BigDecimal.ZERO) {
-                        state.finalTotal
-                    } else {
-                        cartSubtotal
+                    if (state.roundingAmount.signum() != 0) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(text = "Pembulatan", style = PaneTypography.body(colors.teksKedua))
+                            Text(
+                                text = (if (state.roundingAmount.signum() > 0) "+" else "-") + state.roundingAmount.abs().toRupiahText(),
+                                style = PaneTypography.bodyMedium(colors.teks)
+                            )
+                        }
                     }
 
                     Row(
@@ -351,59 +357,44 @@ fun PosTabletCartPane(
                     ) {
                         Text(
                             text = "Total",
-                            style = PosTypography.section(OwnerTextPrimary)
+                            style = PaneTypography.section(colors.teks)
                         )
                         Text(
-                            text = displayTotal.toRupiahText(),
-                            style = PosTypography.total(OwnerTextPrimary)
+                            text = state.finalTotal.toRupiahText(),
+                            style = PaneTypography.total(colors.teks)
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(4.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(PosMetrics.ItemGap)
-                    ) {
-                        Button(
-                            onClick = onOpenHoldCartDialog,
-                            shape = RoundedCornerShape(PosMetrics.ControlRadius),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = BrandTint,
-                                contentColor = OwnerGreenInk
-                            ),
-                            elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
-                            modifier = Modifier.height(PosMetrics.PrimaryButtonHeight)
+                    if (payBar is KasirPayBar.Pay) {
+                        PayBarNote(payBar, colors)
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(PosMetrics.ItemGap)
                         ) {
-                            Text(
-                                text = "Tahan",
-                                style = PosTypography.bodyMedium(OwnerGreenInk),
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                        }
-
-                        Button(
-                            onClick = onNavigateToPayment,
-                            shape = RoundedCornerShape(PosMetrics.ControlRadius),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Brand,
-                                contentColor = OnBrand
-                            ),
-                            elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(PosMetrics.PrimaryButtonHeight)
-                                .testTag("pos-tablet-pay-button")
-                        ) {
-                            Text(
-                                text = "Bayar ${displayTotal.toRupiahText()}",
-                                style = PosTypography.bodyMedium(OnBrand),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                            Button(
+                                onClick = actions.onHoldCart,
+                                enabled = canEdit && !payBar.isUncertain,
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = colors.latarHijau,
+                                    contentColor = colors.hijau,
+                                    disabledContainerColor = colors.garis,
+                                    disabledContentColor = colors.teksKedua,
+                                ),
+                                elevation = null,
+                                modifier = Modifier.heightIn(min = 52.dp).testTag("kasir-pane-hold")
+                            ) {
+                                Text(text = "Tahan", style = PaneTypography.bodyMedium(Color.Unspecified), maxLines = 1, softWrap = false)
+                            }
+                            KasirPayButton(payBar, actions, colors, label = "Bayar", modifier = Modifier.weight(1f))
                         }
                     }
+                }
+            }
+            if (payBar is KasirPayBar.NeedShift) {
+                HorizontalDivider(color = colors.garis, thickness = 1.dp)
+                Column(modifier = Modifier.navigationBarsPadding().padding(20.dp)) {
+                    KasirShiftNeeded(payBar, actions.onOpenShift, colors)
                 }
             }
         }
@@ -417,6 +408,7 @@ private fun PosTabletCartItemRow(
     onIncreaseQty: () -> Unit,
     onToggleUnit: () -> Unit,
 ) {
+    val colors = rememberDagaraColors()
     val lineTotal = item.unitPrice.multiply(item.quantity)
     val unitLabel = item.unitName.ifBlank { "pcs" }
 
@@ -431,7 +423,7 @@ private fun PosTabletCartItemRow(
         ) {
             Text(
                 text = item.productName,
-                style = PosTypography.bodyMedium(OwnerTextPrimary),
+                style = PaneTypography.bodyMedium(colors.teks),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
@@ -448,13 +440,13 @@ private fun PosTabletCartItemRow(
                 ) {
                     Surface(
                         shape = RoundedCornerShape(999.dp),
-                        color = if (item.isSecondaryUnit) BrandTint else ChipBg,
+                        color = if (item.isSecondaryUnit) colors.latarHijau else colors.hover,
                         shadowElevation = 0.dp
                     ) {
                         Text(
                             text = unitLabel,
-                            style = PosTypography.caption(
-                                color = if (item.isSecondaryUnit) OwnerGreenInk else OwnerTextMuted,
+                            style = PaneTypography.caption(
+                                color = if (item.isSecondaryUnit) colors.hijau else colors.teksKedua,
                                 fontWeight = FontWeight.SemiBold
                             ),
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -466,7 +458,7 @@ private fun PosTabletCartItemRow(
 
         Text(
             text = "${item.unitPrice.toRupiahText()} / $unitLabel",
-            style = PosTypography.supporting(OwnerTextMuted)
+            style = PaneTypography.supporting(colors.teksKedua)
         )
 
         Row(
@@ -489,13 +481,13 @@ private fun PosTabletCartItemRow(
                         modifier = Modifier
                             .size(32.dp)
                             .clip(CircleShape)
-                            .background(ChipBg),
+                            .background(colors.hover),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = OwnerIcons.Minus,
                             contentDescription = "Kurangi kuantitas",
-                            tint = OwnerTextPrimary,
+                            tint = colors.teks,
                             modifier = Modifier.size(14.dp)
                         )
                     }
@@ -503,7 +495,7 @@ private fun PosTabletCartItemRow(
 
                 Text(
                     text = item.quantity.toQuantityText(),
-                    style = PosTypography.bodyMedium(OwnerTextPrimary),
+                    style = PaneTypography.bodyMedium(colors.teks),
                     textAlign = TextAlign.Center,
                     modifier = Modifier.widthIn(min = 24.dp)
                 )
@@ -519,13 +511,13 @@ private fun PosTabletCartItemRow(
                         modifier = Modifier
                             .size(32.dp)
                             .clip(CircleShape)
-                            .background(BrandTint),
+                            .background(colors.latarHijau),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = OwnerIcons.Plus,
                             contentDescription = "Tambah kuantitas",
-                            tint = OwnerGreenInk,
+                            tint = colors.hijau,
                             modifier = Modifier.size(14.dp)
                         )
                     }
@@ -534,8 +526,21 @@ private fun PosTabletCartItemRow(
 
             Text(
                 text = lineTotal.toRupiahText(),
-                style = PosTypography.price(OwnerTextPrimary)
+                style = PaneTypography.price(colors.teks)
             )
         }
     }
+}
+
+/** Gaya teks panel dalam Plus Jakarta Sans. */
+private object PaneTypography {
+    fun section(color: Color) = PosTypography.section(color).dagara()
+    fun body(color: Color) = PosTypography.body(color).dagara()
+    fun bodyMedium(color: Color) = PosTypography.bodyMedium(color).dagara()
+    fun supporting(color: Color) = PosTypography.supporting(color).dagara()
+    fun price(color: Color) = PosTypography.price(color).dagara()
+    fun total(color: Color) = PosTypography.total(color).dagara()
+    fun caption(color: Color, fontWeight: FontWeight = FontWeight.Medium) = PosTypography.caption(color, fontWeight).dagara()
+
+    private fun TextStyle.dagara() = copy(fontFamily = PlusJakartaSans)
 }

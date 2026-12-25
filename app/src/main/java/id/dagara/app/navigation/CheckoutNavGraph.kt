@@ -12,10 +12,11 @@ import id.dagara.app.data.di.AppContainer
 import id.dagara.app.data.session.SessionManager
 import id.dagara.app.ui.checkout.CashierCartRoute
 import id.dagara.app.ui.checkout.CashierPaymentRoute
-import id.dagara.app.ui.checkout.CashierPosRoute
 import id.dagara.app.ui.checkout.CheckoutViewModel
 import id.dagara.app.ui.checkout.storeQrisStatus
 import id.dagara.app.ui.common.LocalReceiptIdentity
+import id.dagara.app.ui.kasir.jual.KasirJualRoute
+import id.dagara.app.ui.terminal.TerminalGate
 internal fun NavGraphBuilder.checkoutGraph(navController: NavHostController, sessionManager: SessionManager, appContainer: AppContainer) {
         composable(AppRoute.CashierPos.route) { backStackEntry ->
             val sessionUser = sessionManager.readSessionUser()
@@ -36,64 +37,40 @@ internal fun NavGraphBuilder.checkoutGraph(navController: NavHostController, ses
                         launchSingleTop = true
                     }
                 }
-                val checkoutViewModel = cashierCheckoutViewModel(
-                    navController = navController,
-                    backStackEntry = backStackEntry,
-                    appContainer = appContainer
-                )
-                ConsumePosReorderEffects(
-                    appContainer = appContainer,
-                    checkoutViewModel = checkoutViewModel
-                )
+                TerminalGate(terminalManager = appContainer.terminalReceiptSequenceManager, onLogout = logout) {
+                    val checkoutViewModel = cashierCheckoutViewModel(
+                        navController = navController,
+                        backStackEntry = backStackEntry,
+                        appContainer = appContainer
+                    )
+                    ConsumePosReorderEffects(
+                        appContainer = appContainer,
+                        checkoutViewModel = checkoutViewModel
+                    )
 
-                CashierPosRoute(
-                    name = sessionUser.name,
-                    role = sessionUser.role,
-                    checkoutRepository = appContainer.checkoutRepository,
-                    inventoryRepository = appContainer.inventoryRepository,
-                    customerRepository = appContainer.customerRepository,
-                    cashReconciliationRepository = appContainer.cashReconciliationRepository,
-                    managerApprovalRepository = appContainer.managerApprovalRepository,
-                    onDashboardClick = {},
-                    onPosClick = {},
-                    onNavigateToCart = {
-                        navController.navigate(AppRoute.CashierCart.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onNavigateToPayment = {
-                        navController.navigate(AppRoute.CashierPayment.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onCashSessionClick = {
-                        navController.navigate(AppRoute.CashierCashSession.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onTransactionHistoryClick = {
-                        navController.navigate(AppRoute.CashierTransactionHistory.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onNavigateToReceipt = { receiptId ->
-                        navController.navigate(AppRoute.CashierReceiptDetail.createRoute(receiptId)) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onProfileClick = {
-                        navController.navigate(AppRoute.CashierProfile.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onSettingsClick = {
-                        navController.navigate(AppRoute.CashierSettings.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onLogout = logout,
-                    viewModel = checkoutViewModel
-                )
+                    KasirJualRoute(
+                        userName = sessionUser.name,
+                        role = sessionUser.role,
+                        viewModel = checkoutViewModel,
+                        customerRepository = appContainer.customerRepository,
+                        onCartClick = {
+                            navController.navigate(AppRoute.CashierCart.route) {
+                                launchSingleTop = true
+                            }
+                        },
+                        onPayClick = {
+                            navController.navigate(AppRoute.CashierPayment.route) {
+                                launchSingleTop = true
+                            }
+                        },
+                        onNavigateToReceipt = { receiptId ->
+                            navController.navigate(AppRoute.CashierReceiptDetail.createRoute(receiptId)) {
+                                launchSingleTop = true
+                            }
+                        },
+                        onLogout = logout,
+                    )
+                }
             }
         }
 
@@ -149,32 +126,6 @@ internal fun NavGraphBuilder.checkoutGraph(navController: NavHostController, ses
                             launchSingleTop = true
                         }
                     },
-                    onDashboardClick = {
-                        navController.navigateToCashierPosRoot()
-                    },
-                    onPosClick = {
-                        navController.popBackStack()
-                    },
-                    onCashSessionClick = {
-                        navController.navigate(AppRoute.CashierCashSession.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onTransactionHistoryClick = {
-                        navController.navigate(AppRoute.CashierTransactionHistory.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onProfileClick = {
-                        navController.navigate(AppRoute.CashierProfile.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onSettingsClick = {
-                        navController.navigate(AppRoute.CashierSettings.route) {
-                            launchSingleTop = true
-                        }
-                    },
                     onLogout = logout,
                     onNavigateToReceipt = { receiptId ->
                         navController.navigate(AppRoute.CashierReceiptDetail.createRoute(receiptId)) {
@@ -223,32 +174,6 @@ internal fun NavGraphBuilder.checkoutGraph(navController: NavHostController, ses
                     ),
                     onBackToCart = {
                         navController.popBackStack()
-                    },
-                    onDashboardClick = {
-                        navController.navigateToCashierPosRoot()
-                    },
-                    onPosClick = {
-                        navController.popBackStack(AppRoute.CashierPos.route, inclusive = false)
-                    },
-                    onCashSessionClick = {
-                        navController.navigate(AppRoute.CashierCashSession.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onTransactionHistoryClick = {
-                        navController.navigate(AppRoute.CashierTransactionHistory.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onProfileClick = {
-                        navController.navigate(AppRoute.CashierProfile.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onSettingsClick = {
-                        navController.navigate(AppRoute.CashierSettings.route) {
-                            launchSingleTop = true
-                        }
                     },
                     onLogout = logout,
                     onNavigateToReceipt = { receiptId ->

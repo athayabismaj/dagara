@@ -10,7 +10,6 @@ import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import id.dagara.app.data.di.AppContainer
 import id.dagara.app.data.session.SessionManager
-import id.dagara.app.ui.cash.AdminCashReconciliationScreen
 import id.dagara.app.ui.cashier.session.CashierCloseShiftScreen
 import id.dagara.app.ui.kasharian.KasHarianRoute
 import id.dagara.app.ui.kasharian.KasHarianTab
@@ -18,6 +17,7 @@ import id.dagara.app.ui.cashier.transactions.CashierReceiptDetailScreen
 import id.dagara.app.ui.cashier.transactions.CashierTransactionHistoryScreen
 import id.dagara.app.ui.cashier.transactions.CashierTransactionHistoryViewModel
 import id.dagara.app.ui.cashier.transactions.resolveBusinessZoneId
+import id.dagara.app.ui.kasir.shell.KasirLaporanRoute
 import id.dagara.app.ui.quotations.QuotationsScreen
 import id.dagara.app.ui.transaksi.detail.DetailStrukRoute
 import id.dagara.app.ui.transaksi.riwayat.RiwayatPenjualanRoute
@@ -57,10 +57,7 @@ internal fun NavGraphBuilder.salesGraph(navController: NavHostController, sessio
                     thermalPrinterManager = appContainer.thermalPrinterManager,
                     cashierUserId = sessionUser.userId ?: sessionUser.name,
                     cashierNameFallback = sessionUser.name,
-                    onDashboardClick = {
-                        navController.navigateToCashierPosRoot()
-                    },
-                    onPosClick = {
+                    onBack = {
                         navController.navigateToCashierPosRoot()
                     },
                     onTransactionHistoryClick = {
@@ -68,17 +65,29 @@ internal fun NavGraphBuilder.salesGraph(navController: NavHostController, sessio
                             launchSingleTop = true
                         }
                     },
-                    onProfileClick = {
-                        navController.navigate(AppRoute.CashierProfile.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onSettingsClick = {
-                        navController.navigate(AppRoute.CashierSettings.route) {
-                            launchSingleTop = true
-                        }
-                    },
                     onLogout = logout
+                )
+            }
+        }
+
+        composable(AppRoute.CashierReports.route) {
+            val sessionUser = sessionManager.readSessionUser()
+            val logout: () -> Unit = {
+                sessionManager.logout()
+                navController.navigate(AppRoute.Login.route) {
+                    popUpTo(0)
+                    launchSingleTop = true
+                }
+            }
+
+            if (sessionUser == null) {
+                LaunchedEffect(Unit) { logout() }
+            } else {
+                KasirLaporanRoute(
+                    userName = sessionUser.name,
+                    role = sessionUser.role,
+                    onBack = { navController.navigateToCashierPosRoot() },
+                    onLogout = logout,
                 )
             }
         }
@@ -127,18 +136,7 @@ internal fun NavGraphBuilder.salesGraph(navController: NavHostController, sessio
                     offlineSyncActions = appContainer.offlineSyncActions,
                     businessZone = businessZoneProvider(),
                     viewModel = historyViewModel,
-                    onDashboardClick = {
-                        navController.navigateToCashierPosRoot()
-                    },
-                    onPosClick = {
-                        navController.navigateToCashierPosRoot()
-                    },
-                    onCashSessionClick = {
-                        navController.navigate(AppRoute.CashierCashSession.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onTransactionHistoryClick = {},
+                    onBack = { if (!navController.popBackStack()) navController.navigateToCashierPosRoot() },
                     onReceiptClick = { transactionId ->
                         navController.navigate(AppRoute.CashierReceiptDetail.createRoute(transactionId)) {
                             launchSingleTop = true
@@ -146,16 +144,6 @@ internal fun NavGraphBuilder.salesGraph(navController: NavHostController, sessio
                     },
                     onQuotationsClick = {
                         navController.navigate(AppRoute.Quotations.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onProfileClick = {
-                        navController.navigate(AppRoute.CashierProfile.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onSettingsClick = {
-                        navController.navigate(AppRoute.CashierSettings.route) {
                             launchSingleTop = true
                         }
                     },
@@ -221,32 +209,6 @@ internal fun NavGraphBuilder.salesGraph(navController: NavHostController, sessio
                     customerRepository = appContainer.customerRepository,
                     viewModel = cashierReceiptViewModel,
                     onBackClick = { navController.popBackStack() },
-                    onDashboardClick = {
-                        navController.navigateToCashierPosRoot()
-                    },
-                    onPosClick = {
-                        navController.navigateToCashierPosRoot()
-                    },
-                    onCashSessionClick = {
-                        navController.navigate(AppRoute.CashierCashSession.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onTransactionHistoryClick = {
-                        navController.navigate(AppRoute.CashierTransactionHistory.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onProfileClick = {
-                        navController.navigate(AppRoute.CashierProfile.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onSettingsClick = {
-                        navController.navigate(AppRoute.CashierSettings.route) {
-                            launchSingleTop = true
-                        }
-                    },
                     onLogout = logout,
                     onReorderClick = { tx ->
                         appContainer.posReorderBridge.enqueue(tx)
@@ -307,24 +269,11 @@ internal fun NavGraphBuilder.salesGraph(navController: NavHostController, sessio
                         thermalPrinterManager = appContainer.thermalPrinterManager,
                         cashierUserId = sessionUser.userId ?: sessionUser.name,
                         cashierNameFallback = sessionUser.name,
-                        onDashboardClick = {
-                            navController.navigateToCashierPosRoot()
-                        },
-                        onPosClick = {
+                        onBack = {
                             navController.navigateToCashierPosRoot()
                         },
                         onTransactionHistoryClick = {
                             navController.navigate(AppRoute.CashierTransactionHistory.route) {
-                                launchSingleTop = true
-                            }
-                        },
-                        onProfileClick = {
-                            navController.navigate(AppRoute.CashierProfile.route) {
-                                launchSingleTop = true
-                            }
-                        },
-                        onSettingsClick = {
-                            navController.navigate(AppRoute.CashierSettings.route) {
                                 launchSingleTop = true
                             }
                         },

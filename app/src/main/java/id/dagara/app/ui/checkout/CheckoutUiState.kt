@@ -22,7 +22,13 @@ data class PosCatalogUiState(
     val categoryId: String? = null,
     val onlyInStock: Boolean = false,
     val sort: PosCatalogSort = PosCatalogSort.NAME,
+    /** Produk yang cocok dengan pencarian dan kategori, dan berapa di antaranya yang stoknya tersedia. */
+    val matchCount: Int = 0,
+    val inStockCount: Int = 0,
 )
+
+/** Hasil pindaian terakhir untuk lembar pindai. [product] dan [problem] kosong selama kodenya masih dicari. */
+data class ScanOutcome(val code: String, val product: Product? = null, val problem: String? = null)
 
 data class PosCategory(val id: String, val name: String)
 
@@ -93,6 +99,7 @@ data class CheckoutUiState(
     /** PRICE_CHANGED dari checkout: total server berbeda dari preview; kasir wajib konfirmasi. */
     val priceChangeNotice: id.dagara.app.data.repository.v1.PriceChangeNotice? = null,
     val scanNotification: String? = null,
+    val lastScan: ScanOutcome? = null,
     val heldCarts: List<HeldCart> = emptyList(),
     val isHoldCartDialogOpen: Boolean = false,
     val isHeldCartsSheetOpen: Boolean = false,
@@ -211,6 +218,7 @@ data class Product(
     val baseUnitId: String? = null,
     val catalogDiscountType: String? = null,
     val catalogDiscountValue: BigDecimal? = null,
+    val minStock: BigDecimal = BigDecimal.ZERO,
 )
 
 data class CartItem(

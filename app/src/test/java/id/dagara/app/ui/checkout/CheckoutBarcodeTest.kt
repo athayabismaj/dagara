@@ -204,6 +204,29 @@ class CheckoutBarcodeTest {
     }
 
     @Test
+    fun scanSheet_keepsTheNewestResult() = scanTest { vm ->
+        server.products = listOf(stockOf("A-1"), stockOf("B-2"))
+        vm.openCameraScanner()
+        val slow = server.hold("A-1")
+        vm.onScanBarcode("A-1")
+        advanceUntilIdle()
+        assertEquals(ScanOutcome("A-1"), vm.uiState.value.lastScan)
+        vm.onScanBarcode("B-2")
+        advanceUntilIdle()
+        slow.complete(Unit)
+        advanceUntilIdle()
+        assertCart(vm, "B-2" to 1, "A-1" to 1)
+        assertEquals("B-2", vm.uiState.value.lastScan?.product?.sku)
+
+        vm.onScanBarcode("X-9")
+        advanceUntilIdle()
+        assertEquals("Barcode \"X-9\" tidak ditemukan.", vm.uiState.value.lastScan?.problem)
+        assertTrue("kamera tetap terbuka", vm.uiState.value.isCameraScannerOpen)
+        vm.openCameraScanner()
+        assertNull(vm.uiState.value.lastScan)
+    }
+
+    @Test
     fun rapidScans_failureIsNotHiddenByTheNextSuccess() = scanTest { vm ->
         server.products = listOf(stockOf("B-2"))
         vm.onScanBarcode("X-9")
