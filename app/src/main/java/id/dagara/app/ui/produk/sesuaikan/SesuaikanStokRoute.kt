@@ -9,10 +9,10 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import id.dagara.app.data.session.SessionUser
+import id.dagara.app.data.session.canSeeStockValue
 import id.dagara.app.ui.cashier.transactions.resolveBusinessZoneId
 import id.dagara.app.ui.produk.shared.OnScreenResumed
 import id.dagara.app.ui.produk.shared.ProdukSidebarHost
-import id.dagara.app.ui.produk.stok.canSeeStockValue
 import id.dagara.app.ui.statussinkron.OnSyncSucceeded
 import id.dagara.app.ui.theme.rememberDagaraColors
 import kotlinx.coroutines.flow.Flow

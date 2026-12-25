@@ -56,6 +56,8 @@ class CatalogSyncRepository(
     private val clockMillis: () -> Long = { System.currentTimeMillis() },
     private val outletApiProvider: (() -> OutletV1Api)? = null,
     private val receiptMediaLocalCache: ReceiptMediaLocalCache? = null,
+    /** `true` hanya selama pemilik yang masuk; selain itu harga beli tidak pernah ditulis ke HP. */
+    private val storesCost: () -> Boolean = { false },
 ) {
     private val mutex = Mutex()
     private val runner = DeltaSyncRunner(
@@ -177,7 +179,7 @@ class CatalogSyncRepository(
                 for (dto in items) {
                     val existing = dao.getByServerId(dto.productId)
                     if (existing != null && !DeltaSyncPolicy.isNewerOrSame(dto.updatedAt, existing.stockUpdatedAt)) continue
-                    dao.upsert(dto.toLocalProductEntity(existing, now))
+                    dao.upsert(dto.toLocalProductEntity(existing, now, storesCost()))
                     changed++
                 }
                 changed

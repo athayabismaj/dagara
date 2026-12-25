@@ -41,6 +41,8 @@ import id.dagara.app.data.repository.CheckoutRepository
 import id.dagara.app.data.repository.CashReconciliationRepository
 import id.dagara.app.data.repository.CustomerRepository
 import id.dagara.app.data.repository.InventoryRepository
+import id.dagara.app.data.repository.PosCatalogRepository
+import id.dagara.app.data.repository.PosCatalogSort
 import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.repository.v1.StoreSettingsRepository
 import id.dagara.app.data.sync.BackendStatus
@@ -119,8 +121,8 @@ class CheckoutViewModel(
     private val sessionManager: SessionManager? = null,
     private val logoutFlushDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val terminalReceiptSequenceManager: TerminalReceiptSequenceManager? = null,
-    /** Pull-to-refresh: tarik delta katalog dari server sebelum memuat ulang daftar produk. */
-    private val catalogRefresher: (suspend () -> Unit)? = null,
+    /** Daftar produk dari data di HP; tanpa ini daftar dibaca langsung dari server. */
+    private val posCatalog: PosCatalogRepository? = null,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(
         CheckoutUiState(
@@ -139,8 +141,9 @@ class CheckoutViewModel(
     val errorEvent: Flow<UiText?> = uiState
         .map { state -> state.errorEvent }
         .distinctUntilChanged()
-    private val catalog = CatalogController(_uiState, viewModelScope, inventoryRepository, catalogRefresher)
-    private val barcodeLookup = BarcodeProductLookup { page, limit, search ->
+    private val catalog =
+        CatalogController(_uiState, viewModelScope, inventoryRepository, posCatalog, elapsedRealtimeMillis)
+    private val barcodeLookup = BarcodeProductLookup(findLocal = { code, twin -> posCatalog?.findBySku(code, twin) }) { page, limit, search ->
         inventoryRepository.getProductStocks(page = page, limit = limit, search = search)
     }
 
@@ -229,7 +232,7 @@ class CheckoutViewModel(
         loadStoreConfig()
         loadCashSession()
         syncTerminalStateBestEffort()
-        loadProducts()
+        catalog.open()
         loadCustomers()
     }
 
@@ -343,6 +346,7 @@ class CheckoutViewModel(
                 val offline = status.isEffectivelyOffline()
                 if (_uiState.value.isOfflineMode != offline) {
                     _uiState.update { it.copy(isOfflineMode = offline) }
+                    if (!offline) catalog.refreshIfDue()
                 }
             }
         }
@@ -731,7 +735,11 @@ class CheckoutViewModel(
 
     fun loadMoreProducts() = catalog.loadMoreProducts()
 
-    fun loadProducts() = catalog.loadProducts()
+    fun refreshProductsIfDue() = catalog.refreshIfDue()
+
+    fun selectCategory(categoryId: String?) = catalog.selectCategory(categoryId)
+
+    fun setProductFilter(onlyInStock: Boolean, sort: PosCatalogSort) = catalog.setFilter(onlyInStock, sort)
 
     fun onSearchChanged(query: String) = catalog.onSearchChanged(query)
 
@@ -1982,7 +1990,7 @@ class CheckoutViewModel(
     fun acknowledgePriceChange() {
         _uiState.update { it.copy(priceChangeNotice = null, checkoutPreview = null) }
         viewModelScope.launch {
-            catalogRefresher?.let { refresher -> runSuspendCatching { refresher() } }
+            posCatalog?.let { source -> runSuspendCatching { source.refresh() } }
             refreshPaymentPreview()
         }
     }
@@ -2673,7 +2681,7 @@ class CheckoutViewModel(
             cashierNameFallback: String? = null,
             sessionManager: SessionManager? = null,
             terminalReceiptSequenceManager: TerminalReceiptSequenceManager? = null,
-            catalogRefresher: (suspend () -> Unit)? = null,
+            posCatalog: PosCatalogRepository? = null,
         ): ViewModelProvider.Factory {
             return viewModelFactory {
                 CheckoutViewModel(
@@ -2702,7 +2710,7 @@ class CheckoutViewModel(
                     cashierNameFallback = cashierNameFallback,
                     sessionManager = sessionManager,
                     terminalReceiptSequenceManager = terminalReceiptSequenceManager,
-                    catalogRefresher = catalogRefresher,
+                    posCatalog = posCatalog,
                 )
             }
         }

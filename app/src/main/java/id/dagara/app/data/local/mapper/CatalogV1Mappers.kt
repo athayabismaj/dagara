@@ -150,15 +150,21 @@ fun CustomerDataDto.toLocalCustomerEntity(existing: LocalCustomerEntity?, now: L
 }
 
 /**
- * Pemetaan delta `/api/v1/inventory/stock` (tanpa field HPP/biaya untuk kasir) → Room.
- * Mempertahankan [LocalProductEntity.priceBuy] yang ada (atau 0 untuk entri baru).
+ * Pemetaan delta `/api/v1/inventory/stock` → Room. Harga beli hanya disimpan bila [storesCost], yaitu saat pemilik yang
+ * masuk; selain itu [LocalProductEntity.priceBuy] yang ada dipertahankan (atau 0 untuk entri baru).
  */
-fun StockLevelCashierDto.toLocalProductEntity(existing: LocalProductEntity?, now: Long): LocalProductEntity {
+fun StockLevelCashierDto.toLocalProductEntity(
+    existing: LocalProductEntity?,
+    now: Long,
+    storesCost: Boolean = false,
+): LocalProductEntity {
+    val cost = avgCost?.takeIf { storesCost }?.let(ScaledDecimal2::ofWhole)
     val resolvedStockUpdatedAt = updatedAt.blankToNull() ?: existing?.stockUpdatedAt
     if (existing != null) {
         return existing.copy(
             stock = quantity.toScaled2(),
             minimumStock = minStock.toScaled2(),
+            priceBuy = cost ?: existing.priceBuy,
             priceSell = ScaledDecimal2.ofWhole(priceRetail),
             priceRetail = ScaledDecimal2.ofWhole(priceRetail),
             priceContractor = ScaledDecimal2.ofWhole(priceContractor),
@@ -181,7 +187,7 @@ fun StockLevelCashierDto.toLocalProductEntity(existing: LocalProductEntity?, now
         unitName = baseUnitName.blankToNull() ?: baseUnitSymbol.blankToNull(),
         baseUnitSymbol = baseUnitSymbol.blankToNull(),
         priceSell = ScaledDecimal2.ofWhole(priceRetail),
-        priceBuy = ScaledDecimal2.ZERO,
+        priceBuy = cost ?: ScaledDecimal2.ZERO,
         priceRetail = ScaledDecimal2.ofWhole(priceRetail),
         priceContractor = ScaledDecimal2.ofWhole(priceContractor),
         stock = quantity.toScaled2(),

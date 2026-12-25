@@ -4,11 +4,31 @@ import id.dagara.app.data.model.Customer
 import id.dagara.app.data.model.CheckoutDiscount
 import id.dagara.app.data.model.CheckoutPreview
 import id.dagara.app.data.model.ProductPriceTier
+import id.dagara.app.data.repository.PosCatalogSort
 import id.dagara.app.ui.common.UiText
 import java.math.BigDecimal
+import java.time.Instant
+
+/** Saringan dan kesegaran daftar produk Kasir. Dipertahankan selama pindah halaman dan layar diputar. */
+data class PosCatalogUiState(
+    /** Daftar berasal dari data di HP; saringan dan urutan hanya tersedia bila `true`. */
+    val isLocal: Boolean = false,
+    /** Waktu harga dan stok terakhir disamakan dengan server. */
+    val syncedAt: Instant? = null,
+    val isRefreshing: Boolean = false,
+    val refreshFailed: Boolean = false,
+    val hasMore: Boolean = false,
+    val categories: List<PosCategory> = emptyList(),
+    val categoryId: String? = null,
+    val onlyInStock: Boolean = false,
+    val sort: PosCatalogSort = PosCatalogSort.NAME,
+)
+
+data class PosCategory(val id: String, val name: String)
 
 data class CheckoutUiState(
     val products: List<Product> = emptyList(),
+    val catalog: PosCatalogUiState = PosCatalogUiState(),
     val searchQuery: String = "",
     val productPage: Int = 1,
     val productLimit: Int = 24,

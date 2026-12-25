@@ -8,12 +8,12 @@ import id.dagara.app.data.repository.InventoryRepository
 import id.dagara.app.data.repository.ProductCatalogRepository
 import id.dagara.app.data.repository.StockCatalogRepository
 import id.dagara.app.data.session.SessionUser
+import id.dagara.app.data.session.canSeeStockValue
 import id.dagara.app.ui.cashier.transactions.resolveBusinessZoneId
 import id.dagara.app.ui.produk.shared.OnScreenResumed
 import id.dagara.app.ui.produk.shared.OutletChoiceViewModel
 import id.dagara.app.ui.produk.shared.ProdukSidebarHost
 import id.dagara.app.ui.produk.shared.rememberSavedToast
-import id.dagara.app.ui.produk.stok.canSeeStockValue
 import id.dagara.app.ui.statussinkron.OnSyncSucceeded
 import id.dagara.app.ui.theme.rememberDagaraColors
 

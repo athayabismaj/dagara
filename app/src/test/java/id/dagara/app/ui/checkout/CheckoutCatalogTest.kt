@@ -23,7 +23,6 @@ import org.junit.Test
 class CheckoutCatalogTest {
     private val dispatcher = StandardTestDispatcher()
     private val stock = FakeStockServer(*Array(250) { stockOf("%03d".format(it)) }, stockOf("OFF", active = false))
-    private var refreshes = 0
 
     @Before fun setUp() = Dispatchers.setMain(dispatcher)
     @After fun tearDown() = Dispatchers.resetMain()
@@ -33,7 +32,6 @@ class CheckoutCatalogTest {
         inventoryRepository = stock,
         customerRepository = FakeScanCustomers(),
         cashReconciliationRepository = FakeOpenShift(),
-        catalogRefresher = { refreshes++ },
     ).also { advanceUntilIdle() }
 
     @Test fun `halaman berikutnya ditambahkan tanpa produk ganda atau nonaktif`() = runTest(dispatcher) {
@@ -77,7 +75,7 @@ class CheckoutCatalogTest {
         stock.failure = null
         vm.refreshProducts()
         advanceUntilIdle()
-        assertEquals(1, refreshes)
+
         assertNull(vm.uiState.value.productError)
         assertEquals(listOf("249"), vm.uiState.value.products.map { it.sku })
     }

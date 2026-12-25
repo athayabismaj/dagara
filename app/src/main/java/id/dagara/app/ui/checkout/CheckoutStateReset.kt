@@ -8,6 +8,7 @@ package id.dagara.app.ui.checkout
  */
 internal fun CheckoutUiState.resetAfterSuccessfulCheckout(): CheckoutUiState = CheckoutUiState(
     products = products.withSoldStockDeducted(soldBaseQuantities(cartItems)),
+    catalog = catalog,
     productPage = productPage,
     productLimit = productLimit,
     productTotal = productTotal,
