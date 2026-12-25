@@ -81,6 +81,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import id.dagara.app.data.printer.DELIVERY_FEE_OUTSIDE_TOTAL_LABEL
 import id.dagara.app.ui.auth.DotsPattern
 import id.dagara.app.ui.auth.RingsPattern
 import id.dagara.app.ui.checkout.CheckoutUiState
@@ -402,13 +403,6 @@ fun PaymentBreakdownRows(state: CheckoutUiState) {
         )
     }
 
-    if (state.isDeliveryEnabled && state.deliveryFee > BigDecimal.ZERO) {
-        CartCalculationRow(
-            label = "Ongkos kirim",
-            value = "+${state.deliveryFee.toRupiahText()}"
-        )
-    }
-
     if (state.taxEnabled) {
         val rateStr = state.taxRate.stripTrailingZeros().toPlainString()
         val isInclude = state.taxMode.equals("INCLUDE", ignoreCase = true)
@@ -425,6 +419,10 @@ fun PaymentBreakdownRows(state: CheckoutUiState) {
             value = "$sign${state.roundingAmount.abs().toRupiahText()}",
             isDiscount = state.roundingAmount < BigDecimal.ZERO
         )
+    }
+
+    if (state.isDeliveryEnabled && state.deliveryFee > BigDecimal.ZERO) {
+        CartCalculationRow(DELIVERY_FEE_OUTSIDE_TOTAL_LABEL, state.deliveryFee.toRupiahText())
     }
 }
 

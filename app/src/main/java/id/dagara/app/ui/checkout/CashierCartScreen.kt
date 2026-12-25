@@ -75,6 +75,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import id.dagara.app.data.model.CheckoutDiscount
 import id.dagara.app.data.model.Customer
+import id.dagara.app.data.printer.DELIVERY_FEE_OUTSIDE_TOTAL_LABEL
 import id.dagara.app.ui.auth.DotsPattern
 import id.dagara.app.ui.auth.RingsPattern
 import id.dagara.app.ui.barcode.CameraBarcodeScannerDialog
@@ -1000,7 +1001,7 @@ private fun hasBreakdownDetails(state: CheckoutUiState): Boolean {
 }
 
 @Composable
-private fun CartCalculationBreakdown(
+internal fun CartCalculationBreakdown(
     state: CheckoutUiState,
 ) {
     CartCalculationRow("Subtotal", formatRupiah(state.subtotal))
@@ -1021,13 +1022,6 @@ private fun CartCalculationBreakdown(
         )
     }
 
-    if (state.isDeliveryEnabled && state.deliveryFee > BigDecimal.ZERO) {
-        CartCalculationRow(
-            label = "Ongkos kirim",
-            value = "+${formatRupiah(state.deliveryFee)}"
-        )
-    }
-
     if (state.taxEnabled) {
         val rateStr = state.taxRate.stripTrailingZeros().toPlainString()
         val isInclude = state.taxMode.equals("INCLUDE", ignoreCase = true)
@@ -1044,6 +1038,10 @@ private fun CartCalculationBreakdown(
             value = "$sign${formatRupiah(state.roundingAmount.abs())}",
             isDiscount = state.roundingAmount < BigDecimal.ZERO
         )
+    }
+
+    if (state.isDeliveryEnabled && state.deliveryFee > BigDecimal.ZERO) {
+        CartCalculationRow(DELIVERY_FEE_OUTSIDE_TOTAL_LABEL, formatRupiah(state.deliveryFee))
     }
 }
 

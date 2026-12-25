@@ -3,6 +3,9 @@ package id.dagara.app.ui.transaksi.detail
 import id.dagara.app.data.model.CashTransactionDetail
 import id.dagara.app.data.model.DocumentBusinessProfile
 import id.dagara.app.data.model.receiptNumber
+import id.dagara.app.data.printer.DELIVERY_FEE_LABEL
+import id.dagara.app.data.printer.DELIVERY_FEE_OUTSIDE_TOTAL_NOTE
+import id.dagara.app.data.printer.receiptAdjustments
 import id.dagara.app.ui.keuangan.formatRupiahFull
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -186,10 +189,13 @@ fun buildReceiptWhatsAppMessage(
     val taxSnapshot = resolveReceiptTaxSnapshot(tx)
     val total = tx.total.toLongExactSafe()
     val rounding = tx.roundingAmount.toLongExactSafe()
+    val adjustments = tx.receiptAdjustments()
+    val feeInTotal = adjustments.deliveryFeeInTotal.toLongExactSafe()
+    val feeOutsideTotal = adjustments.deliveryFeeOutsideTotal.toLongExactSafe()
     val subtotal = if (tx.grossSubtotal > BigDecimal.ZERO) {
         tx.grossSubtotal.subtract(tx.totalDiscountAmount).coerceAtLeast(BigDecimal.ZERO).toLongExactSafe()
     } else {
-        (total - (taxSnapshot?.takeIf { !it.isInclude }?.taxAmount ?: 0L) - rounding).coerceAtLeast(0L)
+        (total - (taxSnapshot?.takeIf { !it.isInclude }?.taxAmount ?: 0L) - rounding - feeInTotal).coerceAtLeast(0L)
     }
 
     return buildString {
@@ -229,7 +235,11 @@ fun buildReceiptWhatsAppMessage(
                 val sign = if (rounding < 0L) "−" else "+"
                 appendLine("Pembulatan tunai $sign${formatRupiahFull(kotlin.math.abs(rounding))}")
             }
+            if (feeInTotal > 0L) appendLine("$DELIVERY_FEE_LABEL +${formatRupiahFull(feeInTotal)}")
             appendLine("*Total ${formatRupiahFull(total)}*")
+            if (feeOutsideTotal > 0L) {
+                appendLine("$DELIVERY_FEE_LABEL ${formatRupiahFull(feeOutsideTotal)} $DELIVERY_FEE_OUTSIDE_TOTAL_NOTE")
+            }
 
             when (val summary = resolveReceiptPaymentSummary(
                 tx = tx,

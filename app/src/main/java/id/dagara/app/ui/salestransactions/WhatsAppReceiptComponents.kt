@@ -7,7 +7,9 @@ import androidx.compose.ui.graphics.Color
 import id.dagara.app.data.model.CashTransactionDetail
 import id.dagara.app.data.model.receiptNumber
 import id.dagara.app.data.model.remainingAmount
-import id.dagara.app.data.printer.DeliveryOrderFormatter
+import id.dagara.app.data.printer.DELIVERY_FEE_LABEL
+import id.dagara.app.data.printer.DELIVERY_FEE_OUTSIDE_TOTAL_NOTE
+import id.dagara.app.data.printer.receiptAdjustments
 import id.dagara.app.data.remote.dto.ReceiptBankAccountDto
 import id.dagara.app.ui.common.toDisplayDateTime
 import id.dagara.app.ui.common.toRupiahText
@@ -77,24 +79,9 @@ object WhatsAppReceiptHelper {
             acc.add(item.subtotal)
         }
         val itemDiscount = grossSubtotal.subtract(totalItemSubtotal).coerceAtLeast(BigDecimal.ZERO)
-        val deliveryInfo = DeliveryOrderFormatter.parseDeliveryInfo(transaction.notes)
-        val deliveryFee = deliveryInfo.deliveryFeeText
-            ?.replace("Rp", "", ignoreCase = true)
-            ?.replace(".", "")
-            ?.replace(",", ".")
-            ?.trim()
-            ?.toBigDecimalOrNull() ?: BigDecimal.ZERO
-        val excludedTax = if (transaction.taxEnabled && transaction.taxMode.equals("EXCLUDE", ignoreCase = true)) {
-            transaction.taxAmount
-        } else {
-            BigDecimal.ZERO
-        }
-        val diskonNota = if (transaction.transactionDiscountAmount > BigDecimal.ZERO) {
-            transaction.transactionDiscountAmount
-        } else {
-            val baseForNoteDiscount = totalItemSubtotal.add(deliveryFee).add(excludedTax).add(transaction.roundingAmount)
-            baseForNoteDiscount.subtract(transaction.total).coerceAtLeast(BigDecimal.ZERO)
-        }
+        val adjustments = transaction.receiptAdjustments()
+        val diskonNota = adjustments.noteDiscount
+        val deliveryFee = adjustments.deliveryFeeInTotal
         val hasTaxInfo = transaction.taxEnabled &&
             (transaction.taxAmount > BigDecimal.ZERO || transaction.taxableBase > BigDecimal.ZERO)
         val hasRounding = transaction.roundingAmount.compareTo(BigDecimal.ZERO) != 0
@@ -128,6 +115,9 @@ object WhatsAppReceiptHelper {
             }
         }
         sb.appendLine("*TOTAL BELANJA : ${transaction.total.toRupiahText()}*")
+        if (adjustments.deliveryFeeOutsideTotal > BigDecimal.ZERO) {
+            sb.appendLine("$DELIVERY_FEE_LABEL  : ${adjustments.deliveryFeeOutsideTotal.toRupiahText()} $DELIVERY_FEE_OUTSIDE_TOTAL_NOTE")
+        }
 
         val checkoutPayments = transaction.payments.filter {
             it.amount > BigDecimal.ZERO &&

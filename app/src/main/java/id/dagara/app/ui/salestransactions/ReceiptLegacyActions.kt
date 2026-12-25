@@ -19,7 +19,11 @@ import id.dagara.app.data.local.database.CachedStoreConfig
 import id.dagara.app.data.model.CashTransactionDetail
 import id.dagara.app.data.model.receiptNumber
 import id.dagara.app.data.model.remainingAmount
+import id.dagara.app.data.printer.DELIVERY_FEE_LABEL
+import id.dagara.app.data.printer.DELIVERY_FEE_OUTSIDE_TOTAL_LABEL
+import id.dagara.app.data.printer.DELIVERY_FEE_OUTSIDE_TOTAL_NOTE
 import id.dagara.app.data.printer.DeliveryOrderFormatter
+import id.dagara.app.data.printer.receiptAdjustments
 import id.dagara.app.data.remote.dto.ReceiptBankAccountDto
 import id.dagara.app.ui.common.displayContactLine
 import id.dagara.app.ui.common.displayReceiptSubtitle
@@ -91,16 +95,6 @@ internal fun CashTransactionDetail.activeCheckoutPayments() = payments.filter {
         !it.paymentSource.equals("REFUND_REVERSAL", ignoreCase = true)
 }
 
-internal fun CashTransactionDetail.computeNoteDiscount(
-    totalItemSubtotal: BigDecimal,
-    deliveryFee: BigDecimal,
-): BigDecimal {
-    if (transactionDiscountAmount > BigDecimal.ZERO) return transactionDiscountAmount
-    val excludedTax = if (taxEnabled && taxMode.equals("EXCLUDE", ignoreCase = true)) taxAmount else BigDecimal.ZERO
-    val base = totalItemSubtotal.add(deliveryFee).add(excludedTax).add(roundingAmount)
-    return base.subtract(total).coerceAtLeast(BigDecimal.ZERO)
-}
-
 internal fun CashTransactionDetail.hasVisibleTax(): Boolean =
     taxEnabled && (taxAmount > BigDecimal.ZERO || taxableBase > BigDecimal.ZERO)
 
@@ -156,14 +150,9 @@ internal fun buildReceiptShareText(
         acc.add(item.subtotal)
     }
     val itemDiscount = grossSubtotal.subtract(totalItemSubtotal).coerceAtLeast(BigDecimal.ZERO)
-    val deliveryInfo = DeliveryOrderFormatter.parseDeliveryInfo(transaction.notes)
-    val deliveryFee = deliveryInfo.deliveryFeeText
-        ?.replace("Rp", "", ignoreCase = true)
-        ?.replace(".", "")
-        ?.replace(",", ".")
-        ?.trim()
-        ?.toBigDecimalOrNull() ?: BigDecimal.ZERO
-    val diskonNota = transaction.computeNoteDiscount(totalItemSubtotal, deliveryFee)
+    val adjustments = transaction.receiptAdjustments()
+    val diskonNota = adjustments.noteDiscount
+    val deliveryFee = adjustments.deliveryFeeInTotal
     val hasTax = transaction.hasVisibleTax()
     val hasRounding = transaction.roundingAmount.compareTo(BigDecimal.ZERO) != 0
 
@@ -194,6 +183,9 @@ internal fun buildReceiptShareText(
         }
     }
     sb.appendLine("TOTAL     : ${transaction.total.formatReceiptMoney()}")
+    if (adjustments.deliveryFeeOutsideTotal > BigDecimal.ZERO) {
+        sb.appendLine("$DELIVERY_FEE_LABEL: ${adjustments.deliveryFeeOutsideTotal.formatReceiptMoney()} $DELIVERY_FEE_OUTSIDE_TOTAL_NOTE")
+    }
     val checkoutPayments = transaction.activeCheckoutPayments()
     val methods = if (checkoutPayments.isNotEmpty()) {
         checkoutPayments.map { formatReceiptPaymentMethod(it.method) }.distinct().joinToString(" + ")
@@ -690,14 +682,9 @@ private class TransactionReceiptPrintAdapter(
             acc.add(item.subtotal)
         }
         val pdfItemDiscount = pdfGrossSubtotal.subtract(pdfTotalItemSubtotal).coerceAtLeast(BigDecimal.ZERO)
-        val pdfDeliveryInfo = DeliveryOrderFormatter.parseDeliveryInfo(transaction.notes)
-        val pdfDeliveryFee = pdfDeliveryInfo.deliveryFeeText
-            ?.replace("Rp", "", ignoreCase = true)
-            ?.replace(".", "")
-            ?.replace(",", ".")
-            ?.trim()
-            ?.toBigDecimalOrNull() ?: BigDecimal.ZERO
-        val pdfDiskonNota = transaction.computeNoteDiscount(pdfTotalItemSubtotal, pdfDeliveryFee)
+        val pdfAdjustments = transaction.receiptAdjustments()
+        val pdfDiskonNota = pdfAdjustments.noteDiscount
+        val pdfDeliveryFee = pdfAdjustments.deliveryFeeInTotal
         val pdfHasTax = transaction.hasVisibleTax()
         val pdfHasRounding = transaction.roundingAmount.compareTo(BigDecimal.ZERO) != 0
 
@@ -767,6 +754,11 @@ private class TransactionReceiptPrintAdapter(
         canvas.drawText("TOTAL TAGIHAN", summarySplitX + 12f, yRight + 11.5f, grandLabelPaint)
         canvas.drawText(transaction.total.formatReceiptMoney(), right - 4f, yRight + 11.5f, grandValPaint)
         yRight += 21f
+        if (pdfAdjustments.deliveryFeeOutsideTotal > BigDecimal.ZERO) {
+            canvas.drawText(DELIVERY_FEE_OUTSIDE_TOTAL_LABEL, summarySplitX + 12f, yRight + 4f, totalLabelPaint)
+            canvas.drawText(pdfAdjustments.deliveryFeeOutsideTotal.formatReceiptMoney(), right - 4f, yRight + 4f, totalValPaint)
+            yRight += 12f
+        }
 
         val pdfCheckoutPayments = transaction.activeCheckoutPayments()
         if (pdfCheckoutPayments.size > 1 || pdfCheckoutPayments.any { !it.reference.isNullOrBlank() }) {

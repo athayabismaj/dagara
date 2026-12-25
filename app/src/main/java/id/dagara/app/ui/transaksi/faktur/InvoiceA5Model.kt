@@ -3,6 +3,9 @@ package id.dagara.app.ui.transaksi.faktur
 import id.dagara.app.data.model.CashTransactionDetail
 import id.dagara.app.data.model.DocumentBusinessProfile
 import id.dagara.app.data.model.receiptNumber
+import id.dagara.app.data.printer.DELIVERY_FEE_LABEL
+import id.dagara.app.data.printer.DELIVERY_FEE_OUTSIDE_TOTAL_LABEL
+import id.dagara.app.data.printer.receiptAdjustments
 import id.dagara.app.data.remote.dto.ReceiptBankAccountDto
 import id.dagara.app.ui.common.IndonesianNumberWords
 import id.dagara.app.ui.keuangan.formatRupiahFull
@@ -189,7 +192,14 @@ fun buildInvoiceA5Data(
             val sign = if (arithmetic.roundingAmount < 0L) "−" else "+"
             add(InvoiceA5AmountRow("Pembulatan tunai", "$sign${formatRupiahFull(kotlin.math.abs(arithmetic.roundingAmount))}"))
         }
+        val adjustments = tx.receiptAdjustments()
+        if (adjustments.deliveryFeeInTotal > BigDecimal.ZERO) {
+            add(InvoiceA5AmountRow(DELIVERY_FEE_LABEL, "+${formatRupiahFull(adjustments.deliveryFeeInTotal.toLongSafe())}"))
+        }
         add(InvoiceA5AmountRow("Total tagihan", formatRupiahFull(arithmetic.total), isGrandTotal = true, isBold = true))
+        if (adjustments.deliveryFeeOutsideTotal > BigDecimal.ZERO) {
+            add(InvoiceA5AmountRow(DELIVERY_FEE_OUTSIDE_TOTAL_LABEL, formatRupiahFull(adjustments.deliveryFeeOutsideTotal.toLongSafe())))
+        }
     }
 
     val paymentRows = mutableListOf<InvoiceA5AmountRow>()
