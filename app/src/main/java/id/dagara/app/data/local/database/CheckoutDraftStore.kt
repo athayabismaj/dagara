@@ -17,10 +17,10 @@ data class CheckoutDraftRecord(
 
 interface CheckoutDraftStore {
     suspend fun load(): CheckoutDraftRecord?
-    suspend fun save(activeCartJson: String?, heldCartsJson: String?)
-    suspend fun saveForOwner(ownerUserId: String, activeCartJson: String?, heldCartsJson: String?) {
+    /** `false` bila gagal tersimpan. */
+    suspend fun save(activeCartJson: String?, heldCartsJson: String?): Boolean
+    suspend fun saveForOwner(ownerUserId: String, activeCartJson: String?, heldCartsJson: String?): Boolean =
         save(activeCartJson, heldCartsJson)
-    }
     suspend fun clearAll()
 }
 
@@ -49,20 +49,19 @@ class RoomCheckoutDraftStore(
         )
     }
 
-    override suspend fun save(activeCartJson: String?, heldCartsJson: String?) {
-        val ownerUserId = resolveOwnerUserIdOrNull() ?: return
-        saveForOwner(ownerUserId, activeCartJson, heldCartsJson)
+    override suspend fun save(activeCartJson: String?, heldCartsJson: String?): Boolean {
+        val ownerUserId = resolveOwnerUserIdOrNull() ?: return false
+        return saveForOwner(ownerUserId, activeCartJson, heldCartsJson)
     }
 
     override suspend fun saveForOwner(
         ownerUserId: String,
         activeCartJson: String?,
         heldCartsJson: String?
-    ) {
-        val resolvedOwner = ownerUserId.trim().takeIf(String::isNotBlank) ?: return
+    ): Boolean {
+        val resolvedOwner = ownerUserId.trim().takeIf(String::isNotBlank) ?: return false
         if (activeCartJson == null && heldCartsJson == null) {
-            runSuspendCatching { dao.delete(resolvedOwner) }
-            return
+            return runSuspendCatching { dao.delete(resolvedOwner) }.isSuccess
         }
         val entity = CheckoutDraftEntity(
             ownerUserId = resolvedOwner,
@@ -71,7 +70,7 @@ class RoomCheckoutDraftStore(
             schemaVersion = CheckoutDraftRecord.CURRENT_SCHEMA_VERSION,
             updatedAt = clockMillis()
         )
-        runSuspendCatching { dao.upsert(entity) }
+        return runSuspendCatching { dao.upsert(entity) }.isSuccess
     }
 
     override suspend fun clearAll() {

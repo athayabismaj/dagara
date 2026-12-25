@@ -61,11 +61,11 @@ class QuotationCheckoutFlowTest {
         val store = object : PendingSubmissionStore {
             var record: PendingSubmissionRecord? = null
             override suspend fun load(scope: String) = record
+            override suspend fun loadByScopePrefix(scopePrefix: String) = listOfNotNull(record)
             override suspend fun save(record: PendingSubmissionRecord): Boolean { this.record = record; return true }
             override suspend fun clear(scope: String) { record = null }
             override suspend fun purgeExpired() = Unit
         }
-        val persistence = CheckoutPendingSubmissionPersistence(store)
         val command = CheckoutSubmitCommand(
             idempotencyKey = "idem-q",
             items = listOf(CheckoutSubmitItem(productId = "prod-semen", quantity = BigDecimal.ONE)),
@@ -73,8 +73,9 @@ class QuotationCheckoutFlowTest {
             amountPaid = "60000",
             quotationId = "q-1",
         )
-        persistence.markAmbiguous(command, "fp", state(listOf(semen(1))))
-        val restored = CheckoutPendingSubmissionPersistence(store).load()
-        assertEquals("q-1", restored?.command?.quotationId)
+        CheckoutUncertainOrders(store) { 1L }.begin("order-1", command, "fp", state(listOf(semen(1))))
+        val restored = CheckoutUncertainOrders(store) { 2L }.load().single()
+        assertEquals("order-1", restored.orderId)
+        assertEquals(command, restored.command)
     }
 }

@@ -9,6 +9,7 @@ import kotlinx.serialization.encodeToString
 
 @Serializable
 internal data class PersistedActiveCartDraft(
+    val orderId: String = "",
     val items: List<PersistedCartItemDraft> = emptyList(),
     val customer: PersistedCustomerSnapshot? = null,
     val customerSearchQuery: String = "",
@@ -64,6 +65,7 @@ internal object CheckoutCartDraftCodec {
         if (!hasDraftContent) return null
 
         val dto = PersistedActiveCartDraft(
+            orderId = state.activeOrderId,
             items = state.cartItems.map { it.toPersistedDraft() },
             customer = state.selectedCustomer?.toPersistedSnapshot(),
             customerSearchQuery = state.customerSearchQuery,

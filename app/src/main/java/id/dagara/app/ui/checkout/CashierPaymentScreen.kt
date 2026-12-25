@@ -136,11 +136,10 @@ fun CashierPaymentScreen(
     val isSubmitEnabled = !state.isLoading &&
         !state.isPreviewLoading &&
         state.cartItems.isNotEmpty() &&
-        paymentIsValid &&
-        creditCustomerIsValid
+        (state.hasAmbiguousCheckout || (paymentIsValid && creditCustomerIsValid))
 
     val handleSubmitPayment: () -> Unit = {
-        if (!state.isSplitPaymentEnabled && state.selectedPaymentMethod == PaymentMethod.QRIS) {
+        if (!state.hasAmbiguousCheckout && !state.isSplitPaymentEnabled && state.selectedPaymentMethod == PaymentMethod.QRIS) {
             onOpenQrisDialog()
         } else {
             onCheckout()

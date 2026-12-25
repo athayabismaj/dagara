@@ -187,7 +187,7 @@ fun hasPaymentBreakdown(state: CheckoutUiState): Boolean {
  */
 fun paymentActionButtonLabel(state: CheckoutUiState): String {
     return when {
-        state.hasAmbiguousCheckout -> "Periksa Transaksi"
+        state.hasAmbiguousCheckout -> "Periksa lagi"
         state.checkoutPreview?.approvalRequired == true -> "Persetujuan Diskon"
         state.isSplitPaymentEnabled && state.isSplitDpMode -> "Simpan DP Bayar Campur"
         state.isSplitPaymentEnabled -> "Selesaikan Bayar Campur"

@@ -17,6 +17,8 @@ data class CheckoutUiState(
     val customers: List<Customer> = emptyList(),
     val customerSearchQuery: String = "",
     val selectedCustomer: Customer? = null,
+    /** Identitas pesanan di keranjang; kosong selama keranjang kosong. Ikut berpindah saat pesanan diparkir. */
+    val activeOrderId: String = "",
     val cartItems: List<CartItem> = emptyList(),
     val subtotal: BigDecimal = BigDecimal.ZERO,
     val itemDiscountTotal: BigDecimal = BigDecimal.ZERO,
@@ -42,7 +44,10 @@ data class CheckoutUiState(
     val finalTotal: BigDecimal = BigDecimal.ZERO,
     val checkoutPreview: CheckoutPreview? = null,
     val approvedManagerApprovalId: String? = null,
-    val hasAmbiguousCheckout: Boolean = false,
+    /** Pesanan yang belum pasti tersimpan, baik di keranjang maupun di daftar parkir. */
+    val uncertainOrderIds: Set<String> = emptySet(),
+    /** Pesanan yang sedang diperiksa ke server. */
+    val checkingOrderId: String? = null,
     val isPreviewLoading: Boolean = false,
     val selectedPaymentMethod: PaymentMethod = PaymentMethod.TUNAI,
     val amountPaidInput: String = "",
@@ -104,7 +109,10 @@ data class CheckoutUiState(
     val isSavingQuotation: Boolean = false,
     val quotationValidDaysInput: String = "14",
     val quotationNotesInput: String = "",
-)
+) {
+    /** Pesanan di keranjang belum pasti tersimpan: terkunci sampai diperiksa. */
+    val hasAmbiguousCheckout: Boolean get() = activeOrderId in uncertainOrderIds
+}
 
 data class PendingReorderConflict(
     val receiptNumber: String,

@@ -286,6 +286,13 @@ private fun ConsumePosReorderEffects(
             }
         }
     }
+    LaunchedEffect(Unit) {
+        appContainer.posReorderBridge.uncertainOrdersRequested.collect { requested ->
+            if (requested && appContainer.posReorderBridge.consumeUncertainOrdersRequest()) {
+                checkoutViewModel.openUncertainOrders()
+            }
+        }
+    }
 }
 
 @Composable

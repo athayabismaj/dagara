@@ -371,6 +371,9 @@ fun CashierPosRoute(
     if (uiState.isHeldCartsSheetOpen) {
         HeldCartsSheet(
             heldCarts = uiState.heldCarts,
+            uncertainOrderIds = uiState.uncertainOrderIds,
+            checkingOrderId = uiState.checkingOrderId,
+            onRecheck = viewModel::recheckOrder,
             onDismiss = viewModel::dismissHeldCartsSheet,
             onResumeCart = viewModel::resumeHeldCart,
             onDeleteCart = viewModel::deleteHeldCart
@@ -761,6 +764,9 @@ fun CashierCartRoute(
     if (uiState.isHeldCartsSheetOpen) {
         HeldCartsSheet(
             heldCarts = uiState.heldCarts,
+            uncertainOrderIds = uiState.uncertainOrderIds,
+            checkingOrderId = uiState.checkingOrderId,
+            onRecheck = viewModel::recheckOrder,
             onDismiss = viewModel::dismissHeldCartsSheet,
             onResumeCart = viewModel::resumeHeldCart,
             onDeleteCart = viewModel::deleteHeldCart

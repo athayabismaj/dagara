@@ -59,14 +59,6 @@ internal fun RepositoryResult.Error.isCustomerLookupAccessDenied(): Boolean {
         normalizedMessage.contains("admin atau owner")
 }
 
-internal fun RepositoryResult.Error.isAmbiguousCheckoutFailure(): Boolean {
-    val normalized = code.uppercase()
-    return normalized.startsWith("HTTP_5") || normalized in setOf(
-        "NETWORK_TIMEOUT", "NETWORK_UNAVAILABLE", "CONNECTION_FAILED",
-        "CONNECT_TIMEOUT", "CONNECTION_INTERRUPTED", "INVALID_RESPONSE", "EMPTY_BODY"
-    )
-}
-
 internal fun RepositoryResult.Error.isPreDispatchOfflineFallback(): Boolean {
     return code.uppercase() in setOf(
         "CONNECTION_FAILED",
@@ -96,3 +88,21 @@ internal fun offlineSavedMessage(warning: String?): String {
     val base = "Transaksi disimpan lokal. Data akan disinkronkan saat server tersedia."
     return warning?.let { "$base $it" } ?: base
 }
+
+internal const val UNCERTAIN_ORDER_MESSAGE =
+    "Pesanan ini belum pasti tersimpan. Tekan Periksa lagi, atau parkir dulu untuk melayani pembeli lain."
+internal const val UNCERTAIN_PARKED_ORDER_MESSAGE =
+    "Pesanan parkir ini belum pasti tersimpan. Pastikan internet tersambung, lalu tekan Periksa lagi."
+internal const val UNCERTAIN_ORDER_LOCKED_MESSAGE =
+    "Pesanan ini belum pasti tersimpan, jadi belum bisa diubah atau dihapus. Tekan Periksa lagi dulu."
+
+internal fun parkedOrderUnsavedMessage(reason: UiText): UiText {
+    val detail = (reason as? UiText.DynamicString)?.value.orEmpty()
+    return UiText.DynamicString("Pesanan parkir ini pasti belum tersimpan dan bisa dibuka lagi untuk dibayar. $detail".trim())
+}
+
+/** Nomor notanya milik transaksi lain dan nomor baru gagal diterbitkan; kiriman ini pasti tidak tersimpan. */
+internal val RECEIPT_CONFLICT = RepositoryResult.Error(
+    code = "RECEIPT_NUMBER_CONFLICT",
+    message = "Nomor nota sudah terpakai di server.",
+)

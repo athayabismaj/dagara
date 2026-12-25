@@ -5,6 +5,7 @@ import id.dagara.app.domain.pricing.PaymentType
 import id.dagara.app.ui.common.parseWholeRupiahInput
 import id.dagara.app.ui.common.toWholeRupiahInputText
 import java.math.BigDecimal
+import java.util.UUID
 
 /**
  * Hitung ulang keranjang dengan mesin harga lokal ([CartPricing]). Ongkir pengiriman tidak
@@ -13,7 +14,6 @@ import java.math.BigDecimal
 internal fun CheckoutUiState.recalculateCheckoutState(
     items: List<CartItem>,
     discount: CheckoutDiscount?,
-    preserveAmbiguousCheckout: Boolean = false,
 ): CheckoutUiState {
     val paymentType = CartPricing.paymentTypeOf(this)
     val outcome = CartPricing.price(
@@ -28,6 +28,7 @@ internal fun CheckoutUiState.recalculateCheckoutState(
     val result = outcome?.result
     val finalTotal = BigDecimal.valueOf(result?.total ?: 0L)
     return copy(
+        activeOrderId = if (items.isEmpty()) "" else activeOrderId.ifEmpty { UUID.randomUUID().toString() },
         cartItems = outcome?.items ?: items,
         subtotal = BigDecimal.valueOf(result?.grossSubtotal ?: 0L),
         itemDiscountTotal = BigDecimal.valueOf(result?.itemDiscountTotal ?: 0L),
@@ -41,7 +42,6 @@ internal fun CheckoutUiState.recalculateCheckoutState(
         localPricing = result,
         checkoutPreview = null,
         approvedManagerApprovalId = null,
-        hasAmbiguousCheckout = if (preserveAmbiguousCheckout) hasAmbiguousCheckout else false,
         isPreviewLoading = false,
         amountPaidInput = when (selectedPaymentMethod) {
             PaymentMethod.HUTANG -> "0"

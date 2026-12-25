@@ -1,18 +1,10 @@
 package id.dagara.app.ui.checkout
 
-import id.dagara.app.data.local.database.PendingSubmissionRecord
-import id.dagara.app.data.local.database.PendingSubmissionScopes
-import id.dagara.app.data.local.database.PendingSubmissionStatus
-import id.dagara.app.data.local.database.PendingSubmissionStore
-import id.dagara.app.data.model.CheckoutDiscount
 import id.dagara.app.data.model.CheckoutPaymentLine
 import id.dagara.app.data.model.CheckoutSubmitCommand
 import id.dagara.app.data.model.CheckoutSubmitItem
-import id.dagara.app.data.model.Customer
-import id.dagara.app.data.sync.runSuspendCatching
 import java.math.BigDecimal
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.encodeToString
 
 @Serializable
 internal data class PersistedCheckoutSubmitItem(
@@ -79,211 +71,7 @@ internal data class PersistedCheckoutPendingSubmission(
     val activeQuotationNumber: String? = null
 )
 
-internal data class RestoredAmbiguousCheckout(
-    val idempotencyKey: String,
-    val fingerprint: String,
-    val command: CheckoutSubmitCommand,
-    val cartItems: List<CartItem>,
-    val customer: Customer?,
-    val customerSearchQuery: String,
-    val transactionDiscount: CheckoutDiscount?,
-    val selectedPaymentMethod: PaymentMethod,
-    val amountPaidInput: String,
-    val isSplitPaymentEnabled: Boolean,
-    val isSplitDpMode: Boolean,
-    val splitPaymentLines: List<SplitPaymentLineUi>,
-    val isDeliveryEnabled: Boolean,
-    val deliveryFee: BigDecimal,
-    val deliveryFeeInput: String,
-    val deliveryAddress: String,
-    val deliveryCourier: String,
-    val deliveryFleet: String,
-    val deliveryRecipientPhone: String,
-    val deliveryVehiclePlate: String,
-    val deliverySpecialInstructions: String,
-    val activeQuotationId: String?,
-    val activeQuotationNumber: String?
-)
-
-internal class CheckoutPendingSubmissionPersistence(
-    private val store: PendingSubmissionStore,
-    private val clockMillis: () -> Long = { System.currentTimeMillis() }
-) {
-    private var activeKey: String? = null
-    private var activeCreatedAt: Long? = null
-
-    suspend fun load(): RestoredAmbiguousCheckout? {
-        val record = store.load(PendingSubmissionScopes.CHECKOUT) ?: return null
-        val payloadRaw = record.payloadJson?.takeIf(String::isNotBlank)
-        if (payloadRaw == null) {
-            store.clear(PendingSubmissionScopes.CHECKOUT)
-            return null
-        }
-
-        val payload = runSuspendCatching {
-            CheckoutPersistenceJson.decodeFromString<PersistedCheckoutPendingSubmission>(payloadRaw)
-        }.getOrElse {
-            store.clear(PendingSubmissionScopes.CHECKOUT)
-            return null
-        }
-
-        val command = payload.command.toDomainOrNull(expectedKey = record.idempotencyKey)
-        if (command == null) {
-            store.clear(PendingSubmissionScopes.CHECKOUT)
-            return null
-        }
-
-        val cartItems = payload.cartItems.mapNotNull { it.toFallbackCartItemOrNull() }
-        if (payload.cartItems.isNotEmpty() && cartItems.isEmpty()) {
-            store.clear(PendingSubmissionScopes.CHECKOUT)
-            return null
-        }
-
-        activeKey = record.idempotencyKey
-        activeCreatedAt = record.createdAt
-
-        return RestoredAmbiguousCheckout(
-            idempotencyKey = record.idempotencyKey,
-            fingerprint = record.intentJson,
-            command = command,
-            cartItems = cartItems,
-            customer = payload.customer?.toFallbackCustomerOrNull(),
-            customerSearchQuery = payload.customerSearchQuery,
-            transactionDiscount = parseDiscountPair(
-                payload.transactionDiscountType,
-                payload.transactionDiscountValue
-            ),
-            selectedPaymentMethod = parsePaymentMethodOrDefault(payload.selectedPaymentMethod),
-            amountPaidInput = payload.amountPaidInput,
-            isSplitPaymentEnabled = payload.isSplitPaymentEnabled,
-            isSplitDpMode = payload.isSplitDpMode,
-            splitPaymentLines = payload.splitPaymentLines.map { it.toSplitPaymentLineUi() },
-            isDeliveryEnabled = payload.isDeliveryEnabled,
-            deliveryFee = payload.deliveryFee.toBigDecimalOrNull()?.coerceAtLeast(BigDecimal.ZERO) ?: BigDecimal.ZERO,
-            deliveryFeeInput = payload.deliveryFeeInput,
-            deliveryAddress = payload.deliveryAddress,
-            deliveryCourier = payload.deliveryCourier,
-            deliveryFleet = payload.deliveryFleet,
-            deliveryRecipientPhone = payload.deliveryRecipientPhone,
-            deliveryVehiclePlate = payload.deliveryVehiclePlate,
-            deliverySpecialInstructions = payload.deliverySpecialInstructions,
-            activeQuotationId = payload.activeQuotationId,
-            activeQuotationNumber = payload.activeQuotationNumber
-        )
-    }
-
-    suspend fun saveInFlight(
-        command: CheckoutSubmitCommand,
-        fingerprint: String,
-        state: CheckoutUiState
-    ): Boolean {
-        return save(command, fingerprint, state, PendingSubmissionStatus.IN_FLIGHT)
-    }
-
-    suspend fun markAmbiguous(
-        command: CheckoutSubmitCommand,
-        fingerprint: String,
-        state: CheckoutUiState
-    ): Boolean {
-        return save(command, fingerprint, state, PendingSubmissionStatus.AMBIGUOUS)
-    }
-
-    suspend fun saveForOwner(
-        ownerUserId: String,
-        command: CheckoutSubmitCommand,
-        fingerprint: String,
-        state: CheckoutUiState,
-        status: PendingSubmissionStatus = PendingSubmissionStatus.AMBIGUOUS,
-    ): Boolean {
-        val resolvedOwner = ownerUserId.trim().takeIf(String::isNotBlank) ?: return false
-        val prevKey = activeKey
-        val prevCreatedAt = activeCreatedAt
-        val record = buildRecord(command, fingerprint, state, status)
-        val saved = store.saveForOwner(resolvedOwner, record)
-        if (!saved) {
-            activeKey = prevKey
-            activeCreatedAt = prevCreatedAt
-        }
-        return saved
-    }
-
-    suspend fun clear() {
-        activeKey = null
-        activeCreatedAt = null
-        store.clear(PendingSubmissionScopes.CHECKOUT)
-    }
-
-    private suspend fun save(
-        command: CheckoutSubmitCommand,
-        fingerprint: String,
-        state: CheckoutUiState,
-        status: PendingSubmissionStatus
-    ): Boolean {
-        val prevKey = activeKey
-        val prevCreatedAt = activeCreatedAt
-        val record = buildRecord(command, fingerprint, state, status)
-        val saved = store.save(record)
-        if (!saved) {
-            activeKey = prevKey
-            activeCreatedAt = prevCreatedAt
-        }
-        return saved
-    }
-
-    private fun buildRecord(
-        command: CheckoutSubmitCommand,
-        fingerprint: String,
-        state: CheckoutUiState,
-        status: PendingSubmissionStatus,
-    ): PendingSubmissionRecord {
-        val now = clockMillis()
-        val createdAt = if (activeKey == command.idempotencyKey) {
-            activeCreatedAt ?: now
-        } else {
-            now
-        }
-        activeKey = command.idempotencyKey
-        activeCreatedAt = createdAt
-
-        val payload = PersistedCheckoutPendingSubmission(
-            command = command.toPersisted(),
-            cartItems = state.cartItems.map { it.toPersistedDraft() },
-            customer = state.selectedCustomer?.toPersistedSnapshot(),
-            customerSearchQuery = state.customerSearchQuery,
-            transactionDiscountType = state.transactionDiscount?.type?.name,
-            transactionDiscountValue = state.transactionDiscount?.value?.stripTrailingZeros()?.toPlainString(),
-            selectedPaymentMethod = state.selectedPaymentMethod.name,
-            amountPaidInput = state.amountPaidInput,
-            isSplitPaymentEnabled = state.isSplitPaymentEnabled,
-            isSplitDpMode = state.isSplitDpMode,
-            splitPaymentLines = state.splitPaymentLines.map { it.toPersistedLine() },
-            isDeliveryEnabled = state.isDeliveryEnabled,
-            deliveryFee = state.deliveryFee.toPlainString(),
-            deliveryFeeInput = state.deliveryFeeInput,
-            deliveryAddress = state.deliveryAddress,
-            deliveryCourier = state.deliveryCourier,
-            deliveryFleet = state.deliveryFleet,
-            deliveryRecipientPhone = state.deliveryRecipientPhone,
-            deliveryVehiclePlate = state.deliveryVehiclePlate,
-            deliverySpecialInstructions = state.deliverySpecialInstructions,
-            activeQuotationId = state.activeQuotationId,
-            activeQuotationNumber = state.activeQuotationNumber
-        )
-
-        val payloadJson = CheckoutPersistenceJson.encodeToString(payload)
-        return PendingSubmissionRecord(
-            scope = PendingSubmissionScopes.CHECKOUT,
-            idempotencyKey = command.idempotencyKey,
-            intentJson = fingerprint,
-            payloadJson = payloadJson,
-            status = status,
-            createdAt = createdAt,
-            updatedAt = now
-        )
-    }
-}
-
-private fun CheckoutSubmitCommand.toPersisted(): PersistedCheckoutSubmitCommand {
+internal fun CheckoutSubmitCommand.toPersisted(): PersistedCheckoutSubmitCommand {
     return PersistedCheckoutSubmitCommand(
         idempotencyKey = idempotencyKey,
         items = items.map { item ->
@@ -321,7 +109,7 @@ private fun CheckoutSubmitCommand.toPersisted(): PersistedCheckoutSubmitCommand 
     )
 }
 
-private fun PersistedCheckoutSubmitCommand.toDomainOrNull(expectedKey: String): CheckoutSubmitCommand? {
+internal fun PersistedCheckoutSubmitCommand.toDomainOrNull(expectedKey: String): CheckoutSubmitCommand? {
     if (idempotencyKey.isBlank() || idempotencyKey != expectedKey || items.isEmpty()) {
         return null
     }

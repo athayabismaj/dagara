@@ -1,6 +1,7 @@
 package id.dagara.app.navigation
 
 import androidx.compose.foundation.layout.padding
+import id.dagara.app.ui.checkout.components.LocalUncertainOrders
 import kotlinx.coroutines.flow.map
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -286,8 +287,14 @@ fun AppNavGraph(
             offlineStatus.backendStatus == BackendStatus.UNREACHABLE
     }
 
+    val uncertainOrders = rememberUncertainOrders(appContainer, sessionUser?.userId) {
+        appContainer.posReorderBridge.requestUncertainOrders()
+        navController.navigateToCashierPosRoot()
+    }
+
     CompositionLocalProvider(
         LocalAppNotifier provides appNotifier,
+        LocalUncertainOrders provides uncertainOrders,
         LocalOfflineStatus provides offlineStatus,
         LocalSyncButtonController provides syncButtonController,
         LocalStatusDetailNavigator provides onStatusDetailClick,

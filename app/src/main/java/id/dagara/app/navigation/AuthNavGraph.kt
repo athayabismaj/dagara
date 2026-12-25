@@ -32,6 +32,7 @@ import id.dagara.app.ui.auth.TenantIsolationBlockedDialog
 import id.dagara.app.ui.auth.TenantRecoveryEscapeHatchDialog
 import id.dagara.app.ui.auth.TenantSelectionScreen
 import id.dagara.app.ui.auth.rememberOwnerBiometricPromptLauncher
+import id.dagara.app.ui.checkout.components.LocalUncertainOrders
 import kotlinx.coroutines.flow.flowOf
 
 internal fun NavGraphBuilder.authGraph(
@@ -255,6 +256,7 @@ internal fun NavGraphBuilder.authGraph(
             val logoutGuardInfo = PinLogoutGuardInfo(
                 openCashSessionsCount = openCashSessions,
                 unsyncedDataCount = unsyncedData,
+                uncertainOrdersCount = LocalUncertainOrders.current.count,
                 hasTenantIsolationData = openCashSessions > 0 || unsyncedData > 0,
             )
 

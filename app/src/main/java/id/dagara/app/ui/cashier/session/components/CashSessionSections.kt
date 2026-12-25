@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.sp
 import id.dagara.app.ui.cash.CashReconciliationUiState
 import id.dagara.app.ui.checkout.components.PosMetrics
 import id.dagara.app.ui.checkout.components.PosTypography
+import id.dagara.app.ui.checkout.components.UncertainOrdersReminder
 import id.dagara.app.ui.common.parseWholeRupiahInput
 import id.dagara.app.ui.common.toRupiahText
 import id.dagara.app.ui.components.AppSheetFooter
@@ -99,6 +100,7 @@ fun ShiftClosureBottomSheetModal(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            UncertainOrdersReminder(onLeave = onDismiss)
             HorizontalDivider(color = OwnerDivider, thickness = 1.dp)
                 Surface(
                     shape = RoundedCornerShape(PosMetrics.ControlRadius),

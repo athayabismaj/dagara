@@ -187,7 +187,7 @@ class CheckoutViewModelOfflineFallbackTest {
             assertEquals(BackendStatus.UNREACHABLE, backendHealthMonitor.status.value)
             assertEquals(idx + 1, database.transactionDao().getPendingLocalIdsForAutoSync(SyncStatus.PENDING, 100).size)
             assertNull(checkoutDraftStore.load()?.activeCartJson)
-            assertNull(pendingSubmissionStore.load(PendingSubmissionScopes.CHECKOUT))
+            assertTrue(pendingSubmissionStore.loadByScopePrefix(PendingSubmissionScopes.CHECKOUT).isEmpty())
             assertTrue(vm.uiState.value.cartItems.isEmpty())
         }
     }
@@ -313,7 +313,7 @@ class CheckoutViewModelOfflineFallbackTest {
         assertEquals(1, checkoutRepo.submittedCommands.size)
         val firstKey = checkoutRepo.submittedCommands.single().idempotencyKey
         assertTrue(vm1.uiState.value.hasAmbiguousCheckout)
-        assertEquals(PendingSubmissionStatus.AMBIGUOUS, pendingSubmissionStore.load(PendingSubmissionScopes.CHECKOUT)?.status)
+        assertEquals(PendingSubmissionStatus.AMBIGUOUS, pendingSubmissionStore.loadByScopePrefix(PendingSubmissionScopes.CHECKOUT).single().status)
         assertEquals(0, database.transactionDao().getPendingLocalIdsForAutoSync(SyncStatus.PENDING, 100).size)
 
         // Simulate process death + server UNREACHABLE upon restart
@@ -337,7 +337,7 @@ class CheckoutViewModelOfflineFallbackTest {
         assertEquals(2, checkoutRepo.submittedCommands.size)
         assertEquals(firstKey, checkoutRepo.submittedCommands[1].idempotencyKey)
         assertEquals(0, database.transactionDao().getPendingLocalIdsForAutoSync(SyncStatus.PENDING, 100).size)
-        assertNull(pendingSubmissionStore.load(PendingSubmissionScopes.CHECKOUT))
+        assertTrue(pendingSubmissionStore.loadByScopePrefix(PendingSubmissionScopes.CHECKOUT).isEmpty())
     }
 
     @Test
@@ -611,15 +611,15 @@ class CheckoutViewModelOfflineFallbackTest {
         assertEquals(0, database.transactionDao().getPendingLocalIdsForAutoSync(SyncStatus.PENDING, 100).size)
         assertNotNull(vm.uiState.value.errorEvent)
 
-        // Non-IO exception on submitCheckout also keeps backend CONNECTED and does not mark ambiguous
+        // Kegagalan apa pun setelah kirim, termasuk gagal membaca jawaban, tidak membuktikan notanya tidak tersimpan.
         checkoutRepo.previewResult = null
         checkoutRepo.submitResult = RepositoryResult.Exception(SecurityException("local security exception"))
         vm.prepareCheckout(PaymentMethod.TUNAI, BigDecimal("70000"))
         advanceUntilIdle()
 
         assertEquals(BackendStatus.CONNECTED, backendHealthMonitor.status.value)
-        assertFalse(vm.uiState.value.hasAmbiguousCheckout)
-        assertNull(pendingSubmissionStore.load(PendingSubmissionScopes.CHECKOUT))
+        assertTrue(vm.uiState.value.hasAmbiguousCheckout)
+        assertEquals(1, pendingSubmissionStore.loadByScopePrefix(PendingSubmissionScopes.CHECKOUT).size)
     }
 
     @Test

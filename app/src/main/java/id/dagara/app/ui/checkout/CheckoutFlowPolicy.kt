@@ -31,7 +31,7 @@ internal fun detectPriceChangeBeforeSubmit(shown: CheckoutPreview?, fresh: Check
     )
 }
 
-internal fun CheckoutUiState.canStartCheckout(): Boolean = !isLoading && !isPreviewLoading
+internal fun CheckoutUiState.canStartCheckout(): Boolean = !isLoading && !isPreviewLoading && checkingOrderId == null
 
 internal fun requiresFreshDiscountPreview(errorCode: String): Boolean = errorCode in setOf(
     "DISCOUNT_APPROVAL_SCOPE_MISMATCH",
@@ -84,7 +84,6 @@ internal fun CheckoutUiState.withAuthoritativePreview(preview: CheckoutPreview):
     finalTotal = preview.payableTotal,
     checkoutPreview = preview,
     approvedManagerApprovalId = null,
-    hasAmbiguousCheckout = false,
     amountPaidInput = when (selectedPaymentMethod) {
         PaymentMethod.HUTANG -> "0"
         PaymentMethod.DP -> amountPaidInput

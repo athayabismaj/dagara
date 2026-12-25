@@ -36,7 +36,8 @@ internal fun PinSwitchAccountConfirmDialog(
     onDismiss: () -> Unit,
     onConfirmLogout: () -> Unit,
 ) {
-    val hasWarnings = guardInfo.openCashSessionsCount > 0 || guardInfo.unsyncedDataCount > 0
+    val hasWarnings = guardInfo.openCashSessionsCount > 0 || guardInfo.unsyncedDataCount > 0 ||
+        guardInfo.uncertainOrdersCount > 0
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
@@ -88,6 +89,18 @@ internal fun PinSwitchAccountConfirmDialog(
                             }
                             Text(
                                 text = shiftMessage,
+                                style = loginTextStyle(
+                                    fontSize = 13.sp,
+                                    lineHeight = 18.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = colors.teksPeringatan,
+                                ),
+                            )
+                        }
+                        if (guardInfo.uncertainOrdersCount > 0) {
+                            Text(
+                                text = "• Masih ada ${guardInfo.uncertainOrdersCount} pesanan yang belum pasti tersimpan. " +
+                                    "Masukkan PIN lalu periksa dulu di Kasir. Hanya akun kamu yang bisa melanjutkannya.",
                                 style = loginTextStyle(
                                     fontSize = 13.sp,
                                     lineHeight = 18.sp,

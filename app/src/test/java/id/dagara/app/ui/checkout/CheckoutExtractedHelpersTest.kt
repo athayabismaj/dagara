@@ -27,10 +27,7 @@ class CheckoutExtractedHelpersTest {
     }
 
     @Test
-    fun `ambiguous and pre-dispatch classification`() {
-        assertTrue(err("HTTP_503").isAmbiguousCheckoutFailure())
-        assertTrue(err("NETWORK_TIMEOUT").isAmbiguousCheckoutFailure())
-        assertFalse(err("VALIDATION_ERROR").isAmbiguousCheckoutFailure())
+    fun `pre-dispatch classification`() {
         assertTrue(err("CONNECTION_FAILED").isPreDispatchOfflineFallback())
         assertFalse(err("NETWORK_TIMEOUT").isPreDispatchOfflineFallback())
         assertTrue(isPreDispatchOfflineFallbackThrowable(RuntimeException(UnknownHostException("x"))))

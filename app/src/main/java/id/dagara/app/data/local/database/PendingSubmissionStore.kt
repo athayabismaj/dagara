@@ -9,12 +9,24 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 object PendingSubmissionScopes {
+    /** Bentuk lama: satu catatan penjualan per kasir. Hanya dibaca untuk dipindahkan ke [checkoutOrder]. */
     const val CHECKOUT = "checkout"
+    const val CHECKOUT_ORDER_PREFIX = "checkout:"
     const val PURCHASE = "purchase"
     const val SUPPLIER_PAYMENT_PREFIX = "supplier-pay:payable:"
     const val CASHIER_PAY_DEBT = "cashier-pay-debt"
     const val CASHIER_VOID = "cashier-void"
     const val CASHIER_REFUND = "cashier-refund"
+
+    /** Satu catatan per pesanan kasir, jadi pesanan lain tetap bisa dijual. */
+    fun checkoutOrder(orderId: String): String = "$CHECKOUT_ORDER_PREFIX${orderId.trim()}"
+
+    fun checkoutOrderId(scope: String): String =
+        scope.trim().takeIf { it.startsWith(CHECKOUT_ORDER_PREFIX) }?.removePrefix(CHECKOUT_ORDER_PREFIX).orEmpty()
+
+    /** Penjualan yang belum pasti tidak pernah kedaluwarsa: menghapusnya bisa membuat pesanan terjual dua kali. */
+    fun isCheckout(scope: String): Boolean =
+        scope.trim().let { it == CHECKOUT || it.startsWith(CHECKOUT_ORDER_PREFIX) }
 
     const val PRODUCT_PRICING_PREFIX = "product-pricing:"
     const val PRODUCT_CREATE_PREFIX = "product-create:"
@@ -145,7 +157,9 @@ class RoomPendingSubmissionStore(
         ownerUserId: String,
         entity: PendingSubmissionEntity
     ): PendingSubmissionRecord? {
+        val isCheckout = PendingSubmissionScopes.isCheckout(entity.scope)
         val status = PendingSubmissionStatus.fromRaw(entity.status)
+            ?: PendingSubmissionStatus.AMBIGUOUS.takeIf { isCheckout }
         val isExpired = isEntityExpired(
             entity = entity,
             wallNow = clockMillis(),
@@ -154,7 +168,7 @@ class RoomPendingSubmissionStore(
         )
         val isInvalid = entity.schemaVersion != PendingSubmissionRecord.CURRENT_SCHEMA_VERSION ||
             entity.idempotencyKey.isBlank() ||
-            entity.intentJson.isBlank() ||
+            (entity.intentJson.isBlank() && !isCheckout) ||
             status == null ||
             isExpired
 
@@ -168,7 +182,7 @@ class RoomPendingSubmissionStore(
             idempotencyKey = entity.idempotencyKey,
             intentJson = entity.intentJson,
             payloadJson = entity.payloadJson,
-            status = status!!,
+            status = status,
             schemaVersion = entity.schemaVersion,
             createdAt = entity.createdAt,
             updatedAt = entity.updatedAt,
@@ -236,6 +250,7 @@ class RoomPendingSubmissionStore(
         elapsedNow: Long,
         bootNow: Long?,
     ): Boolean {
+        if (PendingSubmissionScopes.isCheckout(entity.scope)) return false
         if (entity.createdAt <= 0L) return true
         val createdElapsed = entity.createdAtElapsedMillis
         if (createdElapsed != null &&
