@@ -1064,30 +1064,15 @@ class CheckoutViewModel(
             setError(UiText.DynamicString("Penawaran ini tidak memiliki item untuk dikonversi."))
             return
         }
-        val mappedItems = quotation.items.map { item ->
-            id.dagara.app.data.model.CashTransactionItem(
-                productId = item.productId,
-                productName = item.productName,
-                unitId = item.unitId,
-                unitName = item.unitName,
-                quantity = item.quantity,
-                priceAtTransaction = item.unitPrice,
-                subtotal = item.subtotal,
-                note = item.note,
-            )
-        }
-        val txDiscount = quotation.transactionDiscountType?.let { type ->
-            if (quotation.transactionDiscountValue > BigDecimal.ZERO) {
-                CheckoutDiscount(type = type, value = quotation.transactionDiscountValue)
-            } else null
-        }
+        val source = QuotationCartSource(quotation, clockMillis())
         loadItemsForCartReorder(
-            sourceItems = mappedItems,
+            sourceItems = source.items,
             customerId = quotation.customerId,
             documentLabel = quotation.quotationNumber,
-            transactionDiscount = txDiscount,
+            transactionDiscount = source.transactionDiscount,
             quotationId = quotation.id,
             quotationNumber = quotation.quotationNumber,
+            quotationPrices = source.prices,
         )
     }
 
@@ -1098,6 +1083,7 @@ class CheckoutViewModel(
         transactionDiscount: CheckoutDiscount?,
         quotationId: String?,
         quotationNumber: String?,
+        quotationPrices: Map<Pair<String, String>, QuotationLinePrice> = emptyMap(),
     ) {
         if (!allowCheckoutIntentMutation()) return
         viewModelScope.launch {
@@ -1163,6 +1149,7 @@ class CheckoutViewModel(
             val plan = buildCheckoutReorderPlan(
                 transactionItems = sourceItems,
                 resolvedProducts = resolvedMap,
+                quotationPrices = quotationPrices,
             )
 
             if (plan.items.isEmpty()) {
@@ -1215,7 +1202,7 @@ class CheckoutViewModel(
             )
         } else {
             val mergeResult = mergeReorderItemsIntoCart(
-                existingItems = _uiState.value.cartItems,
+                existingItems = _uiState.value.itemsWithoutOtherQuotation(conflict.quotationId),
                 incomingItems = conflict.plan.items,
                 resolvedProducts = conflict.resolvedProducts,
             )
@@ -1328,11 +1315,13 @@ class CheckoutViewModel(
     ) {
         cartGeneration++
         _uiState.update { state ->
+            // Isi keranjang diganti seluruhnya: ini pesanan baru dengan identitas sendiri.
             val customerAddress = customer?.address?.takeIf { it.isNotBlank() }.orEmpty()
             val customerPhone = customer?.phone?.takeIf { it.isNotBlank() }.orEmpty()
             state.copy(
                 isReordering = false,
                 pendingReorderConflict = null,
+                activeOrderId = "",
                 activeQuotationId = quotationId,
                 activeQuotationNumber = quotationNumber,
                 selectedCustomer = customer,
@@ -3036,8 +3025,9 @@ class CheckoutViewModel(
         private const val MAX_CASH_INPUT_LENGTH = 12
     }
 
+    /** Barang terakhir hilang berarti pesanan selesai: pembeli berikutnya mulai dari keranjang yang bersih. */
     private fun CheckoutUiState.withCart(items: List<CartItem>): CheckoutUiState =
-        recalculateCheckoutState(items, transactionDiscount)
+        if (items.isEmpty()) withEmptyCart() else recalculateCheckoutState(items, transactionDiscount)
 
     private fun CheckoutUiState.withTransactionDiscount(discount: CheckoutDiscount?): CheckoutUiState =
         recalculateCheckoutState(cartItems, discount)

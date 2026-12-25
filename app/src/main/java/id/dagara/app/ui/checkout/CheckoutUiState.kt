@@ -147,7 +147,9 @@ data class HeldCart(
     val isDeliveryEnabled: Boolean = false,
     val subtotal: BigDecimal,
     val finalTotal: BigDecimal,
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    val quotationId: String? = null,
+    val quotationNumber: String? = null,
 )
 
 data class ActiveCashSessionUi(
@@ -215,6 +217,8 @@ data class CartItem(
     /** Diskon katalog produk (`PERCENTAGE` | `FIXED_AMOUNT`), dihitung mesin harga. */
     val catalogDiscountType: String? = null,
     val catalogDiscountValue: BigDecimal? = null,
+    /** Harga dari RAB yang sedang dipakai pesanan ini; `null` untuk barang biasa. */
+    val quotationPrice: QuotationLinePrice? = null,
 ) {
     val hasSecondaryUnit: Boolean
         get() = secondaryUnitFactor != null && secondaryUnitFactor > BigDecimal.ONE

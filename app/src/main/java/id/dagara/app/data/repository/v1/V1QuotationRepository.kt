@@ -1,6 +1,7 @@
 package id.dagara.app.data.repository.v1
 
 import id.dagara.app.data.local.checkout.normalizeExactDecimal
+import id.dagara.app.data.model.CheckoutDiscount
 import id.dagara.app.data.model.CreateQuotationCommand
 import id.dagara.app.data.model.DiscountType
 import id.dagara.app.data.model.QuotationDetail
@@ -183,12 +184,14 @@ internal fun QuotationV1Dto.toDetail() = QuotationDetail(
             unitName = item.unitSymbol.takeIf(String::isNotBlank),
             quantity = item.quantity,
             unitPrice = item.unitPrice.rp(),
-            // Hanya diskon manual yang dibawa ke keranjang; diskon katalog dihitung ulang oleh server.
             discountType = item.discountType.toDiscountType().takeIf { item.discountSource.equals("MANUAL", ignoreCase = true) },
             discountValue = if (item.discountSource.equals("MANUAL", ignoreCase = true)) item.discountValue else BigDecimal.ZERO,
             discountAmount = item.discountAmount.rp(),
             subtotal = item.subtotal.rp(),
             note = item.note,
+            catalogDiscount = item.discountType.toDiscountType()
+                ?.takeIf { item.discountSource.equals("CATALOG", ignoreCase = true) }
+                ?.let { CheckoutDiscount(it, item.discountValue) },
         )
     },
 )

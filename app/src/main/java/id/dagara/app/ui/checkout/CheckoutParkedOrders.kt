@@ -20,6 +20,8 @@ private fun CheckoutUiState.toHeldCart(note: String) = HeldCart(
     isDeliveryEnabled = isDeliveryEnabled,
     subtotal = subtotal,
     finalTotal = finalTotal,
+    quotationId = activeQuotationId,
+    quotationNumber = activeQuotationNumber,
 )
 
 internal fun CheckoutUiState.withActiveOrderParked(note: String): CheckoutUiState {
@@ -58,11 +60,13 @@ internal fun CheckoutUiState.withParkedOrderResumed(heldCartId: String): Checkou
         deliveryRecipientPhone = target.deliveryRecipientPhone,
         deliveryVehiclePlate = target.deliveryVehiclePlate,
         deliverySpecialInstructions = target.deliverySpecialInstructions,
+        activeQuotationId = target.quotationId,
+        activeQuotationNumber = target.quotationNumber,
         quickFeedbackMessage = "Pesanan \"${target.note}\" dimuat ke keranjang.",
     ).recalculateCheckoutState(items = target.items, discount = target.transactionDiscount)
 }
 
-/** Keranjang kosong untuk pesanan berikutnya; pelanggan, diskon, dan pengiriman pesanan sebelumnya dilepas. */
+/** Keranjang kosong untuk pesanan berikutnya; RAB, pelanggan, diskon, dan pengiriman pesanan sebelumnya dilepas. */
 internal fun CheckoutUiState.withEmptyCart(): CheckoutUiState = copy(
     selectedCustomer = null,
     customerSearchQuery = "",
@@ -75,6 +79,8 @@ internal fun CheckoutUiState.withEmptyCart(): CheckoutUiState = copy(
     deliveryRecipientPhone = "",
     deliveryVehiclePlate = "",
     deliverySpecialInstructions = "",
+    activeQuotationId = null,
+    activeQuotationNumber = null,
 ).recalculateCheckoutState(items = emptyList(), discount = null)
 
 internal fun CheckoutUiState.itemsOfOrder(orderId: String): List<CartItem> = when (orderId) {

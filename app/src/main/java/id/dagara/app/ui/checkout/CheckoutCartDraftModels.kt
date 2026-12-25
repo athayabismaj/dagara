@@ -41,7 +41,29 @@ internal data class PersistedCartItemDraft(
     val isContractorPriceApplied: Boolean = false,
     val catalogDiscountType: String? = null,
     val catalogDiscountValue: String? = null,
+    val quotationPrice: PersistedQuotationLinePrice? = null,
 )
+
+@Serializable
+internal data class PersistedQuotationLinePrice(
+    val unitPrice: String,
+    val discountType: String? = null,
+    val discountValue: String = "0",
+    val isCatalogDiscount: Boolean = false,
+    val isSecondaryUnit: Boolean = false,
+)
+
+private fun QuotationLinePrice.toPersisted() = PersistedQuotationLinePrice(
+    unitPrice = unitPrice.toPlainString(),
+    discountType = discountType,
+    discountValue = discountValue.toPlainString(),
+    isCatalogDiscount = isCatalogDiscount,
+    isSecondaryUnit = isSecondaryUnit,
+)
+
+private fun PersistedQuotationLinePrice.toLinePriceOrNull(): QuotationLinePrice? = unitPrice.toBigDecimalOrNull()?.let { price ->
+    QuotationLinePrice(price, discountType, discountValue.toBigDecimalOrNull() ?: BigDecimal.ZERO, isCatalogDiscount, isSecondaryUnit)
+}
 
 @Serializable
 internal data class PersistedCustomerSnapshot(
@@ -89,6 +111,7 @@ internal fun CartItem.toPersistedDraft(): PersistedCartItemDraft {
         isContractorPriceApplied = isContractorPriceApplied,
         catalogDiscountType = catalogDiscountType,
         catalogDiscountValue = catalogDiscountValue?.toPlainString(),
+        quotationPrice = quotationPrice?.toPersisted(),
     )
 }
 
@@ -138,6 +161,7 @@ internal fun PersistedCartItemDraft.toFallbackCartItemOrNull(): CartItem? {
         baseUnitId = baseUnitId,
         catalogDiscountType = catalogDiscountType,
         catalogDiscountValue = catalogDiscountValue?.toBigDecimalOrNull(),
+        quotationPrice = quotationPrice?.toLinePriceOrNull(),
     )
 }
 

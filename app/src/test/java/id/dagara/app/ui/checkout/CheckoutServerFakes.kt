@@ -146,3 +146,6 @@ internal fun posProduct(sku: String, stock: String = "40", price: String = "1000
     unitName = "pcs",
     stockQty = BigDecimal(stock),
 )
+
+internal fun FakeCheckoutServer.byReceiptResult(receiptNumber: String): RepositoryResult<List<CashTransaction>> =
+    RepositoryResult.Success(byReceipt(receiptNumber))

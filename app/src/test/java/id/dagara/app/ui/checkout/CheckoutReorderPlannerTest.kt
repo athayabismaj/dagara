@@ -168,4 +168,21 @@ class CheckoutReorderPlannerTest {
         assertEquals(null, bridge.pendingReorder.value)
         assertEquals(null, bridge.consume())
     }
+
+    @Test
+    fun `barang bersatuan kedua disalin dengan satuannya dan dibatasi stok`() {
+        val palet = sampleProduct("p1", "Semen", price = "60000", stock = "100").let {
+            it.copy(product = it.product.copy(secondaryUnitId = "u2", secondaryUnitName = "palet", secondaryUnitFactor = BigDecimal("40")))
+        }
+        val plan = buildCheckoutReorderPlan(
+            transactionItems = listOf(
+                sampleTxItem("p1", "Semen", "3").copy(unitId = "u2", unitName = "palet"),
+                sampleTxItem("p1", "Semen", "5"),
+            ),
+            resolvedProducts = mapOf("p1" to palet),
+        )
+        assertEquals(listOf(true to 2, false to 5), plan.items.map { it.isSecondaryUnit to it.quantity })
+        assertEquals("palet", plan.items.first().unitName)
+        assertEquals(1, plan.adjustedItems.size)
+    }
 }

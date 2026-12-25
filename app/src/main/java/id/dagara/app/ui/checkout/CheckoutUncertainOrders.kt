@@ -243,6 +243,8 @@ private fun UncertainOrder.toHeldCart(): HeldCart {
         subtotal = total,
         finalTotal = total,
         createdAt = createdAt,
+        quotationId = saved.activeQuotationId,
+        quotationNumber = saved.activeQuotationNumber,
     )
 }
 
