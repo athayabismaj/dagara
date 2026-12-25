@@ -1156,23 +1156,3 @@ internal fun PasswordEyeIcon(
         }
     }
 }
-
-@Composable
-internal fun DevGearIcon(
-    color: Color,
-    modifier: Modifier = Modifier,
-) {
-    val gearPath = remember {
-        PathParser().parsePathString(
-            "M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"
-        ).toPath()
-    }
-    Canvas(modifier = modifier.size(16.dp)) {
-        val scale = size.width / 24f
-        val stroke = Stroke(width = 1.8f, cap = StrokeCap.Round, join = StrokeJoin.Round)
-        withTransform({ scale(scale, scale, Offset.Zero) }) {
-            drawCircle(color = color, radius = 3f, center = Offset(12f, 12f), style = stroke)
-            drawPath(gearPath, color = color, style = stroke)
-        }
-    }
-}

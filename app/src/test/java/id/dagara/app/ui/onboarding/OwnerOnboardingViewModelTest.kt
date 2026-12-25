@@ -189,11 +189,11 @@ class OwnerOnboardingViewModelTest {
 
         override suspend fun updateStoreSettings(command: UpdateStoreSettingsCommand): RepositoryResult<StoreSettings> {
             current = current.copy(
-                storeName = command.storeName,
-                address = command.address,
-                phone = command.phone,
-                receiptHeader = command.receiptHeader,
-                receiptFooter = command.receiptFooter,
+                storeName = command.storeName ?: current.storeName,
+                address = command.address ?: current.address,
+                phone = command.phone ?: current.phone,
+                receiptHeader = command.receiptHeader ?: current.receiptHeader,
+                receiptFooter = command.receiptFooter ?: current.receiptFooter,
                 taxEnabled = command.taxEnabled ?: current.taxEnabled,
                 taxRate = command.taxRate ?: current.taxRate,
             )

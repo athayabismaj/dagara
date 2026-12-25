@@ -1,0 +1,155 @@
+package id.dagara.app.ui.sync
+
+import android.app.Application
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
+import com.github.takahirom.roborazzi.RoborazziOptions
+import com.github.takahirom.roborazzi.RoborazziTaskType
+import com.github.takahirom.roborazzi.captureRoboImage
+import id.dagara.app.data.local.isolation.TenantRecoveryStep
+import id.dagara.app.data.local.isolation.TenantRecoveryUiState
+import id.dagara.app.data.repository.CashierSyncItemUi
+import id.dagara.app.data.sync.OfflineSessionAgePolicy
+import id.dagara.app.ui.auth.TenantRecoveryContent
+import id.dagara.app.ui.cashier.sync.CashierSyncUiState
+import id.dagara.app.ui.settings.pages.SettingsPageFrame
+import id.dagara.app.ui.theme.DagaraColorTokens
+import id.dagara.app.ui.theme.DarkDagaraColors
+import id.dagara.app.ui.theme.LightDagaraColors
+import id.dagara.app.ui.theme.LocalDagaraColors
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+@OptIn(ExperimentalRoborazziApi::class)
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], application = Application::class, qualifiers = "w390dp-h1100dp-mdpi")
+class SyncPageTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private var sends = 0
+    private var reviewsOpened = 0
+    private val openReviews: () -> Unit = { reviewsOpened++ }
+    private val shared = mutableListOf<CashierSyncItemUi>()
+
+    private fun show(
+        state: CashierSyncUiState,
+        isOwner: Boolean = false,
+        colors: DagaraColorTokens = LightDagaraColors,
+    ) {
+        composeRule.setContent {
+            CompositionLocalProvider(LocalDagaraColors provides colors) {
+                SettingsPageFrame("Sinkronisasi", sidebar = null, colors = colors, onBack = {}) {
+                    SyncPageContent(state, colors, { sends++ }, {}, { shared += it }, { _, _ -> }, openReviews.takeIf { isOwner })
+                }
+            }
+        }
+        composeRule.waitForIdle()
+    }
+
+    private fun capture(name: String) = composeRule.onRoot().captureRoboImage(
+        file = File("build/roborazzi/sinkron_$name.png").apply { parentFile?.mkdirs() },
+        roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record),
+    )
+
+    @Test
+    fun unsentDataIsCountedExplainedAndSentWithOneButton() {
+        show(previewSyncState)
+        composeRule.onNodeWithText("3 data belum terkirim").assertIsDisplayed()
+        composeRule.onNodeWithText("Datanya aman di HP ini.", substring = true).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("sync-send-now").performScrollTo().performClick()
+        assertEquals(1, sends)
+        composeRule.onNodeWithTag("sync-share-queue-1").performScrollTo().performClick()
+        assertEquals("queue-1", shared.single().id)
+    }
+
+    @Test
+    fun nothingOnThePageDeletesOrHidesData() {
+        show(previewSyncState, isOwner = true)
+        listOf("Hapus", "Tandai", "Abaikan").forEach {
+            composeRule.onAllNodesWithText(it, substring = true).assertCountEquals(0)
+        }
+    }
+
+    @Test
+    fun onlyTheOwnerGetsTheReviewShortcut() {
+        show(previewSyncState, isOwner = true)
+        composeRule.onNodeWithTag("sync-open-reviews").performScrollTo().performClick()
+        assertEquals(1, reviewsOpened)
+    }
+
+    @Test
+    fun cashierHasNoReviewShortcut() {
+        show(previewSyncState)
+        composeRule.onAllNodesWithTag("sync-open-reviews").assertCountEquals(0)
+    }
+
+    @Test
+    fun emptyQueueSaysEverythingWasSent() {
+        show(CashierSyncUiState(isInitialLoading = false, isServerOnline = true))
+        composeRule.onNodeWithText("Semua data sudah terkirim").assertIsDisplayed()
+        composeRule.onNodeWithTag("sync-empty").assertIsDisplayed()
+    }
+
+    @Test
+    fun oldShiftWarningIsShownFirst() {
+        val openedAt = 1_700_000_000_000L
+        val alert = OfflineSessionAgePolicy.evaluateOpenedAt(openedAt, openedAt + 66 * OfflineSessionAgePolicy.MILLIS_PER_HOUR)!!
+        show(previewSyncState.copy(offlineSessionAgeAlert = alert))
+        composeRule.onNodeWithTag("offline-session-age-critical-banner").assertIsDisplayed()
+        composeRule.onNodeWithText(alert.message).assertIsDisplayed()
+    }
+
+    @Test fun kasirTerang() { show(previewSyncState); capture("kasir_terang") }
+    @Test fun pemilikGelap() { show(previewSyncState.copy(isServerOnline = false), isOwner = true, colors = DarkDagaraColors); capture("pemilik_gelap") }
+
+    private fun showRecovery(confirmation: String, colors: DagaraColorTokens = LightDagaraColors) {
+        val state = TenantRecoveryUiState(
+            step = TenantRecoveryStep.CONFIRM_DELETE,
+            pinVerified = true,
+            exportCompleted = true,
+            exportedFileName = "dagara-backup-lokal-toko-lama.json",
+            confirmationInput = confirmation,
+        )
+        composeRule.setContent {
+            CompositionLocalProvider(LocalDagaraColors provides colors) { TenantRecoveryContent(state, "usaha Toko Lama", colors, {}) }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Langkah 3 dari 3", substring = true).assertIsDisplayed()
+    }
+
+    private fun captureRecovery(name: String, colors: DagaraColorTokens) {
+        showRecovery("HAPUS", colors)
+        composeRule.onNodeWithTag("tenant-dialog").captureRoboImage(
+            file = File("build/roborazzi/pemulihan_$name.png"),
+            roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record),
+        )
+    }
+
+    @Test
+    fun oldStoreDataCannotBeDeletedBeforeTypingHapus() {
+        showRecovery("hapu")
+        composeRule.onNodeWithTag("tenant-dialog-confirm").assertIsNotEnabled()
+    }
+
+    @Test fun pemulihanTerang() = captureRecovery("terang", LightDagaraColors)
+    @Test fun pemulihanGelap() = captureRecovery("gelap", DarkDagaraColors)
+}

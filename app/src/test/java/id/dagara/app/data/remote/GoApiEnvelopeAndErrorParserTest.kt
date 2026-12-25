@@ -2,10 +2,7 @@ package id.dagara.app.data.remote
 
 import id.dagara.app.data.remote.v1.ProductPriceTierV1Dto
 import id.dagara.app.data.remote.v1.ProductV1Dto
-import id.dagara.app.data.sync.SyncErrorCategory
-import id.dagara.app.data.sync.SyncErrorClassifier
 import java.math.BigDecimal
-import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -153,22 +150,6 @@ class GoApiEnvelopeAndErrorParserTest {
         )
         assertEquals(ApiErrorCodes.VALIDATION_ERROR, misleadingNetwork.code)
         assertFalse(UserFacingErrorMapper.isNetworkErrorCode(misleadingNetwork.code))
-
-        val businessRuleTextOn503 = SyncErrorClassifier.classify(
-            httpCode = 422,
-            message = "violates business rule in database",
-            errorCode = "VALIDATION_ERROR",
-            retryable = false,
-        )
-        assertEquals(SyncErrorCategory.VALIDATION, businessRuleTextOn503.category)
-
-        val retryableTrue = SyncErrorClassifier.classify(
-            httpCode = 400,
-            message = "anything",
-            errorCode = "TEMP_GATEWAY",
-            retryable = true,
-        )
-        assertEquals(SyncErrorCategory.NETWORK, retryableTrue.category)
 
         assertNull(
             ApiErrorParser.parse(426, """{"error":{"code":"APP_UPDATE_REQUIRED","message":"Perbarui"}}""")

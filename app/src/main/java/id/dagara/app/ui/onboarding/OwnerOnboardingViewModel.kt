@@ -274,34 +274,25 @@ class OwnerOnboardingViewModel(
         }
     }
 
+    /** Isian kosong mengosongkan kolom, kecuali nilai lama gagal dimuat sehingga pengguna tidak melihatnya. */
+    private fun OwnerOnboardingUiState.optionalValue(input: String): String? =
+        input.trim().takeIf { it.isNotEmpty() || baselineStoreSettings != null }
+
     fun saveTaxAndAdvance() {
         val state = _uiState.value
-        val base = state.baselineStoreSettings
         val parsedRate = state.taxRateInput.trim().replace(',', '.').toBigDecimalOrNull()
         if (state.taxEnabled && (parsedRate == null || parsedRate < BigDecimal.ZERO || parsedRate > BigDecimal("100"))) {
             _uiState.update { it.copy(error = "Tarif pajak harus antara 0% sampai 100%.") }
             return
         }
-        val effectiveRate = parsedRate ?: base?.taxRate ?: BigDecimal("11.00")
-        val resolvedOutletName = state.storeNameInput.trim().ifEmpty { base?.storeName?.ifBlank { state.baselineTenantName } ?: "Outlet Utama" }
         val command = UpdateStoreSettingsCommand(
-            storeName = resolvedOutletName,
-            address = base?.address,
-            phone = base?.phone,
-            receiptHeader = base?.receiptHeader,
-            receiptFooter = base?.receiptFooter,
-            printerSize = base?.printerSize ?: "58mm",
-            cashierDiscountLimitPercent = base?.cashierDiscountLimitPercent ?: BigDecimal("10.00"),
             taxEnabled = state.taxEnabled,
-            taxRate = effectiveRate,
+            taxRate = parsedRate,
             taxMode = state.taxMode,
             taxLabel = state.taxLabel.trim().ifEmpty { "PPN" },
-            storeNpwp = state.storeNpwp.trim().takeIf { it.isNotEmpty() },
+            storeNpwp = state.optionalValue(state.storeNpwp),
             cashRoundingUnit = state.cashRoundingUnit,
             cashRoundingRule = state.cashRoundingRule,
-            offlinePinValidDays = base?.offlinePinValidDays ?: 7,
-            managerApprovalTtlMinutes = base?.managerApprovalTtlMinutes,
-            showLogoOnReceipt = base?.showLogoOnReceipt ?: false,
         )
         viewModelScope.launch {
             _uiState.update { it.copy(isSubmitting = true, error = null, message = null) }
@@ -339,25 +330,12 @@ class OwnerOnboardingViewModel(
             _uiState.update { it.copy(error = "Nama outlet / toko pada struk wajib diisi.") }
             return
         }
-        val base = state.baselineStoreSettings
         val command = UpdateStoreSettingsCommand(
             storeName = cleanedStoreName,
-            address = state.addressInput.trim().takeIf { it.isNotEmpty() },
-            phone = state.phoneInput.trim().takeIf { it.isNotEmpty() },
-            receiptHeader = state.receiptHeaderInput.trim().takeIf { it.isNotEmpty() },
-            receiptFooter = state.receiptFooterInput.trim().takeIf { it.isNotEmpty() },
-            printerSize = base?.printerSize ?: "58mm",
-            cashierDiscountLimitPercent = base?.cashierDiscountLimitPercent ?: BigDecimal("10.00"),
-            taxEnabled = base?.taxEnabled ?: state.taxEnabled,
-            taxRate = base?.taxRate ?: BigDecimal("11.00"),
-            taxMode = base?.taxMode ?: state.taxMode,
-            taxLabel = base?.taxLabel ?: state.taxLabel,
-            storeNpwp = base?.storeNpwp,
-            cashRoundingUnit = base?.cashRoundingUnit ?: state.cashRoundingUnit,
-            cashRoundingRule = base?.cashRoundingRule ?: state.cashRoundingRule,
-            offlinePinValidDays = base?.offlinePinValidDays ?: 7,
-            managerApprovalTtlMinutes = base?.managerApprovalTtlMinutes,
-            showLogoOnReceipt = base?.showLogoOnReceipt ?: false,
+            address = state.optionalValue(state.addressInput),
+            phone = state.optionalValue(state.phoneInput),
+            receiptHeader = state.optionalValue(state.receiptHeaderInput),
+            receiptFooter = state.optionalValue(state.receiptFooterInput),
         )
         viewModelScope.launch {
             _uiState.update { it.copy(isSubmitting = true, error = null, message = null) }

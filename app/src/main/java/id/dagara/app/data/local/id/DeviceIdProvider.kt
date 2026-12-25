@@ -2,12 +2,11 @@ package id.dagara.app.data.local.id
 
 import android.content.Context
 import android.provider.Settings
-import id.dagara.app.BuildConfig
-import id.dagara.app.data.remote.DevServerConfigStore
+import id.dagara.app.data.remote.ServerEndpoint
 
 class DeviceIdProvider(
     context: Context,
-    private val devServerConfigStore: DevServerConfigStore? = null,
+    private val serverEndpoint: ServerEndpoint? = null,
 ) {
     private val appContext = context.applicationContext
 
@@ -20,9 +19,5 @@ class DeviceIdProvider(
     }
 
     val deviceId: String
-        get() = if (BuildConfig.DEBUG && devServerConfigStore?.isRuntimeOverrideEnabled == true) {
-            devServerConfigStore.getDebugDeviceIdOverride() ?: hardwareDeviceId
-        } else {
-            hardwareDeviceId
-        }
+        get() = serverEndpoint?.deviceIdOverride() ?: hardwareDeviceId
 }

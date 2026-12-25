@@ -4,7 +4,6 @@ import id.dagara.app.data.local.model.SyncEntityType
 import id.dagara.app.data.local.model.SyncStatus
 import id.dagara.app.data.repository.SyncMonitoringSnapshot
 import id.dagara.app.data.repository.SyncQueueUiModel
-import id.dagara.app.data.sync.SyncErrorCategory
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -176,13 +175,8 @@ class SyncIndicatorReducerTest {
     private fun item(id: Long, status: SyncStatus, retryCount: Int = 0) = SyncQueueUiModel(
         localId = id,
         entityType = SyncEntityType.TRANSACTION,
-        entityId = id,
         syncStatus = status,
         retryCount = retryCount,
-        lastError = null,
-        errorCategory = SyncErrorCategory.UNKNOWN,
-        recommendation = "",
-        createdAt = 0L,
         updatedAt = 0L,
     )
 }

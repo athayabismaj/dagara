@@ -195,7 +195,7 @@ fun CashierPosScreen(
     val isOnline = offlineStatus.isInternetOnline && offlineStatus.backendStatus == BackendStatus.CONNECTED
     val syncPendingCount = offlineStatus.totalSyncBadgeCount
     val otherUsersPendingCount = offlineStatus.otherUsersPendingSyncCount
-    val isPrinterReady = devicePreferences.printerBluetoothAddress.isNotBlank()
+    val isPrinterReady = devicePreferences.isPrinterConfigured
     val cashierSyncNavigator = LocalCashierSyncNavigator.current
 
     val allCategory = "Semua Kategori"

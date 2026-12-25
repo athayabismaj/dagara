@@ -2,7 +2,6 @@ package id.dagara.app.data.local.model
 
 object AppSettingKeys {
     const val DATA_MODE = "app_data_mode"
-    const val SERVER_BASE_URL = "server_base_url"
     const val AUTO_PRINT_RECEIPT = "device_auto_print_receipt"
     const val PAPER_SIZE = "device_paper_size"
     const val PRINTER_CONNECTION_TYPE = "device_printer_connection_type"
@@ -10,7 +9,6 @@ object AppSettingKeys {
     const val PRINTER_BLUETOOTH_NAME = "device_printer_bluetooth_name"
     const val PRINTER_AUTO_CUT = "device_printer_auto_cut"
     const val PRINTER_OPEN_DRAWER = "device_printer_open_drawer"
-    const val CASH_TOLERANCE = "device_cash_tolerance"
     const val AUTO_LOCK_MINUTES = "device_auto_lock_minutes"
     const val OWNER_BIOMETRIC_UNLOCK = "device_owner_biometric_unlock"
     const val IDLE_LAST_ACTIVITY_ELAPSED = "device_idle_last_activity_elapsed"

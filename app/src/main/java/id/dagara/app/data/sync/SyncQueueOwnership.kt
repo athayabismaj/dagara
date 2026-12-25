@@ -6,7 +6,6 @@ import id.dagara.app.data.local.dao.TransactionDao
 import id.dagara.app.data.local.entity.LocalCashSessionEntity
 import id.dagara.app.data.local.entity.SyncQueueEntity
 import id.dagara.app.data.local.model.SyncEntityType
-import id.dagara.app.data.local.model.SyncStatus
 
 internal data class PartitionedSyncQueue(
     val ownItems: List<SyncQueueEntity>,
@@ -77,7 +76,7 @@ internal suspend fun partitionSyncQueueByUser(
         }
         if (belongsToActiveUser) {
             ownItems += item
-        } else if (item.status != SyncStatus.SYNCED) {
+        } else if (item.status.isUnsent) {
             otherUsersPendingCount += 1
         }
     }

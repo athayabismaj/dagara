@@ -7,6 +7,12 @@ enum class SyncStatus {
     FAILED,
     CONFLICT,
     IN_REVIEW,
+
+    /** Pemilik memutuskan tidak mencatat data ini. Barisnya tetap disimpan, tidak pernah dikirim lagi. */
+    DISMISSED;
+
+    /** Masih ada di HP ini saja: belum tercatat di server dan belum diputuskan pemilik. */
+    val isUnsent: Boolean get() = this != SYNCED && this != DISMISSED
 }
 
 enum class SyncOperation {

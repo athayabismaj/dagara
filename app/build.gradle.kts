@@ -132,6 +132,18 @@ val sentryEnvironment = providers.gradleProperty("DAGARA_SENTRY_ENV")
     ?.takeIf { it.isNotEmpty() }
     ?: "production"
 
+/** Kontak di halaman Bantuan; kosong = tombolnya tidak tampil. */
+val supportWhatsApp = providers.gradleProperty("DAGARA_SUPPORT_WHATSAPP")
+    .orElse(providers.environmentVariable("DAGARA_SUPPORT_WHATSAPP"))
+    .orNull
+    ?.trim()
+    .orEmpty()
+val supportEmail = providers.gradleProperty("DAGARA_SUPPORT_EMAIL")
+    .orElse(providers.environmentVariable("DAGARA_SUPPORT_EMAIL"))
+    .orNull
+    ?.trim()
+    .orEmpty()
+
 fun escapeBuildConfigString(value: String): String =
     value.replace("\\", "\\\\").replace("\"", "\\\"")
 
@@ -142,10 +154,16 @@ fun isInsideDirectory(candidate: File, directory: File): Boolean {
     return candidatePath == dirPath || candidatePath.startsWith(dirPath + File.separator)
 }
 
+/**
+ * Pemeriksaan isi APK rilis tanpa rahasia: `-PDAGARA_RELEASE_CHECK=true` menghasilkan APK TANPA tanda tangan
+ * (tidak bisa dipasang) sehingga keystore tidak dibutuhkan. Lihat docs/RELEASE.md.
+ */
+val releaseCheckOnly = providers.gradleProperty("DAGARA_RELEASE_CHECK").orNull.equals("true", ignoreCase = true)
 val keystorePropertiesPath = providers.gradleProperty("DAGARA_KEYSTORE_PROPERTIES")
     .orElse(providers.environmentVariable("DAGARA_KEYSTORE_PROPERTIES"))
     .orNull
     ?.trim()
+    ?.takeUnless { releaseCheckOnly }
 
 val keystorePropsFile = keystorePropertiesPath?.takeIf { it.isNotEmpty() }?.let { file(it).canonicalFile }
 val keystoreProperties = Properties().apply {
@@ -174,6 +192,8 @@ if (releaseRequested) {
     require(isValidReleaseApiBaseUrl(productionBaseUrl)) {
         "DAGARA_API_BASE_URL wajib diisi dengan URL HTTPS publik non-lokal untuk build release (contoh: -PDAGARA_API_BASE_URL=https://api.dagara.id/)"
     }
+}
+if (releaseRequested && !releaseCheckOnly) {
     require(!keystorePropertiesPath.isNullOrBlank() && keystorePropsFile != null) {
         "DAGARA_KEYSTORE_PROPERTIES wajib diisi path ke keystore.properties di LUAR repository"
     }
@@ -209,6 +229,8 @@ android {
         versionName = appVersionName
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField("String", "SUPPORT_WHATSAPP", "\"${escapeBuildConfigString(supportWhatsApp)}\"")
+        buildConfigField("String", "SUPPORT_EMAIL", "\"${escapeBuildConfigString(supportEmail)}\"")
     }
 
     signingConfigs {
@@ -236,7 +258,6 @@ android {
                 ?.let { if (it.endsWith("/")) it else "$it/" }
                 ?: "https://production-url-required.invalid/"
             buildConfigField("String", "BASE_URL", "\"$releaseUrl\"")
-            buildConfigField("String", "DEV_LAN_BASE_URL", "\"\"")
             buildConfigField("String", "SENTRY_DSN", "\"${escapeBuildConfigString(sentryDsn)}\"")
             buildConfigField("String", "SENTRY_ENV", "\"${escapeBuildConfigString(sentryEnvironment)}\"")
             isDebuggable = false

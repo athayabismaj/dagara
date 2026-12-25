@@ -1,7 +1,6 @@
 package id.dagara.app.data.sync
 
 import id.dagara.app.data.local.entity.LocalCashSessionEntity
-import id.dagara.app.data.local.model.SyncStatus
 
 enum class OfflineSessionAgeSeverity {
     WARNING,
@@ -49,14 +48,14 @@ object OfflineSessionAgePolicy {
 
         return if (isCritical) {
             val title = if (isExpired) {
-                "Peringatan keras: sesi offline melewati batas $maxAgeHours jam"
+                "Shift belum terkirim lebih dari $maxAgeHours jam"
             } else {
-                "Peringatan keras: sesi offline mendekati batas $maxAgeHours jam"
+                "Shift hampir melewati batas $maxAgeHours jam"
             }
             val message = if (isExpired) {
-                "Sesi offline sudah berjalan $ageHours jam dan berisiko ditolak server. Segera sambungkan internet agar transaksi bisa tersinkron."
+                "Shift ini sudah $ageHours jam belum terkirim dan bisa ditolak server. Segera sambungkan internet supaya transaksinya terkirim."
             } else {
-                "Sesi offline sudah berjalan $ageHours jam (tersisa sekitar $remainingHours jam). Segera sambungkan internet agar transaksi bisa tersinkron."
+                "Shift ini sudah $ageHours jam belum terkirim (tersisa sekitar $remainingHours jam). Segera sambungkan internet supaya transaksinya terkirim."
             }
             OfflineSessionAgeAlert(
                 severity = OfflineSessionAgeSeverity.CRITICAL,
@@ -74,8 +73,8 @@ object OfflineSessionAgePolicy {
                 ageHours = ageHours,
                 remainingHours = remainingHours,
                 maxAgeHours = maxAgeHours,
-                title = "Sesi offline sudah berjalan $ageHours jam",
-                message = "Batas sinkronisasi sesi offline adalah $maxAgeHours jam (tersisa sekitar $remainingHours jam). Segera sambungkan internet agar transaksi bisa tersinkron.",
+                title = "Shift sudah $ageHours jam belum terkirim",
+                message = "Shift offline harus terkirim dalam $maxAgeHours jam (tersisa sekitar $remainingHours jam). Segera sambungkan internet supaya transaksinya terkirim.",
                 affectedSessionCount = affectedSessionCount.coerceAtLeast(1),
                 isExpired = false
             )
@@ -90,7 +89,7 @@ object OfflineSessionAgePolicy {
         val unsynced = sessions.filter {
             it.deletedAt == null &&
                 it.serverId.isNullOrBlank() &&
-                it.syncStatus != SyncStatus.SYNCED
+                it.syncStatus.isUnsent
         }
         val warningSessions = unsynced.filter { session ->
             val elapsed = (nowMillis - session.openedAt).coerceAtLeast(0L)

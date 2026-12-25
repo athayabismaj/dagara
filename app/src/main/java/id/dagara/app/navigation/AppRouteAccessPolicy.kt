@@ -111,6 +111,7 @@ internal enum class AppCapability(val serverCapabilities: Set<String>) {
     STORE_SETTINGS(setOf(ServerCapability.STORE_SETTINGS_MANAGE)),
     SECURITY_SETTINGS(setOf(ServerCapability.STORE_SETTINGS_MANAGE, ServerCapability.MEMBERS_MANAGE)),
     DEVICE_SETTINGS(setOf(ServerCapability.TERMINALS_VIEW_SELF, ServerCapability.TERMINALS_MANAGE)),
+    MANAGE_CASHIER_DEVICES(setOf(ServerCapability.TERMINALS_MANAGE)),
     SYNC(setOf(ServerCapability.TERMINALS_MANAGE, ServerCapability.STORE_SETTINGS_MANAGE)),
     RETRY_SYNC(setOf(ServerCapability.TERMINALS_VIEW_SELF, ServerCapability.TERMINALS_MANAGE)),
     CASHIER_SYNC(setOf(ServerCapability.POS, ServerCapability.CASH_SESSION, ServerCapability.TERMINALS_VIEW_SELF)),
@@ -307,7 +308,12 @@ internal object AppRouteAccessPolicy {
                 value.matchesRoute(AppRoute.EditUser.route) -> AppCapability.USER_MANAGEMENT
             value == AppRoute.AdminStoreSettings.route ||
                 value == AppRoute.AdminReceiptSettings.route ||
+                value == AppRoute.AdminTaxSettings.route ||
+                value == AppRoute.AdminPaymentSettings.route ||
+                value == AppRoute.AdminDocumentSettings.route ||
+                value == AppRoute.AdminCashierRules.route ||
                 value == AppRoute.OwnerOnboarding.route -> AppCapability.STORE_SETTINGS
+            value == AppRoute.AdminCashierDevices.route -> AppCapability.MANAGE_CASHIER_DEVICES
             value == AppRoute.AdminSettings.route ||
                 value == AppRoute.AdminDeviceSettings.route ||
                 value == AppRoute.AdminProfile.route ||
@@ -315,6 +321,8 @@ internal object AppRouteAccessPolicy {
                 value == AppRoute.ActiveSessions.route -> AppCapability.BACKOFFICE
             value == AppRoute.CashierSettings.route -> AppCapability.DEVICE_SETTINGS
             value == AppRoute.CashierProfile.route ||
+                value == AppRoute.Help.route ||
+                value == AppRoute.About.route ||
                 value == AppRoute.CashierMenu.route -> AppCapability.ACCOUNT
             else -> null
         }

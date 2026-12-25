@@ -8,8 +8,6 @@ import id.dagara.app.data.repository.PinUnlockResult
 import id.dagara.app.data.repository.RepositoryResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -70,14 +68,6 @@ class ActiveSessionsViewModelTest {
         advanceUntilIdle()
         assertEquals(listOf("fam-other"), repo.revokedFamilies)
         assertEquals(listOf("fam-current"), vm.uiState.value.sessions.map { it.familyId })
-
-        val events = mutableListOf<ActiveSessionsEvent>()
-        val job = launch { events.add(vm.events.first()) }
-        vm.logoutAllDevices()
-        advanceUntilIdle()
-        job.join()
-        assertEquals(1, repo.logoutAllCalls)
-        assertEquals(listOf<ActiveSessionsEvent>(ActiveSessionsEvent.LoggedOutAll), events)
     }
 
     private class FakeSessionAuthRepo(
@@ -85,7 +75,6 @@ class ActiveSessionsViewModelTest {
     ) : AuthRepository {
         private val sessions = initialSessions.toMutableList()
         val revokedFamilies = mutableListOf<String>()
-        var logoutAllCalls = 0
 
         override suspend fun getActiveSessions(): RepositoryResult<List<DeviceSessionDto>> =
             RepositoryResult.Success(sessions.toList())
@@ -93,11 +82,6 @@ class ActiveSessionsViewModelTest {
         override suspend fun revokeSession(familyId: String): RepositoryResult<Unit> {
             revokedFamilies += familyId
             sessions.removeAll { it.familyId == familyId }
-            return RepositoryResult.Success(Unit)
-        }
-
-        override suspend fun logoutAllDevices(): RepositoryResult<Unit> {
-            logoutAllCalls++
             return RepositoryResult.Success(Unit)
         }
 

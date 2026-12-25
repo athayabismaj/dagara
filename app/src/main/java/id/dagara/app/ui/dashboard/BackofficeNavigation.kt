@@ -1,7 +1,7 @@
 package id.dagara.app.ui.dashboard
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -16,20 +16,20 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Assessment
-import androidx.compose.material.icons.outlined.GridView
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Print
 import androidx.compose.material.icons.outlined.Storefront
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -39,8 +39,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -50,8 +48,6 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.annotation.StringRes
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -60,23 +56,22 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import id.dagara.app.DagaraApplication
-import id.dagara.app.data.local.database.DevicePreferences
-import id.dagara.app.data.sync.OfflineStatus
-import id.dagara.app.ui.common.LocalStoreIdentity
-import id.dagara.app.ui.common.displayStoreName
-import id.dagara.app.ui.dashboard.admin.AdminDestination
-import id.dagara.app.ui.dashboard.admin.LocalAdminDestinationNavigator
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
+import id.dagara.app.DagaraApplication
+import id.dagara.app.R
+import id.dagara.app.data.sync.OfflineStatus
 import id.dagara.app.navigation.AppAccessPolicy
 import id.dagara.app.navigation.AppCapability
-import id.dagara.app.R
+import id.dagara.app.ui.auth.LogoutConfirmation
+import id.dagara.app.ui.common.LocalStoreIdentity
+import id.dagara.app.ui.common.displayStoreName
+import id.dagara.app.ui.dashboard.admin.AdminDestination
+import id.dagara.app.ui.dashboard.admin.LocalAdminDestinationNavigator
 
 enum class BackofficeSection(@param:StringRes val labelRes: Int) {
     HOME(R.string.nav_home),
@@ -177,24 +172,16 @@ fun BackofficeAdaptiveShell(
     val effectiveSubtitle = pageSubtitle ?: storeName.ifBlank { activeSection.defaultRootSubtitle() }
     val effectiveBack = onBack ?: pageNavigation.onBack
     val effectiveShowProfileMenu = showProfileMenu && effectiveBack == null
-    var showSystemInfoSheet by rememberSaveable { mutableStateOf(false) }
-    var showAccountSheet by rememberSaveable { mutableStateOf(false) }
+    var showLogoutConfirm by rememberSaveable { mutableStateOf(false) }
 
     val context = LocalContext.current
     val app = context.applicationContext as? DagaraApplication
     val appContainer = app?.appContainer
     val offlineStatusFlow = remember(appContainer) { appContainer?.offlineStatusRepository?.status }
     val offlineStatus by (offlineStatusFlow?.collectAsState(initial = OfflineStatus()) ?: remember { mutableStateOf(OfflineStatus()) })
-    var devicePreferences by remember { mutableStateOf(DevicePreferences()) }
-    LaunchedEffect(appContainer) {
-        devicePreferences = appContainer?.localAppSettingsDataSource?.getDevicePreferences() ?: DevicePreferences()
-    }
     val isRootScreen = isRootDestination && effectiveBack == null
 
-    CompositionLocalProvider(
-        LocalBackofficeAccountSheet provides { showAccountSheet = true }
-    ) {
-        BoxWithConstraints(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    BoxWithConstraints(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         val navigationMode = backofficeNavigationMode(maxWidth.value, maxHeight.value)
         val expandedNavigation = navigationMode == BackofficeNavigationMode.DRAWER
         val navigationItems = backofficeNavigationItems.filter { item ->
@@ -310,12 +297,12 @@ fun BackofficeAdaptiveShell(
                             offlineStatus = offlineStatus,
                             onBack = effectiveBack,
                             showProfileMenu = effectiveShowProfileMenu,
-                            onSystemInfoClick = { showSystemInfoSheet = true },
+                            onHelpClick = { destinationNavigator?.invoke(AdminDestination.Help) },
                             onProfileClick = onProfileClick,
                             onSettingsClick = onSettingsClick,
                             onSyncCenterClick = onSyncCenterClick,
                             onReportsClick = onReportsClick,
-                            onLogout = onLogout,
+                            onLogout = { showLogoutConfirm = true },
                             actions = topBarActions
                         )
                     }
@@ -324,40 +311,10 @@ fun BackofficeAdaptiveShell(
             }
         }
 
-        if (showSystemInfoSheet) {
-            BackofficeSystemInfoModalSheet(
-                userName = userName,
-                role = role,
-                onSecondaryActionClick = onReportsClick,
-                onDismiss = { showSystemInfoSheet = false },
-            )
-        }
-
-        if (showAccountSheet) {
-            BackofficeAccountBottomSheet(
-                userName = userName,
-                role = role,
-                offlineStatus = offlineStatus,
-                devicePreferences = devicePreferences,
-                onDismiss = { showAccountSheet = false },
-                onProfileClick = onProfileClick,
-                onSettingsClick = onSettingsClick,
-                onSyncCenterClick = onSyncCenterClick,
-                onReportsClick = onReportsClick,
-                onStoreSettingsClick = {
-                    destinationNavigator?.invoke(AdminDestination.StoreSettings) ?: onSettingsClick()
-                },
-                onDeviceSettingsClick = {
-                    destinationNavigator?.invoke(AdminDestination.DeviceSettings) ?: onSettingsClick()
-                },
-                onReceiptSettingsClick = {
-                    destinationNavigator?.invoke(AdminDestination.ReceiptSettings) ?: onSettingsClick()
-                },
-                onLogout = onLogout,
-            )
+        if (showLogoutConfirm) {
+            LogoutConfirmation(onDismiss = { showLogoutConfirm = false }, onLogout = onLogout)
         }
     }
-}
 }
 
 private fun BackofficeSection.defaultRootTitle(): String = when (this) {
@@ -380,7 +337,7 @@ private fun BackofficeTopBar(
     offlineStatus: OfflineStatus = OfflineStatus(),
     onBack: (() -> Unit)?,
     showProfileMenu: Boolean = true,
-    onSystemInfoClick: () -> Unit,
+    onHelpClick: () -> Unit,
     onProfileClick: () -> Unit,
     onSettingsClick: () -> Unit,
     onSyncCenterClick: () -> Unit,
@@ -451,10 +408,10 @@ private fun BackofficeTopBar(
         add(
             RoleHeaderMenuItem(
                 icon = Icons.Outlined.Storefront,
-                label = "Info Sistem & Toko",
+                label = "Bantuan & dukungan",
                 textColor = Color(0xFF334155),
                 iconColor = Color(0xFF64748B),
-                onClick = onSystemInfoClick,
+                onClick = onHelpClick,
             )
         )
         add(
@@ -484,7 +441,7 @@ private fun BackofficeTopBar(
         title = pageTitle,
         subtitle = pageSubtitle,
         onBackClick = onBack,
-        onBrandClick = onSystemInfoClick,
+        onBrandClick = onHelpClick,
         pillAvatarBgColor = Color(0xFFDCFCE7),
         pillAvatarTextColor = Color(0xFF166534),
         showProfileMenu = showProfileMenu,

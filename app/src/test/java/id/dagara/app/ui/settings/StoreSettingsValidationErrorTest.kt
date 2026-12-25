@@ -44,6 +44,8 @@ class StoreSettingsValidationErrorTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         db = Room.inMemoryDatabaseBuilder(context, TbTerminalDatabase::class.java)
             .allowMainThreadQueries()
+            .setQueryExecutor(Runnable::run)
+            .setTransactionExecutor(Runnable::run)
             .build()
         localSettings = LocalAppSettingsDataSource(db.appSettingDao())
     }
@@ -55,18 +57,9 @@ class StoreSettingsValidationErrorTest {
     }
 
     @Test
-    fun outletValidationErrorRoutesByDetailsFieldIgnoringMessageText() = runTest {
+    fun outletValidationErrorRoutesByDetailsFieldIgnoringMessageText() = runTest(testDispatcher) {
         val fakeRepo = FakeStoreSettingsRepository()
-        val vm = SettingsViewModel(
-            storeSettingsRepository = fakeRepo,
-            localAppSettingsDataSource = localSettings,
-            loadRemoteSettings = false,
-            userRole = "OWNER",
-        )
-        vm.onStoreNameChanged("TB Dagara")
-        vm.onBranchLabelChanged("Cabang Timur")
-        vm.onAddressChanged("Jl. Merdeka 1")
-        vm.onPhoneChanged("08123456789")
+        val vm = StoreSettingsViewModel(StoreSettingsPage.IDENTITY, fakeRepo, localSettings)
         advanceUntilIdle()
 
         // Server mengirim VALIDATION_ERROR untuk branchLabel, tetapi teks message sengaja menyesatkan.
@@ -78,17 +71,17 @@ class StoreSettingsValidationErrorTest {
                 put("reason", "too_long")
             },
         )
-        vm.saveStoreSettings()
+        vm.save()
         advanceUntilIdle()
 
         assertNull(vm.uiState.value.error)
-        assertNull(vm.uiState.value.fieldErrors["name"])
-        assertTrue(vm.uiState.value.fieldErrors["branchLabel"].orEmpty().contains("Label cabang"))
-        assertTrue(vm.uiState.value.fieldErrors["branchLabel"].orEmpty().contains("panjang"))
+        assertNull(vm.uiState.value.fieldErrors[StoreSettingsField.NAME])
+        assertTrue(vm.uiState.value.fieldErrors[StoreSettingsField.BRANCH_LABEL].orEmpty().contains("Label cabang"))
+        assertTrue(vm.uiState.value.fieldErrors[StoreSettingsField.BRANCH_LABEL].orEmpty().contains("panjang"))
 
         // Mengedit branchLabel menghapus error kolom tersebut.
-        vm.onBranchLabelChanged("Cabang Baru")
-        assertNull(vm.uiState.value.fieldErrors["branchLabel"])
+        vm.edit(StoreSettingsField.BRANCH_LABEL) { copy(branchLabel = "Cabang Baru") }
+        assertNull(vm.uiState.value.fieldErrors[StoreSettingsField.BRANCH_LABEL])
 
         // Error field address dari server.
         fakeRepo.updateResult = RepositoryResult.Error(
@@ -99,13 +92,13 @@ class StoreSettingsValidationErrorTest {
                 put("reason", "control_char")
             },
         )
-        vm.saveStoreSettings()
+        vm.save()
         advanceUntilIdle()
 
         assertNull(vm.uiState.value.error)
-        assertNull(vm.uiState.value.fieldErrors["phone"])
-        assertTrue(vm.uiState.value.fieldErrors["address"].orEmpty().contains("Alamat toko"))
-        assertTrue(vm.uiState.value.fieldErrors["address"].orEmpty().contains("karakter kontrol"))
+        assertNull(vm.uiState.value.fieldErrors[StoreSettingsField.PHONE])
+        assertTrue(vm.uiState.value.fieldErrors[StoreSettingsField.ADDRESS].orEmpty().contains("Alamat toko"))
+        assertTrue(vm.uiState.value.fieldErrors[StoreSettingsField.ADDRESS].orEmpty().contains("karakter kontrol"))
     }
 
     private class FakeStoreSettingsRepository : StoreSettingsRepository {
@@ -128,7 +121,7 @@ class StoreSettingsValidationErrorTest {
             updateResult ?: RepositoryResult.Success(
                 StoreSettings(
                     id = "tenant-1",
-                    storeName = command.storeName,
+                    storeName = command.storeName.orEmpty(),
                     branchLabel = command.branchLabel,
                     address = command.address,
                     phone = command.phone,

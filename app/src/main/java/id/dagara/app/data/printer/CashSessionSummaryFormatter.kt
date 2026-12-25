@@ -14,6 +14,11 @@ import java.util.Locale
  * pada printer thermal Bluetooth / USB (ESC/POS) dan format laporan teks WhatsApp ke Pemilik Toko (Owner).
  */
 object CashSessionSummaryFormatter {
+    const val CASH_SALES_UNAVAILABLE = "Belum termuat"
+    const val DIFFERENCE_UNCERTAIN = "Belum pasti"
+    const val ESTIMATE_LABEL = "Perkiraan"
+    const val ESTIMATE_REASON =
+        "Shift ditutup saat offline. Penjualan online pada shift ini belum termasuk. Angka pasti ada di Kas harian setelah sinkron."
 
     private fun formatMoney(amount: BigDecimal?): String {
         val safeAmount = amount ?: BigDecimal.ZERO
@@ -23,6 +28,10 @@ object CashSessionSummaryFormatter {
         val formatter = DecimalFormat("#,##0", symbols)
         return "Rp " + formatter.format(safeAmount)
     }
+
+    /** Angka server apa adanya; tidak dihitung mundur dari kas seharusnya. */
+    private fun cashSalesText(session: CashSession): String =
+        if (session.hasCashBreakdown) formatMoney(session.totalCashSales) else CASH_SALES_UNAVAILABLE
 
     private fun formatTimestamp(isoDate: String?): String {
         if (isoDate.isNullOrBlank()) return "-"
@@ -77,8 +86,7 @@ object CashSessionSummaryFormatter {
         builder.twoColumn("Modal Kas Awal", formatMoney(session.openingCash))
 
         val systemCash = session.systemCash ?: session.openingCash
-        val cashSales = systemCash.subtract(session.openingCash).add(session.totalExpenses).subtract(session.totalCashIn).coerceAtLeast(BigDecimal.ZERO)
-        builder.twoColumn("Penjualan Tunai", formatMoney(cashSales))
+        builder.twoColumn("Penjualan Tunai", cashSalesText(session))
 
         if (session.totalCashIn > BigDecimal.ZERO) {
             builder.twoColumn("Kas Masuk (In)", "+ " + formatMoney(session.totalCashIn))
@@ -86,10 +94,13 @@ object CashSessionSummaryFormatter {
         if (session.totalExpenses > BigDecimal.ZERO) {
             builder.twoColumn("Kas Keluar (Out)", "- " + formatMoney(session.totalExpenses))
         }
+        if (session.totalCashOutReversal > BigDecimal.ZERO) {
+            builder.twoColumn("Uang Dikembalikan", "- " + formatMoney(session.totalCashOutReversal))
+        }
 
         builder.lineSeparator('-')
         builder.bold(true)
-        builder.twoColumn("Kas Diharapkan", formatMoney(systemCash))
+        builder.twoColumn(if (session.isEstimate) "$ESTIMATE_LABEL Kas" else "Kas Diharapkan", formatMoney(systemCash))
         builder.twoColumn("Kas Fisik Dihitung", formatMoney(session.closingCash ?: systemCash))
         builder.bold(false)
 
@@ -102,8 +113,12 @@ object CashSessionSummaryFormatter {
 
         builder.lineSeparator('-')
         builder.bold(true)
-        builder.twoColumn("Selisih Kas", "$diffLabel ${formatMoney(difference.abs())}")
+        builder.twoColumn(
+            "Selisih Kas",
+            if (session.isEstimate) DIFFERENCE_UNCERTAIN else "$diffLabel ${formatMoney(difference.abs())}",
+        )
         builder.bold(false)
+        if (session.isEstimate) builder.textLine("$ESTIMATE_LABEL: $ESTIMATE_REASON")
 
         if (!session.notes.isNullOrBlank()) {
             builder.lineSeparator('-')
@@ -145,10 +160,10 @@ object CashSessionSummaryFormatter {
     ): String {
         val cashier = session.userName?.takeIf(String::isNotBlank) ?: "-"
         val systemCash = session.systemCash ?: session.openingCash
-        val cashSales = systemCash.subtract(session.openingCash).add(session.totalExpenses).subtract(session.totalCashIn).coerceAtLeast(BigDecimal.ZERO)
         val closingCash = session.closingCash ?: systemCash
         val difference = session.difference ?: BigDecimal.ZERO
         val diffStatus = when {
+            session.isEstimate -> DIFFERENCE_UNCERTAIN
             difference.compareTo(BigDecimal.ZERO) > 0 -> "LEBIH (+) " + formatMoney(difference.abs())
             difference.compareTo(BigDecimal.ZERO) < 0 -> "KURANG (-) " + formatMoney(difference.abs())
             else -> "SESUAI / BALANCE (Rp 0)"
@@ -165,17 +180,22 @@ object CashSessionSummaryFormatter {
         sb.appendLine("--------------------------------")
         sb.appendLine("*RINGKASAN ARUS KAS:*")
         sb.appendLine("• Modal Awal        : ${formatMoney(session.openingCash)}")
-        sb.appendLine("• Penjualan Tunai   : ${formatMoney(cashSales)}")
+        sb.appendLine("• Penjualan Tunai   : ${cashSalesText(session)}")
         if (session.totalCashIn > BigDecimal.ZERO) {
             sb.appendLine("• Kas Masuk (In)    : +${formatMoney(session.totalCashIn)}")
         }
         if (session.totalExpenses > BigDecimal.ZERO) {
             sb.appendLine("• Kas Keluar (Out)  : -${formatMoney(session.totalExpenses)}")
         }
-        sb.appendLine("• Kas Seharusnya    : ${formatMoney(systemCash)}")
+        if (session.totalCashOutReversal > BigDecimal.ZERO) {
+            sb.appendLine("• Uang Dikembalikan : -${formatMoney(session.totalCashOutReversal)}")
+        }
+        val expectedLabel = if (session.isEstimate) "$ESTIMATE_LABEL Kas    " else "Kas Seharusnya    "
+        sb.appendLine("• $expectedLabel: ${formatMoney(systemCash)}")
         sb.appendLine("• Kas Fisik Nyata   : *${formatMoney(closingCash)}*")
         sb.appendLine("--------------------------------")
         sb.appendLine("*STATUS SELISIH KAS : $diffStatus*")
+        if (session.isEstimate) sb.appendLine("$ESTIMATE_LABEL: $ESTIMATE_REASON")
         if (!session.notes.isNullOrBlank()) {
             sb.appendLine("Catatan Shift       : ${session.notes}")
         }

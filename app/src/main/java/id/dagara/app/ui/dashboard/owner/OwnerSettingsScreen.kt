@@ -21,11 +21,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Inbox
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
@@ -57,20 +52,19 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import id.dagara.app.BuildConfig
 import id.dagara.app.DagaraApplication
 import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.repository.v1.DashboardReport
+import id.dagara.app.data.sync.runSuspendCatching
 import id.dagara.app.navigation.AppAccessPolicy
-import id.dagara.app.navigation.AppCapability
-import id.dagara.app.ui.auth.DevServerConfigDialog
-import id.dagara.app.ui.auth.LocalDevServerConfigStore
+import id.dagara.app.navigation.effectiveCapabilitiesFor
 import id.dagara.app.ui.auth.LocalLogoutAllDevices
 import id.dagara.app.ui.auth.LocalOwnerSwitchTenant
 import id.dagara.app.ui.common.LocalStoreIdentity
 import id.dagara.app.ui.common.displayStoreName
 import id.dagara.app.ui.dashboard.admin.AdminDestination
 import id.dagara.app.ui.dashboard.admin.LocalAdminDestinationNavigator
+import id.dagara.app.ui.dev.settingsDeveloperSection
 import id.dagara.app.ui.theme.DagaraColorTokens
 import id.dagara.app.ui.theme.LightDagaraColors
 import id.dagara.app.ui.theme.LocalDagaraColors
@@ -79,249 +73,18 @@ import kotlinx.coroutines.launch
 
 internal val LocalOwnerLockScreen = staticCompositionLocalOf<(() -> Unit)?> { null }
 
-internal enum class OwnerSettingsItemId {
-    CUSTOMERS,
-    SUPPLIERS,
-    QUOTATIONS,
-    STORE_IDENTITY,
-    USERS_ACCESS,
-    DEVICES_PRINTER,
-    RECEIPT_APPEARANCE,
-    PROFILE,
-    ACTIVITY_HISTORY,
-    ACTIVE_SESSIONS,
-    LOGOUT_ALL_DEVICES,
-    SYNC,
-    SYNC_REVIEWS,
-    DATA_EXPORT,
-    DATA_IMPORT,
-    DEV_SERVER,
-}
-
-@Immutable
-internal data class OwnerSettingsRowModel(
-    val id: OwnerSettingsItemId,
-    val title: String,
-    val subtitle: String,
-    val icon: ImageVector,
-    val badgeText: String? = null,
-    val badgeTone: OwnerSettingsBadgeTone = OwnerSettingsBadgeTone.NONE,
-    val isDanger: Boolean = false,
-)
-
-internal enum class OwnerSettingsBadgeTone {
-    NONE,
-    WARNING,
-    SUCCESS,
-    PLAIN,
-}
-
-@Immutable
-internal data class OwnerSettingsSectionModel(
-    val title: String,
-    val items: List<OwnerSettingsRowModel>,
-)
-
 @Immutable
 internal data class OwnerSettingsUiState(
     val userName: String = "Pemilik Toko",
     val role: String = "OWNER",
+    /** Hak akses efektif dari sesi, sumber yang sama dengan penjaga halaman. */
+    val capabilities: Set<String> = AppAccessPolicy.defaultCapabilitiesForRole(role),
     val storeName: String = "",
     val isSynced: Boolean = true,
     val isPrinterConfigured: Boolean = false,
     val pendingSyncReviewCount: Int = 0,
-    val showDevServerOption: Boolean = false,
     val notifications: List<OwnerNotificationItem> = emptyList(),
 )
-
-internal fun buildOwnerSettingsSections(state: OwnerSettingsUiState): List<OwnerSettingsSectionModel> {
-    val role = state.role
-    val operationalItems = buildList {
-        if (AppAccessPolicy.can(role, AppCapability.CUSTOMERS)) {
-            add(
-                OwnerSettingsRowModel(
-                    id = OwnerSettingsItemId.CUSTOMERS,
-                    title = "Pelanggan",
-                    subtitle = "Data dan riwayat belanja pelanggan",
-                    icon = OwnerIcons.Customers,
-                )
-            )
-        }
-        if (AppAccessPolicy.can(role, AppCapability.SUPPLIERS)) {
-            add(
-                OwnerSettingsRowModel(
-                    id = OwnerSettingsItemId.SUPPLIERS,
-                    title = "Supplier",
-                    subtitle = "Kontak dan riwayat pembelian",
-                    icon = OwnerIcons.SupplierTruck,
-                )
-            )
-        }
-        if (AppAccessPolicy.can(role, AppCapability.QUOTATIONS)) {
-            add(
-                OwnerSettingsRowModel(
-                    id = OwnerSettingsItemId.QUOTATIONS,
-                    title = "Penawaran",
-                    subtitle = "Daftar penawaran harga untuk pelanggan",
-                    icon = OwnerIcons.DocumentReport,
-                )
-            )
-        }
-        if (AppAccessPolicy.can(role, AppCapability.STORE_SETTINGS)) {
-            add(
-                OwnerSettingsRowModel(
-                    id = OwnerSettingsItemId.STORE_IDENTITY,
-                    title = "Identitas toko",
-                    subtitle = "Nama dan informasi toko",
-                    icon = OwnerIcons.Storefront,
-                )
-            )
-        }
-        if (AppAccessPolicy.can(role, AppCapability.USER_MANAGEMENT)) {
-            add(
-                OwnerSettingsRowModel(
-                    id = OwnerSettingsItemId.USERS_ACCESS,
-                    title = "Pengguna & akses",
-                    subtitle = "Kasir, peran, dan PIN",
-                    icon = OwnerIcons.UserSingle,
-                )
-            )
-        }
-        if (AppAccessPolicy.can(role, AppCapability.DEVICE_SETTINGS)) {
-            add(
-                OwnerSettingsRowModel(
-                    id = OwnerSettingsItemId.DEVICES_PRINTER,
-                    title = "Perangkat & printer",
-                    subtitle = "Printer struk dan perangkat kasir",
-                    icon = OwnerIcons.Printer,
-                    badgeText = if (state.isPrinterConfigured) null else "Atur",
-                    badgeTone = if (state.isPrinterConfigured) OwnerSettingsBadgeTone.NONE else OwnerSettingsBadgeTone.WARNING,
-                )
-            )
-        }
-        if (AppAccessPolicy.can(role, AppCapability.STORE_SETTINGS)) {
-            add(
-                OwnerSettingsRowModel(
-                    id = OwnerSettingsItemId.RECEIPT_APPEARANCE,
-                    title = "Tampilan struk",
-                    subtitle = "Isi dan tata letak struk",
-                    icon = OwnerIcons.Receipt,
-                )
-            )
-        }
-    }
-
-    val accountItems = buildList {
-        add(
-            OwnerSettingsRowModel(
-                id = OwnerSettingsItemId.PROFILE,
-                title = "Profil",
-                subtitle = "Nama dan data akun",
-                icon = OwnerIcons.UserSingle,
-            )
-        )
-        if (AppAccessPolicy.can(role, AppCapability.AUDIT)) {
-            add(
-                OwnerSettingsRowModel(
-                    id = OwnerSettingsItemId.ACTIVITY_HISTORY,
-                    title = "Riwayat aktivitas",
-                    subtitle = "Catatan perubahan data",
-                    icon = OwnerIcons.ActivityClock,
-                )
-            )
-        }
-        if (AppAccessPolicy.can(role, AppCapability.BACKOFFICE)) {
-            add(
-                OwnerSettingsRowModel(
-                    id = OwnerSettingsItemId.ACTIVE_SESSIONS,
-                    title = "Sesi login aktif",
-                    subtitle = "Kelola perangkat masuk dan cabut akses",
-                    icon = Icons.Outlined.Shield,
-                )
-            )
-            add(
-                OwnerSettingsRowModel(
-                    id = OwnerSettingsItemId.LOGOUT_ALL_DEVICES,
-                    title = "Keluar semua perangkat",
-                    subtitle = "Keluar dari semua HP dan tablet",
-                    icon = Icons.Outlined.Lock,
-                    isDanger = true,
-                )
-            )
-        }
-    }
-
-    val appItems = buildList {
-        if (AppAccessPolicy.can(role, AppCapability.SYNC)) {
-            add(
-                OwnerSettingsRowModel(
-                    id = OwnerSettingsItemId.SYNC,
-                    title = "Sinkronisasi",
-                    subtitle = "Kirim dan terima data antar perangkat",
-                    icon = OwnerIcons.SyncArrows,
-                    badgeText = if (state.isSynced) "Tersinkron" else "Menunggu",
-                    badgeTone = if (state.isSynced) OwnerSettingsBadgeTone.SUCCESS else OwnerSettingsBadgeTone.WARNING,
-                )
-            )
-            add(
-                OwnerSettingsRowModel(
-                    id = OwnerSettingsItemId.SYNC_REVIEWS,
-                    title = "Perlu ditinjau",
-                    subtitle = if (state.pendingSyncReviewCount > 0) {
-                        "${state.pendingSyncReviewCount} konflik menunggu keputusan owner"
-                    } else {
-                        "Tinjau konflik sinkronisasi kasir"
-                    },
-                    icon = Icons.Outlined.Inbox,
-                )
-            )
-        }
-        if (AppAccessPolicy.can(role, AppCapability.FINANCIAL_ANALYTICS)) {
-            add(
-                OwnerSettingsRowModel(
-                    id = OwnerSettingsItemId.DATA_EXPORT,
-                    title = "Ekspor data",
-                    subtitle = "Unduh laporan dalam format CSV",
-                    icon = OwnerIcons.Download,
-                )
-            )
-        }
-        if (AppAccessPolicy.can(role, AppCapability.MANAGE_INVENTORY)) {
-            add(
-                OwnerSettingsRowModel(
-                    id = OwnerSettingsItemId.DATA_IMPORT,
-                    title = "Impor data",
-                    subtitle = "Produk, pelanggan, supplier, dan saldo awal",
-                    icon = OwnerIcons.Plus,
-                )
-            )
-        }
-        if (state.showDevServerOption) {
-            add(
-                OwnerSettingsRowModel(
-                    id = OwnerSettingsItemId.DEV_SERVER,
-                    title = "Server dev",
-                    subtitle = "Hanya di versi pengembangan",
-                    icon = Icons.Outlined.Settings,
-                    badgeText = "Dev",
-                    badgeTone = OwnerSettingsBadgeTone.PLAIN,
-                )
-            )
-        }
-    }
-
-    return buildList {
-        if (operationalItems.isNotEmpty()) {
-            add(OwnerSettingsSectionModel(title = "Operasional", items = operationalItems))
-        }
-        if (accountItems.isNotEmpty()) {
-            add(OwnerSettingsSectionModel(title = "Akun", items = accountItems))
-        }
-        if (appItems.isNotEmpty()) {
-            add(OwnerSettingsSectionModel(title = "Aplikasi", items = appItems))
-        }
-    }
-}
 
 @Composable
 internal fun OwnerSettingsRoute(
@@ -340,10 +103,11 @@ internal fun OwnerSettingsRoute(
     val destinationNavigator = LocalAdminDestinationNavigator.current
     val switchTenantClick = LocalOwnerSwitchTenant.current
     val logoutAllClick = LocalLogoutAllDevices.current
-    val devServerStore = LocalDevServerConfigStore.current
     val lockScreenClick = onLockScreenClick ?: LocalOwnerLockScreen.current
     val accountContext = rememberOwnerAccountContextState()
     val scope = rememberCoroutineScope()
+
+    val capabilities = effectiveCapabilitiesFor(role)
 
     val storeIdentityName = LocalStoreIdentity.current.displayStoreName()
     val tenantId = remember(appContainer) {
@@ -367,18 +131,18 @@ internal fun OwnerSettingsRoute(
     var pendingSyncReviewCount by remember { mutableStateOf(0) }
     LaunchedEffect(appContainer) {
         if (appContainer != null) {
-            val dashRes = runCatching { appContainer.reportsRepository.getDashboardReport() }.getOrNull()
+            val dashRes = runSuspendCatching { appContainer.reportsRepository.getDashboardReport() }.getOrNull()
             if (dashRes is RepositoryResult.Success) {
                 dashboardReport = dashRes.data
             }
-            val revRes = runCatching { appContainer.ownerSyncReviewRepository.getPendingCount() }.getOrNull()
+            val revRes = runSuspendCatching { appContainer.ownerSyncReviewRepository.getPendingCount() }.getOrNull()
             if (revRes is RepositoryResult.Success) {
                 pendingSyncReviewCount = revRes.data
             }
         }
     }
 
-    val isPrinterConfigured = accountContext.devicePreferences.printerBluetoothAddress.isNotBlank()
+    val isPrinterConfigured = accountContext.devicePreferences.isPrinterConfigured
     val notifications = remember(dashboardReport, isPrinterConfigured, role, readMap) {
         OwnerNotificationsBuilder.build(
             dashboard = dashboardReport,
@@ -388,27 +152,24 @@ internal fun OwnerSettingsRoute(
         )
     }
 
-    var showDevServerDialog by remember { mutableStateOf(false) }
-    val showDevServerOption = BuildConfig.DEBUG && devServerStore?.isRuntimeOverrideEnabled == true
-
     val uiState = remember(
         name,
         role,
+        capabilities,
         storeIdentityName,
         accountContext.isSynced,
         isPrinterConfigured,
         pendingSyncReviewCount,
-        showDevServerOption,
         notifications,
     ) {
         OwnerSettingsUiState(
             userName = normalizeOwnerDisplayName(name),
             role = role,
+            capabilities = capabilities,
             storeName = storeIdentityName,
             isSynced = accountContext.isSynced,
             isPrinterConfigured = isPrinterConfigured,
             pendingSyncReviewCount = pendingSyncReviewCount,
-            showDevServerOption = showDevServerOption,
             notifications = notifications,
         )
     }
@@ -419,6 +180,7 @@ internal fun OwnerSettingsRoute(
 
     OwnerSettingsScreen(
         state = uiState,
+        developerSection = remember { settingsDeveloperSection() },
         isLandscapeSidebarCollapsed = sidebarCollapsed,
         onToggleLandscapeSidebarCollapsed = {
             scope.launch { settingsDataSource?.setOwnerSidebarCollapsed(!sidebarCollapsed) }
@@ -461,34 +223,8 @@ internal fun OwnerSettingsRoute(
                 OwnerNotificationDestination.DEVICE_SETTINGS -> navigateDest(AdminDestination.DeviceSettings)
             }
         },
-        onItemClick = { itemId ->
-            when (itemId) {
-                OwnerSettingsItemId.CUSTOMERS -> navigateDest(AdminDestination.Customers)
-                OwnerSettingsItemId.SUPPLIERS -> navigateDest(AdminDestination.Suppliers)
-                OwnerSettingsItemId.QUOTATIONS -> navigateDest(AdminDestination.Quotations)
-                OwnerSettingsItemId.STORE_IDENTITY -> navigateDest(AdminDestination.StoreSettings)
-                OwnerSettingsItemId.USERS_ACCESS -> navigateDest(AdminDestination.UserManagement)
-                OwnerSettingsItemId.DEVICES_PRINTER -> navigateDest(AdminDestination.DeviceSettings)
-                OwnerSettingsItemId.RECEIPT_APPEARANCE -> navigateDest(AdminDestination.ReceiptSettings)
-                OwnerSettingsItemId.PROFILE -> navigateDest(AdminDestination.Profile)
-                OwnerSettingsItemId.ACTIVITY_HISTORY -> navigateDest(AdminDestination.OperationalAudit)
-                OwnerSettingsItemId.ACTIVE_SESSIONS -> navigateDest(AdminDestination.ActiveSessions)
-                OwnerSettingsItemId.LOGOUT_ALL_DEVICES -> logoutAllClick?.invoke()
-                OwnerSettingsItemId.SYNC -> navigateDest(AdminDestination.SyncCenter)
-                OwnerSettingsItemId.SYNC_REVIEWS -> navigateDest(AdminDestination.SyncReviews)
-                OwnerSettingsItemId.DATA_EXPORT -> navigateDest(AdminDestination.ExportData)
-                OwnerSettingsItemId.DATA_IMPORT -> navigateDest(AdminDestination.ImportData)
-                OwnerSettingsItemId.DEV_SERVER -> showDevServerDialog = true
-            }
-        },
+        onItemClick = { item -> item.destination?.let(::navigateDest) ?: logoutAllClick?.invoke() },
     )
-
-    if (showDevServerDialog && devServerStore != null) {
-        DevServerConfigDialog(
-            store = devServerStore,
-            onDismiss = { showDevServerDialog = false },
-        )
-    }
 }
 
 @Composable
@@ -505,6 +241,7 @@ internal fun OwnerSettingsScreen(
     onNotificationClick: (OwnerNotificationItem) -> Unit = {},
     onItemClick: (OwnerSettingsItemId) -> Unit = {},
     initialDrawerOpen: Boolean = false,
+    developerSection: (@Composable () -> Unit)? = null,
     colors: DagaraColorTokens = rememberDagaraColors(),
 ) {
     val scrollState = rememberScrollState()
@@ -531,7 +268,7 @@ internal fun OwnerSettingsScreen(
         activeSidebarItem = OwnerSidebarActiveItem.PENGATURAN,
         activeBottomTab = null, // HP: bilah bawah tetap tampil tanpa tab aktif
         headerTitle = "Pengaturan",
-        headerSubtitleTablet = "Operasional, akun, dan aplikasi",
+        headerSubtitleTablet = "Toko, karyawan, data, dan akun",
         isScrolled = scrollState.value > headerScrollShadowThresholdPx,
         showCollapsedTitleOnPhone = scrollState.value > collapsedTitleThresholdPx,
         isPrinterConfigured = state.isPrinterConfigured,
@@ -598,7 +335,7 @@ internal fun OwnerSettingsScreen(
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Operasional, akun, dan aplikasi",
+                        text = "Toko, karyawan, data, dan akun",
                         style = berandaTextStyle(
                             fontSize = 14.sp,
                             lineHeight = 20.sp,
@@ -623,6 +360,7 @@ internal fun OwnerSettingsScreen(
                         onItemClick = onItemClick,
                     )
                 }
+                developerSection?.invoke()
             }
         }
     }
@@ -782,16 +520,13 @@ private fun OwnerSettingsBadge(
     }
 }
 
-internal fun sampleOwnerSettingsUiState(
-    showDevServerOption: Boolean = false,
-): OwnerSettingsUiState = OwnerSettingsUiState(
+internal fun sampleOwnerSettingsUiState(): OwnerSettingsUiState = OwnerSettingsUiState(
     userName = "Hendra Wijaya",
     role = "OWNER",
     storeName = "Toko Bahan Maju",
     isSynced = true,
     isPrinterConfigured = false,
     pendingSyncReviewCount = 0,
-    showDevServerOption = showDevServerOption,
     notifications = OwnerNotificationsBuilder.build(
         dashboard = sampleReferenceDashboardState().v1Summary,
         isPrinterConfigured = false,
@@ -804,7 +539,7 @@ internal fun sampleOwnerSettingsUiState(
 @Composable
 internal fun OwnerSettingsPhonePreview() {
     androidx.compose.runtime.CompositionLocalProvider(LocalDagaraColors provides LightDagaraColors) {
-        OwnerSettingsScreen(state = sampleOwnerSettingsUiState(showDevServerOption = true))
+        OwnerSettingsScreen(state = sampleOwnerSettingsUiState())
     }
 }
 
@@ -812,6 +547,6 @@ internal fun OwnerSettingsPhonePreview() {
 @Composable
 internal fun OwnerSettingsTabletPreview() {
     androidx.compose.runtime.CompositionLocalProvider(LocalDagaraColors provides LightDagaraColors) {
-        OwnerSettingsScreen(state = sampleOwnerSettingsUiState(showDevServerOption = true))
+        OwnerSettingsScreen(state = sampleOwnerSettingsUiState())
     }
 }

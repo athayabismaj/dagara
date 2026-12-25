@@ -2,13 +2,13 @@ package id.dagara.app.ui.cashier.transactions
 
 import android.app.Application
 import android.content.Context
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
@@ -22,6 +22,7 @@ import id.dagara.app.data.local.database.TbTerminalDatabase
 import id.dagara.app.data.local.entity.LocalPaymentEntity
 import id.dagara.app.data.local.entity.LocalTransactionEntity
 import id.dagara.app.data.local.entity.LocalTransactionItemEntity
+import id.dagara.app.data.local.mapper.toSettingEntity
 import id.dagara.app.data.local.model.AppDataMode
 import id.dagara.app.data.local.model.ScaledDecimal2
 import id.dagara.app.data.local.model.SyncStatus
@@ -36,9 +37,9 @@ import id.dagara.app.data.model.RefundDisposition
 import id.dagara.app.data.model.TransactionPaymentDetail
 import id.dagara.app.data.model.TransactionRefundResult
 import id.dagara.app.data.model.TransactionVoidResult
-import id.dagara.app.data.remote.v1.HealthApi
 import id.dagara.app.data.remote.ApiEnvelope
 import id.dagara.app.data.remote.dto.ReadinessDataDto
+import id.dagara.app.data.remote.v1.HealthApi
 import id.dagara.app.data.repository.CashReconciliationRepository
 import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.sync.BackendHealthMonitor
@@ -47,13 +48,12 @@ import id.dagara.app.data.sync.OfflineStatusRepository
 import id.dagara.app.navigation.AppRoute
 import id.dagara.app.navigation.AppRouteAccessPolicy
 import id.dagara.app.navigation.decodeRoutePathSegment
-import id.dagara.app.ui.salestransactions.AdminTransactionHistoryUiState
 import id.dagara.app.ui.salestransactions.AdminTransactionHistoryViewModel
 import id.dagara.app.ui.salestransactions.SalesSortOrder
+import id.dagara.app.ui.theme.DagaraTheme
 import id.dagara.app.ui.transaksi.detail.DetailStrukScreen
 import id.dagara.app.ui.transaksi.riwayat.RiwayatPenjualanScreen
 import id.dagara.app.ui.transaksi.riwayat.RiwayatPenjualanUiState
-import id.dagara.app.ui.theme.DagaraTheme
 import java.io.IOException
 import java.math.BigDecimal
 import java.time.Instant
@@ -183,7 +183,7 @@ class OfflineTransactionHistoryViewModelAndUiTest {
 
         // Connected, but AppDataMode.OFFLINE_ONLY -> still cache-first, zero requests
         backendHealthMonitor.markConnected()
-        settingsDataSource.setDataMode(AppDataMode.OFFLINE_ONLY)
+        database.appSettingDao().upsert(AppDataMode.OFFLINE_ONLY.toSettingEntity())
         vm.loadTransactions(page = 1)
         awaitCashierListLoaded(vm)
         vm.loadReceipt("srv-cached-1")

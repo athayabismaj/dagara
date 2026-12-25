@@ -19,7 +19,6 @@ class LocalAppSettingsDataSourceTest {
         val expected = DevicePreferences(
             autoPrintReceipt = false,
             paperSize = "80mm",
-            cashTolerance = "1250.50",
             autoLockMinutes = 15,
             ownerBiometricUnlock = true,
         )

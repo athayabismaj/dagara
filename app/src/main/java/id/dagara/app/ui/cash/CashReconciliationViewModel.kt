@@ -1,5 +1,7 @@
 package id.dagara.app.ui.cash
 
+import id.dagara.app.data.validation.ServerTextLimit
+import id.dagara.app.data.validation.limitUtf8
 import id.dagara.app.data.repository.v1.CashMovementPolicy
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -249,7 +251,7 @@ class CashReconciliationViewModel(
     }
 
     fun onClosingNotesChanged(value: String) {
-        _uiState.update { it.copy(closingNotesInput = value, errorMessage = null) }
+        _uiState.update { it.copy(closingNotesInput = value.limitUtf8(ServerTextLimit.SHIFT_NOTE), errorMessage = null) }
     }
 
     fun openSession() {
@@ -457,6 +459,7 @@ class CashReconciliationViewModel(
                 totalExpenses = totalExpenses,
                 totalCashIn = totalCashIn,
                 drawerChange = existingOpenSession.drawerChangeSinceServerCopy(sales, localExpenses),
+                cashSales = sales?.cashSales ?: BigDecimal.ZERO,
                 userName = resolveCashierDisplayName(),
             )
             val localTransactions = sales?.transactions.orEmpty().map { tx -> tx.toCashTransaction(activeSession.id) }.reversed()
@@ -530,7 +533,13 @@ class CashReconciliationViewModel(
         ) {
             is LocalCashSessionResult.Success -> {
                 triggerAutoSyncAfterLocalSave()
-                val sessionModel = result.session.toCashSession(userName = resolveCashierDisplayName())
+                val movements = localCashExpenseService?.getLocalExpenses(localId).orEmpty()
+                val sessionModel = result.session.toCashSession(
+                    totalExpenses = movements.totalExpenses(),
+                    totalCashIn = movements.totalCashIn(),
+                    cashSales = service.getSessionSales(localId).cashSales,
+                    userName = resolveCashierDisplayName(),
+                )
                 val ageAlert = resolveOfflineSessionAgeAlert(result.session)
                 _uiState.update {
                     it.copy(
@@ -616,14 +625,15 @@ class CashReconciliationViewModel(
     }
 
     fun onPettyCashCategoryChanged(category: String) {
-        _uiState.update { it.copy(pettyCashCategoryInput = category, errorMessage = null) }
+        _uiState.update { it.copy(pettyCashCategoryInput = category.limitUtf8(ServerTextLimit.EXPENSE_CATEGORY), errorMessage = null) }
     }
 
     fun onPettyCashDescriptionChanged(description: String) {
+        val limited = description.limitUtf8(ServerTextLimit.EXPENSE_DESCRIPTION)
         _uiState.update {
             it.copy(
-                pettyCashDescriptionInput = description,
-                expenseDescriptionInput = description,
+                pettyCashDescriptionInput = limited,
+                expenseDescriptionInput = limited,
                 errorMessage = null
             )
         }
@@ -873,6 +883,7 @@ class CashReconciliationViewModel(
             totalExpenses = totalExpenses,
             totalCashIn = totalCashIn,
             drawerChange = localSession.drawerChangeSinceServerCopy(sales, localExpenses),
+            cashSales = sales?.cashSales ?: BigDecimal.ZERO,
             userName = resolveCashierDisplayName(),
         )
         val localTransactions = sales?.transactions.orEmpty().map { tx -> tx.toCashTransaction(activeSession.id) }.reversed()
@@ -913,7 +924,7 @@ class CashReconciliationViewModel(
             ?.takeIf {
                 it.deletedAt == null &&
                     it.serverId.isNullOrBlank() &&
-                    it.syncStatus != SyncStatus.SYNCED
+                    it.syncStatus.isUnsent
             }
             ?.let { OfflineSessionAgePolicy.evaluateOpenedAt(it.openedAt, nowMillis = now) }
         val unsyncedSessions = runSuspendCatching {
@@ -1058,25 +1069,33 @@ private fun LocalCashSessionEntity.toCashSession(
     totalExpenses: BigDecimal = BigDecimal.ZERO,
     totalCashIn: BigDecimal = BigDecimal.ZERO,
     drawerChange: BigDecimal = BigDecimal.ZERO,
+    cashSales: BigDecimal = BigDecimal.ZERO,
     userName: String? = null,
 ): CashSession {
     // drawerChange hanya diisi untuk sesi OPEN; expectedCash sesi CLOSED sudah memuatnya.
-    val baseSystemCash = expectedCash?.toBigDecimal() ?: startingCash.toBigDecimal()
+    val openingCash = startingCash.toBigDecimal()
+    val systemCash = (expectedCash?.toBigDecimal() ?: openingCash).add(drawerChange)
+    // HP bisa tidak punya semua penjualan online shift ini; rincian hanya dipakai bila jumlahnya cocok.
+    val breakdownTotal = openingCash.add(cashSales).add(totalCashIn).subtract(totalExpenses)
     return CashSession(
         id = serverId ?: "LOCAL-$localId",
         userId = cashierUserId,
         userName = userName?.trim()?.takeIf(String::isNotBlank),
         openedAt = openedAt.toOffsetDateTimeString(),
         closedAt = closedAt?.toOffsetDateTimeString(),
-        openingCash = startingCash.toBigDecimal(),
+        openingCash = openingCash,
         closingCash = actualCash?.toBigDecimal(),
-        systemCash = baseSystemCash.add(drawerChange),
+        systemCash = systemCash,
         difference = difference?.toBigDecimal(),
         totalExpenses = totalExpenses,
         totalCashIn = totalCashIn,
         notes = closingNote?.takeIf(String::isNotBlank) ?: openingNote,
         status = status,
         sessionNumber = displaySessionNumber(),
+        totalCashSales = cashSales,
+        hasCashBreakdown = breakdownTotal.compareTo(systemCash) == 0,
+        // Shift yang sudah dikenal server bisa punya penjualan online, dan itu tidak tersimpan di HP ini.
+        isEstimate = !serverId.isNullOrBlank(),
     )
 }
 
@@ -1102,7 +1121,7 @@ private fun LocalCashExpenseEntity.toCashMovementItem(): CashMovementItem {
         isCashIn = parsed.isCashIn,
         amount = amount.toBigDecimal(),
         createdAt = occurredAt.toOffsetDateTimeString(),
-        isPendingSync = syncStatus != SyncStatus.SYNCED,
+        isPendingSync = syncStatus.isUnsent,
     )
 }
 

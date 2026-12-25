@@ -4,29 +4,20 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import id.dagara.app.DagaraApplication
 import id.dagara.app.data.auth.PinUnlockService
-import id.dagara.app.data.local.database.DevicePreferences
 import id.dagara.app.data.sync.OfflineStatus
 import id.dagara.app.navigation.LocalCashierSyncNavigator
-import id.dagara.app.ui.common.LocalStoreIdentity
-import id.dagara.app.ui.common.LocalTerminalIdentity
-import id.dagara.app.ui.common.displayStoreName
-import id.dagara.app.ui.common.displayTerminalCode
 import id.dagara.app.ui.dashboard.admin.AdminDestination
 import id.dagara.app.ui.dashboard.admin.LocalAdminDestinationNavigator
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 /**
  * Navigasi & chrome khusus role kasir yang disuntikkan ke layar `Owner*`
@@ -47,7 +38,7 @@ internal val LocalCashierScreenChrome = staticCompositionLocalOf<CashierScreenCh
 /**
  * Pembungkus layar `Owner*` saat dibuka oleh role kasir:
  * menyediakan [LocalCashierScreenChrome] (sidebar tablet, bottom bar HP, aksi back, dan pintasan),
- * status shift/offline, modal info terminal/akun, serta [QuickPinLockOverlay].
+ * jumlah data belum terkirim, serta [QuickPinLockOverlay].
  */
 @Composable
 internal fun CashierOwnerScreenHost(
@@ -78,28 +69,6 @@ internal fun CashierOwnerScreenHost(
     val appContainer = app?.appContainer
     val offlineStatusFlow = remember(appContainer) { appContainer?.offlineStatusRepository?.status }
     val offlineStatus by (offlineStatusFlow?.collectAsState(initial = OfflineStatus()) ?: remember { mutableStateOf(OfflineStatus()) })
-    var hasActiveShift by remember { mutableStateOf(false) }
-    var devicePreferences by remember { mutableStateOf(DevicePreferences()) }
-    LaunchedEffect(activeDestination, appContainer) {
-        val session = withContext(Dispatchers.IO) {
-            val cashierId = appContainer?.sessionManager?.resolveOwnerUserId()
-            if (cashierId.isNullOrBlank()) {
-                null
-            } else {
-                appContainer.cashSessionLocalDataSource.getLatestOpenSession(cashierId)
-            }
-        }
-        hasActiveShift = (session != null)
-        if (appContainer != null) {
-            devicePreferences = withContext(Dispatchers.IO) {
-                appContainer.localAppSettingsDataSource.getDevicePreferences()
-            }
-        }
-    }
-
-    var showAccountBottomSheet by rememberSaveable { mutableStateOf(false) }
-    var showTerminalModal by rememberSaveable { mutableStateOf(false) }
-
     val adminNavigator = LocalAdminDestinationNavigator.current
     val cashierSyncNavigator = LocalCashierSyncNavigator.current
     val openDashboard: () -> Unit = onDashboardClick ?: {
@@ -130,35 +99,17 @@ internal fun CashierOwnerScreenHost(
         adminNavigator?.invoke(AdminDestination.ReceivablePayments)
         Unit
     }
-    val openProfile: () -> Unit = onProfileClick ?: {
-        adminNavigator?.invoke(AdminDestination.Profile)
-        Unit
-    }
-    val openSettings: () -> Unit = onSettingsClick ?: {
-        adminNavigator?.invoke(AdminDestination.DeviceSettings)
-        Unit
-    }
-    val openSyncData: () -> Unit = onSyncDataClick ?: {
-        cashierSyncNavigator?.invoke()
-        Unit
-    }
     val openMenu: () -> Unit = onMenuClick ?: {
         adminNavigator?.invoke(AdminDestination.MoreHub)
         Unit
     }
     val syncBadgeCount = offlineStatus.totalSyncBadgeCount
 
-    val storeIdentity = LocalStoreIdentity.current
-    val terminalIdentity = LocalTerminalIdentity.current
-    val resolvedStoreName = storeIdentity.displayStoreName()
-    val resolvedTerminalCode = terminalIdentity.displayTerminalCode()
-
     val lockHost = rememberCashierQuickPinLockHostState(
         keySuffix = "owner_host_${activeDestination.name}",
         onLockScreen = onLockScreen,
         pinUnlockService = pinUnlockService,
     )
-    val handleLock = lockHost.onLock
 
     val chrome = CashierScreenChrome(
         activeDestination = activeDestination,
@@ -174,7 +125,7 @@ internal fun CashierOwnerScreenHost(
                 onReceivablesClick = openReceivables,
                 onCashSessionClick = openCashSession,
                 onMenuClick = openMenu,
-                onTerminalInfoClick = { showTerminalModal = true },
+                onHelpClick = { adminNavigator?.invoke(AdminDestination.Help) },
                 syncBadgeCount = syncBadgeCount,
             )
         },
@@ -197,39 +148,6 @@ internal fun CashierOwnerScreenHost(
             CompositionLocalProvider(LocalCashierScreenChrome provides chrome) {
                 content()
             }
-        }
-
-        if (showAccountBottomSheet) {
-            CashierAccountBottomSheet(
-                userName = userName,
-                role = role,
-                terminalId = resolvedTerminalCode,
-                storeName = resolvedStoreName,
-                offlineStatus = offlineStatus,
-                hasActiveShift = hasActiveShift,
-                onDismiss = { showAccountBottomSheet = false },
-                onLockScreen = handleLock,
-                onSwitchCashier = handleLock,
-                onChangePin = openProfile,
-                onSyncDataClick = openSyncData,
-                syncBadgeCount = syncBadgeCount,
-                onLogout = onLogout,
-                devicePreferences = devicePreferences,
-                onProfileClick = openProfile,
-                onCashSessionClick = openCashSession,
-                onSettingsClick = openSettings,
-            )
-        }
-
-        if (showTerminalModal) {
-            CashierTerminalInfoModalSheet(
-                userName = userName,
-                storeName = resolvedStoreName,
-                terminalCode = resolvedTerminalCode,
-                syncBadgeCount = syncBadgeCount,
-                onSyncDataClick = openSyncData,
-                onDismiss = { showTerminalModal = false }
-            )
         }
 
         CashierQuickPinLockHostOverlay(

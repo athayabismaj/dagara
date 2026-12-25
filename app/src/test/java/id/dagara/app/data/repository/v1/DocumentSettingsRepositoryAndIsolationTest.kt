@@ -169,21 +169,15 @@ class DocumentSettingsRepositoryAndIsolationTest {
             {"data":{"id":"out-1","code":"OUT-1","name":"Toko A","branchLabel":"Cabang Utara"}}
         """.trimIndent()
 
-        // Kasus 1: branchLabelSet = false (belum termuat) -> key "branchLabel" tidak boleh dikirim.
+        // Kasus 1: branchLabel = null (tidak diubah) -> key "branchLabel" tidak boleh dikirim.
         server.enqueue(MockResponse().setResponseCode(200).setBody(settingsJson))
         server.enqueue(MockResponse().setResponseCode(200).setBody(settingsJson))
         server.enqueue(MockResponse().setResponseCode(200).setBody(outletJson))
         val resOmit = storeRepo.updateStoreSettings(
             UpdateStoreSettingsCommand(
                 storeName = "Toko A",
-                address = null,
-                phone = null,
-                receiptHeader = null,
-                receiptFooter = null,
-                printerSize = "58mm",
                 cashierDiscountLimitPercent = BigDecimal("10"),
                 branchLabel = null,
-                branchLabelSet = false,
             ),
         )
         assertTrue(resOmit is RepositoryResult.Success)
@@ -194,7 +188,7 @@ class DocumentSettingsRepositoryAndIsolationTest {
         val omitObj = Json.parseToJsonElement(outletPutOmit.body.readUtf8()).jsonObject
         assertFalse("branchLabel harus dihilangkan saat belum termuat", omitObj.containsKey("branchLabel"))
 
-        // Kasus 2: branchLabelSet = true dan "" -> server harus menerima "branchLabel": "".
+        // Kasus 2: branchLabel = "" -> server harus menerima "branchLabel": "".
         val clearedOutletJson = """
             {"data":{"id":"out-1","code":"OUT-1","name":"Toko A","branchLabel":null}}
         """.trimIndent()
@@ -204,14 +198,8 @@ class DocumentSettingsRepositoryAndIsolationTest {
         val resClear = storeRepo.updateStoreSettings(
             UpdateStoreSettingsCommand(
                 storeName = "Toko A",
-                address = null,
-                phone = null,
-                receiptHeader = null,
-                receiptFooter = null,
-                printerSize = "58mm",
                 cashierDiscountLimitPercent = BigDecimal("10"),
                 branchLabel = "",
-                branchLabelSet = true,
             ),
         )
         assertTrue(resClear is RepositoryResult.Success)

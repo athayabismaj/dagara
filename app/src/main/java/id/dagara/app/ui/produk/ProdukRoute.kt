@@ -75,7 +75,7 @@ internal fun ProdukRoute(
         userName = normalizeOwnerDisplayName(name),
         role = role,
         storeName = storeName,
-        isPrinterConfigured = accountContext.devicePreferences.printerBluetoothAddress.isNotBlank(),
+        isPrinterConfigured = accountContext.devicePreferences.isPrinterConfigured,
         summary = summary,
     )
 

@@ -231,7 +231,15 @@ enum class AdminDestination {
     Settings,
     StoreSettings,
     DeviceSettings,
-    ReceiptSettings
+    ReceiptSettings,
+    TaxSettings,
+    PaymentSettings,
+    DocumentSettings,
+    CashierRules,
+    CashierDevices,
+    SetupGuide,
+    Help,
+    About,
 }
 
 private val ownerMenuDestinations = setOf(
@@ -247,6 +255,14 @@ private val ownerMenuDestinations = setOf(
     AdminDestination.StoreSettings,
     AdminDestination.DeviceSettings,
     AdminDestination.ReceiptSettings,
+    AdminDestination.TaxSettings,
+    AdminDestination.PaymentSettings,
+    AdminDestination.DocumentSettings,
+    AdminDestination.CashierRules,
+    AdminDestination.CashierDevices,
+    AdminDestination.SetupGuide,
+    AdminDestination.Help,
+    AdminDestination.About,
     AdminDestination.SyncCenter,
     AdminDestination.SyncReviews,
     AdminDestination.OperationalAudit,
@@ -334,6 +350,14 @@ internal fun AdminDestination.backofficePageTitle(): String? = when (this) {
     AdminDestination.StoreSettings -> "Identitas toko"
     AdminDestination.DeviceSettings -> "Perangkat & printer"
     AdminDestination.ReceiptSettings -> "Tampilan struk"
+    AdminDestination.TaxSettings -> "Pajak"
+    AdminDestination.PaymentSettings -> "Pembayaran"
+    AdminDestination.DocumentSettings -> "Faktur & surat jalan"
+    AdminDestination.CashierRules -> "Aturan kasir"
+    AdminDestination.CashierDevices -> "Perangkat kasir"
+    AdminDestination.SetupGuide -> "Panduan memulai"
+    AdminDestination.Help -> "Bantuan & dukungan"
+    AdminDestination.About -> "Tentang Dagara"
     AdminDestination.NewTransaction -> "Transaksi baru"
 }
 

@@ -2,30 +2,28 @@ package id.dagara.app.ui.dashboard.cashier
 
 import android.app.Application
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performTextInput
-import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziOptions
@@ -34,9 +32,6 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import id.dagara.app.data.local.database.DevicePreferences
 import id.dagara.app.data.model.CashTransactionDetail
 import id.dagara.app.data.model.CashTransactionItem
-import id.dagara.app.data.sync.BackendStatus
-import id.dagara.app.data.sync.OfflineStatus
-import id.dagara.app.ui.cashier.transactions.CashierTransactionHistoryUiState
 import id.dagara.app.ui.checkout.CartItem
 import id.dagara.app.ui.checkout.CashierCartScreen
 import id.dagara.app.ui.checkout.CashierPaymentScreen
@@ -48,23 +43,14 @@ import id.dagara.app.ui.checkout.components.PosMinimalistHeader
 import id.dagara.app.ui.checkout.components.PosProductCompactCard
 import id.dagara.app.ui.dashboard.admin.AdminDestination
 import id.dagara.app.ui.dashboard.admin.LocalAdminDestinationNavigator
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.BoxWithConstraints
-import id.dagara.app.ui.dashboard.owner.LocalOwnerAccountAnchorReporter
 import id.dagara.app.ui.dashboard.owner.OwnerMenuUiState
+import id.dagara.app.ui.theme.DagaraTheme
 import id.dagara.app.ui.transaksi.detail.DetailStrukScreen
 import id.dagara.app.ui.transaksi.riwayat.RiwayatPenjualanScreen
 import id.dagara.app.ui.transaksi.riwayat.RiwayatPenjualanUiState
 import id.dagara.app.ui.transaksi.sampleSalesList
-import id.dagara.app.ui.salestransactions.AdminTransactionHistoryUiState
-import id.dagara.app.ui.theme.DagaraTheme
-import java.io.File
 import java.math.BigDecimal
 import kotlin.math.abs
-import kotlin.math.roundToInt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -172,18 +158,6 @@ class CashierIndustryLayoutTest {
         )
 
         composeRule.onNodeWithTag("cashier-bottom-nav").assertIsDisplayed()
-        composeRule.onNodeWithText("Data & operasional").assertIsDisplayed()
-        composeRule.onNodeWithText("Pelanggan").assertIsDisplayed()
-        composeRule.onNodeWithText("Cek Stok").assertDoesNotExist()
-        composeRule.onNodeWithText("Pembayaran Piutang").assertDoesNotExist()
-        composeRule.onNodeWithText("Sinkron Data").assertIsDisplayed()
-        composeRule.onNodeWithText("Pengaturan & akun").assertDoesNotExist()
-        composeRule.onNodeWithText("Pengaturan Perangkat").assertDoesNotExist()
-        composeRule.onNodeWithTag("cashier-menu-item-profile").assertDoesNotExist()
-        composeRule.onNodeWithText("Profil & Keamanan").assertDoesNotExist()
-        composeRule.onNodeWithTag("cashier-menu-item-pin-lock").assertDoesNotExist()
-        composeRule.onNodeWithTag("cashier-menu-item-logout").assertDoesNotExist()
-
         val nameBounds = composeRule.onNodeWithTag("owner-menu-profile-name", useUnmergedTree = true).getBoundsInRoot()
         val badgeBounds = composeRule.onNodeWithTag("owner-menu-role-badge", useUnmergedTree = true).getBoundsInRoot()
         assertTrue(
@@ -193,20 +167,37 @@ class CashierIndustryLayoutTest {
 
         // Mengetuk avatar profil di hero header membuka bottom sheet akun bergaya Owner
         composeRule.onNodeWithTag("owner-menu-avatar-btn").assertIsDisplayed().performClick()
-        composeRule.onNodeWithTag("account-sheet-handle").assertIsDisplayed()
-        composeRule.onNodeWithTag("cashier-account-bottom-sheet").assertIsDisplayed()
-        composeRule.onNodeWithTag("account-row-profile").assertIsDisplayed()
-        composeRule.onNodeWithText("Kasir · Lihat profil").assertIsDisplayed()
-        composeRule.onNodeWithTag("account-row-lock").assertDoesNotExist()
-        composeRule.onNodeWithTag("account-row-switch-cashier").assertDoesNotExist()
-        composeRule.onNodeWithTag("account-row-shift-status").assertDoesNotExist()
-        composeRule.onNodeWithTag("account-row-device-settings").assertIsDisplayed()
-        composeRule.onNodeWithText("Perangkat & printer").assertIsDisplayed()
-        composeRule.onNodeWithTag("account-sheet-logout-btn").assertIsDisplayed()
-        composeRule.onNodeWithText("Keluar dari akun").assertIsDisplayed()
-        composeRule.onNodeWithText("Cek Stok Barang").assertDoesNotExist()
-        composeRule.onNodeWithTag("account-popover-scrim").performClick()
-        composeRule.onNodeWithTag("cashier-account-bottom-sheet").assertDoesNotExist()
+        composeRule.onNodeWithTag("account-sheet").assertIsDisplayed()
+        listOf("profile", "lock", "sync", "logout").forEach { composeRule.onNodeWithTag("account-row-$it").assertIsDisplayed() }
+        composeRule.onNodeWithTag("account-row-device-settings").assertDoesNotExist()
+        composeRule.onNodeWithText("Keluar semua perangkat").assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "w412dp-h915dp-mdpi")
+    fun cashierMenuListsEveryPageAndAsksBeforeSigningOut() {
+        var signOutCount = 0
+        val opened = mutableListOf<AdminDestination>()
+        composeRule.setContent {
+            CompositionLocalProvider(LocalAdminDestinationNavigator provides { opened += it }) {
+                DagaraTheme { CashierMenuScreen(name = "Andi Pratama", role = "KASIR", onLogout = { signOutCount++ }) }
+            }
+        }
+
+        listOf("customers", "sync", "device-settings", "profile", "pin-lock", "help", "about", "logout").forEach {
+            composeRule.onNodeWithTag("cashier-menu-item-$it").performScrollTo().assertIsDisplayed()
+        }
+        composeRule.onNodeWithText("Cek Stok").assertDoesNotExist()
+        composeRule.onNodeWithTag("cashier-menu-item-help").performScrollTo().performClick()
+        composeRule.onNodeWithTag("cashier-menu-item-about").performScrollTo().performClick()
+        assertEquals(listOf(AdminDestination.Help, AdminDestination.About), opened)
+
+        // Baris terakhir harus bisa digulir sampai lepas dari bar bawah.
+        composeRule.onNodeWithTag("cashier-menu-item-about").performTouchInput { swipeUp(startY = centerY, endY = centerY - 600f) }
+        composeRule.onNodeWithTag("cashier-menu-item-logout").assertIsDisplayed().performClick()
+        assertEquals(0, signOutCount)
+        composeRule.onNodeWithTag("account-confirm-logout").performClick()
+        assertEquals(1, signOutCount)
     }
 
     @Test
@@ -220,7 +211,7 @@ class CashierIndustryLayoutTest {
                         role = "KASIR",
                         storeName = "TB Maju Jaya",
                         synced = true,
-                        syncSubtitle = "Semua data tersinkron",
+                        syncSubtitle = "Semua data terkirim",
                     ),
                     onProfileAvatarClick = {},
                     onPosClick = {},
@@ -242,61 +233,9 @@ class CashierIndustryLayoutTest {
 
         composeRule.onNodeWithTag("cashier-tablet-nav-rail").assertIsDisplayed()
         composeRule.onNodeWithTag("owner-menu-avatar-btn").assertIsDisplayed()
-        composeRule.onNodeWithText("Data & operasional").assertIsDisplayed()
-        composeRule.onNodeWithText("Pelanggan").assertIsDisplayed()
-        composeRule.onNodeWithText("Cek Stok").assertDoesNotExist()
-        composeRule.onNodeWithText("Pembayaran Piutang").assertDoesNotExist()
-        composeRule.onNodeWithText("Sinkron Data").assertIsDisplayed()
-        composeRule.onNodeWithText("Pengaturan & akun").assertDoesNotExist()
-        composeRule.onNodeWithText("Pengaturan Perangkat").assertDoesNotExist()
-        composeRule.onNodeWithText("Profil & Keamanan").assertDoesNotExist()
-        composeRule.onNodeWithTag("cashier-menu-item-pin-lock").assertDoesNotExist()
-        composeRule.onNodeWithTag("cashier-menu-item-logout").assertDoesNotExist()
-    }
-
-    @Test
-    @Config(qualifiers = "w1280dp-h800dp-mdpi")
-    fun tabletSidebarFollowsIndustryGroupedOrderWithoutStockCheck() {
-        composeRule.setContent {
-            DagaraTheme {
-                CashierShellSidebar(
-                    userName = "Kasir Andi",
-                    role = "kasir",
-                    storeName = "TB Maju Jaya",
-                    activeDestination = CashierDestination.Pos,
-                    onDashboardClick = {},
-                    onPosClick = {},
-                    onCashSessionClick = {},
-                    onTransactionHistoryClick = {},
-                    onCustomersClick = {},
-                    onReceivablesClick = {},
-                    onReceivablePaymentsClick = {},
-                    onSettingsClick = {},
-                    onSyncDataClick = {},
-                    onLogout = {},
-                )
-            }
+        listOf("customers", "sync", "device-settings", "profile", "pin-lock", "help", "about", "logout").forEach {
+            composeRule.onNodeWithTag("cashier-menu-item-$it").performScrollTo().assertIsDisplayed()
         }
-
-        val orderedLabels = listOf(
-            "POS",
-            "Riwayat Transaksi",
-            "Piutang Pelanggan",
-            "Pembayaran Piutang",
-            "Pelanggan",
-            "Kas Harian & Shift",
-            "Sinkron Data",
-        )
-        val tops = orderedLabels.map { label ->
-            label to composeRule.onNodeWithText(label).assertIsDisplayed().getBoundsInRoot().top
-        }
-        for (i in 0 until tops.lastIndex) {
-            val (currLabel, currTop) = tops[i]
-            val (nextLabel, nextTop) = tops[i + 1]
-            assertTrue("Expected $currLabel above $nextLabel", currTop < nextTop)
-        }
-
-        composeRule.onNodeWithText("Cek Stok").assertDoesNotExist()
     }
 
     @Test
@@ -1046,132 +985,6 @@ class CashierIndustryLayoutTest {
         assertEquals(1, holdClicks)
         composeRule.onNodeWithTag("payment-submit-button").assertIsDisplayed().performClick()
         assertEquals(1, checkoutClicks)
-    }
-
-    @Test
-    @Config(qualifiers = "w390dp-h844dp-mdpi")
-    fun captureCashierAccountPopoverPhoneOnline() {
-        renderAnchoredCashierMenuPopover(
-            offlineStatus = OfflineStatus(isInternetOnline = true, backendStatus = BackendStatus.CONNECTED),
-            hasActiveShift = true,
-            devicePreferences = DevicePreferences(
-                paperSize = "80mm",
-                printerBluetoothName = "Epson TM-T82",
-                printerBluetoothAddress = "00:11:22:33:44:55"
-            )
-        )
-        val output = File("build/roborazzi/cashier_account_popover_phone.png").apply { parentFile?.mkdirs() }
-        composeRule.onRoot().captureRoboImage(
-            file = output,
-            roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record)
-        )
-    }
-
-    @Test
-    @Config(qualifiers = "w1024dp-h768dp-mdpi")
-    fun captureCashierAccountPopoverTabletOffline() {
-        renderAnchoredCashierMenuPopover(
-            offlineStatus = OfflineStatus(
-                isInternetOnline = false,
-                backendStatus = BackendStatus.UNREACHABLE,
-                pendingSyncCount = 3
-            ),
-            hasActiveShift = false,
-            devicePreferences = DevicePreferences(paperSize = "58mm")
-        )
-        val output = File("build/roborazzi/cashier_account_popover_tablet.png").apply { parentFile?.mkdirs() }
-        composeRule.onRoot().captureRoboImage(
-            file = output,
-            roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record)
-        )
-    }
-
-    private fun renderAnchoredCashierMenuPopover(
-        offlineStatus: OfflineStatus,
-        hasActiveShift: Boolean,
-        devicePreferences: DevicePreferences,
-    ) {
-        val isOnline = offlineStatus.isInternetOnline && offlineStatus.backendStatus == BackendStatus.CONNECTED
-        val syncSubtitle = if (offlineStatus.pendingSyncCount > 0) {
-            "${offlineStatus.pendingSyncCount} data menunggu sinkron"
-        } else if (isOnline) {
-            "Semua data tersinkron"
-        } else {
-            "Mode offline"
-        }
-        composeRule.setContent {
-            var screenAnchor by remember { mutableStateOf<IntRect?>(null) }
-            var rootScreenOrigin by remember { mutableStateOf(IntOffset.Zero) }
-            val rootView = LocalView.current
-            val screenCoords = remember { IntArray(2) }
-
-            val localAnchor = remember(screenAnchor, rootScreenOrigin) {
-                screenAnchor?.let { anchor ->
-                    IntRect(
-                        left = anchor.left - rootScreenOrigin.x,
-                        top = anchor.top - rootScreenOrigin.y,
-                        right = anchor.right - rootScreenOrigin.x,
-                        bottom = anchor.bottom - rootScreenOrigin.y
-                    )
-                }
-            }
-
-            DagaraTheme {
-                CompositionLocalProvider(
-                    LocalOwnerAccountAnchorReporter provides { screenAnchor = it }
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .onGloballyPositioned { coords ->
-                                if (!coords.isAttached) return@onGloballyPositioned
-                                rootView.getLocationOnScreen(screenCoords)
-                                val bounds = coords.boundsInRoot()
-                                rootScreenOrigin = IntOffset(
-                                    x = screenCoords[0] + bounds.left.roundToInt(),
-                                    y = screenCoords[1] + bounds.top.roundToInt()
-                                )
-                            }
-                    ) {
-                        CashierMenuScreenContent(
-                            state = OwnerMenuUiState(
-                                userName = "Andi Pratama",
-                                role = "KASIR",
-                                storeName = "TB Maju Jaya",
-                                synced = isOnline,
-                                syncSubtitle = syncSubtitle,
-                            ),
-                            syncBadgeCount = offlineStatus.totalSyncBadgeCount,
-                            onProfileAvatarClick = {},
-                            onPosClick = {},
-                            onTransactionHistoryClick = {},
-                            onReceivablesClick = {},
-                            onCashSessionClick = {},
-                            onCustomersClick = {},
-                            onSyncDataClick = {},
-                            onSettingsClick = {},
-                            onProfileClick = {},
-                        )
-                        CashierAccountPopoverOverlay(
-                            userName = "Andi Pratama",
-                            offlineStatus = offlineStatus,
-                            hasActiveShift = hasActiveShift,
-                            devicePreferences = devicePreferences,
-                            onDismiss = {},
-                            onProfileClick = {},
-                            onLockScreen = {},
-                            onSwitchCashier = {},
-                            onCashSessionClick = {},
-                            onSettingsClick = {},
-                            onSyncDataClick = {},
-                            onRequestLogout = {},
-                            anchorBounds = localAnchor,
-                        )
-                    }
-                }
-            }
-        }
-        composeRule.waitForIdle()
     }
 
     private fun posStateWithCartItem(): CheckoutUiState {

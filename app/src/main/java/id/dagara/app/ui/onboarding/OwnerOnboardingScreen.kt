@@ -801,12 +801,12 @@ private fun Step4FirstTerminal(
                     color = TbText,
                 )
                 Text(
-                    text = "1. Login akun pemilik (OWNER) di HP kasir, atau minta kasir menyalin Device ID dari layar gerbang terminal.",
+                    text = "1. Masuk dengan akun pemilik di HP kasir, atau minta kasir menyalin nomor perangkat dari HP-nya.",
                     fontSize = 11.sp,
                     color = TbTextMuted,
                 )
                 Text(
-                    text = "2. Buka Pengaturan Perangkat → Daftarkan Perangkat / Tambah Terminal lalu pilih kode terminal (mis. ${uiState.nextAvailableTerminalCode.ifBlank { "01" }}).",
+                    text = "2. Buka Pengaturan, Perangkat kasir, lalu daftarkan perangkat dengan kode (mis. ${uiState.nextAvailableTerminalCode.ifBlank { "01" }}).",
                     fontSize = 11.sp,
                     color = TbTextMuted,
                 )

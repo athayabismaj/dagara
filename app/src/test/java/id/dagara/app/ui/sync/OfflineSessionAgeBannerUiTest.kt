@@ -47,7 +47,7 @@ class OfflineSessionAgeBannerUiTest {
 
         composeRule.onNodeWithTag("offline-session-age-warning-banner").assertIsDisplayed()
         composeRule.onNodeWithText(warningAlert.message).assertIsDisplayed()
-        composeRule.onNodeWithText("Segera sambungkan internet agar transaksi bisa tersinkron", substring = true)
+        composeRule.onNodeWithText("Segera sambungkan internet supaya transaksinya terkirim", substring = true)
             .assertIsDisplayed()
     }
 
@@ -77,63 +77,7 @@ class OfflineSessionAgeBannerUiTest {
 
         composeRule.onNodeWithTag("offline-session-age-critical-banner").assertIsDisplayed()
         composeRule.onNodeWithText(criticalAlert.message).assertIsDisplayed()
-        composeRule.onNodeWithText("Segera sambungkan internet agar transaksi bisa tersinkron", substring = true)
-            .assertIsDisplayed()
-    }
-
-    @Test
-    fun syncCenterScreen_displays48hWarningBanner() {
-        val openedAt = 1_700_000_000_000L
-        val hourMs = OfflineSessionAgePolicy.MILLIS_PER_HOUR
-        val warningAlert = OfflineSessionAgePolicy.evaluateOpenedAt(openedAt, openedAt + 48 * hourMs)!!
-
-        composeRule.setContent {
-            DagaraTheme {
-                SyncCenterScreen(
-                    uiState = SyncCenterUiState(
-                        isInitialLoading = false,
-                        offlineSessionAgeAlert = warningAlert
-                    ),
-                    onRetryItem = {},
-                    onMarkConflictReviewed = {},
-                    onRetryAllPending = {},
-                    onRetryAllFailed = {},
-                    onDismissMessage = {}
-                )
-            }
-        }
-
-        composeRule.onNodeWithTag("offline-session-age-warning-banner").assertIsDisplayed()
-        composeRule.onNodeWithText(warningAlert.message).assertIsDisplayed()
-        composeRule.onNodeWithText("Segera sambungkan internet agar transaksi bisa tersinkron", substring = true)
-            .assertIsDisplayed()
-    }
-
-    @Test
-    fun syncCenterScreen_displays66hCriticalBanner() {
-        val openedAt = 1_700_000_000_000L
-        val hourMs = OfflineSessionAgePolicy.MILLIS_PER_HOUR
-        val criticalAlert = OfflineSessionAgePolicy.evaluateOpenedAt(openedAt, openedAt + 66 * hourMs)!!
-
-        composeRule.setContent {
-            DagaraTheme {
-                SyncCenterScreen(
-                    uiState = SyncCenterUiState(
-                        isInitialLoading = false,
-                        offlineSessionAgeAlert = criticalAlert
-                    ),
-                    onRetryItem = {},
-                    onMarkConflictReviewed = {},
-                    onRetryAllPending = {},
-                    onRetryAllFailed = {},
-                    onDismissMessage = {}
-                )
-            }
-        }
-
-        composeRule.onNodeWithTag("offline-session-age-critical-banner").assertIsDisplayed()
-        composeRule.onNodeWithText(criticalAlert.message).assertIsDisplayed()
-        composeRule.onNodeWithText("Segera sambungkan internet agar transaksi bisa tersinkron", substring = true)
+        composeRule.onNodeWithText("Segera sambungkan internet supaya transaksinya terkirim", substring = true)
             .assertIsDisplayed()
     }
 }

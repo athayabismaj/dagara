@@ -1,6 +1,9 @@
 package id.dagara.app.data.local.isolation
 
+import id.dagara.app.data.sync.runSuspendCatching
+import java.io.InputStream
 import java.io.OutputStream
+import java.time.ZonedDateTime
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -43,8 +46,9 @@ data class TenantRecoveryUiState(
  * Enforces the mandatory sequence for clearing stuck previous-tenant local data:
  * 1) Offline PIN verification of previous tenant (OWNER preferred; else any old-tenant user;
  *    when no verifier exists, BOTH export and delete stay blocked with last-resort guidance).
- * 2) Mandatory SAF JSON export of all unsynced local data (cannot skip, cancel, or fail silently).
- * 3) Exact "HAPUS" confirmation before wiping old-tenant tables, caches, settings, and verifiers.
+ * 2) Mandatory SAF JSON export of all unsynced local data, read back and compared byte for byte.
+ * 3) Exact "HAPUS" confirmation; the saved file is read again and must still match the data in the
+ *    phone right before wiping old-tenant tables, caches, settings, and verifiers.
  */
 class TenantRecoveryEscapeHatchController(
     private val blocked: TenantIsolationResult.Blocked,
@@ -56,6 +60,9 @@ class TenantRecoveryEscapeHatchController(
     val uiState: StateFlow<TenantRecoveryUiState> = _uiState.asStateFlow()
 
     private var isVerifiedOwner = false
+    private var savedCopy: SavedCopy? = null
+
+    private class SavedCopy(val json: String, val exportedAt: ZonedDateTime, val openInput: () -> InputStream?)
 
     suspend fun initialize() {
         _uiState.update { it.copy(step = TenantRecoveryStep.LOADING, isBusy = true, errorMessage = null) }
@@ -110,7 +117,7 @@ class TenantRecoveryEscapeHatchController(
             }
             is TenantRecoveryPinResult.InvalidPin -> {
                 val attemptsText = if (result.attemptsLeft > 0) {
-                    " (${result.attemptsLeft} percobaan tersisa sebelum terkunci)"
+                    " Sisa ${result.attemptsLeft} kali mencoba."
                 } else {
                     ""
                 }
@@ -161,6 +168,7 @@ class TenantRecoveryEscapeHatchController(
 
     suspend fun exportToSafStream(
         fileName: String,
+        inputStreamProvider: () -> InputStream?,
         outputStreamProvider: () -> OutputStream?,
     ): Boolean {
         val current = _uiState.value
@@ -168,41 +176,55 @@ class TenantRecoveryEscapeHatchController(
             return false
         }
         _uiState.update { it.copy(isBusy = true, errorMessage = null) }
-        val result = runCatching {
-            val json = exporter.buildExportJson(
-                tenantId = blocked.currentTenantId,
-                tenantCode = blocked.currentTenantCode,
-                tenantName = blocked.currentTenantName,
-                includesPurchaseContent = isVerifiedOwner,
-            )
-            val stream = outputStreamProvider()
-                ?: error("File tujuan ekspor tidak dapat dibuka.")
-            exporter.writeToOutputStream(json, stream)
+        val exportedAt = ZonedDateTime.now()
+        val json = runSuspendCatching {
+            buildExportJson(exportedAt).also { json ->
+                exporter.writeToOutputStream(json, outputStreamProvider() ?: error("Berkas tujuan tidak bisa dibuka."))
+            }
+        }.getOrElse { return failExport("Salinan data gagal disimpan. Periksa ruang penyimpanan lalu coba lagi. Data belum dihapus.") }
+
+        val copy = SavedCopy(json, exportedAt, inputStreamProvider)
+        if (!copy.isReadable()) {
+            return failExport("Berkas tidak bisa dibaca kembali. Simpan di folder lain, misalnya Unduhan. Data belum dihapus.")
         }
-        return result.fold(
-            onSuccess = {
-                _uiState.update {
-                    it.copy(
-                        step = TenantRecoveryStep.CONFIRM_DELETE,
-                        isBusy = false,
-                        exportCompleted = true,
-                        exportedFileName = fileName,
-                        errorMessage = null,
-                    )
-                }
-                true
-            },
-            onFailure = { error ->
-                _uiState.update {
-                    it.copy(
-                        isBusy = false,
-                        exportCompleted = false,
-                        errorMessage = "Gagal mengekspor data lokal: ${error.message ?: "kesalahan penyimpanan"}. Data belum dihapus.",
-                    )
-                }
-                false
-            },
-        )
+        savedCopy = copy
+        _uiState.update {
+            it.copy(
+                step = TenantRecoveryStep.CONFIRM_DELETE,
+                isBusy = false,
+                exportCompleted = true,
+                exportedFileName = fileName,
+                errorMessage = null,
+            )
+        }
+        return true
+    }
+
+    private suspend fun buildExportJson(exportedAt: ZonedDateTime): String = exporter.buildExportJson(
+        tenantId = blocked.currentTenantId,
+        tenantCode = blocked.currentTenantCode,
+        tenantName = blocked.currentTenantName,
+        now = exportedAt,
+        includesPurchaseContent = isVerifiedOwner,
+    )
+
+    private suspend fun SavedCopy.isReadable(): Boolean = runSuspendCatching {
+        openInput()?.let { exporter.readFromInputStream(it) } == json
+    }.getOrDefault(false)
+
+    private fun failExport(message: String): Boolean {
+        savedCopy = null
+        _uiState.update {
+            it.copy(
+                step = TenantRecoveryStep.EXPORT_REQUIRED,
+                isBusy = false,
+                exportCompleted = false,
+                exportedFileName = null,
+                confirmationInput = "",
+                errorMessage = message,
+            )
+        }
+        return false
     }
 
     fun onSafCancelled() {
@@ -211,7 +233,7 @@ class TenantRecoveryEscapeHatchController(
             it.copy(
                 isBusy = false,
                 exportCompleted = false,
-                errorMessage = "Ekspor dibatalkan. Anda wajib menyimpan file ekspor sebelum menghapus data usaha lama.",
+                errorMessage = "Salinan data belum disimpan. Data usaha lama belum dihapus.",
             )
         }
     }
@@ -228,18 +250,25 @@ class TenantRecoveryEscapeHatchController(
         }
         if (!current.pinVerified || !current.exportCompleted) {
             _uiState.update {
-                it.copy(errorMessage = "Verifikasi PIN dan ekspor data wajib diselesaikan lebih dahulu.")
+                it.copy(errorMessage = "Masukkan PIN dan simpan salinan data dulu.")
             }
             return false
         }
         if (current.confirmationInput != TenantLocalIsolationManager.CONFIRM_DELETE_KEYWORD) {
             _uiState.update {
-                it.copy(errorMessage = "Ketik HAPUS dengan huruf kapital persis untuk mengonfirmasi.")
+                it.copy(errorMessage = "Ketik HAPUS dengan huruf besar.")
             }
             return false
         }
         _uiState.update { it.copy(isBusy = true, errorMessage = null) }
-        return runCatching {
+        val copy = savedCopy
+        if (copy == null || !copy.isReadable()) {
+            return failExport("Berkas salinan tidak ditemukan lagi. Simpan ulang sebelum menghapus.")
+        }
+        if (runSuspendCatching { buildExportJson(copy.exportedAt) }.getOrNull() != copy.json) {
+            return failExport("Data di HP ini berubah setelah salinan disimpan. Simpan ulang sebelum menghapus.")
+        }
+        return runSuspendCatching {
             isolationManager.forceClearOldTenantAfterExport(
                 expectedTenantId = blocked.currentTenantId,
                 pinVerified = current.pinVerified,
@@ -261,7 +290,7 @@ class TenantRecoveryEscapeHatchController(
                 _uiState.update {
                     it.copy(
                         isBusy = false,
-                        errorMessage = "Gagal menghapus data lama: ${error.message ?: "kesalahan internal"}",
+                        errorMessage = error.message ?: "Data lama gagal dihapus. Coba lagi.",
                     )
                 }
                 false
@@ -271,6 +300,8 @@ class TenantRecoveryEscapeHatchController(
 
     companion object {
         const val LAST_RESORT_GUIDANCE =
-            "Hubungi pemilik usaha lama, atau hapus data aplikasi lewat Pengaturan HP > Aplikasi > Dagara > Penyimpanan > Hapus data. Peringatan: data yang belum tersinkron akan hilang."
+            "PIN usaha lama tidak tersimpan di HP ini, jadi datanya belum bisa disalin atau dihapus dari sini. " +
+                "Datanya aman di HP ini. Masuk lagi ke usaha lama supaya datanya terkirim, atau hubungi pemiliknya. " +
+                "Jangan hapus aplikasi atau data aplikasinya."
     }
 }

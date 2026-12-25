@@ -14,6 +14,7 @@ import id.dagara.app.data.local.checkout.LocalCheckoutService
 import id.dagara.app.data.local.customer.LocalCustomerService
 import id.dagara.app.data.local.database.TbTerminalDatabase
 import id.dagara.app.data.local.model.SyncEntityType
+import id.dagara.app.data.local.model.SyncOperation
 import id.dagara.app.data.local.model.SyncStatus
 import id.dagara.app.data.model.CustomerCommand
 import id.dagara.app.data.remote.v1.SyncV1Api
@@ -238,7 +239,7 @@ class V1SyncEngineTest {
     }
 
     @Test
-    fun itemError_marksFailed_neverDeletesAutomatically_andDeleteNeedsExplicitAction() = runBlocking {
+    fun itemError_marksFailed_andIsNeverDeleted() = runBlocking {
         openSession()
         respond("/api/v1/sync/cash-sessions/open", err(400, "VALIDATION_ERROR"))
 
@@ -252,9 +253,6 @@ class V1SyncEngineTest {
         engine.runOnce("kasir-1")
         assertEquals(1, requests.size)
         assertNotNull(database.syncQueueDao().getById(failed.id))
-
-        assertTrue(engine.deleteItem(failed.id))
-        assertNull(database.syncQueueDao().getById(failed.id))
     }
 
     @Test
@@ -303,7 +301,8 @@ class V1SyncEngineTest {
         assertEquals(SyncStatus.SYNCED, database.transactionDao().getByLocalId(a.transactionLocalId)!!.syncStatus)
         assertEquals("tx-a", database.transactionDao().getByLocalId(a.transactionLocalId)!!.serverId)
         val dismissed = database.syncQueueDao().getLatestForEntity(b.transactionLocalId, SyncEntityType.TRANSACTION)!!
-        assertEquals(SyncStatus.FAILED, dismissed.status)
+        assertEquals(SyncStatus.DISMISSED, dismissed.status)
+        assertEquals(SyncStatus.DISMISSED, database.transactionDao().getByLocalId(b.transactionLocalId)!!.syncStatus)
         assertEquals(V1SyncEngine.REVIEW_DISMISSED_CODE, dismissed.lastErrorCode)
     }
 
@@ -340,6 +339,193 @@ class V1SyncEngineTest {
         val ordered = database.syncQueueDao().getByStatus(SyncStatus.PENDING, 10).sortedWith(V1SyncEngine.SEND_ORDER)
         assertEquals(SyncEntityType.CUSTOMER, ordered.first().entityType)
     }
+
+    // region satu item bermasalah tidak menahan item lain
+
+    private val openOk get() = ok(201, """{"syncStatus":"CREATED","serverId":"sess-srv","sessionNumber":"SHF-1"}""")
+    private val saleOk get() = ok(201, """{"syncStatus":"CREATED","serverId":"tx-ok","receiptNumber":"TRX-OK"}""")
+    private val serverError get() = err(500, "INTERNAL_ERROR")
+
+    private suspend fun queueOf(type: SyncEntityType, entityLocalId: Long) =
+        database.syncQueueDao().getLatestForEntity(entityLocalId, type)!!
+
+    private suspend fun syncedShift(): Long {
+        val sessionId = openSession()
+        respond("/api/v1/sync/cash-sessions/open", openOk)
+        assertEquals(1, engine.runOnce("kasir-1").synced)
+        now += 1_000
+        return sessionId
+    }
+
+    @Test
+    fun saleThatKeepsFailing_doesNotStopOtherSales_andWaitsLongerEachTime() = runBlocking {
+        val sessionId = syncedShift()
+        val broken = checkout(sessionId)
+        now += 1_000
+        val healthy = checkout(sessionId)
+        respond("/api/v1/sync/checkouts", serverError, saleOk)
+
+        val run = engine.runOnce("kasir-1")
+
+        assertNull(run.transient)
+        assertEquals(1, run.synced)
+        assertEquals(SyncStatus.SYNCED, queueOf(SyncEntityType.TRANSACTION, healthy.transactionLocalId).status)
+
+        respond("/api/v1/sync/checkouts", serverError)
+        val delays = mutableListOf(queueOf(SyncEntityType.TRANSACTION, broken.transactionLocalId).nextAttemptAt - now)
+        repeat(12) {
+            now = queueOf(SyncEntityType.TRANSACTION, broken.transactionLocalId).nextAttemptAt
+            engine.runOnce("kasir-1")
+            delays += queueOf(SyncEntityType.TRANSACTION, broken.transactionLocalId).nextAttemptAt - now
+        }
+        assertEquals(30_000L, delays.first())
+        assertEquals(delays.sorted(), delays)
+        assertEquals(6 * 60 * 60_000L, delays.last())
+        assertEquals(SyncStatus.PENDING, queueOf(SyncEntityType.TRANSACTION, broken.transactionLocalId).status)
+    }
+
+    @Test
+    fun threeHealthySalesFailingInARow_meansServerTrouble_andStopsTheRun() = runBlocking {
+        val sessionId = syncedShift()
+        repeat(5) { checkout(sessionId); now += 1_000 }
+        respond("/api/v1/sync/checkouts", serverError)
+        requests.clear()
+
+        val run = engine.runOnce("kasir-1")
+
+        assertEquals("INTERNAL_ERROR", run.transient?.code)
+        assertEquals(3, requests.size)
+    }
+
+    @Test
+    fun unreadableResponse_isAnItemProblem_notAConnectionProblem() = runBlocking {
+        val sessionId = syncedShift()
+        checkout(sessionId)
+        now += 1_000
+        checkout(sessionId)
+        respond("/api/v1/sync/checkouts", MockResponse().setResponseCode(200).setBody("<html>"), saleOk)
+
+        val run = engine.runOnce("kasir-1")
+
+        assertNull(run.transient)
+        assertEquals(1, run.synced)
+        assertEquals(1, run.deferred)
+    }
+
+    @Test
+    fun whileShiftOpeningWaits_itsSalesAndClosingAreNotSent() = runBlocking {
+        val sessionId = openSession()
+        now += 1_000
+        checkout(sessionId)
+        now += 1_000
+        expenseService.addLocalExpense(sessionId, BigDecimal("5000"), "Bensin")
+        now += 1_000
+        sessionService.closeLocalSession(sessionId, BigDecimal("115000"))
+        respond("/api/v1/sync/cash-sessions/open", serverError)
+
+        engine.runOnce("kasir-1")
+        // Jeda pembukaan belum habis: isi shift tetap menunggu, bukan mendahului.
+        engine.runOnce("kasir-1")
+
+        assertEquals(listOf("/api/v1/sync/cash-sessions/open"), pathsSent())
+    }
+
+    @Test
+    fun saleOfNewCustomer_waitsForThatCustomer_whileOtherSalesContinue() = runBlocking {
+        val customer = LocalCustomerService(database, DEVICE, clockMillis = { now })
+            .createOffline(CustomerCommand("Pak Budi", null, null, false, BigDecimal.ZERO, 0), "kasir-1")
+        val customerLocalId = database.customerDao().getByClientGeneratedId(customer.id)!!.localId
+        respond("/api/v1/customers", serverError)
+        val sessionId = syncedShift()
+        val waiting = checkout(sessionId, customerLocalId, method = "hutang")
+        now += 1_000
+        val other = checkout(sessionId)
+        respond("/api/v1/sync/checkouts", saleOk)
+
+        engine.runOnce("kasir-1")
+
+        assertEquals(SyncStatus.SYNCED, queueOf(SyncEntityType.TRANSACTION, other.transactionLocalId).status)
+        val held = queueOf(SyncEntityType.TRANSACTION, waiting.transactionLocalId)
+        assertEquals(SyncStatus.PENDING, held.status)
+        assertEquals(0, held.retryCount)
+
+        respond("/api/v1/customers", ok(201, """{"id":"cust-srv","code":"CUS-1","name":"Pak Budi"}"""))
+        now = queueOf(SyncEntityType.CUSTOMER, customerLocalId).nextAttemptAt
+        assertEquals(2, engine.runOnce("kasir-1").synced)
+    }
+
+    @Test
+    fun closingShift_waitsForItsSales_butNotForever() = runBlocking {
+        val sessionId = syncedShift()
+        val broken = checkout(sessionId)
+        now += 1_000
+        sessionService.closeLocalSession(sessionId, BigDecimal("120000"))
+        respond("/api/v1/sync/checkouts", serverError)
+        respond("/api/v1/sync/cash-sessions/close", openOk)
+
+        repeat(4) {
+            engine.runOnce("kasir-1")
+            assertFalse(pathsSent().contains("/api/v1/sync/cash-sessions/close"))
+            now = queueOf(SyncEntityType.TRANSACTION, broken.transactionLocalId).nextAttemptAt
+        }
+        engine.runOnce("kasir-1")
+        assertTrue(pathsSent().contains("/api/v1/sync/cash-sessions/close"))
+        assertEquals(SyncStatus.PENDING, queueOf(SyncEntityType.TRANSACTION, broken.transactionLocalId).status)
+    }
+
+    @Test
+    fun manualSync_skipsTheDelay_unlessServerAskedToWait() = runBlocking {
+        openSession()
+        respond("/api/v1/sync/cash-sessions/open", serverError)
+        engine.runOnce("kasir-1")
+        engine.runOnce("kasir-1", includeFailed = true)
+        assertEquals(2, requests.size)
+
+        respond("/api/v1/sync/cash-sessions/open", err(429, "RATE_LIMITED").setHeader("Retry-After", "120"))
+        engine.runOnce("kasir-1", includeFailed = true)
+        engine.runOnce("kasir-1", includeFailed = true)
+        assertEquals(3, requests.size)
+    }
+
+    @Test
+    fun closingOldShift_releasesTheNextOpening_withoutWaitingItsFullDelay() = runBlocking {
+        val first = syncedShift()
+        sessionService.closeLocalSession(first, BigDecimal("100000"))
+        now += 1_000
+        val second = openSession()
+        respond("/api/v1/sync/cash-sessions/close", serverError)
+        respond("/api/v1/sync/cash-sessions/open", err(409, "ACTIVE_CASH_SESSION_EXISTS"))
+        engine.runOnce("kasir-1")
+        val waiting = database.syncQueueDao().getLatestForEntityAndOperation(second, SyncEntityType.CASH_SESSION, SyncOperation.CREATE)!!
+        database.syncQueueDao().update(waiting.copy(nextAttemptAt = now + 60 * 60_000L))
+
+        respond("/api/v1/sync/cash-sessions/close", openOk)
+        now += 30_000
+        val run = engine.runOnce("kasir-1")
+
+        assertEquals(1, run.synced)
+        assertEquals(now + 1_000L, run.nextAttemptAtMillis)
+    }
+
+    @Test
+    fun saleTheOwnerRefused_isNeverSentAgain_evenFromOlderAppVersion() = runBlocking {
+        val sessionId = syncedShift()
+        val refused = checkout(sessionId)
+        val row = queueOf(SyncEntityType.TRANSACTION, refused.transactionLocalId)
+        database.syncQueueDao().update(row.copy(status = SyncStatus.FAILED, lastErrorCode = V1SyncEngine.REVIEW_DISMISSED_CODE))
+        requests.clear()
+
+        engine.runOnce("kasir-1", includeFailed = true)
+
+        assertEquals(0, requests.size)
+        val settled = queueOf(SyncEntityType.TRANSACTION, refused.transactionLocalId)
+        assertEquals(SyncStatus.DISMISSED, settled.status)
+        assertFalse(settled.status.isUnsent)
+        assertNotNull(database.transactionDao().getByLocalId(refused.transactionLocalId))
+        assertEquals(0, database.transactionDao().countAllUnsyncedForUser("kasir-1"))
+    }
+
+    // endregion
 
     // region pelanggan kontraktor buatan kasir (server: 403 FORBIDDEN, sebelum apa pun disimpan)
 

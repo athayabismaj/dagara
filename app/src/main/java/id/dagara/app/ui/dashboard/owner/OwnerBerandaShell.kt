@@ -77,13 +77,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.zIndex
+import id.dagara.app.ui.auth.LogoutConfirmation
 import id.dagara.app.ui.components.notifications.isReduceMotionEnabled
-import id.dagara.app.ui.theme.DagaraColorTokens
+import id.dagara.app.ui.dashboard.admin.LocalAdminDestinationNavigator
 import id.dagara.app.ui.statussinkron.LocalSyncButtonController
 import id.dagara.app.ui.statussinkron.RegisterShellSyncLayer
 import id.dagara.app.ui.statussinkron.SyncButtonLayer
 import id.dagara.app.ui.statussinkron.SyncObstacleKind
 import id.dagara.app.ui.statussinkron.syncButtonObstacle
+import id.dagara.app.ui.theme.DagaraColorTokens
 import id.dagara.app.ui.theme.DagaraSystemBarAppearance
 import id.dagara.app.ui.theme.rememberDagaraColors
 import kotlin.math.roundToInt
@@ -143,6 +145,7 @@ internal fun OwnerBerandaShell(
     val reduceMotion = remember(context) { isReduceMotionEnabled(context) }
     var overlayDrawerOpen by rememberSaveable(initialDrawerOpen) { mutableStateOf(initialDrawerOpen) }
     var showLogoutDialog by rememberSaveable { mutableStateOf(false) }
+    val destinationNavigator = LocalAdminDestinationNavigator.current
 
     DagaraSystemBarAppearance(
         lightStatusBars = !colors.isDark,
@@ -404,24 +407,19 @@ internal fun OwnerBerandaShell(
                             overlayDrawerOpen = false
                             showLogoutDialog = true
                         },
+                        onOpenDestination = destinationNavigator?.let { open ->
+                            { destination ->
+                                overlayDrawerOpen = false
+                                open(destination)
+                            }
+                        },
                     )
                 }
             }
         }
 
         if (showLogoutDialog) {
-            OwnerConfirmActionDialog(
-                title = "Keluar dari akun?",
-                message = "Kamu perlu masuk lagi untuk memakai Dagara di perangkat ini.",
-                confirmLabel = "Keluar",
-                isDanger = true,
-                colors = colors,
-                onDismiss = { showLogoutDialog = false },
-                onConfirm = {
-                    showLogoutDialog = false
-                    onLogoutConfirm()
-                },
-            )
+            LogoutConfirmation(onDismiss = { showLogoutDialog = false }, onLogout = onLogoutConfirm, colors = colors)
         }
     }
 }

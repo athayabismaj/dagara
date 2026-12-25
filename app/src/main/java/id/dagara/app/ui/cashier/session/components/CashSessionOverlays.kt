@@ -42,6 +42,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.dagara.app.data.model.CashSession
+import id.dagara.app.data.printer.CashSessionSummaryFormatter
 import id.dagara.app.ui.components.AppModalPrimaryButton
 import id.dagara.app.ui.components.AppModalSecondaryButton
 import id.dagara.app.ui.dashboard.owner.FilterModalScrimColor
@@ -247,7 +248,7 @@ fun SuccessModalOverlay(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Text("Total Kas Sistem", style = ownerTextStyle(12.sp, 16.sp, FontWeight.Normal, Muted))
+                                Text(if (session.isEstimate) "Perkiraan kas seharusnya" else "Total Kas Sistem", style = ownerTextStyle(12.sp, 16.sp, FontWeight.Normal, Muted))
                                 Text(
                                     formatRupiah(session.systemCash ?: session.openingCash),
                                     style = ownerTextStyle(12.sp, 16.sp, FontWeight.SemiBold, Ink, tabularNumbers = true)
@@ -256,6 +257,7 @@ fun SuccessModalOverlay(
 
                             val diff = session.difference ?: BigDecimal.ZERO
                             val (diffText, diffColor) = when {
+                                session.isEstimate -> CashSessionSummaryFormatter.DIFFERENCE_UNCERTAIN to Muted
                                 diff.compareTo(BigDecimal.ZERO) == 0 -> "Pas (Rp 0)" to OwnerPositiveGreen
                                 diff > BigDecimal.ZERO -> "Lebih (+${formatRupiah(diff)})" to OwnerPositiveGreen
                                 else -> "Kurang (-${formatRupiah(diff.abs())})" to FieldErrorColor
@@ -269,6 +271,12 @@ fun SuccessModalOverlay(
                                 Text(
                                     diffText,
                                     style = ownerTextStyle(12.sp, 16.sp, FontWeight.Bold, diffColor, tabularNumbers = true)
+                                )
+                            }
+                            if (session.isEstimate) {
+                                Text(
+                                    CashSessionSummaryFormatter.ESTIMATE_REASON,
+                                    style = ownerTextStyle(12.sp, 17.sp, FontWeight.Normal, Muted)
                                 )
                             }
                         }

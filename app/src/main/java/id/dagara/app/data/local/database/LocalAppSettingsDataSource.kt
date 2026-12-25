@@ -3,7 +3,6 @@ package id.dagara.app.data.local.database
 import id.dagara.app.data.local.dao.AppSettingDao
 import id.dagara.app.data.local.entity.AppSettingEntity
 import id.dagara.app.data.local.mapper.toAppDataMode
-import id.dagara.app.data.local.mapper.toSettingEntity
 import id.dagara.app.data.local.model.AppDataMode
 import id.dagara.app.data.local.model.AppSettingKeys
 import id.dagara.app.data.model.DocumentSettings
@@ -45,12 +44,15 @@ data class DevicePreferences(
     val printerBluetoothName: String = "",
     val autoCutPaper: Boolean = true,
     val openCashDrawer: Boolean = false,
-    val cashTolerance: String = "0",
     val autoLockMinutes: Int = 5,
     val ownerBiometricUnlock: Boolean = false,
     val scannerSoundFeedback: Boolean = true,
     val scannerVibrateFeedback: Boolean = true
-)
+) {
+    /** USB memakai printer yang terpasang dan printer bawaan Android dipilih saat mencetak, jadi keduanya tanpa alamat. */
+    val isPrinterConfigured: Boolean
+        get() = printerConnectionType != "BLUETOOTH" || printerBluetoothAddress.isNotBlank()
+}
 
 data class CachedStoreConfig(
     val storeName: String = "",
@@ -109,23 +111,6 @@ class LocalAppSettingsDataSource(
             .distinctUntilChanged()
     }
 
-    suspend fun setDataMode(mode: AppDataMode) {
-        appSettingDao.upsert(mode.toSettingEntity())
-    }
-
-    suspend fun getServerBaseUrl(): String? {
-        return appSettingDao.getValue(AppSettingKeys.SERVER_BASE_URL)
-    }
-
-    suspend fun setServerBaseUrl(baseUrl: String) {
-        appSettingDao.upsert(
-            AppSettingEntity(
-                key = AppSettingKeys.SERVER_BASE_URL,
-                value = baseUrl
-            )
-        )
-    }
-
     suspend fun getDevicePreferences(role: String? = null): DevicePreferences {
         val storedAutoLock = appSettingDao.getValue(AppSettingKeys.AUTO_LOCK_MINUTES)
             ?.toIntOrNull()
@@ -147,8 +132,6 @@ class LocalAppSettingsDataSource(
                 ?.toBooleanStrictOrNull() ?: true,
             openCashDrawer = appSettingDao.getValue(AppSettingKeys.PRINTER_OPEN_DRAWER)
                 ?.toBooleanStrictOrNull() ?: false,
-            cashTolerance = appSettingDao.getValue(AppSettingKeys.CASH_TOLERANCE)
-                ?.takeIf(String::isNotBlank) ?: "0",
             autoLockMinutes = effectiveAutoLock,
             ownerBiometricUnlock = appSettingDao.getValue(AppSettingKeys.OWNER_BIOMETRIC_UNLOCK)
                 ?.toBooleanStrictOrNull() ?: false,
@@ -172,7 +155,6 @@ class LocalAppSettingsDataSource(
                 AppSettingEntity(AppSettingKeys.PRINTER_BLUETOOTH_NAME, preferences.printerBluetoothName, now),
                 AppSettingEntity(AppSettingKeys.PRINTER_AUTO_CUT, preferences.autoCutPaper.toString(), now),
                 AppSettingEntity(AppSettingKeys.PRINTER_OPEN_DRAWER, preferences.openCashDrawer.toString(), now),
-                AppSettingEntity(AppSettingKeys.CASH_TOLERANCE, preferences.cashTolerance, now),
                 AppSettingEntity(AppSettingKeys.AUTO_LOCK_MINUTES, normalizedAutoLock.toString(), now),
                 AppSettingEntity(AppSettingKeys.OWNER_BIOMETRIC_UNLOCK, effectiveBiometric.toString(), now),
                 AppSettingEntity(AppSettingKeys.SCANNER_SOUND_FEEDBACK, preferences.scannerSoundFeedback.toString(), now),

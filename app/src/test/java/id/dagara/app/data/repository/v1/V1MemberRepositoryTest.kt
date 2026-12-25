@@ -343,12 +343,6 @@ class V1MemberRepositoryTest {
             assertTrue(
                 settingsRepo.updateStoreSettings(
                     UpdateStoreSettingsCommand(
-                        storeName = "Pusat",
-                        address = null,
-                        phone = null,
-                        receiptHeader = null,
-                        receiptFooter = null,
-                        printerSize = "58mm",
                         taxEnabled = true,
                         taxRate = BigDecimal("11.00"),
                         taxMode = " include ",

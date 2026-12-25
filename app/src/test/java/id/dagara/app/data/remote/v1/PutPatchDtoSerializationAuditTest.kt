@@ -352,15 +352,11 @@ class PutPatchDtoSerializationAuditTest {
                 )
             )
 
-            // Edit hanya nama outlet; seluruh pengaturan pajak/pembulatan/diskon/PIN/logo dibiarkan null (tidak diubah)
+            // Hanya nama outlet dan pembulatan yang diubah; kolom lain harus dikirim ulang dari nilai server.
             val result = repo.updateStoreSettings(
                 UpdateStoreSettingsCommand(
                     storeName = "Toko Nama Baru",
-                    address = "Jl. Merdeka 1",
-                    phone = "021-555000",
-                    receiptHeader = "Header Lama",
-                    receiptFooter = "Footer Lama",
-                    printerSize = "58mm",
+                    cashRoundingUnit = 100,
                 )
             )
             assertTrue(result is RepositoryResult.Success)
@@ -382,6 +378,10 @@ class PutPatchDtoSerializationAuditTest {
             val putOutletReq = recorded.first { it.method == "PUT" && it.path == "/api/v1/outlets/out-1" }
             val outletPayload = networkJson.parseToJsonElement(putOutletReq.body.readUtf8()).jsonObject
             assertEquals("Toko Nama Baru", outletPayload["name"]?.jsonPrimitive?.content)
+            assertEquals("Jl. Merdeka 1", outletPayload["address"]?.jsonPrimitive?.content)
+            assertEquals("021-555000", outletPayload["phone"]?.jsonPrimitive?.content)
+            assertEquals("Header Lama", outletPayload["receiptHeader"]?.jsonPrimitive?.content)
+            assertEquals("Footer Lama", outletPayload["receiptFooter"]?.jsonPrimitive?.content)
             assertEquals("true", outletPayload["showLogoOnReceipt"]?.jsonPrimitive?.content)
             assertNull(outletPayload["isActive"])
         } finally {

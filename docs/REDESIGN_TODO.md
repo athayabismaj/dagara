@@ -16,12 +16,10 @@ tiap layar cukup dibongkar sekali. Saat mengerjakan satu area, selesaikan semua 
 
 | Area | Item P0 |
 |---|---|
-| (a) Alur kasir | A5, A9-a, B5, B11, C1 |
-| (c) Pengaturan | B9-a |
-| (h) Bantuan & Tentang | B1, B2 |
+| (a) Alur kasir | A5, B11 (setelan disembunyikan, dikerjakan di K2), C1 |
 | (j) Butuh backend | A8 (keputusan produk) |
 
-Total: **9 item P0**. Area lain tidak punya P0.
+Sisa: **4 item P0**. Selesai: B9-a (`feat/redesign-profil`); A9-a, B1, B2, B5 (`feat/rapikan-pengaturan`).
 
 Urutan pengerjaan yang disarankan: P0 dulu sebagai perbaikan kecil, lalu (a)+(i) bersamaan, (a) shift & riwayat,
 (b), (d), (e), (f), (c), (g). (h) bisa kapan saja sebelum uji coba.
@@ -48,12 +46,15 @@ Layar: `ui/checkout/` (POS, keranjang, pembayaran), `ui/cashier/session/`, `ui/c
   di `ui/checkout/CheckoutRoute.kt:158-161`.
   Saran: cetak otomatis saat transaksi sukses bila setelan aktif dan printer terpasang; tampilkan status printer
   dan "Coba cetak lagi" di layar Selesai. Unit test. Bila belum sempat, sembunyikan setelan.
-- [ ] **🔴 P0 · B5 — Lembar "Detail Terminal Kasir" berisi status palsu**: "Online · Sinkronisasi Berjalan",
+  Setelannya DISEMBUNYIKAN di `feat/rapikan-pengaturan` (nilai tersimpan `autoPrintReceipt` tidak dihapus). Dibuat
+  berfungsi di fase kasir K2, dan **bawaannya nanti harus mati** (sekarang `true` di `LocalAppSettingsDataSource`).
+- [x] **🔴 P0 · B5 — Lembar "Detail Terminal Kasir" berisi status palsu**: "Online · Sinkronisasi Berjalan",
   "ONLINE · Tersambung Cloud Server", "Terminal Android POS (Online)", "(Shift Aktif)", "v1.0.0 (Build 1)".
   Path: `ui/dashboard/cashier/CashierDashboardShell.kt:1560-1760`; dipakai di
   `ui/dashboard/cashier/CashierMenuScreen.kt:272`, `ui/dashboard/cashier/CashierOwnerScreenHost.kt:225`.
   Saran: ikat ke `OfflineStatus`, status shift, nomor perangkat, dan `BuildConfig.VERSION_NAME/VERSION_CODE`
   (data sama dengan halaman Tentang Dagara, area h). Bila belum, hapus baris yang tidak nyata.
+  Selesai di `feat/rapikan-pengaturan`: lembar palsu dihapus; versi, nomor perangkat, dan status kirim yang nyata ada di Bantuan & dukungan.
 - [ ] **🔴 P0 · A5 — Pendaftaran perangkat kasir terlewati.** Kasir mendarat langsung di `cashier/pos`;
   `TerminalGateRoute` hanya ada di route `dashboard`. Error `TERMINAL_NOT_REGISTERED` baru muncul saat bayar.
   *(cek di perangkat)*
@@ -61,7 +62,7 @@ Layar: `ui/checkout/` (POS, keranjang, pembayaran), `ui/cashier/session/`, `ui/c
   `ui/terminal/TerminalGateScreen.kt`, `ui/checkout/CheckoutErrorMapping.kt:26`.
   Saran: gerbang perangkat sebelum POS (landing kasir atau `checkoutGraph`) memakai status perangkat lokal;
   keputusan tetap dari `error.code`. Test navigasi.
-- [ ] **🔴 P0 · A9-a — Pesan error mengarah ke menu yang tidak ada** ("Pengaturan Perangkat"; menu bernama
+- [x] **🔴 P0 · A9-a — Pesan error mengarah ke menu yang tidak ada** ("Pengaturan Perangkat"; menu bernama
   "Perangkat & printer") dan memakai "Owner".
   Path: `ui/checkout/CheckoutErrorMapping.kt:27,33`, `data/remote/UserFacingErrorMapper.kt:106`,
   `data/sync/SyncErrorClassifier.kt:169-177`, `ui/cashier/sync/CashierSyncErrorFormatter.kt:88`,
@@ -69,6 +70,8 @@ Layar: `ui/checkout/` (POS, keranjang, pembayaran), `ui/cashier/session/`, `ui/c
   `ui/onboarding/OwnerOnboardingScreen.kt:809`, `ui/checkout/components/CashierPaymentComponents.kt:1557`.
   Saran: ganti teks sesuai `docs/ISTILAH.md` ("Perangkat & printer", "pemilik", "Nomor perangkat"). Hanya teks;
   pemetaan `error.code` tidak berubah. Sesuaikan test yang memeriksa teks.
+  Selesai di `feat/rapikan-pengaturan`: pesannya memakai "Perangkat kasir", "Perangkat & printer", dan "pemilik". Sisa kata
+  "terminal" di Panduan memulai dibereskan saat layar itu diredesign.
 - [ ] P1 · C2 — Scan barcode diam saja bila shift belum dibuka.
   Path: `ui/checkout/CashierPosScreen.kt:238-239`. Saran: pesan "Buka shift dulu" saat scan tanpa shift.
 - [ ] P1 · C7 — Status printer baru diketahui saat cetak gagal.
@@ -81,9 +84,10 @@ Layar: `ui/checkout/` (POS, keranjang, pembayaran), `ui/cashier/session/`, `ui/c
   Saran: satu layar kunci (komponen PinScreen) sebagai overlay di atas back stack untuk kedua peran.
 - [ ] P1 · C5-a — POS pindah ke tata letak tablet baru di 720dp; spesifikasi 600dp.
   Path: `ui/checkout/CashierPosScreen.kt:250`. Saran: pakai WindowSizeClass Dagara dari area (i).
-- [ ] P1 · A4-a — Halaman "Sinkron Data" kasir terpisah dari "Sinkronisasi" pemilik.
+- [x] P1 · A4-a — Halaman "Sinkron Data" kasir terpisah dari "Sinkronisasi" pemilik.
   Path: `ui/cashier/sync/CashierSyncScreen.kt`, `ui/dashboard/cashier/CashierMenuScreen.kt:309`.
   Saran: kasir memakai halaman Sinkronisasi yang sama dengan pemilik (area c), difilter data milik kasir.
+  Selesai di `feat/rapikan-pengaturan`: satu `ui/sync/SyncPage.kt` untuk kedua peran.
 - [ ] P1 · A9-b — Istilah kasir: "Kas" → "Shift", "POS" → "Jual", "Void" → "Batalkan", "Kas Harian & Shift",
   "Sinkron Data", "Terminal Kasir", kapital tidak konsisten.
   Path: `ui/dashboard/cashier/CashierDashboardShell.kt:414-420,985-988,1201-1243`,
@@ -170,37 +174,45 @@ tampilan struk, perangkat & printer, profil), pengguna & akses (`ui/users/`, `Ow
   Path: `navigation/AppNavGraph.kt:380-420` (`feat/redesign-profil`).
   Saran: pakai pola konfirmasi spesifikasi beranda dan token Dagara (gelap & terang). Bila `DagaraConfirmDialog`
   (area i) belum ada, buat di sini sebagai komponen pertama.
-- [ ] P1 · A1-a / A2 — Pelanggan & Supplier di Pengaturan; laci HP hampir kosong.
+- [x] P1 · A1-a / A2 — Pelanggan & Supplier di Pengaturan; laci HP hampir kosong.
   Path: `ui/dashboard/owner/OwnerSettingsScreen.kt:137-171`, `ui/dashboard/owner/OwnerSidebar.kt:141-235`.
   Saran: grup **Kelola** (Pelanggan, Supplier) di laci, tambah "Bantuan & dukungan" (area h) di laci.
   Perlu persetujuan pemilik desain karena membalik putaran 12 spesifikasi beranda.
-- [ ] P1 · A3 — Pengelompokan Pengaturan: Riwayat aktivitas di "Akun", Ekspor di "Aplikasi".
+  Selesai di `feat/rapikan-pengaturan`: Pelanggan, Supplier, dan Penawaran di laci (HP) dan sidebar (tablet).
+- [x] P1 · A3 — Pengelompokan Pengaturan: Riwayat aktivitas di "Akun", Ekspor di "Aplikasi".
   Path: `ui/dashboard/owner/OwnerSettingsScreen.kt:214-292`.
   Saran: Toko (Identitas, Struk, Pengguna & akses, Perangkat & printer, Riwayat aktivitas) · Data
   (Sinkronisasi, Ekspor, Impor) · Akun (Profil, Kata sandi & PIN, Sesi login aktif, Keluar semua perangkat) ·
   Aplikasi (Bantuan & dukungan, Tentang Dagara, Server dev).
-- [ ] P1 · A4-b — Empat pintu urusan sinkron (Sinkronisasi, Perlu ditinjau, Sinkron Data kasir, aksi toast).
+  Selesai di `feat/rapikan-pengaturan`: susunan akhir Toko · Karyawan & perangkat · Data · Akun · Bantuan · Tindakan berbahaya.
+- [x] P1 · A4-b — Empat pintu urusan sinkron (Sinkronisasi, Perlu ditinjau, Sinkron Data kasir, aksi toast).
   Path: `ui/sync/SyncCenterScreen.kt` (1.720), `ui/dashboard/owner/OwnerSyncReviewScreen.kt`,
   `ui/cashier/sync/CashierSyncScreen.kt`.
   Saran: satu halaman **Sinkronisasi** dengan tab "Belum terkirim" dan "Perlu ditinjau", difilter per peran;
   pecah `SyncCenterScreen.kt` sekalian.
-- [ ] P1 · A10 — Panduan memulai hanya dari banner Beranda.
+  Selesai di `feat/rapikan-pengaturan`: `SyncCenterScreen` dan halaman sinkron kasir diganti satu halaman. "Perlu ditinjau" sengaja
+  tetap halaman sendiri di sebelah Sinkronisasi (keputusan pemilik), dengan tautan dari halaman Sinkronisasi.
+- [x] P1 · A10 — Panduan memulai hanya dari banner Beranda.
   Path: `navigation/DashboardNavGraph.kt:100`, `ui/onboarding/OwnerOnboardingScreen.kt`.
   Saran: baris "Panduan memulai" di Pengaturan selama syarat belum lengkap.
+  Selesai di `feat/rapikan-pengaturan`: baris "Panduan memulai" di Pengaturan, Bantuan.
 - [x] P1 · B13 — Dua implementasi profil (pemilik vs kasir). Disatukan ke `ProfileScreen` + `EditProfileScreen` + `ProfileCredentialSheets` adaptif per peran; layar profil lama dihapus (`feat/redesign-profil`).
 - [ ] P1 · E5 — `OwnerSettingsRoute` memuat data langsung di composable dengan `runCatching` (menelan
   `CancellationException`); notifikasi dihitung ulang di sini dan di Beranda.
   Path: `ui/dashboard/owner/OwnerSettingsScreen.kt:367-395`.
   Saran: `OwnerSettingsViewModel` + `runSuspendCatching`; notifikasi dari ViewModel bersama (lihat g).
-- [ ] P1 · E3/E4-c — File gemuk:
+- [x] P1 · E3/E4-c — File gemuk:
   - `ui/settings/SharedSettingsScreen.kt` (2.906): `StoreIdentityScreen`, `ReceiptAppearanceScreen`
     (+ `ReceiptPreview`), `DevicePrinterScreen` (printer, perangkat keras, perangkat kasir, PIN kunci).
   - `ui/settings/SettingsViewModel.kt` (1.616): `StoreSettingsViewModel`, `ReceiptSettingsViewModel`,
     `DeviceSettingsViewModel` + `TerminalRegistrationController`, `BankAccountsController`, `ReceiptMediaController`.
-- [ ] P1 · D3-c — Warna hardcoded: `ui/settings/SharedSettingsScreen.kt` (43), ~~`SharedProfileScreen.kt` (30)~~ (dihapus di `feat/redesign-profil`);
+  Selesai di `feat/rapikan-pengaturan`: `SharedSettingsScreen` dan `SettingsViewModel` dipecah ke `ui/settings/pages/` dan satu ViewModel
+  per urusan.
+- [x] P1 · D3-c — Warna hardcoded: `ui/settings/SharedSettingsScreen.kt` (43), ~~`SharedProfileScreen.kt` (30)~~ (dihapus di `feat/redesign-profil`);
   token `Tb*` di `BankAccountsSection.kt`, `OwnerTerminalManagementSection.kt`, `ReceiptMediaSection.kt`,
   `StoreSettingsExtraCards.kt`, `TerminalDeviceHistoryDialog.kt`, `TerminalRegistrationCard.kt`,
   `ui/security/ActiveSessionsScreen.kt`.
+  Selesai di `feat/rapikan-pengaturan`: berkas di atas dipecah atau ditulis ulang dengan token Dagara. Sisa `CredentialChangeModal.kt`.
 - [ ] P2 · E2-c / E7-c — `AdminSettingsScreen.kt` cabang non-pemilik tak terjangkau (kasir tidak punya
   `BACKOFFICE`), `onSecurityLogClick = {}` (`navigation/DashboardNavGraph.kt:743`); konstanta selalu-true
   `USER_REACTIVATE_ENABLED` (`ui/dashboard/owner/OwnerDetailUserScreen.kt:93`); `ADMIN_ROLE_NAME`
@@ -359,14 +371,16 @@ logika di `ui/reports`, `ui/audit`, `ui/export`, `ui/csvimport`.
 
 ## (h) Halaman baru: Bantuan & Tentang aplikasi
 
-- [ ] **🔴 P0 · B1 — Tidak ada Bantuan / kontak dukungan.**
+- [x] **🔴 P0 · B1 — Tidak ada Bantuan / kontak dukungan.**
   Saran: halaman "Bantuan & dukungan" (tautan WhatsApp/telepon dukungan, FAQ singkat) dari Pengaturan › Aplikasi,
   laci pemilik, dan Menu kasir. Tanpa backend; nomor dukungan dari konfigurasi build, bukan hardcoded di layar.
-- [ ] **🔴 P0 · B2 — Tidak ada "Tentang Dagara" / versi untuk pemilik; kasir melihat versi palsu.**
+  Selesai di `feat/rapikan-pengaturan`: info yang bisa disalin; kontak dari konfigurasi build, tombol tidak tampil bila kosong. FAQ belum ada.
+- [x] **🔴 P0 · B2 — Tidak ada "Tentang Dagara" / versi untuk pemilik; kasir melihat versi palsu.**
   Path: versi hanya di `ui/auth/AuthAdaptiveScaffold.kt:123`; versi palsu di
   `ui/dashboard/cashier/CashierDashboardShell.kt:1713-1733` (diperbaiki bersama B5, area a).
   Saran: halaman "Tentang Dagara": versi (`BuildConfig.VERSION_NAME`/`VERSION_CODE`), ID perangkat, nomor
   perangkat kasir, nama usaha.
+  Selesai di `feat/rapikan-pengaturan`: versi di Tentang Dagara; nomor perangkat dan kode usaha di Bantuan & dukungan.
 - [ ] P1 · B3 — Kebijakan privasi & Syarat belum ada (disebut di spesifikasi daftar).
   Saran: dua tautan di halaman Tentang Dagara ke halaman web statis (bukan API).
 
@@ -423,8 +437,8 @@ Dikerjakan bersamaan dengan area (a) supaya layar berikutnya tinggal merakit.
   `BackofficeGlobalStatusBanner` (`ui/dashboard/BackofficeTopBarComponents.kt`, hanya dipakai preview),
   `StatusBannerHost` di `ui/components/notifications/StatusBanner.kt` (pemakai terakhir, shell kasir, dilepas di
   `feat/status-offline-sinkron`; tinggal banner di atas), `OwnerGreetingRow` (`ui/dashboard/owner/OwnerDashboardComponents.kt`), `ui/dashboard/RootScreenTitle.kt`,
-  `ui/dashboard/DashboardPalette.kt` (sebagian), `BackofficeAccountPopoverOverlay`
-  (`ui/dashboard/BackofficeAccountBottomSheet.kt`), `ownerMenuParentRoute` selalu `null`
+  `ui/dashboard/DashboardPalette.kt` (sebagian), ~~`BackofficeAccountPopoverOverlay`~~, ~~`CashierShellSidebar`~~
+  (dihapus di `feat/rapikan-pengaturan`), `ownerMenuParentRoute` selalu `null`
   (`navigation/BackofficeNavigationFlow.kt:58`).
 - [ ] P2 · E8 — Nama `Tb*`: komponen (`TbPagination`, `TbMobileListControls`, `TBTopAppBar`, `TbWindowWidthClass`,
   `TbLayoutInfo`, `TbAdaptiveBox`) diganti saat disatukan ke `designsystem`. `TbTerminalDatabase`

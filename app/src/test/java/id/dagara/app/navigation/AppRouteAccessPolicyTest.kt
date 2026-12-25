@@ -221,6 +221,28 @@ class AppRouteAccessPolicyTest {
     }
 
     @Test
+    fun ownerSettingsPagesStayClosedForCashierEvenWithServerCapabilities() {
+        val ownerPages = listOf(
+            AppRoute.AdminTaxSettings,
+            AppRoute.AdminPaymentSettings,
+            AppRoute.AdminDocumentSettings,
+            AppRoute.AdminCashierRules,
+            AppRoute.AdminCashierDevices,
+        )
+        ownerPages.forEach { page ->
+            assertTrue(page.route, AppRouteAccessPolicy.isAllowed(page.route, "OWNER"))
+            assertFalse(page.route, AppRouteAccessPolicy.isAllowed(page.route, "KASIR"))
+            assertFalse(page.route, AppRouteAccessPolicy.isAllowed(page.route, ServerCapability.KASIR_DEFAULT_SET))
+            assertFalse(page.route, AppRouteAccessPolicy.isAllowed(page.route, "guest"))
+        }
+        listOf(AppRoute.Help, AppRoute.About).forEach { page ->
+            assertTrue(page.route, AppRouteAccessPolicy.isAllowed(page.route, "OWNER"))
+            assertTrue(page.route, AppRouteAccessPolicy.isAllowed(page.route, "KASIR"))
+            assertFalse(page.route, AppRouteAccessPolicy.isAllowed(page.route, "guest"))
+        }
+    }
+
+    @Test
     fun openingReceivableFormIsRestrictedToOwner() {
         val route = AppRoute.OpeningReceivableForm.createRoute()
         assertTrue(AppRouteAccessPolicy.isAllowed(route, "OWNER"))

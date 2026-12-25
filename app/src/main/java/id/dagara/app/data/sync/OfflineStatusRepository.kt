@@ -68,7 +68,7 @@ class OfflineStatusRepository(
 
     private val syncQueueStatus: Flow<SyncQueueStatus> = if (activeUserIdFlow == null) {
         combine(
-            syncQueueDao.observePendingCount(SyncStatus.SYNCED),
+            syncQueueDao.observePendingCount(),
             syncQueueDao.observeCountByStatus(SyncStatus.FAILED),
             syncQueueDao.observeCountByStatus(SyncStatus.SYNCING)
         ) { pendingCount, failedCount, syncingCount ->
@@ -90,7 +90,7 @@ class OfflineStatusRepository(
                 applyIsolationFilter = true,
             )
             SyncQueueStatus(
-                pendingCount = partitioned.ownItems.count { it.status != SyncStatus.SYNCED },
+                pendingCount = partitioned.ownItems.count { it.status.isUnsent },
                 failedCount = partitioned.ownItems.count { it.status == SyncStatus.FAILED },
                 syncingCount = partitioned.ownItems.count { it.status == SyncStatus.SYNCING },
                 otherUsersPendingSyncCount = partitioned.otherUsersPendingSyncCount,

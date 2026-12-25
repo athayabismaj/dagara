@@ -13,6 +13,7 @@ import id.dagara.app.data.local.entity.LocalTransactionItemEntity
 import id.dagara.app.data.local.entity.PendingSubmissionEntity
 import id.dagara.app.data.local.entity.SyncQueueEntity
 import id.dagara.app.data.remote.AppVersionInfo
+import java.io.InputStream
 import java.io.OutputStream
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -319,6 +320,10 @@ class LocalTenantEmergencyExporter(
             writer.write(json)
             writer.flush()
         }
+    }
+
+    suspend fun readFromInputStream(inputStream: InputStream): String = withContext(ioDispatcher) {
+        inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
     }
 
     companion object {

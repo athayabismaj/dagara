@@ -296,7 +296,7 @@ private fun SyncStatusBadge(status: SyncStatus) {
         SyncStatus.SYNCING -> Color(0xFF2563EB)
         SyncStatus.FAILED -> OfflineDanger
         SyncStatus.CONFLICT, SyncStatus.IN_REVIEW -> Color(0xFF7C3AED)
-        SyncStatus.SYNCED -> DashboardBrandGreenDark
+        SyncStatus.SYNCED, SyncStatus.DISMISSED -> DashboardBrandGreenDark
     }
     Surface(
         color = color.copy(alpha = 0.12f),

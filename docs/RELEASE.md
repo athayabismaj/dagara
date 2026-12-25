@@ -74,6 +74,8 @@ chmod 600 ~/.dagara-secrets/dagara-release.jks ~/.dagara-secrets/keystore.proper
 - `DAGARA_KEYSTORE_PROPERTIES` *(wajib)*: path absolut ke file `keystore.properties` di **luar** repository.
 - `DAGARA_SENTRY_DSN` *(opsional)*: DSN Sentry untuk pelaporan crash release. Jika kosong, SDK Sentry otomatis nonaktif dan build tetap sukses.
 - `DAGARA_SENTRY_ENV` *(opsional, default `production`)*: nama environment Sentry (misalnya `-PDAGARA_SENTRY_ENV=staging` untuk APK uji staging). Sentry aktif **hanya di build release** bila DSN terisi, dengan `sendDefaultPii=false`, deteksi ANR aktif, serta scrubbing otomatis terhadap token, header `Authorization`, body/query request, data pelanggan, PIN/password, dan payload transaksi.
+- `DAGARA_SUPPORT_WHATSAPP` *(opsional)*: nomor WhatsApp di halaman **Bantuan & dukungan**, misalnya `081234567890`.
+- `DAGARA_SUPPORT_EMAIL` *(opsional)*: alamat email di halaman yang sama. Kontak yang kosong atau tidak sah tidak menampilkan tombol.
 
 Build release akan **gagal cepat** dengan pesan error jelas apabila `DAGARA_API_BASE_URL` kosong/bukan HTTPS/menggunakan host lokal, `DAGARA_KEYSTORE_PROPERTIES` kosong/di dalam repo/tidak ditemukan, atau file keystore tidak ada.
 
@@ -99,6 +101,20 @@ APK hasil build berada di `app/build/outputs/apk/release/app-release.apk`. Verif
 apksigner verify --verbose --print-certs app/build/outputs/apk/release/app-release.apk
 ```
 
+### Memeriksa isi APK rilis tanpa keystore
+
+Alat pengembang (ganti server, data kiriman mentah, pencatat lalu lintas jaringan) hanya ditulis di `app/src/debug`,
+jadi tidak ikut terpasang di APK rilis. Buktikan dengan build tanpa tanda tangan dan alamat contoh; APK ini tidak
+bisa dipasang dan tidak membutuhkan keystore:
+
+```bash
+./gradlew :app:assembleRelease -PDAGARA_RELEASE_CHECK=true -PDAGARA_API_BASE_URL="https://api.contoh.id/"
+python3 scripts/periksa-apk-rilis.py app/build/outputs/apk/release/app-release-unsigned.apk
+```
+
+Skrip berhenti dengan kode bukan 0 bila menemukan sisa alat pengembang atau alamat lokal. Jalankan juga terhadap
+`app-release.apk` yang sudah ditandatangani sebelum dibagikan.
+
 ---
 
 ## 4. Identifier Penyimpanan Permanen (JANGAN DIGANTI TANPA MIGRASI)
@@ -112,7 +128,7 @@ Sejak `applicationId` berubah ke `id.dagara.app`, seluruh identifier penyimpanan
 | KeyStore alias sesi (`SharedPreferencesTokenStore.KEY_ALIAS`) | `dagara_session_key_v1` |
 | Preferensi verifier PIN offline (`PREFERENCES_NAME`) | `dagara_pin_verifier_secure` |
 | KeyStore alias verifier PIN offline (`KEY_ALIAS`) | `dagara_pin_verifier_key_v1` |
-| Preferensi server dev (`DevServerConfigStore.PREFS_NAME`, debug only) | `dagara_dev_server_config` |
+| Preferensi server dev (`DevServerConfigStore.PREFS_NAME`, hanya di `src/debug`) | `dagara_dev_server_config` |
 | Unique work sync (`SyncWorker`) | `dagara_sync_worker`, `dagara_sync_worker_delayed`, `dagara_sync_now` |
 | Unique work delta sync katalog (`CatalogSyncWorker`) | `dagara_catalog_delta_sync_periodic`, `dagara_catalog_delta_sync_now` |
 | Unique work & channel notifikasi stok (`StockAlertWorker`) | `dagara_stock_alert_worker` / `dagara_stock_alerts` |

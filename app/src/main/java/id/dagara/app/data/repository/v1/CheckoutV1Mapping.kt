@@ -200,13 +200,13 @@ object CheckoutV1Errors {
         "QUOTATION_EXPIRED" -> "Masa berlaku RAB sudah habis. Hapus tautan RAB atau buat RAB baru."
         "QUOTATION_NOT_CONVERTIBLE" -> "RAB ini sudah dikonversi atau dibatalkan sehingga tidak bisa dipakai checkout."
         "QUOTATION_NOT_FOUND" -> "RAB tidak ditemukan."
-        DISCOUNT_APPROVAL_REQUIRED -> "Diskon melebihi batas kasir dan memerlukan persetujuan owner."
+        DISCOUNT_APPROVAL_REQUIRED -> "Diskon melebihi batas kasir dan memerlukan persetujuan pemilik."
         "DISCOUNT_ATTEMPT_EXPIRED" -> "Preview diskon sudah kedaluwarsa. Tekan bayar untuk membuat preview baru dan minta persetujuan lagi."
         "DISCOUNT_ATTEMPT_ALREADY_USED" -> "Persetujuan diskon ini sudah dipakai. Tekan bayar untuk membuat preview baru."
         "DISCOUNT_ATTEMPT_MISMATCH", "DISCOUNT_ATTEMPT_NOT_FOUND" ->
             "Keranjang berbeda dari preview yang disetujui. Tekan bayar untuk membuat preview baru."
         ApiErrorCodes.TERMINAL_INACTIVE ->
-            "Terminal ini dinonaktifkan oleh pemilik. Hubungi pemilik toko."
+            "HP ini dinonaktifkan oleh pemilik. Hubungi pemilik toko."
         else -> fallback
     }
 

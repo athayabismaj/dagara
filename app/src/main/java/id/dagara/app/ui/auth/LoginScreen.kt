@@ -3,12 +3,10 @@ package id.dagara.app.ui.auth
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -48,9 +46,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import id.dagara.app.BuildConfig
 import id.dagara.app.data.local.isolation.TenantIsolationResult
-import id.dagara.app.data.remote.DevServerConfigStore
 import id.dagara.app.ui.theme.DagaraTheme
 import id.dagara.app.ui.theme.rememberDagaraColors
 
@@ -82,7 +78,6 @@ data class LoginUiState(
     val isPasswordError: Boolean = !passwordError.isNullOrBlank(),
     val isTenantCodeError: Boolean = !tenantCodeError.isNullOrBlank(),
     val alert: LoginAlertState? = null,
-    val showDevServerButton: Boolean = false,
 )
 
 @Composable
@@ -91,7 +86,7 @@ fun LoginScreen(
     onLoginSuccess: (role: String, name: String) -> Unit,
     onNavigateToTenantSelection: () -> Unit = {},
     onNavigateToForgotPassword: (String) -> Unit = {},
-    devServerConfigStore: DevServerConfigStore? = null,
+    developerFooter: (@Composable () -> Unit)? = null,
     onSyncFirstForIsolation: (() -> Unit)? = null,
     onNavigateToRegister: (() -> Unit)? = null,
 ) {
@@ -100,7 +95,6 @@ fun LoginScreen(
     val lastCashierTenantCode by viewModel.lastCashierTenantCode.collectAsState()
     val loginNotice by viewModel.loginNotice.collectAsState()
 
-    var showDevServerDialog by remember { mutableStateOf(false) }
     var blockedForRecovery by remember { mutableStateOf<TenantIsolationResult.Blocked?>(null) }
     var lastSubmittedTenantCode by rememberSaveable { mutableStateOf("") }
     var lastSubmittedUsername by rememberSaveable { mutableStateOf("") }
@@ -161,7 +155,6 @@ fun LoginScreen(
             passwordError = if (errorState?.isFailureBanner == true) null else errorState?.passwordError,
             tenantCodeError = if (errorState?.isFailureBanner == true) null else errorState?.tenantCodeError,
             failureMessage = failureMessage,
-            showDevServerButton = BuildConfig.DEBUG && devServerConfigStore?.isRuntimeOverrideEnabled == true,
         ),
         onLogin = { username, password ->
             lastSubmittedUsername = username.trim()
@@ -201,7 +194,7 @@ fun LoginScreen(
             viewModel.onLoginInputChanged(isUsername = true)
         },
         onPasswordChanged = { viewModel.onLoginInputChanged(isUsername = false) },
-        onDevServerClick = { showDevServerDialog = true },
+        developerFooter = developerFooter,
         onRegisterClick = onNavigateToRegister,
         externalToast = toastState,
         onDismissExternalToast = {
@@ -234,13 +227,6 @@ fun LoginScreen(
             },
         )
     }
-
-    if (BuildConfig.DEBUG && showDevServerDialog && devServerConfigStore?.isRuntimeOverrideEnabled == true) {
-        DevServerConfigDialog(
-            store = devServerConfigStore,
-            onDismiss = { showDevServerDialog = false },
-        )
-    }
 }
 
 @Composable
@@ -256,7 +242,7 @@ fun LoginScreen(
     onTenantCodeChanged: (String) -> Unit = {},
     onModeSelected: (LoginMode) -> Unit = {},
     onSubmitWithMode: ((LoginMode, String, String, String) -> Unit)? = null,
-    onDevServerClick: () -> Unit = {},
+    developerFooter: (@Composable () -> Unit)? = null,
     onRegisterClick: (() -> Unit)? = null,
 ) {
     LoginContent(
@@ -271,7 +257,7 @@ fun LoginScreen(
         onTenantCodeChanged = onTenantCodeChanged,
         onModeSelected = onModeSelected,
         onSubmitWithMode = onSubmitWithMode,
-        onDevServerClick = onDevServerClick,
+        developerFooter = developerFooter,
         onRegisterClick = onRegisterClick,
     )
 }
@@ -289,7 +275,7 @@ internal fun LoginContent(
     onTenantCodeChanged: (String) -> Unit = {},
     onModeSelected: (LoginMode) -> Unit = {},
     onSubmitWithMode: ((LoginMode, String, String, String) -> Unit)? = null,
-    onDevServerClick: () -> Unit = {},
+    developerFooter: (@Composable () -> Unit)? = null,
     onRegisterClick: (() -> Unit)? = null,
     externalToast: LoginToastMessage? = null,
     onDismissExternalToast: () -> Unit = {},
@@ -390,40 +376,7 @@ internal fun LoginContent(
         onDismissToast = dismissToast,
         reduceMotion = reduceMotion,
         modifier = modifier,
-        footerContent = if (state.showDevServerButton) {
-            {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 20.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .heightIn(min = 44.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable(enabled = !state.isLoading, onClick = onDevServerClick)
-                            .padding(horizontal = 10.dp)
-                            .testTag("login-dev-server-button"),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        DevGearIcon(color = colors.teksKedua)
-                        Text(
-                            text = "Pengaturan server dev",
-                            style = loginTextStyle(
-                                fontSize = 13.sp,
-                                lineHeight = 18.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = colors.teksKedua,
-                            ),
-                        )
-                    }
-                }
-            }
-        } else {
-            null
-        },
+        footerContent = developerFooter,
     ) { isTablet ->
         AuthPageHeader(
             title = "Masuk ke akun",

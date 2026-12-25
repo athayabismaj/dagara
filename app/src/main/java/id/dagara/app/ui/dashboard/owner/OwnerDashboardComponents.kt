@@ -270,7 +270,6 @@ internal fun OwnerProfileAvatarButton(
             Box(
                 modifier = Modifier
                     .size(40.dp)
-                    .reportOwnerAvatarAnchor(LocalOwnerAccountAnchorReporter.current)
             ) {
                 Box(
                     modifier = Modifier

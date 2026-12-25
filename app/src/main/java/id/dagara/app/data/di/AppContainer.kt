@@ -69,7 +69,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 interface AppContainer {
-    val devServerConfigStore: id.dagara.app.data.remote.DevServerConfigStore
+    val serverEndpoint: id.dagara.app.data.remote.ServerEndpoint
     val deviceIdProvider: DeviceIdProvider
     val appConfigChecker: id.dagara.app.data.remote.AppConfigChecker
     val tenantLocalIsolationManager: id.dagara.app.data.local.isolation.TenantLocalIsolationManager
@@ -154,17 +154,17 @@ class DefaultAppContainer(
 ) : AppContainer {
     private val appContext = context.applicationContext
 
-    override val devServerConfigStore: id.dagara.app.data.remote.DevServerConfigStore by lazy {
-        id.dagara.app.data.remote.DevServerConfigStore(appContext)
+    override val serverEndpoint: id.dagara.app.data.remote.ServerEndpoint by lazy {
+        id.dagara.app.data.remote.createServerEndpoint(appContext)
     }
 
     override val deviceIdProvider: DeviceIdProvider by lazy {
-        DeviceIdProvider(appContext, devServerConfigStore)
+        DeviceIdProvider(appContext, serverEndpoint)
     }
 
     private val networkModule = NetworkModule(
         context = appContext,
-        devServerConfigStore = devServerConfigStore,
+        serverEndpoint = serverEndpoint,
         deviceIdProvider = { deviceIdProvider.deviceId },
     )
 
@@ -490,7 +490,6 @@ class DefaultAppContainer(
     override val syncMonitoringRepository: SyncMonitoringRepository by lazy {
         SyncMonitoringRepository(
             syncQueueDao = localDatabase.syncQueueDao(),
-            offlineSyncActions = offlineSyncActions,
             cashSessionDao = localDatabase.cashSessionDao(),
             transactionDao = localDatabase.transactionDao(),
             cashExpenseDao = localDatabase.cashExpenseDao(),

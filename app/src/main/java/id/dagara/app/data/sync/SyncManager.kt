@@ -90,7 +90,7 @@ class SyncManager(
 
     suspend fun runOnce(includeFailed: Boolean = false): SyncResult {
         if (localAppSettingsDataSource.getDataMode() != AppDataMode.SYNC_SERVER) {
-            return skipped(sessionManager.resolveOwnerUserId(), includeFailed, SyncRunOutcome.SKIPPED, "Mode sinkronisasi server belum aktif.") {
+            return skipped(sessionManager.resolveOwnerUserId(), includeFailed, SyncRunOutcome.SKIPPED, "Pengiriman data belum aktif di HP ini.") {
                 SyncResult.Skipped(it)
             }
         }
@@ -109,8 +109,9 @@ class SyncManager(
         }
 
         return runSuspendCatching {
+            // Keputusan pemilik lebih dulu: data yang menunggunya bisa ikut terkirim di putaran ini.
+            runSuspendCatching { engine.refreshReviews(activeUserId) }
             val run = engine.runOnce(activeUserId, includeFailed)
-            runCatching { engine.refreshReviews(activeUserId) }
             toSyncResult(activeUserId, includeFailed, run)
         }.getOrElse { error ->
             recordSummary(activeUserId, includeFailed, 0, 0, SyncRunOutcome.FAILED, error.message) { SyncResult.Failed(error) }
@@ -132,7 +133,7 @@ class SyncManager(
                 }
             run.transient != null -> {
                 if (run.transient.code == NETWORK_UNAVAILABLE) backendHealthMonitor.markUnreachable()
-                val reason = "Koneksi server belum stabil. Sinkronisasi akan dicoba lagi."
+                val reason = "Koneksi belum stabil. Data akan dikirim lagi otomatis."
                 recordSummary(activeUserId, includeFailed, run.synced, run.failed, SyncRunOutcome.RETRY, reason) {
                     SyncResult.Retry(
                         reason = reason,
@@ -192,8 +193,8 @@ class SyncManager(
     }
 
     private companion object {
-        const val LOGIN_AGAIN = "Login ulang sebelum sinkronisasi."
-        const val SESSION_INVALID = "Sesi login tidak valid. Login ulang sebelum sinkronisasi."
+        const val LOGIN_AGAIN = "Masuk lagi supaya data bisa dikirim."
+        const val SESSION_INVALID = "Masuk lagi supaya data bisa dikirim."
         const val NETWORK_UNAVAILABLE = "NETWORK_UNAVAILABLE"
     }
 }

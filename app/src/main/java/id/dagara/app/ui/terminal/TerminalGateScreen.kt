@@ -78,22 +78,21 @@ fun TerminalGateScreen(
                 }
                 is TerminalGateState.Unregistered -> UnregisteredDeviceContent(
                     title = "Perangkat belum terdaftar",
-                    description = "Perangkat ini belum didaftarkan sebagai terminal kasir. Minta pemilik toko login di " +
-                        "perangkat ini lalu buka Pengaturan Perangkat › Daftarkan perangkat ini sebagai terminal, " +
-                        "atau daftarkan Device ID di bawah dari backoffice.",
+                    description = "HP ini belum terdaftar sebagai perangkat kasir. Minta pemilik membuka Pengaturan › Perangkat " +
+                        "kasir di HP-nya, lalu mendaftarkan nomor perangkat di bawah ini.",
                     deviceId = state.deviceId,
                     onRetry = onRetry,
                     onLogout = onLogout,
                 )
                 is TerminalGateState.Inactive -> UnregisteredDeviceContent(
-                    title = "Terminal dinonaktifkan",
+                    title = "Perangkat dinonaktifkan",
                     description = state.message,
                     deviceId = state.deviceId,
                     onRetry = onRetry,
                     onLogout = onLogout,
                 )
                 is TerminalGateState.Error -> UnregisteredDeviceContent(
-                    title = "Status terminal belum bisa diperiksa",
+                    title = "Pendaftaran HP ini belum bisa diperiksa",
                     description = state.message.ifBlank { "Periksa koneksi ke server lalu coba lagi." },
                     deviceId = state.deviceId,
                     onRetry = onRetry,
@@ -145,7 +144,7 @@ private fun UnregisteredDeviceContent(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Device ID", style = MaterialTheme.typography.labelMedium)
+                    Text("Nomor perangkat", style = MaterialTheme.typography.labelMedium)
                     Text(deviceId.ifBlank { "-" }, style = MaterialTheme.typography.bodyMedium, fontFamily = FontFamily.Monospace)
                 }
                 TextButton(

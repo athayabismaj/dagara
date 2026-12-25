@@ -27,9 +27,9 @@ class OfflineSyncActions(
     /** Kirim antrean (dependensi lebih dulu), lalu kirim ulang item ini bila masih tertahan. */
     suspend fun syncEntity(entityType: SyncEntityType, entityLocalId: Long): OfflineItemSyncResult {
         val owner = ownerUserIdProvider()?.takeIf(String::isNotBlank)
-            ?: return OfflineItemSyncResult.Failed(null, "Login ulang sebelum sinkronisasi.")
+            ?: return OfflineItemSyncResult.Failed(null, "Masuk lagi supaya data bisa dikirim.")
         val queue = database.syncQueueDao().getLatestForEntity(entityLocalId, entityType)
-            ?: return OfflineItemSyncResult.Failed(null, "Data antrean sinkron tidak ditemukan.")
+            ?: return OfflineItemSyncResult.Failed(null, "Data tidak ditemukan di HP ini.")
         val run = engine.runOnce(owner, includeFailed = false)
         globalStop(run)?.let { return it }
         val current = database.syncQueueDao().getById(queue.id) ?: queue
@@ -51,18 +51,22 @@ class OfflineSyncActions(
     }
 
     private fun globalStop(run: V1SyncRunResult): OfflineItemSyncResult? = when {
-        run.authRequired -> OfflineItemSyncResult.Failed(null, "Sesi login habis. Login ulang sebelum sinkronisasi.")
-        run.paused != null -> OfflineItemSyncResult.Pending("Sinkron dijeda (${run.paused.code}). Data tetap tersimpan.")
-        run.transient != null -> OfflineItemSyncResult.Pending("Koneksi server belum stabil. Sinkronisasi akan dicoba lagi.")
+        run.authRequired -> OfflineItemSyncResult.Failed(null, "Masuk lagi supaya data bisa dikirim.")
+        run.paused != null -> OfflineItemSyncResult.Pending("Pengiriman berhenti sementara (${run.paused.code}). Data tersimpan aman di HP ini.")
+        run.transient != null -> OfflineItemSyncResult.Pending("Koneksi belum stabil. Data akan dikirim lagi otomatis.")
         else -> null
     }
 
     private fun toItemResult(item: id.dagara.app.data.local.entity.SyncQueueEntity): OfflineItemSyncResult = when (item.status) {
         SyncStatus.SYNCED -> OfflineItemSyncResult.Synced
         SyncStatus.IN_REVIEW -> OfflineItemSyncResult.InReview
-        SyncStatus.FAILED -> OfflineItemSyncResult.Failed(item.lastErrorCode, item.lastError ?: "Sinkronisasi gagal.")
+        SyncStatus.FAILED -> OfflineItemSyncResult.Failed(item.lastErrorCode, item.lastError ?: "Gagal terkirim.")
+        SyncStatus.DISMISSED -> OfflineItemSyncResult.Failed(
+            item.lastErrorCode,
+            "Pemilik memutuskan data ini tidak dicatat.",
+        )
         else -> OfflineItemSyncResult.Pending(
-            item.lastErrorCode?.let { "Menunggu data sebelumnya tersinkron ($it)." } ?: "Menunggu giliran sinkronisasi."
+            item.lastErrorCode?.let { "Menunggu data sebelumnya terkirim ($it)." } ?: "Menunggu giliran dikirim."
         )
     }
 }

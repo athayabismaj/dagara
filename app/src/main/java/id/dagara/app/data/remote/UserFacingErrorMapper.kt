@@ -107,17 +107,17 @@ internal object UserFacingErrorMapper {
                 }
             }
             normalizedCode == ApiErrorCodes.TERMINAL_CODE_TAKEN ->
-                "Kode terminal sudah digunakan oleh perangkat lain. Pilih kode lain."
+                "Kode perangkat sudah dipakai HP lain. Pilih kode lain."
             normalizedCode == ApiErrorCodes.TERMINAL_DEVICE_ALREADY_REGISTERED ->
-                "Perangkat ini sudah terdaftar aktif pada kode terminal lain."
+                "HP ini sudah terdaftar dengan kode perangkat lain."
             normalizedCode == ApiErrorCodes.TERMINAL_NOT_FOUND ->
-                "Kode terminal tidak ditemukan di server."
+                "Kode perangkat tidak ditemukan di server."
             normalizedCode == ApiErrorCodes.TERMINAL_NOT_REGISTERED ->
-                "Perangkat belum terdaftar ke kode terminal. Daftarkan di Pengaturan Perangkat."
+                "HP ini belum terdaftar sebagai perangkat kasir. Minta pemilik mendaftarkannya di Pengaturan, Perangkat kasir."
             normalizedCode == ApiErrorCodes.TERMINAL_INACTIVE ->
-                "Terminal ini dinonaktifkan oleh pemilik. Hubungi pemilik toko."
+                "HP ini dinonaktifkan oleh pemilik. Hubungi pemilik toko."
             normalizedCode == ApiErrorCodes.TERMINAL_DEVICE_MISMATCH ->
-                "Kode terminal tidak cocok dengan perangkat ini di server."
+                "Kode perangkat di HP ini tidak cocok dengan data server. Minta pemilik memeriksanya di Pengaturan, Perangkat kasir."
             normalizedCode == ApiErrorCodes.RECEIPT_DATE_MISMATCH ->
                 "Tanggal nomor nota tidak sesuai dengan waktu server."
             normalizedCode == ApiErrorCodes.RECEIPT_NUMBER_CONFLICT ->

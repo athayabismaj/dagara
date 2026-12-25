@@ -130,7 +130,6 @@ class V1StoreSettingsRepositoryTest {
                 phone = "08123456789",
                 receiptHeader = "Selamat Datang",
                 receiptFooter = "Terima Kasih",
-                printerSize = "80mm",
                 cashierDiscountLimitPercent = BigDecimal("5.00"),
                 taxEnabled = false,
                 taxRate = BigDecimal("0.00"),

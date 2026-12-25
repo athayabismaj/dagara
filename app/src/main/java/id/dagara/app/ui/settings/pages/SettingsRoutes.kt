@@ -1,0 +1,349 @@
+package id.dagara.app.ui.settings.pages
+
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.viewmodel.compose.viewModel
+import id.dagara.app.data.di.AppContainer
+import id.dagara.app.data.session.SessionUser
+import id.dagara.app.navigation.AppAccessPolicy
+import id.dagara.app.navigation.AppCapability
+import id.dagara.app.ui.auth.BiometricPromptMode
+import id.dagara.app.ui.auth.resolveOwnerBiometricMode
+import id.dagara.app.ui.produk.shared.ProdukSidebarHost
+import id.dagara.app.ui.settings.BankAccountsViewModel
+import id.dagara.app.ui.settings.CashierDeviceViewModel
+import id.dagara.app.ui.settings.DeviceSettingsViewModel
+import id.dagara.app.ui.settings.DocumentSettingsCard
+import id.dagara.app.ui.settings.DocumentSettingsViewModel
+import id.dagara.app.ui.settings.ReceiptMediaViewModel
+import id.dagara.app.ui.settings.SettingsPinLockDeps
+import id.dagara.app.ui.settings.StoreSettingsPage
+import id.dagara.app.ui.settings.StoreSettingsViewModel
+import id.dagara.app.ui.theme.DagaraColorTokens
+import id.dagara.app.ui.theme.rememberDagaraColors
+
+/** Yang dibutuhkan setiap halaman pengaturan dari navigasi. */
+internal class SettingsPageHost(
+    val container: AppContainer,
+    val user: SessionUser,
+    val onBack: () -> Unit,
+    val onProfileClick: () -> Unit,
+    val onLogout: () -> Unit,
+    /** Membuka halaman Perangkat kasir. `null` = akun ini tidak mengelola perangkat. */
+    val onCashierDevicesClick: (() -> Unit)? = null,
+) {
+    val hasOwnerSidebar: Boolean get() = AppAccessPolicy.can(user, AppCapability.BACKOFFICE)
+}
+
+@Composable
+internal fun SettingsPageHost.Frame(
+    title: String,
+    colors: DagaraColorTokens,
+    message: String? = null,
+    onMessageShown: () -> Unit = {},
+    hasUnsavedChanges: Boolean = false,
+    content: @Composable ColumnScope.(isTablet: Boolean) -> Unit,
+) {
+    if (!hasOwnerSidebar) {
+        SettingsPageFrame(
+            title = title,
+            sidebar = null,
+            colors = colors,
+            onBack = onBack,
+            message = message,
+            onMessageShown = onMessageShown,
+            hasUnsavedChanges = hasUnsavedChanges,
+            content = content,
+        )
+        return
+    }
+    ProdukSidebarHost(
+        name = user.name,
+        role = user.role,
+        onBack = onBack,
+        onProfileClick = onProfileClick,
+        onLogout = onLogout,
+        colors = colors,
+    ) { sidebar ->
+        SettingsPageFrame(
+            title = title,
+            sidebar = sidebar,
+            colors = colors,
+            onBack = onBack,
+            message = message,
+            onMessageShown = onMessageShown,
+            hasUnsavedChanges = hasUnsavedChanges,
+            content = content,
+        )
+    }
+}
+
+@Composable
+private fun SettingsPageHost.storeSettingsViewModel(page: StoreSettingsPage): StoreSettingsViewModel = viewModel(
+    factory = remember(container, page) {
+        StoreSettingsViewModel.factory(page, container.storeSettingsRepository, container.localAppSettingsDataSource)
+    },
+)
+
+@Composable
+private fun SettingsPageHost.receiptMediaViewModel(): ReceiptMediaViewModel = viewModel(
+    factory = remember(container) {
+        ReceiptMediaViewModel.factory(
+            repository = container.storeSettingsRepository,
+            localSettings = container.localAppSettingsDataSource,
+            mediaCache = container.receiptMediaLocalCache,
+            tenantIdProvider = { container.sessionManager.readSessionUser()?.tenantId },
+        )
+    },
+)
+
+@Composable
+internal fun StoreIdentityRoute(host: SettingsPageHost) {
+    val viewModel = host.storeSettingsViewModel(StoreSettingsPage.IDENTITY)
+    val state by viewModel.uiState.collectAsState()
+    val colors = rememberDagaraColors()
+    host.Frame("Identitas toko", colors, state.message, viewModel::clearMessage, state.hasChanges) { isTablet ->
+        StoreSettingsBody(state, colors, viewModel::load) {
+            StoreIdentityContent(state, isTablet, colors, viewModel::edit, viewModel::save, viewModel::renameBusiness)
+        }
+    }
+}
+
+@Composable
+internal fun TaxSettingsRoute(host: SettingsPageHost) {
+    val viewModel = host.storeSettingsViewModel(StoreSettingsPage.TAX)
+    val state by viewModel.uiState.collectAsState()
+    val colors = rememberDagaraColors()
+    host.Frame("Pajak", colors, state.message, viewModel::clearMessage, state.hasChanges) {
+        StoreSettingsBody(state, colors, viewModel::load) {
+            TaxSettingsContent(state, colors, viewModel::edit, viewModel::save)
+        }
+    }
+}
+
+@Composable
+internal fun CashierRulesRoute(host: SettingsPageHost) {
+    val viewModel = host.storeSettingsViewModel(StoreSettingsPage.CASHIER_RULES)
+    val state by viewModel.uiState.collectAsState()
+    val colors = rememberDagaraColors()
+    host.Frame("Aturan kasir", colors, state.message, viewModel::clearMessage, state.hasChanges) {
+        StoreSettingsBody(state, colors, viewModel::load) {
+            CashierRulesContent(state, colors, viewModel::edit, viewModel::save)
+        }
+    }
+}
+
+@Composable
+internal fun ReceiptSettingsRoute(host: SettingsPageHost) {
+    val context = LocalContext.current
+    val viewModel = host.storeSettingsViewModel(StoreSettingsPage.RECEIPT)
+    val mediaViewModel = host.receiptMediaViewModel()
+    val state by viewModel.uiState.collectAsState()
+    val media by mediaViewModel.uiState.collectAsState()
+    val colors = rememberDagaraColors()
+    host.Frame(
+        title = "Tampilan struk",
+        colors = colors,
+        message = state.message ?: media.message,
+        onMessageShown = {
+            viewModel.clearMessage()
+            mediaViewModel.clearMessage()
+        },
+        hasUnsavedChanges = state.hasChanges,
+    ) {
+        StoreSettingsBody(state, colors, viewModel::load) {
+            ReceiptTextContent(
+                state = state,
+                media = media,
+                logoActions = ImageActions(
+                    onUpload = { mediaViewModel.uploadLogo(context.applicationContext, it) },
+                    onDelete = mediaViewModel::deleteLogo,
+                ),
+                onShowLogoChanged = mediaViewModel::setShowLogo,
+                colors = colors,
+                onEdit = viewModel::edit,
+                onSave = viewModel::save,
+            )
+        }
+    }
+}
+
+@Composable
+internal fun PaymentSettingsRoute(host: SettingsPageHost) {
+    val context = LocalContext.current
+    val mediaViewModel = host.receiptMediaViewModel()
+    val bankViewModel: BankAccountsViewModel = viewModel(
+        factory = remember(host.container) { BankAccountsViewModel.factory(host.container.bankAccountRepository) },
+    )
+    val media by mediaViewModel.uiState.collectAsState()
+    val banks by bankViewModel.uiState.collectAsState()
+    val colors = rememberDagaraColors()
+    host.Frame(
+        title = "Pembayaran",
+        colors = colors,
+        message = media.message ?: banks.message,
+        onMessageShown = {
+            mediaViewModel.clearMessage()
+            bankViewModel.clearMessage()
+        },
+    ) { isTablet ->
+        QrisContent(
+            media = media,
+            actions = ImageActions(
+                onUpload = { mediaViewModel.uploadQris(context.applicationContext, it) },
+                onDelete = mediaViewModel::deleteQris,
+            ),
+            onDismissUnreadable = mediaViewModel::dismissQrWarning,
+            colors = colors,
+        )
+        BankAccountsContent(
+            state = banks,
+            actions = BankAccountActions(
+                onRetry = bankViewModel::load,
+                onCreate = bankViewModel::create,
+                onUpdate = bankViewModel::update,
+                onDelete = bankViewModel::delete,
+                onShownOnReceiptChanged = bankViewModel::setShownOnReceipt,
+                onMove = bankViewModel::move,
+            ),
+            isTablet = isTablet,
+            colors = colors,
+        )
+    }
+}
+
+@Composable
+internal fun DocumentSettingsRoute(host: SettingsPageHost) {
+    val viewModel: DocumentSettingsViewModel = viewModel(
+        factory = remember(host.container) { DocumentSettingsViewModel.factory(host.container.documentSettingsRepository) },
+    )
+    val state by viewModel.uiState.collectAsState()
+    val colors = rememberDagaraColors()
+    host.Frame("Faktur & surat jalan", colors, state.saveMessage, viewModel::clearFeedback, state.hasUnsavedChanges) {
+        DocumentSettingsCard(
+            uiState = state,
+            onRetry = viewModel::load,
+            onInvoiceFooterChanged = viewModel::onInvoiceFooterChanged,
+            onAddTerm = viewModel::addInvoiceTerm,
+            onUpdateTerm = viewModel::updateInvoiceTerm,
+            onRemoveTerm = viewModel::removeInvoiceTerm,
+            onAddFleet = viewModel::addFleetOption,
+            onUpdateFleet = viewModel::updateFleetOption,
+            onRemoveFleet = viewModel::removeFleetOption,
+            onAddInstruction = viewModel::addDriverInstruction,
+            onUpdateInstruction = viewModel::updateDriverInstruction,
+            onRemoveInstruction = viewModel::removeDriverInstruction,
+            onSave = viewModel::save,
+            colors = colors,
+        )
+    }
+}
+
+@Composable
+private fun SettingsPageHost.cashierDeviceViewModel(canManage: Boolean): CashierDeviceViewModel = viewModel(
+    factory = remember(container, canManage) {
+        CashierDeviceViewModel.factory(container.terminalReceiptSequenceManager, container.terminalRepository, canManage)
+    },
+)
+
+@Composable
+internal fun CashierDevicesRoute(host: SettingsPageHost) {
+    val viewModel = host.cashierDeviceViewModel(canManage = true)
+    val state by viewModel.uiState.collectAsState()
+    val colors = rememberDagaraColors()
+    host.Frame("Perangkat kasir", colors, state.message, viewModel::clearMessage) { isTablet ->
+        CashierDevicesContent(
+            state = state,
+            actions = CashierDeviceActions(
+                onRefresh = viewModel::refresh,
+                onRegister = viewModel::register,
+                onMoveHere = viewModel::moveToThisDevice,
+                onRename = viewModel::rename,
+                onSetActive = viewModel::setActive,
+                onOpenHistory = viewModel::openHistory,
+                onLoadMoreHistory = viewModel::loadMoreHistory,
+                onCloseHistory = viewModel::closeHistory,
+                onDismissMoveWarning = viewModel::dismissMoveWarning,
+            ),
+            isTablet = isTablet,
+            timezone = host.user.tenantTimezone,
+            colors = colors,
+        )
+    }
+}
+
+@Composable
+internal fun DeviceSettingsRoute(host: SettingsPageHost) {
+    val context = LocalContext.current
+    val container = host.container
+    val viewModel: DeviceSettingsViewModel = viewModel(
+        factory = remember(container) {
+            DeviceSettingsViewModel.factory(
+                localSettings = container.localAppSettingsDataSource,
+                printerManager = container.thermalPrinterManager,
+                userRole = host.user.role,
+                pinLock = SettingsPinLockDeps(
+                    pinUnlockService = container.pinUnlockService,
+                    authRepository = container.authRepository,
+                    idleLockTracker = container.idleLockTracker,
+                    isPinConfirmedProvider = { container.isCurrentUserPinConfirmed() },
+                    markPinConfirmedAction = { container.markCurrentUserPinConfirmed() },
+                ),
+            )
+        },
+    )
+    val deviceViewModel = host.cashierDeviceViewModel(canManage = false)
+    val state by viewModel.uiState.collectAsState()
+    val device by deviceViewModel.uiState.collectAsState()
+    val colors = rememberDagaraColors()
+    val canUseBiometric = remember(context) { resolveOwnerBiometricMode(context) != BiometricPromptMode.UNAVAILABLE }
+    host.Frame(
+        title = "Perangkat & printer",
+        colors = colors,
+        message = state.message ?: device.message,
+        onMessageShown = {
+            viewModel.clearMessage()
+            deviceViewModel.clearMessage()
+        },
+        hasUnsavedChanges = state.hasChanges,
+    ) { isTablet ->
+        ThisDeviceCard(
+            state = device,
+            colors = colors,
+            timezone = host.user.tenantTimezone,
+            onRefresh = deviceViewModel::refresh,
+            unregisteredHint = if (host.onCashierDevicesClick != null) {
+                "Daftarkan dari halaman Perangkat kasir."
+            } else {
+                "Minta pemilik toko mendaftarkannya dan sebutkan nomor di bawah."
+            },
+        ) {
+            host.onCashierDevicesClick?.let { SettingsOutlineButton("Kelola perangkat kasir", it, colors) }
+        }
+        SettingsError(device.error, colors)
+        DeviceSettingsContent(
+            state = state,
+            actions = DeviceSettingsActions(
+                onRetry = viewModel::load,
+                onEdit = viewModel::edit,
+                onSelectConnection = viewModel::selectConnection,
+                onSelectPrinter = viewModel::selectPrinter,
+                onScan = { viewModel.scanPrinters(context) },
+                onTestPrint = { viewModel.testPrint(context) },
+                onTestDrawer = { viewModel.testCashDrawer(context) },
+                onSave = viewModel::save,
+                onCancelPin = viewModel::cancelPinSetup,
+                onCreatePin = viewModel::createPin,
+                onVerifyPin = viewModel::verifyExistingPin,
+            ),
+            isOwner = host.hasOwnerSidebar,
+            canUseBiometric = canUseBiometric,
+            isTablet = isTablet,
+            colors = colors,
+        )
+    }
+}

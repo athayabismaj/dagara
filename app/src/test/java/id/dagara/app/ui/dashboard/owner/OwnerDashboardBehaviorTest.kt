@@ -229,13 +229,13 @@ class OwnerDashboardBehaviorTest {
 
         composeRule.onNodeWithTag("owner-header-menu-btn").performClick()
         composeRule.onNodeWithTag("owner-sidebar-logout").performClick()
-        composeRule.onNodeWithTag("owner-confirm-dialog").assertIsDisplayed()
-        composeRule.onNodeWithTag("owner-confirm-cancel").performClick()
+        composeRule.onNodeWithTag("profile-logout-dialog").assertIsDisplayed()
+        composeRule.onNodeWithTag("profile-logout-cancel").performClick()
         assertEquals(0, logoutConfirmed)
 
         composeRule.onNodeWithTag("owner-header-menu-btn").performClick()
         composeRule.onNodeWithTag("owner-sidebar-logout").performClick()
-        composeRule.onNodeWithTag("owner-confirm-accept").performClick()
+        composeRule.onNodeWithTag("account-confirm-logout").performClick()
         assertEquals(1, logoutConfirmed)
     }
 

@@ -34,7 +34,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.dagara.app.data.local.model.SyncStatus
@@ -45,7 +44,6 @@ import id.dagara.app.navigation.AppCapability
 import id.dagara.app.ui.components.notifications.LocalOfflineStatus
 import id.dagara.app.ui.components.notifications.resolveHeaderStatusDotColor
 import id.dagara.app.ui.dashboard.admin.AdminDestination
-import id.dagara.app.ui.theme.FieldBorder
 import id.dagara.app.ui.theme.NotificationTheme
 import id.dagara.app.ui.theme.OnBrand
 import id.dagara.app.ui.theme.OwnerGreenInk
@@ -302,7 +300,6 @@ internal fun OwnerMenuProfileCard(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .reportOwnerAvatarAnchor(LocalOwnerAccountAnchorReporter.current)
             .clip(cardShape)
             .background(Color.White.copy(alpha = 0.12f))
             .border(width = 1.dp, color = Color.White.copy(alpha = 0.14f), shape = cardShape)
@@ -650,15 +647,15 @@ internal fun formatMenuSyncSubtitle(
     nowMillis: Long = System.currentTimeMillis()
 ): String {
     if (syncSnapshot.totalSyncing > 0) {
-        return "Sedang menyinkronkan..."
+        return "Sedang mengirim data…"
     }
     val failed = maxOf(syncSnapshot.totalFailed, offlineStatus.failedSyncCount)
     if (failed > 0) {
-        return "$failed item gagal sinkron"
+        return "$failed data gagal terkirim"
     }
     val pending = maxOf(syncSnapshot.totalPending, offlineStatus.pendingSyncCount)
     if (pending > 0) {
-        return "$pending antrean menunggu"
+        return "Belum terkirim ($pending)"
     }
     val latestSyncedAt = syncSnapshot.queueItems
         .asSequence()
@@ -674,8 +671,8 @@ internal fun formatMenuSyncSubtitle(
         }
     }
     return when {
-        synced -> "Semua data tersinkron"
-        !offlineStatus.isInternetOnline -> "Menunggu koneksi internet"
+        synced -> "Semua data terkirim"
+        !offlineStatus.isInternetOnline -> "Menunggu internet"
         else -> "Status sinkronisasi aktif"
     }
 }

@@ -43,7 +43,7 @@ fun SyncMonitoringSnapshot.toSyncQueueSignal(isOffline: Boolean, isRunning: Bool
             SyncStatus.PENDING, SyncStatus.SYNCING -> if (item.retryCount > 0) retrying++ else fresh++
             SyncStatus.FAILED -> failed++
             SyncStatus.CONFLICT -> conflict++
-            SyncStatus.SYNCED, SyncStatus.IN_REVIEW -> Unit
+            SyncStatus.SYNCED, SyncStatus.IN_REVIEW, SyncStatus.DISMISSED -> Unit
         }
     }
     return SyncQueueSignal(

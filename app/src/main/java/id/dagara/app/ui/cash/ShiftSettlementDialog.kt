@@ -274,15 +274,29 @@ fun ShiftSettlementDialog(
                     Text(formatMoney(session.openingCash), style = ownerTextStyle(13.sp, 18.sp, FontWeight.Medium, Ink, tabularNumbers = true))
                 }
                 val systemCash = session.systemCash ?: session.openingCash
-                val cashSales = systemCash.subtract(session.openingCash).coerceAtLeast(BigDecimal.ZERO)
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("Penjualan Tunai", style = ownerTextStyle(13.sp, 18.sp, FontWeight.Normal, Muted))
-                    Text(formatMoney(cashSales), style = ownerTextStyle(13.sp, 18.sp, FontWeight.Medium, Brand, tabularNumbers = true))
+                    Text(
+                        text = if (session.hasCashBreakdown) formatMoney(session.totalCashSales) else CashSessionSummaryFormatter.CASH_SALES_UNAVAILABLE,
+                        style = ownerTextStyle(13.sp, 18.sp, FontWeight.Medium, Brand, tabularNumbers = true),
+                    )
+                }
+                if (session.totalCashIn > BigDecimal.ZERO) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Kas Masuk", style = ownerTextStyle(13.sp, 18.sp, FontWeight.Normal, Muted))
+                        Text("+ " + formatMoney(session.totalCashIn), style = ownerTextStyle(13.sp, 18.sp, FontWeight.Medium, Brand, tabularNumbers = true))
+                    }
                 }
                 if (session.totalExpenses > BigDecimal.ZERO) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("Pengeluaran Kas", style = ownerTextStyle(13.sp, 18.sp, FontWeight.Normal, Muted))
                         Text("- " + formatMoney(session.totalExpenses), style = ownerTextStyle(13.sp, 18.sp, FontWeight.Medium, FieldErrorColor, tabularNumbers = true))
+                    }
+                }
+                if (session.totalCashOutReversal > BigDecimal.ZERO) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Uang Dikembalikan", style = ownerTextStyle(13.sp, 18.sp, FontWeight.Normal, Muted))
+                        Text("- " + formatMoney(session.totalCashOutReversal), style = ownerTextStyle(13.sp, 18.sp, FontWeight.Medium, FieldErrorColor, tabularNumbers = true))
                     }
                 }
 

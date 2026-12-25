@@ -15,14 +15,13 @@ import id.dagara.app.data.local.entity.LocalCashSessionEntity
 import id.dagara.app.data.local.entity.LocalTransactionEntity
 import id.dagara.app.data.local.entity.PendingSubmissionEntity
 import id.dagara.app.data.local.entity.SyncQueueEntity
-import id.dagara.app.data.local.model.AppDataMode
 import id.dagara.app.data.local.model.ScaledDecimal2
 import id.dagara.app.data.local.model.SyncEntityType
 import id.dagara.app.data.local.model.SyncOperation
 import id.dagara.app.data.local.model.SyncStatus
-import id.dagara.app.data.remote.v1.HealthApi
 import id.dagara.app.data.remote.ApiEnvelope
 import id.dagara.app.data.remote.dto.ReadinessDataDto
+import id.dagara.app.data.remote.v1.HealthApi
 import id.dagara.app.data.repository.CashierClockWarningKind
 import id.dagara.app.data.repository.CashierSyncItemKind
 import id.dagara.app.data.repository.CashierSyncItemStatus
@@ -89,7 +88,6 @@ class CashierSyncRepositoryAndViewModelTest {
             .allowMainThreadQueries()
             .build()
         settings = LocalAppSettingsDataSource(database.appSettingDao())
-        runBlocking { settings.setDataMode(AppDataMode.SYNC_SERVER) }
 
         sessionManager = SessionManager(
             FakeSyncTokenStore(
@@ -455,10 +453,10 @@ class CashierSyncRepositoryAndViewModelTest {
                 )
 
                 val finishedState = viewModel.uiState.first {
-                    !it.isSyncing && it.feedbackMessage == "Sinkron selesai: berhasil 4, gagal 1."
+                    !it.isSyncing && it.feedbackMessage == "4 data terkirim, 1 gagal."
                 }
                 assertFalse(finishedState.isSyncing)
-                assertEquals("Sinkron selesai: berhasil 4, gagal 1.", finishedState.feedbackMessage)
+                assertEquals("4 data terkirim, 1 gagal.", finishedState.feedbackMessage)
             } finally {
                 store.clear()
             }
@@ -497,11 +495,11 @@ class CashierSyncRepositoryAndViewModelTest {
                 val viewModel = createViewModel(store, runner)
                 viewModel.uiState.first { !it.isInitialLoading && it.failedCount == 1 && it.isSyncing }
 
-                // Tap while auto-sync is already running -> do NOT trigger new work, show "Sedang sinkron…"
+                // Tap while auto-sync is already running -> do NOT trigger new work, show "Sedang mengirim…"
                 viewModel.onSyncNowClick()
-                val progressState = viewModel.uiState.first { it.feedbackMessage == "Sedang sinkron…" }
+                val progressState = viewModel.uiState.first { it.feedbackMessage == "Sedang mengirim…" }
                 assertEquals(0, runner.triggerCalls)
-                assertEquals("Sedang sinkron…", progressState.feedbackMessage)
+                assertEquals("Sedang mengirim…", progressState.feedbackMessage)
                 assertTrue(progressState.isSyncing)
 
                 // Running auto-sync (includedFailed = false) finishes, and 1 FAILED item remains
@@ -518,11 +516,11 @@ class CashierSyncRepositoryAndViewModelTest {
                 )
 
                 val finishedState = viewModel.uiState.first {
-                    !it.isSyncing && it.feedbackMessage?.startsWith("Sinkron selesai") == true
+                    !it.isSyncing && it.feedbackMessage?.contains("data terkirim") == true
                 }
                 assertFalse(finishedState.isSyncing)
                 assertEquals(
-                    "Sinkron selesai: berhasil 2, gagal 0. Tekan lagi untuk mencoba ulang data yang gagal.",
+                    "2 data terkirim, 0 gagal. Ketuk Kirim sekarang untuk mencoba lagi.",
                     finishedState.feedbackMessage,
                 )
             } finally {
@@ -662,7 +660,7 @@ class CashierSyncRepositoryAndViewModelTest {
             listOf(qClose4, qOpen5, qClose5, qOpen6, qTx8).forEach { queueId ->
                 val dependent = snapshot.items.first { it.id == "queue-$queueId" }
                 assertEquals(0, dependent.blockingCount)
-                assertEquals("Pengeluaran Kas Offline · Bensin Armada", dependent.blockedByLabel)
+                assertEquals("Pengeluaran kas · Bensin Armada", dependent.blockedByLabel)
             }
 
             val runner = FakeCashierSyncRunner()
@@ -955,9 +953,9 @@ class CashierSyncRepositoryAndViewModelTest {
                 )
 
                 val finishedState = viewModel.uiState.first {
-                    !it.isSyncing && it.feedbackMessage == "Semua data sudah tersinkron."
+                    !it.isSyncing && it.feedbackMessage == "Semua data sudah terkirim."
                 }
-                assertEquals("Semua data sudah tersinkron.", finishedState.feedbackMessage)
+                assertEquals("Semua data sudah terkirim.", finishedState.feedbackMessage)
                 assertFalse(finishedState.isFeedbackError)
             } finally {
                 store.clear()
@@ -1078,7 +1076,7 @@ class CashierSyncRepositoryAndViewModelTest {
             assertEquals(1, snapshot.needsCheckCount)
             assertEquals(1, snapshot.otherUsersPendingSyncCount)
             val supItem = snapshot.items.first { it.kind == CashierSyncItemKind.SUPPLIER_PAYMENT }
-            assertEquals("Pembayaran Hutang Supplier", supItem.title)
+            assertEquals("Pembayaran hutang supplier", supItem.title)
             assertTrue(supItem.summary.contains("TRANSFER"))
             val purItem = snapshot.items.first { it.kind == CashierSyncItemKind.PURCHASE }
             assertEquals("Barang masuk", purItem.title)
@@ -1201,7 +1199,7 @@ class CashierSyncRepositoryAndViewModelTest {
             healthMonitor.markConnected()
             val onlineSnapshot = repo.observeSnapshot().first { it.isServerOnline }
             assertEquals(CashierClockWarningKind.NOT_CALIBRATED_ONLINE, onlineSnapshot.clockWarning?.kind)
-            assertEquals("Jam belum terkalibrasi dengan server", onlineSnapshot.clockWarning?.message)
+            assertEquals("Jam HP ini belum dicocokkan dengan server.", onlineSnapshot.clockWarning?.message)
             assertEquals("Selisih jam HP vs server: belum terkalibrasi", onlineSnapshot.debugClockInfo)
 
             healthMonitor.markUnreachable()
@@ -1287,28 +1285,14 @@ class CashierSyncRepositoryAndViewModelTest {
             assertEquals("OFFLINE_STOCK_INSUFFICIENT", review.errorCode)
             assertEquals("TRX-01-000123", review.documentNumber)
             assertEquals("{\"clientGeneratedId\":\"tx-review\"}", review.payloadJson)
-            assertTrue(review.canDelete)
+            assertFalse(review.isDeadEnd)
             assertNotNull(review.queueId)
             assertEquals(1, snapshot.needsCheckCount)
 
             val synced = snapshot.items.first { it.status == CashierSyncItemStatus.SYNCED }
             assertEquals("EXP-20261210-0001", synced.documentNumber)
             assertEquals(null, synced.errorCode)
-            assertFalse(synced.canDelete)
             assertEquals(0, snapshot.pendingCount)
-
-            val runner = FakeCashierSyncRunner()
-            val store = ViewModelStore()
-            try {
-                val viewModel = createViewModel(store, runner)
-                viewModel.uiState.first { !it.isInitialLoading }
-                viewModel.deleteItem(synced)
-                viewModel.deleteItem(review)
-                viewModel.uiState.first { it.feedbackMessage == "Data dihapus dari antrean." }
-                assertEquals(listOf(review.queueId), runner.deletedQueueIds)
-            } finally {
-                store.clear()
-            }
         }
     }
 
@@ -1340,13 +1324,6 @@ class CashierSyncRepositoryAndViewModelTest {
         }
 
         override suspend fun refreshServerStatus(): BackendStatus = BackendStatus.CONNECTED
-
-        val deletedQueueIds = mutableListOf<Long?>()
-
-        override suspend fun deleteQueueItem(queueId: Long): Boolean {
-            deletedQueueIds += queueId
-            return true
-        }
 
         fun setRunning(running: Boolean) {
             runningFlow.value = running

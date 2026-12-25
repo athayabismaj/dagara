@@ -59,6 +59,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.dagara.app.navigation.AppAccessPolicy
 import id.dagara.app.navigation.AppCapability
+import id.dagara.app.navigation.effectiveCapabilitiesFor
+import id.dagara.app.ui.dashboard.admin.AdminDestination
+import id.dagara.app.ui.dashboard.admin.LocalAdminDestinationNavigator
 import id.dagara.app.ui.theme.DagaraColorTokens
 
 internal enum class OwnerSidebarActiveItem {
@@ -67,6 +70,17 @@ internal enum class OwnerSidebarActiveItem {
     KEUANGAN,
     STOK,
     PENGATURAN,
+}
+
+private enum class OwnerSidebarStoreData(
+    val label: String,
+    val icon: ImageVector,
+    val capability: AppCapability,
+    val destination: AdminDestination,
+) {
+    CUSTOMERS("Pelanggan", OwnerIcons.Customers, AppCapability.CUSTOMERS, AdminDestination.Customers),
+    SUPPLIERS("Supplier", OwnerIcons.SupplierTruck, AppCapability.SUPPLIERS, AdminDestination.Suppliers),
+    QUOTATIONS("Penawaran", OwnerIcons.DocumentReport, AppCapability.QUOTATIONS, AdminDestination.Quotations),
 }
 
 @Composable
@@ -88,12 +102,16 @@ internal fun OwnerSidebarPanel(
     onProfileClick: () -> Unit,
     onLogoutClick: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Membuka Pelanggan, Supplier, atau Penawaran; `null` = kelompoknya tidak tampil. */
+    onOpenDestination: ((AdminDestination) -> Unit)? = LocalAdminDestinationNavigator.current,
 ) {
+    val capabilities = effectiveCapabilitiesFor(role)
+    fun can(capability: AppCapability) = AppAccessPolicy.can(capabilities, capability)
     val displayUserName = normalizeOwnerDisplayName(userName)
     val displayStoreName = storeName.trim().ifEmpty { "Toko Utama" }
     val storeInitials = remember(displayStoreName) { formatStoreInitials(displayStoreName) }
     val userInitial = displayUserName.firstOrNull()?.uppercaseChar()?.toString() ?: "P"
-    val showPrinterDot = !isPrinterConfigured && AppAccessPolicy.can(role, AppCapability.DEVICE_SETTINGS)
+    val showPrinterDot = !isPrinterConfigured && can(AppCapability.DEVICE_SETTINGS)
 
     Column(
         modifier = modifier
@@ -156,7 +174,7 @@ internal fun OwnerSidebarPanel(
                             DashboardNavDestination.BERANDA,
                         )
                     )
-                    if (AppAccessPolicy.can(role, AppCapability.ALL_TRANSACTIONS)) {
+                    if (can(AppCapability.ALL_TRANSACTIONS)) {
                         add(
                             Triple(
                                 OwnerSidebarActiveItem.TRANSAKSI,
@@ -165,9 +183,9 @@ internal fun OwnerSidebarPanel(
                             )
                         )
                     }
-                    if (AppAccessPolicy.can(role, AppCapability.FINANCIAL_ANALYTICS) ||
-                        AppAccessPolicy.can(role, AppCapability.CASH_SESSIONS) ||
-                        AppAccessPolicy.can(role, AppCapability.RECEIVABLES)
+                    if (can(AppCapability.FINANCIAL_ANALYTICS) ||
+                        can(AppCapability.CASH_SESSIONS) ||
+                        can(AppCapability.RECEIVABLES)
                     ) {
                         add(
                             Triple(
@@ -177,8 +195,8 @@ internal fun OwnerSidebarPanel(
                             )
                         )
                     }
-                    if (AppAccessPolicy.can(role, AppCapability.STOCK) ||
-                        AppAccessPolicy.can(role, AppCapability.PRODUCTS)
+                    if (can(AppCapability.STOCK) ||
+                        can(AppCapability.PRODUCTS)
                     ) {
                         add(
                             Triple(
@@ -210,7 +228,42 @@ internal fun OwnerSidebarPanel(
                 )
             }
 
-            // 4. Pengaturan
+            // 4. Data toko
+            val storeData = OwnerSidebarStoreData.entries.filter { can(it.capability) }
+            if (onOpenDestination != null && storeData.isNotEmpty()) {
+                if (!isRail) {
+                    Text(
+                        text = "Data toko",
+                        style = berandaTextStyle(
+                            fontSize = 12.sp,
+                            lineHeight = 16.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.teksKedua,
+                        ),
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
+                    )
+                }
+                storeData.forEach { item ->
+                    SidebarNavItemRow(
+                        label = item.label,
+                        icon = item.icon,
+                        selected = false,
+                        isRail = isRail,
+                        colors = colors,
+                        showStatusDot = false,
+                        isDanger = false,
+                        onClick = { onOpenDestination(item.destination) },
+                        testTag = "owner-sidebar-${item.name}",
+                    )
+                }
+                HorizontalDivider(
+                    thickness = 1.dp,
+                    color = colors.garis,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                )
+            }
+
+            // 5. Pengaturan
             SidebarNavItemRow(
                 label = "Pengaturan",
                 icon = Icons.Outlined.Settings,
@@ -229,7 +282,7 @@ internal fun OwnerSidebarPanel(
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
             )
 
-            // 5. Kunci layar
+            // 6. Kunci layar
             if (onLockScreenClick != null) {
                 SidebarNavItemRow(
                     label = "Kunci layar",
@@ -245,7 +298,7 @@ internal fun OwnerSidebarPanel(
             }
         }
 
-        // 6. Kaki tetap: profil + tombol keluar merah
+        // 7. Kaki tetap: profil + tombol keluar merah
         HorizontalDivider(thickness = 1.dp, color = colors.garis)
         SidebarFooter(
             userName = displayUserName,

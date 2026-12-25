@@ -32,6 +32,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import id.dagara.app.data.printer.CashSessionSummaryFormatter
 import id.dagara.app.ui.cash.CashReconciliationUiState
 import id.dagara.app.ui.cash.shiftSummary
 import id.dagara.app.ui.checkout.components.PosMetrics
@@ -72,6 +73,7 @@ fun ShiftClosureBottomSheetModal(
     supportingText: String? = null,
 ) {
     val session = uiState.activeSession
+    val isEstimate = session?.isEstimate == true
     val summary = uiState.shiftSummary()
     val parsedClosingCash = remember(cashAmount) { parseWholeRupiahInput(cashAmount) }
     val cashDifference = remember(parsedClosingCash, uiState.systemCash) {
@@ -121,7 +123,7 @@ fun ShiftClosureBottomSheetModal(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Ekspektasi kas sistem",
+                                text = if (isEstimate) "Perkiraan kas seharusnya" else "Ekspektasi kas sistem",
                                 style = PosTypography.caption(OwnerTextMuted, FontWeight.Medium)
                             )
                             Text(
@@ -235,8 +237,8 @@ fun ShiftClosureBottomSheetModal(
                 }
 
                 val diffVal = cashDifference ?: BigDecimal.ZERO
-                val isShortage = cashAmount.isNotBlank() && diffVal < BigDecimal.ZERO
-                val isExcess = cashAmount.isNotBlank() && diffVal > BigDecimal.ZERO
+                val isShortage = !isEstimate && cashAmount.isNotBlank() && diffVal < BigDecimal.ZERO
+                val isExcess = !isEstimate && cashAmount.isNotBlank() && diffVal > BigDecimal.ZERO
                 val diffBorder = when {
                     isShortage -> FieldErrorColor.copy(alpha = 0.45f)
                     isExcess -> OwnerAmberInk.copy(alpha = 0.45f)
@@ -268,6 +270,7 @@ fun ShiftClosureBottomSheetModal(
                         )
                         Text(
                             text = when {
+                                isEstimate -> CashSessionSummaryFormatter.DIFFERENCE_UNCERTAIN
                                 isShortage -> "-${diffVal.abs().toRupiahText()} (Kurang)"
                                 isExcess -> "+${diffVal.toRupiahText()} (Lebih)"
                                 else -> "Rp 0 (Pas)"

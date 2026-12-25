@@ -13,7 +13,7 @@ internal sealed interface OnlineCustomerCheck {
 }
 
 internal const val CUSTOMER_PENDING_SYNC_MESSAGE =
-    "Pelanggan baru masih menunggu sinkron. Buka Sinkron Data lalu coba lagi."
+    "Pelanggan baru belum terkirim. Buka Sinkronisasi, ketuk Kirim sekarang, lalu coba lagi."
 
 /**
  * Pelanggan yang dibuat offline memakai clientGeneratedId sebagai id sampai tersinkron. Checkout

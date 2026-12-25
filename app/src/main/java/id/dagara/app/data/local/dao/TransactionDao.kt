@@ -314,7 +314,7 @@ interface TransactionDao {
     @Query("SELECT transactionCode FROM local_transactions WHERE deletedAt IS NULL AND transactionCode LIKE :prefix")
     suspend fun getTransactionCodesForDatePrefix(prefix: String): List<String>
 
-    @Query("SELECT COUNT(*) FROM local_transactions WHERE deletedAt IS NULL AND syncStatus != :syncedStatus AND (:cashierUserId IS NULL OR cashierUserId = :cashierUserId)")
+    @Query("SELECT COUNT(*) FROM local_transactions WHERE deletedAt IS NULL AND syncStatus NOT IN (:syncedStatus, 'DISMISSED') AND (:cashierUserId IS NULL OR cashierUserId = :cashierUserId)")
     suspend fun countAllUnsyncedForUser(
         cashierUserId: String?,
         syncedStatus: SyncStatus = SyncStatus.SYNCED,

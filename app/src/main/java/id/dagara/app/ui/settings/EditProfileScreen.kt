@@ -57,6 +57,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.dagara.app.DagaraApplication
 import id.dagara.app.data.sync.OfflineStatus
 import id.dagara.app.ui.auth.LocalOwnerSwitchTenant
+import id.dagara.app.ui.auth.LogoutConfirmation
 import id.dagara.app.ui.common.LocalStoreIdentity
 import id.dagara.app.ui.common.displayStoreName
 import id.dagara.app.ui.dashboard.admin.AdminDestination
@@ -257,13 +258,10 @@ internal fun EditProfileRoute(
     }
 
     if (showLogoutDialog) {
-        ProfileLogoutConfirmDialog(
+        LogoutConfirmation(
+            onDismiss = { showLogoutDialog = false },
+            onLogout = onLogout,
             isBusy = uiState.isSaving,
-            onDismiss = { if (!uiState.isSaving) showLogoutDialog = false },
-            onConfirm = {
-                showLogoutDialog = false
-                onLogout()
-            },
             colors = colors,
         )
     }

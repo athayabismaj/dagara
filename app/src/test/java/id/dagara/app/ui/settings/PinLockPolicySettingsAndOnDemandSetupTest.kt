@@ -5,9 +5,8 @@ import id.dagara.app.data.local.dao.AppSettingDao
 import id.dagara.app.data.local.database.LocalAppSettingsDataSource
 import id.dagara.app.data.local.entity.AppSettingEntity
 import id.dagara.app.data.model.AuthenticatedSession
-import id.dagara.app.data.model.StoreSettings
-import id.dagara.app.data.model.UpdateStoreSettingsCommand
 import id.dagara.app.data.model.UserProfile
+import id.dagara.app.data.printer.ThermalPrinterManager
 import id.dagara.app.data.remote.ApiEnvelope
 import id.dagara.app.data.remote.v1.AuthApi
 import id.dagara.app.data.remote.dto.AuthDataDto
@@ -28,7 +27,6 @@ import id.dagara.app.data.repository.AuthRepository
 import id.dagara.app.data.repository.PinUnlockResult
 import id.dagara.app.data.repository.RemoteAuthRepository
 import id.dagara.app.data.repository.RepositoryResult
-import id.dagara.app.data.repository.v1.StoreSettingsRepository
 import id.dagara.app.data.session.IdleLockTracker
 import id.dagara.app.data.session.SessionManager
 import id.dagara.app.data.session.SessionUser
@@ -47,6 +45,8 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -81,46 +81,68 @@ class PinLockPolicySettingsAndOnDemandSetupTest {
             bootCountProvider = { 1L },
             ioDispatcher = testDispatcher,
         )
-        val viewModel = SettingsViewModel(
-            storeSettingsRepository = FakePolicyStoreSettingsRepository(),
-            localAppSettingsDataSource = dataSource,
-            loadRemoteSettings = false,
+        val viewModel = DeviceSettingsViewModel(
+            localSettings = dataSource,
+            printerManager = ThermalPrinterManager(dataSource),
             userRole = "OWNER",
-            authRepository = fakeAuthRepo,
-            idleLockTracker = idleLockTracker,
-            isPinConfirmedProvider = { pinConfirmed },
-            markPinConfirmedAction = {
-                pinConfirmed = true
-                markedConfirmed = true
-            },
+            pinLock = SettingsPinLockDeps(
+                authRepository = fakeAuthRepo,
+                idleLockTracker = idleLockTracker,
+                isPinConfirmedProvider = { pinConfirmed },
+                markPinConfirmedAction = {
+                    pinConfirmed = true
+                    markedConfirmed = true
+                },
+            ),
         )
         advanceUntilIdle()
-        assertEquals("0", viewModel.uiState.value.autoLockMinutes)
+        assertEquals(0, viewModel.uiState.value.form.autoLockMinutes)
 
-        // Change Mati -> 5 menit and save -> must open PIN setup dialog
-        viewModel.onAutoLockMinutesChanged("5")
-        viewModel.saveLocalPreferences()
+        // Mati -> 5 menit harus memastikan PIN dulu
+        viewModel.edit { copy(autoLockMinutes = 5) }
+        viewModel.save()
         advanceUntilIdle()
-        assertTrue(viewModel.uiState.value.showPinSetupDialog)
+        assertNotNull(viewModel.uiState.value.pinSetup)
         assertEquals(0, dataSource.getEffectiveAutoLockMinutes("OWNER"))
 
-        // Cancel reverts selection back to Mati ("0")
-        viewModel.dismissPinSetupDialog()
-        assertFalse(viewModel.uiState.value.showPinSetupDialog)
-        assertEquals("0", viewModel.uiState.value.autoLockMinutes)
+        // Batal mengembalikan pilihan ke Mati
+        viewModel.cancelPinSetup()
+        assertNull(viewModel.uiState.value.pinSetup)
+        assertEquals(0, viewModel.uiState.value.form.autoLockMinutes)
 
-        // Re-try and create PIN -> confirms PIN and saves 5 minutes
-        viewModel.onAutoLockMinutesChanged("5")
-        viewModel.saveLocalPreferences()
+        // PIN dibuat -> pilihan tersimpan
+        viewModel.edit { copy(autoLockMinutes = 5) }
+        viewModel.save()
         advanceUntilIdle()
-        assertTrue(viewModel.uiState.value.showPinSetupDialog)
-
-        viewModel.submitCreatePinForScreenLock("password123", "246810", "246810")
+        viewModel.createPin("password123", "246810", "246810")
         advanceUntilIdle()
-        assertFalse(viewModel.uiState.value.showPinSetupDialog)
+        assertNull(viewModel.uiState.value.pinSetup)
         assertTrue(markedConfirmed)
         assertEquals(5, dataSource.getEffectiveAutoLockMinutes("OWNER"))
         assertEquals(25_000L, dataSource.getIdleActivitySnapshot()?.elapsedMillis)
+    }
+
+    @Test
+    fun saveKeepsPreferencesThatAreNotShown() = runTest(testDispatcher) {
+        val dataSource = LocalAppSettingsDataSource(FakePolicySettingDao())
+        dataSource.setDevicePreferences(dataSource.getDevicePreferences().copy(autoPrintReceipt = false))
+        val viewModel = DeviceSettingsViewModel(
+            localSettings = dataSource,
+            printerManager = ThermalPrinterManager(dataSource),
+            userRole = "KASIR",
+            pinLock = SettingsPinLockDeps(),
+        )
+        advanceUntilIdle()
+
+        viewModel.edit { copy(paperSize = "80mm", ownerBiometricUnlock = true) }
+        viewModel.save()
+        advanceUntilIdle()
+
+        val saved = dataSource.getDevicePreferences()
+        assertEquals("80mm", saved.paperSize)
+        assertFalse(saved.autoPrintReceipt)
+        assertFalse("Buka dengan sidik jari hanya untuk pemilik", saved.ownerBiometricUnlock)
+        assertFalse(viewModel.uiState.value.hasChanges)
     }
 
     @Test
@@ -136,36 +158,42 @@ class PinLockPolicySettingsAndOnDemandSetupTest {
             override suspend fun readActiveLockout(): PinUnlockResult.Failed? = null
             override fun clearOfflineState() = Unit
         }
-        val viewModel = SettingsViewModel(
-            storeSettingsRepository = FakePolicyStoreSettingsRepository(),
-            localAppSettingsDataSource = dataSource,
-            loadRemoteSettings = false,
+        val viewModel = DeviceSettingsViewModel(
+            localSettings = dataSource,
+            printerManager = ThermalPrinterManager(dataSource),
             userRole = "OWNER",
-            pinUnlockService = fakePinService,
-            isPinConfirmedProvider = { pinConfirmed },
-            markPinConfirmedAction = { pinConfirmed = true },
+            pinLock = SettingsPinLockDeps(
+                pinUnlockService = fakePinService,
+                isPinConfirmedProvider = { pinConfirmed },
+                markPinConfirmedAction = { pinConfirmed = true },
+            ),
         )
         advanceUntilIdle()
 
-        viewModel.onAutoLockMinutesChanged("15")
-        viewModel.saveLocalPreferences()
+        viewModel.edit { copy(autoLockMinutes = 15) }
+        viewModel.save()
         advanceUntilIdle()
-        assertTrue(viewModel.uiState.value.showPinSetupDialog)
+        assertNotNull(viewModel.uiState.value.pinSetup)
 
-        viewModel.submitVerifyExistingPinForScreenLock("654321")
+        viewModel.verifyExistingPin("111111")
         advanceUntilIdle()
-        assertFalse(viewModel.uiState.value.showPinSetupDialog)
+        assertEquals("PIN salah", viewModel.uiState.value.pinSetup?.error)
+        assertEquals(0, dataSource.getEffectiveAutoLockMinutes("OWNER"))
+
+        viewModel.verifyExistingPin("654321")
+        advanceUntilIdle()
+        assertNull(viewModel.uiState.value.pinSetup)
         assertTrue(pinConfirmed)
         assertEquals(15, dataSource.getEffectiveAutoLockMinutes("OWNER"))
 
-        // Subsequent change from Mati after already confirmed saves directly without prompt
-        viewModel.onAutoLockMinutesChanged("0")
-        viewModel.saveLocalPreferences()
+        // PIN sudah dipastikan: perubahan berikutnya tersimpan tanpa bertanya lagi
+        viewModel.edit { copy(autoLockMinutes = 0) }
+        viewModel.save()
         advanceUntilIdle()
-        viewModel.onAutoLockMinutesChanged("1")
-        viewModel.saveLocalPreferences()
+        viewModel.edit { copy(autoLockMinutes = 1) }
+        viewModel.save()
         advanceUntilIdle()
-        assertFalse(viewModel.uiState.value.showPinSetupDialog)
+        assertNull(viewModel.uiState.value.pinSetup)
         assertEquals(1, dataSource.getEffectiveAutoLockMinutes("OWNER"))
     }
 
@@ -230,14 +258,6 @@ private class FakeSettingsAuthRepository(
         RepositoryResult.Success(Unit)
     override suspend fun changeMyPin(oldPin: String, newPin: String): RepositoryResult<Unit> =
         RepositoryResult.Success(Unit)
-}
-
-private class FakePolicyStoreSettingsRepository : StoreSettingsRepository {
-    override suspend fun getStoreSettings(): RepositoryResult<StoreSettings> =
-        RepositoryResult.Error("UNUSED", "unused")
-
-    override suspend fun updateStoreSettings(command: UpdateStoreSettingsCommand): RepositoryResult<StoreSettings> =
-        RepositoryResult.Error("UNUSED", "unused")
 }
 
 private class FakePolicyTokenStore : TokenStore {

@@ -1,5 +1,7 @@
 package id.dagara.app.data.sync.v1
 
+import id.dagara.app.data.validation.ServerTextLimit
+import id.dagara.app.data.validation.requireServerText
 import id.dagara.app.data.local.entity.LocalCashExpenseEntity
 import id.dagara.app.data.local.entity.LocalCashSessionEntity
 import id.dagara.app.data.local.entity.LocalCustomerEntity
@@ -53,7 +55,12 @@ object SyncPayloads {
         )
     )
 
-    fun closeSession(session: LocalCashSessionEntity, closeClientGeneratedId: String): String = json.encodeToString(
+    fun closeSession(session: LocalCashSessionEntity, closeClientGeneratedId: String): String {
+        requireServerText(session.closingNote, ServerTextLimit.SHIFT_NOTE, "Catatan tutup shift")
+        return json.encodeToString(closeSessionBody(session, closeClientGeneratedId))
+    }
+
+    private fun closeSessionBody(session: LocalCashSessionEntity, closeClientGeneratedId: String) =
         SyncCloseCashSessionRequestDto(
             clientGeneratedId = closeClientGeneratedId,
             sessionRef = sessionRef(session),
@@ -62,39 +69,54 @@ object SyncPayloads {
             clientExpectedCash = session.expectedCash?.let { rupiah(it.toBigDecimal()) },
             note = session.closingNote?.takeIf(String::isNotBlank),
         )
-    )
 
-    fun cashExpense(expense: LocalCashExpenseEntity, session: LocalCashSessionEntity): String = json.encodeToString(
-        SyncCashExpenseRequestDto(
-            clientGeneratedId = expense.clientGeneratedId,
-            sessionRef = sessionRef(session),
-            occurredAt = isoInstant(expense.occurredAt),
-            amount = rupiah(expense.amount.toBigDecimal()),
-            category = expenseCategory(expense.category),
-            description = expense.description?.trim()?.takeIf(String::isNotEmpty) ?: expenseCategory(expense.category),
+    fun cashExpense(expense: LocalCashExpenseEntity, session: LocalCashSessionEntity): String {
+        val category = expenseCategory(expense.category)
+        val description = expense.description?.trim()?.takeIf(String::isNotEmpty) ?: category
+        requireServerText(category, ServerTextLimit.EXPENSE_CATEGORY, "Kategori pengeluaran")
+        requireServerText(description, ServerTextLimit.EXPENSE_DESCRIPTION, "Keterangan pengeluaran")
+        return json.encodeToString(
+            SyncCashExpenseRequestDto(
+                clientGeneratedId = expense.clientGeneratedId,
+                sessionRef = sessionRef(session),
+                occurredAt = isoInstant(expense.occurredAt),
+                amount = rupiah(expense.amount.toBigDecimal()),
+                category = category,
+                description = description,
+            )
         )
-    )
+    }
 
     /** Kategori lokal berawalan `CASH_OUT:` (penanda internal) → kategori bisnis apa adanya. */
     fun expenseCategory(raw: String?): String = raw.orEmpty().trim()
         .removePrefix("CASH_OUT:").removePrefix("CASH_OUT").trim()
         .ifBlank { "Lainnya" }
-        .take(100)
 
-    fun customer(customer: LocalCustomerEntity, deviceId: String): String = json.encodeToString(
-        CreateCustomerRequestDto(
-            name = customer.name,
-            phone = customer.phone?.takeIf(String::isNotBlank),
-            address = customer.address?.takeIf(String::isNotBlank),
-            isContractor = customer.isContractor,
-            creditLimit = rupiah(customer.creditLimit.toBigDecimal()).takeIf { it > 0 },
-            paymentTermDays = customer.paymentTermDays.takeIf { it > 0 },
-            deviceId = deviceId,
-            clientGeneratedId = customer.clientGeneratedId,
+    fun customer(customer: LocalCustomerEntity, deviceId: String): String {
+        requireServerText(customer.name, ServerTextLimit.CUSTOMER_NAME, "Nama pelanggan")
+        requireServerText(customer.phone, ServerTextLimit.CUSTOMER_PHONE, "Nomor HP pelanggan")
+        requireServerText(customer.address, ServerTextLimit.CUSTOMER_ADDRESS, "Alamat pelanggan")
+        return json.encodeToString(
+            CreateCustomerRequestDto(
+                name = customer.name,
+                phone = customer.phone?.takeIf(String::isNotBlank),
+                address = customer.address?.takeIf(String::isNotBlank),
+                isContractor = customer.isContractor,
+                creditLimit = rupiah(customer.creditLimit.toBigDecimal()).takeIf { it > 0 },
+                paymentTermDays = customer.paymentTermDays.takeIf { it > 0 },
+                deviceId = deviceId,
+                clientGeneratedId = customer.clientGeneratedId,
+            )
         )
-    )
+    }
 
-    fun checkout(request: SyncCheckoutRequestDto): String = json.encodeToString(request)
+    /** Dipanggil sebelum nota disimpan: isi yang pasti ditolak server tidak boleh sampai masuk antrean. */
+    fun checkout(request: SyncCheckoutRequestDto): String {
+        requireServerText(request.notes, ServerTextLimit.TRANSACTION_NOTES, "Catatan transaksi dan pengiriman")
+        request.items.forEach { requireServerText(it.note, ServerTextLimit.ITEM_NOTE, "Catatan barang") }
+        request.payments.forEach { requireServerText(it.reference, ServerTextLimit.PAYMENT_REFERENCE, "Nomor referensi pembayaran") }
+        return json.encodeToString(request)
+    }
 
     fun decodeCheckout(payloadJson: String): SyncCheckoutRequestDto? =
         runCatching { json.decodeFromString<SyncCheckoutRequestDto>(payloadJson) }.getOrNull()

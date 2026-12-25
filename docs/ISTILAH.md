@@ -119,10 +119,16 @@ Sumber: review `docs/review/REVIEW-UX-SAAS.md` (lampiran C, temuan A9) dan spesi
 | Data per 10.32 | Cache, Last synced | Penanda data lama saat offline. |
 | Perangkat & printer | Pengaturan Perangkat, Device settings | Nama menu; pesan error harus menyebut nama ini. |
 | Perangkat kasir | Terminal, Terminal Kasir, Terminal Android POS | |
-| Nomor perangkat | ID terminal, Kode terminal | Dua digit 01–99. |
+| Kode perangkat | ID terminal, Kode terminal | Dua digit 01–99, bagian dari nomor nota. |
+| Nomor perangkat | Device ID, ID perangkat | Pengenal HP (`android-…`) yang disebutkan saat meminta bantuan. |
 | Daftarkan perangkat | Registrasi terminal | |
 | Identitas toko | Store profile | |
 | Tampilan struk | Receipt settings | |
+| Faktur & surat jalan | Pengaturan dokumen, Document settings | |
+| Aturan kasir | Kebijakan POS, POS policy | Pembulatan tunai, batas diskon, batas waktu persetujuan, masa berlaku PIN offline. |
+| Batas waktu persetujuan | TTL approval manajer | |
+| Printer bawaan Android | Spooler OS, Android print spooler | |
+| Kabel USB | USB OTG | |
 | Riwayat aktivitas | Audit log, Log operasional | |
 | Ekspor data, Impor data | Export, Import | |
 | Notifikasi | Alert, Pemberitahuan | |

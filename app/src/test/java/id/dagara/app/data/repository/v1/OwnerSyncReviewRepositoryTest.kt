@@ -260,7 +260,7 @@ class OwnerSyncReviewRepositoryTest {
 
         assertEquals("TERMINAL_INACTIVE", res.code)
         assertEquals(
-            "Aktifkan terminal dulu sebelum memproses ulang",
+            "Aktifkan perangkat kasirnya dulu di Perangkat kasir, lalu proses lagi",
             res.message,
         )
     }

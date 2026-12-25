@@ -1,0 +1,312 @@
+package id.dagara.app.ui.sync
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import id.dagara.app.data.repository.CashierSyncItemKind
+import id.dagara.app.data.repository.CashierSyncItemStatus
+import id.dagara.app.data.repository.CashierSyncItemUi
+import id.dagara.app.data.sync.v1.SyncDeadEnd
+import id.dagara.app.ui.cashier.sync.CashierSyncUiState
+import id.dagara.app.ui.cashier.sync.SyncRawPayloadButton
+import id.dagara.app.ui.components.OfflineSessionAgeBanner
+import id.dagara.app.ui.settings.ProfilePrimaryButton
+import id.dagara.app.ui.settings.pages.SettingsCard
+import id.dagara.app.ui.settings.pages.SettingsHint
+import id.dagara.app.ui.settings.pages.SettingsLabel
+import id.dagara.app.ui.settings.pages.SettingsLoading
+import id.dagara.app.ui.settings.pages.SettingsOutlineButton
+import id.dagara.app.ui.settings.pages.SettingsPageFrame
+import id.dagara.app.ui.settings.pages.SettingsValue
+import id.dagara.app.ui.settings.pages.SettingsWarning
+import id.dagara.app.ui.settings.profileTextStyle
+import id.dagara.app.ui.theme.DagaraColorTokens
+import id.dagara.app.ui.theme.DagaraTheme
+import id.dagara.app.ui.theme.rememberDagaraColors
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+@Composable
+internal fun ColumnScope.SyncPageContent(
+    state: CashierSyncUiState,
+    colors: DagaraColorTokens,
+    onSendNow: () -> Unit,
+    onCheckConnection: () -> Unit,
+    onShare: (CashierSyncItemUi) -> Unit,
+    onShareRawPayload: (CashierSyncItemUi, String) -> Unit,
+    onOpenReviews: (() -> Unit)?,
+) {
+    if (state.isInitialLoading) {
+        SettingsLoading(colors)
+        return
+    }
+    state.offlineSessionAgeAlert?.let { OfflineSessionAgeBanner(alert = it, modifier = Modifier.fillMaxWidth()) }
+    state.clockWarning?.let { SettingsWarning(it.message, colors, Modifier.testTag("sync-clock-warning")) }
+
+    SyncStatusCard(state, colors, onSendNow, onCheckConnection)
+
+    if (state.items.isEmpty()) {
+        SettingsHint(
+            text = "Penjualan, shift, pengeluaran kas, dan pelanggan baru yang dicatat saat offline muncul di sini sampai terkirim.",
+            colors = colors,
+            modifier = Modifier.testTag("sync-empty"),
+        )
+        return
+    }
+    SettingsCard(title = "Data di HP ini", colors = colors) {
+        if (onOpenReviews != null && state.items.any { it.needsOwnerDecision() }) {
+            SettingsOutlineButton(
+                text = "Buka Perlu ditinjau",
+                onClick = onOpenReviews,
+                colors = colors,
+                modifier = Modifier.fillMaxWidth().testTag("sync-open-reviews"),
+                contentColor = colors.tautan,
+            )
+        }
+        state.items.forEachIndexed { index, item ->
+            if (index > 0) HorizontalDivider(color = colors.garis)
+            SyncItemRow(item, colors, isOwner = onOpenReviews != null, onShare, onShareRawPayload)
+        }
+    }
+}
+
+@Composable
+private fun SyncStatusCard(
+    state: CashierSyncUiState,
+    colors: DagaraColorTokens,
+    onSendNow: () -> Unit,
+    onCheckConnection: () -> Unit,
+) {
+    val unsent = state.items.count { it.status.isUnsent() }
+    SettingsCard(
+        title = if (unsent == 0) "Semua data sudah terkirim" else "$unsent data belum terkirim",
+        description = state.lastSuccessfulSyncAtMillis?.takeIf { it > 0L }?.let { "Terakhir terkirim ${formatSyncTime(it)}" }
+            ?: "Belum pernah mengirim data dari HP ini",
+        colors = colors,
+        modifier = Modifier.testTag("sync-status"),
+    ) {
+        if (unsent > 0) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                SettingsValue("Menunggu", "${state.pendingCount + state.sendingCount}", colors, Modifier.weight(1f))
+                SettingsValue("Gagal terkirim", "${state.failedCount}", colors, Modifier.weight(1f))
+                SettingsValue("Perlu dicek", "${state.needsCheckCount}", colors, Modifier.weight(1f))
+            }
+        }
+        if (!state.isServerOnline) {
+            SettingsWarning(
+                text = if (state.isInternetOnline) {
+                    "Server belum bisa dihubungi. Data tersimpan aman di HP ini dan terkirim sendiri setelah tersambung."
+                } else {
+                    "HP ini sedang offline. Data tersimpan aman di HP ini dan terkirim sendiri setelah tersambung."
+                },
+                colors = colors,
+            )
+            SettingsOutlineButton(
+                text = "Periksa koneksi",
+                onClick = onCheckConnection,
+                colors = colors,
+                modifier = Modifier.fillMaxWidth().testTag("sync-check-connection"),
+            )
+        }
+        ProfilePrimaryButton(
+            text = "Kirim sekarang",
+            loadingText = "Sedang mengirim…",
+            isLoading = state.isSyncing,
+            enabled = true,
+            colors = colors,
+            onClick = onSendNow,
+            modifier = Modifier.fillMaxWidth(),
+            testTag = "sync-send-now",
+        )
+        state.feedbackMessage?.takeIf(String::isNotBlank)?.let { message ->
+            Text(
+                text = message,
+                style = profileTextStyle(13.sp, 18.sp, FontWeight.Medium, if (state.isFeedbackError) colors.merah else colors.hijau),
+                modifier = Modifier.testTag("sync-feedback"),
+            )
+        }
+        if (state.otherUsersPendingSyncCount > 0) {
+            SettingsHint(
+                "${state.otherUsersPendingSyncCount} data milik akun lain di HP ini terkirim setelah pemilik akunnya masuk.",
+                colors,
+            )
+        }
+        // Hanya terisi di build debug.
+        state.debugClockInfo?.let { SettingsHint(it, colors, Modifier.testTag("sync-debug-clock")) }
+    }
+}
+
+@Composable
+private fun SyncItemRow(
+    item: CashierSyncItemUi,
+    colors: DagaraColorTokens,
+    isOwner: Boolean,
+    onShare: (CashierSyncItemUi) -> Unit,
+    onShareRawPayload: (CashierSyncItemUi, String) -> Unit,
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth().testTag("sync-item-${item.id}"),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                SettingsLabel(item.title, colors)
+                SettingsHint(item.summary.replace("Rp ", "Rp\u00A0"), colors)
+            }
+            SyncStatusPill(item, colors)
+        }
+        SettingsHint(
+            text = listOfNotNull(
+                formatSyncTime(item.createdAtMillis),
+                item.documentNumber?.takeIf { it.isNotBlank() && it !in item.summary },
+                item.errorCode?.takeIf(String::isNotBlank)?.let { "Kode masalah $it" },
+            ).joinToString(" · "),
+            colors = colors,
+        )
+        item.blockedByLabel?.takeIf(String::isNotBlank)?.let { SettingsHint("Menunggu data ini terkirim dulu: $it", colors) }
+        if (item.blockingCount > 0) SettingsHint("${item.blockingCount} data lain menunggu data ini", colors)
+
+        val advice = when {
+            item.isDeadEnd -> "${SyncDeadEnd.TITLE}. ${SyncDeadEnd.CASHIER_ADVICE}"
+            item.isConflict && !isOwner -> listOfNotNull(item.failureReason, "Hubungi pemilik.").joinToString(" ")
+            else -> item.failureReason
+        }
+        if (!advice.isNullOrBlank()) {
+            Text(
+                text = advice,
+                style = profileTextStyle(
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp,
+                    color = if (item.status == CashierSyncItemStatus.FAILED) colors.merah else colors.teksPeringatan,
+                ),
+            )
+        }
+        if (item.isShareable()) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SettingsOutlineButton("Bagikan ringkasan", { onShare(item) }, colors, Modifier.testTag("sync-share-${item.id}"))
+                SyncRawPayloadButton(item = item, onShare = { onShareRawPayload(item, it) })
+            }
+        }
+    }
+}
+
+@Composable
+private fun SyncStatusPill(item: CashierSyncItemUi, colors: DagaraColorTokens) {
+    val (background, content) = when (item.status) {
+        CashierSyncItemStatus.FAILED -> colors.latarMerah to colors.merah
+        CashierSyncItemStatus.SYNCED -> colors.latarHijau to colors.hijau
+        CashierSyncItemStatus.SENDING, CashierSyncItemStatus.NOT_RECORDED -> colors.disentuh to colors.teksKedua
+        CashierSyncItemStatus.PENDING,
+        CashierSyncItemStatus.NEEDS_CHECK,
+        CashierSyncItemStatus.WAITING_OWNER -> colors.latarKuning to colors.teksPeringatan
+    }
+    Pill(item.statusLabel(), background, content)
+}
+
+@Composable
+private fun Pill(text: String, background: Color, content: Color) {
+    Text(
+        text = text,
+        style = profileTextStyle(12.sp, 16.sp, FontWeight.SemiBold, content),
+        modifier = Modifier.clip(CircleShape).background(background).padding(horizontal = 10.dp, vertical = 4.dp),
+    )
+}
+
+internal fun CashierSyncItemUi.statusLabel(): String = when (status) {
+    CashierSyncItemStatus.PENDING -> "Belum terkirim"
+    CashierSyncItemStatus.SENDING -> "Sedang dikirim"
+    CashierSyncItemStatus.FAILED -> "Gagal terkirim"
+    CashierSyncItemStatus.NEEDS_CHECK -> if (isPendingSubmission) "Belum pasti tersimpan" else "Perlu ditinjau"
+    CashierSyncItemStatus.WAITING_OWNER -> "Menunggu pemilik"
+    CashierSyncItemStatus.NOT_RECORDED -> "Tidak dicatat"
+    CashierSyncItemStatus.SYNCED -> "Terkirim"
+}
+
+private fun CashierSyncItemStatus.isUnsent(): Boolean =
+    this != CashierSyncItemStatus.SYNCED && this != CashierSyncItemStatus.NOT_RECORDED
+
+private fun CashierSyncItemUi.needsOwnerDecision(): Boolean = status == CashierSyncItemStatus.WAITING_OWNER || isConflict
+
+private fun CashierSyncItemUi.isShareable(): Boolean = queueId != null &&
+    (isDeadEnd || status == CashierSyncItemStatus.FAILED || status == CashierSyncItemStatus.WAITING_OWNER ||
+        status == CashierSyncItemStatus.NEEDS_CHECK)
+
+private fun formatSyncTime(millis: Long): String =
+    Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).format(SYNC_TIME)
+
+private val SYNC_TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM yyyy, HH.mm", Locale.forLanguageTag("id-ID"))
+
+internal val previewSyncState = CashierSyncUiState(
+    isInitialLoading = false,
+    isServerOnline = true,
+    lastSuccessfulSyncAtMillis = 1_795_000_000_000L,
+    pendingCount = 1,
+    failedCount = 1,
+    needsCheckCount = 1,
+    otherUsersPendingSyncCount = 2,
+    items = listOf(
+        CashierSyncItemUi(
+            id = "queue-1",
+            kind = CashierSyncItemKind.TRANSACTION,
+            title = "Penjualan",
+            summary = "TRX-261128-01-0007 · Rp 125.000 (Lunas)",
+            createdAtMillis = 1_795_000_000_000L,
+            status = CashierSyncItemStatus.FAILED,
+            failureReason = "Isi catatan terlalu panjang.",
+            queueId = 1L,
+            errorCode = "VALIDATION_ERROR",
+            isDeadEnd = true,
+        ),
+        CashierSyncItemUi(
+            id = "queue-2",
+            kind = CashierSyncItemKind.TRANSACTION,
+            title = "Penjualan",
+            summary = "TRX-261128-01-0008 · Rp 1.250.000 (Tempo)",
+            createdAtMillis = 1_795_000_600_000L,
+            status = CashierSyncItemStatus.WAITING_OWNER,
+            failureReason = "Harga produk di server berubah. Minta pemilik meninjau transaksi ini.",
+            queueId = 2L,
+            errorCode = "OFFLINE_PRICE_CONFLICT",
+        ),
+        CashierSyncItemUi(
+            id = "queue-3",
+            kind = CashierSyncItemKind.CLOSE_CASH_SESSION,
+            title = "Tutup shift",
+            summary = "Kas fisik akhir Rp 875.000",
+            createdAtMillis = 1_795_001_200_000L,
+            status = CashierSyncItemStatus.PENDING,
+            blockedByLabel = "Penjualan · TRX-261128-01-0007",
+            queueId = 3L,
+        ),
+    ),
+)
+
+@Preview(widthDp = 412, heightDp = 1100)
+@Composable
+private fun SyncPagePreview() {
+    DagaraTheme {
+        val colors = rememberDagaraColors()
+        SettingsPageFrame(title = "Sinkronisasi", sidebar = null, colors = colors, onBack = {}) {
+            SyncPageContent(previewSyncState, colors, {}, {}, {}, { _, _ -> }, null)
+        }
+    }
+}

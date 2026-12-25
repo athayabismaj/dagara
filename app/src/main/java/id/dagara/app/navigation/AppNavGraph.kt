@@ -27,7 +27,6 @@ import id.dagara.app.data.media.ReceiptMediaKind
 import id.dagara.app.data.model.DocumentBusinessProfile
 import id.dagara.app.data.model.DocumentSettings
 import id.dagara.app.data.sync.catalog.CatalogSyncRepository
-import id.dagara.app.BuildConfig
 import id.dagara.app.data.session.SessionUser
 import id.dagara.app.data.session.SessionEvent
 import id.dagara.app.data.session.SessionManager
@@ -39,8 +38,9 @@ import id.dagara.app.ui.auth.AuthViewModel
 import id.dagara.app.ui.auth.ForgotPinViewModel
 import id.dagara.app.ui.auth.LocalTenantRecoveryDependencies
 import id.dagara.app.ui.auth.TenantRecoveryDependencies
-import id.dagara.app.ui.auth.LocalDevServerConfigStore
 import id.dagara.app.ui.auth.LocalLogoutAllDevices
+import id.dagara.app.ui.auth.LocalSignOut
+import id.dagara.app.ui.auth.logoutAllDevicesMessage
 import id.dagara.app.ui.auth.LocalOwnerSwitchTenant
 import id.dagara.app.ui.auth.LocalPinUnlockService
 import id.dagara.app.ui.auth.SwitchTenantModalDialog
@@ -205,7 +205,7 @@ fun AppNavGraph(
         }
     }
 
-    val canOpenPersonalSyncPage = AppRouteAccessPolicy.isAllowed(AppRoute.CashierSync.route, sessionRole)
+    val canOpenPersonalSyncPage = AppRouteAccessPolicy.isAllowed(AppRoute.CashierSync.route, sessionUser)
     val cashierSyncNavigator: (() -> Unit)? = if (canOpenPersonalSyncPage) {
         {
             if (navController.currentBackStackEntry?.destination?.route != AppRoute.CashierSync.route) {
@@ -230,14 +230,14 @@ fun AppNavGraph(
             isAuthRoute -> {
                 appContainer.offlineStatusRepository.refreshBackendHealthAsync(force = true)
             }
-            AppRouteAccessPolicy.isAllowed(AppRoute.CashierSync.route, sessionRole) -> {
+            AppRouteAccessPolicy.isAllowed(AppRoute.CashierSync.route, sessionUser) -> {
                 if (navController.currentBackStackEntry?.destination?.route != AppRoute.CashierSync.route) {
                     navController.navigate(AppRoute.CashierSync.route) {
                         launchSingleTop = true
                     }
                 }
             }
-            AppRouteAccessPolicy.isAllowed(AppRoute.SyncCenter.route, sessionRole) -> {
+            AppRouteAccessPolicy.isAllowed(AppRoute.SyncCenter.route, sessionUser) -> {
                 if (navController.currentBackStackEntry?.destination?.route != AppRoute.SyncCenter.route) {
                     navController.navigate(AppRoute.SyncCenter.route) {
                         launchSingleTop = true
@@ -323,12 +323,12 @@ fun AppNavGraph(
                 }
             } else null
         ),
+        LocalSignOut provides { signOut(authViewModel, sessionManager, navController) },
         LocalLogoutAllDevices provides (
             if (sessionManager.hasAccessToken()) {
                 { showLogoutAllConfirmDialog.value = true }
             } else null
         ),
-        LocalDevServerConfigStore provides (if (BuildConfig.DEBUG) appContainer.devServerConfigStore else null),
         LocalTenantRecoveryDependencies provides TenantRecoveryDependencies(
             pinVerifier = appContainer.tenantRecoveryPinVerifier,
             exporter = appContainer.localTenantEmergencyExporter,
@@ -342,6 +342,7 @@ fun AppNavGraph(
             },
         ),
         LocalStoreIdentity provides storeIdentity,
+        LocalEffectiveCapabilities provides sessionUser?.let(AppAccessPolicy::effectiveCapabilities),
         LocalTerminalIdentity provides terminalIdentity,
         LocalReceiptIdentity provides receiptIdentity,
         LocalDocumentProfile provides documentProfile,
@@ -357,19 +358,22 @@ fun AppNavGraph(
         ),
         LocalAdminDestinationNavigator provides { destination ->
             destination.adminRouteOrNull(sessionRole)?.let { route ->
-                val destinationRoute = if (AppRouteAccessPolicy.isAllowed(route, sessionRole)) {
+                val destinationRoute = if (AppRouteAccessPolicy.isAllowed(route, sessionUser)) {
                     route
                 } else {
                     AppRoute.Dashboard.route
                 }
-                if (AppAccessPolicy.can(sessionRole, AppCapability.BACKOFFICE)) {
+                if (AppAccessPolicy.can(sessionUser, AppCapability.BACKOFFICE)) {
                     navController.navigateBackofficePage(destinationRoute, sessionRole)
                 } else if (destinationRoute == AppRoute.CashierPos.route) {
                     navController.navigateToCashierPosRoot()
                 } else if (navController.currentBackStackEntry?.destination?.route != destinationRoute) {
                     navController.navigate(destinationRoute) {
                         launchSingleTop = true
-                        popUpTo(AppRoute.CashierPos.route) { inclusive = false }
+                        // Bantuan dibuka dari halaman mana saja, jadi kembalinya ke halaman itu.
+                        if (destination != AdminDestination.Help && destination != AdminDestination.About) {
+                            popUpTo(AppRoute.CashierPos.route) { inclusive = false }
+                        }
                     }
                 }
             }
@@ -454,7 +458,7 @@ fun AppNavGraph(
                 val logoutAllInFlight = remember { mutableStateOf(false) }
                 id.dagara.app.ui.dashboard.owner.OwnerConfirmActionDialog(
                     title = "Keluar semua perangkat?",
-                    message = "Semua sesi aktif pada perangkat ini dan perangkat lain akan diakhiri.",
+                    message = logoutAllDevicesMessage(offlineStatus.totalSyncBadgeCount + offlineStatus.otherUsersPendingSyncCount),
                     confirmLabel = "Keluar semua",
                     isDanger = true,
                     isBusy = logoutAllInFlight.value,
@@ -546,5 +550,13 @@ internal fun AdminDestination.adminRouteOrNull(role: String?): String? {
         AdminDestination.StoreSettings -> AppRoute.AdminStoreSettings.route
         AdminDestination.DeviceSettings -> if (isCashier) AppRoute.CashierSettings.route else AppRoute.AdminDeviceSettings.route
         AdminDestination.ReceiptSettings -> AppRoute.AdminReceiptSettings.route
+        AdminDestination.TaxSettings -> AppRoute.AdminTaxSettings.route
+        AdminDestination.PaymentSettings -> AppRoute.AdminPaymentSettings.route
+        AdminDestination.DocumentSettings -> AppRoute.AdminDocumentSettings.route
+        AdminDestination.CashierRules -> AppRoute.AdminCashierRules.route
+        AdminDestination.CashierDevices -> AppRoute.AdminCashierDevices.route
+        AdminDestination.SetupGuide -> AppRoute.OwnerOnboarding.route
+        AdminDestination.Help -> AppRoute.Help.route
+        AdminDestination.About -> AppRoute.About.route
     }
 }
