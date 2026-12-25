@@ -1412,7 +1412,7 @@ class CheckoutViewModel(
                     productId = product.productId,
                     productName = product.name,
                     unitPrice = effectiveUnitPrice,
-                    quantity = 1,
+                    quantity = BigDecimal.ONE,
                     sku = product.sku,
                     unitName = effectiveUnitName,
                     cartItemId = targetCartItemId,
@@ -1433,7 +1433,7 @@ class CheckoutViewModel(
             } else {
                 state.cartItems.map { item ->
                     if (item.cartItemId == existingItem.cartItemId) {
-                        item.copy(quantity = item.quantity + 1)
+                        item.copy(quantity = (item.quantity + BigDecimal.ONE).asCartQuantity())
                     } else {
                         item
                     }
@@ -1494,7 +1494,7 @@ class CheckoutViewModel(
 
     fun updateCartQuantity(
         cartItemId: String,
-        quantity: Int
+        quantity: BigDecimal
     ) {
         val currentItem = _uiState.value.cartItems.firstOrNull { it.cartItemId == cartItemId }
             ?: return
@@ -1509,7 +1509,7 @@ class CheckoutViewModel(
             } else {
                 BigDecimal.ONE
             }
-            val newThisItemBaseQty = quantity.toBigDecimal().multiply(thisItemFactor)
+            val newThisItemBaseQty = quantity.multiply(thisItemFactor)
             val totalNeededBaseQty = otherItemsConsumedBaseQty.add(newThisItemBaseQty)
 
             if (enforcesLocalStock() && totalNeededBaseQty > product.stockQty) {
@@ -1525,14 +1525,14 @@ class CheckoutViewModel(
 
         if (!allowCheckoutIntentMutation()) return
         _uiState.update { state ->
-            val updatedItems = if (quantity <= 0) {
+            val updatedItems = if (quantity.signum() <= 0) {
                 state.cartItems.filterNot { item ->
                     item.cartItemId == cartItemId
                 }
             } else {
                 state.cartItems.map { item ->
                     if (item.cartItemId == cartItemId) {
-                        item.copy(quantity = quantity)
+                        item.copy(quantity = quantity.asCartQuantity())
                     } else {
                         item
                     }
@@ -1555,7 +1555,7 @@ class CheckoutViewModel(
         val otherItemsConsumedBaseQty = _uiState.value.cartItems
             .filter { it.productId == currentItem.productId && it.cartItemId != cartItemId }
             .fold(BigDecimal.ZERO) { acc, item -> acc.add(item.equivalentBaseQuantityBigDecimal) }
-        val newThisItemBaseQty = currentItem.quantity.toBigDecimal().multiply(newFactor)
+        val newThisItemBaseQty = currentItem.quantity.multiply(newFactor)
         val totalNeeded = otherItemsConsumedBaseQty.add(newThisItemBaseQty)
 
         if (enforcesLocalStock() && product != null && totalNeeded > product.stockQty) {
@@ -1589,7 +1589,7 @@ class CheckoutViewModel(
                     .filterNot { it.cartItemId == cartItemId }
                     .map { item ->
                         if (item.cartItemId == targetCartItemId) {
-                            item.copy(quantity = item.quantity + currentItem.quantity)
+                            item.copy(quantity = (item.quantity + currentItem.quantity).asCartQuantity())
                         } else {
                             item
                         }
@@ -1623,7 +1623,7 @@ class CheckoutViewModel(
             setError(UiText.DynamicString(OfflineCheckoutPayloadPlanner.MANUAL_DISCOUNT_OFFLINE_MESSAGE))
             return
         }
-        val lineGross = item.unitPrice.multiply(item.quantity.toBigDecimal())
+        val lineGross = item.unitPrice.multiply(item.quantity)
         validateCheckoutDiscount(lineGross, discount)?.let { message ->
             setError(UiText.DynamicString(message))
             return

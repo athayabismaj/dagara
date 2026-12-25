@@ -75,7 +75,7 @@ class CheckoutFase1FeaturesTest {
         assertEquals("Bpk. Bambang - Besi Proyek", heldCart.note)
         assertEquals("Bambang Perkasa", heldCart.customer?.name)
         assertEquals(1, heldCart.items.size)
-        assertEquals(10, heldCart.items.first().quantity)
+        assertEquals("10", heldCart.items.first().quantity.toPlainString())
         assertTrue(heldCart.isDeliveryEnabled)
         assertEquals(BigDecimal("50000"), heldCart.deliveryFee)
         assertEquals("Jl. Merdeka No. 45", heldCart.deliveryAddress)

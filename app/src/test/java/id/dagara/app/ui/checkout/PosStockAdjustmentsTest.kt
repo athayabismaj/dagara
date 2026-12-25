@@ -6,7 +6,7 @@ import org.junit.Test
 
 class PosStockAdjustmentsTest {
     private val sak = CartItem("semen", "Semen", BigDecimal("60000"), 5, cartItemId = "semen")
-    private val palet = sak.copy(cartItemId = "semen__sec", quantity = 1, isSecondaryUnit = true, secondaryUnitFactor = BigDecimal("40"))
+    private val palet = sak.copy(cartItemId = "semen__sec", quantity = BigDecimal.ONE, isSecondaryUnit = true, secondaryUnitFactor = BigDecimal("40"))
 
     @Test
     fun `sold base qty sums base and secondary lines per product`() {

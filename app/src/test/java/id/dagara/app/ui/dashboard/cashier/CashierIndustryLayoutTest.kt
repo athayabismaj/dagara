@@ -750,7 +750,7 @@ class CashierIndustryLayoutTest {
             DagaraTheme {
                 PosProductCompactCard(
                     product = sampleProduct,
-                    cartQty = 2,
+                    cartQty = BigDecimal("2"),
                     onClick = {},
                 )
             }

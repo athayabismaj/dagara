@@ -121,7 +121,7 @@ fun CashierPosScreen(
     onClearCustomer: () -> Unit,
     onUseCustomerName: () -> Unit,
     onRefreshCustomers: () -> Unit,
-    onUpdateQty: (String, Int) -> Unit,
+    onUpdateQty: (String, BigDecimal) -> Unit,
     onToggleUnit: (String, Boolean) -> Unit = { _, _ -> },
     onSelectPayment: (PaymentMethod) -> Unit,
     onAmountPaidChanged: (String) -> Unit,
@@ -216,9 +216,9 @@ fun CashierPosScreen(
     val isFiltered = selectedCategory != allCategory || onlyInStock
     val activeFilterCount = (if (selectedCategory != allCategory) 1 else 0) + (if (onlyInStock) 1 else 0)
 
-    val cartItemCount = state.cartItems.sumOf { it.quantity }
+    val cartItemCount = state.cartItems.productKindCount()
     val cartSubtotal = state.cartItems.fold(BigDecimal.ZERO) { acc, item ->
-        acc.add(item.unitPrice.multiply(item.quantity.toBigDecimal()))
+        acc.add(item.unitPrice.multiply(item.quantity))
     }
 
     val shiftSubtitle = remember(state.hasActiveCashSession, state.activeCashSession, cashierName) {
@@ -275,7 +275,7 @@ fun CashierPosScreen(
             val guardedProductClick: (Product) -> Unit = { product ->
                 if (state.hasActiveCashSession) onProductClick(product)
             }
-            val guardedUpdateQty: (String, Int) -> Unit = { id, qty ->
+            val guardedUpdateQty: (String, BigDecimal) -> Unit = { id, qty ->
                 if (state.hasActiveCashSession) onUpdateQty(id, qty)
             }
             val guardedToggleUnit: (String, Boolean) -> Unit = { id, useLarge ->

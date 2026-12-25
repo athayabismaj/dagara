@@ -107,7 +107,7 @@ fun CashierPaymentScreen(
     onQuickCreateCustomer: (String, String, String) -> Unit = { _, _, _ -> },
     onLockScreen: (() -> Unit)? = null,
 ) {
-    val totalItems = state.cartItems.sumOf { it.quantity }
+    val totalItems = state.cartItems.productKindCount()
     val splitValidation = if (state.isSplitPaymentEnabled) {
         validateSplitCheckoutPayment(
             lines = state.splitPaymentLines,

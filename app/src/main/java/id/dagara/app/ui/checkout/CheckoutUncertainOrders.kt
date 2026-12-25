@@ -172,7 +172,7 @@ internal fun UncertainOrder.orderIdIn(state: CheckoutUiState): String {
         ?: UUID.randomUUID().toString()
 }
 
-private fun List<CartItem>.contentKey(customerId: String?): Pair<List<Triple<String, Int, String>>, String?> =
+private fun List<CartItem>.contentKey(customerId: String?): Pair<List<Triple<String, BigDecimal, String>>, String?> =
     map { Triple(it.cartItemId, it.quantity, "${it.discountRequest?.type}:${it.discountRequest?.value?.toPlainString()}") }
         .sortedBy { it.first } to customerId
 
@@ -243,7 +243,7 @@ private fun UncertainOrder.toHeldCart(): HeldCart {
     val customer = saved.customer?.toFallbackCustomerOrNull()
     val items = cartItems()
     val total = command.expectedTotal?.toBigDecimal()
-        ?: items.fold(BigDecimal.ZERO) { sum, item -> sum + item.unitPrice * item.quantity.toBigDecimal() }
+        ?: items.fold(BigDecimal.ZERO) { sum, item -> sum + item.unitPrice * item.quantity }
     return HeldCart(
         id = orderId,
         note = customer?.name?.let { "Pesanan $it" } ?: "Pesanan belum pasti",
@@ -277,7 +277,7 @@ private fun UncertainOrder.cartItems(): List<CartItem> =
                 productId = it.productId,
                 productName = "Barang",
                 unitPrice = BigDecimal.ZERO,
-                quantity = it.quantity.toInt().coerceAtLeast(1),
+                quantity = it.quantity.asCartQuantity(),
                 cartItemId = it.productId + it.unitId.orEmpty(),
             )
         }

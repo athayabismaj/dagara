@@ -84,7 +84,7 @@ private val sampleCartItems = listOf(
         productId = "P01",
         productName = "Semen Gresik PPC 40kg",
         unitPrice = BigDecimal("65000"),
-        quantity = 2,
+        quantity = BigDecimal(2),
         sku = "SMN-40",
         unitName = "Sak"
     ),
@@ -92,7 +92,7 @@ private val sampleCartItems = listOf(
         productId = "P04",
         productName = "Thinner Super High Gloss Cobra 1L",
         unitPrice = BigDecimal("32000"),
-        quantity = 1,
+        quantity = BigDecimal(1),
         sku = "THN-01",
         unitName = "Klg"
     )

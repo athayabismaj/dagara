@@ -61,6 +61,7 @@ import androidx.compose.ui.unit.dp
 import id.dagara.app.data.media.ImageSize
 import id.dagara.app.ui.checkout.CartItem
 import id.dagara.app.ui.checkout.Product
+import id.dagara.app.ui.checkout.toQuantityText
 import id.dagara.app.ui.common.toRupiahText
 import id.dagara.app.ui.components.TbPagination
 import id.dagara.app.ui.dashboard.owner.OwnerIcons
@@ -129,7 +130,7 @@ internal fun PosProductList(
             items = products,
             key = { product -> product.productId }
         ) { product ->
-            val cartQty = cartItems.firstOrNull { it.productId == product.productId }?.quantity ?: 0
+            val cartQty = cartItems.firstOrNull { it.productId == product.productId }?.quantity ?: BigDecimal.ZERO
             PosProductListRow(
                 product = product,
                 cartQty = cartQty,
@@ -160,14 +161,14 @@ internal fun PosProductList(
 @Composable
 private fun PosProductListRow(
     product: Product,
-    cartQty: Int,
+    cartQty: BigDecimal,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     sellWithoutStock: Boolean = false,
 ) {
     // Offline: stok lokal boleh minus; kartu tetap bisa dipilih (konflik diputuskan server).
     val isOutOfStock = !sellWithoutStock && product.stockQty <= BigDecimal.ZERO
-    val isInCart = cartQty > 0
+    val isInCart = cartQty.signum() > 0
     val supportingAnnotated = remember(product.sku, product.stockQty, product.unitName, sellWithoutStock) {
         buildProductSupportingText(product, sellWithoutStock)
     }
@@ -243,7 +244,7 @@ internal fun ProductCardGrid(
     products: List<Product>,
     cartItems: List<CartItem>,
     onProductClick: (Product) -> Unit,
-    onUpdateQty: (String, Int) -> Unit = { _, _ -> },
+    onUpdateQty: (String, BigDecimal) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
     isLoadingMore: Boolean = false,
     canLoadMore: Boolean = false,
@@ -280,7 +281,7 @@ internal fun ProductCardGrid(
         contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp)
     ) {
         items(products, key = { product -> product.productId }) { product ->
-            val cartQty = cartItems.firstOrNull { item -> item.productId == product.productId }?.quantity ?: 0
+            val cartQty = cartItems.firstOrNull { item -> item.productId == product.productId }?.quantity ?: BigDecimal.ZERO
             PosProductCompactCard(
                 product = product,
                 cartQty = cartQty,
@@ -315,14 +316,14 @@ internal fun ProductCardGrid(
 @Composable
 internal fun PosProductCompactCard(
     product: Product,
-    cartQty: Int,
+    cartQty: BigDecimal,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     sellWithoutStock: Boolean = false,
 ) {
     // Offline: stok lokal boleh minus; kartu tetap bisa dipilih (konflik diputuskan server).
     val isOutOfStock = !sellWithoutStock && product.stockQty <= BigDecimal.ZERO
-    val isInCart = cartQty > 0
+    val isInCart = cartQty.signum() > 0
     val supportingAnnotated = remember(product.sku, product.stockQty, product.unitName, sellWithoutStock) {
         buildProductSupportingText(product, sellWithoutStock)
     }
@@ -455,10 +456,10 @@ private fun PosProductPriceText(
 
 @Composable
 private fun PosProductActionIndicator(
-    cartQty: Int,
+    cartQty: BigDecimal,
     badgeSize: Dp,
 ) {
-    if (cartQty > 0) {
+    if (cartQty.signum() > 0) {
         Surface(
             shape = RoundedCornerShape(999.dp),
             color = PosCartBadgeBg,
@@ -472,7 +473,7 @@ private fun PosProductActionIndicator(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = cartQty.toString(),
+                    text = cartQty.toQuantityText(),
                     style = PosTypography.caption(OwnerGreenInk, FontWeight.Bold)
                 )
             }

@@ -349,7 +349,7 @@ class CheckoutBarcodeTest {
     private fun CheckoutViewModel.error() = (uiState.value.errorEvent as? UiText.DynamicString)?.value
 
     private fun assertCart(vm: CheckoutViewModel, vararg expected: Pair<String, Int>) =
-        assertEquals(expected.toMap(), vm.uiState.value.cartItems.associate { it.sku to it.quantity })
+        assertEquals(expected.toMap(), vm.uiState.value.cartItems.associate { it.sku to it.quantity.toInt() })
 
     private fun localProduct(sku: String, name: String, active: Boolean = true) = LocalProductEntity(
         serverId = "id-$sku",

@@ -209,7 +209,7 @@ fun CashierCartScreen(
             ),
             contentWindowInsets = WindowInsets(0.dp)
         ) { contentPadding ->
-            val totalItems = state.cartItems.sumOf { it.quantity }
+            val totalItems = state.cartItems.productKindCount()
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -303,7 +303,7 @@ fun CashierCartScreen(
         if (item != null) {
             DiscountInputDialog(
                 title = "Diskon ${item.productName}",
-                baseAmount = item.unitPrice.multiply(item.quantity.toBigDecimal()),
+                baseAmount = item.unitPrice.multiply(item.quantity),
                 initialValue = item.discountRequest,
                 onDismiss = { discountItemId = null },
                 onApply = { discount ->
@@ -343,7 +343,7 @@ fun CashierCartScreen(
     }
 
     if (showClearCartDialog) {
-        val totalItems = state.cartItems.sumOf { it.quantity }
+        val totalItems = state.cartItems.productKindCount()
         CartClearConfirmDialog(
             totalItems = totalItems,
             onConfirm = {

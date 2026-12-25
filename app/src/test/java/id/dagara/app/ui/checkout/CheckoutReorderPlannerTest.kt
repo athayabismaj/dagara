@@ -58,7 +58,7 @@ class CheckoutReorderPlannerTest {
         )
 
         assertEquals(2, plan.items.size)
-        assertEquals(3, plan.items[0].quantity)
+        assertEquals("3", plan.items[0].quantity.toPlainString())
         assertEquals(0, BigDecimal("52000").compareTo(plan.items[0].unitPrice))
         assertEquals("Antar pagi", plan.items[0].note)
         assertEquals(listOf("Semen 50kg"), plan.priceUpdatedItems)
@@ -84,7 +84,7 @@ class CheckoutReorderPlannerTest {
         )
 
         assertEquals(1, plan.items.size)
-        assertEquals(4, plan.items[0].quantity)
+        assertEquals("4", plan.items[0].quantity.toPlainString())
         assertEquals(1, plan.adjustedItems.size)
         assertEquals(3, plan.skippedItems.size)
         val msg = plan.buildFeedbackMessage()
@@ -106,7 +106,7 @@ class CheckoutReorderPlannerTest {
 
         // Server menolak pasangan produk+satuan ganda → satu baris, catatan digabung.
         assertEquals(1, plan.items.size)
-        assertEquals(5, plan.items[0].quantity)
+        assertEquals("5", plan.items[0].quantity.toPlainString())
         assertEquals("Potong 3m; Potong 4m", plan.items[0].note)
         assertEquals(1, plan.adjustedItems.size)
     }
@@ -137,7 +137,7 @@ class CheckoutReorderPlannerTest {
 
         val merged = mergeReorderItemsIntoCart(existing, incoming, resolved)
         assertEquals(1, merged.items.size)
-        assertEquals(6, merged.items[0].quantity)
+        assertEquals("6", merged.items[0].quantity.toPlainString())
         assertEquals(0, BigDecimal("55000").compareTo(merged.items[0].unitPrice))
         assertEquals(listOf("Semen"), merged.cappedItems)
     }
@@ -181,7 +181,7 @@ class CheckoutReorderPlannerTest {
             ),
             resolvedProducts = mapOf("p1" to palet),
         )
-        assertEquals(listOf(true to 2, false to 5), plan.items.map { it.isSecondaryUnit to it.quantity })
+        assertEquals(listOf(true to 2, false to 5), plan.items.map { it.isSecondaryUnit to it.quantity.toInt() })
         assertEquals("palet", plan.items.first().unitName)
         assertEquals(1, plan.adjustedItems.size)
     }

@@ -9,6 +9,7 @@ import id.dagara.app.data.local.database.RoomCheckoutDraftStore
 import id.dagara.app.data.local.database.TbTerminalDatabase
 import id.dagara.app.data.local.entity.LocalProductEntity
 import id.dagara.app.data.local.model.ScaledDecimal2
+import java.math.BigDecimal
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -69,7 +70,7 @@ class CheckoutStockLimitTest {
         advanceUntilIdle()
         assertEquals(listOf("B"), vm.uiState.value.products.map { it.sku })
 
-        repeat(5) { vm.updateCartQuantity("id-A", vm.uiState.value.cartItems.single().quantity + 1) }
+        repeat(5) { vm.updateCartQuantity("id-A", vm.uiState.value.cartItems.single().quantity + BigDecimal.ONE) }
 
         assertEquals("3", vm.quantityOf("A"))
         assertTrue(vm.uiState.value.errorEvent.toString().contains("tidak cukup"))
@@ -89,7 +90,7 @@ class CheckoutStockLimitTest {
         stock.products = listOf(stockOf("B"))
         val reopened = openApp()
         assertEquals("1", reopened.quantityOf("A"))
-        reopened.updateCartQuantity("id-A", reopened.uiState.value.cartItems.single().quantity + 9)
+        reopened.updateCartQuantity("id-A", reopened.uiState.value.cartItems.single().quantity + BigDecimal("9"))
 
         assertEquals("1", reopened.quantityOf("A"))
     }

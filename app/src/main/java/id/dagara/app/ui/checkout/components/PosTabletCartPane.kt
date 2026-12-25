@@ -40,6 +40,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import id.dagara.app.ui.checkout.CartItem
 import id.dagara.app.ui.checkout.CheckoutUiState
+import id.dagara.app.ui.checkout.toQuantityText
 import id.dagara.app.ui.common.toRupiahText
 import id.dagara.app.ui.dashboard.owner.OwnerIcons
 import id.dagara.app.ui.theme.Brand
@@ -64,7 +65,7 @@ fun PosTabletCartPane(
     state: CheckoutUiState,
     cartItemCount: Int,
     cartSubtotal: BigDecimal,
-    onUpdateQty: (String, Int) -> Unit,
+    onUpdateQty: (String, BigDecimal) -> Unit,
     onToggleUnit: (String, Boolean) -> Unit,
     onClearCustomer: () -> Unit,
     onOpenCustomerPicker: () -> Unit = {},
@@ -269,8 +270,8 @@ fun PosTabletCartPane(
                         }
                         PosTabletCartItemRow(
                             item = item,
-                            onDecreaseQty = { onUpdateQty(item.cartItemId, item.quantity - 1) },
-                            onIncreaseQty = { onUpdateQty(item.cartItemId, item.quantity + 1) },
+                            onDecreaseQty = { onUpdateQty(item.cartItemId, item.quantity - BigDecimal.ONE) },
+                            onIncreaseQty = { onUpdateQty(item.cartItemId, item.quantity + BigDecimal.ONE) },
                             onToggleUnit = {
                                 onToggleUnit(item.cartItemId, !item.isSecondaryUnit)
                             }
@@ -416,7 +417,7 @@ private fun PosTabletCartItemRow(
     onIncreaseQty: () -> Unit,
     onToggleUnit: () -> Unit,
 ) {
-    val lineTotal = item.unitPrice.multiply(item.quantity.toBigDecimal())
+    val lineTotal = item.unitPrice.multiply(item.quantity)
     val unitLabel = item.unitName.ifBlank { "pcs" }
 
     Column(
@@ -501,7 +502,7 @@ private fun PosTabletCartItemRow(
                 }
 
                 Text(
-                    text = item.quantity.toString(),
+                    text = item.quantity.toQuantityText(),
                     style = PosTypography.bodyMedium(OwnerTextPrimary),
                     textAlign = TextAlign.Center,
                     modifier = Modifier.widthIn(min = 24.dp)

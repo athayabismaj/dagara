@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.dagara.app.ui.checkout.CartItem
 import id.dagara.app.ui.checkout.HeldCart
+import id.dagara.app.ui.checkout.productKindCount
 import id.dagara.app.ui.components.AppModalPrimaryButton
 import id.dagara.app.ui.components.AppSheetFooter
 import id.dagara.app.ui.components.AppSheetModal
@@ -339,7 +340,6 @@ private fun HeldCartCard(
     canRecheck: Boolean = true,
     onRecheck: () -> Unit = {},
 ) {
-    val totalQty = heldCart.items.sumOf { it.quantity }
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -390,7 +390,7 @@ private fun HeldCartCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "$totalQty barang (${heldCart.items.size} SKU)",
+                    text = "${heldCart.items.productKindCount()} barang",
                     style = ownerTextStyle(fontSize = 13.sp, lineHeight = 18.sp, color = Muted)
                 )
                 Text(
@@ -474,7 +474,7 @@ private fun HeldCartCardUncertainPreview() {
         heldCart = HeldCart(
             id = "a",
             note = "Pesanan Bu Sari",
-            items = listOf(CartItem("p", "Semen", java.math.BigDecimal("70000"), 2)),
+            items = listOf(CartItem("p", "Semen", java.math.BigDecimal("70000"), java.math.BigDecimal(2))),
             subtotal = java.math.BigDecimal("140000"),
             finalTotal = java.math.BigDecimal("140000"),
         ),

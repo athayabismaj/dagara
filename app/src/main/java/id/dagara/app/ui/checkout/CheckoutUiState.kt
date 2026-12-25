@@ -197,7 +197,8 @@ data class CartItem(
     val productId: String,
     val productName: String,
     val unitPrice: BigDecimal,
-    val quantity: Int,
+    /** Maksimal dua angka di belakang koma, selalu dalam bentuk [asCartQuantity]. */
+    val quantity: BigDecimal,
     val sku: String = "",
     val unitName: String = "",
     val discountRequest: CheckoutDiscount? = null,
@@ -236,9 +237,9 @@ data class CartItem(
 
     val equivalentBaseQuantityBigDecimal: BigDecimal
         get() = if (isSecondaryUnit && secondaryUnitFactor != null) {
-            quantity.toBigDecimal().multiply(secondaryUnitFactor)
+            quantity.multiply(secondaryUnitFactor)
         } else {
-            quantity.toBigDecimal()
+            quantity
         }
 }
 

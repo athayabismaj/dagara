@@ -129,7 +129,7 @@ internal object CartPricing {
     private fun CartItem.toItemInput(): ItemInput = ItemInput(
         productId = productId,
         unitId = if (isSecondaryUnit && hasSecondaryUnit) secondaryUnitIdOf(this) else baseUnitIdOf(this),
-        quantity = quantity.toBigDecimal(),
+        quantity = quantity,
         discount = manualDiscountOf(this)?.toEngine(),
         note = note.orEmpty(),
         quotationOverride = quotationOverride(),

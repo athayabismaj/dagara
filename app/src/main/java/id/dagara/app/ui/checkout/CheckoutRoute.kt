@@ -76,6 +76,7 @@ import id.dagara.app.ui.checkout.components.QuickPinLockOverlay
 import id.dagara.app.ui.checkout.components.QrisPaymentDialog
 import id.dagara.app.ui.dashboard.cashier.CashierDashboardShell
 import id.dagara.app.ui.dashboard.cashier.CashierDestination
+import java.math.BigDecimal
 import kotlinx.coroutines.flow.filterNotNull
 
 @Composable
@@ -363,7 +364,7 @@ fun CashierPosRoute(
     }
     if (uiState.isHoldCartDialogOpen) {
         HoldCartDialog(
-            itemCount = uiState.cartItems.sumOf { it.quantity },
+            itemCount = uiState.cartItems.productKindCount(),
             defaultNote = uiState.selectedCustomer?.name?.let { "Pesanan $it" } ?: "",
             onDismiss = viewModel::dismissHoldCartDialog,
             onConfirm = viewModel::holdCurrentCart
@@ -500,17 +501,17 @@ fun CashierCartRoute(
         onIncrease = { cartItemId ->
             val currentItem = uiState.cartItems.firstOrNull { it.cartItemId == cartItemId }
             if (currentItem != null) {
-                viewModel.updateCartQuantity(cartItemId, currentItem.quantity + 1)
+                viewModel.updateCartQuantity(cartItemId, currentItem.quantity + BigDecimal.ONE)
             }
         },
         onDecrease = { cartItemId ->
             val currentItem = uiState.cartItems.firstOrNull { it.cartItemId == cartItemId }
             if (currentItem != null) {
-                viewModel.updateCartQuantity(cartItemId, currentItem.quantity - 1)
+                viewModel.updateCartQuantity(cartItemId, currentItem.quantity - BigDecimal.ONE)
             }
         },
         onRemove = { cartItemId ->
-            viewModel.updateCartQuantity(cartItemId, 0)
+            viewModel.updateCartQuantity(cartItemId, BigDecimal.ZERO)
         },
         onCustomerSearchChanged = viewModel::onCustomerSearchChanged,
         onSelectCustomer = viewModel::selectCustomer,
@@ -585,7 +586,7 @@ fun CashierCartRoute(
     }
     if (uiState.isHoldCartDialogOpen) {
         HoldCartDialog(
-            itemCount = uiState.cartItems.sumOf { it.quantity },
+            itemCount = uiState.cartItems.productKindCount(),
             defaultNote = uiState.selectedCustomer?.name?.let { "Pesanan $it" } ?: "",
             onDismiss = viewModel::dismissHoldCartDialog,
             onConfirm = viewModel::holdCurrentCart
@@ -1031,7 +1032,7 @@ fun CashierPaymentRoute(
 
     if (uiState.isHoldCartDialogOpen) {
         HoldCartDialog(
-            itemCount = uiState.cartItems.sumOf { it.quantity },
+            itemCount = uiState.cartItems.productKindCount(),
             defaultNote = uiState.selectedCustomer?.name?.let { "Pesanan $it" } ?: "",
             onDismiss = viewModel::dismissHoldCartDialog,
             onConfirm = viewModel::holdCurrentCart
