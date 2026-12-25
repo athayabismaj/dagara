@@ -25,4 +25,14 @@ class CheckoutOutcomePolicyTest {
             "RATE_LIMITED", "CONFLICT", "NETWORK_TIMEOUT", "INVALID_RESPONSE", "EMPTY_BODY", "KODE_BARU", "",
         ).forEach { assertEquals(it, CheckoutOutcome.UNCERTAIN, checkoutOutcome(it, isRecheck = false)) }
     }
+
+    @Test fun `penolakan tetap yang tidak dikenal diperiksa lewat notanya saat diulang`() {
+        listOf("FORBIDDEN" to 403, "CONFLICT" to 409, "KODE_BARU" to 422).forEach { (code, status) ->
+            assertEquals(code, CheckoutOutcome.UNCERTAIN, checkoutOutcome(code, isRecheck = false, status))
+            assertEquals(code, CheckoutOutcome.CHECK_RECEIPT, checkoutOutcome(code, isRecheck = true, status))
+        }
+        listOf(401, 408, 429, 500, 503, null).forEach {
+            assertEquals("$it", CheckoutOutcome.UNCERTAIN, checkoutOutcome("KODE_BARU", isRecheck = true, it))
+        }
+    }
 }

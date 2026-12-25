@@ -96,7 +96,12 @@ internal class FakeCheckoutServer(
         .map { savedTransaction(it.id, receiptNumber, it.total) }
 }
 
-internal fun savedTransaction(id: String, receiptNumber: String, total: Long) = CashTransaction(
+internal fun savedTransaction(
+    id: String,
+    receiptNumber: String,
+    total: Long,
+    issuedAt: String = "2026-12-25T08:00:00+07:00",
+) = CashTransaction(
     id = id,
     receiptId = receiptNumber,
     sessionId = "sess-1",
@@ -106,7 +111,7 @@ internal fun savedTransaction(id: String, receiptNumber: String, total: Long) = 
     status = "COMPLETED",
     total = total.toBigDecimal(),
     paidAmount = total.toBigDecimal(),
-    createdAt = "2026-12-25T08:00:00+07:00",
+    createdAt = issuedAt,
 )
 
 /** Shift terbuka dan pencarian nota lewat nomornya. */

@@ -1,8 +1,13 @@
 package id.dagara.app.ui.checkout
 
 import id.dagara.app.data.model.CashTransaction
+import id.dagara.app.data.model.CheckoutSubmitCommand
 import id.dagara.app.data.repository.CashReconciliationRepository
 import id.dagara.app.data.repository.RepositoryResult
+import java.math.BigDecimal
+import java.time.Duration
+import java.time.Instant
+import java.time.OffsetDateTime
 
 /** Kesimpulan atas jawaban gagal dari `POST /sales/checkout`. */
 internal enum class CheckoutOutcome {
@@ -38,6 +43,8 @@ private val REJECTED_AFTER_KEY_LOOKUP = setOf(
     "MANAGER_APPROVAL_RESOURCE_MISMATCH", "MANAGER_APPROVAL_REQUESTER_MISMATCH",
     // Nomor nota dipakai transaksi lain
     "RECEIPT_NUMBER_CONFLICT",
+    // Ditolak aplikasi sendiri: tanpa nomor nota, kiriman ini tidak pernah berangkat
+    "RECEIPT_NUMBER_REQUIRED",
 )
 
 /**
@@ -51,40 +58,88 @@ private val REJECTED_BEFORE_KEY_LOOKUP = setOf(
 /** Kuncinya sudah dikenal server dengan isi lain, jadi notanya mungkin ada. */
 private const val KEY_REUSED = "IDEMPOTENCY_KEY_REUSED"
 
-internal fun checkoutOutcome(errorCode: String, isRecheck: Boolean): CheckoutOutcome {
+/** Penolakan yang sebabnya sementara; mengulang kiriman yang sama nanti sudah cukup. */
+private val TEMPORARY_STATUSES = setOf(401, 408, 425, 426, 429)
+
+/**
+ * Pada pemeriksaan ulang ([isRecheck]), penolakan 4xx yang tidak dikenal pun dilanjutkan ke pencarian nota. Tanpa itu,
+ * pesanan yang selalu ditolak dengan kode yang sama tidak akan pernah bisa dipastikan.
+ */
+internal fun checkoutOutcome(errorCode: String, isRecheck: Boolean, httpStatus: Int? = null): CheckoutOutcome {
     val code = errorCode.trim().uppercase()
+    val isLastingRefusal = httpStatus != null && httpStatus in 400..499 && httpStatus !in TEMPORARY_STATUSES
     return when {
         code in REJECTED_AFTER_KEY_LOOKUP -> CheckoutOutcome.NOT_SAVED
         code in REJECTED_BEFORE_KEY_LOOKUP -> if (isRecheck) CheckoutOutcome.CHECK_RECEIPT else CheckoutOutcome.NOT_SAVED
         code == KEY_REUSED -> CheckoutOutcome.CHECK_RECEIPT
+        isRecheck && isLastingRefusal -> CheckoutOutcome.CHECK_RECEIPT
         else -> CheckoutOutcome.UNCERTAIN
     }
 }
 
 internal sealed interface ReceiptLookup {
     data class Saved(val transactionId: String) : ReceiptLookup
+
+    /** Server mengenali kunci kiriman ini, jadi penjualannya ada, tetapi notanya tidak bisa ditunjukkan. */
+    data class KnownToServer(val receiptNumber: String) : ReceiptLookup
+
     data object NotSaved : ReceiptLookup
-    data object Unknown : ReceiptLookup
+
+    /** Belum pasti untuk sementara. [isTooEarly]: kiriman pertama mungkin masih diproses server. */
+    data class Unknown(val isTooEarly: Boolean = false) : ReceiptLookup
 }
 
 /**
- * Memastikan lewat nomor nota. Nomor yang dipakai nota dengan total lain bukan milik pesanan ini. "Tidak ada" baru
- * dipercaya setelah [settledAfterMillis], supaya kiriman pertama yang masih diproses server tidak dianggap hilang.
+ * Memastikan lewat nomor nota, setelah server tidak bisa menjawab dari kunci kirimannya. Nota di nomor itu bisa milik
+ * orang lain, jadi pemiliknya dibuktikan dulu ([isOf]). "Tidak ada" baru dipercaya setelah [settledAfterMillis], supaya
+ * kiriman pertama yang masih diproses server tidak dianggap hilang.
  */
 internal suspend fun CashReconciliationRepository.findSavedReceipt(
     order: UncertainOrder,
     errorCode: String,
     nowMillis: Long,
+    cashierUserId: String?,
     settledAfterMillis: Long = 5L * 60L * 1000L,
 ): ReceiptLookup {
-    val receiptNumber = order.command.receiptNumber?.trim()?.takeIf(String::isNotEmpty) ?: return ReceiptLookup.Unknown
+    val receiptNumber = order.command.receiptNumber?.trim()?.takeIf(String::isNotEmpty) ?: return ReceiptLookup.Unknown()
     val result = getTransactions(page = 1, limit = 1, sessionId = null, receiptNumber = receiptNumber)
-    val rows = (result as? RepositoryResult.Success)?.data?.data ?: return ReceiptLookup.Unknown
-    rows.firstOrNull { it.isOf(order, receiptNumber) }?.let { return ReceiptLookup.Saved(it.id) }
-    val isProof = errorCode.trim().uppercase() != KEY_REUSED && nowMillis - order.createdAt >= settledAfterMillis
-    return if (isProof) ReceiptLookup.NotSaved else ReceiptLookup.Unknown
+    val rows = (result as? RepositoryResult.Success)?.data?.data ?: return ReceiptLookup.Unknown()
+    rows.firstOrNull { it.receiptId.trim().equals(receiptNumber, ignoreCase = true) }?.let { row ->
+        val isOurs = isOf(row, order.command, cashierUserId) ?: return ReceiptLookup.Unknown()
+        if (isOurs) return ReceiptLookup.Saved(row.id)
+    }
+    return when {
+        errorCode.trim().uppercase() == KEY_REUSED -> ReceiptLookup.KnownToServer(receiptNumber)
+        nowMillis - order.createdAt >= settledAfterMillis -> ReceiptLookup.NotSaved
+        else -> ReceiptLookup.Unknown(isTooEarly = true)
+    }
 }
 
-private fun CashTransaction.isOf(order: UncertainOrder, receiptNumber: String): Boolean =
-    receiptId.trim().equals(receiptNumber, ignoreCase = true) &&
-        order.command.expectedTotal.let { it == null || total.compareTo(it.toBigDecimal()) == 0 }
+/**
+ * Benar bila [row] adalah pesanan ini. Server menyimpan waktu terbit nota persis seperti yang dikirim HP, jadi nomor,
+ * total, dan waktu terbit yang sama sudah membuktikannya. Tanpa waktu yang terbaca, kasir, pelanggan, dan barangnya
+ * dicocokkan; `null` bila barangnya belum bisa dibaca.
+ */
+private suspend fun CashReconciliationRepository.isOf(
+    row: CashTransaction,
+    command: CheckoutSubmitCommand,
+    cashierUserId: String?,
+): Boolean? {
+    if (command.expectedTotal?.let { row.total.compareTo(it.toBigDecimal()) != 0 } == true) return false
+    val issuedAt = command.receiptIssuedAt.toInstantOrNull()
+    val savedAt = row.createdAt.toInstantOrNull()
+    if (issuedAt != null && savedAt != null) return Duration.between(issuedAt, savedAt).abs() < SAME_ISSUE_TIME
+    val isOtherCashier = !cashierUserId.isNullOrBlank() && row.cashierId.isNotBlank() && row.cashierId != cashierUserId
+    val isOtherCustomer = !command.customerId.isNullOrBlank() && row.customerId != command.customerId
+    if (isOtherCashier || isOtherCustomer) return false
+    val detail = (getTransactionById(row.id) as? RepositoryResult.Success)?.data ?: return null
+    return detail.items.quantities { it.productId to it.quantity } == command.items.quantities { it.productId to it.quantity }
+}
+
+private val SAME_ISSUE_TIME: Duration = Duration.ofSeconds(2)
+
+private fun String?.toInstantOrNull(): Instant? =
+    this?.let { runCatching { OffsetDateTime.parse(it.trim()).toInstant() }.getOrNull() }
+
+private fun <T> List<T>.quantities(read: (T) -> Pair<String, BigDecimal>): Map<String, BigDecimal> =
+    map(read).groupBy({ it.first }, { it.second }).mapValues { (_, all) -> all.reduce(BigDecimal::add).stripTrailingZeros() }

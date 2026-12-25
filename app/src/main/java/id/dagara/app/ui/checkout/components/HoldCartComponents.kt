@@ -461,7 +461,7 @@ private fun UncertainOrderNote() {
             style = ownerTextStyle(fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, color = colors.teksPeringatan),
         )
         Text(
-            text = "Jangan jual ulang barangnya. Periksa lagi setelah internet tersambung.",
+            text = "Jangan jual ulang barangnya. Sambungkan internet, lalu tekan Periksa lagi. Kiriman yang sama tidak tercatat dua kali.",
             style = ownerTextStyle(fontSize = 12.sp, lineHeight = 17.sp, color = colors.teksPeringatan),
         )
     }

@@ -91,8 +91,18 @@ internal fun offlineSavedMessage(warning: String?): String {
 
 internal const val UNCERTAIN_ORDER_MESSAGE =
     "Pesanan ini belum pasti tersimpan. Tekan Periksa lagi, atau parkir dulu untuk melayani pembeli lain."
-internal const val UNCERTAIN_PARKED_ORDER_MESSAGE =
-    "Pesanan parkir ini belum pasti tersimpan. Pastikan internet tersambung, lalu tekan Periksa lagi."
+private const val SAFE_TO_RECHECK = "Aman ditekan berkali-kali, karena server mengenali kiriman yang sama."
+
+/** Jalan keluar setelah "Periksa lagi" belum bisa memastikan; keadaannya selalu sementara. */
+internal fun stillUncertainMessage(isTooEarly: Boolean): String = if (isTooEarly) {
+    "Server belum menemukan nota pesanan ini. Tunggu 5 menit, lalu tekan Periksa lagi. $SAFE_TO_RECHECK"
+} else {
+    "Pesanan ini belum bisa dipastikan. Sambungkan internet, lalu tekan Periksa lagi. $SAFE_TO_RECHECK"
+}
+
+internal fun knownToServerMessage(receiptNumber: String): String =
+    "Pesanan ini sudah tersimpan di server, jadi jangan dijual ulang. Cari nota $receiptNumber di Riwayat."
+
 internal const val UNCERTAIN_ORDER_LOCKED_MESSAGE =
     "Pesanan ini belum pasti tersimpan, jadi belum bisa diubah atau dihapus. Tekan Periksa lagi dulu."
 
