@@ -33,6 +33,8 @@ data class CashSession(
     val hasPendingReviews: Boolean = false,
     /** `false` bila rincian kas dari HP ini tidak lengkap, jadi [totalCashSales] tidak boleh ditampilkan. */
     val hasCashBreakdown: Boolean = true,
+    /** Dihitung di HP dan mungkin tidak memuat penjualan online; selisihnya belum pasti. */
+    val isEstimate: Boolean = false,
 )
 
 data class CashSessionPage(

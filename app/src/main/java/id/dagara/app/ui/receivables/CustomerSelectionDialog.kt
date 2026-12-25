@@ -1,5 +1,7 @@
 package id.dagara.app.ui.receivables
 
+import id.dagara.app.data.validation.ServerTextLimit
+import id.dagara.app.data.validation.limitUtf8
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -732,7 +734,7 @@ private fun QuickAddCustomerDialog(
             Spacer(modifier = Modifier.height(6.dp))
             OutlinedTextField(
                 value = name,
-                onValueChange = { name = it },
+                onValueChange = { name = it.limitUtf8(ServerTextLimit.CUSTOMER_NAME) },
                 placeholder = {
                     Text(
                         text = "Contoh: Nama pelanggan",
@@ -758,7 +760,7 @@ private fun QuickAddCustomerDialog(
             Spacer(modifier = Modifier.height(6.dp))
             OutlinedTextField(
                 value = phone,
-                onValueChange = { phone = it },
+                onValueChange = { phone = it.limitUtf8(ServerTextLimit.CUSTOMER_PHONE) },
                 placeholder = {
                     Text(
                         text = "Contoh: 08123456789",
@@ -785,7 +787,7 @@ private fun QuickAddCustomerDialog(
             Spacer(modifier = Modifier.height(6.dp))
             OutlinedTextField(
                 value = address,
-                onValueChange = { address = it },
+                onValueChange = { address = it.limitUtf8(ServerTextLimit.CUSTOMER_ADDRESS) },
                 placeholder = {
                     Text(
                         text = "Contoh: Jl. Merdeka No. 10",

@@ -2,7 +2,6 @@ package id.dagara.app.ui.cash
 
 import id.dagara.app.data.local.entity.LocalCashExpenseEntity
 import id.dagara.app.data.local.entity.LocalTransactionEntity
-import id.dagara.app.data.local.model.SyncStatus
 import id.dagara.app.ui.common.toRupiahText
 import java.math.BigDecimal
 
@@ -76,11 +75,11 @@ fun CashReconciliationUiState.shiftDataNote(): String? = when {
 }
 
 internal fun unsentShiftData(sales: List<LocalTransactionEntity>, expenses: List<LocalCashExpenseEntity>): UnsentShiftData {
-    val unsentSales = sales.filter { it.syncStatus != SyncStatus.SYNCED && it.deletedAt == null }
+    val unsentSales = sales.filter { it.syncStatus.isUnsent && it.deletedAt == null }
     return UnsentShiftData(
         saleCount = unsentSales.size,
         saleTotal = unsentSales.sumOf { it.total.toBigDecimal() },
-        expenseCount = expenses.count { it.syncStatus != SyncStatus.SYNCED && it.deletedAt == null },
+        expenseCount = expenses.count { it.syncStatus.isUnsent && it.deletedAt == null },
     )
 }
 

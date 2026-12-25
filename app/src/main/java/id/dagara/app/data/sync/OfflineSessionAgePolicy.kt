@@ -1,7 +1,6 @@
 package id.dagara.app.data.sync
 
 import id.dagara.app.data.local.entity.LocalCashSessionEntity
-import id.dagara.app.data.local.model.SyncStatus
 
 enum class OfflineSessionAgeSeverity {
     WARNING,
@@ -90,7 +89,7 @@ object OfflineSessionAgePolicy {
         val unsynced = sessions.filter {
             it.deletedAt == null &&
                 it.serverId.isNullOrBlank() &&
-                it.syncStatus != SyncStatus.SYNCED
+                it.syncStatus.isUnsent
         }
         val warningSessions = unsynced.filter { session ->
             val elapsed = (nowMillis - session.openedAt).coerceAtLeast(0L)

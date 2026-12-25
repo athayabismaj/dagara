@@ -39,9 +39,6 @@ interface CashierSyncRunner {
 
     /** `GET /sync/reviews` untuk item IN_REVIEW (tanpa efek bila tidak ada). */
     suspend fun refreshReviews() {}
-
-    /** Hapus satu item antrean atas aksi eksplisit kasir. */
-    suspend fun deleteQueueItem(queueId: Long): Boolean = false
 }
 
 class WorkManagerCashierSyncRunner(
@@ -71,8 +68,6 @@ class WorkManagerCashierSyncRunner(
         if (backendHealthMonitor.status.value != BackendStatus.CONNECTED) return
         syncEngine?.refreshReviews(owner)
     }
-
-    override suspend fun deleteQueueItem(queueId: Long): Boolean = syncEngine?.deleteItem(queueId) == true
 }
 
 data class CashierSyncUiState(
@@ -267,21 +262,6 @@ class CashierSyncViewModel(
         }
     }
 
-    /** Dipanggil setelah kasir mengonfirmasi penghapusan (hanya item FAILED / IN_REVIEW). */
-    fun deleteItem(item: CashierSyncItemUi) {
-        val queueId = item.queueId ?: return
-        if (!item.canDelete) return
-        viewModelScope.launch {
-            val deleted = runner.deleteQueueItem(queueId)
-            _uiState.update {
-                it.copy(
-                    feedbackMessage = if (deleted) "Data dihapus dari antrean." else "Data tidak bisa dihapus saat sedang dikirim.",
-                    isFeedbackError = !deleted,
-                )
-            }
-        }
-    }
-
     fun onClockTick() {
         repository.notifyClockCheck()
     }
@@ -327,7 +307,7 @@ class CashierSyncViewModel(
                             "Belum ada data yang terkirim. ${snapshot.blockedCount} data tertahan oleh $cause." to true
                         }
                         snapshot.needsCheckCount > 0 -> {
-                            "Belum ada data yang terkirim. ${snapshot.needsCheckCount} data perlu dicek — hubungi owner." to true
+                            "Belum ada data yang terkirim. ${snapshot.needsCheckCount} data perlu dicek — hubungi pemilik." to true
                         }
                         snapshot.deferredClockCount > 0 -> {
                             "Belum ada data yang terkirim. ${snapshot.deferredClockCount} data menunggu jam server." to false

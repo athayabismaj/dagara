@@ -170,7 +170,7 @@ class OwnerSyncReviewViewModelTest {
         vm.dismissSelectedReview("abc")
         advanceUntilIdle()
         assertEquals(0, repo.dismissCalls)
-        assertTrue(vm.uiState.value.actionError!!.contains("minimal 5 karakter"))
+        assertTrue(vm.uiState.value.actionError!!.contains("minimal 5 huruf"))
 
         vm.dismissSelectedReview("Dibatalkan kasir")
         advanceUntilIdle()

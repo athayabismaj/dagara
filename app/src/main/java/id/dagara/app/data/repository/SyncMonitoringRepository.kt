@@ -87,7 +87,7 @@ class SyncMonitoringRepository(
         val ownUnsyncedSessions = sessions.filter { session ->
             val unsyncedOffline = session.deletedAt == null &&
                 session.serverId.isNullOrBlank() &&
-                session.syncStatus != SyncStatus.SYNCED
+                session.syncStatus.isUnsent
             if (!unsyncedOffline) return@filter false
             if (!applyIsolationFilter) return@filter true
             normalizedActiveId != null && session.cashierUserId?.trim() == normalizedActiveId

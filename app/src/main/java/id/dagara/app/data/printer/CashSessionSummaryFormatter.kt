@@ -15,6 +15,10 @@ import java.util.Locale
  */
 object CashSessionSummaryFormatter {
     const val CASH_SALES_UNAVAILABLE = "Belum termuat"
+    const val DIFFERENCE_UNCERTAIN = "Belum pasti"
+    const val ESTIMATE_LABEL = "Perkiraan"
+    const val ESTIMATE_REASON =
+        "Shift ditutup saat offline. Penjualan online pada shift ini belum termasuk. Angka pasti ada di Kas harian setelah sinkron."
 
     private fun formatMoney(amount: BigDecimal?): String {
         val safeAmount = amount ?: BigDecimal.ZERO
@@ -96,7 +100,7 @@ object CashSessionSummaryFormatter {
 
         builder.lineSeparator('-')
         builder.bold(true)
-        builder.twoColumn("Kas Diharapkan", formatMoney(systemCash))
+        builder.twoColumn(if (session.isEstimate) "$ESTIMATE_LABEL Kas" else "Kas Diharapkan", formatMoney(systemCash))
         builder.twoColumn("Kas Fisik Dihitung", formatMoney(session.closingCash ?: systemCash))
         builder.bold(false)
 
@@ -109,8 +113,12 @@ object CashSessionSummaryFormatter {
 
         builder.lineSeparator('-')
         builder.bold(true)
-        builder.twoColumn("Selisih Kas", "$diffLabel ${formatMoney(difference.abs())}")
+        builder.twoColumn(
+            "Selisih Kas",
+            if (session.isEstimate) DIFFERENCE_UNCERTAIN else "$diffLabel ${formatMoney(difference.abs())}",
+        )
         builder.bold(false)
+        if (session.isEstimate) builder.textLine("$ESTIMATE_LABEL: $ESTIMATE_REASON")
 
         if (!session.notes.isNullOrBlank()) {
             builder.lineSeparator('-')
@@ -155,6 +163,7 @@ object CashSessionSummaryFormatter {
         val closingCash = session.closingCash ?: systemCash
         val difference = session.difference ?: BigDecimal.ZERO
         val diffStatus = when {
+            session.isEstimate -> DIFFERENCE_UNCERTAIN
             difference.compareTo(BigDecimal.ZERO) > 0 -> "LEBIH (+) " + formatMoney(difference.abs())
             difference.compareTo(BigDecimal.ZERO) < 0 -> "KURANG (-) " + formatMoney(difference.abs())
             else -> "SESUAI / BALANCE (Rp 0)"
@@ -181,10 +190,12 @@ object CashSessionSummaryFormatter {
         if (session.totalCashOutReversal > BigDecimal.ZERO) {
             sb.appendLine("• Uang Dikembalikan : -${formatMoney(session.totalCashOutReversal)}")
         }
-        sb.appendLine("• Kas Seharusnya    : ${formatMoney(systemCash)}")
+        val expectedLabel = if (session.isEstimate) "$ESTIMATE_LABEL Kas    " else "Kas Seharusnya    "
+        sb.appendLine("• $expectedLabel: ${formatMoney(systemCash)}")
         sb.appendLine("• Kas Fisik Nyata   : *${formatMoney(closingCash)}*")
         sb.appendLine("--------------------------------")
         sb.appendLine("*STATUS SELISIH KAS : $diffStatus*")
+        if (session.isEstimate) sb.appendLine("$ESTIMATE_LABEL: $ESTIMATE_REASON")
         if (!session.notes.isNullOrBlank()) {
             sb.appendLine("Catatan Shift       : ${session.notes}")
         }

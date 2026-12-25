@@ -27,6 +27,9 @@ sealed interface SyncHttpResult {
 
     /** Gagal jaringan (tanpa respons HTTP). */
     data class Network(val message: String) : SyncHttpResult
+
+    /** Server menjawab, tetapi isinya tidak bisa dibaca aplikasi ini. */
+    data class Unreadable(val message: String) : SyncHttpResult
 }
 
 /** Tindakan klien per hasil sync (dagara-be docs/ARCHITECTURE.md §7, tabel status). */
@@ -45,8 +48,17 @@ sealed interface SyncItemOutcome {
     /** 409 retryable (ketergantungan belum tersinkron): item tetap antre, retry dengan backoff. */
     data class RetryItem(val code: String, val message: String) : SyncItemOutcome
 
-    /** Jaringan / 5xx / 429 / 408: hentikan putaran, coba lagi nanti (hormati Retry-After). */
-    data class Transient(val code: String, val message: String, val retryAfterSeconds: Long?) : SyncItemOutcome
+    /**
+     * Gangguan sementara: jaringan / 502 / 503 / 504 / 429 / 408 menghentikan putaran (hormati Retry-After).
+     * [itemLevel] (500 atau jawaban tak terbaca) hanya menunda item ini; item lain tetap dikirim.
+     */
+    data class Transient(
+        val code: String,
+        val message: String,
+        val retryAfterSeconds: Long?,
+        val httpStatus: Int? = null,
+        val itemLevel: Boolean = false,
+    ) : SyncItemOutcome
 
     /**
      * Bukan kesalahan item (usaha ditangguhkan, keanggotaan nonaktif, wajib ganti password,
@@ -80,6 +92,7 @@ object SyncOutcomeClassifier {
 
     fun classify(result: SyncHttpResult): SyncItemOutcome = when (result) {
         is SyncHttpResult.Network -> SyncItemOutcome.Transient("NETWORK_UNAVAILABLE", result.message, null)
+        is SyncHttpResult.Unreadable -> unreadable(httpStatus = null)
         is SyncHttpResult.Ok -> classifyOk(result)
         is SyncHttpResult.Error -> classifyError(result)
     }
@@ -96,9 +109,17 @@ object SyncOutcomeClassifier {
                     duplicate = status == DUPLICATE || (status == null && ok.httpStatus == 200),
                 )
             // Status tak dikenal: aman dikirim ulang (dedupe server), jadi jangan dianggap gagal.
-            else -> SyncItemOutcome.Transient("INVALID_RESPONSE", "Respons sinkronisasi tidak dikenali.", null)
+            else -> unreadable(ok.httpStatus)
         }
     }
+
+    private fun unreadable(httpStatus: Int?) = SyncItemOutcome.Transient(
+        code = SyncRetryPolicy.INVALID_RESPONSE,
+        message = "Respons sinkronisasi tidak dikenali.",
+        retryAfterSeconds = null,
+        httpStatus = httpStatus,
+        itemLevel = true,
+    )
 
     private fun classifyError(error: SyncHttpResult.Error): SyncItemOutcome {
         val code = error.code.trim().uppercase()
@@ -109,12 +130,18 @@ object SyncOutcomeClassifier {
             error.httpStatus == 409 && (code in RETRYABLE_CONFLICT_CODES || retryable) ->
                 SyncItemOutcome.RetryItem(code, error.message)
             error.httpStatus == 429 || error.httpStatus == 408 || error.httpStatus >= 500 ->
-                SyncItemOutcome.Transient(code.ifBlank { "HTTP_${error.httpStatus}" }, error.message, error.retryAfterSeconds)
+                SyncItemOutcome.Transient(
+                    code = code.ifBlank { "HTTP_${error.httpStatus}" },
+                    message = error.message,
+                    retryAfterSeconds = error.retryAfterSeconds,
+                    httpStatus = error.httpStatus,
+                    itemLevel = SyncRetryPolicy.isItemLevelStatus(error.httpStatus),
+                )
             else -> SyncItemOutcome.Failed(code.ifBlank { "HTTP_${error.httpStatus}" }, error.message, error.httpStatus)
         }
     }
 
-    /** Backoff item retryable: 30 dtk × 2^n, maksimal 15 menit. */
+    /** Jeda gangguan jaringan/server: 30 dtk × 2^n, maksimal 15 menit. Jeda per item: [SyncRetryPolicy]. */
     fun retryDelayMillis(retryCount: Int): Long {
         val exp = retryCount.coerceIn(0, 5)
         return (30_000L shl exp).coerceAtMost(15 * 60_000L)

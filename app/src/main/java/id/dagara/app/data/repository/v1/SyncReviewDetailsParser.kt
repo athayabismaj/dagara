@@ -31,6 +31,8 @@ data class SyncReviewParsedSummary(
     val priceDiffs: List<SyncReviewPriceDiffLine>,
     val canAcceptClientValues: Boolean,
     val canAcceptAdjustedTime: Boolean,
+    /** Nilai rupiah utama data ini, untuk konfirmasi keputusan pemilik. */
+    val amountText: String? = null,
 )
 
 internal object SyncReviewDetailsParser {
@@ -104,9 +106,8 @@ internal object SyncReviewDetailsParser {
             basePayloadSummary
         }
 
-        val acceptClientByCode = code in CLIENT_VALUE_REASONS || priceDiffs.isNotEmpty() ||
-            code.contains("PRICE") || code.contains("TAX") || code.contains("DISCOUNT") || code.contains("UNIT")
-        val acceptTimeByCode = code in TIME_ADJUST_REASONS || code.contains("TIME") || code.contains("CLOCK") ||
+        val acceptClientByCode = code in CLIENT_VALUE_REASONS || priceDiffs.isNotEmpty()
+        val acceptTimeByCode = code in TIME_ADJUST_REASONS ||
             details?.get("adjustedAt") != null
 
         return SyncReviewParsedSummary(
@@ -116,8 +117,15 @@ internal object SyncReviewDetailsParser {
             priceDiffs = priceDiffs,
             canAcceptClientValues = dto.status.equals("PENDING", ignoreCase = true) && acceptClientByCode,
             canAcceptAdjustedTime = dto.status.equals("PENDING", ignoreCase = true) && acceptTimeByCode,
+            amountText = payload?.let(::mainAmount)?.let(::formatRupiahPlain),
         )
     }
+
+    private fun mainAmount(payload: JsonObject): Long? =
+        (payload["totals"] as? JsonObject)?.long("total")
+            ?: payload.long("amount")
+            ?: payload.long("closingCash")
+            ?: payload.long("openingCash")
 
     private fun extractPayloadSummary(kind: String, payload: JsonObject?): List<SyncReviewPayloadSummaryLine> {
         if (payload == null) return emptyList()

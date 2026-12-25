@@ -1,0 +1,77 @@
+# Sinkron offline: apa yang terjadi bila data gagal terkirim
+
+Acuan untuk aplikasi Android. Aturan server ada di `dagara-be/docs/ARCHITECTURE.md` §7. Tindakan aplikasi
+diputuskan dari status HTTP, `error.code`, dan `details.retryable`, tidak pernah dari teks pesan.
+
+## Aturan dasar
+
+- Data yang belum terkirim tidak pernah dihapus, baik otomatis maupun lewat tombol.
+- Isi kiriman dibekukan saat data dibuat dan dikirim apa adanya dengan identitas yang sama.
+- **Jangan menyarankan mencatat ulang sebagai penjualan baru.** Setelah backend diperbaiki, data lama bisa
+  diterima dan penjualannya tercatat dua kali.
+- Isi kiriman mentah hanya bisa dibagikan dari build debug. Pengguna mendapat ringkasan tanpa data pelanggan.
+
+## Urutan dan jeda
+
+| Keadaan | Yang dilakukan aplikasi |
+|---|---|
+| Jaringan putus, 408, 429, 502, 503, 504 | Putaran berhenti, semua data dicoba lagi. `Retry-After` dihormati. Jeda 30 detik sampai 15 menit |
+| 500 atau jawaban tidak terbaca pada satu data | Data itu ditunda, data lain tetap dikirim. Jeda 30 detik, makin panjang sampai 6 jam |
+| Tiga data yang sebelumnya sehat gagal 500 dalam satu putaran | Dianggap gangguan server, putaran berhenti |
+| 409 karena data yang ditunggu belum ada | Ditunda 30 detik sampai 1 jam, dipercepat begitu induknya tersinkron |
+| "Sinkronkan sekarang" | Melewati jeda, kecuali server meminta menunggu (429, 503) |
+
+Yang saling bergantung tetap berurutan (`SyncDependencyGate`):
+
+- Buka shift, lalu penjualan dan pengeluarannya, lalu tutup shift.
+- Pelanggan baru, lalu notanya.
+- Tutup shift menunggu penjualannya paling lama sampai penjualan itu gagal 5 kali (sekitar 15 menit).
+  Setelah itu penutupan dikirim supaya shift berikutnya tidak ikut tertahan. Penjualan susulan tetap
+  diterima server pada shift yang sudah tutup, lalu kasnya dihitung ulang.
+
+## Penyelesaian tiap kegagalan
+
+| Kegagalan | Masuk "Perlu ditinjau"? | Penyelesaian |
+|---|---|---|
+| Jaringan, server sibuk | Tidak | Dikirim ulang otomatis |
+| Usaha ditangguhkan, wajib update, atau wajib ganti sandi | Tidak | Antrean dijeda, lanjut setelah beres |
+| Shift lama masih terbuka di server | Tidak | Tutup shift itu, atau pemilik menutup paksa |
+| Peran kasir berubah (403) | Tidak | Pemilik mengembalikan peran, lalu coba lagi |
+| Harga, satuan, pajak, diskon manual | Ya | Pemilik menerima nilai kasir |
+| Waktu tidak cocok, shift terlalu lama | Ya | Pemilik menerima waktu disesuaikan |
+| Stok kurang | Ya | Pemilik membetulkan stok, lalu coba ulang |
+| Perangkat dinonaktifkan | Ya | Pemilik mengaktifkan lagi, lalu coba ulang |
+| Tutup shift, padahal sudah ditutup di server | Ya | Pemilik memilih "Jangan catat penutupan shift ini" |
+| Pelanggan baru ditolak karena isinya | Tidak | Dicegah saat mengetik. Yang terlanjur tersimpan belum bisa diperbaiki di aplikasi |
+
+"Jangan catat transaksi ini" hanya untuk pemilik, meminta alasan, dan menampilkan nominal serta akibatnya.
+Datanya disimpan dengan status `DISMISSED`: tidak dikirim lagi dan tidak dihitung "belum terkirim".
+
+## Belum bisa diselesaikan tanpa backend
+
+Di aplikasi ditandai "Belum bisa diselesaikan" (`SyncDeadEnd`): datanya aman di HP ini, jangan hapus
+aplikasi, buka Bantuan.
+
+| # | Kejadian | Akibat |
+|---|---|---|
+| 1 | Isi penjualan, pengeluaran, atau shift ditolak (400/422) | Selalu ditolak dan tidak pernah sampai ke pemilik |
+| 2 | `RECEIPT_NUMBER_CONFLICT`, `CASH_SESSION_NOT_FOUND`, `CUSTOMER_NOT_FOUND`, `PRODUCT_NOT_FOUND` | Masuk tinjauan, tetapi pemilik hanya bisa tidak mencatatnya |
+| 3 | `TERMINAL_DEVICE_MISMATCH`: perangkat dipindah ke HP lain, HP lama masih berjualan offline | Sama seperti nomor 2. Bila yang tertahan "Buka shift", seluruh isi shift ikut tertahan |
+| 4 | "Buka shift" tidak dicatat pemilik | Semua penjualan shift itu ditolak 409 selamanya. Aplikasi ini tidak menawarkan pilihan itu |
+
+Kebutuhan backend (fase terpisah):
+
+- Isi yang ditolak masuk tinjauan, bukan langsung 400.
+- Pemilik bisa menerima kasus nomor 2 dan 3, dengan nomor nota baru bila bentrok.
+- Penjualan dari shift yang tidak dicatat ikut masuk tinjauan.
+
+## Batas panjang teks
+
+Server menghitung byte UTF-8 (`len()` Go), jadi satu emoji bernilai 4. Aplikasi memakai hitungan yang sama
+(`ServerTextLimit`), membatasi saat mengetik, dan menolak sebelum menyimpan bila masih kelebihan. Teks tidak
+pernah dipotong diam-diam saat dikirim.
+
+## Angka shift yang ditutup offline
+
+HP tidak menyimpan penjualan online. Shift yang sudah dikenal server lalu ditutup offline ditulis "Perkiraan"
+beserta alasannya, dan selisihnya "Belum pasti". Angka pasti dihitung server saat sinkron.

@@ -15,7 +15,7 @@ import java.time.ZoneId
  * (for example an offline close, failed sync, or offline open without a serverId yet).
  */
 fun LocalCashSessionEntity.hasUnsyncedLocalChanges(): Boolean {
-    return syncStatus != SyncStatus.SYNCED || serverId.isNullOrBlank()
+    return syncStatus.isUnsent || serverId.isNullOrBlank()
 }
 
 /** Label sementara sesi yang dibuka offline: nomor SHF- baru terbit dari server saat sync. */

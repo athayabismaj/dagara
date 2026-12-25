@@ -61,6 +61,10 @@ class OfflineSyncActions(
         SyncStatus.SYNCED -> OfflineItemSyncResult.Synced
         SyncStatus.IN_REVIEW -> OfflineItemSyncResult.InReview
         SyncStatus.FAILED -> OfflineItemSyncResult.Failed(item.lastErrorCode, item.lastError ?: "Sinkronisasi gagal.")
+        SyncStatus.DISMISSED -> OfflineItemSyncResult.Failed(
+            item.lastErrorCode,
+            "Pemilik memutuskan data ini tidak dicatat.",
+        )
         else -> OfflineItemSyncResult.Pending(
             item.lastErrorCode?.let { "Menunggu data sebelumnya tersinkron ($it)." } ?: "Menunggu giliran sinkronisasi."
         )

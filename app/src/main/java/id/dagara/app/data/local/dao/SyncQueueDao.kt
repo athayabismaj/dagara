@@ -62,8 +62,8 @@ interface SyncQueueDao {
         operation: id.dagara.app.data.local.model.SyncOperation
     ): SyncQueueEntity?
 
-    @Query("SELECT COUNT(*) FROM sync_queue WHERE status != :syncedStatus")
-    fun observePendingCount(syncedStatus: SyncStatus): Flow<Int>
+    @Query("SELECT COUNT(*) FROM sync_queue WHERE status NOT IN (:settled)")
+    fun observePendingCount(settled: List<SyncStatus> = listOf(SyncStatus.SYNCED, SyncStatus.DISMISSED)): Flow<Int>
 
     @Query("SELECT COUNT(*) FROM sync_queue WHERE status = :status")
     fun observeCountByStatus(status: SyncStatus): Flow<Int>
@@ -107,7 +107,7 @@ interface SyncQueueDao {
         WHERE entityType = :entityType
           AND operation = :operation
           AND entityLocalId IN (:entityLocalIds)
-          AND status != :syncedStatus
+          AND status NOT IN (:syncedStatus, :dismissedStatus)
         """
     )
     suspend fun resetToPendingForEntities(
@@ -117,6 +117,7 @@ interface SyncQueueDao {
         updatedAt: Long,
         pendingStatus: SyncStatus = SyncStatus.PENDING,
         syncedStatus: SyncStatus = SyncStatus.SYNCED,
+        dismissedStatus: SyncStatus = SyncStatus.DISMISSED,
     ): Int
 
     @Query(
@@ -242,8 +243,41 @@ interface SyncQueueDao {
     @Query("SELECT MIN(nextAttemptAt) FROM sync_queue WHERE status = :pending AND (ownerUserId = :ownerUserId OR ownerUserId IS NULL) AND nextAttemptAt > :nowMillis")
     suspend fun nextDeferredAttemptAt(ownerUserId: String, nowMillis: Long, pending: SyncStatus = SyncStatus.PENDING): Long?
 
-    @Query("DELETE FROM sync_queue WHERE id = :id")
-    suspend fun deleteById(id: Long): Int
+    /** Penjualan dan pengeluaran shift [cashSessionLocalId] yang masih antre (menahan penutupan shift). */
+    @Query(
+        """
+        SELECT * FROM sync_queue
+        WHERE status = :pending
+            AND (
+                (entityType = :transactionType AND entityLocalId IN
+                    (SELECT localId FROM local_transactions WHERE cashSessionLocalId = :cashSessionLocalId))
+                OR (entityType = :expenseType AND entityLocalId IN
+                    (SELECT localId FROM local_cash_expenses WHERE cashSessionLocalId = :cashSessionLocalId))
+            )
+        """
+    )
+    suspend fun getPendingInCashSession(
+        cashSessionLocalId: Long,
+        pending: SyncStatus = SyncStatus.PENDING,
+        transactionType: SyncEntityType = SyncEntityType.TRANSACTION,
+        expenseType: SyncEntityType = SyncEntityType.CASH_EXPENSE,
+    ): List<SyncQueueEntity>
+
+    /** Percepat item yang tadi ditolak 409 karena menunggu data lain (induknya baru saja tersinkron). */
+    @Query(
+        """
+        UPDATE sync_queue SET nextAttemptAt = :nextAttemptAt
+        WHERE status = :pending
+            AND httpStatus = 409
+            AND nextAttemptAt > :nextAttemptAt
+            AND (ownerUserId = :ownerUserId OR ownerUserId IS NULL)
+        """
+    )
+    suspend fun releaseWaitingForDependency(
+        ownerUserId: String,
+        nextAttemptAt: Long,
+        pending: SyncStatus = SyncStatus.PENDING,
+    ): Int
 
     @Query("SELECT * FROM sync_queue WHERE status != :syncedStatus ORDER BY eventAt ASC, id ASC")
     suspend fun getAllNonSynced(syncedStatus: SyncStatus = SyncStatus.SYNCED): List<SyncQueueEntity>

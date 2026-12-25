@@ -233,7 +233,7 @@ interface CashExpenseDao {
         SELECT COUNT(*)
         FROM local_cash_expenses
         WHERE deletedAt IS NULL
-            AND syncStatus != :syncedStatus
+            AND syncStatus NOT IN (:syncedStatus, 'DISMISSED')
             AND (
                 :cashierUserId IS NULL
                 OR EXISTS (

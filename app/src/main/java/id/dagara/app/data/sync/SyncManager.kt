@@ -109,8 +109,9 @@ class SyncManager(
         }
 
         return runSuspendCatching {
+            // Keputusan pemilik lebih dulu: data yang menunggunya bisa ikut terkirim di putaran ini.
+            runSuspendCatching { engine.refreshReviews(activeUserId) }
             val run = engine.runOnce(activeUserId, includeFailed)
-            runCatching { engine.refreshReviews(activeUserId) }
             toSyncResult(activeUserId, includeFailed, run)
         }.getOrElse { error ->
             recordSummary(activeUserId, includeFailed, 0, 0, SyncRunOutcome.FAILED, error.message) { SyncResult.Failed(error) }

@@ -46,6 +46,9 @@ import id.dagara.app.data.repository.CashierClockWarning
 import id.dagara.app.data.repository.CashierSyncItemKind
 import id.dagara.app.data.repository.CashierSyncItemStatus
 import id.dagara.app.data.repository.CashierSyncItemUi
+import id.dagara.app.data.sync.v1.SyncDeadEnd
+import id.dagara.app.ui.cashier.sync.rawSyncPayload
+import id.dagara.app.ui.theme.LocalDagaraColors
 import id.dagara.app.ui.auth.DotsPattern
 import id.dagara.app.ui.auth.RingsPattern
 import id.dagara.app.ui.cashier.sync.CashierSyncUiState
@@ -85,7 +88,7 @@ internal fun CashierClockWarningBanner(
             .testTag("cashier-sync-clock-warning"),
         shape = RoundedCornerShape(14.dp),
         color = OwnerAmberBg,
-        border = BorderStroke(1.dp, Color(0xFFEBD39E)),
+        border = BorderStroke(1.dp, LocalDagaraColors.current.kuning.copy(alpha = 0.4f)),
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
@@ -308,7 +311,7 @@ internal fun CashierSyncStatusCard(
                 val feedback = uiState.feedbackMessage
                 if (!feedback.isNullOrBlank()) {
                     val feedbackBg = when {
-                        uiState.isFeedbackError -> Color(0xFFFDF0F3)
+                        uiState.isFeedbackError -> LocalDagaraColors.current.latarMerah
                         uiState.isSyncing -> BrandTint
                         else -> SurfaceWhite
                     }
@@ -376,7 +379,7 @@ internal fun CashierSyncStatusCard(
 @Composable
 private fun ServerStatusBadge(isOnline: Boolean) {
     val bg = OwnerHeaderGlass
-    val dot = if (isOnline) OwnerPositiveGreen else Color(0xFFF6C453)
+    val dot = if (isOnline) OwnerPositiveGreen else LocalDagaraColors.current.kuning
     Surface(
         shape = RoundedCornerShape(999.dp),
         color = bg,
@@ -512,7 +515,7 @@ internal fun CashierSyncItemRow(
     item: CashierSyncItemUi,
     modifier: Modifier = Modifier,
     onShareData: ((CashierSyncItemUi) -> Unit)? = null,
-    onDeleteRequest: ((CashierSyncItemUi) -> Unit)? = null,
+    onShareRawPayload: ((CashierSyncItemUi) -> Unit)? = null,
 ) {
     Column(
         modifier = modifier
@@ -641,11 +644,11 @@ internal fun CashierSyncItemRow(
             }
         }
 
-        if (item.isConflict || !item.failureReason.isNullOrBlank()) {
+        if (item.isConflict || item.isDeadEnd || !item.failureReason.isNullOrBlank()) {
             val isAttention = item.status == CashierSyncItemStatus.FAILED ||
                 item.status == CashierSyncItemStatus.NEEDS_CHECK
             val boxBg = when (item.status) {
-                CashierSyncItemStatus.FAILED -> Color(0xFFFDF0F3)
+                CashierSyncItemStatus.FAILED -> LocalDagaraColors.current.latarMerah
                 CashierSyncItemStatus.NEEDS_CHECK -> OwnerAmberBg
                 else -> ChipBg
             }
@@ -675,7 +678,7 @@ internal fun CashierSyncItemRow(
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         if (item.isConflict) {
                             Text(
-                                text = "Perlu dicek — hubungi owner",
+                                text = "Perlu dicek. Hubungi pemilik.",
                                 style = ownerTextStyle(
                                     fontSize = 11.5.sp,
                                     lineHeight = 16.sp,
@@ -684,9 +687,20 @@ internal fun CashierSyncItemRow(
                                 ),
                             )
                         }
-                        if (!item.failureReason.isNullOrBlank()) {
+                        if (item.isDeadEnd) {
                             Text(
-                                text = item.failureReason,
+                                text = SyncDeadEnd.TITLE,
+                                style = ownerTextStyle(
+                                    fontSize = 11.5.sp,
+                                    lineHeight = 16.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = textColor,
+                                ),
+                            )
+                        }
+                        if (item.isDeadEnd || !item.failureReason.isNullOrBlank()) {
+                            Text(
+                                text = if (item.isDeadEnd) SyncDeadEnd.CASHIER_ADVICE else item.failureReason.orEmpty(),
                                 style = ownerTextStyle(
                                     fontSize = 11.5.sp,
                                     lineHeight = 16.sp,
@@ -700,21 +714,19 @@ internal fun CashierSyncItemRow(
             }
         }
 
-        if (item.canDelete && (onShareData != null || onDeleteRequest != null)) {
+        if (onShareData != null && item.isShareable()) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(start = 42.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                if (onShareData != null && !item.payloadJson.isNullOrBlank()) {
-                    TextButton(onClick = { onShareData(item) }) {
-                        Text("Salin/Bagikan data", color = OwnerGreenInk)
-                    }
+                TextButton(onClick = { onShareData(item) }) {
+                    Text("Bagikan ringkasan", color = OwnerGreenInk)
                 }
-                if (onDeleteRequest != null) {
-                    TextButton(onClick = { onDeleteRequest(item) }) {
-                        Text("Hapus", color = FieldErrorColor)
+                if (onShareRawPayload != null && rawSyncPayload(item) != null) {
+                    TextButton(onClick = { onShareRawPayload(item) }) {
+                        Text("Data mentah (pengembang)", color = Muted)
                     }
                 }
             }
@@ -722,14 +734,19 @@ internal fun CashierSyncItemRow(
     }
 }
 
+private fun CashierSyncItemUi.isShareable(): Boolean = queueId != null &&
+    (isDeadEnd || status == CashierSyncItemStatus.FAILED || status == CashierSyncItemStatus.WAITING_OWNER ||
+        status == CashierSyncItemStatus.NEEDS_CHECK)
+
 @Composable
 private fun CashierSyncStatusBadge(status: CashierSyncItemStatus) {
     val (label, bg, fg) = when (status) {
         CashierSyncItemStatus.PENDING -> Triple("Menunggu", OwnerAmberBg, OwnerAmberInk)
         CashierSyncItemStatus.SENDING -> Triple("Sedang dikirim", BrandTint, OwnerGreenInk)
-        CashierSyncItemStatus.FAILED -> Triple("Gagal", Color(0xFFFDF0F3), FieldErrorColor)
+        CashierSyncItemStatus.FAILED -> Triple("Gagal", LocalDagaraColors.current.latarMerah, FieldErrorColor)
         CashierSyncItemStatus.NEEDS_CHECK -> Triple("Perlu dicek", OwnerAmberBg, OwnerAmberInk)
         CashierSyncItemStatus.WAITING_OWNER -> Triple("Menunggu pemilik", OwnerAmberBg, OwnerAmberInk)
+        CashierSyncItemStatus.NOT_RECORDED -> Triple("Tidak dicatat", ChipBg, Muted)
         CashierSyncItemStatus.SYNCED -> Triple("Tersinkron", BrandTint, OwnerGreenInk)
     }
     Surface(

@@ -17,11 +17,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import id.dagara.app.ui.components.AppAlertDialog
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -56,23 +51,8 @@ fun CashierSyncScreen(
     onDismissFeedback: () -> Unit,
     modifier: Modifier = Modifier,
     onShareData: (CashierSyncItemUi) -> Unit = {},
-    onDeleteItem: (CashierSyncItemUi) -> Unit = {},
+    onShareRawPayload: (CashierSyncItemUi) -> Unit = {},
 ) {
-    var pendingDelete by remember { mutableStateOf<CashierSyncItemUi?>(null) }
-    pendingDelete?.let { target ->
-        AppAlertDialog(
-            title = "Hapus data dari antrean?",
-            message = "\"${target.title}\" tidak akan dikirim ke server dan tidak bisa dikembalikan. " +
-                "Simpan/bagikan datanya terlebih dahulu bila masih diperlukan.",
-            confirmText = "Hapus",
-            isDestructive = true,
-            onConfirm = {
-                pendingDelete = null
-                onDeleteItem(target)
-            },
-            onDismiss = { pendingDelete = null },
-        )
-    }
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
@@ -166,7 +146,7 @@ fun CashierSyncScreen(
                                     CashierSyncItemRow(
                                         item = item,
                                         onShareData = onShareData,
-                                        onDeleteRequest = { pendingDelete = it },
+                                        onShareRawPayload = onShareRawPayload,
                                     )
                                     if (index < uiState.items.lastIndex) {
                                         HorizontalDivider(
@@ -208,7 +188,7 @@ private fun CashierSyncScreenPreview() {
                         summary = "TRX-20261128-A1B2 · Rp 125.000 (Lunas)",
                         createdAtMillis = 1_795_000_000_000L,
                         status = CashierSyncItemStatus.FAILED,
-                        failureReason = "Harga produk di server berubah. Minta owner meninjau transaksi ini.",
+                        failureReason = "Harga produk di server berubah. Minta pemilik meninjau transaksi ini.",
                     ),
                 ),
             ),

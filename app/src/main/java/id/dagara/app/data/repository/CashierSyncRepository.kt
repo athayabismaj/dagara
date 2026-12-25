@@ -2,6 +2,7 @@ package id.dagara.app.data.repository
 
 import id.dagara.app.data.remote.v1.CreateCustomerRequestDto
 import id.dagara.app.data.sync.v1.GeneralCustomerFallback
+import id.dagara.app.data.sync.v1.SyncDeadEnd
 import id.dagara.app.data.sync.v1.SyncPayloads
 import id.dagara.app.BuildConfig
 import id.dagara.app.data.local.dao.CashExpenseDao
@@ -83,6 +84,8 @@ enum class CashierSyncItemStatus {
     NEEDS_CHECK,
     /** 202 IN_REVIEW: menunggu keputusan pemilik di server. */
     WAITING_OWNER,
+    /** Pemilik memutuskan data ini tidak dicatat; tidak dihitung belum terkirim. */
+    NOT_RECORDED,
     /** Tersinkron (ditampilkan sementara agar nomor dokumen server terlihat). */
     SYNCED,
 }
@@ -116,10 +119,11 @@ data class CashierSyncItemUi(
     val errorCode: String? = null,
     /** Nomor nota/sesi/pengeluaran (dari server bila sudah tersinkron). */
     val documentNumber: String? = null,
-    /** Payload JSON beku untuk "Salin/Bagikan data". */
+    val amountText: String? = null,
+    /** Isi kiriman beku; hanya dipakai alat pengembang di build debug. */
     val payloadJson: String? = null,
-    /** Hapus hanya lewat aksi eksplisit + konfirmasi, dan hanya untuk FAILED/IN_REVIEW. */
-    val canDelete: Boolean = false,
+    /** Belum ada jalan penyelesaian tanpa perubahan backend (lihat [SyncDeadEnd]). */
+    val isDeadEnd: Boolean = false,
 )
 
 data class CashierSyncSnapshot(
@@ -245,12 +249,18 @@ class CashierSyncRepository(
         val recentSyncedCutoff = clockMillis() - RECENT_SYNCED_WINDOW_MILLIS
         val supportedQueueItems = partitioned.ownItems
             .filter { it.entityType.isSupported }
-            .filter { it.status != SyncStatus.SYNCED || (it.syncedAt ?: 0L) >= recentSyncedCutoff }
+            .filter {
+                when (it.status) {
+                    SyncStatus.SYNCED -> (it.syncedAt ?: 0L) >= recentSyncedCutoff
+                    SyncStatus.DISMISSED -> it.updatedAt >= clockMillis() - RECENT_DISMISSED_WINDOW_MILLIS
+                    else -> true
+                }
+            }
         val resolvedItems = supportedQueueItems.map { item ->
             resolveQueueItemMeta(item, sessionsById)
         }
         val blockingByQueueId = CashierSyncBlockingAnalyzer.analyze(
-            resolvedItems.filter { it.queue.status != SyncStatus.SYNCED }.map { resolved ->
+            resolvedItems.filter { it.queue.status.isUnsent }.map { resolved ->
                 SyncBlockingNode(
                     queueId = resolved.queue.id,
                     entityType = resolved.queue.entityType,
@@ -298,7 +308,7 @@ class CashierSyncRepository(
         val ownUnsyncedSessions = sessions.filter { session ->
             session.deletedAt == null &&
                 session.serverId.isNullOrBlank() &&
-                session.syncStatus != SyncStatus.SYNCED &&
+                session.syncStatus.isUnsent &&
                 activeUserId != null &&
                 session.cashierUserId.trim() == activeUserId
         }
@@ -403,15 +413,17 @@ class CashierSyncRepository(
                     queue = item,
                     meta = ItemMeta(
                         kind = CashierSyncItemKind.TRANSACTION,
-                        title = "Transaksi Offline",
+                        title = "Transaksi offline",
                         summary = "$code · $totalText ($paymentStatus)",
                         createdAtMillis = occurredAt,
+                        amountText = tx?.total?.toBigDecimal()?.toRupiahText(),
                     ),
                     sessionLocalId = tx?.cashSessionLocalId,
                     sessionServerId = session?.serverId ?: tx?.cashSessionServerId,
                     sessionOpenedAtMillis = session?.openedAt,
-                    displayLabel = "Transaksi Offline · $code",
+                    displayLabel = "Transaksi offline · $code",
                     localDocumentNumber = tx?.transactionCode?.takeIf(String::isNotBlank),
+                    isShiftOpenNotRecorded = session.isOpenNotRecorded(),
                 )
             }
 
@@ -424,14 +436,15 @@ class CashierSyncRepository(
                         queue = item,
                         meta = ItemMeta(
                             kind = CashierSyncItemKind.CLOSE_CASH_SESSION,
-                            title = "Tutup Sesi Kas",
+                            title = "Tutup shift",
                             summary = "Kas fisik akhir $actualText",
                             createdAtMillis = closedAt,
+                            amountText = actualText,
                         ),
                         sessionLocalId = item.entityLocalId,
                         sessionServerId = session?.serverId,
                         sessionOpenedAtMillis = session?.openedAt,
-                        displayLabel = "Tutup Sesi Kas (${formatShortTime(closedAt)})",
+                        displayLabel = "Tutup shift (${formatShortTime(closedAt)})",
                         localDocumentNumber = session?.sessionNumber,
                     )
                 } else {
@@ -441,14 +454,15 @@ class CashierSyncRepository(
                         queue = item,
                         meta = ItemMeta(
                             kind = CashierSyncItemKind.OPEN_CASH_SESSION,
-                            title = "Buka Sesi Kas",
+                            title = "Buka shift",
                             summary = "Modal awal $openingText",
                             createdAtMillis = openedAt,
+                            amountText = openingText,
                         ),
                         sessionLocalId = item.entityLocalId,
                         sessionServerId = session?.serverId,
                         sessionOpenedAtMillis = session?.openedAt,
-                        displayLabel = "Buka Sesi Kas (${formatShortTime(openedAt)})",
+                        displayLabel = "Buka shift (${formatShortTime(openedAt)})",
                         localDocumentNumber = session?.sessionNumber,
                     )
                 }
@@ -462,7 +476,7 @@ class CashierSyncRepository(
                 val amountText = (expense?.amount ?: ScaledDecimal2.ZERO).toBigDecimal().toRupiahText()
                 val note = expense?.description?.trim()?.takeIf(String::isNotBlank)
                 val fallbackLabel = if (isCashIn) "Kas masuk" else "Pengeluaran kas"
-                val title = if (isCashIn) "Kas Masuk Offline" else "Pengeluaran Kas Offline"
+                val title = if (isCashIn) "Kas masuk offline" else "Pengeluaran kas offline"
                 val session = expense?.cashSessionLocalId?.let { sid ->
                     sessionsById[sid] ?: cashSessionDao.getByLocalId(sid)
                 }
@@ -474,12 +488,14 @@ class CashierSyncRepository(
                         title = title,
                         summary = "${note ?: fallbackLabel} · $amountText",
                         createdAtMillis = occurredAt,
+                        amountText = amountText,
                     ),
                     sessionLocalId = expense?.cashSessionLocalId,
                     sessionServerId = session?.serverId ?: expense?.cashSessionServerId,
                     sessionOpenedAtMillis = session?.openedAt,
                     displayLabel = "$title · ${note ?: fallbackLabel}",
                     localDocumentNumber = expense?.expenseNumber,
+                    isShiftOpenNotRecorded = session.isOpenNotRecorded(),
                 )
             }
 
@@ -491,18 +507,21 @@ class CashierSyncRepository(
                     queue = item,
                     meta = ItemMeta(
                         kind = CashierSyncItemKind.CUSTOMER,
-                        title = "Pelanggan Baru Offline",
+                        title = "Pelanggan baru offline",
                         summary = name,
                         createdAtMillis = item.eventAt.takeIf { it > 0 } ?: item.createdAt,
                     ),
                     sessionLocalId = null,
                     sessionServerId = null,
                     sessionOpenedAtMillis = null,
-                    displayLabel = "Pelanggan Baru · $name",
+                    displayLabel = "Pelanggan baru · $name",
                 )
             }
         }
     }
+
+    private fun LocalCashSessionEntity?.isOpenNotRecorded(): Boolean =
+        this != null && serverId.isNullOrBlank() && syncStatus == SyncStatus.DISMISSED
 
     private fun mapResolvedQueueItem(
         resolved: ResolvedQueueItem,
@@ -515,6 +534,7 @@ class CashierSyncRepository(
             SyncStatus.FAILED -> CashierSyncItemStatus.FAILED
             SyncStatus.CONFLICT -> CashierSyncItemStatus.NEEDS_CHECK
             SyncStatus.IN_REVIEW -> CashierSyncItemStatus.WAITING_OWNER
+            SyncStatus.DISMISSED -> CashierSyncItemStatus.NOT_RECORDED
             SyncStatus.SYNCED -> CashierSyncItemStatus.SYNCED
         }
 
@@ -553,8 +573,14 @@ class CashierSyncRepository(
             queueId = item.id,
             errorCode = item.lastErrorCode?.takeIf { item.status != SyncStatus.SYNCED },
             documentNumber = item.documentNumber?.takeIf(String::isNotBlank) ?: resolved.localDocumentNumber,
+            amountText = resolved.meta.amountText,
             payloadJson = item.payloadJson,
-            canDelete = item.status == SyncStatus.FAILED || item.status == SyncStatus.IN_REVIEW,
+            isDeadEnd = when (item.status) {
+                SyncStatus.FAILED -> SyncDeadEnd.isRejectedContent(item.httpStatus)
+                SyncStatus.IN_REVIEW -> SyncDeadEnd.isReviewDeadEnd(item.reviewReasonCode ?: item.lastErrorCode)
+                SyncStatus.PENDING -> resolved.isShiftOpenNotRecorded
+                else -> false
+            },
         )
     }
 
@@ -703,6 +729,7 @@ class CashierSyncRepository(
         val title: String,
         val summary: String,
         val createdAtMillis: Long,
+        val amountText: String? = null,
     )
 
     private data class ResolvedQueueItem(
@@ -714,10 +741,13 @@ class CashierSyncRepository(
         val displayLabel: String,
         /** Nomor yang dicetak/ditampilkan di perangkat (nota TRX offline, SHF, kode pelanggan). */
         val localDocumentNumber: String? = null,
+        /** Pemilik tidak mencatat pembukaan shift ini, sehingga server menolak seluruh isinya. */
+        val isShiftOpenNotRecorded: Boolean = false,
     )
 
     private companion object {
         const val RECENT_SYNCED_WINDOW_MILLIS = 24 * 60 * 60 * 1000L
+        const val RECENT_DISMISSED_WINDOW_MILLIS = 7 * RECENT_SYNCED_WINDOW_MILLIS
         val SHORT_TIME_FORMATTER: DateTimeFormatter =
             DateTimeFormatter.ofPattern("HH:mm", Locale.forLanguageTag("id-ID"))
     }
@@ -729,5 +759,6 @@ private fun CashierSyncItemStatus.sortPriority(): Int = when (this) {
     CashierSyncItemStatus.WAITING_OWNER -> 2
     CashierSyncItemStatus.SENDING -> 3
     CashierSyncItemStatus.PENDING -> 4
-    CashierSyncItemStatus.SYNCED -> 5
+    CashierSyncItemStatus.NOT_RECORDED -> 5
+    CashierSyncItemStatus.SYNCED -> 6
 }

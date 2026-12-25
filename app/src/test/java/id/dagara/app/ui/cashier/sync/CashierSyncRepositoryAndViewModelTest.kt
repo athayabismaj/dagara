@@ -662,7 +662,7 @@ class CashierSyncRepositoryAndViewModelTest {
             listOf(qClose4, qOpen5, qClose5, qOpen6, qTx8).forEach { queueId ->
                 val dependent = snapshot.items.first { it.id == "queue-$queueId" }
                 assertEquals(0, dependent.blockingCount)
-                assertEquals("Pengeluaran Kas Offline · Bensin Armada", dependent.blockedByLabel)
+                assertEquals("Pengeluaran kas offline · Bensin Armada", dependent.blockedByLabel)
             }
 
             val runner = FakeCashierSyncRunner()
@@ -1287,28 +1287,14 @@ class CashierSyncRepositoryAndViewModelTest {
             assertEquals("OFFLINE_STOCK_INSUFFICIENT", review.errorCode)
             assertEquals("TRX-01-000123", review.documentNumber)
             assertEquals("{\"clientGeneratedId\":\"tx-review\"}", review.payloadJson)
-            assertTrue(review.canDelete)
+            assertFalse(review.isDeadEnd)
             assertNotNull(review.queueId)
             assertEquals(1, snapshot.needsCheckCount)
 
             val synced = snapshot.items.first { it.status == CashierSyncItemStatus.SYNCED }
             assertEquals("EXP-20261210-0001", synced.documentNumber)
             assertEquals(null, synced.errorCode)
-            assertFalse(synced.canDelete)
             assertEquals(0, snapshot.pendingCount)
-
-            val runner = FakeCashierSyncRunner()
-            val store = ViewModelStore()
-            try {
-                val viewModel = createViewModel(store, runner)
-                viewModel.uiState.first { !it.isInitialLoading }
-                viewModel.deleteItem(synced)
-                viewModel.deleteItem(review)
-                viewModel.uiState.first { it.feedbackMessage == "Data dihapus dari antrean." }
-                assertEquals(listOf(review.queueId), runner.deletedQueueIds)
-            } finally {
-                store.clear()
-            }
         }
     }
 
@@ -1340,13 +1326,6 @@ class CashierSyncRepositoryAndViewModelTest {
         }
 
         override suspend fun refreshServerStatus(): BackendStatus = BackendStatus.CONNECTED
-
-        val deletedQueueIds = mutableListOf<Long?>()
-
-        override suspend fun deleteQueueItem(queueId: Long): Boolean {
-            deletedQueueIds += queueId
-            return true
-        }
 
         fun setRunning(running: Boolean) {
             runningFlow.value = running

@@ -92,7 +92,7 @@ interface CashSessionDao {
         SELECT * FROM local_cash_sessions
         WHERE serverId IS NULL
           AND deletedAt IS NULL
-          AND syncStatus != :syncedStatus
+          AND syncStatus NOT IN (:syncedStatus, 'DISMISSED')
         ORDER BY openedAt ASC
         """
     )
@@ -401,7 +401,7 @@ interface CashSessionDao {
         """
         SELECT COUNT(*) FROM local_cash_sessions
         WHERE deletedAt IS NULL
-          AND syncStatus != :syncedStatus
+          AND syncStatus NOT IN (:syncedStatus, 'DISMISSED')
           AND (:cashierUserId IS NULL OR cashierUserId = :cashierUserId)
         """
     )

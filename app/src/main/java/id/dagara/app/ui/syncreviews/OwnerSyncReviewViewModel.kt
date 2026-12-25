@@ -253,12 +253,12 @@ class OwnerSyncReviewViewModel(
         val trimmed = reason.trim()
         if (trimmed.length < 5) {
             _uiState.update {
-                it.copy(actionError = "Alasan pengabaian minimal 5 karakter.")
+                it.copy(actionError = "Alasan minimal 5 huruf.")
             }
             return
         }
         executeReviewAction(
-            successMessage = "Item tinjauan diabaikan.",
+            successMessage = "Data ini tidak dicatat.",
             block = { repository.dismissReview(review.id, trimmed) },
         )
     }

@@ -14,6 +14,7 @@ import id.dagara.app.data.remote.v1.SyncV1Api
 import id.dagara.app.data.sync.OfflineSyncCoordinator
 import id.dagara.app.data.sync.runSuspendCatching
 import kotlinx.coroutines.CancellationException
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.encodeToString
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -25,7 +26,7 @@ data class V1SyncRunResult(
     val inReview: Int = 0,
     val failed: Int = 0,
     val deferred: Int = 0,
-    /** Putaran berhenti karena gangguan sementara (jaringan/5xx/429). */
+    /** Putaran berhenti karena gangguan yang mengenai semua kiriman (jaringan/503/429/…). */
     val transient: SyncItemOutcome.Transient? = null,
     /** Antrean dijeda karena kondisi global (ditangguhkan/wajib update/ganti password). */
     val paused: SyncItemOutcome.Paused? = null,
@@ -41,7 +42,10 @@ data class V1SyncRunResult(
  * tutup sesi → sesi berikutnya), dengan peringkat ketergantungan sebagai pemutus seri.
  * Payload diambil apa adanya dari `payloadJson` (tidak pernah dibangun ulang; satu-satunya
  * pengecualian adalah [GeneralCustomerFallback]). Item FAILED
- * dan IN_REVIEW tidak pernah dihapus otomatis; penghapusan hanya lewat [deleteItem].
+ * dan IN_REVIEW tidak pernah dihapus, baik otomatis maupun oleh pengguna.
+ *
+ * Satu item yang terus gagal tidak menahan item lain, tetapi urutan yang saling bergantung tetap
+ * dijaga [SyncDependencyGate]. Jeda coba ulang makin panjang menurut [SyncRetryPolicy].
  */
 class V1SyncEngine(
     private val database: TbTerminalDatabase,
@@ -49,6 +53,7 @@ class V1SyncEngine(
     private val deviceId: String,
     private val clockMillis: () -> Long = { System.currentTimeMillis() },
 ) {
+    private val gate = SyncDependencyGate(database)
     private val jsonMedia = "application/json; charset=utf-8".toMediaType()
 
     suspend fun runOnce(ownerUserId: String, includeFailed: Boolean = false): V1SyncRunResult =
@@ -61,12 +66,18 @@ class V1SyncEngine(
     private suspend fun runUnlocked(ownerUserId: String, includeFailed: Boolean, onlyQueueId: Long?): V1SyncRunResult {
         val dao = database.syncQueueDao()
         dao.recoverSyncing(clockMillis())
+        settleOldDismissals(ownerUserId)
         val statuses = if (includeFailed) listOf(SyncStatus.PENDING, SyncStatus.FAILED) else listOf(SyncStatus.PENDING)
         val now = clockMillis()
         val candidates = if (onlyQueueId != null) {
             listOfNotNull(dao.getById(onlyQueueId)?.takeIf { it.status in statuses && it.isOwnedBy(ownerUserId) })
         } else {
-            val sendable = dao.getSendable(statuses, ownerUserId, now)
+            val sendable = if (includeFailed) {
+                dao.getSendable(statuses, ownerUserId, Long.MAX_VALUE)
+                    .filter { it.nextAttemptAt <= now || SyncRetryPolicy.mayBypassDelay(it) }
+            } else {
+                dao.getSendable(statuses, ownerUserId, now)
+            }
             val recoverable = if (includeFailed) {
                 emptyList()
             } else {
@@ -76,9 +87,16 @@ class V1SyncEngine(
         }.sortedWith(SEND_ORDER)
 
         var result = V1SyncRunResult()
+        var newItemErrors = 0
         for (item in candidates) {
+            if (gate.mustWait(item)) continue
             val (sentItem, outcome) = send(item)
             result = apply(sentItem, outcome, result)
+            if (outcome is SyncItemOutcome.Transient && outcome.itemLevel) {
+                if (!SyncRetryPolicy.isKnownBad(item)) newItemErrors++
+                val serverLooksBroken = newItemErrors >= SyncRetryPolicy.MAX_NEW_ITEM_ERRORS_PER_RUN
+                if (serverLooksBroken || onlyQueueId != null) result = result.copy(transient = outcome)
+            }
             if (result.transient != null || result.paused != null || result.authRequired) break
         }
         val nextAttempt = dao.nextDeferredAttemptAt(ownerUserId, clockMillis())
@@ -108,6 +126,8 @@ class V1SyncEngine(
             }
         } catch (e: CancellationException) {
             throw e
+        } catch (e: SerializationException) {
+            SyncHttpResult.Unreadable(e.message.orEmpty())
         } catch (e: Exception) {
             SyncHttpResult.Network(e.message ?: "Koneksi ke server gagal.")
         }
@@ -134,6 +154,7 @@ class V1SyncEngine(
                         )
                     )
                     SyncLocalEntityUpdater.markSynced(database, item, outcome.serverId, outcome.documentNumber, now)
+                    releaseDependents(item, now + RELEASE_DELAY_MILLIS)
                 }
                 acc.copy(synced = acc.synced + 1)
             }
@@ -155,11 +176,12 @@ class V1SyncEngine(
                 acc.copy(inReview = acc.inReview + 1)
             }
             is SyncItemOutcome.RetryItem -> {
+                val streak = SyncRetryPolicy.dependencyStreak(item)
                 dao.update(
                     item.copy(
                         status = SyncStatus.PENDING,
-                        retryCount = item.retryCount + 1,
-                        nextAttemptAt = now + SyncOutcomeClassifier.retryDelayMillis(item.retryCount),
+                        retryCount = streak + 1,
+                        nextAttemptAt = now + SyncRetryPolicy.dependencyDelayMillis(streak),
                         lastErrorCode = outcome.code,
                         lastError = outcome.message,
                         httpStatus = 409,
@@ -169,18 +191,29 @@ class V1SyncEngine(
                 acc.copy(deferred = acc.deferred + 1)
             }
             is SyncItemOutcome.Transient -> {
-                val delay = outcome.retryAfterSeconds?.let { it * 1000L } ?: SyncOutcomeClassifier.retryDelayMillis(item.retryCount)
+                val streak = SyncRetryPolicy.itemErrorStreak(item)
+                if (!outcome.itemLevel && streak > 0) {
+                    // Gangguan jaringan tidak menghapus riwayat gagal milik item ini sendiri.
+                    val delay = outcome.retryAfterSeconds?.let { it * 1000L } ?: SyncRetryPolicy.itemErrorDelayMillis(streak - 1)
+                    val waiting = item.copy(status = SyncStatus.PENDING, nextAttemptAt = now + delay, updatedAt = now)
+                    dao.update(if (SyncRetryPolicy.isWaitRequest(outcome.httpStatus)) SyncRetryPolicy.markWaitRequested(waiting) else waiting)
+                    return acc.copy(transient = outcome)
+                }
+                val attempts = if (outcome.itemLevel) streak else item.retryCount
+                val delay = outcome.retryAfterSeconds?.let { it * 1000L }
+                    ?: if (outcome.itemLevel) SyncRetryPolicy.itemErrorDelayMillis(attempts) else SyncOutcomeClassifier.retryDelayMillis(attempts)
                 dao.update(
                     item.copy(
                         status = SyncStatus.PENDING,
-                        retryCount = item.retryCount + 1,
+                        retryCount = attempts + 1,
                         nextAttemptAt = now + delay,
                         lastErrorCode = outcome.code,
                         lastError = outcome.message,
+                        httpStatus = outcome.httpStatus,
                         updatedAt = now,
                     )
                 )
-                acc.copy(transient = outcome)
+                if (outcome.itemLevel) acc.copy(deferred = acc.deferred + 1) else acc.copy(transient = outcome)
             }
             is SyncItemOutcome.Paused -> {
                 // Bukan kesalahan item: status & payload tidak diubah sama sekali.
@@ -207,7 +240,7 @@ class V1SyncEngine(
 
     /**
      * `GET /sync/reviews` (perangkat & kasir ini) → perbarui item IN_REVIEW: ACCEPTED menjadi
-     * tersinkron, DISMISSED menjadi FAILED berkode `REVIEW_DISMISSED`. Item tidak dihapus.
+     * tersinkron, DISMISSED menjadi [SyncStatus.DISMISSED] (tidak dikirim lagi). Item tidak dihapus.
      */
     suspend fun refreshReviews(ownerUserId: String): Result<Int> = runSuspendCatching {
         val dao = database.syncQueueDao()
@@ -232,18 +265,19 @@ class V1SyncEngine(
                         )
                     )
                     SyncLocalEntityUpdater.markSynced(database, item, review.resultingResourceId, null, now)
+                    releaseDependents(item, now)
                     changed++
                 }
                 REVIEW_DISMISSED -> database.withTransaction {
                     dao.update(
                         item.copy(
-                            status = SyncStatus.FAILED,
+                            status = SyncStatus.DISMISSED,
                             lastErrorCode = REVIEW_DISMISSED_CODE,
-                            lastError = review.resolutionNote ?: "Ditolak pemilik saat tinjauan.",
+                            lastError = review.resolutionNote,
                             updatedAt = now,
                         )
                     )
-                    SyncLocalEntityUpdater.markStatus(database, item, SyncStatus.FAILED, now)
+                    SyncLocalEntityUpdater.markStatus(database, item, SyncStatus.DISMISSED, now)
                     changed++
                 }
                 else -> if (review.reasonCode.isNotBlank() && review.reasonCode != item.reviewReasonCode) {
@@ -268,11 +302,24 @@ class V1SyncEngine(
         return out
     }
 
-    /** Hapus item antrean atas aksi eksplisit kasir (setelah konfirmasi). Item SYNCED tidak perlu dihapus. */
-    suspend fun deleteItem(queueId: Long): Boolean = OfflineSyncCoordinator.withSyncLock {
-        val item = database.syncQueueDao().getById(queueId) ?: return@withSyncLock false
-        if (item.status == SyncStatus.SYNCING) return@withSyncLock false
-        database.syncQueueDao().deleteById(queueId) > 0
+    /** Pelanggan dan buka/tutup shift ditunggu data lain: yang tertunda karenanya tidak perlu menunggu jeda penuh. */
+    private suspend fun releaseDependents(item: SyncQueueEntity, nextAttemptAt: Long) {
+        if (item.entityType != SyncEntityType.CUSTOMER && item.entityType != SyncEntityType.CASH_SESSION) return
+        val owner = item.ownerUserId ?: return
+        database.syncQueueDao().releaseWaitingForDependency(owner, nextAttemptAt)
+    }
+
+    /** Versi lama menyimpan keputusan "tidak dicatat" sebagai FAILED, sehingga terus terhitung belum terkirim. */
+    private suspend fun settleOldDismissals(ownerUserId: String) {
+        val dao = database.syncQueueDao()
+        val old = dao.getByStatusForOwner(SyncStatus.FAILED, ownerUserId).filter { it.lastErrorCode == REVIEW_DISMISSED_CODE }
+        for (item in old) {
+            val now = clockMillis()
+            database.withTransaction {
+                dao.update(item.copy(status = SyncStatus.DISMISSED, updatedAt = now))
+                SyncLocalEntityUpdater.markStatus(database, item, SyncStatus.DISMISSED, now)
+            }
+        }
     }
 
     private fun <T> Response<ApiEnvelope<T>>.errorResult(): SyncHttpResult.Error {
@@ -320,6 +367,7 @@ class V1SyncEngine(
         const val REVIEW_ACCEPTED = "ACCEPTED"
         const val REVIEW_DISMISSED = "DISMISSED"
         const val REVIEW_DISMISSED_CODE = "REVIEW_DISMISSED"
+        private const val RELEASE_DELAY_MILLIS = 1_000L
         private const val MAX_REVIEW_PAGES = 5
         private const val REVIEW_PAGE_LIMIT = 100
 

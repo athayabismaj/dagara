@@ -1,5 +1,7 @@
 package id.dagara.app.ui.checkout
 
+import id.dagara.app.data.validation.ServerTextLimit
+import id.dagara.app.data.validation.limitUtf8
 import id.dagara.app.data.repository.v1.CheckoutV1Errors
 import id.dagara.app.data.repository.v1.CashMovementPolicy
 import androidx.lifecycle.ViewModel
@@ -900,7 +902,7 @@ class CheckoutViewModel(
         if (!allowCheckoutIntentMutation()) return
         _uiState.update { state ->
             state.copy(
-                customerSearchQuery = query,
+                customerSearchQuery = query.limitUtf8(ServerTextLimit.CUSTOMER_NAME),
                 selectedCustomer = null,
                 customerError = null
             )
@@ -1258,7 +1260,7 @@ class CheckoutViewModel(
     }
 
     fun onQuotationNotesChanged(value: String) {
-        _uiState.update { it.copy(quotationNotesInput = value.take(300)) }
+        _uiState.update { it.copy(quotationNotesInput = value.limitUtf8(ServerTextLimit.ITEM_NOTE)) }
     }
 
     fun submitQuotation() {
@@ -1743,11 +1745,11 @@ class CheckoutViewModel(
     }
 
     fun onPettyCashCategoryChanged(category: String) {
-        _uiState.update { it.copy(pettyCashCategoryInput = category, pettyCashError = null) }
+        _uiState.update { it.copy(pettyCashCategoryInput = category.limitUtf8(ServerTextLimit.EXPENSE_CATEGORY), pettyCashError = null) }
     }
 
     fun onPettyCashDescriptionChanged(description: String) {
-        _uiState.update { it.copy(pettyCashDescriptionInput = description, pettyCashError = null) }
+        _uiState.update { it.copy(pettyCashDescriptionInput = description.limitUtf8(ServerTextLimit.EXPENSE_DESCRIPTION), pettyCashError = null) }
     }
 
     fun submitPettyCash() {
@@ -1853,32 +1855,32 @@ class CheckoutViewModel(
 
     fun updateDeliveryAddress(address: String) {
         if (!allowCheckoutIntentMutation()) return
-        _uiState.update { it.copy(deliveryAddress = address) }
+        _uiState.update { it.withDeliveryText(address) { text -> copy(deliveryAddress = text) } }
     }
 
     fun updateDeliveryCourier(courier: String) {
         if (!allowCheckoutIntentMutation()) return
-        _uiState.update { it.copy(deliveryCourier = courier) }
+        _uiState.update { it.withDeliveryText(courier) { text -> copy(deliveryCourier = text) } }
     }
 
     fun updateDeliveryFleet(fleet: String) {
         if (!allowCheckoutIntentMutation()) return
-        _uiState.update { it.copy(deliveryFleet = fleet) }
+        _uiState.update { it.withDeliveryText(fleet) { text -> copy(deliveryFleet = text) } }
     }
 
     fun updateDeliveryRecipientPhone(phone: String) {
         if (!allowCheckoutIntentMutation()) return
-        _uiState.update { it.copy(deliveryRecipientPhone = phone) }
+        _uiState.update { it.withDeliveryText(phone) { text -> copy(deliveryRecipientPhone = text) } }
     }
 
     fun updateDeliveryVehiclePlate(plate: String) {
         if (!allowCheckoutIntentMutation()) return
-        _uiState.update { it.copy(deliveryVehiclePlate = plate) }
+        _uiState.update { it.withDeliveryText(plate) { text -> copy(deliveryVehiclePlate = text) } }
     }
 
     fun updateDeliverySpecialInstructions(instructions: String) {
         if (!allowCheckoutIntentMutation()) return
-        _uiState.update { it.copy(deliverySpecialInstructions = instructions) }
+        _uiState.update { it.withDeliveryText(instructions) { text -> copy(deliverySpecialInstructions = text) } }
     }
 
     fun lockScreen() {
@@ -1986,7 +1988,7 @@ class CheckoutViewModel(
 
     fun setItemNote(cartItemId: String, note: String?) {
         if (!allowCheckoutIntentMutation()) return
-        val cleaned = note?.trim()?.takeIf { it.isNotEmpty() }?.take(300)
+        val cleaned = note?.trim()?.limitUtf8(ServerTextLimit.ITEM_NOTE)?.takeIf { it.isNotEmpty() }
         _uiState.update { state ->
             val updatedItems = state.cartItems.map { item ->
                 if (item.cartItemId == cartItemId) item.copy(note = cleaned) else item
@@ -2107,7 +2109,7 @@ class CheckoutViewModel(
         if (!allowCheckoutIntentMutation()) return
         _uiState.update { state ->
             val newLines = state.splitPaymentLines.map { line ->
-                if (line.id == lineId) line.copy(reference = reference.take(100)) else line
+                if (line.id == lineId) line.copy(reference = reference.limitUtf8(ServerTextLimit.PAYMENT_REFERENCE)) else line
             }
             state.copy(splitPaymentLines = newLines)
         }

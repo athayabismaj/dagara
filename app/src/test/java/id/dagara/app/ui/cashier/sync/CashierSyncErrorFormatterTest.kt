@@ -9,7 +9,7 @@ class CashierSyncErrorFormatterTest {
     @Test
     fun knownCodeDecidesMessageRegardlessOfServerText() {
         assertEquals(
-            "Waktu data lebih maju dari jam server. Periksa jam perangkat lalu hubungi owner.",
+            "Waktu data lebih maju dari jam server. Periksa jam perangkat lalu hubungi pemilik.",
             CashierSyncErrorFormatter.formatReason(SyncStatus.FAILED, "anything about stok habis", "offline_time_in_future"),
         )
         assertEquals(
@@ -26,7 +26,7 @@ class CashierSyncErrorFormatterTest {
             CashierSyncErrorFormatter.formatReason(SyncStatus.FAILED, "Harga berubah", "SOME_NEW_CODE"),
         )
         assertEquals(
-            "Data menunggu tinjauan owner.",
+            "Data menunggu tinjauan pemilik.",
             CashierSyncErrorFormatter.formatReason(SyncStatus.IN_REVIEW, null, null),
         )
         assertNull(CashierSyncErrorFormatter.formatReason(SyncStatus.SYNCED, "x", "OFFLINE_PRICE_CONFLICT"))

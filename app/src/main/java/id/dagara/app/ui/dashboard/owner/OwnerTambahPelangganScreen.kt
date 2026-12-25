@@ -1,5 +1,7 @@
 package id.dagara.app.ui.dashboard.owner
 
+import id.dagara.app.data.validation.ServerTextLimit
+import id.dagara.app.data.validation.limitUtf8
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -344,7 +346,7 @@ internal fun OwnerTambahPelangganRoute(
                 syncInput(contractor = value)
             },
             onNameChange = { value ->
-                val clipped = value.take(120)
+                val clipped = value.limitUtf8(ServerTextLimit.CUSTOMER_NAME)
                 nameText = clipped
                 nameErrorLocal = null
                 syncInput(name = clipped)
@@ -355,7 +357,7 @@ internal fun OwnerTambahPelangganRoute(
                 }
             },
             onPhoneChange = { value ->
-                val clipped = value.take(24)
+                val clipped = value.limitUtf8(ServerTextLimit.CUSTOMER_PHONE)
                 phoneText = clipped
                 phoneErrorLocal = null
                 syncInput(phone = clipped)
@@ -378,7 +380,7 @@ internal fun OwnerTambahPelangganRoute(
                 syncInput(term = normalized)
             },
             onAddressChange = { value ->
-                val clipped = value.take(500)
+                val clipped = value.limitUtf8(ServerTextLimit.CUSTOMER_ADDRESS)
                 addressText = clipped
                 syncInput(address = clipped)
             },

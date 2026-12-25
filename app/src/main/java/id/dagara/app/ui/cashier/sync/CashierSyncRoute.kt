@@ -61,7 +61,12 @@ fun CashierSyncRoute(
         )
     }
     val activityContext = LocalContext.current
-    val shareData: (CashierSyncItemUi) -> Unit = { item -> shareSyncPayload(activityContext, item) }
+    val shareData: (CashierSyncItemUi) -> Unit = { item ->
+        shareText(activityContext, item.title, syncItemShareText(item))
+    }
+    val shareRaw: (CashierSyncItemUi) -> Unit = { item ->
+        rawSyncPayload(item)?.let { shareText(activityContext, item.title, it) }
+    }
     val viewModel: CashierSyncViewModel = viewModel(
         factory = CashierSyncViewModel.factory(
             repository = cashierSyncRepository,
@@ -99,7 +104,7 @@ fun CashierSyncRoute(
             userName = name,
             role = role,
             activeDestination = AdminDestination.SyncCenter,
-            pageTitle = "Sinkron Data",
+            pageTitle = "Sinkronisasi",
             onBack = onBack,
             showPageHeader = true,
             showBottomBar = false,
@@ -115,7 +120,7 @@ fun CashierSyncRoute(
                 onRefreshServerStatus = viewModel::refreshServerStatus,
                 onDismissFeedback = viewModel::clearFeedback,
                 onShareData = shareData,
-                onDeleteItem = viewModel::deleteItem,
+                onShareRawPayload = shareRaw,
                 modifier = contentModifier,
             )
         }
@@ -124,7 +129,7 @@ fun CashierSyncRoute(
             userName = name,
             role = role,
             activeDestination = CashierDestination.SyncData,
-            pageTitle = "Sinkron Data",
+            pageTitle = "Sinkronisasi",
             showBottomBar = false,
             onBackClick = onBack,
             onDashboardClick = onDashboardClick,
@@ -142,21 +147,18 @@ fun CashierSyncRoute(
                 onRefreshServerStatus = viewModel::refreshServerStatus,
                 onDismissFeedback = viewModel::clearFeedback,
                 onShareData = shareData,
-                onDeleteItem = viewModel::deleteItem,
+                onShareRawPayload = shareRaw,
                 modifier = contentModifier,
             )
         }
     }
 }
 
-/** "Salin/Bagikan data": kirim payload JSON beku apa adanya lewat share sheet Android. */
-private fun shareSyncPayload(context: Context, item: CashierSyncItemUi) {
-    val payload = item.payloadJson?.takeIf(String::isNotBlank) ?: return
-    val subject = listOfNotNull(item.title, item.documentNumber, item.errorCode).joinToString(" · ")
+private fun shareText(context: Context, subject: String, text: String) {
     val send = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
         putExtra(Intent.EXTRA_SUBJECT, subject)
-        putExtra(Intent.EXTRA_TEXT, payload)
+        putExtra(Intent.EXTRA_TEXT, text)
     }
-    runCatching { context.startActivity(Intent.createChooser(send, "Salin/Bagikan data")) }
+    runCatching { context.startActivity(Intent.createChooser(send, "Bagikan ringkasan")) }
 }

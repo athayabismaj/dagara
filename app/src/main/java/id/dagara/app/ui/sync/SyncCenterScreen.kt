@@ -1136,16 +1136,16 @@ private fun SyncQueueRow(
         SyncStatus.PENDING -> OwnerHistoryAmberDotColor
         SyncStatus.SYNCING -> Brand
         SyncStatus.FAILED, SyncStatus.CONFLICT, SyncStatus.IN_REVIEW -> SyncErrorDotColor
-        SyncStatus.SYNCED -> OwnerHistoryLunasDotColor
+        SyncStatus.SYNCED, SyncStatus.DISMISSED -> OwnerHistoryLunasDotColor
     }
     val iconTint = when (item.syncStatus) {
         SyncStatus.PENDING -> OwnerAmberInk
-        SyncStatus.SYNCING, SyncStatus.SYNCED -> Brand
+        SyncStatus.SYNCING, SyncStatus.SYNCED, SyncStatus.DISMISSED -> Brand
         SyncStatus.FAILED, SyncStatus.CONFLICT, SyncStatus.IN_REVIEW -> FieldErrorColor
     }
     val statusColor = when (item.syncStatus) {
         SyncStatus.PENDING -> OwnerAmberInk
-        SyncStatus.SYNCING, SyncStatus.SYNCED -> Brand
+        SyncStatus.SYNCING, SyncStatus.SYNCED, SyncStatus.DISMISSED -> Brand
         SyncStatus.FAILED, SyncStatus.CONFLICT, SyncStatus.IN_REVIEW -> FieldErrorColor
     }
     val icon = when (item.entityType) {
@@ -1703,6 +1703,7 @@ private fun SyncStatus.displayName(): String = when (this) {
     SyncStatus.FAILED -> "Gagal"
     SyncStatus.CONFLICT -> "Konflik"
     SyncStatus.IN_REVIEW -> "Ditinjau"
+    SyncStatus.DISMISSED -> "Tidak dicatat"
     SyncStatus.SYNCED -> "Berhasil"
 }
 

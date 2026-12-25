@@ -39,6 +39,9 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import id.dagara.app.data.repository.v1.OwnerSyncReviewItem
 import id.dagara.app.data.repository.v1.SyncReviewCashImpact
+import id.dagara.app.data.sync.v1.SyncDeadEnd
+import id.dagara.app.data.validation.ServerTextLimit
+import id.dagara.app.data.validation.limitUtf8
 import id.dagara.app.ui.theme.Brand
 import id.dagara.app.ui.theme.BrandTint
 import id.dagara.app.ui.theme.FieldErrorColor
@@ -66,8 +69,6 @@ internal fun OwnerSyncReviewDetailDialog(
     onDismissReview: (String) -> Unit,
 ) {
     var noteInput by rememberSaveable(review.id) { mutableStateOf("") }
-    var dismissReasonInput by rememberSaveable(review.id) { mutableStateOf("") }
-    var showDismissConfirm by rememberSaveable(review.id) { mutableStateOf(false) }
 
     Dialog(
         onDismissRequest = { if (!isActionRunning) onDismissDialog() },
@@ -133,6 +134,10 @@ internal fun OwnerSyncReviewDetailDialog(
                 }
 
                 if (review.customerMadeAsContractor) SyncReviewContractorNote()
+
+                if (review.status.equals("PENDING", ignoreCase = true) && SyncDeadEnd.isReviewDeadEnd(review.reasonCode)) {
+                    SyncReviewDeadEndNote()
+                }
 
                 if (isDetailLoading) {
                     Text(
@@ -296,7 +301,7 @@ internal fun OwnerSyncReviewDetailDialog(
                     if (review.summary.canAcceptClientValues || review.summary.canAcceptAdjustedTime) {
                         OutlinedTextField(
                             value = noteInput,
-                            onValueChange = { noteInput = it },
+                            onValueChange = { noteInput = it.limitUtf8(ServerTextLimit.REVIEW_NOTE) },
                             label = {
                                 Text("Catatan / alasan persetujuan (wajib)")
                             },
@@ -332,60 +337,14 @@ internal fun OwnerSyncReviewDetailDialog(
                         }
                     }
 
-                    if (!showDismissConfirm) {
-                        OutlinedButton(
-                            onClick = { showDismissConfirm = true },
-                            enabled = !isActionRunning,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("sync-review-open-dismiss-btn"),
-                        ) {
-                            Text("Abaikan item", color = FieldErrorColor)
-                        }
-                    } else {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .border(1.dp, FieldErrorColor.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
-                                .padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Text(
-                                text = "Mengabaikan item akan menandainya selesai tanpa disimpan ke transaksi/stok, dan dapat memengaruhi selisih kas shift.",
-                                style = ownerTextStyle(12.sp, 17.sp, FontWeight.Normal, FieldErrorColor),
-                            )
-                            OutlinedTextField(
-                                value = dismissReasonInput,
-                                onValueChange = { dismissReasonInput = it },
-                                label = { Text("Alasan pengabaian (min. 5 karakter)") },
-                                singleLine = false,
-                                maxLines = 3,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("sync-review-dismiss-reason-input"),
-                            )
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.End,
-                            ) {
-                                TextButton(
-                                    onClick = { showDismissConfirm = false },
-                                    enabled = !isActionRunning,
-                                ) {
-                                    Text("Batal")
-                                }
-                                Button(
-                                    onClick = { onDismissReview(dismissReasonInput) },
-                                    enabled = !isActionRunning && dismissReasonInput.trim().length >= 5,
-                                    colors = ButtonDefaults.buttonColors(containerColor = FieldErrorColor, contentColor = SurfaceWhite),
-                                    modifier = Modifier.testTag("sync-review-confirm-dismiss-btn"),
-                                ) {
-                                    Text("Konfirmasi abaikan")
-                                }
-                            }
-                        }
-                    }
+                    SyncReviewDoNotRecordSection(
+                        reviewId = review.id,
+                        kind = review.kind,
+                        reasonCode = review.reasonCode,
+                        amountText = review.summary.amountText,
+                        isActionRunning = isActionRunning,
+                        onConfirm = onDismissReview,
+                    )
                 }
 
                 Spacer(modifier = Modifier.height(4.dp))

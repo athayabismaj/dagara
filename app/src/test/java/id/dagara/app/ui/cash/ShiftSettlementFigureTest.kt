@@ -58,6 +58,18 @@ class ShiftSettlementTextTest {
         assertFalse(slip(session).contains("Uang Dikembalikan"))
         assertFalse(CashSessionSummaryFormatter.buildShiftSettlementWhatsAppText(session).contains("Uang Dikembalikan"))
     }
+
+    @Test fun `shift yang ditutup offline hanya perkiraan dan selisihnya tidak dipastikan`() {
+        val session = closedShift.copy(isEstimate = true, difference = rupiah(-300_000))
+        val whatsApp = CashSessionSummaryFormatter.buildShiftSettlementWhatsAppText(session)
+        listOf(slip(session), whatsApp).forEach { text ->
+            assertTrue(text.contains("Perkiraan Kas"))
+            assertTrue(text.contains("Belum pasti"))
+            assertTrue(text.replace(Regex("\\s+"), " ").contains("Penjualan online pada shift ini belum termasuk"))
+            assertFalse(text.contains("300.000"))
+            assertFalse(text.contains("KURANG"))
+        }
+    }
 }
 
 @RunWith(RobolectricTestRunner::class)

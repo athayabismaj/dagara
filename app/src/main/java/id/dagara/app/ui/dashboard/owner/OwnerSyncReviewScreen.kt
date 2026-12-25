@@ -122,7 +122,7 @@ internal fun OwnerSyncReviewScreen(
                         style = ownerTextStyle(20.sp, 26.sp, FontWeight.Bold, OnBrand),
                     )
                     Text(
-                        text = "Konflik & item sinkronisasi offline kasir yang perlu keputusan owner.",
+                        text = "Konflik & item sinkronisasi offline kasir yang perlu keputusan pemilik.",
                         style = ownerTextStyle(13.sp, 18.sp, FontWeight.Normal, OwnerOnGreenMuted),
                     )
                 }
@@ -430,9 +430,9 @@ internal fun SyncReviewStatusPill(status: String) {
 }
 
 internal fun formatSyncReviewKindLabel(kind: String): String = when (kind.trim().uppercase(Locale.ROOT)) {
-    "CHECKOUT" -> "Transaksi Kasir"
-    "CASH_SESSION_OPEN" -> "Buka Shift Kas"
-    "CASH_SESSION_CLOSE" -> "Tutup Shift Kas"
-    "CASH_EXPENSE" -> "Pengeluaran Kas"
-    else -> kind.ifBlank { "Aktivitas Sinkronisasi" }
+    "CHECKOUT" -> "Transaksi kasir"
+    "CASH_SESSION_OPEN" -> "Buka shift"
+    "CASH_SESSION_CLOSE" -> "Tutup shift"
+    "CASH_EXPENSE" -> "Pengeluaran kas"
+    else -> kind.ifBlank { "Aktivitas sinkronisasi" }
 }
