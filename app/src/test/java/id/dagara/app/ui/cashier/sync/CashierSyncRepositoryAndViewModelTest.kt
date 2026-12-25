@@ -57,6 +57,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -387,6 +388,32 @@ class CashierSyncRepositoryAndViewModelTest {
             assertEquals(1, statusBadge.pendingSubmissionCount)
             assertEquals(4, statusBadge.totalSyncBadgeCount)
         }
+    }
+
+    @Test
+    fun contractorSentAsGeneralCustomer_tellsCashierToAskTheOwner() = runBlocking<Unit> {
+        suspend fun enqueue(name: String, flags: String?) = database.syncQueueDao().enqueue(
+            SyncQueueEntity(
+                entityType = SyncEntityType.CUSTOMER,
+                entityLocalId = 1L,
+                operation = SyncOperation.CREATE,
+                payloadJson = """{"name":"$name"}""",
+                status = SyncStatus.SYNCED,
+                syncedAt = fakeClockMillis,
+                ownerUserId = "kasir-a",
+                flagsJson = flags,
+            )
+        )
+        enqueue("Pak Mandor", """["SENT_AS_GENERAL_CUSTOMER"]""")
+        enqueue("Bu Ani", null)
+
+        val items = repository.observeSnapshot().first().items.associateBy { it.summary }
+
+        assertEquals(
+            "Dikirim sebagai pelanggan umum. Minta pemilik menandainya sebagai kontraktor.",
+            items.getValue("Pak Mandor").failureReason,
+        )
+        assertNull(items.getValue("Bu Ani").failureReason)
     }
 
     @Test

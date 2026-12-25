@@ -1,6 +1,7 @@
 package id.dagara.app.data.repository
 
 import id.dagara.app.data.remote.v1.CreateCustomerRequestDto
+import id.dagara.app.data.sync.v1.GeneralCustomerFallback
 import id.dagara.app.data.sync.v1.SyncPayloads
 import id.dagara.app.BuildConfig
 import id.dagara.app.data.local.dao.CashExpenseDao
@@ -525,12 +526,16 @@ class CashierSyncRepository(
             null
         }
 
-        val failureReason = CashierSyncErrorFormatter.formatReason(
-            syncStatus = item.status,
-            lastError = item.lastError,
-            lastErrorCode = item.lastErrorCode,
-            deferredUntilMillis = deferredUntilMillis,
-        )
+        val failureReason = if (item.status == SyncStatus.SYNCED && GeneralCustomerFallback.wasSentAsGeneral(item)) {
+            CashierSyncErrorFormatter.SENT_AS_GENERAL_CUSTOMER
+        } else {
+            CashierSyncErrorFormatter.formatReason(
+                syncStatus = item.status,
+                lastError = item.lastError,
+                lastErrorCode = item.lastErrorCode,
+                deferredUntilMillis = deferredUntilMillis,
+            )
+        }
 
         return CashierSyncItemUi(
             id = "queue-${item.id}",

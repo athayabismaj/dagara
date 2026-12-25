@@ -4,29 +4,24 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Business
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Phone
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
@@ -43,7 +38,6 @@ import id.dagara.app.ui.theme.ChipBg
 import id.dagara.app.ui.theme.FieldErrorColor
 import id.dagara.app.ui.theme.Ink
 import id.dagara.app.ui.theme.Muted
-import id.dagara.app.ui.theme.OnBrand
 import id.dagara.app.ui.theme.OwnerBorder
 import id.dagara.app.ui.theme.SurfaceWhite
 
@@ -53,12 +47,11 @@ fun QuickAddCustomerSheet(
     isSubmitting: Boolean = false,
     errorMessage: String? = null,
     onDismiss: () -> Unit,
-    onSubmit: (name: String, phone: String, address: String, isContractor: Boolean) -> Unit
+    onSubmit: (name: String, phone: String, address: String) -> Unit
 ) {
     var name by remember(initialName) { mutableStateOf(initialName) }
     var phone by remember { mutableStateOf("") }
     var address by remember { mutableStateOf("") }
-    var isContractor by remember { mutableStateOf(false) }
     var validationError by remember { mutableStateOf<String?>(null) }
 
     AppSheetModal(
@@ -75,7 +68,7 @@ fun QuickAddCustomerSheet(
                     if (name.trim().isBlank()) {
                         validationError = "Nama pelanggan wajib diisi."
                     } else {
-                        onSubmit(name.trim(), phone.trim(), address.trim(), isContractor)
+                        onSubmit(name.trim(), phone.trim(), address.trim())
                     }
                 },
                 secondaryText = "Batal",
@@ -180,46 +173,10 @@ fun QuickAddCustomerSheet(
                 )
             }
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(ChipBg)
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Icon(
-                        Icons.Outlined.Business,
-                        contentDescription = null,
-                        tint = Brand,
-                        modifier = Modifier.size(22.dp)
-                    )
-                    Column {
-                        Text(
-                            text = "Pelanggan proyek / kontraktor",
-                            style = ownerTextStyle(fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, color = Ink)
-                        )
-                        Text(
-                            text = "Tandai untuk harga khusus atau proyek",
-                            style = ownerTextStyle(fontSize = 11.5.sp, lineHeight = 16.sp, color = Muted)
-                        )
-                    }
-                }
-                Switch(
-                    checked = isContractor,
-                    onCheckedChange = { isContractor = it },
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = OnBrand,
-                        checkedTrackColor = Brand
-                    )
-                )
-            }
+            Text(
+                text = "Harga kontraktor diatur oleh pemilik di data pelanggan.",
+                style = ownerTextStyle(fontSize = 11.5.sp, lineHeight = 16.sp, color = Muted)
+            )
         }
     }
 }

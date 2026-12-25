@@ -169,7 +169,7 @@ fun CashierCartScreen(
     onOpenPettyCashDialog: () -> Unit = {},
     onOpenQuickAddCustomer: () -> Unit = {},
     onDismissQuickAddCustomer: () -> Unit = {},
-    onQuickCreateCustomer: (String, String, String, Boolean) -> Unit = { _, _, _, _ -> },
+    onQuickCreateCustomer: (String, String, String) -> Unit = { _, _, _ -> },
     onLockScreen: (() -> Unit)? = null,
     onOpenSaveQuotation: () -> Unit = {},
     onOpenQuotations: () -> Unit = {},

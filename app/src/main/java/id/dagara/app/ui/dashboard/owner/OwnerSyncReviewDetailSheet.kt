@@ -132,6 +132,8 @@ internal fun OwnerSyncReviewDetailDialog(
                     }
                 }
 
+                if (review.customerMadeAsContractor) SyncReviewContractorNote()
+
                 if (isDetailLoading) {
                     Text(
                         text = "Memuat detail terbaru...",

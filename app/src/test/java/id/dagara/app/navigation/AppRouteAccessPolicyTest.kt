@@ -153,6 +153,14 @@ class AppRouteAccessPolicyTest {
         assertFalse(AppAccessPolicy.can("ADMIN", AppCapability.MANAGE_INVENTORY))
     }
 
+    /** Server: tambah pelanggan butuh RECEIVABLES_USE, ubah/aktif/nonaktif butuh RECEIVABLES_MANAGE. */
+    @Test
+    fun cashierMayAddCustomersButNotEditThem() {
+        assertTrue(AppRouteAccessPolicy.isAllowed(AppRoute.AddCustomer.route, "KASIR"))
+        assertFalse(AppRouteAccessPolicy.isAllowed(AppRoute.EditCustomer.createRoute("cust-1"), "KASIR"))
+        assertTrue(AppRouteAccessPolicy.isAllowed(AppRoute.EditCustomer.createRoute("cust-1"), "OWNER"))
+    }
+
     @Test
     fun profileDetailAndEditRoutesUseAccountCapabilityForSupportedRolesOnly() {
         assertTrue(AppRouteAccessPolicy.isAllowed(AppRoute.AdminProfile.route, "OWNER"))

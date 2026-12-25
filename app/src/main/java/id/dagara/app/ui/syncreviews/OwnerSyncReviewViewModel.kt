@@ -289,7 +289,10 @@ class OwnerSyncReviewViewModel(
                     _uiState.update { state ->
                         state.copy(
                             isActionRunning = false,
-                            selectedReview = res.data.review,
+                            selectedReview = res.data.review.copy(
+                                customerMadeAsContractor = res.data.review.status.equals("PENDING", ignoreCase = true) &&
+                                    state.selectedReview?.customerMadeAsContractor == true,
+                            ),
                             lastCashImpact = impact,
                             actionMessage = "$successMessage$impactSummary".trim(),
                         )

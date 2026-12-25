@@ -4,15 +4,18 @@ import id.dagara.app.data.remote.ApiErrorCodes
 import id.dagara.app.data.remote.safeApiCall
 import id.dagara.app.data.remote.v1.DismissSyncReviewV1Request
 import id.dagara.app.data.remote.v1.OwnerSyncReviewV1Dto
+import id.dagara.app.data.remote.v1.ProductDataDto
 import id.dagara.app.data.remote.v1.ResolveReviewNoteV1Request
 import id.dagara.app.data.remote.v1.SyncReviewCashImpactV1Dto
 import id.dagara.app.data.remote.v1.SyncV1Api
 import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.repository.toRepositoryResult
+import id.dagara.app.data.sync.runSuspendCatching
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.ZoneId
 
 data class OwnerSyncReviewItem(
@@ -31,6 +34,8 @@ data class OwnerSyncReviewItem(
     val resultingResourceId: String?,
     val createdAt: String,
     val summary: SyncReviewParsedSummary,
+    /** Hanya diisi di detail: harga yang dibayar cocok dengan harga kontraktor (lihat [ContractorOriginCheck]). */
+    val customerMadeAsContractor: Boolean = false,
 )
 
 data class OwnerSyncReviewPage(
@@ -85,6 +90,7 @@ class V1OwnerSyncReviewRepository(
     private val syncApiProvider: () -> SyncV1Api,
     private val deviceIdProvider: () -> String,
     private val zoneIdProvider: () -> ZoneId = { ZoneId.of("Asia/Jakarta") },
+    private val productLoader: suspend (String) -> ProductDataDto? = { null },
 ) : OwnerSyncReviewRepository {
 
     private val _pendingCountFlow = MutableStateFlow<Int?>(null)
@@ -146,13 +152,33 @@ class V1OwnerSyncReviewRepository(
     }
 
     override suspend fun getReviewDetail(id: String): RepositoryResult<OwnerSyncReviewItem> {
-        return safeApiCall {
+        val loaded = safeApiCall {
             syncApiProvider().getOwnerReview(deviceId = deviceIdProvider(), id = id)
         }.toRepositoryResult { envelope ->
             val dto = envelope.data
                 ?: return@toRepositoryResult RepositoryResult.Error("EMPTY_BODY", "Detail tinjauan kosong.")
-            RepositoryResult.Success(dto.toDomain(zoneIdProvider()))
+            RepositoryResult.Success(dto)
         }
+        return when (loaded) {
+            is RepositoryResult.Success -> RepositoryResult.Success(
+                loaded.data.toDomain(zoneIdProvider())
+                    .copy(customerMadeAsContractor = wasCustomerMadeAsContractor(loaded.data))
+            )
+            is RepositoryResult.Error -> loaded
+            is RepositoryResult.Exception -> loaded
+        }
+    }
+
+    /** Penjelasan tambahan saja: bila harga produk tidak termuat, detail tetap tampil tanpa penjelasan ini. */
+    private suspend fun wasCustomerMadeAsContractor(review: OwnerSyncReviewV1Dto): Boolean {
+        val lines = ContractorOriginCheck.linesToCheck(review)
+        if (lines.isEmpty()) return false
+        return withTimeoutOrNull(PRODUCT_LOOKUP_TIMEOUT_MILLIS) {
+            lines.groupBy { it.productId }.entries.take(MAX_PRODUCTS_TO_CHECK).all { (productId, productLines) ->
+                val product = runSuspendCatching { productLoader(productId) }.getOrNull()
+                product != null && productLines.all { ContractorOriginCheck.isContractorPrice(it, product) }
+            }
+        } ?: false
     }
 
     override suspend fun retryReview(id: String): RepositoryResult<OwnerSyncReviewActionResult> =
@@ -200,6 +226,8 @@ class V1OwnerSyncReviewRepository(
 
     companion object {
         const val MSG_RETRY_TERMINAL_INACTIVE = "Aktifkan terminal dulu sebelum memproses ulang"
+        private const val MAX_PRODUCTS_TO_CHECK = 5
+        private const val PRODUCT_LOOKUP_TIMEOUT_MILLIS = 5_000L
     }
 }
 

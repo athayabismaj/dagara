@@ -971,8 +971,7 @@ class CheckoutViewModel(
     fun quickCreateCustomer(
         name: String,
         phone: String,
-        address: String,
-        isContractor: Boolean
+        address: String
     ) {
         val cleanName = name.trim()
         if (cleanName.isBlank()) {
@@ -986,7 +985,7 @@ class CheckoutViewModel(
                 name = cleanName,
                 phone = phone.trim().takeIf(String::isNotBlank),
                 address = address.trim().takeIf(String::isNotBlank),
-                isContractor = isContractor,
+                isContractor = false,
                 creditLimit = BigDecimal.ZERO,
                 paymentTermDays = 0
             )

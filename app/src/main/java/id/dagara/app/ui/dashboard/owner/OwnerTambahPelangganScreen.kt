@@ -135,7 +135,8 @@ internal fun OwnerTambahPelangganRoute(
     onSave: () -> Unit,
     onSavedReset: () -> Unit,
     onBack: () -> Unit,
-    onDashboardClick: () -> Unit
+    onDashboardClick: () -> Unit,
+    canSetContractorAndCredit: Boolean = true
 ) {
     val destinationNavigator = LocalAdminDestinationNavigator.current
     val isEditMode = uiState.isEditMode
@@ -322,6 +323,7 @@ internal fun OwnerTambahPelangganRoute(
     Box(modifier = Modifier.fillMaxSize()) {
         OwnerTambahPelangganScreen(
             isEditMode = isEditMode,
+            canSetContractorAndCredit = canSetContractorAndCredit,
             isLoadingInitial = isLoadingInitial,
             initialLoadError = initialLoadError,
             hasChanges = hasUnsavedChanges,
@@ -455,6 +457,7 @@ internal fun OwnerTambahPelangganScreen(
     onNavSelect: (DashboardNavDestination) -> Unit,
     modifier: Modifier = Modifier,
     isEditMode: Boolean = false,
+    canSetContractorAndCredit: Boolean = true,
     isLoadingInitial: Boolean = false,
     initialLoadError: String? = null,
     hasChanges: Boolean = true,
@@ -537,28 +540,30 @@ internal fun OwnerTambahPelangganScreen(
             isLoadingInitial -> CustomerFormSkeleton()
             initialLoadError != null -> InitialCustomerLoadErrorBlock(initialLoadError)
             else -> {
-                Text(
-                    text = "Jenis pelanggan",
-                    style = ownerTextStyle(
-                        fontSize = 16.sp,
-                        lineHeight = 20.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Ink
-                    ),
-                    modifier = Modifier
-                        .padding(bottom = 12.dp)
-                        .cssLineBoxHeight(20.dp)
-                        .semantics { heading() }
-                )
+                if (canSetContractorAndCredit) {
+                    Text(
+                        text = "Jenis pelanggan",
+                        style = ownerTextStyle(
+                            fontSize = 16.sp,
+                            lineHeight = 20.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Ink
+                        ),
+                        modifier = Modifier
+                            .padding(bottom = 12.dp)
+                            .cssLineBoxHeight(20.dp)
+                            .semantics { heading() }
+                    )
 
-                RadioCardGroup(
-                    options = customerTypeOptions,
-                    selected = isContractor,
-                    onSelect = onContractorChange,
-                    enabled = !isSaving
-                )
+                    RadioCardGroup(
+                        options = customerTypeOptions,
+                        selected = isContractor,
+                        onSelect = onContractorChange,
+                        enabled = !isSaving
+                    )
 
-                Spacer(modifier = Modifier.height(if (isTablet) 28.dp else 20.dp))
+                    Spacer(modifier = Modifier.height(if (isTablet) 28.dp else 20.dp))
+                }
 
                 if (isTablet) {
                     Text(
@@ -685,26 +690,28 @@ internal fun OwnerTambahPelangganScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.Top
                 ) {
-                    FormField(
-                        label = "Limit kredit",
-                        value = creditLimitDigits,
-                        onValueChange = onCreditLimitChange,
-                        placeholder = "0",
-                        prefixText = "Rp",
-                        errorText = creditLimitError,
-                        enabled = !isSaving,
-                        tabularNumbers = true,
-                        visualTransformation = ThousandSeparatorVisualTransformation,
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Number,
-                            imeAction = ImeAction.Next
-                        ),
-                        keyboardActions = KeyboardActions(
-                            onNext = { focusManager.moveFocus(FocusDirection.Right) }
-                        ),
-                        modifier = Modifier.weight(1.6f),
-                        testTag = "tambah-pelanggan-credit-limit"
-                    )
+                    if (canSetContractorAndCredit) {
+                        FormField(
+                            label = "Limit kredit",
+                            value = creditLimitDigits,
+                            onValueChange = onCreditLimitChange,
+                            placeholder = "0",
+                            prefixText = "Rp",
+                            errorText = creditLimitError,
+                            enabled = !isSaving,
+                            tabularNumbers = true,
+                            visualTransformation = ThousandSeparatorVisualTransformation,
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Number,
+                                imeAction = ImeAction.Next
+                            ),
+                            keyboardActions = KeyboardActions(
+                                onNext = { focusManager.moveFocus(FocusDirection.Right) }
+                            ),
+                            modifier = Modifier.weight(1.6f),
+                            testTag = "tambah-pelanggan-credit-limit"
+                        )
+                    }
 
                     FormField(
                         label = "Termin",
@@ -728,7 +735,11 @@ internal fun OwnerTambahPelangganScreen(
                 }
 
                 Text(
-                    text = "Biarkan 0 jika pelanggan selalu bayar tunai.",
+                    text = if (canSetContractorAndCredit) {
+                        "Biarkan 0 jika pelanggan selalu bayar tunai."
+                    } else {
+                        "Kontraktor dan limit kredit diatur oleh pemilik."
+                    },
                     style = ownerTextStyle(
                         fontSize = 13.sp,
                         lineHeight = 18.sp,
