@@ -1,13 +1,9 @@
 package id.dagara.app.data.repository.v1
 
-import id.dagara.app.data.remote.v1.OwnerSyncReviewV1Dto
 import id.dagara.app.data.remote.v1.SyncV1Api
 import id.dagara.app.data.repository.RepositoryResult
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.buildJsonArray
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -66,8 +62,8 @@ class OwnerSyncReviewRepositoryTest {
                       "status": "PENDING",
                       "createdAt": "2026-12-13T10:00:00Z",
                       "details": {
-                        "priceDiffs": [
-                          { "productName": "Semen 50kg", "clientUnitPrice": 62000, "serverUnitPrice": 65000 }
+                        "diffs": [
+                          { "productId": "p-1", "clientSubtotal": 62000, "serverSubtotal": 65000 }
                         ]
                       }
                     }
@@ -176,76 +172,38 @@ class OwnerSyncReviewRepositoryTest {
     }
 
     @Test
-    fun syncReviewDetailsParserHandlesOpenApiConflictCodes() {
-        val stockConflict = SyncReviewDetailsParser.parse(
-            OwnerSyncReviewV1Dto(
-                id = "r1",
-                kind = "CHECKOUT",
-                reasonCode = "OFFLINE_STOCK_INSUFFICIENT",
-                status = "PENDING",
-                details = buildJsonObject {
-                    put("serverTime", "2026-12-13T05:30:00Z")
-                },
-            ),
-        )
-        assertFalse(stockConflict.canAcceptClientValues)
-        assertFalse(stockConflict.canAcceptAdjustedTime)
-        assertTrue(stockConflict.reasonLabel.contains("Stok"))
+    fun acceptSendsNoteAndOnlySendsCustomerWhenChosen() = runBlocking {
+        val body = """
+            {"data":{"review":{"id":"rev-9","kind":"CHECKOUT","status":"ACCEPTED","reasonCode":"RECEIPT_NUMBER_CONFLICT"},
+            "resultingResourceId":"trx-9","flags":[],"receiptNumber":"TRX-24122026-01-004-S1",
+            "originalReceiptNumber":"TRX-24122026-01-004","recoveredSessionNumber":"SFT-24122026-01-002-S1"},"meta":null}
+        """.trimIndent()
+        repeat(2) { server.enqueue(MockResponse().setResponseCode(200).setBody(body)) }
 
-        val timeConflict = SyncReviewDetailsParser.parse(
-            OwnerSyncReviewV1Dto(
-                id = "r2",
-                kind = "CHECKOUT",
-                reasonCode = "OFFLINE_AFTER_SESSION_CLOSED",
-                status = "PENDING",
-            ),
-        )
-        assertFalse(timeConflict.canAcceptClientValues)
-        assertTrue(timeConflict.canAcceptAdjustedTime)
+        val saved = (repository.acceptReview("rev-9", "  Sudah dicek  ") as RepositoryResult.Success).data
+        val first = server.takeRequest()
+        assertEquals("/api/v1/sync/reviews/rev-9/accept", first.path)
+        assertEquals("""{"note":"Sudah dicek"}""", first.body.readUtf8())
+        assertEquals("TRX-24122026-01-004-S1", saved.receiptNumber)
+        assertEquals("TRX-24122026-01-004", saved.originalReceiptNumber)
+        assertEquals("SFT-24122026-01-002-S1", saved.recoveredSessionNumber)
 
-        val unitPriceConflict = SyncReviewDetailsParser.parse(
-            OwnerSyncReviewV1Dto(
-                id = "r3",
-                kind = "CHECKOUT",
-                reasonCode = "OFFLINE_UNIT_CONFLICT",
-                status = "PENDING",
-                details = buildJsonObject {
-                    put(
-                        "conflicts",
-                        buildJsonArray {
-                            add(
-                                buildJsonObject {
-                                    put("productName", "Cat 5kg")
-                                    put("clientGrossAmount", 110000L)
-                                    put("serverGrossAmount", 125000L)
-                                },
-                            )
-                        },
-                    )
-                },
-            ),
-        )
-        assertTrue(unitPriceConflict.canAcceptClientValues)
-        assertEquals(1, unitPriceConflict.priceDiffs.size)
-        assertEquals("Cat 5kg", unitPriceConflict.priceDiffs.single().label)
+        repository.acceptReview("rev-9", "Sudah dicek", customerId = "cus-1")
+        assertEquals("""{"note":"Sudah dicek","customerId":"cus-1"}""", server.takeRequest().body.readUtf8())
+    }
 
-        val inactiveSummary = SyncReviewDetailsParser.parse(
-            OwnerSyncReviewV1Dto(
-                id = "r4",
-                kind = "CHECKOUT",
-                reasonCode = "TERMINAL_INACTIVE",
-                status = "PENDING",
-                details = buildJsonObject {
-                    put("deactivatedAt", "2026-12-13T10:30:00Z")
-                },
+    @Test
+    fun acceptFailureKeepsServerCodeAndDetails() = runBlocking {
+        server.enqueue(
+            MockResponse().setResponseCode(422).setBody(
+                """{"error":{"code":"SYNC_REVIEW_NOT_ACCEPTABLE","message":"x","details":{"problems":["Isi tidak terbaca"]}},"requestId":"r"}""",
             ),
-            zoneId = java.time.ZoneId.of("Asia/Makassar"),
         )
-        assertEquals("Terminal dinonaktifkan", inactiveSummary.reasonLabel)
-        assertFalse(inactiveSummary.canAcceptClientValues)
-        assertFalse(inactiveSummary.canAcceptAdjustedTime)
-        val tsLine = inactiveSummary.payloadSummary.firstOrNull { it.label == "Waktu dinonaktifkan" }
-        assertTrue("Expected formatted WIB/WITA timestamp, got ${inactiveSummary.payloadSummary}", tsLine != null && tsLine.value.contains("18:30"))
+
+        val error = repository.acceptReview("rev-1", "Oke") as RepositoryResult.Error
+
+        assertEquals("SYNC_REVIEW_NOT_ACCEPTABLE", error.code)
+        assertTrue(error.details.toString().contains("Isi tidak terbaca"))
     }
 
     @Test

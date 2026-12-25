@@ -2,6 +2,7 @@ package id.dagara.app.data.repository.v1
 
 import id.dagara.app.data.remote.ApiErrorCodes
 import id.dagara.app.data.remote.safeApiCall
+import id.dagara.app.data.remote.v1.AcceptSyncReviewV1Request
 import id.dagara.app.data.remote.v1.DismissSyncReviewV1Request
 import id.dagara.app.data.remote.v1.OwnerSyncReviewV1Dto
 import id.dagara.app.data.remote.v1.ProductDataDto
@@ -58,6 +59,11 @@ data class OwnerSyncReviewActionResult(
     val resultingResourceId: String?,
     val flags: List<String>,
     val cashImpact: SyncReviewCashImpact?,
+    val receiptNumber: String? = null,
+    /** Hanya terisi bila nomor nota diganti karena sudah dipakai atau tidak terbaca. */
+    val originalReceiptNumber: String? = null,
+    /** Hanya terisi bila datanya masuk ke shift susulan. */
+    val recoveredSessionNumber: String? = null,
 )
 
 interface OwnerSyncReviewRepository {
@@ -76,6 +82,9 @@ interface OwnerSyncReviewRepository {
     suspend fun getPendingCount(): RepositoryResult<Int>
 
     suspend fun getReviewDetail(id: String): RepositoryResult<OwnerSyncReviewItem>
+
+    /** [customerId] hanya diisi setelah server menjawab `SYNC_REVIEW_INPUT_REQUIRED`. */
+    suspend fun acceptReview(id: String, note: String, customerId: String? = null): RepositoryResult<OwnerSyncReviewActionResult>
 
     suspend fun retryReview(id: String): RepositoryResult<OwnerSyncReviewActionResult>
 
@@ -181,6 +190,14 @@ class V1OwnerSyncReviewRepository(
         } ?: false
     }
 
+    override suspend fun acceptReview(
+        id: String,
+        note: String,
+        customerId: String?,
+    ): RepositoryResult<OwnerSyncReviewActionResult> = executeReviewAction("Respons penerimaan tinjauan kosong.") {
+        syncApiProvider().acceptReview(id, AcceptSyncReviewV1Request(note = note.trim(), customerId = customerId))
+    }
+
     override suspend fun retryReview(id: String): RepositoryResult<OwnerSyncReviewActionResult> =
         executeReviewAction("Respons coba ulang kosong.") { syncApiProvider().retryReview(id) }
 
@@ -212,6 +229,9 @@ class V1OwnerSyncReviewRepository(
                     resultingResourceId = dto.resultingResourceId,
                     flags = dto.flags,
                     cashImpact = dto.cashImpact?.toDomain(),
+                    receiptNumber = dto.receiptNumber,
+                    originalReceiptNumber = dto.originalReceiptNumber,
+                    recoveredSessionNumber = dto.recoveredSessionNumber,
                 )
             )
         }

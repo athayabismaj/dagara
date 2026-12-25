@@ -295,7 +295,7 @@ private fun OwnerSyncReviewsNavRoute(
         return
     }
 
-    if (!AppAccessPolicy.can(sessionUser.role, AppCapability.SYNC)) {
+    if (!AppAccessPolicy.canDecideSyncReviews(sessionUser)) {
         LaunchedEffect(Unit) {
             navController.navigate(AppRoute.Dashboard.route) {
                 launchSingleTop = true

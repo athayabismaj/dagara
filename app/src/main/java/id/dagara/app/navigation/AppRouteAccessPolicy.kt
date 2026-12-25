@@ -193,6 +193,13 @@ internal object AppAccessPolicy {
         return can(roleCaps, capability)
     }
 
+    /**
+     * Keputusan tinjauan hanya milik OWNER, sama dengan penjaga di server. Izin tambahan dari server tidak
+     * membuka layar ini untuk KASIR.
+     */
+    fun canDecideSyncReviews(user: SessionUser?): Boolean =
+        user?.role?.trim()?.uppercase(Locale.ROOT) == ROLE_OWNER && can(user, AppCapability.SYNC)
+
     fun canOpenCashSession(role: String?): Boolean = can(role, AppCapability.CASHIER_SHIFT)
 
     fun canOpenCashSession(user: SessionUser?): Boolean = can(user, AppCapability.CASHIER_SHIFT)
@@ -230,6 +237,7 @@ internal object AppRouteAccessPolicy {
         }
         val capability = requiredCapability(value) ?: return false
         if (capability == AppCapability.AUTH) return true
+        if (value == AppRoute.OwnerSyncReviews.route) return AppAccessPolicy.canDecideSyncReviews(user)
         return AppAccessPolicy.can(user, capability)
     }
 

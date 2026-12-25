@@ -102,6 +102,12 @@ class OwnerSyncReviewViewModelTest {
         override suspend fun getReviewDetail(id: String): RepositoryResult<OwnerSyncReviewItem> =
             RepositoryResult.Success(items.first { it.id == id })
 
+        override suspend fun acceptReview(
+            id: String,
+            note: String,
+            customerId: String?,
+        ): RepositoryResult<OwnerSyncReviewActionResult> = retryReview(id)
+
         override suspend fun retryReview(id: String): RepositoryResult<OwnerSyncReviewActionResult> =
             RepositoryResult.Success(
                 OwnerSyncReviewActionResult(
