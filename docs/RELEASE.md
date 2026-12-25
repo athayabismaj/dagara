@@ -74,6 +74,8 @@ chmod 600 ~/.dagara-secrets/dagara-release.jks ~/.dagara-secrets/keystore.proper
 - `DAGARA_KEYSTORE_PROPERTIES` *(wajib)*: path absolut ke file `keystore.properties` di **luar** repository.
 - `DAGARA_SENTRY_DSN` *(opsional)*: DSN Sentry untuk pelaporan crash release. Jika kosong, SDK Sentry otomatis nonaktif dan build tetap sukses.
 - `DAGARA_SENTRY_ENV` *(opsional, default `production`)*: nama environment Sentry (misalnya `-PDAGARA_SENTRY_ENV=staging` untuk APK uji staging). Sentry aktif **hanya di build release** bila DSN terisi, dengan `sendDefaultPii=false`, deteksi ANR aktif, serta scrubbing otomatis terhadap token, header `Authorization`, body/query request, data pelanggan, PIN/password, dan payload transaksi.
+- `DAGARA_SUPPORT_WHATSAPP` *(opsional)*: nomor WhatsApp di halaman **Bantuan & dukungan**, misalnya `081234567890`.
+- `DAGARA_SUPPORT_EMAIL` *(opsional)*: alamat email di halaman yang sama. Kontak yang kosong atau tidak sah tidak menampilkan tombol.
 
 Build release akan **gagal cepat** dengan pesan error jelas apabila `DAGARA_API_BASE_URL` kosong/bukan HTTPS/menggunakan host lokal, `DAGARA_KEYSTORE_PROPERTIES` kosong/di dalam repo/tidak ditemukan, atau file keystore tidak ada.
 

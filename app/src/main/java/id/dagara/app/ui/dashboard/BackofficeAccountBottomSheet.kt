@@ -181,7 +181,7 @@ fun BackofficeAccountBottomSheet(
         } else {
             null
         }
-        val isPrinterConfigured = devicePreferences.printerBluetoothAddress.isNotBlank()
+        val isPrinterConfigured = devicePreferences.isPrinterConfigured
 
         val accountUtilityItems = buildList {
             if (onLockScreen != null) {
@@ -363,7 +363,7 @@ internal fun BackofficeAccountPopoverOverlay(
         null
     }
 
-    val isPrinterConfigured = devicePreferences.printerBluetoothAddress.isNotBlank()
+    val isPrinterConfigured = devicePreferences.isPrinterConfigured
 
     val accountUtilityItems = buildList {
         if (onLockScreen != null) {

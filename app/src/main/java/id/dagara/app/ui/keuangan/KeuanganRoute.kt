@@ -86,7 +86,7 @@ internal fun KeuanganRoute(
         userName = normalizeOwnerDisplayName(name),
         role = role,
         storeName = storeName,
-        isPrinterConfigured = accountContext.devicePreferences.printerBluetoothAddress.isNotBlank(),
+        isPrinterConfigured = accountContext.devicePreferences.isPrinterConfigured,
         capabilities = capabilities,
     )
 

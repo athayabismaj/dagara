@@ -42,7 +42,16 @@ data class DocumentSettingsUiState(
     val driverInstructionsError: String? = null,
     val driverInstructionErrors: Map<Int, String> = emptyMap(),
     val updatedAt: String? = null,
+    /** Isi terakhir yang tersimpan di server. */
+    val savedContent: List<List<String>>? = null,
 ) {
+    private val content: List<List<String>>
+        get() = listOf(invoiceTerms, listOf(invoiceFooter), fleetOptions, driverInstructions)
+
+    val hasUnsavedChanges: Boolean get() = savedContent != null && savedContent != content
+
+    fun markSaved(): DocumentSettingsUiState = copy(savedContent = content)
+
     val canSave: Boolean
         get() = isLoadedFromServer && !isLoading && !isSaving
 
@@ -95,7 +104,7 @@ class DocumentSettingsViewModel(
                             fleetOptions = data.fleetOptions,
                             driverInstructions = data.driverInstructions,
                             updatedAt = data.updatedAt,
-                        )
+                        ).markSaved()
                     }
                 }
                 is RepositoryResult.Error -> {
@@ -279,7 +288,7 @@ class DocumentSettingsViewModel(
                             fleetOptions = saved.fleetOptions,
                             driverInstructions = saved.driverInstructions,
                             updatedAt = saved.updatedAt,
-                        )
+                        ).markSaved()
                     }
                 }
                 is RepositoryResult.Error -> {

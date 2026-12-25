@@ -56,6 +56,7 @@ internal data class ProdukSidebarModel(
     val onLockScreenClick: (() -> Unit)? = null,
     val onProfileClick: () -> Unit = {},
     val onLogoutClick: () -> Unit = {},
+    val onOpenDestination: ((AdminDestination) -> Unit)? = null,
 )
 
 /** Semua jalan keluar lewat menu samping melewati pemeriksaan [leave] yang sama dengan tombol kembali. */
@@ -65,6 +66,7 @@ internal fun ProdukSidebarModel.guardedBy(leave: (() -> Unit) -> Unit) = copy(
     onSettingsClick = { leave(onSettingsClick) },
     onProfileClick = { leave(onProfileClick) },
     onLogoutClick = { leave(onLogoutClick) },
+    onOpenDestination = onOpenDestination?.let { open -> { destination -> leave { open(destination) } } },
 )
 
 /**
@@ -101,6 +103,7 @@ internal fun ProdukPageShell(
                     onLockScreenClick = sidebar.onLockScreenClick,
                     onProfileClick = sidebar.onProfileClick,
                     onLogoutClick = sidebar.onLogoutClick,
+                    onOpenDestination = sidebar.onOpenDestination,
                     modifier = Modifier
                         .width(if (isRail) OwnerBerandaDimens.relTablet else OwnerBerandaDimens.sidebarTabletMendatar)
                         .syncButtonObstacle(SyncObstacleKind.CONTENT_START)
@@ -142,7 +145,7 @@ internal fun ProdukSidebarHost(
             userName = normalizeOwnerDisplayName(name),
             role = role,
             storeName = LocalStoreIdentity.current.displayStoreName(),
-            isPrinterConfigured = accountContext.devicePreferences.printerBluetoothAddress.isNotBlank(),
+            isPrinterConfigured = accountContext.devicePreferences.isPrinterConfigured,
             isLandscapeCollapsed = sidebarCollapsed,
             onToggleLandscapeCollapsed = {
                 scope.launch { settingsDataSource?.setOwnerSidebarCollapsed(!sidebarCollapsed) }
@@ -162,6 +165,7 @@ internal fun ProdukSidebarHost(
             onLockScreenClick = LocalOwnerLockScreen.current,
             onProfileClick = onProfileClick,
             onLogoutClick = { showLogoutConfirm = true },
+            onOpenDestination = destinationNavigator,
         ),
     )
 

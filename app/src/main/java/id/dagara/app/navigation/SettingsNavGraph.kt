@@ -1,0 +1,93 @@
+package id.dagara.app.navigation
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.navigation.NavGraphBuilder
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.composable
+import id.dagara.app.data.di.AppContainer
+import id.dagara.app.data.session.SessionManager
+import id.dagara.app.data.session.SessionUser
+import id.dagara.app.ui.auth.AuthViewModel
+import id.dagara.app.ui.dashboard.owner.OwnerSettingsRoute
+import id.dagara.app.ui.help.AboutRoute
+import id.dagara.app.ui.help.HelpRoute
+import id.dagara.app.ui.settings.pages.CashierDevicesRoute
+import id.dagara.app.ui.settings.pages.CashierRulesRoute
+import id.dagara.app.ui.settings.pages.DeviceSettingsRoute
+import id.dagara.app.ui.settings.pages.DocumentSettingsRoute
+import id.dagara.app.ui.settings.pages.PaymentSettingsRoute
+import id.dagara.app.ui.settings.pages.ReceiptSettingsRoute
+import id.dagara.app.ui.settings.pages.SettingsPageHost
+import id.dagara.app.ui.settings.pages.StoreIdentityRoute
+import id.dagara.app.ui.settings.pages.TaxSettingsRoute
+
+/** Menu Pengaturan pemilik, semua halamannya, serta Bantuan dan Tentang untuk kedua peran. */
+internal fun NavGraphBuilder.settingsGraph(
+    navController: NavHostController,
+    sessionManager: SessionManager,
+    appContainer: AppContainer,
+    authViewModel: AuthViewModel?,
+) {
+    fun open(route: String) = navController.navigate(route) { launchSingleTop = true }
+
+    fun page(route: AppRoute, content: @Composable (SettingsPageHost) -> Unit) = composable(route.route) {
+        val observedUser by sessionManager.activeSessionFlow.collectAsState()
+        val user = observedUser ?: sessionManager.readSessionUser()
+        if (user == null) {
+            LaunchedEffect(Unit) { logout(sessionManager, navController) }
+        } else {
+            content(
+                SettingsPageHost(
+                    container = appContainer,
+                    user = user,
+                    onBack = { navController.popOrFallbackToDashboard(user.role) },
+                    onProfileClick = { open(user.profileRoute()) },
+                    onLogout = { signOut(authViewModel, sessionManager, navController) },
+                    onCashierDevicesClick = { open(AppRoute.AdminCashierDevices.route) }
+                        .takeIf { AppRouteAccessPolicy.isAllowed(AppRoute.AdminCashierDevices.route, user) },
+                ),
+            )
+        }
+    }
+
+    page(AppRoute.AdminSettings) { host ->
+        val role = host.user.role
+        OwnerSettingsRoute(
+            name = host.user.name,
+            role = role,
+            onDashboardClick = { navController.navigateBackofficePage(AppRoute.Dashboard.route, role) },
+            onTransactionsClick = { navController.navigateBackofficePage(AppRoute.BackofficeTransactions.route, role) },
+            onFinanceClick = { navController.navigateBackofficePage(AppRoute.BackofficeFinance.route, role) },
+            onStockClick = { navController.navigateBackofficePage(AppRoute.BackofficeStock.route, role) },
+            onProfileClick = host.onProfileClick,
+            onLogout = host.onLogout,
+        )
+    }
+    page(AppRoute.AdminStoreSettings) { StoreIdentityRoute(it) }
+    page(AppRoute.AdminTaxSettings) { TaxSettingsRoute(it) }
+    page(AppRoute.AdminPaymentSettings) { PaymentSettingsRoute(it) }
+    page(AppRoute.AdminReceiptSettings) { ReceiptSettingsRoute(it) }
+    page(AppRoute.AdminDocumentSettings) { DocumentSettingsRoute(it) }
+    page(AppRoute.AdminCashierRules) { CashierRulesRoute(it) }
+    page(AppRoute.AdminCashierDevices) { CashierDevicesRoute(it) }
+    page(AppRoute.AdminDeviceSettings) { DeviceSettingsRoute(it) }
+    page(AppRoute.CashierSettings) { DeviceSettingsRoute(it) }
+    page(AppRoute.About) { AboutRoute(it) }
+    page(AppRoute.Help) { host ->
+        HelpRoute(
+            host = host,
+            onSyncClick = { open(host.user.syncRoute()) },
+            onSetupGuideClick = { open(AppRoute.OwnerOnboarding.route) }
+                .takeIf { AppRouteAccessPolicy.isAllowed(AppRoute.OwnerOnboarding.route, host.user) },
+        )
+    }
+}
+
+private fun SessionUser.profileRoute(): String =
+    if (AppRouteAccessPolicy.isAllowed(AppRoute.AdminProfile.route, this)) AppRoute.AdminProfile.route else AppRoute.CashierProfile.route
+
+private fun SessionUser.syncRoute(): String =
+    if (AppRouteAccessPolicy.isAllowed(AppRoute.SyncCenter.route, this)) AppRoute.SyncCenter.route else AppRoute.CashierSync.route

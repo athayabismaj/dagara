@@ -80,7 +80,7 @@ private fun rememberCashierAccountPopoverSpec(
     }
     val isNetworkHealthy = offlineStatus.isInternetOnline && offlineStatus.backendStatus == BackendStatus.CONNECTED
     val hasSyncIssues = !isNetworkHealthy || syncBadgeCount > 0 || offlineStatus.totalSyncBadgeCount > 0
-    val isPrinterConfigured = devicePreferences.printerBluetoothAddress.isNotBlank()
+    val isPrinterConfigured = devicePreferences.isPrinterConfigured
 
     val logoutAllClick = LocalLogoutAllDevices.current
 

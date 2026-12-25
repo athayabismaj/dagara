@@ -27,6 +27,15 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+/** Yang dibutuhkan untuk memastikan PIN akun sebelum kunci layar dinyalakan. */
+internal data class SettingsPinLockDeps(
+    val pinUnlockService: PinUnlockService? = null,
+    val authRepository: AuthRepository? = null,
+    val idleLockTracker: IdleLockTracker? = null,
+    val isPinConfirmedProvider: (suspend () -> Boolean)? = null,
+    val markPinConfirmedAction: (suspend () -> Unit)? = null,
+)
+
 internal data class DeviceSettingsForm(
     val paperSize: String = "58mm",
     val connectionType: PrinterConnectionType = PrinterConnectionType.BLUETOOTH,

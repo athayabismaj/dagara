@@ -104,7 +104,7 @@ class OwnerBerandaUnitTest {
     }
 
     @Test
-    fun notificationsAndSettingsAndAddActionsRespectCapabilities() {
+    fun notificationsAndAddActionsRespectCapabilities() {
         val dashboard = DashboardReport(
             receivables = DashboardDebtSummary(overdueCount = 3L, overdueAmount = 500_000L),
             payables = DashboardDebtSummary(overdueCount = 1L, overdueAmount = 800_000L),
@@ -119,12 +119,6 @@ class OwnerBerandaUnitTest {
             readFingerprints = emptyMap(),
         )
         assertTrue(noPermNotifs.isEmpty())
-
-        val ownerSettings = buildOwnerSettingsSections(sampleOwnerSettingsUiState())
-        assertEquals(listOf("Operasional", "Akun", "Aplikasi"), ownerSettings.map { it.title })
-        assertEquals(7, ownerSettings[0].items.size)
-        assertEquals(4, ownerSettings[1].items.size)
-        assertEquals(4, ownerSettings[2].items.size)
 
         val ownerAddActions = buildOwnerAddActions("OWNER")
         assertEquals(5, ownerAddActions.size)

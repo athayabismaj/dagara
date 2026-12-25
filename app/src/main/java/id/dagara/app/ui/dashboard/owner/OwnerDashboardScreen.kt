@@ -193,7 +193,7 @@ fun OwnerDashboardScreen(
     val isSynced = remember(accountContext.isNetworkHealthy, offlineUiState) {
         accountContext.isNetworkHealthy && offlineUiState.failedSyncCount == 0
     }
-    val isPrinterConfigured = accountContext.devicePreferences.printerBluetoothAddress.isNotBlank()
+    val isPrinterConfigured = accountContext.devicePreferences.isPrinterConfigured
 
     val mappedState = remember(
         name,

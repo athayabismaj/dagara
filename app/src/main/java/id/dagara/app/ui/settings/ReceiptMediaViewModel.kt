@@ -2,6 +2,7 @@ package id.dagara.app.ui.settings
 
 import android.content.Context
 import android.net.Uri
+import android.provider.OpenableColumns
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -12,6 +13,7 @@ import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.repository.v1.StoreSettingsRepository
 import id.dagara.app.data.sync.runSuspendCatching
 import id.dagara.app.ui.common.viewModelFactory
+import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -207,4 +209,30 @@ internal class ReceiptMediaViewModel(
             ReceiptMediaViewModel(repository, localSettings, mediaCache, tenantIdProvider)
         }
     }
+}
+
+/** Dibaca sampai sedikit di atas batas ukuran supaya berkas terlalu besar ditolak dengan pesan yang tepat. */
+private fun readReceiptMediaUploadBytes(
+    context: Context,
+    uri: Uri,
+    kind: ReceiptMediaKind,
+): Pair<ByteArray, String?> {
+    val resolver = context.contentResolver
+    val fileName = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+        if (cursor.moveToFirst()) cursor.getString(0) else null
+    }
+    val maxRead = kind.maxBytes + 16
+    val bytes = resolver.openInputStream(uri)?.use { stream ->
+        val out = ByteArrayOutputStream()
+        val buf = ByteArray(8192)
+        var total = 0
+        while (total < maxRead) {
+            val read = stream.read(buf, 0, minOf(buf.size, maxRead - total))
+            if (read <= 0) break
+            out.write(buf, 0, read)
+            total += read
+        }
+        out.toByteArray()
+    } ?: ByteArray(0)
+    return bytes to fileName
 }

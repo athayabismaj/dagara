@@ -203,7 +203,7 @@ fun AppNavGraph(
         }
     }
 
-    val canOpenPersonalSyncPage = AppRouteAccessPolicy.isAllowed(AppRoute.CashierSync.route, sessionRole)
+    val canOpenPersonalSyncPage = AppRouteAccessPolicy.isAllowed(AppRoute.CashierSync.route, sessionUser)
     val cashierSyncNavigator: (() -> Unit)? = if (canOpenPersonalSyncPage) {
         {
             if (navController.currentBackStackEntry?.destination?.route != AppRoute.CashierSync.route) {
@@ -228,14 +228,14 @@ fun AppNavGraph(
             isAuthRoute -> {
                 appContainer.offlineStatusRepository.refreshBackendHealthAsync(force = true)
             }
-            AppRouteAccessPolicy.isAllowed(AppRoute.CashierSync.route, sessionRole) -> {
+            AppRouteAccessPolicy.isAllowed(AppRoute.CashierSync.route, sessionUser) -> {
                 if (navController.currentBackStackEntry?.destination?.route != AppRoute.CashierSync.route) {
                     navController.navigate(AppRoute.CashierSync.route) {
                         launchSingleTop = true
                     }
                 }
             }
-            AppRouteAccessPolicy.isAllowed(AppRoute.SyncCenter.route, sessionRole) -> {
+            AppRouteAccessPolicy.isAllowed(AppRoute.SyncCenter.route, sessionUser) -> {
                 if (navController.currentBackStackEntry?.destination?.route != AppRoute.SyncCenter.route) {
                     navController.navigate(AppRoute.SyncCenter.route) {
                         launchSingleTop = true
@@ -339,6 +339,7 @@ fun AppNavGraph(
             },
         ),
         LocalStoreIdentity provides storeIdentity,
+        LocalEffectiveCapabilities provides sessionUser?.let(AppAccessPolicy::effectiveCapabilities),
         LocalTerminalIdentity provides terminalIdentity,
         LocalReceiptIdentity provides receiptIdentity,
         LocalDocumentProfile provides documentProfile,
@@ -354,12 +355,12 @@ fun AppNavGraph(
         ),
         LocalAdminDestinationNavigator provides { destination ->
             destination.adminRouteOrNull(sessionRole)?.let { route ->
-                val destinationRoute = if (AppRouteAccessPolicy.isAllowed(route, sessionRole)) {
+                val destinationRoute = if (AppRouteAccessPolicy.isAllowed(route, sessionUser)) {
                     route
                 } else {
                     AppRoute.Dashboard.route
                 }
-                if (AppAccessPolicy.can(sessionRole, AppCapability.BACKOFFICE)) {
+                if (AppAccessPolicy.can(sessionUser, AppCapability.BACKOFFICE)) {
                     navController.navigateBackofficePage(destinationRoute, sessionRole)
                 } else if (destinationRoute == AppRoute.CashierPos.route) {
                     navController.navigateToCashierPosRoot()
@@ -543,5 +544,13 @@ internal fun AdminDestination.adminRouteOrNull(role: String?): String? {
         AdminDestination.StoreSettings -> AppRoute.AdminStoreSettings.route
         AdminDestination.DeviceSettings -> if (isCashier) AppRoute.CashierSettings.route else AppRoute.AdminDeviceSettings.route
         AdminDestination.ReceiptSettings -> AppRoute.AdminReceiptSettings.route
+        AdminDestination.TaxSettings -> AppRoute.AdminTaxSettings.route
+        AdminDestination.PaymentSettings -> AppRoute.AdminPaymentSettings.route
+        AdminDestination.DocumentSettings -> AppRoute.AdminDocumentSettings.route
+        AdminDestination.CashierRules -> AppRoute.AdminCashierRules.route
+        AdminDestination.CashierDevices -> AppRoute.AdminCashierDevices.route
+        AdminDestination.SetupGuide -> AppRoute.OwnerOnboarding.route
+        AdminDestination.Help -> AppRoute.Help.route
+        AdminDestination.About -> AppRoute.About.route
     }
 }

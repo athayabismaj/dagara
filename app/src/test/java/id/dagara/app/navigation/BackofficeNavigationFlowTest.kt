@@ -26,6 +26,13 @@ class BackofficeNavigationFlowTest {
             AppRoute.AdminStoreSettings,
             AppRoute.AdminDeviceSettings,
             AppRoute.AdminReceiptSettings,
+            AppRoute.AdminTaxSettings,
+            AppRoute.AdminPaymentSettings,
+            AppRoute.AdminDocumentSettings,
+            AppRoute.AdminCashierRules,
+            AppRoute.AdminCashierDevices,
+            AppRoute.Help,
+            AppRoute.About,
             AppRoute.DataExport,
         ).forEach {
             assertFalse(isBackofficePrimaryRoute(it.route, "OWNER"))
@@ -87,6 +94,26 @@ class BackofficeNavigationFlowTest {
         assertEquals(AppRoute.CashierSettings.route, AdminDestination.DeviceSettings.adminRouteOrNull("kasir"))
         assertEquals(AppRoute.AdminReceiptSettings.route, AdminDestination.ReceiptSettings.adminRouteOrNull("owner"))
         assertNull(AdminDestination.ReceiptSettings.adminRouteOrNull("admin"))
+        assertEquals(AppRoute.AdminTaxSettings.route, AdminDestination.TaxSettings.adminRouteOrNull("owner"))
+        assertEquals(AppRoute.AdminPaymentSettings.route, AdminDestination.PaymentSettings.adminRouteOrNull("owner"))
+        assertEquals(AppRoute.AdminDocumentSettings.route, AdminDestination.DocumentSettings.adminRouteOrNull("owner"))
+        assertEquals(AppRoute.AdminCashierRules.route, AdminDestination.CashierRules.adminRouteOrNull("owner"))
+        assertEquals(AppRoute.AdminCashierDevices.route, AdminDestination.CashierDevices.adminRouteOrNull("owner"))
+        assertEquals(AppRoute.OwnerOnboarding.route, AdminDestination.SetupGuide.adminRouteOrNull("owner"))
+        listOf("owner", "kasir").forEach { role ->
+            assertEquals(AppRoute.Help.route, AdminDestination.Help.adminRouteOrNull(role))
+            assertEquals(AppRoute.About.route, AdminDestination.About.adminRouteOrNull(role))
+        }
+        listOf(
+            AdminDestination.StoreSettings,
+            AdminDestination.TaxSettings,
+            AdminDestination.PaymentSettings,
+            AdminDestination.ReceiptSettings,
+            AdminDestination.DocumentSettings,
+            AdminDestination.CashierRules,
+            AdminDestination.CashierDevices,
+            AdminDestination.SetupGuide,
+        ).forEach { assertFalse("$it terbuka untuk kasir", AppRouteAccessPolicy.isAllowed(it.adminRouteOrNull("kasir"), "kasir")) }
 
         assertEquals(CashierDestination.CashSession, AdminDestination.CashierCashSession.toCashierDestination())
         assertEquals(CashierDestination.CashSession, AdminDestination.CashReconciliation.toCashierDestination())

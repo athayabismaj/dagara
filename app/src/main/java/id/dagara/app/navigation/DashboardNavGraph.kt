@@ -30,7 +30,6 @@ import id.dagara.app.ui.dashboard.BackofficeSection
 import id.dagara.app.ui.dashboard.cashier.CashierMenuScreen
 import id.dagara.app.ui.dashboard.owner.DashboardNavDestination
 import id.dagara.app.ui.dashboard.owner.OwnerDashboardScreen
-import id.dagara.app.ui.dashboard.owner.OwnerSettingsRoute
 import id.dagara.app.ui.keuangan.KeuanganRoute
 import id.dagara.app.ui.dashboard.isOwnerPersona
 import id.dagara.app.ui.onboarding.OwnerOnboardingRoute
@@ -38,10 +37,6 @@ import id.dagara.app.ui.produk.ProdukRoute
 import id.dagara.app.ui.transaksi.TransaksiRoute
 import id.dagara.app.ui.transaksi.detail.DetailNotaPembelianRoute
 import id.dagara.app.ui.transaksi.riwayat.RiwayatPembelianRoute
-import id.dagara.app.ui.settings.CashierSettingsScreen
-import id.dagara.app.ui.settings.AdminSettingsScreen
-import id.dagara.app.ui.settings.SettingsPage
-import id.dagara.app.ui.settings.SettingsPinLockDeps
 import id.dagara.app.ui.suppliers.AdminSupplierDetailScreen
 import id.dagara.app.ui.suppliers.AdminSupplierFormScreen
 import id.dagara.app.ui.suppliers.AdminSupplierScreen
@@ -559,75 +554,6 @@ internal fun NavGraphBuilder.dashboardGraph(
             }
         }
 
-        composable(AppRoute.CashierSettings.route) {
-            val sessionUser = sessionManager.readSessionUser()
-
-            if (sessionUser == null) {
-                LaunchedEffect(Unit) {
-                    sessionManager.logout()
-                    navController.navigate(AppRoute.Login.route) {
-                        popUpTo(0)
-                        launchSingleTop = true
-                    }
-                }
-            } else {
-                CashierSettingsScreen(
-                    userName = sessionUser.name,
-                    role = sessionUser.role,
-                    storeSettingsRepository = appContainer.storeSettingsRepository,
-                    localAppSettingsDataSource = appContainer.localAppSettingsDataSource,
-                    terminalReceiptSequenceManager = appContainer.terminalReceiptSequenceManager,
-                    pinLockDeps = SettingsPinLockDeps(
-                        pinUnlockService = appContainer.pinUnlockService,
-                        authRepository = appContainer.authRepository,
-                        idleLockTracker = appContainer.idleLockTracker,
-                        isPinConfirmedProvider = { appContainer.isCurrentUserPinConfirmed() },
-                        markPinConfirmedAction = { appContainer.markCurrentUserPinConfirmed() },
-                    ),
-                    onBack = {
-                        if (!navController.popBackStack()) {
-                            navController.navigate(AppRoute.Dashboard.route) {
-                                popUpTo(AppRoute.Dashboard.route) { inclusive = true }
-                            }
-                        }
-                    },
-                    onDashboardClick = {
-                        navController.navigateToCashierPosRoot()
-                    },
-                    onPosClick = {
-                        navController.navigateToCashierPosRoot()
-                    },
-                    onCashSessionClick = {
-                        navController.navigate(AppRoute.CashierCashSession.route) {
-                            popUpTo(AppRoute.Dashboard.route)
-                        }
-                    },
-                    onTransactionHistoryClick = {
-                        navController.navigate(AppRoute.CashierTransactionHistory.route) {
-                            popUpTo(AppRoute.Dashboard.route)
-                        }
-                    },
-                    onProfileClick = {
-                        navController.navigate(AppRoute.CashierProfile.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onSettingsClick = {
-                        navController.navigate(AppRoute.CashierSettings.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onLogout = {
-                        sessionManager.logout()
-                        navController.navigate(AppRoute.Login.route) {
-                            popUpTo(0)
-                            launchSingleTop = true
-                        }
-                    }
-                )
-            }
-        }
-
         composable(AppRoute.AdminProfile.route) { backStackEntry ->
             val observedSessionUser by sessionManager.activeSessionFlow.collectAsState()
             val sessionUser = observedSessionUser ?: sessionManager.readSessionUser()
@@ -747,139 +673,7 @@ internal fun NavGraphBuilder.dashboardGraph(
             }
         }
 
-        val renderAdminSettings: @Composable (SettingsPage?) -> Unit = { initialPage ->
-            val observedSessionUser by sessionManager.activeSessionFlow.collectAsState()
-            val sessionUser = observedSessionUser ?: sessionManager.readSessionUser()
-
-            if (sessionUser == null) {
-                LaunchedEffect(Unit) {
-                    sessionManager.logout()
-                    navController.navigate(AppRoute.Login.route) {
-                        popUpTo(0)
-                        launchSingleTop = true
-                    }
-                }
-            } else {
-                fun navigate(route: String) {
-                    navController.navigate(route) {
-                        launchSingleTop = true
-                    }
-                }
-
-                AdminSettingsScreen(
-                    name = sessionUser.name,
-                    role = sessionUser.role,
-                    storeSettingsRepository = appContainer.storeSettingsRepository,
-                    localAppSettingsDataSource = appContainer.localAppSettingsDataSource,
-                    terminalReceiptSequenceManager = appContainer.terminalReceiptSequenceManager,
-                    terminalRepository = appContainer.terminalRepository,
-                    receiptMediaLocalCache = appContainer.receiptMediaLocalCache,
-                    tenantIdProvider = { sessionManager.readSessionUser()?.tenantId },
-                    bankAccountRepository = appContainer.bankAccountRepository,
-                    documentSettingsRepository = appContainer.documentSettingsRepository,
-                    pinLockDeps = SettingsPinLockDeps(
-                        pinUnlockService = appContainer.pinUnlockService,
-                        authRepository = appContainer.authRepository,
-                        idleLockTracker = appContainer.idleLockTracker,
-                        isPinConfirmedProvider = { appContainer.isCurrentUserPinConfirmed() },
-                        markPinConfirmedAction = { appContainer.markCurrentUserPinConfirmed() },
-                    ),
-                    initialPage = initialPage,
-                    onBackToPrevious = { navController.popBackStack() },
-                    onDashboardClick = { navigate(AppRoute.Dashboard.route) },
-                    onProductsClick = { navigate(AppRoute.Products.route) },
-                    onAddProductClick = { navigate(AppRoute.AddProduct.route) },
-                    onProductCategoriesClick = { navigate(AppRoute.KategoriSatuan.kategoriRoute) },
-                    onProductUnitsClick = { navigate(AppRoute.KategoriSatuan.satuanRoute) },
-                    onCashReconciliationClick = { navigate(AppRoute.CashReconciliation.route) },
-                    onSalesTransactionsClick = { navigate(AppRoute.SalesTransactions.route) },
-                    onReportsClick = { navigate(AppRoute.Reports.route) },
-                    onPriceManagementClick = { navigate(AppRoute.PriceManagement.route) },
-                    onStockOpnameClick = { navigate(AppRoute.StockOpname.route) },
-                    onStockOpnameFormClick = { navigate(AppRoute.StockOpnameForm.createRoute()) },
-                    onIncomingGoodsClick = { navigate(AppRoute.BackofficeTransactions.route) },
-                    onIncomingGoodsFormClick = { navigate(AppRoute.IncomingGoodsForm.createRoute()) },
-                    onSuppliersClick = { navigate(AppRoute.Suppliers.route) },
-                    onPurchaseHistoryClick = { navigate(AppRoute.PurchaseHistory.route) },
-                    onStockReportClick = { navigate(AppRoute.StockReport.route) },
-                    onSupplierDebtsClick = { navigate(AppRoute.SupplierDebts.route) },
-                    onCashSessionHistoryClick = { navigate(AppRoute.CashSessionHistory.route) },
-                    onCashReconciliationDetailClick = { navigate(AppRoute.CashReconciliationDetail.createRoute()) },
-                    onCashExpensesClick = { navigate(AppRoute.CashExpenses.route) },
-                    onReceivablesClick = { navigate(AppRoute.Receivables.route) },
-                    onReceivablePaymentsClick = { navigate(AppRoute.ReceivablePayments.route) },
-                    onCustomersClick = { navigate(AppRoute.Customers.route) },
-                    onOperationalAuditClick = {
-                        navigate(AppRoute.OperationalAudit.createRoute("TERMINAL"))
-                    },
-                    onUserManagementClick = { navigate(AppRoute.UserManagement.route) },
-                    onSecurityLogClick = {},
-                    onProfileClick = { navigate(AppRoute.AdminProfile.route) },
-                    onSettingsClick = { navigate(AppRoute.AdminSettings.route) },
-                    onLogout = {
-                        sessionManager.logout()
-                        navController.navigate(AppRoute.Login.route) {
-                            popUpTo(0)
-                            launchSingleTop = true
-                        }
-                    }
-                )
-            }
-        }
-
-        composable(AppRoute.AdminSettings.route) {
-            val sessionUser = sessionManager.readSessionUser()
-            if (sessionUser == null) {
-                LaunchedEffect(Unit) {
-                    sessionManager.logout()
-                    navController.navigate(AppRoute.Login.route) {
-                        popUpTo(0)
-                        launchSingleTop = true
-                    }
-                }
-            } else if (isOwnerPersona(sessionUser.role)) {
-                OwnerSettingsRoute(
-                    name = sessionUser.name,
-                    role = sessionUser.role,
-                    onDashboardClick = {
-                        navController.navigateBackofficePage(AppRoute.Dashboard.route, sessionUser.role)
-                    },
-                    onTransactionsClick = {
-                        navController.navigateBackofficePage(AppRoute.BackofficeTransactions.route, sessionUser.role)
-                    },
-                    onFinanceClick = {
-                        navController.navigateBackofficePage(AppRoute.BackofficeFinance.route, sessionUser.role)
-                    },
-                    onStockClick = {
-                        navController.navigateBackofficePage(AppRoute.BackofficeStock.route, sessionUser.role)
-                    },
-                    onProfileClick = {
-                        navController.navigate(AppRoute.AdminProfile.route) { launchSingleTop = true }
-                    },
-                    onLogout = {
-                        sessionManager.logout()
-                        navController.navigate(AppRoute.Login.route) {
-                            popUpTo(0)
-                            launchSingleTop = true
-                        }
-                    },
-                )
-            } else {
-                renderAdminSettings(null)
-            }
-        }
-
-        composable(AppRoute.AdminStoreSettings.route) {
-            renderAdminSettings(SettingsPage.STORE)
-        }
-
-        composable(AppRoute.AdminDeviceSettings.route) {
-            renderAdminSettings(SettingsPage.DEVICE)
-        }
-
-        composable(AppRoute.AdminReceiptSettings.route) {
-            renderAdminSettings(SettingsPage.RECEIPT)
-        }
+        settingsGraph(navController, sessionManager, appContainer, authViewModel)
 
         composable(AppRoute.OwnerOnboarding.route) {
             OwnerOnboardingRoute(
@@ -1263,7 +1057,21 @@ private fun RedirectToLogin(sessionManager: SessionManager, navController: NavHo
     }
 }
 
-private fun logout(sessionManager: SessionManager, navController: NavHostController) {
+/** Keluar dari HP ini: sesinya dicabut di server lebih dulu, lalu kembali ke halaman masuk. */
+internal fun signOut(authViewModel: AuthViewModel?, sessionManager: SessionManager, navController: NavHostController) {
+    if (authViewModel == null) {
+        logout(sessionManager, navController)
+        return
+    }
+    authViewModel.logoutCurrentDevice {
+        navController.navigate(AppRoute.Login.route) {
+            popUpTo(0)
+            launchSingleTop = true
+        }
+    }
+}
+
+internal fun logout(sessionManager: SessionManager, navController: NavHostController) {
     sessionManager.logout()
     navController.navigate(AppRoute.Login.route) {
         popUpTo(0)

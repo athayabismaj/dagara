@@ -79,6 +79,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.zIndex
 import id.dagara.app.ui.components.notifications.isReduceMotionEnabled
 import id.dagara.app.ui.theme.DagaraColorTokens
+import id.dagara.app.ui.dashboard.admin.LocalAdminDestinationNavigator
 import id.dagara.app.ui.statussinkron.LocalSyncButtonController
 import id.dagara.app.ui.statussinkron.RegisterShellSyncLayer
 import id.dagara.app.ui.statussinkron.SyncButtonLayer
@@ -143,6 +144,7 @@ internal fun OwnerBerandaShell(
     val reduceMotion = remember(context) { isReduceMotionEnabled(context) }
     var overlayDrawerOpen by rememberSaveable(initialDrawerOpen) { mutableStateOf(initialDrawerOpen) }
     var showLogoutDialog by rememberSaveable { mutableStateOf(false) }
+    val destinationNavigator = LocalAdminDestinationNavigator.current
 
     DagaraSystemBarAppearance(
         lightStatusBars = !colors.isDark,
@@ -403,6 +405,12 @@ internal fun OwnerBerandaShell(
                         onLogoutClick = {
                             overlayDrawerOpen = false
                             showLogoutDialog = true
+                        },
+                        onOpenDestination = destinationNavigator?.let { open ->
+                            { destination ->
+                                overlayDrawerOpen = false
+                                open(destination)
+                            }
                         },
                     )
                 }

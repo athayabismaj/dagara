@@ -632,7 +632,7 @@ fun CashierPrinterStatusChip(
     onClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    val isConfigured = preferences.printerBluetoothAddress.isNotBlank()
+    val isConfigured = preferences.isPrinterConfigured
     val chipBg = if (isConfigured) ChipBg else OwnerAmberBg
     val chipBorder = if (isConfigured) OwnerBorder else Color(0xFFEBD39E)
     val textColor = if (isConfigured) Ink else OwnerAmberInk
