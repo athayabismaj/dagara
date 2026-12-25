@@ -114,7 +114,7 @@ class QuotationDocumentAndConversionTest {
         )
 
         assertEquals(1, plan.items.size)
-        assertEquals(2, plan.items[0].quantity)
+        assertEquals(0, BigDecimal("2").compareTo(plan.items[0].quantity))
         assertEquals("Potong 4 meter", plan.items[0].note)
         assertEquals(0, BigDecimal("105000").compareTo(plan.items[0].unitPrice))
     }
