@@ -56,6 +56,7 @@ import id.dagara.app.navigation.AppAccessPolicy
 import id.dagara.app.ui.auth.QuickPinLockController
 import id.dagara.app.ui.checkout.controller.CatalogController
 import id.dagara.app.ui.checkout.controller.CustomerSelectionController
+import id.dagara.app.ui.checkout.controller.HeldCartController
 import id.dagara.app.ui.common.UiText
 import id.dagara.app.ui.common.parseWholeRupiahInput
 import id.dagara.app.ui.common.sanitizeWholeRupiahInput
@@ -189,6 +190,15 @@ class CheckoutViewModel(
         )
     }
     private var pendingSubmissionRestoreJob: Job? = null
+    private val heldCarts = HeldCartController(
+        uiState = _uiState,
+        scope = viewModelScope,
+        isUncertain = { it in uncertainOrders },
+        onCartReplaced = { cartGeneration++ },
+        saveDraft = ::saveDraftNow,
+        awaitRestored = { pendingSubmissionRestoreJob?.join() },
+        setError = ::setError,
+    )
     private var cashSessionLoadJob: Job? = null
     private var hasCompletedInitialCashSessionLoad = false
     private var hasAmbiguousOpenCashSession = false
@@ -1371,52 +1381,25 @@ class CheckoutViewModel(
         }
     }
 
-    fun openHoldCartDialog() {
-        if (_uiState.value.cartItems.isEmpty()) {
-            setError(UiText.DynamicString("Keranjang kosong, tidak ada pesanan untuk diparkir."))
-            return
-        }
-        _uiState.update { it.copy(isHoldCartDialogOpen = true) }
-    }
+    fun openHoldCartDialog() = heldCarts.openHoldCartDialog()
 
-    fun dismissHoldCartDialog() {
-        _uiState.update { it.copy(isHoldCartDialogOpen = false) }
-    }
+    fun dismissHoldCartDialog() = heldCarts.dismissHoldCartDialog()
 
-    fun holdCurrentCart(note: String) {
-        if (!canSwitchOrder()) return
-        cartGeneration++
-        _uiState.update { it.withActiveOrderParked(note) }
-        saveDraftNow()
-    }
+    fun holdCurrentCart(note: String) = heldCarts.holdCurrentCart(note)
 
-    /** Selama kiriman berjalan, pesanan di keranjang tidak boleh ditukar. */
-    private fun canSwitchOrder(): Boolean {
-        if (!_uiState.value.isLoading) return true
-        setError(UiText.DynamicString("Tunggu sebentar, pesanan ini sedang dikirim."))
-        return false
-    }
+    fun openHeldCartsSheet() = heldCarts.openHeldCartsSheet()
+
+    fun openUncertainOrders() = heldCarts.openUncertainOrders()
+
+    fun dismissHeldCartsSheet() = heldCarts.dismissHeldCartsSheet()
+
+    fun resumeHeldCart(heldCartId: String) = heldCarts.resumeHeldCart(heldCartId)
+
+    fun deleteHeldCart(heldCartId: String) = heldCarts.deleteHeldCart(heldCartId)
 
     private fun saveDraftNow() {
         val coordinator = cartDraftCoordinator ?: return
         viewModelScope.launch { coordinator.flushNow(_uiState.value) }
-    }
-
-    fun openHeldCartsSheet() {
-        _uiState.update { it.copy(isHeldCartsSheetOpen = true) }
-    }
-
-    /** Tampilkan pesanan yang belum pasti di daftar parkir; yang masih di keranjang diparkir dulu, tetap terkunci. */
-    fun openUncertainOrders() {
-        viewModelScope.launch {
-            pendingSubmissionRestoreJob?.join()
-            if (_uiState.value.run { activeOrderId in uncertainOrderIds && !isLoading }) holdCurrentCart("")
-            openHeldCartsSheet()
-        }
-    }
-
-    fun dismissHeldCartsSheet() {
-        _uiState.update { it.copy(isHeldCartsSheetOpen = false) }
     }
 
     fun openPettyCashDialog(type: id.dagara.app.data.local.cashexpense.CashMovementType = id.dagara.app.data.local.cashexpense.CashMovementType.CASH_OUT) {
@@ -1509,30 +1492,6 @@ class CheckoutViewModel(
                 }
             }
         }
-    }
-
-    fun resumeHeldCart(heldCartId: String) {
-        if (!canSwitchOrder() || !allowParkedOrderChange(heldCartId)) return
-        cartGeneration++
-        _uiState.update { it.withParkedOrderResumed(heldCartId) }
-        saveDraftNow()
-    }
-
-    fun deleteHeldCart(heldCartId: String) {
-        if (!allowParkedOrderChange(heldCartId)) return
-        _uiState.update { current ->
-            current.copy(
-                heldCarts = current.heldCarts.filterNot { it.id == heldCartId },
-                quickFeedbackMessage = "Pesanan terparkir dihapus."
-            )
-        }
-        saveDraftNow()
-    }
-
-    private fun allowParkedOrderChange(heldCartId: String): Boolean {
-        if (heldCartId !in uncertainOrders) return true
-        setError(UiText.DynamicString(UNCERTAIN_ORDER_LOCKED_MESSAGE))
-        return false
     }
 
     fun toggleDelivery(enabled: Boolean) {
