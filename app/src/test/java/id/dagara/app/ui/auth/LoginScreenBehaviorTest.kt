@@ -46,6 +46,7 @@ import id.dagara.app.data.repository.AuthLoginOutcome
 import id.dagara.app.data.repository.AuthRepository
 import id.dagara.app.data.repository.PinUnlockResult
 import id.dagara.app.data.repository.RepositoryResult
+import id.dagara.app.ui.dev.loginDeveloperFooter
 import id.dagara.app.ui.theme.DagaraColorTokens
 import id.dagara.app.ui.theme.DagaraTheme
 import id.dagara.app.ui.theme.DarkDagaraColors
@@ -547,7 +548,8 @@ class LoginScreenBehaviorTest {
                 DagaraTheme {
                     if (!showForgot) {
                         LoginScreen(
-                            state = LoginUiState(loginMode = LoginMode.CASHIER, showDevServerButton = true),
+                            state = LoginUiState(loginMode = LoginMode.CASHIER),
+                            developerFooter = loginDeveloperFooter(),
                             onLogin = { _, _ -> },
                             onForgot = {},
                             onRetry = {},

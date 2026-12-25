@@ -66,7 +66,7 @@ class OwnerDashboardScreenshotTest {
         composeRule.setContent {
             CompositionLocalProvider(LocalDagaraColors provides colors) {
                 OwnerSettingsScreen(
-                    state = sampleOwnerSettingsUiState(showDevServerOption = true),
+                    state = sampleOwnerSettingsUiState(),
                     initialDrawerOpen = drawerOpen,
                     colors = colors,
                 )

@@ -24,7 +24,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -57,20 +56,18 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import id.dagara.app.BuildConfig
 import id.dagara.app.DagaraApplication
 import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.repository.v1.DashboardReport
 import id.dagara.app.navigation.AppAccessPolicy
 import id.dagara.app.navigation.AppCapability
-import id.dagara.app.ui.auth.DevServerConfigDialog
-import id.dagara.app.ui.auth.LocalDevServerConfigStore
 import id.dagara.app.ui.auth.LocalLogoutAllDevices
 import id.dagara.app.ui.auth.LocalOwnerSwitchTenant
 import id.dagara.app.ui.common.LocalStoreIdentity
 import id.dagara.app.ui.common.displayStoreName
 import id.dagara.app.ui.dashboard.admin.AdminDestination
 import id.dagara.app.ui.dashboard.admin.LocalAdminDestinationNavigator
+import id.dagara.app.ui.dev.settingsDeveloperSection
 import id.dagara.app.ui.theme.DagaraColorTokens
 import id.dagara.app.ui.theme.LightDagaraColors
 import id.dagara.app.ui.theme.LocalDagaraColors
@@ -95,7 +92,6 @@ internal enum class OwnerSettingsItemId {
     SYNC_REVIEWS,
     DATA_EXPORT,
     DATA_IMPORT,
-    DEV_SERVER,
 }
 
 @Immutable
@@ -130,7 +126,6 @@ internal data class OwnerSettingsUiState(
     val isSynced: Boolean = true,
     val isPrinterConfigured: Boolean = false,
     val pendingSyncReviewCount: Int = 0,
-    val showDevServerOption: Boolean = false,
     val notifications: List<OwnerNotificationItem> = emptyList(),
 )
 
@@ -296,18 +291,6 @@ internal fun buildOwnerSettingsSections(state: OwnerSettingsUiState): List<Owner
                 )
             )
         }
-        if (state.showDevServerOption) {
-            add(
-                OwnerSettingsRowModel(
-                    id = OwnerSettingsItemId.DEV_SERVER,
-                    title = "Server dev",
-                    subtitle = "Hanya di versi pengembangan",
-                    icon = Icons.Outlined.Settings,
-                    badgeText = "Dev",
-                    badgeTone = OwnerSettingsBadgeTone.PLAIN,
-                )
-            )
-        }
     }
 
     return buildList {
@@ -340,7 +323,6 @@ internal fun OwnerSettingsRoute(
     val destinationNavigator = LocalAdminDestinationNavigator.current
     val switchTenantClick = LocalOwnerSwitchTenant.current
     val logoutAllClick = LocalLogoutAllDevices.current
-    val devServerStore = LocalDevServerConfigStore.current
     val lockScreenClick = onLockScreenClick ?: LocalOwnerLockScreen.current
     val accountContext = rememberOwnerAccountContextState()
     val scope = rememberCoroutineScope()
@@ -388,9 +370,6 @@ internal fun OwnerSettingsRoute(
         )
     }
 
-    var showDevServerDialog by remember { mutableStateOf(false) }
-    val showDevServerOption = BuildConfig.DEBUG && devServerStore?.isRuntimeOverrideEnabled == true
-
     val uiState = remember(
         name,
         role,
@@ -398,7 +377,6 @@ internal fun OwnerSettingsRoute(
         accountContext.isSynced,
         isPrinterConfigured,
         pendingSyncReviewCount,
-        showDevServerOption,
         notifications,
     ) {
         OwnerSettingsUiState(
@@ -408,7 +386,6 @@ internal fun OwnerSettingsRoute(
             isSynced = accountContext.isSynced,
             isPrinterConfigured = isPrinterConfigured,
             pendingSyncReviewCount = pendingSyncReviewCount,
-            showDevServerOption = showDevServerOption,
             notifications = notifications,
         )
     }
@@ -419,6 +396,7 @@ internal fun OwnerSettingsRoute(
 
     OwnerSettingsScreen(
         state = uiState,
+        developerSection = remember { settingsDeveloperSection() },
         isLandscapeSidebarCollapsed = sidebarCollapsed,
         onToggleLandscapeSidebarCollapsed = {
             scope.launch { settingsDataSource?.setOwnerSidebarCollapsed(!sidebarCollapsed) }
@@ -478,17 +456,9 @@ internal fun OwnerSettingsRoute(
                 OwnerSettingsItemId.SYNC_REVIEWS -> navigateDest(AdminDestination.SyncReviews)
                 OwnerSettingsItemId.DATA_EXPORT -> navigateDest(AdminDestination.ExportData)
                 OwnerSettingsItemId.DATA_IMPORT -> navigateDest(AdminDestination.ImportData)
-                OwnerSettingsItemId.DEV_SERVER -> showDevServerDialog = true
             }
         },
     )
-
-    if (showDevServerDialog && devServerStore != null) {
-        DevServerConfigDialog(
-            store = devServerStore,
-            onDismiss = { showDevServerDialog = false },
-        )
-    }
 }
 
 @Composable
@@ -505,6 +475,7 @@ internal fun OwnerSettingsScreen(
     onNotificationClick: (OwnerNotificationItem) -> Unit = {},
     onItemClick: (OwnerSettingsItemId) -> Unit = {},
     initialDrawerOpen: Boolean = false,
+    developerSection: (@Composable () -> Unit)? = null,
     colors: DagaraColorTokens = rememberDagaraColors(),
 ) {
     val scrollState = rememberScrollState()
@@ -623,6 +594,7 @@ internal fun OwnerSettingsScreen(
                         onItemClick = onItemClick,
                     )
                 }
+                developerSection?.invoke()
             }
         }
     }
@@ -782,16 +754,13 @@ private fun OwnerSettingsBadge(
     }
 }
 
-internal fun sampleOwnerSettingsUiState(
-    showDevServerOption: Boolean = false,
-): OwnerSettingsUiState = OwnerSettingsUiState(
+internal fun sampleOwnerSettingsUiState(): OwnerSettingsUiState = OwnerSettingsUiState(
     userName = "Hendra Wijaya",
     role = "OWNER",
     storeName = "Toko Bahan Maju",
     isSynced = true,
     isPrinterConfigured = false,
     pendingSyncReviewCount = 0,
-    showDevServerOption = showDevServerOption,
     notifications = OwnerNotificationsBuilder.build(
         dashboard = sampleReferenceDashboardState().v1Summary,
         isPrinterConfigured = false,
@@ -804,7 +773,7 @@ internal fun sampleOwnerSettingsUiState(
 @Composable
 internal fun OwnerSettingsPhonePreview() {
     androidx.compose.runtime.CompositionLocalProvider(LocalDagaraColors provides LightDagaraColors) {
-        OwnerSettingsScreen(state = sampleOwnerSettingsUiState(showDevServerOption = true))
+        OwnerSettingsScreen(state = sampleOwnerSettingsUiState())
     }
 }
 
@@ -812,6 +781,6 @@ internal fun OwnerSettingsPhonePreview() {
 @Composable
 internal fun OwnerSettingsTabletPreview() {
     androidx.compose.runtime.CompositionLocalProvider(LocalDagaraColors provides LightDagaraColors) {
-        OwnerSettingsScreen(state = sampleOwnerSettingsUiState(showDevServerOption = true))
+        OwnerSettingsScreen(state = sampleOwnerSettingsUiState())
     }
 }

@@ -5,58 +5,41 @@ import android.os.Build
 import id.dagara.app.BuildConfig
 
 /**
- * Stores debug-only server overrides (Base URL & optional deviceId for local demo testing).
- * On physical devices in debug mode, automatically falls back from emulator-only 10.0.2.2
- * to [BuildConfig.DEV_LAN_BASE_URL] when detected at build time.
- * In release builds, all overrides are disabled and [resolveBaseUrl] always returns [BuildConfig.BASE_URL].
+ * Pengganti alamat server dan nomor perangkat untuk pengujian. Berkas ini hanya ada di `src/debug`.
+ * Di HP fisik, alamat khusus emulator 10.0.2.2 otomatis diganti [BuildConfig.DEV_LAN_BASE_URL] bila terdeteksi saat build.
  */
 class DevServerConfigStore(
     context: Context,
     private val isPhysicalDeviceProvider: () -> Boolean = ::isPhysicalAndroidDevice,
     private val devLanBaseUrl: String = BuildConfig.DEV_LAN_BASE_URL,
-    private val isDebugBuild: Boolean = BuildConfig.DEBUG,
-) {
-    val isRuntimeOverrideEnabled: Boolean
-        get() = isDebugBuild
-
-    private val preferences = if (isDebugBuild) {
-        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-    } else {
-        null
-    }
+) : ServerEndpoint {
+    private val preferences = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     fun getBaseUrlOverride(): String? {
-        if (!isDebugBuild) return null
-        return preferences?.getString(KEY_BASE_URL, null)
+        return preferences.getString(KEY_BASE_URL, null)
             ?.let(::normalizeHttpUrlOrNull)
     }
 
     fun setBaseUrlOverride(rawUrl: String?) {
-        if (!isDebugBuild) return
         val normalized = rawUrl?.let(::normalizeHttpUrlOrNull)
-        preferences?.edit()?.apply {
+        preferences.edit().apply {
             if (normalized == null) remove(KEY_BASE_URL) else putString(KEY_BASE_URL, normalized)
-        }?.commit()
+        }.commit()
     }
 
     fun getDebugDeviceIdOverride(): String? {
-        if (!isDebugBuild) return null
-        return preferences?.getString(KEY_DEVICE_ID, null)?.trim()?.takeIf(String::isNotBlank)
+        return preferences.getString(KEY_DEVICE_ID, null)?.trim()?.takeIf(String::isNotBlank)
     }
 
     fun setDebugDeviceIdOverride(deviceId: String?) {
-        if (!isDebugBuild) return
         val cleaned = deviceId?.trim()?.takeIf(String::isNotBlank)
-        preferences?.edit()?.apply {
+        preferences.edit().apply {
             if (cleaned == null) remove(KEY_DEVICE_ID) else putString(KEY_DEVICE_ID, cleaned)
-        }?.commit()
+        }.commit()
     }
 
     fun resolveDefaultDebugBaseUrl(defaultUrl: String = BuildConfig.BASE_URL): String {
         val defaultNormalized = ensureTrailingSlash(defaultUrl)
-        if (!isDebugBuild) {
-            return defaultNormalized
-        }
         val parsedHost = runCatching { java.net.URI(defaultNormalized).host?.lowercase() }.getOrNull()
         if (parsedHost == EMULATOR_HOST && isPhysicalDeviceProvider()) {
             val lanCandidate = normalizeHttpUrlOrNull(devLanBaseUrl)
@@ -67,12 +50,10 @@ class DevServerConfigStore(
         return defaultNormalized
     }
 
-    fun resolveBaseUrl(defaultUrl: String = BuildConfig.BASE_URL): String {
-        if (!isDebugBuild) {
-            return ensureTrailingSlash(defaultUrl)
-        }
-        return getBaseUrlOverride() ?: resolveDefaultDebugBaseUrl(defaultUrl)
-    }
+    override fun resolveBaseUrl(defaultUrl: String): String =
+        getBaseUrlOverride() ?: resolveDefaultDebugBaseUrl(defaultUrl)
+
+    override fun deviceIdOverride(): String? = getDebugDeviceIdOverride()
 
     companion object {
         private const val PREFS_NAME = "dagara_dev_server_config"

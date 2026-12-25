@@ -64,8 +64,8 @@ fun CashierSyncRoute(
     val shareData: (CashierSyncItemUi) -> Unit = { item ->
         shareText(activityContext, item.title, syncItemShareText(item))
     }
-    val shareRaw: (CashierSyncItemUi) -> Unit = { item ->
-        rawSyncPayload(item)?.let { shareText(activityContext, item.title, it) }
+    val shareRaw: (CashierSyncItemUi, String) -> Unit = { item, payload ->
+        shareText(activityContext, item.title, payload)
     }
     val viewModel: CashierSyncViewModel = viewModel(
         factory = CashierSyncViewModel.factory(

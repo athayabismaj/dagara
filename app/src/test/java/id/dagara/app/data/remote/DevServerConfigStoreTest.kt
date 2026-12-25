@@ -3,6 +3,7 @@ package id.dagara.app.data.remote
 import android.app.Application
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import id.dagara.app.data.local.id.DeviceIdProvider
 import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -178,7 +179,7 @@ class DevServerConfigStoreTest {
             val module = NetworkModule(
                 context = context,
                 baseUrl = "http://10.0.2.2:8081/",
-                devServerConfigStore = store,
+                serverEndpoint = store,
                 deviceIdProvider = { "physical-phone-01" },
             )
 
@@ -195,54 +196,24 @@ class DevServerConfigStoreTest {
     }
 
     @Test
-    fun releaseModeDisablesAllRuntimeOverridesAndAlwaysUsesConfiguredReleaseUrl() {
-        val debugStore = DevServerConfigStore(
-            context = context,
-            isPhysicalDeviceProvider = { true },
-            devLanBaseUrl = "http://192.168.1.7:8081/",
-            isDebugBuild = true,
-        )
+    fun releaseEndpointIgnoresOverridesSavedByADebugBuild() {
+        val debugStore = DevServerConfigStore(context = context)
         debugStore.setBaseUrlOverride("http://192.168.1.99:8081/")
         debugStore.setDebugDeviceIdOverride("debug-device-01")
 
-        val releaseStore = DevServerConfigStore(
-            context = context,
-            isPhysicalDeviceProvider = { true },
-            devLanBaseUrl = "http://192.168.1.7:8081/",
-            isDebugBuild = false,
-        )
-
-        assertFalse(releaseStore.isRuntimeOverrideEnabled)
-        assertNull(releaseStore.getBaseUrlOverride())
-        assertNull(releaseStore.getDebugDeviceIdOverride())
-
-        // Mutating in release mode is a complete no-op
-        releaseStore.setBaseUrlOverride("https://attacker.invalid/")
-        releaseStore.setDebugDeviceIdOverride("spoofed-device")
-        assertNull(releaseStore.getBaseUrlOverride())
-        assertNull(releaseStore.getDebugDeviceIdOverride())
-
-        assertEquals(
-            "https://api.dagara.id/",
-            releaseStore.resolveDefaultDebugBaseUrl("https://api.dagara.id"),
-        )
-        assertEquals(
-            "https://api.dagara.id/",
-            releaseStore.resolveBaseUrl("https://api.dagara.id/"),
-        )
+        assertEquals("https://api.contoh.id/", FixedServerEndpoint.resolveBaseUrl("https://api.contoh.id"))
+        assertNull(FixedServerEndpoint.deviceIdOverride())
+        assertEquals("debug-device-01", DeviceIdProvider(context, debugStore).deviceId)
+        assertTrue(DeviceIdProvider(context, FixedServerEndpoint).deviceId.startsWith("android-"))
     }
 
     @Test
     fun networkModuleRejectsNonHttpsBaseUrlInReleaseMode() {
-        val releaseStore = DevServerConfigStore(
-            context = context,
-            isDebugBuild = false,
-        )
         val failure = runCatching {
             NetworkModule(
                 context = context,
                 baseUrl = "https://api.dagara.id/",
-                devServerConfigStore = releaseStore,
+                serverEndpoint = FixedServerEndpoint,
                 isDebugBuild = false,
             )
         }.exceptionOrNull()

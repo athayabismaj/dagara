@@ -120,14 +120,11 @@ class OwnerBerandaUnitTest {
         )
         assertTrue(noPermNotifs.isEmpty())
 
-        val ownerSettings = buildOwnerSettingsSections(sampleOwnerSettingsUiState(showDevServerOption = false))
+        val ownerSettings = buildOwnerSettingsSections(sampleOwnerSettingsUiState())
         assertEquals(listOf("Operasional", "Akun", "Aplikasi"), ownerSettings.map { it.title })
         assertEquals(7, ownerSettings[0].items.size)
         assertEquals(4, ownerSettings[1].items.size)
-        assertEquals(4, ownerSettings[2].items.size) // Server dev disembunyikan saat non-debug
-
-        val ownerWithDev = buildOwnerSettingsSections(sampleOwnerSettingsUiState(showDevServerOption = true))
-        assertEquals(5, ownerWithDev[2].items.size)
+        assertEquals(4, ownerSettings[2].items.size)
 
         val ownerAddActions = buildOwnerAddActions("OWNER")
         assertEquals(5, ownerAddActions.size)

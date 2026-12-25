@@ -27,7 +27,6 @@ import id.dagara.app.data.media.ReceiptMediaKind
 import id.dagara.app.data.model.DocumentBusinessProfile
 import id.dagara.app.data.model.DocumentSettings
 import id.dagara.app.data.sync.catalog.CatalogSyncRepository
-import id.dagara.app.BuildConfig
 import id.dagara.app.data.session.SessionUser
 import id.dagara.app.data.session.SessionEvent
 import id.dagara.app.data.session.SessionManager
@@ -39,7 +38,6 @@ import id.dagara.app.ui.auth.AuthViewModel
 import id.dagara.app.ui.auth.ForgotPinViewModel
 import id.dagara.app.ui.auth.LocalTenantRecoveryDependencies
 import id.dagara.app.ui.auth.TenantRecoveryDependencies
-import id.dagara.app.ui.auth.LocalDevServerConfigStore
 import id.dagara.app.ui.auth.LocalLogoutAllDevices
 import id.dagara.app.ui.auth.LocalOwnerSwitchTenant
 import id.dagara.app.ui.auth.LocalPinUnlockService
@@ -328,7 +326,6 @@ fun AppNavGraph(
                 { showLogoutAllConfirmDialog.value = true }
             } else null
         ),
-        LocalDevServerConfigStore provides (if (BuildConfig.DEBUG) appContainer.devServerConfigStore else null),
         LocalTenantRecoveryDependencies provides TenantRecoveryDependencies(
             pinVerifier = appContainer.tenantRecoveryPinVerifier,
             exporter = appContainer.localTenantEmergencyExporter,

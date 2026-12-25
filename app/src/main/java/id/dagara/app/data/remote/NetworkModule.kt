@@ -40,9 +40,9 @@ import retrofit2.converter.kotlinx.serialization.asConverterFactory
 class NetworkModule(
     context: Context,
     baseUrl: String = BuildConfig.BASE_URL,
-    val devServerConfigStore: DevServerConfigStore = DevServerConfigStore(context.applicationContext),
+    private val serverEndpoint: ServerEndpoint = createServerEndpoint(context.applicationContext),
     private val deviceIdProvider: () -> String = {
-        DeviceIdProvider(context.applicationContext, devServerConfigStore).deviceId
+        DeviceIdProvider(context.applicationContext, serverEndpoint).deviceId
     },
     private val isDebugBuild: Boolean = BuildConfig.DEBUG,
 ) {
@@ -54,7 +54,7 @@ class NetworkModule(
 
     fun activeBaseUrl(): String {
         return if (isDebugBuild) {
-            devServerConfigStore.resolveBaseUrl(normalizedBaseUrl)
+            serverEndpoint.resolveBaseUrl(normalizedBaseUrl)
         } else {
             normalizedBaseUrl
         }
@@ -76,7 +76,7 @@ class NetworkModule(
             if (!isDebugBuild) {
                 return@Interceptor chain.proceed(originalRequest)
             }
-            val targetBase = devServerConfigStore.resolveBaseUrl(normalizedBaseUrl).toHttpUrlOrNull()
+            val targetBase = serverEndpoint.resolveBaseUrl(normalizedBaseUrl).toHttpUrlOrNull()
                 ?: return@Interceptor chain.proceed(originalRequest)
             val currentUrl = originalRequest.url
             if (currentUrl.scheme == targetBase.scheme &&
@@ -280,7 +280,7 @@ class NetworkModule(
     init {
         sessionManager.configureRemoteLogout { accessToken, refreshToken ->
             val effectiveBaseUrl = if (isDebugBuild) {
-                devServerConfigStore.resolveBaseUrl(normalizedBaseUrl)
+                serverEndpoint.resolveBaseUrl(normalizedBaseUrl)
             } else {
                 normalizedBaseUrl
             }

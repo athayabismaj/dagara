@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Logout
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -22,12 +21,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import id.dagara.app.BuildConfig
 import id.dagara.app.data.local.database.DevicePreferences
 import id.dagara.app.data.sync.BackendStatus
 import id.dagara.app.data.sync.OfflineStatus
-import id.dagara.app.ui.auth.DevServerConfigDialog
-import id.dagara.app.ui.auth.LocalDevServerConfigStore
 import id.dagara.app.ui.auth.LocalLogoutAllDevices
 import id.dagara.app.ui.checkout.components.LocalUncertainOrders
 import id.dagara.app.ui.checkout.components.UncertainOrdersReminder
@@ -87,8 +83,6 @@ private fun rememberCashierAccountPopoverSpec(
     val isPrinterConfigured = devicePreferences.printerBluetoothAddress.isNotBlank()
 
     val logoutAllClick = LocalLogoutAllDevices.current
-    val devServerStore = LocalDevServerConfigStore.current
-    var showDevServerDialog by remember { mutableStateOf(false) }
 
     val accountUtilityItems = buildList {
         if (logoutAllClick != null) {
@@ -104,23 +98,6 @@ private fun rememberCashierAccountPopoverSpec(
                 )
             )
         }
-        if (BuildConfig.DEBUG && devServerStore?.isRuntimeOverrideEnabled == true) {
-            add(
-                AccountMenuItem(
-                    tag = "account-row-dev-server",
-                    icon = Icons.Outlined.Settings,
-                    label = "Server Dev",
-                    onClick = { showDevServerDialog = true },
-                )
-            )
-        }
-    }
-
-    if (BuildConfig.DEBUG && showDevServerDialog && devServerStore?.isRuntimeOverrideEnabled == true) {
-        DevServerConfigDialog(
-            store = devServerStore,
-            onDismiss = { showDevServerDialog = false },
-        )
     }
 
     val storeSettingsItems = buildList {

@@ -51,7 +51,7 @@ fun CashierSyncScreen(
     onDismissFeedback: () -> Unit,
     modifier: Modifier = Modifier,
     onShareData: (CashierSyncItemUi) -> Unit = {},
-    onShareRawPayload: (CashierSyncItemUi) -> Unit = {},
+    onShareRawPayload: (CashierSyncItemUi, String) -> Unit = { _, _ -> },
 ) {
     BoxWithConstraints(
         modifier = modifier

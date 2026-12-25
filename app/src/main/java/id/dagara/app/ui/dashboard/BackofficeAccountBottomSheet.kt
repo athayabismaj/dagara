@@ -36,8 +36,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -76,13 +74,10 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
-import id.dagara.app.BuildConfig
 import id.dagara.app.data.local.database.DevicePreferences
 import id.dagara.app.data.sync.BackendStatus
 import id.dagara.app.data.sync.OfflineStatus
 import id.dagara.app.navigation.LocalCashierSyncNavigator
-import id.dagara.app.ui.auth.DevServerConfigDialog
-import id.dagara.app.ui.auth.LocalDevServerConfigStore
 import id.dagara.app.ui.auth.LocalLogoutAllDevices
 import id.dagara.app.ui.auth.LocalOwnerSwitchTenant
 import id.dagara.app.ui.dashboard.owner.FilterModalScrimColor
@@ -156,10 +151,8 @@ fun BackofficeAccountBottomSheet(
     modifier: Modifier = Modifier,
 ) {
     var showLogoutConfirmDialog by remember { mutableStateOf(false) }
-    var showDevServerDialog by remember { mutableStateOf(false) }
     val switchTenantClick = LocalOwnerSwitchTenant.current
     val logoutAllClick = LocalLogoutAllDevices.current
-    val devServerStore = LocalDevServerConfigStore.current
 
     if (!showLogoutConfirmDialog) {
         val displayName = remember(userName) {
@@ -227,16 +220,6 @@ fun BackofficeAccountBottomSheet(
                             onDismiss()
                             logoutAllClick()
                         }
-                    )
-                )
-            }
-            if (BuildConfig.DEBUG && devServerStore?.isRuntimeOverrideEnabled == true) {
-                add(
-                    AccountMenuItem(
-                        tag = "account-row-dev-server",
-                        icon = Icons.Outlined.Settings,
-                        label = "Server Dev",
-                        onClick = { showDevServerDialog = true },
                     )
                 )
             }
@@ -327,13 +310,6 @@ fun BackofficeAccountBottomSheet(
                 onDismiss()
                 onLogout()
             }
-        )
-    }
-
-    if (BuildConfig.DEBUG && showDevServerDialog && devServerStore?.isRuntimeOverrideEnabled == true) {
-        DevServerConfigDialog(
-            store = devServerStore,
-            onDismiss = { showDevServerDialog = false },
         )
     }
 }

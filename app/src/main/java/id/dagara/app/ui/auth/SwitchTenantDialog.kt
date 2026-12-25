@@ -36,7 +36,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import id.dagara.app.data.remote.DevServerConfigStore
 import id.dagara.app.data.remote.TenantOption
 import id.dagara.app.ui.theme.Brand
 import id.dagara.app.ui.theme.FieldBorder
@@ -49,7 +48,6 @@ import id.dagara.app.ui.theme.SurfaceWhite
 
 internal val LocalOwnerSwitchTenant = staticCompositionLocalOf<(() -> Unit)?> { null }
 internal val LocalLogoutAllDevices = staticCompositionLocalOf<(() -> Unit)?> { null }
-internal val LocalDevServerConfigStore = staticCompositionLocalOf<DevServerConfigStore?> { null }
 
 @Composable
 fun SwitchTenantModalDialog(

@@ -10,7 +10,7 @@ import androidx.compose.runtime.setValue
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.composable
-import id.dagara.app.BuildConfig
+import id.dagara.app.ui.dev.loginDeveloperFooter
 import id.dagara.app.data.di.AppContainer
 import id.dagara.app.data.session.SessionEvent
 import id.dagara.app.data.session.SessionManager
@@ -68,7 +68,7 @@ internal fun NavGraphBuilder.authGraph(
                     launchSingleTop = true
                 }
             },
-            devServerConfigStore = if (BuildConfig.DEBUG) appContainer?.devServerConfigStore else null,
+            developerFooter = loginDeveloperFooter(),
         )
     }
 

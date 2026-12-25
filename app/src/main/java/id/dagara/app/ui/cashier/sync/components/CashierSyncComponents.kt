@@ -47,7 +47,7 @@ import id.dagara.app.data.repository.CashierSyncItemKind
 import id.dagara.app.data.repository.CashierSyncItemStatus
 import id.dagara.app.data.repository.CashierSyncItemUi
 import id.dagara.app.data.sync.v1.SyncDeadEnd
-import id.dagara.app.ui.cashier.sync.rawSyncPayload
+import id.dagara.app.ui.cashier.sync.SyncRawPayloadButton
 import id.dagara.app.ui.theme.LocalDagaraColors
 import id.dagara.app.ui.auth.DotsPattern
 import id.dagara.app.ui.auth.RingsPattern
@@ -515,7 +515,7 @@ internal fun CashierSyncItemRow(
     item: CashierSyncItemUi,
     modifier: Modifier = Modifier,
     onShareData: ((CashierSyncItemUi) -> Unit)? = null,
-    onShareRawPayload: ((CashierSyncItemUi) -> Unit)? = null,
+    onShareRawPayload: ((CashierSyncItemUi, String) -> Unit)? = null,
 ) {
     Column(
         modifier = modifier
@@ -724,10 +724,8 @@ internal fun CashierSyncItemRow(
                 TextButton(onClick = { onShareData(item) }) {
                     Text("Bagikan ringkasan", color = OwnerGreenInk)
                 }
-                if (onShareRawPayload != null && rawSyncPayload(item) != null) {
-                    TextButton(onClick = { onShareRawPayload(item) }) {
-                        Text("Data mentah (pengembang)", color = Muted)
-                    }
+                if (onShareRawPayload != null) {
+                    SyncRawPayloadButton(item = item, onShare = { onShareRawPayload(item, it) })
                 }
             }
         }
