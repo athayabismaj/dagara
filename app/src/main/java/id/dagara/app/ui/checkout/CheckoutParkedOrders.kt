@@ -1,5 +1,6 @@
 package id.dagara.app.ui.checkout
 
+import id.dagara.app.domain.pricing.PaymentType
 import id.dagara.app.ui.common.toWholeRupiahInputText
 import java.math.BigDecimal
 
@@ -24,17 +25,60 @@ private fun CheckoutUiState.toHeldCart(note: String) = HeldCart(
     quotationNumber = activeQuotationNumber,
 )
 
+/**
+ * Pembayaran kembali ke bawaan (Tunai). Cara bayar milik satu pesanan saja: bila terbawa ke pesanan berikutnya, totalnya
+ * salah karena pembulatan tunai ikut atau tidak ikut dihitung.
+ */
+internal fun CheckoutUiState.withDefaultPayment(): CheckoutUiState = copy(
+    selectedPaymentMethod = PaymentMethod.TUNAI,
+    amountPaidInput = "",
+    isSplitPaymentEnabled = false,
+    isSplitDpMode = false,
+    splitPaymentLines = emptyList(),
+)
+
 internal fun CheckoutUiState.withActiveOrderParked(note: String): CheckoutUiState {
     if (cartItems.isEmpty()) return this
     val resolvedNote = note.trim().ifBlank {
         selectedCustomer?.name?.let { "Pesanan $it" } ?: "Pesanan #${heldCarts.size + 1}"
     }
     return copy(
-        heldCarts = heldCarts + toHeldCart(resolvedNote),
+        heldCarts = heldCarts + withTotalOfDefaultPayment().toHeldCart(resolvedNote),
         isHoldCartDialogOpen = false,
         quickFeedbackMessage = "Pesanan \"$resolvedNote\" berhasil diparkir.",
     ).withEmptyCart()
 }
+
+/** Total yang akan tampil saat pesanan dimuat lagi. Pesanan belum pasti memakai total yang sudah terkirim. */
+private fun CheckoutUiState.withTotalOfDefaultPayment(): CheckoutUiState =
+    if (hasAmbiguousCheckout || (selectedPaymentMethod == PaymentMethod.TUNAI && !isSplitPaymentEnabled)) {
+        this
+    } else {
+        withDefaultPayment().recalculateCheckoutState(items = cartItems, discount = transactionDiscount)
+    }
+
+/**
+ * Hitung ulang total di daftar parkir dengan pajak dan pembulatan toko. Draf dibaca sebelum pengaturan toko termuat, jadi
+ * totalnya baru benar setelah ini. Pesanan yang belum pasti tidak disentuh.
+ */
+internal fun CheckoutUiState.withParkedTotalsRefreshed(): CheckoutUiState = copy(
+    heldCarts = heldCarts.map { held ->
+        if (held.id in uncertainOrderIds) return@map held
+        val result = CartPricing.price(
+            items = held.items,
+            transactionDiscount = held.transactionDiscount,
+            customerId = held.customer?.id,
+            isContractor = held.customer?.isContractor == true,
+            paymentType = PaymentType.PAID,
+            hasCashPayment = true,
+            settings = CartPricing.settingsOf(this),
+        )?.result ?: return@map held
+        held.copy(
+            subtotal = BigDecimal.valueOf(result.grossSubtotal),
+            finalTotal = BigDecimal.valueOf(result.total),
+        )
+    },
+)
 
 /** Buka pesanan parkir; keranjang yang sedang terisi otomatis diparkir dulu agar tidak hilang. */
 internal fun CheckoutUiState.withParkedOrderResumed(heldCartId: String): CheckoutUiState {
@@ -43,9 +87,9 @@ internal fun CheckoutUiState.withParkedOrderResumed(heldCartId: String): Checkou
     val swapped = if (cartItems.isEmpty()) {
         others
     } else {
-        others + toHeldCart(selectedCustomer?.name?.let { "Tukar ($it)" } ?: "Tukar Pesanan #${others.size + 1}")
+        others + withTotalOfDefaultPayment().toHeldCart(selectedCustomer?.name?.let { "Tukar ($it)" } ?: "Tukar Pesanan #${others.size + 1}")
     }
-    return copy(
+    return withDefaultPayment().copy(
         activeOrderId = target.id,
         heldCarts = swapped,
         isHeldCartsSheetOpen = false,
@@ -67,7 +111,7 @@ internal fun CheckoutUiState.withParkedOrderResumed(heldCartId: String): Checkou
 }
 
 /** Keranjang kosong untuk pesanan berikutnya; RAB, pelanggan, diskon, dan pengiriman pesanan sebelumnya dilepas. */
-internal fun CheckoutUiState.withEmptyCart(): CheckoutUiState = copy(
+internal fun CheckoutUiState.withEmptyCart(): CheckoutUiState = withDefaultPayment().copy(
     selectedCustomer = null,
     customerSearchQuery = "",
     isDeliveryEnabled = false,

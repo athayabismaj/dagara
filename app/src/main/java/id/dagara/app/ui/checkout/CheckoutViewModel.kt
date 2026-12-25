@@ -217,6 +217,7 @@ class CheckoutViewModel(
     private suspend fun restorePersistedCheckoutState() {
         restoreCartDraftIfAvailable()
         restoreUncertainOrders()
+        _uiState.update { it.withParkedTotalsRefreshed() }
         cartDraftCoordinator?.startObserving(viewModelScope, _uiState)
     }
 
@@ -286,6 +287,7 @@ class CheckoutViewModel(
                             cashRoundingUnit = cached.cashRoundingUnit,
                             cashRoundingRule = cached.cashRoundingRule,
                         ).recalculateCheckoutState(state.cartItems, state.transactionDiscount)
+                            .withParkedTotalsRefreshed()
                     }
                 }
             }
@@ -306,6 +308,7 @@ class CheckoutViewModel(
                             cashRoundingUnit = settings.cashRoundingUnit,
                             cashRoundingRule = settings.cashRoundingRule,
                         ).recalculateCheckoutState(state.cartItems, state.transactionDiscount)
+                            .withParkedTotalsRefreshed()
                     }
                 }
                 else -> Unit

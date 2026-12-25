@@ -181,7 +181,9 @@ internal fun CheckoutUiState.withUncertainOrders(orders: List<UncertainOrder>): 
     orders.fold(this) { state, order ->
         val placed = when {
             state.activeOrderId == order.orderId -> state.withPaymentOf(order)
-            state.heldCarts.any { it.id == order.orderId } -> state
+            state.heldCarts.any { it.id == order.orderId } -> state.copy(
+                heldCarts = state.heldCarts.map { if (it.id == order.orderId) it.withSentTotal(order) else it },
+            )
             state.cartItems.isEmpty() -> state.withOrderFrom(order)
             else -> state.copy(heldCarts = state.heldCarts + order.toHeldCart())
         }
@@ -198,6 +200,10 @@ internal fun CheckoutUiState.withOrderUncertain(orderId: String, message: UiText
         errorEvent = message,
     )
 }
+
+/** Totalnya sudah terkirim, jadi tidak ikut dihitung ulang dengan harga atau pajak yang sekarang. */
+private fun HeldCart.withSentTotal(order: UncertainOrder): HeldCart =
+    order.command.expectedTotal?.toBigDecimal()?.let { copy(finalTotal = it) } ?: this
 
 private fun CheckoutUiState.withPaymentOf(order: UncertainOrder): CheckoutUiState {
     val saved = order.snapshot
