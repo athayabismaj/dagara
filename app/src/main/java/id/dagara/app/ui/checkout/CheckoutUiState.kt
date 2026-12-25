@@ -92,6 +92,8 @@ data class CheckoutUiState(
     val isQuickAddCustomerOpen: Boolean = false,
     val isQuickCustomerSubmitting: Boolean = false,
     val isQrisDialogOpen: Boolean = false,
+    val storeQris: StoreQrisStatus = StoreQrisStatus.NOT_DOWNLOADED,
+    val isQrisImageDownloading: Boolean = false,
     val isCameraScannerOpen: Boolean = false,
     val quickFeedbackMessage: String? = null,
     val isPettyCashDialogOpen: Boolean = false,

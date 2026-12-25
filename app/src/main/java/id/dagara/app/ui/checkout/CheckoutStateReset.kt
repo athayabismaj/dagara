@@ -19,6 +19,7 @@ internal fun CheckoutUiState.resetAfterSuccessfulCheckout(): CheckoutUiState = C
     heldCarts = heldCarts,
     uncertainOrderIds = uncertainOrderIds,
     checkingOrderId = checkingOrderId,
+    storeQris = storeQris,
     storeName = storeName,
     storeNpwp = storeNpwp,
     taxEnabled = taxEnabled,

@@ -48,6 +48,7 @@ import id.dagara.app.data.repository.ManagerApprovalRepository
 import id.dagara.app.data.model.ManagerApprovalAction
 import id.dagara.app.data.model.ManagerApprovalContext
 import id.dagara.app.ui.managerapproval.ManagerApprovalDialog
+import id.dagara.app.ui.common.LocalReceiptIdentity
 import id.dagara.app.ui.common.LocalStoreIdentity
 import id.dagara.app.ui.common.UiText
 import id.dagara.app.ui.common.displayStoreName
@@ -390,15 +391,7 @@ fun CashierPosRoute(
             isLockedOut = uiState.lockScreenRemainingSeconds > 0L,
         )
     }
-    if (uiState.isQrisDialogOpen) {
-        val qrisStoreName = LocalStoreIdentity.current.displayStoreName().ifBlank { uiState.storeName }
-        QrisPaymentDialog(
-            amount = uiState.finalTotal,
-            storeName = qrisStoreName,
-            onConfirmPayment = viewModel::confirmQrisPayment,
-            onDismissRequest = viewModel::dismissQrisDialog
-        )
-    }
+    CheckoutQrisDialog(uiState, viewModel)
     if (uiState.isPettyCashDialogOpen) {
         id.dagara.app.ui.cash.components.PettyCashDialog(
             selectedType = uiState.pettyCashType,
@@ -783,15 +776,7 @@ fun CashierCartRoute(
             isLockedOut = uiState.lockScreenRemainingSeconds > 0L,
         )
     }
-    if (uiState.isQrisDialogOpen) {
-        val qrisStoreName = LocalStoreIdentity.current.displayStoreName().ifBlank { uiState.storeName }
-        QrisPaymentDialog(
-            amount = uiState.finalTotal,
-            storeName = qrisStoreName,
-            onConfirmPayment = viewModel::confirmQrisPayment,
-            onDismissRequest = viewModel::dismissQrisDialog
-        )
-    }
+    CheckoutQrisDialog(uiState, viewModel)
     if (uiState.isPettyCashDialogOpen) {
         id.dagara.app.ui.cash.components.PettyCashDialog(
             selectedType = uiState.pettyCashType,
@@ -892,6 +877,20 @@ fun CashierCartRoute(
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CheckoutQrisDialog(uiState: CheckoutUiState, viewModel: CheckoutViewModel) {
+    if (!uiState.isQrisDialogOpen) return
+    QrisPaymentDialog(
+        amount = uiState.finalTotal,
+        storeName = LocalStoreIdentity.current.displayStoreName().ifBlank { uiState.storeName },
+        imageFile = LocalReceiptIdentity.current.qrisFile,
+        isDownloading = uiState.isQrisImageDownloading,
+        onDownload = viewModel::downloadQrisImage,
+        onConfirmPayment = viewModel::confirmQrisPayment,
+        onDismissRequest = viewModel::dismissQrisDialog,
+    )
+}
+
 @Composable
 fun CashierPaymentRoute(
     name: String,
@@ -1049,15 +1048,7 @@ fun CashierPaymentRoute(
             isLockedOut = uiState.lockScreenRemainingSeconds > 0L,
         )
     }
-    if (uiState.isQrisDialogOpen) {
-        val qrisStoreName = LocalStoreIdentity.current.displayStoreName().ifBlank { uiState.storeName }
-        QrisPaymentDialog(
-            amount = uiState.finalTotal,
-            storeName = qrisStoreName,
-            onConfirmPayment = viewModel::confirmQrisPayment,
-            onDismissRequest = viewModel::dismissQrisDialog
-        )
-    }
+    CheckoutQrisDialog(uiState, viewModel)
     uiState.priceChangeNotice?.let { notice ->
         PriceChangedDialog(
             notice = notice,

@@ -327,7 +327,7 @@ internal fun ReceiptMediaSection(
                             color = Ink,
                         )
                         Text(
-                            text = "PNG atau JPEG, maks. 1 MB. Tercetak di struk bila tersedia.",
+                            text = "PNG atau JPEG, maks. 1 MB. Tercetak di struk bila tersedia. Pilihan bayar QRIS baru tampil di kasir setelah gambarnya diunggah.",
                             fontSize = 11.5.sp,
                             color = Muted,
                         )
@@ -460,7 +460,7 @@ internal fun ReceiptMediaSection(
             confirmContainerColor = TbError,
         ) {
             Text(
-                text = "Gambar QRIS statis akan dihapus dari server dan tidak lagi tercetak di struk.",
+                text = "Gambar QRIS statis akan dihapus dari server, tidak lagi tercetak di struk, dan pilihan bayar QRIS hilang dari kasir.",
                 fontSize = 13.sp,
                 color = Muted,
             )

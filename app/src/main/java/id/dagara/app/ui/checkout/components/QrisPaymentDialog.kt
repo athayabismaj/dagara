@@ -1,263 +1,250 @@
 package id.dagara.app.ui.checkout.components
 
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Timer
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import id.dagara.app.ui.common.LocalStoreIdentity
-import id.dagara.app.ui.common.displayStoreName
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import id.dagara.app.ui.common.toRupiahText
 import id.dagara.app.ui.components.AppSheetFooter
 import id.dagara.app.ui.components.AppSheetModal
 import id.dagara.app.ui.dashboard.owner.ownerTextStyle
-import id.dagara.app.ui.theme.Brand
-import id.dagara.app.ui.theme.ChipBg
-import id.dagara.app.ui.theme.FieldErrorColor
-import id.dagara.app.ui.theme.Ink
-import id.dagara.app.ui.theme.Muted
-import id.dagara.app.ui.theme.OwnerBorder
-import id.dagara.app.ui.theme.OwnerDivider
-import id.dagara.app.ui.theme.SurfaceWhite
+import id.dagara.app.ui.theme.DagaraTheme
+import id.dagara.app.ui.theme.LocalDagaraColors
+import java.io.File
 import java.math.BigDecimal
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
-private val QrisRed = Color(0xFFED1C24)
+internal const val QRIS_CHECK_MONEY_REMINDER = "Cek uang sudah masuk di aplikasi bank sebelum menandai lunas."
+
+private sealed interface QrisImage {
+    data object Loading : QrisImage
+    data object Missing : QrisImage
+    data class Ready(val bitmap: Bitmap) : QrisImage
+}
 
 /**
- * Dialog pembayaran QRIS interaktif yang menghadap ke pelanggan / kasir
- * dengan visual standar nasional QRIS, hitung mundur kedaluwarsa, dan konfirmasi instan.
+ * Gambar QRIS milik toko dari penyimpanan HP, jadi tetap terbuka saat offline. Aplikasi tidak bisa tahu apakah uangnya
+ * sudah masuk; kasir yang memastikan sebelum menandai lunas.
  */
 @Composable
-fun QrisPaymentDialog(
+internal fun QrisPaymentDialog(
     amount: BigDecimal,
-    storeName: String = LocalStoreIdentity.current.displayStoreName(),
-    invoiceNo: String? = null,
+    storeName: String,
+    imageFile: File?,
+    isDownloading: Boolean,
+    onDownload: () -> Unit,
     onConfirmPayment: () -> Unit,
-    onDismissRequest: () -> Unit
+    onDismissRequest: () -> Unit,
 ) {
-    // Generate QRIS Bitmap
-    val qrBitmap = remember(amount, storeName, invoiceNo) {
-        val payload = QrisGenerator.buildQrisPayload(
-            storeName = storeName,
-            amount = amount,
-            invoiceNo = invoiceNo
-        )
-        QrisGenerator.generateQrBitmap(payload, sizePx = 600)
+    val signature = imageFile?.let { "${it.path}:${it.lastModified()}:${it.length()}" }
+    val image by produceState<QrisImage>(QrisImage.Loading, signature) {
+        value = withContext(Dispatchers.IO) { imageFile?.let { runCatching { BitmapFactory.decodeFile(it.path) }.getOrNull() } }
+            ?.let(QrisImage::Ready) ?: QrisImage.Missing
     }
-
-    // Countdown Timer (5 menit = 300 detik)
-    var remainingSeconds by remember { mutableIntStateOf(300) }
-    LaunchedEffect(Unit) {
-        while (remainingSeconds > 0) {
-            delay(1000L)
-            remainingSeconds--
-        }
-    }
-
-    val minutes = remainingSeconds / 60
-    val seconds = remainingSeconds % 60
-    val formattedTimer = "%02d:%02d".format(minutes, seconds)
-
-    // Animasi Pulse Indikator Menunggu
-    val infiniteTransition = rememberInfiniteTransition(label = "QrisPulse")
-    val pulseAlpha by infiniteTransition.animateFloat(
-        initialValue = 0.4f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 800),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "PulseAlpha"
-    )
-
-    val qrisSubtitle = if (storeName.isNotBlank()) {
-        "$storeName · NMID: ID1020038829101"
-    } else {
-        "NMID: ID1020038829101"
-    }
+    // Sekali saat dibuka; selanjutnya lewat tombol.
+    LaunchedEffect(Unit) { if (imageFile == null) onDownload() }
+    var isEnlarged by remember { mutableStateOf(false) }
 
     AppSheetModal(
         title = "Pembayaran QRIS",
-        subtitle = qrisSubtitle,
+        subtitle = storeName.ifBlank { null },
         onDismiss = onDismissRequest,
         dismissOnClickOutside = false,
         maxPhoneHeightFraction = 0.85f,
         footer = { isTablet ->
             AppSheetFooter(
                 isTablet = isTablet,
-                primaryText = "Konfirmasi pembayaran",
+                primaryText = "Uang sudah masuk",
                 onPrimaryClick = onConfirmPayment,
                 secondaryText = "Batal",
                 onSecondaryClick = onDismissRequest,
-                secondaryWeight = 1f,
-                primaryWeight = 2f
+                primaryEnabled = image is QrisImage.Ready,
+                primaryTestTag = "qris-paid-button",
             )
         }
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            // Identitas Brand QRIS Standar Nasional
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center
-            ) {
-                Text(
-                    text = "QRIS",
-                    color = QrisRed,
-                    fontWeight = FontWeight.Black,
-                    fontSize = 20.sp,
-                    letterSpacing = 1.sp
-                )
-                Spacer(Modifier.width(8.dp))
-                Surface(
-                    color = ChipBg,
-                    shape = RoundedCornerShape(8.dp)
-                ) {
-                    Text(
-                        text = "STANDAR NASIONAL",
-                        style = ownerTextStyle(
-                            fontSize = 10.sp,
-                            lineHeight = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Ink
-                        ),
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                    )
-                }
-            }
+        QrisPaymentContent(amount, image, isDownloading, onDownload, onEnlarge = { isEnlarged = true })
+    }
 
-            HorizontalDivider(
-                modifier = Modifier.padding(vertical = 12.dp),
-                color = OwnerDivider
-            )
+    val ready = image as? QrisImage.Ready
+    if (isEnlarged && ready != null) EnlargedQris(ready.bitmap, amount) { isEnlarged = false }
+}
 
-            // Total Tagihan Pembayaran
+@Composable
+private fun QrisPaymentContent(
+    amount: BigDecimal,
+    image: QrisImage,
+    isDownloading: Boolean,
+    onDownload: () -> Unit,
+    onEnlarge: () -> Unit,
+) {
+    val colors = LocalDagaraColors.current
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
-                text = "Total pembayaran",
-                style = ownerTextStyle(
-                    fontSize = 13.sp,
-                    lineHeight = 18.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = Muted
-                )
+                text = "Minta pembeli mengisi jumlah ini",
+                style = ownerTextStyle(fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium, color = colors.teksKedua),
             )
             Text(
                 text = amount.toRupiahText(),
-                style = ownerTextStyle(
-                    fontSize = 28.sp,
-                    lineHeight = 34.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Ink
-                ),
-                modifier = Modifier.padding(top = 4.dp, bottom = 14.dp)
+                style = ownerTextStyle(fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold, color = colors.teks),
             )
+        }
+        when (image) {
+            is QrisImage.Ready -> QrisImageCard(image.bitmap, onEnlarge)
+            QrisImage.Loading -> Unit
+            QrisImage.Missing -> QrisImageMissing(isDownloading, onDownload)
+        }
+        Text(
+            text = QRIS_CHECK_MONEY_REMINDER,
+            style = ownerTextStyle(fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium, color = colors.teksPeringatan),
+            textAlign = TextAlign.Center,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(colors.latarKuning)
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+        )
+    }
+}
 
-            // Kotak QR Code
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(1.dp, OwnerBorder),
-                color = SurfaceWhite,
-                modifier = Modifier.padding(bottom = 14.dp)
-            ) {
-                Box(
-                    modifier = Modifier.padding(14.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Image(
-                        bitmap = qrBitmap.asImageBitmap(),
-                        contentDescription = "QRIS Code",
-                        modifier = Modifier.size(220.dp)
-                    )
-                }
-            }
+@Composable
+private fun QrisImageCard(bitmap: Bitmap, onEnlarge: () -> Unit) {
+    val colors = LocalDagaraColors.current
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        // Latar QR selalu putih, juga di mode gelap, supaya terbaca kamera pembeli.
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(1.dp, colors.garis),
+            color = Color.White,
+            modifier = Modifier.testTag("qris-image").clickable(onClickLabel = "Perbesar QRIS", onClick = onEnlarge),
+        ) {
+            Image(
+                bitmap = bitmap.asImageBitmap(),
+                contentDescription = "QRIS toko",
+                contentScale = ContentScale.Fit,
+                filterQuality = FilterQuality.High,
+                modifier = Modifier.padding(14.dp).size(220.dp),
+            )
+        }
+        TextButton(onClick = onEnlarge, modifier = Modifier.heightIn(min = 48.dp).testTag("qris-enlarge")) {
+            Text("Perbesar", style = ownerTextStyle(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, color = colors.teks))
+        }
+    }
+}
 
-            // Timer & Status Menunggu
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center,
-                modifier = Modifier.padding(bottom = 6.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(10.dp)
-                        .alpha(pulseAlpha)
-                        .background(Brand, CircleShape)
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = "Menunggu scan dari pembeli...",
-                    style = ownerTextStyle(
-                        fontSize = 14.sp,
-                        lineHeight = 20.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Ink
-                    )
-                )
-            }
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(bottom = 14.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Timer,
-                    contentDescription = null,
-                    tint = if (remainingSeconds < 60) FieldErrorColor else Muted,
-                    modifier = Modifier.size(14.dp)
-                )
-                Spacer(Modifier.width(4.dp))
-                Text(
-                    text = "Berlaku hingga $formattedTimer",
-                    style = ownerTextStyle(
-                        fontSize = 12.sp,
-                        lineHeight = 16.sp,
-                        fontWeight = if (remainingSeconds < 60) FontWeight.Bold else FontWeight.Normal,
-                        color = if (remainingSeconds < 60) FieldErrorColor else Muted
-                    )
-                )
-            }
-
-            // Panduan Singkat E-Wallet & Mobile Banking
-            Surface(
-                color = ChipBg,
-                shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.dp, OwnerBorder),
-                modifier = Modifier.fillMaxWidth()
+@Composable
+private fun QrisImageMissing(isDownloading: Boolean, onDownload: () -> Unit) {
+    val colors = LocalDagaraColors.current
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, colors.garis),
+        color = colors.permukaan,
+        modifier = Modifier.fillMaxWidth().testTag("qris-image-missing"),
+    ) {
+        Column(modifier = Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = "Gambar QRIS belum terunduh di HP ini",
+                style = ownerTextStyle(fontSize = 15.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold, color = colors.teks),
+                textAlign = TextAlign.Center,
+            )
+            Text(
+                text = "Sambungkan internet, lalu coba lagi. Setelah terunduh, gambarnya tetap terbuka saat offline.",
+                style = ownerTextStyle(fontSize = 13.sp, lineHeight = 18.sp, color = colors.teksKedua),
+                textAlign = TextAlign.Center,
+            )
+            TextButton(
+                onClick = onDownload,
+                enabled = !isDownloading,
+                modifier = Modifier.heightIn(min = 48.dp).testTag("qris-retry"),
             ) {
                 Text(
-                    text = "Buka BCA, Mandiri, BRI, BNI, GoPay, OVO, DANA, atau ShopeePay untuk memindai.",
-                    style = ownerTextStyle(
-                        fontSize = 12.sp,
-                        lineHeight = 16.sp,
-                        fontWeight = FontWeight.Normal,
-                        color = Muted
-                    ),
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                    text = if (isDownloading) "Mengunduh…" else "Coba lagi",
+                    style = ownerTextStyle(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, color = colors.teks),
                 )
             }
         }
     }
+}
+
+@Composable
+private fun EnlargedQris(bitmap: Bitmap, amount: BigDecimal, onClose: () -> Unit) {
+    Dialog(
+        onDismissRequest = onClose,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.White)
+                .clickable(onClickLabel = "Tutup", onClick = onClose)
+                .safeDrawingPadding()
+                .padding(16.dp)
+                .testTag("qris-enlarged"),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Image(
+                bitmap = bitmap.asImageBitmap(),
+                contentDescription = "QRIS toko diperbesar",
+                contentScale = ContentScale.Fit,
+                filterQuality = FilterQuality.High,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+            )
+            Text(
+                text = amount.toRupiahText(),
+                style = ownerTextStyle(fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold, color = Color.Black),
+            )
+            TextButton(onClick = onClose, modifier = Modifier.heightIn(min = 48.dp).testTag("qris-enlarged-close")) {
+                Text("Tutup", style = ownerTextStyle(fontSize = 16.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold, color = Color.Black))
+            }
+        }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun QrisImageMissingPreview() {
+    DagaraTheme { QrisPaymentContent(BigDecimal("150000"), QrisImage.Missing, isDownloading = false, onDownload = {}, onEnlarge = {}) }
 }

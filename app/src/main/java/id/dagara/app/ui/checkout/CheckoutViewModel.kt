@@ -251,7 +251,7 @@ class CheckoutViewModel(
                 ).recalculateCheckoutState(
                     items = restored.activeItems,
                     discount = restored.transactionDiscount,
-                )
+                ).withStoreQris(state.storeQris)
             }
         }
         // Keranjang dari versi sebelumnya belum beridentitas; identitas barunya langsung disimpan.
@@ -1912,8 +1912,27 @@ class CheckoutViewModel(
         _uiState.update { it.copy(quickFeedbackMessage = null) }
     }
 
+    fun onStoreQrisChanged(status: StoreQrisStatus) {
+        _uiState.update { it.withStoreQris(status) }
+    }
+
+    /** Gambar QRIS ikut terunduh bersama pengaturan toko; hasilnya masuk lewat [onStoreQrisChanged]. */
+    fun downloadQrisImage() {
+        val settings = storeSettingsRepository ?: return
+        if (_uiState.value.isQrisImageDownloading) return
+        _uiState.update { it.copy(isQrisImageDownloading = true) }
+        viewModelScope.launch {
+            runSuspendCatching { settings.getStoreSettings() }
+            _uiState.update { it.copy(isQrisImageDownloading = false) }
+        }
+    }
+
     fun openQrisDialog() {
         if (!allowCheckoutIntentMutation()) return
+        if (!_uiState.value.canUseQris) {
+            setError(UiText.DynamicString(QRIS_NOT_UPLOADED_MESSAGE))
+            return
+        }
         if (_uiState.value.cartItems.isEmpty()) {
             setError(UiText.DynamicString("Keranjang belanja kosong."))
             return
@@ -1996,7 +2015,11 @@ class CheckoutViewModel(
                     } else {
                         PaymentMethod.TUNAI
                     }
-                    val secondaryMethod = if (primaryMethod == PaymentMethod.TUNAI) PaymentMethod.QRIS else PaymentMethod.TUNAI
+                    val secondaryMethod = when {
+                        primaryMethod != PaymentMethod.TUNAI -> PaymentMethod.TUNAI
+                        state.canUseQris -> PaymentMethod.QRIS
+                        else -> PaymentMethod.TRANSFER
+                    }
                     listOf(
                         SplitPaymentLineUi(
                             method = primaryMethod,
