@@ -3,6 +3,7 @@ package id.dagara.app.ui.kategorisatuan
 import androidx.compose.runtime.Immutable
 import id.dagara.app.data.model.ProductCategory
 import id.dagara.app.data.model.ProductUnit
+import id.dagara.app.data.validation.charCount
 import id.dagara.app.ui.settings.ProfileToastState
 import java.text.Collator
 import java.util.Locale
@@ -222,7 +223,7 @@ internal fun validateKategoriSatuanForm(
     val nameMax = KategoriSatuanLimits.nameMax(form.tab)
     val nameError = when {
         name.isEmpty() -> "Wajib diisi."
-        name.length > nameMax -> "Paling banyak $nameMax karakter."
+        name.charCount() > nameMax -> "Paling banyak $nameMax karakter."
         others.any { kategoriSatuanCompareKey(it.name) == kategoriSatuanCompareKey(name) } ->
             "${form.tab.cap} ini sudah ada."
         else -> null
@@ -235,7 +236,7 @@ internal fun validateKategoriSatuanForm(
     }
     val symbolError = when {
         symbol.isEmpty() -> "Wajib diisi."
-        symbol.length > KategoriSatuanLimits.UNIT_SYMBOL_MAX ->
+        symbol.charCount() > KategoriSatuanLimits.UNIT_SYMBOL_MAX ->
             "Paling banyak ${KategoriSatuanLimits.UNIT_SYMBOL_MAX} karakter."
         symbolOwner != null -> "Singkatan ini sudah dipakai ${symbolOwner.name}."
         else -> null
@@ -255,7 +256,7 @@ internal fun kategoriSatuanPricePreview(symbol: String): String {
 
 /** Penghitung di kanan label Singkatan: "2/20" (dihitung per karakter, sama dengan batas server). */
 internal fun kategoriSatuanSymbolCounter(symbol: String): String =
-    "${symbol.length}/${KategoriSatuanLimits.UNIT_SYMBOL_MAX}"
+    "${symbol.charCount()}/${KategoriSatuanLimits.UNIT_SYMBOL_MAX}"
 
 /** Label pembaca layar baris: "Ubah Sak, singkatan sak, 18 produk" (tanpa jumlah bila server tidak mengirimnya). */
 internal fun kategoriSatuanRowLabel(item: KategoriSatuanItem): String = buildString {

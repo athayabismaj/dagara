@@ -1,7 +1,7 @@
 package id.dagara.app.ui.checkout
 
 import id.dagara.app.data.validation.ServerTextLimit
-import id.dagara.app.data.validation.utf8Size
+import id.dagara.app.data.validation.charCount
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -10,7 +10,7 @@ class CheckoutNoteLimitTest {
     private fun CheckoutUiState.address(value: String) = withDeliveryText(value) { copy(deliveryAddress = it) }
     private fun CheckoutUiState.instructions(value: String) = withDeliveryText(value) { copy(deliverySpecialInstructions = it) }
 
-    private fun CheckoutUiState.noteBytes() = checkoutCustomerNote(this, customerSearchQuery.trim())!!.utf8Size()
+    private fun CheckoutUiState.noteLength() = checkoutCustomerNote(this, customerSearchQuery.trim())!!.charCount()
 
     @Test
     fun normalDeliveryDataIsUntouched() {
@@ -23,8 +23,8 @@ class CheckoutNoteLimitTest {
     fun combinedNoteNeverPassesTheServerLimit() {
         val state = CheckoutUiState(isDeliveryEnabled = true, customerSearchQuery = "Pak Budi")
             .address("Jl. Kenanga ".repeat(60))
-            .instructions("🧱".repeat(400))
-        assertTrue(state.noteBytes() in (ServerTextLimit.TRANSACTION_NOTES - 3)..ServerTextLimit.TRANSACTION_NOTES)
+            .instructions("🧱".repeat(1200))
+        assertEquals(ServerTextLimit.TRANSACTION_NOTES, state.noteLength())
         assertTrue(state.deliverySpecialInstructions.all { it.isSurrogate() })
     }
 }

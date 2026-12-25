@@ -18,9 +18,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.ui.text.input.KeyboardType
-import id.dagara.app.ui.common.parseWholeRupiahOrExactRemainingInput
-import id.dagara.app.ui.common.toWholeRupiahInputText
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.AccountBalance
@@ -36,16 +33,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import java.math.BigDecimal
-import java.text.DecimalFormat
-import java.text.DecimalFormatSymbols
-import java.util.Locale
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.dagara.app.data.model.ManagerApprovalContext
@@ -54,6 +48,9 @@ import id.dagara.app.data.model.RefundDisposition
 import id.dagara.app.data.model.receiptNumber
 import id.dagara.app.data.model.remainingAmount
 import id.dagara.app.data.repository.ManagerApprovalRepository
+import id.dagara.app.data.validation.charCount
+import id.dagara.app.ui.common.parseWholeRupiahOrExactRemainingInput
+import id.dagara.app.ui.common.toWholeRupiahInputText
 import id.dagara.app.ui.components.AppSheetFooter
 import id.dagara.app.ui.components.AppSheetModal
 import id.dagara.app.ui.dashboard.owner.ownerTextStyle
@@ -70,6 +67,10 @@ import id.dagara.app.ui.theme.OwnerAmberInk
 import id.dagara.app.ui.theme.OwnerBorder
 import id.dagara.app.ui.theme.OwnerDivider
 import id.dagara.app.ui.theme.SurfaceWhite
+import java.math.BigDecimal
+import java.text.DecimalFormat
+import java.text.DecimalFormatSymbols
+import java.util.Locale
 
 @Composable
 internal fun TransactionActionDialogs(
@@ -134,7 +135,7 @@ private fun VoidTransactionBottomSheet(
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
 ) {
-    val canConfirm = !submitting && reason.trim().length >= 5
+    val canConfirm = !submitting && reason.trim().charCount() >= 5
     AppSheetModal(
         title = "Void transaksi?",
         subtitle = "ID: $targetReceiptNumber",
@@ -281,7 +282,7 @@ private fun RefundTransactionBottomSheet(
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
 ) {
-    val canConfirm = !submitting && reason.trim().length >= 5
+    val canConfirm = !submitting && reason.trim().charCount() >= 5
     AppSheetModal(
         title = "Full refund?",
         subtitle = "ID: $targetReceiptNumber",

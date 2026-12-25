@@ -1,7 +1,7 @@
 package id.dagara.app.ui.cash
 
 import id.dagara.app.data.validation.ServerTextLimit
-import id.dagara.app.data.validation.limitUtf8
+import id.dagara.app.data.validation.limitChars
 import id.dagara.app.data.repository.v1.CashMovementPolicy
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -251,7 +251,7 @@ class CashReconciliationViewModel(
     }
 
     fun onClosingNotesChanged(value: String) {
-        _uiState.update { it.copy(closingNotesInput = value.limitUtf8(ServerTextLimit.SHIFT_NOTE), errorMessage = null) }
+        _uiState.update { it.copy(closingNotesInput = value.limitChars(ServerTextLimit.SHIFT_NOTE), errorMessage = null) }
     }
 
     fun openSession() {
@@ -625,11 +625,11 @@ class CashReconciliationViewModel(
     }
 
     fun onPettyCashCategoryChanged(category: String) {
-        _uiState.update { it.copy(pettyCashCategoryInput = category.limitUtf8(ServerTextLimit.EXPENSE_CATEGORY), errorMessage = null) }
+        _uiState.update { it.copy(pettyCashCategoryInput = category.limitChars(ServerTextLimit.EXPENSE_CATEGORY), errorMessage = null) }
     }
 
     fun onPettyCashDescriptionChanged(description: String) {
-        val limited = description.limitUtf8(ServerTextLimit.EXPENSE_DESCRIPTION)
+        val limited = description.limitChars(ServerTextLimit.EXPENSE_DESCRIPTION)
         _uiState.update {
             it.copy(
                 pettyCashDescriptionInput = limited,

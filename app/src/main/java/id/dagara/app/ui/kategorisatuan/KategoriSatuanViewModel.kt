@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import id.dagara.app.data.repository.InventoryRepository
 import id.dagara.app.data.repository.RepositoryResult
+import id.dagara.app.data.validation.limitChars
 import id.dagara.app.ui.common.viewModelFactory
 import id.dagara.app.ui.settings.ProfileToastState
 import id.dagara.app.ui.settings.ProfileToastTone
@@ -155,7 +156,7 @@ internal class KategoriSatuanViewModel(
         val state = _uiState.value
         val tab = state.activeTab
         _uiState.update {
-            it.copy(form = KategoriSatuanFormState(tab = tab, name = state.addPrefill.take(KategoriSatuanLimits.nameMax(tab))))
+            it.copy(form = KategoriSatuanFormState(tab = tab, name = state.addPrefill.limitChars(KategoriSatuanLimits.nameMax(tab))))
         }
     }
 
@@ -168,12 +169,12 @@ internal class KategoriSatuanViewModel(
 
     fun onNameChange(value: String) = updateForm { form ->
         if (form.locked) return@updateForm form
-        form.copy(name = value.take(KategoriSatuanLimits.nameMax(form.tab)), nameError = null, alert = null, sentBefore = false)
+        form.copy(name = value.limitChars(KategoriSatuanLimits.nameMax(form.tab)), nameError = null, alert = null, sentBefore = false)
     }
 
     fun onSymbolChange(value: String) = updateForm { form ->
         if (form.locked) return@updateForm form
-        form.copy(symbol = value.take(KategoriSatuanLimits.UNIT_SYMBOL_MAX), symbolError = null, alert = null, sentBefore = false)
+        form.copy(symbol = value.limitChars(KategoriSatuanLimits.UNIT_SYMBOL_MAX), symbolError = null, alert = null, sentBefore = false)
     }
 
     fun dismissForm() {

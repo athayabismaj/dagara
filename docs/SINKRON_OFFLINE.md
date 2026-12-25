@@ -63,9 +63,10 @@ Yang tetap tidak bisa diterima dijawab `422 SYNC_REVIEW_NOT_ACCEPTABLE` beserta 
 
 ## Batas panjang teks
 
-Server menghitung byte UTF-8 (`len()` Go), jadi satu emoji bernilai 4. Aplikasi memakai hitungan yang sama
-(`ServerTextLimit`), membatasi saat mengetik, dan menolak sebelum menyimpan bila masih kelebihan. Teks tidak
-pernah dipotong diam-diam saat dikirim.
+Server menghitung per karakter Unicode (code point) setelah spasi di awal dan akhir dibuang, jadi "é" dan "🧱"
+masing-masing bernilai 1. Aplikasi memakai hitungan yang sama (`ServerTextLimit`), membatasi saat mengetik, dan
+menolak sebelum menyimpan bila masih kelebihan. Teks tidak pernah dipotong diam-diam saat dikirim. Kata sandi
+tetap dihitung per byte (8–72).
 
 ## Angka shift yang ditutup offline
 

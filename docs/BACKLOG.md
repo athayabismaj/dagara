@@ -215,10 +215,8 @@ Komponen berikut **siap dipakai** (belum dipasang ke layar bisnis selain label B
   (mis. `{ "field": "name" | "symbol" }`) supaya galat satuan ditempel di kolom yang benar. Saat ini Android menebak
   kolom dari daftar lokal (perbandingan tanpa beda huruf besar/kecil); bila daftar lokal tidak memuat pemicunya,
   tampil pesan umum "Nama atau singkatan ini sudah dipakai satuan lain." lalu daftar dimuat ulang.
-- [SEDANG] Backend: validasi panjang nama kategori (100), nama satuan (50), dan singkatan (20) di Go memakai
-  `len()` (byte), bukan `utf8.RuneCountInString` (karakter). Huruf non-ASCII seperti `m³` atau `²` dihitung lebih dari
-  satu, sehingga teks yang lolos penghitung karakter di Android bisa ditolak server (`VALIDATION_ERROR`). OpenAPI
-  menulis `maxLength` (karakter); samakan implementasi Go dengan kontraknya.
+- [SELESAI] Panjang nama kategori, nama satuan, dan singkatan dihitung per karakter di server dan di Android
+  (`feat/tinjauan-terima`).
 
 ## Stok & Sesuaikan stok (Redesain)
 

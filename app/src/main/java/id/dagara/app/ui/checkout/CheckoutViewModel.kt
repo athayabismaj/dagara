@@ -1,7 +1,7 @@
 package id.dagara.app.ui.checkout
 
 import id.dagara.app.data.validation.ServerTextLimit
-import id.dagara.app.data.validation.limitUtf8
+import id.dagara.app.data.validation.limitChars
 import id.dagara.app.data.repository.v1.CheckoutV1Errors
 import id.dagara.app.data.repository.v1.CashMovementPolicy
 import androidx.lifecycle.ViewModel
@@ -902,7 +902,7 @@ class CheckoutViewModel(
         if (!allowCheckoutIntentMutation()) return
         _uiState.update { state ->
             state.copy(
-                customerSearchQuery = query.limitUtf8(ServerTextLimit.CUSTOMER_NAME),
+                customerSearchQuery = query.limitChars(ServerTextLimit.CUSTOMER_NAME),
                 selectedCustomer = null,
                 customerError = null
             )
@@ -1260,7 +1260,7 @@ class CheckoutViewModel(
     }
 
     fun onQuotationNotesChanged(value: String) {
-        _uiState.update { it.copy(quotationNotesInput = value.limitUtf8(ServerTextLimit.ITEM_NOTE)) }
+        _uiState.update { it.copy(quotationNotesInput = value.limitChars(ServerTextLimit.ITEM_NOTE)) }
     }
 
     fun submitQuotation() {
@@ -1745,11 +1745,11 @@ class CheckoutViewModel(
     }
 
     fun onPettyCashCategoryChanged(category: String) {
-        _uiState.update { it.copy(pettyCashCategoryInput = category.limitUtf8(ServerTextLimit.EXPENSE_CATEGORY), pettyCashError = null) }
+        _uiState.update { it.copy(pettyCashCategoryInput = category.limitChars(ServerTextLimit.EXPENSE_CATEGORY), pettyCashError = null) }
     }
 
     fun onPettyCashDescriptionChanged(description: String) {
-        _uiState.update { it.copy(pettyCashDescriptionInput = description.limitUtf8(ServerTextLimit.EXPENSE_DESCRIPTION), pettyCashError = null) }
+        _uiState.update { it.copy(pettyCashDescriptionInput = description.limitChars(ServerTextLimit.EXPENSE_DESCRIPTION), pettyCashError = null) }
     }
 
     fun submitPettyCash() {
@@ -1988,7 +1988,7 @@ class CheckoutViewModel(
 
     fun setItemNote(cartItemId: String, note: String?) {
         if (!allowCheckoutIntentMutation()) return
-        val cleaned = note?.trim()?.limitUtf8(ServerTextLimit.ITEM_NOTE)?.takeIf { it.isNotEmpty() }
+        val cleaned = note?.trim()?.limitChars(ServerTextLimit.ITEM_NOTE)?.takeIf { it.isNotEmpty() }
         _uiState.update { state ->
             val updatedItems = state.cartItems.map { item ->
                 if (item.cartItemId == cartItemId) item.copy(note = cleaned) else item
@@ -2109,7 +2109,7 @@ class CheckoutViewModel(
         if (!allowCheckoutIntentMutation()) return
         _uiState.update { state ->
             val newLines = state.splitPaymentLines.map { line ->
-                if (line.id == lineId) line.copy(reference = reference.limitUtf8(ServerTextLimit.PAYMENT_REFERENCE)) else line
+                if (line.id == lineId) line.copy(reference = reference.limitChars(ServerTextLimit.PAYMENT_REFERENCE)) else line
             }
             state.copy(splitPaymentLines = newLines)
         }

@@ -2,6 +2,7 @@ package id.dagara.app.ui.produk.sesuaikan
 
 import id.dagara.app.data.model.StockPosition
 import id.dagara.app.data.repository.UnsentSales
+import id.dagara.app.data.validation.limitChars
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.ZoneId
@@ -99,10 +100,10 @@ class SesuaikanStokFormTest {
         assertFalse(check(form(AdjustType.OPENING, "5", cost = "1000").copy(date = "2026-12-25"), new).isValid)
     }
 
-    @Test fun `catatan dipotong menurut byte tanpa membelah emoji`() {
-        assertEquals("a".repeat(500), "a".repeat(600).limitedToBytes())
-        val emoji = "🧱".repeat(200).limitedToBytes()
-        assertEquals(125, emoji.codePointCount(0, emoji.length))
+    @Test fun `catatan dibatasi per karakter tanpa membelah emoji`() {
+        assertEquals("a".repeat(500), "a".repeat(600).limitChars(MAX_NOTES_LENGTH))
+        val emoji = "🧱".repeat(600).limitChars(MAX_NOTES_LENGTH)
+        assertEquals(500, emoji.codePointCount(0, emoji.length))
     }
 
     // ---------- peringatan ----------

@@ -28,7 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.dagara.app.data.sync.v1.SyncDeadEnd
 import id.dagara.app.data.validation.ServerTextLimit
-import id.dagara.app.data.validation.limitUtf8
+import id.dagara.app.data.validation.limitChars
 import id.dagara.app.ui.theme.LocalDagaraColors
 
 private const val MIN_REASON_LENGTH = 5
@@ -118,7 +118,7 @@ internal fun SyncReviewDoNotRecordSection(
         )
         OutlinedTextField(
             value = reason,
-            onValueChange = { reason = it.limitUtf8(ServerTextLimit.REVIEW_NOTE) },
+            onValueChange = { reason = it.limitChars(ServerTextLimit.REVIEW_NOTE) },
             label = { Text("Alasan (wajib)") },
             singleLine = false,
             maxLines = 3,

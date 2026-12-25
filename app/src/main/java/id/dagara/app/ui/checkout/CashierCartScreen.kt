@@ -1,7 +1,7 @@
 package id.dagara.app.ui.checkout
 
 import id.dagara.app.data.validation.ServerTextLimit
-import id.dagara.app.data.validation.limitUtf8
+import id.dagara.app.data.validation.limitChars
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -1124,7 +1124,7 @@ private fun CartItemNoteSheet(
     ) {
         OutlinedTextField(
             value = noteDraft,
-            onValueChange = { noteDraft = it.limitUtf8(ServerTextLimit.ITEM_NOTE) },
+            onValueChange = { noteDraft = it.limitChars(ServerTextLimit.ITEM_NOTE) },
             placeholder = {
                 Text(
                     text = "Contoh: Potong 3 meter, titip gudang...",

@@ -40,7 +40,7 @@ import id.dagara.app.data.repository.v1.OwnerSyncReviewItem
 import id.dagara.app.data.repository.v1.SyncReviewCashImpact
 import id.dagara.app.data.sync.v1.SyncDeadEnd
 import id.dagara.app.data.validation.ServerTextLimit
-import id.dagara.app.data.validation.limitUtf8
+import id.dagara.app.data.validation.limitChars
 import id.dagara.app.ui.theme.Brand
 import id.dagara.app.ui.theme.BrandTint
 import id.dagara.app.ui.theme.FieldErrorColor
@@ -300,7 +300,7 @@ internal fun OwnerSyncReviewDetailDialog(
                     if (review.summary.canAcceptClientValues || review.summary.canAcceptAdjustedTime) {
                         OutlinedTextField(
                             value = noteInput,
-                            onValueChange = { noteInput = it.limitUtf8(ServerTextLimit.REVIEW_NOTE) },
+                            onValueChange = { noteInput = it.limitChars(ServerTextLimit.REVIEW_NOTE) },
                             label = {
                                 Text("Catatan / alasan persetujuan (wajib)")
                             },

@@ -183,8 +183,7 @@ internal data class AdjustCheck(
 
 internal const val MIN_REASON_LENGTH = 3
 
-/** Server menghitung batas catatan per byte, bukan per huruf. */
-internal const val MAX_NOTES_BYTES = 500
+internal const val MAX_NOTES_LENGTH = 500
 
 private val MAX_QUANTITY = BigDecimal("9999999999.99")
 
@@ -300,17 +299,3 @@ internal fun AdjustForm.toContent(stock: StockBasis): AdjustContent {
 }
 
 internal fun String.toDate(): LocalDate? = runCatching { LocalDate.parse(this) }.getOrNull()
-
-/** Memotong di batas huruf, bukan di tengah emoji. */
-internal fun String.limitedToBytes(max: Int = MAX_NOTES_BYTES): String {
-    if (toByteArray().size <= max) return this
-    var end = 0
-    var size = 0
-    while (end < length) {
-        val next = offsetByCodePoints(end, 1)
-        size += substring(end, next).toByteArray().size
-        if (size > max) break
-        end = next
-    }
-    return substring(0, end)
-}

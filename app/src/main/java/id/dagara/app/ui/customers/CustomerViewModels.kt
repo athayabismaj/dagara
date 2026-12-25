@@ -1,7 +1,7 @@
 package id.dagara.app.ui.customers
 
 import id.dagara.app.data.validation.ServerTextLimit
-import id.dagara.app.data.validation.utf8Size
+import id.dagara.app.data.validation.charCount
 import id.dagara.app.ui.common.parseWholeRupiahInput
 import id.dagara.app.ui.common.toWholeRupiahInputText
 
@@ -426,7 +426,7 @@ internal fun validateCustomerForm(input: CustomerFormInput): Map<String, String>
     val name = input.name.trim()
     when {
         name.isBlank() -> put(CUSTOMER_FIELD_NAME, "Nama pelanggan wajib diisi.")
-        name.utf8Size() > ServerTextLimit.CUSTOMER_NAME -> put(CUSTOMER_FIELD_NAME, "Nama maksimal 120 karakter.")
+        name.charCount() > ServerTextLimit.CUSTOMER_NAME -> put(CUSTOMER_FIELD_NAME, "Nama maksimal 120 karakter.")
     }
 
     val phone = input.phone.trim()
@@ -438,7 +438,7 @@ internal fun validateCustomerForm(input: CustomerFormInput): Map<String, String>
             put(CUSTOMER_FIELD_PHONE, "Nomor HP minimal 8 digit.")
     }
 
-    if (input.address.trim().utf8Size() > ServerTextLimit.CUSTOMER_ADDRESS) {
+    if (input.address.trim().charCount() > ServerTextLimit.CUSTOMER_ADDRESS) {
         put(CUSTOMER_FIELD_ADDRESS, "Alamat maksimal 500 karakter.")
     }
 

@@ -15,6 +15,7 @@ import id.dagara.app.data.repository.StockCatalogRepository
 import id.dagara.app.data.repository.UnsentSales
 import id.dagara.app.data.repository.UnsentSalesRepository
 import id.dagara.app.data.sync.SyncResult
+import id.dagara.app.data.validation.limitChars
 import id.dagara.app.ui.produk.shared.SendStatus
 import id.dagara.app.ui.produk.shared.sendStatus
 import java.time.Instant
@@ -331,7 +332,7 @@ internal class SesuaikanStokViewModel(
     fun edit(change: (AdjustForm) -> AdjustForm) {
         val current = _state.value
         if (!current.isEditable) return
-        val changed = change(current.form).let { it.copy(notes = it.notes.limitedToBytes()) }
+        val changed = change(current.form).let { it.copy(notes = it.notes.limitChars(MAX_NOTES_LENGTH)) }
         if (changed == current.form) return
         _state.update { it.copy(form = changed, notice = null) }
         keepDraft()
