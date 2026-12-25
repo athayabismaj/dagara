@@ -20,6 +20,8 @@ data class CheckoutUiState(
     /** Identitas pesanan di keranjang; kosong selama keranjang kosong. Ikut berpindah saat pesanan diparkir. */
     val activeOrderId: String = "",
     val cartItems: List<CartItem> = emptyList(),
+    /** Stok dan status terbaru barang di keranjang; barang yang belum dikenal katalog HP tidak tercantum. */
+    val cartProducts: Map<String, CartProduct> = emptyMap(),
     val subtotal: BigDecimal = BigDecimal.ZERO,
     val itemDiscountTotal: BigDecimal = BigDecimal.ZERO,
     val transactionDiscount: CheckoutDiscount? = null,

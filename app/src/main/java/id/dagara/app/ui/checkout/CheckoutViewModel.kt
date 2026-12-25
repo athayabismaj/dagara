@@ -165,7 +165,7 @@ class CheckoutViewModel(
     )
     private var latestOfflineStatus: OfflineStatus = OfflineStatus()
     private var pendingOnlineCheckout: PendingOnlineCheckout? = null
-    private var reorderedProductsCache: Map<String, ReorderResolvedProduct> = emptyMap()
+    private val cartProductTracker = CartProductTracker(_uiState, productLocalDataSource)
     private val uncertainOrders = CheckoutUncertainOrders(pendingSubmissionStore, clockMillis)
     private val localCommandBuilder = CheckoutLocalCommandAssembler(localCheckoutLookupService)
     private val cartDraftCoordinator: CheckoutCartDraftCoordinator? = checkoutDraftStore?.let { store ->
@@ -207,6 +207,7 @@ class CheckoutViewModel(
             restorePersistedCheckoutState()
         }
         observeOfflineStatus()
+        cartProductTracker.startObserving(viewModelScope)
         loadStoreConfig()
         loadCashSession()
         syncTerminalStateBestEffort()
@@ -1162,7 +1163,7 @@ class CheckoutViewModel(
                 return@launch
             }
 
-            reorderedProductsCache = reorderedProductsCache + resolvedMap
+            resolvedMap.values.forEach { cartProductTracker.remember(it.product) }
 
             if (_uiState.value.cartItems.isEmpty()) {
                 applyReorderReplace(
@@ -1391,6 +1392,7 @@ class CheckoutViewModel(
         }
 
         if (!allowCheckoutIntentMutation()) return false
+        cartProductTracker.remember(product)
         _uiState.update { state ->
             val existingItem = state.cartItems.firstOrNull { item ->
                 item.cartItemId == targetCartItemId
@@ -1496,8 +1498,7 @@ class CheckoutViewModel(
     ) {
         val currentItem = _uiState.value.cartItems.firstOrNull { it.cartItemId == cartItemId }
             ?: return
-        val product = _uiState.value.products.firstOrNull { it.productId == currentItem.productId }
-            ?: reorderedProductsCache[currentItem.productId]?.product
+        val product = cartProductTracker.find(currentItem.productId)
 
         if (quantity > currentItem.quantity && product != null) {
             val otherItemsConsumedBaseQty = _uiState.value.cartItems
@@ -1549,8 +1550,7 @@ class CheckoutViewModel(
         val factor = currentItem.secondaryUnitFactor
         if (toSecondary && (factor == null || factor <= BigDecimal.ONE)) return
 
-        val product = _uiState.value.products.firstOrNull { it.productId == currentItem.productId }
-            ?: reorderedProductsCache[currentItem.productId]?.product
+        val product = cartProductTracker.find(currentItem.productId)
         val newFactor = if (toSecondary) (factor ?: BigDecimal.ONE) else BigDecimal.ONE
         val otherItemsConsumedBaseQty = _uiState.value.cartItems
             .filter { it.productId == currentItem.productId && it.cartItemId != cartItemId }

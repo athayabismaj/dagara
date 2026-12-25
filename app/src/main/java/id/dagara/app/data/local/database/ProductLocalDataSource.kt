@@ -2,6 +2,7 @@ package id.dagara.app.data.local.database
 
 import id.dagara.app.data.local.dao.ProductDao
 import id.dagara.app.data.local.entity.LocalProductEntity
+import kotlinx.coroutines.flow.Flow
 
 class ProductLocalDataSource(
     private val productDao: ProductDao
@@ -33,6 +34,8 @@ class ProductLocalDataSource(
             productDao.decrementStock(local.localId, scaled, local.syncStatus, updatedAt)
         }
     }
+
+    fun observeByServerIds(ids: List<String>): Flow<List<LocalProductEntity>> = productDao.observeByServerIds(ids)
 
     suspend fun getCachedProductByServerId(id: String): LocalProductEntity? {
         return productDao.getByServerId(id)

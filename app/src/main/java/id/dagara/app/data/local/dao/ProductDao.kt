@@ -51,6 +51,9 @@ interface ProductDao {
     @Query("SELECT * FROM local_products WHERE localId = :localId LIMIT 1")
     suspend fun getByLocalId(localId: Long): LocalProductEntity?
 
+    @Query("SELECT * FROM local_products WHERE serverId IN (:serverIds)")
+    fun observeByServerIds(serverIds: List<String>): Flow<List<LocalProductEntity>>
+
     @Query("SELECT * FROM local_products WHERE serverId = :serverId LIMIT 1")
     suspend fun getByServerId(serverId: String): LocalProductEntity?
 
