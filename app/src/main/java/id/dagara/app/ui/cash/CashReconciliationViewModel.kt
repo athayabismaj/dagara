@@ -457,6 +457,7 @@ class CashReconciliationViewModel(
                 totalExpenses = totalExpenses,
                 totalCashIn = totalCashIn,
                 drawerChange = existingOpenSession.drawerChangeSinceServerCopy(sales, localExpenses),
+                cashSales = sales?.cashSales ?: BigDecimal.ZERO,
                 userName = resolveCashierDisplayName(),
             )
             val localTransactions = sales?.transactions.orEmpty().map { tx -> tx.toCashTransaction(activeSession.id) }.reversed()
@@ -530,7 +531,13 @@ class CashReconciliationViewModel(
         ) {
             is LocalCashSessionResult.Success -> {
                 triggerAutoSyncAfterLocalSave()
-                val sessionModel = result.session.toCashSession(userName = resolveCashierDisplayName())
+                val movements = localCashExpenseService?.getLocalExpenses(localId).orEmpty()
+                val sessionModel = result.session.toCashSession(
+                    totalExpenses = movements.totalExpenses(),
+                    totalCashIn = movements.totalCashIn(),
+                    cashSales = service.getSessionSales(localId).cashSales,
+                    userName = resolveCashierDisplayName(),
+                )
                 val ageAlert = resolveOfflineSessionAgeAlert(result.session)
                 _uiState.update {
                     it.copy(
@@ -873,6 +880,7 @@ class CashReconciliationViewModel(
             totalExpenses = totalExpenses,
             totalCashIn = totalCashIn,
             drawerChange = localSession.drawerChangeSinceServerCopy(sales, localExpenses),
+            cashSales = sales?.cashSales ?: BigDecimal.ZERO,
             userName = resolveCashierDisplayName(),
         )
         val localTransactions = sales?.transactions.orEmpty().map { tx -> tx.toCashTransaction(activeSession.id) }.reversed()
@@ -1058,25 +1066,31 @@ private fun LocalCashSessionEntity.toCashSession(
     totalExpenses: BigDecimal = BigDecimal.ZERO,
     totalCashIn: BigDecimal = BigDecimal.ZERO,
     drawerChange: BigDecimal = BigDecimal.ZERO,
+    cashSales: BigDecimal = BigDecimal.ZERO,
     userName: String? = null,
 ): CashSession {
     // drawerChange hanya diisi untuk sesi OPEN; expectedCash sesi CLOSED sudah memuatnya.
-    val baseSystemCash = expectedCash?.toBigDecimal() ?: startingCash.toBigDecimal()
+    val openingCash = startingCash.toBigDecimal()
+    val systemCash = (expectedCash?.toBigDecimal() ?: openingCash).add(drawerChange)
+    // HP bisa tidak punya semua penjualan online shift ini; rincian hanya dipakai bila jumlahnya cocok.
+    val breakdownTotal = openingCash.add(cashSales).add(totalCashIn).subtract(totalExpenses)
     return CashSession(
         id = serverId ?: "LOCAL-$localId",
         userId = cashierUserId,
         userName = userName?.trim()?.takeIf(String::isNotBlank),
         openedAt = openedAt.toOffsetDateTimeString(),
         closedAt = closedAt?.toOffsetDateTimeString(),
-        openingCash = startingCash.toBigDecimal(),
+        openingCash = openingCash,
         closingCash = actualCash?.toBigDecimal(),
-        systemCash = baseSystemCash.add(drawerChange),
+        systemCash = systemCash,
         difference = difference?.toBigDecimal(),
         totalExpenses = totalExpenses,
         totalCashIn = totalCashIn,
         notes = closingNote?.takeIf(String::isNotBlank) ?: openingNote,
         status = status,
         sessionNumber = displaySessionNumber(),
+        totalCashSales = cashSales,
+        hasCashBreakdown = breakdownTotal.compareTo(systemCash) == 0,
     )
 }
 

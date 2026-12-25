@@ -27,6 +27,7 @@ import id.dagara.app.data.model.CashTransactionPage
 import id.dagara.app.data.model.RefundDisposition
 import id.dagara.app.data.model.TransactionRefundResult
 import id.dagara.app.data.model.TransactionVoidResult
+import id.dagara.app.data.printer.CashSessionSummaryFormatter
 import id.dagara.app.data.remote.v1.HealthApi
 import id.dagara.app.data.remote.ApiEnvelope
 import id.dagara.app.data.remote.dto.ReadinessDataDto
@@ -757,6 +758,16 @@ class CashReconciliationViewModelOfflineTest {
         assertEquals(0, BigDecimal("183000").compareTo(summary.cash))
         assertEquals(0, BigDecimal("219780").compareTo(summary.unpaid))
         assertEquals("Hanya data di HP ini, belum masuk server.", state.shiftDataNote())
+
+        // Slip shift yang ditutup offline memakai penjualan tunai yang sama, bukan Rp 0.
+        nowMillis += 60_000L
+        vm.onClosingCashChanged("383000")
+        vm.closeSession()
+        advanceUntilIdle()
+        val closed = vm.uiState.value.lastClosedSession!!
+        assertTrue(closed.hasCashBreakdown)
+        assertEquals(0, BigDecimal("183000").compareTo(closed.totalCashSales))
+        assertEquals(0, BigDecimal("383000").compareTo(closed.systemCash))
     }
 
     @Test
@@ -802,6 +813,16 @@ class CashReconciliationViewModelOfflineTest {
         // Kas server terakhir 300.000 sudah memuat penjualan yang tersinkron; tinggal ditambah 40.000.
         assertEquals(0, BigDecimal("340000").compareTo(offline.systemCash))
         assertEquals("Hanya data di HP ini. Penjualan online pada shift ini belum termasuk.", offline.shiftDataNote())
+        assertTrue(offline.activeSession!!.hasCashBreakdown)
+
+        // Kas server memuat 25.000 dari HP lain: rincian HP ini tidak lengkap, jadi tidak boleh ditulis sebagai angka shift.
+        val mirror = database.cashSessionDao().getByLocalId(localId)!!
+        database.cashSessionDao().upsert(mirror.copy(expectedCash = ScaledDecimal2.ofWhole(325_000L)))
+        vm.loadCash()
+        advanceUntilIdle()
+        val partial = vm.uiState.value.activeSession!!
+        assertFalse(partial.hasCashBreakdown)
+        assertTrue(CashSessionSummaryFormatter.buildShiftSettlementWhatsAppText(partial).contains("Penjualan Tunai   : Belum termuat"))
     }
 
     private fun buildVm(repository: CashReconciliationRepository): CashReconciliationViewModel {

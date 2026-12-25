@@ -31,6 +31,8 @@ data class CashSession(
     val closedByName: String? = null,
     val closeMode: String? = null,
     val hasPendingReviews: Boolean = false,
+    /** `false` bila rincian kas dari HP ini tidak lengkap, jadi [totalCashSales] tidak boleh ditampilkan. */
+    val hasCashBreakdown: Boolean = true,
 )
 
 data class CashSessionPage(

@@ -14,6 +14,7 @@ import java.util.Locale
  * pada printer thermal Bluetooth / USB (ESC/POS) dan format laporan teks WhatsApp ke Pemilik Toko (Owner).
  */
 object CashSessionSummaryFormatter {
+    const val CASH_SALES_UNAVAILABLE = "Belum termuat"
 
     private fun formatMoney(amount: BigDecimal?): String {
         val safeAmount = amount ?: BigDecimal.ZERO
@@ -23,6 +24,10 @@ object CashSessionSummaryFormatter {
         val formatter = DecimalFormat("#,##0", symbols)
         return "Rp " + formatter.format(safeAmount)
     }
+
+    /** Angka server apa adanya; tidak dihitung mundur dari kas seharusnya. */
+    private fun cashSalesText(session: CashSession): String =
+        if (session.hasCashBreakdown) formatMoney(session.totalCashSales) else CASH_SALES_UNAVAILABLE
 
     private fun formatTimestamp(isoDate: String?): String {
         if (isoDate.isNullOrBlank()) return "-"
@@ -77,14 +82,16 @@ object CashSessionSummaryFormatter {
         builder.twoColumn("Modal Kas Awal", formatMoney(session.openingCash))
 
         val systemCash = session.systemCash ?: session.openingCash
-        val cashSales = systemCash.subtract(session.openingCash).add(session.totalExpenses).subtract(session.totalCashIn).coerceAtLeast(BigDecimal.ZERO)
-        builder.twoColumn("Penjualan Tunai", formatMoney(cashSales))
+        builder.twoColumn("Penjualan Tunai", cashSalesText(session))
 
         if (session.totalCashIn > BigDecimal.ZERO) {
             builder.twoColumn("Kas Masuk (In)", "+ " + formatMoney(session.totalCashIn))
         }
         if (session.totalExpenses > BigDecimal.ZERO) {
             builder.twoColumn("Kas Keluar (Out)", "- " + formatMoney(session.totalExpenses))
+        }
+        if (session.totalCashOutReversal > BigDecimal.ZERO) {
+            builder.twoColumn("Uang Dikembalikan", "- " + formatMoney(session.totalCashOutReversal))
         }
 
         builder.lineSeparator('-')
@@ -145,7 +152,6 @@ object CashSessionSummaryFormatter {
     ): String {
         val cashier = session.userName?.takeIf(String::isNotBlank) ?: "-"
         val systemCash = session.systemCash ?: session.openingCash
-        val cashSales = systemCash.subtract(session.openingCash).add(session.totalExpenses).subtract(session.totalCashIn).coerceAtLeast(BigDecimal.ZERO)
         val closingCash = session.closingCash ?: systemCash
         val difference = session.difference ?: BigDecimal.ZERO
         val diffStatus = when {
@@ -165,12 +171,15 @@ object CashSessionSummaryFormatter {
         sb.appendLine("--------------------------------")
         sb.appendLine("*RINGKASAN ARUS KAS:*")
         sb.appendLine("• Modal Awal        : ${formatMoney(session.openingCash)}")
-        sb.appendLine("• Penjualan Tunai   : ${formatMoney(cashSales)}")
+        sb.appendLine("• Penjualan Tunai   : ${cashSalesText(session)}")
         if (session.totalCashIn > BigDecimal.ZERO) {
             sb.appendLine("• Kas Masuk (In)    : +${formatMoney(session.totalCashIn)}")
         }
         if (session.totalExpenses > BigDecimal.ZERO) {
             sb.appendLine("• Kas Keluar (Out)  : -${formatMoney(session.totalExpenses)}")
+        }
+        if (session.totalCashOutReversal > BigDecimal.ZERO) {
+            sb.appendLine("• Uang Dikembalikan : -${formatMoney(session.totalCashOutReversal)}")
         }
         sb.appendLine("• Kas Seharusnya    : ${formatMoney(systemCash)}")
         sb.appendLine("• Kas Fisik Nyata   : *${formatMoney(closingCash)}*")
