@@ -628,6 +628,7 @@ internal fun CashSessionDto.toCashSession(): CashSession = CashSession(
     status = status,
     sessionNumber = sessionNumber.takeIf(String::isNotBlank),
     terminalCode = terminalCode.takeIf(String::isNotBlank),
+    outletId = outletId.takeIf(String::isNotBlank),
     outletName = outletName.takeIf(String::isNotBlank),
     totalCashSales = BigDecimal.valueOf(totalCashSales),
     totalCashOutReversal = BigDecimal.valueOf(totalCashOutReversal),

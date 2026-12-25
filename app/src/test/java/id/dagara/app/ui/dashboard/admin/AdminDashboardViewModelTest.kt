@@ -179,9 +179,6 @@ class AdminDashboardViewModelTest {
             override suspend fun getReviewDetail(id: String): RepositoryResult<OwnerSyncReviewItem> = error("unused")
             override suspend fun acceptReview(id: String, note: String, customerId: String?): RepositoryResult<OwnerSyncReviewActionResult> =
                 error("unused")
-            override suspend fun retryReview(id: String): RepositoryResult<OwnerSyncReviewActionResult> = error("unused")
-            override suspend fun acceptClientValues(id: String, note: String): RepositoryResult<OwnerSyncReviewActionResult> = error("unused")
-            override suspend fun acceptAdjustedTime(id: String, note: String): RepositoryResult<OwnerSyncReviewActionResult> = error("unused")
             override suspend fun dismissReview(id: String, reason: String): RepositoryResult<OwnerSyncReviewActionResult> = error("unused")
         }
 

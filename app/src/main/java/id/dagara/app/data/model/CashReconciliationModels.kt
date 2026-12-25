@@ -19,6 +19,7 @@ data class CashSession(
     /** Nomor sesi server Go (`SHF-…`); null untuk sesi legacy/lokal. */
     val sessionNumber: String? = null,
     val terminalCode: String? = null,
+    val outletId: String? = null,
     val outletName: String? = null,
     val totalCashSales: BigDecimal = BigDecimal.ZERO,
     val totalCashOutReversal: BigDecimal = BigDecimal.ZERO,

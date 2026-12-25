@@ -1,12 +1,10 @@
 package id.dagara.app.data.repository.v1
 
-import id.dagara.app.data.remote.ApiErrorCodes
 import id.dagara.app.data.remote.safeApiCall
 import id.dagara.app.data.remote.v1.AcceptSyncReviewV1Request
 import id.dagara.app.data.remote.v1.DismissSyncReviewV1Request
 import id.dagara.app.data.remote.v1.OwnerSyncReviewV1Dto
 import id.dagara.app.data.remote.v1.ProductDataDto
-import id.dagara.app.data.remote.v1.ResolveReviewNoteV1Request
 import id.dagara.app.data.remote.v1.SyncReviewCashImpactV1Dto
 import id.dagara.app.data.remote.v1.SyncV1Api
 import id.dagara.app.data.repository.RepositoryResult
@@ -85,12 +83,6 @@ interface OwnerSyncReviewRepository {
 
     /** [customerId] hanya diisi setelah server menjawab `SYNC_REVIEW_INPUT_REQUIRED`. */
     suspend fun acceptReview(id: String, note: String, customerId: String? = null): RepositoryResult<OwnerSyncReviewActionResult>
-
-    suspend fun retryReview(id: String): RepositoryResult<OwnerSyncReviewActionResult>
-
-    suspend fun acceptClientValues(id: String, note: String): RepositoryResult<OwnerSyncReviewActionResult>
-
-    suspend fun acceptAdjustedTime(id: String, note: String): RepositoryResult<OwnerSyncReviewActionResult>
 
     suspend fun dismissReview(id: String, reason: String): RepositoryResult<OwnerSyncReviewActionResult>
 }
@@ -198,19 +190,6 @@ class V1OwnerSyncReviewRepository(
         syncApiProvider().acceptReview(id, AcceptSyncReviewV1Request(note = note.trim(), customerId = customerId))
     }
 
-    override suspend fun retryReview(id: String): RepositoryResult<OwnerSyncReviewActionResult> =
-        executeReviewAction("Respons coba ulang kosong.") { syncApiProvider().retryReview(id) }
-
-    override suspend fun acceptClientValues(id: String, note: String): RepositoryResult<OwnerSyncReviewActionResult> =
-        executeReviewAction("Respons persetujuan nilai kosong.") {
-            syncApiProvider().acceptClientValues(id, ResolveReviewNoteV1Request(note = note.trim()))
-        }
-
-    override suspend fun acceptAdjustedTime(id: String, note: String): RepositoryResult<OwnerSyncReviewActionResult> =
-        executeReviewAction("Respons penyesuaian waktu kosong.") {
-            syncApiProvider().acceptAdjustedTime(id, ResolveReviewNoteV1Request(note = note.trim()))
-        }
-
     override suspend fun dismissReview(id: String, reason: String): RepositoryResult<OwnerSyncReviewActionResult> =
         executeReviewAction("Respons pengabaian tinjauan kosong.") {
             syncApiProvider().dismissReview(id, DismissSyncReviewV1Request(reason = reason.trim()))
@@ -235,9 +214,6 @@ class V1OwnerSyncReviewRepository(
                 )
             )
         }
-        if (result is RepositoryResult.Error && result.code.trim().uppercase() == ApiErrorCodes.TERMINAL_INACTIVE) {
-            return result.copy(message = MSG_RETRY_TERMINAL_INACTIVE)
-        }
         if (result is RepositoryResult.Success && !result.data.review.status.equals("PENDING", ignoreCase = true)) {
             _pendingCountFlow.update { current -> current?.let { (it - 1).coerceAtLeast(0) } }
         }
@@ -245,7 +221,6 @@ class V1OwnerSyncReviewRepository(
     }
 
     companion object {
-        const val MSG_RETRY_TERMINAL_INACTIVE = "Aktifkan perangkat kasirnya dulu di Perangkat kasir, lalu proses lagi"
         private const val MAX_PRODUCTS_TO_CHECK = 5
         private const val PRODUCT_LOOKUP_TIMEOUT_MILLIS = 5_000L
     }

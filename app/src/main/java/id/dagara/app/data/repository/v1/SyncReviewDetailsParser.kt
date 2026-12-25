@@ -15,21 +15,6 @@ import java.util.Locale
 
 /** Mengubah tinjauan mentah menjadi isi yang siap dibaca pemilik. Bentuk `details` mengikuti server, bukan tebakan. */
 internal object SyncReviewDetailsParser {
-    private val CLIENT_VALUE_REASONS = setOf(
-        "OFFLINE_PRICE_CONFLICT",
-        "OFFLINE_UNIT_CONFLICT",
-        "OFFLINE_TAX_CONFLICT",
-        "OFFLINE_MANUAL_DISCOUNT_NOT_ALLOWED",
-    )
-
-    private val TIME_ADJUST_REASONS = setOf(
-        "OFFLINE_TIME_IN_FUTURE",
-        "OFFLINE_TIME_BEFORE_SESSION",
-        "OFFLINE_AFTER_SESSION_CLOSED",
-        "OFFLINE_SESSION_TOO_OLD",
-        "RECEIPT_DATE_MISMATCH",
-    )
-
     /** Sama dengan `syncClockSkew` server: HP yang maju sedikit masih memakai waktunya sendiri. */
     private val CLOCK_SKEW: Duration = Duration.ofMinutes(5)
 
@@ -49,20 +34,15 @@ internal object SyncReviewDetailsParser {
         dto: OwnerSyncReviewV1Dto,
         zoneId: ZoneId = ZoneId.of("Asia/Jakarta"),
     ): SyncReviewParsedSummary {
-        val code = dto.reasonCode.trim()
         val kind = dto.kind.trim().uppercase(Locale.ROOT)
-        val reason = SyncReviewReasons.of(code)
-        val isPending = dto.status.equals("PENDING", ignoreCase = true)
+        val reason = SyncReviewReasons.of(dto.reasonCode)
         val sale = if (kind == "CHECKOUT") dto.saleSummary?.toSale(dto.payload) else null
 
         return SyncReviewParsedSummary(
-            reasonLabel = reason.label,
             explanation = dto.details?.text("message"),
             payloadSummary = payloadSummary(dto.payload, dto.details, zoneId),
             priceDiffs = valueDiffs(dto.details, sale),
-            canAcceptClientValues = isPending && code in CLIENT_VALUE_REASONS,
-            canAcceptAdjustedTime = isPending && code in TIME_ADJUST_REASONS,
-            amountText = mainAmount(sale, dto.payload)?.let(::rupiah),
+            amount = mainAmount(sale, dto.payload),
             reason = reason,
             problems = SyncReviewProblems.describe(dto.details),
             recordedTime = recordedTime(kind, dto, zoneId),

@@ -85,23 +85,6 @@ interface SyncV1Api {
         @Body request: AcceptSyncReviewV1Request,
     ): Response<ApiEnvelope<SyncReviewActionV1Dto>>
 
-    @POST("/api/v1/sync/reviews/{id}/retry")
-    suspend fun retryReview(
-        @Path("id") id: String,
-    ): Response<ApiEnvelope<SyncReviewActionV1Dto>>
-
-    @POST("/api/v1/sync/reviews/{id}/accept-client-values")
-    suspend fun acceptClientValues(
-        @Path("id") id: String,
-        @Body request: ResolveReviewNoteV1Request,
-    ): Response<ApiEnvelope<SyncReviewActionV1Dto>>
-
-    @POST("/api/v1/sync/reviews/{id}/accept-adjusted-time")
-    suspend fun acceptAdjustedTime(
-        @Path("id") id: String,
-        @Body request: ResolveReviewNoteV1Request,
-    ): Response<ApiEnvelope<SyncReviewActionV1Dto>>
-
     @POST("/api/v1/sync/reviews/{id}/dismiss")
     suspend fun dismissReview(
         @Path("id") id: String,
@@ -285,11 +268,6 @@ data class OfflineSaleItemV1Dto(
 data class AcceptSyncReviewV1Request(
     val note: String,
     val customerId: String? = null,
-)
-
-@Serializable
-data class ResolveReviewNoteV1Request(
-    val note: String,
 )
 
 @Serializable

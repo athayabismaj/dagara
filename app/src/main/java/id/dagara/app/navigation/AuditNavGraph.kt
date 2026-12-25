@@ -2,13 +2,17 @@ package id.dagara.app.navigation
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import id.dagara.app.data.di.AppContainer
+import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.session.SessionManager
 import id.dagara.app.ui.audit.AdminOperationalAuditRoute
 import id.dagara.app.ui.audit.AdminOperationalAuditViewModel
@@ -16,6 +20,8 @@ import id.dagara.app.ui.csvimport.OwnerDataImportRoute
 import id.dagara.app.ui.dashboard.owner.OwnerDataExportRoute
 import id.dagara.app.ui.laporan.LaporanRoute
 import id.dagara.app.ui.syncreviews.OwnerSyncReviewRoute
+import id.dagara.app.ui.syncreviews.SyncReviewStockChecker
+
 internal fun NavGraphBuilder.auditGraph(navController: NavHostController, sessionManager: SessionManager, appContainer: AppContainer) {
         composable(AppRoute.Reports.route) {
             AdminReportsNavRoute(
@@ -41,8 +47,9 @@ internal fun NavGraphBuilder.auditGraph(navController: NavHostController, sessio
             )
         }
 
-        composable(AppRoute.OwnerSyncReviews.route) {
+        composable(AppRoute.OwnerSyncReviews.route) { entry ->
             OwnerSyncReviewsNavRoute(
+                entry = entry,
                 sessionManager = sessionManager,
                 navController = navController,
                 appContainer = appContainer,
@@ -278,6 +285,7 @@ private fun DataImportNavRoute(
 
 @Composable
 private fun OwnerSyncReviewsNavRoute(
+    entry: NavBackStackEntry,
     sessionManager: SessionManager,
     navController: NavHostController,
     appContainer: AppContainer,
@@ -304,14 +312,24 @@ private fun OwnerSyncReviewsNavRoute(
         return
     }
 
+    val stockSavedMessage by entry.savedProductMessage()
     OwnerSyncReviewRoute(
-        ownerSyncReviewRepository = appContainer.ownerSyncReviewRepository,
-        onBack = {
-            navController.popOrFallbackToDashboard(sessionUser.role)
+        repository = appContainer.ownerSyncReviewRepository,
+        stockChecker = remember(appContainer) { appContainer.syncReviewStockChecker() },
+        customerRepository = appContainer.customerRepository,
+        onBack = { navController.popOrFallbackToDashboard(sessionUser.role) },
+        onAdjustStock = { productId, outletId ->
+            navController.navigate(AppRoute.StockOpnameForm.createRoute(productId, outletId)) { launchSingleTop = true }
         },
-        onDashboardClick = { navController.navigateBackofficePage(AppRoute.Dashboard.route, sessionUser.role) },
-        onTransactionsClick = { navController.navigateBackofficePage(AppRoute.BackofficeTransactions.route, sessionUser.role) },
-        onFinanceClick = { navController.navigateBackofficePage(AppRoute.BackofficeFinance.route, sessionUser.role) },
-        onStockClick = { navController.navigateBackofficePage(AppRoute.BackofficeStock.route, sessionUser.role) },
+        stockSavedMessage = stockSavedMessage,
+        onStockSavedMessageShown = entry::clearProductMessage,
     )
 }
+
+private fun AppContainer.syncReviewStockChecker() = SyncReviewStockChecker(
+    loadProduct = { productId, outletId ->
+        (productCatalogRepository.getDetail(productId, outletId) as? RepositoryResult.Success)?.data
+    },
+    outletOfSession = { id -> (cashReconciliationRepository.getSessionById(id) as? RepositoryResult.Success)?.data?.outletId },
+    outletIds = { (inventoryRepository.getOutlets() as? RepositoryResult.Success)?.data.orEmpty().map { it.id } },
+)

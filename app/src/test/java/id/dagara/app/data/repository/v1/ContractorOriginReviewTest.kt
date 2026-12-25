@@ -5,11 +5,15 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import id.dagara.app.data.remote.v1.ProductDataDto
 import id.dagara.app.data.remote.v1.SyncV1Api
 import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.ui.checkout.components.QuickAddCustomerSheet
-import id.dagara.app.ui.dashboard.owner.OwnerSyncReviewDetailDialog
+import id.dagara.app.ui.syncreviews.SyncReviewDetailState
+import id.dagara.app.ui.syncreviews.components.SyncReviewDetailSheet
+import id.dagara.app.ui.syncreviews.components.SyncReviewSheetActions
+import id.dagara.app.ui.theme.LightDagaraColors
 import id.dagara.app.ui.theme.DagaraTheme
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -89,7 +93,7 @@ class ContractorOriginReviewTest {
         assertTrue(review.customerMadeAsContractor)
 
         composeRule.setContent { DagaraTheme { Dialog(review) } }
-        composeRule.onNodeWithTag("sync-review-contractor-note").assertIsDisplayed()
+        composeRule.onNodeWithTag("sync-review-contractor-note", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Pelanggan ini aslinya dibuat sebagai kontraktor").assertIsDisplayed()
     }
 
@@ -99,7 +103,7 @@ class ContractorOriginReviewTest {
         assertFalse(review.customerMadeAsContractor)
 
         composeRule.setContent { DagaraTheme { Dialog(review) } }
-        composeRule.onNodeWithTag("sync-review-contractor-note").assertDoesNotExist()
+        composeRule.onNodeWithTag("sync-review-contractor-note", useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test
@@ -123,8 +127,10 @@ class ContractorOriginReviewTest {
     }
 
     @androidx.compose.runtime.Composable
-    private fun Dialog(review: OwnerSyncReviewItem) = OwnerSyncReviewDetailDialog(
-        review = review, isDetailLoading = false, isActionRunning = false, actionError = null, lastCashImpact = null,
-        onDismissDialog = {}, onRetry = {}, onAcceptClientValues = {}, onAcceptAdjustedTime = {}, onDismissReview = {},
+    private fun Dialog(review: OwnerSyncReviewItem) = SyncReviewDetailSheet(
+        state = SyncReviewDetailState(review, isLoading = false),
+        isTablet = false,
+        colors = LightDagaraColors,
+        actions = SyncReviewSheetActions(),
     )
 }

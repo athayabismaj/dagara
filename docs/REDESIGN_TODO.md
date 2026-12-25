@@ -192,6 +192,8 @@ tampilan struk, perangkat & printer, profil), pengguna & akses (`ui/users/`, `Ow
   pecah `SyncCenterScreen.kt` sekalian.
   Selesai di `feat/rapikan-pengaturan`: `SyncCenterScreen` dan halaman sinkron kasir diganti satu halaman. "Perlu ditinjau" sengaja
   tetap halaman sendiri di sebelah Sinkronisasi (keputusan pemilik), dengan tautan dari halaman Sinkronisasi.
+  Halaman "Perlu ditinjau" (daftar, filter, rincian, konfirmasi) diredesain di `feat/tinjauan-terima` mengikuti pola
+  Keuangan dan Transaksi, pindah ke `ui/syncreviews/`. Tidak ada desain acuannya di docs/design.
 - [x] P1 · A10 — Panduan memulai hanya dari banner Beranda.
   Path: `navigation/DashboardNavGraph.kt:100`, `ui/onboarding/OwnerOnboardingScreen.kt`.
   Saran: baris "Panduan memulai" di Pengaturan selama syarat belum lengkap.

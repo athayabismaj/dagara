@@ -9,7 +9,6 @@ import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -98,8 +97,7 @@ class OwnerSyncReviewRepositoryTest {
         val item = res.data.data.single()
         assertEquals("Budi Kasir", item.cashierName)
         assertEquals(1, item.summary.priceDiffs.size)
-        assertTrue(item.summary.canAcceptClientValues)
-        assertFalse(item.summary.canAcceptAdjustedTime)
+        assertEquals("Harga berbeda dengan server", item.summary.reason.label)
     }
 
     @Test
@@ -118,7 +116,7 @@ class OwnerSyncReviewRepositoryTest {
     }
 
     @Test
-    fun reviewActionsHitRetryAcceptClientAcceptTimeAndDismiss() = runBlocking {
+    fun dismissSendsReasonAndReturnsCashImpact() = runBlocking {
         val actionJson = """
             {
               "data": {
@@ -145,24 +143,6 @@ class OwnerSyncReviewRepositoryTest {
         """.trimIndent()
 
         server.enqueue(MockResponse().setResponseCode(200).setBody(actionJson))
-        server.enqueue(MockResponse().setResponseCode(200).setBody(actionJson))
-        server.enqueue(MockResponse().setResponseCode(200).setBody(actionJson))
-        server.enqueue(MockResponse().setResponseCode(200).setBody(actionJson))
-
-        repository.retryReview("rev-9") as RepositoryResult.Success
-        val reqRetry = server.takeRequest()
-        assertEquals("POST", reqRetry.method)
-        assertEquals("/api/v1/sync/reviews/rev-9/retry", reqRetry.path)
-
-        repository.acceptClientValues("rev-9", "Harga lama disetujui owner") as RepositoryResult.Success
-        val reqClient = server.takeRequest()
-        assertEquals("/api/v1/sync/reviews/rev-9/accept-client-values", reqClient.path)
-        assertTrue(reqClient.body.readUtf8().contains("Harga lama disetujui owner"))
-
-        repository.acceptAdjustedTime("rev-9", "Sesuai jam shift") as RepositoryResult.Success
-        val reqTime = server.takeRequest()
-        assertEquals("/api/v1/sync/reviews/rev-9/accept-adjusted-time", reqTime.path)
-        assertTrue(reqTime.body.readUtf8().contains("Sesuai jam shift"))
 
         val dismissRes = repository.dismissReview("rev-9", "Duplikat input manual") as RepositoryResult.Success
         val reqDismiss = server.takeRequest()
@@ -204,22 +184,5 @@ class OwnerSyncReviewRepositoryTest {
 
         assertEquals("SYNC_REVIEW_NOT_ACCEPTABLE", error.code)
         assertTrue(error.details.toString().contains("Isi tidak terbaca"))
-    }
-
-    @Test
-    fun retryReview_when409TerminalInactive_returnsActivateFirstMessage() = runBlocking {
-        server.enqueue(
-            MockResponse().setResponseCode(409).setBody(
-                """{"error":{"code":"TERMINAL_INACTIVE","message":"terminal inactive"},"requestId":"req-t1"}""",
-            ),
-        )
-
-        val res = repository.retryReview("rev-inactive") as RepositoryResult.Error
-
-        assertEquals("TERMINAL_INACTIVE", res.code)
-        assertEquals(
-            "Aktifkan perangkat kasirnya dulu di Perangkat kasir, lalu proses lagi",
-            res.message,
-        )
     }
 }

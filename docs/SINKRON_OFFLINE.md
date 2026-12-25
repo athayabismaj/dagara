@@ -37,14 +37,25 @@ Yang saling bergantung tetap berurutan (`SyncDependencyGate`):
 | Usaha ditangguhkan, wajib update, atau wajib ganti sandi | Tidak | Antrean dijeda, lanjut setelah beres |
 | Shift lama masih terbuka di server | Tidak | Tutup shift itu, atau pemilik menutup paksa |
 | Peran kasir berubah (403) | Tidak | Pemilik mengembalikan peran, lalu coba lagi |
-| Harga, satuan, pajak, diskon manual | Ya | Pemilik menerima nilai kasir |
-| Waktu tidak cocok, shift terlalu lama | Ya | Pemilik menerima waktu disesuaikan |
-| Stok kurang | Ya | Pemilik membetulkan stok, lalu coba ulang |
-| Perangkat dinonaktifkan | Ya | Pemilik mengaktifkan lagi, lalu coba ulang |
-| Tutup shift, padahal sudah ditutup di server | Ya | Pemilik memilih "Jangan catat penutupan shift ini" |
+| Harga, satuan, pajak, diskon manual | Ya | "Terima": dicatat memakai nilai kasir |
+| Waktu tidak cocok, shift terlalu lama | Ya | "Terima": konfirmasi menampilkan tanggal yang dipakai server |
+| Stok kurang | Ya | Pemilik menyesuaikan stok dari tautan di rincian, lalu "Terima" |
+| Perangkat dinonaktifkan | Ya | Pemilik mengaktifkan lagi bila perlu, lalu "Terima" |
+| Tutup shift, padahal sudah ditutup di server | Ya | Pemilik memilih "Terima" atau "Jangan catat" |
 | Pelanggan baru ditolak karena isinya | Tidak | Dicegah saat mengetik. Yang terlanjur tersimpan belum bisa diperbaiki di aplikasi |
 
-"Jangan catat transaksi ini" hanya untuk pemilik, meminta alasan, dan menampilkan nominal serta akibatnya.
+"Terima" dan "Jangan catat" hanya untuk pemilik. Keduanya meminta catatan dan menampilkan nominal, tanggal, kasir,
+serta akibatnya pada omzet, stok, dan kas shift. Hanya bagian tunai yang mengubah kas. "Buka shift" juga boleh tidak
+dicatat; penjualan shift itu lalu masuk tinjauan satu per satu.
+
+Bila barang sudah diopname setelah terjual, stoknya perlu dinaikkan dulu supaya tidak terpotong dua kali. Bila riwayat
+opname gagal dimuat, aplikasi mengatakan belum bisa diperiksa.
+
+Bila jawaban server tidak sampai, keputusan dikunci dan pemilik menekan "Periksa lagi" (membaca keadaan terbaru).
+Jika ternyata belum tercatat, keputusan bisa dikirim lagi. Server hanya mencatat satu keputusan, termasuk saat dua
+perangkat pemilik memutuskan bersamaan.
+
+Pilihan "Jangan catat":
 Datanya disimpan dengan status `DISMISSED`: tidak dikirim lagi dan tidak dihitung "belum terkirim".
 
 ## Empat jalan buntu lama (sudah ditangani backend)

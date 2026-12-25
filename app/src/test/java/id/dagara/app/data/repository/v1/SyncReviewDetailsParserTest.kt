@@ -130,7 +130,7 @@ class SyncReviewDetailsParserTest {
             """{"id":"t","kind":"CHECKOUT","status":"PENDING","reasonCode":"TERMINAL_INACTIVE","details":{"deactivatedAt":"2026-12-13T10:30:00Z"}}""",
             zone = "Asia/Makassar",
         )
-        assertEquals("Perangkat kasir dinonaktifkan", summary.reasonLabel)
+        assertEquals("Perangkat kasir dinonaktifkan", summary.reason.label)
         assertEquals("13 Des 2026, 18.30", summary.payloadSummary.single { it.label == "Waktu dinonaktifkan" }.value)
     }
 }

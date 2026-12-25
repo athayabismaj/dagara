@@ -57,15 +57,13 @@ data class SyncReviewSale(
 }
 
 data class SyncReviewParsedSummary(
-    val reasonLabel: String,
-    val explanation: String?,
-    val payloadSummary: List<SyncReviewPayloadSummaryLine>,
-    val priceDiffs: List<SyncReviewPriceDiffLine>,
-    val canAcceptClientValues: Boolean,
-    val canAcceptAdjustedTime: Boolean,
-    /** Nilai rupiah utama data ini, untuk konfirmasi keputusan pemilik. */
-    val amountText: String? = null,
-    val reason: SyncReviewReason = SyncReviewReason(reasonLabel),
+    val reason: SyncReviewReason,
+    /** Penjelasan dari server; ditampilkan apa adanya, tidak pernah ditafsirkan. */
+    val explanation: String? = null,
+    val payloadSummary: List<SyncReviewPayloadSummaryLine> = emptyList(),
+    val priceDiffs: List<SyncReviewPriceDiffLine> = emptyList(),
+    /** Nilai rupiah utama data ini. */
+    val amount: Long? = null,
     val problems: List<String> = emptyList(),
     /** `null` bila waktu terima pun tidak terbaca. */
     val recordedTime: SyncReviewRecordedTime? = null,
