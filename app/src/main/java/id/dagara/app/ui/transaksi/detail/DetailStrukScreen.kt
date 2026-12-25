@@ -44,6 +44,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.dagara.app.data.model.CashTransactionDetail
+import id.dagara.app.data.model.oldReceiptNumber
 import id.dagara.app.data.model.receiptNumber
 import id.dagara.app.data.model.remainingAmount
 import id.dagara.app.ui.dashboard.owner.OwnerBerandaDimens
@@ -234,6 +235,7 @@ internal fun DetailStrukScreen(
                             DetailEntityHeader(
                                 name = customerDisplay,
                                 numberLabel = transaction.receiptNumber(),
+                                oldNumber = transaction.oldReceiptNumber(),
                                 useReceiptIcon = walkIn,
                                 colors = colors,
                                 onCopyNumber = { onCopyReceiptNo(transaction.receiptNumber()) },

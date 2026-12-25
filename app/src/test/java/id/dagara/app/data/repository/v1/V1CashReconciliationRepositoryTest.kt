@@ -297,7 +297,12 @@ class V1CashReconciliationRepositoryTest {
             flags: List<String>?,
             sort: String?,
             includeSummary: Boolean?,
-        ) = error("unused")
+        ): Response<ApiEnvelope<List<CashierTransactionDto>>> {
+            listSearches += search
+            return listResponse()
+        }
+        val listSearches = mutableListOf<String?>()
+        var listResponse: () -> Response<ApiEnvelope<List<CashierTransactionDto>>> = { Response.success(ApiEnvelope(emptyList())) }
         var details: ArrayDeque<CashierTransactionDto> = ArrayDeque()
         override suspend fun detail(id: String): Response<ApiEnvelope<CashierTransactionDto>> = Response.success(ApiEnvelope(details.removeFirst()))
         val receiptLookups = mutableListOf<String>()
@@ -437,6 +442,56 @@ class V1CashReconciliationRepositoryTest {
         }
         val missing = repository.getTransactions(page = 1, limit = 20, sessionId = null, search = "TRX-01122026-01-999") as RepositoryResult.Success
         assertTrue(missing.data.data.isEmpty())
+    }
+
+    @Test
+    fun oldNumberOnBuyersReceipt_findsRenumberedSale_nextToTheSaleHoldingThatNumber() = runBlocking {
+        val number = "TRX-01122026-01-007"
+        val txApi = FakeTransactionApi()
+        txApi.byReceiptResponse = { Response.success(ApiEnvelope(CashierTransactionDto(id = "tx-a", receiptNumber = number))) }
+        txApi.listResponse = {
+            Response.success(
+                ApiEnvelope(
+                    listOf(
+                        CashierTransactionDto(id = "tx-b", receiptNumber = "$number-S1", originalReceiptNumber = number),
+                        CashierTransactionDto(id = "tx-a", receiptNumber = number),
+                        CashierTransactionDto(id = "tx-c", receiptNumber = "${number}1"),
+                    )
+                )
+            )
+        }
+        val repository = correctionRepo(txApi)
+        suspend fun search(text: String) = repository.getTransactions(page = 1, limit = 20, sessionId = null, search = text)
+
+        val rows = (search(number) as RepositoryResult.Success).data.data
+        assertEquals(listOf("tx-a", "tx-b"), rows.map { it.id })
+        assertEquals(number, rows.last().originalReceiptId)
+
+        // Nomor itu di outlet lain (403): nota sendiri yang nomornya diganti tetap ketemu.
+        txApi.byReceiptResponse = {
+            Response.error(403, """{"error":{"code":"FORBIDDEN","message":"x"}}""".toResponseBody("application/json".toMediaType()))
+        }
+        assertEquals("tx-b", (search(number) as RepositoryResult.Success).data.data.first().id)
+
+        // Daftar gagal dan nomor persis tidak ada: belum pasti, bukan "tidak ada".
+        txApi.byReceiptResponse = {
+            Response.error(404, """{"error":{"code":"TRANSACTION_NOT_FOUND","message":"x"}}""".toResponseBody("application/json".toMediaType()))
+        }
+        txApi.listResponse = { Response.error(503, "{}".toResponseBody("application/json".toMediaType())) }
+        assertTrue(search(number) is RepositoryResult.Error)
+
+        // Nomor pengganti juga nomor lengkap.
+        txApi.receiptLookups.clear()
+        search("$number-s1")
+        assertEquals(listOf("$number-S1"), txApi.receiptLookups)
+    }
+
+    @Test
+    fun checkoutLookup_usesOnlyTheExactNumber() = runBlocking {
+        val txApi = FakeTransactionApi()
+        txApi.byReceiptResponse = { Response.success(ApiEnvelope(CashierTransactionDto(id = "tx-a"))) }
+        correctionRepo(txApi).getTransactions(page = 1, limit = 1, sessionId = null, receiptNumber = "TRX-01122026-01-007")
+        assertTrue(txApi.listSearches.isEmpty())
     }
 
     @Test

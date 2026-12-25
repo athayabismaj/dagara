@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.ui.graphics.Color
 import id.dagara.app.data.model.CashTransactionDetail
+import id.dagara.app.data.model.oldReceiptNumber
 import id.dagara.app.data.model.receiptNumber
 import id.dagara.app.data.model.remainingAmount
 import id.dagara.app.data.printer.DELIVERY_FEE_LABEL
@@ -57,6 +58,7 @@ object WhatsAppReceiptHelper {
         sb.appendLine("Nota Transaksi Pembelian Digital")
         sb.appendLine("================================")
         sb.appendLine("No. Struk : ${transaction.receiptNumber()}")
+        transaction.oldReceiptNumber()?.let { sb.appendLine("No. lama  : $it") }
         sb.appendLine("Waktu     : ${transaction.createdAt.toDisplayDateTime()}")
         sb.appendLine("Kasir     : ${transaction.cashierName ?: "-"}")
         sb.appendLine("Pelanggan : ${transaction.customerName ?: "Pelanggan Umum"}")

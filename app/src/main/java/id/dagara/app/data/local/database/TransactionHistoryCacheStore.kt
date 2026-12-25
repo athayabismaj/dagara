@@ -73,6 +73,7 @@ internal data class CachedTransactionDetailPayload(
     val notes: String? = null,
     val payments: List<CachedTransactionPaymentPayload> = emptyList(),
     val items: List<CachedTransactionItemPayload> = emptyList(),
+    val originalReceiptId: String? = null,
 )
 
 @Serializable
@@ -272,6 +273,7 @@ class RoomTransactionHistoryCacheStore(
                                 note = item.note,
                             )
                         },
+                        originalReceiptId = detail.originalReceiptId,
                     )
                     val remaining = detail.remainingAmount()
                     val normalizedStatus = detail.status.trim().uppercase()
@@ -555,6 +557,8 @@ internal fun CachedServerTransactionEntity.toCashTransaction(): CashTransaction 
         createdAt = createdAtIso,
         voidedAt = voidedAt,
         voidReason = voidReason,
+        // Hampir semua nota tidak punya nomor lama; rinciannya hanya dibaca bila memang ada.
+        originalReceiptId = detailJson?.takeIf { "\"originalReceiptId\":\"" in it }?.let { decodeDetailPayload()?.originalReceiptId },
     )
 }
 
@@ -613,5 +617,6 @@ internal fun CachedServerTransactionEntity.toCashTransactionDetail(): CashTransa
                 note = item.note,
             )
         },
+        originalReceiptId = payload.originalReceiptId,
     )
 }

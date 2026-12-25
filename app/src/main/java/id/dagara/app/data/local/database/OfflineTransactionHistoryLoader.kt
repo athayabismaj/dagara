@@ -13,6 +13,7 @@ import id.dagara.app.data.model.CashTransactionItem
 import id.dagara.app.data.model.CashTransactionPage
 import id.dagara.app.data.model.TransactionPaymentDetail
 import id.dagara.app.data.model.TransactionRefundResult
+import id.dagara.app.data.model.matchesReceiptNumber
 import id.dagara.app.data.sync.runSuspendCatching
 import id.dagara.app.ui.components.offline.formatOfflineTimestamp
 import java.math.BigDecimal
@@ -438,8 +439,7 @@ class OfflineTransactionHistoryLoader(
     private fun CashTransaction.matchesFilter(filter: OfflineHistoryFilter): Boolean {
         val query = filter.query.trim()
         if (query.isNotBlank()) {
-            val matchesQuery = receiptId.contains(query, ignoreCase = true) ||
-                id.contains(query, ignoreCase = true) ||
+            val matchesQuery = matchesReceiptNumber(query) ||
                 (customerName?.contains(query, ignoreCase = true) == true) ||
                 (cashierName?.contains(query, ignoreCase = true) == true)
             if (!matchesQuery) return false

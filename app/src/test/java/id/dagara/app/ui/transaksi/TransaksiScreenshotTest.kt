@@ -107,9 +107,9 @@ class TransaksiScreenshotTest {
     }
 
     @Composable
-    private fun DetailStruk(canViewMargin: Boolean, colors: DagaraColorTokens) {
+    private fun DetailStruk(canViewMargin: Boolean, colors: DagaraColorTokens, oldNumber: String? = null) {
         DetailStrukScreen(
-            transaction = sampleSaleDetail(status = "PARTIAL", remaining = true),
+            transaction = sampleSaleDetail(status = "PARTIAL", remaining = true).copy(originalReceiptId = oldNumber),
             isLoading = false,
             errorMessage = null,
             offlineDataLabel = null,
@@ -361,6 +361,12 @@ class TransaksiScreenshotTest {
     // --- Detail struk (Owner & Kasir) ---
     @Test @Config(qualifiers = "w390dp-h844dp-mdpi")
     fun detailStrukOwnerHpTerang() = capture("transaksi_detail_struk_owner_hp_terang") { DetailStruk(true, LightDagaraColors) }
+
+    @Test @Config(qualifiers = "w390dp-h844dp-mdpi")
+    fun detailStrukNomorLamaHpTerang() = capture("transaksi_detail_struk_nomor_lama_hp_terang") { DetailStruk(true, LightDagaraColors, "TRX-22122026-01-002") }
+
+    @Test @Config(qualifiers = "w820dp-h1180dp-night-mdpi")
+    fun detailStrukNomorLamaTabletGelap() = capture("transaksi_detail_struk_nomor_lama_tablet_gelap") { DetailStruk(true, DarkDagaraColors, "TRX-22122026-01-002") }
 
     @Test @Config(qualifiers = "w390dp-h844dp-night-mdpi")
     fun detailStrukOwnerHpGelap() = capture("transaksi_detail_struk_owner_hp_gelap") { DetailStruk(true, DarkDagaraColors) }

@@ -1,12 +1,14 @@
 package id.dagara.app.ui.transaksi
 
 import id.dagara.app.data.model.CashTransactionDetail
+import id.dagara.app.data.model.DocumentBusinessProfile
 import id.dagara.app.data.model.HistoryDailyTotal
 import id.dagara.app.data.model.HistoryListSummary
 import id.dagara.app.ui.keuangan.shared.KeuanganPeriodPreset
 import id.dagara.app.ui.theme.LightDagaraColors
 import id.dagara.app.ui.transaksi.components.FilterPreviewState
 import id.dagara.app.ui.transaksi.components.resolveFilterApplyButton
+import id.dagara.app.ui.transaksi.detail.buildReceiptWhatsAppMessage
 import id.dagara.app.ui.transaksi.detail.components.buildInfoRows
 import id.dagara.app.ui.transaksi.detail.components.buildPaymentRows
 import id.dagara.app.ui.transaksi.detail.components.formatMarginPercent
@@ -263,6 +265,13 @@ class TransaksiModelsTest {
         assertEquals("VD-1", voidInfo["No. pembatalan"])
         assertEquals("Pemilik", voidInfo["Dibatalkan oleh"])
         assertEquals("Salah input", voidInfo["Alasan pembatalan"])
+
+        assertNull(voidInfo["No. lama"])
+        val replaced = tx.copy(receiptId = "TRX-1-S1", originalReceiptId = "TRX-1")
+        assertEquals("TRX-1", buildInfoRows(replaced, today).toMap()["No. lama"])
+        val message = buildReceiptWhatsAppMessage(replaced, DocumentBusinessProfile())
+        assertTrue(message.contains("Struk TRX-1-S1\nNo. lama: TRX-1\n"))
+        assertFalse(buildReceiptWhatsAppMessage(tx, DocumentBusinessProfile()).contains("No. lama"))
 
         val refundInfo = buildInfoRows(
             tx.copy(status = "REFUNDED", refundNumber = "RF-1", refundRequestedByName = "Rina", refundReason = "Rusak"),

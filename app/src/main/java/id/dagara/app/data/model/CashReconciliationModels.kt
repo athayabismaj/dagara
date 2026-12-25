@@ -85,6 +85,8 @@ data class CashTransaction(
     val voidedAt: String? = null,
     val voidReason: String? = null,
     val flags: List<String> = emptyList(),
+    /** Nomor pada struk pembeli bila nota disimpan dengan nomor pengganti (`-S1`). */
+    val originalReceiptId: String? = null,
 )
 
 data class TransactionPaymentDetail(
@@ -163,6 +165,8 @@ data class CashTransactionDetail(
     val refundReason: String? = null,
     val refundRequestedByName: String? = null,
     val refundedAt: String? = null,
+    /** Nomor pada struk pembeli bila nota disimpan dengan nomor pengganti (`-S1`). */
+    val originalReceiptId: String? = null,
 )
 
 fun CashTransactionDetail.remainingAmount(): BigDecimal =
@@ -170,6 +174,15 @@ fun CashTransactionDetail.remainingAmount(): BigDecimal =
 
 fun CashTransactionDetail.receiptNumber(): String =
     receiptId.ifBlank { id }
+
+/** Nomor lama yang tertulis di struk pembeli; `null` bila nomornya tidak pernah diganti. */
+fun CashTransactionDetail.oldReceiptNumber(): String? =
+    originalReceiptId?.trim()?.takeIf { it.isNotEmpty() && !it.equals(receiptNumber(), ignoreCase = true) }
+
+fun CashTransaction.matchesReceiptNumber(query: String): Boolean =
+    receiptId.contains(query, ignoreCase = true) ||
+        originalReceiptId?.contains(query, ignoreCase = true) == true ||
+        id.contains(query, ignoreCase = true)
 
 fun CashTransaction.remainingAmount(): BigDecimal =
     total.subtract(paidAmount).coerceAtLeast(BigDecimal.ZERO)

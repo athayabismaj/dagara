@@ -74,6 +74,17 @@ class TransactionHistoryOfflineCacheTest {
     }
 
     @Test
+    fun oldReceiptNumber_isKeptOffline_andCanBeSearched() = runBlocking {
+        cacheStore.upsertDetail(sampleDetail(id = "srv-9", receiptId = "TRX-29112026-01-004-S1").copy(originalReceiptId = "TRX-29112026-01-004"))
+        cacheStore.upsertDetail(sampleDetail(id = "srv-8", receiptId = "TRX-29112026-01-777-S1").copy(originalReceiptId = "NOTA-LAMA"))
+
+        val rows = loader.loadList(OfflineHistoryFilter(query = "nota-lama", selectedPreset = "Semua")).page.data
+        assertEquals(listOf("srv-8"), rows.map { it.id })
+        val detail = (loader.loadDetail("srv-9") as OfflineReceiptDetailResult.Found).detail
+        assertEquals("TRX-29112026-01-004", detail.originalReceiptId)
+    }
+
+    @Test
     fun loadList_and_loadDetail_offlineFromCache_supportsFilterSearchAndOfflineLabel() = runBlocking {
         val detail = sampleDetail(
             id = "srv-1",

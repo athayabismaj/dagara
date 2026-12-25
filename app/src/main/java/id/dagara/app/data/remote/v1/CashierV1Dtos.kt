@@ -555,6 +555,8 @@ data class CashierTransactionDto(
     val terminalCode: String = "",
     val cashSessionId: String = "",
     val receiptNumber: String = "",
+    /** Nomor pada struk pembeli, hanya bila nota disimpan dengan nomor pengganti (`-S1`). */
+    val originalReceiptNumber: String? = null,
     val cashierUserId: String = "",
     val cashierName: String = "",
     val customerId: String? = null,

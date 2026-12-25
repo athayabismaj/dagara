@@ -40,6 +40,8 @@ import id.dagara.app.data.sync.BackendHealthMonitor
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.util.Locale
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 
 /**
  * Sesi kas kasir online lewat `/api/v1/sales/cash-sessions/…` (Fase 11b-1).
@@ -306,7 +308,8 @@ class V1CashReconciliationRepository(
         val normalizedMethod = normalizePaymentMethodParam(paymentMethod)
         // Nomor nota lengkap: cari lewat by-receipt (lintas tanggal, satu outlet) agar nota lama bisa direfund.
         if (safePage == 1 && query != null && FULL_RECEIPT_NUMBER.matches(query) && selectedFlags == null && !includeSummary && normalizedStatus == null && normalizedMethod == null) {
-            return findByReceipt(api, query.uppercase(), safeLimit)
+            val number = query.uppercase()
+            return if (receiptNumber != null) findByReceipt(api, number, safeLimit) else findByAnyReceiptNumber(api, number, safeLimit)
         }
         return safeApiCall {
             api.list(
@@ -339,6 +342,33 @@ class V1CashReconciliationRepository(
                 )
             )
         }.updateBackendHealth()
+    }
+
+    /**
+     * Nomor yang diketik bisa nomor lama di struk pembeli: `by-receipt` hanya mengenal nomor sekarang, daftar mengenal
+     * keduanya. Nota yang nomornya persis tampil lebih dulu.
+     */
+    private suspend fun findByAnyReceiptNumber(api: TransactionV1Api, number: String, limit: Int): RepositoryResult<CashTransactionPage> = coroutineScope {
+        val exactAsync = async { findByReceipt(api, number, limit) }
+        val listed = safeApiCall { api.list(page = 1, limit = limit, search = number) }.toRepositoryResult { envelope ->
+            RepositoryResult.Success(
+                envelope.data.orEmpty().map { it.toCashTransaction() }.filter { row ->
+                    row.receiptId.equals(number, ignoreCase = true) || row.originalReceiptId.equals(number, ignoreCase = true)
+                }
+            )
+        }
+        val exact = exactAsync.await()
+        val exactRows = (exact as? RepositoryResult.Success)?.data?.data.orEmpty()
+        val onlyExact = exactRows.isNotEmpty() || exact !is RepositoryResult.Success
+        when (listed) {
+            is RepositoryResult.Success -> {
+                val rows = (exactRows + listed.data).distinctBy { it.id }
+                if (rows.isEmpty() && exact !is RepositoryResult.Success) exact
+                else RepositoryResult.Success(CashTransactionPage(data = rows, total = rows.size.toLong(), page = 1, limit = limit, totalPages = 1))
+            }
+            is RepositoryResult.Error -> if (onlyExact) exact else listed
+            is RepositoryResult.Exception -> if (onlyExact) exact else listed
+        }
     }
 
     private suspend fun findByReceipt(api: TransactionV1Api, receiptNumber: String, limit: Int): RepositoryResult<CashTransactionPage> {
@@ -555,7 +585,7 @@ class V1CashReconciliationRepository(
         const val SCOPE_EXPENSE = "v1-cash-expense:"
 
         /** `TRX-DDMMYYYY-TT-NNN` (dagara-be ARCHITECTURE.md, penomoran dokumen). */
-        val FULL_RECEIPT_NUMBER = Regex("^TRX-\\d{8}-[A-Za-z0-9]{1,10}-\\d{3,}$", RegexOption.IGNORE_CASE)
+        val FULL_RECEIPT_NUMBER = Regex("^TRX-\\d{8}-[A-Za-z0-9]{1,10}-\\d{3,}(-S\\d{1,3})?$", RegexOption.IGNORE_CASE)
 
         fun sessionOnOtherTerminalMessage(sessionNumber: String?, terminalCode: String): String {
             val label = sessionNumber?.takeIf(String::isNotBlank) ?: "Sesi kas Anda"
