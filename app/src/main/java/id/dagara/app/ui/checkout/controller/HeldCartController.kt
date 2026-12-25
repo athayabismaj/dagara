@@ -24,7 +24,7 @@ internal class HeldCartController(
 ) {
     fun openHoldCartDialog() {
         if (uiState.value.cartItems.isEmpty()) {
-            setError(UiText.DynamicString("Keranjang kosong, tidak ada pesanan untuk diparkir."))
+            setError(UiText.DynamicString("Keranjang kosong, tidak ada transaksi untuk ditahan."))
             return
         }
         uiState.update { it.copy(isHoldCartDialogOpen = true) }
@@ -70,7 +70,7 @@ internal class HeldCartController(
         uiState.update { current ->
             current.copy(
                 heldCarts = current.heldCarts.filterNot { it.id == heldCartId },
-                quickFeedbackMessage = "Pesanan terparkir dihapus."
+                quickFeedbackMessage = "Transaksi diparkir dihapus."
             )
         }
         saveDraft()

@@ -687,7 +687,7 @@ fun CartEmptyState(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Buka parkir ($heldCartsCount)",
+                        text = "Transaksi diparkir ($heldCartsCount)",
                         style = PosTypography.bodyMedium(OwnerTextPrimary)
                     )
                 }

@@ -658,7 +658,7 @@ class CashierSyncRepository(
         } else if (PendingSubmissionScopes.isStockAdjust(entity.scope)) {
             "Belum pasti tersimpan karena koneksi sempat terputus. Buka Produk, ketuk Stok, lalu ketuk Buka di pemberitahuan atas untuk memastikannya."
         } else if (PendingSubmissionScopes.isCheckout(entity.scope)) {
-            "Belum pasti tersimpan karena koneksi sempat terputus. Buka Kasir, ketuk Parkir atau Pembayaran, lalu ketuk Periksa lagi. Jangan jual ulang barangnya."
+            "Belum pasti tersimpan karena koneksi sempat terputus. Buka Kasir, ketuk Transaksi diparkir atau Bayar, lalu ketuk Periksa lagi. Jangan jual ulang barangnya."
         } else if (status == CashierSyncItemStatus.NEEDS_CHECK) {
             if (isCashierScope) {
                 "Status di server belum pasti karena koneksi sempat terputus. Cek dulu di riwayat transaksi sebelum kirim ulang."

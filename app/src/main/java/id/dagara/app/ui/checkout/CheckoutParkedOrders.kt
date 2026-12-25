@@ -45,7 +45,7 @@ internal fun CheckoutUiState.withActiveOrderParked(note: String): CheckoutUiStat
     return copy(
         heldCarts = heldCarts + withTotalOfDefaultPayment().toHeldCart(resolvedNote),
         isHoldCartDialogOpen = false,
-        quickFeedbackMessage = "Pesanan \"$resolvedNote\" berhasil diparkir.",
+        quickFeedbackMessage = "\"$resolvedNote\" ditahan. Buka lagi di Transaksi diparkir.",
     ).withEmptyCart()
 }
 

@@ -99,16 +99,16 @@ fun HoldCartDialog(
     var validationError by remember { mutableStateOf<String?>(null) }
 
     AppSheetModal(
-        title = "Tunda / parkir pesanan",
+        title = "Tahan transaksi",
         subtitle = "Simpan keranjang sementara ($itemCount barang dalam antrean)",
         onDismiss = onDismiss,
         maxPhoneHeightFraction = OWNER_FILTER_MAX_PHONE_HEIGHT_FRACTION,
         footer = { isTablet ->
             AppSheetFooter(
                 isTablet = isTablet,
-                primaryText = "Simpan & parkir",
+                primaryText = "Tahan transaksi",
                 onPrimaryClick = {
-                    val trimmed = noteInput.trim().ifBlank { "Pesanan Parkir" }
+                    val trimmed = noteInput.trim().ifBlank { "Transaksi diparkir" }
                     onConfirm(trimmed)
                 },
                 secondaryText = "Batal",
@@ -148,7 +148,7 @@ fun HoldCartDialog(
                             style = ownerTextStyle(fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, color = Ink)
                         )
                         Text(
-                            text = "Keranjang saat ini akan disimpan agar kasir dapat melayani pelanggan lain. Panggil kembali lewat tombol Parkir.",
+                            text = "Isi keranjang disimpan supaya pelanggan lain bisa dilayani dulu. Buka lagi di Transaksi diparkir.",
                             style = ownerTextStyle(fontSize = 12.sp, lineHeight = 17.sp, color = Muted)
                         )
                     }
@@ -208,7 +208,7 @@ fun HoldCartDialog(
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = {
-                        val trimmed = noteInput.trim().ifBlank { "Pesanan Parkir" }
+                        val trimmed = noteInput.trim().ifBlank { "Transaksi diparkir" }
                         onConfirm(trimmed)
                     })
                 )
@@ -268,8 +268,8 @@ fun HeldCartsSheet(
     onRecheck: (heldCartId: String) -> Unit = {},
 ) {
     AppSheetModal(
-        title = "Pesanan terparkir",
-        subtitle = "${heldCarts.size} transaksi tertunda",
+        title = "Transaksi diparkir",
+        subtitle = "${heldCarts.size} transaksi ditahan",
         onDismiss = onDismiss,
         maxPhoneHeightFraction = 0.78f,
         scrollable = false,
@@ -300,7 +300,7 @@ fun HeldCartsSheet(
                         modifier = Modifier.size(36.dp)
                     )
                     Text(
-                        text = "Tidak ada pesanan yang sedang diparkir.",
+                        text = "Tidak ada transaksi yang ditahan.",
                         style = ownerTextStyle(fontSize = 14.sp, lineHeight = 20.sp, color = Muted)
                     )
                 }
