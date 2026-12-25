@@ -54,6 +54,7 @@ import id.dagara.app.data.sync.OfflineStatus
 import id.dagara.app.data.sync.OfflineStatusRepository
 import id.dagara.app.navigation.AppAccessPolicy
 import id.dagara.app.ui.auth.QuickPinLockController
+import id.dagara.app.ui.checkout.controller.CatalogController
 import id.dagara.app.ui.common.UiText
 import id.dagara.app.ui.common.parseWholeRupiahInput
 import id.dagara.app.ui.common.sanitizeWholeRupiahInput
@@ -136,7 +137,7 @@ class CheckoutViewModel(
     val errorEvent: Flow<UiText?> = uiState
         .map { state -> state.errorEvent }
         .distinctUntilChanged()
-    private var searchJob: Job? = null
+    private val catalog = CatalogController(_uiState, viewModelScope, inventoryRepository, catalogRefresher)
     private val barcodeLookup = BarcodeProductLookup { page, limit, search ->
         inventoryRepository.getProductStocks(page = page, limit = limit, search = search)
     }
@@ -709,147 +710,15 @@ class CheckoutViewModel(
         }
     }
 
-    fun refreshProducts() {
-        _uiState.update { it.copy(productPage = 1) }
-        val refresher = catalogRefresher ?: return loadProducts()
-        viewModelScope.launch {
-            _uiState.update { it.copy(isProductLoading = true) }
-            runSuspendCatching { refresher() }
-            loadProducts()
-        }
-    }
+    fun refreshProducts() = catalog.refreshProducts()
 
-    fun loadMoreProducts() {
-        val state = _uiState.value
-        if (state.isProductLoading || state.isLoadingMoreProducts) return
-        if (state.productPage >= state.productTotalPages) return
+    fun loadMoreProducts() = catalog.loadMoreProducts()
 
-        viewModelScope.launch {
-            val nextPage = state.productPage + 1
-            val search = state.searchQuery.trim().takeIf(String::isNotBlank)
-            _uiState.update { it.copy(isLoadingMoreProducts = true) }
+    fun loadProducts() = catalog.loadProducts()
 
-            when (
-                val result = inventoryRepository.getProductStocks(
-                    page = nextPage,
-                    limit = PRODUCT_PAGE_LIMIT,
-                    search = search
-                )
-            ) {
-                is RepositoryResult.Success -> {
-                    val productPage = result.data
-                    val newItems = productPage.data
-                        .filter { it.isActive }
-                        .map { it.toCheckoutProduct() }
-                    if (!isCurrentSearch(search)) {
-                        _uiState.update { it.copy(isLoadingMoreProducts = false) }
-                        return@launch
-                    }
-                    _uiState.update { current ->
-                        val existingIds = current.products.map { it.productId }.toSet()
-                        val combined = current.products + newItems.filter { it.productId !in existingIds }
-                        current.copy(
-                            products = combined,
-                            productPage = productPage.page.coerceAtLeast(1),
-                            productLimit = productPage.limit,
-                            productTotal = productPage.total,
-                            productTotalPages = productPage.totalPages.coerceAtLeast(1),
-                            isLoadingMoreProducts = false
-                        )
-                    }
-                }
-                is RepositoryResult.Error -> {
-                    _uiState.update { it.copy(isLoadingMoreProducts = false) }
-                }
-                is RepositoryResult.Exception -> {
-                    _uiState.update { it.copy(isLoadingMoreProducts = false) }
-                }
-            }
-        }
-    }
+    fun onSearchChanged(query: String) = catalog.onSearchChanged(query)
 
-    fun loadProducts() {
-        viewModelScope.launch {
-            val page = _uiState.value.productPage.coerceAtLeast(1)
-            val search = _uiState.value.searchQuery.trim().takeIf(String::isNotBlank)
-            _uiState.update { state ->
-                state.copy(isProductLoading = true, productError = null)
-            }
-
-            val result = inventoryRepository.getProductStocks(
-                page = page,
-                limit = PRODUCT_PAGE_LIMIT,
-                search = search
-            )
-            // Jawaban untuk pencarian yang sudah diganti; pemuatan untuk pencarian terbaru menyusul.
-            if (!isCurrentSearch(search)) return@launch
-
-            when (result) {
-                is RepositoryResult.Success -> {
-                    val productPage = result.data
-                    _uiState.update { state ->
-                        state.copy(
-                            products = productPage.data
-                                .filter { product -> product.isActive }
-                                .map { it.toCheckoutProduct() },
-                            productPage = productPage.page.coerceAtLeast(1),
-                            productLimit = productPage.limit,
-                            productTotal = productPage.total,
-                            productTotalPages = productPage.totalPages.coerceAtLeast(1),
-                            isProductLoading = false,
-                            productError = null
-                        )
-                    }
-                }
-                is RepositoryResult.Error -> {
-                    _uiState.update { state ->
-                        state.copy(
-                            isProductLoading = false,
-                            productError = UiText.DynamicString(result.message)
-                        )
-                    }
-                }
-                is RepositoryResult.Exception -> {
-                    _uiState.update { state ->
-                        state.copy(
-                            isProductLoading = false,
-                            productError = UiText.DynamicString("Koneksi bermasalah. Produk gagal dimuat.")
-                        )
-                    }
-                }
-            }
-        }
-    }
-
-    private fun isCurrentSearch(search: String?): Boolean =
-        search == _uiState.value.searchQuery.trim().takeIf(String::isNotBlank)
-
-    fun onSearchChanged(query: String) {
-        _uiState.update { state ->
-            state.copy(
-                searchQuery = query,
-                productPage = 1
-            )
-        }
-        searchJob?.cancel()
-        searchJob = viewModelScope.launch {
-            delay(300)
-            loadProducts()
-        }
-    }
-
-    fun onProductPageChanged(page: Int) {
-        val totalPages = _uiState.value.productTotalPages.coerceAtLeast(1)
-        val targetPage = page.coerceIn(1, totalPages)
-        if (targetPage == _uiState.value.productPage || _uiState.value.isProductLoading) {
-            return
-        }
-
-        _uiState.update { state ->
-            state.copy(productPage = targetPage)
-        }
-        loadProducts()
-    }
+    fun onProductPageChanged(page: Int) = catalog.onProductPageChanged(page)
 
     fun loadCustomers() {
         viewModelScope.launch {
@@ -2984,7 +2853,6 @@ class CheckoutViewModel(
     }
 
     companion object {
-        private const val PRODUCT_PAGE_LIMIT = 24
         private const val CUSTOMER_PAGE_LIMIT = 12
 
         fun factory(
