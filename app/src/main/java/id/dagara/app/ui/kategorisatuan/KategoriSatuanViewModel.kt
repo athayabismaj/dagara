@@ -299,10 +299,17 @@ internal class KategoriSatuanViewModel(
     fun requestDelete() {
         val form = _uiState.value.form ?: return
         val item = form.editing ?: return
-        // Masih dipakai produk: server pasti menolak (RESOURCE_IN_USE); tombolnya mati dan alasannya di lembar.
-        if (form.locked || _uiState.value.formUsedByProducts != null) return
+        if (form.locked) return
+        // Jumlah terbaru dari daftar (bisa sudah dimuat ulang sejak lembar dibuka).
         val latest = _uiState.value.data(form.tab).items.firstOrNull { it.id == item.id } ?: item
-        _uiState.update { it.copy(deleteDialog = KategoriSatuanDeleteDialog.Confirm(form.tab, latest)) }
+        val count = latest.productCount
+        val dialog = if (count != null && count > 0) {
+            // Masih dipakai produk: server pasti menolak (RESOURCE_IN_USE), jadi DELETE tidak dipanggil.
+            KategoriSatuanDeleteDialog.InUse(form.tab, latest, productCount = count)
+        } else {
+            KategoriSatuanDeleteDialog.Confirm(form.tab, latest)
+        }
+        _uiState.update { it.copy(deleteDialog = dialog) }
     }
 
     /** Batal / Mengerti: kembali ke lembar ubah. */

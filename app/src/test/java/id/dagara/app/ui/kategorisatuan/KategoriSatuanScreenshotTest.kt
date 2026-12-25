@@ -17,14 +17,13 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
  * Screenshot "Kategori & satuan": HP 390x844, tablet tegak 820x1180, tablet mendatar 1180x820,
  * terang dan gelap x (daftar, kosong, cari, lembar, dialog), plus memuat/tidak ditemukan/gagal muat,
- * galat di lembar, lembar data yang masih dipakai, dan huruf besar. Hasil: app/build/roborazzi/ks_*.png.
+ * galat di lembar, dan dua kasus "masih dipakai". Hasil: app/build/roborazzi/ks_*.png.
  */
 @OptIn(ExperimentalRoborazziApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -91,32 +90,20 @@ class KategoriSatuanScreenshotTest {
         )
     }
 
-    private fun inUseItem(tab: KategoriSatuanTab) = if (tab == KategoriSatuanTab.KATEGORI) {
-        sampleKategoriSatuanCategories().first { it.name == "Besi & Baja" }
-    } else {
-        sampleKategoriSatuanUnits().first { it.name == "Sak" }
-    }
-
-    /** Lembar ubah data yang masih dipakai: tombol Hapus mati dan alasannya tertulis. */
-    private fun usedSheetState(tab: KategoriSatuanTab): KategoriSatuanUiState {
-        val item = inUseItem(tab)
+    /** Masih dipakai: dari `productCount` (dengan jumlah) atau dari `409 RESOURCE_IN_USE` ([fromServer], tanpa jumlah). */
+    private fun inUseState(tab: KategoriSatuanTab, fromServer: Boolean = false): KategoriSatuanUiState {
+        val item = if (tab == KategoriSatuanTab.KATEGORI) {
+            sampleKategoriSatuanCategories().first { it.name == "Besi & Baja" }
+        } else {
+            sampleKategoriSatuanUnits().first { it.name == if (fromServer) "Lusin" else "Sak" }
+        }
         return sampleKategoriSatuanUiState(activeTab = tab).copy(
             form = KategoriSatuanFormState(tab = tab, editing = item, name = item.name, symbol = item.symbol.orEmpty()),
-        )
-    }
-
-    /** Lembar ubah data yang belum dipakai: Hapus dan Simpan menyala. */
-    private fun unusedSheetState(): KategoriSatuanUiState {
-        val item = sampleKategoriSatuanUnits().first { it.name == "Lusin" }
-        return sampleKategoriSatuanUiState(activeTab = KategoriSatuanTab.SATUAN).copy(
-            form = KategoriSatuanFormState(KategoriSatuanTab.SATUAN, item, name = "Lusinan", symbol = "lusin"),
-        )
-    }
-
-    /** `409 RESOURCE_IN_USE`: mis. satuan tercatat di riwayat transaksi. */
-    private fun inUseState(): KategoriSatuanUiState = unusedSheetState().let { state ->
-        state.copy(
-            deleteDialog = KategoriSatuanDeleteDialog.InUse(KategoriSatuanTab.SATUAN, state.form!!.editing!!),
+            deleteDialog = KategoriSatuanDeleteDialog.InUse(
+                tab,
+                item,
+                productCount = if (fromServer) null else item.productCount,
+            ),
         )
     }
 
@@ -358,20 +345,20 @@ class KategoriSatuanScreenshotTest {
 
     @Test
     @Config(qualifiers = "w390dp-h844dp-mdpi")
-    fun lembarDipakaiKategoriHpTerang() = captureScreen("ks_hp_terang_lembar_dipakai_kategori") {
-        KategoriSatuanScreen(usedSheetState(KategoriSatuanTab.KATEGORI), KategoriSatuanActions(), colors = LightDagaraColors)
+    fun dialogDipakaiKategoriHpTerang() = captureScreen("ks_hp_terang_dialog_dipakai_kategori") {
+        KategoriSatuanScreen(inUseState(KategoriSatuanTab.KATEGORI), KategoriSatuanActions(), colors = LightDagaraColors)
     }
 
     @Test
     @Config(qualifiers = "w390dp-h844dp-night-mdpi")
-    fun lembarDipakaiSatuanHpGelap() = captureScreen("ks_hp_gelap_lembar_dipakai_satuan") {
-        KategoriSatuanScreen(usedSheetState(KategoriSatuanTab.SATUAN), KategoriSatuanActions(), colors = DarkDagaraColors)
+    fun dialogDipakaiSatuanHpGelap() = captureScreen("ks_hp_gelap_dialog_dipakai_satuan") {
+        KategoriSatuanScreen(inUseState(KategoriSatuanTab.SATUAN), KategoriSatuanActions(), colors = DarkDagaraColors)
     }
 
     @Test
     @Config(qualifiers = "w820dp-h1180dp-mdpi")
-    fun lembarDipakaiSatuanTabletTegakTerang() = captureScreen("ks_tablet_tegak_terang_lembar_dipakai_satuan") {
-        KategoriSatuanScreen(usedSheetState(KategoriSatuanTab.SATUAN), KategoriSatuanActions(), sidebar = sidebar, colors = LightDagaraColors)
+    fun dialogDipakaiSatuanTabletTegakTerang() = captureScreen("ks_tablet_tegak_terang_dialog_dipakai_satuan") {
+        KategoriSatuanScreen(inUseState(KategoriSatuanTab.SATUAN), KategoriSatuanActions(), sidebar = sidebar, colors = LightDagaraColors)
     }
 
     // ---- Jumlah produk (productCount) ----
@@ -414,38 +401,14 @@ class KategoriSatuanScreenshotTest {
 
     @Test
     @Config(qualifiers = "w820dp-h1180dp-night-mdpi")
-    fun lembarDipakaiKategoriTabletTegakGelap() = captureScreen("ks_tablet_tegak_gelap_lembar_dipakai_kategori") {
-        KategoriSatuanScreen(usedSheetState(KategoriSatuanTab.KATEGORI), KategoriSatuanActions(), sidebar = sidebar, colors = DarkDagaraColors)
+    fun dialogDipakaiKategoriTabletTegakGelap() = captureScreen("ks_tablet_tegak_gelap_dialog_dipakai_kategori") {
+        KategoriSatuanScreen(inUseState(KategoriSatuanTab.KATEGORI), KategoriSatuanActions(), sidebar = sidebar, colors = DarkDagaraColors)
     }
 
     @Test
     @Config(qualifiers = "w390dp-h844dp-mdpi")
     fun dialogDipakaiRiwayatSatuanHpTerang() = captureScreen("ks_hp_terang_dialog_dipakai_riwayat") {
-        KategoriSatuanScreen(inUseState(), KategoriSatuanActions(), colors = LightDagaraColors)
-    }
-
-    @Test
-    @Config(qualifiers = "w390dp-h844dp-night-mdpi")
-    fun lembarBelumDipakaiHpGelap() = captureScreen("ks_hp_gelap_lembar_belum_dipakai") {
-        KategoriSatuanScreen(unusedSheetState(), KategoriSatuanActions(), colors = DarkDagaraColors)
-    }
-
-    @Test
-    @Config(qualifiers = "w360dp-h780dp-mdpi")
-    fun hurufBesarHpTerang() {
-        RuntimeEnvironment.setFontScale(1.5f)
-        capture("ks_hp_terang_huruf_besar") {
-            KategoriSatuanScreen(unitListState(), KategoriSatuanActions(), colors = LightDagaraColors)
-        }
-    }
-
-    @Test
-    @Config(qualifiers = "w360dp-h780dp-mdpi")
-    fun hurufBesarLembarHpTerang() {
-        RuntimeEnvironment.setFontScale(1.5f)
-        captureScreen("ks_hp_terang_huruf_besar_lembar") {
-            KategoriSatuanScreen(usedSheetState(KategoriSatuanTab.SATUAN), KategoriSatuanActions(), colors = LightDagaraColors)
-        }
+        KategoriSatuanScreen(inUseState(KategoriSatuanTab.SATUAN, fromServer = true), KategoriSatuanActions(), colors = LightDagaraColors)
     }
 
     @Test

@@ -105,8 +105,8 @@ internal data class KategoriSatuanFormState(
 }
 
 /**
- * Dialog hapus. [InUse] hanya dari `409 RESOURCE_IN_USE` (mis. satuan tercatat di riwayat transaksi);
- * yang jumlah produknya sudah diketahui tidak sampai ke sini karena tombol Hapus di lembar mati.
+ * Dialog hapus. "Masih dipakai" langsung dari `productCount > 0` (tanpa DELETE), atau dari `409 RESOURCE_IN_USE`
+ * (mis. satuan tercatat di riwayat transaksi) dengan [InUse.productCount] `null`.
  */
 internal sealed interface KategoriSatuanDeleteDialog {
     val tab: KategoriSatuanTab
@@ -124,6 +124,8 @@ internal sealed interface KategoriSatuanDeleteDialog {
     data class InUse(
         override val tab: KategoriSatuanTab,
         override val item: KategoriSatuanItem,
+        /** Jumlah produk dari daftar; `null` bila diketahui dari jawaban `RESOURCE_IN_USE` server. */
+        val productCount: Long? = null,
     ) : KategoriSatuanDeleteDialog
 }
 
@@ -152,16 +154,6 @@ internal data class KategoriSatuanUiState(
     val visibleItems: List<KategoriSatuanItem> get() = filterKategoriSatuan(active.items, query)
 
     val isSearching: Boolean get() = normalizeKategoriSatuanText(query).isNotEmpty()
-
-    /** Jumlah produk terbaru yang memakai data di lembar ubah; `null` bila tidak dipakai atau tidak diketahui. */
-    val formUsedByProducts: Long?
-        get() {
-            val form = form ?: return null
-            val editing = form.editing ?: return null
-            // Daftar bisa sudah dimuat ulang sejak lembar dibuka.
-            val latest = data(form.tab).items.firstOrNull { it.id == editing.id } ?: editing
-            return latest.productCount?.takeIf { it > 0 }
-        }
 
     /** Kata cari dipakai sebagai nama awal lembar tambah hanya saat tidak ada yang cocok. */
     val addPrefill: String
@@ -243,10 +235,6 @@ internal fun validateKategoriSatuanForm(
     }
     return KategoriSatuanValidation(nameError, symbolError)
 }
-
-/** Alasan tombol Hapus mati, ditulis di lembar ubah. */
-internal fun kategoriSatuanDeleteBlockedText(tab: KategoriSatuanTab, productCount: Long): String =
-    "Dipakai $productCount produk. ${tab.cap} hanya bisa dihapus setelah produknya dipindah."
 
 /** Contoh harga di bawah kolom singkatan: "Rp 62.000/kg". */
 internal fun kategoriSatuanPricePreview(symbol: String): String {

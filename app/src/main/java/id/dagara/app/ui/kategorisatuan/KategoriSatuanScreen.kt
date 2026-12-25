@@ -36,7 +36,6 @@ import id.dagara.app.ui.components.notifications.isReduceMotionEnabled
 import id.dagara.app.ui.kategorisatuan.components.KategoriSatuanDeleteDialogView
 import id.dagara.app.ui.kategorisatuan.components.KategoriSatuanEmptyState
 import id.dagara.app.ui.kategorisatuan.components.KategoriSatuanFormSheet
-import id.dagara.app.ui.kategorisatuan.components.KategoriSatuanAddFab
 import id.dagara.app.ui.kategorisatuan.components.KategoriSatuanHeader
 import id.dagara.app.ui.kategorisatuan.components.KategoriSatuanHeaderModel
 import id.dagara.app.ui.kategorisatuan.components.KategoriSatuanListLabel
@@ -45,6 +44,7 @@ import id.dagara.app.ui.kategorisatuan.components.KategoriSatuanNotFoundState
 import id.dagara.app.ui.kategorisatuan.components.KategoriSatuanRow
 import id.dagara.app.ui.kategorisatuan.components.KategoriSatuanSkeletonRow
 import id.dagara.app.ui.kategorisatuan.components.KategoriSatuanTableHeader
+import id.dagara.app.ui.produk.ProdukAddProductFab
 import id.dagara.app.ui.produk.shared.ProdukPageShell
 import id.dagara.app.ui.produk.shared.ProdukSidebarModel
 import id.dagara.app.ui.settings.ProfileToastBanner
@@ -158,6 +158,8 @@ private fun KategoriSatuanMainArea(
                     isTablet = isTablet,
                     gutter = gutter,
                     activeTab = state.activeTab,
+                    categoryCount = state.categories.total.takeIf { state.categories.status == KategoriSatuanLoadStatus.LOADED },
+                    unitCount = state.units.total.takeIf { state.units.status == KategoriSatuanLoadStatus.LOADED },
                     searchOpen = state.searchOpen,
                     query = state.query,
                     showSearchIcon = loaded && !isEmpty,
@@ -193,10 +195,11 @@ private fun KategoriSatuanMainArea(
             }
         }
         if (!isTablet && showAdd) {
-            KategoriSatuanAddFab(
-                label = "Tambah ${state.activeTab.one}",
+            ProdukAddProductFab(
                 colors = colors,
                 onClick = actions.onAdd,
+                contentDescription = "Tambah ${state.activeTab.one}",
+                testTag = "kategori-satuan-fab",
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .navigationBarsPadding()
@@ -269,7 +272,8 @@ private fun KategoriSatuanBody(
     val searching = state.isSearching
     val highlight = state.highlight?.takeIf { it.tab == tab }
     val highlightFocus = remember { FocusRequester() }
-    val leading = 1 + (if (isTablet && !loading && visible.isNotEmpty()) 1 else 0)
+    val showLabel = loading || !isTablet || searching
+    val leading = (if (showLabel) 1 else 0) + (if (isTablet && !loading && visible.isNotEmpty()) 1 else 0)
 
     LaunchedEffect(highlight?.nonce) {
         val target = highlight ?: return@LaunchedEffect
@@ -294,13 +298,16 @@ private fun KategoriSatuanBody(
             bottom = if (isTablet) KategoriSatuanDimens.tabletListBottom else KategoriSatuanDimens.phoneListBottom,
         ),
     ) {
-        item(key = "label") {
-            val (left, right) = when {
-                loading -> "Memuat ${tab.one}…" to null
-                searching -> "${visible.size} dari ${active.total} ${tab.one}" to null
-                else -> "${active.total} ${tab.one}" to "Urut nama"
+        if (showLabel) {
+            item(key = "label") {
+                val total = active.items.size
+                val (left, right) = when {
+                    loading -> "Memuat ${tab.one}…" to null
+                    searching -> "${visible.size} dari $total ${tab.one}" to null
+                    else -> "Semua ${tab.one}" to "A–Z"
+                }
+                KategoriSatuanListLabel(left = left, right = right, colors = colors)
             }
-            KategoriSatuanListLabel(left = left, right = right, colors = colors)
         }
         when {
             loading -> items(count = 6, key = { "sk$it" }) { index ->
@@ -377,7 +384,6 @@ private fun KategoriSatuanOverlays(
             isTablet = isTablet,
             colors = colors,
             focusDeleteOnOpen = reopenedFromDialog,
-            usedByProducts = state.formUsedByProducts,
             onNameChange = actions.onNameChange,
             onSymbolChange = actions.onSymbolChange,
             onSubmit = actions.onSubmit,

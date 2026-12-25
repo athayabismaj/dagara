@@ -12,7 +12,10 @@ import id.dagara.app.ui.settings.ProfileConfirmDialog
 import id.dagara.app.ui.settings.ProfileErrorMessageRow
 import id.dagara.app.ui.theme.DagaraColorTokens
 
-/** Judul dan isi dialog hapus. "Masih dipakai" dari `RESOURCE_IN_USE` server. */
+/**
+ * Judul dan isi dialog hapus. "Masih dipakai" dari `productCount > 0` (dengan jumlah) atau dari
+ * `RESOURCE_IN_USE` server (tanpa jumlah, mis. satuan tercatat di riwayat transaksi).
+ */
 internal data class KategoriSatuanDeleteCopy(
     val title: String,
     val after: String,
@@ -33,14 +36,21 @@ internal fun kategoriSatuanDeleteCopy(dialog: KategoriSatuanDeleteDialog): Kateg
     )
     is KategoriSatuanDeleteDialog.InUse -> KategoriSatuanDeleteCopy(
         title = "${dialog.tab.cap} masih dipakai",
-        after = if (dialog.tab == KategoriSatuanTab.KATEGORI) {
-            " masih dipakai produk. Ganti kategori di produk itu dulu, lalu hapus kategori ini."
-        } else {
-            " masih dipakai produk atau tercatat di riwayat transaksi, jadi tidak bisa dihapus."
-        },
+        after = inUseText(dialog),
         confirmLabel = null,
         dismissLabel = "Mengerti",
     )
+}
+
+private fun inUseText(dialog: KategoriSatuanDeleteDialog.InUse): String {
+    val count = dialog.productCount
+    val one = dialog.tab.one
+    return when {
+        count != null && count > 0 -> " dipakai $count produk. Ganti $one di produk itu dulu, lalu hapus $one ini."
+        dialog.tab == KategoriSatuanTab.KATEGORI ->
+            " masih dipakai produk. Ganti kategori di produk itu dulu, lalu hapus kategori ini."
+        else -> " masih dipakai produk atau tercatat di riwayat transaksi, jadi tidak bisa dihapus."
+    }
 }
 
 /** Dialog di tengah (lebar 340, sudut 20, isi 24): Batal · Hapus merah, atau satu tombol Mengerti. */
