@@ -95,10 +95,17 @@ class LocalCashSessionService(
      * Penjualan lokal sesi kas yang masih OPEN: transaksi + total pembayaran tunai.
      * Hanya estimasi tampilan laci; angka final tetap dari server setelah sinkron.
      */
-    suspend fun getSessionSales(localId: Long): LocalSessionSales = LocalSessionSales(
-        transactions = database.transactionDao().getByCashSession(localId),
-        cashSales = database.paymentDao().sumCashPaymentsByCashSession(localId).toBigDecimal(),
-    )
+    suspend fun getSessionSales(localId: Long): LocalSessionSales {
+        val cashSales = database.paymentDao().sumCashPaymentsByCashSession(localId).toBigDecimal()
+        val serverCopyAt = database.cashSessionDao().getByLocalId(localId)?.serverCopyAt()
+        return LocalSessionSales(
+            transactions = database.transactionDao().getByCashSession(localId),
+            cashSales = cashSales,
+            cashSalesSinceServerCopy = serverCopyAt
+                ?.let { database.paymentDao().sumCashPaymentsSinceServerCopy(localId, it).toBigDecimal() }
+                ?: cashSales,
+        )
+    }
 
     suspend fun closeLocalSession(
         localId: Long,
@@ -201,4 +208,9 @@ sealed interface LocalCashSessionResult {
 data class LocalSessionSales(
     val transactions: List<LocalTransactionEntity>,
     val cashSales: BigDecimal,
+    /** Bagian [cashSales] yang belum termasuk di `expectedCash` salinan sesi server. */
+    val cashSalesSinceServerCopy: BigDecimal = cashSales,
 )
+
+/** Kapan angka sesi ini terakhir disalin dari server; `null` untuk sesi yang hanya ada di HP. */
+internal fun LocalCashSessionEntity.serverCopyAt(): Long? = syncedAt.takeIf { !serverId.isNullOrBlank() }

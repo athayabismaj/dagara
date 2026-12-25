@@ -302,6 +302,11 @@ class CashierCashSessionScreenLayoutTest {
             totalCashIn = BigDecimal("50000"),
             notes = null,
             status = "OPEN",
+            totalCashSales = BigDecimal("162000"),
+            transactionCount = 2,
+            totalSales = BigDecimal("407000"),
+            netCashSales = BigDecimal("162000"),
+            totalNonCashSales = BigDecimal("245000"),
         )
         val transactions = listOf(
             CashTransaction(

@@ -177,10 +177,12 @@ class CashReconciliationViewModel(
                                 }
                             } else {
                                 val ageAlert = resolveOfflineSessionAgeAlert()
+                                val unsent = loadUnsentShiftData(mirroredSession?.localId)
                                 _uiState.update {
                                     it.copy(
                                         activeSession = session,
                                         isUsingLocalActiveSession = false,
+                                        unsentShiftData = unsent,
                                         localCashSessionId = mirroredSession?.localId,
                                         localCashSessionSyncStatus = null,
                                         offlineSessionAgeAlert = ageAlert,
@@ -454,7 +456,7 @@ class CashReconciliationViewModel(
             val activeSession = existingOpenSession.toCashSession(
                 totalExpenses = totalExpenses,
                 totalCashIn = totalCashIn,
-                openCashSales = sales?.cashSales ?: BigDecimal.ZERO,
+                drawerChange = existingOpenSession.drawerChangeSinceServerCopy(sales, localExpenses),
                 userName = resolveCashierDisplayName(),
             )
             val localTransactions = sales?.transactions.orEmpty().map { tx -> tx.toCashTransaction(activeSession.id) }.reversed()
@@ -473,6 +475,7 @@ class CashReconciliationViewModel(
                     openingCashInput = "",
                     isSubmitting = false,
                     isUsingLocalActiveSession = true,
+                    localCashSales = sales?.cashSales ?: BigDecimal.ZERO,
                     localCashSessionId = existingOpenSession.localId,
                     localCashSessionSyncStatus = existingOpenSession.syncStatus.name,
                     offlineSessionAgeAlert = ageAlert,
@@ -733,6 +736,14 @@ class CashReconciliationViewModel(
         _uiState.update { it.copy(errorMessage = null, message = null) }
     }
 
+    private suspend fun loadUnsentShiftData(localSessionId: Long?): UnsentShiftData {
+        if (localSessionId == null) return UnsentShiftData()
+        return unsentShiftData(
+            sales = localCashSessionService?.getSessionSales(localSessionId)?.transactions.orEmpty(),
+            expenses = localCashExpenseService?.getLocalExpenses(localSessionId).orEmpty(),
+        )
+    }
+
     private suspend fun loadTransactionsForSession(sessionId: String, page: Int) {
         val state = _uiState.value
         val txResult = repository.getTransactions(page = page, limit = state.limit, sessionId = sessionId)
@@ -861,7 +872,7 @@ class CashReconciliationViewModel(
         val activeSession = localSession.toCashSession(
             totalExpenses = totalExpenses,
             totalCashIn = totalCashIn,
-            openCashSales = sales?.cashSales ?: BigDecimal.ZERO,
+            drawerChange = localSession.drawerChangeSinceServerCopy(sales, localExpenses),
             userName = resolveCashierDisplayName(),
         )
         val localTransactions = sales?.transactions.orEmpty().map { tx -> tx.toCashTransaction(activeSession.id) }.reversed()
@@ -881,6 +892,7 @@ class CashReconciliationViewModel(
                 isLoading = false,
                 isSubmitting = false,
                 isUsingLocalActiveSession = true,
+                localCashSales = sales?.cashSales ?: BigDecimal.ZERO,
                 localCashSessionId = localSession.localId,
                 localCashSessionSyncStatus = localSession.syncStatus.name,
                 offlineSessionAgeAlert = ageAlert,
@@ -1045,11 +1057,11 @@ class CashReconciliationViewModel(
 private fun LocalCashSessionEntity.toCashSession(
     totalExpenses: BigDecimal = BigDecimal.ZERO,
     totalCashIn: BigDecimal = BigDecimal.ZERO,
-    openCashSales: BigDecimal = BigDecimal.ZERO,
+    drawerChange: BigDecimal = BigDecimal.ZERO,
     userName: String? = null,
 ): CashSession {
-    // openCashSales hanya diisi untuk sesi OPEN (penjualan tunai lokal); expectedCash sesi CLOSED sudah memuatnya.
-    val baseSystemCash = (expectedCash?.toBigDecimal() ?: startingCash.toBigDecimal()).add(openCashSales)
+    // drawerChange hanya diisi untuk sesi OPEN; expectedCash sesi CLOSED sudah memuatnya.
+    val baseSystemCash = expectedCash?.toBigDecimal() ?: startingCash.toBigDecimal()
     return CashSession(
         id = serverId ?: "LOCAL-$localId",
         userId = cashierUserId,
@@ -1058,7 +1070,7 @@ private fun LocalCashSessionEntity.toCashSession(
         closedAt = closedAt?.toOffsetDateTimeString(),
         openingCash = startingCash.toBigDecimal(),
         closingCash = actualCash?.toBigDecimal(),
-        systemCash = baseSystemCash.subtract(totalExpenses).add(totalCashIn),
+        systemCash = baseSystemCash.add(drawerChange),
         difference = difference?.toBigDecimal(),
         totalExpenses = totalExpenses,
         totalCashIn = totalCashIn,
@@ -1068,12 +1080,12 @@ private fun LocalCashSessionEntity.toCashSession(
     )
 }
 
-private fun List<LocalCashExpenseEntity>.totalExpenses(): BigDecimal {
+internal fun List<LocalCashExpenseEntity>.totalExpenses(): BigDecimal {
     return filter { !it.category.orEmpty().startsWith("CASH_IN", ignoreCase = true) && !it.category.orEmpty().startsWith("KAS_MASUK", ignoreCase = true) }
         .fold(BigDecimal.ZERO) { acc, expense -> acc.add(expense.amount.toBigDecimal()) }
 }
 
-private fun List<LocalCashExpenseEntity>.totalCashIn(): BigDecimal {
+internal fun List<LocalCashExpenseEntity>.totalCashIn(): BigDecimal {
     return filter { it.category.orEmpty().startsWith("CASH_IN", ignoreCase = true) || it.category.orEmpty().startsWith("KAS_MASUK", ignoreCase = true) }
         .fold(BigDecimal.ZERO) { acc, expense -> acc.add(expense.amount.toBigDecimal()) }
 }

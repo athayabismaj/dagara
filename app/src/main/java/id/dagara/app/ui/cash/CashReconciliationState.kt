@@ -39,6 +39,9 @@ data class CashReconciliationUiState(
     val isLoading: Boolean = false,
     val isSubmitting: Boolean = false,
     val isUsingLocalActiveSession: Boolean = false,
+    /** Penjualan tunai shift ini yang tersimpan di HP; hanya terisi saat [isUsingLocalActiveSession]. */
+    val localCashSales: BigDecimal = BigDecimal.ZERO,
+    val unsentShiftData: UnsentShiftData = UnsentShiftData(),
     val localCashSessionId: Long? = null,
     val localCashSessionSyncStatus: String? = null,
     val lastClosedSession: CashSession? = null,
@@ -53,9 +56,6 @@ data class CashReconciliationUiState(
 
     val systemCash: BigDecimal
         get() = activeSession?.systemCash ?: activeSession?.openingCash ?: BigDecimal.ZERO
-
-    val cashSales: BigDecimal
-        get() = systemCash.subtract(activeSession?.openingCash ?: BigDecimal.ZERO).coerceAtLeast(BigDecimal.ZERO)
 
     val currentStart: Long
         get() = if (total == 0L) 0 else ((page - 1L) * limit) + 1

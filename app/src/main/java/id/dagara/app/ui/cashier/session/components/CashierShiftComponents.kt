@@ -16,17 +16,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.outlined.AccountBalance
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.LockClock
-import androidx.compose.material.icons.outlined.Payments
-import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.outlined.SwapVert
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
@@ -34,11 +28,9 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -64,6 +56,7 @@ import id.dagara.app.ui.auth.DotsPattern
 import id.dagara.app.ui.auth.RingsPattern
 import id.dagara.app.ui.cash.CashMovementItem
 import id.dagara.app.ui.cash.CashReconciliationUiState
+import id.dagara.app.ui.cash.shiftSummary
 import id.dagara.app.ui.checkout.components.PosMetrics
 import id.dagara.app.ui.checkout.components.PosTypography
 import id.dagara.app.ui.common.toRupiahText
@@ -78,18 +71,15 @@ import id.dagara.app.ui.dashboard.owner.rememberGreenHeaderStatusBarTopDp
 import id.dagara.app.ui.theme.Brand
 import id.dagara.app.ui.theme.FieldErrorColor
 import id.dagara.app.ui.theme.OnBrand
-import id.dagara.app.ui.theme.OwnerAmberInk
 import id.dagara.app.ui.theme.OwnerCardBorder
 import id.dagara.app.ui.theme.OwnerDivider
 import id.dagara.app.ui.theme.OwnerGreenInk
 import id.dagara.app.ui.theme.OwnerHeaderGlass
 import id.dagara.app.ui.theme.OwnerHeaderGlassBorder
 import id.dagara.app.ui.theme.OwnerHeroGreen
-import id.dagara.app.ui.theme.OwnerLine
 import id.dagara.app.ui.theme.OwnerOnGreenMuted
 import id.dagara.app.ui.theme.OwnerOnGreenStatLabel
 import id.dagara.app.ui.theme.OwnerOnlineDot
-import id.dagara.app.ui.theme.OwnerPageBg
 import id.dagara.app.ui.theme.OwnerPositiveGreen
 import id.dagara.app.ui.theme.OwnerTextMuted
 import id.dagara.app.ui.theme.OwnerTextPrimary
@@ -98,59 +88,6 @@ import java.math.BigDecimal
 import java.time.OffsetDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-
-private data class ShiftBreakdownMetrics(
-    val tunaiCount: Int,
-    val qrisCount: Int,
-    val transferCount: Int,
-    val tempoCount: Int,
-    val tunaiTotal: BigDecimal,
-    val qrisTotal: BigDecimal,
-    val transferTotal: BigDecimal,
-    val tempoTotal: BigDecimal,
-    val totalOmzet: BigDecimal,
-)
-
-private fun computeShiftBreakdownMetrics(uiState: CashReconciliationUiState): ShiftBreakdownMetrics {
-    val salesTx = uiState.transactions.filterNot {
-        it.type.equals("EXPENSE", ignoreCase = true) || it.type.equals("CASH_IN", ignoreCase = true)
-    }
-    val tunaiTx = salesTx.filter { tx ->
-        tx.paymentMethods.any { it.contains("TUNAI", ignoreCase = true) }
-    }
-    val qrisTx = salesTx.filter { tx ->
-        tx.paymentMethods.any { it.contains("QRIS", ignoreCase = true) }
-    }
-    val transferTx = salesTx.filter { tx ->
-        tx.paymentMethods.any { it.contains("TRANSFER", ignoreCase = true) }
-    }
-    val tempoTx = salesTx.filter { tx ->
-        tx.paymentMethods.any {
-            it.contains("HUTANG", ignoreCase = true) || it.contains("TEMPO", ignoreCase = true)
-        }
-    }
-
-    val tunaiTotal = if (tunaiTx.isNotEmpty()) {
-        tunaiTx.sumOf { it.paidAmount.min(it.total) }
-    } else {
-        uiState.cashSales
-    }
-    val qrisTotal = qrisTx.sumOf { it.total }
-    val transferTotal = transferTx.sumOf { it.total }
-    val tempoTotal = tempoTx.sumOf { it.total }
-
-    return ShiftBreakdownMetrics(
-        tunaiCount = tunaiTx.size,
-        qrisCount = qrisTx.size,
-        transferCount = transferTx.size,
-        tempoCount = tempoTx.size,
-        tunaiTotal = tunaiTotal,
-        qrisTotal = qrisTotal,
-        transferTotal = transferTotal,
-        tempoTotal = tempoTotal,
-        totalOmzet = tunaiTotal.add(qrisTotal).add(transferTotal).add(tempoTotal),
-    )
-}
 
 private fun formatTimestamp(isoDate: String?): String {
     if (isoDate.isNullOrBlank()) return "-"
@@ -181,7 +118,8 @@ fun KasHeroHeader(
     openedAt: String?,
     sessionNumber: String? = null,
     onLockClick: (() -> Unit)? = null,
-    omzet: BigDecimal = BigDecimal.ZERO,
+    /** `null` bila ringkasan server belum termuat. */
+    omzet: BigDecimal? = BigDecimal.ZERO,
     transactionCount: Long = 0L,
     expectedCash: BigDecimal = BigDecimal.ZERO,
     isPrivacyHidden: Boolean = false,
@@ -325,7 +263,7 @@ fun KasHeroHeader(
 
 @Composable
 private fun KasHeaderBalanceCard(
-    omzet: BigDecimal,
+    omzet: BigDecimal?,
     transactionCount: Long,
     expectedCash: BigDecimal,
     isPrivacyHidden: Boolean,
@@ -412,7 +350,7 @@ private fun KasHeaderBalanceCard(
                             style = PosTypography.caption(OwnerOnGreenStatLabel, FontWeight.Normal),
                         )
                         Text(
-                            text = if (isPrivacyHidden) "Rp ••••••" else omzet.toRupiahText(),
+                            text = if (isPrivacyHidden) "Rp ••••••" else omzet?.toRupiahText() ?: "Belum termuat",
                             style = PosTypography.price(OwnerPositiveGreen),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -524,7 +462,7 @@ private fun KasHeaderBalanceCard(
                             style = PosTypography.caption(OwnerOnGreenStatLabel, FontWeight.Normal),
                         )
                         Text(
-                            text = if (isPrivacyHidden) "Rp ••••••" else omzet.toRupiahText(),
+                            text = if (isPrivacyHidden) "Rp ••••••" else omzet?.toRupiahText() ?: "Belum termuat",
                             style = PosTypography.price(OwnerPositiveGreen),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -750,6 +688,7 @@ fun KasShiftBreakdownCard(
     uiState: CashReconciliationUiState,
     modifier: Modifier = Modifier,
 ) {
+    val summary = uiState.shiftSummary() ?: return
     Surface(
         shape = RoundedCornerShape(PosMetrics.CardRadius),
         color = SurfaceWhite,
@@ -763,10 +702,7 @@ fun KasShiftBreakdownCard(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            KasBreakdownSectionContent(
-                uiState = uiState,
-                showTotalsFooter = false
-            )
+            ShiftBreakdownContent(summary, uiState.activeSession?.openingCash ?: BigDecimal.ZERO)
         }
     }
 }
@@ -802,106 +738,8 @@ fun ShiftPaymentBreakdownBottomSheet(
         ) {
             HorizontalDivider(color = OwnerDivider)
 
-            KasBreakdownSectionContent(
-                uiState = uiState,
-                showTotalsFooter = false
-            )
-        }
-    }
-}
-
-@Composable
-private fun KasBreakdownSectionContent(
-    uiState: CashReconciliationUiState,
-    showTotalsFooter: Boolean = true,
-) {
-    val metrics = remember(uiState.transactions, uiState.cashSales) {
-        computeShiftBreakdownMetrics(uiState)
-    }
-    val session = uiState.activeSession
-
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(
-            text = "Metode pembayaran",
-            style = PosTypography.bodyMedium(OwnerTextPrimary)
-        )
-
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            PaymentMethodRow(
-                icon = Icons.Outlined.Payments,
-                title = "Tunai",
-                count = metrics.tunaiCount,
-                amount = metrics.tunaiTotal,
-                accentColor = OwnerGreenInk
-            )
-            HorizontalDivider(color = OwnerDivider)
-            PaymentMethodRow(
-                icon = Icons.Outlined.QrCode2,
-                title = "QRIS",
-                count = metrics.qrisCount,
-                amount = metrics.qrisTotal,
-                accentColor = OwnerGreenInk
-            )
-            HorizontalDivider(color = OwnerDivider)
-            PaymentMethodRow(
-                icon = Icons.Outlined.AccountBalance,
-                title = "Transfer Bank",
-                count = metrics.transferCount,
-                amount = metrics.transferTotal,
-                accentColor = OwnerTextPrimary
-            )
-            HorizontalDivider(color = OwnerDivider)
-            PaymentMethodRow(
-                icon = OwnerIcons.Receipt,
-                title = "Tempo / Hutang",
-                count = metrics.tempoCount,
-                amount = metrics.tempoTotal,
-                accentColor = OwnerAmberInk
-            )
-            if (showTotalsFooter) {
-                HorizontalDivider(color = OwnerLine)
-                CashFlowRow(
-                    label = "Total omzet penjualan",
-                    value = metrics.totalOmzet.toRupiahText(),
-                    color = OwnerGreenInk,
-                    isBold = true
-                )
-            }
-        }
-    }
-
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            text = "Arus kas laci",
-            style = PosTypography.bodyMedium(OwnerTextPrimary)
-        )
-
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            CashFlowRow("Modal awal", (session?.openingCash ?: BigDecimal.ZERO).toRupiahText(), OwnerTextPrimary)
-            CashFlowRow("Penjualan tunai", "+${uiState.cashSales.toRupiahText()}", OwnerGreenInk)
-            val totalIn = session?.totalCashIn?.takeIf { it > BigDecimal.ZERO } ?: uiState.totalCashIn
-            if (totalIn > BigDecimal.ZERO) {
-                CashFlowRow("Kas masuk", "+${totalIn.toRupiahText()}", OwnerGreenInk)
-            }
-            val totalOut = session?.totalExpenses?.takeIf { it > BigDecimal.ZERO } ?: uiState.totalCashOut
-            if (totalOut > BigDecimal.ZERO) {
-                CashFlowRow("Kas keluar", "-${totalOut.toRupiahText()}", FieldErrorColor)
-            }
-            if (showTotalsFooter) {
-                HorizontalDivider(color = OwnerLine)
-                CashFlowRow(
-                    label = "Estimasi kas di laci",
-                    value = uiState.systemCash.toRupiahText(),
-                    color = OwnerGreenInk,
-                    isBold = true
-                )
-            }
+            ShiftDataNotice(uiState)
+            uiState.shiftSummary()?.let { ShiftBreakdownContent(it, session?.openingCash ?: BigDecimal.ZERO) }
         }
     }
 }
@@ -1156,70 +994,6 @@ private fun KasCloseShiftPrimaryButton(
             style = PosTypography.bodyMedium(Color.Unspecified).copy(fontWeight = FontWeight.SemiBold),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
-        )
-    }
-}
-
-@Composable
-private fun PaymentMethodRow(
-    icon: ImageVector,
-    title: String,
-    count: Int,
-    amount: BigDecimal,
-    accentColor: Color,
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = accentColor,
-                modifier = Modifier.size(18.dp)
-            )
-            Column {
-                Text(
-                    text = title,
-                    style = PosTypography.bodyMedium(OwnerTextPrimary)
-                )
-                Text(
-                    text = "$count transaksi",
-                    style = PosTypography.caption(OwnerTextMuted, FontWeight.Normal)
-                )
-            }
-        }
-        Text(
-            text = amount.toRupiahText(),
-            style = PosTypography.price(if (amount > BigDecimal.ZERO) OwnerTextPrimary else OwnerTextMuted)
-        )
-    }
-}
-
-@Composable
-private fun CashFlowRow(
-    label: String,
-    value: String,
-    color: Color,
-    isBold: Boolean = false,
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = label,
-            style = if (isBold) PosTypography.bodyMedium(OwnerTextPrimary) else PosTypography.caption(OwnerTextMuted, FontWeight.Normal)
-        )
-        Text(
-            text = value,
-            style = if (isBold) PosTypography.price(color) else PosTypography.caption(color, FontWeight.SemiBold)
         )
     }
 }
