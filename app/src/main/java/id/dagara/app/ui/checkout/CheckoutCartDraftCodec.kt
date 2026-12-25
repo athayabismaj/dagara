@@ -9,6 +9,7 @@ import kotlinx.serialization.encodeToString
 
 @Serializable
 internal data class PersistedActiveCartDraft(
+    val orderId: String = "",
     val items: List<PersistedCartItemDraft> = emptyList(),
     val customer: PersistedCustomerSnapshot? = null,
     val customerSearchQuery: String = "",
@@ -46,7 +47,9 @@ internal data class PersistedHeldCartDraft(
     val deliveryVehiclePlate: String = "",
     val deliverySpecialInstructions: String = "",
     val subtotal: String = "0",
-    val finalTotal: String = "0"
+    val finalTotal: String = "0",
+    val quotationId: String? = null,
+    val quotationNumber: String? = null,
 )
 
 @Serializable
@@ -64,6 +67,7 @@ internal object CheckoutCartDraftCodec {
         if (!hasDraftContent) return null
 
         val dto = PersistedActiveCartDraft(
+            orderId = state.activeOrderId,
             items = state.cartItems.map { it.toPersistedDraft() },
             customer = state.selectedCustomer?.toPersistedSnapshot(),
             customerSearchQuery = state.customerSearchQuery,
@@ -106,7 +110,9 @@ internal object CheckoutCartDraftCodec {
                     deliveryVehiclePlate = held.deliveryVehiclePlate,
                     deliverySpecialInstructions = held.deliverySpecialInstructions,
                     subtotal = held.subtotal.toPlainString(),
-                    finalTotal = held.finalTotal.toPlainString()
+                    finalTotal = held.finalTotal.toPlainString(),
+                    quotationId = held.quotationId,
+                    quotationNumber = held.quotationNumber,
                 )
             }
         )
@@ -125,6 +131,8 @@ internal object CheckoutCartDraftCodec {
         if (decoded.items.isNotEmpty() && validItems.isEmpty()) {
             return null
         }
+        // Versi sebelumnya bisa meninggalkan RAB, pelanggan, dan diskonnya di keranjang yang sudah kosong.
+        if (validItems.isEmpty() && !decoded.activeQuotationId.isNullOrBlank()) return PersistedActiveCartDraft()
         return decoded.copy(items = validItems)
     }
 

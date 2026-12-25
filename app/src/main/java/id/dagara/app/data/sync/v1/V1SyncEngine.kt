@@ -39,7 +39,8 @@ data class V1SyncRunResult(
  *
  * Urutan kirim: pelanggan dulu, lalu waktu kejadian (buka sesi → pengeluaran & checkout →
  * tutup sesi → sesi berikutnya), dengan peringkat ketergantungan sebagai pemutus seri.
- * Payload diambil apa adanya dari `payloadJson` (tidak pernah dibangun ulang). Item FAILED
+ * Payload diambil apa adanya dari `payloadJson` (tidak pernah dibangun ulang; satu-satunya
+ * pengecualian adalah [GeneralCustomerFallback]). Item FAILED
  * dan IN_REVIEW tidak pernah dihapus otomatis; penghapusan hanya lewat [deleteItem].
  */
 class V1SyncEngine(
@@ -65,37 +66,51 @@ class V1SyncEngine(
         val candidates = if (onlyQueueId != null) {
             listOfNotNull(dao.getById(onlyQueueId)?.takeIf { it.status in statuses && it.isOwnedBy(ownerUserId) })
         } else {
-            dao.getSendable(statuses, ownerUserId, now)
+            val sendable = dao.getSendable(statuses, ownerUserId, now)
+            val recoverable = if (includeFailed) {
+                emptyList()
+            } else {
+                dao.getByStatusForOwner(SyncStatus.FAILED, ownerUserId).filter(GeneralCustomerFallback::canRecover)
+            }
+            sendable + recoverable
         }.sortedWith(SEND_ORDER)
 
         var result = V1SyncRunResult()
         for (item in candidates) {
-            val outcome = send(item)
-            result = apply(item, outcome, result)
+            val (sentItem, outcome) = send(item)
+            result = apply(sentItem, outcome, result)
             if (result.transient != null || result.paused != null || result.authRequired) break
         }
         val nextAttempt = dao.nextDeferredAttemptAt(ownerUserId, clockMillis())
         return result.copy(nextAttemptAtMillis = nextAttempt)
     }
 
-    private suspend fun send(item: SyncQueueEntity): SyncItemOutcome {
-        val body = item.payloadJson.toRequestBody(jsonMedia)
+    /** Hasil kiriman beserta item yang sudah ditandai bila terkirim lewat [GeneralCustomerFallback]. */
+    private suspend fun send(item: SyncQueueEntity): Pair<SyncQueueEntity, SyncItemOutcome> {
+        val first = post(item, item.payloadJson)
+        val generalPayload = GeneralCustomerFallback.payloadAfterRefusal(item, first)
+        val final = generalPayload?.let { post(item, it) } ?: first
+        return GeneralCustomerFallback.mark(item, sentAsGeneral = generalPayload != null) to
+            SyncOutcomeClassifier.classify(final)
+    }
+
+    private suspend fun post(item: SyncQueueEntity, payloadJson: String): SyncHttpResult {
+        val body = payloadJson.toRequestBody(jsonMedia)
         val api = apiProvider()
-        val http: SyncHttpResult = try {
+        return try {
             when (item.endpoint()) {
                 Endpoint.CUSTOMER -> api.createCustomer(body, deviceId).toCustomerResult()
                 Endpoint.OPEN -> api.openCashSession(body, deviceId).toSyncResult { it.sessionNumber }
                 Endpoint.CLOSE -> api.closeCashSession(body, deviceId).toSyncResult { it.sessionNumber }
                 Endpoint.EXPENSE -> api.cashExpense(body, deviceId).toSyncResult { it.expenseNumber }
                 Endpoint.CHECKOUT -> api.checkout(body, deviceId).toSyncResult { it.receiptNumber }
-                null -> return SyncItemOutcome.Failed("UNSUPPORTED_QUEUE_ITEM", "Jenis antrean tidak dikenal.", null)
+                null -> SyncHttpResult.Error(httpStatus = 400, code = "UNSUPPORTED_QUEUE_ITEM", message = "Jenis antrean tidak dikenal.")
             }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             SyncHttpResult.Network(e.message ?: "Koneksi ke server gagal.")
         }
-        return SyncOutcomeClassifier.classify(http)
     }
 
     private suspend fun apply(item: SyncQueueEntity, outcome: SyncItemOutcome, acc: V1SyncRunResult): V1SyncRunResult {
@@ -109,7 +124,8 @@ class V1SyncEngine(
                             status = SyncStatus.SYNCED,
                             serverId = outcome.serverId ?: item.serverId,
                             documentNumber = outcome.documentNumber ?: item.documentNumber,
-                            flagsJson = outcome.flags.takeIf { it.isNotEmpty() }?.let { SyncPayloads.json.encodeToString(it) },
+                            flagsJson = outcome.flags.takeIf { it.isNotEmpty() }?.let { SyncPayloads.json.encodeToString(it) }
+                                ?: item.flagsJson,
                             lastError = null,
                             lastErrorCode = null,
                             httpStatus = null,

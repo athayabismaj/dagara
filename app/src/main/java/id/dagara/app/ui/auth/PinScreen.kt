@@ -88,6 +88,7 @@ internal fun buildPinUserInitials(userName: String): String {
 data class PinLogoutGuardInfo(
     val openCashSessionsCount: Int = 0,
     val unsyncedDataCount: Int = 0,
+    val uncertainOrdersCount: Int = 0,
     val hasTenantIsolationData: Boolean = openCashSessionsCount > 0 || unsyncedDataCount > 0,
 )
 

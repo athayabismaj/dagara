@@ -105,7 +105,9 @@ internal class CheckoutCartDraftRestorer(
                 isDeliveryEnabled = heldDraft.isDeliveryEnabled,
                 subtotal = BigDecimal.valueOf(priced?.result?.grossSubtotal ?: 0L),
                 finalTotal = BigDecimal.valueOf(priced?.result?.total ?: 0L),
-                createdAt = heldDraft.createdAt
+                createdAt = heldDraft.createdAt,
+                quotationId = heldDraft.quotationId,
+                quotationNumber = heldDraft.quotationNumber,
             )
         }
     }

@@ -224,7 +224,7 @@ class PendingSubmissionStoreTest {
 
         monotonicStore.save(
             PendingSubmissionRecord(
-                scope = PendingSubmissionScopes.CHECKOUT,
+                scope = PendingSubmissionScopes.CASHIER_VOID,
                 idempotencyKey = "idem-jump-1",
                 intentJson = """{"fp":"v1"}""",
                 status = PendingSubmissionStatus.AMBIGUOUS,
@@ -237,17 +237,38 @@ class PendingSubmissionStoreTest {
         wallMillis += 10L * 24L * 60L * 60L * 1000L
         elapsedMillis += 5L * 60L * 1000L
         monotonicStore.purgeExpired()
-        assertNotNull(monotonicStore.load(PendingSubmissionScopes.CHECKOUT))
+        assertNotNull(monotonicStore.load(PendingSubmissionScopes.CASHIER_VOID))
 
         // Device wall clock jumps backward -> MUST NOT expire!
         wallMillis -= 20L * 24L * 60L * 60L * 1000L
         monotonicStore.purgeExpired()
-        assertNotNull(monotonicStore.load(PendingSubmissionScopes.CHECKOUT))
+        assertNotNull(monotonicStore.load(PendingSubmissionScopes.CASHIER_VOID))
 
         // Once monotonic elapsed exceeds 72h -> expires and is deleted on purgeExpired/load
         elapsedMillis += RoomPendingSubmissionStore.DEFAULT_TTL_MILLIS + 1L
         monotonicStore.purgeExpired()
-        assertNull(monotonicStore.load(PendingSubmissionScopes.CHECKOUT))
-        assertNull(database.pendingSubmissionDao().get("kasir-1", PendingSubmissionScopes.CHECKOUT))
+        assertNull(monotonicStore.load(PendingSubmissionScopes.CASHIER_VOID))
+        assertNull(database.pendingSubmissionDao().get("kasir-1", PendingSubmissionScopes.CASHIER_VOID))
+    }
+
+    @Test
+    fun uncertainCheckout_isNeverPurged_whileOtherScopesStillExpire() = runTest {
+        fun record(scope: String) = PendingSubmissionRecord(
+            scope = scope,
+            idempotencyKey = "k-$scope",
+            intentJson = """{"fp":"v1"}""",
+            status = PendingSubmissionStatus.AMBIGUOUS,
+            createdAt = nowMillis,
+            updatedAt = nowMillis,
+        )
+        val order = PendingSubmissionScopes.checkoutOrder("order-a")
+        listOf(PendingSubmissionScopes.CHECKOUT, order, PendingSubmissionScopes.CASHIER_VOID).forEach { store.save(record(it)) }
+
+        nowMillis += 10 * RoomPendingSubmissionStore.DEFAULT_TTL_MILLIS
+        store.purgeExpired()
+
+        assertEquals("k-${PendingSubmissionScopes.CHECKOUT}", store.load(PendingSubmissionScopes.CHECKOUT)?.idempotencyKey)
+        assertEquals("k-$order", store.load(order)?.idempotencyKey)
+        assertNull(store.load(PendingSubmissionScopes.CASHIER_VOID))
     }
 }

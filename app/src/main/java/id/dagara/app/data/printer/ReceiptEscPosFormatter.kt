@@ -207,24 +207,9 @@ object ReceiptEscPosFormatter {
             acc.add(item.subtotal)
         }
         val itemDiscount = grossSubtotal.subtract(totalItemSubtotal).coerceAtLeast(BigDecimal.ZERO)
-        val deliveryInfo = DeliveryOrderFormatter.parseDeliveryInfo(transaction.notes)
-        val deliveryFee = deliveryInfo.deliveryFeeText
-            ?.replace("Rp", "", ignoreCase = true)
-            ?.replace(".", "")
-            ?.replace(",", ".")
-            ?.trim()
-            ?.toBigDecimalOrNull() ?: BigDecimal.ZERO
-        val excludedTax = if (transaction.taxEnabled && transaction.taxMode.equals("EXCLUDE", ignoreCase = true)) {
-            transaction.taxAmount
-        } else {
-            BigDecimal.ZERO
-        }
-        val diskonNota = if (transaction.transactionDiscountAmount > BigDecimal.ZERO) {
-            transaction.transactionDiscountAmount
-        } else {
-            val baseForNoteDiscount = totalItemSubtotal.add(deliveryFee).add(excludedTax).add(transaction.roundingAmount)
-            baseForNoteDiscount.subtract(transaction.total).coerceAtLeast(BigDecimal.ZERO)
-        }
+        val adjustments = transaction.receiptAdjustments()
+        val diskonNota = adjustments.noteDiscount
+        val deliveryFee = adjustments.deliveryFeeInTotal
         val hasTaxInfo = transaction.taxEnabled &&
             (transaction.taxAmount > BigDecimal.ZERO || transaction.taxableBase > BigDecimal.ZERO)
         val hasRounding = transaction.roundingAmount.compareTo(BigDecimal.ZERO) != 0
@@ -261,6 +246,14 @@ object ReceiptEscPosFormatter {
         builder.bold(true)
             .twoColumn("TOTAL", formatMoney(transaction.total))
             .bold(false)
+        if (adjustments.deliveryFeeOutsideTotal > BigDecimal.ZERO) {
+            val feeText = formatMoney(adjustments.deliveryFeeOutsideTotal)
+            if (DELIVERY_FEE_OUTSIDE_TOTAL_LABEL.length + feeText.length < builder.maxCharsPerLine) {
+                builder.twoColumn(DELIVERY_FEE_OUTSIDE_TOTAL_LABEL, feeText)
+            } else {
+                builder.twoColumn(DELIVERY_FEE_LABEL, feeText).textLine(DELIVERY_FEE_OUTSIDE_TOTAL_NOTE)
+            }
+        }
 
         val checkoutPayments = transaction.payments.filter {
             it.amount > BigDecimal.ZERO &&

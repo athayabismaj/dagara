@@ -113,7 +113,7 @@ class CheckoutAmbiguousSurvivalTest {
         assertEquals(1, checkoutRepo.submittedCommands.size)
         val originalKey = checkoutRepo.submittedCommands[0].idempotencyKey
         assertTrue(vm1.uiState.value.hasAmbiguousCheckout)
-        assertEquals(PendingSubmissionStatus.AMBIGUOUS, store.load(PendingSubmissionScopes.CHECKOUT)?.status)
+        assertEquals(PendingSubmissionStatus.AMBIGUOUS, store.loadByScopePrefix(PendingSubmissionScopes.CHECKOUT).single().status)
 
         // Simulate app restart -> brand-new CheckoutViewModel backed by same Room store
         val vm2 = buildVm(checkoutRepo)
@@ -145,7 +145,7 @@ class CheckoutAmbiguousSurvivalTest {
         assertEquals(originalKey, checkoutRepo.submittedCommands[1].idempotencyKey)
         assertFalse(vm2.uiState.value.hasAmbiguousCheckout)
         assertTrue(vm2.uiState.value.cartItems.isEmpty())
-        assertNull(store.load(PendingSubmissionScopes.CHECKOUT))
+        assertTrue(store.loadByScopePrefix(PendingSubmissionScopes.CHECKOUT).isEmpty())
     }
 
     @Test
@@ -173,13 +173,13 @@ class CheckoutAmbiguousSurvivalTest {
         advanceUntilIdle()
         assertTrue(vm2.uiState.value.hasAmbiguousCheckout)
 
-        checkoutRepo.nextSubmitResult = RepositoryResult.Error("INSUFFICIENT_STOCK", "Stok kurang")
+        checkoutRepo.nextSubmitResult = RepositoryResult.Error("STOCK_INSUFFICIENT", "Stok kurang")
         vm2.prepareCheckout(PaymentMethod.TUNAI, BigDecimal("20000"))
         advanceUntilIdle()
 
         assertEquals(key, checkoutRepo.submittedCommands[1].idempotencyKey)
         assertFalse(vm2.uiState.value.hasAmbiguousCheckout)
-        assertNull(store.load(PendingSubmissionScopes.CHECKOUT))
+        assertTrue(store.loadByScopePrefix(PendingSubmissionScopes.CHECKOUT).isEmpty())
     }
 
     @Test

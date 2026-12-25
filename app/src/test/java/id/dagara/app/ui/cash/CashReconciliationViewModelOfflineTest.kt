@@ -752,6 +752,56 @@ class CashReconciliationViewModelOfflineTest {
         assertEquals(2L, state.total)
         // Laci = modal + penjualan tunai saja; piutang tidak masuk laci.
         assertEquals(0, BigDecimal("383000").compareTo(state.systemCash))
+        val summary = state.shiftSummary()!!
+        assertEquals(0, BigDecimal("402780").compareTo(summary.omzet))
+        assertEquals(0, BigDecimal("183000").compareTo(summary.cash))
+        assertEquals(0, BigDecimal("219780").compareTo(summary.unpaid))
+        assertEquals("Hanya data di HP ini, belum masuk server.", state.shiftDataNote())
+    }
+
+    @Test
+    fun onlineShift_mentionsUnsentLocalData_andOfflineDrawerDoesNotCountSyncedSalesTwice() = runTest(dispatcher) {
+        backendHealthMonitor.refresh(force = true)
+        val repo = FakeCashReconciliationOfflineRepo().apply {
+            activeSessionResult = RepositoryResult.Success(
+                CashSession(
+                    id = "srv-1", userId = "kasir-1", userName = "Kasir Satu", openedAt = "2026-11-27T08:00:00+07:00", closedAt = null,
+                    openingCash = BigDecimal("200000"), closingCash = null, systemCash = BigDecimal("300000"), difference = null,
+                    totalExpenses = BigDecimal.ZERO, notes = null, status = "OPEN", totalCashSales = BigDecimal("100000"),
+                    transactionCount = 1, totalSales = BigDecimal("100000"), netCashSales = BigDecimal("100000"), totalNonCashSales = BigDecimal.ZERO,
+                )
+            )
+        }
+        val vm = buildVm(repo)
+        advanceUntilIdle()
+        val localId = vm.uiState.value.localCashSessionId!!
+        suspend fun sale(code: String, amount: Long, synced: Boolean) {
+            val tx = database.transactionDao().upsert(
+                LocalTransactionEntity(
+                    clientGeneratedId = code, transactionCode = code, cashSessionLocalId = localId, cashierUserId = "kasir-1", status = "PAID",
+                    total = ScaledDecimal2.ofWhole(amount), paidAmount = ScaledDecimal2.ofWhole(amount), occurredAt = nowMillis,
+                    syncStatus = if (synced) SyncStatus.SYNCED else SyncStatus.PENDING, syncedAt = if (synced) 1L else null,
+                )
+            )
+            database.paymentDao().upsert(LocalPaymentEntity(clientGeneratedId = "pay-$code", transactionLocalId = tx, method = "tunai", amount = ScaledDecimal2.ofWhole(amount)))
+        }
+        sale("SYNCED", 100_000L, synced = true)
+        sale("UNSENT", 40_000L, synced = false)
+
+        vm.loadCash()
+        advanceUntilIdle()
+        assertEquals("1 penjualan (Rp 40.000) belum masuk server, jadi belum termasuk angka ini.", vm.uiState.value.shiftDataNote())
+        assertEquals(0, BigDecimal("100000").compareTo(vm.uiState.value.shiftSummary()!!.omzet))
+
+        backendHealthMonitor.markUnreachable()
+        repo.activeSessionResult = RepositoryResult.Error("CONNECTION_FAILED", "offline")
+        vm.loadCash()
+        advanceUntilIdle()
+        val offline = vm.uiState.value
+        assertTrue(offline.isUsingLocalActiveSession)
+        // Kas server terakhir 300.000 sudah memuat penjualan yang tersinkron; tinggal ditambah 40.000.
+        assertEquals(0, BigDecimal("340000").compareTo(offline.systemCash))
+        assertEquals("Hanya data di HP ini. Penjualan online pada shift ini belum termasuk.", offline.shiftDataNote())
     }
 
     private fun buildVm(repository: CashReconciliationRepository): CashReconciliationViewModel {

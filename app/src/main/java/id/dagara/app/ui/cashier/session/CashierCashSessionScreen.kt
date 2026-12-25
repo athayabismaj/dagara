@@ -35,12 +35,14 @@ import id.dagara.app.data.remote.UserFacingErrorMapper
 import id.dagara.app.ui.cash.CashMovementItem
 import id.dagara.app.ui.cash.CashReconciliationUiState
 import id.dagara.app.ui.cash.parseCashMovementDisplay
+import id.dagara.app.ui.cash.shiftSummary
 import id.dagara.app.ui.cashier.session.components.CashierBukaShiftView
 import id.dagara.app.ui.cashier.session.components.KasHeroHeader
 import id.dagara.app.ui.cashier.session.components.KasShiftActionPanel
 import id.dagara.app.ui.cashier.session.components.KasShiftBreakdownCard
 import id.dagara.app.ui.cashier.session.components.ShiftCashMovementsSection
 import id.dagara.app.ui.cashier.session.components.ShiftClosureBottomSheetModal
+import id.dagara.app.ui.cashier.session.components.ShiftDataNotice
 import id.dagara.app.ui.cashier.session.components.ShiftPaymentBreakdownBottomSheet
 import id.dagara.app.ui.cashier.session.components.ShiftTransactionHistoryLinkCard
 import id.dagara.app.ui.checkout.components.PosMetrics
@@ -97,11 +99,6 @@ fun CashierCashSessionScreen(
         }
     }
 
-    val salesTransactions = remember(uiState.transactions) {
-        uiState.transactions.filterNot {
-            it.type.equals("EXPENSE", ignoreCase = true) || it.type.equals("CASH_IN", ignoreCase = true)
-        }
-    }
     val cashMovements = remember(uiState.cashMovements, uiState.transactions) {
         if (uiState.cashMovements.isNotEmpty()) {
             uiState.cashMovements
@@ -126,20 +123,8 @@ fun CashierCashSessionScreen(
                 }
         }
     }
-    val omzet = remember(salesTransactions, uiState.cashSales) {
-        if (salesTransactions.isNotEmpty()) {
-            salesTransactions.sumOf { it.total }
-        } else {
-            uiState.cashSales
-        }
-    }
-    val totalTransactions = remember(uiState.total, uiState.transactions, salesTransactions) {
-        if (uiState.total > 0 && uiState.transactions.size == salesTransactions.size) {
-            uiState.total
-        } else {
-            salesTransactions.size.toLong()
-        }
-    }
+    val summary = uiState.shiftSummary()
+    val totalTransactions = summary?.transactionCount ?: uiState.total
     val expectedCash = uiState.systemCash
     val displayCashierName = remember(cashierName) {
         cashierName.trim().ifBlank { "Kasir" }
@@ -160,7 +145,7 @@ fun CashierCashSessionScreen(
                 hasActiveSession = uiState.hasActiveSession,
                 openedAt = uiState.activeSession?.openedAt,
                 sessionNumber = uiState.activeSession?.sessionNumber,
-                omzet = omzet,
+                omzet = summary?.omzet,
                 transactionCount = totalTransactions,
                 expectedCash = expectedCash,
                 isPrivacyHidden = isPrivacyHidden,
@@ -277,6 +262,8 @@ fun CashierCashSessionScreen(
                                     )
                                 }
 
+                                ShiftDataNotice(uiState = uiState, onRetry = onRetry)
+
                                 KasShiftActionPanel(
                                     onKasMasukKeluarClick = onShowExpenseDialog,
                                     onPrintShiftSlipClick = onPrintShiftSummary,
@@ -332,6 +319,8 @@ fun CashierCashSessionScreen(
                                         modifier = Modifier.fillMaxWidth()
                                     )
                                 }
+
+                                ShiftDataNotice(uiState = uiState, onRetry = onRetry)
 
                                 KasShiftActionPanel(
                                     onKasMasukKeluarClick = onShowExpenseDialog,

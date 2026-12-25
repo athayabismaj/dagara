@@ -53,6 +53,9 @@ import id.dagara.app.data.model.CashTransactionDetail
 import id.dagara.app.data.model.CashTransactionItem
 import id.dagara.app.data.model.receiptNumber
 import id.dagara.app.data.model.remainingAmount
+import id.dagara.app.data.printer.DELIVERY_FEE_LABEL
+import id.dagara.app.data.printer.DELIVERY_FEE_OUTSIDE_TOTAL_LABEL
+import id.dagara.app.data.printer.receiptAdjustments
 import id.dagara.app.ui.keuangan.components.KeuanganIcons
 import id.dagara.app.ui.keuangan.keuanganTextStyle
 import id.dagara.app.ui.keuangan.shared.ListCard
@@ -542,7 +545,14 @@ internal fun buildPaymentRows(tx: CashTransactionDetail): Pair<List<Pair<String,
         rows += "Pembulatan tunai" to "$sign${formatRoundedRupiah(tx.roundingAmount.abs())}"
     }
 
+    val adjustments = tx.receiptAdjustments()
+    if (adjustments.deliveryFeeInTotal > BigDecimal.ZERO) {
+        rows += DELIVERY_FEE_LABEL to "+${formatRoundedRupiah(adjustments.deliveryFeeInTotal)}"
+    }
     rows += "Total" to formatRoundedRupiah(tx.total)
+    if (adjustments.deliveryFeeOutsideTotal > BigDecimal.ZERO) {
+        rows += DELIVERY_FEE_OUTSIDE_TOTAL_LABEL to formatRoundedRupiah(adjustments.deliveryFeeOutsideTotal)
+    }
 
     val isCash = tx.paymentMethods.any { it.lowercase() in setOf("cash", "tunai") } || tx.amountTendered > BigDecimal.ZERO
     val remaining = tx.remainingAmount()

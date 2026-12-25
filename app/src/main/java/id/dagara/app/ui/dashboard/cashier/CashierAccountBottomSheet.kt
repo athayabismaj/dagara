@@ -29,6 +29,8 @@ import id.dagara.app.data.sync.OfflineStatus
 import id.dagara.app.ui.auth.DevServerConfigDialog
 import id.dagara.app.ui.auth.LocalDevServerConfigStore
 import id.dagara.app.ui.auth.LocalLogoutAllDevices
+import id.dagara.app.ui.checkout.components.LocalUncertainOrders
+import id.dagara.app.ui.checkout.components.UncertainOrdersReminder
 import id.dagara.app.ui.common.AppBranding
 import id.dagara.app.ui.components.AppAlertDialog
 import id.dagara.app.ui.dashboard.AccountMenuItem
@@ -229,7 +231,11 @@ fun CashierAccountBottomSheet(
                 showLogoutConfirmDialog = false
                 onDismiss()
                 onLogout()
-            }
+            },
+            onLeaveToCheck = {
+                showLogoutConfirmDialog = false
+                onDismiss()
+            },
         )
     }
 }
@@ -298,8 +304,9 @@ internal fun CashierLogoutConfirmDialog(
     pendingSyncCount: Int,
     onDismiss: () -> Unit,
     onConfirmLogout: () -> Unit,
+    onLeaveToCheck: () -> Unit = onDismiss,
 ) {
-    val hasWarnings = hasActiveShift || pendingSyncCount > 0
+    val hasWarnings = hasActiveShift || pendingSyncCount > 0 || LocalUncertainOrders.current.count > 0
 
     AppAlertDialog(
         title = if (hasWarnings) "Peringatan sebelum keluar" else "Keluar dari akun?",
@@ -313,6 +320,7 @@ internal fun CashierLogoutConfirmDialog(
         isDestructive = hasWarnings
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            UncertainOrdersReminder(onLeave = onLeaveToCheck)
             if (hasActiveShift) {
                 Text(
                     text = "• Shift kasir saat ini masih aktif. Pastikan kasir pengganti mengetahui atau lakukan Tutup Shift terlebih dahulu.",

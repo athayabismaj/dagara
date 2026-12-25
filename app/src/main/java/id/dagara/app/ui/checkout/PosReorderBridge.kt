@@ -14,6 +14,16 @@ class PosReorderBridge {
     private val _pendingQuotation = MutableStateFlow<QuotationDetail?>(null)
     val pendingQuotation: StateFlow<QuotationDetail?> = _pendingQuotation.asStateFlow()
 
+    private val _uncertainOrdersRequested = MutableStateFlow(false)
+    val uncertainOrdersRequested: StateFlow<Boolean> = _uncertainOrdersRequested.asStateFlow()
+
+    /** Kasir memilih "Periksa dulu" dari keluar akun atau tutup shift. */
+    fun requestUncertainOrders() {
+        _uncertainOrdersRequested.value = true
+    }
+
+    fun consumeUncertainOrdersRequest(): Boolean = _uncertainOrdersRequested.compareAndSet(expect = true, update = false)
+
     fun enqueue(transaction: CashTransactionDetail) {
         _pendingReorder.value = transaction
     }
@@ -43,5 +53,6 @@ class PosReorderBridge {
     fun clear() {
         _pendingReorder.value = null
         _pendingQuotation.value = null
+        _uncertainOrdersRequested.value = false
     }
 }

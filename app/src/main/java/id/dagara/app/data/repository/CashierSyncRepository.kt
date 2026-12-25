@@ -1,6 +1,7 @@
 package id.dagara.app.data.repository
 
 import id.dagara.app.data.remote.v1.CreateCustomerRequestDto
+import id.dagara.app.data.sync.v1.GeneralCustomerFallback
 import id.dagara.app.data.sync.v1.SyncPayloads
 import id.dagara.app.BuildConfig
 import id.dagara.app.data.local.dao.CashExpenseDao
@@ -525,12 +526,16 @@ class CashierSyncRepository(
             null
         }
 
-        val failureReason = CashierSyncErrorFormatter.formatReason(
-            syncStatus = item.status,
-            lastError = item.lastError,
-            lastErrorCode = item.lastErrorCode,
-            deferredUntilMillis = deferredUntilMillis,
-        )
+        val failureReason = if (item.status == SyncStatus.SYNCED && GeneralCustomerFallback.wasSentAsGeneral(item)) {
+            CashierSyncErrorFormatter.SENT_AS_GENERAL_CUSTOMER
+        } else {
+            CashierSyncErrorFormatter.formatReason(
+                syncStatus = item.status,
+                lastError = item.lastError,
+                lastErrorCode = item.lastErrorCode,
+                deferredUntilMillis = deferredUntilMillis,
+            )
+        }
 
         return CashierSyncItemUi(
             id = "queue-${item.id}",
@@ -569,7 +574,7 @@ class CashierSyncRepository(
         val payloadObj = entity.payloadJson?.let(::parseJsonObjectOrNull)
 
         val (kind, title, summary) = when {
-            entity.scope == PendingSubmissionScopes.CHECKOUT -> {
+            PendingSubmissionScopes.isCheckout(entity.scope) -> {
                 val cmdObj = payloadObj?.get("command")?.jsonObjectOrNull()
                 val cartCount = payloadObj?.get("cartItems")?.jsonArrayOrNull()?.size ?: 0
                 val amount = cmdObj?.stringField("amountPaid")?.toBigDecimalOrNull()?.toRupiahText()
@@ -641,6 +646,8 @@ class CashierSyncRepository(
             purchaseCheckHint(entity.scope)
         } else if (PendingSubmissionScopes.isStockAdjust(entity.scope)) {
             "Belum pasti tersimpan karena koneksi sempat terputus. Buka Produk, ketuk Stok, lalu ketuk Buka di pemberitahuan atas untuk memastikannya."
+        } else if (PendingSubmissionScopes.isCheckout(entity.scope)) {
+            "Belum pasti tersimpan karena koneksi sempat terputus. Buka Kasir, ketuk Parkir atau Pembayaran, lalu ketuk Periksa lagi. Jangan jual ulang barangnya."
         } else if (status == CashierSyncItemStatus.NEEDS_CHECK) {
             if (isCashierScope) {
                 "Status di server belum pasti karena koneksi sempat terputus. Cek dulu di riwayat transaksi sebelum kirim ulang."

@@ -1,0 +1,266 @@
+package id.dagara.app.ui.checkout
+
+import id.dagara.app.data.local.database.PendingSubmissionRecord
+import id.dagara.app.data.local.database.PendingSubmissionScopes
+import id.dagara.app.data.local.database.PendingSubmissionStatus
+import id.dagara.app.data.local.database.PendingSubmissionStore
+import id.dagara.app.data.model.CheckoutSubmitCommand
+import id.dagara.app.data.sync.runSuspendCatching
+import java.math.BigDecimal
+import java.util.UUID
+import kotlinx.serialization.encodeToString
+
+/** Pesanan yang sudah dikirim ke server dan jawabannya belum pasti, lengkap dengan kunci dan nomor notanya. */
+internal data class UncertainOrder(
+    /** Kosong hanya untuk catatan bentuk lama yang belum dicocokkan dengan keranjangnya. */
+    val orderId: String,
+    val command: CheckoutSubmitCommand,
+    val fingerprint: String,
+    val snapshot: PersistedCheckoutPendingSubmission,
+    val createdAt: Long,
+    val scope: String,
+)
+
+/**
+ * Catatan pesanan yang belum pasti, satu per pesanan. Ditulis sebelum kiriman pertama berangkat dan baru dihapus
+ * setelah hasilnya pasti, jadi tetap ada saat aplikasi ditutup, shift ditutup, kasir keluar, atau aplikasi diperbarui.
+ */
+internal class CheckoutUncertainOrders(
+    private val store: PendingSubmissionStore?,
+    private val clockMillis: () -> Long,
+) {
+    @Volatile
+    private var orders: Map<String, UncertainOrder> = emptyMap()
+
+    val all: List<UncertainOrder> get() = orders.values.toList()
+
+    operator fun get(orderId: String): UncertainOrder? = orders[orderId]
+
+    operator fun contains(orderId: String): Boolean = orderId in orders
+
+    /** Catatan di HP, termasuk bentuk lama (`orderId` kosong). Catatan yang tidak terbaca sama sekali dibuang. */
+    suspend fun load(): List<UncertainOrder> {
+        val records = store?.loadByScopePrefix(PendingSubmissionScopes.CHECKOUT).orEmpty()
+            .filter { PendingSubmissionScopes.isCheckout(it.scope) }
+        val decoded = records.mapNotNull { record ->
+            record.toUncertainOrderOrNull() ?: run {
+                store?.clear(record.scope)
+                null
+            }
+        }
+        val knownKeys = decoded.filter { it.orderId.isNotEmpty() }.map { it.command.idempotencyKey }.toSet()
+        val (duplicates, unique) = decoded.partition { it.orderId.isEmpty() && it.command.idempotencyKey in knownKeys }
+        duplicates.forEach { store?.clear(it.scope) }
+        return unique.sortedBy { it.createdAt }
+    }
+
+    /** Mulai memegang [restored]. Bentuk lama dihapus hanya setelah bentuk barunya tersimpan. */
+    suspend fun adopt(restored: List<UncertainOrder>) {
+        orders = orders + restored.associateBy { it.orderId }
+        restored.filter { it.scope == PendingSubmissionScopes.CHECKOUT }.forEach { legacy ->
+            val moved = legacy.copy(scope = PendingSubmissionScopes.checkoutOrder(legacy.orderId))
+            if (store?.save(moved.toRecord(PendingSubmissionStatus.AMBIGUOUS)) == true) {
+                orders = orders + (moved.orderId to moved)
+                store.clear(PendingSubmissionScopes.CHECKOUT)
+            }
+        }
+    }
+
+    /** Dicatat sebelum kirim; `false` bila HP gagal menyimpannya, dan kiriman tidak boleh berangkat. */
+    suspend fun begin(orderId: String, command: CheckoutSubmitCommand, fingerprint: String, state: CheckoutUiState): Boolean {
+        val order = UncertainOrder(
+            orderId = orderId,
+            command = command,
+            fingerprint = fingerprint,
+            snapshot = state.toPendingSnapshot(command),
+            createdAt = clockMillis(),
+            scope = PendingSubmissionScopes.checkoutOrder(orderId),
+        )
+        if (store != null && !store.save(order.toRecord(PendingSubmissionStatus.IN_FLIGHT))) return false
+        orders = orders + (orderId to order)
+        return true
+    }
+
+    /** Nomor nota diganti karena nomor lamanya dipakai transaksi lain; kunci kirimannya tetap. */
+    suspend fun replaceCommand(orderId: String, command: CheckoutSubmitCommand): UncertainOrder? {
+        val current = orders[orderId] ?: return null
+        val updated = current.copy(command = command, snapshot = current.snapshot.copy(command = command.toPersisted()))
+        orders = orders + (orderId to updated)
+        store?.save(updated.toRecord(PendingSubmissionStatus.IN_FLIGHT))
+        return updated
+    }
+
+    suspend fun markUncertain(orderId: String) {
+        orders[orderId]?.let { store?.save(it.toRecord(PendingSubmissionStatus.AMBIGUOUS)) }
+    }
+
+    /** Hasilnya sudah pasti (tersimpan atau tidak): catatannya dilepas. */
+    suspend fun settle(orderId: String) {
+        val settled = orders[orderId] ?: return
+        orders = orders - orderId
+        store?.clear(settled.scope)
+    }
+
+    suspend fun saveForOwner(ownerUserId: String, orders: List<UncertainOrder>) {
+        orders.forEach { store?.saveForOwner(ownerUserId, it.toRecord(PendingSubmissionStatus.AMBIGUOUS)) }
+    }
+
+    private fun UncertainOrder.toRecord(status: PendingSubmissionStatus) = PendingSubmissionRecord(
+        scope = scope,
+        idempotencyKey = command.idempotencyKey,
+        intentJson = fingerprint,
+        payloadJson = CheckoutPersistenceJson.encodeToString(snapshot),
+        status = status,
+        createdAt = createdAt,
+        updatedAt = clockMillis(),
+    )
+}
+
+private fun PendingSubmissionRecord.toUncertainOrderOrNull(): UncertainOrder? {
+    val raw = payloadJson?.takeIf(String::isNotBlank) ?: return null
+    val snapshot = runSuspendCatching {
+        CheckoutPersistenceJson.decodeFromString<PersistedCheckoutPendingSubmission>(raw)
+    }.getOrNull() ?: return null
+    val command = snapshot.command.toDomainOrNull(expectedKey = idempotencyKey) ?: return null
+    return UncertainOrder(
+        orderId = PendingSubmissionScopes.checkoutOrderId(scope),
+        command = command,
+        fingerprint = intentJson,
+        snapshot = snapshot,
+        createdAt = createdAt,
+        scope = scope,
+    )
+}
+
+internal fun CheckoutUiState.toPendingSnapshot(command: CheckoutSubmitCommand) = PersistedCheckoutPendingSubmission(
+    command = command.toPersisted(),
+    cartItems = cartItems.map { it.toPersistedDraft() },
+    customer = selectedCustomer?.toPersistedSnapshot(),
+    customerSearchQuery = customerSearchQuery,
+    transactionDiscountType = transactionDiscount?.type?.name,
+    transactionDiscountValue = transactionDiscount?.value?.stripTrailingZeros()?.toPlainString(),
+    selectedPaymentMethod = selectedPaymentMethod.name,
+    amountPaidInput = amountPaidInput,
+    isSplitPaymentEnabled = isSplitPaymentEnabled,
+    isSplitDpMode = isSplitDpMode,
+    splitPaymentLines = splitPaymentLines.map { it.toPersistedLine() },
+    isDeliveryEnabled = isDeliveryEnabled,
+    deliveryFee = deliveryFee.toPlainString(),
+    deliveryFeeInput = deliveryFeeInput,
+    deliveryAddress = deliveryAddress,
+    deliveryCourier = deliveryCourier,
+    deliveryFleet = deliveryFleet,
+    deliveryRecipientPhone = deliveryRecipientPhone,
+    deliveryVehiclePlate = deliveryVehiclePlate,
+    deliverySpecialInstructions = deliverySpecialInstructions,
+    activeQuotationId = activeQuotationId,
+    activeQuotationNumber = activeQuotationNumber,
+)
+
+/**
+ * Pesanan di layar yang dimaksud catatan ini. Catatan bentuk lama tidak menyimpan identitas, jadi dicocokkan dari isinya:
+ * keranjang aktif dulu, lalu daftar parkir; bila tidak ada yang cocok, dibuatkan identitas baru.
+ */
+internal fun UncertainOrder.orderIdIn(state: CheckoutUiState): String {
+    if (orderId.isNotEmpty()) return orderId
+    val contents = snapshot.cartItems.mapNotNull { it.toFallbackCartItemOrNull() }.contentKey(snapshot.customer?.id)
+    if (state.cartItems.isNotEmpty() && state.cartItems.contentKey(state.selectedCustomer?.id) == contents) {
+        return state.activeOrderId
+    }
+    return state.heldCarts.firstOrNull { it.items.contentKey(it.customer?.id) == contents }?.id
+        ?: UUID.randomUUID().toString()
+}
+
+private fun List<CartItem>.contentKey(customerId: String?): Pair<List<Triple<String, Int, String>>, String?> =
+    map { Triple(it.cartItemId, it.quantity, "${it.discountRequest?.type}:${it.discountRequest?.value?.toPlainString()}") }
+        .sortedBy { it.first } to customerId
+
+/** Kunci pesanan yang belum pasti di layar; yang keranjangnya tidak ikut tersimpan dipulihkan dari catatannya. */
+internal fun CheckoutUiState.withUncertainOrders(orders: List<UncertainOrder>): CheckoutUiState =
+    orders.fold(this) { state, order ->
+        val placed = when {
+            state.activeOrderId == order.orderId -> state.withPaymentOf(order)
+            state.heldCarts.any { it.id == order.orderId } -> state
+            state.cartItems.isEmpty() -> state.withOrderFrom(order)
+            else -> state.copy(heldCarts = state.heldCarts + order.toHeldCart())
+        }
+        placed.copy(uncertainOrderIds = placed.uncertainOrderIds + order.orderId)
+    }
+
+private fun CheckoutUiState.withPaymentOf(order: UncertainOrder): CheckoutUiState {
+    val saved = order.snapshot
+    val restored = copy(
+        selectedPaymentMethod = parsePaymentMethodOrDefault(saved.selectedPaymentMethod),
+        isSplitPaymentEnabled = saved.isSplitPaymentEnabled,
+        isSplitDpMode = saved.isSplitDpMode,
+        splitPaymentLines = saved.splitPaymentLines.map { it.toSplitPaymentLineUi() },
+    ).recalculateCheckoutState(cartItems, transactionDiscount)
+    return restored.copy(amountPaidInput = saved.amountPaidInput.ifBlank { restored.amountPaidInput })
+}
+
+private fun CheckoutUiState.withOrderFrom(order: UncertainOrder): CheckoutUiState {
+    val saved = order.snapshot
+    return copy(
+        activeOrderId = order.orderId,
+        selectedCustomer = saved.customer?.toFallbackCustomerOrNull(),
+        customerSearchQuery = saved.customerSearchQuery,
+        isDeliveryEnabled = saved.isDeliveryEnabled,
+        deliveryFee = saved.parsedDeliveryFee(),
+        deliveryFeeInput = saved.deliveryFeeInput,
+        deliveryAddress = saved.deliveryAddress,
+        deliveryCourier = saved.deliveryCourier,
+        deliveryFleet = saved.deliveryFleet,
+        deliveryRecipientPhone = saved.deliveryRecipientPhone,
+        deliveryVehiclePlate = saved.deliveryVehiclePlate,
+        deliverySpecialInstructions = saved.deliverySpecialInstructions,
+        activeQuotationId = saved.activeQuotationId,
+        activeQuotationNumber = saved.activeQuotationNumber,
+        cartItems = order.cartItems(),
+        transactionDiscount = parseDiscountPair(saved.transactionDiscountType, saved.transactionDiscountValue),
+    ).withPaymentOf(order)
+}
+
+private fun UncertainOrder.toHeldCart(): HeldCart {
+    val saved = snapshot
+    val customer = saved.customer?.toFallbackCustomerOrNull()
+    val items = cartItems()
+    val total = command.expectedTotal?.toBigDecimal()
+        ?: items.fold(BigDecimal.ZERO) { sum, item -> sum + item.unitPrice * item.quantity.toBigDecimal() }
+    return HeldCart(
+        id = orderId,
+        note = customer?.name?.let { "Pesanan $it" } ?: "Pesanan belum pasti",
+        customer = customer,
+        items = items,
+        transactionDiscount = parseDiscountPair(saved.transactionDiscountType, saved.transactionDiscountValue),
+        deliveryFee = saved.parsedDeliveryFee(),
+        deliveryAddress = saved.deliveryAddress,
+        deliveryCourier = saved.deliveryCourier,
+        deliveryFleet = saved.deliveryFleet,
+        deliveryRecipientPhone = saved.deliveryRecipientPhone,
+        deliveryVehiclePlate = saved.deliveryVehiclePlate,
+        deliverySpecialInstructions = saved.deliverySpecialInstructions,
+        isDeliveryEnabled = saved.isDeliveryEnabled,
+        subtotal = total,
+        finalTotal = total,
+        createdAt = createdAt,
+        quotationId = saved.activeQuotationId,
+        quotationNumber = saved.activeQuotationNumber,
+    )
+}
+
+private fun PersistedCheckoutPendingSubmission.parsedDeliveryFee(): BigDecimal =
+    deliveryFee.toBigDecimalOrNull()?.coerceAtLeast(BigDecimal.ZERO) ?: BigDecimal.ZERO
+
+/** Isi keranjang catatan ini; bila rinciannya tidak terbaca, barangnya diambil dari kiriman supaya pesanan tetap terlihat. */
+private fun UncertainOrder.cartItems(): List<CartItem> =
+    snapshot.cartItems.mapNotNull { it.toFallbackCartItemOrNull() }.ifEmpty {
+        command.items.map {
+            CartItem(
+                productId = it.productId,
+                productName = "Barang",
+                unitPrice = BigDecimal.ZERO,
+                quantity = it.quantity.toInt().coerceAtLeast(1),
+                cartItemId = it.productId + it.unitId.orEmpty(),
+            )
+        }
+    }

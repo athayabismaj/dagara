@@ -27,6 +27,8 @@ data class QuotationItemDetail(
     val discountAmount: BigDecimal = BigDecimal.ZERO,
     val subtotal: BigDecimal,
     val note: String? = null,
+    /** Diskon katalog yang ikut dibekukan di RAB; diskon manual ada di [discountType]. */
+    val catalogDiscount: CheckoutDiscount? = null,
 )
 
 data class QuotationSummary(

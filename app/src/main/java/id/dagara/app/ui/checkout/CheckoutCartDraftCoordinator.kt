@@ -12,8 +12,11 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 internal data class RestoredCheckoutDraft(
+    val activeOrderId: String,
     val activeItems: List<CartItem>,
     val selectedCustomer: Customer?,
     val customerSearchQuery: String,
@@ -41,6 +44,7 @@ internal class CheckoutCartDraftCoordinator(
 ) {
     private var lastSavedPair: Pair<String?, String?>? = null
     private var observeJob: Job? = null
+    private val writeLock = Mutex()
     @Volatile
     private var stoppedForLogout: Boolean = false
 
@@ -75,6 +79,7 @@ internal class CheckoutCartDraftCoordinator(
         val heldCarts = decodedHeld?.let { restorer.restoreHeldCarts(it) }.orEmpty()
 
         return RestoredCheckoutDraft(
+            activeOrderId = decodedActive?.orderId.orEmpty(),
             activeItems = activeItems,
             selectedCustomer = activeCustomer,
             customerSearchQuery = decodedActive?.customerSearchQuery.orEmpty(),
@@ -97,7 +102,6 @@ internal class CheckoutCartDraftCoordinator(
 
     fun startObserving(scope: CoroutineScope, uiState: StateFlow<CheckoutUiState>) {
         stoppedForLogout = false
-        lastSavedPair = encodePair(uiState.value)
         observeJob?.cancel()
         observeJob = scope.launch {
             val mapped = uiState
@@ -114,9 +118,8 @@ internal class CheckoutCartDraftCoordinator(
         }
     }
 
-    suspend fun flushNow(state: CheckoutUiState) {
-        persistIfChanged(encodePair(state))
-    }
+    /** `false` bila HP gagal menyimpannya; pemanggil tidak boleh menghapus catatan pesanan yang belum pasti. */
+    suspend fun flushNow(state: CheckoutUiState): Boolean = persistIfChanged(encodePair(state))
 
     fun stopForLogout() {
         stoppedForLogout = true
@@ -146,11 +149,12 @@ internal class CheckoutCartDraftCoordinator(
             CheckoutCartDraftCodec.encodeHeldCarts(state.heldCarts)
     }
 
-    private suspend fun persistIfChanged(pair: Pair<String?, String?>) {
-        if (stoppedForLogout) return
-        if (lastSavedPair == pair) return
-        lastSavedPair = pair
-        store.save(pair.first, pair.second)
+    private suspend fun persistIfChanged(pair: Pair<String?, String?>): Boolean = writeLock.withLock {
+        when {
+            stoppedForLogout -> false
+            lastSavedPair == pair -> true
+            else -> store.save(pair.first, pair.second).also { saved -> if (saved) lastSavedPair = pair }
+        }
     }
 
     companion object {

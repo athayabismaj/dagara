@@ -46,8 +46,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import id.dagara.app.ui.checkout.CartItem
 import id.dagara.app.ui.checkout.HeldCart
 import id.dagara.app.ui.components.AppModalPrimaryButton
 import id.dagara.app.ui.components.AppSheetFooter
@@ -59,6 +61,7 @@ import id.dagara.app.ui.theme.BrandTint
 import id.dagara.app.ui.theme.ChipBg
 import id.dagara.app.ui.theme.FieldErrorColor
 import id.dagara.app.ui.theme.Ink
+import id.dagara.app.ui.theme.LocalDagaraColors
 import id.dagara.app.ui.theme.Muted
 import id.dagara.app.ui.theme.OwnerAmberBg
 import id.dagara.app.ui.theme.OwnerAmberInk
@@ -258,7 +261,10 @@ fun HeldCartsSheet(
     heldCarts: List<HeldCart>,
     onDismiss: () -> Unit,
     onResumeCart: (heldCartId: String) -> Unit,
-    onDeleteCart: (heldCartId: String) -> Unit
+    onDeleteCart: (heldCartId: String) -> Unit,
+    uncertainOrderIds: Set<String> = emptySet(),
+    checkingOrderId: String? = null,
+    onRecheck: (heldCartId: String) -> Unit = {},
 ) {
     AppSheetModal(
         title = "Pesanan terparkir",
@@ -311,7 +317,11 @@ fun HeldCartsSheet(
                     HeldCartCard(
                         heldCart = held,
                         onResume = { onResumeCart(held.id) },
-                        onDelete = { onDeleteCart(held.id) }
+                        onDelete = { onDeleteCart(held.id) },
+                        isUncertain = held.id in uncertainOrderIds,
+                        isChecking = held.id == checkingOrderId,
+                        canRecheck = checkingOrderId == null,
+                        onRecheck = { onRecheck(held.id) },
                     )
                 }
             }
@@ -324,6 +334,10 @@ private fun HeldCartCard(
     heldCart: HeldCart,
     onResume: () -> Unit,
     onDelete: () -> Unit,
+    isUncertain: Boolean = false,
+    isChecking: Boolean = false,
+    canRecheck: Boolean = true,
+    onRecheck: () -> Unit = {},
 ) {
     val totalQty = heldCart.items.sumOf { it.quantity }
 
@@ -358,13 +372,15 @@ private fun HeldCartCard(
                         )
                     }
                 }
-                IconButton(onClick = onDelete, modifier = Modifier.size(32.dp)) {
-                    Icon(
-                        Icons.Outlined.DeleteOutline,
-                        contentDescription = "Hapus",
-                        tint = FieldErrorColor,
-                        modifier = Modifier.size(18.dp)
-                    )
+                if (!isUncertain) {
+                    IconButton(onClick = onDelete, modifier = Modifier.size(32.dp)) {
+                        Icon(
+                            Icons.Outlined.DeleteOutline,
+                            contentDescription = "Hapus",
+                            tint = FieldErrorColor,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
             }
 
@@ -411,10 +427,16 @@ private fun HeldCartCard(
                 }
             }
 
+            if (isUncertain) UncertainOrderNote()
             AppModalPrimaryButton(
-                text = "Muat ke keranjang",
-                onClick = onResume,
-                height = 46.dp,
+                text = when {
+                    isChecking -> "Memeriksa…"
+                    isUncertain -> "Periksa lagi"
+                    else -> "Muat ke keranjang"
+                },
+                onClick = if (isUncertain) onRecheck else onResume,
+                enabled = !isUncertain || canRecheck,
+                height = if (isUncertain) 48.dp else 46.dp,
                 cornerRadius = 12.dp,
                 fontSize = 14.sp,
                 modifier = Modifier.fillMaxWidth()
@@ -423,3 +445,41 @@ private fun HeldCartCard(
     }
 }
 
+@Composable
+private fun UncertainOrderNote() {
+    val colors = LocalDagaraColors.current
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(colors.latarKuning)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(
+            text = "Belum pasti tersimpan",
+            style = ownerTextStyle(fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, color = colors.teksPeringatan),
+        )
+        Text(
+            text = "Jangan jual ulang barangnya. Periksa lagi setelah internet tersambung.",
+            style = ownerTextStyle(fontSize = 12.sp, lineHeight = 17.sp, color = colors.teksPeringatan),
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun HeldCartCardUncertainPreview() {
+    HeldCartCard(
+        heldCart = HeldCart(
+            id = "a",
+            note = "Pesanan Bu Sari",
+            items = listOf(CartItem("p", "Semen", java.math.BigDecimal("70000"), 2)),
+            subtotal = java.math.BigDecimal("140000"),
+            finalTotal = java.math.BigDecimal("140000"),
+        ),
+        onResume = {},
+        onDelete = {},
+        isUncertain = true,
+    )
+}

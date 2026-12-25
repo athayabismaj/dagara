@@ -529,7 +529,7 @@ class CheckoutCartDraftSurvivalTest {
         // Draft di-flush ke pemilik keluar (kasir-a), BUKAN anonymous
         assertNotNull(database.checkoutDraftDao().get("kasir-a"))
         assertNull(database.checkoutDraftDao().get(RoomCheckoutDraftStore.DEFAULT_OWNER_USER_ID))
-        assertNull(database.pendingSubmissionDao().get(RoomPendingSubmissionStore.DEFAULT_OWNER_USER_ID, PendingSubmissionScopes.CHECKOUT))
+        assertTrue(database.pendingSubmissionDao().getByScopePrefix(RoomPendingSubmissionStore.DEFAULT_OWNER_USER_ID, PendingSubmissionScopes.CHECKOUT).isEmpty())
 
         // Mutasi setelah logout juga tidak pernah menulis row "anonymous"
         vm.addProduct(semen)
@@ -604,9 +604,8 @@ class CheckoutCartDraftSurvivalTest {
         inFlightGate.complete(Unit)
         advanceUntilIdle()
 
-        val savedPendingKasirA = database.pendingSubmissionDao().get("kasir-a", PendingSubmissionScopes.CHECKOUT)
-        assertNotNull(savedPendingKasirA)
-        assertNull(database.pendingSubmissionDao().get(RoomPendingSubmissionStore.DEFAULT_OWNER_USER_ID, PendingSubmissionScopes.CHECKOUT))
+        assertEquals(1, database.pendingSubmissionDao().getByScopePrefix("kasir-a", PendingSubmissionScopes.CHECKOUT_ORDER_PREFIX).size)
+        assertTrue(database.pendingSubmissionDao().getByScopePrefix(RoomPendingSubmissionStore.DEFAULT_OWNER_USER_ID, PendingSubmissionScopes.CHECKOUT).isEmpty())
     }
 
     private fun buildVm(
@@ -676,9 +675,9 @@ class CheckoutCartDraftSurvivalTest {
     ) : CheckoutDraftStore {
         var saveCalls = 0
         override suspend fun load(): CheckoutDraftRecord? = delegate.load()
-        override suspend fun save(activeCartJson: String?, heldCartsJson: String?) {
+        override suspend fun save(activeCartJson: String?, heldCartsJson: String?): Boolean {
             saveCalls++
-            delegate.save(activeCartJson, heldCartsJson)
+            return delegate.save(activeCartJson, heldCartsJson)
         }
         override suspend fun clearAll() = delegate.clearAll()
     }

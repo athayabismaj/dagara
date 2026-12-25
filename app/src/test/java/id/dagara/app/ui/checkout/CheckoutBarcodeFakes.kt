@@ -44,6 +44,9 @@ internal class FakeStockServer(vararg products: ProductStock) : InventoryReposit
     var failure: RepositoryResult<ProductStockPage>? = null
     val searches = mutableListOf<String?>()
 
+    override suspend fun getProductDetail(id: String): RepositoryResult<id.dagara.app.data.model.ProductDetail> =
+        RepositoryResult.Error("NOT_FOUND", "Produk tidak ditemukan")
+
     fun hold(search: String) = CompletableDeferred<Unit>().also { held[search] = it }
 
     override suspend fun getProductStocks(page: Int, limit: Int, search: String?): RepositoryResult<ProductStockPage> {

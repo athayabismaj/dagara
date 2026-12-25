@@ -2,6 +2,7 @@ package id.dagara.app.data.sync.v1
 
 import id.dagara.app.data.local.database.TbTerminalDatabase
 import id.dagara.app.data.local.entity.SyncQueueEntity
+import id.dagara.app.data.local.model.ScaledDecimal2
 import id.dagara.app.data.local.model.SyncEntityType
 import id.dagara.app.data.local.model.SyncOperation
 import id.dagara.app.data.local.model.SyncStatus
@@ -27,8 +28,13 @@ internal object SyncLocalEntityUpdater {
                     dao.markDeleted(duplicate.localId, now, SyncStatus.SYNCED)
                     dao.upsert(duplicate.copy(serverId = null, deletedAt = now))
                 }
+                val saved = if (GeneralCustomerFallback.wasSentAsGeneral(item)) {
+                    customer.copy(isContractor = false, creditAllowed = false, creditLimit = ScaledDecimal2.ZERO)
+                } else {
+                    customer
+                }
                 dao.upsert(
-                    customer.copy(
+                    saved.copy(
                         serverId = sid ?: customer.serverId,
                         code = documentNumber ?: customer.code,
                         syncStatus = SyncStatus.SYNCED,

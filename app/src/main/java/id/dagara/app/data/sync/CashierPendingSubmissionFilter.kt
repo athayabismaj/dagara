@@ -16,7 +16,7 @@ internal fun isUserPendingSubmissionScope(scope: String, tenantId: String?): Boo
 
 internal fun isCashierPendingSubmissionScope(scope: String): Boolean {
     val normalized = scope.trim()
-    return normalized == PendingSubmissionScopes.CHECKOUT ||
+    return PendingSubmissionScopes.isCheckout(normalized) ||
         normalized == PendingSubmissionScopes.CASHIER_PAY_DEBT ||
         normalized == PendingSubmissionScopes.CASHIER_VOID ||
         normalized == PendingSubmissionScopes.CASHIER_REFUND ||
@@ -32,7 +32,9 @@ internal fun isPendingSubmissionActive(
     expectedSchemaVersion: Int = 1,
 ): Boolean {
     if (entity.schemaVersion != expectedSchemaVersion) return false
-    if (entity.idempotencyKey.isBlank() || entity.intentJson.isBlank()) return false
+    if (entity.idempotencyKey.isBlank()) return false
+    if (PendingSubmissionScopes.isCheckout(entity.scope)) return true
+    if (entity.intentJson.isBlank()) return false
     if (PendingSubmissionStatus.fromRaw(entity.status) == null) return false
     if (entity.createdAt <= 0L) return false
 

@@ -33,8 +33,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.dagara.app.ui.cash.CashReconciliationUiState
+import id.dagara.app.ui.cash.shiftSummary
 import id.dagara.app.ui.checkout.components.PosMetrics
 import id.dagara.app.ui.checkout.components.PosTypography
+import id.dagara.app.ui.checkout.components.UncertainOrdersReminder
 import id.dagara.app.ui.common.parseWholeRupiahInput
 import id.dagara.app.ui.common.toRupiahText
 import id.dagara.app.ui.components.AppSheetFooter
@@ -70,6 +72,7 @@ fun ShiftClosureBottomSheetModal(
     supportingText: String? = null,
 ) {
     val session = uiState.activeSession
+    val summary = uiState.shiftSummary()
     val parsedClosingCash = remember(cashAmount) { parseWholeRupiahInput(cashAmount) }
     val cashDifference = remember(parsedClosingCash, uiState.systemCash) {
         parsedClosingCash?.subtract(uiState.systemCash)
@@ -99,6 +102,8 @@ fun ShiftClosureBottomSheetModal(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            UncertainOrdersReminder(onLeave = onDismiss)
+            ShiftDataNotice(uiState)
             HorizontalDivider(color = OwnerDivider, thickness = 1.dp)
                 Surface(
                     shape = RoundedCornerShape(PosMetrics.ControlRadius),
@@ -137,7 +142,13 @@ fun ShiftClosureBottomSheetModal(
                                 style = PosTypography.caption(OwnerTextMuted, FontWeight.Normal)
                             )
                             Text(
-                                text = "Tunai: +${uiState.cashSales.toRupiahText()}",
+                                text = "Tunai: ${summary?.let { "+${it.drawerCashSales.toRupiahText()}" } ?: "belum termuat"}",
+                                style = PosTypography.caption(OwnerTextMuted, FontWeight.Normal)
+                            )
+                        }
+                        if (summary != null && summary.returnedCash > BigDecimal.ZERO) {
+                            Text(
+                                text = "Uang dikembalikan: -${summary.returnedCash.toRupiahText()}",
                                 style = PosTypography.caption(OwnerTextMuted, FontWeight.Normal)
                             )
                         }

@@ -14,6 +14,8 @@ import id.dagara.app.ui.checkout.CashierCartRoute
 import id.dagara.app.ui.checkout.CashierPaymentRoute
 import id.dagara.app.ui.checkout.CashierPosRoute
 import id.dagara.app.ui.checkout.CheckoutViewModel
+import id.dagara.app.ui.checkout.storeQrisStatus
+import id.dagara.app.ui.common.LocalReceiptIdentity
 internal fun NavGraphBuilder.checkoutGraph(navController: NavHostController, sessionManager: SessionManager, appContainer: AppContainer) {
         composable(AppRoute.CashierPos.route) { backStackEntry ->
             val sessionUser = sessionManager.readSessionUser()
@@ -286,6 +288,13 @@ private fun ConsumePosReorderEffects(
             }
         }
     }
+    LaunchedEffect(Unit) {
+        appContainer.posReorderBridge.uncertainOrdersRequested.collect { requested ->
+            if (requested && appContainer.posReorderBridge.consumeUncertainOrdersRequest()) {
+                checkoutViewModel.openUncertainOrders()
+            }
+        }
+    }
 }
 
 @Composable
@@ -303,7 +312,7 @@ private fun cashierCheckoutViewModel(
         }
     }
 
-    return viewModel(
+    val checkoutViewModel: CheckoutViewModel = viewModel(
         viewModelStoreOwner = cashierOwner,
         factory = CheckoutViewModel.factory(
             checkoutRepository = appContainer.checkoutRepository,
@@ -333,4 +342,7 @@ private fun cashierCheckoutViewModel(
             catalogRefresher = { appContainer.catalogSyncRepository.syncAll() },
         )
     )
+    val storeQris = LocalReceiptIdentity.current.storeQrisStatus()
+    LaunchedEffect(checkoutViewModel, storeQris) { checkoutViewModel.onStoreQrisChanged(storeQris) }
+    return checkoutViewModel
 }

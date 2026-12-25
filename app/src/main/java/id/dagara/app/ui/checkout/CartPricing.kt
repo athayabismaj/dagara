@@ -6,12 +6,12 @@ import id.dagara.app.domain.pricing.CalculateInput
 import id.dagara.app.domain.pricing.CalculateResult
 import id.dagara.app.domain.pricing.CashRoundingRule
 import id.dagara.app.domain.pricing.DiscountInput
-import id.dagara.app.domain.pricing.DiscountSource
 import id.dagara.app.domain.pricing.DiscountType
 import id.dagara.app.domain.pricing.ItemInput
 import id.dagara.app.domain.pricing.PaymentType
 import id.dagara.app.domain.pricing.PricingEngine
 import id.dagara.app.domain.pricing.PricingSettings
+import id.dagara.app.domain.pricing.PricingSource
 import id.dagara.app.domain.pricing.ProductPriceTier
 import id.dagara.app.domain.pricing.ProductSnapshot
 import id.dagara.app.domain.pricing.TaxMode
@@ -132,6 +132,7 @@ internal object CartPricing {
         quantity = quantity.toBigDecimal(),
         discount = manualDiscountOf(this)?.toEngine(),
         note = note.orEmpty(),
+        quotationOverride = quotationOverride(),
     )
 
     private fun CartItem.applyCalculated(
@@ -139,9 +140,11 @@ internal object CartPricing {
         isContractor: Boolean,
         totalBaseQty: BigDecimal,
     ): CartItem {
-        val contractorApplied = isContractor && contractorBaseUnitPrice.rupiah() > 0
-        val tierMinQty = if (contractorApplied) null else priceTiers.filter { it.minQty <= totalBaseQty }.maxByOrNull { it.minQty }?.minQty
-        val catalogApplied = calc.discountSource == DiscountSource.CATALOG && calc.discountAmount > 0
+        val quoted = calc.pricingSource == PricingSource.QUOTATION
+        val contractorApplied = !quoted && isContractor && contractorBaseUnitPrice.rupiah() > 0
+        val tierMinQty = if (contractorApplied || quoted) null else priceTiers.filter { it.minQty <= totalBaseQty }.maxByOrNull { it.minQty }?.minQty
+        // Diskon katalog dan diskon di RAB diterapkan otomatis; tidak dikirim sebagai permintaan diskon kasir.
+        val catalogApplied = manualDiscountOf(this) == null && calc.discountAmount > 0
         return copy(
             baseUnitPrice = BigDecimal.valueOf(calc.baseUnitPrice),
             unitPrice = BigDecimal.valueOf(calc.unitPrice),

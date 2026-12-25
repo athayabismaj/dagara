@@ -92,6 +92,7 @@ internal enum class AppCapability(val serverCapabilities: Set<String>) {
     PAYABLES(setOf(ServerCapability.PURCHASING_MANAGE)),
     CUSTOMERS(setOf(ServerCapability.RECEIVABLES_VIEW, ServerCapability.RECEIVABLES_USE, ServerCapability.RECEIVABLES_MANAGE)),
     MANAGE_CUSTOMERS(setOf(ServerCapability.RECEIVABLES_USE, ServerCapability.RECEIVABLES_MANAGE)),
+    EDIT_CUSTOMERS(setOf(ServerCapability.RECEIVABLES_MANAGE)),
     MANAGE_INVENTORY(setOf(ServerCapability.INVENTORY_MANAGE)),
     RECEIVABLES(setOf(ServerCapability.RECEIVABLES_VIEW, ServerCapability.RECEIVABLES_USE, ServerCapability.RECEIVABLES_MANAGE)),
     RECEIVABLE_PAYMENTS(setOf(ServerCapability.RECEIVABLES_USE, ServerCapability.RECEIVABLES_MANAGE)),
@@ -276,8 +277,8 @@ internal object AppRouteAccessPolicy {
 
             value == AppRoute.Customers.route || value.matchesRoute(AppRoute.CustomerDetail.route) ->
                 AppCapability.CUSTOMERS
-            value == AppRoute.AddCustomer.route || value.matchesRoute(AppRoute.EditCustomer.route) ->
-                AppCapability.MANAGE_CUSTOMERS
+            value == AppRoute.AddCustomer.route -> AppCapability.MANAGE_CUSTOMERS
+            value.matchesRoute(AppRoute.EditCustomer.route) -> AppCapability.EDIT_CUSTOMERS
             value == AppRoute.Receivables.route || value.matchesRoute(AppRoute.ReceivableCustomerDetail.route) ->
                 AppCapability.RECEIVABLES
             value.matchesRoute(AppRoute.ReceivablePaymentForm.route) ->

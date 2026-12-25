@@ -135,7 +135,7 @@ fun CashierPosScreen(
     customerRepository: CustomerRepository? = null,
     onOpenQuickAddCustomer: () -> Unit = {},
     onDismissQuickAddCustomer: () -> Unit = {},
-    onQuickCreateCustomer: (String, String, String, Boolean) -> Unit = { _, _, _, _ -> },
+    onQuickCreateCustomer: (String, String, String) -> Unit = { _, _, _ -> },
     onScanBarcode: (String) -> Unit = {},
     onSubmitSearch: () -> Unit = {},
     onClearScanNotification: () -> Unit = {},

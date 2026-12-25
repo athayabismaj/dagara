@@ -104,7 +104,7 @@ fun CashierPaymentScreen(
     onOpenQrisDialog: () -> Unit = {},
     onOpenQuickAddCustomer: () -> Unit = {},
     onDismissQuickAddCustomer: () -> Unit = {},
-    onQuickCreateCustomer: (String, String, String, Boolean) -> Unit = { _, _, _, _ -> },
+    onQuickCreateCustomer: (String, String, String) -> Unit = { _, _, _ -> },
     onLockScreen: (() -> Unit)? = null,
 ) {
     val totalItems = state.cartItems.sumOf { it.quantity }
@@ -136,11 +136,10 @@ fun CashierPaymentScreen(
     val isSubmitEnabled = !state.isLoading &&
         !state.isPreviewLoading &&
         state.cartItems.isNotEmpty() &&
-        paymentIsValid &&
-        creditCustomerIsValid
+        (state.hasAmbiguousCheckout || (paymentIsValid && creditCustomerIsValid))
 
     val handleSubmitPayment: () -> Unit = {
-        if (!state.isSplitPaymentEnabled && state.selectedPaymentMethod == PaymentMethod.QRIS) {
+        if (!state.hasAmbiguousCheckout && !state.isSplitPaymentEnabled && state.selectedPaymentMethod == PaymentMethod.QRIS) {
             onOpenQrisDialog()
         } else {
             onCheckout()

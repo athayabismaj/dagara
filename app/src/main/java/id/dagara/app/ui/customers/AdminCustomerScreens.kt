@@ -300,7 +300,8 @@ fun AdminCustomerFormScreen(
             onSave = viewModel::save,
             onSavedReset = viewModel::resetSavedState,
             onBack = onBackToCustomers,
-            onDashboardClick = onDashboardClick
+            onDashboardClick = onDashboardClick,
+            canSetContractorAndCredit = AppAccessPolicy.can(role, AppCapability.EDIT_CUSTOMERS)
         )
     }
 
@@ -356,7 +357,7 @@ fun AdminCustomerDetailScreen(
     )
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val canManage = AppAccessPolicy.can(role, AppCapability.MANAGE_CUSTOMERS)
+    val canManage = AppAccessPolicy.can(role, AppCapability.EDIT_CUSTOMERS)
     var wasDisplayed by rememberSaveable(customerId) { mutableStateOf(false) }
 
     LaunchedEffect(viewModel, customerId) {

@@ -750,6 +750,7 @@ class DefaultAppContainer(
                     if (tz.isEmpty()) java.time.ZoneId.of("Asia/Jakarta") else java.time.ZoneId.of(tz)
                 }.getOrElse { java.time.ZoneId.of("Asia/Jakarta") }
             },
+            productLoader = { id -> networkModule.inventoryV1Api.getProduct(id).body()?.data },
         )
     }
 

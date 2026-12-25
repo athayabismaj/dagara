@@ -81,11 +81,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import id.dagara.app.data.printer.DELIVERY_FEE_OUTSIDE_TOTAL_LABEL
 import id.dagara.app.ui.auth.DotsPattern
 import id.dagara.app.ui.auth.RingsPattern
 import id.dagara.app.ui.checkout.CheckoutUiState
 import id.dagara.app.ui.checkout.PaymentMethod
+import id.dagara.app.ui.checkout.QRIS_NOT_UPLOADED_MESSAGE
 import id.dagara.app.ui.checkout.SplitPaymentValidationResult
+import id.dagara.app.ui.checkout.canUseQris
 import id.dagara.app.ui.checkout.checkoutChange
 import id.dagara.app.ui.checkout.estimateDiscountAmount
 import id.dagara.app.ui.checkout.getCashQuickPresets
@@ -187,7 +190,7 @@ fun hasPaymentBreakdown(state: CheckoutUiState): Boolean {
  */
 fun paymentActionButtonLabel(state: CheckoutUiState): String {
     return when {
-        state.hasAmbiguousCheckout -> "Periksa Transaksi"
+        state.hasAmbiguousCheckout -> "Periksa lagi"
         state.checkoutPreview?.approvalRequired == true -> "Persetujuan Diskon"
         state.isSplitPaymentEnabled && state.isSplitDpMode -> "Simpan DP Bayar Campur"
         state.isSplitPaymentEnabled -> "Selesaikan Bayar Campur"
@@ -400,13 +403,6 @@ fun PaymentBreakdownRows(state: CheckoutUiState) {
         )
     }
 
-    if (state.isDeliveryEnabled && state.deliveryFee > BigDecimal.ZERO) {
-        CartCalculationRow(
-            label = "Ongkos kirim",
-            value = "+${state.deliveryFee.toRupiahText()}"
-        )
-    }
-
     if (state.taxEnabled) {
         val rateStr = state.taxRate.stripTrailingZeros().toPlainString()
         val isInclude = state.taxMode.equals("INCLUDE", ignoreCase = true)
@@ -423,6 +419,10 @@ fun PaymentBreakdownRows(state: CheckoutUiState) {
             value = "$sign${state.roundingAmount.abs().toRupiahText()}",
             isDiscount = state.roundingAmount < BigDecimal.ZERO
         )
+    }
+
+    if (state.isDeliveryEnabled && state.deliveryFee > BigDecimal.ZERO) {
+        CartCalculationRow(DELIVERY_FEE_OUTSIDE_TOTAL_LABEL, state.deliveryFee.toRupiahText())
     }
 }
 
@@ -447,7 +447,7 @@ fun PaymentMethodSectionCard(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            PaymentGridOptions.chunked(2).forEach { rowItems ->
+            PaymentGridOptions.filter { state.canUseQris || it.method != PaymentMethod.QRIS }.chunked(2).forEach { rowItems ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -474,7 +474,15 @@ fun PaymentMethodSectionCard(
                             modifier = Modifier.weight(1f)
                         )
                     }
+                    if (rowItems.size == 1) Spacer(Modifier.weight(1f))
                 }
+            }
+            if (!state.canUseQris) {
+                Text(
+                    text = QRIS_NOT_UPLOADED_MESSAGE,
+                    style = PosTypography.caption(OwnerTextMuted, FontWeight.Normal),
+                    modifier = Modifier.testTag("qris-not-uploaded"),
+                )
             }
         }
     }
@@ -704,8 +712,8 @@ fun PaymentMethodContextCard(
         PaymentMethod.QRIS -> {
             PaymentInfoNoticeCard(
                 icon = Icons.Outlined.QrCode2,
-                title = "QRIS Dinamis Otomatis",
-                body = "Tekan tombol di bawah untuk menampilkan kode QR pembayaran ke pembeli.",
+                title = "QRIS toko",
+                body = "Tekan tombol di bawah untuk menampilkan gambar QRIS toko ke pembeli.",
                 iconBg = OwnerPageBg,
                 iconTint = OwnerGreenInk,
                 modifier = modifier
@@ -893,7 +901,11 @@ fun PaymentSplitBuilderCard(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        listOf(PaymentMethod.TUNAI, PaymentMethod.TRANSFER, PaymentMethod.QRIS).forEach { m ->
+                        listOfNotNull(
+                            PaymentMethod.TUNAI,
+                            PaymentMethod.TRANSFER,
+                            PaymentMethod.QRIS.takeIf { state.canUseQris },
+                        ).forEach { m ->
                             val isSelected = line.method == m
                             Surface(
                                 onClick = { onSplitLineMethodChanged(line.id, m) },
@@ -924,6 +936,9 @@ fun PaymentSplitBuilderCard(
                         containerColor = SurfaceWhite
                     )
 
+                    if (line.method == PaymentMethod.QRIS) {
+                        Text(text = QRIS_CHECK_MONEY_REMINDER, style = PosTypography.caption(OwnerAmberInk, FontWeight.Medium))
+                    }
                     if (line.method != PaymentMethod.TUNAI) {
                         PaymentCompactInputField(
                             value = line.reference,

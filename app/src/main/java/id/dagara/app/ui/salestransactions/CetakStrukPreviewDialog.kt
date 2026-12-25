@@ -98,7 +98,7 @@ import id.dagara.app.data.model.CashTransactionDetail
 import id.dagara.app.data.model.TransactionRefundResult
 import id.dagara.app.data.model.receiptNumber
 import id.dagara.app.data.model.remainingAmount
-import id.dagara.app.data.printer.DeliveryOrderFormatter
+import id.dagara.app.data.printer.receiptAdjustments
 import id.dagara.app.data.repository.CashReconciliationRepository
 import id.dagara.app.data.repository.ManagerApprovalRepository
 import id.dagara.app.ui.cashier.transactions.CashierTransactionHistoryViewModel
@@ -239,14 +239,9 @@ internal fun ReceiptSummaryCard(
         acc.add(item.subtotal)
     }
     val itemDiscount = grossSubtotal.subtract(totalItemSubtotal).coerceAtLeast(BigDecimal.ZERO)
-    val deliveryInfo = DeliveryOrderFormatter.parseDeliveryInfo(transaction.notes)
-    val deliveryFee = deliveryInfo.deliveryFeeText
-        ?.replace("Rp", "", ignoreCase = true)
-        ?.replace(".", "")
-        ?.replace(",", ".")
-        ?.trim()
-        ?.toBigDecimalOrNull() ?: BigDecimal.ZERO
-    val diskonNota = transaction.computeNoteDiscount(totalItemSubtotal, deliveryFee)
+    val adjustments = transaction.receiptAdjustments()
+    val diskonNota = adjustments.noteDiscount
+    val deliveryFee = adjustments.deliveryFeeInTotal
     val hasTax = transaction.hasVisibleTax()
     val hasRounding = transaction.roundingAmount.compareTo(BigDecimal.ZERO) != 0
 
@@ -793,6 +788,9 @@ internal fun ReceiptSummaryCard(
                         color = Color(0xFF10533C),
                         letterSpacing = (-0.5).sp
                     )
+                }
+                if (adjustments.deliveryFeeOutsideTotal > BigDecimal.ZERO) {
+                    DeliveryFeeOutsideTotalRow(adjustments.deliveryFeeOutsideTotal.formatReceiptMoney())
                 }
 
                 DashedDivider(color = Color(0xFFBFC9C2).copy(alpha = 0.4f))

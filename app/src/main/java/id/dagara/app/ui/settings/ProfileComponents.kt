@@ -88,6 +88,8 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import id.dagara.app.ui.checkout.components.LocalUncertainOrders
+import id.dagara.app.ui.checkout.components.UncertainOrdersReminder
 import id.dagara.app.ui.components.notifications.isReduceMotionEnabled
 import id.dagara.app.ui.theme.DagaraColorTokens
 import id.dagara.app.ui.theme.PlusJakartaSans
@@ -905,7 +907,8 @@ internal fun ProfileLogoutConfirmDialog(
     unsyncedDataCount: Int = 0,
     warningMessage: String? = null,
 ) {
-    val hasWarnings = hasActiveShift || unsyncedDataCount > 0 || !warningMessage.isNullOrBlank()
+    val hasNotes = hasActiveShift || unsyncedDataCount > 0 || !warningMessage.isNullOrBlank()
+    val hasWarnings = hasNotes || LocalUncertainOrders.current.count > 0
     ProfileConfirmDialog(
         title = "Keluar dari akun?",
         message = "Kamu perlu masuk lagi untuk memakai Dagara di perangkat ini.",
@@ -921,7 +924,9 @@ internal fun ProfileLogoutConfirmDialog(
         confirmTestTag = "account-confirm-logout",
         warningContent = if (hasWarnings) {
             {
-                Column(
+                UncertainOrdersReminder(onLeave = onDismiss)
+                if (hasNotes && LocalUncertainOrders.current.count > 0) Spacer(modifier = Modifier.height(8.dp))
+                if (hasNotes) Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(10.dp))

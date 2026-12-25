@@ -9,6 +9,10 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 object CashierSyncErrorFormatter {
+    /** Pelanggan kontraktor buatan kasir yang ditolak server lalu terkirim sebagai pelanggan umum. */
+    const val SENT_AS_GENERAL_CUSTOMER =
+        "Dikirim sebagai pelanggan umum. Minta pemilik menandainya sebagai kontraktor."
+
     fun formatReason(
         syncStatus: SyncStatus,
         lastError: String?,
