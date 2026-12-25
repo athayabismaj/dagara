@@ -1,7 +1,7 @@
 package id.dagara.app.ui.checkout
 
 import id.dagara.app.data.validation.ServerTextLimit
-import id.dagara.app.data.validation.limitUtf8
+import id.dagara.app.data.validation.limitChars
 import id.dagara.app.data.repository.v1.CheckoutV1Errors
 import id.dagara.app.data.repository.v1.CashMovementPolicy
 import androidx.lifecycle.ViewModel
@@ -902,7 +902,7 @@ class CheckoutViewModel(
         if (!allowCheckoutIntentMutation()) return
         _uiState.update { state ->
             state.copy(
-                customerSearchQuery = query.limitUtf8(ServerTextLimit.CUSTOMER_NAME),
+                customerSearchQuery = query.limitChars(ServerTextLimit.CUSTOMER_NAME),
                 selectedCustomer = null,
                 customerError = null
             )
@@ -1260,7 +1260,7 @@ class CheckoutViewModel(
     }
 
     fun onQuotationNotesChanged(value: String) {
-        _uiState.update { it.copy(quotationNotesInput = value.limitUtf8(ServerTextLimit.ITEM_NOTE)) }
+        _uiState.update { it.copy(quotationNotesInput = value.limitChars(ServerTextLimit.ITEM_NOTE)) }
     }
 
     fun submitQuotation() {
@@ -1745,11 +1745,11 @@ class CheckoutViewModel(
     }
 
     fun onPettyCashCategoryChanged(category: String) {
-        _uiState.update { it.copy(pettyCashCategoryInput = category.limitUtf8(ServerTextLimit.EXPENSE_CATEGORY), pettyCashError = null) }
+        _uiState.update { it.copy(pettyCashCategoryInput = category.limitChars(ServerTextLimit.EXPENSE_CATEGORY), pettyCashError = null) }
     }
 
     fun onPettyCashDescriptionChanged(description: String) {
-        _uiState.update { it.copy(pettyCashDescriptionInput = description.limitUtf8(ServerTextLimit.EXPENSE_DESCRIPTION), pettyCashError = null) }
+        _uiState.update { it.copy(pettyCashDescriptionInput = description.limitChars(ServerTextLimit.EXPENSE_DESCRIPTION), pettyCashError = null) }
     }
 
     fun submitPettyCash() {
@@ -1988,7 +1988,7 @@ class CheckoutViewModel(
 
     fun setItemNote(cartItemId: String, note: String?) {
         if (!allowCheckoutIntentMutation()) return
-        val cleaned = note?.trim()?.limitUtf8(ServerTextLimit.ITEM_NOTE)?.takeIf { it.isNotEmpty() }
+        val cleaned = note?.trim()?.limitChars(ServerTextLimit.ITEM_NOTE)?.takeIf { it.isNotEmpty() }
         _uiState.update { state ->
             val updatedItems = state.cartItems.map { item ->
                 if (item.cartItemId == cartItemId) item.copy(note = cleaned) else item
@@ -2109,7 +2109,7 @@ class CheckoutViewModel(
         if (!allowCheckoutIntentMutation()) return
         _uiState.update { state ->
             val newLines = state.splitPaymentLines.map { line ->
-                if (line.id == lineId) line.copy(reference = reference.limitUtf8(ServerTextLimit.PAYMENT_REFERENCE)) else line
+                if (line.id == lineId) line.copy(reference = reference.limitChars(ServerTextLimit.PAYMENT_REFERENCE)) else line
             }
             state.copy(splitPaymentLines = newLines)
         }
@@ -2568,10 +2568,10 @@ class CheckoutViewModel(
                 }
                 if (ServerUnavailabilityClassifier.isServerUnavailable(result)) markBackendUnreachableAndSyncState()
                 if (!isRecheck && result.isPreDispatchOfflineFallback() && savedOfflineInstead(command)) return
-                when (checkoutOutcome(result.code, isRecheck)) {
+                when (checkoutOutcome(result.code, isRecheck, result.httpStatus)) {
                     CheckoutOutcome.NOT_SAVED -> releaseUnsavedOrder(order, result)
                     CheckoutOutcome.CHECK_RECEIPT -> checkReceipt(order, result)
-                    CheckoutOutcome.UNCERTAIN -> keepOrderUncertain(order.orderId)
+                    CheckoutOutcome.UNCERTAIN -> keepOrderUncertain(order.orderId, isRecheck)
                 }
             }
             is RepositoryResult.Exception -> {
@@ -2580,7 +2580,7 @@ class CheckoutViewModel(
                     markBackendUnreachableAndSyncState()
                     if (savedOfflineInstead(command)) return
                 }
-                keepOrderUncertain(order.orderId)
+                keepOrderUncertain(order.orderId, isRecheck)
             }
         }
     }
@@ -2593,22 +2593,26 @@ class CheckoutViewModel(
     }
 
     private suspend fun checkReceipt(order: UncertainOrder, refusal: RepositoryResult.Error) {
-        when (val found = cashReconciliationRepository.findSavedReceipt(order, refusal.code, clockMillis())) {
+        when (val found = cashReconciliationRepository.findSavedReceipt(order, refusal.code, clockMillis(), resolveCashierUserId())) {
             is ReceiptLookup.Saved -> finishSavedOrder(order.orderId, found.transactionId)
             ReceiptLookup.NotSaved -> releaseUnsavedOrder(order, refusal)
-            ReceiptLookup.Unknown -> keepOrderUncertain(order.orderId)
+            is ReceiptLookup.KnownToServer -> {
+                finishSavedOrder(order.orderId, transactionId = null)
+                setError(UiText.DynamicString(knownToServerMessage(found.receiptNumber)))
+            }
+            is ReceiptLookup.Unknown -> keepOrderUncertain(order.orderId, isRecheck = true, found.isTooEarly)
         }
     }
 
     /** Pesanan keluar dari penyimpanan keranjang dulu, baru catatannya dihapus: terputus di tengah tetap bisa diperiksa lagi. */
-    private suspend fun finishSavedOrder(orderId: String, transactionId: String) {
+    private suspend fun finishSavedOrder(orderId: String, transactionId: String?) {
         val wasActive = orderId == _uiState.value.activeOrderId
         val sold = soldBaseQuantities(_uiState.value.itemsOfOrder(orderId))
         if (wasActive) {
             pendingOnlineCheckout = null
             cartGeneration++
         }
-        _checkoutEvents.tryEmit(CheckoutEvent.NavigateToReceipt(transactionId))
+        transactionId?.let { _checkoutEvents.tryEmit(CheckoutEvent.NavigateToReceipt(it)) }
         _uiState.update { it.withOrderSaved(orderId) }
         viewModelScope.launch {
             productLocalDataSource?.let { ds -> runSuspendCatching { ds.decrementStockByServerId(sold, clockMillis()) } }
@@ -2640,17 +2644,10 @@ class CheckoutViewModel(
         }
     }
 
-    private suspend fun keepOrderUncertain(orderId: String) {
+    private suspend fun keepOrderUncertain(orderId: String, isRecheck: Boolean, isTooEarly: Boolean = false) {
         uncertainOrders.markUncertain(orderId)
-        _uiState.update { state ->
-            val isActive = orderId == state.activeOrderId
-            state.copy(
-                isLoading = if (isActive) false else state.isLoading,
-                isPreviewLoading = if (isActive) false else state.isPreviewLoading,
-                uncertainOrderIds = state.uncertainOrderIds + orderId,
-                errorEvent = UiText.DynamicString(if (isActive) UNCERTAIN_ORDER_MESSAGE else UNCERTAIN_PARKED_ORDER_MESSAGE),
-            )
-        }
+        val message = if (isRecheck) stillUncertainMessage(isTooEarly) else UNCERTAIN_ORDER_MESSAGE
+        _uiState.update { it.withOrderUncertain(orderId, UiText.DynamicString(message)) }
     }
 
     private suspend fun resendWithNewReceiptNumber(order: UncertainOrder, isRecheck: Boolean, attempt: Int) {

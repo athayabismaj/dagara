@@ -16,12 +16,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -36,7 +36,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -68,12 +67,15 @@ import id.dagara.app.ui.kategorisatuan.KategoriSatuanTab
 import id.dagara.app.ui.settings.profileTextStyle
 import id.dagara.app.ui.theme.DagaraColorTokens
 
-/** Data header: judul, cari, tombol Tambah (tablet), dan tab. */
+/** Data header: judul, cari, tombol Tambah (tablet), dan tab dengan jumlah. */
 internal data class KategoriSatuanHeaderModel(
     val isTablet: Boolean,
     /** Tepi kiri/kanan kolom (HP 16, tablet `max(32, (lebar − 960)/2)`). */
     val gutter: Dp,
     val activeTab: KategoriSatuanTab,
+    /** `null` saat memuat: pil jumlah disembunyikan. */
+    val categoryCount: Long?,
+    val unitCount: Long?,
     val searchOpen: Boolean,
     val query: String,
     val showSearchIcon: Boolean,
@@ -345,8 +347,10 @@ private fun KategoriSatuanTabs(
             },
         ) {
             KategoriSatuanTab.entries.forEach { tab ->
+                val count = if (tab == KategoriSatuanTab.KATEGORI) model.categoryCount else model.unitCount
                 KategoriSatuanTabItem(
                     tab = tab,
+                    count = count,
                     selected = tab == model.activeTab,
                     isTablet = model.isTablet,
                     reduceMotion = model.reduceMotion,
@@ -363,6 +367,7 @@ private fun KategoriSatuanTabs(
 @Composable
 private fun KategoriSatuanTabItem(
     tab: KategoriSatuanTab,
+    count: Long?,
     selected: Boolean,
     isTablet: Boolean,
     reduceMotion: Boolean,
@@ -379,6 +384,7 @@ private fun KategoriSatuanTabItem(
         label = "kategori_satuan_tab_indicator",
     )
     val textColor = if (selected || pressed) colors.teks else colors.teksKedua
+    val description = if (count != null) "${tab.cap}, $count" else tab.cap
     Box(
         modifier = modifier
             .fillMaxHeight()
@@ -400,21 +406,51 @@ private fun KategoriSatuanTabItem(
             .semantics(mergeDescendants = true) {
                 role = Role.Tab
                 this.selected = selected
+                contentDescription = description
             }
             .padding(horizontal = 2.dp)
             .testTag("kategori-satuan-tab-${tab.key}"),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = tab.cap,
-            style = profileTextStyle(
-                fontSize = 15.sp,
-                lineHeight = 22.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = textColor,
-            ),
-            maxLines = 1,
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(
+                text = tab.cap,
+                style = profileTextStyle(
+                    fontSize = 15.sp,
+                    lineHeight = 22.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = textColor,
+                ),
+                maxLines = 1,
+            )
+            if (count != null) {
+                Box(
+                    modifier = Modifier
+                        .height(KategoriSatuanDimens.countPill)
+                        .widthIn(min = 22.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(colors.disentuh)
+                        .padding(horizontal = 6.dp)
+                        .testTag("kategori-satuan-tab-count-${tab.key}"),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = count.toString(),
+                        style = profileTextStyle(
+                            fontSize = 12.sp,
+                            lineHeight = 20.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (selected) colors.teks else colors.teksKedua,
+                            tabularNumbers = true,
+                        ),
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
         // Garis penanda: tebal 3, sudut atas 3, muncul dari tengah, menutupi garis bawah header.
         // matchParentSize: garis tidak ikut menentukan lebar tab (tablet: tab selebar isinya).
         Box(
@@ -500,53 +536,6 @@ internal fun KategoriSatuanTabletAddButton(
             contentDescription = null,
             tint = colors.teksTombolHijau,
             modifier = Modifier.size(20.dp),
-        )
-        Text(
-            text = label,
-            style = profileTextStyle(
-                fontSize = 15.sp,
-                lineHeight = 22.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = colors.teksTombolHijau,
-            ),
-            maxLines = 1,
-        )
-    }
-}
-
-/** HP: tombol "+ Tambah kategori" mengambang di kanan bawah (tinggi 52, sudut 16). */
-@Composable
-internal fun KategoriSatuanAddFab(
-    label: String,
-    colors: DagaraColorTokens,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    val shape = RoundedCornerShape(KategoriSatuanDimens.fabCorner)
-    Row(
-        modifier = modifier
-            .shadow(elevation = 6.dp, shape = shape)
-            .heightIn(min = KategoriSatuanDimens.fab)
-            .clip(shape)
-            .background(if (pressed) colors.tombolHijauTekan else colors.tombolHijau)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                role = Role.Button,
-                onClick = onClick,
-            )
-            .padding(start = 16.dp, end = 20.dp)
-            .testTag("kategori-satuan-fab"),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Icon(
-            imageVector = KategoriSatuanIcons.Plus,
-            contentDescription = null,
-            tint = colors.teksTombolHijau,
-            modifier = Modifier.size(22.dp),
         )
         Text(
             text = label,

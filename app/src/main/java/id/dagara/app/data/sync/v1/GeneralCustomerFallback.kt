@@ -19,7 +19,7 @@ internal object GeneralCustomerFallback {
     private const val HTTP_FORBIDDEN = 403
 
     /** Penanda di `sync_queue.flagsJson`: item ini terakhir dikirim sebagai pelanggan umum. */
-    private val SENT_AS_GENERAL_JSON = SyncPayloads.json.encodeToString(listOf("SENT_AS_GENERAL_CUSTOMER"))
+    private const val SENT_AS_GENERAL = "SENT_AS_GENERAL_CUSTOMER"
 
     /** Isi kiriman ulang, atau `null` bila penolakan ini bukan soal hak kasir atas kontraktor/limit. */
     fun payloadAfterRefusal(item: SyncQueueEntity, refusal: SyncHttpResult): String? {
@@ -35,11 +35,11 @@ internal object GeneralCustomerFallback {
             generalPayload(item) != null
 
     fun wasSentAsGeneral(item: SyncQueueEntity): Boolean =
-        item.entityType == SyncEntityType.CUSTOMER && item.flagsJson == SENT_AS_GENERAL_JSON
+        item.entityType == SyncEntityType.CUSTOMER && SyncQueueMarks.has(item, SENT_AS_GENERAL)
 
     fun mark(item: SyncQueueEntity, sentAsGeneral: Boolean): SyncQueueEntity =
         if (item.entityType != SyncEntityType.CUSTOMER) item
-        else item.copy(flagsJson = SENT_AS_GENERAL_JSON.takeIf { sentAsGeneral })
+        else SyncQueueMarks.set(item, SENT_AS_GENERAL, present = sentAsGeneral)
 
     private fun isForbidden(httpStatus: Int?, code: String?): Boolean =
         httpStatus == HTTP_FORBIDDEN && code?.trim().equals(FORBIDDEN, ignoreCase = true)

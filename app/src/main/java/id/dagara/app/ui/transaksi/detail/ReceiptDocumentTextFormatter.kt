@@ -2,6 +2,7 @@ package id.dagara.app.ui.transaksi.detail
 
 import id.dagara.app.data.model.CashTransactionDetail
 import id.dagara.app.data.model.DocumentBusinessProfile
+import id.dagara.app.data.model.oldReceiptNumber
 import id.dagara.app.data.model.receiptNumber
 import id.dagara.app.data.printer.DELIVERY_FEE_LABEL
 import id.dagara.app.data.printer.DELIVERY_FEE_OUTSIDE_TOTAL_NOTE
@@ -206,6 +207,7 @@ fun buildReceiptWhatsAppMessage(
             appendLine(branch)
         }
         appendLine("Struk ${tx.receiptNumber()}")
+        tx.oldReceiptNumber()?.let { appendLine("No. lama: $it") }
         val cashierPart = tx.cashierName?.trim()?.takeIf(String::isNotEmpty)?.let { " · Kasir $it" }.orEmpty()
         appendLine("${formatReceiptTimestamp(tx.createdAt)}$cashierPart")
         appendLine()

@@ -6,6 +6,7 @@ import id.dagara.app.data.local.database.PendingSubmissionStatus
 import id.dagara.app.data.local.database.PendingSubmissionStore
 import id.dagara.app.data.model.CheckoutSubmitCommand
 import id.dagara.app.data.sync.runSuspendCatching
+import id.dagara.app.ui.common.UiText
 import java.math.BigDecimal
 import java.util.UUID
 import kotlinx.serialization.encodeToString
@@ -186,6 +187,17 @@ internal fun CheckoutUiState.withUncertainOrders(orders: List<UncertainOrder>): 
         }
         placed.copy(uncertainOrderIds = placed.uncertainOrderIds + order.orderId)
     }
+
+/** Pesanan [orderId] tetap terkunci; keranjang aktif lain tidak ikut berhenti memuat. */
+internal fun CheckoutUiState.withOrderUncertain(orderId: String, message: UiText): CheckoutUiState {
+    val isActive = orderId == activeOrderId
+    return copy(
+        isLoading = isLoading && !isActive,
+        isPreviewLoading = isPreviewLoading && !isActive,
+        uncertainOrderIds = uncertainOrderIds + orderId,
+        errorEvent = message,
+    )
+}
 
 private fun CheckoutUiState.withPaymentOf(order: UncertainOrder): CheckoutUiState {
     val saved = order.snapshot

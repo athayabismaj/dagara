@@ -201,8 +201,23 @@ data class CashSessionDto(
     val closeMode: String? = null,
     val deviceId: String? = null,
     val hasPendingReviews: Boolean = false,
+    val recovered: Boolean = false,
+    /** Kosong dari server lama: dianggap sudah dihitung. */
+    val cashCounted: Boolean? = null,
     val createdAt: String = "",
     val updatedAt: String = "",
+)
+
+/** Perubahan kas seharusnya setelah shift ditutup; [trigger] `checkout_sync` atau `expense_sync`. */
+@Serializable
+data class CashSessionAdjustmentDto(
+    val changedAt: String = "",
+    val actorName: String? = null,
+    val trigger: String = "",
+    val expectedCashBefore: Long = 0L,
+    val expectedCashAfter: Long = 0L,
+    val differenceBefore: Long = 0L,
+    val differenceAfter: Long = 0L,
 )
 
 @Serializable
@@ -232,7 +247,10 @@ data class CashSessionSummaryDto(
     val closingCash: Long? = null,
     val difference: Long? = null,
     val hasPendingReviews: Boolean = false,
+    val recovered: Boolean = false,
+    val cashCounted: Boolean? = null,
     val expenseCount: Long = 0L,
+    val adjustmentsAfterClose: List<CashSessionAdjustmentDto> = emptyList(),
 )
 
 @Serializable
@@ -555,6 +573,8 @@ data class CashierTransactionDto(
     val terminalCode: String = "",
     val cashSessionId: String = "",
     val receiptNumber: String = "",
+    /** Nomor pada struk pembeli, hanya bila nota disimpan dengan nomor pengganti (`-S1`). */
+    val originalReceiptNumber: String? = null,
     val cashierUserId: String = "",
     val cashierName: String = "",
     val customerId: String? = null,

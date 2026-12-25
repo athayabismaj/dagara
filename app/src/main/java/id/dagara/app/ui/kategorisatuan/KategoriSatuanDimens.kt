@@ -19,11 +19,11 @@ internal object KategoriSatuanDimens {
     val tabHeight = 48.dp
     val tabIndicator = 3.dp
     val tabGapTablet = 32.dp
+    val countPill = 20.dp
     val searchField = 40.dp
     val searchClose = 36.dp
     val addButtonTablet = 44.dp
-    val fab = 52.dp
-    val fabCorner = 16.dp
+    val fab = 56.dp
     val cardCorner = 12.dp
     val rowPhoneMin = 64.dp
     val rowTabletMin = 56.dp

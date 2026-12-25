@@ -1,6 +1,7 @@
 package id.dagara.app.data.printer
 
 import id.dagara.app.data.model.CashTransactionDetail
+import id.dagara.app.data.model.oldReceiptNumber
 import id.dagara.app.data.model.receiptNumber
 import id.dagara.app.data.model.remainingAmount
 import java.math.BigDecimal
@@ -152,6 +153,7 @@ object ReceiptEscPosFormatter {
         // 3. Transaction Meta
         builder.align(EscPosBuilder.Alignment.LEFT)
         builder.twoColumn("No. Struk", transaction.receiptNumber())
+        transaction.oldReceiptNumber()?.let { builder.twoColumn("No. lama:", it) }
         builder.twoColumn("Tanggal", formatTimestamp(transaction.createdAt))
         builder.twoColumn("Kasir", transaction.cashierName ?: "-")
         builder.twoColumn("Pelanggan", transaction.customerName ?: "Umum")

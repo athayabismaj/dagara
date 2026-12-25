@@ -192,6 +192,8 @@ tampilan struk, perangkat & printer, profil), pengguna & akses (`ui/users/`, `Ow
   pecah `SyncCenterScreen.kt` sekalian.
   Selesai di `feat/rapikan-pengaturan`: `SyncCenterScreen` dan halaman sinkron kasir diganti satu halaman. "Perlu ditinjau" sengaja
   tetap halaman sendiri di sebelah Sinkronisasi (keputusan pemilik), dengan tautan dari halaman Sinkronisasi.
+  Halaman "Perlu ditinjau" (daftar, filter, rincian, konfirmasi) diredesain di `feat/tinjauan-terima` mengikuti pola
+  Keuangan dan Transaksi, pindah ke `ui/syncreviews/`. Tidak ada desain acuannya di docs/design.
 - [x] P1 · A10 — Panduan memulai hanya dari banner Beranda.
   Path: `navigation/DashboardNavGraph.kt:100`, `ui/onboarding/OwnerOnboardingScreen.kt`.
   Saran: baris "Panduan memulai" di Pengaturan selama syarat belum lengkap.
@@ -282,6 +284,10 @@ Layar: ~~`OwnerDaftarProduk*`, `OwnerDetailProduk*`~~ (→ `ui/produk/daftar/`, 
   Kode baru di paket `ui/kategorisatuan/`. Jumlah produk dari `productCount` server: HP "24 produk" / "Belum dipakai"
   ("kg · 18 produk"), tablet kolom "Dipakai di"; hapus yang masih dipakai langsung dialog "masih dipakai" tanpa DELETE;
   tablet tombol Tambah tetap tampil saat mencari.
+  - **Sengaja memakai tampilan ini (keputusan pemilik, `feat/tinjauan-terima`).** Perubahan tampilan dari P4 dikembalikan ke
+    keadaan sebelumnya (commit `d18c4c82`). Jangan ubah lagi mengikuti `docs/design/produk-dagara/`. Acuan tampilannya kode
+    halaman ini dan screenshot `ks_*`. Perilaku P4 tetap ada: "Periksa lagi" saat jawaban hilang, tidak ada data ganda, dan
+    yang masih dipakai tidak bisa dihapus beserta alasannya.
 - [x] P1 · **Produk tahap 1** sesuai `docs/design/produk/` (`feat/redesign-produk-p1`): Beranda Produk, Daftar produk, Detail
   produk, dan Riwayat harga (lembar di Detail). Angka, filter, dan urutan dari server; data tersimpan saat offline diberi
   keterangan waktu; sakelar "Tampil di kasir"; Kartu stok/Mutasi stok, Sesuaikan stok, dan Edit harga dibuka langsung untuk
@@ -339,7 +345,8 @@ Layar: ~~`OwnerDaftarProduk*`, `OwnerDetailProduk*`~~ (→ `ui/produk/daftar/`, 
   - Cetak per label: ada kemajuan, bisa dihentikan, dan sisanya bisa dilanjutkan selama 24 jam. Antrean terpisah per usaha dan
     pengguna, dan dihapus saat keluar akun. Data yang berubah sejak terputus diberitahukan dan sisanya memakai data terbaru.
   - Label dicetak sebagai gambar; "Pakai cara teks" untuk printer yang tidak mendukung gambar, tanpa kehilangan antrean.
-  - Kategori & satuan: tujuh perbedaan desain diikuti. Dipertahankan: tabel di tablet, "Belum dipakai", dan sorotan hasil cari.
+  - Kategori & satuan: ~~tujuh perbedaan desain diikuti~~ dibatalkan di `feat/tinjauan-terima`, halaman ini sengaja memakai
+    tampilan sebelum P4 (lihat catatan di butir "Kategori & satuan" di atas).
   - Jawaban simpan atau hapus yang hilang diperiksa dari daftar dulu, baru boleh dikirim lagi. Berlaku juga untuk "Tambah baru"
     di formulir produk.
 - [x] P1 · E3-f — File gemuk: ~~`ui/dashboard/owner/OwnerSesuaikanStokScreen.kt` (1.838)~~ dihapus di `feat/redesign-produk-p3b`; ~~`OwnerKartuStokScreen.kt`

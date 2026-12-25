@@ -31,7 +31,6 @@ import id.dagara.app.data.sync.isPendingSubmissionActive
 import id.dagara.app.data.sync.isUserPendingSubmissionScope
 import id.dagara.app.data.sync.partitionSyncQueueByUser
 import id.dagara.app.data.sync.v1.GeneralCustomerFallback
-import id.dagara.app.data.sync.v1.SyncDeadEnd
 import id.dagara.app.data.sync.v1.SyncPayloads
 import id.dagara.app.ui.cashier.sync.CashierSyncErrorFormatter
 import id.dagara.app.ui.common.toRupiahText
@@ -121,8 +120,6 @@ data class CashierSyncItemUi(
     val amountText: String? = null,
     /** Isi kiriman beku; hanya dipakai alat pengembang di build debug. */
     val payloadJson: String? = null,
-    /** Belum ada jalan penyelesaian tanpa perubahan backend (lihat [SyncDeadEnd]). */
-    val isDeadEnd: Boolean = false,
 )
 
 data class CashierSyncSnapshot(
@@ -422,7 +419,6 @@ class CashierSyncRepository(
                     sessionOpenedAtMillis = session?.openedAt,
                     displayLabel = "Penjualan · $code",
                     localDocumentNumber = tx?.transactionCode?.takeIf(String::isNotBlank),
-                    isShiftOpenNotRecorded = session.isOpenNotRecorded(),
                 )
             }
 
@@ -494,7 +490,6 @@ class CashierSyncRepository(
                     sessionOpenedAtMillis = session?.openedAt,
                     displayLabel = "$title · ${note ?: fallbackLabel}",
                     localDocumentNumber = expense?.expenseNumber,
-                    isShiftOpenNotRecorded = session.isOpenNotRecorded(),
                 )
             }
 
@@ -518,9 +513,6 @@ class CashierSyncRepository(
             }
         }
     }
-
-    private fun LocalCashSessionEntity?.isOpenNotRecorded(): Boolean =
-        this != null && serverId.isNullOrBlank() && syncStatus == SyncStatus.DISMISSED
 
     private fun mapResolvedQueueItem(
         resolved: ResolvedQueueItem,
@@ -574,12 +566,6 @@ class CashierSyncRepository(
             documentNumber = item.documentNumber?.takeIf(String::isNotBlank) ?: resolved.localDocumentNumber,
             amountText = resolved.meta.amountText,
             payloadJson = item.payloadJson,
-            isDeadEnd = when (item.status) {
-                SyncStatus.FAILED -> SyncDeadEnd.isRejectedContent(item.httpStatus)
-                SyncStatus.IN_REVIEW -> SyncDeadEnd.isReviewDeadEnd(item.reviewReasonCode ?: item.lastErrorCode)
-                SyncStatus.PENDING -> resolved.isShiftOpenNotRecorded
-                else -> false
-            },
         )
     }
 
@@ -740,8 +726,6 @@ class CashierSyncRepository(
         val displayLabel: String,
         /** Nomor yang dicetak/ditampilkan di perangkat (nota TRX offline, SHF, kode pelanggan). */
         val localDocumentNumber: String? = null,
-        /** Pemilik tidak mencatat pembukaan shift ini, sehingga server menolak seluruh isinya. */
-        val isShiftOpenNotRecorded: Boolean = false,
     )
 
     private companion object {

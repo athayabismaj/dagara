@@ -53,6 +53,7 @@ class KasHarianViewModel(
 
     private var shiftJob: Job? = null
     private var expenseJob: Job? = null
+    private var shiftDetailJob: Job? = null
 
     init {
         KasHarianTabMemory.lastTab = startTab
@@ -164,7 +165,23 @@ class KasHarianViewModel(
     }
 
     fun openShiftDetail(session: CashSession) {
-        _uiState.update { it.copy(selectedShift = session, selectedExpense = null) }
+        _uiState.update { it.copy(selectedShift = session, selectedExpense = null, shiftChangesFailed = false) }
+        if (!session.isOpenShift()) loadShiftChanges(session.id)
+    }
+
+    /** Daftar shift tidak memuat perubahan setelah ditutup; rinciannya diambil saat shift dibuka. */
+    private fun loadShiftChanges(sessionId: String) {
+        shiftDetailJob?.cancel()
+        shiftDetailJob = viewModelScope.launch {
+            val loaded = (cashReconciliationRepository.getSessionById(sessionId) as? RepositoryResult.Success)?.data
+            _uiState.update { current ->
+                if (current.selectedShift?.id != sessionId) current
+                else current.copy(
+                    selectedShift = loaded ?: current.selectedShift,
+                    shiftChangesFailed = loaded?.adjustmentsAfterClose == null,
+                )
+            }
+        }
     }
 
     fun openShiftDetailById(sessionId: String) {
@@ -177,7 +194,11 @@ class KasHarianViewModel(
             try {
                 when (val result = cashReconciliationRepository.getSessionById(sessionId)) {
                     is RepositoryResult.Success -> _uiState.update {
-                        it.copy(selectedShift = result.data, selectedExpense = null)
+                        it.copy(
+                            selectedShift = result.data,
+                            selectedExpense = null,
+                            shiftChangesFailed = !result.data.isOpenShift() && result.data.adjustmentsAfterClose == null,
+                        )
                     }
                     is RepositoryResult.Error -> _uiState.update {
                         it.copy(feedbackMessage = result.message)
@@ -256,6 +277,7 @@ class KasHarianViewModel(
                                     if (it.id == updated.id) updated else it
                                 },
                                 selectedShift = updated,
+                                shiftChangesFailed = false,
                                 forceCloseTarget = null,
                                 isForceClosing = false,
                                 forceCloseError = null,

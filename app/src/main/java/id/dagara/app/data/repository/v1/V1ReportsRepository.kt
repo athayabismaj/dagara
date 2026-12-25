@@ -422,6 +422,8 @@ internal fun CashSessionDto.toReportCashSession(): CashSession = CashSession(
     closedByName = closedByName,
     closeMode = closeMode,
     hasPendingReviews = hasPendingReviews,
+    isRecovered = recovered,
+    isCashCounted = cashCounted ?: true,
 )
 
 private fun StockValuationReportV1Dto.toDomain() = StockValuationReport(

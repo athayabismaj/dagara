@@ -63,6 +63,25 @@ class EscPosBuilderTest {
     }
 
     @Test
+    fun oldReceiptNumber_isPrintedOnlyWhenNumberWasReplaced() {
+        fun print(old: String?) = String(
+            ReceiptEscPosFormatter.buildReceiptBytes(
+                transaction = CashTransactionDetail(
+                    id = "tx-1", receiptId = "TRX-23122026-01-004-S1", originalReceiptId = old, sessionId = "s", customerId = null,
+                    customerName = null, type = "SALE", status = "PAID", total = BigDecimal.TEN, paidAmount = BigDecimal.TEN,
+                    amountTendered = BigDecimal.TEN, changeAmount = BigDecimal.ZERO, createdAt = "2026-12-23T10:30:00Z", items = emptyList(),
+                ),
+                storeName = "Toko", storeAddress = "", storePhone = "", paperSize = "58mm", openDrawer = false, autoCut = false,
+            ),
+            Charsets.ISO_8859_1,
+        )
+        val replaced = print("TRX-23122026-01-004")
+        assertTrue(replaced.contains("TRX-23122026-01-004-S1"))
+        assertTrue(replaced.lines().any { it.contains("No. lama:") && it.trimEnd().endsWith("TRX-23122026-01-004") })
+        assertTrue("No. lama" !in print(null))
+    }
+
+    @Test
     fun testBuildReceiptBytesFor58mm() {
         val transaction = CashTransactionDetail(
             id = "tx-123",

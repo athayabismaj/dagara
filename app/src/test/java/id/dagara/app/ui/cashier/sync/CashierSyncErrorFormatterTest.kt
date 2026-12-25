@@ -49,4 +49,15 @@ class CashierSyncErrorFormatterTest {
         }
         assertEquals(codes.size, messages.toSet().size)
     }
+
+    @Test
+    fun reasonsTheOwnerCanNowDecide_sayTheyWaitForTheOwner() {
+        listOf(
+            "OFFLINE_CONTENT_REJECTED", "OFFLINE_SESSION_DISMISSED", "CASH_SESSION_NOT_FOUND", "SESSION_ALREADY_CLOSED",
+            "SESSION_NUMBER_CONFLICT", "CUSTOMER_NOT_FOUND", "PRODUCT_NOT_FOUND",
+        ).forEach { code ->
+            val text = CashierSyncErrorFormatter.formatReason(SyncStatus.IN_REVIEW, null, code).orEmpty()
+            assertTrue("$code: $text", text.endsWith("enunggu keputusan pemilik."))
+        }
+    }
 }

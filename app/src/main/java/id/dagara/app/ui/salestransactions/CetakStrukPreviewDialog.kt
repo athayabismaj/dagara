@@ -96,6 +96,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import id.dagara.app.data.local.database.CachedStoreConfig
 import id.dagara.app.data.model.CashTransactionDetail
 import id.dagara.app.data.model.TransactionRefundResult
+import id.dagara.app.data.model.oldReceiptNumber
 import id.dagara.app.data.model.receiptNumber
 import id.dagara.app.data.model.remainingAmount
 import id.dagara.app.data.printer.receiptAdjustments
@@ -111,6 +112,7 @@ import id.dagara.app.ui.common.displayReceiptTitle
 import id.dagara.app.ui.components.TopFloatingCapsule
 import id.dagara.app.ui.components.notifications.AppNotifier
 import id.dagara.app.ui.components.notifications.LocalAppNotifier
+import id.dagara.app.ui.theme.LightDagaraColors
 import java.io.FileOutputStream
 import java.math.BigDecimal
 import java.text.DecimalFormat
@@ -403,6 +405,9 @@ internal fun ReceiptSummaryCard(
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
+                                transaction.oldReceiptNumber()?.let {
+                                    Text(text = "No. lama: $it", fontSize = 11.sp, color = LightDagaraColors.teksKedua, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
                             }
                         }
 

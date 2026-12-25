@@ -42,4 +42,19 @@ class ServerCapabilitiesRoutePolicyTest {
         assertEquals(AppRoute.CashierPos.route, resolveLandingRoute(clearedUser))
         assertTrue(AppRouteAccessPolicy.isAllowed(AppRoute.CashierPos.route, clearedUser))
     }
+
+    @Test
+    fun onlyOwnerOpensSyncReviewsEvenWhenServerGrantsCashierExtraCapabilities() {
+        val route = AppRoute.OwnerSyncReviews.route
+        val cashier = SessionUser(name = "Kasir", role = "KASIR", isActive = true, capabilities = ServerCapability.KASIR_DEFAULT_SET)
+        val cashierWithExtras = cashier.copy(capabilities = ServerCapability.OWNER_DEFAULT_SET + ServerCapability.KASIR_DEFAULT_SET)
+        val owner = cashier.copy(role = "OWNER", capabilities = ServerCapability.OWNER_DEFAULT_SET)
+
+        assertFalse(AppRouteAccessPolicy.isAllowed(route, cashier))
+        assertFalse(AppRouteAccessPolicy.isAllowed(route, cashier.copy(capabilities = emptySet())))
+        assertFalse(AppRouteAccessPolicy.isAllowed("$route?from=notification", cashierWithExtras))
+        assertFalse(AppRouteAccessPolicy.isAllowed(route, null as SessionUser?))
+        assertTrue(AppRouteAccessPolicy.isAllowed(route, owner))
+        assertFalse(AppRouteAccessPolicy.isAllowed(route, owner.copy(capabilities = setOf(ServerCapability.ANALYTICS_VIEW))))
+    }
 }

@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import id.dagara.app.data.model.CashExpense
 import id.dagara.app.data.model.CashSession
+import id.dagara.app.data.model.isCashUncounted
 import id.dagara.app.ui.kasharian.ShiftStatusTone
 import id.dagara.app.ui.kasharian.differenceAmount
 import id.dagara.app.ui.kasharian.displayCashAmount
@@ -68,7 +69,7 @@ import id.dagara.app.ui.kasharian.formatTimeDot
 import id.dagara.app.ui.kasharian.isOpenShift
 import id.dagara.app.ui.kasharian.nameInitials
 import id.dagara.app.ui.kasharian.parseLocalDateTime
-import id.dagara.app.ui.kasharian.shiftShortNumber
+import id.dagara.app.ui.kasharian.shiftName
 import id.dagara.app.ui.kasharian.shiftStatusBadge
 import id.dagara.app.ui.keuangan.components.KeuanganIcons
 import id.dagara.app.ui.keuangan.formatRupiahFull
@@ -94,12 +95,14 @@ internal fun ShiftDetailSheet(
     onOpenExpensesForShift: (CashSession) -> Unit,
     onPrintReport: (CashSession) -> Unit,
     onRequestForceClose: (CashSession) -> Unit,
+    hasChangesFailed: Boolean = false,
 ) {
+    val isUncounted = session.isCashUncounted
     val isOpen = session.isOpenShift()
     val expected = session.expectedCashAmount()
     val counted = session.displayCashAmount()
     val diff = session.differenceAmount()
-    val shiftNo = shiftShortNumber(session)
+    val shiftName = shiftName(session)
     val openDate = parseLocalDateTime(session.openedAt)?.toLocalDate() ?: today
     val (statusText, showDot, tone) = shiftStatusBadge(session)
     val statusColor = when (tone) {
@@ -168,7 +171,7 @@ internal fun ShiftDetailSheet(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = "Shift $shiftNo · ${formatDayHeading(openDate, today)}",
+                        text = "$shiftName · ${formatDayHeading(openDate, today)}",
                         style = keuanganTextStyle(13.sp, 18.sp, color = colors.teksKedua),
                     )
                 }
@@ -188,7 +191,7 @@ internal fun ShiftDetailSheet(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = if (isOpen) "Kas di laci saat ini" else "Kas dihitung kasir",
+                        text = if (isOpen) "Kas di laci saat ini" else if (isUncounted) "Kas seharusnya" else "Kas dihitung kasir",
                         style = keuanganTextStyle(13.sp, 18.sp, color = colors.teksKedua),
                     )
                     Row(
@@ -211,7 +214,7 @@ internal fun ShiftDetailSheet(
                 }
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = formatRupiahFull(if (isOpen) expected else counted),
+                    text = formatRupiahFull(if (isOpen || isUncounted) expected else counted),
                     style = keuanganTextStyle(
                         28.sp,
                         36.sp,
@@ -225,12 +228,16 @@ internal fun ShiftDetailSheet(
                 Text(
                     text = if (isOpen) {
                         "Masih buka sejak ${formatTimeDot(session.openedAt)}, berjalan ${formatDurationId(session.openedAt, null)}"
+                    } else if (isUncounted) {
+                        "Dari catatan penjualan dan pengeluaran"
                     } else {
                         "Seharusnya ${formatRupiahFull(expected)}"
                     },
                     style = keuanganTextStyle(13.sp, 18.sp, color = colors.teksKedua),
                 )
             }
+
+            ShiftRecoveredNotice(session, colors)
 
             // (3) Hitungan kas
             DetailSectionBlock(title = "Hitungan kas", isTablet = isTablet, colors = colors) {
@@ -264,7 +271,7 @@ internal fun ShiftDetailSheet(
                     isTotal = true,
                 )
                 if (!isOpen) {
-                    CalcRow("", "Kas dihitung kasir", formatRupiahFull(counted), isTablet = isTablet, colors = colors)
+                    CalcRow("", "Kas dihitung kasir", if (isUncounted) "Belum dihitung" else formatRupiahFull(counted), isTablet = isTablet, colors = colors)
                     HorizontalDivider(
                         thickness = 1.dp,
                         color = colors.garis,
@@ -276,6 +283,7 @@ internal fun ShiftDetailSheet(
                         else -> colors.teks
                     }
                     val diffText = when {
+                        isUncounted -> "Belum diketahui"
                         diff == 0L -> "Rp 0"
                         diff < 0L -> "−${formatRupiahFull(-diff)}"
                         else -> "+${formatRupiahFull(diff)}"
@@ -322,6 +330,8 @@ internal fun ShiftDetailSheet(
                     )
                 }
             }
+
+            ShiftChangesSection(session, hasChangesFailed, today, isTablet, colors)
 
             // (4) Penjualan — semua field BERSIH dari server; sembunyikan baris bila null.
             // Hitungan kas di atas tetap memakai totalCashSales dan totalCashOutReversal.

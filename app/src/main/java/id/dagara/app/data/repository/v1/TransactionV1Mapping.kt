@@ -25,6 +25,7 @@ private fun CashierTransactionDto.uiPaymentMethods(): List<String> {
 internal fun CashierTransactionDto.toCashTransaction(): CashTransaction = CashTransaction(
     id = id,
     receiptId = receiptNumber.ifBlank { id },
+    originalReceiptId = originalReceiptNumber?.takeIf(String::isNotBlank),
     sessionId = cashSessionId,
     customerId = customerId,
     customerName = customerName,
@@ -43,6 +44,7 @@ internal fun CashierTransactionDto.toCashTransaction(): CashTransaction = CashTr
 internal fun CashierTransactionDto.toCashTransactionDetail(): CashTransactionDetail = CashTransactionDetail(
     id = id,
     receiptId = receiptNumber.ifBlank { id },
+    originalReceiptId = originalReceiptNumber?.takeIf(String::isNotBlank),
     sessionId = cashSessionId,
     customerId = customerId,
     customerName = customerName,

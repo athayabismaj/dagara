@@ -19,6 +19,7 @@ data class CashSession(
     /** Nomor sesi server Go (`SHF-…`); null untuk sesi legacy/lokal. */
     val sessionNumber: String? = null,
     val terminalCode: String? = null,
+    val outletId: String? = null,
     val outletName: String? = null,
     val totalCashSales: BigDecimal = BigDecimal.ZERO,
     val totalCashOutReversal: BigDecimal = BigDecimal.ZERO,
@@ -35,7 +36,27 @@ data class CashSession(
     val hasCashBreakdown: Boolean = true,
     /** Dihitung di HP dan mungkin tidak memuat penjualan online; selisihnya belum pasti. */
     val isEstimate: Boolean = false,
+    /** Shift susulan yang dibuat server saat pemilik menerima data dari shift yang tidak ada di server. */
+    val isRecovered: Boolean = false,
+    /** `false`: uangnya belum dihitung dan [closingCash] hanya mengikuti kas seharusnya. Lihat [isCashUncounted]. */
+    val isCashCounted: Boolean = true,
+    /** Perubahan kas seharusnya setelah ditutup, terbaru dulu; `null` bila belum dimuat. */
+    val adjustmentsAfterClose: List<CashSessionAdjustment>? = null,
 )
+
+data class CashSessionAdjustment(
+    val changedAt: String,
+    val actorName: String?,
+    val trigger: String,
+    val expectedCashBefore: BigDecimal,
+    val expectedCashAfter: BigDecimal,
+    val differenceBefore: BigDecimal,
+    val differenceAfter: BigDecimal,
+)
+
+/** Shift sudah tutup tetapi uangnya belum dihitung: selisih 0 di sini bukan berarti kas cocok. */
+val CashSession.isCashUncounted: Boolean
+    get() = !isCashCounted && !status.equals("OPEN", ignoreCase = true)
 
 data class CashSessionPage(
     val data: List<CashSession>,
@@ -84,6 +105,8 @@ data class CashTransaction(
     val voidedAt: String? = null,
     val voidReason: String? = null,
     val flags: List<String> = emptyList(),
+    /** Nomor pada struk pembeli bila nota disimpan dengan nomor pengganti (`-S1`). */
+    val originalReceiptId: String? = null,
 )
 
 data class TransactionPaymentDetail(
@@ -162,6 +185,8 @@ data class CashTransactionDetail(
     val refundReason: String? = null,
     val refundRequestedByName: String? = null,
     val refundedAt: String? = null,
+    /** Nomor pada struk pembeli bila nota disimpan dengan nomor pengganti (`-S1`). */
+    val originalReceiptId: String? = null,
 )
 
 fun CashTransactionDetail.remainingAmount(): BigDecimal =
@@ -169,6 +194,15 @@ fun CashTransactionDetail.remainingAmount(): BigDecimal =
 
 fun CashTransactionDetail.receiptNumber(): String =
     receiptId.ifBlank { id }
+
+/** Nomor lama yang tertulis di struk pembeli; `null` bila nomornya tidak pernah diganti. */
+fun CashTransactionDetail.oldReceiptNumber(): String? =
+    originalReceiptId?.trim()?.takeIf { it.isNotEmpty() && !it.equals(receiptNumber(), ignoreCase = true) }
+
+fun CashTransaction.matchesReceiptNumber(query: String): Boolean =
+    receiptId.contains(query, ignoreCase = true) ||
+        originalReceiptId?.contains(query, ignoreCase = true) == true ||
+        id.contains(query, ignoreCase = true)
 
 fun CashTransaction.remainingAmount(): BigDecimal =
     total.subtract(paidAmount).coerceAtLeast(BigDecimal.ZERO)

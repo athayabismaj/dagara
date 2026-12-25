@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.dagara.app.data.model.CashTransactionDetail
 import id.dagara.app.data.model.CashTransactionItem
+import id.dagara.app.data.model.oldReceiptNumber
 import id.dagara.app.data.model.receiptNumber
 import id.dagara.app.data.model.remainingAmount
 import id.dagara.app.data.printer.DELIVERY_FEE_LABEL
@@ -81,6 +82,7 @@ internal fun DetailEntityHeader(
     colors: DagaraColorTokens,
     onCopyNumber: () -> Unit,
     testTag: String,
+    oldNumber: String? = null,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
@@ -135,6 +137,13 @@ internal fun DetailEntityHeader(
                     contentDescription = "Salin nomor",
                     tint = colors.teksKedua,
                     modifier = Modifier.size(13.dp),
+                )
+            }
+            oldNumber?.let {
+                Text(
+                    text = "No. lama: $it",
+                    style = keuanganTextStyle(12.sp, 16.sp, color = colors.teksKedua, tabularNumbers = true),
+                    modifier = Modifier.testTag("detail-struk-old-number"),
                 )
             }
         }
@@ -578,6 +587,7 @@ internal fun buildInfoRows(
     add("Kasir" to (tx.cashierName?.ifBlank { "-" } ?: "-"))
     add("Metode" to formatSaleMethodsLabel(tx.paymentMethods))
     add("No. struk" to tx.receiptNumber())
+    tx.oldReceiptNumber()?.let { add("No. lama" to it) }
     if (!isWalkInCustomer(tx.customerName)) {
         add("Pelanggan" to tx.customerName!!.trim())
     }

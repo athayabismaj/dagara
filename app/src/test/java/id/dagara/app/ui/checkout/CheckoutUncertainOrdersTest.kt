@@ -14,6 +14,7 @@ import id.dagara.app.data.model.CashTransaction
 import id.dagara.app.data.repository.RepositoryResult
 import java.math.BigDecimal
 import id.dagara.app.navigation.observeUncertainOrderCount
+import id.dagara.app.ui.common.UiText
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -415,7 +416,7 @@ class CheckoutUncertainOrdersTest {
     @Test fun `catatan lama lewat 72 jam yang notanya ada dianggap tersimpan`() = runTest(dispatcher) {
         writeLegacyDraft(activeSku = "A")
         writeLegacyRecord(createdAt = now - 100L * 3_600_000)
-        receiptAnswer = { RepositoryResult.Success(listOf(savedTransaction("tx-lama", it, 20_000))) }
+        receiptAnswer = { RepositoryResult.Success(listOf(savedTransaction("tx-lama", it, 20_000, issuedAt = "2026-12-20T03:00:00Z"))) }
         val vm = openApp()
         assertTrue(vm.uiState.value.hasAmbiguousCheckout)
         server.nextAnswer = refusedAsTooOld
@@ -458,5 +459,41 @@ class CheckoutUncertainOrdersTest {
         pay(vm)
         assertTrue(vm.uiState.value.hasAmbiguousCheckout)
         assertEquals(1, storedCheckouts().size)
+    }
+
+    @Test fun `nota orang lain dengan nomor dan total sama tidak dianggap milik pesanan ini`() = runTest(dispatcher) {
+        writeLegacyDraft(activeSku = "A")
+        writeLegacyRecord(createdAt = now - 100L * 3_600_000)
+        receiptAnswer = { RepositoryResult.Success(listOf(savedTransaction("tx-lain", it, 20_000, issuedAt = "2026-12-20T10:07:00+07:00"))) }
+        val vm = openApp()
+        server.nextAnswer = refusedAsTooOld
+        pay(vm)
+        assertFalse(vm.uiState.value.hasAmbiguousCheckout)
+        assertEquals("pesanan tidak dibuang", 1, vm.uiState.value.cartItems.size)
+    }
+
+    @Test fun `belum pasti selalu menjelaskan jalan keluarnya`() = runTest(dispatcher) {
+        writeLegacyDraft(activeSku = "A")
+        writeLegacyRecord(createdAt = now - 60_000)
+        val vm = openApp()
+        server.nextAnswer = refusedAsTooOld
+        pay(vm)
+        assertTrue(vm.uiState.value.hasAmbiguousCheckout)
+        assertEquals(UiText.DynamicString(stillUncertainMessage(isTooEarly = true)), vm.uiState.value.errorEvent)
+        now += 5 * 60_000
+        server.nextAnswer = refusedAsTooOld
+        pay(vm)
+        assertFalse(vm.uiState.value.hasAmbiguousCheckout)
+    }
+
+    @Test fun `kunci yang sudah dikenal server berarti tersimpan walau notanya tidak bisa ditunjukkan`() = runTest(dispatcher) {
+        writeLegacyDraft(activeSku = "A")
+        writeLegacyRecord(createdAt = now - 60_000)
+        val vm = openApp()
+        server.nextAnswer = RepositoryResult.Error("IDEMPOTENCY_KEY_REUSED", "x", httpStatus = 409)
+        pay(vm)
+        assertTrue("tidak boleh terjual dua kali", vm.uiState.value.cartItems.isEmpty())
+        assertTrue(storedCheckouts().isEmpty())
+        assertEquals(UiText.DynamicString(knownToServerMessage(legacyNote)), vm.uiState.value.errorEvent)
     }
 }

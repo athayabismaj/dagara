@@ -17,7 +17,7 @@ Bahasa UI: Indonesia. Identifier kode: Inggris.
 ## Stack
 
 Kotlin · Jetpack Compose (Material 3) · Room · Retrofit + OkHttp · kotlinx.serialization ·
-WorkManager · DI manual lewat `data/di/AppContainer.kt` · minSdk 28 · Roborazzi untuk screenshot test.
+WorkManager · DI manual lewat `data/di/AppContainer.kt` · minSdk 26 · Roborazzi untuk screenshot test.
 
 ## Perintah
 

@@ -97,4 +97,12 @@ class OfflineCheckoutPayloadPlannerTest {
         assertEquals(70_000L, data.totals.remainingAmount)
         assertEquals(14, data.dueDays)
     }
+
+    @Test
+    fun everyItemCarriesItsNameAtSale_shortenedToTheServerLimit() {
+        val long = semen(1).copy(productId = "prod-besi", productName = "  " + "Besi ".repeat(40))
+        val data = ready(OfflineCheckoutPayloadPlanner.plan(state(listOf(semen(1), long)), listOf("unit-sak", "unit-sak"), null, null)).data
+        assertEquals("Semen", data.items[0].productName)
+        assertEquals("Besi ".repeat(30), data.items[1].productName)
+    }
 }

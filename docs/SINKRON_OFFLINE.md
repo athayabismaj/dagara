@@ -37,39 +37,51 @@ Yang saling bergantung tetap berurutan (`SyncDependencyGate`):
 | Usaha ditangguhkan, wajib update, atau wajib ganti sandi | Tidak | Antrean dijeda, lanjut setelah beres |
 | Shift lama masih terbuka di server | Tidak | Tutup shift itu, atau pemilik menutup paksa |
 | Peran kasir berubah (403) | Tidak | Pemilik mengembalikan peran, lalu coba lagi |
-| Harga, satuan, pajak, diskon manual | Ya | Pemilik menerima nilai kasir |
-| Waktu tidak cocok, shift terlalu lama | Ya | Pemilik menerima waktu disesuaikan |
-| Stok kurang | Ya | Pemilik membetulkan stok, lalu coba ulang |
-| Perangkat dinonaktifkan | Ya | Pemilik mengaktifkan lagi, lalu coba ulang |
-| Tutup shift, padahal sudah ditutup di server | Ya | Pemilik memilih "Jangan catat penutupan shift ini" |
+| Harga, satuan, pajak, diskon manual | Ya | "Terima": dicatat memakai nilai kasir |
+| Waktu tidak cocok, shift terlalu lama | Ya | "Terima": konfirmasi menampilkan tanggal yang dipakai server |
+| Stok kurang | Ya | Pemilik menyesuaikan stok dari tautan di rincian, lalu "Terima" |
+| Perangkat dinonaktifkan | Ya | Pemilik mengaktifkan lagi bila perlu, lalu "Terima" |
+| Tutup shift, padahal sudah ditutup di server | Ya | Pemilik memilih "Terima" atau "Jangan catat" |
 | Pelanggan baru ditolak karena isinya | Tidak | Dicegah saat mengetik. Yang terlanjur tersimpan belum bisa diperbaiki di aplikasi |
 
-"Jangan catat transaksi ini" hanya untuk pemilik, meminta alasan, dan menampilkan nominal serta akibatnya.
+"Terima" dan "Jangan catat" hanya untuk pemilik. Keduanya meminta catatan dan menampilkan nominal, tanggal, kasir,
+serta akibatnya pada omzet, stok, dan kas shift. Hanya bagian tunai yang mengubah kas. "Buka shift" juga boleh tidak
+dicatat; penjualan shift itu lalu masuk tinjauan satu per satu.
+
+Bila barang sudah diopname setelah terjual, stoknya perlu dinaikkan dulu supaya tidak terpotong dua kali. Bila riwayat
+opname gagal dimuat, aplikasi mengatakan belum bisa diperiksa.
+
+Bila jawaban server tidak sampai, keputusan dikunci dan pemilik menekan "Periksa lagi" (membaca keadaan terbaru).
+Jika ternyata belum tercatat, keputusan bisa dikirim lagi. Server hanya mencatat satu keputusan, termasuk saat dua
+perangkat pemilik memutuskan bersamaan.
+
+Pilihan "Jangan catat":
 Datanya disimpan dengan status `DISMISSED`: tidak dikirim lagi dan tidak dihitung "belum terkirim".
 
-## Belum bisa diselesaikan tanpa backend
+## Empat jalan buntu lama (sudah ditangani backend)
 
-Di aplikasi ditandai "Belum bisa diselesaikan" (`SyncDeadEnd`): datanya aman di HP ini, jangan hapus
-aplikasi, buka Bantuan.
+Dulu empat kejadian ini tidak punya penyelesaian. Sejak backend punya `POST /sync/reviews/{id}/accept`, semuanya
+masuk "Perlu ditinjau" dan pemilik memutuskan "Terima" atau "Jangan catat".
 
-| # | Kejadian | Akibat |
+| # | Kejadian | Sekarang |
 |---|---|---|
-| 1 | Isi penjualan, pengeluaran, atau shift ditolak (400/422) | Selalu ditolak dan tidak pernah sampai ke pemilik |
-| 2 | `RECEIPT_NUMBER_CONFLICT`, `CASH_SESSION_NOT_FOUND`, `CUSTOMER_NOT_FOUND`, `PRODUCT_NOT_FOUND` | Masuk tinjauan, tetapi pemilik hanya bisa tidak mencatatnya |
-| 3 | `TERMINAL_DEVICE_MISMATCH`: perangkat dipindah ke HP lain, HP lama masih berjualan offline | Sama seperti nomor 2. Bila yang tertahan "Buka shift", seluruh isi shift ikut tertahan |
-| 4 | "Buka shift" tidak dicatat pemilik | Semua penjualan shift itu ditolak 409 selamanya. Aplikasi ini tidak menawarkan pilihan itu |
+| 1 | Isi penjualan, pengeluaran, atau shift ditolak | Dijawab `202 IN_REVIEW` dengan alasan `OFFLINE_CONTENT_REJECTED`. 400 hanya untuk kiriman yang tidak bisa dibaca sama sekali |
+| 2 | `RECEIPT_NUMBER_CONFLICT`, `CASH_SESSION_NOT_FOUND`, `CUSTOMER_NOT_FOUND`, `PRODUCT_NOT_FOUND` | Bisa diterima. Nomor nota yang bentrok diganti berakhiran `-S1`, shift yang tidak ada dibuatkan shift susulan, nota DP/kredit meminta pelanggan. Barang yang tidak ada di server tetap tidak bisa diterima |
+| 3 | `TERMINAL_DEVICE_MISMATCH` | Bisa diterima bila HP itu pernah memakai perangkat kasir tersebut |
+| 4 | "Buka shift" tidak dicatat pemilik | Penjualannya masuk tinjauan satu per satu dengan alasan `OFFLINE_SESSION_DISMISSED` |
 
-Kebutuhan backend (fase terpisah):
+Data yang terlanjur gagal di versi lama (400/404/409/422) dikirim ulang otomatis satu kali dengan isi dan identitas yang
+sama (`RejectedContentResend`). Kesempatan itu baru habis setelah server menjawab dengan penolakan lagi; koneksi putus
+atau gangguan server tidak menghabiskannya. Setelah itu kasir masih bisa memakai "Kirim sekarang".
 
-- Isi yang ditolak masuk tinjauan, bukan langsung 400.
-- Pemilik bisa menerima kasus nomor 2 dan 3, dengan nomor nota baru bila bentrok.
-- Penjualan dari shift yang tidak dicatat ikut masuk tinjauan.
+Yang tetap tidak bisa diterima dijawab `422 SYNC_REVIEW_NOT_ACCEPTABLE` beserta sebabnya di `details.problems`.
 
 ## Batas panjang teks
 
-Server menghitung byte UTF-8 (`len()` Go), jadi satu emoji bernilai 4. Aplikasi memakai hitungan yang sama
-(`ServerTextLimit`), membatasi saat mengetik, dan menolak sebelum menyimpan bila masih kelebihan. Teks tidak
-pernah dipotong diam-diam saat dikirim.
+Server menghitung per karakter Unicode (code point) setelah spasi di awal dan akhir dibuang, jadi "é" dan "🧱"
+masing-masing bernilai 1. Aplikasi memakai hitungan yang sama (`ServerTextLimit`), membatasi saat mengetik, dan
+menolak sebelum menyimpan bila masih kelebihan. Teks tidak pernah dipotong diam-diam saat dikirim. Kata sandi
+tetap dihitung per byte (8–72).
 
 ## Angka shift yang ditutup offline
 

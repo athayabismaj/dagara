@@ -36,7 +36,7 @@ import id.dagara.app.ui.kasharian.displayCashAmount
 import id.dagara.app.ui.kasharian.formatTimeDot
 import id.dagara.app.ui.kasharian.isOpenShift
 import id.dagara.app.ui.kasharian.parseLocalDateTime
-import id.dagara.app.ui.kasharian.shiftShortNumber
+import id.dagara.app.ui.kasharian.shiftName
 import id.dagara.app.ui.kasharian.shiftStatusBadge
 import id.dagara.app.ui.keuangan.formatRupiahFull
 import id.dagara.app.ui.keuangan.keuanganTextStyle
@@ -52,12 +52,14 @@ internal fun ShiftRow(
     colors: DagaraColorTokens,
     onClick: () -> Unit,
 ) {
-    val shiftNo = shiftShortNumber(session)
+    val shiftName = shiftName(session)
     val openDate = parseLocalDateTime(session.openedAt)?.toLocalDate()
     val subtitle = if (session.isOpenShift()) {
-        "Shift $shiftNo · sejak ${formatTimeDot(session.openedAt)}"
+        "$shiftName · sejak ${formatTimeDot(session.openedAt)}"
+    } else if (session.isRecovered) {
+        shiftName
     } else {
-        "Shift $shiftNo · ${formatTimeDot(session.openedAt)}–${formatTimeDot(session.closedAt)}"
+        "$shiftName · ${formatTimeDot(session.openedAt)}–${formatTimeDot(session.closedAt)}"
     }
     val (statusLabel, showDot, tone) = shiftStatusBadge(session)
     val statusColor = when (tone) {

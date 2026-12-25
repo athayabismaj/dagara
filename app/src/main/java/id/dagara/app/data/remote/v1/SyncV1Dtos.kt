@@ -78,21 +78,11 @@ interface SyncV1Api {
         @Path("id") id: String,
     ): Response<ApiEnvelope<OwnerSyncReviewV1Dto>>
 
-    @POST("/api/v1/sync/reviews/{id}/retry")
-    suspend fun retryReview(
+    /** Mencatat kiriman apa adanya untuk semua jenis dan semua alasan; keputusan kedua dijawab 409. */
+    @POST("/api/v1/sync/reviews/{id}/accept")
+    suspend fun acceptReview(
         @Path("id") id: String,
-    ): Response<ApiEnvelope<SyncReviewActionV1Dto>>
-
-    @POST("/api/v1/sync/reviews/{id}/accept-client-values")
-    suspend fun acceptClientValues(
-        @Path("id") id: String,
-        @Body request: ResolveReviewNoteV1Request,
-    ): Response<ApiEnvelope<SyncReviewActionV1Dto>>
-
-    @POST("/api/v1/sync/reviews/{id}/accept-adjusted-time")
-    suspend fun acceptAdjustedTime(
-        @Path("id") id: String,
-        @Body request: ResolveReviewNoteV1Request,
+        @Body request: AcceptSyncReviewV1Request,
     ): Response<ApiEnvelope<SyncReviewActionV1Dto>>
 
     @POST("/api/v1/sync/reviews/{id}/dismiss")
@@ -139,6 +129,8 @@ data class SyncCashExpenseRequestDto(
 @Serializable
 data class SyncCheckoutItemRequestDto(
     val productId: String,
+    /** Nama saat dijual, supaya pemilik mengenali barangnya di tinjauan walau produknya tidak ada di server. */
+    val productName: String? = null,
     val unitId: String? = null,
     @Serializable(with = FlexibleDecimalSerializer::class) val qty: BigDecimal,
     val discountSource: String,
@@ -231,11 +223,51 @@ data class OwnerSyncReviewV1Dto(
     val resolvedAt: String? = null,
     val resultingResourceId: String? = null,
     val createdAt: String = "",
+    /** Hanya pada `CHECKOUT`. */
+    val saleSummary: OfflineSaleSummaryV1Dto? = null,
+)
+
+/** Isi penjualan yang masih terbaca; nominal yang tidak terbaca bernilai 0. */
+@Serializable
+data class OfflineSaleSummaryV1Dto(
+    val receiptNumber: String? = null,
+    val occurredAt: String? = null,
+    val paymentType: String? = null,
+    val customerName: String? = null,
+    val total: Long = 0L,
+    val paidAmount: Long = 0L,
+    val changeAmount: Long = 0L,
+    val remainingAmount: Long = 0L,
+    val notes: String? = null,
+    val payments: List<OfflineSalePaymentV1Dto> = emptyList(),
+    val items: List<OfflineSaleItemV1Dto> = emptyList(),
 )
 
 @Serializable
-data class ResolveReviewNoteV1Request(
+data class OfflineSalePaymentV1Dto(
+    val method: String = "",
+    val amount: Long = 0L,
+    val reference: String? = null,
+)
+
+@Serializable
+data class OfflineSaleItemV1Dto(
+    val productId: String = "",
+    val productName: String? = null,
+    val productFound: Boolean = false,
+    val unitSymbol: String? = null,
+    val qty: String = "",
+    val grossAmount: Long = 0L,
+    val discountAmount: Long = 0L,
+    val subtotal: Long = 0L,
+    val note: String? = null,
+)
+
+/** [customerId] hanya dikirim setelah server memintanya; selain itu server menolaknya (400). */
+@Serializable
+data class AcceptSyncReviewV1Request(
     val note: String,
+    val customerId: String? = null,
 )
 
 @Serializable
@@ -257,4 +289,7 @@ data class SyncReviewActionV1Dto(
     val resultingResourceId: String? = null,
     val flags: List<String> = emptyList(),
     val cashImpact: SyncReviewCashImpactV1Dto? = null,
+    val receiptNumber: String? = null,
+    val originalReceiptNumber: String? = null,
+    val recoveredSessionNumber: String? = null,
 )

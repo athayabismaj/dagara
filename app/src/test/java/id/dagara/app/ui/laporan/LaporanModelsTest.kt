@@ -205,6 +205,12 @@ class LaporanModelsTest {
         assertEquals(2, rows[0].sessionCount)
         assertEquals("Perangkat 01, 03", rows[0].devicesLabel)
         assertEquals(-5_000L, rows[0].difference)
+
+        val uncounted = sessions.first { it.status == "CLOSED" }.copy(difference = BigDecimal.ZERO, isRecovered = true, isCashCounted = false)
+        assertEquals(1, aggregateClosedShiftSummary(listOf(uncounted)).uncountedCount)
+        val row = aggregateCashierShiftRows(listOf(uncounted)).single()
+        assertEquals("Uang belum dihitung", shiftDifferenceBadge(row.difference, row.uncountedCount).first)
+        assertEquals("Kas cocok", shiftDifferenceBadge(0L, 0).first)
     }
 
     @Test

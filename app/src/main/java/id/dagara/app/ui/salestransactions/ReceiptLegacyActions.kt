@@ -17,6 +17,7 @@ import android.print.PrintManager
 import android.print.pdf.PrintedPdfDocument
 import id.dagara.app.data.local.database.CachedStoreConfig
 import id.dagara.app.data.model.CashTransactionDetail
+import id.dagara.app.data.model.oldReceiptNumber
 import id.dagara.app.data.model.receiptNumber
 import id.dagara.app.data.model.remainingAmount
 import id.dagara.app.data.printer.DELIVERY_FEE_LABEL
@@ -128,6 +129,7 @@ internal fun buildReceiptShareText(
     sb.appendLine("Bukti Transaksi Pembayaran")
     sb.appendLine("================================")
     sb.appendLine("No. Struk : ${transaction.receiptNumber()}")
+    transaction.oldReceiptNumber()?.let { sb.appendLine("No. lama  : $it") }
     sb.appendLine("Tanggal   : ${formatOwnerReceiptDateTime(transaction.createdAt)}")
     sb.appendLine("Kasir     : ${transaction.cashierName ?: "-"}")
     sb.appendLine("Pelanggan : ${transaction.customerName ?: "Pelanggan umum"}")

@@ -1,52 +1,78 @@
 package id.dagara.app.ui.syncreviews
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import id.dagara.app.data.repository.CustomerRepository
 import id.dagara.app.data.repository.v1.OwnerSyncReviewRepository
-import id.dagara.app.ui.dashboard.owner.DashboardNavDestination
-import id.dagara.app.ui.dashboard.owner.OwnerSyncReviewScreen
+import id.dagara.app.ui.receivables.CustomerSelectionDialog
+import id.dagara.app.ui.syncreviews.components.SyncReviewSheetActions
 
+/** [stockSavedMessage] terisi sekali setelah Sesuaikan stok yang dibuka dari sini tersimpan. */
 @Composable
 fun OwnerSyncReviewRoute(
-    ownerSyncReviewRepository: OwnerSyncReviewRepository,
+    repository: OwnerSyncReviewRepository,
+    stockChecker: SyncReviewStockChecker,
+    customerRepository: CustomerRepository,
     onBack: () -> Unit,
-    onDashboardClick: () -> Unit,
-    onTransactionsClick: () -> Unit,
-    onFinanceClick: () -> Unit,
-    onStockClick: () -> Unit,
-    viewModel: OwnerSyncReviewViewModel = viewModel(
-        factory = OwnerSyncReviewViewModel.factory(ownerSyncReviewRepository),
-    ),
+    onAdjustStock: (productId: String, outletId: String?) -> Unit,
+    stockSavedMessage: String?,
+    onStockSavedMessageShown: () -> Unit,
+    viewModel: OwnerSyncReviewViewModel = viewModel(factory = OwnerSyncReviewViewModel.factory(repository, stockChecker)),
 ) {
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    var pickingCustomer by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(stockSavedMessage) {
+        if (stockSavedMessage != null) {
+            viewModel.onStockAdjusted()
+            onStockSavedMessageShown()
+        }
+    }
 
     OwnerSyncReviewScreen(
-        uiState = uiState,
-        onSelectStatus = viewModel::selectStatus,
-        onSelectKind = viewModel::selectKind,
-        onSelectCashier = viewModel::selectCashier,
-        onDateRangeSelected = viewModel::setDateRange,
-        onResetFilters = viewModel::resetFilters,
-        onRefresh = viewModel::refresh,
-        onLoadNextPage = viewModel::loadNextPage,
-        onOpenReview = viewModel::openReviewDetail,
-        onCloseDetail = viewModel::closeDetail,
-        onRetryReview = viewModel::retrySelectedReview,
-        onAcceptClientValues = viewModel::acceptClientValues,
-        onAcceptAdjustedTime = viewModel::acceptAdjustedTime,
-        onDismissReview = viewModel::dismissSelectedReview,
-        onClearMessages = viewModel::clearMessages,
-        onBack = onBack,
-        onNavSelect = { dest ->
-            when (dest) {
-                DashboardNavDestination.BERANDA -> onDashboardClick()
-                DashboardNavDestination.TRANSAKSI -> onTransactionsClick()
-                DashboardNavDestination.KEUANGAN -> onFinanceClick()
-                DashboardNavDestination.STOK -> onStockClick()
-                DashboardNavDestination.MENU -> onBack()
-            }
-        },
+        state = state,
+        actions = SyncReviewListActions(
+            onBack = onBack,
+            onSelectStatus = viewModel::selectStatus,
+            onApplyFilter = viewModel::applyFilter,
+            onRefresh = viewModel::refresh,
+            onLoadMore = viewModel::loadNextPage,
+            onOpenReview = viewModel::openReview,
+            onMessageShown = viewModel::clearMessage,
+        ),
+        sheetActions = SyncReviewSheetActions(
+            onClose = viewModel::closeReview,
+            onReload = viewModel::reloadDetail,
+            onStep = viewModel::goToStep,
+            onNoteChange = viewModel::changeNote,
+            onReasonChange = viewModel::changeReason,
+            onPickCustomer = { pickingCustomer = true },
+            onAccept = viewModel::accept,
+            onDismiss = viewModel::dismiss,
+            onCheckDecision = viewModel::checkDecision,
+            onRecheckStock = viewModel::recheckStock,
+            onAdjustStock = { productId, outletId ->
+                viewModel.startStockAdjustment(productId)
+                onAdjustStock(productId, outletId)
+            },
+        ),
     )
+
+    if (pickingCustomer && state.detail?.needsCustomer == true) {
+        CustomerSelectionDialog(
+            customerRepository = customerRepository,
+            selectedCustomerId = state.detail?.customer?.id.orEmpty(),
+            onCustomerSelected = { customer ->
+                pickingCustomer = false
+                viewModel.chooseCustomer(SyncReviewCustomerChoice(customer.id, customer.name))
+            },
+            onDismiss = { pickingCustomer = false },
+        )
+    }
 }

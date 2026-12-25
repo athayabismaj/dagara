@@ -3,6 +3,7 @@ package id.dagara.app.ui.kategorisatuan
 import androidx.compose.runtime.Immutable
 import id.dagara.app.data.model.ProductCategory
 import id.dagara.app.data.model.ProductUnit
+import id.dagara.app.data.validation.charCount
 import id.dagara.app.ui.settings.ProfileToastState
 import java.text.Collator
 import java.util.Locale
@@ -104,8 +105,8 @@ internal data class KategoriSatuanFormState(
 }
 
 /**
- * Dialog hapus. [InUse] hanya dari `409 RESOURCE_IN_USE` (mis. satuan tercatat di riwayat transaksi);
- * yang jumlah produknya sudah diketahui tidak sampai ke sini karena tombol Hapus di lembar mati.
+ * Dialog hapus. "Masih dipakai" langsung dari `productCount > 0` (tanpa DELETE), atau dari `409 RESOURCE_IN_USE`
+ * (mis. satuan tercatat di riwayat transaksi) dengan [InUse.productCount] `null`.
  */
 internal sealed interface KategoriSatuanDeleteDialog {
     val tab: KategoriSatuanTab
@@ -123,6 +124,8 @@ internal sealed interface KategoriSatuanDeleteDialog {
     data class InUse(
         override val tab: KategoriSatuanTab,
         override val item: KategoriSatuanItem,
+        /** Jumlah produk dari daftar; `null` bila diketahui dari jawaban `RESOURCE_IN_USE` server. */
+        val productCount: Long? = null,
     ) : KategoriSatuanDeleteDialog
 }
 
@@ -151,16 +154,6 @@ internal data class KategoriSatuanUiState(
     val visibleItems: List<KategoriSatuanItem> get() = filterKategoriSatuan(active.items, query)
 
     val isSearching: Boolean get() = normalizeKategoriSatuanText(query).isNotEmpty()
-
-    /** Jumlah produk terbaru yang memakai data di lembar ubah; `null` bila tidak dipakai atau tidak diketahui. */
-    val formUsedByProducts: Long?
-        get() {
-            val form = form ?: return null
-            val editing = form.editing ?: return null
-            // Daftar bisa sudah dimuat ulang sejak lembar dibuka.
-            val latest = data(form.tab).items.firstOrNull { it.id == editing.id } ?: editing
-            return latest.productCount?.takeIf { it > 0 }
-        }
 
     /** Kata cari dipakai sebagai nama awal lembar tambah hanya saat tidak ada yang cocok. */
     val addPrefill: String
@@ -222,7 +215,7 @@ internal fun validateKategoriSatuanForm(
     val nameMax = KategoriSatuanLimits.nameMax(form.tab)
     val nameError = when {
         name.isEmpty() -> "Wajib diisi."
-        name.length > nameMax -> "Paling banyak $nameMax karakter."
+        name.charCount() > nameMax -> "Paling banyak $nameMax karakter."
         others.any { kategoriSatuanCompareKey(it.name) == kategoriSatuanCompareKey(name) } ->
             "${form.tab.cap} ini sudah ada."
         else -> null
@@ -235,17 +228,13 @@ internal fun validateKategoriSatuanForm(
     }
     val symbolError = when {
         symbol.isEmpty() -> "Wajib diisi."
-        symbol.length > KategoriSatuanLimits.UNIT_SYMBOL_MAX ->
+        symbol.charCount() > KategoriSatuanLimits.UNIT_SYMBOL_MAX ->
             "Paling banyak ${KategoriSatuanLimits.UNIT_SYMBOL_MAX} karakter."
         symbolOwner != null -> "Singkatan ini sudah dipakai ${symbolOwner.name}."
         else -> null
     }
     return KategoriSatuanValidation(nameError, symbolError)
 }
-
-/** Alasan tombol Hapus mati, ditulis di lembar ubah. */
-internal fun kategoriSatuanDeleteBlockedText(tab: KategoriSatuanTab, productCount: Long): String =
-    "Dipakai $productCount produk. ${tab.cap} hanya bisa dihapus setelah produknya dipindah."
 
 /** Contoh harga di bawah kolom singkatan: "Rp 62.000/kg". */
 internal fun kategoriSatuanPricePreview(symbol: String): String {
@@ -255,7 +244,7 @@ internal fun kategoriSatuanPricePreview(symbol: String): String {
 
 /** Penghitung di kanan label Singkatan: "2/20" (dihitung per karakter, sama dengan batas server). */
 internal fun kategoriSatuanSymbolCounter(symbol: String): String =
-    "${symbol.length}/${KategoriSatuanLimits.UNIT_SYMBOL_MAX}"
+    "${symbol.charCount()}/${KategoriSatuanLimits.UNIT_SYMBOL_MAX}"
 
 /** Label pembaca layar baris: "Ubah Sak, singkatan sak, 18 produk" (tanpa jumlah bila server tidak mengirimnya). */
 internal fun kategoriSatuanRowLabel(item: KategoriSatuanItem): String = buildString {

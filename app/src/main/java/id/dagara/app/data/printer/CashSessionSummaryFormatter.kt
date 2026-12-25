@@ -1,6 +1,7 @@
 package id.dagara.app.data.printer
 
 import id.dagara.app.data.model.CashSession
+import id.dagara.app.data.model.isCashUncounted
 import id.dagara.app.ui.common.AppBranding
 import java.math.BigDecimal
 import java.text.DecimalFormat
@@ -16,6 +17,7 @@ import java.util.Locale
 object CashSessionSummaryFormatter {
     const val CASH_SALES_UNAVAILABLE = "Belum termuat"
     const val DIFFERENCE_UNCERTAIN = "Belum pasti"
+    const val NOT_COUNTED = "Belum dihitung"
     const val ESTIMATE_LABEL = "Perkiraan"
     const val ESTIMATE_REASON =
         "Shift ditutup saat offline. Penjualan online pada shift ini belum termasuk. Angka pasti ada di Kas harian setelah sinkron."
@@ -32,6 +34,11 @@ object CashSessionSummaryFormatter {
     /** Angka server apa adanya; tidak dihitung mundur dari kas seharusnya. */
     private fun cashSalesText(session: CashSession): String =
         if (session.hasCashBreakdown) formatMoney(session.totalCashSales) else CASH_SALES_UNAVAILABLE
+
+    /** Angka shift ini berbeda dari slip yang dicetak saat tutup shift. */
+    private fun changedAfterCloseText(session: CashSession): String? = session.adjustmentsAfterClose?.lastOrNull()?.let { first ->
+        "Kas seharusnya berubah setelah shift ditutup, semula ${formatMoney(first.expectedCashBefore)}."
+    }
 
     private fun formatTimestamp(isoDate: String?): String {
         if (isoDate.isNullOrBlank()) return "-"
@@ -79,6 +86,7 @@ object CashSessionSummaryFormatter {
         builder.twoColumn("Waktu Buka", formatTimestamp(session.openedAt))
         builder.twoColumn("Waktu Tutup", formatTimestamp(session.closedAt))
         builder.twoColumn("Status", session.status.uppercase())
+        if (session.isRecovered) builder.twoColumn("Jenis", "Shift susulan")
 
         builder.lineSeparator('-')
 
@@ -101,7 +109,7 @@ object CashSessionSummaryFormatter {
         builder.lineSeparator('-')
         builder.bold(true)
         builder.twoColumn(if (session.isEstimate) "$ESTIMATE_LABEL Kas" else "Kas Diharapkan", formatMoney(systemCash))
-        builder.twoColumn("Kas Fisik Dihitung", formatMoney(session.closingCash ?: systemCash))
+        builder.twoColumn("Kas Fisik Dihitung", if (session.isCashUncounted) NOT_COUNTED else formatMoney(session.closingCash ?: systemCash))
         builder.bold(false)
 
         val difference = session.difference ?: BigDecimal.ZERO
@@ -115,9 +123,14 @@ object CashSessionSummaryFormatter {
         builder.bold(true)
         builder.twoColumn(
             "Selisih Kas",
-            if (session.isEstimate) DIFFERENCE_UNCERTAIN else "$diffLabel ${formatMoney(difference.abs())}",
+            when {
+                session.isCashUncounted -> NOT_COUNTED
+                session.isEstimate -> DIFFERENCE_UNCERTAIN
+                else -> "$diffLabel ${formatMoney(difference.abs())}"
+            },
         )
         builder.bold(false)
+        changedAfterCloseText(session)?.let(builder::textLine)
         if (session.isEstimate) builder.textLine("$ESTIMATE_LABEL: $ESTIMATE_REASON")
 
         if (!session.notes.isNullOrBlank()) {
@@ -163,6 +176,7 @@ object CashSessionSummaryFormatter {
         val closingCash = session.closingCash ?: systemCash
         val difference = session.difference ?: BigDecimal.ZERO
         val diffStatus = when {
+            session.isCashUncounted -> NOT_COUNTED
             session.isEstimate -> DIFFERENCE_UNCERTAIN
             difference.compareTo(BigDecimal.ZERO) > 0 -> "LEBIH (+) " + formatMoney(difference.abs())
             difference.compareTo(BigDecimal.ZERO) < 0 -> "KURANG (-) " + formatMoney(difference.abs())
@@ -174,6 +188,7 @@ object CashSessionSummaryFormatter {
         val header = if (cleanStore.isNotBlank()) "*$cleanStore - LAPORAN TUTUP SHIFT KASIR*" else "*LAPORAN TUTUP SHIFT KASIR*"
         sb.appendLine(header)
         sb.appendLine("ID Sesi      : ${session.id}")
+        if (session.isRecovered) sb.appendLine("Jenis        : Shift susulan")
         sb.appendLine("Kasir        : $cashier")
         sb.appendLine("Waktu Buka   : ${formatTimestamp(session.openedAt)}")
         sb.appendLine("Waktu Tutup  : ${formatTimestamp(session.closedAt)}")
@@ -192,9 +207,10 @@ object CashSessionSummaryFormatter {
         }
         val expectedLabel = if (session.isEstimate) "$ESTIMATE_LABEL Kas    " else "Kas Seharusnya    "
         sb.appendLine("• $expectedLabel: ${formatMoney(systemCash)}")
-        sb.appendLine("• Kas Fisik Nyata   : *${formatMoney(closingCash)}*")
+        sb.appendLine("• Kas Fisik Nyata   : *${if (session.isCashUncounted) NOT_COUNTED else formatMoney(closingCash)}*")
         sb.appendLine("--------------------------------")
         sb.appendLine("*STATUS SELISIH KAS : $diffStatus*")
+        changedAfterCloseText(session)?.let(sb::appendLine)
         if (session.isEstimate) sb.appendLine("$ESTIMATE_LABEL: $ESTIMATE_REASON")
         if (!session.notes.isNullOrBlank()) {
             sb.appendLine("Catatan Shift       : ${session.notes}")

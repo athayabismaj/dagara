@@ -104,6 +104,7 @@ private val showsSavedAdjustment = setOf(
     AppRoute.Products.routePattern,
     AppRoute.ProductDetail.route,
     AppRoute.PurchaseDetail.route,
+    AppRoute.OwnerSyncReviews.route,
 )
 
 /** Kembali ke layar asal yang bisa menampilkan pesannya; dari layar lain, mis. Beranda, menuju daftar Opname. */

@@ -13,6 +13,7 @@ import id.dagara.app.data.local.model.AppDataMode
 import id.dagara.app.data.local.model.SyncEntityType
 import id.dagara.app.data.local.model.SyncStatus
 import id.dagara.app.data.model.CashTransaction
+import id.dagara.app.data.model.matchesReceiptNumber
 import id.dagara.app.data.remote.ServerUnavailabilityClassifier
 import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.repository.CashReconciliationRepository
@@ -459,8 +460,7 @@ class AdminTransactionHistoryViewModel(
     private fun CashTransaction.matchesCurrentFilter(state: AdminTransactionHistoryUiState): Boolean {
         val query = state.query.trim()
         if (query.isNotBlank()) {
-            val matchesQuery = receiptId.contains(query, ignoreCase = true) ||
-                id.contains(query, ignoreCase = true) ||
+            val matchesQuery = matchesReceiptNumber(query) ||
                 (customerName?.contains(query, ignoreCase = true) == true)
             if (!matchesQuery) return false
         }

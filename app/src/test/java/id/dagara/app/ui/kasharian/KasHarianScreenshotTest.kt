@@ -106,6 +106,39 @@ class KasHarianScreenshotTest {
         )
     }
 
+    private val recoveredState = sampleKasHarianUiState().let { it.copy(allPeriodShifts = listOf(sampleRecoveredShift()) + it.allPeriodShifts) }
+    private val changedShift = sampleShifts().first { it.id == "s-closed-09" }.copy(adjustmentsAfterClose = sampleShiftChanges())
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-mdpi")
+    fun shiftSusulanDaftarHpTerang() = capture("kas_harian_shift_susulan_daftar_hp_terang") { KasHarian(LightDagaraColors, recoveredState) }
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-night-mdpi")
+    fun shiftSusulanDaftarHpGelap() = capture("kas_harian_shift_susulan_daftar_hp_gelap") { KasHarian(DarkDagaraColors, recoveredState) }
+
+    @Test
+    @Config(qualifiers = "w1180dp-h820dp-mdpi")
+    fun shiftSusulanDaftarTabletTerang() = capture("kas_harian_shift_susulan_daftar_tablet_terang") { KasHarian(LightDagaraColors, recoveredState) }
+
+    @Test
+    @Config(qualifiers = "w390dp-h1500dp-mdpi")
+    fun shiftSusulanDetailHpTerang() = capture("kas_harian_shift_susulan_detail_hp_terang") {
+        KasHarian(LightDagaraColors, recoveredState.copy(selectedShift = sampleRecoveredShift()))
+    }
+
+    @Test
+    @Config(qualifiers = "w390dp-h1500dp-night-mdpi")
+    fun shiftBerubahDetailHpGelap() = capture("kas_harian_shift_berubah_detail_hp_gelap") {
+        KasHarian(DarkDagaraColors, recoveredState.copy(selectedShift = changedShift))
+    }
+
+    @Test
+    @Config(qualifiers = "w820dp-h1400dp-night-mdpi")
+    fun shiftSusulanDetailTabletGelap() = capture("kas_harian_shift_susulan_detail_tablet_gelap") {
+        KasHarian(DarkDagaraColors, recoveredState.copy(selectedShift = sampleRecoveredShift()))
+    }
+
     @Test
     @Config(qualifiers = "w820dp-h1180dp-mdpi")
     fun detailShiftTabletTerang() = capture("kas_harian_detail_shift_tablet_terang") {

@@ -326,6 +326,7 @@ internal fun KasHarianScreen(
                 isTablet = isTablet,
                 isPrinting = state.isPrintingShift,
                 colors = colors,
+                hasChangesFailed = state.shiftChangesFailed,
                 onDismiss = onCloseDetailSheets,
                 onOpenExpensesForShift = onOpenExpensesForShift,
                 onPrintReport = onPrintShiftReport,

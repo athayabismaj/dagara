@@ -55,7 +55,10 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -119,7 +122,7 @@ internal fun Modifier.kategoriSatuanCardSegment(
     }
 }
 
-/** Label di atas kartu: "12 kategori" · "Urut nama", "3 dari 12 kategori", atau "Memuat kategori…". */
+/** Label di atas kartu: "Semua kategori" · "A–Z", "3 dari 12 kategori", atau "Memuat kategori…". */
 @Composable
 internal fun KategoriSatuanListLabel(
     left: String,
@@ -179,7 +182,7 @@ internal fun KategoriSatuanTableHeader(
 }
 
 /**
- * Satu baris daftar. HP: nama lalu baris kedua (kategori "24 produk" / "Belum dipakai", satuan "Singkatan kg · 18 produk").
+ * Satu baris daftar. HP: nama lalu baris kedua (kategori "24 produk" / "Belum dipakai", satuan "kg · 18 produk").
  * Tablet: kolom Nama, Singkatan, dan Dipakai di ([showUsageColumn]).
  * [highlightNonce] berubah saat baris baru/diubah: latar `nyalaBarisBaru` lalu memudar 2,4 detik.
  */
@@ -296,14 +299,14 @@ internal fun KategoriSatuanRow(
                     )
                     if (item.symbol != null) {
                         Spacer(modifier = Modifier.height(2.dp))
-                        // Singkatan ditulis utuh seperti diketik, tidak pernah dipotong.
+                        // Singkatan ditulis utuh seperti diketik, tidak pernah dipotong; lalu " · 18 produk".
                         HighlightedText(
                             text = item.symbol,
                             query = query,
-                            style = profileTextStyle(13.sp, 18.sp, FontWeight.Normal, colors.teksKedua),
+                            style = profileTextStyle(13.sp, 18.sp, FontWeight.SemiBold, colors.teks),
                             underline = colors.tautan,
-                            prefix = "Singkatan ",
-                            suffix = usage?.let { " · $it" }.orEmpty(),
+                            suffix = usage?.let { " · $it" },
+                            suffixStyle = SpanStyle(color = colors.teksKedua, fontWeight = FontWeight.Normal),
                             modifier = Modifier.testTag("kategori-satuan-subline-${item.id}"),
                         )
                     } else if (usage != null) {
@@ -333,7 +336,7 @@ private fun ChevronIcon(colors: DagaraColorTokens) {
 
 /**
  * Teks dengan bagian yang cocok digarisbawahi: tebal 2, warna `tautan`, jarak 3 dari garis dasar.
- * [prefix] ("Singkatan ") dan [suffix] (" · 18 produk") mengapit [text] dan tidak ikut dicocokkan.
+ * [suffix] (mis. " · 18 produk") ditulis sesudah [text] dengan [suffixStyle] dan tidak ikut dicocokkan.
  */
 @Composable
 internal fun HighlightedText(
@@ -342,15 +345,21 @@ internal fun HighlightedText(
     style: TextStyle,
     underline: Color,
     modifier: Modifier = Modifier,
-    prefix: String = "",
-    suffix: String = "",
+    suffix: String? = null,
+    suffixStyle: SpanStyle? = null,
 ) {
-    val range = remember(text, query, prefix) {
-        kategoriSatuanMatchRange(text, query)?.let { (it.first + prefix.length)..(it.last + prefix.length) }
-    }
+    val range = remember(text, query) { kategoriSatuanMatchRange(text, query) }
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    val content = remember(text, suffix, suffixStyle) {
+        buildAnnotatedString {
+            append(text)
+            if (!suffix.isNullOrEmpty()) {
+                if (suffixStyle != null) withStyle(suffixStyle) { append(suffix) } else append(suffix)
+            }
+        }
+    }
     Text(
-        text = prefix + text + suffix,
+        text = content,
         style = style,
         onTextLayout = { layout = it },
         modifier = modifier.drawBehind {

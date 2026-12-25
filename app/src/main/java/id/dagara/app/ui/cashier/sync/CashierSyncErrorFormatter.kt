@@ -61,7 +61,22 @@ object CashierSyncErrorFormatter {
             .trim()
     }
 
+    private const val UNREADABLE_CONTENT =
+        "Server tidak bisa menerima isi data ini. Datanya aman di HP ini. Jangan hapus aplikasi, lalu buka Bantuan."
+
     private val KNOWN_CODE_MESSAGES = mapOf(
+        "INVALID_REQUEST" to UNREADABLE_CONTENT,
+        "VALIDATION_ERROR" to UNREADABLE_CONTENT,
+        "PAYLOAD_TOO_LARGE" to UNREADABLE_CONTENT,
+        "OFFLINE_CONTENT_REJECTED" to "Ada isi data yang tidak lengkap atau tidak terbaca. Menunggu keputusan pemilik.",
+        "OFFLINE_SESSION_DISMISSED" to "Buka shift-nya tidak dicatat pemilik. Data ini menunggu keputusan pemilik.",
+        "CASH_SESSION_NOT_FOUND" to "Shift data ini tidak ditemukan di server. Menunggu keputusan pemilik.",
+        "SESSION_ALREADY_CLOSED" to "Shift ini sudah ditutup di server. Menunggu keputusan pemilik.",
+        "SESSION_NUMBER_CONFLICT" to "Nomor shift sudah dipakai shift lain. Menunggu keputusan pemilik.",
+        "CUSTOMER_NOT_FOUND" to "Pelanggan di nota ini tidak ditemukan di server. Menunggu keputusan pemilik.",
+        "PRODUCT_NOT_FOUND" to "Ada barang yang tidak ditemukan di server. Menunggu keputusan pemilik.",
+        "SYNC_REVIEW_QUEUE_FULL" to
+            "Terlalu banyak data menunggu keputusan pemilik. Dikirim lagi otomatis setelah sebagian diputuskan.",
         "OFFLINE_TIME_IN_FUTURE" to "Waktu data lebih maju dari jam server. Periksa jam HP ini lalu hubungi pemilik.",
         "OFFLINE_TIME_BEFORE_SESSION" to "Waktu data lebih awal dari pembukaan shift. Perlu dicek pemilik.",
         "OFFLINE_SESSION_TOO_OLD" to "Shift offline terlalu lama belum terkirim. Perlu dicek pemilik.",

@@ -13,6 +13,7 @@ import id.dagara.app.data.local.checkout.LocalCheckoutResult
 import id.dagara.app.data.local.checkout.LocalCheckoutService
 import id.dagara.app.data.local.customer.LocalCustomerService
 import id.dagara.app.data.local.database.TbTerminalDatabase
+import id.dagara.app.data.local.entity.SyncQueueEntity
 import id.dagara.app.data.local.model.SyncEntityType
 import id.dagara.app.data.local.model.SyncOperation
 import id.dagara.app.data.local.model.SyncStatus
@@ -28,6 +29,7 @@ import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
+import okhttp3.mockwebserver.SocketPolicy
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -339,6 +341,76 @@ class V1SyncEngineTest {
         val ordered = database.syncQueueDao().getByStatus(SyncStatus.PENDING, 10).sortedWith(V1SyncEngine.SEND_ORDER)
         assertEquals(SyncEntityType.CUSTOMER, ordered.first().entityType)
     }
+
+    // region kegagalan lama dikirim ulang otomatis satu kali
+
+    private suspend fun failedByOldVersion(httpStatus: Int = 400, code: String = "VALIDATION_ERROR"): SyncQueueEntity {
+        val sessionId = syncedShift()
+        checkout(sessionId)
+        val item = database.syncQueueDao().getByStatus(SyncStatus.PENDING, 10).single()
+            .copy(status = SyncStatus.FAILED, httpStatus = httpStatus, lastErrorCode = code)
+        database.syncQueueDao().update(item)
+        requests.clear()
+        requestBodies.clear()
+        return item
+    }
+
+    @Test
+    fun oldRejectedSale_isResentOnce_withTheSameContent_andReachesTheOwner() = runBlocking {
+        val old = failedByOldVersion()
+        respond("/api/v1/sync/checkouts", ok(202, """{"syncStatus":"IN_REVIEW","reviewId":"rev-1","reasonCode":"OFFLINE_CONTENT_REJECTED"}"""))
+
+        assertEquals(1, engine.runOnce("kasir-1").inReview)
+
+        assertEquals(listOf(old.payloadJson), requestBodies)
+        assertEquals("OFFLINE_CONTENT_REJECTED", database.syncQueueDao().getById(old.id)!!.reviewReasonCode)
+    }
+
+    @Test
+    fun oldRejectedSale_refusedAgain_isNotResentAutomatically_evenAfterRestart() = runBlocking {
+        val old = failedByOldVersion(httpStatus = 422, code = "UNPROCESSABLE_ENTITY")
+        respond("/api/v1/sync/checkouts", err(413, "PAYLOAD_TOO_LARGE"))
+        engine.runOnce("kasir-1")
+
+        val reopened = V1SyncEngine(database, { error("tidak boleh mengirim") }, deviceId = DEVICE, clockMillis = { now })
+        assertEquals(0, reopened.runOnce("kasir-1").failed)
+        assertEquals(1, requests.size)
+        assertEquals(SyncStatus.FAILED, database.syncQueueDao().getById(old.id)!!.status)
+
+        // Kasir tetap boleh mengirimnya sendiri.
+        engine.runOnce("kasir-1", includeFailed = true)
+        assertEquals(2, requests.size)
+    }
+
+    @Test
+    fun lostConnection_doesNotUseUpTheAutomaticResend() = runBlocking {
+        val old = failedByOldVersion()
+        respond(
+            "/api/v1/sync/checkouts",
+            MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AT_START),
+            MockResponse().setResponseCode(503),
+            serverError,
+            saleOk,
+        )
+        repeat(3) {
+            engine.runOnce("kasir-1")
+            val waiting = database.syncQueueDao().getById(old.id)!!
+            assertEquals(SyncStatus.PENDING, waiting.status)
+            now = waiting.nextAttemptAt
+        }
+
+        assertEquals(1, engine.runOnce("kasir-1").synced)
+        assertEquals(1, requestBodies.filter(String::isNotEmpty).toSet().size)
+    }
+
+    @Test
+    fun otherOldFailures_areNotResentAutomatically() = runBlocking {
+        failedByOldVersion(httpStatus = 403, code = "TERMINAL_NOT_REGISTERED")
+        engine.runOnce("kasir-1")
+        assertTrue(requests.isEmpty())
+    }
+
+    // endregion
 
     // region satu item bermasalah tidak menahan item lain
 

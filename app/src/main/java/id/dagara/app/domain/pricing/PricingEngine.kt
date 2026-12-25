@@ -133,8 +133,7 @@ object PricingEngine {
         if (productId.isEmpty()) throw validation("productId wajib diisi")
         validateQuantityPos(item.quantity, "qty")
         val note = item.note.trim()
-        // Go memakai len() = jumlah byte UTF-8.
-        if (note.toByteArray(Charsets.UTF_8).size > PricingConstants.MAX_ITEM_NOTE_LEN) {
+        if (note.codePointCount(0, note.length) > PricingConstants.MAX_ITEM_NOTE_LEN) {
             throw validation("Catatan item maksimal 300 karakter")
         }
         val product = products[productId]

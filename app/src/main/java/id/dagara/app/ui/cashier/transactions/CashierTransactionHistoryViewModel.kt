@@ -26,6 +26,7 @@ import id.dagara.app.data.model.remainingAmount
 import id.dagara.app.data.model.ManagerApprovalAction
 import id.dagara.app.data.model.ManagerApprovalGrant
 import id.dagara.app.data.model.RefundDisposition
+import id.dagara.app.data.model.matchesReceiptNumber
 import id.dagara.app.data.remote.ServerUnavailabilityClassifier
 import id.dagara.app.data.remote.UserFacingErrorMapper
 import id.dagara.app.data.repository.CashReconciliationRepository
@@ -574,8 +575,7 @@ class CashierTransactionHistoryViewModel(
     private fun CashTransaction.matchesCurrentFilter(state: CashierTransactionHistoryUiState): Boolean {
         val query = state.query.trim()
         if (query.isNotBlank()) {
-            val matchesQuery = receiptId.contains(query, ignoreCase = true) ||
-                id.contains(query, ignoreCase = true) ||
+            val matchesQuery = matchesReceiptNumber(query) ||
                 (customerName?.contains(query, ignoreCase = true) == true)
             if (!matchesQuery) return false
         }

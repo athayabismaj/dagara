@@ -5,6 +5,8 @@ import id.dagara.app.data.model.ProductContent
 import id.dagara.app.data.model.ProductCostChange
 import id.dagara.app.data.model.SecondaryUnit
 import id.dagara.app.data.remote.v1.ProductWriteBody
+import id.dagara.app.data.validation.charCount
+import id.dagara.app.data.validation.limitChars
 import id.dagara.app.ui.produk.harga.DiscountKind
 import id.dagara.app.ui.produk.harga.PriceBase
 import id.dagara.app.ui.produk.harga.PriceForm
@@ -22,7 +24,7 @@ import java.util.Locale
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 
-internal const val MAX_NAME_BYTES = 200
+internal const val MAX_NAME_LENGTH = 200
 internal const val MAX_SKU = 50
 internal const val STOCK_DIGITS = 8
 private val SKU_PATTERN = Regex("^[A-Z0-9][A-Z0-9._-]*$")
@@ -117,7 +119,7 @@ internal fun ProdukForm.priceBase(base: ProdukBase?): PriceBase = base?.price?.c
 internal fun cleanSku(input: String): String =
     input.filterNot { it.isWhitespace() || it.isISOControl() }.uppercase(Locale.ROOT).take(MAX_SKU)
 
-internal fun cleanName(input: String): String = input.replace('\n', ' ').replace('\r', ' ').take(MAX_NAME_BYTES)
+internal fun cleanName(input: String): String = input.replace('\n', ' ').replace('\r', ' ').limitChars(MAX_NAME_LENGTH)
 
 internal enum class ProdukPart(val isProduct: Boolean = true) {
     NAME, SKU, CATEGORY, UNIT, SECOND_UNIT, COST, RETAIL, CONTRACTOR, DISCOUNT, MIN_STOCK, ACTIVE(false), PHOTO(false)
@@ -177,7 +179,7 @@ internal fun checkProdukForm(form: ProdukForm, base: ProdukBase?): ProdukFormChe
     val hasTierClash = changed != null && ProdukPart.RETAIL in changed && hasTierClash(form)
     val errors = buildMap {
         val name = form.name.trim()
-        if (name.toByteArray().size > MAX_NAME_BYTES) put(FormField.NAME, "Nama terlalu panjang.")
+        if (name.charCount() > MAX_NAME_LENGTH) put(FormField.NAME, "Nama terlalu panjang.")
         val sku = form.sku.trim()
         val isSkuChecked = changed == null || ProdukPart.SKU in changed
         if (isSkuChecked && sku.isNotEmpty() && !SKU_PATTERN.matches(sku)) {
