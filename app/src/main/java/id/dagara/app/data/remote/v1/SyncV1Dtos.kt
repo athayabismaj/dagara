@@ -139,6 +139,8 @@ data class SyncCashExpenseRequestDto(
 @Serializable
 data class SyncCheckoutItemRequestDto(
     val productId: String,
+    /** Nama saat dijual, supaya pemilik mengenali barangnya di tinjauan walau produknya tidak ada di server. */
+    val productName: String? = null,
     val unitId: String? = null,
     @Serializable(with = FlexibleDecimalSerializer::class) val qty: BigDecimal,
     val discountSource: String,

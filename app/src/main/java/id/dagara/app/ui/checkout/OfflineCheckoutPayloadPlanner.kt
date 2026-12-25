@@ -8,6 +8,7 @@ import id.dagara.app.data.remote.v1.SyncEntityRefDto
 import id.dagara.app.data.repository.v1.CheckoutV1PaymentMapper
 import id.dagara.app.data.repository.v1.V1PaymentPlan
 import id.dagara.app.data.repository.v1.toV1Dto
+import id.dagara.app.data.sync.v1.SyncPayloads
 import id.dagara.app.data.sync.v1.SyncSettlementCalculator
 import id.dagara.app.domain.pricing.CalculateResult
 import id.dagara.app.domain.pricing.PaymentType
@@ -76,6 +77,7 @@ internal object OfflineCheckoutPayloadPlanner {
             val calc = pricing.items[index]
             SyncCheckoutItemRequestDto(
                 productId = cartItem.productId,
+                productName = SyncPayloads.productName(cartItem.productName),
                 unitId = unitIds[index],
                 qty = calc.quantity.stripTrailingZeros(),
                 discountSource = calc.discountSource.name,

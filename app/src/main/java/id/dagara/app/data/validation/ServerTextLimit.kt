@@ -15,6 +15,7 @@ object ServerTextLimit {
     const val CUSTOMER_PHONE = 24
     const val CUSTOMER_ADDRESS = 500
     const val REVIEW_NOTE = 1000
+    const val REVIEW_PRODUCT_NAME = 150
 }
 
 /** Jumlah karakter seperti hitungan server: bukan byte, dan bukan `length` (yang menghitung emoji dua kali). */

@@ -56,6 +56,7 @@ internal object LocalCheckoutSyncPayloadMapper {
             SyncCheckoutItemRequestDto(
                 productId = item.productServerId?.trim()?.takeIf(String::isNotEmpty)
                     ?: throw IllegalArgumentException("Produk ${item.productNameSnapshot} belum tersinkron dengan server."),
+                productName = SyncPayloads.productName(item.productNameSnapshot),
                 unitId = item.unitServerId?.trim()?.takeIf(String::isNotEmpty),
                 qty = item.quantity.stripTrailingZeros(),
                 discountSource = if (discount > 0) DISCOUNT_MANUAL else DISCOUNT_NONE,

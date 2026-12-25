@@ -1,6 +1,7 @@
 package id.dagara.app.data.sync.v1
 
 import id.dagara.app.data.validation.ServerTextLimit
+import id.dagara.app.data.validation.limitChars
 import id.dagara.app.data.validation.requireServerText
 import id.dagara.app.data.local.entity.LocalCashExpenseEntity
 import id.dagara.app.data.local.entity.LocalCashSessionEntity
@@ -109,6 +110,10 @@ object SyncPayloads {
             )
         )
     }
+
+    /** Hanya keterangan untuk tinjauan, jadi nama yang kelewat panjang dipendekkan dan tidak menahan penjualan. */
+    fun productName(name: String?): String? =
+        name?.trim()?.limitChars(ServerTextLimit.REVIEW_PRODUCT_NAME)?.takeIf(String::isNotEmpty)
 
     /** Dipanggil sebelum nota disimpan: isi yang pasti ditolak server tidak boleh sampai masuk antrean. */
     fun checkout(request: SyncCheckoutRequestDto): String {
