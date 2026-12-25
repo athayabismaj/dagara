@@ -59,6 +59,10 @@ masuk "Perlu ditinjau" dan pemilik memutuskan "Terima" atau "Jangan catat".
 | 3 | `TERMINAL_DEVICE_MISMATCH` | Bisa diterima bila HP itu pernah memakai perangkat kasir tersebut |
 | 4 | "Buka shift" tidak dicatat pemilik | Penjualannya masuk tinjauan satu per satu dengan alasan `OFFLINE_SESSION_DISMISSED` |
 
+Data yang terlanjur gagal di versi lama (400/404/409/422) dikirim ulang otomatis satu kali dengan isi dan identitas yang
+sama (`RejectedContentResend`). Kesempatan itu baru habis setelah server menjawab dengan penolakan lagi; koneksi putus
+atau gangguan server tidak menghabiskannya. Setelah itu kasir masih bisa memakai "Kirim sekarang".
+
 Yang tetap tidak bisa diterima dijawab `422 SYNC_REVIEW_NOT_ACCEPTABLE` beserta sebabnya di `details.problems`.
 
 ## Batas panjang teks

@@ -26,7 +26,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import id.dagara.app.data.sync.v1.SyncDeadEnd
 import id.dagara.app.data.validation.ServerTextLimit
 import id.dagara.app.data.validation.limitChars
 import id.dagara.app.ui.theme.LocalDagaraColors
@@ -109,11 +108,7 @@ internal fun SyncReviewDoNotRecordSection(
             modifier = Modifier.testTag("sync-review-dismiss-consequence"),
         )
         Text(
-            text = if (SyncDeadEnd.isReviewDeadEnd(reasonCode)) {
-                "Sebaiknya biarkan dulu. Keputusan ini tidak bisa dibatalkan."
-            } else {
-                "Keputusan ini tidak bisa dibatalkan."
-            },
+            text = "Keputusan ini tidak bisa dibatalkan.",
             style = ownerTextStyle(13.sp, 18.sp, FontWeight.Medium, colors.merah),
         )
         OutlinedTextField(
@@ -145,28 +140,10 @@ internal fun SyncReviewDoNotRecordSection(
     }
 }
 
-@Composable
-internal fun SyncReviewDeadEndNote() {
-    val colors = LocalDagaraColors.current
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(colors.latarKuning)
-            .padding(12.dp)
-            .testTag("sync-review-dead-end"),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Text(SyncDeadEnd.TITLE, style = ownerTextStyle(14.sp, 20.sp, FontWeight.SemiBold, colors.teksPeringatan))
-        Text(SyncDeadEnd.OWNER_ADVICE, style = ownerTextStyle(13.sp, 18.sp, FontWeight.Normal, colors.teksPeringatan))
-    }
-}
-
 @Preview(showBackground = true)
 @Composable
 private fun SyncReviewDoNotRecordSectionPreview() {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(16.dp)) {
-        SyncReviewDeadEndNote()
         SyncReviewDoNotRecordSection("1", "CHECKOUT", "RECEIPT_NUMBER_CONFLICT", "Rp 125.000", false) {}
         SyncReviewDoNotRecordSection("2", "CASH_SESSION_OPEN", "TERMINAL_DEVICE_MISMATCH", null, false) {}
     }

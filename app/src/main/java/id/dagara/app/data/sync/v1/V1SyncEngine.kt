@@ -81,7 +81,8 @@ class V1SyncEngine(
             val recoverable = if (includeFailed) {
                 emptyList()
             } else {
-                dao.getByStatusForOwner(SyncStatus.FAILED, ownerUserId).filter(GeneralCustomerFallback::canRecover)
+                dao.getByStatusForOwner(SyncStatus.FAILED, ownerUserId)
+                    .filter { GeneralCustomerFallback.canRecover(it) || RejectedContentResend.isDue(it) }
             }
             sendable + recoverable
         }.sortedWith(SEND_ORDER)
@@ -145,7 +146,7 @@ class V1SyncEngine(
                             serverId = outcome.serverId ?: item.serverId,
                             documentNumber = outcome.documentNumber ?: item.documentNumber,
                             flagsJson = outcome.flags.takeIf { it.isNotEmpty() }?.let { SyncPayloads.json.encodeToString(it) }
-                                ?: item.flagsJson,
+                                ?: RejectedContentResend.clear(item).flagsJson,
                             lastError = null,
                             lastErrorCode = null,
                             httpStatus = null,
@@ -223,7 +224,7 @@ class V1SyncEngine(
             is SyncItemOutcome.Failed -> {
                 database.withTransaction {
                     dao.update(
-                        item.copy(
+                        RejectedContentResend.markRefused(item).copy(
                             status = SyncStatus.FAILED,
                             lastErrorCode = outcome.code,
                             lastError = outcome.message,

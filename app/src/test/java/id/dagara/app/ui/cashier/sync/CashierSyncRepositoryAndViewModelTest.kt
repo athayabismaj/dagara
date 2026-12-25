@@ -1285,7 +1285,6 @@ class CashierSyncRepositoryAndViewModelTest {
             assertEquals("OFFLINE_STOCK_INSUFFICIENT", review.errorCode)
             assertEquals("TRX-01-000123", review.documentNumber)
             assertEquals("{\"clientGeneratedId\":\"tx-review\"}", review.payloadJson)
-            assertFalse(review.isDeadEnd)
             assertNotNull(review.queueId)
             assertEquals(1, snapshot.needsCheckCount)
 

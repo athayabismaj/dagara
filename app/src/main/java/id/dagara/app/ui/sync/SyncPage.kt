@@ -23,7 +23,6 @@ import androidx.compose.ui.unit.sp
 import id.dagara.app.data.repository.CashierSyncItemKind
 import id.dagara.app.data.repository.CashierSyncItemStatus
 import id.dagara.app.data.repository.CashierSyncItemUi
-import id.dagara.app.data.sync.v1.SyncDeadEnd
 import id.dagara.app.ui.cashier.sync.CashierSyncUiState
 import id.dagara.app.ui.cashier.sync.SyncRawPayloadButton
 import id.dagara.app.ui.components.OfflineSessionAgeBanner
@@ -186,7 +185,6 @@ private fun SyncItemRow(
         if (item.blockingCount > 0) SettingsHint("${item.blockingCount} data lain menunggu data ini", colors)
 
         val advice = when {
-            item.isDeadEnd -> "${SyncDeadEnd.TITLE}. ${SyncDeadEnd.CASHIER_ADVICE}"
             item.isConflict && !isOwner -> listOfNotNull(item.failureReason, "Hubungi pemilik.").joinToString(" ")
             else -> item.failureReason
         }
@@ -247,7 +245,7 @@ private fun CashierSyncItemStatus.isUnsent(): Boolean =
 private fun CashierSyncItemUi.needsOwnerDecision(): Boolean = status == CashierSyncItemStatus.WAITING_OWNER || isConflict
 
 private fun CashierSyncItemUi.isShareable(): Boolean = queueId != null &&
-    (isDeadEnd || status == CashierSyncItemStatus.FAILED || status == CashierSyncItemStatus.WAITING_OWNER ||
+    (status == CashierSyncItemStatus.FAILED || status == CashierSyncItemStatus.WAITING_OWNER ||
         status == CashierSyncItemStatus.NEEDS_CHECK)
 
 private fun formatSyncTime(millis: Long): String =
@@ -271,10 +269,9 @@ internal val previewSyncState = CashierSyncUiState(
             summary = "TRX-261128-01-0007 · Rp 125.000 (Lunas)",
             createdAtMillis = 1_795_000_000_000L,
             status = CashierSyncItemStatus.FAILED,
-            failureReason = "Isi catatan terlalu panjang.",
+            failureReason = "Server tidak bisa menerima isi data ini. Datanya aman di HP ini. Jangan hapus aplikasi, lalu buka Bantuan.",
             queueId = 1L,
             errorCode = "VALIDATION_ERROR",
-            isDeadEnd = true,
         ),
         CashierSyncItemUi(
             id = "queue-2",

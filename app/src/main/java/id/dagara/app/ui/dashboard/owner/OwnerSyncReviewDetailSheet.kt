@@ -38,7 +38,6 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import id.dagara.app.data.repository.v1.OwnerSyncReviewItem
 import id.dagara.app.data.repository.v1.SyncReviewCashImpact
-import id.dagara.app.data.sync.v1.SyncDeadEnd
 import id.dagara.app.data.validation.ServerTextLimit
 import id.dagara.app.data.validation.limitChars
 import id.dagara.app.ui.theme.Brand
@@ -133,10 +132,6 @@ internal fun OwnerSyncReviewDetailDialog(
                 }
 
                 if (review.customerMadeAsContractor) SyncReviewContractorNote()
-
-                if (review.status.equals("PENDING", ignoreCase = true) && SyncDeadEnd.isReviewDeadEnd(review.reasonCode)) {
-                    SyncReviewDeadEndNote()
-                }
 
                 if (isDetailLoading) {
                     Text(
