@@ -2,6 +2,7 @@ package id.dagara.app.ui.laporan
 
 import androidx.compose.runtime.Immutable
 import id.dagara.app.data.model.CashSession
+import id.dagara.app.data.model.isCashUncounted
 import id.dagara.app.data.repository.v1.AgingParty
 import id.dagara.app.data.repository.v1.AgingReport
 import id.dagara.app.data.repository.v1.CashSessionReport
@@ -98,6 +99,8 @@ data class LaporanClosedShiftSummary(
     val expectedCash: Long,
     val closingCash: Long,
     val difference: Long,
+    /** Shift susulan yang uangnya belum dihitung; selisihnya belum diketahui. */
+    val uncountedCount: Int = 0,
 )
 
 @Immutable
@@ -108,6 +111,8 @@ data class LaporanCashierShiftRow(
     val devicesLabel: String,
     val closingCash: Long,
     val difference: Long,
+    /** Shift susulan yang uangnya belum dihitung; selisihnya belum diketahui. */
+    val uncountedCount: Int = 0,
 )
 
 @Immutable
@@ -340,6 +345,7 @@ internal fun aggregateClosedShiftSummary(sessions: List<CashSession>): LaporanCl
         expectedCash = closed.sumOf { it.systemCash?.toLong() ?: 0L },
         closingCash = closed.sumOf { it.closingCash?.toLong() ?: 0L },
         difference = closed.sumOf { it.difference?.toLong() ?: 0L },
+        uncountedCount = closed.count { it.isCashUncounted },
     )
 }
 
@@ -363,6 +369,7 @@ internal fun aggregateCashierShiftRows(sessions: List<CashSession>): List<Lapora
                 devicesLabel = devicesLabel,
                 closingCash = list.sumOf { it.closingCash?.toLong() ?: 0L },
                 difference = list.sumOf { it.difference?.toLong() ?: 0L },
+                uncountedCount = list.count { it.isCashUncounted },
             )
         }
         .sortedByDescending { it.closingCash }
@@ -413,7 +420,8 @@ internal fun agingPartyStatusBadge(party: AgingParty): Pair<String, LaporanBadge
     }
 }
 
-internal fun shiftDifferenceBadge(diff: Long): Pair<String, LaporanBadgeTone> = when {
+internal fun shiftDifferenceBadge(diff: Long, uncountedCount: Int = 0): Pair<String, LaporanBadgeTone> = when {
+    diff == 0L && uncountedCount > 0 -> "Uang belum dihitung" to LaporanBadgeTone.AMBER
     diff == 0L -> "Kas cocok" to LaporanBadgeTone.NEUTRAL
     diff < 0L -> "Kurang ${formatRupiahFull(abs(diff))}" to LaporanBadgeTone.RED
     else -> "Lebih ${formatRupiahFull(diff)}" to LaporanBadgeTone.AMBER

@@ -3,6 +3,7 @@ package id.dagara.app.data.repository.v1
 import id.dagara.app.data.model.CashExpense
 import id.dagara.app.data.model.CashExpensePage
 import id.dagara.app.data.model.CashSession
+import id.dagara.app.data.model.CashSessionAdjustment
 import id.dagara.app.data.model.CashSessionPage
 import id.dagara.app.data.model.CashTransactionDetail
 import id.dagara.app.data.model.CashTransactionPage
@@ -671,6 +672,8 @@ internal fun CashSessionDto.toCashSession(): CashSession = CashSession(
     closedByName = closedByName,
     closeMode = closeMode,
     hasPendingReviews = hasPendingReviews,
+    isRecovered = recovered,
+    isCashCounted = cashCounted ?: true,
 )
 
 internal fun CashSession.mergeSummary(summary: CashSessionSummaryDto): CashSession = copy(
@@ -691,6 +694,19 @@ internal fun CashSession.mergeSummary(summary: CashSessionSummaryDto): CashSessi
     terminalCode = summary.terminalCode.takeIf(String::isNotBlank) ?: terminalCode,
     outletName = summary.outletName.takeIf(String::isNotBlank) ?: outletName,
     hasPendingReviews = summary.hasPendingReviews,
+    isRecovered = summary.recovered,
+    isCashCounted = summary.cashCounted ?: isCashCounted,
+    adjustmentsAfterClose = summary.adjustmentsAfterClose.map {
+        CashSessionAdjustment(
+            changedAt = it.changedAt.toDeviceOffsetIso(),
+            actorName = it.actorName?.takeIf(String::isNotBlank),
+            trigger = it.trigger,
+            expectedCashBefore = BigDecimal.valueOf(it.expectedCashBefore),
+            expectedCashAfter = BigDecimal.valueOf(it.expectedCashAfter),
+            differenceBefore = BigDecimal.valueOf(it.differenceBefore),
+            differenceAfter = BigDecimal.valueOf(it.differenceAfter),
+        )
+    },
 )
 
 internal fun CashExpenseDto.toCashExpense(sessionNumber: String? = null): CashExpense = CashExpense(

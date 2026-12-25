@@ -2,6 +2,7 @@ package id.dagara.app.ui.kasharian
 
 import id.dagara.app.data.model.CashExpense
 import id.dagara.app.data.model.CashSession
+import id.dagara.app.data.model.CashSessionAdjustment
 import java.math.BigDecimal
 import java.time.LocalDate
 
@@ -142,6 +143,37 @@ internal fun sampleExpenses(): List<CashExpense> = listOf(
         expenseNumber = "EXP-09122026-001",
         category = "Konsumsi",
         sessionNumber = "SHF-09122026-01-01",
+    ),
+)
+
+/** Shift susulan yang uangnya belum dihitung, lalu berubah lagi setelah ditutup. */
+internal fun sampleRecoveredShift(): CashSession = sampleShifts().first { it.id == "s-closed-09" }.copy(
+    id = "s-recovered",
+    closingCash = BigDecimal(652_037),
+    difference = BigDecimal.ZERO,
+    isRecovered = true,
+    isCashCounted = false,
+    adjustmentsAfterClose = sampleShiftChanges(),
+)
+
+internal fun sampleShiftChanges(): List<CashSessionAdjustment> = listOf(
+    CashSessionAdjustment(
+        changedAt = "2026-12-19T09:20:00+07:00",
+        actorName = "Bambang Setiawan",
+        trigger = "checkout_sync",
+        expectedCashBefore = BigDecimal(622_037),
+        expectedCashAfter = BigDecimal(652_037),
+        differenceBefore = BigDecimal(25_000),
+        differenceAfter = BigDecimal(-5_000),
+    ),
+    CashSessionAdjustment(
+        changedAt = "2026-12-10T08:05:00+07:00",
+        actorName = null,
+        trigger = "expense_sync",
+        expectedCashBefore = BigDecimal(642_037),
+        expectedCashAfter = BigDecimal(622_037),
+        differenceBefore = BigDecimal(5_000),
+        differenceAfter = BigDecimal(25_000),
     ),
 )
 

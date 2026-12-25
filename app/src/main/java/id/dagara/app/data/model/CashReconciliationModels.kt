@@ -36,7 +36,27 @@ data class CashSession(
     val hasCashBreakdown: Boolean = true,
     /** Dihitung di HP dan mungkin tidak memuat penjualan online; selisihnya belum pasti. */
     val isEstimate: Boolean = false,
+    /** Shift susulan yang dibuat server saat pemilik menerima data dari shift yang tidak ada di server. */
+    val isRecovered: Boolean = false,
+    /** `false`: uangnya belum dihitung dan [closingCash] hanya mengikuti kas seharusnya. Lihat [isCashUncounted]. */
+    val isCashCounted: Boolean = true,
+    /** Perubahan kas seharusnya setelah ditutup, terbaru dulu; `null` bila belum dimuat. */
+    val adjustmentsAfterClose: List<CashSessionAdjustment>? = null,
 )
+
+data class CashSessionAdjustment(
+    val changedAt: String,
+    val actorName: String?,
+    val trigger: String,
+    val expectedCashBefore: BigDecimal,
+    val expectedCashAfter: BigDecimal,
+    val differenceBefore: BigDecimal,
+    val differenceAfter: BigDecimal,
+)
+
+/** Shift sudah tutup tetapi uangnya belum dihitung: selisih 0 di sini bukan berarti kas cocok. */
+val CashSession.isCashUncounted: Boolean
+    get() = !isCashCounted && !status.equals("OPEN", ignoreCase = true)
 
 data class CashSessionPage(
     val data: List<CashSession>,

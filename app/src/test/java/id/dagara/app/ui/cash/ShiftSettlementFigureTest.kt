@@ -7,6 +7,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
 import id.dagara.app.data.model.CashSession
+import id.dagara.app.data.model.CashSessionAdjustment
 import id.dagara.app.data.printer.CashSessionSummaryFormatter
 import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
@@ -51,6 +52,19 @@ class ShiftSettlementTextTest {
         assertTrue(text.lineWith("Penjualan Tunai").endsWith("Rp 1.000.000"))
         assertTrue(text.lineWith("Uang Dikembalikan").endsWith("-Rp 50.000"))
         assertTrue(text.lineWith("Kas Seharusnya").endsWith("Rp 1.165.000"))
+    }
+
+    @Test fun `shift susulan yang belum dihitung tidak pernah ditulis pas`() {
+        val change = CashSessionAdjustment("2026-12-08T09:00:00+07:00", null, "checkout_sync", rupiah(900_000), rupiah(1_165_000), rupiah(0), rupiah(0))
+        val session = closedShift.copy(isRecovered = true, isCashCounted = false, adjustmentsAfterClose = listOf(change))
+        val whatsApp = CashSessionSummaryFormatter.buildShiftSettlementWhatsAppText(session)
+        listOf(slip(session), whatsApp).forEach { text ->
+            assertTrue(text.contains("Shift susulan"))
+            assertTrue(text.contains("Belum dihitung"))
+            assertTrue(text.contains("semula Rp 900.000"))
+            assertFalse(text.contains("SESUAI"))
+        }
+        assertFalse(slip(closedShift).contains("berubah setelah shift ditutup"))
     }
 
     @Test fun `uang dikembalikan tidak ditulis bila tidak ada`() {

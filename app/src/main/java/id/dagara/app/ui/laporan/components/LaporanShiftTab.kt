@@ -139,6 +139,7 @@ internal fun LaporanShiftTab(
         Column {
             LaporanSectionHeader(title = "Hitungan kas", gutter = gutter, colors = colors)
             val diffText = when {
+                closed.difference == 0L && closed.uncountedCount == closed.closedCount -> "Belum dihitung"
                 closed.difference == 0L -> "Cocok"
                 closed.difference < 0L -> "Kurang ${formatRupiahFull(abs(closed.difference))}"
                 else -> "Lebih ${formatRupiahFull(closed.difference)}"
@@ -181,6 +182,13 @@ internal fun LaporanShiftTab(
                 colors = colors,
                 testTag = "laporan-shift-calc",
             )
+            if (closed.uncountedCount > 0) {
+                LaporanFootnote(
+                    text = "Uang di ${closed.uncountedCount} shift susulan belum dihitung. Untuk sementara dianggap sama dengan kas seharusnya.",
+                    gutter = gutter,
+                    colors = colors,
+                )
+            }
             if (closed.openCount > 0) {
                 LaporanFootnote(
                     text = "${closed.openCount} shift yang masih buka belum dihitung.",
@@ -202,7 +210,7 @@ internal fun LaporanShiftTab(
                     ListCard(colors = colors) {
                         cashierRows.forEachIndexed { index, row ->
                             if (index > 0) HorizontalDivider(thickness = 1.dp, color = colors.garis)
-                            val (statusText, statusTone) = shiftDifferenceBadge(row.difference)
+                            val (statusText, statusTone) = shiftDifferenceBadge(row.difference, row.uncountedCount)
                             LaporanTwoColumnRow(
                                 title = row.cashierName,
                                 subtitle = "${row.sessionCount} shift · ${row.devicesLabel}",

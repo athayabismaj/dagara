@@ -3,6 +3,7 @@ package id.dagara.app.ui.kasharian
 import androidx.compose.runtime.Immutable
 import id.dagara.app.data.model.CashExpense
 import id.dagara.app.data.model.CashSession
+import id.dagara.app.data.model.isCashUncounted
 import id.dagara.app.ui.keuangan.formatRupiahFull
 import id.dagara.app.ui.keuangan.shared.KeuanganPeriodPreset
 import id.dagara.app.ui.keuangan.shared.formatDayHeading as sharedFormatDayHeading
@@ -166,6 +167,8 @@ data class KasHarianUiState(
 
     // Detail sheets
     val selectedShift: CashSession? = null,
+    /** Perubahan setelah tutup shift hanya ada di ringkasan server; `true` bila gagal dimuat. */
+    val shiftChangesFailed: Boolean = false,
     val selectedExpense: CashExpense? = null,
     val forceCloseTarget: CashSession? = null,
     val isForceClosing: Boolean = false,
@@ -227,6 +230,9 @@ internal fun shiftShortNumber(session: CashSession): String {
     return term ?: session.id.take(2).uppercase(Locale.ROOT)
 }
 
+internal fun shiftName(session: CashSession): String =
+    (if (session.isRecovered) "Shift susulan " else "Shift ") + shiftShortNumber(session)
+
 internal fun CashSession.isOpenShift(): Boolean = status.equals("OPEN", ignoreCase = true)
 
 internal fun CashSession.displayCashAmount(): Long =
@@ -253,7 +259,7 @@ internal fun filterShifts(
             ShiftStatusFilter.SEMUA -> true
             ShiftStatusFilter.BUKA -> session.isOpenShift()
             ShiftStatusFilter.SELISIH -> !session.isOpenShift() && session.differenceAmount() != 0L
-            ShiftStatusFilter.COCOK -> !session.isOpenShift() && session.differenceAmount() == 0L
+            ShiftStatusFilter.COCOK -> !session.isOpenShift() && !session.isCashUncounted && session.differenceAmount() == 0L
         }
         val cashierMatch = filter.cashierUserId == null || session.userId == filter.cashierUserId
         val queryMatch = q.isEmpty() ||
@@ -348,6 +354,7 @@ internal fun availableExpenseCategories(expenses: List<CashExpense>): List<Strin
 
 internal fun shiftStatusBadge(session: CashSession): Triple<String, Boolean, ShiftStatusTone> = when {
     session.isOpenShift() -> Triple("Buka", true, ShiftStatusTone.OK)
+    session.isCashUncounted -> Triple("Uang belum dihitung", true, ShiftStatusTone.AMBER)
     session.differenceAmount() == 0L -> Triple("Kas cocok", false, ShiftStatusTone.NEUTRAL)
     session.differenceAmount() < 0L -> Triple("Kurang ${formatRupiahFull(-session.differenceAmount())}", true, ShiftStatusTone.RED)
     else -> Triple("Lebih ${formatRupiahFull(session.differenceAmount())}", true, ShiftStatusTone.AMBER)
