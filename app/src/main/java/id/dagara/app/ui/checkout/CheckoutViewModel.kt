@@ -136,6 +136,12 @@ class CheckoutViewModel(
         .map { state -> state.errorEvent }
         .distinctUntilChanged()
     private var searchJob: Job? = null
+    private val barcodeLookup = BarcodeProductLookup { page, limit, search ->
+        inventoryRepository.getProductStocks(page = page, limit = limit, search = search)
+    }
+
+    /** Naik setiap kali isi keranjang diganti seluruhnya, supaya jawaban pindaian lama tidak masuk ke keranjang baru. */
+    private var cartGeneration = 0
     private var customerSearchJob: Job? = null
     private val quickPinLockController = QuickPinLockController(
         scope = viewModelScope,
@@ -779,6 +785,10 @@ class CheckoutViewModel(
                     val newItems = productPage.data
                         .filter { it.isActive }
                         .map { it.toCheckoutProduct() }
+                    if (!isCurrentSearch(search)) {
+                        _uiState.update { it.copy(isLoadingMoreProducts = false) }
+                        return@launch
+                    }
                     _uiState.update { current ->
                         val existingIds = current.products.map { it.productId }.toSet()
                         val combined = current.products + newItems.filter { it.productId !in existingIds }
@@ -810,13 +820,15 @@ class CheckoutViewModel(
                 state.copy(isProductLoading = true, productError = null)
             }
 
-            when (
-                val result = inventoryRepository.getProductStocks(
-                    page = page,
-                    limit = PRODUCT_PAGE_LIMIT,
-                    search = search
-                )
-            ) {
+            val result = inventoryRepository.getProductStocks(
+                page = page,
+                limit = PRODUCT_PAGE_LIMIT,
+                search = search
+            )
+            // Jawaban untuk pencarian yang sudah diganti; pemuatan untuk pencarian terbaru menyusul.
+            if (!isCurrentSearch(search)) return@launch
+
+            when (result) {
                 is RepositoryResult.Success -> {
                     val productPage = result.data
                     _uiState.update { state ->
@@ -852,6 +864,9 @@ class CheckoutViewModel(
             }
         }
     }
+
+    private fun isCurrentSearch(search: String?): Boolean =
+        search == _uiState.value.searchQuery.trim().takeIf(String::isNotBlank)
 
     fun onSearchChanged(query: String) {
         _uiState.update { state ->
@@ -1067,6 +1082,7 @@ class CheckoutViewModel(
 
     fun replaceCart(items: List<CartItem>) {
         if (!allowCheckoutIntentMutation()) return
+        cartGeneration++
         _uiState.update { state ->
             state.withCart(items)
         }
@@ -1355,6 +1371,7 @@ class CheckoutViewModel(
         quotationId: String? = null,
         quotationNumber: String? = null,
     ) {
+        cartGeneration++
         _uiState.update { state ->
             val customerAddress = customer?.address?.takeIf { it.isNotBlank() }.orEmpty()
             val customerPhone = customer?.phone?.takeIf { it.isNotBlank() }.orEmpty()
@@ -1395,10 +1412,15 @@ class CheckoutViewModel(
     private fun enforcesLocalStock(): Boolean = !_uiState.value.isOfflineMode
 
     fun addProduct(product: Product, isSecondary: Boolean = false) {
+        tryAddProduct(product, isSecondary)
+    }
+
+    /** `false` bila aturan stok atau checkout yang belum pasti menolaknya; alasannya sudah ditampilkan. */
+    private fun tryAddProduct(product: Product, isSecondary: Boolean = false): Boolean {
         if (enforcesLocalStock() && product.stockQty <= BigDecimal.ZERO) {
             id.dagara.app.ui.barcode.BarcodeFeedbackHelper.playErrorBeep()
             setError(UiText.DynamicString("Stok ${product.name} kosong."))
-            return
+            return false
         }
 
         val factor = if (isSecondary && product.secondaryUnitFactor != null) product.secondaryUnitFactor else BigDecimal.ONE
@@ -1417,10 +1439,10 @@ class CheckoutViewModel(
                     "Stok ${product.name} tidak cukup (tersedia ${sisa.stripTrailingZeros().toPlainString()} ${product.unitName})."
                 )
             )
-            return
+            return false
         }
 
-        if (!allowCheckoutIntentMutation()) return
+        if (!allowCheckoutIntentMutation()) return false
         _uiState.update { state ->
             val existingItem = state.cartItems.firstOrNull { item ->
                 item.cartItemId == targetCartItemId
@@ -1470,66 +1492,50 @@ class CheckoutViewModel(
 
             state.withCart(updatedItems)
         }
+        return true
     }
 
+    /** Kode dari alat pemindai, kamera, atau kolom ketik manual di layar kamera. */
     fun onScanBarcode(barcode: String, context: android.content.Context? = null) {
-        val cleanBarcode = barcode.trim()
-        if (cleanBarcode.isBlank()) return
+        val code = cleanBarcode(barcode)
+        if (code.isNotEmpty()) findAndAdd(code, context, isTyped = false)
+    }
 
-        // 1. Cek produk di katalog memori aktif
-        val matchedProduct = _uiState.value.products.firstOrNull { product ->
-            product.sku.equals(cleanBarcode, ignoreCase = true) ||
-            product.barcode.equals(cleanBarcode, ignoreCase = true) ||
-            product.productId.equals(cleanBarcode, ignoreCase = true)
-        }
+    /** Enter di kolom cari: hanya SKU yang diketik persis yang masuk keranjang; selain itu cukup hasil pencariannya. */
+    fun submitSearch(context: android.content.Context? = null) {
+        val text = _uiState.value.searchQuery.trim()
+        if (text.isNotEmpty() && text.none(Char::isWhitespace)) findAndAdd(text, context, isTyped = true)
+    }
 
-        if (matchedProduct != null) {
-            if (enforcesLocalStock() && matchedProduct.stockQty <= BigDecimal.ZERO) {
-                id.dagara.app.ui.barcode.BarcodeFeedbackHelper.playErrorBeep()
-                setError(UiText.DynamicString("Stok ${matchedProduct.name} kosong."))
-                return
-            }
-            addProduct(matchedProduct)
-            id.dagara.app.ui.barcode.BarcodeFeedbackHelper.playSuccessBeep()
-            context?.let { ctx ->
-                id.dagara.app.ui.barcode.BarcodeFeedbackHelper.vibrate(ctx)
-            }
-            _uiState.update { it.copy(scanNotification = "Ditambahkan: ${matchedProduct.name} (+1)") }
-            return
-        }
-
-        // 2. Jika tidak ada di memori aktif, cari ke repository
+    private fun findAndAdd(code: String, context: android.content.Context?, isTyped: Boolean) {
+        val generation = cartGeneration
         viewModelScope.launch {
-            when (val result = inventoryRepository.getProductStocks(page = 1, limit = 5, search = cleanBarcode)) {
-                is RepositoryResult.Success -> {
-                    val found = result.data.data.firstOrNull { p ->
-                        p.isActive && (p.sku.equals(cleanBarcode, ignoreCase = true) || p.productId.equals(cleanBarcode, ignoreCase = true))
-                    } ?: result.data.data.firstOrNull { it.isActive }
-
-                    if (found != null) {
-                        if (enforcesLocalStock() && found.quantity <= BigDecimal.ZERO) {
-                            id.dagara.app.ui.barcode.BarcodeFeedbackHelper.playErrorBeep()
-                            setError(UiText.DynamicString("Stok ${found.productName} kosong."))
-                            return@launch
-                        }
-                        val uiProduct = found.toCheckoutProduct()
-                        addProduct(uiProduct)
-                        id.dagara.app.ui.barcode.BarcodeFeedbackHelper.playSuccessBeep()
-                        context?.let { ctx ->
-                            id.dagara.app.ui.barcode.BarcodeFeedbackHelper.vibrate(ctx)
-                        }
-                        _uiState.update { it.copy(scanNotification = "Ditambahkan: ${found.productName} (+1)") }
-                    } else {
-                        id.dagara.app.ui.barcode.BarcodeFeedbackHelper.playErrorBeep()
-                        setError(UiText.DynamicString("Barcode \"$cleanBarcode\" tidak ditemukan."))
-                    }
-                }
-                else -> {
-                    id.dagara.app.ui.barcode.BarcodeFeedbackHelper.playErrorBeep()
-                    setError(UiText.DynamicString("Barcode \"$cleanBarcode\" tidak ditemukan."))
-                }
-            }
+            val match = runSuspendCatching {
+                barcodeLookup.find(code, _uiState.value.products, acceptsTwin = !isTyped)
+            }.getOrDefault(BarcodeMatch.Failed)
+            val problem = when {
+                match !is BarcodeMatch.Found -> match.problemMessage(code)
+                    ?.takeUnless { isTyped && (match is BarcodeMatch.NotFound || match is BarcodeMatch.Failed) }
+                generation != cartGeneration ->
+                    "Barcode \"$code\" belum masuk keranjang karena keranjangnya sudah berganti. Pindai lagi."
+                _uiState.value.isLoading ->
+                    "Barcode \"$code\" belum masuk keranjang karena pembayaran sedang diproses. Pindai lagi."
+                else -> return@launch addScanned(match.product, code, context)
+            } ?: return@launch
+            id.dagara.app.ui.barcode.BarcodeFeedbackHelper.playErrorBeep()
+            setError(UiText.DynamicString(problem))
         }
+    }
+
+    private fun addScanned(product: Product, code: String, context: android.content.Context?) {
+        // Menghitung ulang keranjang menghapus errorEvent; kegagalan pindaian sebelumnya belum tentu sempat tampil.
+        val unseenError = _uiState.value.errorEvent
+        if (!tryAddProduct(product)) return
+        id.dagara.app.ui.barcode.BarcodeFeedbackHelper.playSuccessBeep()
+        context?.let { id.dagara.app.ui.barcode.BarcodeFeedbackHelper.vibrate(it) }
+        _uiState.update { it.copy(scanNotification = "Ditambahkan: ${product.name} (+1)", errorEvent = unseenError) }
+        // Kolom cari dikosongkan supaya pindaian berikutnya tidak menyambung kode ini.
+        if (_uiState.value.searchQuery.trim().equals(code, ignoreCase = true)) onSearchChanged("")
     }
 
     fun clearScanNotification() {
@@ -1747,6 +1753,7 @@ class CheckoutViewModel(
             subtotal = state.subtotal,
             finalTotal = state.finalTotal
         )
+        cartGeneration++
         _uiState.update { current ->
             current.copy(
                 heldCarts = current.heldCarts + heldCart,
@@ -1902,6 +1909,7 @@ class CheckoutViewModel(
             )
         }
 
+        cartGeneration++
         _uiState.update { current ->
             current.copy(
                 heldCarts = updatedHeldCarts,
@@ -2613,6 +2621,7 @@ class CheckoutViewModel(
                 pendingSubmissionPersistence?.clear()
                 _checkoutEvents.tryEmit(CheckoutEvent.NavigateToReceipt(result.data.transactionId))
                 val sold = soldBaseQuantities(_uiState.value.cartItems)
+                cartGeneration++
                 _uiState.update { current -> current.resetAfterSuccessfulCheckout() }
                 viewModelScope.launch {
                     productLocalDataSource?.let { ds -> runSuspendCatching { ds.decrementStockByServerId(sold, clockMillis()) } }
@@ -2768,6 +2777,7 @@ class CheckoutViewModel(
                 when (service.saveCheckout(buildResult.command)) {
                     is LocalCheckoutResult.Success -> {
                         triggerAutoSyncAfterLocalSave()
+                        cartGeneration++
                         _uiState.update { state ->
                             state.resetAfterSuccessfulCheckout().copy(
                                 errorEvent = UiText.DynamicString(
@@ -2821,6 +2831,7 @@ class CheckoutViewModel(
                 when (val result = service.saveCheckout(buildResult.command)) {
                     is LocalCheckoutResult.Success -> {
                         triggerAutoSyncAfterLocalSave()
+                        cartGeneration++
                         _uiState.update { state ->
                             state.resetAfterSuccessfulCheckout().copy(
                                 errorEvent = UiText.DynamicString(
@@ -3217,24 +3228,3 @@ private fun Long.toOffsetDateTimeString(): String {
         .toOffsetDateTime()
         .toString()
 }
-
-private fun id.dagara.app.data.model.ProductStock.toCheckoutProduct(): Product = Product(
-    productId = productId,
-    name = productName,
-    unitPrice = priceRetail,
-    sku = sku,
-    barcode = sku,
-    unitName = unitName,
-    categoryName = categoryName,
-    stockQty = quantity,
-    secondaryUnitId = secondaryUnitId,
-    secondaryUnitName = secondaryUnitName,
-    secondaryUnitFactor = secondaryUnitFactor,
-    contractorPrice = priceContractor,
-    priceTiers = priceTiers,
-    masterDiscount = discount,
-    photoUrl = photoUrl,
-    baseUnitId = baseUnitId,
-    catalogDiscountType = catalogDiscountType,
-    catalogDiscountValue = catalogDiscountValue,
-)

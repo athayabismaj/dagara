@@ -130,6 +130,15 @@ private fun CameraPreviewContent(
     var manualInput by remember { mutableStateOf("") }
     var isProcessingBarcode by remember { mutableStateOf(false) }
 
+    // Kamera terikat ke layar di belakang dialog, jadi tanpa ini ia tetap memindai setelah dialognya ditutup.
+    var stopCamera by remember { mutableStateOf({}) }
+    DisposableEffect(Unit) {
+        onDispose {
+            isProcessingBarcode = true
+            stopCamera()
+        }
+    }
+
     // Animasi garis laser pemindai
     val infiniteTransition = rememberInfiniteTransition(label = "LaserTransition")
     val laserY by infiniteTransition.animateFloat(
@@ -150,9 +159,11 @@ private fun CameraPreviewContent(
                     scaleType = PreviewView.ScaleType.FILL_CENTER
                 }
                 val cameraProviderFuture = ProcessCameraProvider.getInstance(ctx)
-                val cameraExecutor = Executors.newSingleThreadExecutor()
 
                 cameraProviderFuture.addListener({
+                    // Dialog sudah ditutup sebelum kameranya siap.
+                    if (isProcessingBarcode) return@addListener
+                    val cameraExecutor = Executors.newSingleThreadExecutor()
                     val cameraProvider = cameraProviderFuture.get()
                     val preview = Preview.Builder().build().also {
                         it.setSurfaceProvider(previewView.surfaceProvider)
@@ -196,6 +207,12 @@ private fun CameraPreviewContent(
                         } else {
                             imageProxy.close()
                         }
+                    }
+
+                    stopCamera = {
+                        cameraProvider.unbind(preview, imageAnalysis)
+                        imageAnalysis.clearAnalyzer()
+                        cameraExecutor.shutdown()
                     }
 
                     try {

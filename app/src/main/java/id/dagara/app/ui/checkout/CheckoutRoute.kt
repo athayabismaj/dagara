@@ -310,6 +310,7 @@ fun CashierPosRoute(
                 onDismissQuickAddCustomer = viewModel::dismissQuickAddCustomer,
                 onQuickCreateCustomer = viewModel::quickCreateCustomer,
                 onScanBarcode = { barcode -> viewModel.onScanBarcode(barcode, context) },
+                onSubmitSearch = { viewModel.submitSearch(context) },
                 onClearScanNotification = viewModel::clearScanNotification,
                 onOpenHoldCartDialog = viewModel::openHoldCartDialog,
                 onOpenHeldCarts = viewModel::openHeldCartsSheet,

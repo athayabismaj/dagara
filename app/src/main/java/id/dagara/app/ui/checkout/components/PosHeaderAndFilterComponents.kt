@@ -34,6 +34,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BookmarkAdd
@@ -71,6 +73,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -129,6 +132,7 @@ internal fun PosMinimalistHeader(
     isSearchExpanded: Boolean = false,
     onOpenSearch: () -> Unit = {},
     onCloseSearch: () -> Unit = {},
+    onSubmitSearch: () -> Unit = {},
     autoFocusSearch: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
@@ -223,6 +227,7 @@ internal fun PosMinimalistHeader(
                             searchQuery = searchQuery,
                             onSearchChanged = onSearchChanged,
                             onOpenCameraScanner = onOpenCameraScanner,
+                            onSubmitSearch = onSubmitSearch,
                             showBorder = false,
                             autoFocus = autoFocusSearch,
                             modifier = Modifier.weight(1f)
@@ -414,6 +419,7 @@ internal fun PosHeaderSearchCapsule(
     onSearchChanged: (String) -> Unit,
     onOpenCameraScanner: () -> Unit,
     modifier: Modifier = Modifier,
+    onSubmitSearch: () -> Unit = {},
     showBorder: Boolean = false,
     autoFocus: Boolean = false,
 ) {
@@ -456,6 +462,13 @@ internal fun PosHeaderSearchCapsule(
                     value = searchQuery,
                     onValueChange = onSearchChanged,
                     singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(
+                        onDone = {
+                            onSubmitSearch()
+                            defaultKeyboardAction(ImeAction.Done)
+                        }
+                    ),
                     textStyle = PosTypography.body(OwnerTextPrimary),
                     cursorBrush = SolidColor(Brand),
                     modifier = Modifier
