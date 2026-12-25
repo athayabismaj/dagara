@@ -1569,7 +1569,7 @@ fun PaymentApprovalWarningBanner(modifier: Modifier = Modifier) {
                 modifier = Modifier.size(18.dp)
             )
             Text(
-                text = "Diskon melebihi limit otoritas. Transaksi memerlukan persetujuan Owner.",
+                text = "Diskon melebihi batas kasir. Minta persetujuan pemilik.",
                 style = PosTypography.caption(FieldErrorColor, FontWeight.SemiBold)
             )
         }

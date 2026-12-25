@@ -428,16 +428,16 @@ class TerminalReceiptSequenceManager(
     companion object {
         const val MAX_DAILY_SEQUENCE = 999_999
         const val TERMINAL_NOT_REGISTERED_MESSAGE =
-            "Perangkat belum terdaftar ke kode terminal. Minta pemilik mendaftarkan perangkat ini sebagai terminal."
+            "HP ini belum terdaftar sebagai perangkat kasir. Minta pemilik mendaftarkannya di Pengaturan, Perangkat kasir."
         const val TERMINAL_INACTIVE_MESSAGE =
-            "Terminal ini dinonaktifkan oleh pemilik. Hubungi pemilik toko."
+            "HP ini dinonaktifkan oleh pemilik. Hubungi pemilik toko."
 
         /** Pesan berdasarkan `error.code` backend; fallback ke pesan yang sudah dipetakan. */
         fun terminalErrorMessage(code: String, fallback: String): String = when (code.uppercase()) {
-            "TERMINAL_CODE_TAKEN" -> "Kode terminal ini sudah dipakai perangkat lain. Pilih kode lain."
-            "TERMINAL_DEVICE_ALREADY_REGISTERED" -> "Perangkat ini sudah terdaftar sebagai terminal lain."
+            "TERMINAL_CODE_TAKEN" -> "Kode perangkat sudah dipakai HP lain. Pilih kode lain."
+            "TERMINAL_DEVICE_ALREADY_REGISTERED" -> "HP ini sudah terdaftar dengan kode perangkat lain."
             "TERMINAL_INACTIVE" -> TERMINAL_INACTIVE_MESSAGE
-            "PLAN_LIMIT_REACHED" -> "Batas jumlah terminal pada paket usaha sudah tercapai."
+            "PLAN_LIMIT_REACHED" -> "Batas jumlah perangkat kasir pada paket usaha sudah tercapai."
             else -> fallback
         }
     }

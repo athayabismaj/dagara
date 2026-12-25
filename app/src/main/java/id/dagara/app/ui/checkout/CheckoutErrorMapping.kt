@@ -13,7 +13,7 @@ internal fun RepositoryResult.Error.toCheckoutUiText(): UiText {
         "INVALID_DISCOUNT" -> "Diskon tidak valid. Periksa jenis dan nilainya."
         "DISCOUNT_EXCEEDS_AMOUNT" -> "Diskon melebihi nilai barang atau transaksi."
         "DISCOUNT_OVERRIDE_REQUIRED", "MANAGER_APPROVAL_REQUIRED" -> {
-            "Diskon ini memerlukan persetujuan owner."
+            "Diskon ini memerlukan persetujuan pemilik."
         }
         "DISCOUNT_APPROVAL_SCOPE_MISMATCH", "MANAGER_APPROVAL_SCOPE_MISMATCH" -> {
             "Persetujuan tidak lagi cocok karena keranjang atau harga berubah. Buat preview ulang."
@@ -24,13 +24,13 @@ internal fun RepositoryResult.Error.toCheckoutUiText(): UiText {
             "Checkout ditolak karena melanggar aturan finansial."
         }
         "TERMINAL_NOT_REGISTERED" -> {
-            "Perangkat belum terdaftar ke kode terminal. Buka Pengaturan Perangkat untuk mendaftarkan terminal terlebih dahulu."
+            "HP ini belum terdaftar sebagai perangkat kasir. Minta pemilik mendaftarkannya di Pengaturan, Perangkat kasir."
         }
         "TERMINAL_INACTIVE" -> {
-            "Terminal ini dinonaktifkan oleh pemilik. Hubungi pemilik toko."
+            "HP ini dinonaktifkan oleh pemilik. Hubungi pemilik toko."
         }
         "TERMINAL_DEVICE_MISMATCH" -> {
-            "Kode terminal pada perangkat tidak cocok dengan data server. Buka Pengaturan Perangkat lalu sinkronkan status terminal."
+            "Kode perangkat di HP ini tidak cocok dengan data server. Minta pemilik memeriksanya di Pengaturan, Perangkat kasir."
         }
         "RECEIPT_DATE_MISMATCH" -> {
             "Tanggal nomor nota tidak cocok dengan jam server. Periksa sinkronisasi waktu perangkat lalu coba lagi."
@@ -39,7 +39,7 @@ internal fun RepositoryResult.Error.toCheckoutUiText(): UiText {
             "Nomor nota sudah terpakai di server. Urutan nota telah disinkronkan; silakan tekan bayar lagi."
         }
         "INVALID_RECEIPT_NUMBER_FORMAT" -> "Format nomor nota tidak valid."
-        "INVALID_TERMINAL_CODE" -> "Kode terminal tidak valid. Gunakan angka 01 sampai 99."
+        "INVALID_TERMINAL_CODE" -> "Kode perangkat tidak valid. Gunakan angka 01 sampai 99."
         "DEVICE_ID_REQUIRED" -> "ID perangkat tidak terbaca. Muat ulang aplikasi lalu coba lagi."
         "RECEIPT_ISSUED_AT_REQUIRED", "INVALID_RECEIPT_ISSUED_AT" -> {
             "Waktu penerbitan nomor nota tidak valid. Silakan coba bayar ulang."

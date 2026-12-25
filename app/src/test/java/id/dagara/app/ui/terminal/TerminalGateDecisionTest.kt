@@ -64,15 +64,15 @@ class TerminalGateDecisionTest {
     fun terminalErrorMessages_followBackendCodes() {
         val fallback = "fallback"
         assertEquals(
-            "Kode terminal ini sudah dipakai perangkat lain. Pilih kode lain.",
+            "Kode perangkat sudah dipakai HP lain. Pilih kode lain.",
             TerminalReceiptSequenceManager.terminalErrorMessage("TERMINAL_CODE_TAKEN", fallback),
         )
         assertEquals(
-            "Perangkat ini sudah terdaftar sebagai terminal lain.",
+            "HP ini sudah terdaftar dengan kode perangkat lain.",
             TerminalReceiptSequenceManager.terminalErrorMessage("TERMINAL_DEVICE_ALREADY_REGISTERED", fallback),
         )
         assertEquals(
-            "Batas jumlah terminal pada paket usaha sudah tercapai.",
+            "Batas jumlah perangkat kasir pada paket usaha sudah tercapai.",
             TerminalReceiptSequenceManager.terminalErrorMessage("PLAN_LIMIT_REACHED", fallback),
         )
         assertEquals(fallback, TerminalReceiptSequenceManager.terminalErrorMessage("SOMETHING_ELSE", fallback))

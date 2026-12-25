@@ -73,7 +73,7 @@ class UserFacingErrorMapperTest {
     @Test
     fun mapsTerminalInactiveToClearOwnerContactMessage() {
         assertEquals(
-            "Terminal ini dinonaktifkan oleh pemilik. Hubungi pemilik toko.",
+            "HP ini dinonaktifkan oleh pemilik. Hubungi pemilik toko.",
             UserFacingErrorMapper.message(httpStatus = 403, code = ApiErrorCodes.TERMINAL_INACTIVE),
         )
     }
