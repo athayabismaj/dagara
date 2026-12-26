@@ -51,39 +51,6 @@ fun checkoutChange(amountPaidInput: String, total: BigDecimal): BigDecimal {
     return amount.subtract(total).coerceAtLeast(BigDecimal.ZERO)
 }
 
-/** Menghitung hingga 3 saran nominal uang tunai terdekat di atas [total]. */
-fun getCashQuickPresets(total: BigDecimal): List<BigDecimal> {
-    if (total <= BigDecimal.ZERO) {
-        return listOf(BigDecimal(50_000), BigDecimal(100_000))
-    }
-    val presets = linkedSetOf<BigDecimal>()
-    val totalLong = total.toLong()
-
-    val next10k = ((totalLong / 10_000) + 1) * 10_000
-    if (next10k > totalLong && (next10k - totalLong) >= 1_000) {
-        presets.add(BigDecimal(next10k))
-    }
-
-    val next50k = ((totalLong / 50_000) + 1) * 50_000
-    if (next50k > totalLong) {
-        presets.add(BigDecimal(next50k))
-    }
-
-    val next100k = ((totalLong / 100_000) + 1) * 100_000
-    if (next100k > totalLong) {
-        presets.add(BigDecimal(next100k))
-    }
-
-    if (totalLong < 50_000) {
-        presets.add(BigDecimal(50_000))
-        presets.add(BigDecimal(100_000))
-    } else if (totalLong < 100_000) {
-        presets.add(BigDecimal(100_000))
-    }
-
-    return presets.filter { it > total }.take(3)
-}
-
 data class SplitPaymentValidationResult(
     val totalTendered: BigDecimal = BigDecimal.ZERO,
     val cashTendered: BigDecimal = BigDecimal.ZERO,

@@ -24,7 +24,7 @@ internal data class SavedSale(val id: String, val command: CheckoutSubmitCommand
  * [quotePrices] meniru harga RAB, yang menggantikan harga katalog bila `quotationId` ikut terkirim.
  */
 internal class FakeCheckoutServer(
-    private val catalogPrice: Long = 10_000L,
+    var catalogPrice: Long = 10_000L,
     private val quotePrices: Map<String, Long> = emptyMap(),
 ) : CheckoutRepository by unusedProxy<CheckoutRepository>() {
     val sales = mutableListOf<SavedSale>()

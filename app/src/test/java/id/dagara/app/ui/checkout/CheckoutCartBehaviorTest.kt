@@ -23,7 +23,7 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class CheckoutCartBehaviorTest {
     private val dispatcher = StandardTestDispatcher()
-    private val server = FakeCheckoutServer()
+    private val server = FakeCheckoutServer(catalogPrice = 1_000L)
 
     /** 1 palet = 40 sak. */
     private val semen = posProduct("SMN", stock = "100", price = "1000").copy(

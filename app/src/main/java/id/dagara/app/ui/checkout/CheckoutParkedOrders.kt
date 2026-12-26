@@ -33,6 +33,7 @@ private fun CheckoutUiState.toHeldCart(note: String) = HeldCart(
 internal fun CheckoutUiState.withDefaultPayment(): CheckoutUiState = copy(
     selectedPaymentMethod = PaymentMethod.TUNAI,
     amountPaidInput = "",
+    isExactCash = true,
     isSplitPaymentEnabled = false,
     isSplitDpMode = false,
     splitPaymentLines = emptyList(),

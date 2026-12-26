@@ -279,3 +279,6 @@ internal class FakeCustomerServer(
         return RepositoryResult.Success(local.getCachedCustomerByServerId(id)!!.toOfflineCustomer())
     }
 }
+
+/** Uang yang diketik kasir, bukan uang pas. */
+internal fun CheckoutUiState.typedCash(amount: String) = copy(amountPaidInput = amount, isExactCash = false)

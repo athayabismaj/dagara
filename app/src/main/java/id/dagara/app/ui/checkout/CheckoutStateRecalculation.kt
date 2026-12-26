@@ -3,7 +3,6 @@ package id.dagara.app.ui.checkout
 import id.dagara.app.data.model.CheckoutDiscount
 import id.dagara.app.domain.pricing.PaymentType
 import id.dagara.app.ui.common.parseWholeRupiahInput
-import id.dagara.app.ui.common.toWholeRupiahInputText
 import java.math.BigDecimal
 import java.util.UUID
 
@@ -42,11 +41,7 @@ internal fun CheckoutUiState.recalculateCheckoutState(
         localPricing = result,
         checkoutPreview = null,
         isPreviewLoading = false,
-        amountPaidInput = when (selectedPaymentMethod) {
-            PaymentMethod.HUTANG -> "0"
-            PaymentMethod.DP -> amountPaidInput
-            else -> finalTotal.toWholeRupiahInputText()
-        },
+        amountPaidInput = amountInputFor(finalTotal),
         errorEvent = null,
     )
 }

@@ -145,9 +145,8 @@ internal object OfflineCheckoutPayloadPlanner {
             split -> "0"
             state.selectedPaymentMethod == PaymentMethod.DP -> state.amountPaidInput
             state.selectedPaymentMethod == PaymentMethod.TUNAI ->
-                // Uang diterima (kembalian dihitung seperti server); kosong = uang pas.
-                parseWholeRupiahInput(state.amountPaidInput)?.takeIf { it.toLong() >= total }?.toPlainString()
-                    ?: total.toString()
+                // Uang diterima; kembaliannya dihitung seperti server.
+                if (state.isExactCash) total.toString() else parseWholeRupiahInput(state.amountPaidInput)?.toPlainString() ?: "0"
             else -> total.toString()
         }
         return CheckoutV1PaymentMapper.plan(

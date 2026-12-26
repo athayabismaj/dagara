@@ -6,7 +6,6 @@ import id.dagara.app.data.model.CheckoutSubmitItem
 import id.dagara.app.data.repository.v1.CheckoutV1Errors
 import id.dagara.app.data.repository.v1.CheckoutV1PaymentMapper
 import id.dagara.app.data.repository.v1.PriceChangeNotice
-import id.dagara.app.ui.common.toWholeRupiahInputText
 import java.math.BigDecimal
 
 internal enum class CheckoutPreviewDecision {
@@ -19,17 +18,12 @@ internal fun CheckoutPreview.nextStep(): CheckoutPreviewDecision =
     else CheckoutPreviewDecision.FINAL_CHECKOUT
 
 /**
- * Harga barang berubah antara preview yang dilihat kasir dan preview final sebelum submit:
- * jangan tagih diam-diam, tampilkan dialog harga berubah. Dibandingkan `netTotal` (nilai barang
- * setelah diskon) agar pergantian metode bayar yang hanya mengubah pembulatan tunai tidak memicu dialog.
+ * Total server berbeda dari yang tampil saat kasir menekan tombol bayar: jangan ditagih diam-diam. Penting untuk QRIS dan
+ * transfer, karena pembeli mungkin sudah membayar jumlah yang lama.
  */
-internal fun detectPriceChangeBeforeSubmit(shown: CheckoutPreview?, fresh: CheckoutPreview): PriceChangeNotice? {
-    if (shown == null || shown.netTotal.compareTo(fresh.netTotal) == 0) return null
-    return PriceChangeNotice(
-        expectedTotal = shown.serverTotal ?: shown.netTotal.toLong(),
-        actualTotal = fresh.serverTotal ?: fresh.netTotal.toLong(),
-    )
-}
+internal fun detectPriceChangeBeforeSubmit(shownTotal: BigDecimal, fresh: CheckoutPreview): PriceChangeNotice? =
+    if (shownTotal.compareTo(fresh.payableTotal) == 0) null
+    else PriceChangeNotice(expectedTotal = shownTotal.toLong(), actualTotal = fresh.payableTotal.toLong())
 
 internal fun CheckoutUiState.canStartCheckout(): Boolean = !isLoading && !isPreviewLoading && checkingOrderId == null
 
@@ -92,15 +86,7 @@ internal fun CheckoutUiState.withAuthoritativePreview(preview: CheckoutPreview):
     roundingAmount = if (preview.serverTotal != null) preview.payableTotal - preview.totalWithTax else roundingAmount,
     finalTotal = preview.payableTotal,
     checkoutPreview = preview,
-    amountPaidInput = when (selectedPaymentMethod) {
-        PaymentMethod.HUTANG -> "0"
-        PaymentMethod.DP -> amountPaidInput
-        // Uang tunai kasir dipertahankan bila cukup (kembalian tidak hilang saat preview ulang).
-        PaymentMethod.TUNAI -> amountPaidInput
-            .takeIf { typed -> typed.toBigDecimalOrNull()?.let { it >= preview.payableTotal } == true }
-            ?: preview.payableTotal.toWholeRupiahInputText()
-        else -> preview.payableTotal.toWholeRupiahInputText()
-    },
+    amountPaidInput = amountInputFor(preview.payableTotal),
     isPreviewLoading = false,
     errorEvent = null,
     priceChangeNotice = null,

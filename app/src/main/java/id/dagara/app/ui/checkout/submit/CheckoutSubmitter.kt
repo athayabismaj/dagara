@@ -87,9 +87,9 @@ internal class CheckoutSubmitter(
             is OnlineCheckoutItemsResult.Success -> resolution.items
             is OnlineCheckoutItemsResult.Error -> return refuse(UiText.DynamicString(resolution.message))
         }
-        val shownPreview = uiState.value.checkoutPreview
+        val shownTotal = uiState.value.finalTotal
         when (val result = checkoutRepository.previewCheckout(uiState.value.buildPreviewCommand(items, paymentMethod))) {
-            is RepositoryResult.Success -> submitPreviewed(paymentMethod, amountPaid, shownPreview, result.data)
+            is RepositoryResult.Success -> submitPreviewed(paymentMethod, amountPaid, shownTotal, result.data)
             is RepositoryResult.Error ->
                 if (ServerUnavailabilityClassifier.isServerUnavailable(result)) {
                     saveOfflineInstead(result.toCheckoutUiText())
@@ -105,9 +105,9 @@ internal class CheckoutSubmitter(
         }
     }
 
-    private suspend fun submitPreviewed(method: PaymentMethod, amountPaid: BigDecimal, shown: CheckoutPreview?, fresh: CheckoutPreview) {
+    private suspend fun submitPreviewed(method: PaymentMethod, amountPaid: BigDecimal, shownTotal: BigDecimal, fresh: CheckoutPreview) {
         uiState.update { it.withAuthoritativePreview(fresh) }
-        detectPriceChangeBeforeSubmit(shown, fresh)?.let { change ->
+        detectPriceChangeBeforeSubmit(shownTotal, fresh)?.let { change ->
             online.forgetAttempt()
             uiState.update { it.copy(isLoading = false, isPreviewLoading = false, priceChangeNotice = change) }
             return
@@ -157,11 +157,15 @@ internal class CheckoutSubmitter(
             if (connection.isOffline()) return@launch
             if (checkOnlineCustomer(state.selectedCustomer, localLookup) is OnlineCustomerCheck.PendingSync) return@launch
             val result = preview(state)
-            if (result is RepositoryResult.Success && uiState.value.cartItems == state.cartItems && uiState.value.canStartCheckout()) {
-                uiState.update { it.withAuthoritativePreview(result.data) }
+            if (result is RepositoryResult.Success) {
+                uiState.update { if (it.isStillPreviewedBy(state) && it.canStartCheckout()) it.withAuthoritativePreview(result.data) else it }
             }
         }
     }
+
+    /** Jawaban untuk cara bayar atau isi yang lama tidak boleh menimpa total yang sekarang. */
+    private fun CheckoutUiState.isStillPreviewedBy(asked: CheckoutUiState): Boolean = cartItems == asked.cartItems &&
+        buildPreviewCommand(emptyList(), selectedPaymentMethod) == asked.buildPreviewCommand(emptyList(), asked.selectedPaymentMethod)
 
     suspend fun preview(state: CheckoutUiState): RepositoryResult<CheckoutPreview> =
         when (val items = resolveOnlineCheckoutItems(state.cartItems)) {

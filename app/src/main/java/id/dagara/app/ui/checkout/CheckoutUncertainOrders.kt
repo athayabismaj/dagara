@@ -237,6 +237,8 @@ private fun CheckoutUiState.withPaymentOf(order: UncertainOrder): CheckoutUiStat
     return restored.copy(
         finalTotal = order.command.expectedTotal?.toBigDecimal() ?: restored.finalTotal,
         amountPaidInput = saved.amountPaidInput.ifBlank { restored.amountPaidInput },
+        // Ketikan kasir, supaya tidak tertimpa bila pesanannya ternyata ditolak.
+        isExactCash = saved.amountPaidInput.toLongOrNull().let { it == null || it == order.command.expectedTotal },
     )
 }
 

@@ -87,7 +87,7 @@ import id.dagara.app.ui.checkout.SplitPaymentValidationResult
 import id.dagara.app.ui.checkout.canUseQris
 import id.dagara.app.ui.checkout.checkoutChange
 import id.dagara.app.ui.checkout.displayName
-import id.dagara.app.ui.checkout.getCashQuickPresets
+import id.dagara.app.ui.checkout.cashQuickAmounts
 import id.dagara.app.ui.checkout.isAwaitingApproval
 import id.dagara.app.ui.common.parseWholeRupiahInput
 import id.dagara.app.ui.common.toRupiahText
@@ -588,7 +588,7 @@ fun PaymentCashInputCard(
         )
 
         if (state.finalTotal > BigDecimal.ZERO) {
-            val presets = getCashQuickPresets(state.finalTotal)
+            val presets = cashQuickAmounts(state.finalTotal.toLong()).map(java.math.BigDecimal::valueOf)
             val parsedInput = parseWholeRupiahInput(state.amountPaidInput)
             val isUangPasSelected = parsedInput != null && parsedInput.compareTo(state.finalTotal) == 0
 

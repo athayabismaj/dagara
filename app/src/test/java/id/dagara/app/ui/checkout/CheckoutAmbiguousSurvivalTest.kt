@@ -130,7 +130,7 @@ class CheckoutAmbiguousSurvivalTest {
             Product(
                 productId = "prod-2",
                 name = "Pasir",
-                unitPrice = BigDecimal("50000"),
+                unitPrice = BigDecimal("70000"),
                 unitName = "Kubik",
                 stockQty = BigDecimal("10")
             )
@@ -159,7 +159,7 @@ class CheckoutAmbiguousSurvivalTest {
             Product(
                 productId = "prod-1",
                 name = "Paku",
-                unitPrice = BigDecimal("20000"),
+                unitPrice = BigDecimal("70000"),
                 unitName = "Kg",
                 stockQty = BigDecimal("10")
             )

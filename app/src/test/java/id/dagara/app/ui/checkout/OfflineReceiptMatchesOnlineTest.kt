@@ -82,7 +82,7 @@ class OfflineReceiptMatchesOnlineTest {
         db.close()
     }
 
-    @Test fun `tunai dengan kembalian`() = assertSameReceipts(cart().copy(amountPaidInput = "500000"))
+    @Test fun `tunai dengan kembalian`() = assertSameReceipts(cart().typedCash("500000"))
 
     @Test fun `tunai uang pas`() = assertSameReceipts(cart().let { it.copy(amountPaidInput = it.finalTotal.toPlainString()) })
 
@@ -102,18 +102,18 @@ class OfflineReceiptMatchesOnlineTest {
     )
 
     @Test fun `DP dan tempo`() {
-        assertSameReceipts(cart(PaymentMethod.DP).copy(amountPaidInput = "50000"))
+        assertSameReceipts(cart(PaymentMethod.DP).typedCash("50000"))
         assertSameReceipts(cart(PaymentMethod.HUTANG))
     }
 
     @Test fun `pajak termasuk harga dan tanpa pajak`() {
-        assertSameReceipts(cart { copy(taxMode = "INCLUDE") }.copy(amountPaidInput = "500000"))
-        assertSameReceipts(cart { copy(taxEnabled = false) }.copy(amountPaidInput = "500000"))
+        assertSameReceipts(cart { copy(taxMode = "INCLUDE") }.typedCash("500000"))
+        assertSameReceipts(cart { copy(taxEnabled = false) }.typedCash("500000"))
     }
 
     @Test fun `HP di zona WIT menulis jam yang sama dengan struk online`() {
         TimeZone.setDefault(TimeZone.getTimeZone("Asia/Jayapura"))
-        assertSameReceipts(cart().copy(amountPaidInput = "500000"))
+        assertSameReceipts(cart().typedCash("500000"))
     }
 
     private fun assertSameReceipts(state: CheckoutUiState) = runBlocking {

@@ -5,12 +5,13 @@ import id.dagara.app.data.validation.limitChars
 import id.dagara.app.ui.checkout.CheckoutUiState
 import id.dagara.app.ui.checkout.PaymentMethod
 import id.dagara.app.ui.checkout.SplitPaymentLineUi
+import id.dagara.app.ui.checkout.amountInputFor
 import id.dagara.app.ui.checkout.canUseQris
 import id.dagara.app.ui.checkout.recalculateCheckoutState
+import id.dagara.app.ui.checkout.withPaymentMethod
 import id.dagara.app.ui.common.UiText
 import id.dagara.app.ui.common.parseWholeRupiahInput
 import id.dagara.app.ui.common.sanitizeWholeRupiahInput
-import id.dagara.app.ui.common.toWholeRupiahInputText
 import java.math.BigDecimal
 import java.time.LocalDate
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,31 +26,20 @@ internal class PaymentController(
 ) {
     fun selectPaymentMethod(paymentMethod: PaymentMethod) {
         if (!allowChange()) return
-        uiState.update { state ->
-            val updated = state.copy(
-                selectedPaymentMethod = paymentMethod,
-                businessToday = businessToday(),
-                isSplitPaymentEnabled = false,
-                isSplitDpMode = false,
-            ).recalculateCheckoutState(state.cartItems, state.transactionDiscount)
-            updated.copy(
-                amountPaidInput = when (paymentMethod) {
-                    PaymentMethod.HUTANG -> "0"
-                    PaymentMethod.DP -> {
-                        if (state.selectedPaymentMethod == PaymentMethod.DP) state.amountPaidInput else ""
-                    }
-                    else -> updated.finalTotal.toWholeRupiahInputText()
-                }
-            )
-        }
+        uiState.update { it.withPaymentMethod(paymentMethod, businessToday()) }
         refreshCredit()
     }
 
     fun onAmountPaidChanged(value: String) {
         if (!allowChange()) return
         uiState.update { state ->
-            state.copy(amountPaidInput = sanitizeWholeRupiahInput(value, MAX_CASH_INPUT_LENGTH), errorEvent = null)
+            state.copy(amountPaidInput = sanitizeWholeRupiahInput(value, MAX_CASH_INPUT_LENGTH), isExactCash = false, errorEvent = null)
         }
+    }
+
+    fun useExactCash() {
+        if (!allowChange()) return
+        uiState.update { it.copy(isExactCash = true, errorEvent = null).run { copy(amountPaidInput = amountInputFor(finalTotal)) } }
     }
 
     fun chooseDueDate(date: LocalDate) {

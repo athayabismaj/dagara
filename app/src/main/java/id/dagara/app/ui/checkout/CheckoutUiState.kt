@@ -85,6 +85,8 @@ data class CheckoutUiState(
     val isPreviewLoading: Boolean = false,
     val selectedPaymentMethod: PaymentMethod = PaymentMethod.TUNAI,
     val amountPaidInput: String = "",
+    /** Uang diterima mengikuti total sampai kasir mengetik jumlahnya sendiri. */
+    val isExactCash: Boolean = true,
     /** Hari ini menurut zona waktu usaha. */
     val businessToday: LocalDate? = null,
     /** Jatuh tempo pilihan kasir; kosong = mengikuti termin pelanggan. */

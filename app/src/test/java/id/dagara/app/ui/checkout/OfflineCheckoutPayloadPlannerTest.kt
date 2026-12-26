@@ -39,7 +39,7 @@ class OfflineCheckoutPayloadPlannerTest {
 
     @Test
     fun cashSale_sendsTenderedCash_andSettlesChangeLikeServer() {
-        val s = state(listOf(semen(3))).copy(amountPaidInput = "200000")
+        val s = state(listOf(semen(3))).typedCash("200000")
         val data = ready(OfflineCheckoutPayloadPlanner.plan(s, listOf("unit-sak"), null, notes = null)).data
         assertEquals("PAID", data.paymentType)
         assertEquals(listOf("CASH" to 200_000L), data.payments.map { it.method to it.amount })
@@ -56,7 +56,7 @@ class OfflineCheckoutPayloadPlannerTest {
     @Test
     fun itemNote_isSentOffline() {
         val items = listOf(semen(1).copy(note = " potong 3 meter "), semen(1).copy(productId = "p-2", cartItemId = "p-2", note = " "))
-        val data = ready(OfflineCheckoutPayloadPlanner.plan(state(items).copy(amountPaidInput = "120000"), listOf("unit-sak", "unit-sak"), null, null)).data
+        val data = ready(OfflineCheckoutPayloadPlanner.plan(state(items).typedCash("120000"), listOf("unit-sak", "unit-sak"), null, null)).data
         assertEquals(listOf("potong 3 meter", null), data.items.map { it.note })
     }
 
@@ -100,7 +100,7 @@ class OfflineCheckoutPayloadPlannerTest {
 
     @Test
     fun downPayment_sendsCashDeposit() {
-        val s = state(listOf(semen(2)), PaymentMethod.DP, budi.copy(paymentTermDays = 7)).copy(amountPaidInput = "50000")
+        val s = state(listOf(semen(2)), PaymentMethod.DP, budi.copy(paymentTermDays = 7)).typedCash("50000")
         val data = ready(OfflineCheckoutPayloadPlanner.plan(s, listOf("unit-sak"), null, null)).data
         assertEquals("DOWN_PAYMENT", data.paymentType)
         assertEquals(listOf("CASH" to 50_000L), data.payments.map { it.method to it.amount })

@@ -81,12 +81,8 @@ internal fun CheckoutUiState.withStoreSettingsApplied(): CheckoutUiState {
         .withParkedTotalsRefreshed()
 }
 
-/** Uang yang sudah diketik kasir tidak tertimpa; hanya isian yang memang mengikuti total ikut berubah. */
-private fun CheckoutUiState.withStoreChange(items: List<CartItem>): CheckoutUiState {
-    val followedTotal = amountPaidInput == recalculateCheckoutState(cartItems, transactionDiscount).amountPaidInput
-    val changed = recalculateCheckoutState(items, transactionDiscount).copy(errorEvent = errorEvent)
-    return if (followedTotal) changed else changed.copy(amountPaidInput = amountPaidInput)
-}
+private fun CheckoutUiState.withStoreChange(items: List<CartItem>): CheckoutUiState =
+    recalculateCheckoutState(items, transactionDiscount).copy(errorEvent = errorEvent)
 
 private fun CheckoutUiState.repriced(
     items: List<CartItem>,
