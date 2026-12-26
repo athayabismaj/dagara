@@ -114,6 +114,8 @@ object ReceiptEscPosFormatter {
         bankAccounts: List<ReceiptBankLine> = emptyList(),
         logoImage: RasterMonoImage? = null,
         qrisImage: RasterMonoImage? = null,
+        /** Struk nota ini mungkin sudah pernah keluar; ditandai supaya tidak dianggap pembelian kedua. */
+        isReprint: Boolean = false,
     ): ByteArray {
         val builder = EscPosBuilder(paperSize)
 
@@ -144,6 +146,7 @@ object ReceiptEscPosFormatter {
         }
 
         builder.lineSeparator('=')
+        if (isReprint) builder.bold(true).textLine(REPRINT_MARK).bold(false)
 
         // 2. Transaction Meta
         builder.align(EscPosBuilder.Alignment.LEFT)
@@ -389,5 +392,8 @@ object ReceiptEscPosFormatter {
         return EscPosBuilder("58mm").openCashDrawer().build()
     }
 }
+
+/** Tanda di struk yang dicetak lagi oleh kasir. */
+internal const val REPRINT_MARK = "Cetak ulang"
 
 data class ReceiptBankLine(val bankName: String, val accountNumber: String, val accountHolder: String)

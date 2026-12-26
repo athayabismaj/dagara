@@ -17,7 +17,7 @@ class LocalAppSettingsDataSourceTest {
         val dao = FakeAppSettingDao()
         val source = LocalAppSettingsDataSource(dao)
         val expected = DevicePreferences(
-            autoPrintReceipt = false,
+            autoPrintReceipt = true,
             paperSize = "80mm",
             autoLockMinutes = 15,
             ownerBiometricUnlock = true,
@@ -27,8 +27,17 @@ class LocalAppSettingsDataSourceTest {
 
         assertEquals(1, dao.batchWrites)
         assertEquals(expected, source.getDevicePreferences())
-        assertFalse(source.getDevicePreferences().autoPrintReceipt)
+        assertTrue(source.getDevicePreferences().autoPrintReceipt)
         assertTrue(source.getDevicePreferences().ownerBiometricUnlock)
+    }
+
+    @Test
+    fun autoPrintIsOffByDefault_evenWhenTheOldKeyWasStoredOn() = runBlocking {
+        val dao = FakeAppSettingDao()
+        val source = LocalAppSettingsDataSource(dao)
+        assertFalse(source.getDevicePreferences().autoPrintReceipt)
+        dao.upsert(AppSettingEntity("device_auto_print_receipt", "true", 1L))
+        assertFalse(source.getDevicePreferences().autoPrintReceipt)
     }
 
     @Test

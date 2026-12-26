@@ -65,6 +65,7 @@ import id.dagara.app.data.sync.SyncManager
 import id.dagara.app.data.sync.TransactionHistoryDetailPrefetcher
 import id.dagara.app.data.sync.TrustedOfflineClock
 import id.dagara.app.data.sync.readDeviceBootCount
+import id.dagara.app.ui.kasir.berhasil.loadSaleReceipt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -151,6 +152,8 @@ interface AppContainer {
     val labelQueueStore: id.dagara.app.data.printer.label.LabelQueueStore
     val labelPrintJob: id.dagara.app.data.printer.label.LabelPrintJob
     val cashDrawer: id.dagara.app.data.printer.CashDrawer
+    val receiptPrinter: id.dagara.app.data.printer.ReceiptPrinter
+    val salePrinter: id.dagara.app.ui.kasir.berhasil.SalePrinter
     val posReorderBridge: id.dagara.app.ui.checkout.PosReorderBridge
     val activeServerBaseUrlProvider: () -> String
     val mediaAccessTokenProvider: () -> String?
@@ -202,6 +205,7 @@ class DefaultAppContainer(
             idleLockTracker.clearAsync()
             runCatching { catalogSyncScheduler.cancelAll() }
             runCatching { labelPrintJob.onSignedOut() }
+            runCatching { salePrinter.onSignedOut() }
             containerIoScope.launch {
                 PendingSubmissionScopes.SCREEN_STATE_PREFIXES.forEach { prefix ->
                     runCatching { localDatabase.pendingSubmissionDao().deleteByScopePrefix(prefix) }
@@ -311,6 +315,30 @@ class DefaultAppContainer(
 
     override val cashDrawer: id.dagara.app.data.printer.CashDrawer by lazy {
         id.dagara.app.data.printer.CashDrawer(containerIoScope) { thermalPrinterManager.openCashDrawer(appContext) }
+    }
+
+    private val printedReceiptLog: id.dagara.app.data.printer.PrintedReceiptLog by lazy {
+        id.dagara.app.data.printer.PrintedReceiptLog(appContext) { sessionManager.readSessionUser()?.tenantId }
+    }
+
+    override val receiptPrinter: id.dagara.app.data.printer.ReceiptPrinter by lazy {
+        id.dagara.app.data.printer.ReceiptPrinter(
+            context = appContext,
+            manager = thermalPrinterManager,
+            log = printedReceiptLog,
+            isCashier = { sessionManager.readSessionUser()?.role.equals("KASIR", ignoreCase = true) },
+        )
+    }
+
+    override val salePrinter: id.dagara.app.ui.kasir.berhasil.SalePrinter by lazy {
+        id.dagara.app.ui.kasir.berhasil.SalePrinter(
+            context = appContext,
+            manager = thermalPrinterManager,
+            receipts = receiptPrinter,
+            log = printedReceiptLog,
+            scope = containerIoScope,
+            loadReceipt = { receiptId -> loadSaleReceipt(receiptId)?.detail },
+        )
     }
 
     override val labelPrinter: id.dagara.app.data.printer.label.LabelPrinter by lazy {

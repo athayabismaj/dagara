@@ -37,7 +37,7 @@ data class IdleActivitySnapshot(
 )
 
 data class DevicePreferences(
-    val autoPrintReceipt: Boolean = true,
+    val autoPrintReceipt: Boolean = false,
     val paperSize: String = "58mm",
     val printerConnectionType: String = "BLUETOOTH",
     val printerBluetoothAddress: String = "",
@@ -123,8 +123,8 @@ class LocalAppSettingsDataSource(
             AutoLockPolicy.defaultAutoLockMinutesForRole(role)
         }
         return DevicePreferences(
-            autoPrintReceipt = appSettingDao.getValue(AppSettingKeys.AUTO_PRINT_RECEIPT)
-                ?.toBooleanStrictOrNull() ?: true,
+            autoPrintReceipt = appSettingDao.getValue(AppSettingKeys.AUTO_PRINT_SALE)
+                ?.toBooleanStrictOrNull() ?: false,
             paperSize = appSettingDao.getValue(AppSettingKeys.PAPER_SIZE)
                 ?.takeIf { it == "58mm" || it == "80mm" } ?: "58mm",
             printerConnectionType = appSettingDao.getValue(AppSettingKeys.PRINTER_CONNECTION_TYPE)
@@ -151,7 +151,7 @@ class LocalAppSettingsDataSource(
         val effectiveBiometric = preferences.ownerBiometricUnlock && normalizedAutoLock > 0
         appSettingDao.upsertAll(
             listOf(
-                AppSettingEntity(AppSettingKeys.AUTO_PRINT_RECEIPT, preferences.autoPrintReceipt.toString(), now),
+                AppSettingEntity(AppSettingKeys.AUTO_PRINT_SALE, preferences.autoPrintReceipt.toString(), now),
                 AppSettingEntity(AppSettingKeys.PAPER_SIZE, preferences.paperSize, now),
                 AppSettingEntity(AppSettingKeys.PRINTER_CONNECTION_TYPE, preferences.printerConnectionType, now),
                 AppSettingEntity(AppSettingKeys.PRINTER_BLUETOOTH_ADDRESS, preferences.printerBluetoothAddress, now),

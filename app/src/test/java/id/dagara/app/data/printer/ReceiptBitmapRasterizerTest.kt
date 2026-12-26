@@ -149,7 +149,8 @@ class ReceiptBitmapRasterizerTest {
                     })
                 },
             )
-            val result = manager.printReceipt(ApplicationProvider.getApplicationContext(), sampleTransaction())
+            val context: android.content.Context = ApplicationProvider.getApplicationContext()
+            val result = ReceiptPrinter(context, manager, PrintedReceiptLog(context) { "ten-1" }, isCashier = { true }).print(sampleTransaction())
 
             // Kertasnya mungkin sudah keluar, jadi struk tidak dikirim lagi sebagai teks.
             assertTrue((result as PrinterResult.Error).mayHavePrinted)

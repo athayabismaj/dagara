@@ -45,6 +45,7 @@ import id.dagara.app.ui.kasir.shared.KasirFieldNote
 import id.dagara.app.ui.kasir.shared.KasirOutlineButton
 import id.dagara.app.ui.kasir.shared.KasirSheet
 import id.dagara.app.ui.kasir.shared.isTabletWidth
+import id.dagara.app.ui.kasir.shared.printProblemText
 import id.dagara.app.ui.keuangan.components.KeuanganIcons
 import id.dagara.app.ui.keuangan.shared.PrimarySheetButton
 import id.dagara.app.ui.produk.ProdukIcons
@@ -117,23 +118,23 @@ private fun isLargeText(): Boolean = LocalDensity.current.fontScale > 1.15f
 
 @Composable
 private fun PrintButton(state: PembayaranBerhasilUiState, hasReceipt: Boolean, actions: BerhasilActions, colors: DagaraColorTokens, modifier: Modifier) {
-    val isPrinting = state.print == PrintStatus.Printing
+    val status = state.print.status
     val needsReload = state.receipt == null && !state.isLoading
     when {
         !hasReceipt -> Unit
         needsReload -> KasirOutlineButton("Coba lagi", actions.onReload, "berhasil-muat-lagi", colors, modifier)
-        state.print == PrintStatus.NotConfigured -> KasirOutlineButton("Atur printer", actions.onSetUpPrinter, "berhasil-atur-printer", colors, modifier)
+        status == PrintStatus.NotConfigured -> KasirOutlineButton("Atur printer", actions.onSetUpPrinter, "berhasil-atur-printer", colors, modifier)
         else -> KasirOutlineButton(
             label = when {
-                isPrinting -> "Mencetak…"
-                state.print is PrintStatus.Idle -> "Cetak struk"
-                else -> "Cetak ulang"
+                status == PrintStatus.Printing -> "Mencetak…"
+                state.print.wasSent || status is PrintStatus.Failed -> "Cetak ulang"
+                else -> "Cetak struk"
             },
             onClick = actions.onPrint,
             testTag = "berhasil-cetak",
             colors = colors,
             modifier = modifier,
-            enabled = state.receipt != null && !isPrinting,
+            enabled = state.receipt != null && !status.isBusy,
             // Dengan huruf besar tulisannya lebih penting daripada ikonnya.
             icon = KeuanganIcons.Printer.takeUnless { isLargeText() },
             contentColor = colors.tautan,
@@ -142,25 +143,20 @@ private fun PrintButton(state: PembayaranBerhasilUiState, hasReceipt: Boolean, a
 }
 
 @Composable
-private fun PrintNotice(print: PrintStatus, colors: DagaraColorTokens) {
-    when (print) {
-        is PrintStatus.Failed -> InfoRow(
+private fun PrintNotice(print: SalePrint, colors: DagaraColorTokens) {
+    val problem = print.problemText()
+    if (problem != null) {
+        val isUnset = print.status == PrintStatus.NotConfigured
+        InfoRow(
             OwnerIcons.PrinterOff,
-            "Struk gagal dicetak",
-            "Pembayaran sudah tersimpan. ${print.reason} Periksa kertas dan printer, lalu cetak ulang.",
-            colors.merah,
-            "berhasil-gagal-cetak",
+            problem.title,
+            "Pembayaran sudah tersimpan. ${problem.message}",
+            if (isUnset) colors.teksPeringatan else colors.merah,
+            if (isUnset) "berhasil-printer-belum-diatur" else "berhasil-gagal-cetak",
             colors,
         )
-        PrintStatus.NotConfigured -> InfoRow(
-            OwnerIcons.PrinterOff,
-            "Printer belum diatur",
-            "Pembayaran sudah tersimpan. Struknya juga bisa dicetak nanti dari Riwayat.",
-            colors.teksPeringatan,
-            "berhasil-printer-belum-diatur",
-            colors,
-        )
-        PrintStatus.Idle, PrintStatus.Printing, PrintStatus.Printed -> Unit
+    } else if (print.drawerProblem != null) {
+        InfoRow(KeuanganIcons.Alert, "Laci tidak terbuka", printProblemText(print.drawerProblem), colors.teksPeringatan, "berhasil-laci", colors)
     }
 }
 

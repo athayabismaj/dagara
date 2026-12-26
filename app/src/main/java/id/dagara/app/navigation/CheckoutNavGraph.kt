@@ -75,7 +75,10 @@ internal fun NavGraphBuilder.checkoutGraph(navController: NavHostController, ses
                             PembayaranBerhasilRoute(
                                 sale = sale,
                                 container = appContainer,
-                                onNewSale = checkoutViewModel::startNewSale,
+                                onNewSale = {
+                                    appContainer.salePrinter.onLeft(sale.orderId)
+                                    checkoutViewModel.startNewSale()
+                                },
                                 onOpenReceipt = { receiptId ->
                                     navController.navigate(AppRoute.CashierReceiptDetail.createRoute(receiptId)) { launchSingleTop = true }
                                 },
@@ -251,7 +254,7 @@ private fun cashierCheckoutViewModel(
             customerCreditReader = appContainer.customerCreditReader,
             atomicLocalWrite = remember(appContainer) { RoomAtomicLocalWrite(appContainer.localDatabase) },
             businessZone = appContainer::businessZone,
-            onSaleCompleted = { sale, _ -> if (sale.hasCash) appContainer.cashDrawer.open() },
+            onSaleCompleted = appContainer.salePrinter::onSold,
         )
     )
     val receiptIdentity = LocalReceiptIdentity.current

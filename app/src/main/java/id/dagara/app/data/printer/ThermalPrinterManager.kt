@@ -29,37 +29,17 @@ class ThermalPrinterManager(
         }
     }
 
-    suspend fun printReceipt(
-        context: Context,
-        transaction: CashTransactionDetail,
-        storeSettings: StoreSettings? = null,
-    ): PrinterResult = withContext(Dispatchers.IO) {
+    /** Struk untuk kertas dan setelan potong di HP ini. */
+    suspend fun receiptBytes(transaction: CashTransactionDetail, isReprint: Boolean = false): ByteArray = withContext(Dispatchers.IO) {
         val prefs = localAppSettingsDataSource.getDevicePreferences()
-        if (prefs.printerConnectionType == SYSTEM) return@withContext systemOnly()
-        val bytes = receiptBytes(prefs, transaction, storeSettings)
-        open(context, prefs).sendOnce(bytes)
-    }
-
-    private suspend fun receiptBytes(
-        prefs: DevicePreferences,
-        transaction: CashTransactionDetail,
-        storeSettings: StoreSettings?,
-    ): ByteArray {
-        val cachedConfig = if (storeSettings == null) localAppSettingsDataSource.getCachedStoreConfig() else null
-        val resolvedStoreName = storeSettings?.storeName ?: cachedConfig?.storeName.orEmpty()
-        val resolvedAddress = storeSettings?.address ?: cachedConfig?.address.orEmpty()
-        val resolvedPhone = storeSettings?.phone ?: cachedConfig?.phone.orEmpty()
-        val resolvedHeader = storeSettings?.receiptHeader ?: cachedConfig?.receiptHeader.orEmpty()
-        val resolvedFooter = (storeSettings?.receiptFooter ?: cachedConfig?.receiptFooter).orEmpty()
-            .ifBlank { "Terima kasih telah berbelanja." }
-
+        val store = localAppSettingsDataSource.getCachedStoreConfig()
         val extras = runCatching { localAppSettingsDataSource.getReceiptIdentityExtras() }.getOrNull()
         val bankLines = id.dagara.app.data.sync.catalog.CatalogSyncRepository
             .decodeBankAccounts(extras?.bankAccountsJson)
             .map { ReceiptBankLine(it.bankName, it.accountNumber, it.accountHolder) }
 
         val tenantId = tenantIdProvider() ?: runCatching { localAppSettingsDataSource.getActiveTenantId() }.getOrNull()
-        val outletId = storeSettings?.outletId?.takeIf(String::isNotBlank) ?: extras?.outletId
+        val outletId = extras?.outletId
 
         val logoImage = if (extras?.showLogoOnReceipt == true && receiptMediaLocalCache != null && !outletId.isNullOrBlank()) {
             val file = receiptMediaLocalCache.getFile(tenantId, outletId, ReceiptMediaKind.LOGO)
@@ -74,18 +54,19 @@ class ThermalPrinterManager(
             null
         }
 
-        return ReceiptEscPosFormatter.buildReceiptBytes(
+        ReceiptEscPosFormatter.buildReceiptBytes(
             transaction = transaction,
-            storeName = resolvedStoreName,
-            storeAddress = resolvedAddress,
-            storePhone = resolvedPhone,
-            receiptHeader = resolvedHeader,
-            receiptFooter = resolvedFooter,
+            storeName = store.storeName,
+            storeAddress = store.address.orEmpty(),
+            storePhone = store.phone.orEmpty(),
+            receiptHeader = store.receiptHeader.orEmpty(),
+            receiptFooter = store.receiptFooter.orEmpty().ifBlank { "Terima kasih telah berbelanja." },
             paperSize = prefs.paperSize,
             autoCut = prefs.autoCutPaper,
             bankAccounts = bankLines,
             logoImage = logoImage,
             qrisImage = qrisImage,
+            isReprint = isReprint,
         )
     }
 

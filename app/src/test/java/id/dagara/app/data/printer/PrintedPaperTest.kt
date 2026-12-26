@@ -62,13 +62,13 @@ class PrintedPaperTest {
     private val media = ReceiptMediaLocalCache(mediaDir)
     private val sent = mutableListOf<ByteArray>()
 
-    private val driver = PrinterDriver { _, _, _ ->
-        PrinterOpenResult.Opened(object : PrinterConnection {
-            override suspend fun write(data: ByteArray): PrinterResult = PrinterResult.Success.also { sent += data }
-            override suspend fun close() = Unit
-        })
+    private inner class Recorder(private val result: PrinterResult = PrinterResult.Success) : PrinterConnection {
+        override suspend fun write(data: ByteArray): PrinterResult = result.also { sent += data }
+        override suspend fun close() = Unit
     }
-    private val manager = ThermalPrinterManager(settings, media, tenantIdProvider = { "usaha-1" }, driver = driver)
+
+    private var opening: () -> PrinterOpenResult = { PrinterOpenResult.Opened(Recorder()) }
+    private val manager = ThermalPrinterManager(settings, media, tenantIdProvider = { "usaha-1" }, driver = { _, _, _ -> opening() })
 
     @After
     fun tearDown() {
@@ -86,10 +86,15 @@ class PrintedPaperTest {
         ),
     )
 
-    private suspend fun printed(transaction: CashTransactionDetail, store: StoreSettings? = STORE): ByteArray {
+    private val log = PrintedReceiptLog(context) { "usaha-1" }
+    private val ownerPrinter = ReceiptPrinter(context, manager, log, isCashier = { false })
+    private val cashierPrinter = ReceiptPrinter(context, manager, log, isCashier = { true })
+
+    /** Dicetak pemilik dari Riwayat, dengan profil toko yang tersimpan di HP. */
+    private suspend fun printed(transaction: CashTransactionDetail, printer: ReceiptPrinter = ownerPrinter): ByteArray {
         sent.clear()
-        assertEquals(PrinterResult.Success, manager.printReceipt(context, transaction, store))
-        return sent.fold(ByteArray(0)) { all, part -> all + part }
+        assertEquals(PrinterResult.Success, printer.print(transaction))
+        return sent.single()
     }
 
     private suspend fun printedSlip(data: ByteArray): ByteArray {
@@ -100,18 +105,20 @@ class PrintedPaperTest {
 
     @Test
     fun `receipts keep their contents on both paper sizes`() = runBlocking<Unit> {
+        usePrinter("58mm", cuts = false)
+        sameAsBefore("struk-profil-kosong-58mm", printed(RECEIPTS.getValue("tunai")))
+        settings.setCachedStoreConfig(STORE)
         for (paperSize in listOf("58mm", "80mm")) {
             usePrinter(paperSize)
             for ((name, transaction) in RECEIPTS) sameAsBefore("struk-$name-$paperSize", printed(transaction))
         }
         usePrinter("58mm", cuts = false)
         sameAsBefore("struk-tanpa-potong-58mm", printed(RECEIPTS.getValue("tunai")))
-        // Tanpa profil toko dari server, struk memakai salinan yang tersimpan di HP.
-        sameAsBefore("struk-profil-tersimpan-58mm", printed(RECEIPTS.getValue("tunai"), store = null))
     }
 
     @Test
     fun `receipts with logo qris and bank accounts keep their contents`() = runBlocking<Unit> {
+        settings.setCachedStoreConfig(STORE)
         settings.setReceiptIdentityExtras(
             ReceiptIdentityExtras(
                 outletId = "cabang-1",
@@ -138,6 +145,35 @@ class PrintedPaperTest {
             assertArrayEquals(plain, printed(transaction))
             assertFalse(readable(plain).contains("<1B 70"))
         }
+    }
+
+    @Test
+    fun `only a receipt printed again by a cashier is marked, everything else stays the same`() = runBlocking<Unit> {
+        usePrinter("58mm")
+        val sale = RECEIPTS.getValue("tunai")
+        val first = printed(sale, cashierPrinter)
+        assertArrayEquals(first, printed(sale, ownerPrinter))
+        val again = readable(printed(sale, cashierPrinter)).substringAfter('\n')
+        val mark = "<1B 45 01>Cetak ulang\n<1B 45 00>"
+        assertTrue(again.contains("================================\n$mark<1B 61 00>No. Struk"))
+        assertEquals(readable(first).substringAfter('\n'), again.replace(mark, ""))
+
+        // Nomor yang diganti server tetap nota yang sama; nota lain tidak ikut ditandai.
+        assertTrue(readable(printed(RECEIPTS.getValue("refund-nomor-lama"), cashierPrinter)).contains("Cetak ulang"))
+        assertFalse(readable(printed(sale.copy(receiptId = "TRX-14122026-01-002"), cashierPrinter)).contains("Cetak ulang"))
+    }
+
+    @Test
+    fun `receipt that never reached the printer is not marked, one that may have is`() = runBlocking<Unit> {
+        usePrinter("58mm")
+        val sale = RECEIPTS.getValue("qris")
+        opening = { PrinterOpenResult.Failed(PrinterResult.Error("mati", PrinterErrorReason.CONNECT_FAILED)) }
+        assertFalse((cashierPrinter.print(sale) as PrinterResult.Error).mayHavePrinted)
+        opening = { PrinterOpenResult.Opened(Recorder(PrinterResult.Error("putus", PrinterErrorReason.WRITE_FAILED))) }
+        assertTrue((cashierPrinter.print(sale) as PrinterResult.Error).mayHavePrinted)
+        assertFalse("sambungan pertama tidak pernah terbuka", readable(sent.single()).contains("Cetak ulang"))
+        opening = { PrinterOpenResult.Opened(Recorder()) }
+        assertTrue(readable(printed(sale, cashierPrinter)).contains("Cetak ulang"))
     }
 
     @Test

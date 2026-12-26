@@ -130,6 +130,19 @@ private fun PrinterCard(state: DeviceSettingsUiState, actions: DeviceSettingsAct
             perRow = 2,
         )
         val hasDirectPrinter = form.connectionType != PrinterConnectionType.SYSTEM
+        SettingsSwitchRow(
+            title = "Cetak struk otomatis",
+            description = if (hasDirectPrinter) {
+                "Setiap pembayaran selesai."
+            } else {
+                "Tidak tersedia untuk printer bawaan Android, karena Android selalu meminta konfirmasi."
+            },
+            checked = form.autoPrintReceipt && hasDirectPrinter,
+            onCheckedChange = { actions.onEdit { copy(autoPrintReceipt = it) } },
+            colors = colors,
+            modifier = Modifier.testTag("settings-auto-print"),
+            enabled = hasDirectPrinter,
+        )
         if (hasDirectPrinter) {
             SettingsSwitchRow(
                 title = "Potong kertas otomatis",
