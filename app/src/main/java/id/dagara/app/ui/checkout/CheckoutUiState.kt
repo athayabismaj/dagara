@@ -105,6 +105,8 @@ data class CheckoutUiState(
     val isLoadingMoreProducts: Boolean = false,
     val isCustomerLoading: Boolean = false,
     val isLoading: Boolean = false,
+    /** Penjualan yang baru selesai; tetap ada sampai kasir memulai transaksi baru. */
+    val completedSale: CompletedSale? = null,
     val productError: UiText? = null,
     val customerError: UiText? = null,
     val errorEvent: UiText? = null,

@@ -34,6 +34,7 @@ import id.dagara.app.data.model.CashSession
 import id.dagara.app.data.model.CheckoutDiscount
 import id.dagara.app.data.model.CheckoutPaymentLine
 import id.dagara.app.data.model.CheckoutPreview
+import id.dagara.app.data.model.CheckoutReceipt
 import id.dagara.app.data.model.CheckoutSubmitCommand
 import id.dagara.app.data.model.Customer
 import id.dagara.app.data.model.ManagerApprovalGrant
@@ -100,7 +101,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 sealed interface CheckoutEvent {
-    data class NavigateToReceipt(val transactionId: String) : CheckoutEvent
     data object OpenPayment : CheckoutEvent
 }
 
@@ -214,7 +214,8 @@ class CheckoutViewModel(
             debounceMillis = cartDraftSaveDebounceMs,
         )
     }
-    private val orderClosing = OrderClosing(_uiState, cartDraftCoordinator, uncertainOrders)
+    private val completedSales = CompletedSaleStore(pendingSubmissionStore, clockMillis)
+    private val orderClosing = OrderClosing(_uiState, cartDraftCoordinator, uncertainOrders, completedSales)
     private var pendingSubmissionRestoreJob: Job? = null
     private val heldCarts = HeldCartController(
         uiState = _uiState,
@@ -292,6 +293,7 @@ class CheckoutViewModel(
 
     private suspend fun restorePersistedCheckoutState() {
         val latestProducts = restoreCartDraftIfAvailable()
+        completedSales.load()?.let { last -> _uiState.update { if (it.completedSale == null) it.copy(completedSale = last) else it } }
         restoreUncertainOrders()
         _uiState.update { it.withLatestPrices(latestProducts, storeDate(clockMillis())).withParkedTotalsRefreshed() }
         reopenedOrderId = _uiState.value.activeOrderId.takeIf(String::isNotEmpty)
@@ -1270,6 +1272,12 @@ class CheckoutViewModel(
         }
     }
 
+    /** Menutup layar "Pembayaran berhasil"; pesanan lamanya sudah dilepas saat tersimpan. */
+    fun startNewSale() {
+        _uiState.update { it.copy(completedSale = null, errorEvent = null) }
+        viewModelScope.launch { completedSales.clear() }
+    }
+
     fun submitCheckout(paymentMethod: PaymentMethod, amountPaid: BigDecimal) {
         prepareCheckout(paymentMethod, amountPaid)
     }
@@ -1699,7 +1707,7 @@ class CheckoutViewModel(
         val command = order.command
         if (isRecheck && closeIfSoldOffline(order)) return
         when (val result = checkoutRepository.submitCheckout(command)) {
-            is RepositoryResult.Success -> finishSavedOrder(order.orderId, result.data.transactionId)
+            is RepositoryResult.Success -> finishSavedOrder(order, result.data.transactionId, result.data)
             is RepositoryResult.Error -> {
                 if (result.code.equals("RECEIPT_NUMBER_CONFLICT", ignoreCase = true)) {
                     return resendWithNewReceiptNumber(order, isRecheck, receiptConflictAttempt)
@@ -1732,10 +1740,10 @@ class CheckoutViewModel(
 
     private suspend fun checkReceipt(order: UncertainOrder, refusal: RepositoryResult.Error) {
         when (val found = cashReconciliationRepository.findSavedReceipt(order, refusal.code, clockMillis(), resolveCashierUserId())) {
-            is ReceiptLookup.Saved -> finishSavedOrder(order.orderId, found.transactionId)
+            is ReceiptLookup.Saved -> finishSavedOrder(order, found.transactionId)
             ReceiptLookup.NotSaved -> releaseUnsavedOrder(order, refusal)
             is ReceiptLookup.KnownToServer -> {
-                finishSavedOrder(order.orderId, transactionId = null)
+                finishSavedOrder(order, transactionId = null)
                 setError(UiText.DynamicString(knownToServerMessage(found.receiptNumber)))
             }
             is ReceiptLookup.Unknown -> keepOrderUncertain(order.orderId, isRecheck = true, found.isTooEarly)
@@ -1750,8 +1758,9 @@ class CheckoutViewModel(
         val service = localCheckoutService ?: return false
         val key = order.command.clientGeneratedId ?: order.command.idempotencyKey
         if (runSuspendCatching { service.isSaved(key) }.getOrDefault(false).not()) return false
+        val sale = runSuspendCatching { service.findSaved(key) }.getOrNull()?.toCompletedSale(order.orderId, order.soldOrder())
         if (order.orderId == _uiState.value.activeOrderId) forgetActiveOrder()
-        orderClosing.closeOrFalse(order.orderId, { it.withOrderSaved(order.orderId) }) { atomicLocalWrite.run(it) }
+        orderClosing.closeOrFalse(order.orderId) { writeRest -> atomicLocalWrite.run { writeRest(sale) } }
         return true
     }
 
@@ -1760,28 +1769,26 @@ class CheckoutViewModel(
         cartGeneration++
     }
 
-    private suspend fun finishSavedOrder(orderId: String, transactionId: String?) {
+    private suspend fun finishSavedOrder(order: UncertainOrder, transactionId: String?, answer: CheckoutReceipt? = null) {
+        val orderId = order.orderId
+        val sale = order.toCompletedSale(transactionId, answer)
         val sold = soldBaseQuantities(_uiState.value.itemsOfOrder(orderId))
         if (orderId == _uiState.value.activeOrderId) forgetActiveOrder()
-        val order = uncertainOrders[orderId]
-        val sentAt = order?.createdAt
-        val newDebt = order?.command?.newDebt() ?: BigDecimal.ZERO
-        val closed: (CheckoutUiState) -> CheckoutUiState = { it.withOrderSaved(orderId) }
-        val isWritten = orderClosing.closeOrFalse(orderId, closed) { writeRest ->
+        val debtor = order.command.customerId?.takeIf { sale.remaining > 0 }
+        val isWritten = orderClosing.closeOrFalse(orderId) { writeRest ->
             atomicLocalWrite.run {
                 productLocalDataSource?.decrementStockByServerId(sold, clockMillis())
-                order?.command?.customerId?.takeIf { newDebt.signum() > 0 }?.let { customerLocalDataSource?.addOutstanding(it, newDebt) }
-                writeRest()
+                debtor?.let { customerLocalDataSource?.addOutstanding(it, sale.remaining.toBigDecimal()) }
+                writeRest(sale)
             }
         }
         // Server sudah menyimpannya. Bila HP gagal mencatat, catatan belum pastinya tetap ada dan aman diperiksa lagi.
-        if (!isWritten) _uiState.update(closed)
-        transactionId?.let { _checkoutEvents.tryEmit(CheckoutEvent.NavigateToReceipt(it)) }
+        if (!isWritten) _uiState.update { it.withOrderSold(orderId, sale) }
         viewModelScope.launch {
             // Kiriman yang lama belum pasti mungkin sudah terhitung di stok server yang diterima sementara itu.
-            if (sentAt != null) posCatalog?.let { source -> runSuspendCatching { source.recheckStockSince(sentAt) } }
+            posCatalog?.let { source -> runSuspendCatching { source.recheckStockSince(order.createdAt) } }
             refreshProducts()
-            order?.command?.customerId?.takeIf { newDebt.signum() > 0 }?.let { customerRepository.getCustomerById(it) }
+            debtor?.let { customerRepository.getCustomerById(it) }
         }
     }
 
@@ -1852,11 +1859,9 @@ class CheckoutViewModel(
     ): LocalCheckoutResult {
         val orderId = _uiState.value.activeOrderId
         var result: LocalCheckoutResult = LocalCheckoutResult.Failed("")
-        val closed: (CheckoutUiState) -> CheckoutUiState = {
-            it.withOrderSaved(orderId).copy(errorEvent = UiText.DynamicString(offlineSavedMessage(sale.warning)))
-        }
-        val isSaved = orderClosing.close(orderId, closed) { writeRest ->
-            result = service.saveCheckout(sale.command, alongside = writeRest)
+        val sold = _uiState.value.soldOrder()
+        val isSaved = orderClosing.close(orderId) { writeRest ->
+            result = service.saveCheckout(sale.command) { saved -> writeRest(saved.toCompletedSale(orderId, sold, sale.warning)) }
             result is LocalCheckoutResult.Success
         }
         if (isSaved) {

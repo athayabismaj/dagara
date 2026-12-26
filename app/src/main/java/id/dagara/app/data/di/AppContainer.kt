@@ -202,7 +202,7 @@ class DefaultAppContainer(
             runCatching { catalogSyncScheduler.cancelAll() }
             runCatching { labelPrintJob.onSignedOut() }
             containerIoScope.launch {
-                PendingSubmissionScopes.PRODUCT_SAVE_PREFIXES.forEach { prefix ->
+                PendingSubmissionScopes.SCREEN_STATE_PREFIXES.forEach { prefix ->
                     runCatching { localDatabase.pendingSubmissionDao().deleteByScopePrefix(prefix) }
                 }
                 runCatching {

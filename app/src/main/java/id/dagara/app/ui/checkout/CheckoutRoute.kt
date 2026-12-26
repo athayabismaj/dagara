@@ -92,10 +92,14 @@ internal fun CashierPaymentRoute(
             }
     }
 
-    LaunchedEffect(viewModel.checkoutEvents, onNavigateToReceipt) {
+    LaunchedEffect(uiState.completedSale) {
+        val receiptId = uiState.completedSale?.receiptId ?: return@LaunchedEffect
+        viewModel.startNewSale()
+        onNavigateToReceipt(receiptId)
+    }
+    LaunchedEffect(viewModel.checkoutEvents) {
         viewModel.checkoutEvents.collect { event ->
             when (event) {
-                is CheckoutEvent.NavigateToReceipt -> onNavigateToReceipt(event.transactionId)
                 CheckoutEvent.OpenPayment -> Unit
             }
         }

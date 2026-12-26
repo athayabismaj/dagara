@@ -79,10 +79,14 @@ internal fun KasirJualRoute(
             viewModel.clearErrorEvent()
         }
     }
-    LaunchedEffect(viewModel, onNavigateToReceipt) {
+    LaunchedEffect(state.completedSale) {
+        val receiptId = state.completedSale?.receiptId ?: return@LaunchedEffect
+        viewModel.startNewSale()
+        onNavigateToReceipt(receiptId)
+    }
+    LaunchedEffect(viewModel) {
         viewModel.checkoutEvents.collect { event ->
             when (event) {
-                is CheckoutEvent.NavigateToReceipt -> onNavigateToReceipt(event.transactionId)
                 CheckoutEvent.OpenPayment -> onPayClick()
             }
         }

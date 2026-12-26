@@ -136,16 +136,22 @@ internal fun CheckoutUiState.itemsOfOrder(orderId: String): List<CartItem> = whe
     else -> heldCarts.firstOrNull { it.id == orderId }?.items.orEmpty()
 }
 
-/** Pesanan [orderId] sudah tersimpan: hanya pesanan itu yang keluar, keranjang lain tidak tersentuh. */
-internal fun CheckoutUiState.withOrderSaved(orderId: String): CheckoutUiState {
+/**
+ * Pesanan [orderId] sudah tersimpan: hanya pesanan itu yang keluar. Layar berhasilnya hanya tampil untuk pesanan di keranjang;
+ * pesanan yang ditahan cukup diberitahukan supaya pembeli yang sedang dilayani tidak terganggu.
+ */
+internal fun CheckoutUiState.withOrderSold(orderId: String, sale: CompletedSale?): CheckoutUiState {
     val remainingUncertain = uncertainOrderIds - orderId
-    if (orderId == activeOrderId) return resetAfterSuccessfulCheckout().copy(uncertainOrderIds = remainingUncertain)
+    if (orderId == activeOrderId) {
+        return resetAfterSuccessfulCheckout().copy(uncertainOrderIds = remainingUncertain, completedSale = sale)
+    }
     val note = heldCarts.firstOrNull { it.id == orderId }?.note
+    val receipt = sale?.receiptNumber?.takeIf(String::isNotEmpty)?.let { ", $it" }.orEmpty()
     return copy(
         products = products.withSoldStockDeducted(soldBaseQuantities(itemsOfOrder(orderId))),
         heldCarts = heldCarts.filterNot { it.id == orderId },
         uncertainOrderIds = remainingUncertain,
         isHeldCartsSheetOpen = false,
-        quickFeedbackMessage = note?.let { "Pesanan \"$it\" sudah tersimpan." } ?: quickFeedbackMessage,
+        quickFeedbackMessage = note?.let { "Pesanan \"$it\" sudah tersimpan$receipt." } ?: quickFeedbackMessage,
     )
 }

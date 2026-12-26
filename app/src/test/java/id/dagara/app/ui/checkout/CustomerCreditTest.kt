@@ -3,7 +3,6 @@ package id.dagara.app.ui.checkout
 import android.app.Application
 import id.dagara.app.data.local.model.ScaledDecimal2
 import id.dagara.app.data.local.model.SyncStatus
-import id.dagara.app.ui.common.UiText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -124,5 +123,5 @@ class CustomerCreditTest {
     }
 
     private fun CheckoutPhone.isWarnedAboutLimit(): Boolean =
-        (app.uiState.value.errorEvent as? UiText.DynamicString)?.value.orEmpty().contains(CREDIT_EXCEEDED_OFFLINE_MESSAGE)
+        app.uiState.value.completedSale?.warning == CREDIT_EXCEEDED_OFFLINE_MESSAGE
 }

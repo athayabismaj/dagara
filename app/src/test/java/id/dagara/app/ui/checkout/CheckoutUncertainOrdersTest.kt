@@ -30,6 +30,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -191,25 +192,22 @@ class CheckoutUncertainOrdersTest {
         return vm.uiState.value.heldCarts.single().id
     }
 
-    @Test fun `periksa lagi dari daftar parkir memakai kunci yang sama lalu membuka struknya`() = runTest(dispatcher) {
+    @Test fun `periksa lagi dari daftar parkir memakai kunci yang sama tanpa menyela pembeli berikutnya`() = runTest(dispatcher) {
         val vm = openApp()
         val orderA = parkUncertainOrderA(vm)
         vm.addProduct(posProduct("B"))
         advanceUntilIdle()
-        var receipt: CheckoutEvent? = null
-        val listener = launch { receipt = vm.checkoutEvents.first() }
 
         vm.recheckOrder(orderA)
         advanceUntilIdle()
 
         assertEquals(1, server.sales.size)
         assertEquals(server.attempts[0], server.attempts[1])
-        assertEquals(CheckoutEvent.NavigateToReceipt("tx-1"), receipt)
+        assertNull("pembeli B sedang dilayani", vm.uiState.value.completedSale)
         assertTrue(vm.uiState.value.heldCarts.isEmpty())
         assertTrue(vm.uiState.value.uncertainOrderIds.isEmpty())
         assertEquals("keranjang B tidak tersentuh", listOf("id-B"), vm.uiState.value.cartItems.map { it.productId })
-        assertTrue(database.pendingSubmissionDao().getAll().isEmpty())
-        listener.cancel()
+        assertTrue(storedCheckouts().isEmpty())
     }
 
     @Test fun `kiriman yang tidak pernah sampai tersimpan satu kali saat diperiksa lagi`() = runTest(dispatcher) {
@@ -367,7 +365,7 @@ class CheckoutUncertainOrdersTest {
         )
     }
 
-    private suspend fun storedCheckouts() = database.pendingSubmissionDao().getAll()
+    private suspend fun storedCheckouts() = database.pendingSubmissionDao().getAll().filter { PendingSubmissionScopes.isCheckout(it.scope) }
 
     @Test fun `catatan lama terbawa dengan kunci dan nomor nota yang sama`() = runTest(dispatcher) {
         writeLegacyDraft(activeSku = "A")

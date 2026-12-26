@@ -46,6 +46,7 @@ class CheckoutCrashAtEveryStepTest {
             phone.finishOrderIfUnsold()
             assertEquals(1, phone.localSales())
             assertEquals(0, phone.server.sales.size)
+            phone.assertChangeStillShown()
         }
     }
 
@@ -61,6 +62,7 @@ class CheckoutCrashAtEveryStepTest {
             phone.finishOrderIfUnsold()
             assertEquals("nota di HP ditambah nota di server", 1, phone.localSales() + phone.server.sales.size)
             assertTrue(phone.uncertainRecords().isEmpty())
+            phone.assertChangeStillShown()
         }
     }
 
@@ -75,6 +77,7 @@ class CheckoutCrashAtEveryStepTest {
             assertTrue(phone.app.uiState.value.cartItems.isEmpty())
             assertTrue(phone.uncertainRecords().isEmpty())
             assertEquals("stok di HP", BigDecimal("49.00"), phone.stock())
+            phone.assertChangeStillShown()
         }
     }
 
@@ -95,6 +98,7 @@ class CheckoutCrashAtEveryStepTest {
         phone.restart()
 
         phone.assertSoldOnce()
+        phone.assertChangeStillShown()
         assertTrue(phone.uncertainRecords().isEmpty())
         assertEquals("hanya kiriman yang tidak berangkat tadi", 1, phone.server.attempts.size)
         phone.close()

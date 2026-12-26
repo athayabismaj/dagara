@@ -93,7 +93,11 @@ internal class FakeCheckoutServer(
             return RepositoryResult.Exception(IOException("Read timed out"))
         }
         return RepositoryResult.Success(
-            CheckoutReceipt("RCP-${sale.id}", sale.id, command.amountPaid, "0", idempotentReplay = existing != null)
+            CheckoutReceipt(
+                receiptId = "RCP-${sale.id}", transactionId = sale.id, amountTendered = command.amountPaid,
+                changeAmount = (command.amountPaid.toLong() - sale.total).coerceAtLeast(0).toString(),
+                idempotentReplay = existing != null,
+            )
         )
     }
 

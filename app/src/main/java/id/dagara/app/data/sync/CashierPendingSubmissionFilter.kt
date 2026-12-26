@@ -10,7 +10,7 @@ private const val RECEIVABLE_PAYMENT_PREFIX = "receivable-pay:"
 /** Kiriman yang ditampilkan ke pemilik barisnya di usaha [tenantId]. */
 internal fun isUserPendingSubmissionScope(scope: String, tenantId: String?): Boolean {
     return scope.trim().isNotBlank() &&
-        !PendingSubmissionScopes.isProductSave(scope) &&
+        !PendingSubmissionScopes.isScreenState(scope) &&
         !PendingSubmissionScopes.isOfOtherTenant(scope, tenantId)
 }
 

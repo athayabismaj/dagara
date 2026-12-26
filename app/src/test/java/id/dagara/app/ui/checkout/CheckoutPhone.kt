@@ -106,6 +106,10 @@ internal class CheckoutPhone(
             healthApi = FakeCheckoutHealthApi(Response.success(ApiEnvelope(data = ReadinessDataDto(status = "ready", database = "up")))),
             networkMonitor = connectivity, throttleMillis = 0L, timeoutMillis = 1_000L, clockMillis = { now },
         )
+        val receipts = TerminalReceiptSequenceManager(
+            database = database, localAppSettingsDataSource = settings, deviceIdProvider = { "device-test" }, clockMillis = { now },
+            businessZoneProvider = { zone },
+        )
         app = CheckoutViewModel(
             checkoutRepository = server,
             inventoryRepository = FakeStockServer(),
@@ -113,7 +117,7 @@ internal class CheckoutPhone(
             cashReconciliationRepository = FakeOpenShift { server.byReceiptResult(it) },
             cashSessionLocalDataSource = sessions,
             localCheckoutLookupService = LocalCheckoutLookupService(products, customers, database.cashSessionDao()),
-            localCheckoutService = LocalCheckoutService(database, "device-test", { now }, businessZoneProvider = { zone }),
+            localCheckoutService = LocalCheckoutService(database, "device-test", { now }, receiptSequenceManager = receipts, businessZoneProvider = { zone }),
             businessZone = { zone },
             offlineStatusRepository = OfflineStatusRepository(connectivity, health, settings, database.syncQueueDao()),
             clockMillis = { now },
@@ -125,10 +129,7 @@ internal class CheckoutPhone(
             localCashSessionService = LocalCashSessionService(database, "device-test", roleProvider = { "KASIR" }),
             cashierUserId = "kasir-1",
             atomicLocalWrite = RoomAtomicLocalWrite(database),
-            terminalReceiptSequenceManager = TerminalReceiptSequenceManager(
-                database = database, localAppSettingsDataSource = settings, deviceIdProvider = { "device-test" }, clockMillis = { now },
-                businessZoneProvider = { zone },
-            ),
+            terminalReceiptSequenceManager = receipts,
         )
         test.advanceUntilIdle()
     }
@@ -220,6 +221,15 @@ internal class CheckoutPhone(
         assertEquals(BigDecimal("49.00"), stock())
         assertEquals(70_000L, cashFromSales())
         assertEquals(1, database.syncQueueDao().getAllNonSynced().size)
+    }
+
+    /** Kasir masih harus bisa membaca kembaliannya, juga setelah layar dan aplikasinya dibuka ulang. */
+    suspend fun assertChangeStillShown() {
+        restart()
+        val done = app.uiState.value.completedSale ?: throw AssertionError("layar Pembayaran berhasil hilang")
+        assertEquals(listOf(70_000L, 100_000L, 30_000L), listOf(done.total, done.received, done.change))
+        assertTrue("struknya bisa dibuka", !done.receiptId.isNullOrBlank())
+        assertTrue(app.uiState.value.cartItems.isEmpty())
     }
 
     private suspend fun cashFromSales(): Long {

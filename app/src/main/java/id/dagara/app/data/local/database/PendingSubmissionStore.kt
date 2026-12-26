@@ -13,6 +13,9 @@ object PendingSubmissionScopes {
     const val CHECKOUT = "checkout"
     const val CHECKOUT_ORDER_PREFIX = "checkout:"
     const val PURCHASE = "purchase"
+
+    /** Isi layar "Pembayaran berhasil"; penjualannya sendiri sudah tersimpan. */
+    const val LAST_SALE = "last-sale"
     const val SUPPLIER_PAYMENT_PREFIX = "supplier-pay:payable:"
     const val CASHIER_PAY_DEBT = "cashier-pay-debt"
     const val CASHIER_VOID = "cashier-void"
@@ -32,8 +35,8 @@ object PendingSubmissionScopes {
     const val PRODUCT_CREATE_PREFIX = "product-create:"
     const val PRODUCT_EDIT_PREFIX = "product-edit:"
 
-    /** Simpan produk dan harganya; bukan antrean sinkron, jadi tidak ikut dihitung sebagai data belum terkirim. */
-    val PRODUCT_SAVE_PREFIXES = listOf(PRODUCT_PRICING_PREFIX, PRODUCT_CREATE_PREFIX, PRODUCT_EDIT_PREFIX)
+    /** Simpan produk dan harganya. */
+    private val PRODUCT_SAVE_PREFIXES = listOf(PRODUCT_PRICING_PREFIX, PRODUCT_CREATE_PREFIX, PRODUCT_EDIT_PREFIX)
 
     /** Terpisah per usaha dan per produk; pemilik barisnya (`ownerUserId`) memisahkan per pengguna. */
     fun productPricing(tenantId: String?, productId: String): String =
@@ -44,7 +47,11 @@ object PendingSubmissionScopes {
     fun productEdit(tenantId: String?, productId: String): String =
         "$PRODUCT_EDIT_PREFIX${tenantId?.trim().orEmpty()}:${productId.trim()}"
 
-    fun isProductSave(scope: String): Boolean = PRODUCT_SAVE_PREFIXES.any(scope.trim()::startsWith)
+    /** Catatan layar yang dihapus saat keluar akun. */
+    val SCREEN_STATE_PREFIXES = PRODUCT_SAVE_PREFIXES + LAST_SALE
+
+    /** Bukan data yang menunggu dikirim, jadi tidak dihitung dan tidak menahan pindah usaha. */
+    fun isScreenState(scope: String): Boolean = SCREEN_STATE_PREFIXES.any(scope.trim()::startsWith)
 
     const val PURCHASE_CREATE_PREFIX = "purchase-create:"
     const val PURCHASE_VOID_PREFIX = "purchase-void:"

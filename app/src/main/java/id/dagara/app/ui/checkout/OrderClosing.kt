@@ -14,6 +14,7 @@ internal class OrderClosing(
     private val uiState: MutableStateFlow<CheckoutUiState>,
     private val drafts: CheckoutCartDraftCoordinator?,
     private val uncertainOrders: CheckoutUncertainOrders,
+    private val completedSales: CompletedSaleStore,
 ) {
     /**
      * [commit] menjalankan penyimpanannya dan memanggil `writeRest` di dalam transaksi yang sama. `false` berarti tidak ada
@@ -21,17 +22,19 @@ internal class OrderClosing(
      */
     suspend fun close(
         orderId: String,
-        closed: (CheckoutUiState) -> CheckoutUiState,
-        commit: suspend (writeRest: suspend () -> Unit) -> Boolean,
+        commit: suspend (writeRest: suspend (CompletedSale?) -> Unit) -> Boolean,
     ): Boolean = withContext(NonCancellable) {
         val closeWith: suspend (suspend (CheckoutUiState) -> Boolean) -> Boolean = { writeDraft ->
-            val committed = commit {
-                check(writeDraft(closed(uiState.value))) { SAVE_FAILED_MESSAGE }
+            var sold: CompletedSale? = null
+            val committed = commit { sale ->
+                sold = sale
+                check(writeDraft(uiState.value.withOrderSold(orderId, sale))) { SAVE_FAILED_MESSAGE }
                 check(uncertainOrders.deleteRecord(orderId)) { SAVE_FAILED_MESSAGE }
+                if (sale != null && orderId == uiState.value.activeOrderId) check(completedSales.save(sale)) { SAVE_FAILED_MESSAGE }
             }
             if (committed) {
                 uncertainOrders.forget(orderId)
-                uiState.update(closed)
+                uiState.update { it.withOrderSold(orderId, sold) }
             }
             committed
         }
@@ -39,11 +42,8 @@ internal class OrderClosing(
     }
 
     /** Untuk penyimpanan yang melempar kegagalannya. */
-    suspend fun closeOrFalse(
-        orderId: String,
-        closed: (CheckoutUiState) -> CheckoutUiState,
-        write: suspend (writeRest: suspend () -> Unit) -> Unit,
-    ): Boolean = close(orderId, closed) { writeRest -> runSuspendCatching { write(writeRest) }.isSuccess }
+    suspend fun closeOrFalse(orderId: String, write: suspend (writeRest: suspend (CompletedSale?) -> Unit) -> Unit): Boolean =
+        close(orderId) { writeRest -> runSuspendCatching { write(writeRest) }.isSuccess }
 
     private companion object {
         const val SAVE_FAILED_MESSAGE = "HP gagal menyimpan penjualan ini. Pesanan tidak berubah, coba lagi."

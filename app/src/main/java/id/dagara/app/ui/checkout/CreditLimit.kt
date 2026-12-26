@@ -1,6 +1,5 @@
 package id.dagara.app.ui.checkout
 
-import id.dagara.app.data.model.CheckoutSubmitCommand
 import id.dagara.app.ui.common.parseWholeRupiahInput
 import java.math.BigDecimal
 
@@ -28,14 +27,3 @@ internal val CheckoutUiState.creditStatus: CreditStatus
             else -> CreditStatus.FINE
         }
     }
-
-/** Piutang yang dibuat kiriman ini di server. */
-internal fun CheckoutSubmitCommand.newDebt(): BigDecimal {
-    if (dueDays == null || expectedTotal == null) return BigDecimal.ZERO
-    val total = expectedTotal.toBigDecimal()
-    return when (paymentMethod) {
-        PaymentMethod.HUTANG.apiValue() -> total
-        PaymentMethod.DP.apiValue() -> (total - (amountPaid.toBigDecimalOrNull() ?: total)).coerceAtLeast(BigDecimal.ZERO)
-        else -> BigDecimal.ZERO
-    }
-}
