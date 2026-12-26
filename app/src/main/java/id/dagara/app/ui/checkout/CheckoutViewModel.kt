@@ -2310,8 +2310,11 @@ class CheckoutViewModel(
         }
         transactionId?.let { _checkoutEvents.tryEmit(CheckoutEvent.NavigateToReceipt(it)) }
         _uiState.update { it.withOrderSaved(orderId) }
+        val sentAt = uncertainOrders[orderId]?.createdAt
         viewModelScope.launch {
             productLocalDataSource?.let { ds -> runSuspendCatching { ds.decrementStockByServerId(sold, clockMillis()) } }
+            // Kiriman yang lama belum pasti mungkin sudah terhitung di stok server yang diterima sementara itu.
+            if (sentAt != null) posCatalog?.let { source -> runSuspendCatching { source.recheckStockSince(sentAt) } }
             refreshProducts()
         }
         if (cartDraftCoordinator?.flushNow(_uiState.value) != false) uncertainOrders.settle(orderId)

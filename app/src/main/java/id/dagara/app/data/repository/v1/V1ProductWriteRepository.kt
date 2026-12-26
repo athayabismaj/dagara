@@ -2,6 +2,7 @@ package id.dagara.app.data.repository.v1
 
 import id.dagara.app.data.local.dao.ProductDao
 import id.dagara.app.data.local.mapper.toLocalProductEntity
+import id.dagara.app.data.local.stock.UnsentStockReader
 import id.dagara.app.data.local.model.ScaledDecimal2
 import id.dagara.app.data.model.OpeningStock
 import id.dagara.app.data.model.SavedProduct
@@ -35,6 +36,7 @@ class V1ProductWriteRepository(
     private val inventoryApiProvider: () -> InventoryV1Api,
     private val productDao: ProductDao,
     private val clockMillis: () -> Long = System::currentTimeMillis,
+    private val unsentStock: UnsentStockReader? = null,
 ) : ProductWriteRepository {
 
     override suspend fun create(content: JsonObject, idempotencyKey: String): RepositoryResult<SavedProduct> =
@@ -123,9 +125,10 @@ class V1ProductWriteRepository(
             val recordedAt = runCatching { Instant.parse(row.createdAt) }.getOrNull()
             val knownAt = local.stockUpdatedAt?.let { runCatching { Instant.parse(it) }.getOrNull() }
             if (recordedAt != null && knownAt != null && knownAt > recordedAt) return@runSuspendCatching
+            val unsent = unsentStock?.read()?.quantities?.get(row.productId) ?: BigDecimal.ZERO
             productDao.upsert(
                 local.copy(
-                    stock = row.qtyAfter.toScaled(),
+                    stock = (row.qtyAfter - unsent).toScaled(),
                     priceBuy = row.unitCost?.takeIf { it > 0L }?.let(ScaledDecimal2::ofWhole) ?: local.priceBuy,
                     // `/inventory/stock` menulis waktu sampai detik. Tanpa dibulatkan, mutasi pada detik yang sama
                     // akan dianggap lebih lama dan terlewat saat sinkron.

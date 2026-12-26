@@ -8,6 +8,9 @@ import id.dagara.app.data.local.mapper.toLocalCategoryEntity
 import id.dagara.app.data.local.mapper.toLocalCustomerEntity
 import id.dagara.app.data.local.mapper.toLocalProductEntity
 import id.dagara.app.data.local.mapper.toLocalUnitEntity
+import id.dagara.app.data.local.mapper.toScaled2
+import id.dagara.app.data.local.stock.StockRecheck
+import id.dagara.app.data.local.stock.UnsentStockReader
 import id.dagara.app.data.media.ReceiptMediaLocalCache
 import id.dagara.app.data.media.ReceiptMediaSyncHelper
 import id.dagara.app.data.model.StoreSettings
@@ -60,9 +63,16 @@ class CatalogSyncRepository(
     private val storesCost: () -> Boolean = { false },
 ) {
     private val mutex = Mutex()
+    private val unsentStock = UnsentStockReader({ database.transactionItemDao() })
+    private val stockRecheck = StockRecheck(database.appSettingDao())
     private val runner = DeltaSyncRunner(
         object : DeltaCursorStore {
-            override suspend fun get(resource: String): String? = localAppSettingsDataSource.getDeltaCursor(resource)
+            override suspend fun get(resource: String): String? {
+                val cursor = localAppSettingsDataSource.getDeltaCursor(resource) ?: return null
+                val recheck = if (resource == RESOURCE_STOCK) stockRecheck.since() else null
+                return if (recheck != null && !DeltaSyncPolicy.isNewerOrSame(recheck, cursor)) recheck else cursor
+            }
+
             override suspend fun set(resource: String, serverTime: String) =
                 localAppSettingsDataSource.setDeltaCursor(resource, serverTime)
         }
@@ -166,26 +176,51 @@ class CatalogSyncRepository(
         },
     )
 
-    private suspend fun syncStock(): DeltaSyncOutcome = runner.run(
-        resource = RESOURCE_STOCK,
-        fetch = { p, l, since -> page { catalogApiProvider().listStock(page = p, limit = l, updatedSince = since) } },
-        idOf = { it.productId },
-        updatedAtOf = { it.updatedAt },
-        apply = { items ->
-            val now = clockMillis()
-            val dao = database.productDao()
-            database.withTransaction {
-                var changed = 0
-                for (dto in items) {
-                    val existing = dao.getByServerId(dto.productId)
-                    if (existing != null && !DeltaSyncPolicy.isNewerOrSame(dto.updatedAt, existing.stockUpdatedAt)) continue
-                    dao.upsert(dto.toLocalProductEntity(existing, now, storesCost()))
-                    changed++
+    private suspend fun syncStock(): DeltaSyncOutcome {
+        val unsentBefore = unsentStock.read()
+        val recheckBefore = stockRecheck.since()
+        val cursorBefore = localAppSettingsDataSource.getDeltaCursor(RESOURCE_STOCK)
+        var hasKeptLocalStock = false
+        val outcome = runner.run(
+            resource = RESOURCE_STOCK,
+            fetch = { p, l, since -> page { catalogApiProvider().listStock(page = p, limit = l, updatedSince = since) } },
+            idOf = { it.productId },
+            updatedAtOf = { it.updatedAt },
+            apply = { items ->
+                val now = clockMillis()
+                val dao = database.productDao()
+                database.withTransaction {
+                    val unsent = unsentStock.reconcile(unsentBefore)
+                    var changed = 0
+                    for (dto in items) {
+                        val existing = dao.getByServerId(dto.productId)
+                        if (existing != null && !DeltaSyncPolicy.isNewerOrSame(dto.updatedAt, existing.stockUpdatedAt)) continue
+                        val received = dto.toLocalProductEntity(existing, now, storesCost())
+                        val keepsLocal = existing != null && unsent.keepsLocalStock(dto.productId)
+                        hasKeptLocalStock = hasKeptLocalStock || keepsLocal
+                        dao.upsert(
+                            if (keepsLocal) {
+                                received.copy(stock = existing.stock, stockUpdatedAt = existing.stockUpdatedAt)
+                            } else {
+                                received.copy(stock = unsent.stockFor(dto.productId, dto.quantity).toScaled2())
+                            },
+                        )
+                        changed++
+                    }
+                    changed
                 }
-                changed
+            },
+        )
+        if (outcome is DeltaSyncOutcome.Synced) {
+            if (hasKeptLocalStock) {
+                val since = listOfNotNull(cursorBefore, recheckBefore).mapNotNull(DeltaSyncPolicy::parseInstant).minOrNull()
+                if (cursorBefore == null || since == null) stockRecheck.requestAll() else stockRecheck.request(since)
+            } else {
+                stockRecheck.clear(handled = recheckBefore)
             }
-        },
-    )
+        }
+        return outcome
+    }
 
     private suspend fun syncCustomers(): DeltaSyncOutcome = runner.run(
         resource = RESOURCE_CUSTOMERS,

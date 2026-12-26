@@ -45,6 +45,28 @@ interface TransactionItemDao {
         syncedStatus: SyncStatus = SyncStatus.SYNCED,
     ): List<UnsentSaleLine>
 
+    /** Baris semua penjualan offline yang belum masuk ke stok server, milik akun mana pun di perangkat ini. */
+    @Query(
+        """
+        SELECT i.localId AS itemLocalId, i.transactionLocalId AS transactionLocalId, i.productServerId AS productServerId,
+            i.quantity AS quantity, i.baseQuantity AS baseQuantity, i.conversionFactor AS conversionFactor,
+            q.status AS status, q.retryCount AS retryCount, q.httpStatus AS httpStatus
+        FROM sync_queue q
+        INNER JOIN local_transactions t ON t.localId = q.entityLocalId
+        INNER JOIN local_transaction_items i ON i.transactionLocalId = t.localId
+        WHERE q.entityType = :entityType
+            AND q.status NOT IN (:settledStatuses)
+            AND COALESCE(q.lastErrorCode, '') != :rejectedCode
+            AND i.deletedAt IS NULL
+            AND t.deletedAt IS NULL
+        """
+    )
+    suspend fun getAllUnsentStockLines(
+        rejectedCode: String,
+        entityType: SyncEntityType = SyncEntityType.TRANSACTION,
+        settledStatuses: List<SyncStatus> = listOf(SyncStatus.SYNCED, SyncStatus.DISMISSED),
+    ): List<UnsentStockLine>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(item: LocalTransactionItemEntity): Long
 
@@ -141,4 +163,17 @@ data class UnsentSaleLine(
     val conversionFactor: BigDecimal?,
     val status: SyncStatus,
     val ownerUserId: String?,
+)
+
+/** Hasil [TransactionItemDao.getAllUnsentStockLines]. */
+data class UnsentStockLine(
+    val itemLocalId: Long,
+    val transactionLocalId: Long,
+    val productServerId: String?,
+    val quantity: ScaledDecimal2,
+    val baseQuantity: BigDecimal?,
+    val conversionFactor: BigDecimal?,
+    val status: SyncStatus,
+    val retryCount: Int,
+    val httpStatus: Int?,
 )

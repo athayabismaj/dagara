@@ -8,6 +8,9 @@ import id.dagara.app.data.local.mapper.toLocalCategoryEntity
 import id.dagara.app.data.local.mapper.toLocalProductEntity
 import id.dagara.app.data.local.mapper.toLocalUnitEntity
 import id.dagara.app.data.local.model.ScaledDecimal2
+import id.dagara.app.data.local.stock.StockReconciliation
+import id.dagara.app.data.local.stock.UnsentStock
+import id.dagara.app.data.local.stock.UnsentStockReader
 import id.dagara.app.data.model.OutletSummary
 import id.dagara.app.data.model.Product
 import id.dagara.app.data.model.ProductCategory
@@ -49,6 +52,8 @@ class V1InventoryRepository(
     private val categoryDao: CategoryDao? = null,
     private val unitDao: UnitDao? = null,
     private val clockMillis: () -> Long = { System.currentTimeMillis() },
+    /** Penjualan offline yang belum dikenal server; stok dari server dikurangi ini sebelum dipakai Kasir. */
+    private val unsentStock: UnsentStockReader? = null,
 ) : InventoryRepository {
 
     override suspend fun getOutlets(): RepositoryResult<List<OutletSummary>> {
@@ -90,6 +95,9 @@ class V1InventoryRepository(
     ): RepositoryResult<ProductStockPage> {
         val query = search?.trim()?.takeIf(String::isNotEmpty)
         val safeLimit = limit.coerceIn(1, 100)
+        // Katalog perangkat dipakai kasir; stok outlet yang diminta khusus tidak boleh menimpanya.
+        val isDeviceStock = outletId.isNullOrBlank()
+        val unsentBefore = readUnsentStock()
         val remote = safeApiCall {
             inventoryApiProvider().listStock(
                 page = page,
@@ -104,11 +112,13 @@ class V1InventoryRepository(
             val meta = envelope.paginationMeta()
             val rows = envelope.data.orEmpty()
             val now = clockMillis()
+            val unsent = if (isDeviceStock) reconcileStock(unsentBefore) else null
             val items = rows.map { dto ->
                 val local = runSuspendCatching { productDao.getByServerId(dto.productId) }.getOrNull()
-                // Katalog perangkat dipakai kasir; stok outlet yang diminta khusus tidak boleh menimpanya.
-                if (local != null && outletId.isNullOrBlank()) storeStockBestEffort(local, dto.quantity, dto.avgCost, now)
-                dto.toProductStock(local)
+                if (!isDeviceStock) return@map dto.toProductStock(local)
+                val quantity = unsent.stockFor(dto.productId, dto.quantity, local)
+                if (local != null) storeStockBestEffort(local, quantity, dto.avgCost, now)
+                dto.toProductStock(local).copy(quantity = quantity)
             }
             RepositoryResult.Success(
                 ProductStockPage(
@@ -292,7 +302,26 @@ class V1InventoryRepository(
         }
     }
 
+    private suspend fun readUnsentStock(): UnsentStock? =
+        unsentStock?.let { reader -> runSuspendCatching { reader.read() }.getOrNull() }
+
+    private suspend fun reconcileStock(before: UnsentStock?): StockReconciliation? =
+        before?.let { runSuspendCatching { unsentStock?.reconcile(it) }.getOrNull() }
+
+    private fun StockReconciliation?.stockFor(productId: String, serverStock: BigDecimal, local: LocalProductEntity?): BigDecimal = when {
+        this == null -> serverStock
+        local != null && keepsLocalStock(productId) -> local.stock.toBigDecimal()
+        else -> stockFor(productId, serverStock)
+    }
+
     private suspend fun resolveProductStockBestEffort(dto: ProductDataDto): ProductStock? {
+        val unsentBefore = readUnsentStock()
+        val received = readServerStockBestEffort(dto) ?: return null
+        val local = runSuspendCatching { productDao.getByServerId(dto.id) }.getOrNull()
+        return received.copy(quantity = reconcileStock(unsentBefore).stockFor(dto.id, received.quantity, local))
+    }
+
+    private suspend fun readServerStockBestEffort(dto: ProductDataDto): ProductStock? {
         val local = runSuspendCatching { productDao.getByServerId(dto.id) }.getOrNull()
         val stockDto = runSuspendCatching {
             val res = safeApiCall {
