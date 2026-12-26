@@ -22,7 +22,7 @@ internal fun RepositoryResult.Error.toCheckoutUiText(): UiText {
             "Persetujuan pemilik sudah kedaluwarsa. Minta lagi."
         "MANAGER_APPROVAL_ALREADY_USED", "DISCOUNT_ATTEMPT_ALREADY_USED" -> "Persetujuan pemilik sudah terpakai. Minta lagi."
         "FINANCIAL_CONSTRAINT_VIOLATION" -> {
-            "Checkout ditolak karena melanggar aturan finansial."
+            "Pembayaran ditolak server karena hitungannya tidak cocok. Periksa lagi keranjangnya."
         }
         "TERMINAL_NOT_REGISTERED" -> {
             "HP ini belum terdaftar sebagai perangkat kasir. Minta pemilik mendaftarkannya di Pengaturan, Perangkat kasir."
@@ -37,13 +37,13 @@ internal fun RepositoryResult.Error.toCheckoutUiText(): UiText {
             "Tanggal nomor nota tidak cocok dengan jam server. Periksa sinkronisasi waktu perangkat lalu coba lagi."
         }
         "RECEIPT_NUMBER_CONFLICT" -> {
-            "Nomor nota sudah terpakai di server. Urutan nota telah disinkronkan; silakan tekan bayar lagi."
+            "Nomor nota sudah terpakai dan sudah diganti. Tekan sekali lagi."
         }
         "INVALID_RECEIPT_NUMBER_FORMAT" -> "Format nomor nota tidak valid."
         "INVALID_TERMINAL_CODE" -> "Kode perangkat tidak valid. Gunakan angka 01 sampai 99."
         "DEVICE_ID_REQUIRED" -> "ID perangkat tidak terbaca. Muat ulang aplikasi lalu coba lagi."
         "RECEIPT_ISSUED_AT_REQUIRED", "INVALID_RECEIPT_ISSUED_AT" -> {
-            "Waktu penerbitan nomor nota tidak valid. Silakan coba bayar ulang."
+            "Waktu nota tidak diterima server. Periksa jam HP, lalu coba lagi."
         }
         else -> message
     }
@@ -51,14 +51,15 @@ internal fun RepositoryResult.Error.toCheckoutUiText(): UiText {
     return UiText.DynamicString(message)
 }
 
-internal fun RepositoryResult.Error.isCustomerLookupAccessDenied(): Boolean {
-    val normalizedMessage = message.lowercase()
-    val normalizedCode = code.lowercase()
-    return normalizedCode.contains("forbidden") ||
-        normalizedCode.contains("unauthorized") ||
-        normalizedMessage.contains("akses ditolak") ||
-        normalizedMessage.contains("admin atau owner")
-}
+/** Kasir tanpa izin melihat pelanggan: daftarnya kosong, bukan gagal. */
+internal fun RepositoryResult.Error.isCustomerLookupAccessDenied(): Boolean =
+    httpStatus == HTTP_FORBIDDEN || code.uppercase() in setOf("FORBIDDEN", "UNAUTHORIZED")
+
+private const val HTTP_FORBIDDEN = 403
+
+/** Server menolak karena harga, stok, atau barangnya sudah berbeda dari daftar di HP ini. */
+internal val STALE_CATALOG_CODES =
+    setOf("PRICE_CHANGED", "STOCK_INSUFFICIENT", "STOCK_VERSION_CONFLICT", "PRODUCT_INACTIVE", "PRODUCT_NOT_FOUND")
 
 internal fun RepositoryResult.Error.isPreDispatchOfflineFallback(): Boolean {
     return code.uppercase() in setOf(
@@ -83,11 +84,6 @@ internal fun isPreDispatchOfflineFallbackThrowable(throwable: Throwable?): Boole
         depth++
     }
     return false
-}
-
-internal fun offlineSavedMessage(warning: String?): String {
-    val base = "Transaksi disimpan lokal. Data akan disinkronkan saat server tersedia."
-    return warning?.let { "$base $it" } ?: base
 }
 
 internal const val UNREADABLE_ORDER_MESSAGE =

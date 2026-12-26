@@ -128,7 +128,7 @@ class V1CheckoutRepositoryTest {
         api.checkoutResponse = { error(409, "QUOTATION_NOT_CONVERTIBLE") }
         val rejected = repository.submitCheckout(command("idem-2").copy(quotationId = "q-1")) as RepositoryResult.Error
         assertEquals("QUOTATION_NOT_CONVERTIBLE", rejected.code)
-        assertTrue(rejected.message.contains("RAB"))
+        assertEquals("Penawaran ini sudah tidak bisa dijual.", rejected.message)
     }
 
     @Test
@@ -162,7 +162,7 @@ class V1CheckoutRepositoryTest {
         api.checkoutResponse = { error(409, "STOCK_INSUFFICIENT", """{"items":[{"productId":"p-1","available":"1","requested":"2.5"}]}""") }
         val repo = V1CheckoutRepository({ api }, { "x" }, productNameLookup = { if (it == "p-1") "Semen 50kg" else null })
         val result = repo.submitCheckout(command()) as RepositoryResult.Error
-        assertEquals("Stok tidak mencukupi: Semen 50kg (tersedia 1, diminta 2.5).", result.message)
+        assertEquals("Stok kurang: Semen 50kg (sisa 1, diminta 2,5).", result.message)
     }
 
     @Test
