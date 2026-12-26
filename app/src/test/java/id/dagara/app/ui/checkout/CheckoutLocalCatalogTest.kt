@@ -214,7 +214,7 @@ class CheckoutLocalCatalogTest {
         vm.onSearchChanged("A")
         advanceUntilIdle()
         vm.addProduct(vm.uiState.value.products.single())
-        vm.submitCheckout(PaymentMethod.TUNAI, BigDecimal("10000"))
+        vm.prepareCheckout(PaymentMethod.TUNAI, BigDecimal("10000"))
         advanceUntilIdle()
 
         assertTrue(vm.uiState.value.cartItems.isEmpty())

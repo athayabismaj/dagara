@@ -194,7 +194,7 @@ class KeranjangFlowTest {
         open()
         vm.openDiscountSheet(DiscountTarget.Item("id-A"))
         vm.saveDiscountSheet(null, "  potong 3 meter ")
-        vm.submitCheckout(PaymentMethod.TUNAI, BigDecimal("20000"))
+        vm.prepareCheckout(PaymentMethod.TUNAI, BigDecimal("20000"))
         rule.waitForIdle()
         assertEquals("potong 3 meter", server.sales.single().command.items.single().note)
     }

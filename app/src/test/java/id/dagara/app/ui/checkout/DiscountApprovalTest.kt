@@ -136,7 +136,7 @@ class DiscountApprovalTest {
         val vm = approvedCart()
         val approved = vm.state.discountApproval!!
         vm.refreshPaymentPreview()
-        vm.submitCheckout(PaymentMethod.TUNAI, BigDecimal("20000"))
+        vm.prepareCheckout(PaymentMethod.TUNAI, BigDecimal("20000"))
         advanceUntilIdle()
         val sent = server.sales.single().command
         assertEquals(approved.attemptId, sent.checkoutAttemptId)
@@ -148,7 +148,7 @@ class DiscountApprovalTest {
     @Test fun `persetujuan kedaluwarsa diminta lagi saat membayar dan diskonnya tetap`() = runTest(dispatcher) {
         val vm = approvedCart()
         now += 5 * 60_000L
-        vm.submitCheckout(PaymentMethod.TUNAI, BigDecimal("20000"))
+        vm.prepareCheckout(PaymentMethod.TUNAI, BigDecimal("20000"))
         advanceUntilIdle()
         assertTrue(server.attempts.isEmpty())
         assertNotNull(vm.state.approvalRequest)
@@ -156,7 +156,7 @@ class DiscountApprovalTest {
 
         approve(vm)
         assertTrue(server.attempts.isEmpty())
-        vm.submitCheckout(PaymentMethod.TUNAI, BigDecimal("20000"))
+        vm.prepareCheckout(PaymentMethod.TUNAI, BigDecimal("20000"))
         advanceUntilIdle()
         assertEquals(1, server.sales.size)
     }
@@ -165,11 +165,11 @@ class DiscountApprovalTest {
         listOf("DISCOUNT_ATTEMPT_EXPIRED", "DISCOUNT_ATTEMPT_MISMATCH", "DISCOUNT_ATTEMPT_ALREADY_USED", "MANAGER_APPROVAL_EXPIRED").forEach { code ->
             val vm = approvedCart()
             server.nextAnswer = RepositoryResult.Error(code, "ditolak", httpStatus = 409)
-            vm.submitCheckout(PaymentMethod.TUNAI, BigDecimal("20000"))
+            vm.prepareCheckout(PaymentMethod.TUNAI, BigDecimal("20000"))
             advanceUntilIdle()
             assertNull(code, vm.state.discountApproval)
             assertEquals(code, fifteen, vm.state.discountOf(DiscountTarget.Item("id-A")))
-            vm.submitCheckout(PaymentMethod.TUNAI, BigDecimal("20000"))
+            vm.prepareCheckout(PaymentMethod.TUNAI, BigDecimal("20000"))
             advanceUntilIdle()
             assertNotNull(code, vm.state.approvalRequest)
         }

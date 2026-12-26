@@ -197,7 +197,7 @@ class CheckoutCartBehaviorTest {
         val vm = openApp()
         vm.addProduct(semen)
         server.losesNextAnswer = true
-        vm.submitCheckout(PaymentMethod.TUNAI, BigDecimal("1000"))
+        vm.prepareCheckout(PaymentMethod.TUNAI, BigDecimal("1000"))
         advanceUntilIdle()
         assertTrue(vm.state.hasAmbiguousCheckout)
         val total = vm.total()

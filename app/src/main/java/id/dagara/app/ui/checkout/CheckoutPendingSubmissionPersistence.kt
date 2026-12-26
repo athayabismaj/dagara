@@ -32,8 +32,8 @@ internal data class PersistedCheckoutSubmitCommand(
     val payments: List<PersistedCheckoutPaymentLine>? = null,
     val customerId: String? = null,
     val notes: String? = null,
-    /** 30 = bawaan versi lama; catatannya harus terkirim lagi dengan angka yang sama. */
-    val dueDays: Int? = 30,
+    /** 0 = lunas. Bawaan 30 untuk catatan versi lama, yang harus terkirim lagi dengan angka yang sama. */
+    val dueDays: Int = 30,
     val transactionDiscountType: String? = null,
     val transactionDiscountValue: String? = null,
     val checkoutAttemptId: String? = null,
@@ -97,7 +97,7 @@ internal fun CheckoutSubmitCommand.toPersisted(): PersistedCheckoutSubmitCommand
         },
         customerId = customerId,
         notes = notes,
-        dueDays = dueDays,
+        dueDays = dueDays ?: 0,
         transactionDiscountType = transactionDiscount?.type?.name,
         transactionDiscountValue = transactionDiscount?.value?.stripTrailingZeros()?.toPlainString(),
         checkoutAttemptId = checkoutAttemptId,
@@ -150,7 +150,7 @@ internal fun PersistedCheckoutSubmitCommand.toDomainOrNull(expectedKey: String):
         payments = domainPayments,
         customerId = customerId,
         notes = notes,
-        dueDays = dueDays,
+        dueDays = dueDays.takeIf { it > 0 },
         transactionDiscount = txDiscount,
         checkoutAttemptId = checkoutAttemptId,
         managerApprovalId = managerApprovalId,

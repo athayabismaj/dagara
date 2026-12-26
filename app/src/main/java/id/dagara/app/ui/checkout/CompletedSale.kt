@@ -54,7 +54,7 @@ internal fun UncertainOrder.toCompletedSale(transactionId: String?, answer: Chec
         change = answer?.changeAmount?.toBigDecimalOrNull()?.toLong() ?: settlement?.changeAmount ?: 0L,
         remaining = settlement?.remainingAmount ?: 0L,
         customerName = snapshot.customer?.name,
-        dueDate = command.issuedDueDate()?.toString(),
+        dueDate = command.issuedDueDate()?.takeIf { settlement != null && settlement.remainingAmount > 0 }?.toString(),
         hasDelivery = snapshot.isDeliveryEnabled,
         deliveryFee = snapshot.deliveryFee.toBigDecimalOrNull()?.takeIf { snapshot.isDeliveryEnabled }?.toLong() ?: 0L,
     )
