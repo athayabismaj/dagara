@@ -24,6 +24,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
@@ -53,7 +54,12 @@ class V1ReceivableRepositoryTest {
             lastDueFilter = dueFilter
             return Response.success(ApiEnvelope(listOf(ReceivableV1Dto(id = "r-1", amount = 300_000, paidAmount = 100_000, remainingAmount = 200_000, status = "PARTIAL"))))
         }
-        override suspend fun customerSummaries() = Response.success(ApiEnvelope(summaries))
+        var lastSummaryQuery: Triple<Int, Int, String?>? = null
+        var summaryMeta: JsonObject? = null
+        override suspend fun customerSummaries(page: Int, limit: Int, dueFilter: String?): Response<ApiEnvelope<List<CustomerReceivableSummaryV1Dto>>> {
+            lastSummaryQuery = Triple(page, limit, dueFilter)
+            return Response.success(ApiEnvelope(summaries, meta = summaryMeta))
+        }
         override suspend fun detail(id: String): Response<ApiEnvelope<ReceivableV1Dto>> = error("unused")
         override suspend fun createOpeningBalance(request: CreateStandaloneReceivableV1RequestDto): Response<ApiEnvelope<ReceivableV1Dto>> {
             openingRequests += request
@@ -182,13 +188,15 @@ class V1ReceivableRepositoryTest {
     }
 
     @Test
-    fun customerSummaries_arePagedAndDueFilteredOnClient() = runBlocking {
+    fun customerSummaries_askServerForPageAndDueFilter_andKeepItsTotals() = runBlocking {
         val api = FakeApi()
-        api.summaries = (1..5).map { CustomerReceivableSummaryV1Dto(customerId = "c-$it", outstandingAmount = 1000L * it, overdueCount = if (it % 2 == 0) 1 else 0) }
-        val overdue = repo(api).getCustomerSummaries(page = 1, limit = 1, dueFilter = "OVERDUE") as RepositoryResult.Success
-        assertEquals(listOf("c-2"), overdue.data.data.map { it.customerId })
-        assertEquals(2L, overdue.data.total)
-        assertEquals(2, overdue.data.totalPages)
+        api.summaries = listOf(CustomerReceivableSummaryV1Dto(customerId = "c-9", outstandingAmount = 9_000L))
+        api.summaryMeta = Json.parseToJsonElement("""{"page":3,"limit":100,"total":201,"totalPages":3}""").jsonObject
+        val result = repo(api).getCustomerSummaries(page = 3, limit = 500, dueFilter = "overdue") as RepositoryResult.Success
+        assertEquals(Triple(3, 100, "OVERDUE"), api.lastSummaryQuery)
+        assertEquals(listOf("c-9"), result.data.data.map { it.customerId })
+        assertEquals(201L, result.data.total)
+        assertEquals(3, result.data.totalPages)
     }
 
     @Test

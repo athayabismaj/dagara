@@ -560,8 +560,8 @@ private fun PiutangTagihanContent(
     val rowsNoQuery = remember(state.customers, filter, state.today) {
         filterTagihanCustomers(state.customers, filter, "", state.today)
     }
-    val list = remember(state.customers, filter, state.query, state.today) {
-        filterTagihanCustomers(state.customers, filter, state.query, state.today)
+    val list = remember(state.customers, filter, state.query, state.today, state.noteMatches) {
+        filterTagihanCustomers(state.customers, filter, state.query, state.today, state.noteMatches)
     }
     val activeChips = remember(filter) {
         buildList {
@@ -569,8 +569,7 @@ private fun PiutangTagihanContent(
             if (filter.due != PiutangDueFilter.SEMUA) add("due" to filter.due.label)
         }
     }
-    val totalRemaining = list.sumOf { it.totalRemaining.toLong().coerceAtLeast(0L) }
-    val totalNotas = list.sumOf { it.unpaidCount }
+    val summary = remember(list, state.serverTotal, state.customerCount) { state.tagihanSummary(list) }
 
     LazyColumn(
         state = listState,
@@ -652,8 +651,8 @@ private fun PiutangTagihanContent(
                     SummaryOneRow(
                         leftLabel = "Total piutang",
                         leftSub = "Posisi ${formatDateWithYear(state.today)}",
-                        rightAmount = formatRupiahFull(totalRemaining),
-                        rightSub = "$totalNotas nota · ${list.size} pelanggan",
+                        rightAmount = formatRupiahFull(summary.totalRemaining),
+                        rightSub = "${summary.noteCount} nota · ${summary.customerCount} pelanggan",
                         gutter = gutter,
                         colors = colors,
                         testTag = "piutang-tagihan-summary",

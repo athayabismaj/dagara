@@ -9,6 +9,8 @@ import id.dagara.app.data.model.ReverseReceivablePaymentCommand
 import id.dagara.app.data.repository.ReceivableRepository
 import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.repository.UserRepository
+import id.dagara.app.data.repository.findCustomersWithUnpaidNote
+import id.dagara.app.data.repository.getAllCustomerSummaries
 import id.dagara.app.data.repository.v1.ReportsRepository
 import id.dagara.app.data.repository.v1.V1ReceivableRepository
 import id.dagara.app.ui.common.SubmissionIdempotencyTracker
@@ -18,6 +20,7 @@ import java.time.LocalDate
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -70,6 +73,7 @@ class PiutangViewModel(
 
     private var tagihanJob: Job? = null
     private var agingJob: Job? = null
+    private var noteSearchJob: Job? = null
     private var paymentsJob: Job? = null
 
     init {
@@ -98,11 +102,26 @@ class PiutangViewModel(
     }
 
     fun closeSearch() {
-        _uiState.update { it.copy(searchOpen = false, query = "") }
+        updateQuery("")
+        _uiState.update { it.copy(searchOpen = false) }
     }
 
     fun updateQuery(query: String) {
         _uiState.update { it.copy(query = query) }
+        searchByNoteNumber(query.trim())
+    }
+
+    /** Nomor nota tidak ada di ringkasan pelanggan, jadi dicari server. Bila gagal, hasil nama, kode, dan telepon tetap tampil. */
+    private fun searchByNoteNumber(query: String) {
+        noteSearchJob?.cancel()
+        if (query.length < MIN_NOTE_SEARCH_LENGTH) return
+        noteSearchJob = viewModelScope.launch {
+            delay(NOTE_SEARCH_DELAY_MS)
+            val result = receivableRepository.findCustomersWithUnpaidNote(query)
+            if (result is RepositoryResult.Success) {
+                _uiState.update { it.copy(noteMatches = PiutangNoteMatches(query, result.data)) }
+            }
+        }
     }
 
     fun refresh() {
@@ -432,10 +451,11 @@ class PiutangViewModel(
         tagihanJob = viewModelScope.launch {
             _uiState.update { it.copy(tagihanLoading = true, tagihanError = null) }
             try {
-                when (val result = receivableRepository.getCustomerSummaries(page = 1, limit = 500)) {
+                when (val result = receivableRepository.getAllCustomerSummaries()) {
                     is RepositoryResult.Success -> _uiState.update {
                         it.copy(
-                            customers = result.data.data,
+                            customers = result.data.rows,
+                            customerCount = result.data.total,
                             tagihanLoading = false,
                             tagihanError = null,
                         )
@@ -460,12 +480,15 @@ class PiutangViewModel(
         }
         agingJob?.cancel()
         agingJob = viewModelScope.launch {
-            _uiState.update { it.copy(agingLoading = true, agingError = null) }
+            _uiState.update { it.copy(agingLoading = true, agingError = null, serverTotal = null) }
             try {
                 when (val result = repo.getReceivablesAgingReport()) {
                     is RepositoryResult.Success -> _uiState.update {
                         it.copy(
                             agingBuckets = result.data.toAgingCardBuckets(),
+                            serverTotal = result.data.totals.let { totals ->
+                                PiutangServerTotal(totals.totalOutstanding, totals.documentCount)
+                            },
                             agingLoading = false,
                             agingError = null,
                             agingLoaded = true,
@@ -569,6 +592,8 @@ class PiutangViewModel(
     companion object {
         internal const val PAGE_LIMIT = 100
         internal const val MAX_AUTO_PAGES = 10
+        private const val MIN_NOTE_SEARCH_LENGTH = 3
+        private const val NOTE_SEARCH_DELAY_MS = 300L
 
         fun factory(
             receivableRepository: ReceivableRepository,

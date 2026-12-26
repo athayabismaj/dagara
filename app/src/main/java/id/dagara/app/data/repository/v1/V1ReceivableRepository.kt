@@ -15,6 +15,8 @@ import id.dagara.app.data.model.ReceivablePaymentHistory
 import id.dagara.app.data.model.ReceivablePaymentHistoryPage
 import id.dagara.app.data.model.ReceivablePaymentReceipt
 import id.dagara.app.data.model.ReverseReceivablePaymentCommand
+import id.dagara.app.data.remote.ApiEnvelope
+import id.dagara.app.data.remote.NetworkResult
 import id.dagara.app.data.remote.safeApiCall
 import id.dagara.app.data.remote.v1.CreateBatchReceivablePaymentV1RequestDto
 import id.dagara.app.data.remote.v1.CreateReceivablePaymentV1RequestDto
@@ -27,10 +29,10 @@ import id.dagara.app.data.remote.v1.ReceivableV1Dto
 import id.dagara.app.data.remote.v1.ReverseReceivablePaymentV1RequestDto
 import id.dagara.app.data.repository.ReceivableRepository
 import id.dagara.app.data.repository.RepositoryResult
+import id.dagara.app.data.repository.SERVER_PAGE_LIMIT
 import id.dagara.app.data.repository.toRepositoryResult
 import java.math.BigDecimal
 import java.util.Locale
-import kotlin.math.ceil
 import kotlinx.serialization.json.JsonObject
 
 /**
@@ -53,39 +55,56 @@ class V1ReceivableRepository(
     ): RepositoryResult<ReceivablePage> = safeApiCall {
         api.list(
             page = page,
-            limit = limit.coerceIn(1, MAX_LIMIT),
+            limit = limit.coerceIn(1, SERVER_PAGE_LIMIT),
             customerId = customerId.blankToNull(),
             status = status.blankToNull()?.uppercase(Locale.ROOT),
-            dueFilter = dueFilter.blankToNull()?.uppercase(Locale.ROOT)?.takeUnless { it == "ALL" },
+            dueFilter = dueFilter.toApiDueFilter(),
             dueFrom = dueFrom.blankToNull(),
             dueTo = dueTo.blankToNull(),
         )
-    }.toRepositoryResult { envelope ->
-        val meta = envelope.paginationMeta()
-        val rows = envelope.data.orEmpty().map { it.toReceivable() }
-        RepositoryResult.Success(
-            ReceivablePage(
-                data = rows,
-                total = meta?.total ?: rows.size.toLong(),
-                page = meta?.page ?: page,
-                limit = meta?.limit ?: limit,
-                totalPages = meta?.totalPages?.coerceAtLeast(1) ?: 1,
+    }.toReceivablePage(page, limit)
+
+    override suspend fun searchReceivables(
+        search: String,
+        status: String?,
+        page: Int,
+        limit: Int,
+    ): RepositoryResult<ReceivablePage> = safeApiCall {
+        api.list(page = page, limit = limit.coerceIn(1, SERVER_PAGE_LIMIT), status = status, search = search.blankToNull())
+    }.toReceivablePage(page, limit)
+
+    private fun NetworkResult<ApiEnvelope<List<ReceivableV1Dto>>>.toReceivablePage(page: Int, limit: Int): RepositoryResult<ReceivablePage> =
+        toRepositoryResult { envelope ->
+            val meta = envelope.paginationMeta()
+            val rows = envelope.data.orEmpty().map { it.toReceivable() }
+            RepositoryResult.Success(
+                ReceivablePage(
+                    data = rows,
+                    total = meta?.total ?: rows.size.toLong(),
+                    page = meta?.page ?: page,
+                    limit = meta?.limit ?: limit,
+                    totalPages = meta?.totalPages?.coerceAtLeast(1) ?: 1,
+                )
             )
-        )
-    }
+        }
 
     override suspend fun getCustomerSummaries(page: Int, limit: Int, dueFilter: String?): RepositoryResult<CustomerReceivableSummaryPage> =
-        safeApiCall { api.customerSummaries() }.toRepositoryResult { envelope ->
-            val filtered = envelope.data.orEmpty().filter { it.matchesDueFilter(dueFilter) }
-            val safeLimit = limit.coerceAtLeast(1)
-            val safePage = page.coerceAtLeast(1)
+        safeApiCall {
+            api.customerSummaries(
+                page = page.coerceAtLeast(1),
+                limit = limit.coerceIn(1, SERVER_PAGE_LIMIT),
+                dueFilter = dueFilter.toApiDueFilter(),
+            )
+        }.toRepositoryResult { envelope ->
+            val meta = envelope.paginationMeta()
+            val rows = envelope.data.orEmpty().map { it.toSummary() }
             RepositoryResult.Success(
                 CustomerReceivableSummaryPage(
-                    data = filtered.drop((safePage - 1) * safeLimit).take(safeLimit).map { it.toSummary() },
-                    total = filtered.size.toLong(),
-                    page = safePage,
-                    limit = safeLimit,
-                    totalPages = ceil(filtered.size / safeLimit.toDouble()).toInt().coerceAtLeast(1),
+                    data = rows,
+                    total = meta?.total ?: rows.size.toLong(),
+                    page = meta?.page ?: page,
+                    limit = meta?.limit ?: limit,
+                    totalPages = meta?.totalPages?.coerceAtLeast(1) ?: 1,
                 )
             )
         }
@@ -211,7 +230,7 @@ class V1ReceivableRepository(
     ): RepositoryResult<ReceivablePaymentHistoryPage> = safeApiCall {
         api.listPayments(
             page = page,
-            limit = limit.coerceIn(1, MAX_LIMIT),
+            limit = limit.coerceIn(1, SERVER_PAGE_LIMIT),
             dateFrom = dateFrom.blankToNull(),
             dateTo = dateTo.blankToNull(),
             method = method.blankToNull()?.let(::toApiPaymentMethod),
@@ -250,7 +269,7 @@ class V1ReceivableRepository(
     ): RepositoryResult<ReceivablePaymentHistoryPage> = safeApiCall {
         api.listPayments(
             page = page,
-            limit = limit.coerceIn(1, MAX_LIMIT),
+            limit = limit.coerceIn(1, SERVER_PAGE_LIMIT),
             dateFrom = dateFrom.blankToNull(),
             dateTo = dateTo.blankToNull(),
             method = method.blankToNull()?.let(::toApiPaymentMethod),
@@ -287,8 +306,6 @@ class V1ReceivableRepository(
         }
 
     companion object {
-        private const val MAX_LIMIT = 100
-
         /** UI memakai `tunai`/`transfer`/`qris`; kontrak v1 `CASH`/`TRANSFER`/`QRIS`. */
         fun toApiPaymentMethod(raw: String): String = when (raw.trim().lowercase(Locale.ROOT)) {
             "tunai", "cash" -> "CASH"
@@ -344,12 +361,7 @@ private fun String.containsIgnoreCase(query: String?): Boolean {
     return contains(q, ignoreCase = true)
 }
 
-private fun CustomerReceivableSummaryV1Dto.matchesDueFilter(filter: String?): Boolean =
-    when (filter.blankToNull()?.uppercase(Locale.ROOT)) {
-        null, "ALL" -> true
-        "OVERDUE" -> overdueCount > 0
-        else -> outstandingAmount > 0
-    }
+private fun String?.toApiDueFilter(): String? = blankToNull()?.uppercase(Locale.ROOT)?.takeUnless { it == "ALL" }
 
 private fun Long.rp(): BigDecimal = BigDecimal.valueOf(this)
 

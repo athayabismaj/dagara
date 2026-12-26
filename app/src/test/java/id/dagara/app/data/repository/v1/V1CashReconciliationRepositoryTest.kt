@@ -219,7 +219,7 @@ class V1CashReconciliationRepositoryTest {
     private class FakeReceivableApi : ReceivableV1Api {
         val paymentRequests = mutableListOf<CreateReceivablePaymentV1RequestDto>()
         override suspend fun list(page: Int, limit: Int, customerId: String?, status: String?, dueFilter: String?, dueFrom: String?, dueTo: String?, search: String?) = error("unused")
-        override suspend fun customerSummaries() = error("unused")
+        override suspend fun customerSummaries(page: Int, limit: Int, dueFilter: String?) = error("unused")
         override suspend fun detail(id: String) = error("unused")
         override suspend fun createOpeningBalance(request: CreateStandaloneReceivableV1RequestDto): Response<ApiEnvelope<ReceivableV1Dto>> = error("unused")
         override suspend fun createAdjustment(request: CreateStandaloneReceivableV1RequestDto): Response<ApiEnvelope<ReceivableV1Dto>> = error("unused")

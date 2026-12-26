@@ -28,7 +28,11 @@ interface ReceivableV1Api {
     ): Response<ApiEnvelope<List<ReceivableV1Dto>>>
 
     @GET("/api/v1/receivables/summary/customers")
-    suspend fun customerSummaries(): Response<ApiEnvelope<List<CustomerReceivableSummaryV1Dto>>>
+    suspend fun customerSummaries(
+        @Query("page") page: Int,
+        @Query("limit") limit: Int,
+        @Query("dueFilter") dueFilter: String? = null,
+    ): Response<ApiEnvelope<List<CustomerReceivableSummaryV1Dto>>>
 
     @GET("/api/v1/receivables/{id}")
     suspend fun detail(@Path("id") id: String): Response<ApiEnvelope<ReceivableV1Dto>>
