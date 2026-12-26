@@ -35,7 +35,7 @@ class ThermalLabelPrinter(private val context: Context, private val manager: The
         LabelPrinterProfile(prefs.paperSize, prefs.autoCutPaper, isSystemOnly = prefs.printerConnectionType == "SYSTEM")
     }
 
-    override suspend fun open(): PrinterOpenResult = manager.openConfiguredPrinter(context)
+    override suspend fun open(): PrinterOpenResult = manager.openConfiguredPrinter(context, isLabel = true)
 
     override fun encoder(profile: LabelPrinterProfile, asImage: Boolean): LabelEncoder =
         if (asImage) ImageLabelEncoder(LabelRenderer.create(context), profile.paperSize, profile.cutsPaper)

@@ -2,6 +2,9 @@ package id.dagara.app.ui.kasir.berhasil
 
 import id.dagara.app.ui.kasir.shared.printProblemText
 
+/** Bukan kegagalan: struknya keluar sendiri setelah label selesai. */
+internal const val WAITING_FOR_LABELS_TEXT = "Menunggu label selesai dicetak"
+
 internal data class SalePrintProblem(val title: String, val message: String)
 
 /** Struk yang belum tercetak dan yang harus dilakukan kasir; `null` bila tidak ada masalah. */

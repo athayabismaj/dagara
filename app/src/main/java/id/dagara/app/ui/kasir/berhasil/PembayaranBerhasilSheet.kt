@@ -126,6 +126,7 @@ private fun PrintButton(state: PembayaranBerhasilUiState, hasReceipt: Boolean, a
         status == PrintStatus.NotConfigured -> KasirOutlineButton("Atur printer", actions.onSetUpPrinter, "berhasil-atur-printer", colors, modifier)
         else -> KasirOutlineButton(
             label = when {
+                state.print.isWaitingForLabels -> "Tunggu…"
                 status == PrintStatus.Printing -> "Mencetak…"
                 state.print.wasSent || status is PrintStatus.Failed -> "Cetak ulang"
                 else -> "Cetak struk"
@@ -145,7 +146,9 @@ private fun PrintButton(state: PembayaranBerhasilUiState, hasReceipt: Boolean, a
 @Composable
 private fun PrintNotice(print: SalePrint, colors: DagaraColorTokens) {
     val problem = print.problemText()
-    if (problem != null) {
+    if (print.isWaitingForLabels) {
+        InfoRow(KeuanganIcons.Printer, WAITING_FOR_LABELS_TEXT, null, colors.teksKedua, "berhasil-menunggu-label", colors)
+    } else if (problem != null) {
         val isUnset = print.status == PrintStatus.NotConfigured
         InfoRow(
             OwnerIcons.PrinterOff,

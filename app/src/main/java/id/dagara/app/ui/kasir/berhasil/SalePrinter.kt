@@ -16,6 +16,7 @@ import id.dagara.app.ui.checkout.CompletedSale
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -63,6 +64,8 @@ data class SalePrint(
     val isLeft: Boolean = false,
     /** Kabar penjualannya sudah diterima; kabar kedua untuk pesanan yang sama diabaikan. */
     val isSold: Boolean = false,
+    /** Belum sampai gilirannya: printer masih mencetak label. */
+    val isWaitingForLabels: Boolean = false,
 )
 
 data class AndroidPrint(val detail: CashTransactionDetail, val isReprint: Boolean)
@@ -171,7 +174,7 @@ class SalePrinter(
     }
 
     private suspend fun manual(sale: CompletedSale, detail: CashTransactionDetail) {
-        val result = runSuspendCatching { receipts.print(detail) }.getOrElse { PrinterResult.Error("", PrinterErrorReason.OTHER) }
+        val result = runSuspendCatching { whileWaiting(sale) { receipts.print(detail) } }.getOrElse { PrinterResult.Error("", PrinterErrorReason.OTHER) }
         if (result is PrinterResult.Error && result.reason == PrinterErrorReason.SYSTEM_ONLY) {
             val androidPrint = AndroidPrint(detail, receipts.isReprint(detail))
             finish(sale, PrintStatus.Idle) { copy(androidPrint = androidPrint) }
@@ -184,7 +187,7 @@ class SalePrinter(
     private suspend fun automatic(sale: CompletedSale, opensDrawer: Boolean, prints: Boolean) = coroutineScope {
         if (prints) change(sale) { copy(status = PrintStatus.Printing) }
         val receipt = if (prints) async { load(sale) } else null
-        when (val opened = manager.openConfiguredPrinter(context)) {
+        when (val opened = whileWaiting(sale) { manager.openConfiguredPrinter(context) }) {
             is PrinterOpenResult.Failed -> {
                 receipt?.cancel()
                 val reason = opened.error.reason
@@ -206,6 +209,17 @@ class SalePrinter(
                     withContext(NonCancellable) { connection.close() }
                 }
             }
+        }
+    }
+
+    /** Selama [work] menunggu giliran di belakang label, kasir diberi tahu supaya tidak mengira cetaknya gagal. */
+    private suspend fun <T> whileWaiting(sale: CompletedSale, work: suspend () -> T): T = coroutineScope {
+        val watching = launch { manager.isPrintingLabels.collect { change(sale) { copy(isWaitingForLabels = it) } } }
+        try {
+            work()
+        } finally {
+            withContext(NonCancellable) { watching.cancelAndJoin() }
+            change(sale) { copy(isWaitingForLabels = false) }
         }
     }
 

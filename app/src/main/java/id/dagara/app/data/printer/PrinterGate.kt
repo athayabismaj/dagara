@@ -7,6 +7,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
@@ -39,9 +42,14 @@ internal class PrinterGate(
     private val limits: PrinterLimits = PrinterLimits(),
 ) {
     private val turn = Mutex()
+    private val _isPrintingLabels = MutableStateFlow(false)
 
-    suspend fun open(open: suspend () -> PrinterOpenResult): PrinterOpenResult {
+    /** Giliran sedang dipegang cetakan label, yang bisa berlangsung lama. Label yang masih menunggu giliran tidak dihitung. */
+    val isPrintingLabels: StateFlow<Boolean> = _isPrintingLabels.asStateFlow()
+
+    suspend fun open(isLabel: Boolean = false, open: suspend () -> PrinterOpenResult): PrinterOpenResult {
         turn.lock()
+        _isPrintingLabels.value = isLabel
         var isHandedOver = false
         try {
             val opening = worker.async { open() }
@@ -59,8 +67,13 @@ internal class PrinterGate(
             isHandedOver = true
             return PrinterOpenResult.Opened(Turn(result.connection))
         } finally {
-            if (!isHandedOver) turn.unlock()
+            if (!isHandedOver) release()
         }
+    }
+
+    private fun release() {
+        _isPrintingLabels.value = false
+        turn.unlock()
     }
 
     /** Sambungan yang baru terbuka setelah tidak ditunggu lagi langsung ditutup. */
@@ -94,7 +107,7 @@ internal class PrinterGate(
                 try {
                     answered(limits.close) { connection.close() }
                 } finally {
-                    turn.unlock()
+                    release()
                 }
             }
         }

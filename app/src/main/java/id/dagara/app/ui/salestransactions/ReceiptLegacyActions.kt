@@ -35,6 +35,7 @@ import id.dagara.app.ui.common.displayContactLine
 import id.dagara.app.ui.common.displayReceiptSubtitle
 import id.dagara.app.ui.common.displayReceiptTitle
 import id.dagara.app.ui.components.notifications.AppNotifier
+import id.dagara.app.ui.kasir.berhasil.WAITING_FOR_LABELS_TEXT
 import id.dagara.app.ui.dashboard.owner.formatIndonesianDateShort
 import java.io.FileOutputStream
 import java.math.BigDecimal
@@ -258,6 +259,9 @@ internal fun printTransactionReceipt(
 
     val scope = coroutineScope ?: CoroutineScope(Dispatchers.Main)
     scope.launch {
+        if (printer.isWaitingForLabels) {
+            onFeedback?.invoke(WAITING_FOR_LABELS_TEXT, false) ?: notifier?.info(WAITING_FOR_LABELS_TEXT, key = "print_receipt")
+        }
         val result = printer.print(transaction)
         when (result) {
             is PrinterResult.Success -> {

@@ -24,6 +24,9 @@ class ThermalPrinterManager(
     /** Printer yang gagal saat terakhir dipakai; `null` bila berhasil atau belum pernah dipakai sejak aplikasi dibuka. */
     val problem: StateFlow<PrinterProblem?> = health.problem
 
+    /** Cetakan yang diminta sekarang harus menunggu label selesai. */
+    val isPrintingLabels: StateFlow<Boolean> = gate.isPrintingLabels
+
     suspend fun getAvailablePrinters(context: Context, type: PrinterConnectionType): List<PrinterDeviceItem> {
         return withContext(Dispatchers.IO) {
             when (type) {
@@ -119,10 +122,11 @@ class ThermalPrinterManager(
     suspend fun getPaperSize(): String = getPrinterPreferences().paperSize
 
     /** Sambungan ke printer yang dipilih di Pengaturan. Pekerjaan cetak lain menunggu sampai sambungan ini ditutup. */
-    suspend fun openConfiguredPrinter(context: Context): PrinterOpenResult = open(context, getPrinterPreferences())
+    suspend fun openConfiguredPrinter(context: Context, isLabel: Boolean = false): PrinterOpenResult =
+        open(context, getPrinterPreferences(), isLabel)
 
-    private suspend fun open(context: Context, prefs: DevicePreferences): PrinterOpenResult {
-        val opened = gate.open {
+    private suspend fun open(context: Context, prefs: DevicePreferences, isLabel: Boolean = false): PrinterOpenResult {
+        val opened = gate.open(isLabel) {
             driver.open(context, prefs.printerConnectionType, prefs.printerBluetoothAddress).let(PrinterRecovery::guard)
         }
         return health.watch(opened, prefs)

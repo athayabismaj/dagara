@@ -18,6 +18,9 @@ class ReceiptPrinter(
     private val log: PrintedReceiptLog,
     private val isCashier: () -> Boolean,
 ) {
+    /** Struk yang diminta sekarang baru keluar setelah label yang sedang dicetak selesai. */
+    val isWaitingForLabels: Boolean get() = manager.isPrintingLabels.value
+
     suspend fun print(transaction: CashTransactionDetail): PrinterResult = withContext(Dispatchers.IO) {
         if (manager.getPrinterPreferences().printerConnectionType == PrinterConnectionType.SYSTEM.name) {
             return@withContext PrinterResult.Error("Cetak lewat jendela cetak Android.", PrinterErrorReason.SYSTEM_ONLY)

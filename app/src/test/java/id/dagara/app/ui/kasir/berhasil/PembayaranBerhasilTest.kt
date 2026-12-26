@@ -147,6 +147,18 @@ class PembayaranBerhasilTest {
         tag("berhasil-cetak").assertTextContains("Cetak ulang")
     }
 
+    @Test fun `struk yang menunggu label tidak terlihat gagal, dan kabarnya hilang setelah gilirannya`() {
+        val waiting = PembayaranBerhasilUiState("1", SaleReceipt(sampleReceiptDetail(), false), print = SalePrint(PrintStatus.Printing, isWaitingForLabels = true))
+        show(with = waiting)
+        rule.onNodeWithText("Menunggu label selesai dicetak").performScrollTo().assertIsDisplayed()
+        rule.onAllNodesWithTag("berhasil-gagal-cetak").assertCountEquals(0)
+        tag("berhasil-cetak").assertTextContains("Tunggu…").assertIsNotEnabled()
+        tag("berhasil-transaksi-baru").assertIsEnabled()
+        state = ready(PrintStatus.Printing)
+        rule.waitForIdle()
+        rule.onAllNodesWithTag("berhasil-menunggu-label").assertCountEquals(0)
+    }
+
     @Test fun `penjualan offline ditulis akan dikirim, dan hilang setelah terkirim`() {
         show(soldCash.copy(isOffline = true), PembayaranBerhasilUiState("1", isLoading = true))
         rule.onNodeWithText("Tersimpan di HP ini, akan dikirim saat online").performScrollTo().assertIsDisplayed()
@@ -170,6 +182,9 @@ class PembayaranBerhasilTest {
 
     @Test fun gambarTunai() = gambar("tunai", soldCash)
     @Test @Config(qualifiers = GELAP) fun gambarTempoGelap() = gambar("tempo_gelap", soldCredit)
+    @Test fun gambarMenungguLabel() = gambar("menunggu_label", soldCash, ready(PrintStatus.Printing).let { it.copy(print = it.print.copy(isWaitingForLabels = true)) })
+    @Test @Config(qualifiers = GELAP) fun gambarMenungguLabelGelap() =
+        gambar("menunggu_label_gelap", soldCash, ready(PrintStatus.Printing).let { it.copy(print = it.print.copy(isWaitingForLabels = true)) })
     @Test fun gambarDp() = gambar("dp", soldDp)
     @Test fun gambarCampurOffline() = gambar("campur_offline", soldMixed.copy(isOffline = true), ready(isUnsent = true))
     @Test fun gambarGagalCetak() = gambar("gagal_cetak", soldCash, ready(PrintStatus.Failed(PrinterErrorReason.CONNECT_FAILED)))

@@ -258,15 +258,32 @@ class SalePrinterTest {
     @Test fun `struk otomatis menunggu label dan slip yang sedang dicetak`() = runBlocking<Unit> {
         usePrinter()
         val printer = openApp()
-        val label = (manager.openConfiguredPrinter(context) as PrinterOpenResult.Opened).connection
+        val label = (manager.openConfiguredPrinter(context, isLabel = true) as PrinterOpenResult.Opened).connection
         label.write("label 1".toByteArray())
         printer.onSold(sold("CASH"), isActive = true)
-        kotlinx.coroutines.delay(100)
+        withTimeout(5.seconds) { printer.prints.first { it["1"]?.isWaitingForLabels == true } }
         label.write("label 2".toByteArray())
         label.close()
-        printer.settled()
+        assertFalse(printer.settled().isWaitingForLabels)
         assertEquals(PrinterResult.Success, manager.printCustomBytes(context, "slip".toByteArray()))
         waitForLog("label 1", "label 2", "tutup", "laci", "struk", "tutup", "slip", "tutup")
+    }
+
+    @Test fun `struk yang dicetak kasir juga menunggu label, tetapi tidak menyebut label bila yang ditunggu slip`() = runBlocking<Unit> {
+        usePrinter(autoPrint = false, drawer = false)
+        val printer = openApp()
+        val label = (manager.openConfiguredPrinter(context, isLabel = true) as PrinterOpenResult.Opened).connection
+        printer.print(soldCash, sampleReceiptDetail())
+        withTimeout(5.seconds) { printer.prints.first { it["1"]?.isWaitingForLabels == true } }
+        label.close()
+        assertEquals(PrintStatus.Printed, printer.settled().status)
+
+        val slip = (manager.openConfiguredPrinter(context) as PrinterOpenResult.Opened).connection
+        printer.print(soldCash, sampleReceiptDetail())
+        kotlinx.coroutines.delay(100)
+        assertEquals(PrintStatus.Printing to false, printer.prints.value.getValue("1").let { it.status to it.isWaitingForLabels })
+        slip.close()
+        printer.settled()
     }
 
     @Test fun `printer bawaan Android tidak pernah otomatis dan dibuka lewat jendelanya`() = runBlocking<Unit> {
