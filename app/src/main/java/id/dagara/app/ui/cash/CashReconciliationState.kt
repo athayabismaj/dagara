@@ -30,7 +30,7 @@ data class CashReconciliationUiState(
     val isPettyCashDialogOpen: Boolean = false,
     val pettyCashType: id.dagara.app.data.local.cashexpense.CashMovementType = id.dagara.app.data.local.cashexpense.CashMovementType.CASH_OUT,
     val pettyCashAmountInput: String = "",
-    val pettyCashCategoryInput: String = "Bensin Armada",
+    val pettyCashCategoryInput: String = id.dagara.app.data.cash.CashEntryCategories.CASH_OUT.first(),
     val pettyCashDescriptionInput: String = "",
     /** Kas keluar yang jawabannya belum pasti; isiannya terkunci sampai diperiksa lagi. */
     val uncertainCashOut: UncertainCashOut? = null,

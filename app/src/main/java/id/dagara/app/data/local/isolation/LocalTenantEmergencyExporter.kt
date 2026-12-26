@@ -282,7 +282,9 @@ class LocalTenantEmergencyExporter(
         val expenses = database.cashExpenseDao().getUnsyncedExpensesForExport()
         val customers = database.customerDao().getUnsyncedCustomersForExport()
         val queueItems = database.syncQueueDao().getAllNonSynced()
-        val pendingSubmissions = database.pendingSubmissionDao().getAll().filterNot { it.scope == PendingSubmissionScopes.LAST_SALE }
+        val pendingSubmissions = database.pendingSubmissionDao().getAll().filterNot {
+            it.scope == PendingSubmissionScopes.LAST_SALE || it.scope.startsWith(PendingSubmissionScopes.SHIFT_COPY_PREFIX)
+        }
         val checkoutDrafts = database.checkoutDraftDao().getAll()
 
         val payload = LocalTenantEmergencyExportPayload(

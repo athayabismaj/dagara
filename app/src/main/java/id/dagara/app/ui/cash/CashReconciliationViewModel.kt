@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import id.dagara.app.data.local.cashexpense.LocalCashExpenseResult
 import id.dagara.app.data.local.cashexpense.LocalCashExpenseService
+import id.dagara.app.data.cash.CashEntryCategories
 import id.dagara.app.data.cash.CashOutResult
 import id.dagara.app.data.cash.CashOutSubmitter
 import id.dagara.app.data.cash.ActiveShift
@@ -371,8 +372,8 @@ class CashReconciliationViewModel(
                 pettyCashAmountInput = waiting?.amount?.toString().orEmpty(),
                 pettyCashCategoryInput = when {
                     waiting != null -> waiting.category
-                    type == CashMovementType.CASH_IN -> "Tambah Modal Kembalian"
-                    else -> "Bensin Armada"
+                    type == CashMovementType.CASH_IN -> CashEntryCategories.CASH_IN.first()
+                    else -> CashEntryCategories.CASH_OUT.first()
                 },
                 pettyCashDescriptionInput = waiting?.description.orEmpty(),
                 errorMessage = waiting?.let(::uncertainMessage),
@@ -391,7 +392,7 @@ class CashReconciliationViewModel(
         _uiState.update {
             it.copy(
                 pettyCashType = type,
-                pettyCashCategoryInput = if (type == CashMovementType.CASH_IN) "Tambah Modal Kembalian" else "Bensin Armada"
+                pettyCashCategoryInput = if (type == CashMovementType.CASH_IN) CashEntryCategories.CASH_IN.first() else CashEntryCategories.CASH_OUT.first()
             )
         }
     }
@@ -438,6 +439,7 @@ class CashReconciliationViewModel(
             ?: return setActionError("Nominal wajib diisi dengan angka valid.")
         if (amount <= BigDecimal.ZERO) return setActionError("Nominal harus lebih besar dari nol.")
         val type = state.pettyCashType
+        if (type == CashMovementType.CASH_IN) return setActionError("Kas masuk belum bisa dicatat di versi ini.")
         val cat = state.pettyCashCategoryInput.trim()
         val desc = state.pettyCashDescriptionInput.ifBlank { state.expenseDescriptionInput }.trim().ifBlank { cat }
         if (!startSubmitting()) return
@@ -445,7 +447,7 @@ class CashReconciliationViewModel(
         viewModelScope.launch {
             val sender = cashOuts
             val shiftId = _uiState.value.activeSession?.id
-            if (sender == null || shiftId == null || type == CashMovementType.CASH_IN || mustQueueCashOut()) {
+            if (sender == null || shiftId == null || mustQueueCashOut()) {
                 return@launch addLocalCashMovement(type, amount, cat, desc)
             }
             when (val result = sender.send(shiftId, amount.toLong(), cat, desc)) {

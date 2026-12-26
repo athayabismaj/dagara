@@ -1,6 +1,7 @@
 package id.dagara.app.data.local.cashexpense
 
 import androidx.room.withTransaction
+import id.dagara.app.data.cash.CashEntryCategories
 import id.dagara.app.data.cash.ShiftCashReader
 import id.dagara.app.data.local.checkout.exceedsMaxBaseQuantityScale
 import id.dagara.app.data.local.database.TbTerminalDatabase
@@ -46,9 +47,6 @@ class LocalCashExpenseService(
         }
         val actionLabel = if (type == CashMovementType.CASH_IN) "kas masuk" else "pengeluaran"
 
-        if (type == CashMovementType.CASH_IN) {
-            return LocalCashExpenseResult.Failed(CASH_IN_NOT_SUPPORTED_MESSAGE)
-        }
         if (cashSessionLocalId <= 0L) {
             return LocalCashExpenseResult.Failed("Sesi kas lokal belum valid.")
         }
@@ -113,10 +111,10 @@ class LocalCashExpenseService(
                     ?: error("Mutasi kas lokal gagal dibaca ulang.")
                 database.syncQueueDao().enqueue(
                     SyncQueueEntity(
-                        entityType = SyncEntityType.CASH_EXPENSE,
+                        entityType = if (type == CashMovementType.CASH_IN) SyncEntityType.CASH_IN else SyncEntityType.CASH_EXPENSE,
                         entityLocalId = localId,
                         operation = SyncOperation.CREATE,
-                        payloadJson = SyncPayloads.cashExpense(savedExpense, session),
+                        payloadJson = SyncPayloads.cashEntry(savedExpense, session),
                         status = SyncStatus.PENDING,
                         createdAt = now,
                         updatedAt = now,
@@ -151,9 +149,7 @@ class LocalCashExpenseService(
 
     internal companion object {
         const val CASH_SESSION_OPEN = "OPEN"
-        const val DEFAULT_CATEGORY = "OPERASIONAL"
-        const val CASH_IN_NOT_SUPPORTED_MESSAGE =
-            "Kas masuk belum didukung server. Catat hanya pengeluaran kas, atau minta pemilik mencatat penyesuaian."
+        const val DEFAULT_CATEGORY = CashEntryCategories.OTHER
     }
 }
 

@@ -33,7 +33,7 @@ internal suspend fun resolveSyncQueueOwnerUserId(
                     sessionsById[sid]?.cashierUserId ?: cashSessionDao?.getByLocalId(sid)?.cashierUserId
                 }
         }
-        SyncEntityType.CASH_EXPENSE -> {
+        SyncEntityType.CASH_EXPENSE, SyncEntityType.CASH_IN -> {
             val exp = cashExpenseDao?.getByLocalId(item.entityLocalId)
             exp?.cashSessionLocalId?.let { sid ->
                 sessionsById[sid]?.cashierUserId ?: cashSessionDao?.getByLocalId(sid)?.cashierUserId

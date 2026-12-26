@@ -50,6 +50,7 @@ internal class ServerShift(
     var hasPendingReviews = false
     val saleIds = mutableListOf<String>()
     val expenses = mutableListOf<CashExpenseDto>()
+    val cashIns = mutableListOf<SyncCashExpenseRequestDto>()
 
     val isOpen: Boolean get() = closedAt == null
     val expectedCash: Long
@@ -198,6 +199,16 @@ internal class FakeShiftServer(private val clockMillis: () -> Long) {
             val request = SyncPayloads.json.decodeFromString<SyncCashExpenseRequestDto>(body.text())
             val shift = find(request.sessionRef) ?: return@handle missingShift()
             sync(request.clientGeneratedId) { expense(shift, request.amount, request.category, request.description).id }
+        }
+
+        override suspend fun cashIn(body: RequestBody, deviceId: String) = handle("sync-cash-in") {
+            val request = SyncPayloads.json.decodeFromString<SyncCashExpenseRequestDto>(body.text())
+            val shift = find(request.sessionRef) ?: return@handle missingShift()
+            sync(request.clientGeneratedId) {
+                shift.cashIns += request
+                shift.manualCashIn += request.amount
+                "cash-in-${shift.cashIns.size}"
+            }
         }
 
         override suspend fun checkout(body: RequestBody, deviceId: String) = handle("sync-checkout") {

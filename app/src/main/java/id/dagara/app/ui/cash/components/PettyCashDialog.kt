@@ -26,7 +26,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -35,6 +34,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import id.dagara.app.data.cash.CashEntryCategories
 import id.dagara.app.data.local.cashexpense.CashMovementType
 import id.dagara.app.ui.common.parseWholeRupiahInput
 import id.dagara.app.ui.components.AppSheetFooter
@@ -100,13 +100,7 @@ fun PettyCashDialog(
 ) {
     val isCashIn = selectedType == CashMovementType.CASH_IN
 
-    val categoriesKeluar = remember {
-        listOf("Bensin Armada", "Air / Galon", "Konsumsi Toko", "ATK & Lakban", "Lainnya")
-    }
-    val categoriesMasuk = remember {
-        listOf("Tambah Modal Kembalian", "Setoran Brankas", "Titipan Kasir", "Lainnya")
-    }
-    val currentCategories = if (isCashIn) categoriesMasuk else categoriesKeluar
+    val currentCategories = if (isCashIn) CashEntryCategories.CASH_IN else CashEntryCategories.CASH_OUT
 
     AppSheetModal(
         title = "Kas keluar & kas masuk",

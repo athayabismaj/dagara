@@ -25,13 +25,17 @@ enum class SyncEntityType {
     TRANSACTION,
     CASH_SESSION,
     CASH_EXPENSE,
-    CUSTOMER;
+    CUSTOMER,
+    CASH_IN;
 
     val isSupported: Boolean
         get() = true
 
     companion object {
-        val supported: Set<SyncEntityType> = setOf(TRANSACTION, CASH_SESSION, CASH_EXPENSE, CUSTOMER)
+        val supported: Set<SyncEntityType> = setOf(TRANSACTION, CASH_SESSION, CASH_EXPENSE, CUSTOMER, CASH_IN)
+
+        /** Catatan kas laci: keduanya tersimpan di `local_cash_expenses`. */
+        val cashEntries: List<SyncEntityType> = listOf(CASH_EXPENSE, CASH_IN)
     }
 }
 

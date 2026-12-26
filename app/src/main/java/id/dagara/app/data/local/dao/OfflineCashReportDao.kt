@@ -31,6 +31,7 @@ interface OfflineCashReportDao {
                 FROM local_cash_expenses e
                 WHERE e.cashSessionLocalId = s.localId
                     AND e.deletedAt IS NULL
+                    AND COALESCE(e.category, '') NOT LIKE 'CASH_IN%'
             ) AS totalExpense,
             COALESCE(
                 s.actualCash,
@@ -45,7 +46,7 @@ interface OfflineCashReportDao {
                             AND UPPER(p.method) IN ('TUNAI', 'CASH')
                     )
                     - (
-                        SELECT COALESCE(SUM(e.amount), 0)
+                        SELECT COALESCE(SUM(CASE WHEN e.category LIKE 'CASH_IN%' THEN -e.amount ELSE e.amount END), 0)
                         FROM local_cash_expenses e
                         WHERE e.cashSessionLocalId = s.localId
                             AND e.deletedAt IS NULL

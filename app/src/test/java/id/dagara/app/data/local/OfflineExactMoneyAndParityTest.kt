@@ -107,8 +107,8 @@ class OfflineExactMoneyAndParityTest {
                 cashSessionLocalId = sessionId,
                 type = CashMovementType.CASH_IN,
                 amount = BigDecimal("1000"),
-                description = "Tambah modal"
-            ) is LocalCashExpenseResult.Failed
+                description = "Tambah uang kembalian"
+            ) is LocalCashExpenseResult.Success
         )
         assertTrue(
             expenseService.addLocalCashMovement(
@@ -129,12 +129,12 @@ class OfflineExactMoneyAndParityTest {
 
         val closeResult = sessionService.closeLocalSession(
             localId = sessionId,
-            closingCash = BigDecimal("119249"),
+            closingCash = BigDecimal("120249"),
             closingNote = "Cek selisih eksak"
         ) as LocalCashSessionResult.Success
 
-        assertEquals("119250.00", closeResult.session.expectedCash!!.toBigDecimal().toPlainString())
-        assertEquals("119249.00", closeResult.session.actualCash!!.toBigDecimal().toPlainString())
+        assertEquals("120250.00", closeResult.session.expectedCash!!.toBigDecimal().toPlainString())
+        assertEquals("120249.00", closeResult.session.actualCash!!.toBigDecimal().toPlainString())
         assertEquals("-1.00", closeResult.session.difference!!.toBigDecimal().toPlainString())
 
         // Verify SQLite SUM & report projection produce the exact same integer totals

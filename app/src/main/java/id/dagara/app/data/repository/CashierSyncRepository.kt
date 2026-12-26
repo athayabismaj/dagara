@@ -464,11 +464,9 @@ class CashierSyncRepository(
                 }
             }
 
-            SyncEntityType.CASH_EXPENSE -> {
+            SyncEntityType.CASH_EXPENSE, SyncEntityType.CASH_IN -> {
                 val expense = cashExpenseDao.getByLocalId(item.entityLocalId)
-                val isCashIn = expense?.category.orEmpty().let {
-                    it.startsWith("CASH_IN", ignoreCase = true) || it.startsWith("KAS_MASUK", ignoreCase = true)
-                }
+                val isCashIn = item.entityType == SyncEntityType.CASH_IN
                 val amountText = (expense?.amount ?: ScaledDecimal2.ZERO).toBigDecimal().toRupiahText()
                 val note = expense?.description?.trim()?.takeIf(String::isNotBlank)
                 val fallbackLabel = if (isCashIn) "Kas masuk" else "Pengeluaran kas"

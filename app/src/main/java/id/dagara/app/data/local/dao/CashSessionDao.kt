@@ -488,7 +488,7 @@ interface CashSessionDao {
               syncStatus != :syncedStatus
               OR EXISTS (
                   SELECT 1 FROM sync_queue q
-                  WHERE q.entityType = :expenseEntityType
+                  WHERE q.entityType IN (:cashEntryTypes)
                     AND q.entityLocalId = local_cash_expenses.localId
                     AND q.status != :syncedStatus
               )
@@ -500,7 +500,7 @@ interface CashSessionDao {
         syncedStatus: SyncStatus = SyncStatus.SYNCED,
         txEntityType: SyncEntityType = SyncEntityType.TRANSACTION,
         sessionEntityType: SyncEntityType = SyncEntityType.CASH_SESSION,
-        expenseEntityType: SyncEntityType = SyncEntityType.CASH_EXPENSE,
+        cashEntryTypes: List<SyncEntityType> = SyncEntityType.cashEntries,
     ): List<Long>
 
     @Query(

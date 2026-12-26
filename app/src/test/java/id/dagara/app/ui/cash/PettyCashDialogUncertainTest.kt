@@ -34,7 +34,7 @@ class PettyCashDialogUncertainTest {
                 )
             }
         }
-        listOf("20000", "Antar semen", "+10rb", "Air / Galon", "Kas masuk").forEach { compose.onNodeWithText(it).assertIsNotEnabled() }
+        listOf("20000", "Antar semen", "+10rb", "Air / galon", "Kas masuk").forEach { compose.onNodeWithText(it).assertIsNotEnabled() }
         compose.onNodeWithText("Tutup").assertIsEnabled()
         compose.onNodeWithText("Periksa lagi").assertIsEnabled().performClick()
         assertEquals(1, checked)

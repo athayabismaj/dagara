@@ -74,7 +74,7 @@ class CashOutSubmitter(
 
     suspend fun send(shiftId: String, amount: Long, category: String, description: String): CashOutResult {
         uncertain()?.let { return CashOutResult.Uncertain(it, null) }
-        val usedCategory = category.trim().ifEmpty { DEFAULT_CATEGORY }.take(MAX_CATEGORY_LENGTH)
+        val usedCategory = category.trim().ifEmpty { CashEntryCategories.OTHER }.take(MAX_CATEGORY_LENGTH)
         val cashOut = UncertainCashOut(
             shiftId, newKey(), amount, usedCategory, description.trim().ifEmpty { usedCategory }, clockMillis(),
         )
@@ -112,7 +112,6 @@ class CashOutSubmitter(
         this is RepositoryResult.Error && (httpStatus in RETRYABLE_REFUSALS || ServerUnavailabilityClassifier.isAuthError(this))
 
     companion object {
-        const val DEFAULT_CATEGORY = "Lainnya"
         private const val MAX_CATEGORY_LENGTH = 100
         private val CLIENT_ERRORS = 400..499
         private val RETRYABLE_REFUSALS = setOf(401, 403, 429)
