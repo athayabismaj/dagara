@@ -36,6 +36,7 @@ internal fun CheckoutUiState.withDefaultPayment(): CheckoutUiState = copy(
     isSplitPaymentEnabled = false,
     isSplitDpMode = false,
     splitPaymentLines = emptyList(),
+    chosenDueDate = null,
 )
 
 internal fun CheckoutUiState.withActiveOrderParked(note: String): CheckoutUiState {

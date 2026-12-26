@@ -255,6 +255,7 @@ private fun cashierCheckoutViewModel(
             terminalReceiptSequenceManager = appContainer.terminalReceiptSequenceManager,
             posCatalog = appContainer.posCatalogRepository,
             atomicLocalWrite = remember(appContainer) { RoomAtomicLocalWrite(appContainer.localDatabase) },
+            businessZone = appContainer::businessZone,
         )
     )
     val storeQris = LocalReceiptIdentity.current.storeQrisStatus()

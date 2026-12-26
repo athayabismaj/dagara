@@ -72,6 +72,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 interface AppContainer {
+    /** Zona waktu usaha dari sesi login (fallback WIB) untuk tanggal bisnis nota, sesi, dan jatuh tempo. */
+    fun businessZone(): java.time.ZoneId
     val serverEndpoint: id.dagara.app.data.remote.ServerEndpoint
     val deviceIdProvider: DeviceIdProvider
     val appConfigChecker: id.dagara.app.data.remote.AppConfigChecker
@@ -424,8 +426,7 @@ class DefaultAppContainer(
         )
     }
 
-    /** Zona waktu usaha dari sesi login (fallback WIB) untuk tanggal bisnis nota/sesi. */
-    private fun businessZone(): java.time.ZoneId = runCatching {
+    override fun businessZone(): java.time.ZoneId = runCatching {
         java.time.ZoneId.of(sessionManager.readSessionUser()?.tenantTimezone ?: "Asia/Jakarta")
     }.getOrDefault(id.dagara.app.data.local.receipt.ReceiptNumberFormatter.WIB_ZONE)
 
@@ -435,6 +436,7 @@ class DefaultAppContainer(
             deviceId = deviceIdProvider.deviceId,
             trustedOfflineClock = trustedOfflineClock,
             receiptSequenceManager = terminalReceiptSequenceManager,
+            businessZoneProvider = { businessZone() },
         )
     }
 

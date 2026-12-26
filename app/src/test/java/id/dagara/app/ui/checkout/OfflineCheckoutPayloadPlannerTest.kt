@@ -5,6 +5,7 @@ import id.dagara.app.data.model.Customer
 import id.dagara.app.data.model.DiscountType
 import id.dagara.app.data.remote.v1.SyncEntityRefDto
 import java.math.BigDecimal
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -30,7 +31,9 @@ class OfflineCheckoutPayloadPlannerTest {
         items: List<CartItem>,
         method: PaymentMethod = PaymentMethod.TUNAI,
         customer: Customer? = null,
-    ) = CheckoutUiState(selectedPaymentMethod = method, selectedCustomer = customer).recalculateCheckoutState(items, null)
+    ) = CheckoutUiState(
+        selectedPaymentMethod = method, selectedCustomer = customer, businessToday = LocalDate.of(2027, 1, 1),
+    ).recalculateCheckoutState(items, null)
 
     private fun ready(plan: OfflineCheckoutPlan) = plan as OfflineCheckoutPlan.Ready
 
@@ -47,7 +50,7 @@ class OfflineCheckoutPayloadPlannerTest {
         assertEquals("NONE", item.discountSource)
         assertEquals("unit-sak", item.unitId)
         assertEquals(180_000L, item.grossAmount)
-        assertNull(data.dueDays)
+        assertNull(data.dueDate)
     }
 
     @Test
@@ -91,18 +94,18 @@ class OfflineCheckoutPayloadPlannerTest {
         assertEquals(0L, data.totals.paidAmount)
         assertEquals(120_000L, data.totals.remainingAmount)
         assertEquals(ref, data.customerRef)
-        assertEquals(30, data.dueDays)
+        assertEquals(LocalDate.of(2027, 1, 15), data.dueDate)
         assertEquals("Pelanggan: Budi", data.notes)
     }
 
     @Test
     fun downPayment_sendsCashDeposit() {
-        val s = state(listOf(semen(2)), PaymentMethod.DP, budi.copy(paymentTermDays = 14)).copy(amountPaidInput = "50000")
+        val s = state(listOf(semen(2)), PaymentMethod.DP, budi.copy(paymentTermDays = 7)).copy(amountPaidInput = "50000")
         val data = ready(OfflineCheckoutPayloadPlanner.plan(s, listOf("unit-sak"), null, null)).data
         assertEquals("DOWN_PAYMENT", data.paymentType)
         assertEquals(listOf("CASH" to 50_000L), data.payments.map { it.method to it.amount })
         assertEquals(70_000L, data.totals.remainingAmount)
-        assertEquals(14, data.dueDays)
+        assertEquals(LocalDate.of(2027, 1, 8), data.dueDate)
     }
 
     @Test

@@ -6,6 +6,7 @@ import id.dagara.app.data.model.CheckoutDiscount
 import id.dagara.app.data.model.CheckoutPaymentLine
 import id.dagara.app.data.model.CheckoutSubmitItem
 import java.math.BigDecimal
+import java.time.LocalDate
 
 sealed interface OnlineCheckoutItemsResult {
     data class Success(val items: List<CheckoutSubmitItem>) : OnlineCheckoutItemsResult
@@ -76,6 +77,7 @@ internal fun buildOnlineCheckoutIdempotencyFingerprint(
     transactionDiscount: CheckoutDiscount?,
     checkoutAttemptId: String?,
     managerApprovalId: String?,
+    dueDate: LocalDate? = null,
 ): String = buildString {
     append(paymentMethod.apiValue()).append('|').append(amountPaid.toPlainString()).append('|')
     append(isSplitDpMode).append('|')
@@ -86,6 +88,7 @@ internal fun buildOnlineCheckoutIdempotencyFingerprint(
     append(customerId.orEmpty()).append('|').append(notes.orEmpty()).append('|')
     append(checkoutAttemptId.orEmpty()).append('|').append(managerApprovalId.orEmpty()).append('|')
     append(transactionDiscount.fingerprintPart()).append('|')
+    dueDate?.let { append(it).append('|') }
     items.sortedBy(CartItem::cartItemId).forEach { item ->
         append(item.cartItemId).append(':').append(item.quantity.asCartQuantity().toPlainString()).append(':')
             .append(item.discountRequest.fingerprintPart()).append(':')

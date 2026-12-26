@@ -8,9 +8,12 @@ import androidx.lifecycle.viewModelScope
 import id.dagara.app.data.auth.PinUnlockService
 import id.dagara.app.data.local.cashsession.LocalCashSessionResult
 import id.dagara.app.data.local.cashsession.LocalCashSessionService
+import id.dagara.app.data.local.checkout.DUE_DATE_IN_PAST_MESSAGE
 import id.dagara.app.data.local.checkout.LocalCheckoutLookupService
 import id.dagara.app.data.local.checkout.LocalCheckoutResult
 import id.dagara.app.data.local.checkout.LocalCheckoutService
+import id.dagara.app.data.local.checkout.dueDays
+import id.dagara.app.data.local.checkout.isDueDateAllowed
 import id.dagara.app.data.local.database.AtomicLocalWrite
 import id.dagara.app.data.local.database.CashSessionLocalDataSource
 import id.dagara.app.data.local.database.CheckoutDraftStore
@@ -72,6 +75,8 @@ import id.dagara.app.ui.common.toWholeRupiahInputText
 import id.dagara.app.ui.common.viewModelFactory
 import java.math.BigDecimal
 import java.time.Instant
+import java.time.LocalDate
+import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.util.UUID
 import kotlinx.coroutines.CoroutineDispatcher
@@ -129,12 +134,15 @@ class CheckoutViewModel(
     /** Daftar produk dari data di HP; tanpa ini daftar dibaca langsung dari server. */
     private val posCatalog: PosCatalogRepository? = null,
     private val atomicLocalWrite: AtomicLocalWrite = AtomicLocalWrite { it() },
+    /** Zona waktu usaha: hari ini, dan karenanya jatuh tempo, mengikuti toko walau zona HP berbeda. */
+    private val businessZone: () -> ZoneId = { ReceiptNumberFormatter.WIB_ZONE },
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(
         CheckoutUiState(
             canOpenCashSession = AppAccessPolicy.canOpenCashSession(actorRole),
             isCashSessionLoading = true,
             isProductLoading = true,
+            businessToday = businessToday(),
         )
     )
     val uiState: StateFlow<CheckoutUiState> = _uiState.asStateFlow()
@@ -405,7 +413,10 @@ class CheckoutViewModel(
         }
     }
 
+    private fun businessToday(): LocalDate = ReceiptNumberFormatter.dateWibFromMillis(clockMillis(), businessZone())
+
     fun refreshCashSessionOnResume() {
+        _uiState.update { it.copy(businessToday = businessToday()) }
         syncTerminalStateBestEffort()
         if (!hasCompletedInitialCashSessionLoad) return
         if (cashSessionLoadJob?.isActive == true) return
@@ -1107,6 +1118,7 @@ class CheckoutViewModel(
         _uiState.update { state ->
             val updated = state.copy(
                 selectedPaymentMethod = paymentMethod,
+                businessToday = businessToday(),
                 isSplitPaymentEnabled = false,
                 isSplitDpMode = false,
             ).recalculateCheckoutState(state.cartItems, state.transactionDiscount)
@@ -1127,6 +1139,11 @@ class CheckoutViewModel(
         _uiState.update { state ->
             state.copy(amountPaidInput = sanitizeWholeRupiahInput(value, MAX_CASH_INPUT_LENGTH), errorEvent = null)
         }
+    }
+
+    fun chooseDueDate(date: LocalDate) {
+        if (!allowCheckoutIntentMutation()) return
+        _uiState.update { it.copy(chosenDueDate = date, errorEvent = null) }
     }
 
     fun toggleSplitPayment(enabled: Boolean) {
@@ -1552,6 +1569,13 @@ class CheckoutViewModel(
                 return
             }
         }
+        val dueDate = state.dueDate
+        if (dueDate != null && !isDueDateAllowed(dueDate, issuedOn = businessToday())) {
+            _uiState.update {
+                it.copy(isLoading = false, isPreviewLoading = false, errorEvent = UiText.DynamicString(DUE_DATE_IN_PAST_MESSAGE))
+            }
+            return
+        }
         val notes = checkoutCustomerNote(_uiState.value, typedCustomerName)
         val idempotencyKey = resolveIdempotencyKey(
             items = cartSnapshot,
@@ -1564,6 +1588,7 @@ class CheckoutViewModel(
             transactionDiscount = state.transactionDiscount,
             checkoutAttemptId = approval?.attemptId,
             managerApprovalId = approval?.approvalId,
+            dueDate = dueDate,
         )
         val allocation = terminalReceiptSequenceManager?.let { manager ->
             when (val res = manager.allocateForOnlineCheckout()) {
@@ -1608,6 +1633,7 @@ class CheckoutViewModel(
             payments = paymentLinesForSubmit,
             customerId = customerId,
             notes = notes,
+            dueDays = dueDate?.let { dueDays(it, issuedOn = allocation?.issuedAtIso?.let(OffsetDateTime::parse)?.toLocalDate() ?: businessToday()) },
             transactionDiscount = state.transactionDiscount,
             checkoutAttemptId = approval?.attemptId,
             managerApprovalId = approval?.approvalId,
@@ -1990,6 +2016,7 @@ class CheckoutViewModel(
         transactionDiscount: CheckoutDiscount?,
         checkoutAttemptId: String?,
         managerApprovalId: String?,
+        dueDate: LocalDate?,
     ): String {
         val state = _uiState.value
         val fingerprint = "${state.activeOrderId}|${state.activeQuotationId.orEmpty()}|" + buildOnlineCheckoutIdempotencyFingerprint(
@@ -2003,6 +2030,7 @@ class CheckoutViewModel(
             transactionDiscount = transactionDiscount,
             checkoutAttemptId = checkoutAttemptId,
             managerApprovalId = managerApprovalId,
+            dueDate = dueDate,
         )
         val existing = pendingOnlineCheckout
         if (existing?.fingerprint == fingerprint) return existing.idempotencyKey
@@ -2112,6 +2140,7 @@ class CheckoutViewModel(
             terminalReceiptSequenceManager: TerminalReceiptSequenceManager? = null,
             posCatalog: PosCatalogRepository? = null,
             atomicLocalWrite: AtomicLocalWrite,
+            businessZone: () -> ZoneId,
         ): ViewModelProvider.Factory {
             return viewModelFactory {
                 CheckoutViewModel(
@@ -2141,6 +2170,7 @@ class CheckoutViewModel(
                     terminalReceiptSequenceManager = terminalReceiptSequenceManager,
                     posCatalog = posCatalog,
                     atomicLocalWrite = atomicLocalWrite,
+                    businessZone = businessZone,
                 )
             }
         }

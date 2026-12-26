@@ -6,6 +6,7 @@ import id.dagara.app.data.remote.v1.SyncCheckoutItemRequestDto
 import id.dagara.app.data.remote.v1.SyncCheckoutTotalsDto
 import id.dagara.app.data.remote.v1.SyncEntityRefDto
 import java.math.BigDecimal
+import java.time.LocalDate
 
 /**
  * Bagian body `/api/v1/sync/checkouts` hasil mesin harga lokal saat checkout offline. Identitas
@@ -18,7 +19,8 @@ data class OfflineCheckoutV1Data(
     val payments: List<CheckoutPaymentRequestDto> = emptyList(),
     val totals: SyncCheckoutTotalsDto,
     val customerRef: SyncEntityRefDto? = null,
-    val dueDays: Int? = null,
+    /** Dijadikan jumlah hari saat disimpan, dihitung dari tanggal nota menurut zona usaha. */
+    val dueDate: LocalDate? = null,
     val notes: String? = null,
 )
 

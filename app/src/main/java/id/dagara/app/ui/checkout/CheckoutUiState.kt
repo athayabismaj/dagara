@@ -8,6 +8,7 @@ import id.dagara.app.data.repository.PosCatalogSort
 import id.dagara.app.ui.common.UiText
 import java.math.BigDecimal
 import java.time.Instant
+import java.time.LocalDate
 
 /** Saringan dan kesegaran daftar produk Kasir. Dipertahankan selama pindah halaman dan layar diputar. */
 data class PosCatalogUiState(
@@ -83,6 +84,10 @@ data class CheckoutUiState(
     val isPreviewLoading: Boolean = false,
     val selectedPaymentMethod: PaymentMethod = PaymentMethod.TUNAI,
     val amountPaidInput: String = "",
+    /** Hari ini menurut zona waktu usaha. */
+    val businessToday: LocalDate? = null,
+    /** Jatuh tempo pilihan kasir; kosong = mengikuti termin pelanggan. */
+    val chosenDueDate: LocalDate? = null,
     val isSplitPaymentEnabled: Boolean = false,
     val isSplitDpMode: Boolean = false,
     val splitPaymentLines: List<SplitPaymentLineUi> = emptyList(),

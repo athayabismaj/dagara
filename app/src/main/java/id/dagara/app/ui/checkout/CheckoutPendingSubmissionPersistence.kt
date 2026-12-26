@@ -32,7 +32,8 @@ internal data class PersistedCheckoutSubmitCommand(
     val payments: List<PersistedCheckoutPaymentLine>? = null,
     val customerId: String? = null,
     val notes: String? = null,
-    val dueDays: Int = 30,
+    /** 30 = bawaan versi lama; catatannya harus terkirim lagi dengan angka yang sama. */
+    val dueDays: Int? = 30,
     val transactionDiscountType: String? = null,
     val transactionDiscountValue: String? = null,
     val checkoutAttemptId: String? = null,
@@ -68,7 +69,8 @@ internal data class PersistedCheckoutPendingSubmission(
     val deliveryVehiclePlate: String = "",
     val deliverySpecialInstructions: String = "",
     val activeQuotationId: String? = null,
-    val activeQuotationNumber: String? = null
+    val activeQuotationNumber: String? = null,
+    val dueDate: String? = null,
 )
 
 internal fun CheckoutSubmitCommand.toPersisted(): PersistedCheckoutSubmitCommand {

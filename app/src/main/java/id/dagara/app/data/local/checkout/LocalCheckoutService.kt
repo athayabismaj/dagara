@@ -13,6 +13,7 @@ import id.dagara.app.data.local.model.SyncEntityType
 import id.dagara.app.data.local.model.SyncOperation
 import id.dagara.app.data.local.model.SyncStatus
 import id.dagara.app.data.local.receipt.ReceiptAllocationResult
+import id.dagara.app.data.local.receipt.ReceiptNumberFormatter
 import id.dagara.app.data.local.receipt.TerminalReceiptSequenceManager
 import id.dagara.app.data.remote.v1.SyncEntityRefDto
 import id.dagara.app.data.sync.OfflineSessionAgePolicy
@@ -30,6 +31,7 @@ class LocalCheckoutService(
     private val clockMillis: () -> Long = { System.currentTimeMillis() },
     private val trustedOfflineClock: TrustedOfflineClock? = null,
     private val receiptSequenceManager: TerminalReceiptSequenceManager? = null,
+    private val businessZoneProvider: () -> ZoneId = { ReceiptNumberFormatter.WIB_ZONE },
 ) {
     /** Penjualan dengan kunci ini sudah tersimpan di HP dan punya antrean kirimnya sendiri. */
     suspend fun isSaved(clientGeneratedId: String): Boolean =
@@ -325,7 +327,8 @@ class LocalCheckoutService(
             syncStatus = SyncStatus.PENDING,
             createdAt = now,
             updatedAt = now,
-            occurredAt = occurredAt
+            occurredAt = occurredAt,
+            dueDate = v1?.dueDate?.atStartOfDay(businessZoneProvider())?.toInstant()?.toEpochMilli(),
         )
     }
 
@@ -349,6 +352,7 @@ class LocalCheckoutService(
                 occurredAtMillis = occurredAt,
                 sessionRef = sessionRef,
                 customerRef = customerRef,
+                zone = businessZoneProvider(),
             )
         )
     }
@@ -364,7 +368,7 @@ class LocalCheckoutService(
 
     private fun localTransactionCode(occurredAt: Long): String {
         val dateKey = Instant.ofEpochMilli(occurredAt)
-            .atZone(ZoneId.of("Asia/Jakarta"))
+            .atZone(businessZoneProvider())
             .toLocalDate()
             .format(DATE_FORMATTER)
         val suffix = LocalIdGenerator.clientGeneratedId("LCL")

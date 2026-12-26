@@ -110,7 +110,7 @@ internal class CustomerSelectionController(
     fun clearSelectedCustomer() {
         if (!allowChange()) return
         uiState.update { state ->
-            state.copy(selectedCustomer = null, customerSearchQuery = "", isCustomerPickerOpen = false).withCustomerPrices()
+            state.copy(selectedCustomer = null, chosenDueDate = null, customerSearchQuery = "", isCustomerPickerOpen = false).withCustomerPrices()
         }
     }
 
@@ -190,6 +190,8 @@ private data class CreateAttempt(val name: String, val phone: String?, val clien
 
 private fun CheckoutUiState.withCustomer(customer: Customer): CheckoutUiState = copy(
     selectedCustomer = customer,
+    // Termin milik pelanggan sebelumnya tidak berlaku untuk yang ini.
+    chosenDueDate = chosenDueDate.takeIf { selectedCustomer?.id == customer.id },
     customerSearchQuery = customer.name,
     isCustomerPickerOpen = false,
     customerError = null,

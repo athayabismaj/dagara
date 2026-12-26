@@ -8,6 +8,7 @@ import id.dagara.app.data.model.CheckoutSubmitCommand
 import id.dagara.app.data.sync.runSuspendCatching
 import id.dagara.app.ui.common.UiText
 import java.math.BigDecimal
+import java.time.LocalDate
 import java.util.UUID
 import kotlinx.serialization.encodeToString
 
@@ -174,6 +175,7 @@ internal fun CheckoutUiState.toPendingSnapshot(command: CheckoutSubmitCommand) =
     deliverySpecialInstructions = deliverySpecialInstructions,
     activeQuotationId = activeQuotationId,
     activeQuotationNumber = activeQuotationNumber,
+    dueDate = dueDate?.toString(),
 )
 
 /**
@@ -230,6 +232,7 @@ private fun CheckoutUiState.withPaymentOf(order: UncertainOrder): CheckoutUiStat
         isSplitPaymentEnabled = saved.isSplitPaymentEnabled,
         isSplitDpMode = saved.isSplitDpMode,
         splitPaymentLines = saved.splitPaymentLines.map { it.toSplitPaymentLineUi() },
+        chosenDueDate = saved.dueDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: order.command.issuedDueDate(),
     ).recalculateCheckoutState(cartItems, transactionDiscount)
     return restored.copy(
         finalTotal = order.command.expectedTotal?.toBigDecimal() ?: restored.finalTotal,

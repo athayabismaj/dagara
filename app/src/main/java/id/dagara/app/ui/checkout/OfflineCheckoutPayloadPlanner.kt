@@ -31,7 +31,6 @@ internal object OfflineCheckoutPayloadPlanner {
 
     const val MANUAL_DISCOUNT_OFFLINE_MESSAGE =
         "Diskon manual tidak tersedia saat offline. Hapus diskon manual atau tunggu koneksi kembali."
-    private const val DEFAULT_DUE_DAYS = 30
 
     fun hasManualDiscount(state: CheckoutUiState): Boolean =
         state.transactionDiscount != null || state.cartItems.any { CartPricing.manualDiscountOf(it) != null }
@@ -106,11 +105,7 @@ internal object OfflineCheckoutPayloadPlanner {
                 remainingAmount = settlement.remainingAmount,
             ),
             customerRef = customerRef,
-            dueDays = if (plan.paymentType == CheckoutV1PaymentMapper.PAID) {
-                null
-            } else {
-                state.selectedCustomer?.paymentTermDays?.takeIf { it > 0 } ?: DEFAULT_DUE_DAYS
-            },
+            dueDate = state.dueDate,
             notes = notes,
         )
         return OfflineCheckoutPlan.Ready(data, pricing)

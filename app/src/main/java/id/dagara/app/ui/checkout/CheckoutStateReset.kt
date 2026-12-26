@@ -29,6 +29,7 @@ internal fun CheckoutUiState.resetAfterSuccessfulCheckout(): CheckoutUiState = C
     taxLabel = taxLabel,
     cashRoundingUnit = cashRoundingUnit,
     cashRoundingRule = cashRoundingRule,
+    businessToday = businessToday,
     cashierDiscountLimitPct = cashierDiscountLimitPct,
     isOfflineMode = isOfflineMode,
     isScreenLocked = isScreenLocked,
