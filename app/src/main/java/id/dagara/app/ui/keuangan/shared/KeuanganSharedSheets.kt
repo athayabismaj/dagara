@@ -611,6 +611,7 @@ internal fun SingleFocusField(
     colors: DagaraColorTokens,
     testTag: String,
     isError: Boolean = false,
+    enabled: Boolean = true,
     keyboardOptions: KeyboardOptions = KeyboardOptions(keyboardType = keyboardType),
     keyboardActions: KeyboardActions = KeyboardActions.Default,
 ) {
@@ -635,6 +636,7 @@ internal fun SingleFocusField(
         BasicTextField(
             value = value,
             onValueChange = onValueChange,
+            enabled = enabled,
             singleLine = true,
             interactionSource = interactionSource,
             keyboardOptions = keyboardOptions,

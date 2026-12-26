@@ -68,8 +68,9 @@ object PendingSubmissionScopes {
 
     fun isObsolete(scope: String): Boolean = OBSOLETE_PREFIXES.any(scope.trim()::startsWith)
 
-    /** Menghapusnya karena umur bisa membuat penjualan atau kas keluar tercatat dua kali. */
-    fun neverExpires(scope: String): Boolean = isCheckout(scope) || isCashEntry(scope) || isShiftState(scope)
+    /** Menghapusnya karena umur bisa membuat penjualan, kas keluar, atau pembayaran tercatat dua kali. */
+    fun neverExpires(scope: String): Boolean = isCheckout(scope) || isCashEntry(scope) || isShiftState(scope) ||
+        isReceivableBatchPayment(scope) || isSupplierBatchPayment(scope)
 
     /** Penjualan yang belum pasti tidak pernah kedaluwarsa: menghapusnya bisa membuat pesanan terjual dua kali. */
     fun isCheckout(scope: String): Boolean =
@@ -130,9 +131,22 @@ object PendingSubmissionScopes {
 
     fun supplierPayment(payableId: String): String = "$SUPPLIER_PAYMENT_PREFIX${payableId.trim()}"
 
-    fun supplierBatchPayment(supplierId: String): String = "supplier-pay:supplier:${supplierId.trim()}:batch"
+    const val SUPPLIER_BATCH_PAYMENT_PREFIX = "supplier-pay:supplier:"
+    const val RECEIVABLE_PAYMENT_PREFIX = "receivable-pay:"
+    private const val BATCH_SUFFIX = ":batch"
 
-    fun receivablePayment(customerId: String): String = "receivable-pay:${customerId.trim()}"
+    fun supplierBatchPayment(supplierId: String): String = "$SUPPLIER_BATCH_PAYMENT_PREFIX${supplierId.trim()}$BATCH_SUFFIX"
+
+    fun receivablePayment(customerId: String): String = "$RECEIVABLE_PAYMENT_PREFIX${customerId.trim()}"
+
+    /** Bayar piutang dari halaman Bayar, untuk satu nota maupun gabungan. */
+    fun receivableBatchPayment(customerId: String): String = "${receivablePayment(customerId)}$BATCH_SUFFIX"
+
+    fun isSupplierBatchPayment(scope: String): Boolean =
+        scope.trim().let { it.startsWith(SUPPLIER_BATCH_PAYMENT_PREFIX) && it.endsWith(BATCH_SUFFIX) }
+
+    fun isReceivableBatchPayment(scope: String): Boolean =
+        scope.trim().let { it.startsWith(RECEIVABLE_PAYMENT_PREFIX) && it.endsWith(BATCH_SUFFIX) }
 }
 
 enum class PendingSubmissionStatus {

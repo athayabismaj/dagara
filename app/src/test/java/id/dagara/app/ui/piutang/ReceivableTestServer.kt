@@ -2,9 +2,14 @@ package id.dagara.app.ui.piutang
 
 import id.dagara.app.data.remote.v1.ReceivableV1Api
 import id.dagara.app.data.repository.v1.V1ReceivableRepository
+import java.io.IOException
 import java.util.concurrent.AbstractExecutorService
 import java.util.concurrent.TimeUnit
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
 import okhttp3.Dispatcher
 import okhttp3.HttpUrl
 import okhttp3.Interceptor
@@ -13,6 +18,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
+import okio.Buffer
 import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
 
@@ -34,6 +40,24 @@ internal class ReceivableTestServer(customerCount: Int) {
     var failReceivablesPage: Int? = null
     val requests = mutableListOf<HttpUrl>()
 
+    /** Pembayaran yang tersimpan di server, per kunci. */
+    val payments = LinkedHashMap<String, JsonObject>()
+    val sentPayments = mutableListOf<JsonObject>()
+    var paymentAnswer = PaymentAnswer()
+
+    val paidTotal: Long get() = payments.values.sumOf { it.long("amount") }
+
+    /**
+     * Nasib pembayaran berikutnya: [saves] berarti server menyimpannya, [status] null berarti jawabannya hilang di jalan. Tanpa
+     * keduanya, server menjawab seperti biasa.
+     */
+    data class PaymentAnswer(val isNormal: Boolean = true, val saves: Boolean = false, val status: Int? = null, val code: String = "") {
+        companion object {
+            fun lost(saves: Boolean) = PaymentAnswer(isNormal = false, saves = saves)
+            fun error(status: Int, code: String, saves: Boolean = false) = PaymentAnswer(false, saves, status, code)
+        }
+    }
+
     val repository = V1ReceivableRepository { api }
 
     private val api: ReceivableV1Api by lazy {
@@ -52,6 +76,27 @@ internal class ReceivableTestServer(customerCount: Int) {
         val limit = url.queryParameter("limit")?.toInt() ?: 20
         fun reply(status: Int, body: String) = Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
             .code(status).message("test").body(body.toResponseBody("application/json".toMediaType())).build()
+        if (url.encodedPath == "/api/v1/receivable-payments/batch") {
+            val body = Json.parseToJsonElement(Buffer().also { chain.request().body!!.writeTo(it) }.readUtf8()).jsonObject
+            sentPayments += body
+            val answer = paymentAnswer
+            if (!answer.isNormal) {
+                if (answer.saves) payments[body.text("idempotencyKey")] = body
+                if (answer.status == null) throw IOException("terputus")
+                return reply(answer.status, """{"error":{"code":"${answer.code}","message":"x"}}""")
+            }
+            val saved = payments[body.text("idempotencyKey")]
+            val outstanding = debtors.filter { it.id == body.text("customerId") }.sumOf { it.remaining * it.notes.size } -
+                payments.values.filter { it.text("customerId") == body.text("customerId") }.sumOf { it.long("amount") }
+            when {
+                saved != null && saved != body -> return reply(409, """{"error":{"code":"IDEMPOTENCY_KEY_REUSED","message":"x"}}""")
+                saved == null && outstanding <= 0 -> return reply(409, """{"error":{"code":"RECEIVABLE_ALREADY_PAID","message":"x"}}""")
+                saved == null && body.long("amount") > outstanding ->
+                    return reply(409, """{"error":{"code":"RECEIVABLE_PAYMENT_EXCEEDS_BALANCE","message":"x"}}""")
+            }
+            payments[body.text("idempotencyKey")] = body
+            return reply(201, """{"data":{"id":"p-${payments.size}","amount":${body.long("amount")},"method":"${body.text("method")}"}}""")
+        }
         if (limit > 100) return reply(400, """{"error":{"code":"VALIDATION_ERROR","message":"limit"}}""")
         val rows = when (url.encodedPath) {
             "/api/v1/receivables/summary/customers" -> {
@@ -83,6 +128,9 @@ internal class ReceivableTestServer(customerCount: Int) {
         val data = rows.drop((page - 1) * limit).take(limit).joinToString(",", "[", "]")
         return reply(200, """{"data":$data,"meta":{"page":$page,"limit":$limit,"total":${rows.size},"totalPages":$pages}}""")
     }
+
+    private fun JsonObject.text(key: String) = getValue(key).jsonPrimitive.content
+    private fun JsonObject.long(key: String) = getValue(key).jsonPrimitive.long
 
     private class SameThread : AbstractExecutorService() {
         override fun execute(command: Runnable) = command.run()

@@ -111,7 +111,7 @@ class PiutangBayarViewModelTest {
     }
 
     @Test
-    fun doubleTapSendsOnlyOneRequest_andRetryReusesKey_andChangedAmountRotatesKey() = runTest {
+    fun doubleTapSendsOnlyOneRequest_andAnUnclearResultLocksTheFormUntilItIsSettled() = runTest {
         var seq = 0
         val gate = CompletableDeferred<RepositoryResult<ReceivablePaymentReceipt>>()
         var useGate = true
@@ -137,28 +137,60 @@ class PiutangBayarViewModelTest {
         assertEquals(1, repo.batchCommands.size)
         val firstKey = repo.batchCommands.first().idempotencyKey
 
-        // Selesaikan dengan timeout (ambiguous)
         gate.complete(RepositoryResult.Error("NETWORK_TIMEOUT", "timeout"))
         advanceUntilIdle()
-        assertNotNull(vm.uiState.value.submitError)
-
-        // Retry payload sama -> key SAMA
         useGate = false
-        nextResult = RepositoryResult.Error("NETWORK_TIMEOUT", "timeout")
+        assertTrue(vm.uiState.value.isUncertain)
+        assertTrue("Periksa lagi bisa diketuk", vm.uiState.value.canSubmit)
+
+        // Isian terkunci dan pemeriksaan memakai kiriman yang sama persis.
+        val locked = vm.uiState.value
+        vm.onAmountChanged("250000")
+        vm.selectPresetFull()
+        vm.selectPresetOverdue()
+        vm.onMethodChanged(PiutangPaymentMethod.QRIS)
+        vm.onReferenceChanged("x")
+        vm.onNotesChanged("x")
+        vm.toggleInvoice(locked.invoices.first().id)
+        vm.toggleSelectAll()
+        assertEquals(locked, vm.uiState.value)
         vm.submit()
         advanceUntilIdle()
-        assertEquals(2, repo.batchCommands.size)
-        assertEquals(firstKey, repo.batchCommands[1].idempotencyKey)
+        assertEquals(repo.batchCommands[0], repo.batchCommands[1])
+        assertTrue(vm.uiState.value.isUncertain)
+        assertNotNull("pengguna tahu pemeriksaannya belum berhasil", vm.uiState.value.submitError)
 
-        // Ubah nominal -> key BARU
+        // Server memastikan kiriman lama tidak tersimpan: isian terbuka lagi dengan isi yang sama, dan kiriman berikutnya berkunci baru.
+        nextResult = RepositoryResult.Error("SESSION_NOT_OPEN", "Buka shift dulu.", httpStatus = 409)
+        vm.submit()
+        advanceUntilIdle()
+        assertFalse(vm.uiState.value.isUncertain)
+        assertEquals("200000", vm.uiState.value.amountDigits)
+        assertEquals("Pembayaran sebelumnya tidak tersimpan. Buka shift dulu.", vm.uiState.value.submitError)
         vm.onAmountChanged("250000")
         nextResult = RepositoryResult.Success(receipt(BigDecimal("250000")))
         vm.submit()
         advanceUntilIdle()
-        assertEquals(3, repo.batchCommands.size)
-        assertNotEquals(firstKey, repo.batchCommands[2].idempotencyKey)
+        assertEquals(4, repo.batchCommands.size)
+        assertNotEquals(firstKey, repo.batchCommands[3].idempotencyKey)
+        assertEquals(BigDecimal("250000"), repo.batchCommands[3].amount)
         assertNull(vm.uiState.value.submitError)
         assertNotNull(vm.uiState.value.lastReceipt)
+    }
+
+    @Test
+    fun uncertainPaymentCannotBeRecheckedWhileOffline() = runTest {
+        val repo = FakeBatchRepo { RepositoryResult.Error("NETWORK_TIMEOUT", "timeout") }
+        val vm = PiutangBayarViewModel(customerId = "cust-8", receivableRepository = repo, todayProvider = { today })
+        advanceUntilIdle()
+        vm.submit()
+        advanceUntilIdle()
+        vm.setOnlineForTesting(false)
+        assertFalse(vm.uiState.value.canSubmit)
+        vm.submit()
+        advanceUntilIdle()
+        assertEquals(1, repo.batchCommands.size)
+        assertTrue(vm.uiState.value.isUncertain)
     }
 
     @Test

@@ -32,6 +32,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -52,6 +53,7 @@ import androidx.compose.ui.unit.sp
 import id.dagara.app.ui.keuangan.components.KeuanganIcons
 import id.dagara.app.ui.keuangan.formatRupiahFull
 import id.dagara.app.ui.keuangan.keuanganTextStyle
+import id.dagara.app.ui.produk.shared.ProdukNoticeCard
 import id.dagara.app.ui.theme.DagaraColorTokens
 import java.time.LocalDate
 
@@ -85,6 +87,28 @@ internal fun TagihanPayOfflineBanner(
     }
 }
 
+/** Tampil hanya selama pembayaran yang sudah dikirim belum pasti tersimpan. */
+@Composable
+internal fun TagihanUncertainPaymentNotice(
+    amount: Long,
+    method: TagihanPaymentMethod,
+    isOnline: Boolean,
+    colors: DagaraColorTokens,
+    testTag: String,
+) {
+    val next = if (isOnline) "Ketuk Periksa lagi untuk memastikannya." else "Sambungkan internet, lalu ketuk Periksa lagi."
+    ProdukNoticeCard(
+        title = "Pembayaran belum pasti tersimpan",
+        message = "${formatRupiahFull(amount)} · ${method.label}. $next Jangan dicatat ulang.",
+        isWarning = true,
+        colors = colors,
+        testTag = testTag,
+        modifier = Modifier.padding(bottom = 16.dp),
+    )
+}
+
+private fun Modifier.lockedLook(isLocked: Boolean): Modifier = if (isLocked) alpha(0.6f) else this
+
 @Composable
 internal fun TagihanPayFormCard(
     amountDigits: String,
@@ -104,6 +128,7 @@ internal fun TagihanPayFormCard(
     onMethodChanged: (TagihanPaymentMethod) -> Unit,
     onReferenceChanged: (String) -> Unit,
     onNotesChanged: (String) -> Unit,
+    isLocked: Boolean = false,
 ) {
     val showFieldError = validationError != null && enteredAmount > 0L
 
@@ -118,7 +143,7 @@ internal fun TagihanPayFormCard(
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             // Jumlah dibayar + pilihan cepat teks biasa
-            Column {
+            Column(modifier = Modifier.lockedLook(isLocked)) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -140,6 +165,7 @@ internal fun TagihanPayFormCard(
                                 label = "Lewat tempo",
                                 matched = overdueMatched,
                                 colors = colors,
+                                enabled = !isLocked,
                                 onClick = onSelectPresetOverdue,
                                 testTag = "$testTagPrefix-preset-overdue",
                             )
@@ -154,6 +180,7 @@ internal fun TagihanPayFormCard(
                             label = "Lunasi semua",
                             matched = fullMatched,
                             colors = colors,
+                            enabled = !isLocked,
                             onClick = onSelectPresetFull,
                             testTag = "$testTagPrefix-preset-full",
                         )
@@ -164,6 +191,7 @@ internal fun TagihanPayFormCard(
                     isError = showFieldError,
                     colors = colors,
                     testTag = "$testTagPrefix-amount-input",
+                    enabled = !isLocked,
                     onValueChange = onAmountChanged,
                 )
                 if (showFieldError) {
@@ -188,7 +216,7 @@ internal fun TagihanPayFormCard(
             }
 
             // Metode: Tunai | Transfer | QRIS
-            Column {
+            Column(modifier = Modifier.lockedLook(isLocked)) {
                 Text(
                     text = "Metode",
                     style = keuanganTextStyle(13.sp, 18.sp, FontWeight.SemiBold, colors.teksKedua),
@@ -215,7 +243,7 @@ internal fun TagihanPayFormCard(
                                 .weight(1f)
                                 .fillMaxHeight()
                                 .segmentPillStyle(active = active, colors = colors)
-                                .clickable(role = Role.RadioButton) { onMethodChanged(m) }
+                                .clickable(enabled = !isLocked, role = Role.RadioButton) { onMethodChanged(m) }
                                 .semantics {
                                     role = Role.RadioButton
                                     this.selected = active
@@ -248,7 +276,7 @@ internal fun TagihanPayFormCard(
 
             // Referensi (hanya Transfer / QRIS)
             if (method != TagihanPaymentMethod.TUNAI) {
-                Column {
+                Column(modifier = Modifier.lockedLook(isLocked)) {
                     Text(
                         text = "Referensi (opsional)",
                         style = keuanganTextStyle(13.sp, 18.sp, FontWeight.SemiBold, colors.teksKedua),
@@ -256,6 +284,7 @@ internal fun TagihanPayFormCard(
                     )
                     SingleFocusField(
                         value = reference,
+                        enabled = !isLocked,
                         onValueChange = onReferenceChanged,
                         placeholder = if (method == TagihanPaymentMethod.QRIS) {
                             "Misalnya nomor transaksi QRIS"
@@ -270,7 +299,7 @@ internal fun TagihanPayFormCard(
             }
 
             // Catatan (opsional)
-            Column {
+            Column(modifier = Modifier.lockedLook(isLocked)) {
                 Text(
                     text = "Catatan (opsional)",
                     style = keuanganTextStyle(13.sp, 18.sp, FontWeight.SemiBold, colors.teksKedua),
@@ -278,6 +307,7 @@ internal fun TagihanPayFormCard(
                 )
                 SingleFocusField(
                     value = notes,
+                    enabled = !isLocked,
                     onValueChange = onNotesChanged,
                     placeholder = "Catatan untuk pembayaran ini",
                     keyboardType = KeyboardType.Text,
@@ -319,9 +349,10 @@ internal fun TagihanFifoNotesHeader(
     colors: DagaraColorTokens,
     testTagPrefix: String,
     onToggleSelectAll: () -> Unit,
+    isLocked: Boolean = false,
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp).lockedLook(isLocked),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -334,7 +365,7 @@ internal fun TagihanFifoNotesHeader(
             style = keuanganTextStyle(13.sp, 18.sp, FontWeight.Medium, colors.teksKedua),
             modifier = Modifier
                 .clip(RoundedCornerShape(6.dp))
-                .clickable(role = Role.Button, onClick = onToggleSelectAll)
+                .clickable(enabled = !isLocked, role = Role.Button, onClick = onToggleSelectAll)
                 .padding(horizontal = 4.dp, vertical = 2.dp)
                 .testTag("$testTagPrefix-toggle-all"),
         )
@@ -350,8 +381,9 @@ internal fun TagihanFifoNotesCard(
     colors: DagaraColorTokens,
     testTagPrefix: String,
     onToggleNote: (String) -> Unit,
+    isLocked: Boolean = false,
 ) {
-    ListCard(colors = colors) {
+    ListCard(colors = colors, modifier = Modifier.lockedLook(isLocked)) {
         notes.forEachIndexed { idx, invoice ->
             if (idx > 0) HorizontalDivider(thickness = 1.dp, color = colors.garis)
             val isChecked = invoice.id in selectedIds
@@ -365,6 +397,7 @@ internal fun TagihanFifoNotesCard(
                 today = today,
                 colors = colors,
                 testTag = "$testTagPrefix-note-${invoice.id}",
+                enabled = !isLocked,
                 onClick = { onToggleNote(invoice.id) },
             )
         }
@@ -391,6 +424,7 @@ internal fun TagihanPayBottomBar(
     colors: DagaraColorTokens,
     testTagPrefix: String,
     onSubmit: () -> Unit,
+    isUncertain: Boolean = false,
 ) {
     Surface(
         color = colors.permukaan,
@@ -425,6 +459,10 @@ internal fun TagihanPayBottomBar(
                             text = "Koneksi internet terputus",
                             style = keuanganTextStyle(13.sp, 18.sp, FontWeight.Medium, colors.merah),
                         )
+                        isUncertain -> Text(
+                            text = "Belum pasti tersimpan",
+                            style = keuanganTextStyle(13.sp, 18.sp, FontWeight.Medium, colors.teksPeringatan),
+                        )
                         validationError != null -> Text(
                             text = if (selectedEmpty) "Pilih nota yang dibayar" else "Periksa jumlah dibayar",
                             style = keuanganTextStyle(13.sp, 18.sp, FontWeight.Medium, colors.merah),
@@ -453,6 +491,7 @@ internal fun TagihanPayBottomBar(
                     }
                 }
                 val buttonLabel = when {
+                    isUncertain -> if (isSubmitting) "Memeriksa..." else "Periksa lagi"
                     isSubmitting -> "Menyimpan..."
                     !footerBad && enteredAmount > 0L ->
                         "Simpan pembayaran · ${formatRupiahFull(enteredAmount)}"
@@ -479,6 +518,7 @@ private fun QuickAmountLink(
     label: String,
     matched: Boolean,
     colors: DagaraColorTokens,
+    enabled: Boolean,
     onClick: () -> Unit,
     testTag: String,
 ) {
@@ -495,7 +535,7 @@ private fun QuickAmountLink(
         maxLines = 1,
         modifier = Modifier
             .clip(RoundedCornerShape(4.dp))
-            .clickable(enabled = !matched, role = Role.Button, onClick = onClick)
+            .clickable(enabled = enabled && !matched, role = Role.Button, onClick = onClick)
             .padding(horizontal = 2.dp, vertical = 2.dp)
             .testTag(testTag),
     )
@@ -507,6 +547,7 @@ private fun TagihanAmountInputBox(
     isError: Boolean,
     colors: DagaraColorTokens,
     testTag: String,
+    enabled: Boolean,
     onValueChange: (String) -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
@@ -537,6 +578,7 @@ private fun TagihanAmountInputBox(
         BasicTextField(
             value = display,
             onValueChange = { next -> onValueChange(next.filter { it.isDigit() }) },
+            enabled = enabled,
             singleLine = true,
             interactionSource = interactionSource,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -565,6 +607,7 @@ private fun FifoNoteRow(
     today: LocalDate,
     colors: DagaraColorTokens,
     testTag: String,
+    enabled: Boolean,
     onClick: () -> Unit,
 ) {
     val debtDate = parseLocalDate(invoice.debtDate) ?: parseLocalDate(invoice.createdAt)
@@ -587,7 +630,7 @@ private fun FifoNoteRow(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 60.dp)
-            .clickable(role = Role.Checkbox, onClick = onClick)
+            .clickable(enabled = enabled, role = Role.Checkbox, onClick = onClick)
             .semantics {
                 role = Role.Checkbox
                 toggleableState = if (checked) ToggleableState.On else ToggleableState.Off
