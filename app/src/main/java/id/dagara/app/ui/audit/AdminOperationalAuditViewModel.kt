@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import id.dagara.app.data.model.AuditLogItem
 import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.repository.UserRepository
+import id.dagara.app.data.repository.getAllUsers
 import id.dagara.app.data.repository.v1.AuditLogRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -68,9 +69,9 @@ class AdminOperationalAuditViewModel(
     private fun loadUsersForFilter() {
         val repo = userRepository ?: return
         viewModelScope.launch {
-            val res = repo.getUsers(page = 1, limit = 100)
+            val res = repo.getAllUsers()
             if (res is RepositoryResult.Success) {
-                val options = res.data.data
+                val options = res.data.rows
                     .mapNotNull { user ->
                         val uid = user.userId.ifBlank { user.id }.takeIf { it.isNotBlank() } ?: return@mapNotNull null
                         AuditActorFilterOption(

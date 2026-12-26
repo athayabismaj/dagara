@@ -7,6 +7,7 @@ import id.dagara.app.data.model.SupplierPaymentEntry
 import id.dagara.app.data.repository.PurchasingRepository
 import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.repository.UserRepository
+import id.dagara.app.data.repository.getAllUsers
 import id.dagara.app.data.repository.v1.ReportsRepository
 import id.dagara.app.data.repository.v1.V1PurchasingRepository
 import id.dagara.app.ui.common.SubmissionIdempotencyTracker
@@ -494,9 +495,9 @@ class HutangViewModel(
         val repo = userRepository ?: return
         viewModelScope.launch {
             try {
-                when (val result = repo.getUsers(page = 1, limit = 100)) {
+                when (val result = repo.getAllUsers()) {
                     is RepositoryResult.Success -> {
-                        val list = result.data.data
+                        val list = result.data.rows
                             .map { user ->
                                 TagihanPersonOption(
                                     userId = user.userId.ifBlank { user.id },

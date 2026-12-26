@@ -74,6 +74,7 @@ internal class ReceivableTestServer(customerCount: Int) {
                     }
                 }.takeIf { status == null || status == "UNPAID" }.orEmpty()
             }
+            "/api/v1/receivable-payments" -> emptyList()
             else -> error("Tidak ditiru: ${url.encodedPath}")
         }
         val pages = (rows.size + limit - 1) / limit

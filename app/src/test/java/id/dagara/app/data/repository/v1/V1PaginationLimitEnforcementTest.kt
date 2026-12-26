@@ -250,7 +250,8 @@ class V1PaginationLimitEnforcementTest {
         val vm = UserManagementViewModel(repo)
         advanceUntilIdle()
 
-        assertEquals(listOf(1 to 100, 2 to 100), repo.requests)
+        // Halaman 1 dibaca ulang untuk memastikan tidak ada baris yang bergeser selama pemuatan.
+        assertEquals(listOf(1 to 100, 2 to 100, 1 to 100), repo.requests)
         assertTrue(repo.requests.all { (_, limit) -> limit <= 100 })
         assertEquals(listOf("mbr-1", "mbr-2"), vm.uiState.value.staffMembers.map { it.id })
         assertEquals(2L, vm.uiState.value.totalStaff)

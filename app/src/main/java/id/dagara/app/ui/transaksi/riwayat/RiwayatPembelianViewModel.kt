@@ -10,6 +10,7 @@ import id.dagara.app.data.model.PurchaseSummary
 import id.dagara.app.data.model.Supplier
 import id.dagara.app.data.repository.PurchasingRepository
 import id.dagara.app.data.repository.RepositoryResult
+import id.dagara.app.data.repository.getAllSuppliers
 import id.dagara.app.data.sync.OfflineStatusRepository
 import id.dagara.app.ui.common.viewModelFactory
 import id.dagara.app.ui.keuangan.shared.KeuanganPeriodPreset
@@ -80,8 +81,8 @@ internal class RiwayatPembelianViewModel(
 
     private fun loadSuppliers() {
         viewModelScope.launch {
-            when (val res = purchasingRepository.getSuppliers(page = 1, limit = 100)) {
-                is RepositoryResult.Success -> _uiState.update { it.copy(suppliers = res.data.data) }
+            when (val res = purchasingRepository.getAllSuppliers()) {
+                is RepositoryResult.Success -> _uiState.update { it.copy(suppliers = res.data.rows) }
                 else -> Unit
             }
         }

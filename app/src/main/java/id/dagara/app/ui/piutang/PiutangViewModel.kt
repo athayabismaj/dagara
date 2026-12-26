@@ -11,6 +11,7 @@ import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.repository.UserRepository
 import id.dagara.app.data.repository.findCustomersWithUnpaidNote
 import id.dagara.app.data.repository.getAllCustomerSummaries
+import id.dagara.app.data.repository.getAllUsers
 import id.dagara.app.data.repository.v1.ReportsRepository
 import id.dagara.app.data.repository.v1.V1ReceivableRepository
 import id.dagara.app.ui.common.SubmissionIdempotencyTracker
@@ -568,9 +569,9 @@ class PiutangViewModel(
         val repo = userRepository ?: return
         viewModelScope.launch {
             try {
-                when (val result = repo.getUsers(page = 1, limit = 100)) {
+                when (val result = repo.getAllUsers()) {
                     is RepositoryResult.Success -> {
-                        val list = result.data.data
+                        val list = result.data.rows
                             .map { user ->
                                 PiutangReceiverOption(
                                     userId = user.userId.ifBlank { user.id },

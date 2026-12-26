@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import id.dagara.app.data.model.CashSession
 import id.dagara.app.data.repository.CashReconciliationRepository
 import id.dagara.app.data.repository.RepositoryResult
+import id.dagara.app.data.repository.getAllSessions
 import id.dagara.app.data.repository.v1.ReportsRepository
 import java.math.BigDecimal
 import java.time.Instant
@@ -58,7 +59,7 @@ class KeuanganViewModel(
                     } else null
 
                     val openSessionsDeferred = if (capabilities.canViewCashSessions) {
-                        async { cashReconciliationRepository.getSessions(page = 1, limit = 100, status = "OPEN") }
+                        async { cashReconciliationRepository.getAllSessions(status = "OPEN") }
                     } else null
 
                     val dashboardRes = dashboardDeferred?.await()
@@ -76,7 +77,7 @@ class KeuanganViewModel(
                         when (openSessionsRes) {
                             is RepositoryResult.Success -> {
                                 hasLoadedCash = true
-                                val openSessions = openSessionsRes.data.data
+                                val openSessions = openSessionsRes.data.rows
                                     .filter { it.status.equals("OPEN", ignoreCase = true) }
                                 openShiftCount = openSessions.size
                                 openCashTotal = openSessions.fold(BigDecimal.ZERO) { acc, session ->

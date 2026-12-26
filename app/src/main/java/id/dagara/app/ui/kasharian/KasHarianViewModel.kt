@@ -8,6 +8,7 @@ import id.dagara.app.data.model.CashSession
 import id.dagara.app.data.repository.CashReconciliationRepository
 import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.repository.UserRepository
+import id.dagara.app.data.repository.getAllUsers
 import java.math.BigDecimal
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
@@ -435,9 +436,9 @@ class KasHarianViewModel(
         val repo = userRepository ?: return
         viewModelScope.launch {
             try {
-                when (val result = repo.getUsers(page = 1, limit = 100)) {
+                when (val result = repo.getAllUsers()) {
                     is RepositoryResult.Success -> {
-                        val list = result.data.data
+                        val list = result.data.rows
                             .filter { it.roleName.equals("KASIR", ignoreCase = true) }
                             .map { user ->
                                 KasirOption(

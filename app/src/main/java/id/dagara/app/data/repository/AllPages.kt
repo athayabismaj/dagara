@@ -1,7 +1,11 @@
 package id.dagara.app.data.repository
 
+import id.dagara.app.data.model.CashSession
 import id.dagara.app.data.model.CustomerReceivableSummary
+import id.dagara.app.data.model.ManagedUser
 import id.dagara.app.data.model.Receivable
+import id.dagara.app.data.model.Supplier
+import id.dagara.app.data.model.SupplierPayable
 
 /** Satu halaman jawaban server beserta jumlah seluruh barisnya. */
 data class PageRows<T>(val rows: List<T>, val total: Long, val totalPages: Int)
@@ -53,9 +57,11 @@ suspend fun <T> loadAllPages(
 }
 
 /** Semua pelanggan yang punya piutang, urut dari server. */
-suspend fun ReceivableRepository.getAllCustomerSummaries(): RepositoryResult<AllRows<CustomerReceivableSummary>> =
+suspend fun ReceivableRepository.getAllCustomerSummaries(
+    dueFilter: String? = null,
+): RepositoryResult<AllRows<CustomerReceivableSummary>> =
     loadAllPages(CustomerReceivableSummary::customerId) { page, limit ->
-        getCustomerSummaries(page = page, limit = limit).toPageRows { PageRows(it.data, it.total, it.totalPages) }
+        getCustomerSummaries(page = page, limit = limit, dueFilter = dueFilter).toPageRows { PageRows(it.data, it.total, it.totalPages) }
     }
 
 /** Semua nota piutang seorang pelanggan. */
@@ -80,6 +86,30 @@ suspend fun ReceivableRepository.findCustomersWithUnpaidNote(query: String): Rep
     }
     return RepositoryResult.Success(customerIds)
 }
+
+/** Semua supplier, termasuk yang tidak aktif. */
+suspend fun PurchasingRepository.getAllSuppliers(): RepositoryResult<AllRows<Supplier>> =
+    loadAllPages(Supplier::id) { page, limit ->
+        getSuppliers(page = page, limit = limit).toPageRows { PageRows(it.data, it.total, it.totalPages) }
+    }
+
+/** Semua nota hutang ke seorang supplier. */
+suspend fun PurchasingRepository.getAllPayables(supplierId: String): RepositoryResult<AllRows<SupplierPayable>> =
+    loadAllPages(SupplierPayable::id) { page, limit ->
+        getPayables(page = page, limit = limit, supplierId = supplierId)
+            .toPageRows { PageRows(it.data, it.total, it.totalPages) }
+    }
+
+suspend fun UserRepository.getAllUsers(): RepositoryResult<AllRows<ManagedUser>> =
+    loadAllPages(ManagedUser::id) { page, limit ->
+        getUsers(page = page, limit = limit).toPageRows { PageRows(it.data, it.total, it.totalPages) }
+    }
+
+/** Semua shift berstatus [status]. */
+suspend fun CashReconciliationRepository.getAllSessions(status: String): RepositoryResult<AllRows<CashSession>> =
+    loadAllPages(CashSession::id) { page, limit ->
+        getSessions(page = page, limit = limit, status = status).toPageRows { PageRows(it.data, it.total, it.totalPages) }
+    }
 
 internal inline fun <P, T> RepositoryResult<P>.toPageRows(rowsOf: (P) -> PageRows<T>): RepositoryResult<PageRows<T>> =
     when (this) {
