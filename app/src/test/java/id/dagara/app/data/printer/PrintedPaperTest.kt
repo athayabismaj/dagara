@@ -26,7 +26,7 @@ import id.dagara.app.domain.pricing.LabelPrice
 import id.dagara.app.ui.transaksi.suratjalan.SuratJalanDraft
 import id.dagara.app.ui.transaksi.suratjalan.buildSuratJalanData
 import id.dagara.app.ui.transaksi.suratjalan.buildSuratJalanThermalBytes
-import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -97,7 +97,7 @@ class PrintedPaperTest {
     }
 
     @Test
-    fun `receipts keep their contents on both paper sizes`() = runTest {
+    fun `receipts keep their contents on both paper sizes`() = runBlocking<Unit> {
         for (paperSize in listOf("58mm", "80mm")) {
             usePrinter(paperSize)
             for ((name, transaction) in RECEIPTS) sameAsBefore("struk-$name-$paperSize", printed(transaction))
@@ -109,7 +109,7 @@ class PrintedPaperTest {
     }
 
     @Test
-    fun `receipts with logo qris and bank accounts keep their contents`() = runTest {
+    fun `receipts with logo qris and bank accounts keep their contents`() = runBlocking<Unit> {
         settings.setReceiptIdentityExtras(
             ReceiptIdentityExtras(
                 outletId = "cabang-1",
@@ -128,7 +128,7 @@ class PrintedPaperTest {
     }
 
     @Test
-    fun `cash drawer setting only adds the drawer pulse in front of the receipt`() = runTest {
+    fun `cash drawer setting only adds the drawer pulse in front of the receipt`() = runBlocking<Unit> {
         for (transaction in RECEIPTS.values) {
             usePrinter("58mm", drawer = false)
             val plain = printed(transaction)
@@ -139,7 +139,7 @@ class PrintedPaperTest {
     }
 
     @Test
-    fun `labels keep their contents`() = runTest {
+    fun `labels keep their contents`() = runBlocking<Unit> {
         val renderer = LabelRenderer.create(context)
         for (paperSize in listOf("58mm", "80mm")) {
             usePrinter(paperSize)
@@ -157,7 +157,7 @@ class PrintedPaperTest {
     }
 
     @Test
-    fun `shift slip and delivery note keep their contents`() = runTest {
+    fun `shift slip and delivery note keep their contents`() = runBlocking<Unit> {
         for (paperSize in listOf("58mm", "80mm")) {
             usePrinter(paperSize)
             val slip = printedSlip(CashSessionSummaryFormatter.buildShiftSettlementBytes(SHIFT, "Toko Dagara", paperSize))

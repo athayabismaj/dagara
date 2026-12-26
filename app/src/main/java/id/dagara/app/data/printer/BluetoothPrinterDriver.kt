@@ -11,6 +11,7 @@ import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.util.UUID
@@ -79,7 +80,7 @@ object BluetoothPrinterDriver {
         var socket: BluetoothSocket? = null
         try {
             socket = adapter.getRemoteDevice(macAddress).createRfcommSocketToServiceRecord(SPP_UUID)
-            socket.connect()
+            socket.closedOnCancel { connect() }
             PrinterOpenResult.Opened(BluetoothConnection(socket, macAddress))
         } catch (error: Exception) {
             runCatching { socket?.close() }
@@ -91,8 +92,10 @@ object BluetoothPrinterDriver {
     private class BluetoothConnection(private val socket: BluetoothSocket, private val macAddress: String) : PrinterConnection {
         override suspend fun write(data: ByteArray): PrinterResult = withContext(Dispatchers.IO) {
             try {
-                socket.outputStream.write(data)
-                socket.outputStream.flush()
+                socket.closedOnCancel {
+                    outputStream.write(data)
+                    outputStream.flush()
+                }
                 PrinterResult.Success
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
@@ -106,6 +109,13 @@ object BluetoothPrinterDriver {
             withContext(Dispatchers.IO) { runCatching { socket.close() } }
         }
     }
+
+    /** `connect` dan `write` menahan benang tanpa batas waktu; satu-satunya cara menghentikannya adalah menutup soket. */
+    private suspend fun BluetoothSocket.closedOnCancel(command: BluetoothSocket.() -> Unit) =
+        suspendCancellableCoroutine { waiting ->
+            waiting.invokeOnCancellation { runCatching { close() } }
+            waiting.resumeWith(runCatching { command() })
+        }
 
     private fun failed(message: String, reason: PrinterErrorReason) = PrinterOpenResult.Failed(PrinterResult.Error(message, reason))
 

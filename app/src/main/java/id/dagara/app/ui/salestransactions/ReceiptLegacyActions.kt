@@ -25,6 +25,8 @@ import id.dagara.app.data.printer.DELIVERY_FEE_LABEL
 import id.dagara.app.data.printer.DELIVERY_FEE_OUTSIDE_TOTAL_LABEL
 import id.dagara.app.data.printer.DELIVERY_FEE_OUTSIDE_TOTAL_NOTE
 import id.dagara.app.data.printer.DeliveryOrderFormatter
+import id.dagara.app.data.printer.PrinterErrorReason
+import id.dagara.app.data.printer.PrinterResult
 import id.dagara.app.data.printer.receiptAdjustments
 import id.dagara.app.data.remote.dto.ReceiptBankAccountDto
 import id.dagara.app.ui.common.displayContactLine
@@ -256,15 +258,15 @@ internal fun printTransactionReceipt(
     scope.launch {
         val result = printerManager.printReceipt(context, transaction)
         when (result) {
-            is id.dagara.app.data.printer.PrinterResult.Success -> {
+            is PrinterResult.Success -> {
                 if (onFeedback != null) {
                     onFeedback("Struk berhasil dicetak ke printer.", false)
                 } else {
                     notifier?.success("Struk berhasil dicetak ke printer.", key = "print_receipt")
                 }
             }
-            is id.dagara.app.data.printer.PrinterResult.Error -> {
-                if (result.message == "USE_SYSTEM_PRINT") {
+            is PrinterResult.Error -> {
+                if (result.reason == PrinterErrorReason.SYSTEM_ONLY) {
                     printTransactionReceiptPdf(context, transaction, storeConfig)
                 } else if (onFeedback != null) {
                     onFeedback(result.message, true)

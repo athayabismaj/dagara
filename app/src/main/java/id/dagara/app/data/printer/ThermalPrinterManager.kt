@@ -15,7 +15,9 @@ class ThermalPrinterManager(
     private val receiptMediaLocalCache: ReceiptMediaLocalCache? = null,
     private val tenantIdProvider: () -> String? = { null },
     private val driver: PrinterDriver = ThermalPrinterDriver,
+    limits: PrinterLimits = PrinterLimits(),
 ) {
+    private val gate = PrinterGate(limits = limits)
 
     suspend fun getAvailablePrinters(context: Context, type: PrinterConnectionType): List<PrinterDeviceItem> {
         return withContext(Dispatchers.IO) {
@@ -31,23 +33,18 @@ class ThermalPrinterManager(
         context: Context,
         transaction: CashTransactionDetail,
         storeSettings: StoreSettings? = null,
-    ): PrinterResult = printReceiptWithSender(context, transaction, storeSettings) { bytes, prefs ->
-        sendDataToConfiguredPrinter(context, prefs.printerConnectionType, prefs.printerBluetoothAddress, bytes)
-    }
-
-    internal suspend fun printReceiptWithSender(
-        context: Context,
-        transaction: CashTransactionDetail,
-        storeSettings: StoreSettings? = null,
-        sender: suspend (bytes: ByteArray, prefs: DevicePreferences) -> PrinterResult,
     ): PrinterResult = withContext(Dispatchers.IO) {
         val prefs = localAppSettingsDataSource.getDevicePreferences()
+        if (prefs.printerConnectionType == SYSTEM) return@withContext systemOnly()
+        val bytes = receiptBytes(prefs, transaction, storeSettings)
+        open(context, prefs).sendOnce(bytes)
+    }
 
-        if (prefs.printerConnectionType == "SYSTEM") {
-            // Caller should open Android Print Framework dialog
-            return@withContext PrinterResult.Error("USE_SYSTEM_PRINT", PrinterErrorReason.SYSTEM_ONLY)
-        }
-
+    private suspend fun receiptBytes(
+        prefs: DevicePreferences,
+        transaction: CashTransactionDetail,
+        storeSettings: StoreSettings?,
+    ): ByteArray {
         val cachedConfig = if (storeSettings == null) localAppSettingsDataSource.getCachedStoreConfig() else null
         val resolvedStoreName = storeSettings?.storeName ?: cachedConfig?.storeName.orEmpty()
         val resolvedAddress = storeSettings?.address ?: cachedConfig?.address.orEmpty()
@@ -77,7 +74,7 @@ class ThermalPrinterManager(
             null
         }
 
-        val receiptBytes = ReceiptEscPosFormatter.buildReceiptBytes(
+        return ReceiptEscPosFormatter.buildReceiptBytes(
             transaction = transaction,
             storeName = resolvedStoreName,
             storeAddress = resolvedAddress,
@@ -91,28 +88,6 @@ class ThermalPrinterManager(
             logoImage = logoImage,
             qrisImage = qrisImage,
         )
-
-        val result = sender(receiptBytes, prefs)
-        if (result is PrinterResult.Error && (logoImage != null || qrisImage != null)) {
-            // Fallback aman: jika cetak dengan gambar gagal (printer tidak dukung GS v 0 dsb.),
-            // ulangi cetak dengan struk teks lengkap tanpa gambar.
-            val textOnlyBytes = ReceiptEscPosFormatter.buildReceiptBytes(
-                transaction = transaction,
-                storeName = resolvedStoreName,
-                storeAddress = resolvedAddress,
-                storePhone = resolvedPhone,
-                receiptHeader = resolvedHeader,
-                receiptFooter = resolvedFooter,
-                paperSize = prefs.paperSize,
-                openDrawer = prefs.openCashDrawer,
-                autoCut = prefs.autoCutPaper,
-                bankAccounts = bankLines,
-                logoImage = null,
-                qrisImage = null,
-            )
-            return@withContext sender(textOnlyBytes, prefs)
-        }
-        result
     }
 
     suspend fun printTestReceipt(
@@ -121,9 +96,7 @@ class ThermalPrinterManager(
     ): PrinterResult = withContext(Dispatchers.IO) {
         val prefs = localAppSettingsDataSource.getDevicePreferences()
 
-        if (prefs.printerConnectionType == "SYSTEM") {
-            return@withContext PrinterResult.Error("USE_SYSTEM_PRINT")
-        }
+        if (prefs.printerConnectionType == SYSTEM) return@withContext systemOnly()
 
         val resolvedStoreName = storeSettings?.storeName
             ?: localAppSettingsDataSource.getCachedStoreConfig().storeName
@@ -134,24 +107,19 @@ class ThermalPrinterManager(
             autoCut = prefs.autoCutPaper
         )
 
-        sendDataToConfiguredPrinter(context, prefs.printerConnectionType, prefs.printerBluetoothAddress, testBytes)
+        open(context, prefs).sendOnce(testBytes)
     }
 
     suspend fun testOpenCashDrawer(context: Context): PrinterResult = withContext(Dispatchers.IO) {
         val prefs = localAppSettingsDataSource.getDevicePreferences()
-        if (prefs.printerConnectionType == "SYSTEM") {
-            return@withContext PrinterResult.Error("Buka laci kasir hanya didukung pada printer thermal Bluetooth atau USB.")
+        if (prefs.printerConnectionType == SYSTEM) {
+            return@withContext systemOnly("Buka laci kasir hanya didukung pada printer thermal Bluetooth atau USB.")
         }
-        val pulseBytes = ReceiptEscPosFormatter.buildCashDrawerPulse()
-        sendDataToConfiguredPrinter(context, prefs.printerConnectionType, prefs.printerBluetoothAddress, pulseBytes)
+        open(context, prefs).sendOnce(ReceiptEscPosFormatter.buildCashDrawerPulse())
     }
 
     suspend fun printCustomBytes(context: Context, data: ByteArray): PrinterResult = withContext(Dispatchers.IO) {
-        val prefs = localAppSettingsDataSource.getDevicePreferences()
-        if (prefs.printerConnectionType == "SYSTEM") {
-            return@withContext PrinterResult.Error("Pencetakan label / slip thermal membutuhkan printer Bluetooth atau USB.")
-        }
-        sendDataToConfiguredPrinter(context, prefs.printerConnectionType, prefs.printerBluetoothAddress, data)
+        openConfiguredPrinter(context).sendOnce(data)
     }
 
     suspend fun getPrinterPreferences(): DevicePreferences = withContext(Dispatchers.IO) {
@@ -160,19 +128,18 @@ class ThermalPrinterManager(
 
     suspend fun getPaperSize(): String = getPrinterPreferences().paperSize
 
-    /** Sambungan ke printer yang dipilih di Pengaturan, untuk kiriman bertahap seperti label. */
-    suspend fun openConfiguredPrinter(context: Context): PrinterOpenResult {
-        val prefs = getPrinterPreferences()
-        return open(context, prefs.printerConnectionType, prefs.printerBluetoothAddress)
+    /** Sambungan ke printer yang dipilih di Pengaturan. Pekerjaan cetak lain menunggu sampai sambungan ini ditutup. */
+    suspend fun openConfiguredPrinter(context: Context): PrinterOpenResult = open(context, getPrinterPreferences())
+
+    private suspend fun open(context: Context, prefs: DevicePreferences): PrinterOpenResult = gate.open {
+        driver.open(context, prefs.printerConnectionType, prefs.printerBluetoothAddress).let(PrinterRecovery::guard)
     }
 
-    private suspend fun sendDataToConfiguredPrinter(
-        context: Context,
-        connectionType: String,
-        address: String,
-        data: ByteArray,
-    ): PrinterResult = open(context, connectionType, address).sendOnce(data)
+    /** Printer bawaan Android dipakai lewat dialog cetaknya, bukan lewat perintah thermal. */
+    private fun systemOnly(message: String = "Cetak lewat dialog Android.") =
+        PrinterResult.Error(message, PrinterErrorReason.SYSTEM_ONLY)
 
-    private suspend fun open(context: Context, connectionType: String, address: String): PrinterOpenResult =
-        driver.open(context, connectionType, address).let(PrinterRecovery::guard)
+    private companion object {
+        const val SYSTEM = "SYSTEM"
+    }
 }

@@ -8,6 +8,7 @@ import android.hardware.usb.UsbEndpoint
 import android.hardware.usb.UsbInterface
 import android.hardware.usb.UsbManager
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
 object UsbPrinterDriver {
@@ -98,6 +99,7 @@ object UsbPrinterDriver {
         override suspend fun write(data: ByteArray): PrinterResult = withContext(Dispatchers.IO) {
             try {
                 val complete = sendAll(data.size) { offset, length ->
+                    ensureActive()
                     connection.bulkTransfer(endpoint, data, offset, length, TRANSFER_TIMEOUT_MILLIS)
                 }
                 if (complete) {
