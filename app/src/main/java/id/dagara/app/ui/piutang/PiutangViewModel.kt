@@ -3,7 +3,6 @@ package id.dagara.app.ui.piutang
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import id.dagara.app.data.model.Receivable
 import id.dagara.app.data.model.ReceivablePaymentHistory
 import id.dagara.app.data.model.ReverseReceivablePaymentCommand
 import id.dagara.app.data.repository.ReceivableRepository
@@ -11,6 +10,7 @@ import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.repository.UserRepository
 import id.dagara.app.data.repository.findCustomersWithUnpaidNote
 import id.dagara.app.data.repository.getAllCustomerSummaries
+import id.dagara.app.data.repository.getAllReceivables
 import id.dagara.app.data.repository.getAllUsers
 import id.dagara.app.data.repository.v1.ReportsRepository
 import id.dagara.app.data.repository.v1.V1ReceivableRepository
@@ -406,32 +406,20 @@ class PiutangViewModel(
         viewModelScope.launch {
             _uiState.update { it.copy(quickBillLoadingCustomerId = customerId) }
             try {
-                val collected = mutableListOf<Receivable>()
-                var page = 1
-                var totalPages = 1
-                while (page <= totalPages && page <= MAX_AUTO_PAGES) {
-                    when (
-                        val result = receivableRepository.getReceivables(
-                            page = page,
-                            limit = PAGE_LIMIT,
-                            customerId = customerId,
-                        )
-                    ) {
-                        is RepositoryResult.Success -> {
-                            collected.addAll(result.data.data)
-                            totalPages = result.data.totalPages.coerceAtLeast(1)
-                            if (result.data.data.isEmpty()) break
-                            page++
-                        }
-                        else -> break
-                    }
-                }
-                val unpaid = sortReceivablesFifo(collected)
+                val result = receivableRepository.getAllReceivables(customerId)
                 _uiState.update { current ->
-                    current.copy(
-                        quickBillInvoicesByCustomer = current.quickBillInvoicesByCustomer + (customerId to unpaid),
-                        quickBillLoadingCustomerId = if (current.quickBillLoadingCustomerId == customerId) null else current.quickBillLoadingCustomerId,
-                    )
+                    val stillLoading = current.quickBillLoadingCustomerId.takeUnless { it == customerId }
+                    when (result) {
+                        is RepositoryResult.Success -> current.copy(
+                            quickBillInvoicesByCustomer = current.quickBillInvoicesByCustomer +
+                                (customerId to sortReceivablesFifo(result.data.rows)),
+                            quickBillLoadingCustomerId = stillLoading,
+                        )
+                        else -> current.copy(
+                            quickBillLoadingCustomerId = stillLoading,
+                            feedbackMessage = "Rincian nota belum bisa dimuat. Coba lagi.",
+                        )
+                    }
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled

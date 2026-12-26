@@ -11,6 +11,9 @@ import id.dagara.app.data.model.ReverseReceivablePaymentCommand
 import id.dagara.app.data.repository.CustomerRepository
 import id.dagara.app.data.repository.ReceivableRepository
 import id.dagara.app.data.repository.RepositoryResult
+import id.dagara.app.data.repository.getAllPaymentsOf
+import id.dagara.app.data.repository.getAllReceivables
+import id.dagara.app.data.repository.loadFailureText
 import id.dagara.app.data.repository.v1.V1ReceivableRepository
 import id.dagara.app.data.sync.OfflineStatusRepository
 import id.dagara.app.ui.keuangan.shared.TagihanDetailSegment
@@ -123,58 +126,12 @@ class PiutangDetailViewModel(
         loadJob = viewModelScope.launch {
             _uiState.update { it.copy(loading = true, error = null) }
             try {
-                val invoices = mutableListOf<Receivable>()
-                var page = 1
-                var totalPages = 1
-                var invoiceError: String? = null
-                while (page <= totalPages && page <= MAX_AUTO_PAGES) {
-                    when (
-                        val result = receivableRepository.getReceivables(
-                            page = page,
-                            limit = PAGE_LIMIT,
-                            customerId = customerId,
-                        )
-                    ) {
-                        is RepositoryResult.Success -> {
-                            invoices.addAll(result.data.data)
-                            totalPages = result.data.totalPages.coerceAtLeast(1)
-                            if (result.data.data.isEmpty()) break
-                            page++
-                        }
-                        is RepositoryResult.Error -> {
-                            invoiceError = result.message
-                            break
-                        }
-                        is RepositoryResult.Exception -> {
-                            invoiceError = "Koneksi ke server gagal."
-                            break
-                        }
-                    }
-                }
-
-                val paymentsList = mutableListOf<ReceivablePaymentHistory>()
-                if (capabilities.canViewPaymentsTab) {
-                    var pPage = 1
-                    var pTotalPages = 1
-                    while (pPage <= pTotalPages && pPage <= MAX_AUTO_PAGES) {
-                        when (
-                            val pResult = receivableRepository.getReceivablePaymentsFiltered(
-                                page = pPage,
-                                limit = PAGE_LIMIT,
-                                customerId = customerId,
-                                entryType = "PAYMENT",
-                            )
-                        ) {
-                            is RepositoryResult.Success -> {
-                                paymentsList.addAll(pResult.data.data)
-                                pTotalPages = pResult.data.totalPages.coerceAtLeast(1)
-                                if (pResult.data.data.isEmpty()) break
-                                pPage++
-                            }
-                            else -> break
-                        }
-                    }
-                }
+                val notesResult = receivableRepository.getAllReceivables(customerId)
+                val paymentsResult = if (capabilities.canViewPaymentsTab) receivableRepository.getAllPaymentsOf(customerId) else null
+                val previous = _uiState.value
+                val invoices = (notesResult as? RepositoryResult.Success)?.data?.rows ?: previous.receivables
+                val paymentsList = (paymentsResult as? RepositoryResult.Success)?.data?.rows ?: previous.payments
+                val failure = notesResult.loadFailureText() ?: paymentsResult?.loadFailureText()
 
                 var custName = invoices.firstOrNull()?.customerName.orEmpty()
                     .ifBlank { paymentsList.firstOrNull()?.customerName.orEmpty() }
@@ -196,11 +153,12 @@ class PiutangDetailViewModel(
                         customerName = custName.ifBlank { "Pelanggan" },
                         customerPhone = custPhone,
                         creditLimit = creditLimit,
-                        receivables = invoices.distinctBy { inv -> inv.id },
-                        payments = paymentsList.distinctBy { p -> p.id },
+                        receivables = invoices,
+                        payments = paymentsList,
                         loading = false,
-                        error = if (invoices.isEmpty()) invoiceError else null,
-                        cachedAtMillis = System.currentTimeMillis(),
+                        error = notesResult.loadFailureText().takeIf { invoices.isEmpty() },
+                        feedbackMessage = if (failure != null && invoices.isNotEmpty()) STALE_DATA else it.feedbackMessage,
+                        cachedAtMillis = if (failure == null) System.currentTimeMillis() else it.cachedAtMillis,
                     )
                 }
             } catch (cancelled: CancellationException) {
@@ -395,8 +353,7 @@ class PiutangDetailViewModel(
     }
 
     companion object {
-        private const val PAGE_LIMIT = 100
-        private const val MAX_AUTO_PAGES = 10
+        private const val STALE_DATA = "Sebagian data belum bisa diperbarui. Coba muat ulang."
 
         fun factory(
             customerId: String,

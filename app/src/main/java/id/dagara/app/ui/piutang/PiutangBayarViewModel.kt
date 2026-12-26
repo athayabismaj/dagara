@@ -12,6 +12,8 @@ import id.dagara.app.data.model.ReceivablePaymentReceipt
 import id.dagara.app.data.repository.CustomerRepository
 import id.dagara.app.data.repository.ReceivableRepository
 import id.dagara.app.data.repository.RepositoryResult
+import id.dagara.app.data.repository.getAllReceivables
+import id.dagara.app.data.repository.loadFailureText
 import id.dagara.app.data.sync.OfflineStatusRepository
 import id.dagara.app.ui.common.SubmissionIdempotencyTracker
 import id.dagara.app.ui.keuangan.formatRupiahFull
@@ -135,33 +137,11 @@ class PiutangBayarViewModel(
         viewModelScope.launch {
             _uiState.update { it.copy(loading = true, loadError = null) }
             try {
-                val collected = mutableListOf<Receivable>()
-                var page = 1
-                var totalPages = 1
-                var err: String? = null
-                while (page <= totalPages && page <= MAX_AUTO_PAGES) {
-                    when (
-                        val result = receivableRepository.getReceivables(
-                            page = page,
-                            limit = PAGE_LIMIT,
-                            customerId = customerId,
-                        )
-                    ) {
-                        is RepositoryResult.Success -> {
-                            collected.addAll(result.data.data)
-                            totalPages = result.data.totalPages.coerceAtLeast(1)
-                            if (result.data.data.isEmpty()) break
-                            page++
-                        }
-                        is RepositoryResult.Error -> {
-                            err = result.message
-                            break
-                        }
-                        is RepositoryResult.Exception -> {
-                            err = "Koneksi ke server gagal."
-                            break
-                        }
-                    }
+                val result = receivableRepository.getAllReceivables(customerId)
+                val collected = (result as? RepositoryResult.Success)?.data?.rows
+                if (collected == null) {
+                    _uiState.update { it.copy(loading = false, loadError = result.loadFailureText()) }
+                    return@launch
                 }
                 val unpaid = sortReceivablesFifo(collected)
                 var custName = unpaid.firstOrNull()?.customerName
@@ -192,7 +172,7 @@ class PiutangBayarViewModel(
                         amountDigits = if (totalSelected > 0L) totalSelected.toString() else "",
                         isFullAmountPinned = true,
                         loading = false,
-                        loadError = if (unpaid.isEmpty()) err else null,
+                        loadError = null,
                     )
                 }
             } catch (cancelled: CancellationException) {
@@ -376,9 +356,6 @@ class PiutangBayarViewModel(
     }
 
     companion object {
-        private const val PAGE_LIMIT = 100
-        private const val MAX_AUTO_PAGES = 10
-
         fun factory(
             customerId: String,
             initialReceivableId: String?,

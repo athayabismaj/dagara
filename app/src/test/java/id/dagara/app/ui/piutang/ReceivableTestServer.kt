@@ -31,6 +31,7 @@ internal class ReceivableTestServer(customerCount: Int) {
     var beforeSummaryPage: (page: Int) -> Unit = {}
     var failSummaryPage: Int? = null
     var failNoteSearch = false
+    var failReceivablesPage: Int? = null
     val requests = mutableListOf<HttpUrl>()
 
     val repository = V1ReceivableRepository { api }
@@ -63,6 +64,7 @@ internal class ReceivableTestServer(customerCount: Int) {
                 }
             }
             "/api/v1/receivables" -> {
+                if (failReceivablesPage == page) return reply(500, """{"error":{"code":"INTERNAL_SERVER_ERROR","message":"x"}}""")
                 val search = url.queryParameter("search")
                 if (search != null && failNoteSearch) return reply(500, """{"error":{"code":"INTERNAL_SERVER_ERROR","message":"x"}}""")
                 val customer = url.queryParameter("customerId")

@@ -11,6 +11,8 @@ import id.dagara.app.data.model.CreateBatchSupplierPaymentCommand
 import id.dagara.app.data.model.SupplierPayable
 import id.dagara.app.data.repository.PurchasingRepository
 import id.dagara.app.data.repository.RepositoryResult
+import id.dagara.app.data.repository.getAllPayables
+import id.dagara.app.data.repository.loadFailureText
 import id.dagara.app.data.sync.OfflineStatusRepository
 import id.dagara.app.ui.common.SubmissionIdempotencyTracker
 import id.dagara.app.ui.keuangan.formatRupiahFull
@@ -138,37 +140,11 @@ class HutangBayarViewModel(
         viewModelScope.launch {
             _uiState.update { it.copy(loading = true, loadError = null) }
             try {
-                val collected = mutableListOf<SupplierPayable>()
-                var page = 1
-                var totalPages = 1
-                var err: String? = null
-                while (page <= totalPages && page <= MAX_AUTO_PAGES) {
-                    when (
-                        val result = purchasingRepository.getPayables(
-                            page = page,
-                            limit = PAGE_LIMIT,
-                            supplierId = supplierId,
-                            status = null,
-                            dueFilter = null,
-                            number = null,
-                            search = null,
-                        )
-                    ) {
-                        is RepositoryResult.Success -> {
-                            collected.addAll(result.data.data)
-                            totalPages = result.data.totalPages.coerceAtLeast(1)
-                            if (result.data.data.isEmpty()) break
-                            page++
-                        }
-                        is RepositoryResult.Error -> {
-                            err = result.message
-                            break
-                        }
-                        is RepositoryResult.Exception -> {
-                            err = "Koneksi ke server gagal."
-                            break
-                        }
-                    }
+                val result = purchasingRepository.getAllPayables(supplierId)
+                val collected = (result as? RepositoryResult.Success)?.data?.rows
+                if (collected == null) {
+                    _uiState.update { it.copy(loading = false, loadError = result.loadFailureText()) }
+                    return@launch
                 }
                 val unpaid = sortPayablesFifo(collected)
                 var supName = unpaid.firstOrNull()?.supplierName
@@ -197,7 +173,7 @@ class HutangBayarViewModel(
                         amountDigits = if (totalSelected > 0L) totalSelected.toString() else "",
                         isFullAmountPinned = true,
                         loading = false,
-                        loadError = if (unpaid.isEmpty()) err else null,
+                        loadError = null,
                     )
                 }
             } catch (cancelled: CancellationException) {
@@ -380,9 +356,6 @@ class HutangBayarViewModel(
     }
 
     companion object {
-        private const val PAGE_LIMIT = 100
-        private const val MAX_AUTO_PAGES = 10
-
         fun factory(
             supplierId: String,
             initialPayableId: String?,
