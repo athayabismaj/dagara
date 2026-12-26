@@ -20,11 +20,13 @@ import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.dagara.app.data.remote.UserFacingErrorMapper
 import id.dagara.app.data.repository.CustomerRepository
+import id.dagara.app.data.repository.ManagerApprovalRepository
 import id.dagara.app.navigation.effectiveCapabilitiesFor
 import id.dagara.app.ui.checkout.CheckoutEvent
 import id.dagara.app.ui.checkout.CheckoutUiState
 import id.dagara.app.ui.checkout.CheckoutViewModel
 import id.dagara.app.ui.checkout.CustomerModalBottomSheet
+import id.dagara.app.ui.checkout.DiscountApprovalHost
 import id.dagara.app.ui.checkout.components.HeldCartsSheet
 import id.dagara.app.ui.checkout.components.HoldCartDialog
 import id.dagara.app.ui.checkout.components.MaterialEstimatorDialog
@@ -55,6 +57,7 @@ internal fun KasirJualRoute(
     role: String,
     viewModel: CheckoutViewModel,
     customerRepository: CustomerRepository,
+    managerApprovalRepository: ManagerApprovalRepository,
     onCartClick: () -> Unit,
     onPayClick: () -> Unit,
     onNavigateToReceipt: (String) -> Unit,
@@ -89,6 +92,7 @@ internal fun KasirJualRoute(
         viewModel.checkoutEvents.collect { event ->
             when (event) {
                 is CheckoutEvent.NavigateToReceipt -> onNavigateToReceipt(event.transactionId)
+                CheckoutEvent.OpenPayment -> onPayClick()
             }
         }
     }
@@ -135,7 +139,7 @@ internal fun KasirJualRoute(
         onPickCustomer = { isCustomerPickerOpen = true },
         onClearCustomer = viewModel::clearSelectedCustomer,
         onCartClick = onCartClick,
-        onPayClick = { requireShift(onPayClick) },
+        onPayClick = { requireShift(viewModel::continueToPayment) },
         onRecheckClick = { viewModel.recheckOrder(state.activeOrderId) },
         onOpenShift = { navigator?.invoke(KasirTujuan.KAS_SHIFT) },
         onCloseShift = { navigator?.invoke(KasirTujuan.KAS_SHIFT) },
@@ -182,6 +186,7 @@ internal fun KasirJualRoute(
     }
 
     KasirJualDialogs(state, viewModel)
+    DiscountApprovalHost(state.approvalRequest, viewModel, managerApprovalRepository, onChangeDiscount = { onCartClick() })
     if (isCalculatorOpen) {
         MaterialEstimatorDialog(
             onDismiss = { isCalculatorOpen = false },

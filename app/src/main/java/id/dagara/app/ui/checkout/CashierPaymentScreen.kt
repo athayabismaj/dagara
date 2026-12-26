@@ -288,7 +288,7 @@ fun CashierPaymentScreen(
 
                                         methodInputsSection()
 
-                                        if (state.checkoutPreview?.approvalRequired == true) {
+                                        if (state.isAwaitingApproval) {
                                             PaymentApprovalWarningBanner()
                                         }
                                     }

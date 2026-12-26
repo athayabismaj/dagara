@@ -1,5 +1,7 @@
 package id.dagara.app.ui.checkout.controller
 
+import androidx.compose.runtime.remember
+import androidx.compose.ui.input.key.type
 import id.dagara.app.data.model.CheckoutDiscount
 import id.dagara.app.data.model.DiscountType
 import id.dagara.app.data.validation.ServerTextLimit
@@ -9,15 +11,12 @@ import id.dagara.app.ui.checkout.CartItem
 import id.dagara.app.ui.checkout.CartPricing
 import id.dagara.app.ui.checkout.CartProductTracker
 import id.dagara.app.ui.checkout.CheckoutUiState
-import id.dagara.app.ui.checkout.OfflineCheckoutPayloadPlanner
 import id.dagara.app.ui.checkout.Product
 import id.dagara.app.ui.checkout.asCartQuantity
-import id.dagara.app.ui.checkout.estimateCheckoutTotals
 import id.dagara.app.ui.checkout.fitQuantityToStock
 import id.dagara.app.ui.checkout.hasValidBaseQuantity
 import id.dagara.app.ui.checkout.recalculateCheckoutState
 import id.dagara.app.ui.checkout.toQuantityText
-import id.dagara.app.ui.checkout.validateCheckoutDiscount
 import id.dagara.app.ui.checkout.withEmptyCart
 import id.dagara.app.ui.common.UiText
 import java.math.BigDecimal
@@ -222,51 +221,6 @@ internal class CartController(
         }
         val lostDiscount = CartPricing.manualDiscountOf(item) != null && (hasTarget || CartPricing.manualDiscountOf(changed) == null)
         if (lostDiscount) setError(UiText.DynamicString("Diskon ${item.productName} dihapus karena satuannya diganti."))
-    }
-
-    fun setItemDiscount(cartItemId: String, discount: CheckoutDiscount?) {
-        val item = uiState.value.cartItems.firstOrNull { it.cartItemId == cartItemId }
-            ?: return
-        if (discount != null && uiState.value.isOfflineMode) {
-            setError(UiText.DynamicString(OfflineCheckoutPayloadPlanner.MANUAL_DISCOUNT_OFFLINE_MESSAGE))
-            return
-        }
-        val lineGross = item.unitPrice.multiply(item.quantity)
-        validateCheckoutDiscount(lineGross, discount)?.let { message ->
-            setError(UiText.DynamicString(message))
-            return
-        }
-        if (!allowChange()) return
-        uiState.update { state ->
-            state.withCart(
-                state.cartItems.map { cartItem ->
-                    if (cartItem.cartItemId == cartItemId) {
-                        cartItem.copy(
-                            discountRequest = discount,
-                            hasManualDiscountOverride = true,
-                            isMasterDiscountApplied = false,
-                        )
-                    } else {
-                        cartItem
-                    }
-                },
-            )
-        }
-    }
-
-    fun setTransactionDiscount(discount: CheckoutDiscount?) {
-        if (discount != null && uiState.value.isOfflineMode) {
-            setError(UiText.DynamicString(OfflineCheckoutPayloadPlanner.MANUAL_DISCOUNT_OFFLINE_MESSAGE))
-            return
-        }
-        val itemTotals = estimateCheckoutTotals(uiState.value.cartItems, null)
-        val afterItem = itemTotals.grossSubtotal.subtract(itemTotals.itemDiscountTotal)
-        validateCheckoutDiscount(afterItem, discount)?.let { message ->
-            setError(UiText.DynamicString(message))
-            return
-        }
-        if (!allowChange()) return
-        uiState.update { state -> state.withTransactionDiscount(discount) }
     }
 
     fun setItemNote(cartItemId: String, note: String?) {

@@ -39,6 +39,10 @@ internal class FakeCheckoutServer(
     /** Dijawab sebelum kunci dicari, seperti penolakan 401/429 atau gangguan server. */
     var nextAnswer: RepositoryResult<CheckoutReceipt>? = null
 
+    /** Setiap diskon dianggap melewati batas kasir. */
+    var requiresApproval = false
+    val previews = mutableListOf<CheckoutPreviewCommand>()
+
     /** Ditahan sampai diselesaikan test. */
     var gate: CompletableDeferred<Unit>? = null
 
@@ -48,11 +52,13 @@ internal class FakeCheckoutServer(
     private fun priceFor(quotationId: String?): Long = quotationId?.let(quotePrices::get) ?: catalogPrice
 
     override suspend fun previewCheckout(command: CheckoutPreviewCommand): RepositoryResult<CheckoutPreview> {
+        previews += command
+        val needsApproval = requiresApproval && (command.transactionDiscount != null || command.items.any { it.discountRequest != null })
         val total = totalOf(command.items, command.quotationId).toBigDecimal()
         val price = priceFor(command.quotationId).toBigDecimal()
         return RepositoryResult.Success(
             CheckoutPreview(
-                checkoutAttemptId = "attempt-${command.items.hashCode()}",
+                checkoutAttemptId = if (needsApproval) "attempt-${previews.size}" else "attempt-${command.items.hashCode()}",
                 discountFingerprint = "fp",
                 items = command.items.map {
                     val line = it.quantity.multiply(price)
@@ -65,7 +71,7 @@ internal class FakeCheckoutServer(
                 effectiveDiscountPercent = BigDecimal.ZERO,
                 netTotal = total,
                 cashierDiscountLimitPercent = BigDecimal.TEN,
-                approvalRequired = false,
+                approvalRequired = needsApproval,
                 expiresAt = "2026-12-31T13:00:00Z",
                 serverTotal = total.toLong(),
             )

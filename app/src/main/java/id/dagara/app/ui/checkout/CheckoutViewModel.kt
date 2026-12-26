@@ -1,8 +1,12 @@
 package id.dagara.app.ui.checkout
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.semantics.error
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.google.mlkit.vision.barcode.common.Barcode
 import id.dagara.app.data.auth.PinUnlockService
 import id.dagara.app.data.local.cashsession.LocalCashSessionResult
 import id.dagara.app.data.local.cashsession.LocalCashSessionService
@@ -29,6 +33,8 @@ import id.dagara.app.data.model.CheckoutPaymentLine
 import id.dagara.app.data.model.CheckoutPreview
 import id.dagara.app.data.model.CheckoutSubmitCommand
 import id.dagara.app.data.model.Customer
+import id.dagara.app.data.model.ManagerApprovalGrant
+import id.dagara.app.data.model.receiptNumber
 import id.dagara.app.data.remote.ServerUnavailabilityClassifier
 import id.dagara.app.data.remote.UserFacingErrorMapper
 import id.dagara.app.data.repository.CashReconciliationRepository
@@ -58,6 +64,7 @@ import id.dagara.app.ui.auth.QuickPinLockController
 import id.dagara.app.ui.checkout.controller.CartController
 import id.dagara.app.ui.checkout.controller.CatalogController
 import id.dagara.app.ui.checkout.controller.CustomerSelectionController
+import id.dagara.app.ui.checkout.controller.DiscountApprovalController
 import id.dagara.app.ui.checkout.controller.HeldCartController
 import id.dagara.app.ui.checkout.controller.QuotationController
 import id.dagara.app.ui.common.UiText
@@ -89,6 +96,7 @@ import kotlinx.coroutines.launch
 
 sealed interface CheckoutEvent {
     data class NavigateToReceipt(val transactionId: String) : CheckoutEvent
+    data object OpenPayment : CheckoutEvent
 }
 
 class CheckoutViewModel(
@@ -221,6 +229,16 @@ class CheckoutViewModel(
         clockMillis = clockMillis,
         onCartReplaced = { cartGeneration++ },
         allowChange = ::allowCheckoutIntentMutation,
+        setError = ::setError,
+    )
+    private val approvals = DiscountApprovalController(
+        uiState = _uiState,
+        scope = viewModelScope,
+        preview = ::previewOnline,
+        adoptSyncedCustomer = ::adoptSyncedCustomerForOnline,
+        clockMillis = clockMillis,
+        allowChange = ::allowCheckoutIntentMutation,
+        openPayment = { _checkoutEvents.tryEmit(CheckoutEvent.OpenPayment) },
         setError = ::setError,
     )
     private var cashSessionLoadJob: Job? = null
@@ -884,9 +902,18 @@ class CheckoutViewModel(
 
     fun toggleCartItemUnit(cartItemId: String, toSecondary: Boolean) = cart.changeUnit(cartItemId, toSecondary)
 
-    fun setItemDiscount(cartItemId: String, discount: CheckoutDiscount?) = cart.setItemDiscount(cartItemId, discount)
+    /** Diskon yang melewati batas kasir baru terpasang setelah pemilik menyetujui. */
+    fun setItemDiscount(cartItemId: String, discount: CheckoutDiscount?) =
+        approvals.apply(DiscountChange(DiscountTarget.Item(cartItemId), discount))
 
-    fun setTransactionDiscount(discount: CheckoutDiscount?) = cart.setTransactionDiscount(discount)
+    fun setTransactionDiscount(discount: CheckoutDiscount?) = approvals.apply(DiscountChange(DiscountTarget.Nota, discount))
+
+    fun continueToPayment() = approvals.continueToPayment()
+
+    /** Hanya menyimpan persetujuan; transaksi tetap dikirim lewat tombol bayar. */
+    fun approveDiscount(request: DiscountApprovalRequest, grant: ManagerApprovalGrant) = approvals.approve(request, grant)
+
+    fun dismissDiscountApproval() = approvals.dismiss()
 
     fun setItemNote(cartItemId: String, note: String?) = cart.setItemNote(cartItemId, note)
 
@@ -1327,7 +1354,7 @@ class CheckoutViewModel(
                     }
                     return@launch
                 }
-                if (_uiState.value.hasDiscountRequest()) {
+                if (_uiState.value.hasManualDiscount()) {
                     _uiState.update {
                         it.copy(
                             isLoading = false,
@@ -1383,15 +1410,15 @@ class CheckoutViewModel(
                         _uiState.update {
                             it.copy(isLoading = false, isPreviewLoading = false, priceChangeNotice = priceChange)
                         }
-                    } else if (result.data.nextStep() == CheckoutPreviewDecision.MANAGER_APPROVAL) {
-                        _uiState.update { it.copy(isLoading = false, isPreviewLoading = false) }
                     } else {
-                        submitOnlineCheckout(
-                            paymentMethod = paymentMethod,
-                            fallbackAmount = amountPaid,
-                            preview = result.data,
-                            managerApprovalId = null,
-                        )
+                        val needsApproval = result.data.nextStep() == CheckoutPreviewDecision.MANAGER_APPROVAL
+                        val approval = if (needsApproval) _uiState.value.validApproval(clockMillis()) else null
+                        if (needsApproval && approval == null) {
+                            _uiState.update { it.copy(isLoading = false, isPreviewLoading = false) }
+                            approvals.requestFor(result.data)
+                        } else {
+                            submitOnlineCheckout(paymentMethod, fallbackAmount = amountPaid, preview = result.data, approval = approval)
+                        }
                     }
                 }
                 is RepositoryResult.Error -> {
@@ -1443,7 +1470,7 @@ class CheckoutViewModel(
             }
             return
         }
-        if (_uiState.value.hasDiscountRequest()) {
+        if (_uiState.value.hasManualDiscount()) {
             _uiState.update {
                 it.copy(
                     isLoading = false,
@@ -1466,7 +1493,6 @@ class CheckoutViewModel(
     fun refreshPaymentPreview() {
         val state = _uiState.value
         if (state.cartItems.isEmpty() || !state.canStartCheckout() || state.activeOrderId in uncertainOrders) return
-        if (state.approvedManagerApprovalId != null) return
         viewModelScope.launch {
             if (shouldUseLocalCheckout()) return@launch
             if (checkOnlineCustomer(state.selectedCustomer, localCheckoutLookupService) is OnlineCustomerCheck.PendingSync) return@launch
@@ -1482,6 +1508,13 @@ class CheckoutViewModel(
         }
     }
 
+    private suspend fun previewOnline(state: CheckoutUiState): RepositoryResult<CheckoutPreview> =
+        when (val items = resolveOnlineCheckoutItems(state.cartItems)) {
+            is OnlineCheckoutItemsResult.Success ->
+                checkoutRepository.previewCheckout(state.buildPreviewCommand(items.items, state.selectedPaymentMethod))
+            is OnlineCheckoutItemsResult.Error -> RepositoryResult.Error("ITEMS_UNRESOLVED", items.message)
+        }
+
     /** Kasir menyetujui total baru setelah PRICE_CHANGED: tarik katalog terbaru lalu preview ulang. */
     fun acknowledgePriceChange() {
         _uiState.update { it.copy(priceChangeNotice = null, checkoutPreview = null) }
@@ -1495,44 +1528,12 @@ class CheckoutViewModel(
         _uiState.update { it.copy(priceChangeNotice = null) }
     }
 
-    fun continueCheckoutWithApproval(
-        approvalId: String,
-        checkoutAttemptId: String,
-    ) {
-        val state = _uiState.value
-        val preview = state.checkoutPreview
-        if (state.isLoading || state.isPreviewLoading) return
-        if (preview == null || !preview.approvalRequired ||
-            preview.checkoutAttemptId != checkoutAttemptId || approvalId.isBlank()
-        ) {
-            invalidatePendingCheckout()
-            _uiState.update {
-                it.copy(
-                    checkoutPreview = null,
-                    errorEvent = UiText.DynamicString(
-                        "Persetujuan tidak cocok dengan preview diskon. Buat preview ulang.",
-                    ),
-                )
-            }
-            return
-        }
-        _uiState.update { it.copy(isLoading = true, errorEvent = null) }
-        _uiState.update { it.copy(approvedManagerApprovalId = approvalId) }
-        viewModelScope.launch {
-            submitOnlineCheckout(
-                paymentMethod = _uiState.value.selectedPaymentMethod,
-                fallbackAmount = preview.payableTotal,
-                preview = preview,
-                managerApprovalId = approvalId,
-            )
-        }
-    }
-
     private suspend fun submitOnlineCheckout(
         paymentMethod: PaymentMethod,
         fallbackAmount: BigDecimal,
         preview: CheckoutPreview,
-        managerApprovalId: String?,
+        /** Pratinjau yang disetujui pemilik yang dikirim, bukan pratinjau terakhir. */
+        approval: DiscountApproval?,
     ) {
         val state = _uiState.value
         if (state.checkoutPreview?.checkoutAttemptId != preview.checkoutAttemptId) {
@@ -1617,7 +1618,6 @@ class CheckoutViewModel(
             }
         }
         val notes = checkoutCustomerNote(_uiState.value, typedCustomerName)
-        val approvalAttemptId = preview.checkoutAttemptId.takeIf { preview.approvalRequired }
         val idempotencyKey = resolveIdempotencyKey(
             items = cartSnapshot,
             paymentMethod = paymentMethod,
@@ -1627,8 +1627,8 @@ class CheckoutViewModel(
             customerId = customerId,
             notes = notes,
             transactionDiscount = state.transactionDiscount,
-            checkoutAttemptId = approvalAttemptId,
-            managerApprovalId = managerApprovalId,
+            checkoutAttemptId = approval?.attemptId,
+            managerApprovalId = approval?.approvalId,
         )
         val allocation = terminalReceiptSequenceManager?.let { manager ->
             when (val res = manager.allocateForOnlineCheckout()) {
@@ -1674,8 +1674,8 @@ class CheckoutViewModel(
             customerId = customerId,
             notes = notes,
             transactionDiscount = state.transactionDiscount,
-            checkoutAttemptId = approvalAttemptId,
-            managerApprovalId = managerApprovalId,
+            checkoutAttemptId = approval?.attemptId,
+            managerApprovalId = approval?.approvalId,
             receiptNumber = allocation?.receiptNumber,
             receiptIssuedAt = allocation?.issuedAtIso,
             deviceId = allocation?.let { terminalReceiptSequenceManager.getDeviceId() },
@@ -1757,7 +1757,7 @@ class CheckoutViewModel(
 
     /** Kiriman pertama yang belum pernah berangkat boleh disimpan sebagai penjualan offline dengan nota yang sama. */
     private suspend fun savedOfflineInstead(command: CheckoutSubmitCommand): Boolean {
-        if (_uiState.value.hasDiscountRequest() || !tryPreDispatchFallbackToLocal(command)) return false
+        if (_uiState.value.hasManualDiscount() || !tryPreDispatchFallbackToLocal(command)) return false
         pendingOnlineCheckout = null
         return true
     }
@@ -1810,7 +1810,7 @@ class CheckoutViewModel(
                 isLoading = false,
                 isPreviewLoading = false,
                 checkoutPreview = if (refreshRequired) null else state.checkoutPreview,
-                approvedManagerApprovalId = if (refreshRequired) null else state.approvedManagerApprovalId,
+                discountApproval = if (refreshRequired) null else state.discountApproval,
                 priceChangeNotice = CheckoutV1Errors.priceChange(refusal.code, refusal.details),
                 errorEvent = reason,
             )
@@ -2258,9 +2258,6 @@ private data class PendingOnlineCheckout(
     val idempotencyKey: String,
     val fingerprint: String
 )
-
-private fun CheckoutUiState.hasDiscountRequest(): Boolean =
-    transactionDiscount != null || cartItems.any { it.discountRequest != null }
 
 private fun CashSession.toActiveCashSessionUi(localId: Long? = null): ActiveCashSessionUi {
     return ActiveCashSessionUi(

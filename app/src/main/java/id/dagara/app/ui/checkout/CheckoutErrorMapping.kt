@@ -12,14 +12,15 @@ internal fun RepositoryResult.Error.toCheckoutUiText(): UiText {
     val message = when (code) {
         "INVALID_DISCOUNT" -> "Diskon tidak valid. Periksa jenis dan nilainya."
         "DISCOUNT_EXCEEDS_AMOUNT" -> "Diskon melebihi nilai barang atau transaksi."
-        "DISCOUNT_OVERRIDE_REQUIRED", "MANAGER_APPROVAL_REQUIRED" -> {
+        "DISCOUNT_OVERRIDE_REQUIRED", "MANAGER_APPROVAL_REQUIRED", "DISCOUNT_APPROVAL_REQUIRED" -> {
             "Diskon ini memerlukan persetujuan pemilik."
         }
-        "DISCOUNT_APPROVAL_SCOPE_MISMATCH", "MANAGER_APPROVAL_SCOPE_MISMATCH" -> {
-            "Persetujuan tidak lagi cocok karena keranjang atau harga berubah. Buat preview ulang."
-        }
-        "MANAGER_APPROVAL_EXPIRED" -> "Persetujuan telah kedaluwarsa. Minta persetujuan baru."
-        "MANAGER_APPROVAL_ALREADY_USED" -> "Persetujuan sudah digunakan. Minta persetujuan baru."
+        "DISCOUNT_APPROVAL_SCOPE_MISMATCH", "MANAGER_APPROVAL_SCOPE_MISMATCH", "DISCOUNT_ATTEMPT_MISMATCH",
+        "MANAGER_APPROVAL_RESOURCE_MISMATCH", "MANAGER_APPROVAL_RESOURCE_TYPE_MISMATCH", "MANAGER_APPROVAL_ACTION_MISMATCH",
+        "MANAGER_APPROVAL_REQUESTER_MISMATCH" -> "Isi keranjang berubah sejak disetujui. Minta persetujuan pemilik lagi."
+        "MANAGER_APPROVAL_EXPIRED", "DISCOUNT_ATTEMPT_EXPIRED", "DISCOUNT_ATTEMPT_NOT_FOUND", "MANAGER_APPROVAL_NOT_FOUND" ->
+            "Persetujuan pemilik sudah kedaluwarsa. Minta lagi."
+        "MANAGER_APPROVAL_ALREADY_USED", "DISCOUNT_ATTEMPT_ALREADY_USED" -> "Persetujuan pemilik sudah terpakai. Minta lagi."
         "FINANCIAL_CONSTRAINT_VIOLATION" -> {
             "Checkout ditolak karena melanggar aturan finansial."
         }

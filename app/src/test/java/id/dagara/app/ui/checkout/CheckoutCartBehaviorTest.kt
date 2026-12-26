@@ -114,11 +114,13 @@ class CheckoutCartBehaviorTest {
         val vm = openApp()
         repeat(2) { vm.addProduct(semen) }
         vm.setItemDiscount("id-SMN", CheckoutDiscount(DiscountType.PERCENTAGE, BigDecimal.TEN))
+        advanceUntilIdle()
         assertEquals(1_800L, vm.total())
         vm.toggleCartItemUnit("id-SMN", toSecondary = true)
         assertEquals(72_000L, vm.total())
 
         vm.setItemDiscount("id-SMN__sec", CheckoutDiscount(DiscountType.FIXED_AMOUNT, BigDecimal("5000")))
+        advanceUntilIdle()
         vm.toggleCartItemUnit("id-SMN__sec", toSecondary = false)
         assertEquals(2_000L, vm.total())
         assertTrue(vm.message().contains("dihapus karena satuannya diganti"))
@@ -158,11 +160,15 @@ class CheckoutCartBehaviorTest {
         val vm = openApp()
         vm.addProduct(posProduct("A"))
         vm.setItemDiscount("id-A", CheckoutDiscount(DiscountType.PERCENTAGE, BigDecimal.TEN))
+        advanceUntilIdle()
         assertEquals(9_000L, vm.total())
         vm.setTransactionDiscount(CheckoutDiscount(DiscountType.FIXED_AMOUNT, BigDecimal("500")))
+        advanceUntilIdle()
         assertEquals(8_500L, vm.total())
         vm.setItemDiscount("id-A", null)
+        advanceUntilIdle()
         vm.setTransactionDiscount(null)
+        advanceUntilIdle()
         assertEquals(10_000L, vm.total())
     }
 
@@ -170,7 +176,9 @@ class CheckoutCartBehaviorTest {
         val vm = openApp()
         vm.addProduct(posProduct("A"))
         vm.setItemDiscount("id-A", CheckoutDiscount(DiscountType.FIXED_AMOUNT, BigDecimal("10001")))
+        advanceUntilIdle()
         vm.setTransactionDiscount(CheckoutDiscount(DiscountType.PERCENTAGE, BigDecimal("101")))
+        advanceUntilIdle()
         assertEquals(10_000L, vm.total())
         assertNull(vm.state.transactionDiscount)
     }
@@ -198,7 +206,9 @@ class CheckoutCartBehaviorTest {
         vm.updateCartQuantity("id-SMN", 5)
         vm.toggleCartItemUnit("id-SMN", toSecondary = true)
         vm.setItemDiscount("id-SMN", CheckoutDiscount(DiscountType.PERCENTAGE, BigDecimal.ONE))
+        advanceUntilIdle()
         vm.setTransactionDiscount(CheckoutDiscount(DiscountType.PERCENTAGE, BigDecimal.ONE))
+        advanceUntilIdle()
         vm.setItemNote("id-SMN", "potong")
         vm.replaceCart(emptyList())
 

@@ -86,6 +86,7 @@ import id.dagara.app.ui.auth.DotsPattern
 import id.dagara.app.ui.auth.RingsPattern
 import id.dagara.app.ui.checkout.CheckoutUiState
 import id.dagara.app.ui.checkout.PaymentMethod
+import id.dagara.app.ui.checkout.isAwaitingApproval
 import id.dagara.app.ui.checkout.QRIS_NOT_UPLOADED_MESSAGE
 import id.dagara.app.ui.checkout.SplitPaymentValidationResult
 import id.dagara.app.ui.checkout.canUseQris
@@ -192,7 +193,7 @@ fun hasPaymentBreakdown(state: CheckoutUiState): Boolean {
 fun paymentActionButtonLabel(state: CheckoutUiState): String {
     return when {
         state.hasAmbiguousCheckout -> "Periksa lagi"
-        state.checkoutPreview?.approvalRequired == true -> "Persetujuan Diskon"
+        state.isAwaitingApproval -> "Persetujuan Diskon"
         state.isSplitPaymentEnabled && state.isSplitDpMode -> "Simpan DP Bayar Campur"
         state.isSplitPaymentEnabled -> "Selesaikan Bayar Campur"
         state.selectedPaymentMethod == PaymentMethod.QRIS -> "Tampilkan Kode QRIS"
@@ -1424,7 +1425,7 @@ fun PaymentTabletSummaryPane(
                     .padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                if (state.checkoutPreview?.approvalRequired == true) {
+                if (state.isAwaitingApproval) {
                     PaymentApprovalWarningBanner()
                 }
 

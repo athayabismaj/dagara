@@ -1,12 +1,33 @@
 package id.dagara.app.ui.checkout
 
+import androidx.annotation.OptIn
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.EditNote
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.*
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -21,32 +42,28 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
-import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.EditNote
-import androidx.compose.material.icons.outlined.Schedule
-import id.dagara.app.ui.kasir.jual.cartProblems
-import id.dagara.app.ui.kasir.jual.summary
-import id.dagara.app.ui.quotations.formatQuotationMoney
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import id.dagara.app.data.model.receiptNumber
 import id.dagara.app.data.repository.CashReconciliationRepository
 import id.dagara.app.data.repository.CheckoutRepository
 import id.dagara.app.data.repository.CustomerRepository
 import id.dagara.app.data.repository.InventoryRepository
 import id.dagara.app.data.repository.ManagerApprovalRepository
-import id.dagara.app.data.model.ManagerApprovalAction
-import id.dagara.app.data.model.ManagerApprovalContext
-import id.dagara.app.ui.managerapproval.ManagerApprovalDialog
+import id.dagara.app.ui.checkout.components.CheckoutPaymentPreviewEffect
+import id.dagara.app.ui.checkout.components.HeldCartsSheet
+import id.dagara.app.ui.checkout.components.HoldCartDialog
+import id.dagara.app.ui.checkout.components.PriceChangedDialog
+import id.dagara.app.ui.checkout.components.QrisPaymentDialog
+import id.dagara.app.ui.checkout.components.QuickPinLockOverlay
 import id.dagara.app.ui.common.LocalReceiptIdentity
 import id.dagara.app.ui.common.LocalStoreIdentity
 import id.dagara.app.ui.common.UiText
 import id.dagara.app.ui.common.displayStoreName
 import id.dagara.app.ui.components.AppAlertDialog
-import id.dagara.app.ui.checkout.components.CheckoutPaymentPreviewEffect
-import id.dagara.app.ui.checkout.components.PriceChangedDialog
 import id.dagara.app.ui.components.AppModalPrimaryButton
 import id.dagara.app.ui.components.AppModalSecondaryButton
 import id.dagara.app.ui.components.AppSheetFooter
@@ -54,6 +71,10 @@ import id.dagara.app.ui.components.AppSheetModal
 import id.dagara.app.ui.components.TopFloatingCapsule
 import id.dagara.app.ui.dashboard.owner.OWNER_FILTER_MAX_PHONE_HEIGHT_FRACTION
 import id.dagara.app.ui.dashboard.owner.ownerTextStyle
+import id.dagara.app.ui.kasir.jual.cartProblems
+import id.dagara.app.ui.kasir.jual.summary
+import id.dagara.app.ui.kasir.keranjang.PersetujuanPemilikDialog
+import id.dagara.app.ui.quotations.formatQuotationMoney
 import id.dagara.app.ui.theme.Brand
 import id.dagara.app.ui.theme.ChipBg
 import id.dagara.app.ui.theme.Ink
@@ -62,10 +83,6 @@ import id.dagara.app.ui.theme.OwnerAmberBg
 import id.dagara.app.ui.theme.OwnerAmberInk
 import id.dagara.app.ui.theme.OwnerBorder
 import id.dagara.app.ui.theme.SurfaceWhite
-import id.dagara.app.ui.checkout.components.HeldCartsSheet
-import id.dagara.app.ui.checkout.components.HoldCartDialog
-import id.dagara.app.ui.checkout.components.QuickPinLockOverlay
-import id.dagara.app.ui.checkout.components.QrisPaymentDialog
 import java.math.BigDecimal
 import kotlinx.coroutines.flow.filterNotNull
 
@@ -116,13 +133,7 @@ fun CashierCartRoute(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     RefreshCashSessionOnResume { viewModel.refreshCashSessionOnResume() }
     val snackbarHostState = remember { SnackbarHostState() }
-    var approvalAttemptId by remember { mutableStateOf<String?>(null) }
     var feedbackMessage by remember { mutableStateOf<String?>(null) }
-
-    LaunchedEffect(uiState.checkoutPreview?.checkoutAttemptId, uiState.checkoutPreview?.approvalRequired) {
-        val preview = uiState.checkoutPreview
-        if (preview?.approvalRequired == true) approvalAttemptId = preview.checkoutAttemptId
-    }
 
     LaunchedEffect(viewModel.errorEvent) {
         viewModel.errorEvent
@@ -137,6 +148,7 @@ fun CashierCartRoute(
         viewModel.checkoutEvents.collect { event ->
             when (event) {
                 is CheckoutEvent.NavigateToReceipt -> onNavigateToReceipt(event.transactionId)
+                CheckoutEvent.OpenPayment -> onNavigateToPayment()
             }
         }
     }
@@ -175,27 +187,12 @@ fun CashierCartRoute(
         onTransactionDiscountChanged = viewModel::setTransactionDiscount,
         onToggleUnit = viewModel::toggleCartItemUnit,
         onCheckout = {
-            val preview = uiState.checkoutPreview
-            if (uiState.hasAmbiguousCheckout) {
-                viewModel.prepareCheckout(uiState.selectedPaymentMethod, uiState.finalTotal)
-            } else if (preview?.approvalRequired == true) {
-                val approvalId = uiState.approvedManagerApprovalId
-                if (approvalId != null) {
-                    viewModel.continueCheckoutWithApproval(approvalId, preview.checkoutAttemptId)
-                } else {
-                    approvalAttemptId = preview.checkoutAttemptId
-                }
-            } else {
-                viewModel.prepareCheckout(
-                    paymentMethod = uiState.selectedPaymentMethod,
-                    amountPaid = uiState.finalTotal,
-                )
-            }
+            viewModel.prepareCheckout(uiState.selectedPaymentMethod, uiState.finalTotal)
         },
         onBackToPos = onBackToPos,
         onNavigateToPayment = {
             val problem = uiState.cartProblems().summary().takeUnless { uiState.hasAmbiguousCheckout }
-            if (problem != null) feedbackMessage = problem else onNavigateToPayment()
+            if (problem != null) feedbackMessage = problem else viewModel.continueToPayment()
         },
         onOpenHoldCartDialog = viewModel::openHoldCartDialog,
         onOpenHeldCarts = viewModel::openHeldCartsSheet,
@@ -506,20 +503,7 @@ fun CashierCartRoute(
             onDismiss = viewModel::dismissPriceChange,
         )
     }
-    approvalAttemptId?.let { attemptId ->
-        ManagerApprovalDialog(
-            context = ManagerApprovalContext(
-                action = ManagerApprovalAction.DISCOUNT_OVERRIDE,
-                resourceId = attemptId,
-            ),
-            repository = managerApprovalRepository,
-            onDismiss = { approvalAttemptId = null },
-            onApproved = { grant ->
-                approvalAttemptId = null
-                viewModel.continueCheckoutWithApproval(grant.approvalId, grant.resourceId)
-            },
-        )
-    }
+    DiscountApprovalHost(uiState.approvalRequest, viewModel, managerApprovalRepository, onChangeDiscount = {})
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -562,13 +546,7 @@ fun CashierPaymentRoute(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     RefreshCashSessionOnResume { viewModel.refreshCashSessionOnResume() }
     val snackbarHostState = remember { SnackbarHostState() }
-    var approvalAttemptId by remember { mutableStateOf<String?>(null) }
     var feedbackMessage by remember { mutableStateOf<String?>(null) }
-
-    LaunchedEffect(uiState.checkoutPreview?.checkoutAttemptId, uiState.checkoutPreview?.approvalRequired) {
-        val preview = uiState.checkoutPreview
-        if (preview?.approvalRequired == true) approvalAttemptId = preview.checkoutAttemptId
-    }
 
     LaunchedEffect(viewModel.errorEvent) {
         viewModel.errorEvent
@@ -583,6 +561,7 @@ fun CashierPaymentRoute(
         viewModel.checkoutEvents.collect { event ->
             when (event) {
                 is CheckoutEvent.NavigateToReceipt -> onNavigateToReceipt(event.transactionId)
+                CheckoutEvent.OpenPayment -> Unit
             }
         }
     }
@@ -611,22 +590,7 @@ fun CashierPaymentRoute(
             onSplitLineReferenceChanged = viewModel::updateSplitPaymentLineReference,
             onTransactionDiscountChanged = viewModel::setTransactionDiscount,
             onCheckout = {
-                val preview = uiState.checkoutPreview
-                if (uiState.hasAmbiguousCheckout) {
-                    viewModel.prepareCheckout(uiState.selectedPaymentMethod, uiState.finalTotal)
-                } else if (preview?.approvalRequired == true) {
-                    val approvalId = uiState.approvedManagerApprovalId
-                    if (approvalId != null) {
-                        viewModel.continueCheckoutWithApproval(approvalId, preview.checkoutAttemptId)
-                    } else {
-                        approvalAttemptId = preview.checkoutAttemptId
-                    }
-                } else {
-                    viewModel.prepareCheckout(
-                        paymentMethod = uiState.selectedPaymentMethod,
-                        amountPaid = uiState.finalTotal,
-                    )
-                }
+                viewModel.prepareCheckout(uiState.selectedPaymentMethod, uiState.finalTotal)
             },
             onBackToCart = onBackToCart,
             onOpenHoldCartDialog = viewModel::openHoldCartDialog,
@@ -688,20 +652,28 @@ fun CashierPaymentRoute(
             onDismiss = viewModel::dismissPriceChange,
         )
     }
-    approvalAttemptId?.let { attemptId ->
-        ManagerApprovalDialog(
-            context = ManagerApprovalContext(
-                action = ManagerApprovalAction.DISCOUNT_OVERRIDE,
-                resourceId = attemptId,
-            ),
-            repository = managerApprovalRepository,
-            onDismiss = { approvalAttemptId = null },
-            onApproved = { grant ->
-                approvalAttemptId = null
-                viewModel.continueCheckoutWithApproval(grant.approvalId, grant.resourceId)
-            },
-        )
-    }
+    DiscountApprovalHost(uiState.approvalRequest, viewModel, managerApprovalRepository, onChangeDiscount = {})
+}
+
+/** Pop up persetujuan yang sedang diminta ViewModel, sama untuk Kasir, Keranjang, dan Pembayaran. */
+@Composable
+internal fun DiscountApprovalHost(
+    request: DiscountApprovalRequest?,
+    viewModel: CheckoutViewModel,
+    repository: ManagerApprovalRepository,
+    onChangeDiscount: (DiscountTarget) -> Unit,
+) {
+    if (request == null) return
+    PersetujuanPemilikDialog(
+        request = request,
+        repository = repository,
+        onApproved = { grant -> viewModel.approveDiscount(request, grant) },
+        onChangeDiscount = {
+            viewModel.dismissDiscountApproval()
+            request.change?.target?.let(onChangeDiscount)
+        },
+        onDismiss = viewModel::dismissDiscountApproval,
+    )
 }
 
 private fun UiText.message(): String {

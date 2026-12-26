@@ -15,6 +15,7 @@ import id.dagara.app.data.model.ManagerApprovalResourceType
 import id.dagara.app.data.model.ManagerApprovalStatus
 import id.dagara.app.data.remote.ApiResponse
 import id.dagara.app.data.remote.NetworkResult
+import id.dagara.app.data.repository.ApproverOption
 import id.dagara.app.data.repository.ManagerApprovalRepository
 import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.ui.theme.DagaraTheme
@@ -77,6 +78,7 @@ class ManagerApprovalPinPolicyTest {
         var createdCredentials: Pair<String, String>? = null
         var approvedGrant: ManagerApprovalGrant? = null
         val repo = object : ManagerApprovalRepository {
+            override suspend fun approvers(): NetworkResult<List<ApproverOption>> = NetworkResult.Success(emptyList())
             override suspend fun createApproval(
                 command: CreateManagerApprovalCommand,
             ): NetworkResult<ApiResponse<ManagerApprovalGrant>> {

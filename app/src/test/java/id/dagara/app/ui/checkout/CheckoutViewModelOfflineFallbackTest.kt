@@ -197,15 +197,14 @@ class CheckoutViewModelOfflineFallbackTest {
         seedProductAndOpenSession(serverSessionId = "srv-sess-1")
         backendHealthMonitor.refresh(force = true)
 
-        val checkoutRepo = FakeOfflineFallbackCheckoutRepo().apply {
-            previewResult = RepositoryResult.Error("CONNECTION_FAILED", "Koneksi bermasalah")
-        }
+        val checkoutRepo = FakeOfflineFallbackCheckoutRepo()
         val vm = buildVm(checkoutRepo = checkoutRepo)
         advanceUntilIdle()
 
         vm.addProduct(sampleProduct())
         vm.setTransactionDiscount(CheckoutDiscount(DiscountType.FIXED_AMOUNT, BigDecimal("5000")))
         advanceUntilIdle()
+        checkoutRepo.previewResult = RepositoryResult.Error("CONNECTION_FAILED", "Koneksi bermasalah")
 
         vm.prepareCheckout(PaymentMethod.TUNAI, BigDecimal("65000"))
         advanceUntilIdle()

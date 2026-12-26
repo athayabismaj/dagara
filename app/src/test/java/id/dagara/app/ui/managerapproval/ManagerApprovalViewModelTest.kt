@@ -8,6 +8,7 @@ import id.dagara.app.data.model.ManagerApprovalResourceType
 import id.dagara.app.data.model.ManagerApprovalStatus
 import id.dagara.app.data.remote.ApiResponse
 import id.dagara.app.data.remote.NetworkResult
+import id.dagara.app.data.repository.ApproverOption
 import id.dagara.app.data.repository.ManagerApprovalRepository
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -278,6 +279,7 @@ class ManagerApprovalViewModelTest {
     private class FakeManagerApprovalRepository(
         private val result: NetworkResult<ApiResponse<ManagerApprovalGrant>>,
     ) : ManagerApprovalRepository {
+        override suspend fun approvers(): NetworkResult<List<ApproverOption>> = NetworkResult.Success(emptyList())
         var callCount = 0
         var lastCommand: CreateManagerApprovalCommand? = null
 
@@ -293,6 +295,7 @@ class ManagerApprovalViewModelTest {
     private inner class BlockingManagerApprovalRepository(
         private val release: CompletableDeferred<Unit>,
     ) : ManagerApprovalRepository {
+        override suspend fun approvers(): NetworkResult<List<ApproverOption>> = NetworkResult.Success(emptyList())
         var callCount = 0
 
         override suspend fun createApproval(

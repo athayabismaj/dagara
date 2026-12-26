@@ -23,6 +23,7 @@ private fun CheckoutUiState.toHeldCart(note: String) = HeldCart(
     finalTotal = finalTotal,
     quotationId = activeQuotationId,
     quotationNumber = activeQuotationNumber,
+    discountApproval = discountApproval,
 )
 
 /**
@@ -106,6 +107,7 @@ internal fun CheckoutUiState.withParkedOrderResumed(heldCartId: String): Checkou
         deliverySpecialInstructions = target.deliverySpecialInstructions,
         activeQuotationId = target.quotationId,
         activeQuotationNumber = target.quotationNumber,
+        discountApproval = target.discountApproval,
         quickFeedbackMessage = "Pesanan \"${target.note}\" dimuat ke keranjang.",
     ).recalculateCheckoutState(items = target.items, discount = target.transactionDiscount)
 }
@@ -125,6 +127,7 @@ internal fun CheckoutUiState.withEmptyCart(): CheckoutUiState = withDefaultPayme
     deliverySpecialInstructions = "",
     activeQuotationId = null,
     activeQuotationNumber = null,
+    discountApproval = null,
 ).recalculateCheckoutState(items = emptyList(), discount = null)
 
 internal fun CheckoutUiState.itemsOfOrder(orderId: String): List<CartItem> = when (orderId) {

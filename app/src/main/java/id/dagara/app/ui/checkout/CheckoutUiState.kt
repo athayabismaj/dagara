@@ -71,7 +71,10 @@ data class CheckoutUiState(
     val roundingAmount: BigDecimal = BigDecimal.ZERO,
     val finalTotal: BigDecimal = BigDecimal.ZERO,
     val checkoutPreview: CheckoutPreview? = null,
-    val approvedManagerApprovalId: String? = null,
+    val discountApproval: DiscountApproval? = null,
+    val approvalRequest: DiscountApprovalRequest? = null,
+    /** Pratinjau untuk meminta persetujuan pemilik sedang berjalan. */
+    val isApprovalLoading: Boolean = false,
     /** Pesanan yang belum pasti tersimpan, baik di keranjang maupun di daftar parkir. */
     val uncertainOrderIds: Set<String> = emptySet(),
     /** Pesanan yang sedang diperiksa ke server. */
@@ -181,6 +184,8 @@ data class HeldCart(
     val createdAt: Long = System.currentTimeMillis(),
     val quotationId: String? = null,
     val quotationNumber: String? = null,
+    /** Hanya di memori; setelah aplikasi dibuka lagi, pemilik diminta menyetujui ulang. */
+    val discountApproval: DiscountApproval? = null,
 )
 
 data class ActiveCashSessionUi(
