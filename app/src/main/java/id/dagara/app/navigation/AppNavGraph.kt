@@ -548,7 +548,6 @@ internal fun AdminDestination.adminRouteOrNull(role: String?): String? {
         AdminDestination.OpeningSupplierDebtForm -> AppRoute.OpeningSupplierDebtForm.createRoute()
         AdminDestination.AdjustmentSupplierDebtForm -> AppRoute.AdjustmentSupplierDebtForm.createRoute()
         AdminDestination.CashSessionHistory -> if (isCashier) AppRoute.CashierCashSession.route else AppRoute.CashSessionHistory.route
-        AdminDestination.CashReconciliationDetail -> if (isCashier) AppRoute.CashierCashSession.route else AppRoute.CashReconciliationDetail.createRoute()
         AdminDestination.CashExpenses -> if (isCashier) AppRoute.CashierCashSession.route else AppRoute.CashExpenses.route
         AdminDestination.ReceivablePayments -> AppRoute.ReceivablePayments.route
         AdminDestination.OpeningReceivableForm -> AppRoute.OpeningReceivableForm.createRoute()

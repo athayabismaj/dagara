@@ -19,9 +19,6 @@ import id.dagara.app.data.di.AppContainer
 import id.dagara.app.data.session.SessionManager
 import id.dagara.app.ui.auth.AuthViewModel
 import id.dagara.app.ui.auth.ForgotPinViewModel
-import id.dagara.app.ui.cashdetail.AdminCashReconciliationDetailScreen
-import id.dagara.app.ui.cashexpenses.AdminCashExpenseHistoryScreen
-import id.dagara.app.ui.cashhistory.AdminCashSessionHistoryScreen
 import id.dagara.app.ui.dashboard.BackofficeSection
 import id.dagara.app.ui.dashboard.cashier.CashierMenuScreen
 import id.dagara.app.ui.dashboard.isOwnerPersona
@@ -704,25 +701,6 @@ internal fun NavGraphBuilder.dashboardGraph(
             }
         }
 
-        composable(
-            route = AppRoute.CashReconciliationDetail.route,
-            arguments = listOf(
-                navArgument(AppRoute.CashReconciliationDetail.SESSION_ID_ARG) {
-                    type = NavType.StringType
-                    defaultValue = ""
-                }
-            )
-        ) { backStackEntry ->
-            AdminCashReconciliationDetailRoute(
-                sessionManager = sessionManager,
-                navController = navController,
-                appContainer = appContainer,
-                sessionId = backStackEntry.arguments
-                    ?.getString(AppRoute.CashReconciliationDetail.SESSION_ID_ARG)
-                    .orEmpty()
-            )
-        }
-
         composable(AppRoute.CashExpenses.route) {
             LaunchedEffect(Unit) {
                 navController.navigate(AppRoute.CashReconciliation.pengeluaranRoute) {
@@ -870,98 +848,6 @@ private fun AdminSupplierDetailRoute(
             navigate(AppRoute.SupplierForm.route)
         },
         onLogout = { logout(sessionManager, navController) },
-    )
-}
-
-@Composable
-private fun AdminCashSessionHistoryRoute(
-    sessionManager: SessionManager,
-    navController: NavHostController,
-    appContainer: AppContainer
-) {
-    val sessionUser = sessionManager.readSessionUser()
-    if (sessionUser == null) {
-        RedirectToLogin(sessionManager, navController)
-        return
-    }
-    fun navigate(route: String) = navController.navigate(route) { launchSingleTop = true }
-    AdminCashSessionHistoryScreen(
-        name = sessionUser.name,
-        role = sessionUser.role,
-        cashRepository = appContainer.cashReconciliationRepository,
-        onDashboardClick = { navigate(AppRoute.Dashboard.route) },
-        onProductsClick = { navigate(AppRoute.Products.route) },
-        onStockOpnameClick = { navigate(AppRoute.StockOpname.route) },
-        onIncomingGoodsClick = { navigate(AppRoute.BackofficeTransactions.route) },
-        onSupplierDebtsClick = { navigate(AppRoute.SupplierDebts.route) },
-        onReceivablesClick = { navigate(AppRoute.Receivables.route) },
-        onCustomersClick = { navigate(AppRoute.Customers.route) },
-        onReportsClick = { navigate(AppRoute.Reports.route) },
-        onOperationalAuditClick = { navigate(AppRoute.OperationalAudit.route) },
-        onShowDetail = { navigate(AppRoute.CashReconciliationDetail.createRoute(it)) },
-        onLogout = { logout(sessionManager, navController) }
-    )
-}
-
-@Composable
-private fun AdminCashReconciliationDetailRoute(
-    sessionManager: SessionManager,
-    navController: NavHostController,
-    appContainer: AppContainer,
-    sessionId: String
-) {
-    val sessionUser = sessionManager.readSessionUser()
-    if (sessionUser == null) {
-        RedirectToLogin(sessionManager, navController)
-        return
-    }
-    fun navigate(route: String) = navController.navigate(route) { launchSingleTop = true }
-    AdminCashReconciliationDetailScreen(
-        name = sessionUser.name,
-        role = sessionUser.role,
-        sessionId = sessionId,
-        cashRepository = appContainer.cashReconciliationRepository,
-        onDashboardClick = { navigate(AppRoute.Dashboard.route) },
-        onProductsClick = { navigate(AppRoute.Products.route) },
-        onStockOpnameClick = { navigate(AppRoute.StockOpname.route) },
-        onIncomingGoodsClick = { navigate(AppRoute.BackofficeTransactions.route) },
-        onSupplierDebtsClick = { navigate(AppRoute.SupplierDebts.route) },
-        onReceivablesClick = { navigate(AppRoute.Receivables.route) },
-        onCustomersClick = { navigate(AppRoute.Customers.route) },
-        onReportsClick = { navigate(AppRoute.Reports.route) },
-        onOperationalAuditClick = { navigate(AppRoute.OperationalAudit.route) },
-        onOpenHistory = { navigate(AppRoute.CashSessionHistory.route) },
-        onLogout = { logout(sessionManager, navController) }
-    )
-}
-
-@Composable
-private fun AdminCashExpenseHistoryRoute(
-    sessionManager: SessionManager,
-    navController: NavHostController,
-    appContainer: AppContainer
-) {
-    val sessionUser = sessionManager.readSessionUser()
-    if (sessionUser == null) {
-        RedirectToLogin(sessionManager, navController)
-        return
-    }
-    fun navigate(route: String) = navController.navigate(route) { launchSingleTop = true }
-    AdminCashExpenseHistoryScreen(
-        name = sessionUser.name,
-        role = sessionUser.role,
-        cashRepository = appContainer.cashReconciliationRepository,
-        onDashboardClick = { navigate(AppRoute.Dashboard.route) },
-        onProductsClick = { navigate(AppRoute.Products.route) },
-        onStockOpnameClick = { navigate(AppRoute.StockOpname.route) },
-        onIncomingGoodsClick = { navigate(AppRoute.BackofficeTransactions.route) },
-        onSupplierDebtsClick = { navigate(AppRoute.SupplierDebts.route) },
-        onReceivablesClick = { navigate(AppRoute.Receivables.route) },
-        onCustomersClick = { navigate(AppRoute.Customers.route) },
-        onReportsClick = { navigate(AppRoute.Reports.route) },
-        onOperationalAuditClick = { navigate(AppRoute.OperationalAudit.route) },
-        onShowSessionDetail = { navigate(AppRoute.CashReconciliationDetail.createRoute(it)) },
-        onLogout = { logout(sessionManager, navController) }
     )
 }
 

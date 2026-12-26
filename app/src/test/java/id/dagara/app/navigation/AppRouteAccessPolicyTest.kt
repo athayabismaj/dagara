@@ -198,7 +198,6 @@ class AppRouteAccessPolicyTest {
         assertFalse(AppRouteAccessPolicy.isAllowed(AppRoute.CashReconciliation.route, "admin"))
         assertFalse(AppRouteAccessPolicy.isAllowed(AppRoute.CashReconciliation.route, "kasir"))
         assertFalse(AppRouteAccessPolicy.isAllowed(AppRoute.CashSessionHistory.route, "kasir"))
-        assertFalse(AppRouteAccessPolicy.isAllowed(AppRoute.CashReconciliationDetail.createRoute(), "kasir"))
         assertFalse(AppRouteAccessPolicy.isAllowed(AppRoute.CashExpenses.route, "kasir"))
         assertTrue(AppRouteAccessPolicy.isAllowed(AppRoute.CashReconciliation.route, "owner"))
     }

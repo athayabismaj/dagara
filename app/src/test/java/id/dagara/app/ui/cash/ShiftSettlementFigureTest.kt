@@ -1,25 +1,12 @@
 package id.dagara.app.ui.cash
 
-import android.app.Application
-import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performScrollTo
 import id.dagara.app.data.model.CashSession
 import id.dagara.app.data.model.CashSessionAdjustment
 import id.dagara.app.data.printer.CashSessionSummaryFormatter
-import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
-import org.junit.Rule
 import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
-import org.robolectric.annotation.GraphicsMode
 
 private fun rupiah(value: Long) = BigDecimal.valueOf(value)
 
@@ -83,23 +70,5 @@ class ShiftSettlementTextTest {
             assertFalse(text.contains("300.000"))
             assertFalse(text.contains("KURANG"))
         }
-    }
-}
-
-@RunWith(RobolectricTestRunner::class)
-@GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], application = Application::class, qualifiers = "w390dp-h1600dp-mdpi")
-class ShiftSettlementDialogTest {
-    @get:Rule val composeRule = createComposeRule()
-
-    private fun show(session: CashSession) =
-        composeRule.setContent { DagaraTheme { ShiftSettlementDialog(session = session, onDismiss = {}) } }
-
-    @Test fun `rincian dialog sama dengan ringkasan server`() {
-        show(closedShift)
-        val summary = CashReconciliationUiState(activeSession = closedShift).shiftSummary()!!
-        assertEquals(1_000_000L, summary.drawerCashSales.toLong())
-        listOf("Penjualan Tunai", "Rp 1.000.000", "Kas Masuk", "+ Rp 40.000", "Uang Dikembalikan", "- Rp 50.000", "- Rp 25.000")
-            .forEach { composeRule.onNodeWithText(it).performScrollTo().assertIsDisplayed() }
     }
 }

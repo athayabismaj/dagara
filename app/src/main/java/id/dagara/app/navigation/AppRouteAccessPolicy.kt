@@ -306,7 +306,6 @@ internal object AppRouteAccessPolicy {
                 AppCapability.ALL_TRANSACTIONS
             value == AppRoute.Quotations.route -> AppCapability.QUOTATIONS
             value == AppRoute.CashSessionHistory.route || value.matchesRoute(AppRoute.CashReconciliation.route) ||
-                value.matchesRoute(AppRoute.CashReconciliationDetail.route) ||
                 value == AppRoute.CashExpenses.route -> AppCapability.CASH_SESSIONS
 
             value == AppRoute.Reports.route ||
