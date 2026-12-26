@@ -7,6 +7,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
+import id.dagara.app.data.di.onServerCashMoved
 import id.dagara.app.data.di.AppContainer
 import id.dagara.app.data.session.SessionManager
 import id.dagara.app.ui.customers.AdminCustomerDetailScreen
@@ -206,7 +207,7 @@ internal fun NavGraphBuilder.receivableGraph(navController: NavHostController, s
                             ?.set(PIUTANG_PAYMENT_FEEDBACK_KEY, feedback)
                         navController.popBackStack()
                     },
-                    onCashReceived = appContainer.cashDrawer::open,
+                    onCashReceived = appContainer::onServerCashMoved,
                     onDashboardClick = { navController.navigate(AppRoute.Dashboard.route) { launchSingleTop = true } },
                     onReceivablesClick = { navController.navigate(AppRoute.Receivables.tagihanRoute) { launchSingleTop = true } },
                     onCustomersClick = { navController.navigate(AppRoute.Customers.route) { launchSingleTop = true } },

@@ -132,7 +132,7 @@ class StoreIdentityNoHardcodeTest {
             systemCash = BigDecimal("600000"),
             difference = BigDecimal.ZERO,
             totalExpenses = BigDecimal.ZERO,
-            totalCashIn = BigDecimal("100000"),
+            totalReceivableCash = BigDecimal("100000"),
             notes = null,
             status = "CLOSED",
         )

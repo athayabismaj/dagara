@@ -1,4 +1,4 @@
-1213 byte, sidik 1bb2151af33782e7
+1213 byte, sidik 69c8affce2c7a3ef
 <1B 40><1B 40><1B 61 01><1B 45 01><1D 21 11>TOKO DAGARA
 <1D 21 00><1B 45 00>================================================
 <1B 45 01>*** REKAPITULASI TUTUP SHIFT ***
@@ -9,14 +9,14 @@ Waktu Buka                      14/12/2026 08:00
 Waktu Tutup                     14/12/2026 17:00
 Status                                    CLOSED
 ------------------------------------------------
-Modal Kas Awal                        Rp 200.000
-Penjualan Tunai                     Rp 1.000.000
-Kas Masuk (In)                       + Rp 40.000
-Kas Keluar (Out)                     - Rp 25.000
-Uang Dikembalikan                    - Rp 50.000
+Uang awal                             Rp 200.000
+Penjualan tunai                     Rp 1.000.000
+Cicilan piutang tunai                + Rp 40.000
+Kas keluar                           - Rp 25.000
+Uang dikembalikan                    - Rp 50.000
 ------------------------------------------------
-<1B 45 01>Kas Diharapkan                      Rp 1.165.000
-Kas Fisik Dihitung                  Rp 1.160.000
+<1B 45 01>Kas seharusnya                      Rp 1.165.000
+Kas dihitung                        Rp 1.160.000
 <1B 45 00>------------------------------------------------
 <1B 45 01>Selisih Kas                  KURANG (-) Rp 5.000
 <1B 45 00>------------------------------------------------

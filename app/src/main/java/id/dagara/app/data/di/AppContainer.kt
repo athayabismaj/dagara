@@ -160,6 +160,7 @@ interface AppContainer {
     val labelQueueStore: id.dagara.app.data.printer.label.LabelQueueStore
     val labelPrintJob: id.dagara.app.data.printer.label.LabelPrintJob
     val cashDrawer: id.dagara.app.data.printer.CashDrawer
+    val shiftCopyRefresher: id.dagara.app.data.cash.ShiftCopyRefresher
     val receiptPrinter: id.dagara.app.data.printer.ReceiptPrinter
     val salePrinter: id.dagara.app.ui.kasir.berhasil.SalePrinter
     val posReorderBridge: id.dagara.app.ui.checkout.PosReorderBridge
@@ -167,6 +168,12 @@ interface AppContainer {
     val mediaAccessTokenProvider: () -> String?
     suspend fun isCurrentUserPinConfirmed(): Boolean
     suspend fun markCurrentUserPinConfirmed()
+}
+
+/** Uang laci berubah lewat jawaban server: lacinya dibuka dan angka shift di HP diperbarui. */
+fun AppContainer.onServerCashMoved() {
+    cashDrawer.open()
+    shiftCopyRefresher.refresh()
 }
 
 class DefaultAppContainer(
@@ -325,6 +332,15 @@ class DefaultAppContainer(
         id.dagara.app.data.printer.CashDrawer(containerIoScope) { thermalPrinterManager.openCashDrawer(appContext) }
     }
 
+    override val shiftCopyRefresher: id.dagara.app.data.cash.ShiftCopyRefresher by lazy {
+        id.dagara.app.data.cash.ShiftCopyRefresher(
+            scope = containerIoScope,
+            repository = cashReconciliationRepository,
+            sessions = cashSessionLocalDataSource,
+            isCashier = { sessionManager.readSessionUser()?.role.equals("KASIR", ignoreCase = true) },
+        )
+    }
+
     private val printedReceiptLog: id.dagara.app.data.printer.PrintedReceiptLog by lazy {
         id.dagara.app.data.printer.PrintedReceiptLog(appContext) { sessionManager.readSessionUser()?.tenantId }
     }
@@ -387,6 +403,7 @@ class DefaultAppContainer(
             transactionDao = localDatabase.transactionDao(),
             cashExpenseDao = localDatabase.cashExpenseDao(),
             syncQueueDao = localDatabase.syncQueueDao(),
+            shiftCopies = id.dagara.app.data.cash.ShiftCopyStore(localDatabase.pendingSubmissionDao()),
         )
     }
 

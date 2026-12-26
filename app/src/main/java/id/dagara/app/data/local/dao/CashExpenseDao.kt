@@ -115,12 +115,6 @@ interface CashExpenseDao {
     @Query("SELECT COALESCE(SUM(amount), 0) FROM local_cash_expenses WHERE cashSessionLocalId = :cashSessionLocalId AND deletedAt IS NULL")
     suspend fun sumExpensesByCashSession(cashSessionLocalId: Long): ScaledDecimal2
 
-    @Query("SELECT COALESCE(SUM(amount), 0) FROM local_cash_expenses WHERE cashSessionLocalId = :cashSessionLocalId AND deletedAt IS NULL AND (category LIKE 'CASH_IN%' OR category LIKE 'KAS_MASUK%')")
-    suspend fun sumCashInByCashSession(cashSessionLocalId: Long): ScaledDecimal2
-
-    @Query("SELECT COALESCE(SUM(amount), 0) FROM local_cash_expenses WHERE cashSessionLocalId = :cashSessionLocalId AND deletedAt IS NULL AND (category NOT LIKE 'CASH_IN%' AND category NOT LIKE 'KAS_MASUK%')")
-    suspend fun sumCashOutByCashSession(cashSessionLocalId: Long): ScaledDecimal2
-
     @Query(
         """
         UPDATE local_cash_expenses

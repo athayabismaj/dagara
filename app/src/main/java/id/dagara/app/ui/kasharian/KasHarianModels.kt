@@ -3,6 +3,7 @@ package id.dagara.app.ui.kasharian
 import androidx.compose.runtime.Immutable
 import id.dagara.app.data.model.CashExpense
 import id.dagara.app.data.model.CashSession
+import id.dagara.app.data.model.expectedCash
 import id.dagara.app.data.model.isCashUncounted
 import id.dagara.app.ui.keuangan.formatRupiahFull
 import id.dagara.app.ui.keuangan.shared.KeuanganPeriodPreset
@@ -239,7 +240,7 @@ internal fun CashSession.displayCashAmount(): Long =
     (if (isOpenShift()) (systemCash ?: openingCash) else (closingCash ?: systemCash ?: openingCash)).toLong()
 
 internal fun CashSession.expectedCashAmount(): Long =
-    (systemCash ?: (openingCash + totalCashSales + totalCashIn - totalExpenses - totalCashOutReversal)).toLong()
+    expectedCash.toLong()
 
 internal fun CashSession.differenceAmount(): Long {
     if (isOpenShift()) return 0L

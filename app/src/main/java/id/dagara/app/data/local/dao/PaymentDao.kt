@@ -17,6 +17,10 @@ interface PaymentDao {
     @Query("SELECT * FROM local_payments WHERE transactionLocalId = :transactionLocalId AND deletedAt IS NULL ORDER BY paidAt ASC")
     suspend fun getByTransaction(transactionLocalId: Long): List<LocalPaymentEntity>
 
+    /**
+     * Pembayaran tunai shift ini yang belum terkirim atau terkirim setelah [syncedAfter]. Penjualan yang dibatalkan dan yang
+     * diputuskan pemilik untuk tidak dicatat tidak dihitung.
+     */
     @Query(
         """
         SELECT COALESCE(SUM(p.amount), 0)
@@ -25,25 +29,13 @@ interface PaymentDao {
         WHERE t.cashSessionLocalId = :cashSessionLocalId
             AND t.deletedAt IS NULL
             AND p.deletedAt IS NULL
+            AND t.syncStatus != 'DISMISSED'
+            AND UPPER(t.status) NOT IN ('VOIDED', 'VOID', 'REFUNDED', 'REFUND')
             AND UPPER(p.method) IN ('TUNAI', 'CASH')
+            AND (t.syncedAt IS NULL OR t.syncedAt > :syncedAfter)
         """
     )
-    suspend fun sumCashPaymentsByCashSession(cashSessionLocalId: Long): ScaledDecimal2
-
-    /** Pembayaran tunai yang belum ikut di angka sesi yang terakhir disalin dari server pada [serverCopyAt]. */
-    @Query(
-        """
-        SELECT COALESCE(SUM(p.amount), 0)
-        FROM local_payments p
-        INNER JOIN local_transactions t ON t.localId = p.transactionLocalId
-        WHERE t.cashSessionLocalId = :cashSessionLocalId
-            AND t.deletedAt IS NULL
-            AND p.deletedAt IS NULL
-            AND UPPER(p.method) IN ('TUNAI', 'CASH')
-            AND (t.syncedAt IS NULL OR t.syncedAt >= :serverCopyAt)
-        """
-    )
-    suspend fun sumCashPaymentsSinceServerCopy(cashSessionLocalId: Long, serverCopyAt: Long): ScaledDecimal2
+    suspend fun sumCashPaymentsAfter(cashSessionLocalId: Long, syncedAfter: Long): ScaledDecimal2
 
     @Query("SELECT * FROM local_payments WHERE syncStatus = :status ORDER BY createdAt ASC LIMIT :limit")
     suspend fun getBySyncStatus(status: SyncStatus, limit: Int): List<LocalPaymentEntity>

@@ -50,6 +50,7 @@ class ActiveShiftFinder(
         if (active !is RepositoryResult.Success) return ActiveShift.Unknown(active)
         val session = active.data
         if (session == null) {
+            copyShiftClosedElsewhere(cashierId)
             runSuspendCatching { sessions?.reconcileNoActiveRemoteSession(cashierId) }
             return onPhone ?: ActiveShift.None
         }
@@ -57,6 +58,13 @@ class ActiveShiftFinder(
         val isClosedOnPhone = local != null && local.hasUnsyncedLocalChanges() && !local.status.equals(OPEN, ignoreCase = true)
         if (isClosedOnPhone) return onPhone ?: ActiveShift.None
         return if (onPhone != null && isOnOtherTerminal(session)) onPhone else ActiveShift.OnServer(session, local)
+    }
+
+    /** Shift yang ditutup pemilik atau HP lain: hasil hitungannya dari server, bukan tebakan HP ini. */
+    private suspend fun copyShiftClosedElsewhere(cashierId: String?) {
+        val shiftId = runSuspendCatching { sessions?.getLatestOpenMirroredSession(cashierId) }.getOrNull()?.serverId ?: return
+        val closed = (repository.getSessionById(shiftId) as? RepositoryResult.Success)?.data ?: return
+        runSuspendCatching { sessions?.mirrorRemoteSession(closed) }
     }
 
     suspend fun isOnOtherTerminal(session: CashSession): Boolean {

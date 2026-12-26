@@ -446,7 +446,7 @@ class AppFeedbackAndStatusBannerTest {
                 systemCash = BigDecimal("350000"),
                 difference = null,
                 totalExpenses = BigDecimal.ZERO,
-                totalCashIn = BigDecimal.ZERO,
+                totalReceivableCash = BigDecimal.ZERO,
                 notes = null,
                 status = "OPEN",
             ),

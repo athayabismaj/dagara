@@ -32,6 +32,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import id.dagara.app.data.model.ShiftCashPart
+import id.dagara.app.data.model.isEstimate
 import id.dagara.app.data.printer.CashSessionSummaryFormatter
 import id.dagara.app.ui.cash.CashReconciliationUiState
 import id.dagara.app.ui.cash.shiftSummary
@@ -74,7 +76,7 @@ fun ShiftClosureBottomSheetModal(
 ) {
     val session = uiState.activeSession
     val isEstimate = session?.isEstimate == true
-    val summary = uiState.shiftSummary()
+    val cash = uiState.shiftSummary()?.drawer
     val parsedClosingCash = remember(cashAmount) { parseWholeRupiahInput(cashAmount) }
     val cashDifference = remember(parsedClosingCash, uiState.systemCash) {
         parsedClosingCash?.subtract(uiState.systemCash)
@@ -144,13 +146,13 @@ fun ShiftClosureBottomSheetModal(
                                 style = PosTypography.caption(OwnerTextMuted, FontWeight.Normal)
                             )
                             Text(
-                                text = "Tunai: ${summary?.let { "+${it.drawerCashSales.toRupiahText()}" } ?: "belum termuat"}",
+                                text = "Tunai: ${cash?.let { "+${it.cashSales.toRupiahText()}" } ?: "belum termuat"}",
                                 style = PosTypography.caption(OwnerTextMuted, FontWeight.Normal)
                             )
                         }
-                        if (summary != null && summary.returnedCash > BigDecimal.ZERO) {
+                        cash?.lines.orEmpty().filter { it.part != ShiftCashPart.OPENING && it.part != ShiftCashPart.CASH_SALES }.forEach { (part, amount) ->
                             Text(
-                                text = "Uang dikembalikan: -${summary.returnedCash.toRupiahText()}",
+                                text = "${part.label}: ${if (part.isOut) "-" else "+"}${amount.toRupiahText()}",
                                 style = PosTypography.caption(OwnerTextMuted, FontWeight.Normal)
                             )
                         }

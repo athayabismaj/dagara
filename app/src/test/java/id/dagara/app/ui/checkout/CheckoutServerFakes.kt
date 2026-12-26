@@ -148,6 +148,9 @@ internal class FakeOpenShift(
 
     override suspend fun getActiveSession(): RepositoryResult<CashSession?> = RepositoryResult.Success(session)
 
+    override suspend fun getSessionById(id: String): RepositoryResult<CashSession> =
+        session?.takeIf { it.id == id }?.let { RepositoryResult.Success(it) } ?: RepositoryResult.Error("CASH_SESSION_NOT_FOUND", "", httpStatus = 404)
+
     override suspend fun getTransactions(
         page: Int, limit: Int, sessionId: String?, search: String?, receiptNumber: String?, cashierId: String?,
         customerId: String?, paymentMethod: String?, status: String?, startDate: String?, endDate: String?,

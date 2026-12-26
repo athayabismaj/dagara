@@ -126,6 +126,7 @@ data class CashSessionReportSummary(
     val totalOpeningCash: Long = 0L,
     val totalCashSales: Long = 0L,
     val totalCashInReceivable: Long = 0L,
+    val totalManualCashIn: Long = 0L,
     val totalExpenses: Long = 0L,
     val totalCashOutReversal: Long = 0L,
     val totalExpectedCash: Long = 0L,

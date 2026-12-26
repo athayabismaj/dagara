@@ -16,6 +16,9 @@ object PendingSubmissionScopes {
 
     /** Isi layar "Pembayaran berhasil"; penjualannya sendiri sudah tersimpan. */
     const val LAST_SALE = "last-sale"
+
+    /** Angka shift terakhir dari server, satu per shift; dasar perkiraan kas saat offline. */
+    const val SHIFT_COPY_PREFIX = "shift-copy:"
     const val SUPPLIER_PAYMENT_PREFIX = "supplier-pay:payable:"
     const val CASHIER_PAY_DEBT = "cashier-pay-debt"
     const val CASHIER_VOID = "cashier-void"
@@ -42,7 +45,7 @@ object PendingSubmissionScopes {
     fun isObsolete(scope: String): Boolean = OBSOLETE_PREFIXES.any(scope.trim()::startsWith)
 
     /** Menghapusnya karena umur bisa membuat penjualan atau kas keluar tercatat dua kali. */
-    fun neverExpires(scope: String): Boolean = isCheckout(scope) || isCashOut(scope)
+    fun neverExpires(scope: String): Boolean = isCheckout(scope) || isCashOut(scope) || scope.trim().startsWith(SHIFT_COPY_PREFIX)
 
     /** Penjualan yang belum pasti tidak pernah kedaluwarsa: menghapusnya bisa membuat pesanan terjual dua kali. */
     fun isCheckout(scope: String): Boolean =
@@ -65,7 +68,7 @@ object PendingSubmissionScopes {
         "$PRODUCT_EDIT_PREFIX${tenantId?.trim().orEmpty()}:${productId.trim()}"
 
     /** Catatan layar yang dihapus saat keluar akun. */
-    val SCREEN_STATE_PREFIXES = PRODUCT_SAVE_PREFIXES + LAST_SALE
+    val SCREEN_STATE_PREFIXES = PRODUCT_SAVE_PREFIXES + LAST_SALE + SHIFT_COPY_PREFIX
 
     /** Bukan data yang menunggu dikirim, jadi tidak dihitung dan tidak menahan pindah usaha. */
     fun isScreenState(scope: String): Boolean = SCREEN_STATE_PREFIXES.any(scope.trim()::startsWith)

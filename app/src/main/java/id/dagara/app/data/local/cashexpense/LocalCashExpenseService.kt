@@ -1,6 +1,7 @@
 package id.dagara.app.data.local.cashexpense
 
 import androidx.room.withTransaction
+import id.dagara.app.data.cash.ShiftCashReader
 import id.dagara.app.data.local.checkout.exceedsMaxBaseQuantityScale
 import id.dagara.app.data.local.database.TbTerminalDatabase
 import id.dagara.app.data.local.entity.LocalCashExpenseEntity
@@ -14,6 +15,8 @@ import id.dagara.app.data.sync.OfflineSessionAgePolicy
 import id.dagara.app.data.sync.TrustedOfflineClock
 import id.dagara.app.data.sync.runSuspendCatching
 import id.dagara.app.data.sync.v1.SyncPayloads
+import id.dagara.app.data.model.expectedCash
+import id.dagara.app.ui.common.toRupiahText
 import java.math.BigDecimal
 
 enum class CashMovementType {
@@ -80,6 +83,13 @@ class LocalCashExpenseService(
                     )
                     if (ageAlert?.isExpired == true) {
                         return@withTransaction LocalCashExpenseResult.Failed(ageAlert.message)
+                    }
+                }
+                if (type == CashMovementType.CASH_OUT) {
+                    val shift = ShiftCashReader(database).read(cashSessionLocalId)
+                    val inDrawer = shift?.session?.expectedCash ?: BigDecimal.ZERO
+                    if (shift?.hasPendingReviews != true && amount > inDrawer) {
+                        return@withTransaction LocalCashExpenseResult.Failed("Kas di laci hanya ${inDrawer.toRupiahText()}.")
                     }
                 }
                 val expense = LocalCashExpenseEntity(

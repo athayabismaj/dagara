@@ -189,7 +189,9 @@ data class CashSessionDto(
     val difference: Long? = null,
     val totalCashSales: Long = 0L,
     val totalExpenses: Long = 0L,
+    /** Hanya cicilan piutang tunai; kas masuk yang dicatat kasir ada di [totalManualCashIn]. */
     val totalCashInReceivable: Long = 0L,
+    val totalManualCashIn: Long = 0L,
     val totalCashOutReversal: Long = 0L,
     val transactionCount: Long? = null,
     val totalSales: Long? = null,
@@ -237,7 +239,9 @@ data class CashSessionSummaryDto(
     val closedAt: String? = null,
     val openingCash: Long = 0L,
     val totalCashSales: Long = 0L,
+    /** Hanya cicilan piutang tunai; kas masuk yang dicatat kasir ada di [totalManualCashIn]. */
     val totalCashInReceivable: Long = 0L,
+    val totalManualCashIn: Long = 0L,
     val totalExpenses: Long = 0L,
     val totalCashOutReversal: Long = 0L,
     val transactionCount: Long? = null,

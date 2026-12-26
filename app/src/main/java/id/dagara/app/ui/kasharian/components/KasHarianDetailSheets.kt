@@ -243,9 +243,10 @@ internal fun ShiftDetailSheet(
             DetailSectionBlock(title = "Hitungan kas", isTablet = isTablet, colors = colors) {
                 CalcRow("", "Uang awal", formatRupiahFull(session.openingCash.toLong()), isTablet = isTablet, colors = colors)
                 CalcRow("+", "Penjualan tunai", formatRupiahFull(session.totalCashSales.toLong()), isTablet = isTablet, colors = colors)
-                CalcRow("+", "Cicilan piutang tunai", formatRupiahFull(session.totalCashIn.toLong()), isTablet = isTablet, colors = colors)
+                CalcRow("+", "Cicilan piutang tunai", formatRupiahFull(session.totalReceivableCash.toLong()), isTablet = isTablet, colors = colors)
+                CalcRow("+", "Kas masuk", formatRupiahFull(session.totalManualCashIn.toLong()), isTablet = isTablet, colors = colors)
                 if (session.totalCashOutReversal > BigDecimal.ZERO) {
-                    CalcRow("−", "Uang keluar batal/refund", formatRupiahFull(session.totalCashOutReversal.toLong()), isTablet = isTablet, colors = colors)
+                    CalcRow("−", "Uang dikembalikan", formatRupiahFull(session.totalCashOutReversal.toLong()), isTablet = isTablet, colors = colors)
                 }
                 CalcRow(
                     sign = "−",

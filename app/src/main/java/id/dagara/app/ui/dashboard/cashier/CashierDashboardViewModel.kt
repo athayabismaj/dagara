@@ -174,7 +174,6 @@ class CashierDashboardViewModel(
                 systemCash = localSession.expectedCash?.toBigDecimal() ?: localSession.startingCash.toBigDecimal(),
                 difference = localSession.difference?.toBigDecimal(),
                 totalExpenses = BigDecimal.ZERO,
-                totalCashIn = BigDecimal.ZERO,
                 notes = localSession.openingNote,
                 status = localSession.status
             )
@@ -185,7 +184,7 @@ class CashierDashboardViewModel(
                     openingCash = session.openingCash,
                     systemCash = session.systemCash ?: session.openingCash,
                     totalExpenses = session.totalExpenses,
-                    totalCashIn = session.totalCashIn,
+                    totalCashIn = session.totalManualCashIn,
                     shiftOpenedTimeFormatted = session.openedAt.toDisplayTime(),
                     shiftDurationFormatted = formatShiftDuration(session.openedAt),
                     errorMessage = null
@@ -311,7 +310,7 @@ class CashierDashboardViewModel(
                     openingCash = session.openingCash,
                     systemCash = session.systemCash ?: session.openingCash,
                     totalExpenses = session.totalExpenses,
-                    totalCashIn = session.totalCashIn,
+                    totalCashIn = session.totalManualCashIn,
                     todayTransactionsCount = validTransactions.size,
                     todaySalesRevenue = totalRevenue,
                     cashRevenue = cashRevenue,
@@ -331,7 +330,7 @@ class CashierDashboardViewModel(
                     openingCash = session.openingCash,
                     systemCash = session.systemCash ?: session.openingCash,
                     totalExpenses = session.totalExpenses,
-                    totalCashIn = session.totalCashIn,
+                    totalCashIn = session.totalManualCashIn,
                     shiftOpenedTimeFormatted = session.openedAt.toDisplayTime(),
                     shiftDurationFormatted = formatShiftDuration(session.openedAt)
                 )

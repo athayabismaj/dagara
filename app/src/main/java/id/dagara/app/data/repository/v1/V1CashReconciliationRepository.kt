@@ -120,12 +120,8 @@ class V1CashReconciliationRepository(
         }.updateBackendHealth()
     }
 
-    override suspend fun getActiveSession(): RepositoryResult<CashSession?> {
-        val active = fetchActive().updateBackendHealth()
-        if (active !is RepositoryResult.Success) return active
-        val session = active.data ?: return active
-        return RepositoryResult.Success(withSummaryBestEffort(session))
-    }
+    /** Jawabannya sudah memuat semua angka kas, jadi tidak ada angka sebagian bila permintaan kedua gagal. */
+    override suspend fun getActiveSession(): RepositoryResult<CashSession?> = fetchActive().updateBackendHealth()
 
     override suspend fun getSessionById(id: String): RepositoryResult<CashSession> {
         val result = safeApiCall { api.get(id) }.toRepositoryResult { envelope ->
@@ -574,7 +570,8 @@ internal fun CashSessionDto.toCashSession(): CashSession = CashSession(
     systemCash = BigDecimal.valueOf(expectedCash),
     difference = difference?.let(BigDecimal::valueOf),
     totalExpenses = BigDecimal.valueOf(totalExpenses),
-    totalCashIn = BigDecimal.valueOf(totalCashInReceivable),
+    totalReceivableCash = BigDecimal.valueOf(totalCashInReceivable),
+    totalManualCashIn = BigDecimal.valueOf(totalManualCashIn),
     notes = closingNote ?: openingNote,
     status = status,
     sessionNumber = sessionNumber.takeIf(String::isNotBlank),
@@ -600,7 +597,8 @@ internal fun CashSession.mergeSummary(summary: CashSessionSummaryDto): CashSessi
     status = summary.status.ifBlank { status },
     systemCash = BigDecimal.valueOf(summary.expectedCash),
     totalExpenses = BigDecimal.valueOf(summary.totalExpenses),
-    totalCashIn = BigDecimal.valueOf(summary.totalCashInReceivable),
+    totalReceivableCash = BigDecimal.valueOf(summary.totalCashInReceivable),
+    totalManualCashIn = BigDecimal.valueOf(summary.totalManualCashIn),
     totalCashSales = BigDecimal.valueOf(summary.totalCashSales),
     totalCashOutReversal = BigDecimal.valueOf(summary.totalCashOutReversal),
     transactionCount = summary.transactionCount ?: transactionCount,

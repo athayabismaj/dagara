@@ -128,7 +128,7 @@ internal class DashboardPeriodLoader(
                 report.summary.closedCount == 0L ->
                 report.summary.totalCashSales + report.summary.totalCashInReceivable
             openSessions.size.toLong() >= dashboard.openCashSessionCount ->
-                openSessions.sumOf { it.totalCashSales.toLong() + it.totalCashIn.toLong() }
+                openSessions.sumOf { it.totalCashSales.toLong() + it.totalReceivableCash.toLong() }
             else -> null
         }
     }

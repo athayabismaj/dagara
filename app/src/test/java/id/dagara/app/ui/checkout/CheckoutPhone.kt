@@ -31,6 +31,7 @@ import id.dagara.app.data.cash.FakeShiftServer
 import id.dagara.app.data.cash.CashOutSubmitter
 import id.dagara.app.data.cash.QueuedShiftSender
 import id.dagara.app.data.cash.send
+import id.dagara.app.data.cash.ShiftCopyStore
 import id.dagara.app.data.cash.ShiftSender
 import id.dagara.app.data.cash.repository
 import id.dagara.app.data.repository.CashReconciliationRepository
@@ -82,6 +83,7 @@ internal class CheckoutPhone(
     private val customers = CustomerLocalDataSource(database.customerDao())
     val sessions = CashSessionLocalDataSource(
         database.cashSessionDao(), database.transactionDao(), database.cashExpenseDao(), database.syncQueueDao(),
+        ShiftCopyStore(database.pendingSubmissionDao()), { now },
     )
     val customerServer = FakeCustomerServer(customers) { now }
     val shift = FakeOpenShift { server.byReceiptResult(it) }
@@ -289,7 +291,7 @@ internal class CheckoutPhone(
 
     private suspend fun cashFromSales(): Long {
         val session = database.cashSessionDao().getLatestByStatus("OPEN")!!
-        return database.paymentDao().sumCashPaymentsByCashSession(session.localId).toBigDecimal().toLong()
+        return database.paymentDao().sumCashPaymentsAfter(session.localId, Long.MIN_VALUE).toBigDecimal().toLong()
     }
 
     fun close() {

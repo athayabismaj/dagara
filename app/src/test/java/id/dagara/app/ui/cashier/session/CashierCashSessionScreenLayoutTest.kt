@@ -204,8 +204,6 @@ class CashierCashSessionScreenLayoutTest {
         var historyCalls = 0
         val emptyMovementsState = activeShiftSampleState().copy(
             cashMovements = emptyList(),
-            totalCashIn = BigDecimal.ZERO,
-            totalCashOut = BigDecimal.ZERO,
         )
 
         composeRule.setContent {
@@ -245,7 +243,7 @@ class CashierCashSessionScreenLayoutTest {
             systemCash = BigDecimal("397000"),
             difference = null,
             totalExpenses = BigDecimal("15000"),
-            totalCashIn = BigDecimal("50000"),
+            totalManualCashIn = BigDecimal("50000"),
             notes = null,
             status = "OPEN",
             totalCashSales = BigDecimal("162000"),
@@ -305,8 +303,6 @@ class CashierCashSessionScreenLayoutTest {
             transactions = transactions,
             cashMovements = movements,
             total = 2,
-            totalCashIn = BigDecimal("50000"),
-            totalCashOut = BigDecimal("15000"),
         )
     }
 }

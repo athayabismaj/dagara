@@ -714,7 +714,7 @@ fun KasShiftBreakdownCard(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            ShiftBreakdownContent(summary, uiState.activeSession?.openingCash ?: BigDecimal.ZERO)
+            ShiftBreakdownContent(summary)
         }
     }
 }
@@ -751,7 +751,7 @@ fun ShiftPaymentBreakdownBottomSheet(
             HorizontalDivider(color = OwnerDivider)
 
             ShiftDataNotice(uiState)
-            uiState.shiftSummary()?.let { ShiftBreakdownContent(it, session?.openingCash ?: BigDecimal.ZERO) }
+            uiState.shiftSummary()?.let { ShiftBreakdownContent(it) }
         }
     }
 }

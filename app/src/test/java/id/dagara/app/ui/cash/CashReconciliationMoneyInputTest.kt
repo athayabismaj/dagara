@@ -216,8 +216,6 @@ class CashReconciliationMoneyInputTest {
         assertEquals("Pecahan 5rb", state.cashMovements[1].title)
         assertEquals("Tambah Modal Kembalian", state.cashMovements[1].categoryLabel)
         assertEquals(true, state.cashMovements[1].isCashIn)
-        assertEquals(0, BigDecimal("50000").compareTo(state.totalCashIn))
-        assertEquals(0, BigDecimal("15000").compareTo(state.totalCashOut))
     }
 
     @Test

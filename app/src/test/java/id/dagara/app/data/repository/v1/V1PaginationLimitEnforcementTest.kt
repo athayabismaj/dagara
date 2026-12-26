@@ -460,7 +460,7 @@ class V1PaginationLimitEnforcementTest {
                     systemCash = BigDecimal("130000"),
                     difference = null,
                     totalExpenses = BigDecimal.ZERO,
-                    totalCashIn = BigDecimal.ZERO,
+                    totalReceivableCash = BigDecimal.ZERO,
                     notes = null,
                     status = "OPEN",
                 )

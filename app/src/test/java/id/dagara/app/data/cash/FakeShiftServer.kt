@@ -118,8 +118,10 @@ internal class FakeShiftServer(private val clockMillis: () -> Long) {
         cashierName = "Sari", status = if (shift.isOpen) "OPEN" else "CLOSED", openedAt = shift.openedAt, closedAt = shift.closedAt,
         openingCash = shift.openingCash, expectedCash = shift.expectedCash, closingCash = shift.closingCash,
         difference = shift.closingCash?.let { it - shift.expectedCash }, totalCashSales = shift.cashSales,
-        totalExpenses = shift.expenses.sumOf { it.amount }, totalCashInReceivable = shift.receivableCash,
+        totalExpenses = shift.expenses.sumOf { it.amount }, totalCashInReceivable = shift.receivableCash, totalManualCashIn = shift.manualCashIn,
         totalCashOutReversal = shift.returnedCash, hasPendingReviews = shift.hasPendingReviews,
+        transactionCount = shift.saleIds.size.toLong(), totalSales = shift.cashSales, netCashSales = shift.cashSales - shift.returnedCash,
+        totalNonCashSales = 0,
     )
 
     private fun close(shift: ServerShift, closingCash: Long, at: String) {
@@ -148,7 +150,7 @@ internal class FakeShiftServer(private val clockMillis: () -> Long) {
                     data = CashSessionSummaryDto(
                         sessionId = shift.id, sessionNumber = "SHF-${shift.id.takeLast(1)}", terminalCode = shift.terminal,
                         status = if (shift.isOpen) "OPEN" else "CLOSED", openingCash = shift.openingCash, totalCashSales = shift.cashSales,
-                        totalCashInReceivable = shift.receivableCash, totalExpenses = shift.expenses.sumOf { it.amount },
+                        totalCashInReceivable = shift.receivableCash, totalManualCashIn = shift.manualCashIn, totalExpenses = shift.expenses.sumOf { it.amount },
                         totalCashOutReversal = shift.returnedCash, expectedCash = shift.expectedCash, closingCash = shift.closingCash,
                         difference = shift.closingCash?.let { it - shift.expectedCash }, transactionCount = shift.saleIds.size.toLong(),
                         totalSales = shift.cashSales, netCashSales = shift.cashSales - shift.returnedCash, totalNonCashSales = 0,

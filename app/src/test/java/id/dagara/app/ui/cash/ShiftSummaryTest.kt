@@ -10,11 +10,15 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import id.dagara.app.data.model.CashSession
 import id.dagara.app.data.model.CashTransaction
+import id.dagara.app.data.model.ShiftEstimate
+import id.dagara.app.data.model.UnsentShiftData
 import id.dagara.app.ui.cashier.session.CashierCashSessionScreen
 import id.dagara.app.ui.cashier.session.components.ShiftClosureBottomSheetModal
 import id.dagara.app.ui.cashier.session.components.ShiftPaymentBreakdownBottomSheet
 import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
+import java.time.Instant
+import java.time.ZoneId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Rule
@@ -46,34 +50,30 @@ class ShiftSummaryTest {
         val summary = online.shiftSummary()!!
         assertEquals(listOf(2_500_000L, 950_000L, 900_000L, 650_000L), listOf(summary.omzet, summary.cash, summary.nonCash, summary.unpaid).map { it.toLong() })
         assertEquals(25L, summary.transactionCount)
-        assertEquals(1_000_000L to 50_000L, summary.drawerCashSales.toLong() to summary.returnedCash.toLong())
+        assertEquals(1_000_000L to 50_000L, summary.drawer?.cashSales?.toLong() to summary.drawer?.returned?.toLong())
         assertNull(online.shiftDataNote())
     }
 
     @Test fun `ringkasan yang belum termuat tidak diganti angka dari halaman transaksi`() =
         assertNull(online.copy(activeSession = session.copy(totalSales = null)).shiftSummary())
 
-    @Test fun `offline hanya memakai data di HP ini dan nota batal tidak dihitung`() {
-        val offline = CashReconciliationUiState(
-            activeSession = session.copy(totalSales = null), isUsingLocalActiveSession = true, localCashSales = money(100_000),
-            transactions = listOf(sale(1, 100_000), sale(2, 70_000), sale(3, 50_000, paid = 0), sale(4, 999_000, status = "VOIDED")),
-        )
-        val summary = offline.shiftSummary()!!
-        assertEquals(listOf(220_000L, 100_000L, 70_000L, 50_000L), listOf(summary.omzet, summary.cash, summary.nonCash, summary.unpaid).map { it.toLong() })
-        assertEquals(3L, summary.transactionCount)
-        assertEquals("Hanya data di HP ini. Penjualan online pada shift ini belum termasuk.", offline.shiftDataNote())
-        assertEquals("Hanya data di HP ini, belum masuk server.", offline.copy(activeSession = session.copy(id = "LOCAL-7")).shiftDataNote())
+    @Test fun `rincian yang tidak lengkap tidak ditulis 0`() {
+        val summary = online.copy(activeSession = session.copy(systemCash = money(1_880_000))).shiftSummary()!!
+        assertNull(summary.drawer)
+        assertEquals(950_000L, summary.cash.toLong())
     }
 
-    @Test fun `online menyebut data HP yang belum masuk server`() {
+    @Test fun `perkiraan menyebut yang belum masuk server dan jam angka server terakhir`() {
+        val wita = ZoneId.of("Asia/Makassar")
+        val at = Instant.parse("2026-12-07T02:00:00Z").toEpochMilli()
+        fun note(estimate: ShiftEstimate) = estimate.note(wita)
+        assertEquals("2 penjualan (Rp 150.000) dan 1 kas keluar belum masuk server.", note(ShiftEstimate(at, true, UnsentShiftData(2, money(150_000), cashOutCount = 1))))
         assertEquals(
-            "2 penjualan (Rp 150.000) dan 1 pengeluaran belum masuk server, jadi belum termasuk angka ini.",
-            online.copy(unsentShiftData = UnsentShiftData(2, money(150_000), 1)).shiftDataNote(),
+            "2 penjualan (Rp 150.000), 1 kas masuk dan 1 kas keluar belum masuk server. Penjualan online setelah 7 Des 10.00 belum termasuk.",
+            note(ShiftEstimate(at, false, UnsentShiftData(2, money(150_000), 1, 1))),
         )
-        assertEquals(
-            "1 pengeluaran belum masuk server, jadi belum termasuk angka ini.",
-            online.copy(unsentShiftData = UnsentShiftData(expenseCount = 1)).shiftDataNote(),
-        )
+        assertEquals("Penjualan online setelah 7 Des 10.00 belum termasuk.", note(ShiftEstimate(at)))
+        assertEquals("Shift ini belum masuk server.", note(ShiftEstimate()))
     }
 }
 
@@ -119,7 +119,7 @@ class ShiftSummaryScreenTest {
     }
 
     @Test fun `data yang belum masuk server disebut di layar dan form tutup shift`() {
-        val state = online.copy(unsentShiftData = UnsentShiftData(2, money(150_000), 1))
+        val state = online.copy(activeSession = session.copy(estimate = ShiftEstimate(1L, true, UnsentShiftData(2, money(150_000), cashOutCount = 1))))
         show { Screen(state) }
         composeRule.onNodeWithText(state.shiftDataNote()!!).assertIsDisplayed()
         composeRule.onNodeWithTag("kas-close-shift-btn").performClick()
@@ -127,11 +127,11 @@ class ShiftSummaryScreenTest {
     }
 
     @Test fun `form tutup shift offline menjelaskan penjualan online belum termasuk`() {
-        val offline = CashReconciliationUiState(activeSession = session, isUsingLocalActiveSession = true, localCashSales = money(100_000))
+        val offline = CashReconciliationUiState(activeSession = session.copy(estimate = ShiftEstimate(1L)), isUsingLocalActiveSession = true)
         show(dark = true) {
             ShiftClosureBottomSheetModal(onDismiss = {}, uiState = offline, cashAmount = "", notes = "", onCashChange = {}, onNotesChange = {}, onSubmit = {}, isSubmitting = false)
         }
         composeRule.onNodeWithText(offline.shiftDataNote()!!).assertIsDisplayed()
-        composeRule.onNodeWithText("Tunai: +Rp 100.000").assertIsDisplayed()
+        composeRule.onNodeWithText("Tunai: +Rp 1.000.000").assertIsDisplayed()
     }
 }

@@ -23,6 +23,9 @@ import id.dagara.app.data.local.model.SyncStatus
 import id.dagara.app.data.model.CashExpense
 import id.dagara.app.data.model.CashExpensePage
 import id.dagara.app.data.model.CashSession
+import id.dagara.app.data.model.cash
+import id.dagara.app.data.cash.ShiftCopyStore
+import id.dagara.app.data.local.database.PendingSubmissionScopes
 import id.dagara.app.data.model.CashSessionPage
 import id.dagara.app.data.model.CashTransactionDetail
 import id.dagara.app.data.model.CashTransactionPage
@@ -58,6 +61,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -101,6 +105,7 @@ class CashReconciliationViewModelOfflineTest {
             transactionDao = database.transactionDao(),
             cashExpenseDao = database.cashExpenseDao(),
             syncQueueDao = database.syncQueueDao(),
+            shiftCopies = ShiftCopyStore(database.pendingSubmissionDao()),
         )
         localCashSessionService = LocalCashSessionService(database, "device-test", roleProvider = { "KASIR" })
         localCashExpenseService = LocalCashExpenseService(database, "device-test")
@@ -646,7 +651,6 @@ class CashReconciliationViewModelOfflineTest {
 
         val state = vm.uiState.value
         assertTrue(state.isUsingLocalActiveSession)
-        assertEquals(listOf("TRX-10122026-01-004", "TRX-10122026-01-003"), state.transactions.map { it.receiptId })
         assertEquals(2L, state.total)
         // Laci = modal + penjualan tunai saja; piutang tidak masuk laci.
         assertEquals(0, BigDecimal("383000").compareTo(state.systemCash))
@@ -654,7 +658,7 @@ class CashReconciliationViewModelOfflineTest {
         assertEquals(0, BigDecimal("402780").compareTo(summary.omzet))
         assertEquals(0, BigDecimal("183000").compareTo(summary.cash))
         assertEquals(0, BigDecimal("219780").compareTo(summary.unpaid))
-        assertEquals("Hanya data di HP ini, belum masuk server.", state.shiftDataNote())
+        assertEquals("2 penjualan (Rp 402.780) belum masuk server.", state.shiftDataNote())
 
         // Slip shift yang ditutup offline memakai penjualan tunai yang sama, bukan Rp 0.
         nowMillis += 60_000L
@@ -662,7 +666,7 @@ class CashReconciliationViewModelOfflineTest {
         vm.closeSession()
         advanceUntilIdle()
         val closed = vm.uiState.value.lastClosedSession!!
-        assertTrue(closed.hasCashBreakdown)
+        assertNotNull(closed.cash)
         assertEquals(0, BigDecimal("183000").compareTo(closed.totalCashSales))
         assertEquals(0, BigDecimal("383000").compareTo(closed.systemCash))
     }
@@ -698,8 +702,8 @@ class CashReconciliationViewModelOfflineTest {
 
         vm.loadCash()
         advanceUntilIdle()
-        assertEquals("1 penjualan (Rp 40.000) belum masuk server, jadi belum termasuk angka ini.", vm.uiState.value.shiftDataNote())
-        assertEquals(0, BigDecimal("100000").compareTo(vm.uiState.value.shiftSummary()!!.omzet))
+        assertEquals("1 penjualan (Rp 40.000) belum masuk server.", vm.uiState.value.shiftDataNote())
+        assertEquals("yang belum terkirim sudah ikut dihitung", 0, BigDecimal("140000").compareTo(vm.uiState.value.shiftSummary()!!.omzet))
 
         backendHealthMonitor.markUnreachable()
         repo.activeSessionResult = RepositoryResult.Error("CONNECTION_FAILED", "offline")
@@ -709,17 +713,17 @@ class CashReconciliationViewModelOfflineTest {
         assertTrue(offline.isUsingLocalActiveSession)
         // Kas server terakhir 300.000 sudah memuat penjualan yang tersinkron; tinggal ditambah 40.000.
         assertEquals(0, BigDecimal("340000").compareTo(offline.systemCash))
-        assertEquals("Hanya data di HP ini. Penjualan online pada shift ini belum termasuk.", offline.shiftDataNote())
-        assertTrue(offline.activeSession!!.hasCashBreakdown)
+        assertTrue(offline.shiftDataNote()!!.startsWith("1 penjualan (Rp 40.000) belum masuk server. Penjualan online setelah "))
+        assertEquals(0, BigDecimal("140000").compareTo(offline.activeSession!!.cash!!.cashSales))
 
-        // Kas server memuat 25.000 dari HP lain: rincian HP ini tidak lengkap, jadi tidak boleh ditulis sebagai angka shift.
-        val mirror = database.cashSessionDao().getByLocalId(localId)!!
-        database.cashSessionDao().upsert(mirror.copy(expectedCash = ScaledDecimal2.ofWhole(325_000L)))
+        // Versi lama tidak menyimpan rincian server: rincian dari HP ini tidak lengkap, jadi tidak boleh ditulis sebagai angka shift.
+        database.pendingSubmissionDao().deleteByScopePrefix(PendingSubmissionScopes.SHIFT_COPY_PREFIX)
         vm.loadCash()
         advanceUntilIdle()
         val partial = vm.uiState.value.activeSession!!
-        assertFalse(partial.hasCashBreakdown)
-        assertTrue(CashSessionSummaryFormatter.buildShiftSettlementWhatsAppText(partial).contains("Penjualan Tunai   : Belum termuat"))
+        assertNull(partial.cash)
+        assertEquals(0, BigDecimal("340000").compareTo(partial.systemCash))
+        assertTrue(CashSessionSummaryFormatter.buildShiftSettlementWhatsAppText(partial).contains(Regex("Rincian +: Belum termuat")))
     }
 
     private fun buildVm(repository: CashReconciliationRepository): CashReconciliationViewModel {

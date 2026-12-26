@@ -81,7 +81,7 @@ class CashierDashboardViewModelTest {
             systemCash = BigDecimal("350000"),
             difference = null,
             totalExpenses = BigDecimal.ZERO,
-            totalCashIn = BigDecimal.ZERO,
+            totalReceivableCash = BigDecimal.ZERO,
             notes = "Shift Pagi",
             status = "OPEN"
         )
