@@ -1,7 +1,6 @@
 package id.dagara.app.ui.checkout
 
 import id.dagara.app.data.local.checkout.OfflineCheckoutV1Data
-import id.dagara.app.data.model.CheckoutPaymentLine
 import id.dagara.app.data.remote.v1.SyncCheckoutItemRequestDto
 import id.dagara.app.data.remote.v1.SyncCheckoutTotalsDto
 import id.dagara.app.data.remote.v1.SyncEntityRefDto
@@ -12,7 +11,6 @@ import id.dagara.app.data.sync.v1.SyncPayloads
 import id.dagara.app.data.sync.v1.SyncSettlementCalculator
 import id.dagara.app.domain.pricing.CalculateResult
 import id.dagara.app.domain.pricing.PaymentType
-import id.dagara.app.ui.common.parseWholeRupiahInput
 
 /** Hasil perencanaan body `/sync/checkouts` untuk checkout offline. */
 internal sealed interface OfflineCheckoutPlan {
@@ -27,7 +25,7 @@ internal sealed interface OfflineCheckoutPlan {
  */
 internal object OfflineCheckoutPayloadPlanner {
     const val QUOTATION_OFFLINE_MESSAGE =
-        "Checkout dari RAB hanya bisa online agar harga RAB berlaku. Sambungkan internet atau lepas tautan RAB."
+        "Penawaran hanya bisa dijual saat online supaya harganya berlaku. Sambungkan internet atau lepas penawarannya."
 
     const val MANUAL_DISCOUNT_OFFLINE_MESSAGE =
         "Diskon manual tidak tersedia saat offline. Hapus diskon manual atau tunggu koneksi kembali."
@@ -122,38 +120,10 @@ internal object OfflineCheckoutPayloadPlanner {
             settings = CartPricing.settingsOf(state),
         )?.result
 
-    private fun paymentPlan(state: CheckoutUiState, total: Long): Result<V1PaymentPlan> {
-        val split = state.isSplitPaymentEnabled
-        val lines = if (split) {
-            state.splitPaymentLines.mapNotNull { line ->
-                val amount = parseWholeRupiahInput(line.amountInput) ?: return@mapNotNull null
-                CheckoutPaymentLine(
-                    method = line.method.apiValue(),
-                    amount = amount.toPlainString(),
-                    reference = line.reference.trim().takeIf(String::isNotEmpty),
-                )
-            }
-        } else {
-            null
-        }
-        val paymentMethod = if (split) {
-            if (state.isSplitDpMode) "dp" else ""
-        } else {
-            state.selectedPaymentMethod.apiValue()
-        }
-        val amountPaid = when {
-            split -> "0"
-            state.selectedPaymentMethod == PaymentMethod.DP -> state.amountPaidInput
-            state.selectedPaymentMethod == PaymentMethod.TUNAI ->
-                // Uang diterima; kembaliannya dihitung seperti server.
-                if (state.isExactCash) total.toString() else parseWholeRupiahInput(state.amountPaidInput)?.toPlainString() ?: "0"
-            else -> total.toString()
-        }
-        return CheckoutV1PaymentMapper.plan(
-            paymentMethod = paymentMethod,
-            amountPaid = amountPaid,
-            payments = lines,
-            expectedTotal = total,
-        )
-    }
+    private fun paymentPlan(state: CheckoutUiState, total: Long): Result<V1PaymentPlan> = CheckoutV1PaymentMapper.plan(
+        paymentMethod = state.selectedPaymentMethod.apiValue(),
+        amountPaid = state.amountTendered(total.toBigDecimal()).toPlainString(),
+        payments = state.paymentLines(total.toBigDecimal()),
+        expectedTotal = total,
+    )
 }

@@ -192,15 +192,20 @@ internal fun KeranjangReadOnly(
     onEdit: () -> Unit,
     colors: DagaraColorTokens,
     modifier: Modifier = Modifier,
+    /** Pelanggan dan diskon nota masih bisa diubah dari sini. */
+    actions: KeranjangActions? = null,
     nowMillis: Long = System.currentTimeMillis(),
 ) {
     val rows = remember(state, nowMillis) { state.keranjangRows(nowMillis) }
+    val editing = actions?.takeIf { state.isCartEditable }
     LazyColumn(modifier = modifier.fillMaxWidth().testTag("keranjang-baca"), contentPadding = PaddingValues(16.dp)) {
-        item(key = "pelanggan") { KeranjangCustomerCard(state.selectedCustomer, onClick = null, colors = colors) }
+        item(key = "pelanggan") { KeranjangCustomerCard(state.selectedCustomer, onClick = editing?.onPickCustomer, colors = colors) }
         item(key = "jumlah") {
             Row(modifier = Modifier.fillMaxWidth().padding(top = 8.dp, start = 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 KeranjangSectionLabel("${state.cartItems.productKindCount()} barang", colors, Modifier.weight(1f))
-                KeranjangLink("Ubah", "Ubah keranjang", enabled = !state.isLoading, testTag = "keranjang-ubah", colors = colors, onClick = onEdit)
+                if (state.isCartEditable) {
+                    KeranjangLink("Ubah", "Ubah keranjang", enabled = true, testTag = "keranjang-ubah", colors = colors, onClick = onEdit)
+                }
             }
         }
         item(key = "barang") {
@@ -216,7 +221,7 @@ internal fun KeranjangReadOnly(
         item(key = "rincian") {
             Column(modifier = Modifier.padding(top = 20.dp)) {
                 KeranjangSectionLabel("Rincian", colors, Modifier.padding(start = 4.dp, bottom = 8.dp))
-                KeranjangRincian(state.rincianRows(nowMillis), actions = null, colors = colors)
+                KeranjangRincian(state.rincianRows(nowMillis), actions = editing, colors = colors)
             }
         }
     }

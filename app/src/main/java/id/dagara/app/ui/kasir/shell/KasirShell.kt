@@ -108,6 +108,8 @@ internal fun KasirShell(
     /** Pengunci milik halaman; `null` = kerangka yang mengunci dan menampilkan papan PIN. */
     onLockScreen: (() -> Unit)? = null,
     pinUnlockService: PinUnlockService? = null,
+    /** `false` menahan pindah halaman dan keluar akun, misalnya selama pembayaran sedang disimpan. */
+    canLeave: () -> Boolean = { true },
     signals: KasirSidebarSignals = LocalKasirSidebarSignals.current,
     colors: DagaraColorTokens = rememberDagaraColors(),
     content: @Composable BoxScope.() -> Unit,
@@ -130,6 +132,7 @@ internal fun KasirShell(
 
     fun openMenu(menu: KasirMenu) {
         drawer.close()
+        if (menu != KasirMenu.KUNCI_LAYAR && menu != KasirMenu.NOTIFIKASI && !canLeave()) return
         when (menu) {
             KasirMenu.KASIR -> navigator?.invoke(KasirTujuan.KASIR)
             KasirMenu.NOTIFIKASI -> showNotice = true
@@ -154,11 +157,11 @@ internal fun KasirShell(
                 onMenuClick = ::openMenu,
                 onProfileClick = {
                     drawer.close()
-                    navigator?.invoke(KasirTujuan.PROFIL)
+                    if (canLeave()) navigator?.invoke(KasirTujuan.PROFIL)
                 },
                 onLogoutClick = {
                     drawer.close()
-                    showLogout = true
+                    if (canLeave()) showLogout = true
                 },
                 colors = colors,
                 modifier = sidebarModifier,
@@ -234,7 +237,7 @@ internal fun KasirShell(
             actionLabel = if (signals.sync.needsAttention) "Lihat" else null,
             onAction = {
                 showNotice = false
-                navigator?.invoke(KasirTujuan.SINKRON)
+                if (canLeave()) navigator?.invoke(KasirTujuan.SINKRON)
             },
             onDismiss = { showNotice = false },
             visible = showNotice,
@@ -244,7 +247,7 @@ internal fun KasirShell(
         )
 
         if (showLogout) {
-            LogoutConfirmation(onDismiss = { showLogout = false }, onLogout = onLogout, colors = colors)
+            LogoutConfirmation(onDismiss = { showLogout = false }, onLogout = { if (canLeave()) onLogout() else showLogout = false }, colors = colors)
         }
 
         CashierQuickPinLockHostOverlay(

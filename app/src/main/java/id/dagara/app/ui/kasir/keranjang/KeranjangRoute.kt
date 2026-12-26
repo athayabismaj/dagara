@@ -38,7 +38,6 @@ internal fun KeranjangRoute(
     managerApprovalRepository: ManagerApprovalRepository,
     onBack: () -> Unit,
     onNavigateToPayment: () -> Unit,
-    onNavigateToReceipt: (String) -> Unit,
     onLogout: () -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -59,11 +58,8 @@ internal fun KeranjangRoute(
             viewModel.clearErrorEvent()
         }
     }
-    LaunchedEffect(state.completedSale) {
-        val receiptId = state.completedSale?.receiptId ?: return@LaunchedEffect
-        viewModel.startNewSale()
-        onNavigateToReceipt(receiptId)
-    }
+    // Pesanan yang belum pasti ternyata tersimpan: lembar berhasilnya tampil di halaman Kasir.
+    LaunchedEffect(state.completedSale != null) { if (state.completedSale != null) onBack() }
     LaunchedEffect(viewModel) {
         viewModel.checkoutEvents.collect { event ->
             when (event) {

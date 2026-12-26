@@ -16,7 +16,6 @@ import id.dagara.app.data.model.DiscountType
 import id.dagara.app.ui.checkout.CartItem
 import id.dagara.app.ui.checkout.CartItemNotice
 import id.dagara.app.ui.checkout.CartProduct
-import id.dagara.app.ui.checkout.CashierPaymentScreen
 import id.dagara.app.ui.checkout.CheckoutUiState
 import id.dagara.app.ui.checkout.DiscountSheet
 import id.dagara.app.ui.checkout.DiscountTarget
@@ -40,7 +39,6 @@ private const val HP = "w390dp-h844dp-xhdpi"
 private const val HP_GELAP = "w390dp-h844dp-night-xhdpi"
 private const val TEGAK = "w800dp-h1280dp-mdpi"
 private const val MENDATAR = "w1280dp-h800dp-mdpi"
-private const val MENDATAR_GELAP = "w1280dp-h800dp-night-mdpi"
 
 /** Tangkapan layar Keranjang dan pop up-nya untuk dibandingkan dengan desain; hasilnya di `app/build/roborazzi`. */
 @RunWith(RobolectricTestRunner::class)
@@ -135,14 +133,4 @@ class KeranjangScreenshotTest {
     @Test @Config(qualifiers = HP_GELAP) fun tambahPelangganGelap() = tambah("tambah_pelanggan_gelap")
 
     @Test fun penawaran() = tangkap("penawaran") { SimpanPenawaranSheet(isi, {}, {}, {}, {}, {}) }
-
-    private fun bayar(nama: String) = tangkap(nama) {
-        CashierPaymentScreen(
-            name = "Andi", role = "KASIR", state = isi, onOpenCustomerPicker = {}, onOpenNotaDiscount = {}, onSelectPayment = {},
-            onAmountPaidChanged = {}, onCheckout = {}, onBackToCart = {},
-        )
-    }
-    @Test @Config(qualifiers = MENDATAR) fun bayarMendatar() = bayar("bayar_mendatar")
-    @Test @Config(qualifiers = MENDATAR_GELAP) fun bayarMendatarGelap() = bayar("bayar_mendatar_gelap")
-    @Test @Config(qualifiers = TEGAK) fun bayarTegak() = bayar("bayar_tegak")
 }

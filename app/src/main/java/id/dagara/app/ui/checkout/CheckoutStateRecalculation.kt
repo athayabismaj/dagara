@@ -1,8 +1,6 @@
 package id.dagara.app.ui.checkout
 
 import id.dagara.app.data.model.CheckoutDiscount
-import id.dagara.app.domain.pricing.PaymentType
-import id.dagara.app.ui.common.parseWholeRupiahInput
 import java.math.BigDecimal
 import java.util.UUID
 
@@ -44,14 +42,4 @@ internal fun CheckoutUiState.recalculateCheckoutState(
         amountPaidInput = amountInputFor(finalTotal),
         errorEvent = null,
     )
-}
-
-/** Sama dengan petunjuk preview v1: kredit tanpa tunai; split → ada baris tunai; DP → tunai. */
-internal fun CheckoutUiState.hasCashPaymentFor(paymentType: PaymentType): Boolean = when {
-    paymentType == PaymentType.CREDIT -> false
-    isSplitPaymentEnabled -> splitPaymentLines.any {
-        it.method == PaymentMethod.TUNAI && (parseWholeRupiahInput(it.amountInput) ?: BigDecimal.ZERO) > BigDecimal.ZERO
-    }
-    paymentType == PaymentType.DOWN_PAYMENT -> true
-    else -> selectedPaymentMethod == PaymentMethod.TUNAI
 }

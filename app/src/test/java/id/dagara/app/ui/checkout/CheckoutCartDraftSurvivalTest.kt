@@ -282,7 +282,7 @@ class CheckoutCartDraftSurvivalTest {
         vmOnline.addProduct(semen)
         advanceUntilIdle()
 
-        vmOnline.prepareCheckout(PaymentMethod.TUNAI, BigDecimal("70000"))
+        vmOnline.prepareCheckout()
         advanceUntilIdle()
 
         val afterOnline = draftStore.load()
@@ -353,7 +353,7 @@ class CheckoutCartDraftSurvivalTest {
         advanceUntilIdle()
         assertNotNull(draftStore.load()?.activeCartJson)
 
-        vmOffline.prepareCheckout(PaymentMethod.TUNAI, BigDecimal("70000"))
+        vmOffline.prepareCheckout()
         advanceUntilIdle()
 
         val afterLocal = draftStore.load()
@@ -599,7 +599,7 @@ class CheckoutCartDraftSurvivalTest {
         )
         advanceUntilIdle()
         vmInFlight.addProduct(semen)
-        vmInFlight.prepareCheckout(PaymentMethod.TUNAI, BigDecimal("70000"))
+        vmInFlight.prepareCheckout()
         runCurrent()
 
         session2.clearSession()

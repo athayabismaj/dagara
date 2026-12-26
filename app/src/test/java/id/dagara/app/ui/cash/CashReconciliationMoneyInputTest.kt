@@ -40,12 +40,12 @@ import id.dagara.app.data.repository.CustomerRepository
 import id.dagara.app.data.repository.InventoryRepository
 import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.ui.cash.components.applyPettyCashQuickChip
+import id.dagara.app.ui.checkout.CheckoutUiState
 import id.dagara.app.ui.checkout.CheckoutViewModel
+import id.dagara.app.ui.checkout.MixedPayment
 import id.dagara.app.ui.checkout.PaymentMethod
-import id.dagara.app.ui.checkout.SplitPaymentLineUi
-import id.dagara.app.ui.checkout.validateCheckoutPaymentInput
-import id.dagara.app.ui.checkout.validateSplitCheckoutPayment
-import org.junit.Assert.assertNotNull
+import id.dagara.app.ui.checkout.amountTendered
+import id.dagara.app.ui.checkout.paymentProblem
 import java.io.IOException
 import java.math.BigDecimal
 import java.net.ConnectException
@@ -64,6 +64,7 @@ import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -283,21 +284,16 @@ class CashReconciliationMoneyInputTest {
 
         validCases.forEach { (raw, expected) ->
             checkoutVm.onAmountPaidChanged(raw)
-            val payRes = validateCheckoutPaymentInput(PaymentMethod.TUNAI, checkoutVm.uiState.value.amountPaidInput, BigDecimal("20000"))
-            assertNull("Unexpected payment error for '$raw'", payRes.error)
-            assertEquals(0, expected.compareTo(payRes.amountPaid!!))
-
-            val splitRes = validateSplitCheckoutPayment(
-                lines = listOf(
-                    SplitPaymentLineUi(method = PaymentMethod.TUNAI, amountInput = raw),
-                    SplitPaymentLineUi(method = PaymentMethod.QRIS, amountInput = "10.000"),
-                ),
-                total = expected.add(BigDecimal("10000")),
-                isDpMode = false,
-                customerSelected = false,
+            val typed = checkoutVm.uiState.value.copy(finalTotal = BigDecimal("20000"))
+            assertNull("Unexpected payment error for '$raw'", typed.paymentProblem())
+            assertEquals(0, expected.compareTo(typed.amountTendered()))
+            val mixed = CheckoutUiState(
+                selectedPaymentMethod = PaymentMethod.CAMPUR,
+                finalTotal = expected.add(BigDecimal("10000")),
+                mixedPayment = MixedPayment(cashInput = raw, otherInput = "10.000"),
             )
-            assertNull("Unexpected split payment error for '$raw'", splitRes.error)
-            assertEquals(0, expected.compareTo(splitRes.cashTendered))
+            assertNull("Unexpected split payment error for '$raw'", mixed.paymentProblem())
+            assertEquals(0, expected.compareTo(mixed.mixedPayment.cash))
 
             checkoutVm.onStartingCashChanged(raw)
             assertEquals(raw, checkoutVm.uiState.value.amountPaidInput)
@@ -306,20 +302,11 @@ class CashReconciliationMoneyInputTest {
         // Reject comma non-zero decimal "1.500,50" without turning it into 150050
         checkoutVm.onAmountPaidChanged("1.500,50")
         assertEquals("1.500,50", checkoutVm.uiState.value.amountPaidInput)
-        assertNotNull(validateCheckoutPaymentInput(PaymentMethod.TUNAI, checkoutVm.uiState.value.amountPaidInput, BigDecimal("1000")).error)
-        assertNotNull(
-            validateSplitCheckoutPayment(
-                lines = listOf(SplitPaymentLineUi(method = PaymentMethod.TUNAI, amountInput = checkoutVm.uiState.value.amountPaidInput)),
-                total = BigDecimal("1000"),
-                isDpMode = false,
-                customerSelected = false,
-            ).error
-        )
+        assertNotNull(checkoutVm.uiState.value.copy(finalTotal = BigDecimal("1000")).paymentProblem())
 
         // Check zero payment and opening session via CheckoutViewModel
-        val zeroPay = validateCheckoutPaymentInput(PaymentMethod.TUNAI, "0", BigDecimal.ZERO)
-        assertNull(zeroPay.error)
-        assertEquals(0, BigDecimal.ZERO.compareTo(zeroPay.amountPaid!!))
+        checkoutVm.onAmountPaidChanged("0")
+        assertNull(checkoutVm.uiState.value.paymentProblem())
 
         checkoutVm.onStartingCashChanged("1.500,50")
         checkoutVm.openCashSession()

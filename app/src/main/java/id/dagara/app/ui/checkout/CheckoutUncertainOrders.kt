@@ -7,6 +7,8 @@ import id.dagara.app.data.local.database.PendingSubmissionStore
 import id.dagara.app.data.model.CheckoutSubmitCommand
 import id.dagara.app.data.sync.runSuspendCatching
 import id.dagara.app.ui.common.UiText
+import id.dagara.app.ui.common.parseWholeRupiahInput
+import id.dagara.app.ui.common.toWholeRupiahInputText
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.util.UUID
@@ -161,9 +163,12 @@ internal fun CheckoutUiState.toPendingSnapshot(command: CheckoutSubmitCommand) =
     transactionDiscountValue = transactionDiscount?.value?.stripTrailingZeros()?.toPlainString(),
     selectedPaymentMethod = selectedPaymentMethod.name,
     amountPaidInput = amountPaidInput,
-    isSplitPaymentEnabled = isSplitPaymentEnabled,
-    isSplitDpMode = isSplitDpMode,
-    splitPaymentLines = splitPaymentLines.map { it.toPersistedLine() },
+    dpMethod = dpMethod.name,
+    mixedCash = mixedPayment.cashInput,
+    mixedOther = mixedPayment.otherInput,
+    mixedOtherMethod = mixedPayment.otherMethod.name,
+    transferAccountId = transferAccount?.id,
+    transferReference = transferReference,
     isDeliveryEnabled = isDeliveryEnabled,
     deliveryFee = deliveryFee.toPlainString(),
     deliveryFeeInput = deliveryFeeInput,
@@ -228,15 +233,16 @@ private fun HeldCart.withSentTotal(order: UncertainOrder): HeldCart =
 private fun CheckoutUiState.withPaymentOf(order: UncertainOrder): CheckoutUiState {
     val saved = order.snapshot
     val restored = copy(
-        selectedPaymentMethod = parsePaymentMethodOrDefault(saved.selectedPaymentMethod),
-        isSplitPaymentEnabled = saved.isSplitPaymentEnabled,
-        isSplitDpMode = saved.isSplitDpMode,
-        splitPaymentLines = saved.splitPaymentLines.map { it.toSplitPaymentLineUi() },
+        selectedPaymentMethod = saved.paymentMethod(),
+        dpMethod = parsePaymentMethodOrDefault(saved.dpMethod),
+        mixedPayment = saved.mixedPayment(),
+        chosenAccountId = saved.transferAccountId,
+        transferReference = saved.transferReference,
         chosenDueDate = saved.dueDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: order.command.issuedDueDate(),
     ).recalculateCheckoutState(cartItems, transactionDiscount)
     return restored.copy(
         finalTotal = order.command.expectedTotal?.toBigDecimal() ?: restored.finalTotal,
-        amountPaidInput = saved.amountPaidInput.ifBlank { restored.amountPaidInput },
+        amountPaidInput = saved.downPaymentOfOldLines() ?: saved.amountPaidInput.ifBlank { restored.amountPaidInput },
         // Ketikan kasir, supaya tidak tertimpa bila pesanannya ternyata ditolak.
         isExactCash = saved.amountPaidInput.toLongOrNull().let { it == null || it == order.command.expectedTotal },
     )
@@ -291,6 +297,27 @@ private fun UncertainOrder.toHeldCart(): HeldCart {
         quotationNumber = saved.activeQuotationNumber,
     )
 }
+
+private fun PersistedCheckoutPendingSubmission.paymentMethod(): PaymentMethod = when {
+    !isSplitPaymentEnabled -> parsePaymentMethodOrDefault(selectedPaymentMethod)
+    isSplitDpMode -> PaymentMethod.DP
+    else -> PaymentMethod.CAMPUR
+}
+
+/** Baris dari versi lama diringkas menjadi dua bagian; yang dikirim ulang tetap kiriman aslinya. */
+private fun PersistedCheckoutPendingSubmission.mixedPayment(): MixedPayment {
+    if (!isSplitPaymentEnabled) {
+        return MixedPayment(mixedCash, mixedOther, mixedOtherMethod?.let(::parsePaymentMethodOrDefault) ?: PaymentMethod.TRANSFER)
+    }
+    val (cash, other) = splitPaymentLines.partition { parsePaymentMethodOrDefault(it.method) == PaymentMethod.TUNAI }
+    return MixedPayment(cash.sumText(), other.sumText(), other.firstOrNull()?.let { parsePaymentMethodOrDefault(it.method) } ?: PaymentMethod.TRANSFER)
+}
+
+private fun PersistedCheckoutPendingSubmission.downPaymentOfOldLines(): String? =
+    if (isSplitPaymentEnabled && isSplitDpMode) splitPaymentLines.sumText() else null
+
+private fun List<PersistedSplitPaymentLine>.sumText(): String =
+    sumOf { parseWholeRupiahInput(it.amountInput) ?: BigDecimal.ZERO }.toWholeRupiahInputText()
 
 private fun PersistedCheckoutPendingSubmission.parsedDeliveryFee(): BigDecimal =
     deliveryFee.toBigDecimalOrNull()?.coerceAtLeast(BigDecimal.ZERO) ?: BigDecimal.ZERO

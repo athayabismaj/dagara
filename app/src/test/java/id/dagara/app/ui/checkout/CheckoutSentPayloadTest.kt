@@ -38,6 +38,51 @@ class CheckoutSentPayloadTest {
         assertSent("DOWN_PAYMENT", "CASH 20000", dueDays = 14) { it.sell(PaymentMethod.DP, it.knowCustomer(), amount = "20000") }
     }
 
+    @Test fun `transfer dengan rekening dan nomor transfer`() = runTest(dispatcher) {
+        assertSent("PAID", "TRANSFER 70000 BCA 7890 · 12345") { phone ->
+            phone.app.onTransferAccountsChanged(accounts)
+            phone.fillCart(PaymentMethod.TRANSFER)
+            phone.app.onTransferReferenceChanged("12345")
+            phone.press()
+        }
+    }
+
+    @Test fun `DP lewat transfer ke rekening kedua`() = runTest(dispatcher) {
+        assertSent("DOWN_PAYMENT", "TRANSFER 20000 Mandiri 5678", dueDays = 14) { phone ->
+            phone.app.onTransferAccountsChanged(accounts)
+            phone.fillCart(PaymentMethod.DP, phone.knowCustomer(), amount = "20000")
+            phone.app.chooseDpMethod(PaymentMethod.TRANSFER)
+            phone.app.chooseTransferAccount("mandiri")
+            phone.press()
+        }
+    }
+
+    @Test fun `campur tunai dan transfer, kelebihannya hanya dari tunai`() = runTest(dispatcher) {
+        assertSent("PAID", "CASH 50000, TRANSFER 30000 BCA 7890") { phone ->
+            phone.app.onTransferAccountsChanged(accounts)
+            phone.fillCart(PaymentMethod.CAMPUR)
+            phone.app.onMixedCashChanged("50000")
+            phone.app.onMixedOtherChanged("30000")
+            phone.press()
+            assertEquals(10_000L, phone.app.uiState.value.completedSale!!.change)
+        }
+    }
+
+    @Test fun `campur tunai dan QRIS dengan Isi sisanya`() = runTest(dispatcher) {
+        assertSent("PAID", "CASH 50000, QRIS 20000") { phone ->
+            phone.fillCart(PaymentMethod.CAMPUR)
+            phone.app.chooseMixedOtherMethod(PaymentMethod.QRIS)
+            phone.app.onMixedCashChanged("50000")
+            phone.app.fillMixedRest()
+            phone.press()
+        }
+    }
+
+    private val accounts = listOf(
+        TransferAccount("bca", "BCA", "123-456-7890", "Toko Maju"),
+        TransferAccount("mandiri", "Mandiri", "987-00-1234-5678", "Toko Maju"),
+    )
+
     private suspend fun TestScope.assertSent(type: String, payments: String, dueDays: Int? = null, sell: suspend (CheckoutPhone) -> Unit) {
         val online = CheckoutPhone(this).also { it.open() }
         sell(online)

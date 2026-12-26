@@ -57,7 +57,7 @@ class DueDateTest {
             phone.fillCart(PaymentMethod.HUTANG, customer)
             assertEquals("$zone", LocalDate.of(2027, 1, 14), phone.app.uiState.value.dueDate)
             phone.now += 20 * 60_000L // Kasir baru menekan Selesaikan pukul 00.10.
-            phone.pay(PaymentMethod.HUTANG)
+            phone.press()
             assertEquals("online $zone", LocalDate.of(2027, 1, 14), phone.server.sales.single().command.issuedDueDate())
             assertEquals(13, phone.server.sales.single().command.dueDays)
 
@@ -78,7 +78,7 @@ class DueDateTest {
         phone.fillCart(PaymentMethod.HUTANG, customer)
         val today = phone.app.uiState.value.businessToday!!
         phone.app.chooseDueDate(today.plusDays(30))
-        phone.pay(PaymentMethod.HUTANG)
+        phone.press()
         assertEquals(30, phone.server.sales.single().command.dueDays)
 
         phone.fillCart(PaymentMethod.HUTANG, customer)
@@ -98,7 +98,7 @@ class DueDateTest {
             if (isOffline) phone.goOffline()
             phone.fillCart(PaymentMethod.HUTANG, customer)
             phone.app.chooseDueDate(phone.app.uiState.value.businessToday!!)
-            phone.pay(PaymentMethod.HUTANG)
+            phone.press()
             assertEquals(UiText.DynamicString(DUE_DATE_IN_PAST_MESSAGE), phone.app.uiState.value.errorEvent)
             assertEquals(0, phone.localSales() + phone.server.attempts.size)
             assertEquals(1, phone.app.uiState.value.cartItems.size)
@@ -111,9 +111,9 @@ class DueDateTest {
         val customer = phone.knowCustomer()
         phone.fillCart(PaymentMethod.HUTANG, customer)
         phone.server.nextAnswer = RepositoryResult.Error("CREDIT_LIMIT_EXCEEDED", "Melewati batas kredit", 422)
-        phone.pay(PaymentMethod.HUTANG)
+        phone.press()
         phone.app.chooseDueDate(phone.app.uiState.value.businessToday!!.plusDays(7))
-        phone.pay(PaymentMethod.HUTANG)
+        phone.press()
         assertEquals(listOf(14, 7), phone.server.attempts.map { it.dueDays })
         assertEquals(2, phone.server.attempts.map { it.idempotencyKey }.distinct().size)
         phone.close()
@@ -125,12 +125,12 @@ class DueDateTest {
         phone.fillCart(PaymentMethod.HUTANG, customer)
         val shown = phone.app.uiState.value.dueDate
         phone.server.losesNextAnswer = true
-        phone.pay(PaymentMethod.HUTANG)
+        phone.press()
         phone.now += 26 * 60 * 60_000L
         phone.restart()
 
         assertEquals("tanggal yang sudah terkirim, bukan hari ini + 14", shown, phone.app.uiState.value.dueDate)
-        phone.pay(PaymentMethod.HUTANG)
+        phone.press()
         assertEquals(1, phone.server.sales.size)
         assertEquals(listOf(14, 14), phone.server.attempts.map { it.dueDays })
         phone.close()

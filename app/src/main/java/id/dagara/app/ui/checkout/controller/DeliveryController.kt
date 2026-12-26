@@ -1,7 +1,6 @@
 package id.dagara.app.ui.checkout.controller
 
 import id.dagara.app.ui.checkout.CheckoutUiState
-import id.dagara.app.ui.checkout.recalculateCheckoutState
 import id.dagara.app.ui.checkout.withDeliveryText
 import id.dagara.app.ui.common.parseWholeRupiahInput
 import id.dagara.app.ui.common.sanitizeWholeRupiahInput
@@ -14,12 +13,17 @@ internal class DeliveryController(
     private val uiState: MutableStateFlow<CheckoutUiState>,
     private val allowChange: () -> Boolean,
 ) {
-    fun toggleDelivery(enabled: Boolean) {
+    /** Yang sudah diketahui langsung terisi: armada pertama toko, serta alamat dan nomor HP pelanggan. */
+    fun toggleDelivery(enabled: Boolean, fleetOptions: List<String> = emptyList()) {
         if (!allowChange()) return
         uiState.update { state ->
-            state.copy(isDeliveryEnabled = enabled).recalculateCheckoutState(
-                items = state.cartItems,
-                discount = state.transactionDiscount
+            if (!enabled) return@update state.copy(isDeliveryEnabled = false, errorEvent = null)
+            state.copy(
+                isDeliveryEnabled = true,
+                deliveryFleet = state.deliveryFleet.ifBlank { fleetOptions.firstOrNull().orEmpty() },
+                deliveryAddress = state.deliveryAddress.ifBlank { state.selectedCustomer?.address.orEmpty() },
+                deliveryRecipientPhone = state.deliveryRecipientPhone.ifBlank { state.selectedCustomer?.phone.orEmpty() },
+                errorEvent = null,
             )
         }
     }
@@ -29,13 +33,7 @@ internal class DeliveryController(
         val sanitized = sanitizeWholeRupiahInput(feeInput)
         val feeAmount = parseWholeRupiahInput(sanitized) ?: BigDecimal.ZERO
         uiState.update { state ->
-            state.copy(
-                deliveryFeeInput = sanitized,
-                deliveryFee = feeAmount,
-            ).recalculateCheckoutState(
-                items = state.cartItems,
-                discount = state.transactionDiscount
-            )
+            state.copy(deliveryFeeInput = sanitized, deliveryFee = feeAmount, errorEvent = null)
         }
     }
 

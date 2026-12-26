@@ -52,7 +52,7 @@ import java.time.Instant
 import java.time.ZoneId
 
 /** Panel keranjang tampil di semua tablet; di tablet kecil dibuat lebih sempit supaya daftar produknya tetap muat. */
-private fun cartPaneWidth(contentWidth: Dp, screenWidth: Dp): Dp = when {
+internal fun cartPaneWidth(contentWidth: Dp, screenWidth: Dp): Dp = when {
     screenWidth >= OwnerBerandaDimens.tabletLandscapeBreakpoint -> 380.dp
     contentWidth >= OwnerBerandaDimens.hpBreakpoint -> 340.dp
     else -> 300.dp

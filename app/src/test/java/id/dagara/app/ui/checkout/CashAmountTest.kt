@@ -64,13 +64,13 @@ class CashAmountTest {
     @Test fun `total yang berubah saat tombol ditekan tidak langsung ditagih`() = phone { phone ->
         phone.fillCart(PaymentMethod.QRIS)
         phone.server.catalogPrice = 80_000L
-        phone.pay(PaymentMethod.QRIS)
+        phone.press()
 
         assertTrue("kiriman tidak berangkat", phone.server.attempts.isEmpty())
         assertEquals(BigDecimal("80000"), phone.app.uiState.value.finalTotal)
         assertEquals(listOf<Long?>(70_000L, 80_000L), phone.app.uiState.value.priceChangeNotice!!.let { listOf(it.expectedTotal, it.actualTotal) })
 
-        phone.pay(PaymentMethod.QRIS)
+        phone.press()
         assertEquals("ditekan lagi dengan total baru", listOf<Long?>(80_000L), phone.server.sales.map { it.command.expectedTotal })
     }
 
@@ -88,11 +88,13 @@ class CashAmountTest {
             var state = CheckoutUiState(cashRoundingUnit = unit)
                 .recalculateCheckoutState(listOf(CartItem("prod-1", "Semen", BigDecimal("70260"), BigDecimal.ONE)), null)
             repeat(2) {
-                for (method in listOf(PaymentMethod.TRANSFER, PaymentMethod.TUNAI, PaymentMethod.QRIS, PaymentMethod.TUNAI, PaymentMethod.HUTANG, PaymentMethod.TUNAI)) {
+                // Setiap pasangan cara bayar dilewati, dari dan ke Tunai maupun di antara yang lain.
+                for (method in PaymentMethod.entries.flatMap { from -> PaymentMethod.entries.flatMap { to -> listOf(from, to) } }) {
                     state = state.withPaymentMethod(method)
-                    val isCash = method == PaymentMethod.TUNAI
-                    assertEquals("pembulatan $unit, $method", if (isCash) cashTotal else 70_260L, state.finalTotal.toLong())
-                    if (isCash) assertEquals("uang pas", cashTotal.toString(), state.amountPaidInput)
+                    // Hanya pembayaran lunas yang ada tunainya yang dibulatkan; DP dan tempo tidak.
+                    val isRounded = method == PaymentMethod.TUNAI || method == PaymentMethod.CAMPUR
+                    assertEquals("pembulatan $unit, $method", if (isRounded) cashTotal else 70_260L, state.finalTotal.toLong())
+                    if (method == PaymentMethod.TUNAI) assertEquals("uang pas", cashTotal.toString(), state.amountPaidInput)
                 }
             }
         }

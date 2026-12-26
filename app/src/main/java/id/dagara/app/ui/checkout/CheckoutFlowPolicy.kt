@@ -45,18 +45,10 @@ internal fun requiresFreshDiscountPreview(errorCode: String): Boolean = errorCod
  * Preview v1 butuh paymentType + hasCashPayment agar total (pembulatan tunai, aturan kredit/DP)
  * sama persis dengan checkout; total itu dikirim balik sebagai `expectedTotal`.
  */
-internal fun CheckoutUiState.buildPreviewCommand(
-    items: List<CheckoutSubmitItem>,
-    paymentMethod: PaymentMethod,
-): CheckoutPreviewCommand {
-    val methodValue = if (isSplitPaymentEnabled) {
-        if (isSplitDpMode) PaymentMethod.DP.apiValue() else ""
-    } else {
-        paymentMethod.apiValue()
-    }
+internal fun CheckoutUiState.buildPreviewCommand(items: List<CheckoutSubmitItem>): CheckoutPreviewCommand {
     val (paymentType, hasCash) = CheckoutV1PaymentMapper.previewHints(
-        paymentMethod = methodValue,
-        splitMethods = splitPaymentLines.map { it.method.apiValue() }.takeIf { isSplitPaymentEnabled },
+        paymentMethod = selectedPaymentMethod.apiValue(),
+        splitMethods = paymentLineMethods?.map { it.apiValue() },
     )
     return CheckoutPreviewCommand(
         items = items,
@@ -89,5 +81,4 @@ internal fun CheckoutUiState.withAuthoritativePreview(preview: CheckoutPreview):
     amountPaidInput = amountInputFor(preview.payableTotal),
     isPreviewLoading = false,
     errorEvent = null,
-    priceChangeNotice = null,
 )

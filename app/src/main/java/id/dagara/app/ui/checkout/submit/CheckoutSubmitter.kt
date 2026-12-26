@@ -16,13 +16,13 @@ import id.dagara.app.ui.checkout.CheckoutUiState
 import id.dagara.app.ui.checkout.CheckoutUncertainOrders
 import id.dagara.app.ui.checkout.OnlineCheckoutItemsResult
 import id.dagara.app.ui.checkout.OnlineCustomerCheck
-import id.dagara.app.ui.checkout.PaymentMethod
 import id.dagara.app.ui.checkout.buildPreviewCommand
 import id.dagara.app.ui.checkout.canStartCheckout
 import id.dagara.app.ui.checkout.checkOnlineCustomer
 import id.dagara.app.ui.checkout.detectPriceChangeBeforeSubmit
 import id.dagara.app.ui.checkout.hasManualDiscount
 import id.dagara.app.ui.checkout.nextStep
+import id.dagara.app.ui.checkout.paymentProblem
 import id.dagara.app.ui.checkout.resolveOnlineCheckoutItems
 import id.dagara.app.ui.checkout.toCheckoutUiText
 import id.dagara.app.ui.checkout.validApproval
@@ -52,8 +52,9 @@ internal class CheckoutSubmitter(
     /** Pesanan yang belum pasti dari sebelum aplikasi ditutup harus termuat dulu. */
     private val awaitRestored: suspend () -> Unit,
     private val requestApproval: suspend (CheckoutPreview) -> Unit,
+    private val onRefused: (code: String) -> Unit,
 ) {
-    fun pay(paymentMethod: PaymentMethod, amountPaid: BigDecimal) {
+    fun pay() {
         val initialState = uiState.value
         if (initialState.hasAmbiguousCheckout) return recheck(initialState.activeOrderId)
         if (initialState.cartItems.isEmpty()) return setError("Keranjang masih kosong.")
@@ -62,10 +63,11 @@ internal class CheckoutSubmitter(
         }
         if (!initialState.canStartCheckout()) return
         if (!initialState.hasActiveCashSession) {
-            return setError("Buka sesi kasir untuk akun ini terlebih dahulu sebelum bertransaksi.")
+            return setError("Buka shift dulu sebelum menerima pembayaran.")
         }
+        initialState.paymentProblem()?.let { return setError(it) }
         // Ditandai sebelum dijalankan, jadi dua ketukan beruntun tidak bisa memulai dua kiriman.
-        uiState.update { it.copy(isLoading = true, isPreviewLoading = true, errorEvent = null) }
+        uiState.update { it.copy(isLoading = true, isPreviewLoading = true, errorEvent = null, priceChangeNotice = null) }
         scope.launch {
             awaitRestored()
             val uncertain = uncertainOrders[uiState.value.activeOrderId]
@@ -75,12 +77,12 @@ internal class CheckoutSubmitter(
             } else if (connection.isOffline()) {
                 saveOffline()
             } else {
-                payOnline(paymentMethod, amountPaid)
+                payOnline()
             }
         }
     }
 
-    private suspend fun payOnline(paymentMethod: PaymentMethod, amountPaid: BigDecimal) {
+    private suspend fun payOnline() {
         terminalProblem(isOffline = false)?.let { return fail(UiText.DynamicString(it)) }
         if (!adoptSyncedCustomer()) return
         val items = when (val resolution = resolveOnlineCheckoutItems(uiState.value.cartItems)) {
@@ -88,28 +90,30 @@ internal class CheckoutSubmitter(
             is OnlineCheckoutItemsResult.Error -> return refuse(UiText.DynamicString(resolution.message))
         }
         val shownTotal = uiState.value.finalTotal
-        when (val result = checkoutRepository.previewCheckout(uiState.value.buildPreviewCommand(items, paymentMethod))) {
-            is RepositoryResult.Success -> submitPreviewed(paymentMethod, amountPaid, shownTotal, result.data)
+        when (val result = checkoutRepository.previewCheckout(uiState.value.buildPreviewCommand(items))) {
+            is RepositoryResult.Success -> submitPreviewed(shownTotal, result.data)
             is RepositoryResult.Error ->
                 if (ServerUnavailabilityClassifier.isServerUnavailable(result)) {
                     saveOfflineInstead(result.toCheckoutUiText())
                 } else {
                     refuse(result.toCheckoutUiText())
+                    onRefused(result.code)
                 }
             is RepositoryResult.Exception ->
                 if (ServerUnavailabilityClassifier.isServerUnavailable(result)) {
-                    saveOfflineInstead(UiText.DynamicString("Preview checkout gagal karena koneksi bermasalah. Coba lagi."))
+                    saveOfflineInstead(UiText.DynamicString("Total belum bisa diperiksa karena koneksi bermasalah. Coba lagi."))
                 } else {
                     refuse(UiText.DynamicString(UserFacingErrorMapper.message()))
                 }
         }
     }
 
-    private suspend fun submitPreviewed(method: PaymentMethod, amountPaid: BigDecimal, shownTotal: BigDecimal, fresh: CheckoutPreview) {
+    private suspend fun submitPreviewed(shownTotal: BigDecimal, fresh: CheckoutPreview) {
         uiState.update { it.withAuthoritativePreview(fresh) }
         detectPriceChangeBeforeSubmit(shownTotal, fresh)?.let { change ->
             online.forgetAttempt()
             uiState.update { it.copy(isLoading = false, isPreviewLoading = false, priceChangeNotice = change) }
+            scope.launch { refreshCatalog() }
             return
         }
         val needsApproval = fresh.nextStep() == CheckoutPreviewDecision.MANAGER_APPROVAL
@@ -118,7 +122,7 @@ internal class CheckoutSubmitter(
             uiState.update { it.copy(isLoading = false, isPreviewLoading = false) }
             requestApproval(fresh)
         } else {
-            online.submit(method, fallbackAmount = amountPaid, preview = fresh, approval = approval)
+            online.submit(preview = fresh, approval = approval)
         }
     }
 
@@ -165,22 +169,25 @@ internal class CheckoutSubmitter(
 
     /** Jawaban untuk cara bayar atau isi yang lama tidak boleh menimpa total yang sekarang. */
     private fun CheckoutUiState.isStillPreviewedBy(asked: CheckoutUiState): Boolean = cartItems == asked.cartItems &&
-        buildPreviewCommand(emptyList(), selectedPaymentMethod) == asked.buildPreviewCommand(emptyList(), asked.selectedPaymentMethod)
+        buildPreviewCommand(emptyList()) == asked.buildPreviewCommand(emptyList())
 
     suspend fun preview(state: CheckoutUiState): RepositoryResult<CheckoutPreview> =
         when (val items = resolveOnlineCheckoutItems(state.cartItems)) {
             is OnlineCheckoutItemsResult.Success ->
-                checkoutRepository.previewCheckout(state.buildPreviewCommand(items.items, state.selectedPaymentMethod))
+                checkoutRepository.previewCheckout(state.buildPreviewCommand(items.items))
             is OnlineCheckoutItemsResult.Error -> RepositoryResult.Error("ITEMS_UNRESOLVED", items.message)
         }
 
-    /** Kasir menyetujui total baru setelah PRICE_CHANGED: tarik katalog terbaru lalu preview ulang. */
-    fun acknowledgePriceChange() {
-        uiState.update { it.copy(priceChangeNotice = null, checkoutPreview = null) }
+    /** Total berubah di server: harga di keranjang ikut diperbarui, lalu total resminya dimuat lagi. */
+    fun refreshPrices() {
         scope.launch {
-            posCatalog?.let { source -> runSuspendCatching { source.refresh() } }
+            refreshCatalog()
             refreshPreview()
         }
+    }
+
+    private suspend fun refreshCatalog() {
+        posCatalog?.let { source -> runSuspendCatching { source.refresh() } }
     }
 
     /** Tukar pelanggan offline ke id server; `false` (dengan pesan) bila belum tersinkron. */

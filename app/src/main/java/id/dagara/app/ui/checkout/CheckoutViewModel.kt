@@ -34,6 +34,7 @@ import id.dagara.app.data.repository.InventoryRepository
 import id.dagara.app.data.repository.PosCatalogRepository
 import id.dagara.app.data.repository.PosCatalogSort
 import id.dagara.app.data.repository.RepositoryResult
+import id.dagara.app.data.repository.v1.CheckoutV1Errors
 import id.dagara.app.data.repository.v1.StoreSettingsRepository
 import id.dagara.app.data.session.SessionManager
 import id.dagara.app.data.sync.OfflineStatusRepository
@@ -269,7 +270,7 @@ class CheckoutViewModel(
         aftermath = object : CheckoutAftermath {
             override fun onActiveOrderClosed() = forgetActiveOrder()
             override fun onSold(order: UncertainOrder, sale: CompletedSale) = refreshAfterSale(order, sale)
-            override fun onCreditRefused() = customerCredit.refresh()
+            override fun onRefused(code: String) = refreshAfterRefusal(code)
         },
     )
     private val submitter: CheckoutSubmitter = CheckoutSubmitter(
@@ -286,6 +287,7 @@ class CheckoutViewModel(
         clockMillis = clockMillis,
         awaitRestored = { pendingSubmissionRestoreJob?.join() },
         requestApproval = approvals::requestFor,
+        onRefused = ::refreshAfterRefusal,
     )
     private var cashSessionLoadJob: Job? = null
     private var hasCompletedInitialCashSessionLoad = false
@@ -1018,7 +1020,7 @@ class CheckoutViewModel(
         viewModelScope.launch { coordinator.flushNow { _uiState.value } }
     }
 
-    fun toggleDelivery(enabled: Boolean) = delivery.toggleDelivery(enabled)
+    fun toggleDelivery(enabled: Boolean, fleetOptions: List<String> = emptyList()) = delivery.toggleDelivery(enabled, fleetOptions)
 
     fun updateDeliveryFee(feeInput: String) = delivery.updateDeliveryFee(feeInput)
 
@@ -1079,29 +1081,6 @@ class CheckoutViewModel(
         }
     }
 
-    fun openQrisDialog() {
-        if (!allowCheckoutIntentMutation()) return
-        if (!_uiState.value.canUseQris) {
-            setError(UiText.DynamicString(QRIS_NOT_UPLOADED_MESSAGE))
-            return
-        }
-        if (_uiState.value.cartItems.isEmpty()) {
-            setError(UiText.DynamicString("Keranjang belanja kosong."))
-            return
-        }
-        _uiState.update { it.copy(isQrisDialogOpen = true, selectedPaymentMethod = PaymentMethod.QRIS) }
-    }
-
-    fun dismissQrisDialog() {
-        _uiState.update { it.copy(isQrisDialogOpen = false) }
-    }
-
-    fun confirmQrisPayment() {
-        val total = _uiState.value.finalTotal
-        _uiState.update { it.copy(isQrisDialogOpen = false, selectedPaymentMethod = PaymentMethod.QRIS) }
-        prepareCheckout(PaymentMethod.QRIS, total)
-    }
-
     fun openCameraScanner() {
         _uiState.update { it.copy(isCameraScannerOpen = true, lastScan = null) }
     }
@@ -1116,19 +1095,23 @@ class CheckoutViewModel(
 
     fun chooseDueDate(date: LocalDate) = payment.chooseDueDate(date)
 
-    fun toggleSplitPayment(enabled: Boolean) = payment.toggleSplitPayment(enabled)
+    fun useExactCash() = payment.useExactCash()
 
-    fun setSplitDpMode(enabled: Boolean) = payment.setSplitDpMode(enabled)
+    fun chooseDpMethod(method: PaymentMethod) = payment.chooseDpMethod(method)
 
-    fun addSplitPaymentLine(method: PaymentMethod = PaymentMethod.TRANSFER) = payment.addSplitPaymentLine(method)
+    fun chooseTransferAccount(id: String) = payment.chooseTransferAccount(id)
 
-    fun removeSplitPaymentLine(lineId: String) = payment.removeSplitPaymentLine(lineId)
+    fun onTransferReferenceChanged(value: String) = payment.onTransferReferenceChanged(value)
 
-    fun updateSplitPaymentLineMethod(lineId: String, method: PaymentMethod) = payment.updateSplitPaymentLineMethod(lineId, method)
+    fun onMixedCashChanged(value: String) = payment.onMixedCashChanged(value)
 
-    fun updateSplitPaymentLineAmount(lineId: String, value: String) = payment.updateSplitPaymentLineAmount(lineId, value)
+    fun onMixedOtherChanged(value: String) = payment.onMixedOtherChanged(value)
 
-    fun updateSplitPaymentLineReference(lineId: String, reference: String) = payment.updateSplitPaymentLineReference(lineId, reference)
+    fun chooseMixedOtherMethod(method: PaymentMethod) = payment.chooseMixedOtherMethod(method)
+
+    fun fillMixedRest() = payment.fillMixedRest()
+
+    fun onTransferAccountsChanged(accounts: List<TransferAccount>) = payment.onTransferAccountsChanged(accounts)
 
     /** Menutup layar "Pembayaran berhasil"; pesanan lamanya sudah dilepas saat tersimpan. */
     fun startNewSale() {
@@ -1136,21 +1119,23 @@ class CheckoutViewModel(
         viewModelScope.launch { completedSales.clear() }
     }
 
-    fun prepareCheckout(paymentMethod: PaymentMethod, amountPaid: BigDecimal) = submitter.pay(paymentMethod, amountPaid)
+    fun prepareCheckout() = submitter.pay()
 
     fun recheckOrder(orderId: String) = submitter.recheck(orderId)
 
     fun refreshPaymentPreview() = submitter.refreshPreview()
 
-    fun acknowledgePriceChange() = submitter.acknowledgePriceChange()
-
-    fun dismissPriceChange() {
-        _uiState.update { it.copy(priceChangeNotice = null) }
-    }
-
     private fun forgetActiveOrder() {
         onlineSubmitter.forgetAttempt()
         cartGeneration++
+    }
+
+    /** Yang membuat server menolak dimuat lagi, supaya layar menampilkan keadaan yang sebenarnya. */
+    private fun refreshAfterRefusal(code: String) = when (code) {
+        in STALE_CATALOG_CODES -> submitter.refreshPrices()
+        CheckoutV1Errors.CREDIT_LIMIT_EXCEEDED -> customerCredit.refresh()
+        CheckoutV1Errors.SESSION_NOT_OPEN -> loadCashSessionInternal(showLoading = false)
+        else -> Unit
     }
 
     private fun refreshAfterSale(order: UncertainOrder, sale: CompletedSale) {

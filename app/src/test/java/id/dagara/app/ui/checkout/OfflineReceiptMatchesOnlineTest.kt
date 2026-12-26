@@ -91,15 +91,19 @@ class OfflineReceiptMatchesOnlineTest {
         assertSameReceipts(cart(PaymentMethod.QRIS))
     }
 
-    @Test fun `campur tunai dan QRIS dengan kembalian`() = assertSameReceipts(
-        cart().copy(
-            isSplitPaymentEnabled = true,
-            splitPaymentLines = listOf(
-                SplitPaymentLineUi(method = PaymentMethod.QRIS, amountInput = "50000", reference = "INV 77"),
-                SplitPaymentLineUi(method = PaymentMethod.TUNAI, amountInput = "400000"),
-            ),
+    @Test fun `campur tunai dengan QRIS atau transfer, dengan kembalian`() = listOf(PaymentMethod.QRIS, PaymentMethod.TRANSFER).forEach { other ->
+        assertSameReceipts(
+            cart(PaymentMethod.CAMPUR).copy(
+                mixedPayment = MixedPayment(cashInput = "400000", otherInput = "50000", otherMethod = other),
+                transferAccounts = listOf(bca), transferReference = "INV 77",
+            )
         )
-    )
+    }
+
+    @Test fun `transfer dan DP transfer dengan rekening tujuan`() {
+        assertSameReceipts(cart(PaymentMethod.TRANSFER).copy(transferAccounts = listOf(bca), transferReference = "12345"))
+        assertSameReceipts(cart(PaymentMethod.DP).typedCash("50000").copy(dpMethod = PaymentMethod.TRANSFER, transferAccounts = listOf(bca)))
+    }
 
     @Test fun `DP dan tempo`() {
         assertSameReceipts(cart(PaymentMethod.DP).typedCash("50000"))
@@ -115,6 +119,8 @@ class OfflineReceiptMatchesOnlineTest {
         TimeZone.setDefault(TimeZone.getTimeZone("Asia/Jayapura"))
         assertSameReceipts(cart().typedCash("500000"))
     }
+
+    private val bca = TransferAccount("bca", "BCA", "123-456-7890", "Toko Maju")
 
     private fun assertSameReceipts(state: CheckoutUiState) = runBlocking {
         val assembler = CheckoutLocalCommandAssembler(
@@ -132,7 +138,7 @@ class OfflineReceiptMatchesOnlineTest {
         val payload = SyncPayloads.decodeCheckout(db.syncQueueDao().getLatestForEntity(localId, SyncEntityType.TRANSACTION)!!.payloadJson)!!
         val online = serverAnswer(payload, state).toCashTransactionDetail()
 
-        val label = "${state.selectedPaymentMethod} split=${state.isSplitPaymentEnabled}"
+        val label = "${state.selectedPaymentMethod} ${state.mixedPayment.otherMethod}"
         assertEquals(label, numbers(online), numbers(offline))
         val profile = DocumentBusinessProfile(storeName = "Toko Maju")
         assertEquals(label, buildReceiptWhatsAppMessage(online, profile), buildReceiptWhatsAppMessage(offline, profile, isLocalUnsynced = true))

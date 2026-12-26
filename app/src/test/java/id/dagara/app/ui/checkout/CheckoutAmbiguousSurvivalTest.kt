@@ -108,7 +108,7 @@ class CheckoutAmbiguousSurvivalTest {
                 stockQty = BigDecimal("20")
             )
         )
-        vm1.prepareCheckout(PaymentMethod.TUNAI, BigDecimal("70000"))
+        vm1.prepareCheckout()
         advanceUntilIdle()
 
         assertEquals(1, checkoutRepo.submittedCommands.size)
@@ -139,7 +139,7 @@ class CheckoutAmbiguousSurvivalTest {
 
         // Retry after restart must reuse the EXACT same idempotencyKey and NOT generate a new one
         checkoutRepo.nextSubmitResult = null // succeeds now
-        vm2.prepareCheckout(PaymentMethod.TUNAI, BigDecimal("70000"))
+        vm2.prepareCheckout()
         advanceUntilIdle()
 
         assertEquals(2, checkoutRepo.submittedCommands.size)
@@ -165,7 +165,7 @@ class CheckoutAmbiguousSurvivalTest {
             )
         )
         checkoutRepo.nextSubmitResult = RepositoryResult.Error("HTTP_502", "Bad Gateway")
-        vm1.prepareCheckout(PaymentMethod.TUNAI, BigDecimal("20000"))
+        vm1.prepareCheckout()
         advanceUntilIdle()
         val key = checkoutRepo.submittedCommands[0].idempotencyKey
 
@@ -175,7 +175,7 @@ class CheckoutAmbiguousSurvivalTest {
         assertTrue(vm2.uiState.value.hasAmbiguousCheckout)
 
         checkoutRepo.nextSubmitResult = RepositoryResult.Error("STOCK_INSUFFICIENT", "Stok kurang")
-        vm2.prepareCheckout(PaymentMethod.TUNAI, BigDecimal("20000"))
+        vm2.prepareCheckout()
         advanceUntilIdle()
 
         assertEquals(key, checkoutRepo.submittedCommands[1].idempotencyKey)

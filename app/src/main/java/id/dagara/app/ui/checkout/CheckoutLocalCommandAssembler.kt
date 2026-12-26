@@ -3,15 +3,14 @@ package id.dagara.app.ui.checkout
 import id.dagara.app.data.local.checkout.LocalCheckoutCommand
 import id.dagara.app.data.local.checkout.LocalCheckoutItemCommand
 import id.dagara.app.data.local.checkout.LocalCheckoutLookupService
-import id.dagara.app.data.local.checkout.LocalCheckoutProductLookup
 import id.dagara.app.data.local.checkout.LocalCheckoutPaymentLineCommand
+import id.dagara.app.data.local.checkout.LocalCheckoutProductLookup
 import id.dagara.app.data.local.checkout.OfflineItemUnitResolution
 import id.dagara.app.data.local.checkout.resolveOfflineCheckoutItemUnit
 import id.dagara.app.data.local.customer.CustomerCreditReader
 import id.dagara.app.data.model.Customer
 import id.dagara.app.data.repository.v1.CheckoutV1PaymentMapper
 import id.dagara.app.data.sync.runSuspendCatching
-import id.dagara.app.ui.common.parseWholeRupiahInput
 import java.math.BigDecimal
 
 internal sealed interface LocalCheckoutCommandBuildResult {
@@ -51,32 +50,22 @@ internal class CheckoutLocalCommandAssembler(
             ?: return LocalCheckoutCommandBuildResult.Failed("Lookup data lokal belum tersedia.")
 
         val activeSession = state.activeCashSession
-            ?: return LocalCheckoutCommandBuildResult.Failed("Sesi kasir aktif belum tersedia.")
+            ?: return LocalCheckoutCommandBuildResult.Failed("Shift belum terbuka di HP ini. Buka shift dulu.")
 
         if (activeSession.cashierUserId.isBlank()) {
-            return LocalCheckoutCommandBuildResult.Failed("Kasir sesi aktif belum valid.")
+            return LocalCheckoutCommandBuildResult.Failed("Shift yang terbuka bukan milik akun ini. Buka shift lagi.")
         }
 
         val cashSessionLocalId = activeSession.localId
             ?: lookupService.findCashSessionByServerId(activeSession.serverId)?.localId
-            ?: return LocalCheckoutCommandBuildResult.Failed("Sesi kasir lokal belum tersedia.")
+            ?: return LocalCheckoutCommandBuildResult.Failed("Shift belum tersimpan di HP ini. Sambungkan internet lalu coba lagi.")
 
         val selectedCustomer = state.selectedCustomer
-        if (state.isSplitPaymentEnabled) {
-            val splitValidation = validateSplitCheckoutPayment(
-                lines = state.splitPaymentLines,
-                total = state.finalTotal,
-                isDpMode = state.isSplitDpMode,
-                customerSelected = selectedCustomer != null
-            )
-            splitValidation.error?.let { return LocalCheckoutCommandBuildResult.Failed(it) }
-        }
         if (OfflineCheckoutPayloadPlanner.hasManualDiscount(state)) {
             return LocalCheckoutCommandBuildResult.Failed(OfflineCheckoutPayloadPlanner.MANUAL_DISCOUNT_OFFLINE_MESSAGE)
         }
-        val needsCustomer = if (state.isSplitPaymentEnabled) state.isSplitDpMode else state.selectedPaymentMethod.requiresRegisteredCustomer()
-        if (needsCustomer && selectedCustomer == null) {
-            return LocalCheckoutCommandBuildResult.Failed("Hutang/DP wajib memakai pelanggan terdaftar.")
+        if (state.isOnCredit && selectedCustomer == null) {
+            return LocalCheckoutCommandBuildResult.Failed("Pilih pelanggan dulu")
         }
 
         val customerLookup = selectedCustomer?.let { customer -> lookupService.findCustomer(customer.id) }
@@ -154,23 +143,18 @@ internal class CheckoutLocalCommandAssembler(
         val total = BigDecimal.valueOf(totals.total)
         val paidAmount = BigDecimal.valueOf(totals.paidAmount)
         val remainingAmount = BigDecimal.valueOf(totals.remainingAmount)
-        val localSplitLines = if (state.isSplitPaymentEnabled) {
-            val nonCashPaid = plan.data.payments.filter { it.method != CheckoutV1PaymentMapper.CASH }.sumOf { it.amount }
-            val remainingCashApplied = if (!state.isSplitDpMode) {
-                total.subtract(BigDecimal.valueOf(nonCashPaid)).coerceAtLeast(BigDecimal.ZERO)
-            } else null
-            state.splitPaymentLines.mapNotNull { line ->
-                val rawAmt = parseWholeRupiahInput(line.amountInput) ?: return@mapNotNull null
-                val appliedAmt = if (line.method == PaymentMethod.TUNAI && remainingCashApplied != null) {
-                    remainingCashApplied
-                } else rawAmt
+        // Kas shift menghitung baris ini, jadi tunai dicatat sebesar yang menutup total; kembaliannya tidak ikut.
+        val payments = state.paymentLines(total)?.let {
+            val change = BigDecimal.valueOf(totals.changeAmount)
+            plan.data.payments.map { line ->
+                val amount = BigDecimal.valueOf(line.amount)
                 LocalCheckoutPaymentLineCommand(
-                    method = line.method.apiValue(),
-                    amount = appliedAmt,
-                    reference = line.reference.trim().takeIf { it.isNotEmpty() }
+                    method = PaymentMethod.entries.first { CheckoutV1PaymentMapper.method(it.apiValue()) == line.method }.apiValue(),
+                    amount = if (line.method == CheckoutV1PaymentMapper.CASH) amount - change else amount,
+                    reference = line.reference,
                 )
             }
-        } else null
+        }
         return LocalCheckoutCommandBuildResult.Success(
             LocalCheckoutCommand(
                 cashierUserId = activeSession.cashierUserId,
@@ -179,10 +163,8 @@ internal class CheckoutLocalCommandAssembler(
                 customerLocalId = customerLookup?.localId,
                 customerServerId = customerLookup?.serverId,
                 customerName = selectedCustomer?.name ?: typedCustomerName.takeIf(String::isNotBlank),
-                paymentMethod = if (state.isSplitPaymentEnabled) {
-                    if (state.isSplitDpMode) "dp" else "tunai"
-                } else state.selectedPaymentMethod.apiValue(),
-                payments = localSplitLines,
+                paymentMethod = state.selectedPaymentMethod.apiValue(),
+                payments = payments,
                 subtotal = BigDecimal.valueOf(totals.grossSubtotal),
                 discount = BigDecimal.valueOf(pricing.totalDiscount),
                 taxEnabled = state.taxEnabled,
@@ -210,14 +192,6 @@ internal class CheckoutLocalCommandAssembler(
     private suspend fun creditWarning(customer: Customer?, newDebt: BigDecimal): String? {
         val credit = customer?.let { runSuspendCatching { creditReader?.read(it.id) }.getOrNull() } ?: return null
         return CREDIT_EXCEEDED_OFFLINE_MESSAGE.takeIf { credit.isExceededBy(newDebt) }
-    }
-
-    internal fun resolveLocalCheckoutPaidAmount(state: CheckoutUiState): BigDecimal? {
-        return when (state.selectedPaymentMethod) {
-            PaymentMethod.HUTANG -> BigDecimal.ZERO
-            PaymentMethod.DP -> parseWholeRupiahInput(state.amountPaidInput)
-            else -> state.finalTotal
-        }
     }
 }
 

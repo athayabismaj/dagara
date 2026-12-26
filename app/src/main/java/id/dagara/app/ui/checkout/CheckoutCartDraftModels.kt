@@ -244,21 +244,3 @@ internal fun parsePaymentMethodOrDefault(raw: String?): PaymentMethod {
         it.name.equals(raw?.trim(), ignoreCase = true)
     } ?: PaymentMethod.TUNAI
 }
-
-internal fun SplitPaymentLineUi.toPersistedLine(): PersistedSplitPaymentLine {
-    return PersistedSplitPaymentLine(
-        id = id,
-        method = method.name,
-        amountInput = amountInput,
-        reference = reference
-    )
-}
-
-internal fun PersistedSplitPaymentLine.toSplitPaymentLineUi(): SplitPaymentLineUi {
-    return SplitPaymentLineUi(
-        id = id.ifBlank { java.util.UUID.randomUUID().toString() },
-        method = parsePaymentMethodOrDefault(method),
-        amountInput = amountInput,
-        reference = reference
-    )
-}

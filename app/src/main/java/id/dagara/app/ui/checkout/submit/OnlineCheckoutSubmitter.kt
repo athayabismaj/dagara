@@ -9,7 +9,6 @@ import id.dagara.app.data.local.database.ProductLocalDataSource
 import id.dagara.app.data.local.receipt.AllocatedReceiptNumber
 import id.dagara.app.data.local.receipt.ReceiptAllocationResult
 import id.dagara.app.data.local.receipt.TerminalReceiptSequenceManager
-import id.dagara.app.data.model.CheckoutPaymentLine
 import id.dagara.app.data.model.CheckoutPreview
 import id.dagara.app.data.model.CheckoutReceipt
 import id.dagara.app.data.model.CheckoutSubmitCommand
@@ -29,11 +28,11 @@ import id.dagara.app.ui.checkout.DiscountApproval
 import id.dagara.app.ui.checkout.MAX_RECEIPT_CONFLICT_RETRIES
 import id.dagara.app.ui.checkout.OnlineCheckoutItemsResult
 import id.dagara.app.ui.checkout.OrderClosing
-import id.dagara.app.ui.checkout.PaymentMethod
 import id.dagara.app.ui.checkout.RECEIPT_CONFLICT
 import id.dagara.app.ui.checkout.ReceiptLookup
 import id.dagara.app.ui.checkout.UNCERTAIN_ORDER_MESSAGE
 import id.dagara.app.ui.checkout.UncertainOrder
+import id.dagara.app.ui.checkout.amountTendered
 import id.dagara.app.ui.checkout.apiValue
 import id.dagara.app.ui.checkout.buildOnlineCheckoutIdempotencyFingerprint
 import id.dagara.app.ui.checkout.checkoutCustomerNote
@@ -45,21 +44,17 @@ import id.dagara.app.ui.checkout.isPreDispatchOfflineFallbackThrowable
 import id.dagara.app.ui.checkout.itemsOfOrder
 import id.dagara.app.ui.checkout.knownToServerMessage
 import id.dagara.app.ui.checkout.parkedOrderUnsavedMessage
+import id.dagara.app.ui.checkout.paymentLines
 import id.dagara.app.ui.checkout.reissueReceiptAfterConflict
 import id.dagara.app.ui.checkout.requiresFreshDiscountPreview
-import id.dagara.app.ui.checkout.requiresRegisteredCustomer
 import id.dagara.app.ui.checkout.resolveOnlineCheckoutItems
 import id.dagara.app.ui.checkout.soldBaseQuantities
 import id.dagara.app.ui.checkout.stillUncertainMessage
 import id.dagara.app.ui.checkout.toCheckoutUiText
 import id.dagara.app.ui.checkout.toCompletedSale
-import id.dagara.app.ui.checkout.validateCheckoutPaymentInput
-import id.dagara.app.ui.checkout.validateSplitCheckoutPayment
 import id.dagara.app.ui.checkout.withOrderSold
 import id.dagara.app.ui.checkout.withOrderUncertain
 import id.dagara.app.ui.common.UiText
-import id.dagara.app.ui.common.parseWholeRupiahInput
-import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.util.UUID
@@ -73,7 +68,8 @@ internal interface CheckoutAftermath {
 
     fun onSold(order: UncertainOrder, sale: CompletedSale)
 
-    fun onCreditRefused()
+    /** Pasti ditolak dengan `error.code` ini; data di HP yang membuatnya keliru perlu dimuat lagi. */
+    fun onRefused(code: String)
 }
 
 /**
@@ -106,35 +102,14 @@ internal class OnlineCheckoutSubmitter(
     }
 
     /** [approval]: pratinjau yang disetujui pemilik yang dikirim, bukan pratinjau terakhir. */
-    suspend fun submit(paymentMethod: PaymentMethod, fallbackAmount: BigDecimal, preview: CheckoutPreview, approval: DiscountApproval?) {
+    suspend fun submit(preview: CheckoutPreview, approval: DiscountApproval?) {
         val state = uiState.value
         if (state.checkoutPreview?.checkoutAttemptId != preview.checkoutAttemptId) {
-            return fail("Keranjang berubah. Silakan lakukan checkout ulang.")
+            return fail("Keranjang baru saja berubah. Periksa totalnya, lalu tekan sekali lagi.")
         }
         val customerId = state.selectedCustomer?.id
-        val isSplit = state.isSplitPaymentEnabled
-        val split = if (isSplit) {
-            validateSplitCheckoutPayment(state.splitPaymentLines, state.finalTotal, state.isSplitDpMode, customerSelected = customerId != null)
-        } else {
-            null
-        }
-        split?.error?.let { return fail(it) }
-        if (!isSplit && customerId == null && paymentMethod.requiresRegisteredCustomer()) {
-            return fail("Transaksi hutang/DP wajib memakai pelanggan terdaftar.")
-        }
-        val amountPaid = split?.totalTendered ?: run {
-            val checked = checkAmountPaid(paymentMethod, fallbackAmount)
-            checked.error?.let { return fail(it) }
-            checked.amountPaid ?: return fail(UserFacingErrorMapper.message())
-        }
-        val paymentLines = if (isSplit) {
-            state.splitPaymentLines.mapNotNull { line ->
-                val amount = parseWholeRupiahInput(line.amountInput) ?: return@mapNotNull null
-                CheckoutPaymentLine(line.method.apiValue(), amount.toPlainString(), line.reference.trim().takeIf { it.isNotEmpty() })
-            }
-        } else {
-            null
-        }
+        val amountPaid = state.amountTendered()
+        val paymentLines = state.paymentLines()
         val items = when (val resolution = resolveOnlineCheckoutItems(state.cartItems)) {
             is OnlineCheckoutItemsResult.Success -> resolution.items
             is OnlineCheckoutItemsResult.Error -> {
@@ -143,14 +118,14 @@ internal class OnlineCheckoutSubmitter(
             }
         }
         val dueDate = state.dueDate
+        // Layar bisa dibiarkan terbuka melewati tengah malam, jadi tanggalnya diperiksa dengan hari ini yang sebenarnya.
         if (dueDate != null && !isDueDateAllowed(dueDate, issuedOn = businessToday())) return fail(DUE_DATE_IN_PAST_MESSAGE)
         val notes = checkoutCustomerNote(state, state.customerSearchQuery.trim())
         val fingerprint = "${state.activeOrderId}|${state.activeQuotationId.orEmpty()}|" + buildOnlineCheckoutIdempotencyFingerprint(
             items = state.cartItems,
-            paymentMethod = paymentMethod,
+            paymentMethod = state.selectedPaymentMethod,
             amountPaid = amountPaid,
             paymentLines = paymentLines,
-            isSplitDpMode = state.isSplitDpMode,
             customerId = customerId,
             notes = notes,
             transactionDiscount = state.transactionDiscount,
@@ -170,7 +145,7 @@ internal class OnlineCheckoutSubmitter(
         val command = CheckoutSubmitCommand(
             idempotencyKey = key,
             items = items,
-            paymentMethod = if (!isSplit) paymentMethod.apiValue() else if (state.isSplitDpMode) "dp" else "",
+            paymentMethod = state.selectedPaymentMethod.apiValue(),
             amountPaid = amountPaid.toPlainString(),
             payments = paymentLines,
             customerId = customerId,
@@ -271,7 +246,6 @@ internal class OnlineCheckoutSubmitter(
         order.command.receiptNumber?.let { number -> runSuspendCatching { receipts?.rollbackIfLatest(number) } }
         uncertainOrders.settle(order.orderId)
         val reason = refusal.toCheckoutUiText()
-        if (refusal.code == CheckoutV1Errors.CREDIT_LIMIT_EXCEEDED) aftermath.onCreditRefused()
         if (attempt?.key == order.command.idempotencyKey) forgetAttempt()
         uiState.update { state ->
             val released = state.copy(uncertainOrderIds = state.uncertainOrderIds - order.orderId)
@@ -286,6 +260,7 @@ internal class OnlineCheckoutSubmitter(
                 errorEvent = reason,
             )
         }
+        aftermath.onRefused(refusal.code)
     }
 
     private suspend fun keepUncertain(orderId: String, isRecheck: Boolean, isTooEarly: Boolean = false) {
@@ -306,16 +281,6 @@ internal class OnlineCheckoutSubmitter(
         if (updated != null) return send(updated, isRecheck, conflicts + 1)
         release(order.copy(command = order.command.copy(receiptNumber = null)), RECEIPT_CONFLICT)
     }
-
-    private fun checkAmountPaid(paymentMethod: PaymentMethod, fallbackAmount: BigDecimal) = validateCheckoutPaymentInput(
-        paymentMethod = paymentMethod,
-        amountPaidInput = when (paymentMethod) {
-            PaymentMethod.TRANSFER, PaymentMethod.QRIS -> fallbackAmount.toPlainString()
-            PaymentMethod.HUTANG -> "0"
-            PaymentMethod.TUNAI, PaymentMethod.DP -> uiState.value.amountPaidInput
-        },
-        total = uiState.value.finalTotal,
-    )
 
     private fun fail(message: String) =
         uiState.update { it.copy(isLoading = false, isPreviewLoading = false, errorEvent = UiText.DynamicString(message)) }

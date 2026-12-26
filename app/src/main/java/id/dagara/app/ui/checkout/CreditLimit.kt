@@ -1,6 +1,5 @@
 package id.dagara.app.ui.checkout
 
-import id.dagara.app.ui.common.parseWholeRupiahInput
 import java.math.BigDecimal
 
 internal const val CREDIT_EXCEEDED_OFFLINE_MESSAGE =
@@ -10,12 +9,7 @@ internal enum class CreditStatus { FINE, EXCEEDED, REFUSED }
 
 /** Bagian tagihan yang menjadi piutang bila pesanan ini diselesaikan sekarang. */
 internal val CheckoutUiState.newDebt: BigDecimal
-    get() = when {
-        !isOnCredit -> BigDecimal.ZERO
-        isSplitPaymentEnabled -> finalTotal - splitPaymentLines.sumOf { parseWholeRupiahInput(it.amountInput) ?: BigDecimal.ZERO }
-        selectedPaymentMethod == PaymentMethod.DP -> finalTotal - (parseWholeRupiahInput(amountPaidInput) ?: BigDecimal.ZERO)
-        else -> finalTotal
-    }.coerceAtLeast(BigDecimal.ZERO)
+    get() = if (isOnCredit) (finalTotal - amountTendered()).coerceAtLeast(BigDecimal.ZERO) else BigDecimal.ZERO
 
 /** [CreditStatus.REFUSED] hanya dari data yang baru dijawab server; selain itu kasir cukup diperingatkan dan server memutuskan. */
 internal val CheckoutUiState.creditStatus: CreditStatus

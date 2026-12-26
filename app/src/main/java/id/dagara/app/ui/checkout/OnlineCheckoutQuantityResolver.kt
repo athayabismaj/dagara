@@ -71,7 +71,6 @@ internal fun buildOnlineCheckoutIdempotencyFingerprint(
     paymentMethod: PaymentMethod,
     amountPaid: BigDecimal,
     paymentLines: List<CheckoutPaymentLine>?,
-    isSplitDpMode: Boolean,
     customerId: String?,
     notes: String?,
     transactionDiscount: CheckoutDiscount?,
@@ -80,7 +79,6 @@ internal fun buildOnlineCheckoutIdempotencyFingerprint(
     dueDate: LocalDate? = null,
 ): String = buildString {
     append(paymentMethod.apiValue()).append('|').append(amountPaid.toPlainString()).append('|')
-    append(isSplitDpMode).append('|')
     paymentLines.orEmpty().forEach { line ->
         append(line.method).append(':').append(line.amount).append(':').append(line.reference.orEmpty()).append(',')
     }

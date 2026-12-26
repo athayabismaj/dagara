@@ -56,6 +56,13 @@ internal data class PersistedCheckoutPendingSubmission(
     val transactionDiscountValue: String? = null,
     val selectedPaymentMethod: String = PaymentMethod.TUNAI.name,
     val amountPaidInput: String = "",
+    val dpMethod: String? = null,
+    val mixedCash: String = "",
+    val mixedOther: String = "",
+    val mixedOtherMethod: String? = null,
+    val transferAccountId: String? = null,
+    val transferReference: String = "",
+    // Tiga kolom ini hanya dibaca, dari catatan versi lama yang membayar dengan sampai lima baris.
     val isSplitPaymentEnabled: Boolean = false,
     val isSplitDpMode: Boolean = false,
     val splitPaymentLines: List<PersistedSplitPaymentLine> = emptyList(),

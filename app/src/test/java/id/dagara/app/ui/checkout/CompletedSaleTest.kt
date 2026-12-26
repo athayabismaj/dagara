@@ -64,7 +64,7 @@ class CompletedSaleTest {
         phone.app.toggleDelivery(true)
         phone.app.updateDeliveryFee("25000")
         phone.app.updateDeliveryAddress("Jl. Melati 5")
-        phone.pay(PaymentMethod.TUNAI)
+        phone.press()
         val done = phone.app.uiState.value.completedSale!!
         assertEquals(listOf(70_000L, 25_000L), listOf(done.total, done.deliveryFee))
         assertTrue(done.hasDelivery)
@@ -97,7 +97,7 @@ class CompletedSaleTest {
         phone.fillCart(PaymentMethod.TRANSFER, customer)
         phone.app.toggleDelivery(true)
         phone.app.updateDeliveryAddress("Jl. Melati 5")
-        phone.pay(PaymentMethod.TRANSFER)
+        phone.press()
         phone.app.startNewSale()
         advanceUntilIdle()
         phone.restart()

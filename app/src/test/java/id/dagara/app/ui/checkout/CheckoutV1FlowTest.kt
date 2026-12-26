@@ -11,7 +11,6 @@ import java.math.BigDecimal
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CheckoutV1FlowTest {
@@ -64,16 +63,13 @@ class CheckoutV1FlowTest {
     @Test
     fun previewCommand_carriesPaymentTypeAndCash() {
         val items = listOf(CheckoutSubmitItem("p-1", BigDecimal.ONE))
-        val cash = CheckoutUiState().buildPreviewCommand(items, PaymentMethod.TUNAI)
-        assertEquals("PAID", cash.paymentType)
-        assertTrue(cash.hasCashPayment)
-        val credit = CheckoutUiState().buildPreviewCommand(items, PaymentMethod.HUTANG)
-        assertEquals("CREDIT", credit.paymentType)
-        val split = CheckoutUiState(
-            isSplitPaymentEnabled = true,
-            splitPaymentLines = listOf(SplitPaymentLineUi(method = PaymentMethod.TRANSFER), SplitPaymentLineUi(method = PaymentMethod.QRIS)),
-        ).buildPreviewCommand(items, PaymentMethod.TUNAI)
-        assertEquals("PAID" to false, split.paymentType to split.hasCashPayment)
+        fun preview(state: CheckoutUiState) = state.buildPreviewCommand(items).let { it.paymentType to it.hasCashPayment }
+        assertEquals("PAID" to true, preview(CheckoutUiState()))
+        assertEquals("CREDIT" to false, preview(CheckoutUiState(selectedPaymentMethod = PaymentMethod.HUTANG)))
+        assertEquals("PAID" to true, preview(CheckoutUiState(selectedPaymentMethod = PaymentMethod.CAMPUR)))
+        val dp = CheckoutUiState(selectedPaymentMethod = PaymentMethod.DP)
+        assertEquals("DOWN_PAYMENT" to true, preview(dp))
+        assertEquals("DOWN_PAYMENT" to false, preview(dp.copy(dpMethod = PaymentMethod.TRANSFER)))
     }
 
     @Test

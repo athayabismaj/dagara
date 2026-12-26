@@ -32,7 +32,6 @@ import id.dagara.app.ui.checkout.FakeOpenShift
 import id.dagara.app.ui.checkout.FakeScanCustomers
 import id.dagara.app.ui.checkout.FakeStockServer
 import id.dagara.app.ui.checkout.discountOf
-import id.dagara.app.ui.checkout.PaymentMethod
 import id.dagara.app.ui.checkout.posProduct
 import id.dagara.app.ui.checkout.stockOf
 import id.dagara.app.ui.theme.DagaraTheme
@@ -194,7 +193,7 @@ class KeranjangFlowTest {
         open()
         vm.openDiscountSheet(DiscountTarget.Item("id-A"))
         vm.saveDiscountSheet(null, "  potong 3 meter ")
-        vm.prepareCheckout(PaymentMethod.TUNAI, BigDecimal("20000"))
+        vm.prepareCheckout()
         rule.waitForIdle()
         assertEquals("potong 3 meter", server.sales.single().command.items.single().note)
     }

@@ -12,7 +12,7 @@ internal val CheckoutUiState.termDays: Int
 
 /** Sebagian atau seluruh tagihan menjadi piutang, jadi perlu pelanggan dan jatuh tempo. */
 internal val CheckoutUiState.isOnCredit: Boolean
-    get() = if (isSplitPaymentEnabled) isSplitDpMode else selectedPaymentMethod.requiresRegisteredCustomer()
+    get() = selectedPaymentMethod.requiresRegisteredCustomer()
 
 /**
  * Jatuh tempo yang dilihat kasir; tanggal inilah yang tersimpan, juga bila layar dibiarkan terbuka melewati tengah malam.

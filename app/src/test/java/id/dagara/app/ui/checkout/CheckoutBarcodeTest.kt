@@ -262,7 +262,7 @@ class CheckoutBarcodeTest {
         vm.replaceProducts(emptyList())
         val slow = server.hold("A-1")
         vm.scan("A-1")
-        vm.prepareCheckout(PaymentMethod.TUNAI, BigDecimal("10000"))
+        vm.prepareCheckout()
         advanceUntilIdle()
         assertTrue(vm.uiState.value.isLoading)
         slow.complete(Unit)

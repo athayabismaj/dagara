@@ -17,7 +17,6 @@ import id.dagara.app.navigation.observeUncertainOrderCount
 import id.dagara.app.ui.common.UiText
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -79,7 +78,7 @@ class CheckoutUncertainOrdersTest {
     ).also { advanceUntilIdle() }
 
     private fun TestScope.pay(vm: CheckoutViewModel) {
-        vm.prepareCheckout(PaymentMethod.TUNAI, vm.uiState.value.finalTotal)
+        vm.prepareCheckout()
         advanceUntilIdle()
     }
 
@@ -229,7 +228,7 @@ class CheckoutUncertainOrdersTest {
         val gate = CompletableDeferred<Unit>().also { server.gate = it }
         vm.recheckOrder(orderA)
         vm.recheckOrder(orderA)
-        vm.prepareCheckout(PaymentMethod.TUNAI, BigDecimal("10000"))
+        vm.prepareCheckout()
         runCurrent()
         assertEquals(2, server.attempts.size)
         gate.complete(Unit)
@@ -262,7 +261,7 @@ class CheckoutUncertainOrdersTest {
         val vm = openApp()
         vm.addProduct(posProduct("A"))
         val gate = CompletableDeferred<Unit>().also { server.gate = it }
-        vm.prepareCheckout(PaymentMethod.TUNAI, BigDecimal("10000"))
+        vm.prepareCheckout()
         runCurrent()
         vm.holdCurrentCart("Pesanan A")
         assertTrue(vm.uiState.value.heldCarts.isEmpty())

@@ -22,6 +22,7 @@ import id.dagara.app.navigation.effectiveCapabilitiesFor
 import id.dagara.app.ui.checkout.CheckoutEvent
 import id.dagara.app.ui.checkout.CheckoutUiState
 import id.dagara.app.ui.checkout.CheckoutViewModel
+import id.dagara.app.ui.checkout.CompletedSale
 import id.dagara.app.ui.checkout.components.MaterialEstimatorDialog
 import id.dagara.app.ui.common.UiText
 import id.dagara.app.ui.components.TopFloatingCapsule
@@ -52,8 +53,9 @@ internal fun KasirJualRoute(
     managerApprovalRepository: ManagerApprovalRepository,
     onCartClick: () -> Unit,
     onPayClick: () -> Unit,
-    onNavigateToReceipt: (String) -> Unit,
     onLogout: () -> Unit,
+    /** Lembar "Pembayaran berhasil"; penjualannya sudah tersimpan. */
+    completedSale: @Composable (CompletedSale) -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -78,11 +80,6 @@ internal fun KasirJualRoute(
             if (!current.isCameraScannerOpen || current.lastScan?.problem != text) message = text
             viewModel.clearErrorEvent()
         }
-    }
-    LaunchedEffect(state.completedSale) {
-        val receiptId = state.completedSale?.receiptId ?: return@LaunchedEffect
-        viewModel.startNewSale()
-        onNavigateToReceipt(receiptId)
     }
     LaunchedEffect(viewModel) {
         viewModel.checkoutEvents.collect { event ->
@@ -189,6 +186,8 @@ internal fun KasirJualRoute(
             },
         )
     }
+    // Lembarnya jendela tersendiri, jadi tidak ditampilkan di atas layar yang dikunci.
+    state.completedSale?.takeIf { !state.isScreenLocked }?.let { completedSale(it) }
     CheckoutScreenLock(userName, state, viewModel)
 }
 

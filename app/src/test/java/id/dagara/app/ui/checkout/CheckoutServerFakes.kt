@@ -3,11 +3,14 @@ package id.dagara.app.ui.checkout
 import id.dagara.app.data.model.CashSession
 import id.dagara.app.data.model.CashTransaction
 import id.dagara.app.data.model.CashTransactionPage
+import id.dagara.app.data.model.CheckoutDiscount
 import id.dagara.app.data.model.CheckoutPreview
 import id.dagara.app.data.model.CheckoutPreviewCommand
 import id.dagara.app.data.model.CheckoutPreviewItem
 import id.dagara.app.data.model.CheckoutReceipt
 import id.dagara.app.data.model.CheckoutSubmitCommand
+import id.dagara.app.data.model.CheckoutSubmitItem
+import id.dagara.app.data.model.DiscountType
 import id.dagara.app.data.repository.CashReconciliationRepository
 import id.dagara.app.data.repository.CheckoutRepository
 import id.dagara.app.data.repository.RepositoryResult
@@ -46,15 +49,27 @@ internal class FakeCheckoutServer(
     /** Ditahan sampai diselesaikan test. */
     var gate: CompletableDeferred<Unit>? = null
 
-    private fun totalOf(items: List<id.dagara.app.data.model.CheckoutSubmitItem>, quotationId: String?): Long =
-        items.sumOf { it.quantity.toLong() * priceFor(quotationId) }
+    /** Total setelah diskon barang dan diskon nota, seperti yang dihitung server. */
+    private fun totalOf(items: List<CheckoutSubmitItem>, quotationId: String?, discount: CheckoutDiscount?): Long {
+        val afterItems = items.sumOf { item ->
+            val line = item.quantity * priceFor(quotationId).toBigDecimal()
+            line - item.discountRequest.amountOn(line)
+        }
+        return (afterItems - discount.amountOn(afterItems)).toLong()
+    }
+
+    private fun CheckoutDiscount?.amountOn(gross: BigDecimal): BigDecimal = when (this?.type) {
+        null -> BigDecimal.ZERO
+        DiscountType.PERCENTAGE -> gross * value / BigDecimal(100)
+        DiscountType.FIXED_AMOUNT -> value
+    }
 
     private fun priceFor(quotationId: String?): Long = quotationId?.let(quotePrices::get) ?: catalogPrice
 
     override suspend fun previewCheckout(command: CheckoutPreviewCommand): RepositoryResult<CheckoutPreview> {
         previews += command
         val needsApproval = requiresApproval && (command.transactionDiscount != null || command.items.any { it.discountRequest != null })
-        val total = totalOf(command.items, command.quotationId).toBigDecimal()
+        val total = totalOf(command.items, command.quotationId, command.transactionDiscount).toBigDecimal()
         val price = priceFor(command.quotationId).toBigDecimal()
         return RepositoryResult.Success(
             CheckoutPreview(
@@ -87,7 +102,7 @@ internal class FakeCheckoutServer(
             return RepositoryResult.Exception(IOException("Read timed out"))
         }
         val existing = sales.firstOrNull { it.command.idempotencyKey == command.idempotencyKey }
-        val sale = existing ?: SavedSale("tx-${sales.size + 1}", command, totalOf(command.items, command.quotationId)).also(sales::add)
+        val sale = existing ?: SavedSale("tx-${sales.size + 1}", command, totalOf(command.items, command.quotationId, command.transactionDiscount)).also(sales::add)
         if (losesNextAnswer) {
             losesNextAnswer = false
             return RepositoryResult.Exception(IOException("Read timed out"))

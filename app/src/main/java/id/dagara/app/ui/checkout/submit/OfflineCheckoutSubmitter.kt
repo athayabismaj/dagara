@@ -31,7 +31,7 @@ internal class OfflineCheckoutSubmitter(
     suspend fun submit(): String? = when (val built = commandBuilder.build(uiState.value)) {
         is LocalCheckoutCommandBuildResult.Failed -> built.reason
         is LocalCheckoutCommandBuildResult.Success -> {
-            val service = service ?: return "Penyimpanan checkout lokal belum tersedia."
+            val service = service ?: return "Penjualan belum bisa disimpan di HP ini. Sambungkan internet lalu coba lagi."
             (save(service, built) as? LocalCheckoutResult.Failed)?.reason
         }
     }

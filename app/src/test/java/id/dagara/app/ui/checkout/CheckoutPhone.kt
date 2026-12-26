@@ -70,6 +70,7 @@ internal class CheckoutPhone(
         database.cashSessionDao(), database.transactionDao(), database.cashExpenseDao(), database.syncQueueDao(),
     )
     val customerServer = FakeCustomerServer(customers) { now }
+    val shift = FakeOpenShift { server.byReceiptResult(it) }
     lateinit var app: CheckoutViewModel
 
     suspend fun open() {
@@ -114,7 +115,7 @@ internal class CheckoutPhone(
             checkoutRepository = server,
             inventoryRepository = FakeStockServer(),
             customerRepository = customerServer,
-            cashReconciliationRepository = FakeOpenShift { server.byReceiptResult(it) },
+            cashReconciliationRepository = shift,
             cashSessionLocalDataSource = sessions,
             localCheckoutLookupService = LocalCheckoutLookupService(products, customers, database.cashSessionDao()),
             localCheckoutService = LocalCheckoutService(database, "device-test", { now }, receiptSequenceManager = receipts, businessZoneProvider = { zone }),
@@ -131,6 +132,7 @@ internal class CheckoutPhone(
             atomicLocalWrite = RoomAtomicLocalWrite(database),
             terminalReceiptSequenceManager = receipts,
         )
+        app.onStoreQrisChanged(StoreQrisStatus.READY)
         test.advanceUntilIdle()
     }
 
@@ -148,7 +150,7 @@ internal class CheckoutPhone(
 
     fun pay() {
         app.onAmountPaidChanged("100000")
-        app.prepareCheckout(PaymentMethod.TUNAI, BigDecimal("70000"))
+        app.prepareCheckout()
         test.advanceUntilIdle()
     }
 
@@ -182,14 +184,17 @@ internal class CheckoutPhone(
         test.advanceUntilIdle()
     }
 
-    fun pay(method: PaymentMethod) {
-        app.prepareCheckout(method, BigDecimal("70000"))
-        test.advanceUntilIdle()
+    /** Tombol bayar, dengan isian yang sudah ada. */
+    fun press() {
+        app.prepareCheckout()
+        settle()
     }
+
+    fun settle() = test.advanceUntilIdle()
 
     fun sell(method: PaymentMethod, customer: Customer? = null, amount: String? = null) {
         fillCart(method, customer, amount)
-        pay(method)
+        press()
     }
 
     /** Isi kiriman penjualan offline, dari yang pertama. */

@@ -93,9 +93,15 @@ data class CheckoutUiState(
     val chosenDueDate: LocalDate? = null,
     /** Hanya terisi selama pelanggan terpilih membeli tempo atau DP. */
     val customerCredit: CustomerCredit? = null,
-    val isSplitPaymentEnabled: Boolean = false,
-    val isSplitDpMode: Boolean = false,
-    val splitPaymentLines: List<SplitPaymentLineUi> = emptyList(),
+    /** DP diterima lewat [PaymentMethod.TUNAI] atau [PaymentMethod.TRANSFER]. */
+    val dpMethod: PaymentMethod = PaymentMethod.TUNAI,
+    val mixedPayment: MixedPayment = MixedPayment(),
+    /** Rekening toko; yang pertama dipakai sampai kasir memilih yang lain. */
+    val transferAccounts: List<TransferAccount> = emptyList(),
+    val chosenAccountId: String? = null,
+    val transferReference: String = "",
+    /** Ketikan terakhir melewati batas, jadi kasir perlu diberi tahu. */
+    val isTransferReferenceCut: Boolean = false,
     val activeCashSession: ActiveCashSessionUi? = null,
     val hasActiveCashSession: Boolean = false,
     val canOpenCashSession: Boolean = true,
@@ -112,7 +118,7 @@ data class CheckoutUiState(
     val productError: UiText? = null,
     val customerError: UiText? = null,
     val errorEvent: UiText? = null,
-    /** PRICE_CHANGED dari checkout: total server berbeda dari preview; kasir wajib konfirmasi. */
+    /** Total berubah sejak tombol bayar ditekan; kasir melihat keduanya lalu menekan lagi. */
     val priceChangeNotice: id.dagara.app.data.repository.v1.PriceChangeNotice? = null,
     val scanNotification: String? = null,
     val lastScan: ScanOutcome? = null,
@@ -139,7 +145,6 @@ data class CheckoutUiState(
     val customerPickerQuery: String = "",
     val isQuickAddCustomerOpen: Boolean = false,
     val isQuickCustomerSubmitting: Boolean = false,
-    val isQrisDialogOpen: Boolean = false,
     val storeQris: StoreQrisStatus = StoreQrisStatus.NOT_DOWNLOADED,
     val isQrisImageDownloading: Boolean = false,
     val isCameraScannerOpen: Boolean = false,
@@ -169,13 +174,6 @@ data class PendingReorderConflict(
     val quotationId: String? = null,
     val quotationNumber: String? = null,
     val transactionDiscount: CheckoutDiscount? = null,
-)
-
-data class SplitPaymentLineUi(
-    val id: String = java.util.UUID.randomUUID().toString(),
-    val method: PaymentMethod = PaymentMethod.TUNAI,
-    val amountInput: String = "",
-    val reference: String = ""
 )
 
 data class HeldCart(
@@ -295,32 +293,6 @@ data class CartItem(
         }
 }
 
-enum class PaymentMethod {
-    TUNAI,
-    TRANSFER,
-    QRIS,
-    HUTANG,
-    DP;
+enum class PaymentMethod { TUNAI, TRANSFER, QRIS, HUTANG, DP, CAMPUR }
 
-    fun displayName(): String {
-        return when (this) {
-            TUNAI -> "Tunai"
-            TRANSFER -> "Transfer"
-            QRIS -> "QRIS"
-            HUTANG -> "Hutang"
-            DP -> "DP"
-        }
-    }
-}
-
-fun PaymentMethod.apiValue(): String {
-    return when (this) {
-        PaymentMethod.TUNAI -> "tunai"
-        PaymentMethod.TRANSFER -> "transfer"
-        PaymentMethod.QRIS -> "qris"
-        PaymentMethod.HUTANG -> "hutang"
-        PaymentMethod.DP -> "dp"
-    }
-}
-
-fun PaymentMethod.displayName(): String = this.displayName()
+fun PaymentMethod.apiValue(): String = name.lowercase(java.util.Locale.ROOT)

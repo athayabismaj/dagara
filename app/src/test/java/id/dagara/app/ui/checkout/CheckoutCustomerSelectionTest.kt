@@ -164,7 +164,7 @@ class CheckoutCustomerSelectionTest {
         val vm = openApp(checkout)
         vm.addProduct(posProduct("A"))
         checkout.failNextWith(IOException("Read timed out"))
-        vm.prepareCheckout(PaymentMethod.TUNAI, BigDecimal("10000"))
+        vm.prepareCheckout()
         runCurrent()
         advanceUntilIdle()
         assertTrue(vm.uiState.value.hasAmbiguousCheckout)

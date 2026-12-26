@@ -34,9 +34,12 @@ internal fun CheckoutUiState.withDefaultPayment(): CheckoutUiState = copy(
     selectedPaymentMethod = PaymentMethod.TUNAI,
     amountPaidInput = "",
     isExactCash = true,
-    isSplitPaymentEnabled = false,
-    isSplitDpMode = false,
-    splitPaymentLines = emptyList(),
+    dpMethod = PaymentMethod.TUNAI,
+    mixedPayment = MixedPayment(),
+    chosenAccountId = null,
+    transferReference = "",
+    isTransferReferenceCut = false,
+    priceChangeNotice = null,
     chosenDueDate = null,
 )
 
@@ -54,7 +57,7 @@ internal fun CheckoutUiState.withActiveOrderParked(note: String): CheckoutUiStat
 
 /** Total yang akan tampil saat pesanan dimuat lagi. Pesanan belum pasti memakai total yang sudah terkirim. */
 private fun CheckoutUiState.withTotalOfDefaultPayment(): CheckoutUiState =
-    if (hasAmbiguousCheckout || (selectedPaymentMethod == PaymentMethod.TUNAI && !isSplitPaymentEnabled)) {
+    if (hasAmbiguousCheckout || (selectedPaymentMethod == PaymentMethod.TUNAI)) {
         this
     } else {
         withDefaultPayment().recalculateCheckoutState(items = cartItems, discount = transactionDiscount)
