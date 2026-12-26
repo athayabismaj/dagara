@@ -509,7 +509,6 @@ private class FakeTransactionActionRepository(
         RepositoryResult.Success(CashSessionPage(emptyList(), 0, page, limit, 1))
     override suspend fun getActiveSession(): RepositoryResult<CashSession?> = RepositoryResult.Success(null)
     override suspend fun getSessionById(id: String): RepositoryResult<CashSession> = error("Not used")
-    override suspend fun openSession(startingCash: BigDecimal): RepositoryResult<CashSession> = error("Not used")
     override suspend fun closeSession(endingCashPhysical: BigDecimal, notes: String?): RepositoryResult<CashSession> = error("Not used")
     override suspend fun forceCloseSession(sessionId: String, endingCashPhysical: BigDecimal, notes: String?): RepositoryResult<CashSession> = error("Not used")
     override suspend fun getTransactions(

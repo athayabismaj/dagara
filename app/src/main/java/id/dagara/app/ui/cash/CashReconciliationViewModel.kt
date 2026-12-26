@@ -8,18 +8,21 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import id.dagara.app.data.local.cashexpense.LocalCashExpenseResult
 import id.dagara.app.data.local.cashexpense.LocalCashExpenseService
+import id.dagara.app.data.cash.ActiveShift
+import id.dagara.app.data.cash.ActiveShiftFinder
+import id.dagara.app.data.cash.OpenShiftResult
+import id.dagara.app.data.cash.ShiftOpener
+import id.dagara.app.data.cash.ShiftSendResult
 import id.dagara.app.data.local.cashsession.LocalCashSessionResult
 import id.dagara.app.data.local.cashsession.LocalCashSessionService
 import id.dagara.app.data.local.database.CashSessionLocalDataSource
 import id.dagara.app.data.local.entity.LocalCashExpenseEntity
 import id.dagara.app.data.local.entity.LocalCashSessionEntity
 import id.dagara.app.data.local.mapper.displaySessionNumber
-import id.dagara.app.data.local.mapper.hasUnsyncedLocalChanges
 import id.dagara.app.data.local.model.AppDataMode
-import id.dagara.app.data.local.model.SyncStatus
 import id.dagara.app.data.local.receipt.TerminalReceiptSequenceManager
+import id.dagara.app.data.local.receipt.TerminalSyncResult
 import id.dagara.app.data.model.CashSession
-import id.dagara.app.data.model.CashTransaction
 import id.dagara.app.data.remote.ServerUnavailabilityClassifier
 import id.dagara.app.data.remote.UserFacingErrorMapper
 import id.dagara.app.data.repository.CashReconciliationRepository
@@ -61,6 +64,8 @@ class CashReconciliationViewModel(
     private val terminalReceiptSequenceManager: TerminalReceiptSequenceManager? = null,
     /** Kas masuk atau keluar sudah tercatat, uangnya lewat laci. */
     private val onCashMoved: () -> Unit = {},
+    /** Mengirim pembukaan shift yang tersimpan di HP tanpa menunggu putaran sinkron. */
+    private val sendShiftOpening: (suspend (shiftLocalId: Long) -> ShiftSendResult)? = null,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(
         CashReconciliationUiState(
@@ -70,10 +75,17 @@ class CashReconciliationViewModel(
     )
     val uiState: StateFlow<CashReconciliationUiState> = _uiState.asStateFlow()
     private var latestOfflineStatus = OfflineStatus()
-    private var hasAmbiguousOpenSessionSubmit = false
     private var hasAmbiguousPettyCashSubmit = false
     private var loadCashJob: Job? = null
     private var hasCompletedInitialLoad = false
+    private val activeShifts = ActiveShiftFinder(
+        repository = repository,
+        sessions = cashSessionLocalDataSource,
+        sendOpening = sendShiftOpening,
+        localTerminalCode = { terminalReceiptSequenceManager?.getCachedTerminalConfig()?.terminalCode },
+        cashierName = resolveCashierNameFallback(),
+    )
+    private val shiftOpener = ShiftOpener(activeShifts, localCashSessionService, sendShiftOpening, ::terminalProblem)
 
     init {
         observeOfflineStatus()
@@ -128,106 +140,72 @@ class CashReconciliationViewModel(
                     return@launch
                 }
 
-                when (val sessionResult = repository.getActiveSession()) {
-                    is RepositoryResult.Success -> {
-                        hasAmbiguousOpenSessionSubmit = false
-                        hasAmbiguousPettyCashSubmit = false
-                        val session = sessionResult.data
-                        if (session == null) {
-                            reconcileNoActiveRemoteSessionSafely()
-                            val ageAlert = resolveOfflineSessionAgeAlert()
-                            _uiState.update {
-                                it.copy(
-                                    activeSession = null,
-                                    isUsingLocalActiveSession = false,
-                                    localCashSessionId = null,
-                                    localCashSessionSyncStatus = null,
-                                    offlineSessionAgeAlert = ageAlert,
-                                    page = page,
-                                    total = 0,
-                                    totalPages = 1,
-                                    transactions = emptyList(),
-                                    cashMovements = emptyList(),
-                                    totalCashIn = BigDecimal.ZERO,
-                                    totalCashOut = BigDecimal.ZERO,
-                                    isLoading = false,
-                                )
-                            }
-                        } else {
-                            val mirroredSession = mirrorRemoteSessionEntitySafely(session)
-                            val locallyClosedPending = mirroredSession != null &&
-                                mirroredSession.hasUnsyncedLocalChanges() &&
-                                !mirroredSession.status.equals("OPEN", ignoreCase = true)
-                            if (locallyClosedPending) {
-                                if (!restoreLocalOpenCashSessionIfAvailable(page)) {
-                                    val ageAlert = resolveOfflineSessionAgeAlert()
-                                    _uiState.update {
-                                        it.copy(
-                                            activeSession = null,
-                                            isUsingLocalActiveSession = false,
-                                            localCashSessionId = null,
-                                            localCashSessionSyncStatus = null,
-                                            offlineSessionAgeAlert = ageAlert,
-                                            page = page,
-                                            total = 0,
-                                            totalPages = 1,
-                                            transactions = emptyList(),
-                                            cashMovements = emptyList(),
-                                            totalCashIn = BigDecimal.ZERO,
-                                            totalCashOut = BigDecimal.ZERO,
-                                            isLoading = false,
-                                        )
-                                    }
-                                }
-                            } else {
-                                val ageAlert = resolveOfflineSessionAgeAlert()
-                                val unsent = loadUnsentShiftData(mirroredSession?.localId)
-                                _uiState.update {
-                                    it.copy(
-                                        activeSession = session,
-                                        isUsingLocalActiveSession = false,
-                                        unsentShiftData = unsent,
-                                        localCashSessionId = mirroredSession?.localId,
-                                        localCashSessionSyncStatus = null,
-                                        offlineSessionAgeAlert = ageAlert,
-                                        page = page,
-                                        total = 0,
-                                        totalPages = 1,
-                                        transactions = emptyList(),
-                                        cashMovements = emptyList()
-                                    )
-                                }
-                                loadTransactionsForSession(session.id, page)
-                            }
-                        }
-                    }
-
-                    is RepositoryResult.Error -> {
-                        val serverUnavailable = ServerUnavailabilityClassifier.isServerUnavailable(sessionResult)
-                        if (serverUnavailable) {
-                            markBackendUnreachableAndSyncState()
-                        }
-                        if (!serverUnavailable || !restoreLocalOpenCashSessionIfAvailable(page)) {
-                            setLoadError(sessionResult.message, resolveOfflineSessionAgeAlert())
-                        }
-                    }
-                    is RepositoryResult.Exception -> {
-                        val serverUnavailable = ServerUnavailabilityClassifier.isServerUnavailable(sessionResult)
-                        if (serverUnavailable) {
-                            markBackendUnreachableAndSyncState()
-                        }
-                        if (!serverUnavailable || !restoreLocalOpenCashSessionIfAvailable(page)) {
-                            setLoadError(
-                                "Server kas tidak tersambung. Kas harian online belum dapat dimuat.",
-                                resolveOfflineSessionAgeAlert()
-                            )
-                        }
-                    }
+                when (val found = activeShifts.find(resolveCashierUserId())) {
+                    is ActiveShift.OnServer -> showServerShift(found, page)
+                    is ActiveShift.OnPhone -> showLocalShift(found.session, page, SHIFT_NOT_SENT_MESSAGE)
+                    ActiveShift.None -> showNoShift(page)
+                    is ActiveShift.Unknown -> showLoadFailure(found.failure, page)
                 }
             } finally {
                 hasCompletedInitialLoad = true
             }
         }
+    }
+
+    private suspend fun showServerShift(shift: ActiveShift.OnServer, page: Int) {
+        hasAmbiguousPettyCashSubmit = false
+        val ageAlert = resolveOfflineSessionAgeAlert()
+        val unsent = loadUnsentShiftData(shift.local?.localId)
+        _uiState.update {
+            it.copy(
+                activeSession = shift.session,
+                isUsingLocalActiveSession = false,
+                unsentShiftData = unsent,
+                localCashSessionId = shift.local?.localId,
+                localCashSessionSyncStatus = null,
+                offlineSessionAgeAlert = ageAlert,
+                page = page,
+                total = 0,
+                totalPages = 1,
+                transactions = emptyList(),
+                cashMovements = emptyList()
+            )
+        }
+        loadTransactionsForSession(shift.session.id, page)
+    }
+
+    private suspend fun showNoShift(page: Int) {
+        hasAmbiguousPettyCashSubmit = false
+        val ageAlert = resolveOfflineSessionAgeAlert()
+        _uiState.update {
+            it.copy(
+                activeSession = null,
+                isUsingLocalActiveSession = false,
+                localCashSessionId = null,
+                localCashSessionSyncStatus = null,
+                offlineSessionAgeAlert = ageAlert,
+                page = page,
+                total = 0,
+                totalPages = 1,
+                transactions = emptyList(),
+                cashMovements = emptyList(),
+                totalCashIn = BigDecimal.ZERO,
+                totalCashOut = BigDecimal.ZERO,
+                isLoading = false,
+            )
+        }
+    }
+
+    private suspend fun showLoadFailure(failure: RepositoryResult<*>, page: Int) {
+        val serverUnavailable = ServerUnavailabilityClassifier.isServerUnavailable(failure)
+        if (serverUnavailable) {
+            markBackendUnreachableAndSyncState()
+            if (restoreLocalOpenCashSessionIfAvailable(page)) return
+        }
+        setLoadError(
+            (failure as? RepositoryResult.Error)?.message ?: "Server kas tidak tersambung. Kas harian online belum dapat dimuat.",
+            resolveOfflineSessionAgeAlert(),
+        )
     }
 
     fun refresh() = loadCash(_uiState.value.page)
@@ -244,7 +222,6 @@ class CashReconciliationViewModel(
     }
 
     fun onOpeningCashChanged(value: String) {
-        hasAmbiguousOpenSessionSubmit = false
         _uiState.update { it.copy(openingCashInput = sanitizeWholeRupiahInput(value), errorMessage = null) }
     }
 
@@ -264,118 +241,51 @@ class CashReconciliationViewModel(
             ?: return setActionError("Modal awal wajib diisi dengan angka valid.")
         if (startingCash < BigDecimal.ZERO) return setActionError("Modal awal tidak boleh kurang dari nol.")
 
+        val cashierId = resolveCashierUserId() ?: return setActionError("Kasir sesi lokal belum valid.")
+        if (!startSubmitting()) return
+
         viewModelScope.launch {
-            _uiState.update { it.copy(isSubmitting = true, errorMessage = null, message = null) }
-
-            val wasAmbiguous = hasAmbiguousOpenSessionSubmit
-            if (shouldUseLocalForMutation(forceProbe = wasAmbiguous)) {
-                hasAmbiguousOpenSessionSubmit = false
-                openLocalSession(startingCash, adoptRemoteIfActive = wasAmbiguous)
-                return@launch
-            }
-
-            if (wasAmbiguous) {
-                when (val activeCheck = repository.getActiveSession()) {
-                    is RepositoryResult.Success -> {
-                        val existingRemote = activeCheck.data
-                        if (existingRemote != null && existingRemote.status.equals("OPEN", ignoreCase = true)) {
-                            hasAmbiguousOpenSessionSubmit = false
-                            val mirroredLocalId = mirrorRemoteSessionSafely(existingRemote)
-                            viewModelScope.launch {
-                                runSuspendCatching { terminalReceiptSequenceManager?.syncFromServer() }
-                            }
-                            _uiState.update {
-                                it.copy(
-                                    activeSession = existingRemote,
-                                    lastClosedSession = null,
-                                    openingCashInput = "",
-                                    isSubmitting = false,
-                                    isUsingLocalActiveSession = false,
-                                    localCashSessionId = mirroredLocalId,
-                                    localCashSessionSyncStatus = null,
-                                    message = "Sesi kas berhasil dibuka."
-                                )
-                            }
-                            loadCash(page = 1)
-                            return@launch
-                        }
-                    }
-                    is RepositoryResult.Error -> {
-                        if (ServerUnavailabilityClassifier.isDefinitelyUnprocessedServerUnavailable(activeCheck)) {
-                            hasAmbiguousOpenSessionSubmit = false
-                            markBackendUnreachableAndSyncState()
-                            openLocalSession(startingCash, adoptRemoteIfActive = true)
-                            return@launch
-                        }
-                        if (ServerUnavailabilityClassifier.isServerUnavailable(activeCheck)) {
-                            markBackendUnreachableAndSyncState()
-                        }
-                    }
-                    is RepositoryResult.Exception -> {
-                        if (ServerUnavailabilityClassifier.isDefinitelyUnprocessedServerUnavailable(activeCheck)) {
-                            hasAmbiguousOpenSessionSubmit = false
-                            markBackendUnreachableAndSyncState()
-                            openLocalSession(startingCash, adoptRemoteIfActive = true)
-                            return@launch
-                        }
-                        if (ServerUnavailabilityClassifier.isServerUnavailable(activeCheck)) {
-                            markBackendUnreachableAndSyncState()
-                        }
-                    }
-                }
-            }
-
-            when (val result = repository.openSession(startingCash)) {
-                is RepositoryResult.Success -> {
-                    hasAmbiguousOpenSessionSubmit = false
-                    val mirroredLocalId = mirrorRemoteSessionSafely(result.data)
-                    viewModelScope.launch {
-                        runSuspendCatching { terminalReceiptSequenceManager?.syncFromServer() }
-                    }
+            when (val result = shiftOpener.open(cashierId, startingCash, isOffline = shouldUseLocalForMutation())) {
+                is OpenShiftResult.OnServer -> {
+                    val mirroredLocalId = mirrorRemoteSessionEntitySafely(result.session)?.localId
                     _uiState.update {
                         it.copy(
-                            activeSession = result.data,
+                            activeSession = result.session,
                             lastClosedSession = null,
                             openingCashInput = "",
                             isSubmitting = false,
                             isUsingLocalActiveSession = false,
                             localCashSessionId = mirroredLocalId,
                             localCashSessionSyncStatus = null,
-                            message = "Sesi kas berhasil dibuka."
+                            message = "Shift dibuka."
                         )
                     }
                     loadCash(page = 1)
                 }
-
-                is RepositoryResult.Error -> {
-                    if (ServerUnavailabilityClassifier.isDefinitelyUnprocessedServerUnavailable(result)) {
-                        hasAmbiguousOpenSessionSubmit = false
-                        markBackendUnreachableAndSyncState()
-                        openLocalSession(startingCash)
-                    } else {
-                        if (ServerUnavailabilityClassifier.isServerUnavailable(result)) {
-                            hasAmbiguousOpenSessionSubmit = true
-                            markBackendUnreachableAndSyncState()
-                        }
-                        setActionError(result.message)
-                    }
+                is OpenShiftResult.OnPhone -> {
+                    if (result.isUnreachable) markBackendUnreachableAndSyncState()
+                    _uiState.update { it.copy(lastClosedSession = null, openingCashInput = "") }
+                    showLocalShift(result.session, page = 1, SHIFT_NOT_SENT_MESSAGE)
+                    triggerAutoSyncAfterLocalSave()
                 }
-                is RepositoryResult.Exception -> {
-                    if (ServerUnavailabilityClassifier.isDefinitelyUnprocessedServerUnavailable(result)) {
-                        hasAmbiguousOpenSessionSubmit = false
-                        markBackendUnreachableAndSyncState()
-                        openLocalSession(startingCash)
-                    } else {
-                        if (ServerUnavailabilityClassifier.isServerUnavailable(result)) {
-                            hasAmbiguousOpenSessionSubmit = true
-                            markBackendUnreachableAndSyncState()
-                        }
-                        setActionError(UserFacingErrorMapper.message(code = "CONNECTION_INTERRUPTED"))
-                    }
-                }
+                is OpenShiftResult.Refused -> setActionError(result.message)
             }
         }
     }
+
+    /** `false` bila kiriman lain masih berjalan. Ditandai sebelum dijalankan, jadi dua ketukan beruntun hanya mengirim sekali. */
+    private fun startSubmitting(): Boolean {
+        if (_uiState.value.isSubmitting) return false
+        _uiState.update { it.copy(isSubmitting = true, errorMessage = null, message = null) }
+        return true
+    }
+
+    private suspend fun terminalProblem(): String? =
+        when (val synced = runSuspendCatching { terminalReceiptSequenceManager?.syncFromServer() }.getOrNull()) {
+            is TerminalSyncResult.Unregistered -> synced.message
+            is TerminalSyncResult.Inactive -> synced.message
+            else -> null
+        }
 
     fun closeSession() {
         if (!_uiState.value.hasActiveSession) return setActionError("Tidak ada sesi kas aktif.")
@@ -438,86 +348,6 @@ class CashReconciliationViewModel(
                     }
                 }
             }
-        }
-    }
-
-    private suspend fun openLocalSession(
-        startingCash: BigDecimal,
-        adoptRemoteIfActive: Boolean = false,
-    ) {
-        val localCashierId = resolveCashierUserId()
-            ?: return setActionError("Kasir sesi lokal belum valid.")
-
-        val existingOpenSession = findExistingOpenSessionForCashier(
-            cashierId = localCashierId,
-        )
-        if (existingOpenSession != null) {
-            val localExpenses = localCashExpenseService?.getLocalExpenses(existingOpenSession.localId).orEmpty()
-            val totalExpenses = localExpenses.totalExpenses()
-            val totalCashIn = localExpenses.totalCashIn()
-            val ageAlert = resolveOfflineSessionAgeAlert(existingOpenSession)
-            val sales = localCashSessionService?.getSessionSales(existingOpenSession.localId)
-            val activeSession = existingOpenSession.toCashSession(
-                totalExpenses = totalExpenses,
-                totalCashIn = totalCashIn,
-                drawerChange = existingOpenSession.drawerChangeSinceServerCopy(sales, localExpenses),
-                cashSales = sales?.cashSales ?: BigDecimal.ZERO,
-                userName = resolveCashierDisplayName(),
-            )
-            val localTransactions = sales?.transactions.orEmpty().map { tx -> tx.toCashTransaction(activeSession.id) }.reversed()
-            _uiState.update {
-                it.copy(
-                    activeSession = activeSession,
-                    lastClosedSession = null,
-                    transactions = localTransactions,
-                    cashMovements = localExpenses
-                        .sortedByDescending { expense -> expense.occurredAt }
-                        .map { expense -> expense.toCashMovementItem() },
-                    totalCashIn = totalCashIn,
-                    totalCashOut = totalExpenses,
-                    total = localTransactions.size.toLong(),
-                    totalPages = 1,
-                    openingCashInput = "",
-                    isSubmitting = false,
-                    isUsingLocalActiveSession = true,
-                    localCashSales = sales?.cashSales ?: BigDecimal.ZERO,
-                    localCashSessionId = existingOpenSession.localId,
-                    localCashSessionSyncStatus = existingOpenSession.syncStatus.name,
-                    offlineSessionAgeAlert = ageAlert,
-                    errorMessage = null,
-                    message = "Sesi kas aktif dari data lokal.\nServer tidak tersambung. Transaksi akan disimpan lokal."
-                )
-            }
-            return
-        }
-
-        val service = localCashSessionService ?: return setActionError("Service sesi kas lokal belum tersedia.")
-        when (
-            val result = service.openLocalSession(
-                cashierUserId = localCashierId,
-                startingCash = startingCash,
-                adoptRemoteIfActive = adoptRemoteIfActive,
-            )
-        ) {
-            is LocalCashSessionResult.Success -> {
-                triggerAutoSyncAfterLocalSave()
-                val ageAlert = resolveOfflineSessionAgeAlert(result.session)
-                _uiState.update {
-                    it.copy(
-                        activeSession = result.session.toCashSession(userName = resolveCashierDisplayName()),
-                        lastClosedSession = null,
-                        openingCashInput = "",
-                        isSubmitting = false,
-                        isUsingLocalActiveSession = true,
-                        localCashSessionId = result.session.localId,
-                        localCashSessionSyncStatus = result.session.syncStatus.name,
-                        offlineSessionAgeAlert = ageAlert,
-                        errorMessage = null,
-                        message = "Sesi kas lokal berhasil dibuka. Belum tersinkron ke server."
-                    )
-                }
-            }
-            is LocalCashSessionResult.Failed -> setActionError(result.message)
         }
     }
 
@@ -838,22 +668,10 @@ class CashReconciliationViewModel(
         }.getOrNull()
     }
 
-    private suspend fun mirrorRemoteSessionSafely(session: CashSession): Long? {
-        return mirrorRemoteSessionEntitySafely(session)?.localId
-    }
-
     private suspend fun mirrorRemoteSessionEntitySafely(session: CashSession): LocalCashSessionEntity? {
         return runSuspendCatching {
             cashSessionLocalDataSource?.mirrorRemoteSession(session)
         }.getOrNull()
-    }
-
-    private suspend fun reconcileNoActiveRemoteSessionSafely() {
-        runSuspendCatching {
-            cashSessionLocalDataSource?.reconcileNoActiveRemoteSession(
-                cashierUserId = resolveCashierUserId()
-            )
-        }
     }
 
     private suspend fun resolveLocalSessionId(): Long? {
@@ -878,6 +696,11 @@ class CashReconciliationViewModel(
         val localSession = findExistingOpenSessionForCashier(
             cashierId = currentCashierUserId,
         ) ?: return false
+        showLocalShift(localSession, page, "Sesi kas aktif dari data lokal.\nServer tidak tersambung. Transaksi akan disimpan lokal.")
+        return true
+    }
+
+    private suspend fun showLocalShift(localSession: LocalCashSessionEntity, page: Int, message: String) {
         val localExpenses = localCashExpenseService?.getLocalExpenses(localSession.localId).orEmpty()
         val totalExpenses = localExpenses.totalExpenses()
         val totalCashIn = localExpenses.totalCashIn()
@@ -912,10 +735,9 @@ class CashReconciliationViewModel(
                 localCashSessionSyncStatus = localSession.syncStatus.name,
                 offlineSessionAgeAlert = ageAlert,
                 errorMessage = null,
-                message = "Sesi kas aktif dari data lokal.\nServer tidak tersambung. Transaksi akan disimpan lokal."
+                message = message,
             )
         }
-        return true
     }
 
     private suspend fun resolveOfflineSessionAgeAlert(
@@ -1037,6 +859,8 @@ class CashReconciliationViewModel(
     }
 
     companion object {
+        private const val SHIFT_NOT_SENT_MESSAGE = "Shift dibuka dan sudah bisa berjualan.\nBelum terkirim ke server, dikirim sendiri saat tersambung."
+
         fun factory(
             repository: CashReconciliationRepository,
             cashSessionLocalDataSource: CashSessionLocalDataSource? = null,
@@ -1050,6 +874,7 @@ class CashReconciliationViewModel(
             offlineSyncScheduler: OfflineSyncScheduler? = null,
             terminalReceiptSequenceManager: TerminalReceiptSequenceManager? = null,
             onCashMoved: () -> Unit = {},
+            sendShiftOpening: (suspend (shiftLocalId: Long) -> ShiftSendResult)? = null,
         ): ViewModelProvider.Factory {
             return viewModelFactory {
                 CashReconciliationViewModel(
@@ -1065,6 +890,7 @@ class CashReconciliationViewModel(
                     offlineSyncScheduler = offlineSyncScheduler,
                     terminalReceiptSequenceManager = terminalReceiptSequenceManager,
                     onCashMoved = onCashMoved,
+                    sendShiftOpening = sendShiftOpening,
                 )
             }
         }

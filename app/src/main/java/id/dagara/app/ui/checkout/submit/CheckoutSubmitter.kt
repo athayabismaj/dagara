@@ -11,7 +11,7 @@ import id.dagara.app.data.repository.CheckoutRepository
 import id.dagara.app.data.repository.PosCatalogRepository
 import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.sync.runSuspendCatching
-import id.dagara.app.data.sync.v1.NewCustomerResult
+import id.dagara.app.data.sync.v1.QueuedSendResult
 import id.dagara.app.ui.checkout.CheckoutPreviewDecision
 import id.dagara.app.ui.checkout.CheckoutUiState
 import id.dagara.app.ui.checkout.CheckoutUncertainOrders
@@ -56,7 +56,9 @@ internal class CheckoutSubmitter(
     private val requestApproval: suspend (CheckoutPreview) -> Unit,
     private val onRefused: (code: String) -> Unit,
     /** Mengirim pelanggan yang dibuat saat offline; tanpa ini kasir diminta mengirimnya sendiri. */
-    private val sendNewCustomer: (suspend (customerLocalId: Long) -> NewCustomerResult)? = null,
+    private val sendNewCustomer: (suspend (customerLocalId: Long) -> QueuedSendResult)? = null,
+    /** `false` selama shift yang dibuka di HP belum dikenal server. */
+    private val isShiftOnServer: suspend () -> Boolean = { true },
 ) {
     fun pay() {
         val initialState = uiState.value
@@ -78,7 +80,7 @@ internal class CheckoutSubmitter(
             if (uncertain != null) {
                 uiState.update { it.copy(isPreviewLoading = false) }
                 online.recheck(uncertain)
-            } else if (connection.isOffline()) {
+            } else if (connection.isOffline() || !isShiftOnServer()) {
                 saveOffline()
             } else {
                 payOnline()

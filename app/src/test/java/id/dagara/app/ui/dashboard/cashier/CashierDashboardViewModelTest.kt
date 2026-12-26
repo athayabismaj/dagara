@@ -328,7 +328,6 @@ private class FakeCashierDashboardCashReconciliationRepository : CashReconciliat
 
     override suspend fun getSessions(page: Int, limit: Int, status: String?, startDate: String?, endDate: String?): RepositoryResult<CashSessionPage> = error("Not used")
     override suspend fun getSessionById(id: String): RepositoryResult<CashSession> = error("Not used")
-    override suspend fun openSession(startingCash: BigDecimal): RepositoryResult<CashSession> = error("Not used")
     override suspend fun closeSession(endingCashPhysical: BigDecimal, notes: String?): RepositoryResult<CashSession> = error("Not used")
     override suspend fun forceCloseSession(sessionId: String, endingCashPhysical: BigDecimal, notes: String?): RepositoryResult<CashSession> = error("Not used")
     override suspend fun getTransactionById(id: String): RepositoryResult<CashTransactionDetail> = error("Not used")

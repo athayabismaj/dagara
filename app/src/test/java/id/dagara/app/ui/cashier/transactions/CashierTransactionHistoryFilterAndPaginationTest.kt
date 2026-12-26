@@ -479,7 +479,6 @@ class CashierTransactionHistoryFilterAndPaginationTest {
             keyLedger = IdempotencyKeyLedger(null),
             deviceIdProvider = { "dev-test-1" },
             currentUserIdProvider = { "01a26eb6-0f00-7750-89ad-4ef71f26b404" },
-            localTerminalCodeProvider = { "01" },
             transactionApiProvider = { txApi },
         )
     }

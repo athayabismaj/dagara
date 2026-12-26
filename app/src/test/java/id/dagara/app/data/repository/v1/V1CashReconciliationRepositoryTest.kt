@@ -13,7 +13,6 @@ import id.dagara.app.data.remote.v1.CashSessionV1Api
 import id.dagara.app.data.remote.v1.CloseCashSessionRequestDto
 import id.dagara.app.data.remote.v1.CreateCashExpenseRequestDto
 import id.dagara.app.data.remote.v1.ForceCloseCashSessionV1RequestDto
-import id.dagara.app.data.remote.v1.OpenCashSessionRequestDto
 import id.dagara.app.data.model.RefundDisposition
 import id.dagara.app.data.remote.v1.CashierTransactionDto
 import id.dagara.app.data.remote.v1.CreateBatchReceivablePaymentV1RequestDto
@@ -76,7 +75,6 @@ class V1CashReconciliationRepositoryTest {
 
     private class FakeApi : CashSessionV1Api {
         var active: CashSessionDto? = null
-        val openRequests = mutableListOf<OpenCashSessionRequestDto>()
         val closeRequests = mutableListOf<Pair<String, CloseCashSessionRequestDto>>()
         val forceCloseRequests = mutableListOf<Pair<String, ForceCloseCashSessionV1RequestDto>>()
         val expenseRequests = mutableListOf<Pair<String, CreateCashExpenseRequestDto>>()
@@ -86,7 +84,6 @@ class V1CashReconciliationRepositoryTest {
         var listExpensesHandler: suspend (String) -> List<CashExpenseDto> = { emptyList() }
         var crossSessionExpenseResponse: Response<ApiEnvelope<List<CashExpenseListItemDto>>> =
             Response.success(ApiEnvelope(emptyList()))
-        val openResponses = ArrayDeque<() -> Response<ApiEnvelope<CashSessionDto>>>()
         val closeResponses = ArrayDeque<() -> Response<ApiEnvelope<CashSessionDto>>>()
         var summaryExpected = 350_000L
 
@@ -112,10 +109,6 @@ class V1CashReconciliationRepositoryTest {
         }
 
         override suspend fun getActive(): Response<ApiEnvelope<CashSessionDto?>> = Response.success(ApiEnvelope(active))
-        override suspend fun open(request: OpenCashSessionRequestDto, deviceId: String): Response<ApiEnvelope<CashSessionDto>> {
-            openRequests += request
-            return openResponses.removeFirst().invoke()
-        }
         override suspend fun get(id: String) = Response.success(ApiEnvelope(active!!))
         override suspend fun summary(id: String) = Response.success(
             ApiEnvelope(CashSessionSummaryDto(sessionId = id, sessionNumber = "SHF-09122026-01-001", expectedCash = summaryExpected, totalExpenses = 25_000))
@@ -176,60 +169,7 @@ class V1CashReconciliationRepositoryTest {
             keyLedger = IdempotencyKeyLedger(store, newKey = { keys.next() }),
             deviceIdProvider = { "android-test" },
             currentUserIdProvider = { "kasir-1" },
-            localTerminalCodeProvider = { localTerminal },
         )
-
-    @Test
-    fun openTimeout_retryReusesSameKey_successReleasesKey() = runBlocking {
-        val api = FakeApi()
-        val store = MemoryStore()
-        val repository = repo(api, store)
-        api.openResponses += { throw SocketTimeoutException("timeout") }
-        api.openResponses += { Response.success(ApiEnvelope(session())) }
-        api.openResponses += { Response.success(ApiEnvelope(session(id = "s-2"))) }
-
-        val first = repository.openSession(BigDecimal("200000"))
-        assertTrue(first is RepositoryResult.Error)
-        val second = repository.openSession(BigDecimal("200000"))
-        assertEquals("SHF-09122026-01-001", (second as RepositoryResult.Success).data.sessionNumber)
-        assertEquals(api.openRequests[0].idempotencyKey, api.openRequests[1].idempotencyKey)
-        assertTrue(store.records.isEmpty())
-
-        repository.openSession(BigDecimal("200000"))
-        assertNotEquals(api.openRequests[1].idempotencyKey, api.openRequests[2].idempotencyKey)
-    }
-
-    @Test
-    fun openRejectedDefinitively_releasesKey() = runBlocking {
-        val api = FakeApi()
-        val store = MemoryStore()
-        api.openResponses += { errorResponse(422, "VALIDATION_ERROR") }
-        val result = repo(api, store).openSession(BigDecimal("1000"))
-        assertEquals("VALIDATION_ERROR", (result as RepositoryResult.Error).code)
-        assertTrue(store.records.isEmpty())
-    }
-
-    @Test
-    fun activeSessionExists_sameTerminal_resumesSession() = runBlocking {
-        val api = FakeApi()
-        api.active = session()
-        api.openResponses += { errorResponse(409, "ACTIVE_CASH_SESSION_EXISTS", """{"sessionId":"s-1"}""") }
-        val result = repo(api, MemoryStore()).openSession(BigDecimal("50000"))
-        val resumed = (result as RepositoryResult.Success<CashSession>).data
-        assertEquals("s-1", resumed.id)
-        assertEquals(BigDecimal.valueOf(350_000), resumed.systemCash)
-    }
-
-    @Test
-    fun activeSessionExists_otherTerminal_returnsSpecificError() = runBlocking {
-        val api = FakeApi()
-        api.active = session(terminalCode = "02")
-        api.openResponses += { errorResponse(409, "ACTIVE_CASH_SESSION_EXISTS") }
-        val result = repo(api, MemoryStore(), localTerminal = "01").openSession(BigDecimal("50000"))
-        val error = result as RepositoryResult.Error
-        assertEquals("ACTIVE_CASH_SESSION_EXISTS", error.code)
-        assertEquals(V1CashReconciliationRepository.sessionOnOtherTerminalMessage("SHF-09122026-01-001", "02"), error.message)
-    }
 
     @Test
     fun close_usesActiveSession_andReusesKeyAfterGatewayError() = runBlocking {
@@ -273,7 +213,7 @@ class V1CashReconciliationRepositoryTest {
 
     @Test
     fun fractionalRupiah_isRejectedLocally() = runBlocking {
-        val result = repo(FakeApi(), MemoryStore()).openSession(BigDecimal("100.50"))
+        val result = repo(FakeApi(), MemoryStore()).closeSession(BigDecimal("100.50"), null)
         assertEquals("VALIDATION_ERROR", (result as RepositoryResult.Error).code)
     }
 
@@ -350,7 +290,6 @@ class V1CashReconciliationRepositoryTest {
             keyLedger = IdempotencyKeyLedger(MemoryStore()),
             deviceIdProvider = { "android-test" },
             currentUserIdProvider = { "kasir-1" },
-            localTerminalCodeProvider = { "01" },
             transactionApiProvider = { txApi },
             receivableApiProvider = { receivableApi },
         )
@@ -369,7 +308,6 @@ class V1CashReconciliationRepositoryTest {
         keyLedger = IdempotencyKeyLedger(MemoryStore()),
         deviceIdProvider = { "android-test" },
         currentUserIdProvider = { "kasir-1" },
-        localTerminalCodeProvider = { "01" },
         transactionApiProvider = { txApi },
     )
 

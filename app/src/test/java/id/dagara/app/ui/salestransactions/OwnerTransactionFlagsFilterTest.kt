@@ -69,7 +69,6 @@ class OwnerTransactionFlagsFilterTest {
                 keyLedger = IdempotencyKeyLedger(null),
                 deviceIdProvider = { "dev-1" },
                 currentUserIdProvider = { "owner-1" },
-                localTerminalCodeProvider = { "01" },
                 transactionApiProvider = { api },
             )
 

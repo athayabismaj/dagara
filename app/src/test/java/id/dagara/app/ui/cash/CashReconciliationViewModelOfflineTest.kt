@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import id.dagara.app.data.cash.ShiftSendResult
 import id.dagara.app.data.local.cashexpense.CashMovementType
 import id.dagara.app.data.local.cashexpense.LocalCashExpenseService
 import id.dagara.app.data.local.cashsession.LocalCashSessionService
@@ -212,48 +213,6 @@ class CashReconciliationViewModelOfflineTest {
         )
         assertNotNull(closeQueue)
         assertEquals(SyncStatus.PENDING, closeQueue?.status)
-    }
-
-    @Test
-    fun openSession_whenServerUnavailable_reusesExistingOpenSessionOrOpensNewLocal_neverOnHttp500Or400() = runTest(dispatcher) {
-        backendHealthMonitor.refresh(force = true)
-        val repo = FakeCashReconciliationOfflineRepo().apply {
-            activeSessionResult = RepositoryResult.Success(null)
-            openSessionResult = RepositoryResult.Error("HTTP_500", "Server error")
-        }
-        val vm = buildVm(repo)
-        advanceUntilIdle()
-
-        // 1. HTTP 500 -> does NOT fallback
-        vm.onOpeningCashChanged("100000")
-        vm.openSession()
-        advanceUntilIdle()
-        assertEquals(BackendStatus.CONNECTED, backendHealthMonitor.status.value)
-        assertFalse(vm.uiState.value.hasActiveSession)
-        assertEquals(null, cashSessionLocalDataSource.getLatestOpenSession("kasir-1"))
-
-        // 2. HTTP 503 with no existing session -> opens 1 local session
-        repo.openSessionResult = RepositoryResult.Error("HTTP_503", "Service unavailable")
-        vm.onOpeningCashChanged("100000")
-        vm.openSession()
-        advanceUntilIdle()
-
-        assertEquals(BackendStatus.UNREACHABLE, backendHealthMonitor.status.value)
-        assertTrue(vm.uiState.value.hasActiveSession)
-        val created = cashSessionLocalDataSource.getLatestOpenSession("kasir-1")
-        assertNotNull(created)
-
-        // 3. Another openSession attempt while OPEN session already exists -> reuses existing, no duplicate
-        val vm2 = buildVm(repo)
-        advanceUntilIdle()
-        backendHealthMonitor.markConnected()
-        repo.openSessionResult = RepositoryResult.Error("CONNECTION_FAILED", "Koneksi bermasalah")
-        vm2.onOpeningCashChanged("300000")
-        vm2.openSession()
-        advanceUntilIdle()
-
-        assertEquals(created!!.localId, vm2.uiState.value.localCashSessionId)
-        assertEquals(1, database.cashSessionDao().getUnsyncedOfflineSessions().size)
     }
 
     @Test
@@ -517,7 +476,6 @@ class CashReconciliationViewModelOfflineTest {
         advanceUntilIdle()
 
         assertEquals(readinessBeforeOpen + 1, readinessCalls)
-        assertEquals(0, openRepo.openSessionCalls)
         assertTrue(openVm.uiState.value.hasActiveSession)
         assertNotNull(cashSessionLocalDataSource.getLatestOpenSession("kasir-1"))
         assertEquals(BackendStatus.UNREACHABLE, backendHealthMonitor.status.value)
@@ -560,23 +518,8 @@ class CashReconciliationViewModelOfflineTest {
     }
 
     @Test
-    fun preDispatchConnectTimeoutAndPreDispatchEof_fallbackLocallyOnOpenSessionAndExpense() = runTest(dispatcher) {
+    fun preDispatchEof_fallbackLocallyOnExpense() = runTest(dispatcher) {
         backendHealthMonitor.refresh(force = true)
-        val openRepo = FakeCashReconciliationOfflineRepo().apply {
-            activeSessionResult = RepositoryResult.Success(null)
-            openSessionResult = RepositoryResult.Error("CONNECT_TIMEOUT", "Koneksi bermasalah")
-        }
-        val openVm = buildVm(openRepo)
-        advanceUntilIdle()
-
-        openVm.onOpeningCashChanged("100000")
-        openVm.openSession()
-        advanceUntilIdle()
-
-        assertEquals(1, openRepo.openSessionCalls)
-        assertTrue(openVm.uiState.value.hasActiveSession)
-        assertNotNull(cashSessionLocalDataSource.getLatestOpenSession("kasir-1"))
-
         val expenseRepo = FakeCashReconciliationOfflineRepo().apply {
             activeSessionResult = RepositoryResult.Success(
                 CashSession(
@@ -685,7 +628,6 @@ class CashReconciliationViewModelOfflineTest {
         advanceUntilIdle()
 
         assertTrue(usbVm.uiState.value.hasActiveSession)
-        assertEquals(0, usbRepo.openSessionCalls)
         assertNotNull(cashSessionLocalDataSource.getLatestOpenSession("kasir-1"))
         assertNotNull(cashSessionLocalDataSource.getLatestOpenSession("kasir-2"))
 
@@ -705,7 +647,6 @@ class CashReconciliationViewModelOfflineTest {
         advanceUntilIdle()
 
         assertTrue(wifiVm.uiState.value.hasActiveSession)
-        assertEquals(0, wifiRepo.openSessionCalls)
         assertEquals(BigDecimal("175000.00"), cashSessionLocalDataSource.getLatestOpenSession("kasir-1")?.startingCash?.toBigDecimal())
     }
 
@@ -841,23 +782,18 @@ class CashReconciliationViewModelOfflineTest {
             actorRole = "KASIR",
             clockMillis = { nowMillis },
             onCashMoved = { cashMoves++ },
+            sendShiftOpening = { ShiftSendResult.Settled },
         )
     }
 }
 
 private class FakeCashReconciliationOfflineRepo : CashReconciliationRepository {
-    var openSessionCalls = 0
     var addExpenseCalls = 0
     var activeSessionResult: RepositoryResult<CashSession?> = RepositoryResult.Success(null)
-    var openSessionResult: RepositoryResult<CashSession> = RepositoryResult.Error("CONNECTION_FAILED", "offline")
     var closeSessionResult: RepositoryResult<CashSession> = RepositoryResult.Error("CONNECTION_FAILED", "offline")
     var addExpenseResult: RepositoryResult<CashExpense> = RepositoryResult.Error("CONNECTION_FAILED", "offline")
 
     override suspend fun getActiveSession(): RepositoryResult<CashSession?> = activeSessionResult
-    override suspend fun openSession(startingCash: BigDecimal): RepositoryResult<CashSession> {
-        openSessionCalls++
-        return openSessionResult
-    }
     override suspend fun closeSession(endingCashPhysical: BigDecimal, notes: String?): RepositoryResult<CashSession> = closeSessionResult
     override suspend fun addExpense(amount: BigDecimal, description: String): RepositoryResult<CashExpense> {
         addExpenseCalls++

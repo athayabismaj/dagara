@@ -50,6 +50,11 @@ class CashSessionLocalDataSource(
         return cashSessionDao.getUnsyncedOfflineSessions()
     }
 
+    /** Ada shift lain milik kasir ini yang pembukaan atau penutupannya masih antre. */
+    suspend fun hasOtherQueuedSession(cashierUserId: String, exceptLocalId: Long): Boolean =
+        syncQueueDao?.getByStatusForOwner(SyncStatus.PENDING, cashierUserId).orEmpty()
+            .any { it.entityType == SyncEntityType.CASH_SESSION && it.entityLocalId != exceptLocalId }
+
     suspend fun mirrorRemoteSession(session: CashSession): LocalCashSessionEntity {
         // v1: sesi offline TIDAK diadopsi ke sesi server yang aktif. Item antrean merujuk sesi lewat
         // clientGeneratedId yang dibekukan; server menahan buka-sesi offline (409 ACTIVE_CASH_SESSION_EXISTS)

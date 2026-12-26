@@ -57,6 +57,7 @@ import id.dagara.app.data.sync.BackendStatus
 import id.dagara.app.data.sync.NetworkMonitor
 import id.dagara.app.data.local.customer.LocalCustomerService
 import id.dagara.app.data.printer.label.labelOwner
+import id.dagara.app.data.cash.ShiftOpenSender
 import id.dagara.app.data.sync.v1.NewCustomerSender
 import id.dagara.app.data.sync.v1.OfflineSyncActions
 import id.dagara.app.data.sync.v1.V1SyncEngine
@@ -105,6 +106,7 @@ interface AppContainer {
     val v1SyncEngine: V1SyncEngine
     val offlineSyncActions: OfflineSyncActions
     val newCustomerSender: NewCustomerSender
+    val shiftOpenSender: ShiftOpenSender
     val localCustomerService: LocalCustomerService
     val networkMonitor: NetworkMonitor
     val backendHealthMonitor: BackendHealthMonitor
@@ -497,6 +499,10 @@ class DefaultAppContainer(
         NewCustomerSender(localDatabase, v1SyncEngine, ownerUserIdProvider = { sessionManager.resolveOwnerUserId() })
     }
 
+    override val shiftOpenSender: ShiftOpenSender by lazy {
+        ShiftOpenSender(localDatabase, v1SyncEngine, ownerUserIdProvider = { sessionManager.resolveOwnerUserId() })
+    }
+
     override val localCustomerService: LocalCustomerService by lazy {
         LocalCustomerService(
             database = localDatabase,
@@ -714,7 +720,6 @@ class DefaultAppContainer(
             keyLedger = id.dagara.app.data.repository.v1.IdempotencyKeyLedger(pendingSubmissionStore),
             deviceIdProvider = { deviceIdProvider.deviceId },
             currentUserIdProvider = { sessionManager.resolveOwnerUserId() },
-            localTerminalCodeProvider = { terminalReceiptSequenceManager.getCachedTerminalConfig().terminalCode },
             backendHealthMonitor = backendHealthMonitor,
             transactionApiProvider = { networkModule.transactionV1Api },
             transactionHistoryCacheStore = transactionHistoryCacheStore,

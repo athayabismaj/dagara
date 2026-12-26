@@ -340,103 +340,6 @@ class CheckoutViewModelOfflineFallbackTest {
     }
 
     @Test
-    fun openCashSession_whenOffline_reusesExistingOpenSessionOrOpensSingleLocalSessionForKasirOnly() = runTest(dispatcher) {
-        backendHealthMonitor.refresh(force = true)
-        val cashRepo = FakeOfflineFallbackCashRepo().apply {
-            activeSessionResult = RepositoryResult.Success(null)
-            openSessionResult = RepositoryResult.Error("CONNECTION_FAILED", "Koneksi bermasalah")
-        }
-
-        // 1. No existing open session, KASIR -> creates 1 local OPEN session
-        val vmKasir = buildVm(cashRepo = cashRepo, actorRole = "KASIR")
-        advanceUntilIdle()
-        assertFalse(vmKasir.uiState.value.hasActiveCashSession)
-        vmKasir.onStartingCashChanged("150000")
-        vmKasir.openCashSession()
-        advanceUntilIdle()
-
-        assertTrue(vmKasir.uiState.value.hasActiveCashSession)
-        val existingOpen = cashSessionLocalDataSource.getLatestOpenSession("kasir-1")
-        assertNotNull(existingOpen)
-        assertEquals(1, database.cashSessionDao().observeSessionsCountSnapshot())
-
-        // 2. If another VM tries openCashSession while OPEN session exists -> reuses it, NO duplicate local session
-        val vmSecond = buildVm(cashRepo = cashRepo, actorRole = "KASIR")
-        advanceUntilIdle()
-        vmSecond.onStartingCashChanged("200000")
-        vmSecond.openCashSession()
-        advanceUntilIdle()
-
-        assertTrue(vmSecond.uiState.value.hasActiveCashSession)
-        assertEquals(existingOpen!!.localId, vmSecond.uiState.value.activeCashSession?.localId)
-        assertEquals(1, database.cashSessionDao().observeSessionsCountSnapshot())
-
-        // 3. Non-KASIR is rejected
-        val vmAdmin = buildVm(cashRepo = cashRepo, actorRole = "ADMIN")
-        advanceUntilIdle()
-        vmAdmin.onStartingCashChanged("100000")
-        vmAdmin.openCashSession()
-        advanceUntilIdle()
-        val err = vmAdmin.uiState.value.cashSessionError as? UiText.DynamicString
-        assertEquals("Hanya kasir yang dapat membuka sesi kas.", err?.value)
-    }
-
-    @Test
-    fun openCashSession_preflightReadinessFailureSkipsOnlineMutation_andConnectTimeoutFallsBackLocally() = runTest(dispatcher) {
-        // 1. Fresh CONNECTED cache, then readiness probe fails (e.g. adb reverse down -> 503/EOF) -> opens locally with 0 online openSession calls
-        backendHealthMonitor.refresh(force = true)
-        val cashRepo = FakeOfflineFallbackCashRepo().apply {
-            activeSessionResult = RepositoryResult.Success(null)
-        }
-        val vm = buildVm(cashRepo = cashRepo, actorRole = "KASIR")
-        advanceUntilIdle()
-
-        healthApi.nextResponse = Response.error(503, "down".toResponseBody())
-        val readinessBefore = healthApi.calls
-        vm.onStartingCashChanged("150000")
-        vm.openCashSession()
-        advanceUntilIdle()
-
-        assertEquals(readinessBefore + 1, healthApi.calls)
-        assertEquals(0, cashRepo.openSessionCalls)
-        assertTrue(vm.uiState.value.hasActiveCashSession)
-        assertNotNull(cashSessionLocalDataSource.getLatestOpenSession("kasir-1"))
-
-        // 2. Clean local DB + fresh CONNECTED, server connect timeout (CONNECT_TIMEOUT) -> falls back locally
-        database.openHelper.writableDatabase.execSQL("DELETE FROM local_cash_sessions")
-        healthApi.nextResponse = Response.success(ApiEnvelope(data = ReadinessDataDto(status = "ready", database = "up")))
-        backendHealthMonitor.refresh(force = true)
-        cashRepo.openSessionCalls = 0
-        cashRepo.openSessionResult = RepositoryResult.Error("CONNECT_TIMEOUT", "Koneksi bermasalah")
-        val vm2 = buildVm(cashRepo = cashRepo, actorRole = "KASIR")
-        advanceUntilIdle()
-
-        vm2.onStartingCashChanged("150000")
-        vm2.openCashSession()
-        advanceUntilIdle()
-
-        assertEquals(1, cashRepo.openSessionCalls)
-        assertTrue(vm2.uiState.value.hasActiveCashSession)
-        assertNotNull(cashSessionLocalDataSource.getLatestOpenSession("kasir-1"))
-
-        // 3. Clean local DB + PreDispatchIOException(EOFException) -> falls back locally
-        database.openHelper.writableDatabase.execSQL("DELETE FROM local_cash_sessions")
-        backendHealthMonitor.markConnected()
-        cashRepo.openSessionCalls = 0
-        cashRepo.openSessionResult = RepositoryResult.Exception(PreDispatchIOException(EOFException("dropped before headers")))
-        val vm3 = buildVm(cashRepo = cashRepo, actorRole = "KASIR")
-        advanceUntilIdle()
-
-        vm3.onStartingCashChanged("150000")
-        vm3.openCashSession()
-        advanceUntilIdle()
-
-        assertEquals(1, cashRepo.openSessionCalls)
-        assertTrue(vm3.uiState.value.hasActiveCashSession)
-        assertNotNull(cashSessionLocalDataSource.getLatestOpenSession("kasir-1"))
-    }
-
-    @Test
     fun loadCashSession_reconcilesClosedRemoteAndProtectsUnsyncedClosedMirror() = runTest(dispatcher) {
         val cashRepo = FakeOfflineFallbackCashRepo().apply {
             activeSessionResult = RepositoryResult.Success(null)
@@ -622,7 +525,7 @@ class CheckoutViewModelOfflineFallbackTest {
     }
 
     @Test
-    fun openCashSession_phoneStepsWithDeadServerOverUsbOrWifi_succeedsEvenWithStaleMirrorOrOtherCashierOpen() = runTest(dispatcher) {
+    fun staleMirrorIsClosedWhenServerHasNoShift_otherCashiersShiftIsUntouched() = runTest(dispatcher) {
         // Seed stale OPEN/SYNCED mirror + open local session belonging to kasir-2
         database.cashSessionDao().upsert(
             LocalCashSessionEntity(
@@ -653,7 +556,7 @@ class CheckoutViewModelOfflineFallbackTest {
             )
         )
 
-        // Scenario A: Online load sees Success(null) (reconciling stale mirror), then USB adb reverse down -> openCashSession succeeds locally
+        // Server tidak punya shift terbuka: salinan lama di HP ditutup, shift kasir lain tidak ikut tertutup.
         val usbRepo = FakeOfflineFallbackCashRepo().apply {
             activeSessionResult = RepositoryResult.Success(null)
         }
@@ -663,34 +566,7 @@ class CheckoutViewModelOfflineFallbackTest {
         assertFalse(usbVm.uiState.value.hasActiveCashSession)
         assertEquals("CLOSED", database.cashSessionDao().getByServerId("srv-pos-stale")?.status)
 
-        healthApi.nextResponse = Response.error(503, "adb reverse closed".toResponseBody())
-        usbVm.onStartingCashChanged("125000")
-        usbVm.openCashSession()
-        advanceUntilIdle()
-
-        assertTrue(usbVm.uiState.value.hasActiveCashSession)
-        assertEquals(0, usbRepo.openSessionCalls)
-        assertNotNull(cashSessionLocalDataSource.getLatestOpenSession("kasir-1"))
         assertNotNull(cashSessionLocalDataSource.getLatestOpenSession("kasir-2"))
-
-        // Scenario B: WiFi server unreachable (ConnectException) even while readiness wasn't updated
-        database.openHelper.writableDatabase.execSQL("DELETE FROM sync_queue")
-        database.openHelper.writableDatabase.execSQL("DELETE FROM local_cash_sessions WHERE cashierUserId = 'kasir-1'")
-        healthApi.nextResponse = Response.success(ApiEnvelope(data = ReadinessDataDto(status = "ready", database = "up")))
-        backendHealthMonitor.refresh(force = true)
-        val wifiRepo = FakeOfflineFallbackCashRepo().apply {
-            activeSessionResult = RepositoryResult.Exception(ConnectException("Connection refused"))
-            openSessionResult = RepositoryResult.Exception(ConnectException("Failed to connect"))
-        }
-        val wifiVm = buildVm(cashRepo = wifiRepo, actorRole = "KASIR")
-        advanceUntilIdle()
-
-        wifiVm.onStartingCashChanged("160000")
-        wifiVm.openCashSession()
-        advanceUntilIdle()
-
-        assertTrue(wifiVm.uiState.value.hasActiveCashSession)
-        assertNotNull(cashSessionLocalDataSource.getLatestOpenSession("kasir-1"))
     }
 
     @Test
@@ -939,10 +815,6 @@ private class FakeOfflineFallbackCashRepo : CashReconciliationRepository {
     var onGetActiveSession: (suspend () -> RepositoryResult<CashSession?>)? = null
     override suspend fun getActiveSession(): RepositoryResult<CashSession?> =
         onGetActiveSession?.invoke() ?: activeSessionResult
-    override suspend fun openSession(startingCash: BigDecimal): RepositoryResult<CashSession> {
-        openSessionCalls++
-        return openSessionResult
-    }
     override suspend fun getSessions(page: Int, limit: Int, status: String?, startDate: String?, endDate: String?): RepositoryResult<CashSessionPage> = error("unused")
     override suspend fun getSessionById(id: String): RepositoryResult<CashSession> = error("unused")
     override suspend fun closeSession(endingCashPhysical: BigDecimal, notes: String?): RepositoryResult<CashSession> = error("unused")

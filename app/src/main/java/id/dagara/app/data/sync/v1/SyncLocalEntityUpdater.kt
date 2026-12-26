@@ -63,6 +63,12 @@ internal object SyncLocalEntityUpdater {
                     )
                 )
                 if (!isClose && resolvedServerId != null) {
+                    // Versi lama bisa menyalin shift ini dari server lebih dulu sebagai baris kedua: satukan isinya.
+                    dao.getAllByServerId(resolvedServerId).filter { it.localId != session.localId }.forEach { copy ->
+                        database.transactionDao().moveToCashSession(copy.localId, session.localId)
+                        database.cashExpenseDao().moveToCashSession(copy.localId, session.localId)
+                        dao.deleteByLocalIds(listOf(copy.localId))
+                    }
                     database.transactionDao().updateCashSessionServerIdForLocalSession(session.localId, resolvedServerId, now)
                     database.cashExpenseDao().updateCashSessionServerIdForLocalSession(session.localId, resolvedServerId, now)
                 }

@@ -106,8 +106,6 @@ data class CheckoutUiState(
     val hasActiveCashSession: Boolean = false,
     val canOpenCashSession: Boolean = true,
     val isCashSessionLoading: Boolean = false,
-    val isOpeningCashSession: Boolean = false,
-    val startingCashInput: String = "",
     val cashSessionError: UiText? = null,
     val isProductLoading: Boolean = false,
     val isLoadingMoreProducts: Boolean = false,

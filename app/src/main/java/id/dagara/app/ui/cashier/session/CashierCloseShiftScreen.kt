@@ -1,6 +1,7 @@
 package id.dagara.app.ui.cashier.session
 
 import androidx.compose.runtime.Composable
+import id.dagara.app.data.cash.ShiftSendResult
 import id.dagara.app.data.local.cashexpense.LocalCashExpenseService
 import id.dagara.app.data.local.cashsession.LocalCashSessionService
 import id.dagara.app.data.local.database.CashSessionLocalDataSource
@@ -28,6 +29,7 @@ fun CashierCloseShiftScreen(
     onTransactionHistoryClick: () -> Unit = {},
     onLogout: () -> Unit,
     onCashMoved: () -> Unit = {},
+    sendShiftOpening: (suspend (shiftLocalId: Long) -> ShiftSendResult)? = null,
 ) {
     CashierCashSessionRoute(
         name = name,
@@ -46,5 +48,6 @@ fun CashierCloseShiftScreen(
         onTransactionHistoryClick = onTransactionHistoryClick,
         onLogout = onLogout,
         onCashMoved = onCashMoved,
+        sendShiftOpening = sendShiftOpening,
     )
 }

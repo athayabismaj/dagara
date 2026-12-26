@@ -189,7 +189,6 @@ class V1PaginationLimitEnforcementTest {
             keyLedger = IdempotencyKeyLedger(null),
             deviceIdProvider = { "android-dev-1" },
             currentUserIdProvider = { "usr-1" },
-            localTerminalCodeProvider = { "01" },
             transactionApiProvider = { retrofit.create(TransactionV1Api::class.java) },
         )
         val inventoryRepo = V1InventoryRepository(
@@ -499,7 +498,6 @@ class V1PaginationLimitEnforcementTest {
 
         override suspend fun getSessions(page: Int, limit: Int, status: String?, startDate: String?, endDate: String?): RepositoryResult<CashSessionPage> = error("unused")
         override suspend fun getSessionById(id: String): RepositoryResult<CashSession> = error("unused")
-        override suspend fun openSession(startingCash: BigDecimal): RepositoryResult<CashSession> = error("unused")
         override suspend fun closeSession(endingCashPhysical: BigDecimal, notes: String?): RepositoryResult<CashSession> = error("unused")
         override suspend fun forceCloseSession(sessionId: String, endingCashPhysical: BigDecimal, notes: String?): RepositoryResult<CashSession> = error("unused")
         override suspend fun getTransactionById(id: String): RepositoryResult<CashTransactionDetail> = error("unused")

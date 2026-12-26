@@ -33,7 +33,6 @@ import id.dagara.app.data.remote.v1.CashSessionSummaryDto
 import id.dagara.app.data.remote.v1.CashSessionV1Api
 import id.dagara.app.data.remote.v1.CloseCashSessionRequestDto
 import id.dagara.app.data.remote.v1.CreateCashExpenseRequestDto
-import id.dagara.app.data.remote.v1.OpenCashSessionRequestDto
 import id.dagara.app.data.repository.CashReconciliationRepository
 import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.repository.toRepositoryResult
@@ -49,10 +48,8 @@ import kotlinx.coroutines.coroutineScope
  * Metode yang belum dimigrasi (riwayat sesi owner, tutup paksa) didelegasikan
  * ke [legacy] sampai fasenya.
  *
- * - open: idempotencyKey dibuat sekali per niat (modal awal) dan dipakai ulang saat retry.
- *   `409 ACTIVE_CASH_SESSION_EXISTS` (constraint satu sesi OPEN per kasir) → lanjutkan sesi aktif
- *   milik kasir ini bila terminalnya sama; bila beda terminal, tolak dengan pesan spesifik
- *   (checkout mensyaratkan sesi di terminal yang sama).
+ * - Buka shift tidak lewat sini: selalu ditulis di HP dulu lalu dikirim lewat sinkron
+ *   ([id.dagara.app.data.cash.ShiftOpener]), supaya server mengenali kiriman ulang sebagai shift yang sama.
  * - close/expense: idempotencyKey per sesi, dipakai ulang sampai hasil definitif.
  */
 class V1CashReconciliationRepository(
@@ -60,7 +57,6 @@ class V1CashReconciliationRepository(
     private val keyLedger: IdempotencyKeyLedger,
     private val deviceIdProvider: () -> String,
     private val currentUserIdProvider: () -> String?,
-    private val localTerminalCodeProvider: suspend () -> String?,
     private val backendHealthMonitor: BackendHealthMonitor? = null,
     private val transactionApiProvider: (() -> TransactionV1Api)? = null,
     private val transactionHistoryCacheStore: TransactionHistoryCacheStore? = null,
@@ -139,22 +135,6 @@ class V1CashReconciliationRepository(
         }
         if (result !is RepositoryResult.Success) return result
         return RepositoryResult.Success(withSummaryBestEffort(result.data))
-    }
-
-    override suspend fun openSession(startingCash: BigDecimal): RepositoryResult<CashSession> {
-        val openingCash = startingCash.toWholeRupiahOrNull()
-            ?: return validationError("Modal awal harus rupiah bulat dan tidak negatif.")
-        val scope = "$SCOPE_OPEN${currentUserIdProvider().orEmpty()}"
-        val key = keyLedger.keyFor(scope, "openingCash=$openingCash")
-        val result = safeApiCall {
-            api.open(OpenCashSessionRequestDto(idempotencyKey = key, openingCash = openingCash), deviceIdProvider())
-        }.toRepositoryResult { envelope -> envelope.sessionOrEmpty("OPEN_CASH_SESSION_FAILED") }
-            .updateBackendHealth()
-        keyLedger.settle(scope, result)
-        if (result is RepositoryResult.Error && result.code == ACTIVE_CASH_SESSION_EXISTS) {
-            return resumeExistingSession(result)
-        }
-        return result
     }
 
     override suspend fun closeSession(endingCashPhysical: BigDecimal, notes: String?): RepositoryResult<CashSession> {
@@ -557,19 +537,6 @@ class V1CashReconciliationRepository(
         }
     }
 
-    private suspend fun resumeExistingSession(conflict: RepositoryResult.Error): RepositoryResult<CashSession> {
-        val active = fetchActive()
-        val session = (active as? RepositoryResult.Success)?.data ?: return conflict
-        val ownerId = currentUserIdProvider()
-        if (!ownerId.isNullOrBlank() && !session.userId.equals(ownerId, ignoreCase = true)) return conflict
-        val localTerminal = localTerminalCodeProvider()?.trim()
-        val sessionTerminal = session.terminalCode?.trim()
-        if (!localTerminal.isNullOrEmpty() && !sessionTerminal.isNullOrEmpty() && localTerminal != sessionTerminal) {
-            return conflict.copy(message = sessionOnOtherTerminalMessage(session.sessionNumber, sessionTerminal))
-        }
-        return RepositoryResult.Success(withSummaryBestEffort(session))
-    }
-
     private fun <T> RepositoryResult<T>.updateBackendHealth(): RepositoryResult<T> {
         when {
             this is RepositoryResult.Success -> backendHealthMonitor?.markConnected()
@@ -579,19 +546,12 @@ class V1CashReconciliationRepository(
     }
 
     companion object {
-        const val ACTIVE_CASH_SESSION_EXISTS = "ACTIVE_CASH_SESSION_EXISTS"
         const val SESSION_NOT_OPEN = "SESSION_NOT_OPEN"
-        const val SCOPE_OPEN = "v1-cash-open:"
         const val SCOPE_CLOSE = "v1-cash-close:"
         const val SCOPE_EXPENSE = "v1-cash-expense:"
 
         /** `TRX-DDMMYYYY-TT-NNN` (dagara-be ARCHITECTURE.md, penomoran dokumen). */
         val FULL_RECEIPT_NUMBER = Regex("^TRX-\\d{8}-[A-Za-z0-9]{1,10}-\\d{3,}(-S\\d{1,3})?$", RegexOption.IGNORE_CASE)
-
-        fun sessionOnOtherTerminalMessage(sessionNumber: String?, terminalCode: String): String {
-            val label = sessionNumber?.takeIf(String::isNotBlank) ?: "Sesi kas Anda"
-            return "$label masih terbuka di terminal $terminalCode. Tutup sesi itu di terminal $terminalCode terlebih dahulu."
-        }
     }
 }
 

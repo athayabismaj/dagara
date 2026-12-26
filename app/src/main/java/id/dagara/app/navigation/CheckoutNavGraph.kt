@@ -256,6 +256,7 @@ private fun cashierCheckoutViewModel(
             businessZone = appContainer::businessZone,
             onSaleCompleted = appContainer.salePrinter::onSold,
             sendNewCustomer = appContainer.newCustomerSender::send,
+            sendShiftOpening = appContainer.shiftOpenSender::send,
         )
     )
     val receiptIdentity = LocalReceiptIdentity.current

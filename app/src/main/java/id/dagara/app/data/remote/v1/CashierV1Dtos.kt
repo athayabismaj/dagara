@@ -256,13 +256,6 @@ data class CashSessionSummaryDto(
 )
 
 @Serializable
-data class OpenCashSessionRequestDto(
-    val idempotencyKey: String,
-    val openingCash: Long,
-    val note: String? = null,
-)
-
-@Serializable
 data class CloseCashSessionRequestDto(
     val idempotencyKey: String,
     val closingCash: Long,

@@ -18,6 +18,9 @@ interface CashExpenseDao {
     @Query("SELECT * FROM local_cash_expenses WHERE cashSessionLocalId = :cashSessionLocalId AND deletedAt IS NULL ORDER BY occurredAt DESC")
     suspend fun getByCashSession(cashSessionLocalId: Long): List<LocalCashExpenseEntity>
 
+    @Query("UPDATE local_cash_expenses SET cashSessionLocalId = :toLocalId WHERE cashSessionLocalId = :fromLocalId")
+    suspend fun moveToCashSession(fromLocalId: Long, toLocalId: Long): Int
+
     @Query("SELECT * FROM local_cash_expenses WHERE localId = :localId AND deletedAt IS NULL LIMIT 1")
     suspend fun getByLocalId(localId: Long): LocalCashExpenseEntity?
 

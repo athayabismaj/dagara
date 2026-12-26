@@ -20,13 +20,18 @@ interface CashSessionDao {
     @Query("SELECT * FROM local_cash_sessions WHERE status = :status AND deletedAt IS NULL ORDER BY openedAt DESC LIMIT 1")
     suspend fun getLatestByStatus(status: String): LocalCashSessionEntity?
 
+    /**
+     * Shift yang pembukaannya diputuskan pemilik "Tidak dicatat" tidak lagi dianggap terbuka. Bila versi lama meninggalkan dua shift
+     * terbuka, yang sudah dikenal server didahulukan: shift satunya baru bisa terkirim setelah yang ini ditutup.
+     */
     @Query(
         """
         SELECT * FROM local_cash_sessions
         WHERE status = :status
           AND cashierUserId = :cashierUserId
           AND deletedAt IS NULL
-        ORDER BY openedAt DESC
+          AND syncStatus != 'DISMISSED'
+        ORDER BY serverId IS NULL, openedAt DESC
         LIMIT 1
         """
     )
@@ -83,6 +88,9 @@ interface CashSessionDao {
 
     @Query("SELECT * FROM local_cash_sessions WHERE serverId = :serverId AND deletedAt IS NULL LIMIT 1")
     suspend fun getByServerId(serverId: String): LocalCashSessionEntity?
+
+    @Query("SELECT * FROM local_cash_sessions WHERE serverId = :serverId")
+    suspend fun getAllByServerId(serverId: String): List<LocalCashSessionEntity>
 
     @Query("SELECT * FROM local_cash_sessions WHERE syncStatus = :status ORDER BY createdAt ASC LIMIT :limit")
     suspend fun getBySyncStatus(status: SyncStatus, limit: Int): List<LocalCashSessionEntity>

@@ -67,6 +67,7 @@ internal fun NavGraphBuilder.salesGraph(navController: NavHostController, sessio
                     },
                     onLogout = logout,
                     onCashMoved = appContainer.cashDrawer::open,
+                    sendShiftOpening = appContainer.shiftOpenSender::send,
                 )
             }
         }
@@ -280,7 +281,9 @@ internal fun NavGraphBuilder.salesGraph(navController: NavHostController, sessio
                                 launchSingleTop = true
                             }
                         },
-                        onLogout = logout
+                        onLogout = logout,
+                        onCashMoved = appContainer.cashDrawer::open,
+                        sendShiftOpening = appContainer.shiftOpenSender::send,
                     )
                 } else {
                     val tabArg = backStackEntry.arguments?.getString(AppRoute.CashReconciliation.TAB_ARG)

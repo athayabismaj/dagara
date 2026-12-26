@@ -30,7 +30,6 @@ class LocalCashSessionService(
         cashierUserId: String,
         startingCash: BigDecimal,
         openingNote: String? = null,
-        @Suppress("UNUSED_PARAMETER") adoptRemoteIfActive: Boolean = false, // era Ktor; diabaikan di v1
     ): LocalCashSessionResult {
         if (!AppAccessPolicy.canOpenCashSession(roleProvider())) {
             return LocalCashSessionResult.Failed("Hanya kasir yang dapat membuka sesi kas.")
@@ -175,16 +174,26 @@ class LocalCashSessionService(
     }
 
     suspend fun validateSingleOpenSession(cashierUserId: String): String? {
-        val normalizedCashierId = cashierUserId.trim()
-        if (normalizedCashierId.isBlank()) return "Kasir sesi lokal belum valid."
+        if (cashierUserId.isBlank()) return "Kasir sesi lokal belum valid."
+        return if (openShiftOf(cashierUserId) != null) "Masih ada sesi kas lokal yang terbuka." else null
+    }
 
-        val openByCashier = database.cashSessionDao().getLatestByStatusAndCashier(
-            status = CASH_SESSION_OPEN,
-            cashierUserId = normalizedCashierId
-        )
-        if (openByCashier != null) return "Masih ada sesi kas lokal yang terbuka."
+    suspend fun openShiftOf(cashierUserId: String): LocalCashSessionEntity? =
+        database.cashSessionDao().getLatestByStatusAndCashier(CASH_SESSION_OPEN, cashierUserId.trim())
 
-        return null
+    /**
+     * Menarik kembali Buka shift yang baru saja pasti ditolak server, supaya tidak ada shift yang menggantung di HP. `false` bila
+     * shift itu sudah dikenal server atau sudah punya penjualan atau catatan kas; saat itu tidak ada yang dihapus.
+     */
+    suspend fun withdrawUnsentOpening(localId: Long): Boolean = database.withTransaction {
+        val session = database.cashSessionDao().getByLocalId(localId) ?: return@withTransaction false
+        val isUsed = !session.serverId.isNullOrBlank() || !session.status.equals(CASH_SESSION_OPEN, ignoreCase = true) ||
+            database.transactionDao().getByCashSession(localId).isNotEmpty() || database.cashExpenseDao().getByCashSession(localId).isNotEmpty()
+        val opening = database.syncQueueDao().getLatestForEntityAndOperation(localId, SyncEntityType.CASH_SESSION, SyncOperation.CREATE)
+        if (isUsed || opening == null) return@withTransaction false
+        database.syncQueueDao().deleteByIds(listOf(opening.id))
+        database.cashSessionDao().deleteByLocalIds(listOf(localId))
+        true
     }
 
     private fun validateOpenInput(cashierUserId: String, startingCash: BigDecimal): String? {

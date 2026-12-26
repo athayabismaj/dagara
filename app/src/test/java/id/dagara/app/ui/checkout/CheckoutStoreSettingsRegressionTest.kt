@@ -305,7 +305,6 @@ class CheckoutStoreSettingsRegressionTest {
 
     private class FakeRegCashRepo : CashReconciliationRepository {
         override suspend fun getActiveSession(): RepositoryResult<CashSession?> = RepositoryResult.Success(null)
-        override suspend fun openSession(startingCash: BigDecimal) = error("unused")
         override suspend fun getSessions(page: Int, limit: Int, status: String?, startDate: String?, endDate: String?): RepositoryResult<CashSessionPage> = error("unused")
         override suspend fun getSessionById(id: String) = error("unused")
         override suspend fun closeSession(endingCashPhysical: BigDecimal, notes: String?) = error("unused")
