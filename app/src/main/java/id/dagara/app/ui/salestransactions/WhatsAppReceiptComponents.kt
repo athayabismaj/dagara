@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.ui.graphics.Color
 import id.dagara.app.data.model.CashTransactionDetail
+import id.dagara.app.data.model.PaymentReference
 import id.dagara.app.data.model.oldReceiptNumber
 import id.dagara.app.data.model.receiptNumber
 import id.dagara.app.data.model.remainingAmount
@@ -143,7 +144,7 @@ object WhatsAppReceiptHelper {
         sb.appendLine("Metode Bayar  : $methods")
         if (checkoutPayments.size > 1 || checkoutPayments.any { !it.reference.isNullOrBlank() }) {
             checkoutPayments.forEach { p ->
-                val refSuffix = p.reference?.trim()?.takeIf { it.isNotBlank() }?.let { " (Ref: $it)" } ?: ""
+                val refSuffix = PaymentReference.parse(p.reference)?.parts?.joinToString(", ", " (", ")").orEmpty()
                 sb.appendLine("  • ${formatWaMethod(p.method)}: ${p.amount.toRupiahText()}$refSuffix")
             }
         }

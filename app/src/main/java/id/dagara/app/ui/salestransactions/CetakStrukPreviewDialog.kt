@@ -1,5 +1,6 @@
 package id.dagara.app.ui.salestransactions
 
+import id.dagara.app.data.model.PaymentReference
 import id.dagara.app.ui.components.SkeletonBox
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -847,7 +848,7 @@ internal fun ReceiptSummaryCard(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                val refText = p.reference?.trim()?.takeIf { it.isNotBlank() }?.let { " ($it)" } ?: ""
+                                val refText = PaymentReference.parse(p.reference)?.parts?.joinToString(", ", " (", ")").orEmpty()
                                 Text(
                                     text = "• ${formatReceiptPaymentMethod(p.method)}$refText",
                                     color = Color(0xFF64748B),

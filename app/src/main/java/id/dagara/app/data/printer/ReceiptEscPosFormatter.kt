@@ -1,6 +1,7 @@
 package id.dagara.app.data.printer
 
 import id.dagara.app.data.model.CashTransactionDetail
+import id.dagara.app.data.model.PaymentReference
 import id.dagara.app.data.model.oldReceiptNumber
 import id.dagara.app.data.model.receiptNumber
 import id.dagara.app.data.model.remainingAmount
@@ -283,9 +284,7 @@ object ReceiptEscPosFormatter {
         if (checkoutPayments.size > 1 || checkoutPayments.any { !it.reference.isNullOrBlank() }) {
             checkoutPayments.forEach { p ->
                 builder.twoColumn("  - ${formatMethodName(p.method)}", formatMoney(p.amount))
-                p.reference?.trim()?.takeIf { it.isNotBlank() }?.let { ref ->
-                    builder.textLine("    Ref: $ref")
-                }
+                PaymentReference.parse(p.reference)?.parts?.forEach { builder.textLine("    $it") }
             }
         }
 
