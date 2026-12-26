@@ -93,6 +93,8 @@ class PiutangBayarViewModel(
     private val pendingSubmissionStore: PendingSubmissionStore? = null,
     private val todayProvider: () -> LocalDate = { LocalDate.now() },
     private val keyGenerator: () -> String = { UUID.randomUUID().toString() },
+    /** Cicilan tunai sudah tersimpan. */
+    private val onCashReceived: () -> Unit = {},
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -337,6 +339,7 @@ class PiutangBayarViewModel(
                 when (result) {
                     is RepositoryResult.Success -> {
                         idempotencyTracker.onSuccessAndPersist()
+                        if (methodApi == PiutangPaymentMethod.TUNAI.apiValue) onCashReceived()
                         _uiState.update {
                             it.copy(
                                 isSubmitting = false,
@@ -383,6 +386,7 @@ class PiutangBayarViewModel(
             customerRepository: CustomerRepository?,
             offlineStatusRepository: OfflineStatusRepository?,
             pendingSubmissionStore: PendingSubmissionStore?,
+            onCashReceived: () -> Unit,
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
@@ -393,6 +397,7 @@ class PiutangBayarViewModel(
                     customerRepository = customerRepository,
                     offlineStatusRepository = offlineStatusRepository,
                     pendingSubmissionStore = pendingSubmissionStore,
+                    onCashReceived = onCashReceived,
                 ) as T
         }
     }

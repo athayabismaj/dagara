@@ -28,10 +28,12 @@ class CashDrawer(private val scope: CoroutineScope, private val kick: suspend ()
     }
 }
 
-/** Uang tunai yang pernah diterima untuk nota ini, dan harus dikembalikan dari laci bila notanya direfund. */
+/**
+ * Uang tunai yang diterima saat penjualan, dan harus dikembalikan dari laci bila notanya dibatalkan atau direfund. Cicilan
+ * piutang tidak ikut: server hanya membalik pembayaran saat penjualan, dan cicilan yang masih berlaku menolak pembatalannya.
+ */
 internal fun CashTransactionDetail.hasCashReceived(): Boolean = payments.any {
     it.amount > BigDecimal.ZERO &&
         (it.method.equals("CASH", ignoreCase = true) || it.method.equals("TUNAI", ignoreCase = true)) &&
-        !it.paymentSource.equals("VOID_REVERSAL", ignoreCase = true) &&
-        !it.paymentSource.equals("REFUND_REVERSAL", ignoreCase = true)
+        it.paymentSource.equals("CHECKOUT", ignoreCase = true)
 }

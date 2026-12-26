@@ -356,28 +356,59 @@ class CashierTransactionActionViewModelTest {
             Triple("KASIR", listOf(paid("TRANSFER")), 0),
             Triple("KASIR", listOf(paid("QRIS")), 0),
             Triple("KASIR", emptyList(), 0),
-            // Refund pemilik dicatat server di luar laci shift.
+            // Cicilan bukan uang penjualan yang dikembalikan server.
+            Triple("KASIR", listOf(paid("CASH", source = "RECEIVABLE_PAYMENT")), 0),
+            // Yang dilakukan pemilik terjadi di luar laci shift kasir.
             Triple("OWNER", listOf(paid("CASH")), 0),
         )
-        for ((role, payments, opened) in cases) {
+        for ((role, payments, opened) in cases) for (isVoid in listOf(true, false)) {
             val repository = FakeTransactionActionRepository()
             repository.detail = transactionDetail().copy(payments = payments)
             var drawer = 0
             val viewModel = CashierTransactionHistoryViewModel(repository = repository, actorRole = role, onCashReturned = { drawer++ })
             viewModel.loadReceipt(repository.detail.id)
             advanceUntilIdle()
-            viewModel.showRefundDialog()
-            viewModel.onRefundReasonChanged("Barang rusak")
-            viewModel.submitRefund()
+            if (isVoid) {
+                viewModel.showVoidDialog()
+                viewModel.onVoidReasonChanged("Barang rusak")
+                viewModel.submitVoid()
+            } else {
+                viewModel.showRefundDialog()
+                viewModel.onRefundReasonChanged("Barang rusak")
+                viewModel.submitRefund()
+            }
             advanceUntilIdle()
             if (role == "KASIR") {
                 assertEquals("belum disetujui, uang belum keluar", 0, drawer)
-                viewModel.onManagerApprovalGranted(grant(ManagerApprovalAction.REFUND_TRANSACTION))
+                viewModel.onManagerApprovalGranted(grant(if (isVoid) ManagerApprovalAction.VOID_TRANSACTION else ManagerApprovalAction.REFUND_TRANSACTION))
                 advanceUntilIdle()
             }
-            assertEquals(1, repository.refundCalls)
-            assertEquals("$role ${payments.map { it.method }}", opened, drawer)
+            assertEquals(1, if (isVoid) repository.voidCalls else repository.refundCalls)
+            assertEquals("$role batal=$isVoid ${payments.map { it.method }}", opened, drawer)
         }
+    }
+
+    @Test
+    fun `cash drawer waits until the void is certain and then opens once`() = runTest(dispatcher) {
+        val repository = FakeTransactionActionRepository(voidErrorOnce = "NETWORK_TIMEOUT")
+        repository.detail = transactionDetail().copy(
+            payments = listOf(TransactionPaymentDetail("pay-1", "CASH", BigDecimal("100000"), paidAt = "2026-09-01T00:00:00Z")),
+        )
+        var drawer = 0
+        val viewModel = CashierTransactionHistoryViewModel(repository = repository, actorRole = "KASIR", onCashReturned = { drawer++ })
+        viewModel.loadReceipt(repository.detail.id)
+        advanceUntilIdle()
+        viewModel.showVoidDialog()
+        viewModel.onVoidReasonChanged("Salah memilih barang")
+        viewModel.submitVoid()
+        viewModel.onManagerApprovalGranted(grant(ManagerApprovalAction.VOID_TRANSACTION))
+        advanceUntilIdle()
+        assertEquals(1, repository.voidCalls)
+        assertEquals("belum pasti tersimpan", 0, drawer)
+        viewModel.submitVoid()
+        advanceUntilIdle()
+        assertEquals(2, repository.voidCalls)
+        assertEquals(1, drawer)
     }
 
     private suspend fun loadedViewModel(

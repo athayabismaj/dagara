@@ -1269,6 +1269,7 @@ class CashierTransactionHistoryViewModel(
             ) {
                 is RepositoryResult.Success -> {
                     clearPersistedVoidState()
+                    openDrawerToReturnCash(transactionId)
                     syncLocalTransactionStatus(transactionId, "VOIDED")
                     _uiState.update { state ->
                         val updated = state.withTerminalStatusLocally(transactionId, "VOIDED")
@@ -1532,8 +1533,8 @@ class CashierTransactionHistoryViewModel(
         )
     }
 
-    /** Server mencatat refund kasir dari laci shift-nya; refund pemilik di luar laci. */
-    private fun openDrawerForRefund(transactionId: String) {
+    /** Pembatalan dan refund oleh kasir mengembalikan uang dari laci shift-nya; yang dilakukan pemilik terjadi di luar laci kasir. */
+    private fun openDrawerToReturnCash(transactionId: String) {
         val receipt = _uiState.value.selectedTransaction?.takeIf { it.id == transactionId } ?: return
         if (actorRole.equals("KASIR", ignoreCase = true) && receipt.hasCashReceived()) onCashReturned()
     }
@@ -1610,7 +1611,7 @@ class CashierTransactionHistoryViewModel(
             ) {
                 is RepositoryResult.Success -> {
                     clearPersistedRefundState()
-                    openDrawerForRefund(transactionId)
+                    openDrawerToReturnCash(transactionId)
                     syncLocalTransactionStatus(transactionId, "REFUNDED")
                     _uiState.update { state ->
                         val updated = state.withTerminalStatusLocally(transactionId, "REFUNDED")
