@@ -14,6 +14,8 @@ import id.dagara.app.data.model.CashTransactionPage
 import id.dagara.app.data.model.TransactionPaymentDetail
 import id.dagara.app.data.model.TransactionRefundResult
 import id.dagara.app.data.model.matchesReceiptNumber
+import id.dagara.app.data.repository.v1.CheckoutV1PaymentMapper
+import id.dagara.app.data.repository.v1.toDeviceOffsetIso
 import id.dagara.app.data.sync.runSuspendCatching
 import id.dagara.app.ui.components.offline.formatOfflineTimestamp
 import java.math.BigDecimal
@@ -22,6 +24,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.OffsetDateTime
 import java.time.ZoneId
+import java.util.Locale
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -117,6 +120,8 @@ class OfflineTransactionHistoryLoader(
     private val database: TbTerminalDatabase,
     private val ownerUserIdProvider: () -> String?,
     private val ownerNameProvider: () -> String? = { null },
+    /** Zona waktu usaha untuk saringan tanggal; jam yang tampil mengikuti zona HP, sama dengan transaksi dari server. */
+    private val businessZoneProvider: () -> ZoneId = { OFFLINE_WIB_ZONE },
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     suspend fun loadList(
@@ -306,7 +311,7 @@ class OfflineTransactionHistoryLoader(
             total = local.total.toBigDecimal(),
             paidAmount = local.paidAmount.toBigDecimal(),
             remainingAmount = local.remainingAmount.toBigDecimal(),
-            createdAt = local.occurredAt.toWibOffsetString(),
+            createdAt = local.occurredAt.toDeviceOffsetString(),
             voidedAt = null,
             voidReason = null,
         )
@@ -326,33 +331,36 @@ class OfflineTransactionHistoryLoader(
         val syncPayload = readLocalSyncPayload(localTx.localId)
         val customerName = cachedOverride?.customerName ?: resolveLocalCustomerName(localTx, syncPayload)
         val cashierName = cachedOverride?.cashierName ?: ownerNameProvider()?.trim()?.takeIf(String::isNotBlank)
-        val localMethods = resolveLocalPaymentMethods(localTx, localPayments)
+        val localMethods = syncPayload?.serverPaymentMethods() ?: resolveLocalPaymentMethods(localTx, localPayments)
         val effectiveMethods = cachedOverride?.decodePaymentMethods()?.takeIf { it.isNotEmpty() } ?: localMethods
-        val occurredAtIso = cachedOverride?.createdAtIso ?: localTx.occurredAt.toWibOffsetString()
+        val occurredAtIso = cachedOverride?.createdAtIso ?: localTx.occurredAt.toDeviceOffsetString()
 
         val mappedItems = localItems.map { item -> item.toCashTransactionItem() }
-        val grossSubtotal = mappedItems.fold(BigDecimal.ZERO) { acc, item ->
-            acc.add(item.priceAtTransaction.multiply(item.quantity))
-        }
         val itemDiscountTotal = localItems.fold(BigDecimal.ZERO) { acc, item ->
             acc.add(item.discount.toBigDecimal())
         }
-        val transactionDiscountAmount = localTx.discount.toBigDecimal()
-        val totalDiscountAmount = itemDiscountTotal.add(transactionDiscountAmount)
+        // `discount` pada penjualan lokal sudah memuat diskon barang.
+        val totalDiscountAmount = localTx.discount.toBigDecimal().max(itemDiscountTotal)
+        val transactionDiscountAmount = totalDiscountAmount.subtract(itemDiscountTotal)
+        val changeAmount = BigDecimal.valueOf(syncPayload?.totals?.changeAmount ?: 0L)
 
-        val mappedPayments = localPayments.map { p ->
+        val mappedPayments = localPayments.mapIndexed { index, p ->
             TransactionPaymentDetail(
                 id = p.serverId ?: LocalTransactionRouteId.encode(p.localId),
-                method = p.method,
+                method = syncPayload?.payments?.getOrNull(index)?.method?.lowercase(Locale.ROOT) ?: p.method,
                 amount = p.amount.toBigDecimal(),
                 reference = p.reference,
                 paymentSource = "CHECKOUT",
-                paidAt = p.paidAt.toWibOffsetString(),
+                paidAt = p.paidAt.toDeviceOffsetString(),
             )
         }
 
         val total = cachedOverride?.total?.toBigDecimal() ?: localTx.total.toBigDecimal()
         val paidAmount = cachedOverride?.paidAmount?.toBigDecimal() ?: localTx.paidAmount.toBigDecimal()
+        // Sisa piutang hanya pasti selama belum terkirim; sesudahnya bisa sudah dicicil di tempat lain.
+        val receivable = localTx.remainingAmount.toBigDecimal()
+            .takeIf { it > BigDecimal.ZERO && cachedOverride == null && localTx.serverId.isNullOrBlank() }
+        val localStatus = if (receivable != null && paidAmount > BigDecimal.ZERO) "PARTIAL" else localTx.status
 
         return CashTransactionDetail(
             id = cachedOverride?.serverId ?: localTx.serverId?.takeIf(String::isNotBlank) ?: routeTransactionId,
@@ -365,8 +373,8 @@ class OfflineTransactionHistoryLoader(
             paymentMethods = effectiveMethods,
             payments = mappedPayments,
             type = cachedOverride?.type ?: "PENJUALAN",
-            status = cachedOverride?.status ?: localTx.status,
-            grossSubtotal = grossSubtotal,
+            status = cachedOverride?.status ?: localStatus,
+            grossSubtotal = localTx.subtotal.toBigDecimal(),
             itemDiscountTotal = itemDiscountTotal,
             transactionDiscountAmount = transactionDiscountAmount,
             totalDiscountAmount = totalDiscountAmount,
@@ -379,15 +387,27 @@ class OfflineTransactionHistoryLoader(
             roundingAmount = localTx.roundingAmount.toBigDecimal(),
             total = total,
             paidAmount = paidAmount,
-            amountTendered = paidAmount,
-            changeAmount = BigDecimal.ZERO,
+            amountTendered = localTx.paidAmount.toBigDecimal().add(changeAmount),
+            changeAmount = changeAmount,
             createdAt = occurredAtIso,
             voidedAt = cachedOverride?.voidedAt,
             voidedByName = cachedOverride?.voidedByName,
             voidReason = cachedOverride?.voidReason,
             notes = syncPayload?.notes,
             items = mappedItems,
+            receivableStatus = receivable?.let { localStatus },
+            receivableTotal = receivable,
+            receivableRemainingAmount = receivable,
+            receivableDueDate = syncPayload?.dueDays?.takeIf { receivable != null }?.let { days ->
+                Instant.ofEpochMilli(localTx.occurredAt).atZone(businessZoneProvider()).toLocalDate().plusDays(days.toLong()).toString()
+            },
         )
+    }
+
+    /** Nama metode yang sama dengan jawaban server, supaya struknya tidak berbeda sebelum dan sesudah terkirim. */
+    private fun SyncCheckoutRequestDto.serverPaymentMethods(): List<String> {
+        val methods = payments.map { it.method.lowercase(Locale.ROOT) }.distinct()
+        return if (paymentType.equals(CheckoutV1PaymentMapper.CREDIT, ignoreCase = true)) methods + "credit" else methods
     }
 
     private fun resolveLocalPaymentMethods(
@@ -423,12 +443,15 @@ class OfflineTransactionHistoryLoader(
         return null
     }
 
-    private fun LocalTransactionItemEntity.toCashTransactionItem(): CashTransactionItem {
+    private suspend fun LocalTransactionItemEntity.toCashTransactionItem(): CashTransactionItem {
+        // Server mencetak simbol satuan ("ds"), sedangkan keranjang memakai namanya ("Dus isi 12").
+        val symbol = unitServerId?.takeIf(String::isNotBlank)
+            ?.let { id -> runSuspendCatching { database.unitDao().getByServerId(id)?.symbol }.getOrNull() }
         return CashTransactionItem(
             productId = productServerId ?: productLocalId?.toString().orEmpty(),
             productName = productNameSnapshot,
             unitId = unitServerId.orEmpty(),
-            unitName = unitNameSnapshot?.trim()?.takeIf(String::isNotBlank),
+            unitName = (symbol?.takeIf(String::isNotBlank) ?: unitNameSnapshot)?.trim()?.takeIf(String::isNotBlank),
             quantity = quantity.toBigDecimal(),
             priceAtTransaction = priceAtTransaction.toBigDecimal(),
             subtotal = subtotal.toBigDecimal(),
@@ -478,7 +501,7 @@ class OfflineTransactionHistoryLoader(
             val start = filter.startDate?.take(10)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
             val end = filter.endDate?.take(10)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
             if (start != null || end != null) {
-                val txDate = createdAt.toWibLocalDateOrNull() ?: return false
+                val txDate = createdAt.toBusinessDateOrNull() ?: return false
                 if (start != null && txDate.isBefore(start)) return false
                 if (end != null && txDate.isAfter(end)) return false
             }
@@ -487,16 +510,14 @@ class OfflineTransactionHistoryLoader(
         return true
     }
 
-    private fun Long.toWibOffsetString(): String = Instant.ofEpochMilli(this)
-        .atZone(OFFLINE_WIB_ZONE)
-        .toOffsetDateTime()
-        .toString()
+    private fun Long.toDeviceOffsetString(): String = Instant.ofEpochMilli(this).toString().toDeviceOffsetIso()
 
-    private fun String.toWibLocalDateOrNull(): LocalDate? {
+    private fun String.toBusinessDateOrNull(): LocalDate? {
         val value = trim()
-        return runCatching { OffsetDateTime.parse(value).atZoneSameInstant(OFFLINE_WIB_ZONE).toLocalDate() }.getOrNull()
-            ?: runCatching { Instant.parse(value).atZone(OFFLINE_WIB_ZONE).toLocalDate() }.getOrNull()
-            ?: runCatching { LocalDateTime.parse(value).atZone(OFFLINE_WIB_ZONE).toLocalDate() }.getOrNull()
+        val zone = businessZoneProvider()
+        return runCatching { OffsetDateTime.parse(value).atZoneSameInstant(zone).toLocalDate() }.getOrNull()
+            ?: runCatching { Instant.parse(value).atZone(zone).toLocalDate() }.getOrNull()
+            ?: runCatching { LocalDateTime.parse(value).atZone(zone).toLocalDate() }.getOrNull()
             ?: runCatching { LocalDate.parse(value.take(10)) }.getOrNull()
     }
 }

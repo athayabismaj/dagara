@@ -259,6 +259,7 @@ class DefaultAppContainer(
             database = localDatabase,
             ownerUserIdProvider = { sessionManager.resolveOwnerUserId() },
             ownerNameProvider = { sessionManager.readSessionUser()?.name },
+            businessZoneProvider = { businessZone() },
             ioDispatcher = Dispatchers.IO,
         )
     }
