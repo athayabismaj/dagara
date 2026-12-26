@@ -86,8 +86,9 @@ Layar: `ui/checkout/` (POS, keranjang, pembayaran), `ui/cashier/session/`, `ui/c
   Path: `ui/checkout/components/QuickPinLockOverlay.kt`, `ui/dashboard/cashier/CashierDashboardShell.kt:175-275`,
   `navigation/AppNavGraph.kt:268-282`, `ui/auth/PinScreen.kt`.
   Saran: satu layar kunci (komponen PinScreen) sebagai overlay di atas back stack untuk kedua peran.
-- [ ] P1 · C5-a — POS pindah ke tata letak tablet baru di 720dp; spesifikasi 600dp.
+- [x] P1 · C5-a — POS pindah ke tata letak tablet baru di 720dp; spesifikasi 600dp.
   Path: `ui/checkout/CashierPosScreen.kt:250`. Saran: pakai WindowSizeClass Dagara dari area (i).
+  Selesai di `feat/redesign-kasir-k1b`: keranjang menetap di kanan mulai 600dp.
 - [x] P1 · A4-a — Halaman "Sinkron Data" kasir terpisah dari "Sinkronisasi" pemilik.
   Path: `ui/cashier/sync/CashierSyncScreen.kt`, `ui/dashboard/cashier/CashierMenuScreen.kt:309`.
   Saran: kasir memakai halaman Sinkronisasi yang sama dengan pemilik (area c), difilter data milik kasir.
@@ -96,16 +97,20 @@ Layar: `ui/checkout/` (POS, keranjang, pembayaran), `ui/cashier/session/`, `ui/c
   "Sinkron Data", "Terminal Kasir", kapital tidak konsisten.
   Path: `ui/dashboard/cashier/CashierDashboardShell.kt:414-420,985-988,1201-1243`,
   `ui/cashier/session/components/`, `ui/cashier/transactions/TransactionActionDialogs.kt`.
-  Sebagian di `feat/redesign-kasir-k1`: Kasir, sidebar, "Tahan transaksi", dan "Transaksi diparkir". Shift di K3, riwayat di K4.
+  Sebagian di `feat/redesign-kasir-k1`: Kasir, sidebar, "Tahan transaksi", dan "Transaksi diparkir"; di `feat/redesign-kasir-k1b`:
+  Keranjang, diskon, dan pelanggan. Pembayaran di K2, shift di K3, riwayat di K4.
 - [ ] P1 · E7-a — Komponen offline siap pakai belum dipasang: `CatalogDiscountOfflineBadge`,
   `CachedCreditLimitInfoRow`, `UnsyncedCustomerBadge`.
   Path: `ui/components/offline/OfflineStatusComponents.kt`. Saran: pasang di item keranjang dan pemilih
   pelanggan POS (panduan di `docs/BACKLOG.md` bagian B3).
+  Sebagian di `feat/redesign-kasir-k1b`: "diskon toko" di kartu barang dan "Belum terkirim" di pemilih pelanggan. Batas
+  kredit tersimpan di K2, bersama Tempo dan DP.
 - [ ] P1 · E3/E4-a — File gemuk di area ini (pecah saat disentuh):
   - `ui/checkout/CheckoutViewModel.kt` (3.240): `CartController`, `CustomerSelectionController`,
     `PaymentController`, `CashSessionGate`, `OnlineCheckoutSubmitter`/`OfflineCheckoutSubmitter`,
     `QuotationController`, `HeldCartController`.
-    `CatalogController`, `CustomerSelectionController`, dan `HeldCartController` selesai di `feat/redesign-kasir-k1`; sisanya K1b–K3.
+    `CatalogController`, `CustomerSelectionController`, dan `HeldCartController` selesai di `feat/redesign-kasir-k1`;
+    `CartController`, `QuotationController`, dan `DiscountApprovalController` di `feat/redesign-kasir-k1b`; sisanya K2–K3.
   - `ui/cashier/transactions/CashierTransactionHistoryViewModel.kt` (2.235): `TransactionHistoryLoader`,
     `VoidRefundController`, `ReceivablePaymentController`; VM daftar dan detail terpisah.
   - `ui/checkout/components/CashierPaymentComponents.kt` (1.843): `PaymentMethodSelector`, `CashTenderSection`,
