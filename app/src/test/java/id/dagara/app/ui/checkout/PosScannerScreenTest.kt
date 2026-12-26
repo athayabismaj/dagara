@@ -1,7 +1,6 @@
 package id.dagara.app.ui.checkout
 
 import android.app.Application
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -18,6 +17,8 @@ import androidx.compose.ui.test.pressKey
 import id.dagara.app.ui.kasir.jual.KasirJualActions
 import id.dagara.app.ui.kasir.jual.KasirJualScreen
 import id.dagara.app.ui.kasir.jual.KasirJualSignals
+import id.dagara.app.ui.kasir.keranjang.KeranjangActions
+import id.dagara.app.ui.kasir.keranjang.KeranjangScreen
 import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
 import org.junit.Assert.assertEquals
@@ -169,27 +170,7 @@ class PosScannerScreenTest {
 
     private fun showCart() = rule.setContent {
         DagaraTheme {
-            CashierCartScreen(
-                name = "Kasir",
-                role = "KASIR",
-                state = state,
-                snackbarHostState = SnackbarHostState(),
-                onIncrease = {},
-                onDecrease = {},
-                onRemove = {},
-                onCustomerSearchChanged = {},
-                onSelectCustomer = {},
-                onClearCustomer = {},
-                onUseCustomerName = {},
-                onSelectPayment = {},
-                onAmountPaidChanged = {},
-                onClearCart = {},
-                onItemDiscountChanged = { _, _ -> },
-                onTransactionDiscountChanged = {},
-                onCheckout = {},
-                onBackToPos = {},
-                onScanBarcode = scans::add,
-            )
+            KeranjangScreen(state = state, actions = KeranjangActions(), onBack = {}, onScan = scans::add)
         }
     }
 

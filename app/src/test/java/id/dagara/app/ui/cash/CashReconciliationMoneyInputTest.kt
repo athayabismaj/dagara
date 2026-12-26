@@ -300,7 +300,6 @@ class CashReconciliationMoneyInputTest {
             assertEquals(0, expected.compareTo(splitRes.cashTendered))
 
             checkoutVm.onStartingCashChanged(raw)
-            checkoutVm.onPettyCashAmountChanged(raw)
             assertEquals(raw, checkoutVm.uiState.value.amountPaidInput)
         }
 

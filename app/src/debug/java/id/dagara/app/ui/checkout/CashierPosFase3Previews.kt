@@ -1,12 +1,8 @@
 package id.dagara.app.ui.checkout
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
@@ -68,70 +64,6 @@ private val samplePopulatedCartState = CheckoutUiState(
     selectedPaymentMethod = PaymentMethod.TUNAI
 )
 
-@Preview(name = "Fase 3 - Cart Receipt Sheet Empty", showBackground = true, widthDp = 390, heightDp = 844)
-@Composable
-fun PreviewCartReceiptSheetEmpty() {
-    DagaraTheme {
-        Surface(
-            modifier = Modifier.fillMaxSize(),
-            color = Color(0xFFF8FAFC)
-        ) {
-            CashierCartScreen(
-                name = "Ahmad Kasir",
-                role = "KASIR",
-                state = CheckoutUiState(),
-                snackbarHostState = remember { SnackbarHostState() },
-                onIncrease = {},
-                onDecrease = {},
-                onRemove = {},
-                onCustomerSearchChanged = {},
-                onSelectCustomer = {},
-                onClearCustomer = {},
-                onUseCustomerName = {},
-                onSelectPayment = {},
-                onAmountPaidChanged = {},
-                onClearCart = {},
-                onItemDiscountChanged = { _, _ -> },
-                onTransactionDiscountChanged = {},
-                onCheckout = {},
-                onBackToPos = {}
-            )
-        }
-    }
-}
-
-@Preview(name = "Fase 3 - Cart Unified Receipt Populated", showBackground = true, widthDp = 390, heightDp = 844)
-@Composable
-fun PreviewCartReceiptSheetPopulated() {
-    DagaraTheme {
-        Surface(
-            modifier = Modifier.fillMaxSize(),
-            color = Color(0xFFF8FAFC)
-        ) {
-            CashierCartScreen(
-                name = "Ahmad Kasir",
-                role = "KASIR",
-                state = samplePopulatedCartState,
-                snackbarHostState = remember { SnackbarHostState() },
-                onIncrease = {},
-                onDecrease = {},
-                onRemove = {},
-                onCustomerSearchChanged = {},
-                onSelectCustomer = {},
-                onClearCustomer = {},
-                onUseCustomerName = {},
-                onSelectPayment = {},
-                onAmountPaidChanged = {},
-                onClearCart = {},
-                onItemDiscountChanged = { _, _ -> },
-                onTransactionDiscountChanged = {},
-                onCheckout = {},
-                onBackToPos = {}
-            )
-        }
-    }
-}
-
 @Preview(name = "Fase 3 - Payment Cash Initial (Uang Pas & Presets)", showBackground = true, widthDp = 390, heightDp = 844)
 @Composable
 fun PreviewPaymentCashInitial() {
@@ -148,14 +80,10 @@ fun PreviewPaymentCashInitial() {
                 name = "Ahmad Kasir",
                 role = "KASIR",
                 state = state,
-                snackbarHostState = remember { SnackbarHostState() },
-                onCustomerSearchChanged = {},
-                onSelectCustomer = {},
-                onClearCustomer = {},
-                onUseCustomerName = {},
+                onOpenCustomerPicker = {},
+                onOpenNotaDiscount = {},
                 onSelectPayment = {},
                 onAmountPaidChanged = {},
-                onTransactionDiscountChanged = {},
                 onCheckout = {},
                 onBackToCart = {}
             )
@@ -179,14 +107,10 @@ fun PreviewPaymentCashSufficient() {
                 name = "Ahmad Kasir",
                 role = "KASIR",
                 state = state,
-                snackbarHostState = remember { SnackbarHostState() },
-                onCustomerSearchChanged = {},
-                onSelectCustomer = {},
-                onClearCustomer = {},
-                onUseCustomerName = {},
+                onOpenCustomerPicker = {},
+                onOpenNotaDiscount = {},
                 onSelectPayment = {},
                 onAmountPaidChanged = {},
-                onTransactionDiscountChanged = {},
                 onCheckout = {},
                 onBackToCart = {}
             )
@@ -210,14 +134,10 @@ fun PreviewPaymentCashShortage() {
                 name = "Ahmad Kasir",
                 role = "KASIR",
                 state = state,
-                snackbarHostState = remember { SnackbarHostState() },
-                onCustomerSearchChanged = {},
-                onSelectCustomer = {},
-                onClearCustomer = {},
-                onUseCustomerName = {},
+                onOpenCustomerPicker = {},
+                onOpenNotaDiscount = {},
                 onSelectPayment = {},
                 onAmountPaidChanged = {},
-                onTransactionDiscountChanged = {},
                 onCheckout = {},
                 onBackToCart = {}
             )
@@ -241,14 +161,10 @@ fun PreviewPaymentMethodTempo() {
                 name = "Ahmad Kasir",
                 role = "KASIR",
                 state = state,
-                snackbarHostState = remember { SnackbarHostState() },
-                onCustomerSearchChanged = {},
-                onSelectCustomer = {},
-                onClearCustomer = {},
-                onUseCustomerName = {},
+                onOpenCustomerPicker = {},
+                onOpenNotaDiscount = {},
                 onSelectPayment = {},
                 onAmountPaidChanged = {},
-                onTransactionDiscountChanged = {},
                 onCheckout = {},
                 onBackToCart = {}
             )

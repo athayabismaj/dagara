@@ -141,6 +141,12 @@ internal class CartController(
         putQuantity(cartItemId, quantity)
     }
 
+    /** Tombol tambah dan kurang. Dari 1 ke bawah, mengurangi berarti menghapus: 0,5 meter tidak menjadi minus. */
+    fun stepQuantity(cartItemId: String, step: Int) {
+        val item = itemOf(cartItemId) ?: return
+        updateQuantity(cartItemId, (item.quantity + step.toBigDecimal()).coerceAtLeast(BigDecimal.ZERO))
+    }
+
     /**
      * Jumlah yang sedang diketik langsung dihitung, juga bila melebihi stok: barangnya tampil kurang dan belum bisa dibayar
      * sampai [finishTypingQuantity].

@@ -3,7 +3,6 @@ package id.dagara.app.ui.kasir.shared
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -21,6 +20,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -43,6 +43,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -139,6 +140,9 @@ internal fun KasirTextField(
     modifier: Modifier = Modifier,
     /** Nama kolom untuk pembaca layar; bawaannya teks contohnya. */
     label: String = placeholder,
+    /** Judul yang terlihat di atas kolom. */
+    title: String? = null,
+    minLines: Int = 1,
     enabled: Boolean = true,
     isError: Boolean = false,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
@@ -155,11 +159,19 @@ internal fun KasirTextField(
         isFocused -> colors.fokus
         else -> colors.garisKolom
     }
+    if (title != null) {
+        Text(
+            title,
+            style = berandaTextStyle(fontSize = 13.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium, color = colors.teksKedua),
+            modifier = Modifier.clearAndSetSemantics {},
+        )
+    }
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
         enabled = enabled,
-        singleLine = true,
+        singleLine = minLines == 1,
+        minLines = minLines,
         interactionSource = interaction,
         keyboardOptions = keyboardOptions,
         keyboardActions = keyboardActions,
@@ -174,7 +186,8 @@ internal fun KasirTextField(
                     .clip(shape)
                     .background(colors.permukaan)
                     .border(if (isFocused || isError) 2.dp else 1.dp, border, shape)
-                    .padding(start = 14.dp, end = if (trailing == null) 14.dp else 4.dp),
+                    .padding(start = 14.dp, end = if (trailing == null) 14.dp else 4.dp)
+                    .padding(vertical = if (minLines == 1) 0.dp else 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -199,7 +212,14 @@ internal fun KasirTextField(
 /** Pilihan cepat yang mengisi kolom di atasnya. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun KasirQuickPicks(labels: List<String>, testTag: String, colors: DagaraColorTokens, onPick: (Int) -> Unit, modifier: Modifier = Modifier) {
+internal fun KasirQuickPicks(
+    labels: List<String>,
+    testTag: String,
+    colors: DagaraColorTokens,
+    onPick: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    selectedIndex: Int? = null,
+) {
     // Tiap pil sudah punya area sentuh 48 dp, jadi antarbaris tidak ditambah jarak.
     FlowRow(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         labels.forEachIndexed { index, label ->
@@ -207,18 +227,27 @@ internal fun KasirQuickPicks(labels: List<String>, testTag: String, colors: Daga
                 modifier = Modifier
                     .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(18.dp))
-                    .clickable(role = Role.Button) { onPick(index) }
+                    .selectable(selected = index == selectedIndex, role = Role.Button) { onPick(index) }
                     .testTag("$testTag-$index"),
                 contentAlignment = Alignment.Center,
             ) {
                 Box(
                     modifier = Modifier
                         .heightIn(min = 36.dp)
-                        .border(1.dp, colors.garisKolom, RoundedCornerShape(18.dp))
+                        .background(if (index == selectedIndex) colors.tombolHijau else colors.permukaan, RoundedCornerShape(18.dp))
+                        .border(1.dp, if (index == selectedIndex) colors.tombolHijau else colors.garisKolom, RoundedCornerShape(18.dp))
                         .padding(horizontal = 14.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(label, style = berandaTextStyle(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, color = colors.teks))
+                    Text(
+                        label,
+                        style = berandaTextStyle(
+                            fontSize = 14.sp,
+                            lineHeight = 20.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (index == selectedIndex) colors.teksTombolHijau else colors.teks,
+                        ),
+                    )
                 }
             }
         }

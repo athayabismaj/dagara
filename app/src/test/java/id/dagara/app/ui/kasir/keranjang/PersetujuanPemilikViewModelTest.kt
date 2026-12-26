@@ -1,7 +1,5 @@
 package id.dagara.app.ui.kasir.keranjang
 
-import androidx.compose.ui.input.key.type
-import androidx.compose.ui.semantics.error
 import id.dagara.app.data.model.CreateManagerApprovalCommand
 import id.dagara.app.data.model.ManagerApprovalGrant
 import id.dagara.app.data.model.ManagerApprovalStatus

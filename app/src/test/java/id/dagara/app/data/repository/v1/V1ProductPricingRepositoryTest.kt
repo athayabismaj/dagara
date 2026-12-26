@@ -7,6 +7,7 @@ import id.dagara.app.data.costing.ProductMargin
 import id.dagara.app.data.local.database.TbTerminalDatabase
 import id.dagara.app.data.model.CashSession
 import id.dagara.app.data.model.CatalogDiscount
+import id.dagara.app.data.model.Customer
 import id.dagara.app.data.model.CustomerPage
 import id.dagara.app.data.model.PricingTier
 import id.dagara.app.data.model.ProductCostChange
@@ -237,7 +238,11 @@ class V1ProductPricingRepositoryTest {
         checkoutRepository = stub(),
         inventoryRepository = V1InventoryRepository(inventoryApiProvider = { api }, productDao = db.productDao()),
         customerRepository = stub { name ->
-            if (name == "getCustomers") RepositoryResult.Success(CustomerPage(emptyList(), 0L, 1, 20, 1)) else null
+            when (name) {
+                "getCustomers" -> RepositoryResult.Success(CustomerPage(emptyList(), 0L, 1, 20, 1))
+                "getUnsentCustomers" -> emptyList<Customer>()
+                else -> null
+            }
         },
         cashReconciliationRepository = stub<CashReconciliationRepository> { name ->
             if (name == "getActiveSession") RepositoryResult.Success<CashSession?>(null) else null

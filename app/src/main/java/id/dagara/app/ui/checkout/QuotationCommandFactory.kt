@@ -15,8 +15,13 @@ internal fun CheckoutUiState.buildCreateQuotationCommand(validDays: Int): Result
     }
     return Result.success(
         CreateQuotationCommand(
-            customerId = selectedCustomer?.id,
-            customerName = if (selectedCustomer == null) customerSearchQuery.trim().takeIf { it.isNotEmpty() } else null,
+            // Pelanggan yang belum terkirim belum dikenal server, jadi cukup namanya.
+            customerId = selectedCustomer?.takeUnless { it.isUnsent }?.id,
+            customerName = when {
+                selectedCustomer == null -> quotationNameInput.ifBlank { customerSearchQuery }.trim().takeIf { it.isNotEmpty() }
+                selectedCustomer.isUnsent -> selectedCustomer.name
+                else -> null
+            },
             items = items.map { item ->
                 CreateQuotationItemCommand(
                     productId = item.productId,

@@ -1,6 +1,5 @@
 package id.dagara.app.ui.checkout
 
-import androidx.compose.foundation.lazy.items
 import id.dagara.app.data.model.CheckoutDiscount
 import id.dagara.app.data.model.DiscountType
 import id.dagara.app.data.model.ManagerApprovalGrant
@@ -16,6 +15,9 @@ sealed interface DiscountTarget {
     data class Item(val cartItemId: String) : DiscountTarget
     data object Nota : DiscountTarget
 }
+
+/** Lembar diskon yang sedang terbuka. [error] adalah sebab diskonnya belum bisa dipasang. */
+data class DiscountSheet(val target: DiscountTarget, val initial: CheckoutDiscount? = null, val error: String? = null)
 
 data class DiscountChange(val target: DiscountTarget, val discount: CheckoutDiscount?)
 

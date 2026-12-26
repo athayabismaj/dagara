@@ -2,11 +2,9 @@ package id.dagara.app.ui.checkout
 
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.semantics.error
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import com.google.mlkit.vision.barcode.common.Barcode
 import id.dagara.app.data.auth.PinUnlockService
 import id.dagara.app.data.local.cashsession.LocalCashSessionResult
 import id.dagara.app.data.local.cashsession.LocalCashSessionService
@@ -44,7 +42,6 @@ import id.dagara.app.data.repository.InventoryRepository
 import id.dagara.app.data.repository.PosCatalogRepository
 import id.dagara.app.data.repository.PosCatalogSort
 import id.dagara.app.data.repository.RepositoryResult
-import id.dagara.app.data.repository.v1.CashMovementPolicy
 import id.dagara.app.data.repository.v1.CheckoutV1Errors
 import id.dagara.app.data.repository.v1.StoreSettingsRepository
 import id.dagara.app.data.session.SessionManager
@@ -105,7 +102,6 @@ class CheckoutViewModel(
     private val customerRepository: CustomerRepository,
     private val cashReconciliationRepository: CashReconciliationRepository,
     private val cashSessionLocalDataSource: CashSessionLocalDataSource? = null,
-    private val localCashExpenseService: id.dagara.app.data.local.cashexpense.LocalCashExpenseService? = null,
     private val localCheckoutLookupService: LocalCheckoutLookupService? = null,
     private val localCheckoutService: LocalCheckoutService? = null,
     private val offlineStatusRepository: OfflineStatusRepository? = null,
@@ -242,6 +238,7 @@ class CheckoutViewModel(
         clockMillis = clockMillis,
         allowChange = ::allowCheckoutIntentMutation,
         openPayment = { _checkoutEvents.tryEmit(CheckoutEvent.OpenPayment) },
+        setItemNote = cart::setItemNote,
         setError = ::setError,
     )
     private var cashSessionLoadJob: Job? = null
@@ -795,7 +792,6 @@ class CheckoutViewModel(
 
     fun onSearchChanged(query: String) = catalog.onSearchChanged(query)
 
-    fun onProductPageChanged(page: Int) = catalog.onProductPageChanged(page)
 
     fun loadCustomers() = customerSelection.loadCustomers()
 
@@ -830,6 +826,8 @@ class CheckoutViewModel(
     fun openSaveQuotationDialog() = quotations.openSaveQuotationDialog()
 
     fun dismissSaveQuotationDialog() = quotations.dismissSaveQuotationDialog()
+
+    fun onQuotationNameChanged(value: String) = quotations.onNameChanged(value)
 
     fun onQuotationValidDaysChanged(value: String) = quotations.onValidDaysChanged(value)
 
@@ -911,6 +909,8 @@ class CheckoutViewModel(
 
     fun updateCartQuantity(cartItemId: String, quantity: BigDecimal) = cart.updateQuantity(cartItemId, quantity)
 
+    fun stepCartQuantity(cartItemId: String, step: Int) = cart.stepQuantity(cartItemId, step)
+
     fun typeCartQuantity(cartItemId: String, quantity: BigDecimal) = cart.typeQuantity(cartItemId, quantity)
 
     fun finishTypingCartQuantity(cartItemId: String) = cart.finishTypingQuantity(cartItemId)
@@ -922,6 +922,14 @@ class CheckoutViewModel(
         approvals.apply(DiscountChange(DiscountTarget.Item(cartItemId), discount))
 
     fun setTransactionDiscount(discount: CheckoutDiscount?) = approvals.apply(DiscountChange(DiscountTarget.Nota, discount))
+
+    fun openDiscountSheet(target: DiscountTarget) = approvals.openSheet(target)
+
+    fun dismissDiscountSheet() = approvals.closeSheet()
+
+    fun saveDiscountSheet(discount: CheckoutDiscount?, note: String?) = approvals.saveSheet(discount, note)
+
+    fun changeDiscountInstead(request: DiscountApprovalRequest): Boolean = approvals.changeDiscountInstead(request)
 
     fun continueToPayment() = approvals.continueToPayment()
 
@@ -957,98 +965,6 @@ class CheckoutViewModel(
     private fun saveDraftNow() {
         val coordinator = cartDraftCoordinator ?: return
         viewModelScope.launch { coordinator.flushNow(_uiState.value) }
-    }
-
-    fun openPettyCashDialog(type: id.dagara.app.data.local.cashexpense.CashMovementType = id.dagara.app.data.local.cashexpense.CashMovementType.CASH_OUT) {
-        _uiState.update {
-            it.copy(
-                isPettyCashDialogOpen = true,
-                pettyCashType = type,
-                pettyCashAmountInput = "",
-                pettyCashCategoryInput = if (type == id.dagara.app.data.local.cashexpense.CashMovementType.CASH_IN) "Tambah Modal Kembalian" else "Bensin Armada",
-                pettyCashDescriptionInput = "",
-                pettyCashError = null
-            )
-        }
-    }
-
-    fun dismissPettyCashDialog() {
-        _uiState.update { it.copy(isPettyCashDialogOpen = false, pettyCashError = null) }
-    }
-
-    fun onPettyCashTypeChanged(type: id.dagara.app.data.local.cashexpense.CashMovementType) {
-        _uiState.update {
-            it.copy(
-                pettyCashType = type,
-                pettyCashCategoryInput = if (type == id.dagara.app.data.local.cashexpense.CashMovementType.CASH_IN) "Tambah Modal Kembalian" else "Bensin Armada"
-            )
-        }
-    }
-
-    fun onPettyCashAmountChanged(amount: String) {
-        _uiState.update {
-            it.copy(pettyCashAmountInput = sanitizeWholeRupiahInput(amount, MAX_CASH_INPUT_LENGTH), pettyCashError = null)
-        }
-    }
-
-    fun onPettyCashCategoryChanged(category: String) {
-        _uiState.update { it.copy(pettyCashCategoryInput = category.limitChars(ServerTextLimit.EXPENSE_CATEGORY), pettyCashError = null) }
-    }
-
-    fun onPettyCashDescriptionChanged(description: String) {
-        _uiState.update { it.copy(pettyCashDescriptionInput = description.limitChars(ServerTextLimit.EXPENSE_DESCRIPTION), pettyCashError = null) }
-    }
-
-    fun submitPettyCash() {
-        val state = _uiState.value
-        val amount = parseWholeRupiahInput(state.pettyCashAmountInput)
-            ?: return _uiState.update { it.copy(pettyCashError = "Nominal wajib diisi angka valid.") }
-        if (amount <= BigDecimal.ZERO) return _uiState.update { it.copy(pettyCashError = "Nominal harus lebih dari nol.") }
-        val type = state.pettyCashType
-        val cat = state.pettyCashCategoryInput.trim()
-        val desc = state.pettyCashDescriptionInput.trim().ifBlank { cat }
-        val actionLabel = if (type == id.dagara.app.data.local.cashexpense.CashMovementType.CASH_IN) "Kas masuk" else "Pengeluaran"
-
-        viewModelScope.launch {
-            _uiState.update { it.copy(isPettyCashSubmitting = true, pettyCashError = null) }
-            // Sesi lokal/offline → antrean lokal; sesi server saat online → langsung ke /api/v1.
-            val localSession = state.activeCashSession?.localId
-                ?.takeIf { state.activeCashSession.isLocalOnlySession() || shouldUseLocalForMutation() }
-            if (localSession != null && localCashExpenseService != null) {
-                when (val res = localCashExpenseService.addLocalCashMovement(localSession, type, amount, desc, cat)) {
-                    is id.dagara.app.data.local.cashexpense.LocalCashExpenseResult.Success -> {
-                        _uiState.update {
-                            it.copy(
-                                isPettyCashDialogOpen = false,
-                                isPettyCashSubmitting = false,
-                                quickFeedbackMessage = "$actionLabel Rp $amount berhasil dicatat."
-                            )
-                        }
-                    }
-                    is id.dagara.app.data.local.cashexpense.LocalCashExpenseResult.Failed -> {
-                        _uiState.update { it.copy(isPettyCashSubmitting = false, pettyCashError = res.message) }
-                    }
-                }
-            } else {
-                when (val res = CashMovementPolicy.submitOnline(cashReconciliationRepository, type, amount, cat, desc)) {
-                    is RepositoryResult.Success -> {
-                        _uiState.update {
-                            it.copy(
-                                isPettyCashDialogOpen = false,
-                                isPettyCashSubmitting = false,
-                                quickFeedbackMessage = "$actionLabel Rp $amount berhasil dicatat."
-                            )
-                        }
-                    }
-                    is RepositoryResult.Error -> {
-                        _uiState.update { it.copy(isPettyCashSubmitting = false, pettyCashError = res.message) }
-                    }
-                    is RepositoryResult.Exception -> {
-                        _uiState.update { it.copy(isPettyCashSubmitting = false, pettyCashError = res.throwable.message ?: "Gagal mencatat mutasi kas.") }
-                    }
-                }
-            }
-        }
     }
 
     fun toggleDelivery(enabled: Boolean) {
@@ -2176,7 +2092,6 @@ class CheckoutViewModel(
             customerRepository: CustomerRepository,
             cashReconciliationRepository: CashReconciliationRepository,
             cashSessionLocalDataSource: CashSessionLocalDataSource? = null,
-            localCashExpenseService: id.dagara.app.data.local.cashexpense.LocalCashExpenseService? = null,
             localCheckoutLookupService: LocalCheckoutLookupService? = null,
             localCheckoutService: LocalCheckoutService? = null,
             offlineStatusRepository: OfflineStatusRepository? = null,
@@ -2204,7 +2119,6 @@ class CheckoutViewModel(
                     customerRepository = customerRepository,
                     cashReconciliationRepository = cashReconciliationRepository,
                     cashSessionLocalDataSource = cashSessionLocalDataSource,
-                    localCashExpenseService = localCashExpenseService,
                     localCheckoutLookupService = localCheckoutLookupService,
                     localCheckoutService = localCheckoutService,
                     offlineStatusRepository = offlineStatusRepository,

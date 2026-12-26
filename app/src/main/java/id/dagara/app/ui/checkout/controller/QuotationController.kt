@@ -5,8 +5,8 @@ import id.dagara.app.data.model.CashTransactionDetail
 import id.dagara.app.data.model.CashTransactionItem
 import id.dagara.app.data.model.CheckoutDiscount
 import id.dagara.app.data.model.Customer
-import id.dagara.app.ui.checkout.Product
 import id.dagara.app.data.model.QuotationDetail
+import id.dagara.app.data.model.receiptNumber
 import id.dagara.app.data.repository.CustomerRepository
 import id.dagara.app.data.repository.InventoryRepository
 import id.dagara.app.data.repository.QuotationRepository
@@ -18,6 +18,7 @@ import id.dagara.app.ui.checkout.CheckoutReorderPlan
 import id.dagara.app.ui.checkout.CheckoutUiState
 import id.dagara.app.ui.checkout.PaymentMethod
 import id.dagara.app.ui.checkout.PendingReorderConflict
+import id.dagara.app.ui.checkout.Product
 import id.dagara.app.ui.checkout.QuotationCartSource
 import id.dagara.app.ui.checkout.QuotationLinePrice
 import id.dagara.app.ui.checkout.ReorderResolvedProduct
@@ -249,6 +250,8 @@ internal class QuotationController(
         uiState.update {
             it.copy(
                 isSaveQuotationDialogOpen = true,
+                quotationError = null,
+                quotationNameInput = it.customerSearchQuery.takeIf { _ -> it.selectedCustomer == null }.orEmpty(),
                 quotationValidDaysInput = it.quotationValidDaysInput.ifBlank { "14" },
             )
         }
@@ -257,6 +260,10 @@ internal class QuotationController(
     fun dismissSaveQuotationDialog() {
         if (uiState.value.isSavingQuotation) return
         uiState.update { it.copy(isSaveQuotationDialogOpen = false) }
+    }
+
+    fun onNameChanged(value: String) {
+        uiState.update { it.copy(quotationNameInput = value.limitChars(QUOTATION_NAME_LIMIT)) }
     }
 
     fun onValidDaysChanged(value: String) {
@@ -282,10 +289,9 @@ internal class QuotationController(
         val validDays = state.quotationValidDaysInput.toIntOrNull()?.coerceIn(1, 365) ?: 14
 
         scope.launch {
-            uiState.update { it.copy(isSavingQuotation = true) }
+            uiState.update { it.copy(isSavingQuotation = true, quotationError = null) }
             val command = state.buildCreateQuotationCommand(validDays).getOrElse { error ->
-                uiState.update { it.copy(isSavingQuotation = false) }
-                setError(UiText.DynamicString(error.message ?: "Keranjang belum valid."))
+                failSaving(error.message ?: "Keranjang belum valid.")
                 return@launch
             }
             when (val result = repo.createQuotation(command)) {
@@ -299,17 +305,13 @@ internal class QuotationController(
                         )
                     }
                 }
-                is RepositoryResult.Error -> {
-                    uiState.update { it.copy(isSavingQuotation = false) }
-                    setError(UiText.DynamicString(result.message))
-                }
-                is RepositoryResult.Exception -> {
-                    uiState.update { it.copy(isSavingQuotation = false) }
-                    setError(UiText.DynamicString("Simpan penawaran memerlukan koneksi ke server."))
-                }
+                is RepositoryResult.Error -> failSaving(result.message)
+                is RepositoryResult.Exception -> failSaving("Simpan penawaran butuh internet. Coba lagi saat online.")
             }
         }
     }
+
+    private fun failSaving(message: String) = uiState.update { it.copy(isSavingQuotation = false, quotationError = message) }
 
     private fun applyReorderReplace(
         plan: CheckoutReorderPlan,
@@ -355,3 +357,6 @@ internal class QuotationController(
         }
     }
 }
+
+/** Batas nama pelanggan di penawaran menurut server. */
+private const val QUOTATION_NAME_LIMIT = 150

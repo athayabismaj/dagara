@@ -1,32 +1,28 @@
 package id.dagara.app.ui.statussinkron
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import id.dagara.app.ui.checkout.ActiveCashSessionUi
 import id.dagara.app.ui.checkout.CartItem
-import id.dagara.app.ui.checkout.CashierCartScreen
 import id.dagara.app.ui.checkout.CashierPaymentScreen
-import androidx.compose.foundation.layout.BoxScope
-import id.dagara.app.ui.kasir.jual.KasirJualActions
-import id.dagara.app.ui.kasir.jual.KasirJualScreen
-import id.dagara.app.ui.kasir.jual.KasirJualSignals
-import id.dagara.app.ui.kasir.shell.KasirMenu
-import id.dagara.app.ui.kasir.shell.KasirShell
 import id.dagara.app.ui.checkout.CheckoutUiState
 import id.dagara.app.ui.checkout.Product
 import id.dagara.app.ui.dashboard.cashier.CashierMenuScreen
 import id.dagara.app.ui.dashboard.owner.DashboardNavDestination
-import id.dagara.app.ui.keuangan.KeuanganScreen
-import id.dagara.app.ui.keuangan.sampleKeuanganUiState
 import id.dagara.app.ui.dashboard.owner.OwnerBerandaShell
 import id.dagara.app.ui.dashboard.owner.OwnerSidebarActiveItem
-import id.dagara.app.ui.transaksi.TransaksiScreen
-import id.dagara.app.ui.transaksi.TransaksiTab
-import id.dagara.app.ui.transaksi.sampleTransaksiState
+import id.dagara.app.ui.kasir.jual.KasirJualActions
+import id.dagara.app.ui.kasir.jual.KasirJualScreen
+import id.dagara.app.ui.kasir.jual.KasirJualSignals
+import id.dagara.app.ui.kasir.keranjang.KeranjangActions
+import id.dagara.app.ui.kasir.keranjang.KeranjangScreen
+import id.dagara.app.ui.kasir.shell.KasirMenu
+import id.dagara.app.ui.kasir.shell.KasirShell
+import id.dagara.app.ui.keuangan.KeuanganScreen
+import id.dagara.app.ui.keuangan.sampleKeuanganUiState
 import id.dagara.app.ui.produk.ProdukScreen
 import id.dagara.app.ui.produk.sampleProdukUiState
 import id.dagara.app.ui.settings.ProfileScreen
@@ -35,6 +31,9 @@ import id.dagara.app.ui.settings.pages.SettingsPageFrame
 import id.dagara.app.ui.sync.SyncPageContent
 import id.dagara.app.ui.sync.previewSyncState
 import id.dagara.app.ui.theme.rememberDagaraColors
+import id.dagara.app.ui.transaksi.TransaksiScreen
+import id.dagara.app.ui.transaksi.TransaksiTab
+import id.dagara.app.ui.transaksi.sampleTransaksiState
 import java.math.BigDecimal
 
 /** Layar asli (stateless) yang punya penanganan status bar sendiri, untuk uji strip Offline. */
@@ -137,38 +136,17 @@ internal fun StripSampleScreenContent(screen: StripSampleScreen, isTablet: Boole
                 actions = KasirJualActions(),
             )
         }
-        StripSampleScreen.KERANJANG -> CashierCartScreen(
-            name = "Andi",
-            role = "kasir",
-            state = sampleCheckoutState(),
-            snackbarHostState = remember { SnackbarHostState() },
-            onIncrease = {},
-            onDecrease = {},
-            onRemove = {},
-            onCustomerSearchChanged = {},
-            onSelectCustomer = {},
-            onClearCustomer = {},
-            onUseCustomerName = {},
-            onSelectPayment = {},
-            onAmountPaidChanged = {},
-            onClearCart = {},
-            onItemDiscountChanged = { _, _ -> },
-            onTransactionDiscountChanged = {},
-            onCheckout = {},
-            onBackToPos = {},
-        )
+        StripSampleScreen.KERANJANG -> KasirSampleShell(KasirMenu.KASIR) {
+            KeranjangScreen(state = sampleCheckoutState(), actions = KeranjangActions(), onBack = {}, onScan = {})
+        }
         StripSampleScreen.PEMBAYARAN -> CashierPaymentScreen(
             name = "Andi",
             role = "kasir",
             state = sampleCheckoutState(),
-            snackbarHostState = remember { SnackbarHostState() },
-            onCustomerSearchChanged = {},
-            onSelectCustomer = {},
-            onClearCustomer = {},
-            onUseCustomerName = {},
+            onOpenCustomerPicker = {},
+            onOpenNotaDiscount = {},
             onSelectPayment = {},
             onAmountPaidChanged = {},
-            onTransactionDiscountChanged = {},
             onCheckout = {},
             onBackToCart = {},
         )

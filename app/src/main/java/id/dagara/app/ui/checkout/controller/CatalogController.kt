@@ -280,19 +280,6 @@ internal class CatalogController(
         }
     }
 
-    fun onProductPageChanged(page: Int) {
-        val totalPages = uiState.value.productTotalPages.coerceAtLeast(1)
-        val targetPage = page.coerceIn(1, totalPages)
-        if (targetPage == uiState.value.productPage || uiState.value.isProductLoading) {
-            return
-        }
-
-        uiState.update { state ->
-            state.copy(productPage = targetPage)
-        }
-        loadProducts()
-    }
-
     private companion object {
         const val PRODUCT_PAGE_LIMIT = 24
         const val LOCAL_PAGE_SIZE = 60

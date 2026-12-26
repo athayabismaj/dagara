@@ -1,8 +1,6 @@
 package id.dagara.app.ui.checkout
 
 import android.app.Application
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.runtime.remember
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
@@ -105,63 +103,6 @@ class CashierPosScreenshotTest {
 
     @Test
     @Config(qualifiers = "w390dp-h844dp-mdpi")
-    fun captureCartPhone() {
-        val state = CheckoutUiState(
-            products = sampleProducts,
-            cartItems = listOf(
-                sampleCart[0].copy(
-                    baseUnitName = "Sak",
-                    secondaryUnitId = "unit-palet",
-                    secondaryUnitName = "Palet",
-                    secondaryUnitFactor = BigDecimal("40"),
-                    note = "Kirim pagi"
-                ),
-                sampleCart[1],
-            ),
-            subtotal = BigDecimal("162000"),
-            finalTotal = BigDecimal("162000"),
-            hasActiveCashSession = true,
-            heldCarts = listOf(
-                HeldCart(
-                    note = "Pak Budi",
-                    items = sampleCart,
-                    subtotal = BigDecimal("162000"),
-                    finalTotal = BigDecimal("162000")
-                )
-            )
-        )
-        composeRule.setContent {
-            DagaraTheme {
-                CashierCartScreen(
-                    name = "Andi",
-                    role = "kasir",
-                    state = state,
-                    snackbarHostState = remember { SnackbarHostState() },
-                    onIncrease = {},
-                    onDecrease = {},
-                    onRemove = {},
-                    onCustomerSearchChanged = {},
-                    onSelectCustomer = {},
-                    onClearCustomer = {},
-                    onUseCustomerName = {},
-                    onSelectPayment = {},
-                    onAmountPaidChanged = {},
-                    onClearCart = {},
-                    onItemDiscountChanged = { _, _ -> },
-                    onTransactionDiscountChanged = {},
-                    onCheckout = {},
-                    onBackToPos = {},
-                )
-            }
-        }
-        composeRule.onRoot().captureRoboImage(
-            "build/roborazzi/cashier_cart_phone.png",
-            roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record)
-        )
-    }
-
-    @Test
-    @Config(qualifiers = "w390dp-h844dp-mdpi")
     fun capturePaymentPhone() {
         val state = CheckoutUiState(
             products = sampleProducts,
@@ -178,14 +119,10 @@ class CashierPosScreenshotTest {
                     name = "Andi",
                     role = "kasir",
                     state = state,
-                    snackbarHostState = remember { SnackbarHostState() },
-                    onCustomerSearchChanged = {},
-                    onSelectCustomer = {},
-                    onClearCustomer = {},
-                    onUseCustomerName = {},
+                    onOpenCustomerPicker = {},
+                    onOpenNotaDiscount = {},
                     onSelectPayment = {},
                     onAmountPaidChanged = {},
-                    onTransactionDiscountChanged = {},
                     onCheckout = {},
                     onBackToCart = {},
                 )
@@ -215,14 +152,10 @@ class CashierPosScreenshotTest {
                     name = "Andi",
                     role = "kasir",
                     state = state,
-                    snackbarHostState = remember { SnackbarHostState() },
-                    onCustomerSearchChanged = {},
-                    onSelectCustomer = {},
-                    onClearCustomer = {},
-                    onUseCustomerName = {},
+                    onOpenCustomerPicker = {},
+                    onOpenNotaDiscount = {},
                     onSelectPayment = {},
                     onAmountPaidChanged = {},
-                    onTransactionDiscountChanged = {},
                     onCheckout = {},
                     onBackToCart = {},
                 )

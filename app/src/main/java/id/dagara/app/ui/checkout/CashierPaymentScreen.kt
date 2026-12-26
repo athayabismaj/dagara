@@ -18,19 +18,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import id.dagara.app.data.model.CheckoutDiscount
-import id.dagara.app.data.model.Customer
-import id.dagara.app.data.repository.CustomerRepository
 import id.dagara.app.ui.checkout.components.PaymentApprovalWarningBanner
 import id.dagara.app.ui.checkout.components.PaymentCashInputCard
 import id.dagara.app.ui.checkout.components.PaymentCustomerSectionCard
@@ -43,7 +36,6 @@ import id.dagara.app.ui.checkout.components.PaymentStickyBottomBar
 import id.dagara.app.ui.checkout.components.PaymentTabletSummaryPane
 import id.dagara.app.ui.checkout.components.PaymentTotalSummaryCard
 import id.dagara.app.ui.checkout.components.PosMetrics
-import id.dagara.app.ui.checkout.components.QuickAddCustomerSheet
 import id.dagara.app.ui.checkout.components.hasPaymentBreakdown
 import id.dagara.app.ui.dashboard.owner.OwnerLightStatusBarIcons
 import id.dagara.app.ui.kasir.shell.KasirMenu
@@ -58,18 +50,14 @@ import id.dagara.app.ui.theme.OwnerTabletLine
  * Layar pembayaran kasir berstandar SaaS modern yang adaptif untuk ponsel (1 kolom + bar sticky)
  * dan tablet (2 kolom: formulir pembayaran di kiri + ringkasan pesanan dan tombol aksi di kanan).
  */
-@Suppress("UNUSED_PARAMETER")
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CashierPaymentScreen(
     name: String,
     role: String,
     state: CheckoutUiState,
-    snackbarHostState: SnackbarHostState,
-    onCustomerSearchChanged: (String) -> Unit,
-    onSelectCustomer: (Customer) -> Unit,
-    onClearCustomer: () -> Unit,
-    onUseCustomerName: () -> Unit,
+    onOpenCustomerPicker: () -> Unit,
+    onOpenNotaDiscount: () -> Unit,
     onSelectPayment: (PaymentMethod) -> Unit,
     onAmountPaidChanged: (String) -> Unit,
     onToggleSplitPayment: (Boolean) -> Unit = {},
@@ -79,10 +67,8 @@ fun CashierPaymentScreen(
     onSplitLineMethodChanged: (String, PaymentMethod) -> Unit = { _, _ -> },
     onSplitLineAmountChanged: (String, String) -> Unit = { _, _ -> },
     onSplitLineReferenceChanged: (String, String) -> Unit = { _, _ -> },
-    onTransactionDiscountChanged: (CheckoutDiscount?) -> Unit,
     onCheckout: () -> Unit,
     onBackToCart: () -> Unit,
-    customerRepository: CustomerRepository? = null,
     onToggleDelivery: (Boolean) -> Unit = {},
     onDeliveryFeeChanged: (String) -> Unit = {},
     onDeliveryAddressChanged: (String) -> Unit = {},
@@ -91,12 +77,8 @@ fun CashierPaymentScreen(
     onDeliveryRecipientPhoneChanged: (String) -> Unit = {},
     onDeliveryVehiclePlateChanged: (String) -> Unit = {},
     onDeliverySpecialInstructionsChanged: (String) -> Unit = {},
-    onOpenHoldCartDialog: () -> Unit = {},
     onLogout: () -> Unit = {},
     onOpenQrisDialog: () -> Unit = {},
-    onOpenQuickAddCustomer: () -> Unit = {},
-    onDismissQuickAddCustomer: () -> Unit = {},
-    onQuickCreateCustomer: (String, String, String) -> Unit = { _, _, _ -> },
     onLockScreen: (() -> Unit)? = null,
 ) {
     val totalItems = state.cartItems.productKindCount()
@@ -138,9 +120,6 @@ fun CashierPaymentScreen(
         }
     }
 
-    var showCustomerPickerDialog by remember { mutableStateOf(false) }
-    var showTransactionDiscountDialog by remember { mutableStateOf(false) }
-
     OwnerLightStatusBarIcons()
 
     KasirShell(
@@ -156,28 +135,31 @@ fun CashierPaymentScreen(
             modifier = Modifier.fillMaxSize(),
             contentWindowInsets = WindowInsets(0.dp)
         ) { contentPadding ->
-            Column(
+            BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(OwnerHeroGreen)
                     .padding(contentPadding)
             ) {
+                val contentWidth = maxWidth
+                // Panel keranjang tampil bila formulirnya masih selebar HP.
+                val isTablet = contentWidth >= CartPaneBreakpoint
+                Column(modifier = Modifier.fillMaxSize()) {
                 Box(modifier = Modifier.syncButtonObstacle(SyncObstacleKind.HEADER)) {
                     PaymentHeroTopBar(
                         totalItems = totalItems,
                         transactionDiscountAmount = state.transactionDiscountAmount,
                         onBack = onBackToCart,
-                        onOpenDiscount = { showTransactionDiscountDialog = true }
+                        // Di samping keranjang yang hanya dibaca, diskonnya diubah lewat Ubah.
+                        onOpenDiscount = onOpenNotaDiscount.takeUnless { isTablet }
                     )
                 }
 
-                BoxWithConstraints(
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f)
                 ) {
-                    val isTablet = maxWidth >= 768.dp
-
                     Surface(
                         shape = RoundedCornerShape(
                             topStart = PosMetrics.SheetRadius,
@@ -220,7 +202,7 @@ fun CashierPaymentScreen(
                             PaymentCustomerSectionCard(
                                 state = state,
                                 isCustomerRequired = isCustomerRequired,
-                                onOpenCustomerPicker = { showCustomerPickerDialog = true }
+                                onOpenCustomerPicker = onOpenCustomerPicker
                             )
 
                             PaymentDeliverySectionCard(
@@ -240,7 +222,7 @@ fun CashierPaymentScreen(
                             Row(modifier = Modifier.fillMaxSize()) {
                                 Column(
                                     modifier = Modifier
-                                        .weight(1.25f)
+                                        .weight(1f)
                                         .fillMaxHeight()
                                         .verticalScroll(rememberScrollState())
                                         .padding(20.dp),
@@ -259,10 +241,10 @@ fun CashierPaymentScreen(
                                 PaymentTabletSummaryPane(
                                     state = state,
                                     isSubmitEnabled = isSubmitEnabled,
-                                    onOpenHoldCartDialog = onOpenHoldCartDialog,
+                                    onEditCart = onBackToCart,
                                     onSubmitPayment = handleSubmitPayment,
                                     modifier = Modifier
-                                        .weight(0.95f)
+                                        .width(if (contentWidth >= WideContentWidth) 380.dp else 340.dp)
                                         .syncButtonObstacle(SyncObstacleKind.CONTENT_END)
                                 )
                             }
@@ -305,50 +287,12 @@ fun CashierPaymentScreen(
                         }
                     }
                 }
+                }
             }
         }
     }
-
-    if (showTransactionDiscountDialog) {
-        val afterItemDiscount = state.subtotal.subtract(state.itemDiscountTotal)
-        DiscountInputDialog(
-            title = "Diskon Nota",
-            baseAmount = afterItemDiscount,
-            initialValue = state.transactionDiscount,
-            onDismiss = { showTransactionDiscountDialog = false },
-            onApply = { discount ->
-                onTransactionDiscountChanged(discount)
-                showTransactionDiscountDialog = false
-            }
-        )
-    }
-
-    if (showCustomerPickerDialog) {
-        CustomerModalBottomSheet(
-            customerRepository = customerRepository,
-            initialCustomers = state.customers,
-            currentSelectedCustomer = state.selectedCustomer,
-            onCustomerSelected = { customer ->
-                if (customer != null) {
-                    onSelectCustomer(customer)
-                } else {
-                    onClearCustomer()
-                }
-                showCustomerPickerDialog = false
-            },
-            onAddNewCustomerClick = {
-                showCustomerPickerDialog = false
-                onOpenQuickAddCustomer()
-            },
-            onDismiss = { showCustomerPickerDialog = false }
-        )
-    }
-
-    if (state.isQuickAddCustomerOpen) {
-        QuickAddCustomerSheet(
-            isSubmitting = state.isQuickCustomerSubmitting,
-            onDismiss = onDismissQuickAddCustomer,
-            onSubmit = onQuickCreateCustomer
-        )
-    }
 }
+
+/** Lebar isi, tanpa sidebar. */
+private val CartPaneBreakpoint = 700.dp
+private val WideContentWidth = 860.dp

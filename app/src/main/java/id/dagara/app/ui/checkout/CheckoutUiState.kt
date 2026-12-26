@@ -1,8 +1,8 @@
 package id.dagara.app.ui.checkout
 
-import id.dagara.app.data.model.Customer
 import id.dagara.app.data.model.CheckoutDiscount
 import id.dagara.app.data.model.CheckoutPreview
+import id.dagara.app.data.model.Customer
 import id.dagara.app.data.model.ProductPriceTier
 import id.dagara.app.data.repository.PosCatalogSort
 import id.dagara.app.ui.common.UiText
@@ -73,6 +73,7 @@ data class CheckoutUiState(
     val checkoutPreview: CheckoutPreview? = null,
     val discountApproval: DiscountApproval? = null,
     val approvalRequest: DiscountApprovalRequest? = null,
+    val discountSheet: DiscountSheet? = null,
     /** Pratinjau untuk meminta persetujuan pemilik sedang berjalan. */
     val isApprovalLoading: Boolean = false,
     /** Pesanan yang belum pasti tersimpan, baik di keranjang maupun di daftar parkir. */
@@ -131,21 +132,18 @@ data class CheckoutUiState(
     val isQrisImageDownloading: Boolean = false,
     val isCameraScannerOpen: Boolean = false,
     val quickFeedbackMessage: String? = null,
-    val isPettyCashDialogOpen: Boolean = false,
-    val pettyCashType: id.dagara.app.data.local.cashexpense.CashMovementType = id.dagara.app.data.local.cashexpense.CashMovementType.CASH_OUT,
-    val pettyCashAmountInput: String = "",
-    val pettyCashCategoryInput: String = "Bensin Armada",
-    val pettyCashDescriptionInput: String = "",
-    val isPettyCashSubmitting: Boolean = false,
-    val pettyCashError: String? = null,
     val isReordering: Boolean = false,
     val pendingReorderConflict: PendingReorderConflict? = null,
     val activeQuotationId: String? = null,
     val activeQuotationNumber: String? = null,
     val isSaveQuotationDialogOpen: Boolean = false,
     val isSavingQuotation: Boolean = false,
+    /** Nama untuk penawaran tanpa pelanggan terdaftar. */
+    val quotationNameInput: String = "",
     val quotationValidDaysInput: String = "14",
     val quotationNotesInput: String = "",
+    /** Sebab penawaran belum tersimpan, ditulis di lembarnya. */
+    val quotationError: String? = null,
 ) {
     /** Pesanan di keranjang belum pasti tersimpan: terkunci sampai diperiksa. */
     val hasAmbiguousCheckout: Boolean get() = activeOrderId in uncertainOrderIds

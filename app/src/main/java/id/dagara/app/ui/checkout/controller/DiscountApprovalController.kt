@@ -1,18 +1,21 @@
 package id.dagara.app.ui.checkout.controller
 
+import id.dagara.app.data.model.CheckoutDiscount
 import id.dagara.app.data.model.CheckoutPreview
 import id.dagara.app.data.model.ManagerApprovalGrant
-import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.remote.ServerUnavailabilityClassifier
+import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.ui.checkout.CheckoutUiState
 import id.dagara.app.ui.checkout.DiscountApproval
 import id.dagara.app.ui.checkout.DiscountApprovalRequest
 import id.dagara.app.ui.checkout.DiscountChange
+import id.dagara.app.ui.checkout.DiscountSheet
 import id.dagara.app.ui.checkout.DiscountTarget
 import id.dagara.app.ui.checkout.OfflineCheckoutPayloadPlanner
 import id.dagara.app.ui.checkout.approvalExpiry
 import id.dagara.app.ui.checkout.discountBase
 import id.dagara.app.ui.checkout.discountFingerprint
+import id.dagara.app.ui.checkout.discountOf
 import id.dagara.app.ui.checkout.hasManualDiscount
 import id.dagara.app.ui.checkout.label
 import id.dagara.app.ui.checkout.manualDiscountAmount
@@ -23,6 +26,9 @@ import id.dagara.app.ui.checkout.validateCheckoutDiscount
 import id.dagara.app.ui.checkout.withDiscountChange
 import id.dagara.app.ui.common.UiText
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -37,8 +43,41 @@ internal class DiscountApprovalController(
     private val clockMillis: () -> Long,
     private val allowChange: () -> Boolean,
     private val openPayment: () -> Unit,
+    private val setItemNote: (cartItemId: String, note: String?) -> Unit,
     private val setError: (UiText) -> Unit,
 ) {
+    private var requestJob: Job? = null
+
+    /** [initial] berisi diskon yang tadi ditolak pemilik, supaya kasir tinggal mengubahnya. */
+    fun openSheet(target: DiscountTarget, initial: CheckoutDiscount? = uiState.value.discountOf(target)) {
+        if (allowChange()) uiState.update { it.copy(discountSheet = DiscountSheet(target, initial)) }
+    }
+
+    fun closeSheet() {
+        requestJob?.cancel()
+        uiState.update { it.copy(discountSheet = null) }
+    }
+
+    /** Catatan langsung tersimpan; diskonnya menunggu pemilik bila melewati batas. */
+    fun saveSheet(discount: CheckoutDiscount?, note: String?) {
+        val state = uiState.value
+        val target = state.discountSheet?.target ?: return
+        if (state.isApprovalLoading || !allowChange()) return
+        if (target is DiscountTarget.Item) setItemNote(target.cartItemId, note)
+        val current = state.discountOf(target)
+        val isSame = if (current == null) discount == null else current.type == discount?.type && current.value.compareTo(discount.value) == 0
+        if (isSame && (discount == null || !state.needsApproval(clockMillis()))) return closeSheet()
+        apply(DiscountChange(target, discount))
+    }
+
+    /** Pemilik menolak atau tidak ada: kembali ke isian diskonnya. `false` bila yang ditolak seluruh nota. */
+    fun changeDiscountInstead(request: DiscountApprovalRequest): Boolean {
+        dismiss()
+        val change = request.change ?: return false
+        openSheet(change.target, change.discount)
+        return true
+    }
+
     fun apply(change: DiscountChange) {
         val state = uiState.value
         if (change.discount != null && state.isOfflineMode) return fail(OfflineCheckoutPayloadPlanner.MANUAL_DISCOUNT_OFFLINE_MESSAGE)
@@ -48,7 +87,7 @@ internal class DiscountApprovalController(
         if (change.discount != null && changed.needsApproval(clockMillis())) {
             request(change, opensPayment = false)
         } else {
-            uiState.update { it.withDiscountChange(change) }
+            uiState.update { it.withDiscountChange(change).copy(discountSheet = null) }
         }
     }
 
@@ -91,7 +130,7 @@ internal class DiscountApprovalController(
     private fun request(change: DiscountChange?, opensPayment: Boolean) {
         if (uiState.value.isApprovalLoading) return
         uiState.update { it.copy(isApprovalLoading = true) }
-        scope.launch {
+        requestJob = scope.launch {
             try {
                 if (adoptSyncedCustomer()) askServer(change, opensPayment)
             } finally {
@@ -103,16 +142,17 @@ internal class DiscountApprovalController(
     private suspend fun askServer(change: DiscountChange?, opensPayment: Boolean) {
         val asked = uiState.value.changedBy(change)
         val answer = preview(asked)
+        currentCoroutineContext().ensureActive()
         if (uiState.value.changedBy(change).discountFingerprint != asked.discountFingerprint) return fail(CART_CHANGED_MESSAGE)
         when (answer) {
             is RepositoryResult.Success -> when {
                 answer.data.approvalRequired ->
-                    uiState.update { it.copy(approvalRequest = asked.requestFor(answer.data, change, opensPayment)) }
+                    uiState.update { it.copy(approvalRequest = asked.requestFor(answer.data, change, opensPayment), discountSheet = null) }
                 opensPayment -> openPayment()
-                else -> uiState.update { it.changedBy(change) }
+                else -> uiState.update { it.changedBy(change).copy(discountSheet = null) }
             }
             is RepositoryResult.Error ->
-                if (ServerUnavailabilityClassifier.isServerUnavailable(answer)) fail(NEEDS_INTERNET_MESSAGE) else setError(answer.toCheckoutUiText())
+                if (ServerUnavailabilityClassifier.isServerUnavailable(answer)) fail(NEEDS_INTERNET_MESSAGE) else report(answer.toCheckoutUiText())
             is RepositoryResult.Exception -> fail(NEEDS_INTERNET_MESSAGE)
         }
     }
@@ -134,7 +174,13 @@ internal class DiscountApprovalController(
         )
     }
 
-    private fun fail(message: String) = setError(UiText.DynamicString(message))
+    private fun fail(message: String) = report(UiText.DynamicString(message))
+
+    /** Selama lembar diskon terbuka, pesannya ditulis di sana; di belakangnya tidak akan terbaca. */
+    private fun report(error: UiText) {
+        if (uiState.value.discountSheet == null) return setError(error)
+        uiState.update { it.copy(discountSheet = it.discountSheet?.copy(error = (error as? UiText.DynamicString)?.value)) }
+    }
 
     private companion object {
         const val NEEDS_INTERNET_MESSAGE = "Persetujuan pemilik butuh internet. Diskonnya belum dipasang."

@@ -10,8 +10,8 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -24,19 +24,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import id.dagara.app.ui.barcode.hardwareBarcodeScanner
 import id.dagara.app.ui.checkout.CheckoutUiState
 import id.dagara.app.ui.checkout.Product
 import id.dagara.app.ui.checkout.cleanBarcode
 import id.dagara.app.ui.checkout.components.LocalUncertainOrders
-import id.dagara.app.ui.checkout.components.PosTabletCartPane
 import id.dagara.app.ui.checkout.components.UncertainOrders
 import id.dagara.app.ui.checkout.components.UncertainOrdersReminder
 import id.dagara.app.ui.common.UiText
 import id.dagara.app.ui.components.RefreshableContent
 import id.dagara.app.ui.dashboard.owner.OwnerBerandaDimens
+import id.dagara.app.ui.kasir.keranjang.KeranjangPane
+import id.dagara.app.ui.kasir.keranjang.components.QuantityTypingGuard
 import id.dagara.app.ui.kasir.shell.LocalKasirHasRail
 import id.dagara.app.ui.statussinkron.SyncObstacleKind
 import id.dagara.app.ui.statussinkron.syncButtonObstacle
@@ -48,8 +51,12 @@ import java.math.BigDecimal
 import java.time.Instant
 import java.time.ZoneId
 
-/** Mulai lebar ini keranjang tampil di samping daftar produk. */
-private val CartPaneBreakpoint = 720.dp
+/** Panel keranjang tampil di semua tablet; di tablet kecil dibuat lebih sempit supaya daftar produknya tetap muat. */
+private fun cartPaneWidth(contentWidth: Dp, screenWidth: Dp): Dp = when {
+    screenWidth >= OwnerBerandaDimens.tabletLandscapeBreakpoint -> 380.dp
+    contentWidth >= OwnerBerandaDimens.hpBreakpoint -> 340.dp
+    else -> 300.dp
+}
 
 /** Tanda di layar Kasir yang tidak berasal dari state transaksi. */
 @androidx.compose.runtime.Immutable
@@ -76,10 +83,12 @@ internal fun KasirJualScreen(
     val badges = remember(state.cartItems) { cartBadges(state.cartItems) }
     val payBar = state.payBar()
     val taps = remember { TapGuard() }
+    val typingGuard = remember { QuantityTypingGuard() }
     val guarded = actions.copy(
         onCartClick = { taps.run(actions.onCartClick) },
         onPayClick = { taps.run(actions.onPayClick) },
         onRecheckClick = { taps.run(actions.onRecheckClick) },
+        cart = actions.cart.copy(onPay = { taps.run(actions.onPayClick) }, onRecheck = { taps.run(actions.onRecheckClick) }),
         onOpenShift = { taps.run(actions.onOpenShift) },
         onCloseShift = { taps.run(actions.onCloseShift) },
     )
@@ -93,14 +102,15 @@ internal fun KasirJualScreen(
                 enabled = !state.isScreenLocked,
                 onScannedInField = { code ->
                     // Kolom cari berisi kode ini saja, bukan sambungan dari teks sebelumnya.
-                    actions.onSearchChanged(cleanBarcode(code))
+                    if (!typingGuard.undo(code)) actions.onSearchChanged(cleanBarcode(code))
                     scan(code)
                 },
                 onBarcodeScanned = scan,
             ),
     ) {
         val isPhone = maxWidth < OwnerBerandaDimens.hpBreakpoint && !LocalKasirHasRail.current
-        val hasCartPane = maxWidth >= CartPaneBreakpoint
+        val hasCartPane = !isPhone
+        val paneWidth = cartPaneWidth(maxWidth, LocalConfiguration.current.screenWidthDp.dp)
         val header = KasirHeaderInfo(
             hasMenuButton = isPhone,
             hasMenuMark = signals.hasMenuMark,
@@ -152,12 +162,14 @@ internal fun KasirJualScreen(
             }
             if (hasCartPane) {
                 Box(Modifier.fillMaxHeight().width(1.dp).background(colors.garisHeader))
-                PosTabletCartPane(
+                KeranjangPane(
                     state = state,
-                    payBar = payBar,
-                    actions = guarded,
+                    bar = payBar,
+                    actions = guarded.cart,
+                    guard = typingGuard,
+                    colors = colors,
                     modifier = Modifier
-                        .widthIn(min = 320.dp, max = 350.dp)
+                        .width(paneWidth)
                         .fillMaxHeight()
                         .syncButtonObstacle(SyncObstacleKind.CONTENT_END),
                 )

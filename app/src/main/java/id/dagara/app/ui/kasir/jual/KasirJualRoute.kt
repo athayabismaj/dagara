@@ -1,8 +1,6 @@
 package id.dagara.app.ui.kasir.jual
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
@@ -19,23 +17,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.dagara.app.data.remote.UserFacingErrorMapper
-import id.dagara.app.data.repository.CustomerRepository
 import id.dagara.app.data.repository.ManagerApprovalRepository
 import id.dagara.app.navigation.effectiveCapabilitiesFor
 import id.dagara.app.ui.checkout.CheckoutEvent
 import id.dagara.app.ui.checkout.CheckoutUiState
 import id.dagara.app.ui.checkout.CheckoutViewModel
-import id.dagara.app.ui.checkout.CustomerModalBottomSheet
-import id.dagara.app.ui.checkout.DiscountApprovalHost
-import id.dagara.app.ui.checkout.components.HeldCartsSheet
-import id.dagara.app.ui.checkout.components.HoldCartDialog
 import id.dagara.app.ui.checkout.components.MaterialEstimatorDialog
-import id.dagara.app.ui.checkout.components.PriceChangedDialog
-import id.dagara.app.ui.checkout.components.QuickAddCustomerSheet
-import id.dagara.app.ui.checkout.components.QuickPinLockOverlay
-import id.dagara.app.ui.checkout.productKindCount
 import id.dagara.app.ui.common.UiText
 import id.dagara.app.ui.components.TopFloatingCapsule
+import id.dagara.app.ui.kasir.keranjang.CheckoutScreenLock
+import id.dagara.app.ui.kasir.keranjang.KeranjangSheets
+import id.dagara.app.ui.kasir.keranjang.keranjangActions
+import id.dagara.app.ui.kasir.shared.isTabletWidth
 import id.dagara.app.ui.kasir.shell.KasirMenu
 import id.dagara.app.ui.kasir.shell.KasirShell
 import id.dagara.app.ui.kasir.shell.KasirTujuan
@@ -56,7 +49,6 @@ internal fun KasirJualRoute(
     userName: String,
     role: String,
     viewModel: CheckoutViewModel,
-    customerRepository: CustomerRepository,
     managerApprovalRepository: ManagerApprovalRepository,
     onCartClick: () -> Unit,
     onPayClick: () -> Unit,
@@ -72,7 +64,6 @@ internal fun KasirJualRoute(
     var message by remember { mutableStateOf<String?>(null) }
     var isSearchOpen by rememberSaveable { mutableStateOf(false) }
     var isCalculatorOpen by rememberSaveable { mutableStateOf(false) }
-    var isCustomerPickerOpen by rememberSaveable { mutableStateOf(false) }
 
     OnScreenResumed {
         viewModel.refreshCashSessionOnResume()
@@ -134,10 +125,7 @@ internal fun KasirJualRoute(
         onOpenHeldCarts = viewModel::openHeldCartsSheet,
         onHoldCart = { requireShift(viewModel::openHoldCartDialog) },
         onOpenCalculator = { isCalculatorOpen = true },
-        onUpdateQty = viewModel::updateCartQuantity,
-        onToggleUnit = viewModel::toggleCartItemUnit,
-        onPickCustomer = { isCustomerPickerOpen = true },
-        onClearCustomer = viewModel::clearSelectedCustomer,
+        cart = keranjangActions(viewModel, onOpenShift = { navigator?.invoke(KasirTujuan.KAS_SHIFT) }),
         onCartClick = onCartClick,
         onPayClick = { requireShift(viewModel::continueToPayment) },
         onRecheckClick = { viewModel.recheckOrder(state.activeOrderId) },
@@ -185,8 +173,8 @@ internal fun KasirJualRoute(
         )
     }
 
-    KasirJualDialogs(state, viewModel)
-    DiscountApprovalHost(state.approvalRequest, viewModel, managerApprovalRepository, onChangeDiscount = { onCartClick() })
+    val hasCartPane = isTabletWidth()
+    KeranjangSheets(state, viewModel, managerApprovalRepository, onOpenCart = { if (!hasCartPane) onCartClick() })
     if (isCalculatorOpen) {
         MaterialEstimatorDialog(
             onDismiss = { isCalculatorOpen = false },
@@ -197,70 +185,7 @@ internal fun KasirJualRoute(
             },
         )
     }
-    if (isCustomerPickerOpen) {
-        CustomerModalBottomSheet(
-            customerRepository = customerRepository,
-            initialCustomers = state.customers,
-            currentSelectedCustomer = state.selectedCustomer,
-            onCustomerSelected = { customer ->
-                isCustomerPickerOpen = false
-                if (customer != null) viewModel.selectCustomer(customer) else viewModel.clearSelectedCustomer()
-            },
-            onAddNewCustomerClick = {
-                isCustomerPickerOpen = false
-                viewModel.openQuickAddCustomer()
-            },
-            onDismiss = { isCustomerPickerOpen = false },
-        )
-    }
-    if (state.isScreenLocked) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            QuickPinLockOverlay(
-                cashierName = userName,
-                pinInput = state.lockPinInput,
-                errorMessage = state.lockPinError,
-                onPinChange = viewModel::updateLockPinInput,
-                onUnlock = { viewModel.unlockScreen() },
-                isLoading = state.isUnlockingScreen,
-                isLockedOut = state.lockScreenRemainingSeconds > 0L,
-            )
-        }
-    }
-}
-
-/** Pop up yang keadaannya ada di ViewModel, jadi tetap terbuka setelah layar diputar. */
-@Composable
-private fun KasirJualDialogs(state: CheckoutUiState, viewModel: CheckoutViewModel) {
-    if (state.isHoldCartDialogOpen) {
-        HoldCartDialog(
-            itemCount = state.cartItems.productKindCount(),
-            defaultNote = state.selectedCustomer?.name?.let { "Pesanan $it" } ?: "",
-            onDismiss = viewModel::dismissHoldCartDialog,
-            onConfirm = viewModel::holdCurrentCart,
-        )
-    }
-    if (state.isHeldCartsSheetOpen) {
-        HeldCartsSheet(
-            heldCarts = state.heldCarts,
-            uncertainOrderIds = state.uncertainOrderIds,
-            checkingOrderId = state.checkingOrderId,
-            onRecheck = viewModel::recheckOrder,
-            onDismiss = viewModel::dismissHeldCartsSheet,
-            onResumeCart = viewModel::resumeHeldCart,
-            onDeleteCart = viewModel::deleteHeldCart,
-        )
-    }
-    if (state.isQuickAddCustomerOpen) {
-        QuickAddCustomerSheet(
-            isSubmitting = state.isQuickCustomerSubmitting,
-            errorMessage = (state.customerError as? UiText.DynamicString)?.value,
-            onDismiss = viewModel::dismissQuickAddCustomer,
-            onSubmit = viewModel::quickCreateCustomer,
-        )
-    }
-    state.priceChangeNotice?.let { notice ->
-        PriceChangedDialog(notice = notice, onConfirm = viewModel::acknowledgePriceChange, onDismiss = viewModel::dismissPriceChange)
-    }
+    CheckoutScreenLock(userName, state, viewModel)
 }
 
 private fun shiftRequiredMessage(state: CheckoutUiState): String = when {

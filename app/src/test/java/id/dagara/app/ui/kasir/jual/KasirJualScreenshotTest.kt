@@ -71,7 +71,7 @@ class KasirJualScreenshotTest {
     private val keranjang = listOf(
         CartItem("1", "Semen Tiga Roda 50kg", BigDecimal("64000"), 3, unitName = "Sak"),
         CartItem(
-            "1", "Semen Tiga Roda 50kg", BigDecimal("2500000"), 2, unitName = "Palet", cartItemId = "1__sec",
+            "1", "Semen Tiga Roda 50kg", BigDecimal("2500000"), 2, unitName = "Palet", cartItemId = "1__sec", baseUnitName = "Sak",
             secondaryUnitName = "Palet", secondaryUnitFactor = BigDecimal("40"), isSecondaryUnit = true,
         ),
         CartItem("6", "Paku Kayu 5cm", BigDecimal("22000"), BigDecimal("2.5"), unitName = "Kg"),

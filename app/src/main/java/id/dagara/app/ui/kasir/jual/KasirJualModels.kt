@@ -8,6 +8,7 @@ import id.dagara.app.ui.checkout.PosCatalogUiState
 import id.dagara.app.ui.checkout.Product
 import id.dagara.app.ui.checkout.productKindCount
 import id.dagara.app.ui.checkout.toQuantityText
+import id.dagara.app.ui.transaksi.barangmasuk.parseInstant
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
@@ -38,7 +39,7 @@ private fun CartItem.amountWithUnit(): String = "${quantity.toQuantityText()} ${
 
 /** Barang di keranjang yang tidak bisa dibayar sebelum diperbaiki. */
 @Immutable
-internal data class CartProblem(val productId: String, val message: String)
+internal data class CartProblem(val productId: String, val message: String, val isShortage: Boolean = true)
 
 /**
  * Barang yang sudah dinonaktifkan pemilik, dan barang yang jumlahnya melebihi stok. Saat offline stok di HP bukan
@@ -51,7 +52,7 @@ internal fun CheckoutUiState.cartProblems(): List<CartProblem> =
         val needed = rows.fold(BigDecimal.ZERO) { total, row -> total + row.equivalentBaseQuantityBigDecimal }
         val stock = known.product.stockQty
         when {
-            !known.isActive -> CartProblem(productId, "$name sudah tidak dijual. Hapus dari keranjang.")
+            !known.isActive -> CartProblem(productId, "$name sudah tidak dijual. Hapus dari keranjang.", isShortage = false)
             isOfflineMode || !known.isStockKnown || needed <= stock -> null
             stock.signum() <= 0 -> CartProblem(productId, "Stok $name habis. Hapus dari keranjang.")
             else -> CartProblem(
@@ -69,6 +70,13 @@ internal fun List<CartProblem>.summary(): String? = when (size) {
     else -> "${first().message} Ada ${size - 1} barang lain yang juga bermasalah."
 }
 
+/** Tulisan pendek pengganti total di kaki Keranjang; rinciannya ada di kartu barangnya. */
+internal fun List<CartProblem>.shortLabel(): String? = when {
+    isEmpty() -> null
+    all { it.isShortage } -> "Stok $size barang kurang"
+    else -> "$size barang perlu diperbaiki"
+}
+
 /** Bilah bawah Kasir di HP; di tablet isinya sama di kaki panel keranjang. */
 @Immutable
 internal sealed interface KasirPayBar {
@@ -84,6 +92,7 @@ internal sealed interface KasirPayBar {
         /** Pesanan ini belum pasti tersimpan: tombolnya memeriksa ke server, bukan membayar lagi. */
         val isUncertain: Boolean,
         val isBusy: Boolean,
+        val problemLabel: String? = null,
     ) : KasirPayBar
 }
 
@@ -91,14 +100,15 @@ internal sealed interface KasirPayBar {
 internal fun CheckoutUiState.payBar(): KasirPayBar {
     if (!hasActiveCashSession && !isCashSessionLoading) return KasirPayBar.NeedShift(canOpenCashSession)
     if (cartItems.isEmpty()) return KasirPayBar.Hidden
-    val isBusy = isLoading || (hasAmbiguousCheckout && checkingOrderId == activeOrderId)
+    val isBusy = isLoading || isApprovalLoading || (hasAmbiguousCheckout && checkingOrderId == activeOrderId)
     // Pesanan yang belum pasti sudah terkirim; stok sekarang tidak lagi menentukan.
-    val problem = if (hasAmbiguousCheckout) null else cartProblems().summary()
+    val problems = if (hasAmbiguousCheckout) emptyList() else cartProblems()
     return KasirPayBar.Pay(
         kindCount = cartItems.productKindCount(),
         total = finalTotal,
-        problem = problem,
-        isPayEnabled = hasActiveCashSession && !isBusy && problem == null,
+        problem = problems.summary(),
+        problemLabel = problems.shortLabel(),
+        isPayEnabled = hasActiveCashSession && !isBusy && problems.isEmpty(),
         isUncertain = hasAmbiguousCheckout,
         isBusy = isBusy,
     )
@@ -119,9 +129,13 @@ internal fun Product.stockText(isOffline: Boolean): String =
 /** Tulisan umur data; hanya tampil bila HP offline atau sinkron terakhir gagal. */
 internal fun PosCatalogUiState.freshnessText(isOffline: Boolean, now: Instant, zone: ZoneId): String? {
     if (!isLocal || syncedAt == null || !(isOffline || refreshFailed)) return null
-    val synced = syncedAt.atZone(zone)
-    val isToday = synced.toLocalDate() == now.atZone(zone).toLocalDate()
-    return "Harga dan stok per " + if (isToday) synced.format(TimeFormat) else synced.format(DateTimeFormat)
+    return "Harga dan stok per ${syncedAt.shortTimeText(now, zone)}"
+}
+
+/** "09.12" untuk hari ini, "18 Des, 09.12" untuk hari lain. */
+internal fun Instant.shortTimeText(now: Instant, zone: ZoneId): String {
+    val time = atZone(zone)
+    return if (time.toLocalDate() == now.atZone(zone).toLocalDate()) time.format(TimeFormat) else time.format(DateTimeFormat)
 }
 
 /** Tanggal shift yang dibuka sebelum hari ini dan belum ditutup, mis. "18 Des". */

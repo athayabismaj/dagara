@@ -3,6 +3,7 @@ package id.dagara.app.ui.checkout
 import id.dagara.app.data.model.CashTransactionDetail
 import id.dagara.app.data.model.CashTransactionItem
 import id.dagara.app.data.model.CreateQuotationCommand
+import id.dagara.app.data.model.Customer
 import id.dagara.app.data.model.QuotationDetail
 import id.dagara.app.data.model.QuotationStatus
 import id.dagara.app.data.repository.QuotationRepository
@@ -108,7 +109,29 @@ class CheckoutQuotationBehaviorTest {
         vm.submitQuotation()
         advanceUntilIdle()
         assertTrue(vm.uiState.value.isSaveQuotationDialogOpen)
-        assertTrue(vm.uiState.value.errorEvent.toString().contains("Belum bisa disimpan."))
+        assertEquals("Belum bisa disimpan.", vm.uiState.value.quotationError)
+        vm.openSaveQuotationDialog()
+        assertNull(vm.uiState.value.quotationError)
+    }
+
+    @Test fun `penawaran memakai nama yang diketik, dan nama saja untuk pelanggan yang belum terkirim`() = runTest(dispatcher) {
+        val vm = openApp()
+        vm.addProduct(posProduct("A"))
+        fun save() {
+            vm.openSaveQuotationDialog()
+            vm.submitQuotation()
+            advanceUntilIdle()
+        }
+        vm.openSaveQuotationDialog()
+        vm.onQuotationNameChanged("  Proyek Ruko ")
+        vm.submitQuotation()
+        advanceUntilIdle()
+        val ratna = Customer("kunci-hp", "Bu Ratna", null, null, false, BigDecimal.ZERO, 0, true, "", "", isUnsent = true)
+        vm.selectCustomer(ratna)
+        save()
+        vm.selectCustomer(ratna.copy(id = "srv-1", isUnsent = false))
+        save()
+        assertEquals(listOf(null to "Proyek Ruko", null to "Bu Ratna", "srv-1" to null), quotations.created.map { it.customerId to it.customerName })
     }
 
     private class FakeQuotations : QuotationRepository by unusedProxy<QuotationRepository>() {
