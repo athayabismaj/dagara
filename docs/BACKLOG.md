@@ -121,6 +121,12 @@ Temuan berikut diidentifikasi saat pengerjaan Fase B2c-min namun tidak diubah pa
 ## Catatan Reliabilitas Pengujian
 
 - [RENDAH] `BackendHealthMonitorTest` flaky (timing) — ganti ke clock palsu/deterministik (`BackendHealthMonitorTest.kt:62`).
+- [RENDAH] `PutPatchDtoSerializationAuditTest.editingOnlyMemberNameInEditUserViewModelPreservesRoleStatusUsernameAndOutletId` kadang gagal
+  dengan `NoSuchElementException` (tidak ada permintaan `PUT`). Terlihat sekali di suite penuh 2026-12-26, lalu lulus saat diulang.
+  Dugaan sebab: `EditUserViewModel.load` meminta daftar outlet dan data anggota **bersamaan**, sedangkan `MockWebServer` membagikan jawaban
+  menurut urutan datang. Saat komputer sibuk, permintaan anggota bisa tiba lebih dulu dan menerima jawaban outlet; form tidak terisi, sehingga
+  `submit()` berhenti di validasi dan `PUT` tidak pernah dikirim. Menukar urutan kedua jawaban di test menghasilkan galat yang sama persis.
+  Perbaikan: pakai `Dispatcher` MockWebServer yang menjawab menurut path, bukan antrean. Yang bermasalah test-nya, bukan aplikasinya.
 
 
 ## Kontrak Backend & Android — Identitas & Pembayaran Toko Bagian B (Desain Terkunci)
