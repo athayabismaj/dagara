@@ -1,29 +1,24 @@
-899 byte, sidik bfd8649d60000a4d
-<1B 40><1B 40><1B 61 01><1B 45 01><1D 21 11>TOKO DAGARA
-<1D 21 00><1B 45 00>================================
-<1B 45 01>*** REKAPITULASI TUTUP SHIFT ***
-<1B 45 00>================================
-<1B 61 00>Kasir                       Rina
-ID Sesi             ses-12345678
-Waktu Buka      14/12/2026 08:00
-Waktu Tutup     14/12/2026 17:00
-Status                    CLOSED
+781 byte, sidik 395af0f03ff55074
+<1B 40><1B 61 01><1B 45 01>Toko Dagara
+<1B 45 00>Slip tutup shift
 --------------------------------
-Uang awal             Rp 200.000
-Penjualan tunai     Rp 1.000.000
-Cicilan piutang tunai
-                     + Rp 40.000
-Kas keluar           - Rp 25.000
-Uang dikembalikan    - Rp 50.000
---------------------------------
+<1B 61 00><1B 45 00>Nomor shift       Belum terkirim
+<1B 45 00><1B 45 00>Kasir                       Rina
+<1B 45 00><1B 45 00>Buka          14 Des 2026, 15.00
+<1B 45 00><1B 45 00>Tutup         15 Des 2026, 00.00
+<1B 45 00>--------------------------------
+<1B 45 00>Uang awal             Rp 200.000
+<1B 45 00><1B 45 00>Penjualan tunai    +Rp 1.000.000
+<1B 45 00><1B 45 00>Cicilan piutang tunai +Rp 40.000
+<1B 45 00><1B 45 00>Kas keluar            -Rp 25.000
+<1B 45 00><1B 45 00>Uang dikembalikan     -Rp 50.000
+<1B 45 00>--------------------------------
 <1B 45 01>Kas seharusnya      Rp 1.165.000
-Kas dihitung        Rp 1.160.000
+<1B 45 00><1B 45 01>Kas dihitung        Rp 1.160.000
+<1B 45 00><1B 45 01>Selisih          Kurang Rp 5.000
 <1B 45 00>--------------------------------
-<1B 45 01>Selisih Kas  KURANG (-) Rp 5.000
-<1B 45 00>--------------------------------
-Catatan Kasir: Uang kecil kurang
-<1B 64 01><1B 61 01>LEMBAR PERTANGGUNGJAWABAN:
-<1B 64 01><1B 61 00>1. Kasir Shif : (..............)
-2. Verifikato : (..............)
-<1B 64 02><1B 61 01>Dicetak: (jam)
+Catatan: Uang kecil kurang
+<1B 64 01>Kasir                    Pemilik
+<1B 64 03>(............)    (............)
+<1B 64 01><1B 61 01>Dicetak 26 Des 2026, 21.00
 <1B 64 03><1D 56 01>

@@ -53,7 +53,7 @@ import kotlinx.coroutines.coroutineScope
  *
  * - Buka dan tutup shift tidak lewat sini: selalu ditulis di HP dulu lalu dikirim lewat sinkron
  *   ([id.dagara.app.data.cash.ShiftOpener], [id.dagara.app.data.cash.ShiftCloser]), supaya server mengenali kiriman ulang.
- * - Kas keluar: id shift, kunci, dan isinya dari pemanggil ([id.dagara.app.data.cash.CashOutSubmitter]).
+ * - Kas masuk, kas keluar, dan pembatalannya: [V1CashEntryRepository].
  */
 class V1CashReconciliationRepository(
     private val apiProvider: () -> CashSessionV1Api,
@@ -136,18 +136,6 @@ class V1CashReconciliationRepository(
         if (result !is RepositoryResult.Success) return result
         return RepositoryResult.Success(withSummaryBestEffort(result.data))
     }
-
-    override suspend fun addExpense(
-        sessionId: String,
-        idempotencyKey: String,
-        amount: Long,
-        category: String,
-        description: String,
-    ): RepositoryResult<CashExpense> = safeApiCall {
-        api.createExpense(sessionId, CreateCashExpenseRequestDto(idempotencyKey, amount, category, description), deviceIdProvider())
-    }.toRepositoryResult { envelope ->
-        envelope.data?.let { RepositoryResult.Success(it.toCashExpense(zone())) } ?: emptyBody("ADD_EXPENSE_FAILED")
-    }.updateBackendHealth()
 
     override suspend fun forceCloseSession(
         sessionId: String,
@@ -420,11 +408,6 @@ class V1CashReconciliationRepository(
             )
         }
     }
-
-    override suspend fun getExpenses(sessionId: String): RepositoryResult<List<CashExpense>> =
-        safeApiCall { api.listExpenses(sessionId) }.toRepositoryResult { envelope ->
-            RepositoryResult.Success(envelope.data.orEmpty().map { it.toCashExpense(zone()) })
-        }.updateBackendHealth()
 
     override suspend fun getExpenseHistory(
         page: Int,

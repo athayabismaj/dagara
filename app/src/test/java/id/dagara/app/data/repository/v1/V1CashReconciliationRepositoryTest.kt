@@ -165,7 +165,7 @@ class V1CashReconciliationRepositoryTest {
     @Test
     fun cashOut_goesToTheGivenShiftWithTheGivenKey() = runBlocking {
         val api = FakeApi()
-        val result = repo(api).addExpense("s-lama", "kunci-1", 25_000, "Air / galon", "Galon")
+        val result = V1CashEntryRepository({ api }, { "android-test" }).record("s-lama", CashMovementType.CASH_OUT, "kunci-1", 25_000, "Air / galon", "Galon")
         assertTrue(result is RepositoryResult.Success)
         val (shiftId, request) = api.expenseRequests.single()
         assertEquals("s-lama", shiftId)

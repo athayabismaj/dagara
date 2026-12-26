@@ -31,9 +31,7 @@ import id.dagara.app.data.model.CustomerPage
 import id.dagara.app.data.cash.FakeShiftServer
 import id.dagara.app.data.cash.CashEntryRecorder
 import id.dagara.app.data.cash.CashEntrySubmitter
-import id.dagara.app.data.cash.CashOutSubmitter
 import id.dagara.app.data.cash.QueuedShiftSender
-import id.dagara.app.data.cash.send
 import id.dagara.app.data.cash.ShiftActivityReader
 import id.dagara.app.data.cash.ShiftCopyStore
 import id.dagara.app.data.cash.ShiftMatcher
@@ -97,16 +95,14 @@ internal class CheckoutPhone(
     val engine: V1SyncEngine? = shiftServer?.let { server -> V1SyncEngine(database, { server.syncApi }, "device-test") { now } }
     val shiftService = LocalCashSessionService(database, "device-test", { now }, roleProvider = { "KASIR" }, zone = { zone })
     val shiftSender: ShiftSender? = engine?.let { engine -> QueuedShiftSender(database, engine, { "kasir-1" }, { now }) }
-    val cashOuts = CashOutSubmitter(
-        RoomPendingSubmissionStore(database.pendingSubmissionDao(), { "kasir-1" }, { now }), post = shiftRepository::send, clockMillis = { now },
-    )
-    private val cashEntries = shiftServer?.let { server -> V1CashEntryRepository({ server.cashApi }, { "device-test" }) }
+    private lateinit var health: BackendHealthMonitor
+    private val cashEntries get() = shiftServer?.let { server -> V1CashEntryRepository({ server.cashApi }, { "device-test" }, health) }
     val cashEntryService = LocalCashExpenseService(database, "device-test", { now })
-    val cashEntryRecorder: CashEntryRecorder? = cashEntries?.let { entries ->
+    val cashEntryRecorder: CashEntryRecorder? get() = cashEntries?.let { entries ->
         val store = RoomPendingSubmissionStore(database.pendingSubmissionDao(), { "kasir-1" }, { now })
         CashEntryRecorder(CashEntrySubmitter(store, entries, { now }), cashEntryService, shiftService)
     }
-    val shiftActivities: ShiftActivityReader? = cashEntries?.let { ShiftActivityReader(database, it) { now } }
+    val shiftActivities: ShiftActivityReader? get() = cashEntries?.let { ShiftActivityReader(database, it) { now } }
     val shiftMatcher: ShiftMatcher? = engine?.let { engine -> ShiftMatcher(database, shiftRepository, sessions, engine, { "kasir-1" }, { now }) }
     lateinit var app: CheckoutViewModel
     lateinit var offlineStatus: OfflineStatusRepository
@@ -149,7 +145,7 @@ internal class CheckoutPhone(
         crash.revive()
         server.gate = null
         val settings = LocalAppSettingsDataSource(database.appSettingDao())
-        val health = BackendHealthMonitor(
+        health = BackendHealthMonitor(
             healthApi = object : HealthApi {
                 override suspend fun getReadiness(): Response<ApiEnvelope<ReadinessDataDto>> {
                     if (shiftServer?.isDown == true) throw java.net.ConnectException("refused")

@@ -95,6 +95,9 @@ internal class FakeShiftServer(private val clockMillis: () -> Long) {
     /** Dijawab sebelum kunci atau identitasnya dicari. */
     val answers = mutableMapOf<String, Response<Any>>()
 
+    /** Jawaban di [answers] dipakai terus sampai dibuang. */
+    var repeatsAnswers = false
+
     /** Internet putus: tidak ada yang sampai. */
     var isDown = false
 
@@ -128,7 +131,7 @@ internal class FakeShiftServer(private val clockMillis: () -> Long) {
         calls += name
         if (refusesConnection) throw java.net.ConnectException("refused")
         if (isDown) throw IOException("unexpected end of stream")
-        answers.remove(name)?.let { return it as Response<T> }
+        (if (repeatsAnswers) answers[name] else answers.remove(name))?.let { return it as Response<T> }
         val result = answer()
         if (name in losesAnswerOf) {
             losesAnswerOf.clear()

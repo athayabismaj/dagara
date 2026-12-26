@@ -3,12 +3,8 @@ package id.dagara.app.ui.components
 import android.app.Application
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
@@ -16,7 +12,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -33,15 +28,15 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import id.dagara.app.data.model.CashSession
 import id.dagara.app.data.sync.BackendStatus
 import id.dagara.app.data.sync.DataSourceStatus
-import id.dagara.app.data.sync.OfflineConnectionStatus
 import id.dagara.app.data.sync.OfflineStatus
-import id.dagara.app.ui.cash.CashReconciliationUiState
-import id.dagara.app.ui.cashier.session.CashierCashSessionScreen
+import id.dagara.app.ui.kasir.shift.KasShiftPage
+import id.dagara.app.ui.kasir.shift.KasShiftScreen
+import id.dagara.app.ui.kasir.shift.KasShiftUiState
+import id.dagara.app.ui.kasir.shift.RunningShift
 import id.dagara.app.ui.components.notifications.AppNotifier
 import id.dagara.app.ui.components.notifications.InlineAlert
 import id.dagara.app.ui.components.notifications.LocalOfflineStatus
 import id.dagara.app.ui.components.notifications.NotificationTone
-import id.dagara.app.ui.components.notifications.StatusBanner
 import id.dagara.app.ui.components.notifications.StatusBannerHost
 import id.dagara.app.ui.components.notifications.ToastCard
 import id.dagara.app.ui.components.notifications.ToastItem
@@ -434,8 +429,8 @@ class AppFeedbackAndStatusBannerTest {
     @Test
     @Config(qualifiers = "w390dp-h844dp-mdpi")
     fun captureInContextServerDeadNotificationOnKasPhone() {
-        val state = CashReconciliationUiState(
-            activeSession = CashSession(
+        val state = KasShiftUiState(
+            page = KasShiftPage.Running(RunningShift(localId = 1, activities = emptyList(), drawerLimit = null, session = CashSession(
                 id = "ses-1",
                 userId = "kasir-1",
                 userName = "Andi",
@@ -449,7 +444,7 @@ class AppFeedbackAndStatusBannerTest {
                 totalReceivableCash = BigDecimal.ZERO,
                 notes = null,
                 status = "OPEN",
-            ),
+            ))),
         )
 
         composeRule.setContent {
@@ -460,19 +455,7 @@ class AppFeedbackAndStatusBannerTest {
                         backendStatus = BackendStatus.UNREACHABLE,
                     ),
                 ) {
-                    CashierCashSessionScreen(
-                        modifier = Modifier.fillMaxSize(),
-                        cashierName = "Andi",
-                        uiState = state,
-                        onOpeningCashChanged = {},
-                        onOpenSession = {},
-                        onClosingCashChanged = {},
-                        onClosingNotesChanged = {},
-                        onCloseSession = {},
-                        onShowExpenseDialog = {},
-                        onTransactionHistoryClick = {},
-                        onRetry = {},
-                    )
+                    KasShiftScreen(state, onAction = {}, modifier = Modifier.fillMaxSize())
                 }
             }
         }

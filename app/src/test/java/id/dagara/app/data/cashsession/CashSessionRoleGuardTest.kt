@@ -6,13 +6,6 @@ import androidx.test.core.app.ApplicationProvider
 import id.dagara.app.data.local.cashsession.LocalCashSessionResult
 import id.dagara.app.data.local.cashsession.LocalCashSessionService
 import id.dagara.app.data.local.database.TbTerminalDatabase
-import id.dagara.app.data.local.entity.LocalCashSessionEntity
-import id.dagara.app.data.local.entity.SyncQueueEntity
-import id.dagara.app.data.local.model.ScaledDecimal2
-import id.dagara.app.data.local.model.SyncEntityType
-import id.dagara.app.data.local.model.SyncOperation
-import id.dagara.app.data.local.model.SyncStatus
-import id.dagara.app.data.model.CashExpense
 import id.dagara.app.data.model.CashExpensePage
 import id.dagara.app.data.model.CashSession
 import id.dagara.app.data.model.CashSessionPage
@@ -40,9 +33,7 @@ import id.dagara.app.data.repository.CheckoutRepository
 import id.dagara.app.data.repository.CustomerRepository
 import id.dagara.app.data.repository.InventoryRepository
 import id.dagara.app.data.repository.RepositoryResult
-import id.dagara.app.ui.cash.CashReconciliationViewModel
 import id.dagara.app.ui.checkout.CheckoutViewModel
-import id.dagara.app.ui.common.UiText
 import java.math.BigDecimal
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -52,22 +43,16 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
-import kotlinx.serialization.json.Json
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import retrofit2.Retrofit
-import retrofit2.converter.kotlinx.serialization.asConverterFactory
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -114,29 +99,6 @@ class CashSessionRoleGuardTest {
         val successResult = kasirService.openLocalSession("kasir-1", BigDecimal("150000"))
         assertTrue(successResult is LocalCashSessionResult.Success)
         assertEquals(1, database.cashSessionDao().countByStatus("OPEN"))
-    }
-
-    @Test
-    fun cashReconciliationViewModel_hidesAndRejectsOpenSessionForOwnerAndAdmin_andOffersItToKasir() = runTest(testDispatcher) {
-        listOf("OWNER", "ADMIN").forEach { forbiddenRole ->
-            val repo = FakeRoleGuardCashRepository()
-            val vm = CashReconciliationViewModel(repository = repo, actorRole = forbiddenRole)
-            advanceUntilIdle()
-
-            assertFalse(vm.uiState.value.canOpenCashSession)
-            vm.onOpeningCashChanged("100000")
-            vm.openSession()
-            advanceUntilIdle()
-
-            assertEquals("Hanya kasir yang dapat membuka sesi kas.", vm.uiState.value.errorMessage)
-            assertFalse(vm.uiState.value.hasActiveSession)
-        }
-
-        val kasirRepo = FakeRoleGuardCashRepository()
-        val kasirVm = CashReconciliationViewModel(repository = kasirRepo, actorRole = "KASIR")
-        advanceUntilIdle()
-
-        assertTrue(kasirVm.uiState.value.canOpenCashSession)
     }
 
     @Test
@@ -220,8 +182,6 @@ private class FakeRoleGuardCashRepository : CashReconciliationRepository {
     override suspend fun getTransactionById(id: String): RepositoryResult<CashTransactionDetail> = error("unused")
     override suspend fun voidTransaction(id: String, reason: String, idempotencyKey: String, managerApprovalId: String?): RepositoryResult<TransactionVoidResult> = error("unused")
     override suspend fun refundTransaction(id: String, reason: String, disposition: RefundDisposition, idempotencyKey: String, managerApprovalId: String?): RepositoryResult<TransactionRefundResult> = error("unused")
-    override suspend fun addExpense(sessionId: String, idempotencyKey: String, amount: Long, category: String, description: String): RepositoryResult<CashExpense> = error("unused")
-    override suspend fun getExpenses(sessionId: String): RepositoryResult<List<CashExpense>> = RepositoryResult.Success(emptyList())
     override suspend fun getExpenseHistory(page: Int, limit: Int, sessionId: String?, startDate: String?, endDate: String?): RepositoryResult<CashExpensePage> = error("unused")
     override suspend fun payTransactionDebt(transactionId: String, amount: BigDecimal, method: String, idempotencyKey: String?): RepositoryResult<CashTransactionDetail> = error("unused")
 }

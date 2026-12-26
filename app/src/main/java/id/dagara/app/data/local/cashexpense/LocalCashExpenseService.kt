@@ -89,7 +89,7 @@ class LocalCashExpenseService(
                     // Selama masih dicocokkan batasnya belum diketahui; server yang memeriksanya.
                     val inDrawer = shift?.session?.expectedCash
                     if (shift?.hasPendingReviews != true && inDrawer != null && amount > inDrawer) {
-                        return@withTransaction LocalCashExpenseResult.Failed("Kas di laci hanya ${inDrawer.toRupiahText()}.")
+                        return@withTransaction LocalCashExpenseResult.Failed("Kas di laci hanya ${inDrawer.toRupiahText()}.", isDrawerShort = true)
                     }
                 }
                 val savedExpense =
@@ -185,5 +185,5 @@ class LocalCashExpenseService(
 
 sealed interface LocalCashExpenseResult {
     data class Success(val expense: LocalCashExpenseEntity) : LocalCashExpenseResult
-    data class Failed(val message: String) : LocalCashExpenseResult
+    data class Failed(val message: String, val isDrawerShort: Boolean = false) : LocalCashExpenseResult
 }

@@ -429,8 +429,6 @@ private class FakeDashboardCashReconciliationRepository : CashReconciliationRepo
     override suspend fun getTransactionById(id: String): RepositoryResult<CashTransactionDetail> = error("Not used")
     override suspend fun voidTransaction(id: String, reason: String, idempotencyKey: String, managerApprovalId: String?): RepositoryResult<TransactionVoidResult> = error("Not used")
     override suspend fun refundTransaction(id: String, reason: String, disposition: id.dagara.app.data.model.RefundDisposition, idempotencyKey: String, managerApprovalId: String?): RepositoryResult<TransactionRefundResult> = error("Not used")
-    override suspend fun addExpense(sessionId: String, idempotencyKey: String, amount: Long, category: String, description: String): RepositoryResult<CashExpense> = error("Not used")
-    override suspend fun getExpenses(sessionId: String): RepositoryResult<List<CashExpense>> = error("Not used")
     override suspend fun getExpenseHistory(page: Int, limit: Int, sessionId: String?, startDate: String?, endDate: String?): RepositoryResult<CashExpensePage> = error("Not used")
     override suspend fun payTransactionDebt(transactionId: String, amount: BigDecimal, method: String, idempotencyKey: String?): RepositoryResult<CashTransactionDetail> = error("Not used")
 }

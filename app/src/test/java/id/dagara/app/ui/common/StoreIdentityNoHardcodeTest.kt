@@ -5,7 +5,7 @@ import id.dagara.app.data.local.database.CachedTerminalConfig
 import id.dagara.app.data.model.CashSession
 import id.dagara.app.data.model.CashTransactionDetail
 import id.dagara.app.data.model.CashTransactionItem
-import id.dagara.app.data.printer.CashSessionSummaryFormatter
+import id.dagara.app.data.printer.ShiftSlipFormatter
 import id.dagara.app.data.printer.DeliveryOrderFormatter
 import id.dagara.app.data.printer.ReceiptEscPosFormatter
 import id.dagara.app.data.printer.label.LabelContent
@@ -161,8 +161,8 @@ class StoreIdentityNoHardcodeTest {
         val blankWaReceipt = WhatsAppReceiptHelper.buildWhatsAppReceiptText(tx, storeName = "")
         assertFalse(blankWaReceipt.contains("TB TERMINAL"))
 
-        val shiftText = CashSessionSummaryFormatter.buildShiftSettlementWhatsAppText(session, storeName = "")
-        assertTrue(shiftText.startsWith("*LAPORAN TUTUP SHIFT KASIR*"))
+        val shiftText = ShiftSlipFormatter.whatsAppText(session, storeName = "", java.time.ZoneId.of("Asia/Jakarta"))
+        assertTrue(shiftText.startsWith("*Slip tutup shift*"))
         assertFalse(shiftText.contains("TB TERMINAL", ignoreCase = false))
 
         val labelBytes = String(

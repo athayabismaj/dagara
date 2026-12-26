@@ -4,6 +4,8 @@ import id.dagara.app.data.local.cashexpense.CashMovementType
 import id.dagara.app.data.local.cashexpense.LocalCashExpenseResult
 import id.dagara.app.data.local.cashexpense.LocalCashExpenseService
 import id.dagara.app.data.local.cashsession.LocalCashSessionService
+import id.dagara.app.data.model.CashEntry
+import id.dagara.app.data.remote.ApiErrorCodes
 import java.math.BigDecimal
 
 sealed interface CashEntryResult {
@@ -40,7 +42,7 @@ class CashEntryRecorder(
         return if (sent == CashEntrySendResult.NeverLeft) onPhone(shiftLocalId, type, amount, category, note, isUnreachable = true) else sent.toResult()
     }
 
-    suspend fun cancel(shiftServerId: String, entry: id.dagara.app.data.model.CashEntry, reason: String): CashEntryResult =
+    suspend fun cancel(shiftServerId: String, entry: CashEntry, reason: String): CashEntryResult =
         submitter.cancel(shiftServerId, entry, reason).toResult()
 
     /** Mengirim lagi catatan yang sama. Bila ternyata tidak pernah tersimpan dan shiftnya sudah ditutup, catatannya menyusul ke shift itu. */
@@ -64,7 +66,8 @@ class CashEntryRecorder(
         )
         return when (saved) {
             is LocalCashExpenseResult.Success -> CashEntryResult.OnPhone(isUnreachable)
-            is LocalCashExpenseResult.Failed -> CashEntryResult.Refused(saved.message)
+            is LocalCashExpenseResult.Failed ->
+                CashEntryResult.Refused(saved.message, ApiErrorCodes.CASH_DRAWER_INSUFFICIENT.takeIf { saved.isDrawerShort })
         }
     }
 
@@ -72,7 +75,7 @@ class CashEntryRecorder(
         CashEntrySendResult.Saved -> CashEntryResult.OnServer
         CashEntrySendResult.NeverLeft -> CashEntryResult.Refused("Belum dibatalkan. Coba lagi saat tersambung.", NOT_SENT)
         is CashEntrySendResult.Refused -> CashEntryResult.Refused(message, code)
-        is CashEntrySendResult.ShiftClosed -> CashEntryResult.Refused("Shift sudah ditutup.")
+        is CashEntrySendResult.ShiftClosed -> CashEntryResult.Refused("Shift sudah ditutup.", ApiErrorCodes.SESSION_NOT_OPEN)
         is CashEntrySendResult.Uncertain -> CashEntryResult.Uncertain(entry, message)
     }
 
