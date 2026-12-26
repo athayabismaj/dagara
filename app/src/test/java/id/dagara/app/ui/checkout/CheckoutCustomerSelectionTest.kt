@@ -120,6 +120,45 @@ class CheckoutCustomerSelectionTest {
         }
     }
 
+    @Test fun `mencari pelanggan tidak melepas yang sudah terpilih`() = runTest(dispatcher) {
+        val vm = openApp()
+        vm.openCustomerPicker()
+        vm.selectCustomer(customers.all.first())
+        assertFalse(vm.uiState.value.isCustomerPickerOpen)
+        vm.openCustomerPicker()
+        vm.onCustomerSearchChanged("Cit")
+        advanceUntilIdle()
+        assertEquals("Budi", vm.uiState.value.selectedCustomer?.name)
+        assertEquals("Budi", vm.uiState.value.customerSearchQuery)
+        vm.clearSelectedCustomer()
+        assertFalse(vm.uiState.value.isCustomerPickerOpen)
+        assertNull(vm.uiState.value.selectedCustomer)
+    }
+
+    @Test fun `mencoba lagi untuk orang yang sama memakai kunci yang sama dan orang lain memakai kunci baru`() = runTest(dispatcher) {
+        val vm = openApp()
+        customers.failure = RepositoryResult.Exception(IllegalStateException("jawaban tidak terbaca"))
+        listOf("Dewi", "Dewi", "Anton").forEach { vm.quickCreateCustomer(it, "0822", ""); advanceUntilIdle() }
+        customers.failure = null
+        vm.quickCreateCustomer("Anton", "0822", "Jl. Baru")
+        vm.quickCreateCustomer("Anton", "0822", "Jl. Baru")
+        advanceUntilIdle()
+
+        val keys = customers.attempts.map { it.name to it.clientGeneratedId }
+        assertEquals("ketuk dua kali hanya mengirim sekali", 4, keys.size)
+        assertEquals(keys[0], keys[1])
+        assertEquals(keys[2], keys[3])
+        assertTrue(keys[1].second != keys[2].second && keys.all { it.second != null })
+    }
+
+    @Test fun `pelanggan yang belum terkirim tetap bisa dipilih dari daftar`() = runTest(dispatcher) {
+        customers.unsent += customer("kunci-dewi", "Dewi").copy(isUnsent = true)
+        customers.unsent += customer("kunci-budi", "Budi").copy(isUnsent = true)
+        val vm = openApp()
+        assertEquals(listOf("Dewi", "Budi", "Citra"), vm.uiState.value.customers.map { it.name })
+        assertTrue(vm.uiState.value.customers.first().isUnsent)
+    }
+
     @Test fun `pelanggan pesanan yang belum pasti tidak bisa diganti`() = runTest(dispatcher) {
         val checkout = FakeCheckoutServer()
         val vm = openApp(checkout)
@@ -133,11 +172,15 @@ class CheckoutCustomerSelectionTest {
         vm.selectCustomer(customers.all.first())
         vm.onCustomerSearchChanged("Citra")
         vm.openQuickAddCustomer()
+        vm.openCustomerPicker()
+        vm.quickCreateCustomer("Dewi", "", "")
+        advanceUntilIdle()
 
         with(vm.uiState.value) {
             assertNull(selectedCustomer)
             assertEquals("", customerSearchQuery)
-            assertFalse(isQuickAddCustomerOpen)
+            assertTrue(customers.none { it.name == "Dewi" })
+            assertFalse(isQuickAddCustomerOpen || isCustomerPickerOpen)
         }
     }
 
@@ -155,6 +198,8 @@ private class FakeCustomers : CustomerRepository by unusedProxy<CustomerReposito
     val all = mutableListOf(customer("budi", "Budi"), customer("citra", "Citra"))
     val searches = mutableListOf<String?>()
     val created = mutableListOf<CustomerCommand>()
+    val attempts = mutableListOf<CustomerCommand>()
+    val unsent = mutableListOf<Customer>()
     var failure: RepositoryResult<Customer>? = null
 
     override suspend fun getCustomers(page: Int, limit: Int, search: String?, status: String?): RepositoryResult<CustomerPage> {
@@ -163,7 +208,11 @@ private class FakeCustomers : CustomerRepository by unusedProxy<CustomerReposito
         return RepositoryResult.Success(CustomerPage(found, found.size.toLong(), page, limit, 1))
     }
 
+    override suspend fun getUnsentCustomers(search: String?) =
+        unsent.filter { search == null || it.name.contains(search, ignoreCase = true) }
+
     override suspend fun createCustomer(command: CustomerCommand): RepositoryResult<Customer> {
+        attempts += command
         failure?.let { return it }
         created += command
         return RepositoryResult.Success(customer(command.name.lowercase(), command.name).copy(phone = command.phone, address = command.address))

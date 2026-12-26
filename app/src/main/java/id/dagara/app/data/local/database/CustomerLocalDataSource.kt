@@ -26,6 +26,14 @@ class CustomerLocalDataSource(
         return CachedPage(data, total, safePage, safeLimit)
     }
 
+    suspend fun getUnsentCustomers(search: String?): List<LocalCustomerEntity> {
+        val query = search?.trim().orEmpty()
+        return customerDao.getUnsyncedCustomersForExport().filter {
+            it.serverId.isNullOrBlank() && it.deletedAt == null && it.syncStatus.isUnsent &&
+                (query.isEmpty() || it.name.contains(query, ignoreCase = true) || it.phone?.contains(query) == true)
+        }
+    }
+
     suspend fun getCachedCustomerByServerId(id: String): LocalCustomerEntity? {
         return customerDao.getByServerId(id)
     }

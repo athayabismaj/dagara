@@ -70,6 +70,7 @@ class QuotationOrderTest {
     )
 
     private inner class Customers : CustomerRepository by unusedProxy<CustomerRepository>() {
+    override suspend fun getUnsentCustomers(search: String?): List<Customer> = emptyList()
         override suspend fun getCustomers(page: Int, limit: Int, search: String?, status: String?) =
             RepositoryResult.Success(CustomerPage(listOf(buSari, pakBudi), 2L, page, limit, 1))
         override suspend fun getCustomerById(id: String): RepositoryResult<Customer> =

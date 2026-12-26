@@ -177,7 +177,7 @@ fun CashierCartRoute(
         onCustomerSearchChanged = viewModel::onCustomerSearchChanged,
         onSelectCustomer = viewModel::selectCustomer,
         onClearCustomer = viewModel::clearSelectedCustomer,
-        onUseCustomerName = viewModel::useQuickCustomerName,
+        onUseCustomerName = {},
         onSelectPayment = viewModel::selectPaymentMethod,
         onAmountPaidChanged = viewModel::onAmountPaidChanged,
         onClearCart = {
@@ -578,7 +578,7 @@ fun CashierPaymentRoute(
             onCustomerSearchChanged = viewModel::onCustomerSearchChanged,
             onSelectCustomer = viewModel::selectCustomer,
             onClearCustomer = viewModel::clearSelectedCustomer,
-            onUseCustomerName = viewModel::useQuickCustomerName,
+            onUseCustomerName = {},
             onSelectPayment = viewModel::selectPaymentMethod,
             onAmountPaidChanged = viewModel::onAmountPaidChanged,
             onToggleSplitPayment = viewModel::toggleSplitPayment,

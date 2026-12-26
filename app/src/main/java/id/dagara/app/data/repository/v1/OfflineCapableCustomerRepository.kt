@@ -10,6 +10,7 @@ import id.dagara.app.data.remote.ServerUnavailabilityClassifier
 import id.dagara.app.data.repository.CustomerRepository
 import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.sync.runSuspendCatching
+import id.dagara.app.data.sync.v1.SyncPayloads
 
 /**
  * Pelanggan saat offline: daftar dibaca dari cache lokal, pelanggan baru disimpan lokal lalu
@@ -56,13 +57,21 @@ class OfflineCapableCustomerRepository(
     }
 
     override suspend fun createCustomer(command: CustomerCommand): RepositoryResult<Customer> {
-        if (!isOffline()) return online.createCustomer(command)
-        return runSuspendCatching { localCustomerService.createOffline(command, ownerUserIdProvider()) }
+        val keyed = command.copy(clientGeneratedId = command.clientGeneratedId ?: SyncPayloads.newClientGeneratedId())
+        if (!isOffline()) {
+            val result = online.createCustomer(keyed)
+            if (!ServerUnavailabilityClassifier.isServerUnavailable(result)) return result
+            // Jawabannya hilang, jadi server mungkin sudah menyimpannya. Antrean memakai kunci yang sama: tidak akan ganda.
+        }
+        return runSuspendCatching { localCustomerService.createOffline(keyed, ownerUserIdProvider()) }
             .fold(
                 onSuccess = { RepositoryResult.Success(it) },
                 onFailure = { RepositoryResult.Error("VALIDATION_ERROR", it.message ?: "Pelanggan gagal disimpan.") },
             )
     }
+
+    override suspend fun getUnsentCustomers(search: String?): List<Customer> =
+        runSuspendCatching { customerLocalDataSource.getUnsentCustomers(search).map { it.toOfflineCustomer() } }.getOrDefault(emptyList())
 
     private suspend fun cachedPage(page: Int, limit: Int, search: String?, status: String?): RepositoryResult<CustomerPage> {
         val pageResult = loadCachedPage(page, limit, search, status)
@@ -99,4 +108,5 @@ internal fun LocalCustomerEntity.toOfflineCustomer(): Customer = Customer(
     isActive = isActive,
     createdAt = remoteCreatedAt.orEmpty(),
     updatedAt = remoteUpdatedAt.orEmpty(),
+    isUnsent = serverId.isNullOrBlank(),
 )

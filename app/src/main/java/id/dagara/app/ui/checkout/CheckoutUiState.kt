@@ -121,6 +121,9 @@ data class CheckoutUiState(
     val isUnlockingScreen: Boolean = false,
     val lockScreenLockedUntilEpochMillis: Long? = null,
     val lockScreenRemainingSeconds: Long = 0L,
+    val isCustomerPickerOpen: Boolean = false,
+    /** Kata cari di Pilih pelanggan; tidak memengaruhi pelanggan yang sudah terpilih. */
+    val customerPickerQuery: String = "",
     val isQuickAddCustomerOpen: Boolean = false,
     val isQuickCustomerSubmitting: Boolean = false,
     val isQrisDialogOpen: Boolean = false,

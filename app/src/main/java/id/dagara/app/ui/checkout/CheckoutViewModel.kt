@@ -805,7 +805,9 @@ class CheckoutViewModel(
 
     fun clearSelectedCustomer() = customerSelection.clearSelectedCustomer()
 
-    fun useQuickCustomerName() = customerSelection.useQuickCustomerName()
+    fun openCustomerPicker() = customerSelection.openCustomerPicker()
+
+    fun dismissCustomerPicker() = customerSelection.dismissCustomerPicker()
 
     fun openQuickAddCustomer() = customerSelection.openQuickAddCustomer()
 
