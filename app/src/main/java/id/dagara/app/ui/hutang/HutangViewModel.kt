@@ -3,7 +3,10 @@ package id.dagara.app.ui.hutang
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import id.dagara.app.data.local.database.PendingSubmissionStore
 import id.dagara.app.data.model.SupplierPaymentEntry
+import id.dagara.app.data.payments.DebtPaymentType
+import id.dagara.app.data.payments.uncertainDebtPayments
 import id.dagara.app.data.repository.PurchasingRepository
 import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.repository.UserRepository
@@ -18,9 +21,11 @@ import id.dagara.app.ui.keuangan.shared.TagihanPersonOption
 import id.dagara.app.ui.keuangan.shared.TagihanSort
 import id.dagara.app.ui.keuangan.shared.TagihanStatusFilter
 import id.dagara.app.ui.keuangan.shared.TagihanDueFilter
+import id.dagara.app.ui.keuangan.shared.UncertainPaymentNotice
 import id.dagara.app.ui.keuangan.shared.formatBlockingItemsMessage
 import id.dagara.app.ui.keuangan.shared.resolvePeriodRange
 import id.dagara.app.ui.keuangan.shared.toAgingCardBuckets
+import id.dagara.app.ui.keuangan.shared.withName
 import java.time.LocalDate
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
@@ -47,6 +52,7 @@ class HutangViewModel(
     initialTab: HutangTab? = null,
     private val todayProvider: () -> LocalDate = { LocalDate.now() },
     private val keyGenerator: () -> String = { UUID.randomUUID().toString() },
+    private val pendingSubmissionStore: PendingSubmissionStore? = null,
 ) : ViewModel() {
 
     private val effectiveInitialTab: HutangTab = initialTab ?: HutangTabMemory.lastTab
@@ -71,12 +77,14 @@ class HutangViewModel(
 
     private var tagihanJob: Job? = null
     private var agingJob: Job? = null
+    private var uncertainJob: Job? = null
     private var paymentsJob: Job? = null
 
     init {
         HutangTabMemory.lastTab = effectiveInitialTab
         if (capabilities.canManagePayables) {
             loadSuppliers()
+            loadUncertainPayments()
             loadAging()
             loadPayments()
             if (capabilities.canLoadMembers) {
@@ -115,14 +123,36 @@ class HutangViewModel(
     fun refresh() {
         if (!capabilities.canManagePayables) return
         loadSuppliers()
+        loadUncertainPayments()
         loadAging()
         loadPayments()
     }
 
     /** Kembali dari layar lain (misalnya setelah nota pembelian dibatalkan): angka hutang ikut segar. */
     fun refreshOnResume() {
-        if (listOf(tagihanJob, agingJob, paymentsJob).any { it?.isActive == true }) return
+        if (listOf(tagihanJob, agingJob, paymentsJob).any { it?.isActive == true }) return loadUncertainPayments()
         refresh()
+    }
+
+    /** Pembayaran yang belum pasti di HP ini. Namanya dari daftar; yang sudah lunas tidak ada di daftar, jadi ditanyakan ke server. */
+    private fun loadUncertainPayments() {
+        val store = pendingSubmissionStore ?: return
+        uncertainJob?.cancel()
+        uncertainJob = viewModelScope.launch {
+            val known = _uiState.value.uncertainPayments.associate { it.payment.payment.partyId to it.partyName }
+            val payments = store.uncertainDebtPayments(DebtPaymentType.SUPPLIER)
+            _uiState.update { state ->
+                state.copy(uncertainPayments = payments.map { UncertainPaymentNotice(it, known[it.payment.partyId]) })
+            }
+            if (payments.isEmpty()) return@launch
+            tagihanJob?.join()
+            for (notice in _uiState.value.uncertainPayments.filter { it.partyName == null }) {
+                val partyId = notice.payment.payment.partyId
+                val name = _uiState.value.suppliers.firstOrNull { it.supplierId == partyId }?.supplierName
+                    ?: (purchasingRepository.getSupplierById(partyId) as? RepositoryResult.Success)?.data?.name
+                if (!name.isNullOrBlank()) _uiState.update { it.copy(uncertainPayments = it.uncertainPayments.withName(partyId, name)) }
+            }
+        }
     }
 
     fun retryAging() {
@@ -526,6 +556,7 @@ class HutangViewModel(
             userRepository: UserRepository?,
             capabilities: HutangCapabilities,
             initialTab: HutangTab?,
+            pendingSubmissionStore: PendingSubmissionStore?,
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
@@ -535,6 +566,7 @@ class HutangViewModel(
                     userRepository = userRepository,
                     capabilities = capabilities,
                     initialTab = initialTab,
+                    pendingSubmissionStore = pendingSubmissionStore,
                 ) as T
         }
     }

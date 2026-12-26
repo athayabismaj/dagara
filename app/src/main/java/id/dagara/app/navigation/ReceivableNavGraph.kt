@@ -48,12 +48,25 @@ internal fun NavGraphBuilder.receivableGraph(navController: NavHostController, s
                 }
             } else {
                 val tabArg = backStackEntry.arguments?.getString(AppRoute.Receivables.TAB_ARG)
+                val pendingFeedback by backStackEntry.savedStateHandle
+                    .getStateFlow<String?>(PIUTANG_PAYMENT_FEEDBACK_KEY, null)
+                    .collectAsState()
                 PiutangRoute(
                     sessionUser = sessionUser,
                     receivableRepository = appContainer.receivableRepository,
                     reportsRepository = appContainer.reportsRepository,
                     userRepository = appContainer.userRepository,
                     initialTab = PiutangTab.fromKey(tabArg),
+                    pendingSubmissionStore = appContainer.pendingSubmissionStore,
+                    pendingFeedback = pendingFeedback,
+                    onConsumeFeedback = {
+                        backStackEntry.savedStateHandle[PIUTANG_PAYMENT_FEEDBACK_KEY] = null
+                    },
+                    onOpenPayment = { partyId ->
+                        navController.navigate(AppRoute.ReceivablePaymentForm.createRoute(partyId)) {
+                            launchSingleTop = true
+                        }
+                    },
                     onBack = {
                         if (!navController.popBackStack()) {
                             navController.navigate(AppRoute.Dashboard.route) {

@@ -34,6 +34,7 @@ import id.dagara.app.ui.keuangan.shared.TagihanPaymentStatusFilter
 import id.dagara.app.ui.keuangan.shared.TagihanPersonOption
 import id.dagara.app.ui.keuangan.shared.TagihanSort
 import id.dagara.app.ui.keuangan.shared.TagihanStatusFilter
+import id.dagara.app.ui.keuangan.shared.UncertainPaymentNotice
 import id.dagara.app.ui.keuangan.shared.computeFifoAllocationPreview as sharedComputeFifoAllocationPreview
 import id.dagara.app.ui.keuangan.shared.daysOverdue as sharedDaysOverdue
 import id.dagara.app.ui.keuangan.shared.formatBlockingItemsMessage as sharedFormatBlockingItemsMessage
@@ -185,6 +186,9 @@ data class PiutangUiState(
     val searchOpen: Boolean = false,
     val query: String = "",
     val today: LocalDate = LocalDate.now(),
+
+    /** Terisi hanya bila ada pembayaran yang jawabannya belum pasti, yang tertua dulu. */
+    val uncertainPayments: List<UncertainPaymentNotice> = emptyList(),
 
     // Tab Tagihan
     val tagihanFilter: PiutangTagihanFilterState = PiutangTagihanFilterState(),

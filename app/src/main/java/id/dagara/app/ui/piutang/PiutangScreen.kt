@@ -64,6 +64,7 @@ import id.dagara.app.ui.keuangan.shared.SummaryOneRow
 import id.dagara.app.ui.keuangan.shared.formatDateRangeLabel
 import id.dagara.app.ui.keuangan.shared.formatDateWithYear
 import id.dagara.app.ui.keuangan.shared.formatPeriodChipLabel
+import id.dagara.app.ui.keuangan.shared.uncertainPaymentNotices
 import id.dagara.app.ui.piutang.components.PiutangCancelPaymentDialog
 import id.dagara.app.ui.piutang.components.PiutangCustomerRow
 import id.dagara.app.ui.piutang.components.PiutangPaymentDetailSheet
@@ -119,6 +120,7 @@ internal fun PiutangScreen(
     onShowFeedback: (String) -> Unit,
     onDismissFeedback: () -> Unit,
     onRefresh: (() -> Unit)? = null,
+    onOpenPayment: (partyId: String) -> Unit = {},
     colors: DagaraColorTokens = rememberDagaraColors(),
     autoFocusSearch: Boolean = true,
     modifier: Modifier = Modifier,
@@ -223,6 +225,7 @@ internal fun PiutangScreen(
                         val content: @Composable () -> Unit = {
                             if (state.activeTab == PiutangTab.TAGIHAN) {
                                 PiutangTagihanContent(
+                                    onOpenPayment = onOpenPayment,
                                     state = state,
                                     gutter = gutter,
                                     isTablet = isTablet,
@@ -238,6 +241,7 @@ internal fun PiutangScreen(
                                 )
                             } else {
                                 PiutangPembayaranContent(
+                                    onOpenPayment = onOpenPayment,
                                     state = state,
                                     gutter = gutter,
                                     isTablet = isTablet,
@@ -558,6 +562,7 @@ private fun PiutangTagihanContent(
     onRetry: () -> Unit,
     onRetryAging: () -> Unit,
     onCustomerClick: (CustomerReceivableSummary) -> Unit,
+    onOpenPayment: (String) -> Unit,
 ) {
     val filter = state.tagihanFilter
     val rowsNoQuery = remember(state.customers, filter, state.today) {
@@ -579,6 +584,14 @@ private fun PiutangTagihanContent(
         modifier = Modifier.fillMaxSize().navigationBarsPadding(),
         contentPadding = PaddingValues(top = if (isTablet) 24.dp else 16.dp, bottom = bottomInset),
     ) {
+        uncertainPaymentNotices(
+            notices = state.uncertainPayments,
+            unknownName = "Pelanggan",
+            gutter = gutter,
+            colors = colors,
+            testTagPrefix = "piutang",
+            onOpen = onOpenPayment,
+        )
         if (activeChips.isNotEmpty()) {
             item(key = "tagihan-chips") {
                 ActiveFilterChipsRow(
@@ -697,6 +710,7 @@ private fun PiutangPembayaranContent(
     onRetry: () -> Unit,
     onShowAllDates: () -> Unit,
     onPaymentClick: (ReceivablePaymentHistory) -> Unit,
+    onOpenPayment: (String) -> Unit,
 ) {
     val filter = state.paymentFilter
     val rowsNoQuery = remember(state.allPeriodPayments, filter) {
@@ -735,6 +749,14 @@ private fun PiutangPembayaranContent(
         modifier = Modifier.fillMaxSize().navigationBarsPadding(),
         contentPadding = PaddingValues(top = if (isTablet) 24.dp else 16.dp, bottom = bottomInset),
     ) {
+        uncertainPaymentNotices(
+            notices = state.uncertainPayments,
+            unknownName = "Pelanggan",
+            gutter = gutter,
+            colors = colors,
+            testTagPrefix = "piutang",
+            onOpen = onOpenPayment,
+        )
         if (activeChips.isNotEmpty()) {
             item(key = "pay-chips") {
                 ActiveFilterChipsRow(

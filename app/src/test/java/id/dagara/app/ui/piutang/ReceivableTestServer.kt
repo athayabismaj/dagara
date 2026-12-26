@@ -37,6 +37,9 @@ internal class ReceivableTestServer(customerCount: Int) {
     var beforeSummaryPage: (page: Int) -> Unit = {}
     var failSummaryPage: Int? = null
     var failNoteSearch = false
+
+    /** Nama pelanggan yang sudah lunas: tidak ada lagi di ringkasan, tetapi notanya tetap ada. */
+    var paidOff = emptySet<String>()
     var failReceivablesPage: Int? = null
     val requests = mutableListOf<HttpUrl>()
 
@@ -103,7 +106,7 @@ internal class ReceivableTestServer(customerCount: Int) {
                 beforeSummaryPage(page)
                 if (failSummaryPage == page) return reply(500, """{"error":{"code":"INTERNAL_SERVER_ERROR","message":"x"}}""")
                 // Urutan server: sisa terbesar dulu.
-                debtors.sortedByDescending { it.remaining }.map {
+                debtors.filter { it.name !in paidOff }.sortedByDescending { it.remaining }.map {
                     """{"customerId":"${it.id}","customerCode":"${it.id}","customerName":"${it.name}","outstandingAmount":${it.remaining},""" +
                         """"totalAmount":${it.remaining},"unpaidCount":${it.notes.size},"earliestDueDate":"2027-01-10"}"""
                 }

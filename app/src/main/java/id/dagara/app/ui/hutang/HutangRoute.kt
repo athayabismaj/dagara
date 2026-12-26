@@ -6,6 +6,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
+import id.dagara.app.data.local.database.PendingSubmissionStore
 import id.dagara.app.data.repository.PurchasingRepository
 import id.dagara.app.data.repository.UserRepository
 import id.dagara.app.data.repository.v1.ReportsRepository
@@ -21,6 +22,10 @@ internal fun HutangRoute(
     reportsRepository: ReportsRepository?,
     userRepository: UserRepository?,
     initialTab: HutangTab?,
+    pendingSubmissionStore: PendingSubmissionStore? = null,
+    pendingFeedback: String? = null,
+    onConsumeFeedback: () -> Unit = {},
+    onOpenPayment: (String) -> Unit = {},
     onBack: () -> Unit,
     onSupplierDetailClick: (String) -> Unit,
     onRecordBillClick: () -> Unit,
@@ -37,6 +42,7 @@ internal fun HutangRoute(
             userRepository = if (capabilities.canLoadMembers) userRepository else null,
             capabilities = capabilities,
             initialTab = initialTab,
+            pendingSubmissionStore = pendingSubmissionStore,
         ),
     )
     val state by viewModel.uiState.collectAsState()
@@ -44,6 +50,13 @@ internal fun HutangRoute(
     LaunchedEffect(initialTab) {
         if (initialTab != null) {
             viewModel.selectTab(initialTab)
+        }
+    }
+
+    LaunchedEffect(pendingFeedback) {
+        if (!pendingFeedback.isNullOrBlank()) {
+            viewModel.showFeedback(pendingFeedback)
+            onConsumeFeedback()
         }
     }
 
@@ -80,5 +93,6 @@ internal fun HutangRoute(
         onAdjustmentClick = onAdjustmentClick,
         onDismissFeedback = viewModel::dismissFeedback,
         onRefresh = viewModel::refresh,
+        onOpenPayment = onOpenPayment,
     )
 }

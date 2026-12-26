@@ -28,6 +28,7 @@ import id.dagara.app.ui.keuangan.shared.TagihanPersonOption
 import id.dagara.app.ui.keuangan.shared.TagihanPrintableReceipt
 import id.dagara.app.ui.keuangan.shared.TagihanSort
 import id.dagara.app.ui.keuangan.shared.TagihanStatusFilter
+import id.dagara.app.ui.keuangan.shared.UncertainPaymentNotice
 import id.dagara.app.ui.keuangan.shared.daysOverdue
 import id.dagara.app.ui.keuangan.shared.invoiceDueBadge
 import id.dagara.app.ui.keuangan.shared.parseLocalDate
@@ -126,6 +127,9 @@ data class HutangUiState(
     val searchOpen: Boolean = false,
     val query: String = "",
     val today: LocalDate = LocalDate.now(),
+
+    /** Terisi hanya bila ada pembayaran yang jawabannya belum pasti, yang tertua dulu. */
+    val uncertainPayments: List<UncertainPaymentNotice> = emptyList(),
 
     // Tab Tagihan
     val tagihanFilter: HutangTagihanFilterState = HutangTagihanFilterState(),

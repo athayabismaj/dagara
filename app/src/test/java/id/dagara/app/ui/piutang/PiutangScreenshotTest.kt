@@ -8,6 +8,10 @@ import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
+import id.dagara.app.data.payments.DebtPayment
+import id.dagara.app.data.payments.DebtPaymentType
+import id.dagara.app.data.payments.UncertainDebtPayment
+import id.dagara.app.ui.keuangan.shared.UncertainPaymentNotice
 import id.dagara.app.ui.theme.DagaraColorTokens
 import id.dagara.app.ui.theme.DarkDagaraColors
 import id.dagara.app.ui.theme.LightDagaraColors
@@ -158,4 +162,33 @@ class PiutangScreenshotTest {
     fun tagihWaHpGelap() = capture("piutang_tagih_wa_hp_gelap") {
         Detail(DarkDagaraColors, samplePiutangDetailUiState().copy(whatsAppOpen = true))
     }
+
+    // Pembayaran belum pasti: isian terkunci, tombolnya Periksa lagi, dan daftar punya jalan kembali.
+    private val uncertainBayar = samplePiutangBayarUiState().copy(isUncertain = true)
+
+    private val uncertainList = samplePiutangUiState().copy(
+        uncertainPayments = listOf(
+            UncertainPaymentNotice(
+                UncertainDebtPayment(DebtPayment(DebtPaymentType.RECEIVABLE, "p-1", 1_250_000L, "transfer", "", "", listOf("n-1")), "k", 1L),
+                "UD Sinar Abadi",
+            )
+        ),
+    )
+
+    @Test @Config(qualifiers = "w390dp-h844dp-mdpi")
+    fun bayarBelumPastiHpTerang() = capture("piutang_bayar_belum_pasti_hp_terang") { Bayar(LightDagaraColors, uncertainBayar) }
+
+    @Test @Config(qualifiers = "w390dp-h844dp-night-mdpi")
+    fun bayarBelumPastiHpGelapOffline() = capture("piutang_bayar_belum_pasti_hp_gelap_offline") {
+        Bayar(DarkDagaraColors, uncertainBayar.copy(isOnline = false))
+    }
+
+    @Test @Config(qualifiers = "w1180dp-h820dp-mdpi")
+    fun bayarBelumPastiTabletTerang() = capture("piutang_bayar_belum_pasti_tablet_terang") { Bayar(LightDagaraColors, uncertainBayar) }
+
+    @Test @Config(qualifiers = "w390dp-h844dp-mdpi")
+    fun daftarBelumPastiHpTerang() = capture("piutang_daftar_belum_pasti_hp_terang") { Piutang(LightDagaraColors, uncertainList) }
+
+    @Test @Config(qualifiers = "w820dp-h1180dp-night-mdpi")
+    fun daftarBelumPastiTabletGelap() = capture("piutang_daftar_belum_pasti_tablet_gelap") { Piutang(DarkDagaraColors, uncertainList) }
 }
