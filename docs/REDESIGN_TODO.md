@@ -16,10 +16,10 @@ tiap layar cukup dibongkar sekali. Saat mengerjakan satu area, selesaikan semua 
 
 | Area | Item P0 |
 |---|---|
-| (a) Alur kasir | A5, B11 (setelan disembunyikan, dikerjakan di K2), C1 |
+| (a) Alur kasir | A5, B11 (setelan disembunyikan, dikerjakan di K2b) |
 | (j) Butuh backend | A8 (keputusan produk) |
 
-Sisa: **4 item P0**. Selesai: B9-a (`feat/redesign-profil`); A9-a, B1, B2, B5 (`feat/rapikan-pengaturan`).
+Sisa: **3 item P0**. Selesai: C1 (`feat/redesign-kasir-k2`); B9-a (`feat/redesign-profil`); A9-a, B1, B2, B5 (`feat/rapikan-pengaturan`).
 
 Urutan pengerjaan yang disarankan: P0 dulu sebagai perbaikan kecil, lalu (a)+(i) bersamaan, (a) shift & riwayat,
 (b), (d), (e), (f), (c), (g). (h) bisa kapan saja sebelum uji coba.
@@ -31,7 +31,7 @@ Urutan pengerjaan yang disarankan: P0 dulu sebagai perbaikan kecil, lalu (a)+(i)
 Layar: `ui/checkout/` (POS, keranjang, pembayaran), `ui/cashier/session/`, `ui/cashier/transactions/`,
 `ui/cashier/sync/`, `ui/dashboard/cashier/`, `ui/terminal/`, `ui/checkout/components/QuickPinLockOverlay.kt`.
 
-- [ ] **🔴 P0 · C1 — Penjualan tunai di HP butuh ±8 ketukan.** Dok "Bayar" membuka Keranjang (deskripsi
+- [x] **🔴 P0 · C1 — Penjualan tunai di HP butuh ±8 ketukan.** Dok "Bayar" membuka Keranjang (deskripsi
   aksesibilitas "Lanjut ke Keranjang"); setelah bayar kasir dibawa ke Detail Struk versi pemilik (berisi tombol
   batalkan/refund); cetak selalu manual.
   Path: `ui/checkout/CashierPosScreen.kt:824-866`, `navigation/CheckoutNavGraph.kt:252-258`,
@@ -39,7 +39,8 @@ Layar: `ui/checkout/` (POS, keranjang, pembayaran), `ui/cashier/session/`, `ui/c
   Saran: dok "Bayar" langsung ke Pembayaran (keranjang dibuka dengan mengetuk ringkasan item); layar **Selesai**
   khusus kasir dengan kembalian besar, Cetak struk, Kirim lewat WhatsApp, tombol utama "Penjualan baru". Target
   4 ketukan di HP. Tablet tetap dari panel keranjang.
-  Sebagian di `feat/redesign-kasir-k1`: Bayar di Kasir langsung ke Pembayaran (tunai uang pas 4 → 3 ketukan). Layar Selesai menyusul di K2.
+  Sebagian di `feat/redesign-kasir-k1`: Bayar di Kasir langsung ke Pembayaran (tunai uang pas 4 → 3 ketukan). Selesai di `feat/redesign-kasir-k2`: lembar
+  "Pembayaran berhasil" di atas halaman Kasir dengan kembalian besar, cetak, WhatsApp, faktur, surat jalan, dan "Transaksi baru".
 - [ ] **🔴 P0 · B11 — "Cetak struk otomatis" tidak berpengaruh.** `autoPrintReceipt` hanya disimpan, checkout
   tidak membacanya.
   Path: `ui/settings/SharedSettingsScreen.kt:2306`, `ui/settings/SettingsViewModel.kt:86,301`,
@@ -98,23 +99,25 @@ Layar: `ui/checkout/` (POS, keranjang, pembayaran), `ui/cashier/session/`, `ui/c
   Path: `ui/dashboard/cashier/CashierDashboardShell.kt:414-420,985-988,1201-1243`,
   `ui/cashier/session/components/`, `ui/cashier/transactions/TransactionActionDialogs.kt`.
   Sebagian di `feat/redesign-kasir-k1`: Kasir, sidebar, "Tahan transaksi", dan "Transaksi diparkir"; di `feat/redesign-kasir-k1b`:
-  Keranjang, diskon, dan pelanggan. Pembayaran di K2, shift di K3, riwayat di K4.
+  Keranjang, diskon, dan pelanggan; di `feat/redesign-kasir-k2`: Pembayaran dan
+  "Pembayaran berhasil". Shift di K3, riwayat di K4.
 - [ ] P1 · E7-a — Komponen offline siap pakai belum dipasang: `CatalogDiscountOfflineBadge`,
   `CachedCreditLimitInfoRow`, `UnsyncedCustomerBadge`.
   Path: `ui/components/offline/OfflineStatusComponents.kt`. Saran: pasang di item keranjang dan pemilih
   pelanggan POS (panduan di `docs/BACKLOG.md` bagian B3).
   Sebagian di `feat/redesign-kasir-k1b`: "diskon toko" di kartu barang dan "Belum terkirim" di pemilih pelanggan. Batas
-  kredit tersimpan di K2, bersama Tempo dan DP.
+  kredit tersimpan beserta waktu datanya di `feat/redesign-kasir-k2` (Tempo dan DP).
 - [ ] P1 · E3/E4-a — File gemuk di area ini (pecah saat disentuh):
   - `ui/checkout/CheckoutViewModel.kt` (3.240): `CartController`, `CustomerSelectionController`,
     `PaymentController`, `CashSessionGate`, `OnlineCheckoutSubmitter`/`OfflineCheckoutSubmitter`,
     `QuotationController`, `HeldCartController`.
     `CatalogController`, `CustomerSelectionController`, dan `HeldCartController` selesai di `feat/redesign-kasir-k1`;
-    `CartController`, `QuotationController`, dan `DiscountApprovalController` di `feat/redesign-kasir-k1b`; sisanya K2–K3.
+    `CartController`, `QuotationController`, dan `DiscountApprovalController` di `feat/redesign-kasir-k1b`;
+    `PaymentController`, `DeliveryController`, dan pengirim online/offline di `feat/redesign-kasir-k2`; sisanya (shift) K3.
   - `ui/cashier/transactions/CashierTransactionHistoryViewModel.kt` (2.235): `TransactionHistoryLoader`,
     `VoidRefundController`, `ReceivablePaymentController`; VM daftar dan detail terpisah.
-  - `ui/checkout/components/CashierPaymentComponents.kt` (1.843): `PaymentMethodSelector`, `CashTenderSection`,
-    `SplitPaymentSection`, `DownPaymentSection`, `DeliverySection`, `PaymentSummarySection`.
+  - ~~`ui/checkout/components/CashierPaymentComponents.kt` (1.843)~~ dihapus di `feat/redesign-kasir-k2`, digantikan
+    `ui/kasir/bayar/` dan `ui/kasir/berhasil/`.
   - ~~`ui/dashboard/cashier/CashierDashboardShell.kt` (1.815)~~ dan ~~`ui/checkout/CashierPosScreen.kt`~~ dihapus di
     `feat/redesign-kasir-k1`, digantikan `ui/kasir/shell/` dan `ui/kasir/jual/`.
   - `ui/salestransactions/AdminReceiptDetailScreen.kt` (2.540): pindahkan teks bagikan, PDF, dan cetak ke

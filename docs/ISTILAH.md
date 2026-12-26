@@ -41,15 +41,19 @@ Sumber: review `docs/review/REVIEW-UX-SAAS.md` (lampiran C, temuan A9) dan spesi
 | Pakai | Jangan pakai | Catatan |
 |---|---|---|
 | Kasir | POS, Jual, Transaksi kasir (POS) | Nama halaman untuk berjualan. "Penjualan" untuk riwayat dan laporan. |
-| Penjualan baru | Transaksi baru, New sale | Tombol mulai penjualan. |
+| Transaksi baru | Penjualan baru, New sale | Tombol setelah "Pembayaran berhasil"; mengosongkan keranjang untuk pembeli berikutnya. |
 | Keranjang | Cart, Daftar pesanan | |
 | Bayar | Checkout, Proses | Tombol yang benar-benar membuka pembayaran. |
 | Selesaikan pembayaran | Submit, Proses pembayaran | |
+| Pembayaran berhasil | Sukses, Transaksi selesai | Judul lembar setelah penjualan tersimpan. |
 | Uang pas | Exact cash | |
+| Uang diterima | Tendered, Bayar | Uang tunai dari pembeli, sebelum kembalian. |
+| Uang sudah masuk | Konfirmasi, Sudah dibayar | Tombol selesai untuk QRIS; kasir yang memastikan uangnya masuk. |
 | Kembalian | Change | |
-| Uang muka (DP) | Down payment, DP saja | Sebut lengkap pada kemunculan pertama. |
-| Bayar campur | Split payment | |
-| Tempo | Kredit, Termin | Sisa tagihan yang dibayar nanti menjadi piutang. |
+| DP | Down payment, Uang muka | Di Pembayaran cukup "DP"; di dokumen untuk pembeli boleh "Uang muka (DP)". |
+| Bayar campur | Split payment | Tunai dan sisanya lewat transfer atau QRIS. |
+| Tempo | Kredit, Termin | Sisa tagihan yang dibayar nanti menjadi piutang. Tanggalnya "Jatuh tempo". |
+| Sisa batas kredit | Limit kredit, Plafon | Batas dikurangi piutang, termasuk penjualan yang belum terkirim. |
 | Tahan transaksi | Hold, Tunda, Parkir pesanan | Menyimpan keranjang sementara. Tombol pendeknya "Tahan"; membukanya lagi "Muat". |
 | Transaksi diparkir | Pesanan terparkir, Tertunda | Daftar transaksi yang ditahan. |
 | Diskon item, Diskon nota | Diskon transaksi, Item discount | Tombol di kartu barang: "Diskon & catatan"; judul lembarnya "Diskon dan catatan". |
@@ -60,6 +64,8 @@ Sumber: review `docs/review/REVIEW-UX-SAAS.md` (lampiran C, temuan A9) dan spesi
 | Cetak struk | Print, Cetak Struk | |
 | Kirim lewat WhatsApp | Share WA | |
 | Surat jalan | Delivery order, DO | |
+| Kirim dengan armada | Delivery, Pengantaran | "Armada" untuk kendaraannya, "Sopir" untuk pengantarnya. |
+| Ongkos kirim (di luar total) | Ongkir, Biaya kirim | Selalu ditulis di luar total. |
 | Shift | Sesi kas, Sesi kasir, Cash session | "Buka shift", "Tutup shift", "Shift aktif". |
 | Kas harian | Kas Harian & Shift, Rekonsiliasi | Nama halaman pemilik untuk semua shift. |
 | Cocokkan kas | Rekonsiliasi kas | |
