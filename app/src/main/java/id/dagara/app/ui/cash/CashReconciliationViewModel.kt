@@ -2,12 +2,13 @@ package id.dagara.app.ui.cash
 
 import id.dagara.app.data.validation.ServerTextLimit
 import id.dagara.app.data.validation.limitChars
-import id.dagara.app.data.repository.v1.CashMovementPolicy
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import id.dagara.app.data.local.cashexpense.LocalCashExpenseResult
 import id.dagara.app.data.local.cashexpense.LocalCashExpenseService
+import id.dagara.app.data.cash.CashOutResult
+import id.dagara.app.data.cash.CashOutSubmitter
 import id.dagara.app.data.cash.ActiveShift
 import id.dagara.app.data.cash.ActiveShiftFinder
 import id.dagara.app.data.cash.OpenShiftResult
@@ -15,7 +16,9 @@ import id.dagara.app.data.cash.ShiftOpener
 import id.dagara.app.data.cash.CloseShiftResult
 import id.dagara.app.data.cash.ShiftCloser
 import id.dagara.app.data.cash.ShiftSender
-import id.dagara.app.data.local.cashsession.LocalCashSessionResult
+import id.dagara.app.data.cash.UncertainCashOut
+import id.dagara.app.ui.common.toRupiahText
+import id.dagara.app.data.local.cashexpense.CashMovementType
 import id.dagara.app.data.local.cashsession.LocalCashSessionService
 import id.dagara.app.data.local.database.CashSessionLocalDataSource
 import id.dagara.app.data.local.entity.LocalCashExpenseEntity
@@ -68,6 +71,7 @@ class CashReconciliationViewModel(
     private val onCashMoved: () -> Unit = {},
     /** Mengirim pembukaan shift yang tersimpan di HP tanpa menunggu putaran sinkron. */
     private val shiftSender: ShiftSender? = null,
+    private val cashOuts: CashOutSubmitter? = null,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(
         CashReconciliationUiState(
@@ -77,7 +81,6 @@ class CashReconciliationViewModel(
     )
     val uiState: StateFlow<CashReconciliationUiState> = _uiState.asStateFlow()
     private var latestOfflineStatus = OfflineStatus()
-    private var hasAmbiguousPettyCashSubmit = false
     private var loadCashJob: Job? = null
     private var hasCompletedInitialLoad = false
     private val activeShifts = ActiveShiftFinder(
@@ -115,7 +118,8 @@ class CashReconciliationViewModel(
         loadCashJob?.cancel()
         loadCashJob = viewModelScope.launch {
             try {
-                _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+                val waiting = cashOuts?.uncertain()
+                _uiState.update { it.copy(isLoading = true, errorMessage = null, uncertainCashOut = waiting) }
 
                 if (shouldUseLocalCashSession()) {
                     if (!restoreLocalOpenCashSessionIfAvailable(page)) {
@@ -157,7 +161,6 @@ class CashReconciliationViewModel(
     }
 
     private suspend fun showServerShift(shift: ActiveShift.OnServer, page: Int) {
-        hasAmbiguousPettyCashSubmit = false
         val ageAlert = resolveOfflineSessionAgeAlert()
         val unsent = loadUnsentShiftData(shift.local?.localId)
         _uiState.update {
@@ -179,7 +182,6 @@ class CashReconciliationViewModel(
     }
 
     private suspend fun showNoShift(page: Int) {
-        hasAmbiguousPettyCashSubmit = false
         val ageAlert = resolveOfflineSessionAgeAlert()
         _uiState.update {
             it.copy(
@@ -350,7 +352,7 @@ class CashReconciliationViewModel(
     }
 
     fun showExpenseDialog() {
-        showPettyCashDialog(id.dagara.app.data.local.cashexpense.CashMovementType.CASH_OUT)
+        showPettyCashDialog(CashMovementType.CASH_OUT)
     }
 
     fun hideExpenseDialog() {
@@ -369,38 +371,43 @@ class CashReconciliationViewModel(
         addPettyCash()
     }
 
-    fun showPettyCashDialog(type: id.dagara.app.data.local.cashexpense.CashMovementType = id.dagara.app.data.local.cashexpense.CashMovementType.CASH_OUT) {
-        hasAmbiguousPettyCashSubmit = false
+    fun showPettyCashDialog(type: CashMovementType = CashMovementType.CASH_OUT) {
+        val waiting = _uiState.value.uncertainCashOut
         _uiState.update {
             it.copy(
                 isPettyCashDialogOpen = true,
                 isExpenseDialogOpen = true,
-                pettyCashType = type,
-                pettyCashAmountInput = "",
-                pettyCashCategoryInput = if (type == id.dagara.app.data.local.cashexpense.CashMovementType.CASH_IN) "Tambah Modal Kembalian" else "Bensin Armada",
-                pettyCashDescriptionInput = "",
-                errorMessage = null
+                pettyCashType = if (waiting != null) CashMovementType.CASH_OUT else type,
+                pettyCashAmountInput = waiting?.amount?.toString().orEmpty(),
+                pettyCashCategoryInput = when {
+                    waiting != null -> waiting.category
+                    type == CashMovementType.CASH_IN -> "Tambah Modal Kembalian"
+                    else -> "Bensin Armada"
+                },
+                pettyCashDescriptionInput = waiting?.description.orEmpty(),
+                errorMessage = waiting?.let(::uncertainMessage),
             )
         }
     }
 
     fun hidePettyCashDialog() {
-        hasAmbiguousPettyCashSubmit = false
         _uiState.update {
             it.copy(isPettyCashDialogOpen = false, isExpenseDialogOpen = false)
         }
     }
 
-    fun onPettyCashTypeChanged(type: id.dagara.app.data.local.cashexpense.CashMovementType) {
+    fun onPettyCashTypeChanged(type: CashMovementType) {
+        if (_uiState.value.uncertainCashOut != null) return
         _uiState.update {
             it.copy(
                 pettyCashType = type,
-                pettyCashCategoryInput = if (type == id.dagara.app.data.local.cashexpense.CashMovementType.CASH_IN) "Tambah Modal Kembalian" else "Bensin Armada"
+                pettyCashCategoryInput = if (type == CashMovementType.CASH_IN) "Tambah Modal Kembalian" else "Bensin Armada"
             )
         }
     }
 
     fun onPettyCashAmountChanged(value: String) {
+        if (_uiState.value.uncertainCashOut != null) return
         val sanitized = sanitizeWholeRupiahInput(value)
         _uiState.update {
             it.copy(
@@ -412,10 +419,12 @@ class CashReconciliationViewModel(
     }
 
     fun onPettyCashCategoryChanged(category: String) {
+        if (_uiState.value.uncertainCashOut != null) return
         _uiState.update { it.copy(pettyCashCategoryInput = category.limitChars(ServerTextLimit.EXPENSE_CATEGORY), errorMessage = null) }
     }
 
     fun onPettyCashDescriptionChanged(description: String) {
+        if (_uiState.value.uncertainCashOut != null) return
         val limited = description.limitChars(ServerTextLimit.EXPENSE_DESCRIPTION)
         _uiState.update {
             it.copy(
@@ -426,72 +435,77 @@ class CashReconciliationViewModel(
         }
     }
 
+    /** Selama ada kas keluar yang belum pasti, tombol yang sama memeriksanya lagi dan tidak membuat catatan baru. */
     fun addPettyCash() {
         val state = _uiState.value
+        val waiting = state.uncertainCashOut
+        if (waiting != null) {
+            if (startSubmitting()) viewModelScope.launch { showCashOutResult(cashOuts?.checkAgain(waiting) ?: return@launch) }
+            return
+        }
         val rawInput = state.pettyCashAmountInput.ifBlank { state.expenseAmountInput }
         val amount = parseWholeRupiahInput(rawInput)
             ?: return setActionError("Nominal wajib diisi dengan angka valid.")
         if (amount <= BigDecimal.ZERO) return setActionError("Nominal harus lebih besar dari nol.")
         val type = state.pettyCashType
         val cat = state.pettyCashCategoryInput.trim()
-        val rawDesc = state.pettyCashDescriptionInput.ifBlank { state.expenseDescriptionInput }
-        val desc = rawDesc.trim().ifBlank { cat }
-        val actionLabel = if (type == id.dagara.app.data.local.cashexpense.CashMovementType.CASH_IN) "Kas masuk" else "Pengeluaran"
+        val desc = state.pettyCashDescriptionInput.ifBlank { state.expenseDescriptionInput }.trim().ifBlank { cat }
+        if (!startSubmitting()) return
 
         viewModelScope.launch {
-            _uiState.update { it.copy(isSubmitting = true, errorMessage = null, message = null) }
-
-            if (_uiState.value.isUsingLocalActiveSession || (!hasAmbiguousPettyCashSubmit && shouldUseLocalForMutation())) {
-                addLocalCashMovement(type, amount, cat, desc)
-                return@launch
+            val sender = cashOuts
+            val shiftId = _uiState.value.activeSession?.id
+            if (sender == null || shiftId == null || type == CashMovementType.CASH_IN || mustQueueCashOut()) {
+                return@launch addLocalCashMovement(type, amount, cat, desc)
             }
-
-            when (val result = CashMovementPolicy.submitOnline(repository, type, amount, cat, desc)) {
-                is RepositoryResult.Success -> {
-                    hasAmbiguousPettyCashSubmit = false
-                    onCashMoved()
-                    _uiState.update {
-                        it.copy(
-                            isPettyCashDialogOpen = false,
-                            isExpenseDialogOpen = false,
-                            isSubmitting = false,
-                            message = "$actionLabel berhasil dicatat."
-                        )
-                    }
-                    loadCash(page = 1)
+            when (val result = sender.send(shiftId, amount.toLong(), cat, desc)) {
+                CashOutResult.NeverLeft -> {
+                    markBackendUnreachableAndSyncState()
+                    addLocalCashMovement(type, amount, cat, desc)
                 }
-                is RepositoryResult.Error -> {
-                    if (ServerUnavailabilityClassifier.isDefinitelyUnprocessedServerUnavailable(result)) {
-                        hasAmbiguousPettyCashSubmit = false
-                        markBackendUnreachableAndSyncState()
-                        addLocalCashMovement(type, amount, cat, desc)
-                    } else {
-                        if (ServerUnavailabilityClassifier.isServerUnavailable(result)) {
-                            hasAmbiguousPettyCashSubmit = true
-                            markBackendUnreachableAndSyncState()
-                        }
-                        setActionError(result.message)
-                    }
-                }
-                is RepositoryResult.Exception -> {
-                    if (ServerUnavailabilityClassifier.isDefinitelyUnprocessedServerUnavailable(result)) {
-                        hasAmbiguousPettyCashSubmit = false
-                        markBackendUnreachableAndSyncState()
-                        addLocalCashMovement(type, amount, cat, desc)
-                    } else {
-                        if (ServerUnavailabilityClassifier.isServerUnavailable(result)) {
-                            hasAmbiguousPettyCashSubmit = true
-                            markBackendUnreachableAndSyncState()
-                        }
-                        setActionError(UserFacingErrorMapper.message(code = "CONNECTION_INTERRUPTED"))
-                    }
-                }
+                else -> showCashOutResult(result)
             }
         }
     }
 
+    /** Kas keluar tidak boleh mendahului penjualan tunai yang belum terkirim: server akan mengira uang di lacinya kurang. */
+    private suspend fun mustQueueCashOut(): Boolean {
+        val state = _uiState.value
+        return state.isUsingLocalActiveSession || !loadUnsentShiftData(state.localCashSessionId).isEmpty || shouldUseLocalForMutation()
+    }
+
+    private suspend fun showCashOutResult(result: CashOutResult) {
+        when (result) {
+            CashOutResult.Saved -> {
+                onCashMoved()
+                _uiState.update {
+                    it.copy(
+                        isPettyCashDialogOpen = false,
+                        isExpenseDialogOpen = false,
+                        uncertainCashOut = null,
+                        isSubmitting = false,
+                        message = "Pengeluaran berhasil dicatat.",
+                    )
+                }
+                loadCash(page = 1)
+            }
+            is CashOutResult.Uncertain -> {
+                _uiState.update { it.copy(uncertainCashOut = result.cashOut) }
+                setActionError(listOfNotNull(result.message, uncertainMessage(result.cashOut)).joinToString("\n"))
+            }
+            is CashOutResult.Refused -> {
+                _uiState.update { it.copy(uncertainCashOut = null) }
+                setActionError(result.message)
+            }
+            CashOutResult.NeverLeft -> setActionError(UserFacingErrorMapper.message(code = "CONNECTION_FAILED"))
+        }
+    }
+
+    private fun uncertainMessage(cashOut: UncertainCashOut): String =
+        "Kas keluar ${cashOut.amount.toBigDecimal().toRupiahText()} belum pasti tersimpan. Tekan Periksa lagi, jangan catat ulang."
+
     private suspend fun addLocalCashMovement(
-        type: id.dagara.app.data.local.cashexpense.CashMovementType,
+        type: CashMovementType,
         amount: BigDecimal,
         category: String,
         description: String
@@ -500,7 +514,7 @@ class CashReconciliationViewModel(
         val localSessionId = resolveLocalSessionId()
             ?: return setActionError("Sesi kas lokal belum valid.")
 
-        val actionLabel = if (type == id.dagara.app.data.local.cashexpense.CashMovementType.CASH_IN) "Kas masuk" else "Pengeluaran"
+        val actionLabel = if (type == CashMovementType.CASH_IN) "Kas masuk" else "Pengeluaran"
         when (
             val result = service.addLocalCashMovement(
                 cashSessionLocalId = localSessionId,
@@ -832,6 +846,7 @@ class CashReconciliationViewModel(
             terminalReceiptSequenceManager: TerminalReceiptSequenceManager? = null,
             onCashMoved: () -> Unit = {},
             shiftSender: ShiftSender? = null,
+            cashOuts: CashOutSubmitter? = null,
         ): ViewModelProvider.Factory {
             return viewModelFactory {
                 CashReconciliationViewModel(
@@ -848,6 +863,7 @@ class CashReconciliationViewModel(
                     terminalReceiptSequenceManager = terminalReceiptSequenceManager,
                     onCashMoved = onCashMoved,
                     shiftSender = shiftSender,
+                    cashOuts = cashOuts,
                 )
             }
         }

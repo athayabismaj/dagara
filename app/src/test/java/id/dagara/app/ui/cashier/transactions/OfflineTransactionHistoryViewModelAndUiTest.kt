@@ -721,7 +721,7 @@ class OfflineTransactionHistoryViewModelAndUiTest {
         override suspend fun getSessions(page: Int, limit: Int, status: String?, startDate: String?, endDate: String?): RepositoryResult<CashSessionPage> = error("unused")
         override suspend fun getSessionById(id: String): RepositoryResult<CashSession> = error("unused")
         override suspend fun forceCloseSession(sessionId: String, endingCashPhysical: BigDecimal, notes: String?): RepositoryResult<CashSession> = error("unused")
-        override suspend fun addExpense(amount: BigDecimal, description: String): RepositoryResult<CashExpense> = error("unused")
+        override suspend fun addExpense(sessionId: String, idempotencyKey: String, amount: Long, category: String, description: String): RepositoryResult<CashExpense> = error("unused")
         override suspend fun getExpenses(sessionId: String): RepositoryResult<List<CashExpense>> = error("unused")
         override suspend fun getExpenseHistory(page: Int, limit: Int, sessionId: String?, startDate: String?, endDate: String?): RepositoryResult<CashExpensePage> = error("unused")
     }

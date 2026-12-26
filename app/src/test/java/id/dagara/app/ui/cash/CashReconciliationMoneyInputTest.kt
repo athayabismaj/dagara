@@ -3,6 +3,7 @@ package id.dagara.app.ui.cash
 import android.app.Application
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import id.dagara.app.data.cash.memoryCashOuts
 import id.dagara.app.data.local.cashexpense.CashMovementType
 import id.dagara.app.data.local.cashexpense.LocalCashExpenseService
 import id.dagara.app.data.local.cashsession.LocalCashSessionService
@@ -111,6 +112,7 @@ class CashReconciliationMoneyInputTest {
         var drawer = 0
         val vm = CashReconciliationViewModel(
             repository = onlineRepo,
+            cashOuts = memoryCashOuts(onlineRepo),
             cashSessionLocalDataSource = CashSessionLocalDataSource(database.cashSessionDao()),
             localCashSessionService = LocalCashSessionService(database, deviceId = "android-dev-1"),
             localCashExpenseService = LocalCashExpenseService(database, deviceId = "android-dev-1"),
@@ -196,6 +198,7 @@ class CashReconciliationMoneyInputTest {
         }
         val vm = CashReconciliationViewModel(
             repository = onlineRepo,
+            cashOuts = memoryCashOuts(onlineRepo),
             cashSessionLocalDataSource = CashSessionLocalDataSource(database.cashSessionDao()),
             localCashSessionService = LocalCashSessionService(database, deviceId = "android-dev-1"),
             localCashExpenseService = LocalCashExpenseService(database, deviceId = "android-dev-1"),
@@ -360,7 +363,7 @@ private class OfflineCashRepo : CashReconciliationRepository {
     override suspend fun getTransactionById(id: String): RepositoryResult<CashTransactionDetail> = error("unused")
     override suspend fun voidTransaction(id: String, reason: String, idempotencyKey: String, managerApprovalId: String?): RepositoryResult<TransactionVoidResult> = error("unused")
     override suspend fun refundTransaction(id: String, reason: String, disposition: RefundDisposition, idempotencyKey: String, managerApprovalId: String?): RepositoryResult<TransactionRefundResult> = error("unused")
-    override suspend fun addExpense(amount: BigDecimal, description: String): RepositoryResult<CashExpense> =
+    override suspend fun addExpense(sessionId: String, idempotencyKey: String, amount: Long, category: String, description: String): RepositoryResult<CashExpense> =
         RepositoryResult.Exception(ConnectException("offline"))
     override suspend fun getExpenses(sessionId: String): RepositoryResult<List<CashExpense>> =
         RepositoryResult.Exception(IOException("offline"))
@@ -398,14 +401,14 @@ private class RecordingOnlineCashRepo : CashReconciliationRepository {
     override suspend fun getTransactionById(id: String): RepositoryResult<CashTransactionDetail> = error("unused")
     override suspend fun voidTransaction(id: String, reason: String, idempotencyKey: String, managerApprovalId: String?): RepositoryResult<TransactionVoidResult> = error("unused")
     override suspend fun refundTransaction(id: String, reason: String, disposition: RefundDisposition, idempotencyKey: String, managerApprovalId: String?): RepositoryResult<TransactionRefundResult> = error("unused")
-    override suspend fun addExpense(amount: BigDecimal, description: String): RepositoryResult<CashExpense> {
-        recordedExpenses += amount to description
+    override suspend fun addExpense(sessionId: String, idempotencyKey: String, amount: Long, category: String, description: String): RepositoryResult<CashExpense> {
+        recordedExpenses += amount.toBigDecimal() to description
         return RepositoryResult.Success(
             CashExpense(
                 id = "srv-exp-online-${recordedExpenses.size}",
                 sessionId = "srv-sess-online-1",
                 userId = "kasir-1",
-                amount = amount,
+                amount = amount.toBigDecimal(),
                 description = description,
                 createdAt = "2026-11-26T09:00:00+07:00"
             )

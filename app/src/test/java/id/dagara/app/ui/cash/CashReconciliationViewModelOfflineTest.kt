@@ -5,6 +5,7 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import id.dagara.app.data.cash.SilentShiftSender
+import id.dagara.app.data.cash.memoryCashOuts
 import id.dagara.app.data.local.cashexpense.CashMovementType
 import id.dagara.app.data.local.cashexpense.LocalCashExpenseService
 import id.dagara.app.data.local.cashsession.LocalCashSessionService
@@ -172,8 +173,8 @@ class CashReconciliationViewModelOfflineTest {
         assertEquals(BackendStatus.CONNECTED, backendHealthMonitor.status.value)
         assertEquals("OPEN", cashSessionLocalDataSource.getCachedCashSessionByServerId("srv-cash-uuid-1")?.status)
 
-        // HTTP 500 on petty cash stays online error (no local fallback)
-        repo.addExpenseResult = RepositoryResult.Error("HTTP_500", "Internal error")
+        // Ditolak server: tidak dicatat di HP
+        repo.addExpenseResult = RepositoryResult.Error("VALIDATION_ERROR", "Ditolak", httpStatus = 400)
         vm.showPettyCashDialog(CashMovementType.CASH_OUT)
         vm.onPettyCashAmountChanged("15000")
         vm.onPettyCashDescriptionChanged("Parkir")
@@ -734,6 +735,7 @@ class CashReconciliationViewModelOfflineTest {
             clockMillis = { nowMillis },
             onCashMoved = { cashMoves++ },
             shiftSender = SilentShiftSender,
+            cashOuts = memoryCashOuts(repository),
         )
     }
 }
@@ -745,7 +747,7 @@ private class FakeCashReconciliationOfflineRepo : CashReconciliationRepository {
     var addExpenseResult: RepositoryResult<CashExpense> = RepositoryResult.Error("CONNECTION_FAILED", "offline")
 
     override suspend fun getActiveSession(): RepositoryResult<CashSession?> = activeSessionResult
-    override suspend fun addExpense(amount: BigDecimal, description: String): RepositoryResult<CashExpense> {
+    override suspend fun addExpense(sessionId: String, idempotencyKey: String, amount: Long, category: String, description: String): RepositoryResult<CashExpense> {
         addExpenseCalls++
         return addExpenseResult
     }

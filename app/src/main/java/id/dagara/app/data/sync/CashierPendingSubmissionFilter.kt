@@ -11,12 +11,14 @@ private const val RECEIVABLE_PAYMENT_PREFIX = "receivable-pay:"
 internal fun isUserPendingSubmissionScope(scope: String, tenantId: String?): Boolean {
     return scope.trim().isNotBlank() &&
         !PendingSubmissionScopes.isScreenState(scope) &&
+        !PendingSubmissionScopes.isObsolete(scope) &&
         !PendingSubmissionScopes.isOfOtherTenant(scope, tenantId)
 }
 
 internal fun isCashierPendingSubmissionScope(scope: String): Boolean {
     val normalized = scope.trim()
     return PendingSubmissionScopes.isCheckout(normalized) ||
+        PendingSubmissionScopes.isCashOut(normalized) ||
         normalized == PendingSubmissionScopes.CASHIER_PAY_DEBT ||
         normalized == PendingSubmissionScopes.CASHIER_VOID ||
         normalized == PendingSubmissionScopes.CASHIER_REFUND ||
@@ -36,6 +38,7 @@ internal fun isPendingSubmissionActive(
     if (PendingSubmissionScopes.isCheckout(entity.scope)) return true
     if (entity.intentJson.isBlank()) return false
     if (PendingSubmissionStatus.fromRaw(entity.status) == null) return false
+    if (PendingSubmissionScopes.neverExpires(entity.scope)) return true
     if (entity.createdAt <= 0L) return false
 
     val createdElapsed = entity.createdAtElapsedMillis

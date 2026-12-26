@@ -1,5 +1,6 @@
 package id.dagara.app.ui.cash
 
+import id.dagara.app.data.cash.UncertainCashOut
 import id.dagara.app.data.model.CashSession
 import id.dagara.app.data.model.CashTransaction
 import id.dagara.app.data.sync.OfflineSessionAgeAlert
@@ -30,6 +31,8 @@ data class CashReconciliationUiState(
     val pettyCashAmountInput: String = "",
     val pettyCashCategoryInput: String = "Bensin Armada",
     val pettyCashDescriptionInput: String = "",
+    /** Kas keluar yang jawabannya belum pasti; isiannya terkunci sampai diperiksa lagi. */
+    val uncertainCashOut: UncertainCashOut? = null,
     val totalCashIn: BigDecimal = BigDecimal.ZERO,
     val totalCashOut: BigDecimal = BigDecimal.ZERO,
     val page: Int = 1,

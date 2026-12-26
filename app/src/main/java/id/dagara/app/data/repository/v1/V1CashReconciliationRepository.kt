@@ -49,11 +49,10 @@ import kotlinx.coroutines.coroutineScope
  *
  * - Buka dan tutup shift tidak lewat sini: selalu ditulis di HP dulu lalu dikirim lewat sinkron
  *   ([id.dagara.app.data.cash.ShiftOpener], [id.dagara.app.data.cash.ShiftCloser]), supaya server mengenali kiriman ulang.
- * - expense: idempotencyKey per sesi, dipakai ulang sampai hasil definitif.
+ * - Kas keluar: id shift, kunci, dan isinya dari pemanggil ([id.dagara.app.data.cash.CashOutSubmitter]).
  */
 class V1CashReconciliationRepository(
     private val apiProvider: () -> CashSessionV1Api,
-    private val keyLedger: IdempotencyKeyLedger,
     private val deviceIdProvider: () -> String,
     private val currentUserIdProvider: () -> String?,
     private val backendHealthMonitor: BackendHealthMonitor? = null,
@@ -136,33 +135,17 @@ class V1CashReconciliationRepository(
         return RepositoryResult.Success(withSummaryBestEffort(result.data))
     }
 
-    override suspend fun addExpense(amount: BigDecimal, description: String): RepositoryResult<CashExpense> =
-        addCategorizedExpense(amount, CashMovementPolicy.DEFAULT_CATEGORY, description)
-
-    override suspend fun addCategorizedExpense(
-        amount: BigDecimal,
+    override suspend fun addExpense(
+        sessionId: String,
+        idempotencyKey: String,
+        amount: Long,
         category: String,
         description: String,
-    ): RepositoryResult<CashExpense> {
-        val wholeAmount = amount.toWholeRupiahOrNull()?.takeIf { it > 0 }
-            ?: return validationError("Nominal pengeluaran harus rupiah bulat lebih dari nol.")
-        val active = fetchActive()
-        if (active !is RepositoryResult.Success) return active.castError()
-        val session = active.data ?: return RepositoryResult.Error(SESSION_NOT_OPEN, "Buka sesi kas terlebih dahulu.")
-        val scope = "$SCOPE_EXPENSE${session.id}"
-        val key = keyLedger.keyFor(scope, "amount=$wholeAmount|category=$category|description=$description")
-        val result = safeApiCall {
-            api.createExpense(
-                session.id,
-                CreateCashExpenseRequestDto(key, wholeAmount, category, description),
-                deviceIdProvider(),
-            )
-        }.toRepositoryResult { envelope ->
-            envelope.data?.let { RepositoryResult.Success(it.toCashExpense()) } ?: emptyBody("ADD_EXPENSE_FAILED")
-        }.updateBackendHealth()
-        keyLedger.settle(scope, result)
-        return result
-    }
+    ): RepositoryResult<CashExpense> = safeApiCall {
+        api.createExpense(sessionId, CreateCashExpenseRequestDto(idempotencyKey, amount, category, description), deviceIdProvider())
+    }.toRepositoryResult { envelope ->
+        envelope.data?.let { RepositoryResult.Success(it.toCashExpense()) } ?: emptyBody("ADD_EXPENSE_FAILED")
+    }.updateBackendHealth()
 
     override suspend fun forceCloseSession(
         sessionId: String,
@@ -526,7 +509,6 @@ class V1CashReconciliationRepository(
 
     companion object {
         const val SESSION_NOT_OPEN = "SESSION_NOT_OPEN"
-        const val SCOPE_EXPENSE = "v1-cash-expense:"
 
         /** `TRX-DDMMYYYY-TT-NNN` (dagara-be ARCHITECTURE.md, penomoran dokumen). */
         val FULL_RECEIPT_NUMBER = Regex("^TRX-\\d{8}-[A-Za-z0-9]{1,10}-\\d{3,}(-S\\d{1,3})?$", RegexOption.IGNORE_CASE)

@@ -132,14 +132,14 @@ interface CashReconciliationRepository {
         managerApprovalId: String? = null,
     ): RepositoryResult<TransactionRefundResult>
 
-    suspend fun addExpense(amount: BigDecimal, description: String): RepositoryResult<CashExpense>
-
-    /** Pengeluaran berkategori (v1 memisahkan `category` dan `description`). */
-    suspend fun addCategorizedExpense(
-        amount: BigDecimal,
+    /** Kas keluar di shift [sessionId]. Kunci dan isinya dijaga pemanggil, lihat `CashOutSubmitter`. */
+    suspend fun addExpense(
+        sessionId: String,
+        idempotencyKey: String,
+        amount: Long,
         category: String,
         description: String,
-    ): RepositoryResult<CashExpense> = addExpense(amount, "$description ($category)")
+    ): RepositoryResult<CashExpense>
 
     suspend fun getExpenses(sessionId: String): RepositoryResult<List<CashExpense>>
 

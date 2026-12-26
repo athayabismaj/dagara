@@ -57,7 +57,9 @@ import id.dagara.app.data.sync.BackendStatus
 import id.dagara.app.data.sync.NetworkMonitor
 import id.dagara.app.data.local.customer.LocalCustomerService
 import id.dagara.app.data.printer.label.labelOwner
+import id.dagara.app.data.cash.CashOutSubmitter
 import id.dagara.app.data.cash.QueuedShiftSender
+import id.dagara.app.data.cash.send
 import id.dagara.app.data.cash.ShiftSender
 import id.dagara.app.data.sync.v1.NewCustomerSender
 import id.dagara.app.data.sync.v1.OfflineSyncActions
@@ -108,6 +110,7 @@ interface AppContainer {
     val offlineSyncActions: OfflineSyncActions
     val newCustomerSender: NewCustomerSender
     val shiftSender: ShiftSender
+    val cashOutSubmitter: CashOutSubmitter
     val localCustomerService: LocalCustomerService
     val networkMonitor: NetworkMonitor
     val backendHealthMonitor: BackendHealthMonitor
@@ -500,6 +503,10 @@ class DefaultAppContainer(
         NewCustomerSender(localDatabase, v1SyncEngine, ownerUserIdProvider = { sessionManager.resolveOwnerUserId() })
     }
 
+    override val cashOutSubmitter: CashOutSubmitter by lazy {
+        CashOutSubmitter(pendingSubmissionStore, post = cashReconciliationRepository::send)
+    }
+
     override val shiftSender: ShiftSender by lazy {
         QueuedShiftSender(localDatabase, v1SyncEngine, ownerUserIdProvider = { sessionManager.resolveOwnerUserId() })
     }
@@ -718,7 +725,6 @@ class DefaultAppContainer(
     override val cashReconciliationRepository: CashReconciliationRepository by lazy {
         id.dagara.app.data.repository.v1.V1CashReconciliationRepository(
             apiProvider = { networkModule.cashSessionV1Api },
-            keyLedger = id.dagara.app.data.repository.v1.IdempotencyKeyLedger(pendingSubmissionStore),
             deviceIdProvider = { deviceIdProvider.deviceId },
             currentUserIdProvider = { sessionManager.resolveOwnerUserId() },
             backendHealthMonitor = backendHealthMonitor,

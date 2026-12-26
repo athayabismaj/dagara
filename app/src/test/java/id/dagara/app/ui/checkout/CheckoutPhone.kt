@@ -28,7 +28,9 @@ import id.dagara.app.data.model.Customer
 import id.dagara.app.data.model.CustomerCommand
 import id.dagara.app.data.model.CustomerPage
 import id.dagara.app.data.cash.FakeShiftServer
+import id.dagara.app.data.cash.CashOutSubmitter
 import id.dagara.app.data.cash.QueuedShiftSender
+import id.dagara.app.data.cash.send
 import id.dagara.app.data.cash.ShiftSender
 import id.dagara.app.data.cash.repository
 import id.dagara.app.data.repository.CashReconciliationRepository
@@ -87,6 +89,9 @@ internal class CheckoutPhone(
     val engine: V1SyncEngine? = shiftServer?.let { server -> V1SyncEngine(database, { server.syncApi }, "device-test") { now } }
     val shiftService = LocalCashSessionService(database, "device-test", { now }, roleProvider = { "KASIR" })
     val shiftSender: ShiftSender? = engine?.let { engine -> QueuedShiftSender(database, engine, { "kasir-1" }, { now }) }
+    val cashOuts = CashOutSubmitter(
+        RoomPendingSubmissionStore(database.pendingSubmissionDao(), { "kasir-1" }, { now }), post = shiftRepository::send, clockMillis = { now },
+    )
     lateinit var app: CheckoutViewModel
     lateinit var offlineStatus: OfflineStatusRepository
     lateinit var receipts: TerminalReceiptSequenceManager

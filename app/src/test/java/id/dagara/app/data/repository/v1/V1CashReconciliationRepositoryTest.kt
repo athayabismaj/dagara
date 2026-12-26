@@ -47,14 +47,6 @@ import retrofit2.Response
 
 class V1CashReconciliationRepositoryTest {
 
-    private class MemoryStore : PendingSubmissionStore {
-        val records = mutableMapOf<String, PendingSubmissionRecord>()
-        override suspend fun load(scope: String) = records[scope]
-        override suspend fun save(record: PendingSubmissionRecord): Boolean { records[record.scope] = record; return true }
-        override suspend fun clear(scope: String) { records.remove(scope) }
-        override suspend fun purgeExpired() = Unit
-    }
-
     private fun session(
         id: String = "s-1",
         terminalCode: String = "01",
@@ -155,36 +147,21 @@ class V1CashReconciliationRepositoryTest {
         }
     }
 
-    private fun repo(api: FakeApi, store: MemoryStore, localTerminal: String? = "01", keys: Iterator<String> = generateSequence(1) { it + 1 }.map { "key-$it" }.iterator()) =
+    private fun repo(api: FakeApi) =
         V1CashReconciliationRepository(
             apiProvider = { api },
-            keyLedger = IdempotencyKeyLedger(store, newKey = { keys.next() }),
             deviceIdProvider = { "android-test" },
             currentUserIdProvider = { "kasir-1" },
         )
 
     @Test
-    fun cashIn_isBlockedOnline_cashOutSendsCategory() = runBlocking {
+    fun cashOut_goesToTheGivenShiftWithTheGivenKey() = runBlocking {
         val api = FakeApi()
-        api.active = session()
-        val repository = repo(api, MemoryStore())
-        val cashIn = CashMovementPolicy.submitOnline(repository, CashMovementType.CASH_IN, BigDecimal("10000"), "Modal", "tambah")
-        assertEquals(CashMovementPolicy.CASH_IN_NOT_SUPPORTED, (cashIn as RepositoryResult.Error).code)
-        assertTrue(api.expenseRequests.isEmpty())
-
-        val cashOut = CashMovementPolicy.submitOnline(repository, CashMovementType.CASH_OUT, BigDecimal("25000"), "", "Bensin")
-        assertTrue(cashOut is RepositoryResult.Success)
-        val sent = api.expenseRequests.single()
-        assertEquals("s-1", sent.first)
-        assertEquals(CashMovementPolicy.DEFAULT_CATEGORY, sent.second.category)
-        assertEquals("Bensin", sent.second.description)
-        assertEquals(25_000L, sent.second.amount)
-    }
-
-    @Test
-    fun fractionalRupiah_isRejectedLocally() = runBlocking {
-        val result = repo(FakeApi(), MemoryStore()).addExpense(BigDecimal("100.50"), "Air galon")
-        assertEquals("VALIDATION_ERROR", (result as RepositoryResult.Error).code)
+        val result = repo(api).addExpense("s-lama", "kunci-1", 25_000, "Air / galon", "Galon")
+        assertTrue(result is RepositoryResult.Success)
+        val (shiftId, request) = api.expenseRequests.single()
+        assertEquals("s-lama", shiftId)
+        assertEquals(CreateCashExpenseRequestDto("kunci-1", 25_000, "Air / galon", "Galon"), request)
     }
 
     private class FakeTransactionApi : TransactionV1Api {
@@ -257,7 +234,6 @@ class V1CashReconciliationRepositoryTest {
         txApi.details += CashierTransactionDto(id = "tx-1", total = 300_000, paidAmount = 150_000, receivable = TransactionReceivableDto(id = "rcv-1", remainingAmount = 150_000))
         val repository = V1CashReconciliationRepository(
             apiProvider = { FakeApi() },
-            keyLedger = IdempotencyKeyLedger(MemoryStore()),
             deviceIdProvider = { "android-test" },
             currentUserIdProvider = { "kasir-1" },
             transactionApiProvider = { txApi },
@@ -275,7 +251,6 @@ class V1CashReconciliationRepositoryTest {
 
     private fun correctionRepo(txApi: FakeTransactionApi) = V1CashReconciliationRepository(
         apiProvider = { FakeApi() },
-        keyLedger = IdempotencyKeyLedger(MemoryStore()),
         deviceIdProvider = { "android-test" },
         currentUserIdProvider = { "kasir-1" },
         transactionApiProvider = { txApi },
@@ -406,7 +381,7 @@ class V1CashReconciliationRepositoryTest {
     fun getSessions_passesOwnerFilters_andForceCloseHitsV1Endpoint() = runBlocking {
         val api = FakeApi()
         api.listSessions = listOf(session(id = "s-9", status = "OPEN"))
-        val repository = repo(api, MemoryStore())
+        val repository = repo(api)
 
         val sessions = repository.getSessions(
             page = 1,
@@ -465,7 +440,7 @@ class V1CashReconciliationRepositoryTest {
                 },
             )
         )
-        val repository = repo(api, MemoryStore())
+        val repository = repo(api)
 
         // Rentang > 31 hari diizinkan langsung lewat GET /api/v1/sales/cash-expenses
         val page = repository.getExpenseHistory(

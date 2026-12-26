@@ -18,7 +18,6 @@ import id.dagara.app.data.remote.v1.SyncOpenCashSessionRequestDto
 import id.dagara.app.data.remote.v1.SyncResponseDataDto
 import id.dagara.app.data.remote.v1.SyncV1Api
 import id.dagara.app.data.remote.v1.TransactionV1Api
-import id.dagara.app.data.repository.v1.IdempotencyKeyLedger
 import id.dagara.app.data.repository.v1.V1CashReconciliationRepository
 import id.dagara.app.data.sync.v1.SyncPayloads
 import id.dagara.app.ui.transaksi.barangmasuk.unusedProxy
@@ -86,6 +85,11 @@ internal class FakeShiftServer(private val clockMillis: () -> Long) {
 
     /** Pemilik menutup paksa shift yang sedang terbuka. */
     fun closeByOwner(closingCash: Long) = close(active!!, closingCash, now())
+
+    /** Kas keluar yang sudah tersimpan dengan [key], tetapi jawabannya tidak pernah sampai ke versi lama. */
+    fun expenseSentByOldVersion(shift: ServerShift, key: String, amount: Long, category: String, description: String) {
+        byKey["expense:$key"] = expense(shift, amount, category, description)
+    }
 
     private fun now(): String = Instant.ofEpochMilli(clockMillis()).toString()
 
@@ -242,7 +246,6 @@ internal class FakeShiftServer(private val clockMillis: () -> Long) {
 /** Repositori yang sungguhan di atas server ini, dengan catatan kiriman yang tersimpan di [database]. */
 internal fun FakeShiftServer.repository(database: TbTerminalDatabase, clockMillis: () -> Long) = V1CashReconciliationRepository(
     apiProvider = { cashApi },
-    keyLedger = IdempotencyKeyLedger(RoomPendingSubmissionStore(database.pendingSubmissionDao(), { "kasir-1" }, clockMillis), clockMillis),
     deviceIdProvider = { "device-test" },
     currentUserIdProvider = { "kasir-1" },
     transactionApiProvider = { transactionApi },

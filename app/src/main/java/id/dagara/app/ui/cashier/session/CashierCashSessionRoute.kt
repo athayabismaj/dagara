@@ -26,6 +26,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import id.dagara.app.data.cash.CashOutSubmitter
 import id.dagara.app.data.cash.ShiftSender
 import id.dagara.app.data.local.cashexpense.LocalCashExpenseService
 import id.dagara.app.data.local.cashsession.LocalCashSessionService
@@ -63,6 +64,7 @@ fun CashierCashSessionRoute(
     onLogout: () -> Unit,
     onCashMoved: () -> Unit = {},
     shiftSender: ShiftSender? = null,
+    cashOuts: CashOutSubmitter? = null,
     viewModel: CashReconciliationViewModel = viewModel(
         factory = CashReconciliationViewModel.factory(
             repository = cashReconciliationRepository,
@@ -77,6 +79,7 @@ fun CashierCashSessionRoute(
             terminalReceiptSequenceManager = terminalReceiptSequenceManager,
             onCashMoved = onCashMoved,
             shiftSender = shiftSender,
+            cashOuts = cashOuts,
         )
     )
 ) {
@@ -256,6 +259,7 @@ fun CashierCashSessionRoute(
             descriptionInput = uiState.pettyCashDescriptionInput.ifBlank { uiState.expenseDescriptionInput },
             isSubmitting = uiState.isSubmitting,
             errorMessage = uiState.errorMessage,
+            isUncertain = uiState.uncertainCashOut != null,
             onTypeChanged = viewModel::onPettyCashTypeChanged,
             onAmountChanged = viewModel::onPettyCashAmountChanged,
             onCategoryChanged = viewModel::onPettyCashCategoryChanged,

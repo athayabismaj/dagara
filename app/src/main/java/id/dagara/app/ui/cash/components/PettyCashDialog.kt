@@ -89,6 +89,8 @@ fun PettyCashDialog(
     descriptionInput: String,
     isSubmitting: Boolean = false,
     errorMessage: String? = null,
+    /** Catatan ini sudah dikirim dan jawabannya belum pasti: isinya terkunci, tombolnya memeriksa lagi. */
+    isUncertain: Boolean = false,
     onTypeChanged: (CashMovementType) -> Unit,
     onAmountChanged: (String) -> Unit,
     onCategoryChanged: (String) -> Unit,
@@ -119,9 +121,9 @@ fun PettyCashDialog(
         footer = { isTablet ->
             AppSheetFooter(
                 isTablet = isTablet,
-                primaryText = if (!isCashIn) "Simpan pengeluaran" else "Simpan kas masuk",
+                primaryText = if (isUncertain) "Periksa lagi" else if (!isCashIn) "Simpan pengeluaran" else "Simpan kas masuk",
                 onPrimaryClick = onConfirm,
-                secondaryText = "Batal",
+                secondaryText = if (isUncertain) "Tutup" else "Batal",
                 onSecondaryClick = onDismiss,
                 primaryEnabled = !isSubmitting,
                 secondaryEnabled = !isSubmitting,
@@ -148,7 +150,7 @@ fun PettyCashDialog(
                     Column(
                         modifier = Modifier
                             .weight(1f)
-                            .clickable {
+                            .clickable(enabled = !isUncertain) {
                                 onTypeChanged(CashMovementType.CASH_OUT)
                             }
                             .padding(top = 8.dp),
@@ -187,7 +189,7 @@ fun PettyCashDialog(
                     Column(
                         modifier = Modifier
                             .weight(1f)
-                            .clickable {
+                            .clickable(enabled = !isUncertain) {
                                 onTypeChanged(CashMovementType.CASH_IN)
                             }
                             .padding(top = 8.dp),
@@ -253,6 +255,7 @@ fun PettyCashDialog(
                             }
 
                             Surface(
+                                enabled = !isUncertain,
                                 onClick = {
                                     onCategoryChanged(cat)
                                     if (descriptionInput.isBlank() || currentCategories.any { descriptionInput.equals(it, ignoreCase = true) }) {
@@ -319,6 +322,7 @@ fun PettyCashDialog(
                         BasicTextField(
                             value = amountInput,
                             onValueChange = onAmountChanged,
+                            enabled = !isUncertain,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             singleLine = true,
                             textStyle = ownerTextStyle(
@@ -345,6 +349,7 @@ fun PettyCashDialog(
                         100_000L to "+100rb"
                     ).forEach { (addVal, label) ->
                         Surface(
+                            enabled = !isUncertain,
                             onClick = {
                                 onAmountChanged(applyPettyCashQuickChip(amountInput, addVal))
                             },
@@ -411,6 +416,7 @@ fun PettyCashDialog(
                         BasicTextField(
                             value = descriptionInput,
                             onValueChange = onDescriptionChanged,
+                            enabled = !isUncertain,
                             minLines = 2,
                             maxLines = 4,
                             textStyle = ownerTextStyle(

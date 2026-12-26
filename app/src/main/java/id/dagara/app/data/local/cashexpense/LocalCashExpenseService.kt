@@ -14,7 +14,6 @@ import id.dagara.app.data.sync.OfflineSessionAgePolicy
 import id.dagara.app.data.sync.TrustedOfflineClock
 import id.dagara.app.data.sync.runSuspendCatching
 import id.dagara.app.data.sync.v1.SyncPayloads
-import id.dagara.app.data.repository.v1.CashMovementPolicy
 import java.math.BigDecimal
 
 enum class CashMovementType {
@@ -45,8 +44,7 @@ class LocalCashExpenseService(
         val actionLabel = if (type == CashMovementType.CASH_IN) "kas masuk" else "pengeluaran"
 
         if (type == CashMovementType.CASH_IN) {
-            // /api/v1 hanya mengenal pengeluaran kas (lihat CashMovementPolicy).
-            return LocalCashExpenseResult.Failed(CashMovementPolicy.CASH_IN_NOT_SUPPORTED_MESSAGE)
+            return LocalCashExpenseResult.Failed(CASH_IN_NOT_SUPPORTED_MESSAGE)
         }
         if (cashSessionLocalId <= 0L) {
             return LocalCashExpenseResult.Failed("Sesi kas lokal belum valid.")
@@ -144,6 +142,8 @@ class LocalCashExpenseService(
     internal companion object {
         const val CASH_SESSION_OPEN = "OPEN"
         const val DEFAULT_CATEGORY = "OPERASIONAL"
+        const val CASH_IN_NOT_SUPPORTED_MESSAGE =
+            "Kas masuk belum didukung server. Catat hanya pengeluaran kas, atau minta pemilik mencatat penyesuaian."
     }
 }
 
