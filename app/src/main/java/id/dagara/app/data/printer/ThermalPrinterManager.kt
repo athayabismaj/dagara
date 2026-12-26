@@ -8,13 +8,24 @@ import id.dagara.app.data.media.ReceiptMediaLocalCache
 import id.dagara.app.data.model.CashTransactionDetail
 import id.dagara.app.data.model.StoreSettings
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 
 class ThermalPrinterManager(
     private val localAppSettingsDataSource: LocalAppSettingsDataSource,
     private val receiptMediaLocalCache: ReceiptMediaLocalCache? = null,
     private val tenantIdProvider: () -> String? = { null },
+    private val driver: PrinterDriver = ThermalPrinterDriver,
+    limits: PrinterLimits = PrinterLimits(),
 ) {
+    private val gate = PrinterGate(limits = limits)
+    private val health = PrinterHealth()
+
+    /** Printer yang gagal saat terakhir dipakai; `null` bila berhasil atau belum pernah dipakai sejak aplikasi dibuka. */
+    val problem: StateFlow<PrinterProblem?> = health.problem
+
+    /** Cetakan yang diminta sekarang harus menunggu label selesai. */
+    val isPrintingLabels: StateFlow<Boolean> = gate.isPrintingLabels
 
     suspend fun getAvailablePrinters(context: Context, type: PrinterConnectionType): List<PrinterDeviceItem> {
         return withContext(Dispatchers.IO) {
@@ -26,42 +37,17 @@ class ThermalPrinterManager(
         }
     }
 
-    suspend fun printReceipt(
-        context: Context,
-        transaction: CashTransactionDetail,
-        storeSettings: StoreSettings? = null,
-    ): PrinterResult = printReceiptWithSender(context, transaction, storeSettings) { bytes, prefs ->
-        sendDataToConfiguredPrinter(context, prefs.printerConnectionType, prefs.printerBluetoothAddress, bytes)
-    }
-
-    internal suspend fun printReceiptWithSender(
-        context: Context,
-        transaction: CashTransactionDetail,
-        storeSettings: StoreSettings? = null,
-        sender: suspend (bytes: ByteArray, prefs: DevicePreferences) -> PrinterResult,
-    ): PrinterResult = withContext(Dispatchers.IO) {
+    /** Struk untuk kertas dan setelan potong di HP ini. */
+    suspend fun receiptBytes(transaction: CashTransactionDetail, isReprint: Boolean = false): ByteArray = withContext(Dispatchers.IO) {
         val prefs = localAppSettingsDataSource.getDevicePreferences()
-
-        if (prefs.printerConnectionType == "SYSTEM") {
-            // Caller should open Android Print Framework dialog
-            return@withContext PrinterResult.Error("USE_SYSTEM_PRINT", PrinterErrorReason.SYSTEM_ONLY)
-        }
-
-        val cachedConfig = if (storeSettings == null) localAppSettingsDataSource.getCachedStoreConfig() else null
-        val resolvedStoreName = storeSettings?.storeName ?: cachedConfig?.storeName.orEmpty()
-        val resolvedAddress = storeSettings?.address ?: cachedConfig?.address.orEmpty()
-        val resolvedPhone = storeSettings?.phone ?: cachedConfig?.phone.orEmpty()
-        val resolvedHeader = storeSettings?.receiptHeader ?: cachedConfig?.receiptHeader.orEmpty()
-        val resolvedFooter = (storeSettings?.receiptFooter ?: cachedConfig?.receiptFooter).orEmpty()
-            .ifBlank { "Terima kasih telah berbelanja." }
-
+        val store = localAppSettingsDataSource.getCachedStoreConfig()
         val extras = runCatching { localAppSettingsDataSource.getReceiptIdentityExtras() }.getOrNull()
         val bankLines = id.dagara.app.data.sync.catalog.CatalogSyncRepository
             .decodeBankAccounts(extras?.bankAccountsJson)
             .map { ReceiptBankLine(it.bankName, it.accountNumber, it.accountHolder) }
 
         val tenantId = tenantIdProvider() ?: runCatching { localAppSettingsDataSource.getActiveTenantId() }.getOrNull()
-        val outletId = storeSettings?.outletId?.takeIf(String::isNotBlank) ?: extras?.outletId
+        val outletId = extras?.outletId
 
         val logoImage = if (extras?.showLogoOnReceipt == true && receiptMediaLocalCache != null && !outletId.isNullOrBlank()) {
             val file = receiptMediaLocalCache.getFile(tenantId, outletId, ReceiptMediaKind.LOGO)
@@ -76,42 +62,20 @@ class ThermalPrinterManager(
             null
         }
 
-        val receiptBytes = ReceiptEscPosFormatter.buildReceiptBytes(
+        ReceiptEscPosFormatter.buildReceiptBytes(
             transaction = transaction,
-            storeName = resolvedStoreName,
-            storeAddress = resolvedAddress,
-            storePhone = resolvedPhone,
-            receiptHeader = resolvedHeader,
-            receiptFooter = resolvedFooter,
+            storeName = store.storeName,
+            storeAddress = store.address.orEmpty(),
+            storePhone = store.phone.orEmpty(),
+            receiptHeader = store.receiptHeader.orEmpty(),
+            receiptFooter = store.receiptFooter.orEmpty().ifBlank { "Terima kasih telah berbelanja." },
             paperSize = prefs.paperSize,
-            openDrawer = prefs.openCashDrawer,
             autoCut = prefs.autoCutPaper,
             bankAccounts = bankLines,
             logoImage = logoImage,
             qrisImage = qrisImage,
+            isReprint = isReprint,
         )
-
-        val result = sender(receiptBytes, prefs)
-        if (result is PrinterResult.Error && (logoImage != null || qrisImage != null)) {
-            // Fallback aman: jika cetak dengan gambar gagal (printer tidak dukung GS v 0 dsb.),
-            // ulangi cetak dengan struk teks lengkap tanpa gambar.
-            val textOnlyBytes = ReceiptEscPosFormatter.buildReceiptBytes(
-                transaction = transaction,
-                storeName = resolvedStoreName,
-                storeAddress = resolvedAddress,
-                storePhone = resolvedPhone,
-                receiptHeader = resolvedHeader,
-                receiptFooter = resolvedFooter,
-                paperSize = prefs.paperSize,
-                openDrawer = prefs.openCashDrawer,
-                autoCut = prefs.autoCutPaper,
-                bankAccounts = bankLines,
-                logoImage = null,
-                qrisImage = null,
-            )
-            return@withContext sender(textOnlyBytes, prefs)
-        }
-        result
     }
 
     suspend fun printTestReceipt(
@@ -120,37 +84,35 @@ class ThermalPrinterManager(
     ): PrinterResult = withContext(Dispatchers.IO) {
         val prefs = localAppSettingsDataSource.getDevicePreferences()
 
-        if (prefs.printerConnectionType == "SYSTEM") {
-            return@withContext PrinterResult.Error("USE_SYSTEM_PRINT")
-        }
+        if (prefs.printerConnectionType == SYSTEM) return@withContext systemOnly()
 
         val resolvedStoreName = storeSettings?.storeName
             ?: localAppSettingsDataSource.getCachedStoreConfig().storeName
         val testBytes = ReceiptEscPosFormatter.buildTestReceipt(
             storeName = resolvedStoreName,
             paperSize = prefs.paperSize,
-            openDrawer = prefs.openCashDrawer,
             autoCut = prefs.autoCutPaper
         )
 
-        sendDataToConfiguredPrinter(context, prefs.printerConnectionType, prefs.printerBluetoothAddress, testBytes)
+        open(context, prefs).sendOnce(testBytes)
     }
 
     suspend fun testOpenCashDrawer(context: Context): PrinterResult = withContext(Dispatchers.IO) {
         val prefs = localAppSettingsDataSource.getDevicePreferences()
-        if (prefs.printerConnectionType == "SYSTEM") {
-            return@withContext PrinterResult.Error("Buka laci kasir hanya didukung pada printer thermal Bluetooth atau USB.")
+        if (prefs.printerConnectionType == SYSTEM) {
+            return@withContext systemOnly("Buka laci kasir hanya didukung pada printer thermal Bluetooth atau USB.")
         }
-        val pulseBytes = ReceiptEscPosFormatter.buildCashDrawerPulse()
-        sendDataToConfiguredPrinter(context, prefs.printerConnectionType, prefs.printerBluetoothAddress, pulseBytes)
+        open(context, prefs).sendOnce(ReceiptEscPosFormatter.buildCashDrawerPulse())
+    }
+
+    /** Membuka laci uang; `null` bila setelannya mati atau printernya tidak punya laci. */
+    suspend fun openCashDrawer(context: Context): PrinterResult? = withContext(Dispatchers.IO) {
+        val prefs = localAppSettingsDataSource.getDevicePreferences()
+        if (prefs.usesCashDrawer) open(context, prefs).sendOnce(ReceiptEscPosFormatter.buildCashDrawerPulse()) else null
     }
 
     suspend fun printCustomBytes(context: Context, data: ByteArray): PrinterResult = withContext(Dispatchers.IO) {
-        val prefs = localAppSettingsDataSource.getDevicePreferences()
-        if (prefs.printerConnectionType == "SYSTEM") {
-            return@withContext PrinterResult.Error("Pencetakan label / slip thermal membutuhkan printer Bluetooth atau USB.")
-        }
-        sendDataToConfiguredPrinter(context, prefs.printerConnectionType, prefs.printerBluetoothAddress, data)
+        openConfiguredPrinter(context).sendOnce(data)
     }
 
     suspend fun getPrinterPreferences(): DevicePreferences = withContext(Dispatchers.IO) {
@@ -159,41 +121,22 @@ class ThermalPrinterManager(
 
     suspend fun getPaperSize(): String = getPrinterPreferences().paperSize
 
-    /** Sambungan ke printer yang dipilih di Pengaturan, untuk kiriman bertahap seperti label. */
-    suspend fun openConfiguredPrinter(context: Context): PrinterOpenResult {
-        val prefs = getPrinterPreferences()
-        return open(context, prefs.printerConnectionType, prefs.printerBluetoothAddress)
+    /** Sambungan ke printer yang dipilih di Pengaturan. Pekerjaan cetak lain menunggu sampai sambungan ini ditutup. */
+    suspend fun openConfiguredPrinter(context: Context, isLabel: Boolean = false): PrinterOpenResult =
+        open(context, getPrinterPreferences(), isLabel)
+
+    private suspend fun open(context: Context, prefs: DevicePreferences, isLabel: Boolean = false): PrinterOpenResult {
+        val opened = gate.open(isLabel) {
+            driver.open(context, prefs.printerConnectionType, prefs.printerBluetoothAddress).let(PrinterRecovery::guard)
+        }
+        return health.watch(opened, prefs)
     }
 
-    private suspend fun sendDataToConfiguredPrinter(
-        context: Context,
-        connectionType: String,
-        address: String,
-        data: ByteArray,
-    ): PrinterResult = open(context, connectionType, address).sendOnce(data)
+    /** Printer bawaan Android dipakai lewat dialog cetaknya, bukan lewat perintah thermal. */
+    private fun systemOnly(message: String = "Cetak lewat dialog Android.") =
+        PrinterResult.Error(message, PrinterErrorReason.SYSTEM_ONLY)
 
-    private suspend fun open(context: Context, connectionType: String, address: String): PrinterOpenResult =
-        when (connectionType) {
-            "BLUETOOTH" -> if (address.isBlank()) {
-                failed("Printer Bluetooth belum dipilih. Silakan pilih printer di menu Pengaturan.", PrinterErrorReason.NOT_CONFIGURED)
-            } else {
-                BluetoothPrinterDriver.open(context, address)
-            }
-            "USB" -> {
-                // Tanpa pilihan, pakai printer USB pertama yang terpasang.
-                val target = address.ifBlank { UsbPrinterDriver.getConnectedUsbPrinters(context).firstOrNull()?.address }
-                if (target == null) {
-                    failed("Tidak ada printer USB yang terdeteksi. Pastikan kabel OTG terhubung.", PrinterErrorReason.NOT_CONFIGURED)
-                } else {
-                    UsbPrinterDriver.open(context, target)
-                }
-            }
-            "SYSTEM" -> failed(
-                "Pencetakan label / slip thermal membutuhkan printer Bluetooth atau USB.",
-                PrinterErrorReason.SYSTEM_ONLY,
-            )
-            else -> failed("Tipe koneksi printer tidak dikenali: $connectionType", PrinterErrorReason.OTHER)
-        }.let(PrinterRecovery::guard)
-
-    private fun failed(message: String, reason: PrinterErrorReason) = PrinterOpenResult.Failed(PrinterResult.Error(message, reason))
+    private companion object {
+        const val SYSTEM = "SYSTEM"
+    }
 }

@@ -24,7 +24,9 @@ diputuskan dari status HTTP, `error.code`, dan `details.retryable`, tidak pernah
 Yang saling bergantung tetap berurutan (`SyncDependencyGate`):
 
 - Buka shift, lalu penjualan dan pengeluarannya, lalu tutup shift.
-- Pelanggan baru, lalu notanya.
+- Pelanggan baru, lalu notanya. Saat online, pelanggan baru dikirim sendiri sebelum pembayarannya (`NewCustomerSender`) dengan
+  isi dan `clientGeneratedId` dari antrean. Server tidak terjangkau: penjualannya disimpan di HP. Sebab lain (ditolak, 429,
+  500, dibuat kasir lain) ditampilkan, dan isian pembayarannya tetap.
 - Tutup shift menunggu penjualannya paling lama sampai penjualan itu gagal 5 kali (sekitar 15 menit).
   Setelah itu penutupan dikirim supaya shift berikutnya tidak ikut tertahan. Penjualan susulan tetap
   diterima server pada shift yang sudah tutup, lalu kasnya dihitung ulang.

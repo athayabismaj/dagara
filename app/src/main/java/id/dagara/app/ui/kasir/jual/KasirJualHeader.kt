@@ -69,6 +69,8 @@ internal data class KasirHeaderInfo(
     val hasMenuButton: Boolean,
     val hasMenuMark: Boolean = false,
     val isPrinterMissing: Boolean = false,
+    /** Sudah diatur, tetapi gagal saat terakhir dipakai. */
+    val isPrinterFailing: Boolean = false,
     val heldCartsCount: Int = 0,
     val canHoldCart: Boolean = false,
 )
@@ -122,7 +124,7 @@ internal fun KasirPhoneHeader(
                             .background(colors.hover, RoundedCornerShape(20.dp)),
                     )
                     Row {
-                        if (info.isPrinterMissing) PrinterIcon(actions, colors)
+                        PrinterIcon(info, actions, colors)
                         KasirHeaderIcon(
                             icon = OwnerIcons.Search,
                             description = "Cari produk",
@@ -165,7 +167,7 @@ internal fun KasirTabletHeader(
     Column(modifier = modifier.fillMaxWidth().statusBarsPadding().padding(top = 12.dp)) {
         Row(modifier = Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
             KasirTitle(colors, Modifier.weight(1f))
-            if (info.isPrinterMissing) PrinterIcon(actions, colors)
+            PrinterIcon(info, actions, colors)
             KasirToolsMenu(info, actions, colors)
         }
         KasirSearchField(
@@ -198,13 +200,16 @@ private fun KasirTitle(colors: DagaraColorTokens, modifier: Modifier) {
 }
 
 @Composable
-private fun PrinterIcon(actions: KasirJualActions, colors: DagaraColorTokens) = KasirHeaderIcon(
-    icon = OwnerIcons.PrinterOff,
-    description = "Printer belum diatur. Atur sekarang",
-    tint = colors.teksPeringatan,
-    testTag = "kasir-printer-missing",
-    onClick = actions.onPrinterClick,
-)
+private fun PrinterIcon(info: KasirHeaderInfo, actions: KasirJualActions, colors: DagaraColorTokens) {
+    if (!info.isPrinterMissing && !info.isPrinterFailing) return
+    KasirHeaderIcon(
+        icon = OwnerIcons.PrinterOff,
+        description = if (info.isPrinterMissing) "Printer belum diatur. Atur sekarang" else "Printer bermasalah saat terakhir dipakai. Periksa sekarang",
+        tint = colors.teksPeringatan,
+        testTag = if (info.isPrinterMissing) "kasir-printer-missing" else "kasir-printer-failing",
+        onClick = actions.onPrinterClick,
+    )
+}
 
 @Composable
 internal fun KasirHeaderIcon(

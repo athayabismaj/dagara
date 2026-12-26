@@ -53,11 +53,8 @@ internal fun PembayaranBerhasilRoute(
     onSetUpPrinter: () -> Unit,
 ) {
     val context = LocalContext.current
-    val appContext = context.applicationContext
     val viewModel: PembayaranBerhasilViewModel = viewModel(
-        factory = viewModelFactory {
-            PembayaranBerhasilViewModel(container::loadSaleReceipt) { detail -> container.printSaleReceipt(appContext, detail) }
-        },
+        factory = viewModelFactory { PembayaranBerhasilViewModel(container::loadSaleReceipt, container.salePrinter) },
     )
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val storeIdentity = LocalStoreIdentity.current
@@ -68,10 +65,10 @@ internal fun PembayaranBerhasilRoute(
 
     // Jumlah yang belum terkirim berubah saat penjualan ini terkirim.
     LaunchedEffect(sale.orderId, unsentCount) { viewModel.show(sale) }
-    LaunchedEffect(state.androidPrint) {
-        val detail = state.androidPrint ?: return@LaunchedEffect
+    LaunchedEffect(state.print.androidPrint) {
+        val (detail, isReprint) = state.print.androidPrint ?: return@LaunchedEffect
         viewModel.onAndroidPrintOpened()
-        printTransactionReceiptPdf(context, detail, storeIdentity)
+        printTransactionReceiptPdf(context, detail, storeIdentity, isReprint)
     }
 
     val receipt = state.receipt?.takeIf { state.orderId == sale.orderId }

@@ -148,7 +148,7 @@ class KasirJualScreenshotTest {
 
     @Test @Config(qualifiers = MENDATAR) fun tabletMendatar() = tangkap("mendatar")
 
-    @Test @Config(qualifiers = "w1280dp-h800dp-night-mdpi") fun tabletMendatarGelap() = tangkap("mendatar_gelap")
+    @Test @Config(qualifiers = "w1280dp-h800dp-night-mdpi") fun tabletMendatarGelap() = tangkap("mendatar_gelap", signals = KasirJualSignals(isPrinterFailing = true))
 
     @Test fun hpSidebar() = tangkap("hp_sidebar", sidebar = true)
 

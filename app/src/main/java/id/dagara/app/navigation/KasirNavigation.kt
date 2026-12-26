@@ -9,6 +9,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.navigation.NavHostController
 import id.dagara.app.data.di.AppContainer
+import id.dagara.app.data.local.database.DevicePreferences
 import id.dagara.app.data.local.entity.LocalCashSessionEntity
 import id.dagara.app.data.repository.SyncMonitoringSnapshot
 import id.dagara.app.data.session.SessionUser
@@ -76,18 +77,20 @@ internal fun rememberKasirSidebarSignals(
         }
     }.collectAsState(initial = null)
     // Pengaturan printer dibaca ulang setiap pindah halaman, jadi tandanya hilang sepulang dari Pengaturan.
-    var isPrinterConfigured by remember { mutableStateOf<Boolean?>(null) }
+    var printer by remember { mutableStateOf<DevicePreferences?>(null) }
     LaunchedEffect(appContainer, isCashier, currentRoute) {
         if (isCashier) {
-            isPrinterConfigured = withContext(Dispatchers.IO) {
-                appContainer.localAppSettingsDataSource.getDevicePreferences().isPrinterConfigured
-            }
+            printer = withContext(Dispatchers.IO) { appContainer.localAppSettingsDataSource.getDevicePreferences() }
         }
     }
-    return remember(user?.outletName, isPrinterConfigured, isShiftOpen, offlineStatus, snapshot) {
+    val printerProblem by appContainer.thermalPrinterManager.problem.collectAsState()
+    val isPrinterConfigured = printer?.isPrinterConfigured
+    val isPrinterFailing = printer?.let { printerProblem?.isAbout(it) } == true
+    return remember(user?.outletName, isPrinterConfigured, isPrinterFailing, isShiftOpen, offlineStatus, snapshot) {
         KasirSidebarSignals(
             outletName = user?.outletName,
             isPrinterConfigured = isPrinterConfigured,
+            isPrinterFailing = isPrinterFailing,
             isShiftOpen = isShiftOpen,
             unsentCount = offlineStatus.totalSyncBadgeCount,
             otherUsersUnsentCount = offlineStatus.otherUsersPendingSyncCount,

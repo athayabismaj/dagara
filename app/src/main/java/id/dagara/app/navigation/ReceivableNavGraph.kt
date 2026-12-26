@@ -206,6 +206,7 @@ internal fun NavGraphBuilder.receivableGraph(navController: NavHostController, s
                             ?.set(PIUTANG_PAYMENT_FEEDBACK_KEY, feedback)
                         navController.popBackStack()
                     },
+                    onCashReceived = appContainer.cashDrawer::open,
                     onDashboardClick = { navController.navigate(AppRoute.Dashboard.route) { launchSingleTop = true } },
                     onReceivablesClick = { navController.navigate(AppRoute.Receivables.tagihanRoute) { launchSingleTop = true } },
                     onCustomersClick = { navController.navigate(AppRoute.Customers.route) { launchSingleTop = true } },

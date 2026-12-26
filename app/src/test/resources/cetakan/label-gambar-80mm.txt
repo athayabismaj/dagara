@@ -1,0 +1,9 @@
+29442 byte, sidik 62d57984dd25c9f1
+<1B 40>[gambar 576 x 64, sidik 5c91d27568df5d0b]
+[gambar 576 x 64, sidik 6f3ff1e5fe63edd1]
+[gambar 576 x 64, sidik 5381903751df66a7]
+[gambar 576 x 64, sidik 1b9c723b8882ea77]
+[gambar 576 x 64, sidik 1b9c723b8882ea77]
+[gambar 576 x 64, sidik 8f16a564b124f0c6]
+[gambar 576 x 24, sidik 55c35f831f189e87]
+<1B 64 03><1D 56 01><1B 40>

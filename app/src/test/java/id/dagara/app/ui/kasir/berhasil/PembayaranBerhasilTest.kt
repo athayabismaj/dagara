@@ -21,6 +21,7 @@ import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
 import id.dagara.app.data.model.CashTransactionDetail
+import id.dagara.app.data.printer.PrinterErrorReason
 import id.dagara.app.ui.checkout.CompletedPayment
 import id.dagara.app.ui.checkout.CompletedSale
 import id.dagara.app.ui.theme.DagaraTheme
@@ -58,8 +59,13 @@ class PembayaranBerhasilTest {
         onWhatsApp = { done += "wa" }, onInvoice = { done += "faktur" }, onDeliveryNote = { done += "surat" }, onOpenReceipt = { done += "struk" },
     )
 
-    private fun ready(print: PrintStatus = PrintStatus.Idle, isUnsent: Boolean = false) =
-        PembayaranBerhasilUiState("1", SaleReceipt(sampleReceiptDetail(), isUnsent), print = print)
+    private fun ready(
+        print: PrintStatus = PrintStatus.Idle,
+        isUnsent: Boolean = false,
+        wasSent: Boolean = false,
+        drawerProblem: PrinterErrorReason? = null,
+    ) =
+        PembayaranBerhasilUiState("1", SaleReceipt(sampleReceiptDetail(), isUnsent), print = SalePrint(print, wasSent, drawerProblem))
 
     private fun show(shown: CompletedSale = sale, with: PembayaranBerhasilUiState = state) {
         sale = shown
@@ -99,9 +105,12 @@ class PembayaranBerhasilTest {
             PembayaranBerhasilUiState("1", isLoading = true) to "berhasil-cetak",
             PembayaranBerhasilUiState("1") to "berhasil-muat-lagi",
             ready(PrintStatus.Printing) to "berhasil-cetak",
-            ready(PrintStatus.Printed) to "berhasil-cetak",
+            ready(PrintStatus.Checking) to "berhasil-cetak",
+            ready(PrintStatus.Printed, wasSent = true) to "berhasil-cetak",
+            ready(PrintStatus.ReceiptMissing) to "berhasil-cetak",
+            ready(drawerProblem = PrinterErrorReason.CONNECT_FAILED) to "berhasil-cetak",
             ready(PrintStatus.NotConfigured) to "berhasil-atur-printer",
-            ready(PrintStatus.Failed("Printer tidak menjawab.")) to "berhasil-cetak",
+            ready(PrintStatus.Failed(PrinterErrorReason.CONNECT_FAILED)) to "berhasil-cetak",
         )
         states.forEach { (shown, button) ->
             state = shown
@@ -113,13 +122,41 @@ class PembayaranBerhasilTest {
     }
 
     @Test fun `gagal cetak menyebut pembayarannya sudah tersimpan dan menawarkan cetak ulang`() {
-        show(with = ready(PrintStatus.Failed("Printer tidak menjawab.")))
-        rule.onNodeWithText("Pembayaran sudah tersimpan. Printer tidak menjawab.", substring = true).performScrollTo().assertIsDisplayed()
+        show(with = ready(PrintStatus.Failed(PrinterErrorReason.CONNECT_FAILED)))
+        rule.onNodeWithText("Pembayaran sudah tersimpan. Printer tidak tersambung.", substring = true).performScrollTo().assertIsDisplayed()
         tag("berhasil-cetak").assertTextContains("Cetak ulang").performClick()
         state = ready(PrintStatus.Printing)
         rule.waitForIdle()
         tag("berhasil-cetak").assertTextContains("Mencetak…").assertIsNotEnabled()
         assertEquals(listOf("cetak"), done)
+    }
+
+    @Test fun `yang mungkin sudah keluar di kertas disuruh diperiksa dulu, laci yang macet ikut disebut`() {
+        show(with = ready(PrintStatus.Failed(PrinterErrorReason.WRITE_FAILED, mayHavePrinted = true), wasSent = true))
+        rule.onNodeWithText("Periksa kertasnya dulu.", substring = true).performScrollTo().assertIsDisplayed()
+        state = ready(PrintStatus.Failed(PrinterErrorReason.BLUETOOTH_OFF), drawerProblem = PrinterErrorReason.BLUETOOTH_OFF)
+        rule.waitForIdle()
+        rule.onNodeWithText("Struk gagal dicetak dan laci tidak terbuka").performScrollTo().assertIsDisplayed()
+        rule.onAllNodesWithTag("berhasil-laci").assertCountEquals(0)
+        state = ready(drawerProblem = PrinterErrorReason.CONNECT_FAILED)
+        rule.waitForIdle()
+        rule.onNodeWithText("Laci tidak terbuka").performScrollTo().assertIsDisplayed()
+        tag("berhasil-cetak").assertTextContains("Cetak struk")
+        state = ready(wasSent = true)
+        rule.waitForIdle()
+        tag("berhasil-cetak").assertTextContains("Cetak ulang")
+    }
+
+    @Test fun `struk yang menunggu label tidak terlihat gagal, dan kabarnya hilang setelah gilirannya`() {
+        val waiting = PembayaranBerhasilUiState("1", SaleReceipt(sampleReceiptDetail(), false), print = SalePrint(PrintStatus.Printing, isWaitingForLabels = true))
+        show(with = waiting)
+        rule.onNodeWithText("Menunggu label selesai dicetak").performScrollTo().assertIsDisplayed()
+        rule.onAllNodesWithTag("berhasil-gagal-cetak").assertCountEquals(0)
+        tag("berhasil-cetak").assertTextContains("Tunggu…").assertIsNotEnabled()
+        tag("berhasil-transaksi-baru").assertIsEnabled()
+        state = ready(PrintStatus.Printing)
+        rule.waitForIdle()
+        rule.onAllNodesWithTag("berhasil-menunggu-label").assertCountEquals(0)
     }
 
     @Test fun `penjualan offline ditulis akan dikirim, dan hilang setelah terkirim`() {
@@ -145,10 +182,21 @@ class PembayaranBerhasilTest {
 
     @Test fun gambarTunai() = gambar("tunai", soldCash)
     @Test @Config(qualifiers = GELAP) fun gambarTempoGelap() = gambar("tempo_gelap", soldCredit)
+    @Test fun gambarMenungguLabel() = gambar("menunggu_label", soldCash, ready(PrintStatus.Printing).let { it.copy(print = it.print.copy(isWaitingForLabels = true)) })
+    @Test @Config(qualifiers = GELAP) fun gambarMenungguLabelGelap() =
+        gambar("menunggu_label_gelap", soldCash, ready(PrintStatus.Printing).let { it.copy(print = it.print.copy(isWaitingForLabels = true)) })
     @Test fun gambarDp() = gambar("dp", soldDp)
     @Test fun gambarCampurOffline() = gambar("campur_offline", soldMixed.copy(isOffline = true), ready(isUnsent = true))
-    @Test fun gambarGagalCetak() = gambar("gagal_cetak", soldCash, ready(PrintStatus.Failed("Printer tidak menjawab.")))
-    @Test @Config(qualifiers = GELAP) fun gambarGagalCetakGelap() = gambar("gagal_cetak_gelap", soldCash, ready(PrintStatus.Failed("Printer tidak menjawab.")))
+    @Test fun gambarGagalCetak() = gambar("gagal_cetak", soldCash, ready(PrintStatus.Failed(PrinterErrorReason.CONNECT_FAILED)))
+    @Test @Config(qualifiers = GELAP) fun gambarGagalCetakGelap() = gambar("gagal_cetak_gelap", soldCash, ready(PrintStatus.Failed(PrinterErrorReason.CONNECT_FAILED)))
+    @Test fun gambarMungkinTercetak() = gambar(
+        "mungkin_tercetak", soldCash, ready(PrintStatus.Failed(PrinterErrorReason.WRITE_FAILED, mayHavePrinted = true), wasSent = true),
+    )
+    @Test @Config(qualifiers = GELAP) fun gambarLaciGelap() =
+        gambar("laci_gelap", soldCash, ready(PrintStatus.Printed, wasSent = true, drawerProblem = PrinterErrorReason.CONNECT_FAILED))
+    @Test @Config(qualifiers = "w1280dp-h800dp-mdpi") fun gambarGagalDanLaciMendatar() = gambar(
+        "gagal_laci_mendatar", soldCash, ready(PrintStatus.Failed(PrinterErrorReason.BLUETOOTH_OFF), drawerProblem = PrinterErrorReason.BLUETOOTH_OFF),
+    )
     @Test @Config(fontScale = 1.3f) fun gambarHurufBesar() = gambar("huruf_besar", soldCredit)
     @Test @Config(qualifiers = "w800dp-h1280dp-mdpi") fun gambarTegak() = gambar("tegak", soldCash)
     @Test @Config(qualifiers = "w1280dp-h800dp-night-mdpi") fun gambarMendatarGelap() = gambar("mendatar_gelap", soldCredit)

@@ -71,7 +71,7 @@ class EscPosBuilderTest {
                     customerName = null, type = "SALE", status = "PAID", total = BigDecimal.TEN, paidAmount = BigDecimal.TEN,
                     amountTendered = BigDecimal.TEN, changeAmount = BigDecimal.ZERO, createdAt = "2026-12-23T10:30:00Z", items = emptyList(),
                 ),
-                storeName = "Toko", storeAddress = "", storePhone = "", paperSize = "58mm", openDrawer = false, autoCut = false,
+                storeName = "Toko", storeAddress = "", storePhone = "", paperSize = "58mm", autoCut = false,
             ),
             Charsets.ISO_8859_1,
         )
@@ -116,7 +116,6 @@ class EscPosBuilderTest {
             storeAddress = "Jl. Raya No. 123",
             storePhone = "081234567890",
             paperSize = "58mm",
-            openDrawer = true,
             autoCut = true
         )
 

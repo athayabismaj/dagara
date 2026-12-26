@@ -25,6 +25,7 @@ internal fun PiutangBayarRoute(
     pendingSubmissionStore: PendingSubmissionStore?,
     onBack: () -> Unit,
     onPaymentSuccess: (String) -> Unit,
+    onCashReceived: () -> Unit,
     onDashboardClick: () -> Unit = {},
     onReceivablesClick: () -> Unit = {},
     onCustomersClick: () -> Unit = {},
@@ -40,6 +41,8 @@ internal fun PiutangBayarRoute(
             customerRepository = customerRepository,
             offlineStatusRepository = offlineStatusRepository,
             pendingSubmissionStore = pendingSubmissionStore,
+            // Tunai yang diterima pemilik dicatat server di luar laci kasir.
+            onCashReceived = { if (sessionUser.role.equals("KASIR", ignoreCase = true)) onCashReceived() },
         ),
     )
     val state by viewModel.uiState.collectAsState()

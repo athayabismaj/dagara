@@ -11,6 +11,7 @@ import id.dagara.app.data.model.ManagerApprovalGrant
 import id.dagara.app.data.model.ManagerApprovalResourceType
 import id.dagara.app.data.model.ManagerApprovalStatus
 import id.dagara.app.data.model.RefundDisposition
+import id.dagara.app.data.model.TransactionPaymentDetail
 import id.dagara.app.data.model.TransactionRefundResult
 import id.dagara.app.data.model.TransactionVoidResult
 import id.dagara.app.data.model.remainingAmount
@@ -343,6 +344,71 @@ class CashierTransactionActionViewModelTest {
         assertEquals(2, repository.payDebtCalls)
         assertEquals(0, BigDecimal("150000.50").compareTo(repository.lastPayDebtAmount))
         assertEquals(0, BigDecimal.ZERO.compareTo(viewModel.uiState.value.selectedTransaction?.remainingAmount()))
+    }
+
+    @Test
+    fun `cash drawer opens only when a cashier returns cash`() = runTest(dispatcher) {
+        fun paid(method: String, source: String = "CHECKOUT") =
+            TransactionPaymentDetail("pay-$method", method, BigDecimal("100000"), paymentSource = source, paidAt = "2026-09-01T00:00:00Z")
+        val cases = listOf(
+            Triple("KASIR", listOf(paid("CASH")), 1),
+            Triple("KASIR", listOf(paid("TRANSFER"), paid("CASH")), 1),
+            Triple("KASIR", listOf(paid("TRANSFER")), 0),
+            Triple("KASIR", listOf(paid("QRIS")), 0),
+            Triple("KASIR", emptyList(), 0),
+            // Cicilan bukan uang penjualan yang dikembalikan server.
+            Triple("KASIR", listOf(paid("CASH", source = "RECEIVABLE_PAYMENT")), 0),
+            // Yang dilakukan pemilik terjadi di luar laci shift kasir.
+            Triple("OWNER", listOf(paid("CASH")), 0),
+        )
+        for ((role, payments, opened) in cases) for (isVoid in listOf(true, false)) {
+            val repository = FakeTransactionActionRepository()
+            repository.detail = transactionDetail().copy(payments = payments)
+            var drawer = 0
+            val viewModel = CashierTransactionHistoryViewModel(repository = repository, actorRole = role, onCashReturned = { drawer++ })
+            viewModel.loadReceipt(repository.detail.id)
+            advanceUntilIdle()
+            if (isVoid) {
+                viewModel.showVoidDialog()
+                viewModel.onVoidReasonChanged("Barang rusak")
+                viewModel.submitVoid()
+            } else {
+                viewModel.showRefundDialog()
+                viewModel.onRefundReasonChanged("Barang rusak")
+                viewModel.submitRefund()
+            }
+            advanceUntilIdle()
+            if (role == "KASIR") {
+                assertEquals("belum disetujui, uang belum keluar", 0, drawer)
+                viewModel.onManagerApprovalGranted(grant(if (isVoid) ManagerApprovalAction.VOID_TRANSACTION else ManagerApprovalAction.REFUND_TRANSACTION))
+                advanceUntilIdle()
+            }
+            assertEquals(1, if (isVoid) repository.voidCalls else repository.refundCalls)
+            assertEquals("$role batal=$isVoid ${payments.map { it.method }}", opened, drawer)
+        }
+    }
+
+    @Test
+    fun `cash drawer waits until the void is certain and then opens once`() = runTest(dispatcher) {
+        val repository = FakeTransactionActionRepository(voidErrorOnce = "NETWORK_TIMEOUT")
+        repository.detail = transactionDetail().copy(
+            payments = listOf(TransactionPaymentDetail("pay-1", "CASH", BigDecimal("100000"), paidAt = "2026-09-01T00:00:00Z")),
+        )
+        var drawer = 0
+        val viewModel = CashierTransactionHistoryViewModel(repository = repository, actorRole = "KASIR", onCashReturned = { drawer++ })
+        viewModel.loadReceipt(repository.detail.id)
+        advanceUntilIdle()
+        viewModel.showVoidDialog()
+        viewModel.onVoidReasonChanged("Salah memilih barang")
+        viewModel.submitVoid()
+        viewModel.onManagerApprovalGranted(grant(ManagerApprovalAction.VOID_TRANSACTION))
+        advanceUntilIdle()
+        assertEquals(1, repository.voidCalls)
+        assertEquals("belum pasti tersimpan", 0, drawer)
+        viewModel.submitVoid()
+        advanceUntilIdle()
+        assertEquals(2, repository.voidCalls)
+        assertEquals(1, drawer)
     }
 
     private suspend fun loadedViewModel(

@@ -125,7 +125,7 @@ class PinLockPolicySettingsAndOnDemandSetupTest {
     @Test
     fun saveKeepsPreferencesThatAreNotShown() = runTest(testDispatcher) {
         val dataSource = LocalAppSettingsDataSource(FakePolicySettingDao())
-        dataSource.setDevicePreferences(dataSource.getDevicePreferences().copy(autoPrintReceipt = false))
+        dataSource.setDevicePreferences(dataSource.getDevicePreferences().copy(scannerSoundFeedback = false))
         val viewModel = DeviceSettingsViewModel(
             localSettings = dataSource,
             printerManager = ThermalPrinterManager(dataSource),
@@ -140,7 +140,12 @@ class PinLockPolicySettingsAndOnDemandSetupTest {
 
         val saved = dataSource.getDevicePreferences()
         assertEquals("80mm", saved.paperSize)
-        assertFalse(saved.autoPrintReceipt)
+        assertFalse(saved.scannerSoundFeedback)
+        assertFalse("Cetak otomatis tidak menyala tanpa dipilih", saved.autoPrintReceipt)
+        viewModel.edit { copy(autoPrintReceipt = true) }
+        viewModel.save()
+        advanceUntilIdle()
+        assertTrue(dataSource.getDevicePreferences().autoPrintReceipt)
         assertFalse("Buka dengan sidik jari hanya untuk pemilik", saved.ownerBiometricUnlock)
         assertFalse(viewModel.uiState.value.hasChanges)
     }

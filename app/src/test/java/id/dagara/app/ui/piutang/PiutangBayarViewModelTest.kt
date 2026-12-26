@@ -161,6 +161,35 @@ class PiutangBayarViewModelTest {
         assertNotNull(vm.uiState.value.lastReceipt)
     }
 
+    @Test
+    fun cashInstallmentReportsOnceAndOnlyAfterItIsSaved() = runTest {
+        var isLost = true
+        var cash = 0
+        val repo = FakeBatchRepo { command ->
+            if (isLost) RepositoryResult.Exception(java.io.IOException("terputus")) else RepositoryResult.Success(receipt(command.amount))
+        }
+        fun open() = PiutangBayarViewModel("cust-8", receivableRepository = repo, todayProvider = { today }, onCashReceived = { cash++ })
+        val vm = open()
+        advanceUntilIdle()
+        vm.submit()
+        advanceUntilIdle()
+        assertEquals("belum pasti tersimpan", 0, cash)
+        isLost = false
+        vm.submit()
+        advanceUntilIdle()
+        assertEquals(1, cash)
+
+        PiutangPaymentMethod.entries.filter { it != PiutangPaymentMethod.TUNAI }.forEach { method ->
+            val other = open()
+            advanceUntilIdle()
+            other.onMethodChanged(method)
+            other.submit()
+            advanceUntilIdle()
+        }
+        assertEquals("transfer dan QRIS tidak menyentuh laci", 1, cash)
+        assertEquals(1 + PiutangPaymentMethod.entries.size, repo.batchCommands.size)
+    }
+
     private fun receipt(amount: BigDecimal) = ReceivablePaymentReceipt(
         id = "b-1", paymentNumber = "RCP-21122026-001", receivableId = "", customerId = "cust-8",
         customerName = "UD Sinar Abadi", amount = amount, method = "tunai", reference = null, notes = null,

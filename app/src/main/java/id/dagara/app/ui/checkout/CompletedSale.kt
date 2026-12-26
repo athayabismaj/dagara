@@ -32,6 +32,9 @@ data class CompletedSale(
     val warning: String? = null,
 ) {
     val received: Long get() = payments.sumOf { it.amount }
+
+    /** Tunai, DP tunai, atau bagian tunai bayar campur: uangnya masuk ke laci. */
+    val hasCash: Boolean get() = payments.any { it.method == CheckoutV1PaymentMapper.CASH && it.amount > 0 }
 }
 
 /** [method] memakai nama server: `CASH`, `TRANSFER`, `QRIS`. Untuk tunai, [amount] adalah uang yang diterima. */

@@ -108,13 +108,15 @@ class CashReconciliationMoneyInputTest {
     @Test
     fun onlineExpense_parsesThousandSeparatedInputsWithoutTruncation() = runTest(testDispatcher) {
         val onlineRepo = RecordingOnlineCashRepo()
+        var drawer = 0
         val vm = CashReconciliationViewModel(
             repository = onlineRepo,
             cashSessionLocalDataSource = CashSessionLocalDataSource(database.cashSessionDao()),
             localCashSessionService = LocalCashSessionService(database, deviceId = "android-dev-1"),
             localCashExpenseService = LocalCashExpenseService(database, deviceId = "android-dev-1"),
             cashierUserId = "kasir-1",
-            actorRole = "KASIR"
+            actorRole = "KASIR",
+            onCashMoved = { drawer++ },
         )
         advanceUntilIdle()
 
@@ -152,6 +154,7 @@ class CashReconciliationMoneyInputTest {
         advanceUntilIdle()
         assertEquals("Nominal wajib diisi dengan angka valid.", vm.uiState.value.errorMessage)
         assertEquals(countBeforeRejected, onlineRepo.recordedExpenses.size)
+        assertEquals("laci dibuka sekali untuk tiap pengeluaran yang tercatat", countBeforeRejected, drawer)
     }
 
     @Test

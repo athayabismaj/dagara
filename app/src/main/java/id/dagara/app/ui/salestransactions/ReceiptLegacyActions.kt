@@ -25,12 +25,17 @@ import id.dagara.app.data.printer.DELIVERY_FEE_LABEL
 import id.dagara.app.data.printer.DELIVERY_FEE_OUTSIDE_TOTAL_LABEL
 import id.dagara.app.data.printer.DELIVERY_FEE_OUTSIDE_TOTAL_NOTE
 import id.dagara.app.data.printer.DeliveryOrderFormatter
+import id.dagara.app.data.printer.PrinterErrorReason
+import id.dagara.app.data.printer.PrinterResult
+import id.dagara.app.data.printer.REPRINT_MARK
+import id.dagara.app.data.printer.androidPrintJobName
 import id.dagara.app.data.printer.receiptAdjustments
 import id.dagara.app.data.remote.dto.ReceiptBankAccountDto
 import id.dagara.app.ui.common.displayContactLine
 import id.dagara.app.ui.common.displayReceiptSubtitle
 import id.dagara.app.ui.common.displayReceiptTitle
 import id.dagara.app.ui.components.notifications.AppNotifier
+import id.dagara.app.ui.kasir.berhasil.WAITING_FOR_LABELS_TEXT
 import id.dagara.app.ui.dashboard.owner.formatIndonesianDateShort
 import java.io.FileOutputStream
 import java.math.BigDecimal
@@ -245,27 +250,30 @@ internal fun printTransactionReceipt(
     onFeedback: ((String, Boolean) -> Unit)? = null,
 ) {
     val app = context.applicationContext as? id.dagara.app.DagaraApplication
-    val printerManager = app?.appContainer?.thermalPrinterManager
+    val printer = app?.appContainer?.receiptPrinter
 
-    if (printerManager == null) {
+    if (printer == null) {
         printTransactionReceiptPdf(context, transaction, storeConfig)
         return
     }
 
     val scope = coroutineScope ?: CoroutineScope(Dispatchers.Main)
     scope.launch {
-        val result = printerManager.printReceipt(context, transaction)
+        if (printer.isWaitingForLabels) {
+            onFeedback?.invoke(WAITING_FOR_LABELS_TEXT, false) ?: notifier?.info(WAITING_FOR_LABELS_TEXT, key = "print_receipt")
+        }
+        val result = printer.print(transaction)
         when (result) {
-            is id.dagara.app.data.printer.PrinterResult.Success -> {
+            is PrinterResult.Success -> {
                 if (onFeedback != null) {
                     onFeedback("Struk berhasil dicetak ke printer.", false)
                 } else {
                     notifier?.success("Struk berhasil dicetak ke printer.", key = "print_receipt")
                 }
             }
-            is id.dagara.app.data.printer.PrinterResult.Error -> {
-                if (result.message == "USE_SYSTEM_PRINT") {
-                    printTransactionReceiptPdf(context, transaction, storeConfig)
+            is PrinterResult.Error -> {
+                if (result.reason == PrinterErrorReason.SYSTEM_ONLY) {
+                    printTransactionReceiptPdf(context, transaction, storeConfig, isReprint = printer.isReprint(transaction))
                 } else if (onFeedback != null) {
                     onFeedback(result.message, true)
                 } else {
@@ -284,11 +292,12 @@ internal fun printTransactionReceiptPdf(
     context: Context,
     transaction: CashTransactionDetail,
     storeConfig: CachedStoreConfig = CachedStoreConfig(),
+    isReprint: Boolean = false,
 ) {
     val printManager = context.getSystemService(Context.PRINT_SERVICE) as PrintManager
     printManager.print(
-        "${if (transaction.status.equals("voided", true)) "Void" else "Faktur"}-${transaction.receiptNumber()}",
-        TransactionReceiptPrintAdapter(context, transaction, storeConfig),
+        androidPrintJobName(transaction),
+        TransactionReceiptPrintAdapter(context, transaction, storeConfig, isReprint),
         PrintAttributes.Builder()
             .setMediaSize(PrintAttributes.MediaSize.ISO_A5)
             .setColorMode(PrintAttributes.COLOR_MODE_COLOR)
@@ -300,6 +309,7 @@ private class TransactionReceiptPrintAdapter(
     private val context: Context,
     private val transaction: CashTransactionDetail,
     private val storeConfig: CachedStoreConfig = CachedStoreConfig(),
+    private val isReprint: Boolean = false,
 ) : PrintDocumentAdapter() {
     private lateinit var attributes: PrintAttributes
 
@@ -507,6 +517,7 @@ private class TransactionReceiptPrintAdapter(
             canvas.drawText(storeContact, headerTextLeft, y, storeSubPaint)
         }
         canvas.drawText("Dicetak: ${java.text.SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.forLanguageTag("id-ID")).format(java.util.Date())}", right, y, rightMutedPaint)
+        if (isReprint) canvas.drawText(REPRINT_MARK, badgeRect.left - 6f, badgeRect.bottom - 3f, rightMutedPaint)
         y += 8f
 
         canvas.drawLine(left, y, right, y, thickLinePaint)

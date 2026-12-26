@@ -21,30 +21,11 @@ internal data class SaleReceipt(
     val customerPhone: String? = null,
 )
 
-internal sealed interface PrintOutcome {
-    data object Printed : PrintOutcome
-
-    /** Dicetak lewat dialog Android, yang harus dibuka dari layar. */
-    data object NeedsAndroidDialog : PrintOutcome
-    data object NotConfigured : PrintOutcome
-    data class Failed(val reason: String) : PrintOutcome
-}
-
-internal sealed interface PrintStatus {
-    data object Idle : PrintStatus
-    data object Printing : PrintStatus
-    data object Printed : PrintStatus
-    data object NotConfigured : PrintStatus
-    data class Failed(val reason: String) : PrintStatus
-}
-
 internal data class PembayaranBerhasilUiState(
     val orderId: String? = null,
     val receipt: SaleReceipt? = null,
     val isLoading: Boolean = false,
-    val print: PrintStatus = PrintStatus.Idle,
-    /** Buka dialog cetak Android untuk nota ini. */
-    val androidPrint: CashTransactionDetail? = null,
+    val print: SalePrint = SalePrint(),
 )
 
 /**
@@ -53,15 +34,24 @@ internal data class PembayaranBerhasilUiState(
  */
 internal class PembayaranBerhasilViewModel(
     private val loadReceipt: suspend (receiptId: String) -> SaleReceipt?,
-    private val printReceipt: suspend (CashTransactionDetail) -> PrintOutcome,
+    private val printer: SalePrints,
 ) : ViewModel() {
     private val state = MutableStateFlow(PembayaranBerhasilUiState())
     val uiState: StateFlow<PembayaranBerhasilUiState> = state.asStateFlow()
     private var loading: Job? = null
+    private var shown: CompletedSale? = null
+
+    init {
+        viewModelScope.launch { printer.prints.collect { prints -> state.update { it.copy(print = prints.of(it.orderId)) } } }
+    }
 
     /** Dipanggil lagi saat layar diputar atau penjualan offline terkirim; hasil cetak yang tampil tetap. */
     fun show(sale: CompletedSale) {
-        if (state.value.orderId != sale.orderId) state.value = PembayaranBerhasilUiState(orderId = sale.orderId)
+        shown = sale
+        if (state.value.orderId != sale.orderId) {
+            state.value = PembayaranBerhasilUiState(orderId = sale.orderId, print = printer.prints.value.of(sale.orderId))
+            printer.watch(sale)
+        }
         val receiptId = sale.receiptId ?: return
         if (state.value.receipt?.isUnsent == false) return
         loading?.cancel()
@@ -73,25 +63,13 @@ internal class PembayaranBerhasilViewModel(
     }
 
     fun print() {
-        val current = state.value
-        val detail = current.receipt?.detail ?: return
-        if (current.print == PrintStatus.Printing) return
-        state.update { it.copy(print = PrintStatus.Printing) }
-        viewModelScope.launch {
-            val outcome = runSuspendCatching { printReceipt(detail) }.getOrElse { PrintOutcome.Failed(PRINTER_UNREACHABLE) }
-            // Kasir mungkin sudah menekan Transaksi baru; hasilnya milik nota yang lama.
-            state.update { if (it.orderId == current.orderId) it.withOutcome(outcome, detail) else it }
-        }
+        val sale = shown ?: return
+        state.value.receipt?.let { printer.print(sale, it.detail) }
     }
 
-    fun onAndroidPrintOpened() = state.update { it.copy(androidPrint = null) }
-
-    private fun PembayaranBerhasilUiState.withOutcome(outcome: PrintOutcome, detail: CashTransactionDetail) = when (outcome) {
-        PrintOutcome.Printed -> copy(print = PrintStatus.Printed)
-        PrintOutcome.NeedsAndroidDialog -> copy(print = PrintStatus.Idle, androidPrint = detail)
-        PrintOutcome.NotConfigured -> copy(print = PrintStatus.NotConfigured)
-        is PrintOutcome.Failed -> copy(print = PrintStatus.Failed(outcome.reason))
+    fun onAndroidPrintOpened() {
+        state.value.orderId?.let(printer::onAndroidPrintOpened)
     }
+
+    private fun Map<String, SalePrint>.of(orderId: String?) = this[orderId] ?: SalePrint()
 }
-
-private const val PRINTER_UNREACHABLE = "Printer tidak menjawab."

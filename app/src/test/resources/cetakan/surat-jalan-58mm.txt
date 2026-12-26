@@ -1,0 +1,39 @@
+927 byte, sidik 8d45a6a2e625131b
+<1B 40><1B 40><1B 61 01>SURAT JALAN
+<1B 45 01>Toko Dagara
+<1B 45 00>Pusat
+SJ-TRX-14122026-01-001
+================================
+<1B 61 00>Tanggal       14 Des 2026, 17.00
+No. faktur   TRX-14122026-01-001
+--------------------------------
+<1B 45 01>TUJUAN PENGIRIMAN
+<1B 45 00>Penerima: Budi
+Nomor HP: 0813
+Alamat: Jl. Melati 5
+--------------------------------
+<1B 45 01>ARMADA
+<1B 45 00>Cara kirim: Pick-up toko
+Sopir: Udin
+No. polisi: D 1 A
+Ongkos kirim           Rp 25.000
+--------------------------------
+<1B 45 01>INSTRUKSI UNTUK SOPIR
+<1B 45 00>Hubungi dulu
+--------------------------------
+<1B 45 01>[ ] QTY  NAMA BARANG
+<1B 45 00>--------------------------------
+[ ] 1. Semen Gresik 40kg
+    2 sak
+[ ] 2. Paku kayu 5cm
+    1,25 kg
+--------------------------------
+<1B 45 01>Total muatan: 2 macam - 2 sak,
+1,25 kg
+<1B 45 00>--------------------------------
+<1B 61 01><1B 61 00>Kasir                       Rina
+<1B 64 01>Sopir                       Udin
+<1B 64 01>Penerima                    Budi
+<1B 64 01><1B 61 01>Barang diterima dalam kondisi
+baik dan lengkap.
+<1B 64 03><1D 56 01>

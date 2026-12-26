@@ -60,6 +60,7 @@ fun CashierCashSessionRoute(
     onBack: () -> Unit,
     onTransactionHistoryClick: () -> Unit = {},
     onLogout: () -> Unit,
+    onCashMoved: () -> Unit = {},
     viewModel: CashReconciliationViewModel = viewModel(
         factory = CashReconciliationViewModel.factory(
             repository = cashReconciliationRepository,
@@ -72,6 +73,7 @@ fun CashierCashSessionRoute(
             actorRole = role,
             offlineSyncScheduler = offlineSyncScheduler,
             terminalReceiptSequenceManager = terminalReceiptSequenceManager,
+            onCashMoved = onCashMoved,
         )
     )
 ) {

@@ -36,6 +36,8 @@ sealed class PrinterResult {
     data class Error(
         val message: String,
         val reason: PrinterErrorReason = PrinterErrorReason.OTHER,
+        /** Kiriman sudah dimulai, jadi kertasnya mungkin sudah keluar walau hasilnya gagal. */
+        val mayHavePrinted: Boolean = false,
     ) : PrinterResult()
 }
 

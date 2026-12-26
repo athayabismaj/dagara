@@ -66,7 +66,8 @@ internal interface CheckoutAftermath {
     /** Pesanan di keranjang keluar dari layar. */
     fun onActiveOrderClosed()
 
-    fun onSold(order: UncertainOrder, sale: CompletedSale)
+    /** [isActive]: pesanan di keranjang, bukan yang diparkir. */
+    fun onSold(order: UncertainOrder, sale: CompletedSale, isActive: Boolean)
 
     /** Pasti ditolak dengan `error.code` ini; data di HP yang membuatnya keliru perlu dimuat lagi. */
     fun onRefused(code: String)
@@ -227,7 +228,8 @@ internal class OnlineCheckoutSubmitter(
         val orderId = order.orderId
         val sale = order.toCompletedSale(transactionId, answer)
         val sold = soldBaseQuantities(uiState.value.itemsOfOrder(orderId))
-        if (orderId == uiState.value.activeOrderId) aftermath.onActiveOrderClosed()
+        val isActive = orderId == uiState.value.activeOrderId
+        if (isActive) aftermath.onActiveOrderClosed()
         val debtor = order.command.customerId?.takeIf { sale.remaining > 0 }
         val isWritten = orderClosing.closeOrFalse(orderId) { writeRest ->
             atomicLocalWrite.run {
@@ -238,7 +240,7 @@ internal class OnlineCheckoutSubmitter(
         }
         // Server sudah menyimpannya. Bila HP gagal mencatat, catatan belum pastinya tetap ada dan aman diperiksa lagi.
         if (!isWritten) uiState.update { it.withOrderSold(orderId, sale) }
-        aftermath.onSold(order, sale)
+        aftermath.onSold(order, sale, isActive)
     }
 
     /** Pasti tidak tersimpan: pesanan kembali biasa dan boleh diubah, dihapus, atau dibayar lagi dengan kunci baru. */

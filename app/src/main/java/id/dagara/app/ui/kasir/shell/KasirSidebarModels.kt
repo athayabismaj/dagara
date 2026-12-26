@@ -40,6 +40,8 @@ internal val LocalKasirNavigator = staticCompositionLocalOf<((KasirTujuan) -> Un
 internal data class KasirSidebarSignals(
     val outletName: String? = null,
     val isPrinterConfigured: Boolean? = null,
+    /** Printer yang sudah diatur gagal saat terakhir dipakai. */
+    val isPrinterFailing: Boolean = false,
     val isShiftOpen: Boolean? = null,
     val unsentCount: Int = 0,
     /** Data kasir lain di HP ini yang belum terkirim. */
@@ -78,7 +80,7 @@ internal fun buildKasirSidebar(
             KasirSidebarItem(KasirMenu.LAPORAN).takeIf { canOpenKasirReports(capabilities) },
             KasirSidebarItem(
                 menu = KasirMenu.PENGATURAN,
-                hasDot = signals.isPrinterConfigured == false && can(AppCapability.DEVICE_SETTINGS),
+                hasDot = (signals.isPrinterConfigured == false || signals.isPrinterFailing) && can(AppCapability.DEVICE_SETTINGS),
                 badgeCount = signals.unsentCount,
             ).takeIf { can(AppCapability.ACCOUNT) },
         ),

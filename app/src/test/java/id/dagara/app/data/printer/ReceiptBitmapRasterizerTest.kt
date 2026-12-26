@@ -103,7 +103,7 @@ class ReceiptBitmapRasterizerTest {
     }
 
     @Test
-    fun thermalPrinterManager_fallsBackToTextOnlyWhenPrinterRejectsRasterBytes() = runTest {
+    fun thermalPrinterManager_sendsPictureReceiptOnceEvenWhenItFails() = runTest {
         val db = Room.inMemoryDatabaseBuilder(
             ApplicationProvider.getApplicationContext(),
             TbTerminalDatabase::class.java,
@@ -133,30 +133,37 @@ class ReceiptBitmapRasterizerTest {
             bmp.recycle()
             cache.save("ten-1", "out-1", ReceiptMediaKind.LOGO, pngBytes)
 
+            val sentPayloads = mutableListOf<ByteArray>()
             val manager = ThermalPrinterManager(
                 localAppSettingsDataSource = settingsDs,
                 receiptMediaLocalCache = cache,
                 tenantIdProvider = { "ten-1" },
-            )
-            val sentPayloads = mutableListOf<ByteArray>()
-            val result = manager.printReceiptWithSender(
-                context = ApplicationProvider.getApplicationContext(),
-                transaction = sampleTransaction(),
-            ) { bytes, _ ->
-                sentPayloads += bytes
-                // Simulate printer rejecting the first payload (which contains GS v 0 raster command).
-                if (sentPayloads.size == 1) {
-                    PrinterResult.Error("Printer tidak mendukung bitmap")
-                } else {
-                    PrinterResult.Success
-                }
-            }
+                driver = { _, _, _ ->
+                    PrinterOpenResult.Opened(object : PrinterConnection {
+                        override suspend fun write(data: ByteArray): PrinterResult {
+                            sentPayloads += data
+                            return PrinterResult.Error("Sambungan terputus", PrinterErrorReason.WRITE_FAILED)
+                        }
 
-            assertTrue(result is PrinterResult.Success)
-            assertEquals(2, sentPayloads.size)
-            assertTrue("First attempt should include GS v 0", containsGsV0(sentPayloads[0]))
-            assertTrue("Fallback attempt must omit GS v 0", !containsGsV0(sentPayloads[1]))
-            assertTrue(sentPayloads[1].toString(Charsets.US_ASCII).contains("TRX-14122026-01-001"))
+                        override suspend fun close() = Unit
+                    })
+                },
+            )
+            val context: android.content.Context = ApplicationProvider.getApplicationContext()
+            val result = ReceiptPrinter(context, manager, PrintedReceiptLog(context) { "ten-1" }, isCashier = { true }).print(sampleTransaction())
+
+            // Kertasnya mungkin sudah keluar, jadi struk tidak dikirim lagi sebagai teks.
+            assertTrue((result as PrinterResult.Error).mayHavePrinted)
+            assertEquals(1, sentPayloads.size)
+            assertTrue(containsGsV0(sentPayloads.single()))
+
+            // Tanda "gambar terputus" berlaku untuk seluruh aplikasi; dibersihkan supaya tidak terbawa ke test lain.
+            PrinterRecovery.guard(
+                PrinterOpenResult.Opened(object : PrinterConnection {
+                    override suspend fun write(data: ByteArray) = PrinterResult.Success
+                    override suspend fun close() = Unit
+                }),
+            ).sendOnce(ByteArray(0))
         } finally {
             tempDir.deleteRecursively()
             db.close()

@@ -2,7 +2,11 @@ package id.dagara.app.data.local.model
 
 object AppSettingKeys {
     const val DATA_MODE = "app_data_mode"
-    const val AUTO_PRINT_RECEIPT = "device_auto_print_receipt"
+    /**
+     * Cetak struk otomatis. Sengaja bukan `device_auto_print_receipt`: kunci lama itu tersimpan menyala di banyak HP tanpa
+     * pernah dipilih kasir, jadi nilainya tidak boleh terbawa.
+     */
+    const val AUTO_PRINT_SALE = "device_auto_print_sale"
     const val PAPER_SIZE = "device_paper_size"
     const val PRINTER_CONNECTION_TYPE = "device_printer_connection_type"
     const val PRINTER_BLUETOOTH_ADDRESS = "device_printer_bluetooth_address"

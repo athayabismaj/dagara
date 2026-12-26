@@ -38,8 +38,8 @@ internal class DiscountApprovalController(
     private val uiState: MutableStateFlow<CheckoutUiState>,
     private val scope: CoroutineScope,
     private val preview: suspend (CheckoutUiState) -> RepositoryResult<CheckoutPreview>,
-    /** `false` bila pelanggan offline belum terkirim; alasannya sudah ditampilkan. */
-    private val adoptSyncedCustomer: suspend () -> Boolean,
+    /** `false` bila pelanggan offline belum bisa dikirim. */
+    private val adoptSyncedCustomer: suspend (onRefused: (UiText) -> Unit, onUnreachable: suspend () -> Unit) -> Boolean,
     private val clockMillis: () -> Long,
     private val allowChange: () -> Boolean,
     private val openPayment: () -> Unit,
@@ -132,7 +132,7 @@ internal class DiscountApprovalController(
         uiState.update { it.copy(isApprovalLoading = true) }
         requestJob = scope.launch {
             try {
-                if (adoptSyncedCustomer()) askServer(change, opensPayment)
+                if (adoptSyncedCustomer(::report) { fail(NEEDS_INTERNET_MESSAGE) }) askServer(change, opensPayment)
             } finally {
                 uiState.update { it.copy(isApprovalLoading = false) }
             }

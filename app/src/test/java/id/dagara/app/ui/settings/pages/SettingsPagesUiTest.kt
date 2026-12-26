@@ -10,6 +10,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -147,8 +149,22 @@ class SettingsPagesUiTest {
     fun hiddenAndRemovedDeviceOptionsAreNotShown() {
         show("Perangkat & printer") { Device(isOwner = true, isTablet = it, colors = LightDagaraColors) }
 
-        listOf("Cetak struk otomatis", "Toleransi selisih kas", "Spooler OS").forEach { composeRule.onNodeWithText(it).assertDoesNotExist() }
+        listOf("Toleransi selisih kas", "Spooler OS").forEach { composeRule.onNodeWithText(it).assertDoesNotExist() }
         composeRule.onNodeWithTag("settings-printer-${PrinterConnectionType.SYSTEM.name}").assertIsDisplayed()
+    }
+
+    @Test
+    fun autoPrintIsOffUntilChosenAndUnavailableForTheAndroidPrinter() {
+        deviceState = DeviceSettingsUiState(isLoaded = true)
+        show("Perangkat & printer") { Device(isOwner = false, isTablet = it, colors = LightDagaraColors) }
+        val toggle = composeRule.onNodeWithTag("settings-auto-print")
+        toggle.performScrollTo().assertIsOff().performClick()
+        toggle.assertIsOn()
+
+        deviceState = deviceState.copy(form = deviceState.form.copy(connectionType = PrinterConnectionType.SYSTEM))
+        composeRule.waitForIdle()
+        toggle.performScrollTo().assertIsOff().assertIsNotEnabled()
+        composeRule.onNodeWithText("Tidak tersedia untuk printer bawaan Android", substring = true).performScrollTo().assertIsDisplayed()
     }
 
     @Test

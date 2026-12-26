@@ -29,6 +29,7 @@ import id.dagara.app.data.model.RefundDisposition
 import id.dagara.app.data.model.matchesReceiptNumber
 import id.dagara.app.data.remote.ServerUnavailabilityClassifier
 import id.dagara.app.data.remote.UserFacingErrorMapper
+import id.dagara.app.data.printer.hasCashReceived
 import id.dagara.app.data.repository.CashReconciliationRepository
 import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.sync.BackendStatus
@@ -104,6 +105,8 @@ class CashierTransactionHistoryViewModel(
     private val offlineStatusRepository: OfflineStatusRepository? = null,
     private val ownerUserIdProvider: (() -> String?)? = null,
     private val businessZoneProvider: () -> ZoneId = { DEFAULT_BUSINESS_ZONE },
+    /** Uang tunai dikembalikan ke pelanggan dari laci. */
+    private val onCashReturned: () -> Unit = {},
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(
         businessToday().format(DateTimeFormatter.ISO_LOCAL_DATE).let { initialToday ->
@@ -1266,6 +1269,7 @@ class CashierTransactionHistoryViewModel(
             ) {
                 is RepositoryResult.Success -> {
                     clearPersistedVoidState()
+                    openDrawerToReturnCash(transactionId)
                     syncLocalTransactionStatus(transactionId, "VOIDED")
                     _uiState.update { state ->
                         val updated = state.withTerminalStatusLocally(transactionId, "VOIDED")
@@ -1529,6 +1533,12 @@ class CashierTransactionHistoryViewModel(
         )
     }
 
+    /** Pembatalan dan refund oleh kasir mengembalikan uang dari laci shift-nya; yang dilakukan pemilik terjadi di luar laci kasir. */
+    private fun openDrawerToReturnCash(transactionId: String) {
+        val receipt = _uiState.value.selectedTransaction?.takeIf { it.id == transactionId } ?: return
+        if (actorRole.equals("KASIR", ignoreCase = true) && receipt.hasCashReceived()) onCashReturned()
+    }
+
     private fun executeRefund(
         transactionId: String,
         reason: String,
@@ -1601,6 +1611,7 @@ class CashierTransactionHistoryViewModel(
             ) {
                 is RepositoryResult.Success -> {
                     clearPersistedRefundState()
+                    openDrawerToReturnCash(transactionId)
                     syncLocalTransactionStatus(transactionId, "REFUNDED")
                     _uiState.update { state ->
                         val updated = state.withTerminalStatusLocally(transactionId, "REFUNDED")
@@ -2238,6 +2249,7 @@ class CashierTransactionHistoryViewModel(
             offlineStatusRepository: OfflineStatusRepository? = null,
             ownerUserIdProvider: (() -> String?)? = null,
             businessZoneProvider: () -> ZoneId = { DEFAULT_BUSINESS_ZONE },
+            onCashReturned: () -> Unit = {},
         ): ViewModelProvider.Factory {
             return viewModelFactory {
                 CashierTransactionHistoryViewModel(
@@ -2251,6 +2263,7 @@ class CashierTransactionHistoryViewModel(
                     offlineStatusRepository = offlineStatusRepository,
                     ownerUserIdProvider = ownerUserIdProvider,
                     businessZoneProvider = businessZoneProvider,
+                    onCashReturned = onCashReturned,
                 )
             }
         }

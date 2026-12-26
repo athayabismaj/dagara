@@ -5,6 +5,7 @@ import id.dagara.app.data.local.cashsession.LocalCashSessionService
 import id.dagara.app.data.local.checkout.LocalCheckoutLookupService
 import id.dagara.app.data.local.checkout.LocalCheckoutService
 import id.dagara.app.data.local.customer.CustomerCreditReader
+import id.dagara.app.data.local.customer.LocalCustomerService
 import id.dagara.app.data.local.database.CashSessionLocalDataSource
 import id.dagara.app.data.local.database.CustomerLocalDataSource
 import id.dagara.app.data.local.database.LocalAppSettingsDataSource
@@ -24,6 +25,7 @@ import id.dagara.app.data.local.model.SyncEntityType
 import id.dagara.app.data.local.model.SyncStatus
 import id.dagara.app.data.local.receipt.TerminalReceiptSequenceManager
 import id.dagara.app.data.model.Customer
+import id.dagara.app.data.model.CustomerCommand
 import id.dagara.app.data.model.CustomerPage
 import id.dagara.app.data.remote.ApiEnvelope
 import id.dagara.app.data.remote.dto.ReadinessDataDto
@@ -34,6 +36,7 @@ import id.dagara.app.data.repository.v1.toOfflineCustomer
 import id.dagara.app.data.sync.BackendHealthMonitor
 import id.dagara.app.data.sync.NetworkConnectivity
 import id.dagara.app.data.sync.OfflineStatusRepository
+import id.dagara.app.data.sync.v1.NewCustomerResult
 import id.dagara.app.data.sync.v1.SyncPayloads
 import id.dagara.app.ui.transaksi.barangmasuk.unusedProxy
 import java.math.BigDecimal
@@ -72,6 +75,13 @@ internal class CheckoutPhone(
     val customerServer = FakeCustomerServer(customers) { now }
     val shift = FakeOpenShift { server.byReceiptResult(it) }
     lateinit var app: CheckoutViewModel
+
+    /** Kabar "penjualan pasti tersimpan" yang memicu laci dan cetak, sejak HP ini pertama dipakai. */
+    val completed = mutableListOf<Pair<CompletedSale, Boolean>>()
+
+    /** Jawaban server untuk pelanggan baru; bila berhasil, id servernya sudah tertulis di HP seperti oleh mesin sinkron. */
+    var newCustomerAnswer: NewCustomerResult = NewCustomerResult.Sent
+    val newCustomersSent = mutableListOf<Long>()
 
     suspend fun open() {
         seed()
@@ -131,6 +141,15 @@ internal class CheckoutPhone(
             cashierUserId = "kasir-1",
             atomicLocalWrite = RoomAtomicLocalWrite(database),
             terminalReceiptSequenceManager = receipts,
+            onSaleCompleted = { sale, isActive -> completed += sale to isActive },
+            sendNewCustomer = { localId ->
+                newCustomersSent += localId
+                if (newCustomerAnswer == NewCustomerResult.Sent) {
+                    val saved = database.customerDao().getByLocalId(localId)!!
+                    customers.cacheCustomer(saved.copy(serverId = "srv-dewi", syncStatus = SyncStatus.SYNCED))
+                }
+                newCustomerAnswer
+            },
         )
         app.onStoreQrisChanged(StoreQrisStatus.READY)
         test.advanceUntilIdle()
@@ -169,6 +188,10 @@ internal class CheckoutPhone(
         customerServer.onServer = saved
         return saved.toOfflineCustomer()
     }
+
+    /** Pelanggan yang dibuat kasir saat offline; di antrean, belum ada di server. */
+    suspend fun addUnsentCustomer(): Customer = LocalCustomerService(database, "device-test", { now })
+        .createOffline(CustomerCommand("Dewi", "0822", null, false, BigDecimal.ZERO, 7), "kasir-1")
 
     fun goOffline() {
         connectivity.online = false

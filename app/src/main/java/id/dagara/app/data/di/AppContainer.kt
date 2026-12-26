@@ -57,6 +57,7 @@ import id.dagara.app.data.sync.BackendStatus
 import id.dagara.app.data.sync.NetworkMonitor
 import id.dagara.app.data.local.customer.LocalCustomerService
 import id.dagara.app.data.printer.label.labelOwner
+import id.dagara.app.data.sync.v1.NewCustomerSender
 import id.dagara.app.data.sync.v1.OfflineSyncActions
 import id.dagara.app.data.sync.v1.V1SyncEngine
 import id.dagara.app.data.sync.OfflineSyncScheduler
@@ -65,6 +66,7 @@ import id.dagara.app.data.sync.SyncManager
 import id.dagara.app.data.sync.TransactionHistoryDetailPrefetcher
 import id.dagara.app.data.sync.TrustedOfflineClock
 import id.dagara.app.data.sync.readDeviceBootCount
+import id.dagara.app.ui.kasir.berhasil.loadSaleReceipt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -102,6 +104,7 @@ interface AppContainer {
     val terminalReceiptSequenceManager: TerminalReceiptSequenceManager
     val v1SyncEngine: V1SyncEngine
     val offlineSyncActions: OfflineSyncActions
+    val newCustomerSender: NewCustomerSender
     val localCustomerService: LocalCustomerService
     val networkMonitor: NetworkMonitor
     val backendHealthMonitor: BackendHealthMonitor
@@ -150,6 +153,9 @@ interface AppContainer {
     val labelPrinter: id.dagara.app.data.printer.label.LabelPrinter
     val labelQueueStore: id.dagara.app.data.printer.label.LabelQueueStore
     val labelPrintJob: id.dagara.app.data.printer.label.LabelPrintJob
+    val cashDrawer: id.dagara.app.data.printer.CashDrawer
+    val receiptPrinter: id.dagara.app.data.printer.ReceiptPrinter
+    val salePrinter: id.dagara.app.ui.kasir.berhasil.SalePrinter
     val posReorderBridge: id.dagara.app.ui.checkout.PosReorderBridge
     val activeServerBaseUrlProvider: () -> String
     val mediaAccessTokenProvider: () -> String?
@@ -201,6 +207,7 @@ class DefaultAppContainer(
             idleLockTracker.clearAsync()
             runCatching { catalogSyncScheduler.cancelAll() }
             runCatching { labelPrintJob.onSignedOut() }
+            runCatching { salePrinter.onSignedOut() }
             containerIoScope.launch {
                 PendingSubmissionScopes.SCREEN_STATE_PREFIXES.forEach { prefix ->
                     runCatching { localDatabase.pendingSubmissionDao().deleteByScopePrefix(prefix) }
@@ -305,6 +312,34 @@ class DefaultAppContainer(
             localAppSettingsDataSource = localAppSettingsDataSource,
             receiptMediaLocalCache = receiptMediaLocalCache,
             tenantIdProvider = { sessionManager.readSessionUser()?.tenantId },
+        )
+    }
+
+    override val cashDrawer: id.dagara.app.data.printer.CashDrawer by lazy {
+        id.dagara.app.data.printer.CashDrawer(containerIoScope) { thermalPrinterManager.openCashDrawer(appContext) }
+    }
+
+    private val printedReceiptLog: id.dagara.app.data.printer.PrintedReceiptLog by lazy {
+        id.dagara.app.data.printer.PrintedReceiptLog(appContext) { sessionManager.readSessionUser()?.tenantId }
+    }
+
+    override val receiptPrinter: id.dagara.app.data.printer.ReceiptPrinter by lazy {
+        id.dagara.app.data.printer.ReceiptPrinter(
+            context = appContext,
+            manager = thermalPrinterManager,
+            log = printedReceiptLog,
+            isCashier = { sessionManager.readSessionUser()?.role.equals("KASIR", ignoreCase = true) },
+        )
+    }
+
+    override val salePrinter: id.dagara.app.ui.kasir.berhasil.SalePrinter by lazy {
+        id.dagara.app.ui.kasir.berhasil.SalePrinter(
+            context = appContext,
+            manager = thermalPrinterManager,
+            receipts = receiptPrinter,
+            log = printedReceiptLog,
+            scope = containerIoScope,
+            loadReceipt = { receiptId -> loadSaleReceipt(receiptId)?.detail },
         )
     }
 
@@ -456,6 +491,10 @@ class DefaultAppContainer(
             ownerUserIdProvider = { sessionManager.resolveOwnerUserId() },
             onSyncCompleted = ::onOfflineSyncCompleted,
         )
+    }
+
+    override val newCustomerSender: NewCustomerSender by lazy {
+        NewCustomerSender(localDatabase, v1SyncEngine, ownerUserIdProvider = { sessionManager.resolveOwnerUserId() })
     }
 
     override val localCustomerService: LocalCustomerService by lazy {

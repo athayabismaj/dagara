@@ -109,21 +109,17 @@ object ReceiptEscPosFormatter {
         receiptHeader: String = "",
         receiptFooter: String = "Terima kasih telah berbelanja",
         paperSize: String = "58mm",
-        openDrawer: Boolean = false,
         autoCut: Boolean = true,
         /** Rekening outlet `showOnReceipt` dari `/settings` (sudah terurut sortOrder). */
         bankAccounts: List<ReceiptBankLine> = emptyList(),
         logoImage: RasterMonoImage? = null,
         qrisImage: RasterMonoImage? = null,
+        /** Struk nota ini mungkin sudah pernah keluar; ditandai supaya tidak dianggap pembelian kedua. */
+        isReprint: Boolean = false,
     ): ByteArray {
         val builder = EscPosBuilder(paperSize)
 
-        // 1. Kick cash drawer at start if enabled
-        if (openDrawer) {
-            builder.openCashDrawer()
-        }
-
-        // 2. Header
+        // 1. Header
         builder.align(EscPosBuilder.Alignment.CENTER)
         if (logoImage != null) {
             runCatching {
@@ -150,8 +146,9 @@ object ReceiptEscPosFormatter {
         }
 
         builder.lineSeparator('=')
+        if (isReprint) builder.bold(true).textLine(REPRINT_MARK).bold(false)
 
-        // 3. Transaction Meta
+        // 2. Transaction Meta
         builder.align(EscPosBuilder.Alignment.LEFT)
         builder.twoColumn("No. Struk", transaction.receiptNumber())
         transaction.oldReceiptNumber()?.let { builder.twoColumn("No. lama:", it) }
@@ -177,7 +174,7 @@ object ReceiptEscPosFormatter {
 
         builder.lineSeparator('-')
 
-        // 4. Items List
+        // 3. Items List
         transaction.items.forEach { item ->
             // Line 1: Product Name (Left)
             builder.align(EscPosBuilder.Alignment.LEFT)
@@ -202,7 +199,7 @@ object ReceiptEscPosFormatter {
 
         builder.lineSeparator('-')
 
-        // 5. Totals & Payment Summary
+        // 4. Totals & Payment Summary
         val grossSubtotal = transaction.items.fold(BigDecimal.ZERO) { acc, item ->
             acc.add(item.priceAtTransaction.multiply(item.quantity))
         }
@@ -311,7 +308,7 @@ object ReceiptEscPosFormatter {
 
         builder.lineSeparator('=')
 
-        // 6. Footer
+        // 5. Footer
         builder.align(EscPosBuilder.Alignment.CENTER)
         if (bankAccounts.isNotEmpty()) {
             builder.textLine("Pembayaran transfer:")
@@ -334,7 +331,7 @@ object ReceiptEscPosFormatter {
         builder.textLine("Simpan struk ini sebagai bukti pembayaran.")
         builder.textLine("---")
 
-        // 7. Feed & Cut
+        // 6. Feed & Cut
         builder.feed(3)
         if (autoCut) {
             builder.cutPaper(fullCut = false)
@@ -346,14 +343,9 @@ object ReceiptEscPosFormatter {
     fun buildTestReceipt(
         storeName: String = "",
         paperSize: String = "58mm",
-        openDrawer: Boolean = false,
         autoCut: Boolean = true
     ): ByteArray {
         val builder = EscPosBuilder(paperSize)
-
-        if (openDrawer) {
-            builder.openCashDrawer()
-        }
 
         builder.align(EscPosBuilder.Alignment.CENTER)
         if (storeName.isNotBlank()) {
@@ -400,5 +392,8 @@ object ReceiptEscPosFormatter {
         return EscPosBuilder("58mm").openCashDrawer().build()
     }
 }
+
+/** Tanda di struk yang dicetak lagi oleh kasir. */
+internal const val REPRINT_MARK = "Cetak ulang"
 
 data class ReceiptBankLine(val bankName: String, val accountNumber: String, val accountHolder: String)
