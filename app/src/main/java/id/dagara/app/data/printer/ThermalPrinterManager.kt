@@ -8,6 +8,7 @@ import id.dagara.app.data.media.ReceiptMediaLocalCache
 import id.dagara.app.data.model.CashTransactionDetail
 import id.dagara.app.data.model.StoreSettings
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 
 class ThermalPrinterManager(
@@ -18,6 +19,10 @@ class ThermalPrinterManager(
     limits: PrinterLimits = PrinterLimits(),
 ) {
     private val gate = PrinterGate(limits = limits)
+    private val health = PrinterHealth()
+
+    /** Printer yang gagal saat terakhir dipakai; `null` bila berhasil atau belum pernah dipakai sejak aplikasi dibuka. */
+    val problem: StateFlow<PrinterProblem?> = health.problem
 
     suspend fun getAvailablePrinters(context: Context, type: PrinterConnectionType): List<PrinterDeviceItem> {
         return withContext(Dispatchers.IO) {
@@ -116,8 +121,11 @@ class ThermalPrinterManager(
     /** Sambungan ke printer yang dipilih di Pengaturan. Pekerjaan cetak lain menunggu sampai sambungan ini ditutup. */
     suspend fun openConfiguredPrinter(context: Context): PrinterOpenResult = open(context, getPrinterPreferences())
 
-    private suspend fun open(context: Context, prefs: DevicePreferences): PrinterOpenResult = gate.open {
-        driver.open(context, prefs.printerConnectionType, prefs.printerBluetoothAddress).let(PrinterRecovery::guard)
+    private suspend fun open(context: Context, prefs: DevicePreferences): PrinterOpenResult {
+        val opened = gate.open {
+            driver.open(context, prefs.printerConnectionType, prefs.printerBluetoothAddress).let(PrinterRecovery::guard)
+        }
+        return health.watch(opened, prefs)
     }
 
     /** Printer bawaan Android dipakai lewat dialog cetaknya, bukan lewat perintah thermal. */

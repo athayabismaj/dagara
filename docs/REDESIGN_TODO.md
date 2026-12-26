@@ -16,10 +16,10 @@ tiap layar cukup dibongkar sekali. Saat mengerjakan satu area, selesaikan semua 
 
 | Area | Item P0 |
 |---|---|
-| (a) Alur kasir | A5, B11 (setelan disembunyikan, dikerjakan di K2b) |
+| (a) Alur kasir | A5 |
 | (j) Butuh backend | A8 (keputusan produk) |
 
-Sisa: **3 item P0**. Selesai: C1 (`feat/redesign-kasir-k2`); B9-a (`feat/redesign-profil`); A9-a, B1, B2, B5 (`feat/rapikan-pengaturan`).
+Sisa: **2 item P0**. Selesai: B11 (`feat/redesign-kasir-k2b`); C1 (`feat/redesign-kasir-k2`); B9-a (`feat/redesign-profil`); A9-a, B1, B2, B5 (`feat/rapikan-pengaturan`).
 
 Urutan pengerjaan yang disarankan: P0 dulu sebagai perbaikan kecil, lalu (a)+(i) bersamaan, (a) shift & riwayat,
 (b), (d), (e), (f), (c), (g). (h) bisa kapan saja sebelum uji coba.
@@ -41,7 +41,7 @@ Layar: `ui/checkout/` (POS, keranjang, pembayaran), `ui/cashier/session/`, `ui/c
   4 ketukan di HP. Tablet tetap dari panel keranjang.
   Sebagian di `feat/redesign-kasir-k1`: Bayar di Kasir langsung ke Pembayaran (tunai uang pas 4 → 3 ketukan). Selesai di `feat/redesign-kasir-k2`: lembar
   "Pembayaran berhasil" di atas halaman Kasir dengan kembalian besar, cetak, WhatsApp, faktur, surat jalan, dan "Transaksi baru".
-- [ ] **🔴 P0 · B11 — "Cetak struk otomatis" tidak berpengaruh.** `autoPrintReceipt` hanya disimpan, checkout
+- [x] **🔴 P0 · B11 — "Cetak struk otomatis" tidak berpengaruh.** `autoPrintReceipt` hanya disimpan, checkout
   tidak membacanya.
   Path: `ui/settings/SharedSettingsScreen.kt:2306`, `ui/settings/SettingsViewModel.kt:86,301`,
   `data/local/database/LocalAppSettingsDataSource.kt:38,134,164`, event `CheckoutEvent.NavigateToReceipt`
@@ -50,6 +50,8 @@ Layar: `ui/checkout/` (POS, keranjang, pembayaran), `ui/cashier/session/`, `ui/c
   dan "Coba cetak lagi" di layar Selesai. Unit test. Bila belum sempat, sembunyikan setelan.
   Setelannya DISEMBUNYIKAN di `feat/rapikan-pengaturan` (nilai tersimpan `autoPrintReceipt` tidak dihapus). Dibuat
   berfungsi di fase kasir K2, dan **bawaannya nanti harus mati** (sekarang `true` di `LocalAppSettingsDataSource`).
+  Selesai di `feat/redesign-kasir-k2b`: setelannya tampil lagi di Perangkat & printer dengan bawaan mati (kunci baru
+  `device_auto_print_sale`, nilai lama tidak dibaca). Satu nota tercetak otomatis paling banyak sekali.
 - [x] **🔴 P0 · B5 — Lembar "Detail Terminal Kasir" berisi status palsu**: "Online · Sinkronisasi Berjalan",
   "ONLINE · Tersambung Cloud Server", "Terminal Android POS (Online)", "(Shift Aktif)", "v1.0.0 (Build 1)".
   Path: `ui/dashboard/cashier/CashierDashboardShell.kt:1560-1760`; dipakai di
@@ -78,10 +80,12 @@ Layar: `ui/checkout/` (POS, keranjang, pembayaran), `ui/cashier/session/`, `ui/c
 - [x] P1 · C2 — Scan barcode diam saja bila shift belum dibuka.
   Path: `ui/checkout/CashierPosScreen.kt:238-239`. Saran: pesan "Buka shift dulu" saat scan tanpa shift.
   Selesai di `feat/redesign-kasir-k1`.
-- [ ] P1 · C7 — Status printer baru diketahui saat cetak gagal.
+- [x] P1 · C7 — Status printer baru diketahui saat cetak gagal.
   Path: chip printer di `ui/dashboard/cashier/CashierDashboardShell.kt:643`. Saran: status printer dan
   "Coba cetak lagi" di layar Selesai (gabung dengan B11).
   Sebagian di `feat/redesign-kasir-k1`: tanda printer belum dipasang di header Kasir dan sidebar. Sisanya K2.
+  Selesai di `feat/redesign-kasir-k2b`: status cetak dan "Cetak ulang" di Pembayaran berhasil; ikon printer di header Kasir
+  dan titik di Pengaturan juga menyala bila printer gagal saat terakhir dipakai.
 - [ ] P1 · B12 / C6 — Dua implementasi kunci layar: kasir memakai `QuickPinLockOverlay` gaya lama, pemilik
   memakai route `pin`; pemilik selalu kembali ke Beranda setelah buka kunci (BACKLOG).
   Path: `ui/checkout/components/QuickPinLockOverlay.kt`, `ui/dashboard/cashier/CashierDashboardShell.kt:175-275`,

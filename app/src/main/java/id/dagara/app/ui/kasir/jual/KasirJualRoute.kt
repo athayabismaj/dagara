@@ -149,6 +149,7 @@ internal fun KasirJualRoute(
             signals = KasirJualSignals(
                 hasMenuMark = remember(capabilities, sidebarSignals) { buildKasirSidebar(capabilities, sidebarSignals).hasAnyMark() },
                 isPrinterMissing = sidebarSignals.isPrinterConfigured == false,
+                isPrinterFailing = sidebarSignals.isPrinterFailing,
                 otherUsersUnsentCount = sidebarSignals.otherUsersUnsentCount,
             ),
             isSearchOpen = isSearchOpen,

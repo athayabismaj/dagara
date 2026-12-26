@@ -62,6 +62,9 @@ Sumber: review `docs/review/REVIEW-UX-SAAS.md` (lampiran C, temuan A9) dan spesi
 | Pajak / label pajak toko | Tax | Ikuti `taxLabel` dari toko (mis. "PPN"). |
 | Struk | Receipt, Nota penjualan | |
 | Cetak struk | Print, Cetak Struk | |
+| Cetak ulang | Reprint, Coba cetak lagi | Tombol sekaligus tanda di kertas kasir bila struk yang sama mungkin sudah pernah keluar dari HP ini. |
+| Cetak struk otomatis | Auto print | Setelan di Perangkat & printer. |
+| Laci | Cash drawer, Laci kasir | Laci uang yang tersambung ke printer. |
 | Kirim lewat WhatsApp | Share WA | |
 | Surat jalan | Delivery order, DO | |
 | Kirim dengan armada | Delivery, Pengantaran | "Armada" untuk kendaraannya, "Sopir" untuk pengantarnya. |

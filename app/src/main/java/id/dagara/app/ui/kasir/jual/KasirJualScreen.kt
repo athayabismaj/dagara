@@ -63,6 +63,7 @@ internal fun cartPaneWidth(contentWidth: Dp, screenWidth: Dp): Dp = when {
 internal data class KasirJualSignals(
     val hasMenuMark: Boolean = false,
     val isPrinterMissing: Boolean = false,
+    val isPrinterFailing: Boolean = false,
     val otherUsersUnsentCount: Int = 0,
 )
 
@@ -115,6 +116,7 @@ internal fun KasirJualScreen(
             hasMenuButton = isPhone,
             hasMenuMark = signals.hasMenuMark,
             isPrinterMissing = signals.isPrinterMissing,
+            isPrinterFailing = signals.isPrinterFailing,
             heldCartsCount = state.heldCarts.size,
             canHoldCart = state.hasActiveCashSession && state.cartItems.isNotEmpty(),
         )

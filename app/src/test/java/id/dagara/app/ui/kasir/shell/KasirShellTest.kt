@@ -140,6 +140,16 @@ class KasirShellTest {
     }
 
     @Test
+    fun printerThatFailedLastTimeIsMarkedOnSettings() {
+        fun mark(isFailing: Boolean) = menus(
+            ServerCapability.KASIR_DEFAULT_SET,
+            KasirSidebarSignals(isPrinterConfigured = true, isPrinterFailing = isFailing),
+        ).first { it.menu == KasirMenu.PENGATURAN }.hasDot
+        assertTrue(mark(isFailing = true))
+        assertFalse(mark(isFailing = false))
+    }
+
+    @Test
     fun marks_pointToTheMenuThatSolvesThem() {
         val items = menus(
             ServerCapability.KASIR_DEFAULT_SET,
