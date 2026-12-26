@@ -232,14 +232,19 @@ internal fun checkoutCustomerNote(state: CheckoutUiState, typedCustomerName: Str
     if (state.isDeliveryEnabled) {
         val deliveryInfo = buildString {
             append("[PENGIRIMAN] Ongkir: Rp ${state.deliveryFee.toPlainString()}")
-            if (state.deliveryAddress.isNotBlank()) append(" | Alamat: ${state.deliveryAddress.trim()}")
-            if (state.deliveryFleet.isNotBlank()) append(" | Armada: ${state.deliveryFleet.trim()}")
-            if (state.deliveryCourier.isNotBlank()) append(" | Supir: ${state.deliveryCourier.trim()}")
-            if (state.deliveryRecipientPhone.isNotBlank()) append(" | Telp: ${state.deliveryRecipientPhone.trim()}")
-            if (state.deliveryVehiclePlate.isNotBlank()) append(" | Plat: ${state.deliveryVehiclePlate.trim()}")
-            if (state.deliverySpecialInstructions.isNotBlank()) append(" | Catatan: ${state.deliverySpecialInstructions.trim()}")
+            if (state.deliveryAddress.isNotBlank()) append(" | Alamat: ${state.deliveryAddress.asNotePart()}")
+            if (state.deliveryFleet.isNotBlank()) append(" | Armada: ${state.deliveryFleet.asNotePart()}")
+            if (state.deliveryCourier.isNotBlank()) append(" | Supir: ${state.deliveryCourier.asNotePart()}")
+            if (state.deliveryRecipientPhone.isNotBlank()) append(" | Telp: ${state.deliveryRecipientPhone.asNotePart()}")
+            if (state.deliveryVehiclePlate.isNotBlank()) append(" | Plat: ${state.deliveryVehiclePlate.asNotePart()}")
+            if (state.deliverySpecialInstructions.isNotBlank()) append(" | Catatan: ${state.deliverySpecialInstructions.asNotePart()}")
         }
         parts.add(deliveryInfo)
     }
     return if (parts.isNotEmpty()) parts.joinToString(" • ") else null
 }
+
+/** `|` dan `•` memisahkan isian di catatan; bila ikut terketik, surat jalan terpotong di sana. */
+private fun String.asNotePart(): String = trim().replace(NOTE_SEPARATOR, ", ")
+
+private val NOTE_SEPARATOR = Regex("\\s*[|•]\\s*")
