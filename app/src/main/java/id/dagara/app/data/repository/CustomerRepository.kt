@@ -12,6 +12,9 @@ interface CustomerRepository {
         status: String? = null,
     ): RepositoryResult<CustomerPage>
 
+    /** Pelanggan yang dibuat di HP ini dan belum terkirim; daftar dari server belum memuatnya. */
+    suspend fun getUnsentCustomers(search: String?): List<Customer> = emptyList()
+
     suspend fun getCustomerById(id: String): RepositoryResult<Customer>
 
     suspend fun createCustomer(command: CustomerCommand): RepositoryResult<Customer>

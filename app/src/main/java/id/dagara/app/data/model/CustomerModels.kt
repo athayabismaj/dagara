@@ -14,6 +14,8 @@ data class Customer(
     val createdAt: String,
     val updatedAt: String,
     val code: String? = null,
+    /** Dibuat di HP ini dan belum terkirim ke server; [id] masih berisi kunci pembuatannya. */
+    val isUnsent: Boolean = false,
 )
 
 data class CustomerPage(
@@ -30,5 +32,7 @@ data class CustomerCommand(
     val address: String?,
     val isContractor: Boolean,
     val creditLimit: BigDecimal,
-    val paymentTermDays: Int
+    val paymentTermDays: Int,
+    /** Kunci pembuatan; percobaan ulang memakai kunci yang sama supaya server tidak menyimpannya dua kali. */
+    val clientGeneratedId: String? = null,
 )

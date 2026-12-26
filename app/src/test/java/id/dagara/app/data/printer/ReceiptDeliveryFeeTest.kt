@@ -10,13 +10,15 @@ import androidx.compose.ui.test.onNodeWithText
 import id.dagara.app.data.model.CashTransactionDetail
 import id.dagara.app.data.model.CashTransactionItem
 import id.dagara.app.data.model.DocumentBusinessProfile
-import id.dagara.app.ui.checkout.CartCalculationBreakdown
 import id.dagara.app.ui.checkout.CheckoutUiState
 import id.dagara.app.ui.checkout.components.PaymentBreakdownRows
+import id.dagara.app.ui.kasir.keranjang.components.KeranjangRincian
+import id.dagara.app.ui.kasir.keranjang.rincianRows
 import id.dagara.app.ui.salestransactions.ReceiptSummaryCard
 import id.dagara.app.ui.salestransactions.WhatsAppReceiptHelper
 import id.dagara.app.ui.salestransactions.buildReceiptShareText
 import id.dagara.app.ui.theme.DagaraTheme
+import id.dagara.app.ui.theme.LightDagaraColors
 import id.dagara.app.ui.transaksi.detail.buildReceiptWhatsAppMessage
 import id.dagara.app.ui.transaksi.detail.components.buildPaymentRows
 import id.dagara.app.ui.transaksi.faktur.buildInvoiceA5Data
@@ -129,7 +131,7 @@ class DeliveryFeeScreenTest {
     }
 
     @Test fun `keranjang`() {
-        composeRule.setContent { DagaraTheme { Column { CartCalculationBreakdown(state) } } }
+        composeRule.setContent { DagaraTheme { Column { KeranjangRincian(state.rincianRows(0L), actions = null, LightDagaraColors) } } }
         assertOutsideTotal()
     }
 

@@ -9,9 +9,7 @@ import id.dagara.app.domain.pricing.DiscountType
 import id.dagara.app.domain.pricing.QuotationLineOverride
 import java.math.BigDecimal
 import java.math.RoundingMode
-import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneId
 
 /**
  * Harga satu baris RAB, per satuan yang tertulis di RAB. Seperti di server, harga ini hanya berlaku selama satuan baris sama
@@ -23,6 +21,8 @@ data class QuotationLinePrice(
     val discountValue: BigDecimal = BigDecimal.ZERO,
     val isCatalogDiscount: Boolean = false,
     val isSecondaryUnit: Boolean = false,
+    /** Hari terakhir harga ini berlaku; kosong bila penawarannya tidak menyebutkan. */
+    val validUntil: LocalDate? = null,
 )
 
 internal fun CartItem.quotationOverride(): QuotationLineOverride? {
@@ -44,7 +44,8 @@ internal fun CartItem.quotationOverride(): QuotationLineOverride? {
 
 /** Isi RAB untuk keranjang. RAB yang lewat masa berlakunya memakai harga biasa, sama seperti di server. */
 internal class QuotationCartSource(quotation: QuotationDetail, nowMillis: Long) {
-    private val isExpired = quotation.isExpiredAt(nowMillis)
+    private val validUntil = quotation.lastValidDay()
+    private val isExpired = validUntil != null && validUntil < storeDate(nowMillis)
 
     val items: List<CashTransactionItem> = quotation.items.map { item ->
         CashTransactionItem(
@@ -60,28 +61,26 @@ internal class QuotationCartSource(quotation: QuotationDetail, nowMillis: Long) 
     }
 
     val prices: Map<Pair<String, String>, QuotationLinePrice> =
-        if (isExpired) emptyMap() else quotation.items.associate { (it.productId to it.unitId) to it.toLinePrice() }
+        if (isExpired) emptyMap() else quotation.items.associate { (it.productId to it.unitId) to it.toLinePrice(validUntil) }
 
     val transactionDiscount: CheckoutDiscount? = quotation.transactionDiscountType
         ?.takeIf { !isExpired && quotation.transactionDiscountValue.signum() > 0 }
         ?.let { CheckoutDiscount(it, quotation.transactionDiscountValue) }
 }
 
-private fun QuotationItemDetail.toLinePrice(): QuotationLinePrice {
+private fun QuotationItemDetail.toLinePrice(validUntil: LocalDate?): QuotationLinePrice {
     val discount = catalogDiscount ?: discountType?.let { CheckoutDiscount(it, discountValue) }
     return QuotationLinePrice(
         unitPrice = unitPrice,
         discountType = discount?.type?.name,
         discountValue = discount?.value ?: BigDecimal.ZERO,
         isCatalogDiscount = catalogDiscount != null,
+        validUntil = validUntil,
     )
 }
 
 /** Berlaku sampai akhir hari `validUntil` waktu toko (WIB); tanggal yang tidak terbaca dianggap masih berlaku. */
-private fun QuotationDetail.isExpiredAt(nowMillis: Long): Boolean {
-    val lastDay = runCatching { LocalDate.parse(validUntil.orEmpty().take(10)) }.getOrNull() ?: return false
-    return lastDay < Instant.ofEpochMilli(nowMillis).atZone(ZoneId.of("Asia/Jakarta")).toLocalDate()
-}
+private fun QuotationDetail.lastValidDay(): LocalDate? = runCatching { LocalDate.parse(validUntil.orEmpty().take(10)) }.getOrNull()
 
 /** Satu pesanan hanya bisa memakai satu RAB; harga RAB sebelumnya dilepas bila RAB lain yang dipakai. */
 internal fun CheckoutUiState.itemsWithoutOtherQuotation(quotationId: String?): List<CartItem> =

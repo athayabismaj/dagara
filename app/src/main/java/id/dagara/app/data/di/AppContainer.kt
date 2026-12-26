@@ -277,6 +277,11 @@ class DefaultAppContainer(
         )
     }
 
+    private suspend fun onOfflineSyncCompleted() {
+        if (id.dagara.app.data.local.stock.StockRecheck(localDatabase.appSettingDao()).since() != null) catalogSyncScheduler.syncNow()
+        tenantLocalIsolationManager.clearRecoveryVerifiersIfNoBlockingData()
+    }
+
     private fun resolveActiveOwnerUserId(): String {
         return sessionManager.resolveOwnerUserId() ?: RoomPendingSubmissionStore.DEFAULT_OWNER_USER_ID
     }
@@ -445,7 +450,7 @@ class DefaultAppContainer(
             database = localDatabase,
             engine = v1SyncEngine,
             ownerUserIdProvider = { sessionManager.resolveOwnerUserId() },
-            onSyncCompleted = { tenantLocalIsolationManager.clearRecoveryVerifiersIfNoBlockingData() },
+            onSyncCompleted = ::onOfflineSyncCompleted,
         )
     }
 
@@ -540,7 +545,7 @@ class DefaultAppContainer(
             sessionManager = sessionManager,
             engine = v1SyncEngine,
             trustedOfflineClock = trustedOfflineClock,
-            onSyncCompleted = { tenantLocalIsolationManager.clearRecoveryVerifiersIfNoBlockingData() },
+            onSyncCompleted = ::onOfflineSyncCompleted,
         )
     }
 
@@ -695,6 +700,7 @@ class DefaultAppContainer(
             productDao = localDatabase.productDao(),
             categoryDao = localDatabase.categoryDao(),
             unitDao = localDatabase.unitDao(),
+            unsentStock = id.dagara.app.data.local.stock.UnsentStockReader({ localDatabase.transactionItemDao() }),
         )
     }
 
@@ -736,6 +742,7 @@ class DefaultAppContainer(
         id.dagara.app.data.repository.v1.V1ProductWriteRepository(
             inventoryApiProvider = { networkModule.inventoryV1Api },
             productDao = localDatabase.productDao(),
+            unsentStock = id.dagara.app.data.local.stock.UnsentStockReader({ localDatabase.transactionItemDao() }),
         )
     }
 

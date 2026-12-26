@@ -10,13 +10,14 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.composable
 import id.dagara.app.data.di.AppContainer
 import id.dagara.app.data.session.SessionManager
-import id.dagara.app.ui.checkout.CashierCartRoute
 import id.dagara.app.ui.checkout.CashierPaymentRoute
 import id.dagara.app.ui.checkout.CheckoutViewModel
 import id.dagara.app.ui.checkout.storeQrisStatus
 import id.dagara.app.ui.common.LocalReceiptIdentity
 import id.dagara.app.ui.kasir.jual.KasirJualRoute
+import id.dagara.app.ui.kasir.keranjang.KeranjangRoute
 import id.dagara.app.ui.terminal.TerminalGate
+
 internal fun NavGraphBuilder.checkoutGraph(navController: NavHostController, sessionManager: SessionManager, appContainer: AppContainer) {
         composable(AppRoute.CashierPos.route) { backStackEntry ->
             val sessionUser = sessionManager.readSessionUser()
@@ -52,7 +53,7 @@ internal fun NavGraphBuilder.checkoutGraph(navController: NavHostController, ses
                         userName = sessionUser.name,
                         role = sessionUser.role,
                         viewModel = checkoutViewModel,
-                        customerRepository = appContainer.customerRepository,
+                        managerApprovalRepository = appContainer.managerApprovalRepository,
                         onCartClick = {
                             navController.navigate(AppRoute.CashierCart.route) {
                                 launchSingleTop = true
@@ -104,25 +105,16 @@ internal fun NavGraphBuilder.checkoutGraph(navController: NavHostController, ses
                     checkoutViewModel = checkoutViewModel
                 )
 
-                CashierCartRoute(
-                    name = sessionUser.name,
+                KeranjangRoute(
+                    userName = sessionUser.name,
                     role = sessionUser.role,
-                    checkoutRepository = appContainer.checkoutRepository,
-                    inventoryRepository = appContainer.inventoryRepository,
-                    customerRepository = appContainer.customerRepository,
-                    cashReconciliationRepository = appContainer.cashReconciliationRepository,
-                    managerApprovalRepository = appContainer.managerApprovalRepository,
                     viewModel = checkoutViewModel,
-                    onBackToPos = {
-                        navController.popBackStack()
+                    managerApprovalRepository = appContainer.managerApprovalRepository,
+                    onBack = {
+                        navController.popBackStack(AppRoute.CashierPos.route, inclusive = false)
                     },
                     onNavigateToPayment = {
                         navController.navigate(AppRoute.CashierPayment.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onOpenQuotations = {
-                        navController.navigate(AppRoute.Quotations.route) {
                             launchSingleTop = true
                         }
                     },
@@ -162,10 +154,6 @@ internal fun NavGraphBuilder.checkoutGraph(navController: NavHostController, ses
                 CashierPaymentRoute(
                     name = sessionUser.name,
                     role = sessionUser.role,
-                    checkoutRepository = appContainer.checkoutRepository,
-                    inventoryRepository = appContainer.inventoryRepository,
-                    customerRepository = appContainer.customerRepository,
-                    cashReconciliationRepository = appContainer.cashReconciliationRepository,
                     managerApprovalRepository = appContainer.managerApprovalRepository,
                     viewModel = cashierCheckoutViewModel(
                         navController = navController,

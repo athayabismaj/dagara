@@ -1,9 +1,7 @@
 package id.dagara.app.ui.checkout
 
-import id.dagara.app.data.validation.ServerTextLimit
-import id.dagara.app.data.validation.limitChars
-import id.dagara.app.data.repository.v1.CheckoutV1Errors
-import id.dagara.app.data.repository.v1.CashMovementPolicy
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.semantics.error
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -18,7 +16,6 @@ import id.dagara.app.data.local.database.CheckoutDraftStore
 import id.dagara.app.data.local.database.CustomerLocalDataSource
 import id.dagara.app.data.local.database.LocalAppSettingsDataSource
 import id.dagara.app.data.local.database.PendingSubmissionStore
-import id.dagara.app.data.session.SessionManager
 import id.dagara.app.data.local.database.ProductLocalDataSource
 import id.dagara.app.data.local.entity.LocalCashSessionEntity
 import id.dagara.app.data.local.mapper.displaySessionNumber
@@ -28,37 +25,45 @@ import id.dagara.app.data.local.receipt.ReceiptAllocationResult
 import id.dagara.app.data.local.receipt.ReceiptNumberFormatter
 import id.dagara.app.data.local.receipt.TerminalReceiptSequenceManager
 import id.dagara.app.data.local.receipt.TerminalSyncResult
-import id.dagara.app.data.model.CheckoutPaymentLine
-import id.dagara.app.data.model.CheckoutSubmitCommand
-import id.dagara.app.data.model.CheckoutDiscount
-import id.dagara.app.data.model.CheckoutPreview
 import id.dagara.app.data.model.CashSession
+import id.dagara.app.data.model.CheckoutDiscount
+import id.dagara.app.data.model.CheckoutPaymentLine
+import id.dagara.app.data.model.CheckoutPreview
+import id.dagara.app.data.model.CheckoutSubmitCommand
 import id.dagara.app.data.model.Customer
-import id.dagara.app.data.remote.NetworkResult
+import id.dagara.app.data.model.ManagerApprovalGrant
+import id.dagara.app.data.model.receiptNumber
 import id.dagara.app.data.remote.ServerUnavailabilityClassifier
 import id.dagara.app.data.remote.UserFacingErrorMapper
-import id.dagara.app.data.repository.CheckoutRepository
 import id.dagara.app.data.repository.CashReconciliationRepository
+import id.dagara.app.data.repository.CheckoutRepository
 import id.dagara.app.data.repository.CustomerRepository
 import id.dagara.app.data.repository.InventoryRepository
 import id.dagara.app.data.repository.PosCatalogRepository
 import id.dagara.app.data.repository.PosCatalogSort
 import id.dagara.app.data.repository.RepositoryResult
+import id.dagara.app.data.repository.v1.CheckoutV1Errors
 import id.dagara.app.data.repository.v1.StoreSettingsRepository
+import id.dagara.app.data.session.SessionManager
 import id.dagara.app.data.sync.BackendStatus
-import id.dagara.app.data.sync.isEffectivelyOffline
 import id.dagara.app.data.sync.InternetStatus
+import id.dagara.app.data.sync.OfflineStatus
+import id.dagara.app.data.sync.OfflineStatusRepository
 import id.dagara.app.data.sync.OfflineSyncScheduler
 import id.dagara.app.data.sync.SyncNowScheduleResult
 import id.dagara.app.data.sync.defaultElapsedRealtimeMillis
+import id.dagara.app.data.sync.isEffectivelyOffline
 import id.dagara.app.data.sync.runSuspendCatching
-import id.dagara.app.data.sync.OfflineStatus
-import id.dagara.app.data.sync.OfflineStatusRepository
+import id.dagara.app.data.validation.ServerTextLimit
+import id.dagara.app.data.validation.limitChars
 import id.dagara.app.navigation.AppAccessPolicy
 import id.dagara.app.ui.auth.QuickPinLockController
+import id.dagara.app.ui.checkout.controller.CartController
 import id.dagara.app.ui.checkout.controller.CatalogController
 import id.dagara.app.ui.checkout.controller.CustomerSelectionController
+import id.dagara.app.ui.checkout.controller.DiscountApprovalController
 import id.dagara.app.ui.checkout.controller.HeldCartController
+import id.dagara.app.ui.checkout.controller.QuotationController
 import id.dagara.app.ui.common.UiText
 import id.dagara.app.ui.common.parseWholeRupiahInput
 import id.dagara.app.ui.common.sanitizeWholeRupiahInput
@@ -74,7 +79,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.BufferOverflow
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -89,6 +93,7 @@ import kotlinx.coroutines.launch
 
 sealed interface CheckoutEvent {
     data class NavigateToReceipt(val transactionId: String) : CheckoutEvent
+    data object OpenPayment : CheckoutEvent
 }
 
 class CheckoutViewModel(
@@ -97,7 +102,6 @@ class CheckoutViewModel(
     private val customerRepository: CustomerRepository,
     private val cashReconciliationRepository: CashReconciliationRepository,
     private val cashSessionLocalDataSource: CashSessionLocalDataSource? = null,
-    private val localCashExpenseService: id.dagara.app.data.local.cashexpense.LocalCashExpenseService? = null,
     private val localCheckoutLookupService: LocalCheckoutLookupService? = null,
     private val localCheckoutService: LocalCheckoutService? = null,
     private val offlineStatusRepository: OfflineStatusRepository? = null,
@@ -142,13 +146,16 @@ class CheckoutViewModel(
         .map { state -> state.errorEvent }
         .distinctUntilChanged()
     private val catalog =
-        CatalogController(_uiState, viewModelScope, inventoryRepository, posCatalog, elapsedRealtimeMillis)
+        CatalogController(_uiState, viewModelScope, inventoryRepository, posCatalog, elapsedRealtimeMillis, ::fitRestoredCartToStock)
     private val barcodeLookup = BarcodeProductLookup(findLocal = { code, twin -> posCatalog?.findBySku(code, twin) }) { page, limit, search ->
         inventoryRepository.getProductStocks(page = page, limit = limit, search = search)
     }
 
     /** Naik setiap kali isi keranjang diganti seluruhnya, supaya jawaban pindaian lama tidak masuk ke keranjang baru. */
     private var cartGeneration = 0
+
+    /** Pesanan yang dibuka lagi bersama aplikasi; jumlahnya dicocokkan sekali dengan stok yang baru disegarkan. */
+    private var reopenedOrderId: String? = null
     private var scanCount = 0
     private val customerSelection = CustomerSelectionController(
         uiState = _uiState,
@@ -178,7 +185,7 @@ class CheckoutViewModel(
     )
     private var latestOfflineStatus: OfflineStatus = OfflineStatus()
     private var pendingOnlineCheckout: PendingOnlineCheckout? = null
-    private val cartProductTracker = CartProductTracker(_uiState, productLocalDataSource)
+    private val cartProductTracker = CartProductTracker(_uiState, productLocalDataSource, clockMillis)
     private val uncertainOrders = CheckoutUncertainOrders(pendingSubmissionStore, clockMillis)
     private val localCommandBuilder = CheckoutLocalCommandAssembler(localCheckoutLookupService)
     private val cartDraftCoordinator: CheckoutCartDraftCoordinator? = checkoutDraftStore?.let { store ->
@@ -201,6 +208,37 @@ class CheckoutViewModel(
         onCartReplaced = { cartGeneration++ },
         saveDraft = ::saveDraftNow,
         awaitRestored = { pendingSubmissionRestoreJob?.join() },
+        setError = ::setError,
+    )
+    private val cart = CartController(
+        uiState = _uiState,
+        productTracker = cartProductTracker,
+        onCartReplaced = { cartGeneration++ },
+        allowChange = ::allowCheckoutIntentMutation,
+        setError = ::setError,
+    )
+    private val quotations = QuotationController(
+        uiState = _uiState,
+        scope = viewModelScope,
+        quotationRepository = quotationRepository,
+        inventoryRepository = inventoryRepository,
+        customerRepository = customerRepository,
+        localLookup = localCheckoutLookupService,
+        productTracker = cartProductTracker,
+        clockMillis = clockMillis,
+        onCartReplaced = { cartGeneration++ },
+        allowChange = ::allowCheckoutIntentMutation,
+        setError = ::setError,
+    )
+    private val approvals = DiscountApprovalController(
+        uiState = _uiState,
+        scope = viewModelScope,
+        preview = ::previewOnline,
+        adoptSyncedCustomer = ::adoptSyncedCustomerForOnline,
+        clockMillis = clockMillis,
+        allowChange = ::allowCheckoutIntentMutation,
+        openPayment = { _checkoutEvents.tryEmit(CheckoutEvent.OpenPayment) },
+        setItemNote = cart::setItemNote,
         setError = ::setError,
     )
     private var cashSessionLoadJob: Job? = null
@@ -238,15 +276,16 @@ class CheckoutViewModel(
     }
 
     private suspend fun restorePersistedCheckoutState() {
-        restoreCartDraftIfAvailable()
+        val latestProducts = restoreCartDraftIfAvailable()
         restoreUncertainOrders()
-        _uiState.update { it.withParkedTotalsRefreshed() }
+        _uiState.update { it.withLatestPrices(latestProducts, storeDate(clockMillis())).withParkedTotalsRefreshed() }
+        reopenedOrderId = _uiState.value.activeOrderId.takeIf(String::isNotEmpty)
         cartDraftCoordinator?.startObserving(viewModelScope, _uiState)
     }
 
-    private suspend fun restoreCartDraftIfAvailable() {
-        val coordinator = cartDraftCoordinator ?: return
-        val restored = coordinator.restore() ?: return
+    private suspend fun restoreCartDraftIfAvailable(): Map<String, CartProduct> {
+        val coordinator = cartDraftCoordinator ?: return emptyMap()
+        val restored = coordinator.restore() ?: return emptyMap()
         _uiState.update { state ->
             val userModifiedActive = state.cartItems.isNotEmpty() ||
                 state.selectedCustomer != null ||
@@ -282,6 +321,17 @@ class CheckoutViewModel(
         }
         // Keranjang dari versi sebelumnya belum beridentitas; identitas barunya langsung disimpan.
         if (_uiState.value.activeOrderId != restored.activeOrderId) coordinator.flushNow(_uiState.value)
+        return restored.latestProducts
+    }
+
+    /** Hanya pada penyegaran pertama; sesudah itu stok yang turun cukup ditandai di kartu barangnya. */
+    private suspend fun fitRestoredCartToStock(isSynced: Boolean) {
+        pendingSubmissionRestoreJob?.join()
+        val orderId = reopenedOrderId ?: return
+        reopenedOrderId = null
+        if (!isSynced || orderId != _uiState.value.activeOrderId) return
+        cartProductTracker.reload()
+        _uiState.update { it.withQuantitiesFittedToStock() }
     }
 
     /** Keranjang beridentitas disimpan dulu, baru catatan bentuk lama dipindah, supaya keduanya selalu bisa dicocokkan. */
@@ -309,8 +359,7 @@ class CheckoutViewModel(
                             taxLabel = cached.taxLabel,
                             cashRoundingUnit = cached.cashRoundingUnit,
                             cashRoundingRule = cached.cashRoundingRule,
-                        ).recalculateCheckoutState(state.cartItems, state.transactionDiscount)
-                            .withParkedTotalsRefreshed()
+                        ).withStoreSettingsApplied()
                     }
                 }
             }
@@ -330,8 +379,7 @@ class CheckoutViewModel(
                             taxLabel = settings.taxLabel,
                             cashRoundingUnit = settings.cashRoundingUnit,
                             cashRoundingRule = settings.cashRoundingRule,
-                        ).recalculateCheckoutState(state.cartItems, state.transactionDiscount)
-                            .withParkedTotalsRefreshed()
+                        ).withStoreSettingsApplied()
                     }
                 }
                 else -> Unit
@@ -744,7 +792,6 @@ class CheckoutViewModel(
 
     fun onSearchChanged(query: String) = catalog.onSearchChanged(query)
 
-    fun onProductPageChanged(page: Int) = catalog.onProductPageChanged(page)
 
     fun loadCustomers() = customerSelection.loadCustomers()
 
@@ -754,7 +801,9 @@ class CheckoutViewModel(
 
     fun clearSelectedCustomer() = customerSelection.clearSelectedCustomer()
 
-    fun useQuickCustomerName() = customerSelection.useQuickCustomerName()
+    fun openCustomerPicker() = customerSelection.openCustomerPicker()
+
+    fun dismissCustomerPicker() = customerSelection.dismissCustomerPicker()
 
     fun openQuickAddCustomer() = customerSelection.openQuickAddCustomer()
 
@@ -763,409 +812,31 @@ class CheckoutViewModel(
     fun quickCreateCustomer(name: String, phone: String, address: String) =
         customerSelection.quickCreateCustomer(name, phone, address)
 
-    fun replaceCart(items: List<CartItem>) {
-        if (!allowCheckoutIntentMutation()) return
-        cartGeneration++
-        _uiState.update { state ->
-            state.withCart(items)
-        }
-    }
+    fun replaceCart(items: List<CartItem>) = cart.replaceCart(items)
 
-    fun reorderFromTransaction(transaction: id.dagara.app.data.model.CashTransactionDetail) {
-        if (transaction.items.isEmpty()) {
-            setError(UiText.DynamicString("Transaksi ini tidak memiliki item untuk disalin."))
-            return
-        }
-        val receiptNum = transaction.receiptId.ifBlank { transaction.id }
-        loadItemsForCartReorder(
-            sourceItems = transaction.items,
-            customerId = transaction.customerId,
-            documentLabel = receiptNum,
-            transactionDiscount = null,
-            quotationId = null,
-            quotationNumber = null,
-        )
-    }
+    fun reorderFromTransaction(transaction: id.dagara.app.data.model.CashTransactionDetail) =
+        quotations.reorderFromTransaction(transaction)
 
-    fun reorderFromQuotation(quotation: id.dagara.app.data.model.QuotationDetail) {
-        if (quotation.items.isEmpty()) {
-            setError(UiText.DynamicString("Penawaran ini tidak memiliki item untuk dikonversi."))
-            return
-        }
-        val source = QuotationCartSource(quotation, clockMillis())
-        loadItemsForCartReorder(
-            sourceItems = source.items,
-            customerId = quotation.customerId,
-            documentLabel = quotation.quotationNumber,
-            transactionDiscount = source.transactionDiscount,
-            quotationId = quotation.id,
-            quotationNumber = quotation.quotationNumber,
-            quotationPrices = source.prices,
-        )
-    }
+    fun reorderFromQuotation(quotation: id.dagara.app.data.model.QuotationDetail) = quotations.reorderFromQuotation(quotation)
 
-    private fun loadItemsForCartReorder(
-        sourceItems: List<id.dagara.app.data.model.CashTransactionItem>,
-        customerId: String?,
-        documentLabel: String,
-        transactionDiscount: CheckoutDiscount?,
-        quotationId: String?,
-        quotationNumber: String?,
-        quotationPrices: Map<Pair<String, String>, QuotationLinePrice> = emptyMap(),
-    ) {
-        if (!allowCheckoutIntentMutation()) return
-        viewModelScope.launch {
-            _uiState.update { it.copy(isReordering = true) }
+    fun resolveReorderConflict(replaceExisting: Boolean) = quotations.resolveReorderConflict(replaceExisting)
 
-            val distinctProductIds = sourceItems.map { it.productId }.distinct()
-            val resolvedMap = mutableMapOf<String, ReorderResolvedProduct>()
+    fun dismissReorderConflict() = quotations.dismissReorderConflict()
 
-            for (productId in distinctProductIds) {
-                val cachedFromUi = _uiState.value.products.firstOrNull { it.productId == productId }
-                val localLookup = localCheckoutLookupService?.findProductByServerId(productId)
-                when (val detailResult = inventoryRepository.getProductDetail(productId)) {
-                    is RepositoryResult.Success -> {
-                        val detail = detailResult.data
-                        val domainProduct = detail.product
-                        val stock = detail.stock
-                        val resolvedStockQty = stock?.quantity
-                            ?: cachedFromUi?.stockQty
-                            ?: localLookup?.stock
-                            ?: BigDecimal.ZERO
-                        val uiProduct = Product(
-                            productId = domainProduct.id,
-                            name = domainProduct.name,
-                            unitPrice = domainProduct.priceRetail,
-                            sku = domainProduct.sku,
-                            barcode = domainProduct.sku,
-                            unitName = stock?.unitName ?: cachedFromUi?.unitName.orEmpty(),
-                            categoryName = stock?.categoryName ?: cachedFromUi?.categoryName.orEmpty(),
-                            stockQty = resolvedStockQty,
-                            secondaryUnitId = domainProduct.secondaryUnitId,
-                            secondaryUnitName = stock?.secondaryUnitName ?: cachedFromUi?.secondaryUnitName,
-                            secondaryUnitFactor = domainProduct.secondaryUnitFactor,
-                            contractorPrice = domainProduct.priceContractor,
-                            priceTiers = domainProduct.priceTiers,
-                            masterDiscount = domainProduct.discount,
-                            baseUnitId = domainProduct.baseUnitId,
-                        )
-                        resolvedMap[productId] = ReorderResolvedProduct(
-                            product = uiProduct,
-                            isActive = domainProduct.isActive,
-                        )
-                    }
-                    else -> {
-                        if (cachedFromUi != null) {
-                            resolvedMap[productId] = ReorderResolvedProduct(
-                                product = cachedFromUi,
-                                isActive = true,
-                            )
-                        }
-                    }
-                }
-            }
+    fun openSaveQuotationDialog() = quotations.openSaveQuotationDialog()
 
-            val resolvedCustomer = customerId
-                ?.takeIf { it.isNotBlank() }
-                ?.let { cid ->
-                    when (val custResult = customerRepository.getCustomerById(cid)) {
-                        is RepositoryResult.Success -> custResult.data.takeIf { it.isActive }
-                        else -> _uiState.value.customers.firstOrNull { it.id == cid && it.isActive }
-                    }
-                }
+    fun dismissSaveQuotationDialog() = quotations.dismissSaveQuotationDialog()
 
-            val plan = buildCheckoutReorderPlan(
-                transactionItems = sourceItems,
-                resolvedProducts = resolvedMap,
-                quotationPrices = quotationPrices,
-            )
+    fun onQuotationNameChanged(value: String) = quotations.onNameChanged(value)
 
-            if (plan.items.isEmpty()) {
-                _uiState.update { it.copy(isReordering = false) }
-                setError(UiText.DynamicString(plan.buildFeedbackMessage()))
-                return@launch
-            }
+    fun onQuotationValidDaysChanged(value: String) = quotations.onValidDaysChanged(value)
 
-            resolvedMap.values.forEach { cartProductTracker.remember(it.product) }
+    fun onQuotationNotesChanged(value: String) = quotations.onNotesChanged(value)
 
-            if (_uiState.value.cartItems.isEmpty()) {
-                applyReorderReplace(
-                    plan = plan,
-                    customer = resolvedCustomer,
-                    feedback = plan.buildFeedbackMessage(),
-                    transactionDiscount = transactionDiscount,
-                    quotationId = quotationId,
-                    quotationNumber = quotationNumber,
-                )
-            } else {
-                _uiState.update { state ->
-                    state.copy(
-                        isReordering = false,
-                        pendingReorderConflict = PendingReorderConflict(
-                            receiptNumber = documentLabel,
-                            plan = plan,
-                            customer = resolvedCustomer,
-                            resolvedProducts = resolvedMap,
-                            quotationId = quotationId,
-                            quotationNumber = quotationNumber,
-                            transactionDiscount = transactionDiscount,
-                        ),
-                    )
-                }
-            }
-        }
-    }
-
-    fun resolveReorderConflict(replaceExisting: Boolean) {
-        val conflict = _uiState.value.pendingReorderConflict ?: return
-        if (!allowCheckoutIntentMutation()) return
-        if (replaceExisting) {
-            applyReorderReplace(
-                plan = conflict.plan,
-                customer = conflict.customer,
-                feedback = conflict.plan.buildFeedbackMessage(),
-                transactionDiscount = conflict.transactionDiscount,
-                quotationId = conflict.quotationId,
-                quotationNumber = conflict.quotationNumber,
-            )
-        } else {
-            val mergeResult = mergeReorderItemsIntoCart(
-                existingItems = _uiState.value.itemsWithoutOtherQuotation(conflict.quotationId),
-                incomingItems = conflict.plan.items,
-                resolvedProducts = conflict.resolvedProducts,
-            )
-            val feedback = buildString {
-                append("${conflict.plan.items.size} item dari #${conflict.receiptNumber} ditambahkan ke keranjang")
-                if (mergeResult.cappedItems.isNotEmpty()) {
-                    append(" (${mergeResult.cappedItems.size} dibatasi stok tersedia)")
-                }
-                append(".")
-            }
-            _uiState.update { state ->
-                val resolvedCust = state.selectedCustomer ?: conflict.customer
-                state.copy(
-                    isReordering = false,
-                    pendingReorderConflict = null,
-                    selectedCustomer = resolvedCust,
-                    customerSearchQuery = resolvedCust?.name ?: state.customerSearchQuery,
-                    activeQuotationId = conflict.quotationId ?: state.activeQuotationId,
-                    activeQuotationNumber = conflict.quotationNumber ?: state.activeQuotationNumber,
-                    quickFeedbackMessage = feedback,
-                ).recalculateCheckoutState(
-                    items = mergeResult.items,
-                    discount = state.transactionDiscount ?: conflict.transactionDiscount,
-                )
-            }
-        }
-    }
-
-    fun dismissReorderConflict() {
-        _uiState.update { it.copy(pendingReorderConflict = null, isReordering = false) }
-    }
-
-    fun openSaveQuotationDialog() {
-        if (_uiState.value.cartItems.isEmpty()) {
-            setError(UiText.DynamicString("Keranjang belanja masih kosong."))
-            return
-        }
-        _uiState.update {
-            it.copy(
-                isSaveQuotationDialogOpen = true,
-                quotationValidDaysInput = it.quotationValidDaysInput.ifBlank { "14" },
-            )
-        }
-    }
-
-    fun dismissSaveQuotationDialog() {
-        if (_uiState.value.isSavingQuotation) return
-        _uiState.update { it.copy(isSaveQuotationDialogOpen = false) }
-    }
-
-    fun onQuotationValidDaysChanged(value: String) {
-        val clean = value.filter(Char::isDigit).take(3)
-        _uiState.update { it.copy(quotationValidDaysInput = clean) }
-    }
-
-    fun onQuotationNotesChanged(value: String) {
-        _uiState.update { it.copy(quotationNotesInput = value.limitChars(ServerTextLimit.ITEM_NOTE)) }
-    }
-
-    fun submitQuotation() {
-        val repo = quotationRepository ?: run {
-            setError(UiText.DynamicString("Fitur penawaran belum siap."))
-            return
-        }
-        val state = _uiState.value
-        if (state.isSavingQuotation) return
-        if (state.cartItems.isEmpty()) {
-            setError(UiText.DynamicString("Keranjang belanja kosong."))
-            return
-        }
-        val validDays = state.quotationValidDaysInput.toIntOrNull()?.coerceIn(1, 365) ?: 14
-
-        viewModelScope.launch {
-            _uiState.update { it.copy(isSavingQuotation = true) }
-            val command = state.buildCreateQuotationCommand(validDays).getOrElse { error ->
-                _uiState.update { it.copy(isSavingQuotation = false) }
-                setError(UiText.DynamicString(error.message ?: "Keranjang belum valid."))
-                return@launch
-            }
-            when (val result = repo.createQuotation(command)) {
-                is RepositoryResult.Success -> {
-                    _uiState.update {
-                        it.copy(
-                            isSavingQuotation = false,
-                            isSaveQuotationDialogOpen = false,
-                            quotationNotesInput = "",
-                            quickFeedbackMessage = "Penawaran ${result.data.quotationNumber} berhasil disimpan.",
-                        )
-                    }
-                }
-                is RepositoryResult.Error -> {
-                    _uiState.update { it.copy(isSavingQuotation = false) }
-                    setError(UiText.DynamicString(result.message))
-                }
-                is RepositoryResult.Exception -> {
-                    _uiState.update { it.copy(isSavingQuotation = false) }
-                    setError(UiText.DynamicString("Simpan penawaran memerlukan koneksi ke server."))
-                }
-            }
-        }
-    }
-
-    private fun applyReorderReplace(
-        plan: CheckoutReorderPlan,
-        customer: Customer?,
-        feedback: String,
-        transactionDiscount: CheckoutDiscount? = null,
-        quotationId: String? = null,
-        quotationNumber: String? = null,
-    ) {
-        cartGeneration++
-        _uiState.update { state ->
-            // Isi keranjang diganti seluruhnya: ini pesanan baru dengan identitas sendiri.
-            val customerAddress = customer?.address?.takeIf { it.isNotBlank() }.orEmpty()
-            val customerPhone = customer?.phone?.takeIf { it.isNotBlank() }.orEmpty()
-            state.copy(
-                isReordering = false,
-                pendingReorderConflict = null,
-                activeOrderId = "",
-                activeQuotationId = quotationId,
-                activeQuotationNumber = quotationNumber,
-                selectedCustomer = customer,
-                customerSearchQuery = customer?.name.orEmpty(),
-                customerError = null,
-                isDeliveryEnabled = false,
-                deliveryFee = BigDecimal.ZERO,
-                deliveryFeeInput = "",
-                deliveryAddress = customerAddress,
-                deliveryCourier = "",
-                deliveryFleet = "",
-                deliveryRecipientPhone = customerPhone,
-                deliveryVehiclePlate = "",
-                deliverySpecialInstructions = "",
-                isSplitPaymentEnabled = false,
-                isSplitDpMode = false,
-                splitPaymentLines = emptyList(),
-                amountPaidInput = "",
-                selectedPaymentMethod = PaymentMethod.TUNAI,
-                quickFeedbackMessage = feedback,
-            ).recalculateCheckoutState(
-                items = plan.items,
-                discount = transactionDiscount,
-            )
-        }
-    }
-
-    /**
-     * Stok lokal hanya membatasi saat online. Saat offline penjualan tetap jalan meski stok tampilan
-     * habis/minus; konflik stok diputuskan server saat sync (IN_REVIEW).
-     */
-    private fun enforcesLocalStock(): Boolean = !_uiState.value.isOfflineMode
+    fun submitQuotation() = quotations.submitQuotation()
 
     fun addProduct(product: Product, isSecondary: Boolean = false) {
-        tryAddProduct(product, isSecondary)
-    }
-
-    /** `false` bila aturan stok atau checkout yang belum pasti menolaknya; alasannya sudah ditampilkan. */
-    private fun tryAddProduct(product: Product, isSecondary: Boolean = false): Boolean {
-        if (enforcesLocalStock() && product.stockQty <= BigDecimal.ZERO) {
-            id.dagara.app.ui.barcode.BarcodeFeedbackHelper.playErrorBeep()
-            setError(UiText.DynamicString("Stok ${product.name} kosong."))
-            return false
-        }
-
-        val factor = if (isSecondary && product.secondaryUnitFactor != null) product.secondaryUnitFactor else BigDecimal.ONE
-        val targetCartItemId = if (isSecondary) "${product.productId}__sec" else product.productId
-
-        val currentConsumedBaseQty = _uiState.value.cartItems
-            .filter { it.productId == product.productId }
-            .fold(BigDecimal.ZERO) { acc, item -> acc.add(item.equivalentBaseQuantityBigDecimal) }
-
-        val neededBaseQty = currentConsumedBaseQty.add(factor)
-        if (enforcesLocalStock() && neededBaseQty > product.stockQty) {
-            val sisa = product.stockQty.subtract(currentConsumedBaseQty).coerceAtLeast(BigDecimal.ZERO)
-            id.dagara.app.ui.barcode.BarcodeFeedbackHelper.playErrorBeep()
-            setError(
-                UiText.DynamicString(
-                    "Stok ${product.name} tidak cukup (tersedia ${sisa.stripTrailingZeros().toPlainString()} ${product.unitName})."
-                )
-            )
-            return false
-        }
-
-        if (!allowCheckoutIntentMutation()) return false
-        cartProductTracker.remember(product)
-        _uiState.update { state ->
-            val existingItem = state.cartItems.firstOrNull { item ->
-                item.cartItemId == targetCartItemId
-            }
-            val updatedItems = if (existingItem == null) {
-                val effectiveUnitPrice = if (isSecondary && product.secondaryUnitFactor != null) {
-                    product.unitPrice.multiply(product.secondaryUnitFactor)
-                } else {
-                    product.unitPrice
-                }
-                val effectiveUnitName = if (isSecondary) {
-                    product.secondaryUnitName?.ifBlank { "Satuan 2" } ?: "Satuan 2"
-                } else {
-                    product.unitName
-                }
-                state.cartItems + CartItem(
-                    productId = product.productId,
-                    productName = product.name,
-                    unitPrice = effectiveUnitPrice,
-                    quantity = BigDecimal.ONE,
-                    sku = product.sku,
-                    unitName = effectiveUnitName,
-                    cartItemId = targetCartItemId,
-                    baseUnitPrice = product.unitPrice,
-                    baseUnitName = product.unitName,
-                    secondaryUnitId = product.secondaryUnitId,
-                    secondaryUnitName = product.secondaryUnitName,
-                    secondaryUnitFactor = product.secondaryUnitFactor,
-                    isSecondaryUnit = isSecondary,
-                    retailBaseUnitPrice = product.unitPrice,
-                    contractorBaseUnitPrice = product.contractorPrice,
-                    priceTiers = product.priceTiers,
-                    masterUnitDiscount = product.masterDiscount,
-                    baseUnitId = product.baseUnitId,
-                    catalogDiscountType = product.catalogDiscountType,
-                    catalogDiscountValue = product.catalogDiscountValue,
-                )
-            } else {
-                state.cartItems.map { item ->
-                    if (item.cartItemId == existingItem.cartItemId) {
-                        item.copy(quantity = (item.quantity + BigDecimal.ONE).asCartQuantity())
-                    } else {
-                        item
-                    }
-                }
-            }
-
-            state.withCart(updatedItems)
-        }
-        return true
+        cart.tryAddProduct(product, isSecondary)
     }
 
     /** Kode dari alat pemindai, kamera, atau kolom ketik manual di layar kamera. */
@@ -1215,7 +886,7 @@ class CheckoutViewModel(
     private fun addScanned(product: Product, code: String, scanNumber: Int, context: android.content.Context?) {
         // Menghitung ulang keranjang menghapus errorEvent; kegagalan pindaian sebelumnya belum tentu sempat tampil.
         val unseenError = _uiState.value.errorEvent
-        if (!tryAddProduct(product)) {
+        if (!cart.tryAddProduct(product)) {
             val reason = (_uiState.value.errorEvent as? UiText.DynamicString)?.value
             _uiState.update { it.copy(lastScan = ScanOutcome(code, product, problem = reason ?: "${product.name} belum masuk keranjang.")) }
             return
@@ -1236,174 +907,38 @@ class CheckoutViewModel(
         _uiState.update { it.copy(scanNotification = null) }
     }
 
-    fun updateCartQuantity(
-        cartItemId: String,
-        quantity: BigDecimal
-    ) {
-        val currentItem = _uiState.value.cartItems.firstOrNull { it.cartItemId == cartItemId }
-            ?: return
-        val product = cartProductTracker.find(currentItem.productId)
+    fun updateCartQuantity(cartItemId: String, quantity: BigDecimal) = cart.updateQuantity(cartItemId, quantity)
 
-        if (quantity > currentItem.quantity && product != null) {
-            val otherItemsConsumedBaseQty = _uiState.value.cartItems
-                .filter { it.productId == currentItem.productId && it.cartItemId != cartItemId }
-                .fold(BigDecimal.ZERO) { acc, item -> acc.add(item.equivalentBaseQuantityBigDecimal) }
-            val thisItemFactor = if (currentItem.isSecondaryUnit && currentItem.secondaryUnitFactor != null) {
-                currentItem.secondaryUnitFactor
-            } else {
-                BigDecimal.ONE
-            }
-            val newThisItemBaseQty = quantity.multiply(thisItemFactor)
-            val totalNeededBaseQty = otherItemsConsumedBaseQty.add(newThisItemBaseQty)
+    fun stepCartQuantity(cartItemId: String, step: Int) = cart.stepQuantity(cartItemId, step)
 
-            if (enforcesLocalStock() && totalNeededBaseQty > product.stockQty) {
-                val sisa = product.stockQty.subtract(otherItemsConsumedBaseQty).coerceAtLeast(BigDecimal.ZERO)
-                setError(
-                    UiText.DynamicString(
-                        "Stok ${product.name} tidak cukup (tersedia ${sisa.stripTrailingZeros().toPlainString()} ${product.unitName})."
-                    )
-                )
-                return
-            }
-        }
+    fun typeCartQuantity(cartItemId: String, quantity: BigDecimal) = cart.typeQuantity(cartItemId, quantity)
 
-        if (!allowCheckoutIntentMutation()) return
-        _uiState.update { state ->
-            val updatedItems = if (quantity.signum() <= 0) {
-                state.cartItems.filterNot { item ->
-                    item.cartItemId == cartItemId
-                }
-            } else {
-                state.cartItems.map { item ->
-                    if (item.cartItemId == cartItemId) {
-                        item.copy(quantity = quantity.asCartQuantity())
-                    } else {
-                        item
-                    }
-                }
-            }
+    fun finishTypingCartQuantity(cartItemId: String) = cart.finishTypingQuantity(cartItemId)
 
-            state.withCart(updatedItems)
-        }
-    }
+    fun toggleCartItemUnit(cartItemId: String, toSecondary: Boolean) = cart.changeUnit(cartItemId, toSecondary)
 
-    fun toggleCartItemUnit(cartItemId: String, toSecondary: Boolean) {
-        val currentItem = _uiState.value.cartItems.firstOrNull { it.cartItemId == cartItemId }
-            ?: return
-        if (currentItem.isSecondaryUnit == toSecondary) return
-        val factor = currentItem.secondaryUnitFactor
-        if (toSecondary && (factor == null || factor <= BigDecimal.ONE)) return
+    /** Diskon yang melewati batas kasir baru terpasang setelah pemilik menyetujui. */
+    fun setItemDiscount(cartItemId: String, discount: CheckoutDiscount?) =
+        approvals.apply(DiscountChange(DiscountTarget.Item(cartItemId), discount))
 
-        val product = cartProductTracker.find(currentItem.productId)
-        val newFactor = if (toSecondary) (factor ?: BigDecimal.ONE) else BigDecimal.ONE
-        val otherItemsConsumedBaseQty = _uiState.value.cartItems
-            .filter { it.productId == currentItem.productId && it.cartItemId != cartItemId }
-            .fold(BigDecimal.ZERO) { acc, item -> acc.add(item.equivalentBaseQuantityBigDecimal) }
-        val newThisItemBaseQty = currentItem.quantity.multiply(newFactor)
-        val totalNeeded = otherItemsConsumedBaseQty.add(newThisItemBaseQty)
+    fun setTransactionDiscount(discount: CheckoutDiscount?) = approvals.apply(DiscountChange(DiscountTarget.Nota, discount))
 
-        if (enforcesLocalStock() && product != null && totalNeeded > product.stockQty) {
-            val sisa = product.stockQty.subtract(otherItemsConsumedBaseQty).coerceAtLeast(BigDecimal.ZERO)
-            setError(
-                UiText.DynamicString(
-                    "Stok ${currentItem.productName} tidak cukup untuk beralih satuan (tersedia ${sisa.stripTrailingZeros().toPlainString()} ${currentItem.baseUnitName})."
-                )
-            )
-            return
-        }
+    fun openDiscountSheet(target: DiscountTarget) = approvals.openSheet(target)
 
-        if (!allowCheckoutIntentMutation()) return
+    fun dismissDiscountSheet() = approvals.closeSheet()
 
-        val targetCartItemId = if (toSecondary) "${currentItem.productId}__sec" else currentItem.productId
-        val newUnitPrice = if (toSecondary) {
-            currentItem.baseUnitPrice.multiply(factor ?: BigDecimal.ONE)
-        } else {
-            currentItem.baseUnitPrice
-        }
-        val newUnitName = if (toSecondary) {
-            currentItem.secondaryUnitName?.ifBlank { "Satuan 2" } ?: "Satuan 2"
-        } else {
-            currentItem.baseUnitName
-        }
+    fun saveDiscountSheet(discount: CheckoutDiscount?, note: String?) = approvals.saveSheet(discount, note)
 
-        _uiState.update { state ->
-            val existingTarget = state.cartItems.firstOrNull { it.cartItemId == targetCartItemId }
-            val updatedItems = if (existingTarget != null) {
-                state.cartItems
-                    .filterNot { it.cartItemId == cartItemId }
-                    .map { item ->
-                        if (item.cartItemId == targetCartItemId) {
-                            item.copy(quantity = (item.quantity + currentItem.quantity).asCartQuantity())
-                        } else {
-                            item
-                        }
-                    }
-            } else {
-                state.cartItems.map { item ->
-                    if (item.cartItemId == cartItemId) {
-                        item.copy(
-                            cartItemId = targetCartItemId,
-                            unitPrice = newUnitPrice,
-                            unitName = newUnitName,
-                            isSecondaryUnit = toSecondary,
-                            discountRequest = null,
-                            hasManualDiscountOverride = false,
-                            isMasterDiscountApplied = false,
-                        )
-                    } else {
-                        item
-                    }
-                }
-            }
+    fun changeDiscountInstead(request: DiscountApprovalRequest): Boolean = approvals.changeDiscountInstead(request)
 
-            state.withCart(updatedItems)
-        }
-    }
+    fun continueToPayment() = approvals.continueToPayment()
 
-    fun setItemDiscount(cartItemId: String, discount: CheckoutDiscount?) {
-        val item = _uiState.value.cartItems.firstOrNull { it.cartItemId == cartItemId }
-            ?: return
-        if (discount != null && _uiState.value.isOfflineMode) {
-            setError(UiText.DynamicString(OfflineCheckoutPayloadPlanner.MANUAL_DISCOUNT_OFFLINE_MESSAGE))
-            return
-        }
-        val lineGross = item.unitPrice.multiply(item.quantity)
-        validateCheckoutDiscount(lineGross, discount)?.let { message ->
-            setError(UiText.DynamicString(message))
-            return
-        }
-        if (!allowCheckoutIntentMutation()) return
-        _uiState.update { state ->
-            state.withCart(
-                state.cartItems.map { cartItem ->
-                    if (cartItem.cartItemId == cartItemId) {
-                        cartItem.copy(
-                            discountRequest = discount,
-                            hasManualDiscountOverride = true,
-                            isMasterDiscountApplied = false,
-                        )
-                    } else {
-                        cartItem
-                    }
-                },
-            )
-        }
-    }
+    /** Hanya menyimpan persetujuan; transaksi tetap dikirim lewat tombol bayar. */
+    fun approveDiscount(request: DiscountApprovalRequest, grant: ManagerApprovalGrant) = approvals.approve(request, grant)
 
-    fun setTransactionDiscount(discount: CheckoutDiscount?) {
-        if (discount != null && _uiState.value.isOfflineMode) {
-            setError(UiText.DynamicString(OfflineCheckoutPayloadPlanner.MANUAL_DISCOUNT_OFFLINE_MESSAGE))
-            return
-        }
-        val itemTotals = estimateCheckoutTotals(_uiState.value.cartItems, null)
-        val afterItem = itemTotals.grossSubtotal.subtract(itemTotals.itemDiscountTotal)
-        validateCheckoutDiscount(afterItem, discount)?.let { message ->
-            setError(UiText.DynamicString(message))
-            return
-        }
-        if (!allowCheckoutIntentMutation()) return
-        _uiState.update { state -> state.withTransactionDiscount(discount) }
-    }
+    fun dismissDiscountApproval() = approvals.dismiss()
+
+    fun setItemNote(cartItemId: String, note: String?) = cart.setItemNote(cartItemId, note)
 
     fun clearErrorEvent() {
         _uiState.update { state ->
@@ -1430,98 +965,6 @@ class CheckoutViewModel(
     private fun saveDraftNow() {
         val coordinator = cartDraftCoordinator ?: return
         viewModelScope.launch { coordinator.flushNow(_uiState.value) }
-    }
-
-    fun openPettyCashDialog(type: id.dagara.app.data.local.cashexpense.CashMovementType = id.dagara.app.data.local.cashexpense.CashMovementType.CASH_OUT) {
-        _uiState.update {
-            it.copy(
-                isPettyCashDialogOpen = true,
-                pettyCashType = type,
-                pettyCashAmountInput = "",
-                pettyCashCategoryInput = if (type == id.dagara.app.data.local.cashexpense.CashMovementType.CASH_IN) "Tambah Modal Kembalian" else "Bensin Armada",
-                pettyCashDescriptionInput = "",
-                pettyCashError = null
-            )
-        }
-    }
-
-    fun dismissPettyCashDialog() {
-        _uiState.update { it.copy(isPettyCashDialogOpen = false, pettyCashError = null) }
-    }
-
-    fun onPettyCashTypeChanged(type: id.dagara.app.data.local.cashexpense.CashMovementType) {
-        _uiState.update {
-            it.copy(
-                pettyCashType = type,
-                pettyCashCategoryInput = if (type == id.dagara.app.data.local.cashexpense.CashMovementType.CASH_IN) "Tambah Modal Kembalian" else "Bensin Armada"
-            )
-        }
-    }
-
-    fun onPettyCashAmountChanged(amount: String) {
-        _uiState.update {
-            it.copy(pettyCashAmountInput = sanitizeWholeRupiahInput(amount, MAX_CASH_INPUT_LENGTH), pettyCashError = null)
-        }
-    }
-
-    fun onPettyCashCategoryChanged(category: String) {
-        _uiState.update { it.copy(pettyCashCategoryInput = category.limitChars(ServerTextLimit.EXPENSE_CATEGORY), pettyCashError = null) }
-    }
-
-    fun onPettyCashDescriptionChanged(description: String) {
-        _uiState.update { it.copy(pettyCashDescriptionInput = description.limitChars(ServerTextLimit.EXPENSE_DESCRIPTION), pettyCashError = null) }
-    }
-
-    fun submitPettyCash() {
-        val state = _uiState.value
-        val amount = parseWholeRupiahInput(state.pettyCashAmountInput)
-            ?: return _uiState.update { it.copy(pettyCashError = "Nominal wajib diisi angka valid.") }
-        if (amount <= BigDecimal.ZERO) return _uiState.update { it.copy(pettyCashError = "Nominal harus lebih dari nol.") }
-        val type = state.pettyCashType
-        val cat = state.pettyCashCategoryInput.trim()
-        val desc = state.pettyCashDescriptionInput.trim().ifBlank { cat }
-        val actionLabel = if (type == id.dagara.app.data.local.cashexpense.CashMovementType.CASH_IN) "Kas masuk" else "Pengeluaran"
-
-        viewModelScope.launch {
-            _uiState.update { it.copy(isPettyCashSubmitting = true, pettyCashError = null) }
-            // Sesi lokal/offline → antrean lokal; sesi server saat online → langsung ke /api/v1.
-            val localSession = state.activeCashSession?.localId
-                ?.takeIf { state.activeCashSession.isLocalOnlySession() || shouldUseLocalForMutation() }
-            if (localSession != null && localCashExpenseService != null) {
-                when (val res = localCashExpenseService.addLocalCashMovement(localSession, type, amount, desc, cat)) {
-                    is id.dagara.app.data.local.cashexpense.LocalCashExpenseResult.Success -> {
-                        _uiState.update {
-                            it.copy(
-                                isPettyCashDialogOpen = false,
-                                isPettyCashSubmitting = false,
-                                quickFeedbackMessage = "$actionLabel Rp $amount berhasil dicatat."
-                            )
-                        }
-                    }
-                    is id.dagara.app.data.local.cashexpense.LocalCashExpenseResult.Failed -> {
-                        _uiState.update { it.copy(isPettyCashSubmitting = false, pettyCashError = res.message) }
-                    }
-                }
-            } else {
-                when (val res = CashMovementPolicy.submitOnline(cashReconciliationRepository, type, amount, cat, desc)) {
-                    is RepositoryResult.Success -> {
-                        _uiState.update {
-                            it.copy(
-                                isPettyCashDialogOpen = false,
-                                isPettyCashSubmitting = false,
-                                quickFeedbackMessage = "$actionLabel Rp $amount berhasil dicatat."
-                            )
-                        }
-                    }
-                    is RepositoryResult.Error -> {
-                        _uiState.update { it.copy(isPettyCashSubmitting = false, pettyCashError = res.message) }
-                    }
-                    is RepositoryResult.Exception -> {
-                        _uiState.update { it.copy(isPettyCashSubmitting = false, pettyCashError = res.throwable.message ?: "Gagal mencatat mutasi kas.") }
-                    }
-                }
-            }
-        }
     }
 
     fun toggleDelivery(enabled: Boolean) {
@@ -1679,17 +1122,6 @@ class CheckoutViewModel(
         if (!allowCheckoutIntentMutation()) return
         _uiState.update { state ->
             state.copy(amountPaidInput = sanitizeWholeRupiahInput(value, MAX_CASH_INPUT_LENGTH), errorEvent = null)
-        }
-    }
-
-    fun setItemNote(cartItemId: String, note: String?) {
-        if (!allowCheckoutIntentMutation()) return
-        val cleaned = note?.trim()?.limitChars(ServerTextLimit.ITEM_NOTE)?.takeIf { it.isNotEmpty() }
-        _uiState.update { state ->
-            val updatedItems = state.cartItems.map { item ->
-                if (item.cartItemId == cartItemId) item.copy(note = cleaned) else item
-            }
-            state.withCart(updatedItems)
         }
     }
 
@@ -1853,7 +1285,7 @@ class CheckoutViewModel(
                     }
                     return@launch
                 }
-                if (_uiState.value.hasDiscountRequest()) {
+                if (_uiState.value.hasManualDiscount()) {
                     _uiState.update {
                         it.copy(
                             isLoading = false,
@@ -1909,15 +1341,15 @@ class CheckoutViewModel(
                         _uiState.update {
                             it.copy(isLoading = false, isPreviewLoading = false, priceChangeNotice = priceChange)
                         }
-                    } else if (result.data.nextStep() == CheckoutPreviewDecision.MANAGER_APPROVAL) {
-                        _uiState.update { it.copy(isLoading = false, isPreviewLoading = false) }
                     } else {
-                        submitOnlineCheckout(
-                            paymentMethod = paymentMethod,
-                            fallbackAmount = amountPaid,
-                            preview = result.data,
-                            managerApprovalId = null,
-                        )
+                        val needsApproval = result.data.nextStep() == CheckoutPreviewDecision.MANAGER_APPROVAL
+                        val approval = if (needsApproval) _uiState.value.validApproval(clockMillis()) else null
+                        if (needsApproval && approval == null) {
+                            _uiState.update { it.copy(isLoading = false, isPreviewLoading = false) }
+                            approvals.requestFor(result.data)
+                        } else {
+                            submitOnlineCheckout(paymentMethod, fallbackAmount = amountPaid, preview = result.data, approval = approval)
+                        }
                     }
                 }
                 is RepositoryResult.Error -> {
@@ -1969,7 +1401,7 @@ class CheckoutViewModel(
             }
             return
         }
-        if (_uiState.value.hasDiscountRequest()) {
+        if (_uiState.value.hasManualDiscount()) {
             _uiState.update {
                 it.copy(
                     isLoading = false,
@@ -1992,7 +1424,6 @@ class CheckoutViewModel(
     fun refreshPaymentPreview() {
         val state = _uiState.value
         if (state.cartItems.isEmpty() || !state.canStartCheckout() || state.activeOrderId in uncertainOrders) return
-        if (state.approvedManagerApprovalId != null) return
         viewModelScope.launch {
             if (shouldUseLocalCheckout()) return@launch
             if (checkOnlineCustomer(state.selectedCustomer, localCheckoutLookupService) is OnlineCustomerCheck.PendingSync) return@launch
@@ -2008,6 +1439,13 @@ class CheckoutViewModel(
         }
     }
 
+    private suspend fun previewOnline(state: CheckoutUiState): RepositoryResult<CheckoutPreview> =
+        when (val items = resolveOnlineCheckoutItems(state.cartItems)) {
+            is OnlineCheckoutItemsResult.Success ->
+                checkoutRepository.previewCheckout(state.buildPreviewCommand(items.items, state.selectedPaymentMethod))
+            is OnlineCheckoutItemsResult.Error -> RepositoryResult.Error("ITEMS_UNRESOLVED", items.message)
+        }
+
     /** Kasir menyetujui total baru setelah PRICE_CHANGED: tarik katalog terbaru lalu preview ulang. */
     fun acknowledgePriceChange() {
         _uiState.update { it.copy(priceChangeNotice = null, checkoutPreview = null) }
@@ -2021,44 +1459,12 @@ class CheckoutViewModel(
         _uiState.update { it.copy(priceChangeNotice = null) }
     }
 
-    fun continueCheckoutWithApproval(
-        approvalId: String,
-        checkoutAttemptId: String,
-    ) {
-        val state = _uiState.value
-        val preview = state.checkoutPreview
-        if (state.isLoading || state.isPreviewLoading) return
-        if (preview == null || !preview.approvalRequired ||
-            preview.checkoutAttemptId != checkoutAttemptId || approvalId.isBlank()
-        ) {
-            invalidatePendingCheckout()
-            _uiState.update {
-                it.copy(
-                    checkoutPreview = null,
-                    errorEvent = UiText.DynamicString(
-                        "Persetujuan tidak cocok dengan preview diskon. Buat preview ulang.",
-                    ),
-                )
-            }
-            return
-        }
-        _uiState.update { it.copy(isLoading = true, errorEvent = null) }
-        _uiState.update { it.copy(approvedManagerApprovalId = approvalId) }
-        viewModelScope.launch {
-            submitOnlineCheckout(
-                paymentMethod = _uiState.value.selectedPaymentMethod,
-                fallbackAmount = preview.payableTotal,
-                preview = preview,
-                managerApprovalId = approvalId,
-            )
-        }
-    }
-
     private suspend fun submitOnlineCheckout(
         paymentMethod: PaymentMethod,
         fallbackAmount: BigDecimal,
         preview: CheckoutPreview,
-        managerApprovalId: String?,
+        /** Pratinjau yang disetujui pemilik yang dikirim, bukan pratinjau terakhir. */
+        approval: DiscountApproval?,
     ) {
         val state = _uiState.value
         if (state.checkoutPreview?.checkoutAttemptId != preview.checkoutAttemptId) {
@@ -2143,7 +1549,6 @@ class CheckoutViewModel(
             }
         }
         val notes = checkoutCustomerNote(_uiState.value, typedCustomerName)
-        val approvalAttemptId = preview.checkoutAttemptId.takeIf { preview.approvalRequired }
         val idempotencyKey = resolveIdempotencyKey(
             items = cartSnapshot,
             paymentMethod = paymentMethod,
@@ -2153,8 +1558,8 @@ class CheckoutViewModel(
             customerId = customerId,
             notes = notes,
             transactionDiscount = state.transactionDiscount,
-            checkoutAttemptId = approvalAttemptId,
-            managerApprovalId = managerApprovalId,
+            checkoutAttemptId = approval?.attemptId,
+            managerApprovalId = approval?.approvalId,
         )
         val allocation = terminalReceiptSequenceManager?.let { manager ->
             when (val res = manager.allocateForOnlineCheckout()) {
@@ -2200,8 +1605,8 @@ class CheckoutViewModel(
             customerId = customerId,
             notes = notes,
             transactionDiscount = state.transactionDiscount,
-            checkoutAttemptId = approvalAttemptId,
-            managerApprovalId = managerApprovalId,
+            checkoutAttemptId = approval?.attemptId,
+            managerApprovalId = approval?.approvalId,
             receiptNumber = allocation?.receiptNumber,
             receiptIssuedAt = allocation?.issuedAtIso,
             deviceId = allocation?.let { terminalReceiptSequenceManager.getDeviceId() },
@@ -2283,7 +1688,7 @@ class CheckoutViewModel(
 
     /** Kiriman pertama yang belum pernah berangkat boleh disimpan sebagai penjualan offline dengan nota yang sama. */
     private suspend fun savedOfflineInstead(command: CheckoutSubmitCommand): Boolean {
-        if (_uiState.value.hasDiscountRequest() || !tryPreDispatchFallbackToLocal(command)) return false
+        if (_uiState.value.hasManualDiscount() || !tryPreDispatchFallbackToLocal(command)) return false
         pendingOnlineCheckout = null
         return true
     }
@@ -2310,8 +1715,11 @@ class CheckoutViewModel(
         }
         transactionId?.let { _checkoutEvents.tryEmit(CheckoutEvent.NavigateToReceipt(it)) }
         _uiState.update { it.withOrderSaved(orderId) }
+        val sentAt = uncertainOrders[orderId]?.createdAt
         viewModelScope.launch {
             productLocalDataSource?.let { ds -> runSuspendCatching { ds.decrementStockByServerId(sold, clockMillis()) } }
+            // Kiriman yang lama belum pasti mungkin sudah terhitung di stok server yang diterima sementara itu.
+            if (sentAt != null) posCatalog?.let { source -> runSuspendCatching { source.recheckStockSince(sentAt) } }
             refreshProducts()
         }
         if (cartDraftCoordinator?.flushNow(_uiState.value) != false) uncertainOrders.settle(orderId)
@@ -2333,7 +1741,7 @@ class CheckoutViewModel(
                 isLoading = false,
                 isPreviewLoading = false,
                 checkoutPreview = if (refreshRequired) null else state.checkoutPreview,
-                approvedManagerApprovalId = if (refreshRequired) null else state.approvedManagerApprovalId,
+                discountApproval = if (refreshRequired) null else state.discountApproval,
                 priceChangeNotice = CheckoutV1Errors.priceChange(refusal.code, refusal.details),
                 errorEvent = reason,
             )
@@ -2684,7 +2092,6 @@ class CheckoutViewModel(
             customerRepository: CustomerRepository,
             cashReconciliationRepository: CashReconciliationRepository,
             cashSessionLocalDataSource: CashSessionLocalDataSource? = null,
-            localCashExpenseService: id.dagara.app.data.local.cashexpense.LocalCashExpenseService? = null,
             localCheckoutLookupService: LocalCheckoutLookupService? = null,
             localCheckoutService: LocalCheckoutService? = null,
             offlineStatusRepository: OfflineStatusRepository? = null,
@@ -2712,7 +2119,6 @@ class CheckoutViewModel(
                     customerRepository = customerRepository,
                     cashReconciliationRepository = cashReconciliationRepository,
                     cashSessionLocalDataSource = cashSessionLocalDataSource,
-                    localCashExpenseService = localCashExpenseService,
                     localCheckoutLookupService = localCheckoutLookupService,
                     localCheckoutService = localCheckoutService,
                     offlineStatusRepository = offlineStatusRepository,
@@ -2739,13 +2145,6 @@ class CheckoutViewModel(
 
         private const val MAX_CASH_INPUT_LENGTH = 12
     }
-
-    /** Barang terakhir hilang berarti pesanan selesai: pembeli berikutnya mulai dari keranjang yang bersih. */
-    private fun CheckoutUiState.withCart(items: List<CartItem>): CheckoutUiState =
-        if (items.isEmpty()) withEmptyCart() else recalculateCheckoutState(items, transactionDiscount)
-
-    private fun CheckoutUiState.withTransactionDiscount(discount: CheckoutDiscount?): CheckoutUiState =
-        recalculateCheckoutState(cartItems, discount)
 
     private suspend fun CashSession.toResolvedRemoteActiveCashSessionUi(): ActiveCashSessionUi? {
         val mirroredEntity = mirrorCashSessionEntitySafely(this)
@@ -2788,9 +2187,6 @@ private data class PendingOnlineCheckout(
     val idempotencyKey: String,
     val fingerprint: String
 )
-
-private fun CheckoutUiState.hasDiscountRequest(): Boolean =
-    transactionDiscount != null || cartItems.any { it.discountRequest != null }
 
 private fun CashSession.toActiveCashSessionUi(localId: Long? = null): ActiveCashSessionUi {
     return ActiveCashSessionUi(

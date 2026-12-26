@@ -51,7 +51,7 @@ fun normalizeDiscountType(raw: String?): String? = when (raw?.trim()?.uppercase(
 
 private fun String?.blankToNull(): String? = this?.trim()?.takeIf(String::isNotEmpty)
 
-private fun BigDecimal.toScaled2(): ScaledDecimal2 =
+internal fun BigDecimal.toScaled2(): ScaledDecimal2 =
     ScaledDecimal2.ofExact(setScale(2, RoundingMode.HALF_UP))
 
 fun ProductDataDto.toLocalProductEntity(existing: LocalProductEntity?, now: Long): LocalProductEntity {

@@ -1,8 +1,8 @@
 package id.dagara.app.ui.checkout
 
-import id.dagara.app.data.model.Customer
 import id.dagara.app.data.model.CheckoutDiscount
 import id.dagara.app.data.model.CheckoutPreview
+import id.dagara.app.data.model.Customer
 import id.dagara.app.data.model.ProductPriceTier
 import id.dagara.app.data.repository.PosCatalogSort
 import id.dagara.app.ui.common.UiText
@@ -71,7 +71,11 @@ data class CheckoutUiState(
     val roundingAmount: BigDecimal = BigDecimal.ZERO,
     val finalTotal: BigDecimal = BigDecimal.ZERO,
     val checkoutPreview: CheckoutPreview? = null,
-    val approvedManagerApprovalId: String? = null,
+    val discountApproval: DiscountApproval? = null,
+    val approvalRequest: DiscountApprovalRequest? = null,
+    val discountSheet: DiscountSheet? = null,
+    /** Pratinjau untuk meminta persetujuan pemilik sedang berjalan. */
+    val isApprovalLoading: Boolean = false,
     /** Pesanan yang belum pasti tersimpan, baik di keranjang maupun di daftar parkir. */
     val uncertainOrderIds: Set<String> = emptySet(),
     /** Pesanan yang sedang diperiksa ke server. */
@@ -118,6 +122,9 @@ data class CheckoutUiState(
     val isUnlockingScreen: Boolean = false,
     val lockScreenLockedUntilEpochMillis: Long? = null,
     val lockScreenRemainingSeconds: Long = 0L,
+    val isCustomerPickerOpen: Boolean = false,
+    /** Kata cari di Pilih pelanggan; tidak memengaruhi pelanggan yang sudah terpilih. */
+    val customerPickerQuery: String = "",
     val isQuickAddCustomerOpen: Boolean = false,
     val isQuickCustomerSubmitting: Boolean = false,
     val isQrisDialogOpen: Boolean = false,
@@ -125,21 +132,18 @@ data class CheckoutUiState(
     val isQrisImageDownloading: Boolean = false,
     val isCameraScannerOpen: Boolean = false,
     val quickFeedbackMessage: String? = null,
-    val isPettyCashDialogOpen: Boolean = false,
-    val pettyCashType: id.dagara.app.data.local.cashexpense.CashMovementType = id.dagara.app.data.local.cashexpense.CashMovementType.CASH_OUT,
-    val pettyCashAmountInput: String = "",
-    val pettyCashCategoryInput: String = "Bensin Armada",
-    val pettyCashDescriptionInput: String = "",
-    val isPettyCashSubmitting: Boolean = false,
-    val pettyCashError: String? = null,
     val isReordering: Boolean = false,
     val pendingReorderConflict: PendingReorderConflict? = null,
     val activeQuotationId: String? = null,
     val activeQuotationNumber: String? = null,
     val isSaveQuotationDialogOpen: Boolean = false,
     val isSavingQuotation: Boolean = false,
+    /** Nama untuk penawaran tanpa pelanggan terdaftar. */
+    val quotationNameInput: String = "",
     val quotationValidDaysInput: String = "14",
     val quotationNotesInput: String = "",
+    /** Sebab penawaran belum tersimpan, ditulis di lembarnya. */
+    val quotationError: String? = null,
 ) {
     /** Pesanan di keranjang belum pasti tersimpan: terkunci sampai diperiksa. */
     val hasAmbiguousCheckout: Boolean get() = activeOrderId in uncertainOrderIds
@@ -181,6 +185,8 @@ data class HeldCart(
     val createdAt: Long = System.currentTimeMillis(),
     val quotationId: String? = null,
     val quotationNumber: String? = null,
+    /** Hanya di memori; setelah aplikasi dibuka lagi, pemilik diminta menyetujui ulang. */
+    val discountApproval: DiscountApproval? = null,
 )
 
 data class ActiveCashSessionUi(
@@ -252,9 +258,15 @@ data class CartItem(
     val catalogDiscountValue: BigDecimal? = null,
     /** Harga dari RAB yang sedang dipakai pesanan ini; `null` untuk barang biasa. */
     val quotationPrice: QuotationLinePrice? = null,
+    /** Harga atau jumlah yang diubah toko, bukan kasir. */
+    val notice: CartItemNotice? = null,
 ) {
     val hasSecondaryUnit: Boolean
         get() = secondaryUnitFactor != null && secondaryUnitFactor > BigDecimal.ONE
+
+    /** Isi satu satuan yang sedang dipakai, dalam satuan dasar. */
+    val unitFactor: BigDecimal
+        get() = secondaryUnitFactor?.takeIf { isSecondaryUnit } ?: BigDecimal.ONE
 
     val equivalentBaseQuantity: Double
         get() = if (isSecondaryUnit && secondaryUnitFactor != null) {

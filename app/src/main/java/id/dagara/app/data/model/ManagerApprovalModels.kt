@@ -38,6 +38,8 @@ data class CreateManagerApprovalCommand(
     val resourceId: String,
     val approverUsername: String,
     val approverPin: String,
+    /** Pemilik yang dipilih dari daftar; tanpa ini dicari dari [approverUsername]. */
+    val approverMembershipId: String? = null,
 ) {
     override fun toString(): String =
         "CreateManagerApprovalCommand(action=$action, resourceType=$resourceType, " +

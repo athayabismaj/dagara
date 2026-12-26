@@ -20,7 +20,7 @@ class CheckoutExtractedHelpersTest {
     @Test
     fun `error mapping uses code and falls back to server message`() {
         assertEquals(
-            "Persetujuan telah kedaluwarsa. Minta persetujuan baru.",
+            "Persetujuan pemilik sudah kedaluwarsa. Minta lagi.",
             (err("MANAGER_APPROVAL_EXPIRED").toCheckoutUiText() as UiText.DynamicString).value,
         )
         assertEquals("pesan server", (err("SOMETHING_ELSE").toCheckoutUiText() as UiText.DynamicString).value)

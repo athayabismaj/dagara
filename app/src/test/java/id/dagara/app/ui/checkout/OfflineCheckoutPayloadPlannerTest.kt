@@ -51,6 +51,13 @@ class OfflineCheckoutPayloadPlannerTest {
     }
 
     @Test
+    fun itemNote_isSentOffline() {
+        val items = listOf(semen(1).copy(note = " potong 3 meter "), semen(1).copy(productId = "p-2", cartItemId = "p-2", note = " "))
+        val data = ready(OfflineCheckoutPayloadPlanner.plan(state(items).copy(amountPaidInput = "120000"), listOf("unit-sak", "unit-sak"), null, null)).data
+        assertEquals(listOf("potong 3 meter", null), data.items.map { it.note })
+    }
+
+    @Test
     fun catalogDiscount_isSentAsCatalogSourceWithoutDiscountRequest() {
         val item = semen(3).copy(catalogDiscountType = "PERCENTAGE", catalogDiscountValue = BigDecimal("2.5"))
         val data = ready(OfflineCheckoutPayloadPlanner.plan(state(listOf(item)), listOf("unit-sak"), null, null)).data

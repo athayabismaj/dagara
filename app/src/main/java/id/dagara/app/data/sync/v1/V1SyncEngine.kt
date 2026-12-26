@@ -6,6 +6,7 @@ import id.dagara.app.data.local.entity.SyncQueueEntity
 import id.dagara.app.data.local.model.SyncEntityType
 import id.dagara.app.data.local.model.SyncOperation
 import id.dagara.app.data.local.model.SyncStatus
+import id.dagara.app.data.local.stock.StockRecheck
 import id.dagara.app.data.remote.ApiEnvelope
 import id.dagara.app.data.remote.ApiErrorParser
 import id.dagara.app.data.remote.v1.CashierSyncReviewDto
@@ -54,6 +55,7 @@ class V1SyncEngine(
     private val clockMillis: () -> Long = { System.currentTimeMillis() },
 ) {
     private val gate = SyncDependencyGate(database)
+    private val stockRecheck = StockRecheck(database.appSettingDao())
     private val jsonMedia = "application/json; charset=utf-8".toMediaType()
 
     suspend fun runOnce(ownerUserId: String, includeFailed: Boolean = false): V1SyncRunResult =
@@ -155,6 +157,7 @@ class V1SyncEngine(
                         )
                     )
                     SyncLocalEntityUpdater.markSynced(database, item, outcome.serverId, outcome.documentNumber, now)
+                    recheckStockOf(item)
                     releaseDependents(item, now + RELEASE_DELAY_MILLIS)
                 }
                 acc.copy(synced = acc.synced + 1)
@@ -266,6 +269,7 @@ class V1SyncEngine(
                         )
                     )
                     SyncLocalEntityUpdater.markSynced(database, item, review.resultingResourceId, null, now)
+                    recheckStockOf(item)
                     releaseDependents(item, now)
                     changed++
                 }
@@ -279,6 +283,7 @@ class V1SyncEngine(
                         )
                     )
                     SyncLocalEntityUpdater.markStatus(database, item, SyncStatus.DISMISSED, now)
+                    if (item.entityType == SyncEntityType.TRANSACTION) stockRecheck.requestAll()
                     changed++
                 }
                 else -> if (review.reasonCode.isNotBlank() && review.reasonCode != item.reviewReasonCode) {
@@ -287,6 +292,14 @@ class V1SyncEngine(
             }
         }
         changed
+    }
+
+    /**
+     * Stok di HP sudah dipotong saat penjualan dibuat, jadi tidak dipotong lagi di sini. Angka servernya diminta ulang
+     * karena sinkron stok bisa saja membacanya di antara kiriman yang jawabannya tidak sampai dan kiriman ulangnya.
+     */
+    private suspend fun recheckStockOf(item: SyncQueueEntity) {
+        if (item.entityType == SyncEntityType.TRANSACTION) stockRecheck.requestSinceSale(item.eventAt)
     }
 
     private suspend fun fetchReviews(): List<CashierSyncReviewDto> {

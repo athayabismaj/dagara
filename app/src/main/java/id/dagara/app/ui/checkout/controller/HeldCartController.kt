@@ -4,6 +4,7 @@ import id.dagara.app.ui.checkout.CheckoutUiState
 import id.dagara.app.ui.checkout.UNCERTAIN_ORDER_LOCKED_MESSAGE
 import id.dagara.app.ui.checkout.withActiveOrderParked
 import id.dagara.app.ui.checkout.withParkedOrderResumed
+import id.dagara.app.ui.checkout.withQuantitiesFittedToStock
 import id.dagara.app.ui.common.UiText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -61,7 +62,7 @@ internal class HeldCartController(
     fun resumeHeldCart(heldCartId: String) {
         if (!canSwitchOrder() || !allowParkedOrderChange(heldCartId)) return
         onCartReplaced()
-        uiState.update { it.withParkedOrderResumed(heldCartId) }
+        uiState.update { it.withParkedOrderResumed(heldCartId).withQuantitiesFittedToStock() }
         saveDraft()
     }
 

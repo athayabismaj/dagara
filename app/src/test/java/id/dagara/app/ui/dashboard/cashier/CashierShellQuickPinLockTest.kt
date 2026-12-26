@@ -44,6 +44,7 @@ import id.dagara.app.data.remote.dto.UnlockRequestDto
 import id.dagara.app.data.remote.v1.AuthApi
 import id.dagara.app.data.repository.CashReconciliationRepository
 import id.dagara.app.data.repository.InventoryRepository
+import id.dagara.app.data.repository.ApproverOption
 import id.dagara.app.data.repository.ManagerApprovalRepository
 import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.session.SessionManager
@@ -194,6 +195,7 @@ class CashierShellQuickPinLockTest {
                             transactionId = "tx-1",
                             cashReconciliationRepository = fakeCashReconciliationRepository(),
                             managerApprovalRepository = object : ManagerApprovalRepository {
+                                override suspend fun approvers(): NetworkResult<List<ApproverOption>> = NetworkResult.Success(emptyList())
                                 override suspend fun createApproval(
                                     command: CreateManagerApprovalCommand,
                                 ): NetworkResult<ApiResponse<ManagerApprovalGrant>> = error("unused")

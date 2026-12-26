@@ -3,7 +3,9 @@ package id.dagara.app.ui.checkout
 import id.dagara.app.data.model.CheckoutDiscount
 import id.dagara.app.data.model.Customer
 import id.dagara.app.data.model.DiscountType
+import id.dagara.app.data.model.ProductPriceTier
 import java.math.BigDecimal
+import java.time.LocalDate
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -43,7 +45,30 @@ internal data class PersistedCartItemDraft(
     val catalogDiscountType: String? = null,
     val catalogDiscountValue: String? = null,
     val quotationPrice: PersistedQuotationLinePrice? = null,
+    /** `null` pada draf dari versi yang belum menyimpannya. */
+    val priceTiers: List<PersistedPriceTier>? = null,
+    val notice: PersistedCartItemNotice? = null,
 )
+
+@Serializable
+internal data class PersistedPriceTier(val minQty: String, val unitPrice: String)
+
+private fun PersistedPriceTier.toTierOrNull(): ProductPriceTier? {
+    return ProductPriceTier(minQty = minQty.toBigDecimalOrNull() ?: return null, unitPrice = unitPrice.toBigDecimalOrNull() ?: return null)
+}
+
+@Serializable
+internal data class PersistedCartItemNotice(
+    val previousUnitPrice: String? = null,
+    val previousQuantity: String? = null,
+    val stockLeft: String? = null,
+)
+
+private fun CartItemNotice.toPersisted() =
+    PersistedCartItemNotice(previousUnitPrice?.toPlainString(), previousQuantity?.toPlainString(), stockLeft?.toPlainString())
+
+private fun PersistedCartItemNotice.toNotice() =
+    CartItemNotice(previousUnitPrice?.toBigDecimalOrNull(), previousQuantity?.toBigDecimalOrNull(), stockLeft?.toBigDecimalOrNull())
 
 @Serializable
 internal data class PersistedQuotationLinePrice(
@@ -52,6 +77,7 @@ internal data class PersistedQuotationLinePrice(
     val discountValue: String = "0",
     val isCatalogDiscount: Boolean = false,
     val isSecondaryUnit: Boolean = false,
+    val validUntil: String? = null,
 )
 
 private fun QuotationLinePrice.toPersisted() = PersistedQuotationLinePrice(
@@ -60,10 +86,18 @@ private fun QuotationLinePrice.toPersisted() = PersistedQuotationLinePrice(
     discountValue = discountValue.toPlainString(),
     isCatalogDiscount = isCatalogDiscount,
     isSecondaryUnit = isSecondaryUnit,
+    validUntil = validUntil?.toString(),
 )
 
 private fun PersistedQuotationLinePrice.toLinePriceOrNull(): QuotationLinePrice? = unitPrice.toBigDecimalOrNull()?.let { price ->
-    QuotationLinePrice(price, discountType, discountValue.toBigDecimalOrNull() ?: BigDecimal.ZERO, isCatalogDiscount, isSecondaryUnit)
+    QuotationLinePrice(
+        unitPrice = price,
+        discountType = discountType,
+        discountValue = discountValue.toBigDecimalOrNull() ?: BigDecimal.ZERO,
+        isCatalogDiscount = isCatalogDiscount,
+        isSecondaryUnit = isSecondaryUnit,
+        validUntil = validUntil?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
+    )
 }
 
 @Serializable
@@ -113,6 +147,8 @@ internal fun CartItem.toPersistedDraft(): PersistedCartItemDraft {
         catalogDiscountType = catalogDiscountType,
         catalogDiscountValue = catalogDiscountValue?.toPlainString(),
         quotationPrice = quotationPrice?.toPersisted(),
+        priceTiers = priceTiers.map { PersistedPriceTier(it.minQty.toPlainString(), it.unitPrice.toPlainString()) },
+        notice = notice?.toPersisted(),
     )
 }
 
@@ -154,7 +190,7 @@ internal fun PersistedCartItemDraft.toFallbackCartItemOrNull(): CartItem? {
         isSecondaryUnit = resolvedSecondaryMode,
         retailBaseUnitPrice = parsedRetailPrice,
         contractorBaseUnitPrice = parsedContractorPrice,
-        priceTiers = emptyList(),
+        priceTiers = priceTiers.orEmpty().mapNotNull { it.toTierOrNull() },
         isContractorPriceApplied = isContractorPriceApplied,
         masterUnitDiscount = parsedMasterDiscount,
         hasManualDiscountOverride = hasManualDiscountOverride,
@@ -163,6 +199,7 @@ internal fun PersistedCartItemDraft.toFallbackCartItemOrNull(): CartItem? {
         catalogDiscountType = catalogDiscountType,
         catalogDiscountValue = catalogDiscountValue?.toBigDecimalOrNull(),
         quotationPrice = quotationPrice?.toLinePriceOrNull(),
+        notice = notice?.toNotice(),
     )
 }
 

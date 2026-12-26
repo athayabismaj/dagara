@@ -38,6 +38,11 @@ internal fun requiresFreshDiscountPreview(errorCode: String): Boolean = errorCod
     "MANAGER_APPROVAL_SCOPE_MISMATCH",
     "MANAGER_APPROVAL_EXPIRED",
     "MANAGER_APPROVAL_ALREADY_USED",
+    "MANAGER_APPROVAL_NOT_FOUND",
+    "MANAGER_APPROVAL_REQUESTER_MISMATCH",
+    "MANAGER_APPROVAL_ACTION_MISMATCH",
+    "MANAGER_APPROVAL_REQUIRED",
+    CheckoutV1Errors.DISCOUNT_APPROVAL_REQUIRED,
     "INVALID_DISCOUNT",
     "DISCOUNT_EXCEEDS_AMOUNT",
 ) || errorCode in CheckoutV1Errors.FRESH_PREVIEW_CODES
@@ -87,7 +92,6 @@ internal fun CheckoutUiState.withAuthoritativePreview(preview: CheckoutPreview):
     roundingAmount = if (preview.serverTotal != null) preview.payableTotal - preview.totalWithTax else roundingAmount,
     finalTotal = preview.payableTotal,
     checkoutPreview = preview,
-    approvedManagerApprovalId = null,
     amountPaidInput = when (selectedPaymentMethod) {
         PaymentMethod.HUTANG -> "0"
         PaymentMethod.DP -> amountPaidInput

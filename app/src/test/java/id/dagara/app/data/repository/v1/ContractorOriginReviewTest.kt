@@ -9,12 +9,12 @@ import androidx.compose.ui.test.performScrollTo
 import id.dagara.app.data.remote.v1.ProductDataDto
 import id.dagara.app.data.remote.v1.SyncV1Api
 import id.dagara.app.data.repository.RepositoryResult
-import id.dagara.app.ui.checkout.components.QuickAddCustomerSheet
+import id.dagara.app.ui.kasir.pelanggan.TambahPelangganSheet
 import id.dagara.app.ui.syncreviews.SyncReviewDetailState
 import id.dagara.app.ui.syncreviews.components.SyncReviewDetailSheet
 import id.dagara.app.ui.syncreviews.components.SyncReviewSheetActions
-import id.dagara.app.ui.theme.LightDagaraColors
 import id.dagara.app.ui.theme.DagaraTheme
+import id.dagara.app.ui.theme.LightDagaraColors
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
@@ -120,10 +120,10 @@ class ContractorOriginReviewTest {
 
     @Test
     fun quickAddCustomer_doesNotOfferContractor() {
-        composeRule.setContent { DagaraTheme { QuickAddCustomerSheet(onDismiss = {}, onSubmit = { _, _, _ -> }) } }
-        composeRule.onNodeWithText("Tambah pelanggan baru").assertIsDisplayed()
+        composeRule.setContent { DagaraTheme { TambahPelangganSheet(initialQuery = "", isSaving = false, error = null, onSave = { _, _, _ -> }, onDismiss = {}) } }
+        composeRule.onNodeWithText("Tambah pelanggan").assertIsDisplayed()
         composeRule.onNodeWithText("Pelanggan proyek / kontraktor").assertDoesNotExist()
-        composeRule.onNodeWithText("Harga kontraktor diatur oleh pemilik di data pelanggan.").assertExists()
+        composeRule.onNodeWithText("Disimpan sebagai pelanggan umum. Kontraktor hanya bisa ditambahkan pemilik.").assertExists()
     }
 
     @androidx.compose.runtime.Composable

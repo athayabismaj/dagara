@@ -8,17 +8,17 @@ import id.dagara.app.data.model.ManagerApprovalStatus
 import id.dagara.app.data.remote.ApiResponse
 import id.dagara.app.data.remote.NetworkResult
 import id.dagara.app.data.remote.safeApiCall
-import id.dagara.app.data.remote.v1.ApproverOptionDto
 import id.dagara.app.data.remote.v1.CheckoutV1Api
 import id.dagara.app.data.remote.v1.CreateManagerApprovalRequestDto
 import id.dagara.app.data.remote.v1.ManagerApprovalDto
+import id.dagara.app.data.repository.ApproverOption
 import id.dagara.app.data.repository.ManagerApprovalRepository
 import java.util.Locale
 
 /**
  * Persetujuan owner v1: `GET /sales/approvers` → pilih owner → `POST /sales/manager-approvals`
- * dengan `approverMembershipId` + PIN. Dialog lama (akun owner + PIN) dipakai apa adanya:
- * isian "Akun owner" dicocokkan ke nama approver; bila hanya ada satu owner aktif, owner itu dipakai.
+ * dengan `approverMembershipId` + PIN. Persetujuan diskon mengirim
+ * pemilik yang dipilih; dialog pembatalan dan retur masih mencocokkan nama yang diketik, atau satu-satunya pemilik.
  * PIN hanya hidup di request ini dan tidak pernah dicatat (toString DTO menyamarkan PIN).
  */
 class V1ManagerApprovalRepository(
@@ -26,24 +26,27 @@ class V1ManagerApprovalRepository(
     private val deviceIdProvider: () -> String,
 ) : ManagerApprovalRepository {
 
+    override suspend fun approvers(): NetworkResult<List<ApproverOption>> =
+        when (val result = safeApiCall { apiProvider().listApprovers() }) {
+            is NetworkResult.Success -> NetworkResult.Success(result.data.data.orEmpty().map { ApproverOption(it.membershipId, it.name) })
+            is NetworkResult.Error -> result
+            is NetworkResult.Exception -> result
+        }
+
     override suspend fun createApproval(
         command: CreateManagerApprovalCommand,
     ): NetworkResult<ApiResponse<ManagerApprovalGrant>> {
-        val approvers = when (val result = safeApiCall { apiProvider().listApprovers() }) {
-            is NetworkResult.Success -> result.data.data.orEmpty()
+        val membershipId = command.approverMembershipId ?: when (val result = approvers()) {
+            is NetworkResult.Success -> selectApprover(result.data, command.approverUsername)?.membershipId
+                ?: return NetworkResult.Error(code = APPROVER_NOT_FOUND, message = approverNotFoundMessage(result.data))
             is NetworkResult.Error -> return result
             is NetworkResult.Exception -> return result
         }
-        val approver = selectApprover(approvers, command.approverUsername)
-            ?: return NetworkResult.Error(
-                code = APPROVER_NOT_FOUND,
-                message = approverNotFoundMessage(approvers),
-            )
         val request = CreateManagerApprovalRequestDto(
             action = command.action.name,
             resourceType = command.resourceType.name,
             resourceId = command.resourceId,
-            approverMembershipId = approver.membershipId,
+            approverMembershipId = membershipId,
             approverPin = command.approverPin,
         )
         return when (val result = safeApiCall { apiProvider().createManagerApproval(request, deviceIdProvider()) }) {
@@ -59,14 +62,13 @@ class V1ManagerApprovalRepository(
     companion object {
         const val APPROVER_NOT_FOUND = "APPROVER_NOT_FOUND"
 
-        fun selectApprover(approvers: List<ApproverOptionDto>, typedName: String): ApproverOption? {
+        fun selectApprover(approvers: List<ApproverOption>, typedName: String): ApproverOption? {
             val wanted = typedName.trim().lowercase(Locale.ROOT)
             val exact = approvers.firstOrNull { it.name.trim().lowercase(Locale.ROOT) == wanted }
-            val match = exact ?: approvers.singleOrNull()
-            return match?.let { ApproverOption(it.membershipId, it.name) }
+            return exact ?: approvers.singleOrNull()
         }
 
-        fun approverNotFoundMessage(approvers: List<ApproverOptionDto>): String =
+        fun approverNotFoundMessage(approvers: List<ApproverOption>): String =
             if (approvers.isEmpty()) {
                 "Belum ada owner aktif yang dapat memberi persetujuan."
             } else {
@@ -74,8 +76,6 @@ class V1ManagerApprovalRepository(
             }
     }
 }
-
-data class ApproverOption(val membershipId: String, val name: String)
 
 internal fun ManagerApprovalDto.toGrant(approverRole: String?): ManagerApprovalGrant? {
     val parsedAction = ManagerApprovalAction.entries.firstOrNull { it.name == action } ?: return null

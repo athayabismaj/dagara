@@ -7,6 +7,7 @@ import id.dagara.app.data.local.dao.ProductDao
 import id.dagara.app.data.local.model.AppSettingKeys
 import id.dagara.app.data.model.ProductStock
 import id.dagara.app.data.repository.v1.toProductStock
+import id.dagara.app.data.local.stock.StockRecheck
 import id.dagara.app.data.sync.catalog.CatalogSyncReport
 import id.dagara.app.data.sync.catalog.CatalogSyncRepository
 import id.dagara.app.data.sync.catalog.DeltaSyncOutcome
@@ -45,6 +46,8 @@ class PosCatalogRepository(
     private val syncCatalog: suspend () -> CatalogSyncReport,
     private val mappingDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) {
+    private val stockRecheck = StockRecheck(appSettingDao)
+
     val status: Flow<PosCatalogStatus> = appSettingDao.observeSettings()
         .map { rows ->
             val times = rows.filter { it.key in CURSOR_KEYS }.mapNotNull { DeltaSyncPolicy.parseInstant(it.value) }
@@ -84,6 +87,9 @@ class PosCatalogRepository(
         val synced = outcomes.filterIsInstance<DeltaSyncOutcome.Synced>().map { it.resource }
         return CURSOR_RESOURCES.all(synced::contains)
     }
+
+    /** Penjualan yang mulai dikirim pada [startedAtMillis] baru pasti sekarang; stoknya diminta ulang pada [refresh] berikutnya. */
+    suspend fun recheckStockSince(startedAtMillis: Long) = stockRecheck.requestSinceSale(startedAtMillis)
 
     private companion object {
         val CURSOR_RESOURCES = listOf(CatalogSyncRepository.RESOURCE_PRODUCTS, CatalogSyncRepository.RESOURCE_STOCK)

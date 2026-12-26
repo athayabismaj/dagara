@@ -7,6 +7,7 @@ import id.dagara.app.data.model.CreateManagerApprovalCommand
 import id.dagara.app.data.model.ManagerApprovalContext
 import id.dagara.app.data.model.ManagerApprovalGrant
 import id.dagara.app.data.model.ManagerApprovalStatus
+import id.dagara.app.data.remote.ApiResponse
 import id.dagara.app.data.remote.NetworkResult
 import id.dagara.app.data.remote.UserFacingErrorMapper
 import id.dagara.app.data.repository.ManagerApprovalRepository
@@ -140,29 +141,14 @@ class ManagerApprovalViewModel internal constructor(
         _uiState.value = ManagerApprovalUiState()
     }
 
-    private fun handleSuccess(response: id.dagara.app.data.remote.ApiResponse<ManagerApprovalGrant>) {
-        val grant = response.data
-        val validGrant = response.success && grant != null &&
-            grant.status == ManagerApprovalStatus.APPROVED &&
-            grant.action == context.action &&
-            grant.resourceType == context.resourceType &&
-            grant.resourceId == context.resourceId
-
-        if (!validGrant) {
-            setError(response.message ?: response.error ?: "Respons persetujuan pemilik tidak valid.")
-            return
-        }
-        val approverRole = grant?.approverRole?.trim()
-        if (!approverRole.isNullOrEmpty() && !approverRole.equals("OWNER", ignoreCase = true)) {
-            setError("Persetujuan hanya dapat diberikan oleh akun pemilik.")
-            return
-        }
+    private fun handleSuccess(response: ApiResponse<ManagerApprovalGrant>) {
+        response.grantProblem(context)?.let { return setError(it) }
         _uiState.update {
             it.copy(
                 approverPin = "",
                 phase = ManagerApprovalUiPhase.SUCCESS,
                 errorMessage = null,
-                grant = grant,
+                grant = response.data,
             )
         }
     }
@@ -186,6 +172,19 @@ class ManagerApprovalViewModel internal constructor(
             ManagerApprovalViewModel(context, repository)
         }
     }
+}
+
+/** Sebab jawaban server tidak bisa dipakai sebagai izin untuk [context]; `null` bila izinnya sah. */
+internal fun ApiResponse<ManagerApprovalGrant>.grantProblem(context: ManagerApprovalContext): String? {
+    val grant = data
+    val isValid = success && grant != null &&
+        grant.status == ManagerApprovalStatus.APPROVED &&
+        grant.action == context.action &&
+        grant.resourceType == context.resourceType &&
+        grant.resourceId == context.resourceId
+    if (!isValid) return message ?: error ?: "Respons persetujuan pemilik tidak valid."
+    val role = grant?.approverRole?.trim()
+    return "Persetujuan hanya dapat diberikan oleh akun pemilik.".takeIf { !role.isNullOrEmpty() && !role.equals("OWNER", ignoreCase = true) }
 }
 
 internal fun validateManagerApprovalInput(username: String, pin: String): String? = when {

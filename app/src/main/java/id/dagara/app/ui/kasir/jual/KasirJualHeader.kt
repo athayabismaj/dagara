@@ -56,8 +56,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import id.dagara.app.ui.checkout.PosCatalogUiState
 import id.dagara.app.data.repository.PosCatalogSort
+import id.dagara.app.ui.checkout.PosCatalogUiState
 import id.dagara.app.ui.dashboard.owner.OwnerIcons
 import id.dagara.app.ui.dashboard.owner.berandaTextStyle
 import id.dagara.app.ui.produk.ProdukIcons
@@ -103,7 +103,7 @@ internal fun KasirPhoneHeader(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (info.hasMenuButton) {
-                    HeaderIcon(
+                    KasirHeaderIcon(
                         icon = OwnerIcons.MenuLines,
                         description = if (info.hasMenuMark) "Buka menu, ada yang perlu dilihat" else "Buka menu",
                         tint = colors.teks,
@@ -123,7 +123,7 @@ internal fun KasirPhoneHeader(
                     )
                     Row {
                         if (info.isPrinterMissing) PrinterIcon(actions, colors)
-                        HeaderIcon(
+                        KasirHeaderIcon(
                             icon = OwnerIcons.Search,
                             description = "Cari produk",
                             tint = colors.teks,
@@ -198,7 +198,7 @@ private fun KasirTitle(colors: DagaraColorTokens, modifier: Modifier) {
 }
 
 @Composable
-private fun PrinterIcon(actions: KasirJualActions, colors: DagaraColorTokens) = HeaderIcon(
+private fun PrinterIcon(actions: KasirJualActions, colors: DagaraColorTokens) = KasirHeaderIcon(
     icon = OwnerIcons.PrinterOff,
     description = "Printer belum diatur. Atur sekarang",
     tint = colors.teksPeringatan,
@@ -207,7 +207,7 @@ private fun PrinterIcon(actions: KasirJualActions, colors: DagaraColorTokens) = 
 )
 
 @Composable
-private fun HeaderIcon(
+internal fun KasirHeaderIcon(
     icon: ImageVector,
     description: String,
     tint: Color,
@@ -245,7 +245,7 @@ private fun KasirToolsMenu(info: KasirHeaderInfo, actions: KasirJualActions, col
         action()
     }
     Box {
-        HeaderIcon(
+        KasirHeaderIcon(
             icon = OwnerIcons.MenuGrid,
             description = if (info.heldCartsCount > 0) "Menu alat, ${info.heldCartsCount} transaksi diparkir" else "Menu alat",
             tint = colors.teks,
@@ -260,13 +260,13 @@ private fun KasirToolsMenu(info: KasirHeaderInfo, actions: KasirJualActions, col
             shape = RoundedCornerShape(14.dp),
             border = BorderStroke(1.dp, colors.garis),
         ) {
-            ToolRow("Transaksi diparkir", KasirJualIcons.Parked, "kasir-tools-parked", colors, count = info.heldCartsCount) {
+            KasirMenuRow("Transaksi diparkir", KasirJualIcons.Parked, "kasir-tools-parked", colors, count = info.heldCartsCount) {
                 choose(actions.onOpenHeldCarts)
             }
-            ToolRow("Tahan transaksi ini", KasirJualIcons.Hold, "kasir-tools-hold", colors, enabled = info.canHoldCart) {
+            KasirMenuRow("Tahan transaksi ini", KasirJualIcons.Hold, "kasir-tools-hold", colors, enabled = info.canHoldCart) {
                 choose(actions.onHoldCart)
             }
-            ToolRow("Kalkulator bahan", KasirJualIcons.Calculator, "kasir-tools-calculator", colors) {
+            KasirMenuRow("Kalkulator bahan", KasirJualIcons.Calculator, "kasir-tools-calculator", colors) {
                 choose(actions.onOpenCalculator)
             }
         }
@@ -274,7 +274,7 @@ private fun KasirToolsMenu(info: KasirHeaderInfo, actions: KasirJualActions, col
 }
 
 @Composable
-private fun ToolRow(
+internal fun KasirMenuRow(
     label: String,
     icon: ImageVector,
     testTag: String,
@@ -366,7 +366,7 @@ private fun KasirSearchField(
             },
         )
         if (query.isEmpty()) {
-            HeaderIcon(
+            KasirHeaderIcon(
                 icon = ProdukIcons.Barcode,
                 description = "Pindai barcode dengan kamera",
                 tint = colors.teks,
@@ -375,7 +375,7 @@ private fun KasirSearchField(
             )
         }
         if (isPhone || query.isNotEmpty()) {
-            HeaderIcon(
+            KasirHeaderIcon(
                 icon = OwnerIcons.CloseX,
                 description = if (isPhone) "Tutup pencarian" else "Hapus kata cari",
                 tint = colors.teksKedua,
@@ -416,7 +416,7 @@ private fun KasirCategoryRow(
             }
         }
         val isFiltered = catalog.onlyInStock || catalog.sort != PosCatalogSort.NAME
-        HeaderIcon(
+        KasirHeaderIcon(
             icon = OwnerIcons.SlidersAdjust,
             description = if (isFiltered) "Filter produk, sedang dipakai" else "Filter produk",
             tint = colors.teks,

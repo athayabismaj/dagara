@@ -26,11 +26,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
@@ -43,7 +41,6 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.LocalOffer
 import androidx.compose.material.icons.outlined.LocalShipping
 import androidx.compose.material.icons.outlined.LocationOn
-import androidx.compose.material.icons.outlined.PauseCircleOutline
 import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.Phone
 import androidx.compose.material.icons.outlined.QrCode2
@@ -55,7 +52,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -90,14 +86,15 @@ import id.dagara.app.ui.checkout.QRIS_NOT_UPLOADED_MESSAGE
 import id.dagara.app.ui.checkout.SplitPaymentValidationResult
 import id.dagara.app.ui.checkout.canUseQris
 import id.dagara.app.ui.checkout.checkoutChange
-import id.dagara.app.ui.checkout.estimateDiscountAmount
+import id.dagara.app.ui.checkout.displayName
 import id.dagara.app.ui.checkout.getCashQuickPresets
-import id.dagara.app.ui.checkout.toQuantityText
+import id.dagara.app.ui.checkout.isAwaitingApproval
 import id.dagara.app.ui.common.parseWholeRupiahInput
 import id.dagara.app.ui.common.toRupiahText
 import id.dagara.app.ui.dashboard.owner.OwnerIcons
 import id.dagara.app.ui.dashboard.owner.ownerTextStyle
 import id.dagara.app.ui.dashboard.owner.rememberGreenHeaderStatusBarTopDp
+import id.dagara.app.ui.kasir.keranjang.KeranjangReadOnly
 import id.dagara.app.ui.theme.Brand
 import id.dagara.app.ui.theme.ChipBg
 import id.dagara.app.ui.theme.FieldErrorColor
@@ -113,6 +110,7 @@ import id.dagara.app.ui.theme.OwnerPageBg
 import id.dagara.app.ui.theme.OwnerTextMuted
 import id.dagara.app.ui.theme.OwnerTextPrimary
 import id.dagara.app.ui.theme.SurfaceWhite
+import id.dagara.app.ui.theme.rememberDagaraColors
 import java.math.BigDecimal
 
 private val PaymentSelectedBorder = Color(0xFF93C5AC)
@@ -192,7 +190,7 @@ fun hasPaymentBreakdown(state: CheckoutUiState): Boolean {
 fun paymentActionButtonLabel(state: CheckoutUiState): String {
     return when {
         state.hasAmbiguousCheckout -> "Periksa lagi"
-        state.checkoutPreview?.approvalRequired == true -> "Persetujuan Diskon"
+        state.isAwaitingApproval -> "Persetujuan Diskon"
         state.isSplitPaymentEnabled && state.isSplitDpMode -> "Simpan DP Bayar Campur"
         state.isSplitPaymentEnabled -> "Selesaikan Bayar Campur"
         state.selectedPaymentMethod == PaymentMethod.QRIS -> "Tampilkan Kode QRIS"
@@ -210,7 +208,8 @@ fun PaymentHeroTopBar(
     totalItems: Int,
     transactionDiscountAmount: BigDecimal,
     onBack: () -> Unit,
-    onOpenDiscount: () -> Unit,
+    /** `null` = diskon nota tidak diubah dari sini. */
+    onOpenDiscount: (() -> Unit)?,
 ) {
     val statusBarTopDp = rememberGreenHeaderStatusBarTopDp(minTopDp = 24.dp)
     val hasTrxDiscount = transactionDiscountAmount > BigDecimal.ZERO
@@ -296,7 +295,7 @@ fun PaymentHeroTopBar(
                 }
             }
 
-            Surface(
+            if (onOpenDiscount != null) Surface(
                 onClick = onOpenDiscount,
                 shape = RoundedCornerShape(999.dp),
                 color = if (hasTrxDiscount) SurfaceWhite else Color.White.copy(alpha = 0.14f),
@@ -386,10 +385,10 @@ fun PaymentTotalSummaryCard(
  */
 @Composable
 fun PaymentBreakdownRows(state: CheckoutUiState) {
-    CartCalculationRow("Subtotal", state.subtotal.toRupiahText())
+    PaymentBreakdownRow("Subtotal", state.subtotal.toRupiahText())
 
     if (state.itemDiscountTotal > BigDecimal.ZERO) {
-        CartCalculationRow(
+        PaymentBreakdownRow(
             label = "Diskon item",
             value = "-${state.itemDiscountTotal.toRupiahText()}",
             isDiscount = true
@@ -397,7 +396,7 @@ fun PaymentBreakdownRows(state: CheckoutUiState) {
     }
 
     if (state.transactionDiscountAmount > BigDecimal.ZERO) {
-        CartCalculationRow(
+        PaymentBreakdownRow(
             label = "Diskon nota",
             value = "-${state.transactionDiscountAmount.toRupiahText()}",
             isDiscount = true
@@ -407,7 +406,7 @@ fun PaymentBreakdownRows(state: CheckoutUiState) {
     if (state.taxEnabled) {
         val rateStr = state.taxRate.stripTrailingZeros().toPlainString()
         val isInclude = state.taxMode.equals("INCLUDE", ignoreCase = true)
-        CartCalculationRow(
+        PaymentBreakdownRow(
             label = "${state.taxLabel} ($rateStr%${if (isInclude) " · Incl." else ""})",
             value = if (isInclude) "(${state.taxAmount.toRupiahText()})" else "+${state.taxAmount.toRupiahText()}"
         )
@@ -415,7 +414,7 @@ fun PaymentBreakdownRows(state: CheckoutUiState) {
 
     if (state.roundingAmount.compareTo(BigDecimal.ZERO) != 0) {
         val sign = if (state.roundingAmount > BigDecimal.ZERO) "+" else "-"
-        CartCalculationRow(
+        PaymentBreakdownRow(
             label = "Pembulatan",
             value = "$sign${state.roundingAmount.abs().toRupiahText()}",
             isDiscount = state.roundingAmount < BigDecimal.ZERO
@@ -423,7 +422,7 @@ fun PaymentBreakdownRows(state: CheckoutUiState) {
     }
 
     if (state.isDeliveryEnabled && state.deliveryFee > BigDecimal.ZERO) {
-        CartCalculationRow(DELIVERY_FEE_OUTSIDE_TOTAL_LABEL, state.deliveryFee.toRupiahText())
+        PaymentBreakdownRow(DELIVERY_FEE_OUTSIDE_TOTAL_LABEL, state.deliveryFee.toRupiahText())
     }
 }
 
@@ -1003,7 +1002,7 @@ fun PaymentSplitBuilderCard(
                 modifier = Modifier.padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                CartCalculationRow("Total masuk", summary.totalTendered.toRupiahText())
+                PaymentBreakdownRow("Total masuk", summary.totalTendered.toRupiahText())
                 val summaryError = summary.error
                 when {
                     summaryError != null -> {
@@ -1341,7 +1340,7 @@ fun PaymentDeliverySectionCard(
 fun PaymentTabletSummaryPane(
     state: CheckoutUiState,
     isSubmitEnabled: Boolean,
-    onOpenHoldCartDialog: () -> Unit,
+    onEditCart: () -> Unit,
     onSubmitPayment: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -1351,70 +1350,13 @@ fun PaymentTabletSummaryPane(
         shadowElevation = 0.dp
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Text(
-                    text = "Ringkasan tagihan",
-                    style = PosTypography.section(OwnerTextPrimary)
-                )
-
-                // Ringkasan item pesanan agar kasir tablet tetap melihat daftar item yang dibayar
-                Surface(
-                    shape = RoundedCornerShape(PosMetrics.ControlRadius),
-                    color = OwnerPageBg,
-                    border = BorderStroke(1.dp, OwnerCardBorder),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier.padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        state.cartItems.forEachIndexed { index, item ->
-                            if (index > 0) {
-                                HorizontalDivider(color = OwnerDivider)
-                            }
-                            val lineGross = item.unitPrice.multiply(item.quantity)
-                            val discountAmt = estimateDiscountAmount(lineGross, item.discountRequest)
-                            val lineNet = lineGross.subtract(discountAmt).coerceAtLeast(BigDecimal.ZERO)
-                            val unit = item.unitName.ifBlank { "pcs" }
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = item.productName,
-                                        style = PosTypography.bodyMedium(OwnerTextPrimary),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        text = "${item.quantity.toQuantityText()} $unit × ${item.unitPrice.toRupiahText()}",
-                                        style = PosTypography.caption(OwnerTextMuted, FontWeight.Normal)
-                                    )
-                                }
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = lineNet.toRupiahText(),
-                                    style = PosTypography.price(OwnerTextPrimary)
-                                )
-                            }
-                        }
-                    }
-                }
-
-                if (hasPaymentBreakdown(state)) {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        PaymentBreakdownRows(state = state)
-                    }
-                }
-            }
+            val colors = rememberDagaraColors()
+            KeranjangReadOnly(
+                state = state,
+                onEdit = onEditCart,
+                colors = colors,
+                modifier = Modifier.weight(1f).background(colors.latar),
+            )
 
             HorizontalDivider(color = OwnerLine, thickness = 1.dp)
 
@@ -1424,7 +1366,7 @@ fun PaymentTabletSummaryPane(
                     .padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                if (state.checkoutPreview?.approvalRequired == true) {
+                if (state.isAwaitingApproval) {
                     PaymentApprovalWarningBanner()
                 }
 
@@ -1448,34 +1390,6 @@ fun PaymentTabletSummaryPane(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    if (state.cartItems.isNotEmpty()) {
-                        OutlinedButton(
-                            onClick = onOpenHoldCartDialog,
-                            modifier = Modifier
-                                .height(PosMetrics.MinTouchTarget)
-                                .testTag("payment-tablet-hold-button"),
-                            shape = RoundedCornerShape(PosMetrics.ControlRadius),
-                            border = BorderStroke(1.dp, OwnerCardBorder),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                containerColor = SurfaceWhite,
-                                contentColor = OwnerTextPrimary
-                            ),
-                            contentPadding = PaddingValues(horizontal = 16.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.PauseCircleOutline,
-                                contentDescription = null,
-                                tint = OwnerAmberInk,
-                                modifier = Modifier.size(17.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "Tahan",
-                                style = PosTypography.bodyMedium(OwnerTextPrimary)
-                            )
-                        }
-                    }
-
                     PaymentPrimarySubmitButton(
                         label = paymentActionButtonLabel(state),
                         isLoading = state.isLoading || state.isPreviewLoading,
@@ -1856,4 +1770,30 @@ private fun PaymentCompactInputField(
         ),
         modifier = modifier.fillMaxWidth()
     )
+}
+
+@Composable
+private fun PaymentBreakdownRow(
+    label: String,
+    value: String,
+    isDiscount: Boolean = false
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 3.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            style = PosTypography.supporting(OwnerTextMuted)
+        )
+        Text(
+            text = value,
+            style = PosTypography.bodyMedium(
+                color = if (isDiscount) OwnerAmberInk else OwnerTextPrimary
+            )
+        )
+    }
 }

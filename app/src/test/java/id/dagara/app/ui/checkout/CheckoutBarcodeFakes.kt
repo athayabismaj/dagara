@@ -3,6 +3,7 @@ package id.dagara.app.ui.checkout
 import id.dagara.app.data.model.CashSession
 import id.dagara.app.data.model.CheckoutPreview
 import id.dagara.app.data.model.CheckoutPreviewCommand
+import id.dagara.app.data.model.Customer
 import id.dagara.app.data.model.CustomerPage
 import id.dagara.app.data.model.ProductStock
 import id.dagara.app.data.model.ProductStockPage
@@ -74,6 +75,7 @@ internal class FakeScanCheckout : CheckoutRepository by unusedProxy<CheckoutRepo
 }
 
 internal class FakeScanCustomers : CustomerRepository by unusedProxy<CustomerRepository>() {
+    override suspend fun getUnsentCustomers(search: String?): List<Customer> = emptyList()
     override suspend fun getCustomers(page: Int, limit: Int, search: String?, status: String?) =
         RepositoryResult.Success(CustomerPage(emptyList(), 0L, page, limit, 1))
 }

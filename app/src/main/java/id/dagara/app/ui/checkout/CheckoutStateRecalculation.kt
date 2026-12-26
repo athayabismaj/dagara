@@ -41,7 +41,6 @@ internal fun CheckoutUiState.recalculateCheckoutState(
         finalTotal = finalTotal,
         localPricing = result,
         checkoutPreview = null,
-        approvedManagerApprovalId = null,
         isPreviewLoading = false,
         amountPaidInput = when (selectedPaymentMethod) {
             PaymentMethod.HUTANG -> "0"

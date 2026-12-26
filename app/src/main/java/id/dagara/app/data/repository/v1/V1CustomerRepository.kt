@@ -64,7 +64,7 @@ class V1CustomerRepository(
             creditLimit = command.creditLimit.setScale(0, RoundingMode.DOWN).toLong().takeIf { it > 0 },
             paymentTermDays = command.paymentTermDays.takeIf { it > 0 },
             deviceId = deviceIdProvider(),
-            clientGeneratedId = UUID.randomUUID().toString(),
+            clientGeneratedId = command.clientGeneratedId ?: UUID.randomUUID().toString(),
         )
         return safeApiCall { catalogApiProvider().createCustomer(request, deviceIdProvider()) }
             .toRepositoryResult { envelope ->

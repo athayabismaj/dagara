@@ -21,6 +21,7 @@ import id.dagara.app.data.remote.ApiResponse
 import id.dagara.app.data.remote.NetworkResult
 import id.dagara.app.data.model.CreateManagerApprovalCommand
 import id.dagara.app.data.repository.CashReconciliationRepository
+import id.dagara.app.data.repository.ApproverOption
 import id.dagara.app.data.repository.ManagerApprovalRepository
 import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.session.SessionUser
@@ -207,6 +208,7 @@ class KasirTransaksiIntegrationTest {
                 RepositoryResult.Success(tx)
         }
         val approvalRepo = object : ManagerApprovalRepository {
+            override suspend fun approvers(): NetworkResult<List<ApproverOption>> = NetworkResult.Success(emptyList())
             override suspend fun createApproval(
                 command: CreateManagerApprovalCommand,
             ): NetworkResult<ApiResponse<ManagerApprovalGrant>> = error("unused")

@@ -10,6 +10,7 @@ import id.dagara.app.data.local.model.SyncOperation
 import id.dagara.app.data.local.model.SyncStatus
 import id.dagara.app.data.model.Customer
 import id.dagara.app.data.model.CustomerCommand
+import id.dagara.app.data.repository.v1.toOfflineCustomer
 import id.dagara.app.data.sync.v1.SyncPayloads
 
 /**
@@ -26,7 +27,8 @@ class LocalCustomerService(
         val name = command.name.trim()
         require(name.isNotEmpty()) { "Nama pelanggan wajib diisi." }
         val now = clockMillis()
-        val clientGeneratedId = SyncPayloads.newClientGeneratedId()
+        val clientGeneratedId = command.clientGeneratedId ?: SyncPayloads.newClientGeneratedId()
+        database.customerDao().getByClientGeneratedId(clientGeneratedId)?.let { return it.toOfflineCustomer() }
         val entity = LocalCustomerEntity(
             serverId = null,
             clientGeneratedId = clientGeneratedId,
@@ -71,6 +73,7 @@ class LocalCustomerService(
             isActive = true,
             createdAt = "",
             updatedAt = "",
+            isUnsent = true,
         )
     }
 }

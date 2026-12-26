@@ -1,7 +1,6 @@
 package id.dagara.app.ui.kasir.jual
 
 import android.app.Application
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -17,10 +16,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import id.dagara.app.data.repository.PosCatalogSort
-import id.dagara.app.ui.checkout.CashierCartScreen
-import id.dagara.app.ui.checkout.CashierPaymentScreen
 import id.dagara.app.ui.checkout.CartItem
 import id.dagara.app.ui.checkout.CartProduct
+import id.dagara.app.ui.checkout.CashierPaymentScreen
 import id.dagara.app.ui.checkout.CheckoutUiState
 import id.dagara.app.ui.checkout.HeldCart
 import id.dagara.app.ui.checkout.PosCatalogUiState
@@ -28,6 +26,8 @@ import id.dagara.app.ui.checkout.PosCategory
 import id.dagara.app.ui.checkout.Product
 import id.dagara.app.ui.checkout.ScanOutcome
 import id.dagara.app.ui.common.UiText
+import id.dagara.app.ui.kasir.keranjang.KeranjangActions
+import id.dagara.app.ui.kasir.keranjang.KeranjangScreen
 import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
 import java.time.Instant
@@ -89,7 +89,11 @@ class KasirJualScreenTest {
                     onOpenHeldCarts = { events += "diparkir" },
                     onHoldCart = { events += "tahan" },
                     onOpenCalculator = { events += "kalkulator" },
-                    onUpdateQty = { id, qty -> events += "jumlah:$id:$qty" },
+                    cart = KeranjangActions(
+                        onStepQuantity = { id, step -> events += "langkah:$id:$step" },
+                        onHold = { events += "tahan" },
+                        onOpenShift = { events += "buka-shift" },
+                    ),
                     onCartClick = { events += "keranjang" },
                     onPayClick = { events += "bayar" },
                     onRecheckClick = { events += "periksa" },
@@ -292,16 +296,16 @@ class KasirJualScreenTest {
     fun tablet_cartPaneReplacesTheBarAndHasNoMenuButton() {
         state = state.copy(cartItems = cart, finalTotal = BigDecimal("142100"))
         show()
-        rule.onNodeWithTag("pos-tablet-cart-pane").assertIsDisplayed()
+        rule.onNodeWithTag("keranjang-panel").assertIsDisplayed()
         rule.onNodeWithTag("kasir-menu-button").assertDoesNotExist()
         rule.onNodeWithTag("kasir-cart-button").assertDoesNotExist()
         rule.onNodeWithTag("kasir-search-field").assertIsDisplayed()
         rule.onNodeWithText("Rp 142.100").assertIsDisplayed()
-        rule.onNodeWithContentDescription("Tambah kuantitas").performClick()
-        tap("kasir-pane-hold")
-        tap("kasir-pay-button")
-        tap("kasir-pay-button")
-        assertEquals(listOf("jumlah:semen:3", "tahan", "bayar"), events)
+        tap("keranjang-tambah-semen")
+        tap("keranjang-tahan")
+        tap("keranjang-lanjut-bayar")
+        tap("keranjang-lanjut-bayar")
+        assertEquals(listOf("langkah:semen:1", "tahan", "bayar"), events)
     }
 
     @Test
@@ -309,8 +313,8 @@ class KasirJualScreenTest {
     fun tablet_withoutShift_cartCannotChangeAndShiftCanBeOpened() {
         state = state.copy(cartItems = cart, hasActiveCashSession = false)
         show()
-        rule.onNodeWithContentDescription("Tambah kuantitas").performClick()
-        rule.onNodeWithTag("kasir-pay-button").assertDoesNotExist()
+        tap("keranjang-tambah-semen")
+        rule.onNodeWithTag("keranjang-lanjut-bayar").assertDoesNotExist()
         tap("kasir-open-shift")
         assertEquals(listOf("buka-shift"), events)
     }
@@ -402,12 +406,7 @@ class KasirJualScreenTest {
     fun totalInCart_isTheSame() {
         rule.setContent {
             DagaraTheme {
-                CashierCartScreen(
-                    name = "Kasir", role = "KASIR", state = taxed, snackbarHostState = SnackbarHostState(),
-                    onIncrease = {}, onDecrease = {}, onRemove = {}, onCustomerSearchChanged = {}, onSelectCustomer = {},
-                    onClearCustomer = {}, onUseCustomerName = {}, onSelectPayment = {}, onAmountPaidChanged = {}, onClearCart = {},
-                    onItemDiscountChanged = { _, _ -> }, onTransactionDiscountChanged = {}, onCheckout = {}, onBackToPos = {},
-                )
+                KeranjangScreen(state = taxed, actions = KeranjangActions(), onBack = {}, onScan = {})
             }
         }
         assertTrue(rule.onAllNodesWithText("Rp 142.100", substring = true).fetchSemanticsNodes().isNotEmpty())
@@ -418,9 +417,8 @@ class KasirJualScreenTest {
         rule.setContent {
             DagaraTheme {
                 CashierPaymentScreen(
-                    name = "Kasir", role = "KASIR", state = taxed, snackbarHostState = SnackbarHostState(),
-                    onCustomerSearchChanged = {}, onSelectCustomer = {}, onClearCustomer = {}, onUseCustomerName = {},
-                    onSelectPayment = {}, onAmountPaidChanged = {}, onTransactionDiscountChanged = {}, onCheckout = {}, onBackToCart = {},
+                    name = "Kasir", role = "KASIR", state = taxed,
+                    onOpenCustomerPicker = {}, onOpenNotaDiscount = {}, onSelectPayment = {}, onAmountPaidChanged = {}, onCheckout = {}, onBackToCart = {},
                 )
             }
         }

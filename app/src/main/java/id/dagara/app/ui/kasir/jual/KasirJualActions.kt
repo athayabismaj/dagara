@@ -3,7 +3,7 @@ package id.dagara.app.ui.kasir.jual
 import androidx.compose.runtime.Immutable
 import id.dagara.app.data.repository.PosCatalogSort
 import id.dagara.app.ui.checkout.Product
-import java.math.BigDecimal
+import id.dagara.app.ui.kasir.keranjang.KeranjangActions
 
 /** Semua yang bisa dilakukan dari layar Kasir. */
 @Immutable
@@ -26,10 +26,8 @@ internal data class KasirJualActions(
     val onOpenHeldCarts: () -> Unit = {},
     val onHoldCart: () -> Unit = {},
     val onOpenCalculator: () -> Unit = {},
-    val onUpdateQty: (cartItemId: String, quantity: BigDecimal) -> Unit = { _, _ -> },
-    val onToggleUnit: (cartItemId: String, useSecondary: Boolean) -> Unit = { _, _ -> },
-    val onPickCustomer: () -> Unit = {},
-    val onClearCustomer: () -> Unit = {},
+    /** Panel keranjang di tablet. */
+    val cart: KeranjangActions = KeranjangActions(),
     val onCartClick: () -> Unit = {},
     val onPayClick: () -> Unit = {},
     val onRecheckClick: () -> Unit = {},

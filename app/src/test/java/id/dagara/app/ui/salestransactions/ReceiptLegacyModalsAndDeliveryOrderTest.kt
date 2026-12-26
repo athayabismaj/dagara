@@ -17,6 +17,7 @@ import id.dagara.app.data.model.ManagerApprovalGrant
 import id.dagara.app.data.model.TransactionPaymentDetail
 import id.dagara.app.data.remote.ApiResponse
 import id.dagara.app.data.remote.NetworkResult
+import id.dagara.app.data.repository.ApproverOption
 import id.dagara.app.data.repository.ManagerApprovalRepository
 import id.dagara.app.data.session.SessionUser
 import id.dagara.app.ui.cashier.transactions.CashierTransactionHistoryUiState
@@ -108,6 +109,7 @@ class ReceiptLegacyModalsAndDeliveryOrderTest {
     fun detailStrukRouteOpensPrintWhatsAppAndDeliveryOrderOnTablet() {
         val sample = sampleLunas()
         val approvalRepo = object : ManagerApprovalRepository {
+            override suspend fun approvers(): NetworkResult<List<ApproverOption>> = NetworkResult.Success(emptyList())
             override suspend fun createApproval(
                 command: CreateManagerApprovalCommand,
             ): NetworkResult<ApiResponse<ManagerApprovalGrant>> = error("unused")

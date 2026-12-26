@@ -33,7 +33,9 @@ internal data class RestoredCheckoutDraft(
     val deliverySpecialInstructions: String,
     val activeQuotationId: String?,
     val activeQuotationNumber: String?,
-    val heldCarts: List<HeldCart>
+    val heldCarts: List<HeldCart>,
+    /** Katalog terbaru untuk barang di atas; harganya disamakan setelah pesanan yang belum pasti dikenali. */
+    val latestProducts: Map<String, CartProduct> = emptyMap(),
 )
 
 @OptIn(FlowPreview::class)
@@ -74,9 +76,11 @@ internal class CheckoutCartDraftCoordinator(
             return null
         }
 
-        val activeItems = decodedActive?.let { restorer.restoreCartItems(it.items) }.orEmpty()
+        val savedItems = decodedActive?.items.orEmpty() + decodedHeld.orEmpty().flatMap { it.items }
+        val latest = restorer.latestProducts(savedItems.map { it.productId })
+        val activeItems = restorer.restoreCartItems(decodedActive?.items.orEmpty(), latest)
         val activeCustomer = decodedActive?.customer?.let { restorer.restoreCustomer(it) }
-        val heldCarts = decodedHeld?.let { restorer.restoreHeldCarts(it) }.orEmpty()
+        val heldCarts = decodedHeld?.let { restorer.restoreHeldCarts(it, latest) }.orEmpty()
 
         return RestoredCheckoutDraft(
             activeOrderId = decodedActive?.orderId.orEmpty(),
@@ -96,7 +100,8 @@ internal class CheckoutCartDraftCoordinator(
             deliverySpecialInstructions = decodedActive?.deliverySpecialInstructions.orEmpty(),
             activeQuotationId = decodedActive?.activeQuotationId,
             activeQuotationNumber = decodedActive?.activeQuotationNumber,
-            heldCarts = heldCarts
+            heldCarts = heldCarts,
+            latestProducts = latest,
         )
     }
 

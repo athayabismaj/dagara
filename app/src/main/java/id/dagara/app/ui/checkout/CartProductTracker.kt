@@ -7,7 +7,9 @@ import java.math.BigDecimal
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -21,6 +23,7 @@ import kotlinx.coroutines.launch
 internal class CartProductTracker(
     private val uiState: MutableStateFlow<CheckoutUiState>,
     private val productLocalDataSource: ProductLocalDataSource?,
+    private val clockMillis: () -> Long,
 ) {
     private val remembered = mutableMapOf<String, Product>()
 
@@ -29,33 +32,55 @@ internal class CartProductTracker(
     }
 
     fun find(productId: String): Product? = uiState.value.run {
-        cartProducts[productId]?.product
+        cartProducts[productId]?.takeIf { it.isStockKnown }?.product
             ?: products.firstOrNull { it.productId == productId }
             ?: remembered[productId]
     }
 
+    /**
+     * Ikuti katalog untuk barang di keranjang dan di daftar parkir. Harganya ikut disamakan begitu salinan katalog di HP lengkap;
+     * sebelum itu isinya bisa lebih lama daripada produk yang baru saja diambil dari server.
+     */
     @OptIn(ExperimentalCoroutinesApi::class)
     fun startObserving(scope: CoroutineScope) {
         val source = productLocalDataSource ?: return
         scope.launch {
-            uiState
-                .map { state -> state.cartItems.map { it.productId }.distinct().sorted() }
-                .distinctUntilChanged()
+            val live = uiState.map { it.orderedProductIds() }.distinctUntilChanged()
                 .flatMapLatest { ids -> if (ids.isEmpty()) flowOf(emptyList()) else source.observeByServerIds(ids) }
-                .collect { rows ->
-                    val live = rows.mapNotNull { row -> row.toCartProductOrNull()?.let { it.product.productId to it } }.toMap()
-                    uiState.update { if (it.cartProducts == live) it else it.copy(cartProducts = live) }
-                }
+            // Pesanan yang tadinya terkunci atau sedang dikirim disamakan begitu dilepas.
+            val adjustable = uiState.map { Triple(it.catalog.isLocal, it.isLoading, it.uncertainOrderIds) }.distinctUntilChanged()
+            combine(live, adjustable) { rows, _ -> rows.toCartProducts() }.collect(::apply)
         }
+    }
+
+    /** Baca sekarang juga, tanpa menunggu pemberitahuan perubahan dari basis data. */
+    suspend fun reload() {
+        val ids = uiState.value.orderedProductIds()
+        if (ids.isNotEmpty()) productLocalDataSource?.observeByServerIds(ids)?.first()?.let { apply(it.toCartProducts()) }
+    }
+
+    private fun apply(live: Map<String, CartProduct>) = uiState.update { state ->
+        val known = if (state.cartProducts == live) state else state.copy(cartProducts = live)
+        if (known.catalog.isLocal) known.withLatestPrices(live.filterValues { it.isActive }, storeDate(clockMillis())) else known
     }
 }
 
-/** Data terbaru satu barang keranjang menurut katalog di HP. */
-data class CartProduct(val product: Product, val isActive: Boolean)
+private fun CheckoutUiState.orderedProductIds(): List<String> =
+    (cartItems + heldCarts.flatMap { it.items }).map { it.productId }.distinct().sorted()
 
-/** `null` bila stoknya belum pernah diterima, supaya angka 0 bawaan tidak dianggap stok habis. */
-private fun LocalProductEntity.toCartProductOrNull(): CartProduct? {
-    val isStockKnown = stockUpdatedAt != null || stock.toBigDecimal().compareTo(BigDecimal.ZERO) != 0
-    if (serverId == null || !isStockKnown) return null
-    return CartProduct(toProductStock().toCheckoutProduct(), isActive && deletedAt == null)
-}
+/** Data terbaru satu barang keranjang menurut katalog di HP. */
+data class CartProduct(
+    val product: Product,
+    val isActive: Boolean,
+    /** `false` bila stoknya belum pernah diterima, supaya angka 0 bawaan tidak dianggap stok habis. */
+    val isStockKnown: Boolean = true,
+)
+
+private fun List<LocalProductEntity>.toCartProducts(): Map<String, CartProduct> =
+    filter { it.serverId != null }.associate { it.serverId.orEmpty() to it.toCartProduct() }
+
+internal fun LocalProductEntity.toCartProduct() = CartProduct(
+    product = toProductStock().toCheckoutProduct(),
+    isActive = isActive && deletedAt == null,
+    isStockKnown = stockUpdatedAt != null || stock.toBigDecimal().compareTo(BigDecimal.ZERO) != 0,
+)

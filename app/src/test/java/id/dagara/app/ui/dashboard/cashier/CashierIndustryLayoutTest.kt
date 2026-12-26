@@ -5,9 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
@@ -17,8 +15,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziOptions
@@ -27,7 +25,6 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import id.dagara.app.data.model.CashTransactionDetail
 import id.dagara.app.data.model.CashTransactionItem
 import id.dagara.app.ui.checkout.CartItem
-import id.dagara.app.ui.checkout.CashierCartScreen
 import id.dagara.app.ui.checkout.CashierPaymentScreen
 import id.dagara.app.ui.checkout.CheckoutUiState
 import id.dagara.app.ui.checkout.PaymentMethod
@@ -327,103 +324,6 @@ class CashierIndustryLayoutTest {
 
     @Test
     @Config(qualifiers = "w412dp-h915dp-mdpi")
-    fun cashierCartPhoneGroupsSecondaryActionsIntoMenuAndProceedsToPayment() {
-        var proceedClicks = 0
-        var saveRabClicks = 0
-        var backClicks = 0
-        val sampleState = posStateWithCartItem().copy(
-            subtotal = BigDecimal("144000"),
-            finalTotal = BigDecimal("144000"),
-        )
-
-        composeRule.setContent {
-            DagaraTheme {
-                CashierCartScreen(
-                    name = "Andi",
-                    role = "kasir",
-                    state = sampleState,
-                    snackbarHostState = remember { SnackbarHostState() },
-                    onIncrease = {},
-                    onDecrease = {},
-                    onRemove = {},
-                    onCustomerSearchChanged = {},
-                    onSelectCustomer = {},
-                    onClearCustomer = {},
-                    onUseCustomerName = {},
-                    onSelectPayment = {},
-                    onAmountPaidChanged = {},
-                    onClearCart = {},
-                    onItemDiscountChanged = { _, _ -> },
-                    onTransactionDiscountChanged = {},
-                    onCheckout = {},
-                    onBackToPos = { backClicks++ },
-                    onNavigateToPayment = { proceedClicks++ },
-                    onOpenSaveQuotation = { saveRabClicks++ },
-                )
-            }
-        }
-
-        composeRule.onNodeWithText("Keranjang").assertIsDisplayed()
-        composeRule.onNodeWithTag("cart-customer-pill").assertIsDisplayed()
-        composeRule.onNodeWithTag("cart-discount-pill").assertIsDisplayed()
-        composeRule.onNodeWithTag("cart-scan-barcode").assertIsDisplayed()
-        // Without adjustments, breakdown card must not duplicate Total tagihan
-        composeRule.onNodeWithText("Rincian tagihan").assertDoesNotExist()
-        composeRule.onNodeWithText("Subtotal").assertDoesNotExist()
-
-        composeRule.onNodeWithTag("cart-more-menu").assertIsDisplayed().performClick()
-        // Parkir is already in bottom bar, so 3-dot menu must not duplicate Parkir actions
-        composeRule.onNodeWithText("Tahan transaksi ini").assertDoesNotExist()
-        composeRule.onNodeWithText("Simpan sebagai RAB").assertIsDisplayed().performClick()
-        assertEquals(1, saveRabClicks)
-
-        composeRule.onNodeWithTag("cart-add-more-btn").assertIsDisplayed().performClick()
-        assertEquals(1, backClicks)
-
-        composeRule.onNodeWithTag("cart-proceed-payment-btn").assertIsDisplayed().performClick()
-        assertEquals(1, proceedClicks)
-    }
-
-    @Test
-    @Config(qualifiers = "w412dp-h915dp-mdpi")
-    fun cashierCartPhoneShowsBreakdownWhenDiscountApplied() {
-        val sampleState = posStateWithCartItem().copy(
-            subtotal = BigDecimal("144000"),
-            transactionDiscountAmount = BigDecimal("10000"),
-            finalTotal = BigDecimal("134000"),
-        )
-
-        composeRule.setContent {
-            DagaraTheme {
-                CashierCartScreen(
-                    name = "Andi",
-                    role = "kasir",
-                    state = sampleState,
-                    snackbarHostState = remember { SnackbarHostState() },
-                    onIncrease = {},
-                    onDecrease = {},
-                    onRemove = {},
-                    onCustomerSearchChanged = {},
-                    onSelectCustomer = {},
-                    onClearCustomer = {},
-                    onUseCustomerName = {},
-                    onSelectPayment = {},
-                    onAmountPaidChanged = {},
-                    onClearCart = {},
-                    onItemDiscountChanged = { _, _ -> },
-                    onTransactionDiscountChanged = {},
-                    onCheckout = {},
-                    onBackToPos = {},
-                )
-            }
-        }
-
-        composeRule.onNodeWithText("Rincian tagihan").assertIsDisplayed()
-        composeRule.onNodeWithText("Subtotal").assertIsDisplayed()
-    }
-
-    @Test
-    @Config(qualifiers = "w412dp-h915dp-mdpi")
     fun cashierPaymentPhoneRendersSaasLayoutAndCompletesCashCheckout() {
         var checkoutClicks = 0
         val selectedMethods = mutableListOf<PaymentMethod>()
@@ -441,15 +341,11 @@ class CashierIndustryLayoutTest {
                     name = "Andi",
                     role = "kasir",
                     state = sampleState,
-                    snackbarHostState = remember { SnackbarHostState() },
-                    onCustomerSearchChanged = {},
-                    onSelectCustomer = {},
-                    onClearCustomer = {},
-                    onUseCustomerName = {},
+                    onOpenCustomerPicker = {},
+                    onOpenNotaDiscount = {},
                     onSelectPayment = { selectedMethods.add(it) },
                     onAmountPaidChanged = {},
                     onToggleSplitPayment = { splitToggles.add(it) },
-                    onTransactionDiscountChanged = {},
                     onCheckout = { checkoutClicks++ },
                     onBackToCart = {},
                 )
@@ -491,14 +387,10 @@ class CashierIndustryLayoutTest {
                     name = "Andi",
                     role = "kasir",
                     state = sampleState,
-                    snackbarHostState = remember { SnackbarHostState() },
-                    onCustomerSearchChanged = {},
-                    onSelectCustomer = {},
-                    onClearCustomer = {},
-                    onUseCustomerName = {},
+                    onOpenCustomerPicker = {},
+                    onOpenNotaDiscount = {},
                     onSelectPayment = {},
                     onAmountPaidChanged = {},
-                    onTransactionDiscountChanged = {},
                     onCheckout = {},
                     onBackToCart = {},
                 )
@@ -511,8 +403,8 @@ class CashierIndustryLayoutTest {
 
     @Test
     @Config(qualifiers = "w1280dp-h800dp-mdpi")
-    fun cashierPaymentTabletSplitShowsSummaryHoldAndSubmitActions() {
-        var holdClicks = 0
+    fun cashierPaymentTablet_cartIsReadOnlyAndUbahGoesBack() {
+        var backClicks = 0
         var checkoutClicks = 0
         val sampleState = posStateWithCartItem().copy(
             subtotal = BigDecimal("144000"),
@@ -527,25 +419,25 @@ class CashierIndustryLayoutTest {
                     name = "Andi",
                     role = "kasir",
                     state = sampleState,
-                    snackbarHostState = remember { SnackbarHostState() },
-                    onCustomerSearchChanged = {},
-                    onSelectCustomer = {},
-                    onClearCustomer = {},
-                    onUseCustomerName = {},
+                    onOpenCustomerPicker = {},
+                    onOpenNotaDiscount = {},
                     onSelectPayment = {},
                     onAmountPaidChanged = {},
-                    onTransactionDiscountChanged = {},
-                    onOpenHoldCartDialog = { holdClicks++ },
                     onCheckout = { checkoutClicks++ },
-                    onBackToCart = {},
+                    onBackToCart = { backClicks++ },
                 )
             }
         }
 
-        composeRule.onNodeWithText("Ringkasan tagihan").assertIsDisplayed()
+        composeRule.onNodeWithTag("keranjang-baca").assertIsDisplayed()
         composeRule.onNodeWithText("Semen Tiga Roda 50kg").assertIsDisplayed()
-        composeRule.onNodeWithTag("payment-tablet-hold-button").assertIsDisplayed().performClick()
-        assertEquals(1, holdClicks)
+        composeRule.onNodeWithText("2 sak × Rp 72.000").assertIsDisplayed()
+        // Isi keranjang tidak bisa diubah selama Pembayaran terbuka.
+        composeRule.onNodeWithTag("keranjang-tambah-prod-1").assertDoesNotExist()
+        composeRule.onNodeWithTag("keranjang-diskon-nota").assertDoesNotExist()
+        composeRule.onNodeWithTag("payment-discount-action").assertDoesNotExist()
+        composeRule.onNodeWithTag("keranjang-ubah").performClick()
+        assertEquals(1, backClicks)
         composeRule.onNodeWithTag("payment-submit-button").assertIsDisplayed().performClick()
         assertEquals(1, checkoutClicks)
     }

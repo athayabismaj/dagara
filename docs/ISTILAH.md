@@ -50,10 +50,11 @@ Sumber: review `docs/review/REVIEW-UX-SAAS.md` (lampiran C, temuan A9) dan spesi
 | Uang muka (DP) | Down payment, DP saja | Sebut lengkap pada kemunculan pertama. |
 | Bayar campur | Split payment | |
 | Tempo | Kredit, Termin | Sisa tagihan yang dibayar nanti menjadi piutang. |
-| Tahan transaksi | Hold, Tunda, Parkir pesanan | Menyimpan keranjang sementara. |
+| Tahan transaksi | Hold, Tunda, Parkir pesanan | Menyimpan keranjang sementara. Tombol pendeknya "Tahan"; membukanya lagi "Muat". |
 | Transaksi diparkir | Pesanan terparkir, Tertunda | Daftar transaksi yang ditahan. |
-| Diskon item, Diskon nota | Diskon transaksi, Item discount | |
-| Pembulatan | Rounding | |
+| Diskon item, Diskon nota | Diskon transaksi, Item discount | Tombol di kartu barang: "Diskon & catatan"; judul lembarnya "Diskon dan catatan". |
+| Diskon toko | Diskon katalog, Master discount | Diskon tetap dari pemilik yang ikut harga produk. |
+| Pembulatan tunai | Rounding, Pembulatan saja | Baris di Rincian. |
 | Pajak / label pajak toko | Tax | Ikuti `taxLabel` dari toko (mis. "PPN"). |
 | Struk | Receipt, Nota penjualan | |
 | Cetak struk | Print, Cetak Struk | |
@@ -72,7 +73,7 @@ Sumber: review `docs/review/REVIEW-UX-SAAS.md` (lampiran C, temuan A9) dan spesi
 
 | Pakai | Jangan pakai | Catatan |
 |---|---|---|
-| Pelanggan | Customer, Member | |
+| Pelanggan | Customer, Member | Tanpa data pelanggan: "Pelanggan umum". Jenisnya "Biasa" atau "Kontraktor". |
 | Supplier | Pemasok, Vendor | |
 | Piutang | Piutang pelanggan saja bila konteks jelas; jangan "Receivable" | Uang yang belum dibayar pelanggan. |
 | Pembayaran piutang | Pelunasan, Bayar hutang (untuk pelanggan) | |
@@ -92,7 +93,7 @@ Sumber: review `docs/review/REVIEW-UX-SAAS.md` (lampiran C, temuan A9) dan spesi
 | Pembatalan penjualan / Pembatalan pembelian | Void | Jenis mutasi. |
 | Koreksi, Koreksi harga beli | Correction, Cost adjustment | Jenis mutasi. Koreksi harga beli tidak mengubah jumlah: "Stok tetap". |
 | Rusak atau retur | Damage, Return | Jenis mutasi barang rusak atau dikembalikan ke supplier. Di pilihan jenis ditulis "Rusak / retur". |
-| Belum pasti tersimpan | Pending, Timeout | Kiriman yang jawabannya tidak sampai. Tombolnya "Periksa lagi". |
+| Belum pasti tersimpan | Pending, Timeout | Kiriman yang jawabannya tidak sampai. Di daftar cukup "Belum pasti" atau "Pembayaran belum pasti". Tombolnya "Periksa lagi". |
 | Belum dihitung / Sesuai / Ada selisih | Pending, Match, Variance | Hasil opname bulan ini per produk. |
 | Perlu restok | Stok kritis, Stok rendah, Low stock | Gabungan Menipis dan Habis. Hitungannya dari server: stok ≤ stok minimum. Kartu di Beranda masih "Stok kritis", menyusul saat Beranda disentuh. |
 | Menipis / Habis | Low, Out of stock | Status per produk: Habis bila stok 0 atau kurang. |
