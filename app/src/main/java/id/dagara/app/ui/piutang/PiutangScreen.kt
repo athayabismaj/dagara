@@ -232,6 +232,7 @@ internal fun PiutangScreen(
                                     reduceMotion = reduceMotion,
                                     onRemoveChip = onRemoveTagihanChip,
                                     onResetFilter = onResetTagihanFilter,
+                                    onRetry = onRefresh ?: onResetTagihanFilter,
                                     onRetryAging = onRetryAging,
                                     onCustomerClick = onCustomerClick,
                                 )
@@ -246,6 +247,7 @@ internal fun PiutangScreen(
                                     reduceMotion = reduceMotion,
                                     onRemoveChip = onRemovePaymentChip,
                                     onResetFilter = onResetPaymentFilter,
+                                    onRetry = onRefresh ?: onResetPaymentFilter,
                                     onShowAllDates = onShowAllPaymentDates,
                                     onPaymentClick = onPaymentClick,
                                 )
@@ -553,6 +555,7 @@ private fun PiutangTagihanContent(
     reduceMotion: Boolean,
     onRemoveChip: (String) -> Unit,
     onResetFilter: () -> Unit,
+    onRetry: () -> Unit,
     onRetryAging: () -> Unit,
     onCustomerClick: (CustomerReceivableSummary) -> Unit,
 ) {
@@ -601,7 +604,7 @@ private fun PiutangTagihanContent(
                         title = "Piutang belum bisa dimuat",
                         message = state.tagihanError,
                         actionLabel = "Coba lagi",
-                        onAction = onResetFilter,
+                        onAction = onRetry,
                         colors = colors,
                         actionTestTag = "piutang-empty-action",
                     )
@@ -691,6 +694,7 @@ private fun PiutangPembayaranContent(
     reduceMotion: Boolean,
     onRemoveChip: (String) -> Unit,
     onResetFilter: () -> Unit,
+    onRetry: () -> Unit,
     onShowAllDates: () -> Unit,
     onPaymentClick: (ReceivablePaymentHistory) -> Unit,
 ) {
@@ -756,7 +760,7 @@ private fun PiutangPembayaranContent(
                         title = "Pembayaran belum bisa dimuat",
                         message = state.paymentsError,
                         actionLabel = "Coba lagi",
-                        onAction = onResetFilter,
+                        onAction = onRetry,
                         colors = colors,
                         actionTestTag = "piutang-empty-action",
                     )

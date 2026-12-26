@@ -237,6 +237,7 @@ internal fun HutangScreen(
                             reduceMotion = reduceMotion,
                             onRemoveChip = onRemovePaymentChip,
                             onResetFilter = onResetPaymentFilter,
+                            onRetry = onRefresh ?: onResetPaymentFilter,
                             onShowAllDates = onShowAllPaymentDates,
                             onPaymentClick = onPaymentClick,
                         )
@@ -725,6 +726,7 @@ private fun HutangPembayaranContent(
     reduceMotion: Boolean,
     onRemoveChip: (String) -> Unit,
     onResetFilter: () -> Unit,
+    onRetry: () -> Unit,
     onShowAllDates: () -> Unit,
     onPaymentClick: (SupplierPaymentEntry) -> Unit,
 ) {
@@ -790,7 +792,7 @@ private fun HutangPembayaranContent(
                         title = "Pembayaran belum bisa dimuat",
                         message = state.paymentsError,
                         actionLabel = "Coba lagi",
-                        onAction = onResetFilter,
+                        onAction = onRetry,
                         colors = colors,
                         actionTestTag = "hutang-empty-action",
                     )
