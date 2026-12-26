@@ -252,3 +252,24 @@ Temuan saat P4 (`feat/redesign-produk-p4`), tidak diubah di sana.
   SKU pendek yang ada. Kasir sudah memakai `BarcodeProductLookup`; bisa dipakai bersama.
 - [RENDAH] `CategoryLocalDataSource` dan `UnitLocalDataSource` (beserta fungsi baca di `CategoryDao`/`UnitDao`) tidak dipakai layar mana
   pun. Tabelnya tetap diisi sinkron katalog. Putuskan: dipakai untuk pilihan saat offline, atau dihapus.
+
+## Daftar lengkap & pembayaran belum pasti (`fix/piutang-lengkap`)
+
+Daftar lain yang masih berhenti sebelum data terakhir, dan sisa temuan saat memperbaiki piutang. Tidak diubah di sana.
+
+- [SEDANG] Pelanggan: filter Umum/Kontraktor dan jumlahnya hanya menghitung halaman yang sudah termuat (`OwnerPelangganScreen`), jadi
+  daftar bisa tampak kosong padahal halaman berikutnya berisi. Perlu filter kategori di `GET /customers`; server belum punya.
+- [SEDANG] Pilih pelanggan di kasir (`CustomerSelectionController`) hanya memuat 50 pelanggan pertama. Yang lain tetap ditemukan lewat
+  pencarian, karena pencariannya ke server. Perlu muat halaman berikutnya saat digulir.
+- [SEDANG] Tab Pembayaran di Piutang dan Hutang, serta Kas harian, berhenti di 1.000 baris (`MAX_AUTO_PAGES`). Ada catatannya di layar,
+  tetapi totalnya hanya dari baris yang termuat. Perlu total per filter dari server.
+- [SEDANG] Backend: `GET /receivables/summary/customers` tidak punya `search`, `sort`, maupun total menurut filter. Akibatnya aplikasi harus
+  memuat semua pelanggan dulu sebelum bisa mencari nama atau menghitung hasil filter.
+- [SEDANG] Cicilan tunai yang belum pasti lalu diperiksa saat shift lain sudah dibuka: bila kiriman pertama ternyata tidak sampai, uangnya
+  tercatat di laci shift yang sekarang terbuka. Uangnya tidak ganda, tetapi laci shift lama akan kurang catat.
+- [RENDAH] Server menyimpan jawaban per kunci selama 30 hari. Setelah itu "Periksa lagi" bisa dijawab "sudah lunas" walau pembayaran itu
+  sendiri yang melunasinya. Kunci di tabel pembayaran tetap unik, jadi tidak tercatat dua kali.
+- [RENDAH] Daftar Piutang dan Hutang digambar sebagai satu bagian `LazyColumn`, dan pemilih pelanggan di Tagih WhatsApp digambar sekaligus.
+  Terasa berat bila pelanggannya ratusan.
+- [RENDAH] `DetailNotaPembelianViewModel` mencari hutang nota di 50 baris pertama, hanya untuk server lama yang tidak mengirim id hutangnya.
+- [RENDAH] Kode mati: `OwnerKeuanganScreen.kt` (`OwnerKeuanganRoute`).
