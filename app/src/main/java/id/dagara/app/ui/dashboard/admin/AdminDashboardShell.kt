@@ -42,8 +42,6 @@ fun AdminDashboardShell(
     onPurchaseHistoryClick: () -> Unit = onIncomingGoodsClick,
     onStockReportClick: () -> Unit = onReportsClick,
     onSupplierDebtsClick: () -> Unit = {},
-    onCashSessionHistoryClick: () -> Unit = onCashReconciliationClick,
-    onCashReconciliationDetailClick: () -> Unit = onCashReconciliationClick,
     onCashExpensesClick: () -> Unit = onCashReconciliationClick,
     onReceivablesClick: () -> Unit = {},
     onReceivablePaymentsClick: () -> Unit = onReceivablesClick,
@@ -122,7 +120,6 @@ internal fun AdminDestination.toCashierDestination(): CashierDestination = when 
     AdminDestination.CashierCashSession,
     AdminDestination.CashReconciliation,
     AdminDestination.CashSessionHistory,
-    AdminDestination.CashReconciliationDetail,
     AdminDestination.CashExpenses -> CashierDestination.CashSession
     AdminDestination.CashierTransactionHistory,
     AdminDestination.SalesTransactions -> CashierDestination.TransactionHistory
@@ -190,7 +187,6 @@ enum class AdminDestination {
     OpeningSupplierDebtForm,
     AdjustmentSupplierDebtForm,
     CashSessionHistory,
-    CashReconciliationDetail,
     CashExpenses,
     Receivables,
     ReceivablePayments,
@@ -268,7 +264,6 @@ internal fun AdminDestination.backofficeSection(@Suppress("UNUSED_PARAMETER") ro
     AdminDestination.AdjustmentSupplierDebtForm,
     AdminDestination.CashReconciliation,
     AdminDestination.CashSessionHistory,
-    AdminDestination.CashReconciliationDetail,
     AdminDestination.CashExpenses,
     AdminDestination.Reports -> BackofficeSection.FINANCE
     AdminDestination.StockHub,
@@ -312,7 +307,6 @@ internal fun AdminDestination.backofficePageTitle(): String? = when (this) {
     AdminDestination.OpeningSupplierDebtForm -> "Saldo awal hutang"
     AdminDestination.AdjustmentSupplierDebtForm -> "Penyesuaian hutang"
     AdminDestination.CashReconciliation, AdminDestination.CashierCashSession -> "Kas harian"
-    AdminDestination.CashReconciliationDetail -> "Cocokkan kas"
     AdminDestination.CashSessionHistory -> "Riwayat kas"
     AdminDestination.CashExpenses -> "Pengeluaran kas"
     AdminDestination.Reports -> "Laporan"

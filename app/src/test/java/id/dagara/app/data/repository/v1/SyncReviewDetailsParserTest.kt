@@ -76,6 +76,7 @@ class SyncReviewDetailsParserTest {
         )
         val expense = parse("""{"id":"e","kind":"CASH_EXPENSE","status":"PENDING","payload":{"amount":25000}}""")
         assertEquals(-25_000L, expense.cashChange)
+        assertEquals(25_000L, parse("""{"id":"i","kind":"CASH_IN","status":"PENDING","payload":{"amount":25000}}""").cashChange)
         assertNull(parse("""{"id":"o","kind":"CASH_SESSION_OPEN","status":"PENDING","payload":{"openingCash":25000}}""").cashChange)
     }
 

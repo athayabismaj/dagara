@@ -25,7 +25,8 @@ class SyncReviewTextsTest {
     @Test
     fun otherKindsSayRevenueAndStockStay() {
         assertEquals("Kas shift 23 Des 2026 berkurang Rp 330.000.", accept("CASH_EXPENSE")[1])
-        listOf("CASH_EXPENSE", "CASH_SESSION_OPEN", "CASH_SESSION_CLOSE").forEach {
+        assertEquals("Kas shift 23 Des 2026 bertambah Rp 330.000 uang tunai.", accept("CASH_IN")[1])
+        listOf("CASH_EXPENSE", "CASH_IN", "CASH_SESSION_OPEN", "CASH_SESSION_CLOSE").forEach {
             assertEquals("Omzet dan stok tidak berubah.", accept(it)[0])
         }
     }
@@ -43,6 +44,7 @@ class SyncReviewTextsTest {
     fun dismissTextsMentionCashOnlyWhenThereWasCash() {
         assertTrue(dismissConsequences(sampleSyncReview()).any { it.contains("selisih kas") })
         assertFalse(dismissConsequences(sampleSyncReview(cash = 0L)).any { it.contains("selisih kas") })
+        assertEquals("Kas masuk Rp 330.000 tidak dicatat di shift itu.", dismissConsequences(sampleSyncReview(kind = "CASH_IN")).first())
         assertTrue(dismissConsequences(sampleSyncReview(kind = "CASH_SESSION_OPEN")).last().contains("satu per satu"))
     }
 
@@ -56,8 +58,10 @@ class SyncReviewTextsTest {
             ),
             decisionResultLines(base.copy(receiptNumber = "TRX-1-S1", originalReceiptNumber = "TRX-1", recoveredSessionNumber = "SFT-9")),
         )
-        val impact = SyncReviewCashImpact(330_000L, 0L, 330_000L, "expected cash sesi kas")
+        val impact = SyncReviewCashImpact(330_000L, 0L, 0L, 330_000L, "expected cash sesi kas")
         assertEquals(listOf("Uang tunai Rp 330.000 tidak masuk kas shift."), decisionResultLines(base.copy(cashImpact = impact)))
+        val cashIn = SyncReviewCashImpact(0L, 0L, 150_000L, 150_000L, "x")
+        assertEquals(listOf("Kas masuk Rp 150.000 tidak menambah kas shift."), decisionResultLines(base.copy(cashImpact = cashIn)))
     }
 
     @Test

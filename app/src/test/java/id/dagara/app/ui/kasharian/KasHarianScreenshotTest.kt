@@ -8,6 +8,9 @@ import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
+import java.math.BigDecimal
+import id.dagara.app.data.model.CashEntryCancellation
+import id.dagara.app.data.model.OverdrawnExpense
 import id.dagara.app.ui.theme.DagaraColorTokens
 import id.dagara.app.ui.theme.DarkDagaraColors
 import id.dagara.app.ui.theme.LightDagaraColors
@@ -105,6 +108,29 @@ class KasHarianScreenshotTest {
             sampleKasHarianUiState().copy(selectedShift = sampleShifts().first { it.id == "s-closed-09" }),
         )
     }
+
+    private val overdrawnShift = sampleShifts().first { it.isOpenShift() }.copy(
+        totalManualCashIn = BigDecimal(150_000), systemCash = BigDecimal(326_500),
+        overdrawnExpenses = listOf(OverdrawnExpense("EXP-19122026-001", BigDecimal(150_000), BigDecimal(50_000))),
+    )
+    private val cancelledExpense = sampleExpenses()[1].copy(id = "batal", cancellation = CashEntryCancellation("Salah nominal", "2026-12-10T10:30:00+07:00", "Bambang Setiawan"))
+    private val cancelledState = sampleKasHarianUiState().let { it.copy(activeTab = KasHarianTab.PENGELUARAN, allPeriodExpenses = it.allPeriodExpenses + cancelledExpense) }
+
+    @Test
+    @Config(qualifiers = "w390dp-h1200dp-mdpi")
+    fun kasKeluarMelebihiLaciTerang() = capture("kas_harian_melebihi_laci_hp_terang") { KasHarian(LightDagaraColors, sampleKasHarianUiState().copy(selectedShift = overdrawnShift)) }
+
+    @Test
+    @Config(qualifiers = "w820dp-h1180dp-night-mdpi")
+    fun kasKeluarMelebihiLaciTabletGelap() = capture("kas_harian_melebihi_laci_tablet_gelap") { KasHarian(DarkDagaraColors, sampleKasHarianUiState().copy(selectedShift = overdrawnShift)) }
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-mdpi")
+    fun pengeluaranBatalTerang() = capture("kas_harian_batal_hp_terang") { KasHarian(LightDagaraColors, cancelledState) }
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-night-mdpi")
+    fun detailPengeluaranBatalGelap() = capture("kas_harian_batal_detail_hp_gelap") { KasHarian(DarkDagaraColors, cancelledState.copy(selectedExpense = cancelledExpense)) }
 
     private val recoveredState = sampleKasHarianUiState().let { it.copy(allPeriodShifts = listOf(sampleRecoveredShift()) + it.allPeriodShifts) }
     private val changedShift = sampleShifts().first { it.id == "s-closed-09" }.copy(adjustmentsAfterClose = sampleShiftChanges())

@@ -37,6 +37,12 @@ interface SyncV1Api {
         @Header("X-Device-Id") deviceId: String,
     ): Response<ApiEnvelope<SyncResponseDataDto>>
 
+    @POST("/api/v1/sync/cash-ins")
+    suspend fun cashIn(
+        @Body body: RequestBody,
+        @Header("X-Device-Id") deviceId: String,
+    ): Response<ApiEnvelope<SyncResponseDataDto>>
+
     @POST("/api/v1/sync/checkouts")
     suspend fun checkout(
         @Body body: RequestBody,
@@ -116,6 +122,7 @@ data class SyncCloseCashSessionRequestDto(
     val note: String? = null,
 )
 
+/** Isi kas keluar dan kas masuk sama; yang membedakan alamatnya. */
 @Serializable
 data class SyncCashExpenseRequestDto(
     val clientGeneratedId: String,
@@ -178,6 +185,7 @@ data class SyncResponseDataDto(
     val reviewId: String? = null,
     val sessionNumber: String? = null,
     val expenseNumber: String? = null,
+    val cashInNumber: String? = null,
     val receiptNumber: String? = null,
     val reasonCode: String? = null,
     val details: JsonObject? = null,
@@ -279,6 +287,7 @@ data class DismissSyncReviewV1Request(
 data class SyncReviewCashImpactV1Dto(
     val cashSalesImpact: Long = 0L,
     val cashExpenseImpact: Long = 0L,
+    val cashInImpact: Long = 0L,
     val netCashImpact: Long = 0L,
     val note: String = "",
 )

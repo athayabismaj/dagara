@@ -1295,6 +1295,39 @@ class CashierSyncRepositoryAndViewModelTest {
         }
     }
 
+    @Test
+    fun cashInWaitsForItsShiftAndIsShownAsKasMasuk() = runBlocking {
+        withTimeout(10_000L) {
+            val shift = database.cashSessionDao().upsert(
+                LocalCashSessionEntity(
+                    clientGeneratedId = "shift-1", cashierUserId = "kasir-a", status = "CLOSED",
+                    startingCash = ScaledDecimal2.ofWhole(100_000L), syncStatus = SyncStatus.PENDING,
+                )
+            )
+            val cashIn = database.cashExpenseDao().upsert(
+                LocalCashExpenseEntity(
+                    clientGeneratedId = "in-1", cashSessionLocalId = shift, category = "CASH_IN: Setoran brankas",
+                    description = "Uang receh", amount = ScaledDecimal2.ofWhole(150_000L), syncStatus = SyncStatus.PENDING,
+                )
+            )
+            suspend fun enqueue(type: SyncEntityType, id: Long, operation: SyncOperation, status: SyncStatus) = database.syncQueueDao().enqueue(
+                SyncQueueEntity(entityType = type, entityLocalId = id, operation = operation, payloadJson = "{}", status = status, ownerUserId = "kasir-a")
+            )
+            suspend fun shown(kind: CashierSyncItemKind) = repository.observeSnapshot().first { s -> s.items.any { it.kind == kind } }.items.first { it.kind == kind }
+
+            val open = enqueue(SyncEntityType.CASH_SESSION, shift, SyncOperation.CREATE, SyncStatus.FAILED)
+            val waiting = enqueue(SyncEntityType.CASH_IN, cashIn, SyncOperation.CREATE, SyncStatus.PENDING)
+            val item = shown(CashierSyncItemKind.CASH_IN)
+            assertEquals("Kas masuk" to "Uang receh · Rp 150.000", item.title to item.summary)
+            assertTrue("menunggu buka shift: ${item.blockedByLabel}", item.blockedByLabel.orEmpty().startsWith("Buka shift"))
+
+            database.syncQueueDao().deleteByIds(listOf(open, waiting))
+            enqueue(SyncEntityType.CASH_IN, cashIn, SyncOperation.CREATE, SyncStatus.FAILED)
+            enqueue(SyncEntityType.CASH_SESSION, shift, SyncOperation.UPDATE, SyncStatus.PENDING)
+            assertEquals("Kas masuk · Uang receh", shown(CashierSyncItemKind.CLOSE_CASH_SESSION).blockedByLabel)
+        }
+    }
+
     private fun createViewModel(
         store: ViewModelStore,
         runner: CashierSyncRunner,

@@ -102,7 +102,7 @@ class NewCustomerSenderTest {
 
     @Test fun `terkirim sekali walau diminta berkali-kali`() = runBlocking<Unit> {
         val dewi = dewi()
-        repeat(3) { assertEquals(NewCustomerResult.Sent, sender().send(dewi)) }
+        repeat(3) { assertEquals(QueuedSendResult.Sent, sender().send(dewi)) }
         engine.runOnce("kasir-1")
         assertEquals(1, bodies.size)
         assertEquals("srv-1", serverId(dewi))
@@ -111,9 +111,9 @@ class NewCustomerSenderTest {
     @Test fun `jawaban yang hilang tidak membuat pelanggan ganda`() = runBlocking<Unit> {
         val dewi = dewi()
         losesNextAnswer = true
-        assertEquals(NewCustomerResult.Unreachable, sender().send(dewi))
+        assertEquals(QueuedSendResult.Unreachable, sender().send(dewi))
         assertEquals("sudah tersimpan walau jawabannya hilang", 1, savedIds.size)
-        assertEquals(NewCustomerResult.Sent, sender().send(dewi))
+        assertEquals(QueuedSendResult.Sent, sender().send(dewi))
         assertEquals(1, savedIds.size)
         assertEquals("isi kiriman ulangnya sama persis", 1, bodies.toSet().size)
     }
@@ -121,38 +121,38 @@ class NewCustomerSenderTest {
     @Test fun `ditolak karena datanya, tetap tersimpan di HP`() = runBlocking<Unit> {
         val dewi = dewi()
         nextAnswer = refusal(409, "CUSTOMER_PHONE_EXISTS")
-        assertEquals(NewCustomerResult.Refused("CUSTOMER_PHONE_EXISTS", 409, "x", isFinal = true), sender().send(dewi))
+        assertEquals(QueuedSendResult.Refused("CUSTOMER_PHONE_EXISTS", 409, "x", isFinal = true), sender().send(dewi))
         assertEquals(SyncStatus.FAILED, database.syncQueueDao().getAllNonSynced().single().status)
-        assertEquals(NewCustomerResult.Sent, sender().send(dewi))
+        assertEquals(QueuedSendResult.Sent, sender().send(dewi))
     }
 
     @Test fun `gangguan server dan permintaan menunggu dibedakan`() = runBlocking<Unit> {
         val dewi = dewi()
         nextAnswer = refusal(500, "INTERNAL_ERROR")
-        assertEquals(NewCustomerResult.Refused("INTERNAL_ERROR", 500, "x"), sender().send(dewi))
+        assertEquals(QueuedSendResult.Refused("INTERNAL_ERROR", 500, "x"), sender().send(dewi))
         nextAnswer = refusal(426, "APP_UPDATE_REQUIRED")
-        assertEquals("APP_UPDATE_REQUIRED", (sender().send(dewi) as NewCustomerResult.Refused).code)
+        assertEquals("APP_UPDATE_REQUIRED", (sender().send(dewi) as QueuedSendResult.Refused).code)
         nextAnswer = refusal(503, "SERVICE_UNAVAILABLE")
-        assertEquals(NewCustomerResult.Unreachable, sender().send(dewi))
+        assertEquals(QueuedSendResult.Unreachable, sender().send(dewi))
     }
 
     @Test fun `selama server meminta menunggu tidak ada yang dikirim`() = runBlocking<Unit> {
         val dewi = dewi()
         nextAnswer = refusal(429, "RATE_LIMITED").setHeader("Retry-After", "40")
-        assertEquals(40L, (sender().send(dewi) as NewCustomerResult.Refused).retryAfterSeconds)
+        assertEquals(40L, (sender().send(dewi) as QueuedSendResult.Refused).retryAfterSeconds)
         now += 10_000
-        assertEquals(NewCustomerResult.Refused("RATE_LIMITED", 429, null, 30), sender().send(dewi))
+        assertEquals(QueuedSendResult.Refused("RATE_LIMITED", 429, null, 30), sender().send(dewi))
         assertEquals(1, bodies.size)
         now += 30_000
-        assertEquals(NewCustomerResult.Sent, sender().send(dewi))
+        assertEquals(QueuedSendResult.Sent, sender().send(dewi))
     }
 
     @Test fun `pelanggan kasir lain dan sesi yang habis tidak dikirim`() = runBlocking<Unit> {
         val dewi = dewi()
         user = "kasir-2"
-        assertEquals(NewCustomerResult.OwnedByOther, sender().send(dewi))
+        assertEquals(QueuedSendResult.OwnedByOther, sender().send(dewi))
         user = null
-        assertEquals(NewCustomerResult.SignInRequired, sender().send(dewi))
+        assertEquals(QueuedSendResult.SignInRequired, sender().send(dewi))
         assertEquals(0, bodies.size)
     }
 
@@ -162,7 +162,7 @@ class NewCustomerSenderTest {
         val isHeld = CompletableDeferred<Unit>()
         val otherRun = launch { OfflineSyncCoordinator.withSyncLock { isHeld.complete(Unit); otherRunDone.await() } }
         isHeld.await()
-        assertEquals(NewCustomerResult.Busy, sender(timeout = 400.milliseconds).send(dewi))
+        assertEquals(QueuedSendResult.Busy, sender(timeout = 400.milliseconds).send(dewi))
         assertEquals(0, bodies.size)
 
         // Putaran itu ternyata sudah mengirim pelanggannya, tetapi masih mengirim data lain.
@@ -170,7 +170,7 @@ class NewCustomerSenderTest {
         delay(100)
         val saved = database.customerDao().getByLocalId(dewi)!!
         database.customerDao().upsert(saved.copy(serverId = "srv-1", syncStatus = SyncStatus.SYNCED))
-        assertEquals(NewCustomerResult.Sent, paying.await())
+        assertEquals(QueuedSendResult.Sent, paying.await())
         otherRunDone.complete(Unit)
         otherRun.join()
     }

@@ -5,7 +5,6 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import id.dagara.app.data.local.entity.LocalCashExpenseEntity
-import id.dagara.app.data.local.model.ScaledDecimal2
 import id.dagara.app.data.local.model.SyncEntityType
 import id.dagara.app.data.local.model.SyncStatus
 import kotlinx.coroutines.flow.Flow
@@ -17,6 +16,9 @@ interface CashExpenseDao {
 
     @Query("SELECT * FROM local_cash_expenses WHERE cashSessionLocalId = :cashSessionLocalId AND deletedAt IS NULL ORDER BY occurredAt DESC")
     suspend fun getByCashSession(cashSessionLocalId: Long): List<LocalCashExpenseEntity>
+
+    @Query("UPDATE local_cash_expenses SET cashSessionLocalId = :toLocalId WHERE cashSessionLocalId = :fromLocalId")
+    suspend fun moveToCashSession(fromLocalId: Long, toLocalId: Long): Int
 
     @Query("SELECT * FROM local_cash_expenses WHERE localId = :localId AND deletedAt IS NULL LIMIT 1")
     suspend fun getByLocalId(localId: Long): LocalCashExpenseEntity?
@@ -108,15 +110,6 @@ interface CashExpenseDao {
         failed: SyncStatus,
         conflict: SyncStatus
     ): Int
-
-    @Query("SELECT COALESCE(SUM(amount), 0) FROM local_cash_expenses WHERE cashSessionLocalId = :cashSessionLocalId AND deletedAt IS NULL")
-    suspend fun sumExpensesByCashSession(cashSessionLocalId: Long): ScaledDecimal2
-
-    @Query("SELECT COALESCE(SUM(amount), 0) FROM local_cash_expenses WHERE cashSessionLocalId = :cashSessionLocalId AND deletedAt IS NULL AND (category LIKE 'CASH_IN%' OR category LIKE 'KAS_MASUK%')")
-    suspend fun sumCashInByCashSession(cashSessionLocalId: Long): ScaledDecimal2
-
-    @Query("SELECT COALESCE(SUM(amount), 0) FROM local_cash_expenses WHERE cashSessionLocalId = :cashSessionLocalId AND deletedAt IS NULL AND (category NOT LIKE 'CASH_IN%' AND category NOT LIKE 'KAS_MASUK%')")
-    suspend fun sumCashOutByCashSession(cashSessionLocalId: Long): ScaledDecimal2
 
     @Query(
         """
@@ -264,7 +257,7 @@ interface CashExpenseDao {
           AND COALESCE(e.syncedAt, e.updatedAt) < :cutoffMillis
           AND NOT EXISTS (
               SELECT 1 FROM sync_queue q
-              WHERE q.entityType = :expenseEntityType
+              WHERE q.entityType IN (:cashEntryTypes)
                 AND q.entityLocalId = e.localId
                 AND q.status != :syncedStatus
           )
@@ -273,7 +266,7 @@ interface CashExpenseDao {
     suspend fun getSyncedRetentionCandidatesOlderThan(
         cutoffMillis: Long,
         syncedStatus: SyncStatus = SyncStatus.SYNCED,
-        expenseEntityType: SyncEntityType = SyncEntityType.CASH_EXPENSE,
+        cashEntryTypes: List<SyncEntityType> = SyncEntityType.cashEntries,
     ): List<RetentionCashExpenseCandidate>
 
     @Query("SELECT localId FROM local_cash_expenses WHERE cashSessionLocalId IN (:sessionIds)")

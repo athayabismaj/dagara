@@ -34,7 +34,7 @@ private val sampleActiveSession = CashSession(
     systemCash = BigDecimal("1650000"),
     difference = null,
     totalExpenses = BigDecimal("50000"),
-    totalCashIn = BigDecimal("100000"),
+    totalManualCashIn = BigDecimal("100000"),
     notes = null,
     status = "OPEN"
 )
@@ -118,8 +118,6 @@ private val sampleActiveUiState = CashReconciliationUiState(
     transactions = sampleTransactions,
     cashMovements = sampleCashMovements,
     total = 4,
-    totalCashIn = BigDecimal("100000"),
-    totalCashOut = BigDecimal("50000"),
     isLoading = false
 )
 

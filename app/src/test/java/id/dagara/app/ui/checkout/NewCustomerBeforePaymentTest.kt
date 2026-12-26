@@ -3,7 +3,7 @@ package id.dagara.app.ui.checkout
 import android.app.Application
 import id.dagara.app.data.model.CheckoutDiscount
 import id.dagara.app.data.model.DiscountType
-import id.dagara.app.data.sync.v1.NewCustomerResult
+import id.dagara.app.data.sync.v1.QueuedSendResult
 import java.math.BigDecimal
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -57,7 +57,7 @@ class NewCustomerBeforePaymentTest {
     @Test fun `ditolak menjelaskan sebabnya, isian tetap, dan bisa dicoba lagi`() = runTest(dispatcher) {
         val phone = CheckoutPhone(this).also { it.open() }
         val customer = phone.addUnsentCustomer()
-        phone.newCustomerAnswer = NewCustomerResult.Refused("RATE_LIMITED", 429, null, retryAfterSeconds = 40)
+        phone.newCustomerAnswer = QueuedSendResult.Refused("RATE_LIMITED", 429, null, retryAfterSeconds = 40)
         phone.fillCart(PaymentMethod.DP, customer, amount = "20000")
         val before = phone.app.uiState.value
         phone.press()
@@ -71,7 +71,7 @@ class NewCustomerBeforePaymentTest {
         assertTrue(phone.server.sales.isEmpty())
         assertEquals("tidak diam-diam disimpan offline", 0, phone.localSales())
 
-        phone.newCustomerAnswer = NewCustomerResult.Sent
+        phone.newCustomerAnswer = QueuedSendResult.Sent
         phone.press()
         assertEquals("srv-dewi", phone.server.sales.single().command.customerId)
         phone.close()
@@ -80,7 +80,7 @@ class NewCustomerBeforePaymentTest {
     @Test fun `server tidak terjangkau, penjualannya disimpan di HP dan merujuk pelanggan yang sama`() = runTest(dispatcher) {
         val phone = CheckoutPhone(this).also { it.open() }
         val customer = phone.addUnsentCustomer()
-        phone.newCustomerAnswer = NewCustomerResult.Unreachable
+        phone.newCustomerAnswer = QueuedSendResult.Unreachable
         phone.sell(PaymentMethod.HUTANG, customer)
         assertTrue(phone.server.sales.isEmpty())
         assertEquals(customer.id, phone.queuedSales().single().customerRef?.clientGeneratedId)
@@ -91,7 +91,7 @@ class NewCustomerBeforePaymentTest {
     @Test fun `minta persetujuan diskon juga mengirim pelanggannya dulu`() = runTest(dispatcher) {
         val phone = CheckoutPhone(this).also { it.open() }
         phone.server.requiresApproval = true
-        phone.newCustomerAnswer = NewCustomerResult.Unreachable
+        phone.newCustomerAnswer = QueuedSendResult.Unreachable
         phone.fillCart(PaymentMethod.TUNAI, phone.addUnsentCustomer())
         val fifteen = CheckoutDiscount(DiscountType.PERCENTAGE, BigDecimal("15"))
         phone.app.openDiscountSheet(DiscountTarget.Nota)
@@ -99,12 +99,12 @@ class NewCustomerBeforePaymentTest {
         phone.settle()
         assertNull("tanpa server tidak ada yang bisa disetujui", phone.app.uiState.value.approvalRequest)
         assertNotNull(phone.app.uiState.value.discountSheet?.error)
-        phone.newCustomerAnswer = NewCustomerResult.OwnedByOther
+        phone.newCustomerAnswer = QueuedSendResult.OwnedByOther
         phone.app.saveDiscountSheet(fifteen, null)
         phone.settle()
-        assertEquals("sebabnya terbaca di lembar diskon", NewCustomerResult.OwnedByOther.problemText(), phone.app.uiState.value.discountSheet?.error)
+        assertEquals("sebabnya terbaca di lembar diskon", QueuedSendResult.OwnedByOther.problemText(), phone.app.uiState.value.discountSheet?.error)
 
-        phone.newCustomerAnswer = NewCustomerResult.Sent
+        phone.newCustomerAnswer = QueuedSendResult.Sent
         phone.app.saveDiscountSheet(fifteen, null)
         phone.settle()
         assertNotNull(phone.app.uiState.value.approvalRequest)
@@ -114,8 +114,8 @@ class NewCustomerBeforePaymentTest {
 
     @Test fun `setiap sebab punya penjelasannya sendiri`() {
         val texts = listOf(
-            NewCustomerResult.Busy, NewCustomerResult.OwnedByOther, NewCustomerResult.SignInRequired,
-            NewCustomerResult.Refused("INTERNAL_ERROR", 500, null), NewCustomerResult.Refused("CUSTOMER_PHONE_EXISTS", 409, null, isFinal = true),
+            QueuedSendResult.Busy, QueuedSendResult.OwnedByOther, QueuedSendResult.SignInRequired,
+            QueuedSendResult.Refused("INTERNAL_ERROR", 500, null), QueuedSendResult.Refused("CUSTOMER_PHONE_EXISTS", 409, null, isFinal = true),
         ).map { it.problemText() }
         assertEquals(texts.size, texts.toSet().size)
         assertTrue(texts.last(), texts.last().startsWith("Pelanggan baru ditolak server.") && texts.last().endsWith("Pilih pelanggan lain."))

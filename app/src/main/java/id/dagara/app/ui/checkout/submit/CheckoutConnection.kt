@@ -6,7 +6,7 @@ import id.dagara.app.data.sync.InternetStatus
 import id.dagara.app.data.sync.OfflineStatus
 import id.dagara.app.data.sync.OfflineStatusRepository
 
-/** Memutuskan apakah penjualan atau kas dicatat di HP atau langsung ke server. */
+/** Memutuskan apakah penjualan dicatat di HP atau langsung ke server. */
 internal class CheckoutConnection(private val repository: OfflineStatusRepository?) {
     private var latest: OfflineStatus = OfflineStatus()
 
@@ -22,17 +22,6 @@ internal class CheckoutConnection(private val repository: OfflineStatusRepositor
             BackendStatus.UNREACHABLE -> true
             BackendStatus.UNKNOWN -> probe(repository, force = true)
         }
-    }
-
-    /**
-     * Untuk mutasi kas: `UNREACHABLE` yang masih segar dipercaya, selain itu server diperiksa sebentar dulu supaya jalur yang
-     * terputus langsung beralih ke penyimpanan lokal sebelum permintaannya dikirim.
-     */
-    suspend fun isOfflineForCash(forceProbe: Boolean = false): Boolean {
-        val repository = repository ?: return false
-        if (!repository.isOnline() || latest.isKnownOffline()) return true
-        if (!forceProbe && repository.currentBackendStatus() == BackendStatus.UNREACHABLE && !repository.isBackendHealthStale()) return true
-        return probe(repository, force = true)
     }
 
     fun markServerUnreachable() {

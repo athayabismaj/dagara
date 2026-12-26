@@ -1,6 +1,8 @@
 package id.dagara.app.data.repository.v1
 
+import id.dagara.app.data.model.CashEntryCancellation
 import id.dagara.app.data.model.CashExpense
+import id.dagara.app.data.model.OverdrawnExpense
 import id.dagara.app.data.model.CashExpensePage
 import id.dagara.app.data.model.CashSession
 import id.dagara.app.data.model.CashSessionAdjustment
@@ -26,14 +28,13 @@ import id.dagara.app.data.remote.DailyTotalMetaDto
 import id.dagara.app.data.remote.HistorySummaryMetaDto
 import id.dagara.app.data.remote.ServerUnavailabilityClassifier
 import id.dagara.app.data.remote.safeApiCall
+import id.dagara.app.data.remote.v1.CashEntryVoidDto
 import id.dagara.app.data.remote.v1.CashExpenseDto
 import id.dagara.app.data.remote.v1.CashExpenseListItemDto
 import id.dagara.app.data.remote.v1.CashSessionDto
 import id.dagara.app.data.remote.v1.CashSessionSummaryDto
 import id.dagara.app.data.remote.v1.CashSessionV1Api
-import id.dagara.app.data.remote.v1.CloseCashSessionRequestDto
 import id.dagara.app.data.remote.v1.CreateCashExpenseRequestDto
-import id.dagara.app.data.remote.v1.OpenCashSessionRequestDto
 import id.dagara.app.data.repository.CashReconciliationRepository
 import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.repository.toRepositoryResult
@@ -49,18 +50,14 @@ import kotlinx.coroutines.coroutineScope
  * Metode yang belum dimigrasi (riwayat sesi owner, tutup paksa) didelegasikan
  * ke [legacy] sampai fasenya.
  *
- * - open: idempotencyKey dibuat sekali per niat (modal awal) dan dipakai ulang saat retry.
- *   `409 ACTIVE_CASH_SESSION_EXISTS` (constraint satu sesi OPEN per kasir) → lanjutkan sesi aktif
- *   milik kasir ini bila terminalnya sama; bila beda terminal, tolak dengan pesan spesifik
- *   (checkout mensyaratkan sesi di terminal yang sama).
- * - close/expense: idempotencyKey per sesi, dipakai ulang sampai hasil definitif.
+ * - Buka dan tutup shift tidak lewat sini: selalu ditulis di HP dulu lalu dikirim lewat sinkron
+ *   ([id.dagara.app.data.cash.ShiftOpener], [id.dagara.app.data.cash.ShiftCloser]), supaya server mengenali kiriman ulang.
+ * - Kas keluar: id shift, kunci, dan isinya dari pemanggil ([id.dagara.app.data.cash.CashOutSubmitter]).
  */
 class V1CashReconciliationRepository(
     private val apiProvider: () -> CashSessionV1Api,
-    private val keyLedger: IdempotencyKeyLedger,
     private val deviceIdProvider: () -> String,
     private val currentUserIdProvider: () -> String?,
-    private val localTerminalCodeProvider: suspend () -> String?,
     private val backendHealthMonitor: BackendHealthMonitor? = null,
     private val transactionApiProvider: (() -> TransactionV1Api)? = null,
     private val transactionHistoryCacheStore: TransactionHistoryCacheStore? = null,
@@ -126,12 +123,8 @@ class V1CashReconciliationRepository(
         }.updateBackendHealth()
     }
 
-    override suspend fun getActiveSession(): RepositoryResult<CashSession?> {
-        val active = fetchActive().updateBackendHealth()
-        if (active !is RepositoryResult.Success) return active
-        val session = active.data ?: return active
-        return RepositoryResult.Success(withSummaryBestEffort(session))
-    }
+    /** Jawabannya sudah memuat semua angka kas, jadi tidak ada angka sebagian bila permintaan kedua gagal. */
+    override suspend fun getActiveSession(): RepositoryResult<CashSession?> = fetchActive().updateBackendHealth()
 
     override suspend fun getSessionById(id: String): RepositoryResult<CashSession> {
         val result = safeApiCall { api.get(id) }.toRepositoryResult { envelope ->
@@ -141,69 +134,17 @@ class V1CashReconciliationRepository(
         return RepositoryResult.Success(withSummaryBestEffort(result.data))
     }
 
-    override suspend fun openSession(startingCash: BigDecimal): RepositoryResult<CashSession> {
-        val openingCash = startingCash.toWholeRupiahOrNull()
-            ?: return validationError("Modal awal harus rupiah bulat dan tidak negatif.")
-        val scope = "$SCOPE_OPEN${currentUserIdProvider().orEmpty()}"
-        val key = keyLedger.keyFor(scope, "openingCash=$openingCash")
-        val result = safeApiCall {
-            api.open(OpenCashSessionRequestDto(idempotencyKey = key, openingCash = openingCash), deviceIdProvider())
-        }.toRepositoryResult { envelope -> envelope.sessionOrEmpty("OPEN_CASH_SESSION_FAILED") }
-            .updateBackendHealth()
-        keyLedger.settle(scope, result)
-        if (result is RepositoryResult.Error && result.code == ACTIVE_CASH_SESSION_EXISTS) {
-            return resumeExistingSession(result)
-        }
-        return result
-    }
-
-    override suspend fun closeSession(endingCashPhysical: BigDecimal, notes: String?): RepositoryResult<CashSession> {
-        val closingCash = endingCashPhysical.toWholeRupiahOrNull()
-            ?: return validationError("Kas fisik harus rupiah bulat dan tidak negatif.")
-        val active = fetchActive()
-        if (active !is RepositoryResult.Success) return active.castError()
-        val session = active.data ?: return RepositoryResult.Error(
-            SESSION_NOT_OPEN,
-            "Tidak ada sesi kas terbuka untuk ditutup.",
-        )
-        val note = notes?.trim()?.takeIf(String::isNotEmpty)
-        val scope = "$SCOPE_CLOSE${session.id}"
-        val key = keyLedger.keyFor(scope, "closingCash=$closingCash|note=${note.orEmpty()}")
-        val result = safeApiCall {
-            api.close(session.id, CloseCashSessionRequestDto(key, closingCash, note), deviceIdProvider())
-        }.toRepositoryResult { envelope -> envelope.sessionOrEmpty("CLOSE_CASH_SESSION_FAILED") }
-            .updateBackendHealth()
-        keyLedger.settle(scope, result)
-        return result
-    }
-
-    override suspend fun addExpense(amount: BigDecimal, description: String): RepositoryResult<CashExpense> =
-        addCategorizedExpense(amount, CashMovementPolicy.DEFAULT_CATEGORY, description)
-
-    override suspend fun addCategorizedExpense(
-        amount: BigDecimal,
+    override suspend fun addExpense(
+        sessionId: String,
+        idempotencyKey: String,
+        amount: Long,
         category: String,
         description: String,
-    ): RepositoryResult<CashExpense> {
-        val wholeAmount = amount.toWholeRupiahOrNull()?.takeIf { it > 0 }
-            ?: return validationError("Nominal pengeluaran harus rupiah bulat lebih dari nol.")
-        val active = fetchActive()
-        if (active !is RepositoryResult.Success) return active.castError()
-        val session = active.data ?: return RepositoryResult.Error(SESSION_NOT_OPEN, "Buka sesi kas terlebih dahulu.")
-        val scope = "$SCOPE_EXPENSE${session.id}"
-        val key = keyLedger.keyFor(scope, "amount=$wholeAmount|category=$category|description=$description")
-        val result = safeApiCall {
-            api.createExpense(
-                session.id,
-                CreateCashExpenseRequestDto(key, wholeAmount, category, description),
-                deviceIdProvider(),
-            )
-        }.toRepositoryResult { envelope ->
-            envelope.data?.let { RepositoryResult.Success(it.toCashExpense()) } ?: emptyBody("ADD_EXPENSE_FAILED")
-        }.updateBackendHealth()
-        keyLedger.settle(scope, result)
-        return result
-    }
+    ): RepositoryResult<CashExpense> = safeApiCall {
+        api.createExpense(sessionId, CreateCashExpenseRequestDto(idempotencyKey, amount, category, description), deviceIdProvider())
+    }.toRepositoryResult { envelope ->
+        envelope.data?.let { RepositoryResult.Success(it.toCashExpense()) } ?: emptyBody("ADD_EXPENSE_FAILED")
+    }.updateBackendHealth()
 
     override suspend fun forceCloseSession(
         sessionId: String,
@@ -508,6 +449,7 @@ class V1CashReconciliationRepository(
         cashierId: String?,
         category: String?,
         search: String?,
+        includeVoided: Boolean,
     ): RepositoryResult<CashExpensePage> {
         val safePage = page.coerceAtLeast(1)
         val safeLimit = limit.coerceIn(1, 100)
@@ -527,6 +469,7 @@ class V1CashReconciliationRepository(
                 sessionId = normalizedSessionId,
                 category = normalizedCategory,
                 search = normalizedSearch,
+                includeVoided = true.takeIf { includeVoided },
             )
         }.toRepositoryResult { envelope ->
             val meta = envelope.paginationMeta()
@@ -557,19 +500,6 @@ class V1CashReconciliationRepository(
         }
     }
 
-    private suspend fun resumeExistingSession(conflict: RepositoryResult.Error): RepositoryResult<CashSession> {
-        val active = fetchActive()
-        val session = (active as? RepositoryResult.Success)?.data ?: return conflict
-        val ownerId = currentUserIdProvider()
-        if (!ownerId.isNullOrBlank() && !session.userId.equals(ownerId, ignoreCase = true)) return conflict
-        val localTerminal = localTerminalCodeProvider()?.trim()
-        val sessionTerminal = session.terminalCode?.trim()
-        if (!localTerminal.isNullOrEmpty() && !sessionTerminal.isNullOrEmpty() && localTerminal != sessionTerminal) {
-            return conflict.copy(message = sessionOnOtherTerminalMessage(session.sessionNumber, sessionTerminal))
-        }
-        return RepositoryResult.Success(withSummaryBestEffort(session))
-    }
-
     private fun <T> RepositoryResult<T>.updateBackendHealth(): RepositoryResult<T> {
         when {
             this is RepositoryResult.Success -> backendHealthMonitor?.markConnected()
@@ -579,19 +509,10 @@ class V1CashReconciliationRepository(
     }
 
     companion object {
-        const val ACTIVE_CASH_SESSION_EXISTS = "ACTIVE_CASH_SESSION_EXISTS"
         const val SESSION_NOT_OPEN = "SESSION_NOT_OPEN"
-        const val SCOPE_OPEN = "v1-cash-open:"
-        const val SCOPE_CLOSE = "v1-cash-close:"
-        const val SCOPE_EXPENSE = "v1-cash-expense:"
 
         /** `TRX-DDMMYYYY-TT-NNN` (dagara-be ARCHITECTURE.md, penomoran dokumen). */
         val FULL_RECEIPT_NUMBER = Regex("^TRX-\\d{8}-[A-Za-z0-9]{1,10}-\\d{3,}(-S\\d{1,3})?$", RegexOption.IGNORE_CASE)
-
-        fun sessionOnOtherTerminalMessage(sessionNumber: String?, terminalCode: String): String {
-            val label = sessionNumber?.takeIf(String::isNotBlank) ?: "Sesi kas Anda"
-            return "$label masih terbuka di terminal $terminalCode. Tutup sesi itu di terminal $terminalCode terlebih dahulu."
-        }
     }
 }
 
@@ -654,7 +575,8 @@ internal fun CashSessionDto.toCashSession(): CashSession = CashSession(
     systemCash = BigDecimal.valueOf(expectedCash),
     difference = difference?.let(BigDecimal::valueOf),
     totalExpenses = BigDecimal.valueOf(totalExpenses),
-    totalCashIn = BigDecimal.valueOf(totalCashInReceivable),
+    totalReceivableCash = BigDecimal.valueOf(totalCashInReceivable),
+    totalManualCashIn = BigDecimal.valueOf(totalManualCashIn),
     notes = closingNote ?: openingNote,
     status = status,
     sessionNumber = sessionNumber.takeIf(String::isNotBlank),
@@ -680,7 +602,8 @@ internal fun CashSession.mergeSummary(summary: CashSessionSummaryDto): CashSessi
     status = summary.status.ifBlank { status },
     systemCash = BigDecimal.valueOf(summary.expectedCash),
     totalExpenses = BigDecimal.valueOf(summary.totalExpenses),
-    totalCashIn = BigDecimal.valueOf(summary.totalCashInReceivable),
+    totalReceivableCash = BigDecimal.valueOf(summary.totalCashInReceivable),
+    totalManualCashIn = BigDecimal.valueOf(summary.totalManualCashIn),
     totalCashSales = BigDecimal.valueOf(summary.totalCashSales),
     totalCashOutReversal = BigDecimal.valueOf(summary.totalCashOutReversal),
     transactionCount = summary.transactionCount ?: transactionCount,
@@ -696,6 +619,9 @@ internal fun CashSession.mergeSummary(summary: CashSessionSummaryDto): CashSessi
     hasPendingReviews = summary.hasPendingReviews,
     isRecovered = summary.recovered,
     isCashCounted = summary.cashCounted ?: isCashCounted,
+    overdrawnExpenses = summary.overdrawnExpenses.map {
+        OverdrawnExpense(it.expenseNumber, BigDecimal.valueOf(it.amount), BigDecimal.valueOf(it.shortfall))
+    },
     adjustmentsAfterClose = summary.adjustmentsAfterClose.map {
         CashSessionAdjustment(
             changedAt = it.changedAt.toDeviceOffsetIso(),
@@ -720,7 +646,11 @@ internal fun CashExpenseDto.toCashExpense(sessionNumber: String? = null): CashEx
     expenseNumber = expenseNumber.takeIf(String::isNotBlank),
     category = category.takeIf(String::isNotBlank),
     sessionNumber = sessionNumber?.takeIf(String::isNotBlank),
+    cancellation = void?.toCancellation(),
 )
+
+private fun CashEntryVoidDto.toCancellation() =
+    CashEntryCancellation(reason.trim(), voidedAt.toDeviceOffsetIso(), voidedByName.takeIf(String::isNotBlank))
 
 internal fun CashExpenseListItemDto.toCashExpense(): CashExpense = CashExpense(
     id = id,
@@ -733,6 +663,7 @@ internal fun CashExpenseListItemDto.toCashExpense(): CashExpense = CashExpense(
     expenseNumber = expenseNumber.takeIf(String::isNotBlank),
     category = category.takeIf(String::isNotBlank),
     sessionNumber = sessionNumber.takeIf(String::isNotBlank),
+    cancellation = void?.toCancellation(),
 )
 
 private fun normalizeCashSessionStatusParam(raw: String?): String? = when (raw?.trim()?.lowercase(Locale.ROOT)) {

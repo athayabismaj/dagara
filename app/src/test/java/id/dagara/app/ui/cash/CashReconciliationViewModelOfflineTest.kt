@@ -4,6 +4,8 @@ import android.app.Application
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import id.dagara.app.data.cash.SilentShiftSender
+import id.dagara.app.data.cash.memoryCashOuts
 import id.dagara.app.data.local.cashexpense.CashMovementType
 import id.dagara.app.data.local.cashexpense.LocalCashExpenseService
 import id.dagara.app.data.local.cashsession.LocalCashSessionService
@@ -21,6 +23,9 @@ import id.dagara.app.data.local.model.SyncStatus
 import id.dagara.app.data.model.CashExpense
 import id.dagara.app.data.model.CashExpensePage
 import id.dagara.app.data.model.CashSession
+import id.dagara.app.data.model.cash
+import id.dagara.app.data.cash.ShiftCopyStore
+import id.dagara.app.data.local.database.PendingSubmissionScopes
 import id.dagara.app.data.model.CashSessionPage
 import id.dagara.app.data.model.CashTransactionDetail
 import id.dagara.app.data.model.CashTransactionPage
@@ -56,6 +61,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -99,6 +105,7 @@ class CashReconciliationViewModelOfflineTest {
             transactionDao = database.transactionDao(),
             cashExpenseDao = database.cashExpenseDao(),
             syncQueueDao = database.syncQueueDao(),
+            shiftCopies = ShiftCopyStore(database.pendingSubmissionDao()),
         )
         localCashSessionService = LocalCashSessionService(database, "device-test", roleProvider = { "KASIR" })
         localCashExpenseService = LocalCashExpenseService(database, "device-test")
@@ -164,15 +171,15 @@ class CashReconciliationViewModelOfflineTest {
         assertEquals("srv-cash-uuid-1", vm.uiState.value.activeSession?.id)
 
         // HTTP 400 on closeSession while connected does NOT fallback
-        repo.closeSessionResult = RepositoryResult.Error("HTTP_400", "Bad request")
+        repo.sessionByIdResult = RepositoryResult.Error("HTTP_400", "Bad request")
         vm.onClosingCashChanged("250000")
         vm.closeSession()
         advanceUntilIdle()
         assertEquals(BackendStatus.CONNECTED, backendHealthMonitor.status.value)
         assertEquals("OPEN", cashSessionLocalDataSource.getCachedCashSessionByServerId("srv-cash-uuid-1")?.status)
 
-        // HTTP 500 on petty cash stays online error (no local fallback)
-        repo.addExpenseResult = RepositoryResult.Error("HTTP_500", "Internal error")
+        // Ditolak server: tidak dicatat di HP
+        repo.addExpenseResult = RepositoryResult.Error("VALIDATION_ERROR", "Ditolak", httpStatus = 400)
         vm.showPettyCashDialog(CashMovementType.CASH_OUT)
         vm.onPettyCashAmountChanged("15000")
         vm.onPettyCashDescriptionChanged("Parkir")
@@ -196,7 +203,7 @@ class CashReconciliationViewModelOfflineTest {
         backendHealthMonitor.markConnected()
         vm.loadCash()
         advanceUntilIdle()
-        repo.closeSessionResult = RepositoryResult.Error("HTTP_503", "Gateway down")
+        repo.sessionByIdResult = RepositoryResult.Error("HTTP_503", "Gateway down")
         vm.onClosingCashChanged("235000")
         vm.closeSession()
         advanceUntilIdle()
@@ -212,48 +219,6 @@ class CashReconciliationViewModelOfflineTest {
         )
         assertNotNull(closeQueue)
         assertEquals(SyncStatus.PENDING, closeQueue?.status)
-    }
-
-    @Test
-    fun openSession_whenServerUnavailable_reusesExistingOpenSessionOrOpensNewLocal_neverOnHttp500Or400() = runTest(dispatcher) {
-        backendHealthMonitor.refresh(force = true)
-        val repo = FakeCashReconciliationOfflineRepo().apply {
-            activeSessionResult = RepositoryResult.Success(null)
-            openSessionResult = RepositoryResult.Error("HTTP_500", "Server error")
-        }
-        val vm = buildVm(repo)
-        advanceUntilIdle()
-
-        // 1. HTTP 500 -> does NOT fallback
-        vm.onOpeningCashChanged("100000")
-        vm.openSession()
-        advanceUntilIdle()
-        assertEquals(BackendStatus.CONNECTED, backendHealthMonitor.status.value)
-        assertFalse(vm.uiState.value.hasActiveSession)
-        assertEquals(null, cashSessionLocalDataSource.getLatestOpenSession("kasir-1"))
-
-        // 2. HTTP 503 with no existing session -> opens 1 local session
-        repo.openSessionResult = RepositoryResult.Error("HTTP_503", "Service unavailable")
-        vm.onOpeningCashChanged("100000")
-        vm.openSession()
-        advanceUntilIdle()
-
-        assertEquals(BackendStatus.UNREACHABLE, backendHealthMonitor.status.value)
-        assertTrue(vm.uiState.value.hasActiveSession)
-        val created = cashSessionLocalDataSource.getLatestOpenSession("kasir-1")
-        assertNotNull(created)
-
-        // 3. Another openSession attempt while OPEN session already exists -> reuses existing, no duplicate
-        val vm2 = buildVm(repo)
-        advanceUntilIdle()
-        backendHealthMonitor.markConnected()
-        repo.openSessionResult = RepositoryResult.Error("CONNECTION_FAILED", "Koneksi bermasalah")
-        vm2.onOpeningCashChanged("300000")
-        vm2.openSession()
-        advanceUntilIdle()
-
-        assertEquals(created!!.localId, vm2.uiState.value.localCashSessionId)
-        assertEquals(1, database.cashSessionDao().getUnsyncedOfflineSessions().size)
     }
 
     @Test
@@ -308,55 +273,6 @@ class CashReconciliationViewModelOfflineTest {
         assertEquals("CLOSED", afterVmLoad.status)
         assertEquals(SyncStatus.PENDING, afterVmLoad.syncStatus)
         assertFalse(vm.uiState.value.hasActiveSession)
-    }
-
-    @Test
-    fun closeSessionOnline_marksMirroredLocalSessionClosedAndSynced_soOfflineDoesNotRestoreOpen() = runTest(dispatcher) {
-        val openRemote = CashSession(
-            id = "srv-close-online",
-            userId = "kasir-1",
-            openedAt = "2026-04-08T01:00:00Z",
-            closedAt = null,
-            openingCash = BigDecimal("100000"),
-            closingCash = null,
-            systemCash = null,
-            difference = null,
-            totalExpenses = BigDecimal.ZERO,
-            notes = null,
-            status = "OPEN"
-        )
-        val closedRemote = openRemote.copy(
-            closedAt = "2026-04-08T09:00:00Z",
-            closingCash = BigDecimal("125000"),
-            systemCash = BigDecimal("125000"),
-            difference = BigDecimal.ZERO,
-            notes = "selesai",
-            status = "CLOSED"
-        )
-        val repo = FakeCashReconciliationOfflineRepo().apply {
-            activeSessionResult = RepositoryResult.Success(openRemote)
-            closeSessionResult = RepositoryResult.Success(closedRemote)
-        }
-        val vm = buildVm(repo)
-        advanceUntilIdle()
-        val mirroredLocalId = vm.uiState.value.localCashSessionId!!
-
-        repo.activeSessionResult = RepositoryResult.Success(null)
-        vm.onClosingCashChanged("125000")
-        vm.onClosingNotesChanged("selesai")
-        vm.closeSession()
-        advanceUntilIdle()
-
-        val localAfterOnlineClose = database.cashSessionDao().getByLocalId(mirroredLocalId)!!
-        assertEquals("CLOSED", localAfterOnlineClose.status)
-        assertEquals(SyncStatus.SYNCED, localAfterOnlineClose.syncStatus)
-
-        repo.activeSessionResult = RepositoryResult.Error("CONNECTION_FAILED", "offline")
-        vm.loadCash()
-        advanceUntilIdle()
-
-        assertFalse(vm.uiState.value.hasActiveSession)
-        assertFalse(vm.uiState.value.isUsingLocalActiveSession)
     }
 
     @Test
@@ -475,7 +391,7 @@ class CashReconciliationViewModelOfflineTest {
         val repo = FakeCashReconciliationOfflineRepo().apply {
             activeSessionResult = RepositoryResult.Success(openSession)
             addExpenseResult = RepositoryResult.Exception(IllegalStateException("Local state bug"))
-            closeSessionResult = RepositoryResult.Exception(SecurityException("Permission error"))
+            sessionByIdResult = RepositoryResult.Exception(SecurityException("Permission error"))
         }
         val vm = buildVm(repo)
         advanceUntilIdle()
@@ -517,7 +433,6 @@ class CashReconciliationViewModelOfflineTest {
         advanceUntilIdle()
 
         assertEquals(readinessBeforeOpen + 1, readinessCalls)
-        assertEquals(0, openRepo.openSessionCalls)
         assertTrue(openVm.uiState.value.hasActiveSession)
         assertNotNull(cashSessionLocalDataSource.getLatestOpenSession("kasir-1"))
         assertEquals(BackendStatus.UNREACHABLE, backendHealthMonitor.status.value)
@@ -560,23 +475,8 @@ class CashReconciliationViewModelOfflineTest {
     }
 
     @Test
-    fun preDispatchConnectTimeoutAndPreDispatchEof_fallbackLocallyOnOpenSessionAndExpense() = runTest(dispatcher) {
+    fun preDispatchEof_fallbackLocallyOnExpense() = runTest(dispatcher) {
         backendHealthMonitor.refresh(force = true)
-        val openRepo = FakeCashReconciliationOfflineRepo().apply {
-            activeSessionResult = RepositoryResult.Success(null)
-            openSessionResult = RepositoryResult.Error("CONNECT_TIMEOUT", "Koneksi bermasalah")
-        }
-        val openVm = buildVm(openRepo)
-        advanceUntilIdle()
-
-        openVm.onOpeningCashChanged("100000")
-        openVm.openSession()
-        advanceUntilIdle()
-
-        assertEquals(1, openRepo.openSessionCalls)
-        assertTrue(openVm.uiState.value.hasActiveSession)
-        assertNotNull(cashSessionLocalDataSource.getLatestOpenSession("kasir-1"))
-
         val expenseRepo = FakeCashReconciliationOfflineRepo().apply {
             activeSessionResult = RepositoryResult.Success(
                 CashSession(
@@ -685,7 +585,6 @@ class CashReconciliationViewModelOfflineTest {
         advanceUntilIdle()
 
         assertTrue(usbVm.uiState.value.hasActiveSession)
-        assertEquals(0, usbRepo.openSessionCalls)
         assertNotNull(cashSessionLocalDataSource.getLatestOpenSession("kasir-1"))
         assertNotNull(cashSessionLocalDataSource.getLatestOpenSession("kasir-2"))
 
@@ -705,7 +604,6 @@ class CashReconciliationViewModelOfflineTest {
         advanceUntilIdle()
 
         assertTrue(wifiVm.uiState.value.hasActiveSession)
-        assertEquals(0, wifiRepo.openSessionCalls)
         assertEquals(BigDecimal("175000.00"), cashSessionLocalDataSource.getLatestOpenSession("kasir-1")?.startingCash?.toBigDecimal())
     }
 
@@ -753,7 +651,6 @@ class CashReconciliationViewModelOfflineTest {
 
         val state = vm.uiState.value
         assertTrue(state.isUsingLocalActiveSession)
-        assertEquals(listOf("TRX-10122026-01-004", "TRX-10122026-01-003"), state.transactions.map { it.receiptId })
         assertEquals(2L, state.total)
         // Laci = modal + penjualan tunai saja; piutang tidak masuk laci.
         assertEquals(0, BigDecimal("383000").compareTo(state.systemCash))
@@ -761,7 +658,7 @@ class CashReconciliationViewModelOfflineTest {
         assertEquals(0, BigDecimal("402780").compareTo(summary.omzet))
         assertEquals(0, BigDecimal("183000").compareTo(summary.cash))
         assertEquals(0, BigDecimal("219780").compareTo(summary.unpaid))
-        assertEquals("Hanya data di HP ini, belum masuk server.", state.shiftDataNote())
+        assertEquals("2 penjualan (Rp 402.780) belum masuk server.", state.shiftDataNote())
 
         // Slip shift yang ditutup offline memakai penjualan tunai yang sama, bukan Rp 0.
         nowMillis += 60_000L
@@ -769,7 +666,7 @@ class CashReconciliationViewModelOfflineTest {
         vm.closeSession()
         advanceUntilIdle()
         val closed = vm.uiState.value.lastClosedSession!!
-        assertTrue(closed.hasCashBreakdown)
+        assertNotNull(closed.cash)
         assertEquals(0, BigDecimal("183000").compareTo(closed.totalCashSales))
         assertEquals(0, BigDecimal("383000").compareTo(closed.systemCash))
     }
@@ -805,8 +702,8 @@ class CashReconciliationViewModelOfflineTest {
 
         vm.loadCash()
         advanceUntilIdle()
-        assertEquals("1 penjualan (Rp 40.000) belum masuk server, jadi belum termasuk angka ini.", vm.uiState.value.shiftDataNote())
-        assertEquals(0, BigDecimal("100000").compareTo(vm.uiState.value.shiftSummary()!!.omzet))
+        assertEquals("1 penjualan (Rp 40.000) belum masuk server.", vm.uiState.value.shiftDataNote())
+        assertEquals("yang belum terkirim sudah ikut dihitung", 0, BigDecimal("140000").compareTo(vm.uiState.value.shiftSummary()!!.omzet))
 
         backendHealthMonitor.markUnreachable()
         repo.activeSessionResult = RepositoryResult.Error("CONNECTION_FAILED", "offline")
@@ -816,17 +713,17 @@ class CashReconciliationViewModelOfflineTest {
         assertTrue(offline.isUsingLocalActiveSession)
         // Kas server terakhir 300.000 sudah memuat penjualan yang tersinkron; tinggal ditambah 40.000.
         assertEquals(0, BigDecimal("340000").compareTo(offline.systemCash))
-        assertEquals("Hanya data di HP ini. Penjualan online pada shift ini belum termasuk.", offline.shiftDataNote())
-        assertTrue(offline.activeSession!!.hasCashBreakdown)
+        assertTrue(offline.shiftDataNote()!!.startsWith("1 penjualan (Rp 40.000) belum masuk server. Penjualan online setelah "))
+        assertEquals(0, BigDecimal("140000").compareTo(offline.activeSession!!.cash!!.cashSales))
 
-        // Kas server memuat 25.000 dari HP lain: rincian HP ini tidak lengkap, jadi tidak boleh ditulis sebagai angka shift.
-        val mirror = database.cashSessionDao().getByLocalId(localId)!!
-        database.cashSessionDao().upsert(mirror.copy(expectedCash = ScaledDecimal2.ofWhole(325_000L)))
+        // Versi lama tidak menyimpan rincian server: rincian dari HP ini tidak lengkap, jadi tidak boleh ditulis sebagai angka shift.
+        database.pendingSubmissionDao().deleteByScopePrefix(PendingSubmissionScopes.SHIFT_COPY_PREFIX)
         vm.loadCash()
         advanceUntilIdle()
         val partial = vm.uiState.value.activeSession!!
-        assertFalse(partial.hasCashBreakdown)
-        assertTrue(CashSessionSummaryFormatter.buildShiftSettlementWhatsAppText(partial).contains("Penjualan Tunai   : Belum termuat"))
+        assertNull(partial.cash)
+        assertEquals(0, BigDecimal("340000").compareTo(partial.systemCash))
+        assertTrue(CashSessionSummaryFormatter.buildShiftSettlementWhatsAppText(partial).contains(Regex("Rincian +: Belum termuat")))
     }
 
     private fun buildVm(repository: CashReconciliationRepository): CashReconciliationViewModel {
@@ -841,25 +738,20 @@ class CashReconciliationViewModelOfflineTest {
             actorRole = "KASIR",
             clockMillis = { nowMillis },
             onCashMoved = { cashMoves++ },
+            shiftSender = SilentShiftSender,
+            cashOuts = memoryCashOuts(repository),
         )
     }
 }
 
 private class FakeCashReconciliationOfflineRepo : CashReconciliationRepository {
-    var openSessionCalls = 0
     var addExpenseCalls = 0
     var activeSessionResult: RepositoryResult<CashSession?> = RepositoryResult.Success(null)
-    var openSessionResult: RepositoryResult<CashSession> = RepositoryResult.Error("CONNECTION_FAILED", "offline")
-    var closeSessionResult: RepositoryResult<CashSession> = RepositoryResult.Error("CONNECTION_FAILED", "offline")
+    var sessionByIdResult: RepositoryResult<CashSession> = RepositoryResult.Error("CONNECTION_FAILED", "offline")
     var addExpenseResult: RepositoryResult<CashExpense> = RepositoryResult.Error("CONNECTION_FAILED", "offline")
 
     override suspend fun getActiveSession(): RepositoryResult<CashSession?> = activeSessionResult
-    override suspend fun openSession(startingCash: BigDecimal): RepositoryResult<CashSession> {
-        openSessionCalls++
-        return openSessionResult
-    }
-    override suspend fun closeSession(endingCashPhysical: BigDecimal, notes: String?): RepositoryResult<CashSession> = closeSessionResult
-    override suspend fun addExpense(amount: BigDecimal, description: String): RepositoryResult<CashExpense> {
+    override suspend fun addExpense(sessionId: String, idempotencyKey: String, amount: Long, category: String, description: String): RepositoryResult<CashExpense> {
         addExpenseCalls++
         return addExpenseResult
     }
@@ -868,7 +760,7 @@ private class FakeCashReconciliationOfflineRepo : CashReconciliationRepository {
     override suspend fun getExpenses(sessionId: String): RepositoryResult<List<CashExpense>> =
         RepositoryResult.Success(emptyList())
     override suspend fun getSessions(page: Int, limit: Int, status: String?, startDate: String?, endDate: String?): RepositoryResult<CashSessionPage> = error("unused")
-    override suspend fun getSessionById(id: String): RepositoryResult<CashSession> = error("unused")
+    override suspend fun getSessionById(id: String): RepositoryResult<CashSession> = sessionByIdResult
     override suspend fun forceCloseSession(sessionId: String, endingCashPhysical: BigDecimal, notes: String?): RepositoryResult<CashSession> = error("unused")
     override suspend fun getTransactionById(id: String): RepositoryResult<CashTransactionDetail> = error("unused")
     override suspend fun voidTransaction(id: String, reason: String, idempotencyKey: String, managerApprovalId: String?): RepositoryResult<TransactionVoidResult> = error("unused")

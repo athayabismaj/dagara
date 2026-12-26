@@ -243,7 +243,7 @@ interface SyncQueueDao {
     @Query("SELECT MIN(nextAttemptAt) FROM sync_queue WHERE status = :pending AND (ownerUserId = :ownerUserId OR ownerUserId IS NULL) AND nextAttemptAt > :nowMillis")
     suspend fun nextDeferredAttemptAt(ownerUserId: String, nowMillis: Long, pending: SyncStatus = SyncStatus.PENDING): Long?
 
-    /** Penjualan dan pengeluaran shift [cashSessionLocalId] yang masih antre (menahan penutupan shift). */
+    /** Penjualan dan catatan kas shift [cashSessionLocalId] yang masih antre (menahan penutupan shift). */
     @Query(
         """
         SELECT * FROM sync_queue
@@ -251,7 +251,7 @@ interface SyncQueueDao {
             AND (
                 (entityType = :transactionType AND entityLocalId IN
                     (SELECT localId FROM local_transactions WHERE cashSessionLocalId = :cashSessionLocalId))
-                OR (entityType = :expenseType AND entityLocalId IN
+                OR (entityType IN (:cashEntryTypes) AND entityLocalId IN
                     (SELECT localId FROM local_cash_expenses WHERE cashSessionLocalId = :cashSessionLocalId))
             )
         """
@@ -260,7 +260,7 @@ interface SyncQueueDao {
         cashSessionLocalId: Long,
         pending: SyncStatus = SyncStatus.PENDING,
         transactionType: SyncEntityType = SyncEntityType.TRANSACTION,
-        expenseType: SyncEntityType = SyncEntityType.CASH_EXPENSE,
+        cashEntryTypes: List<SyncEntityType> = SyncEntityType.cashEntries,
     ): List<SyncQueueEntity>
 
     /** Percepat item yang tadi ditolak 409 karena menunggu data lain (induknya baru saja tersinkron). */

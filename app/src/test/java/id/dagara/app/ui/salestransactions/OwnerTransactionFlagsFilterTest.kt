@@ -6,7 +6,6 @@ import id.dagara.app.data.remote.v1.CashSessionV1Api
 import id.dagara.app.data.remote.v1.TransactionV1Api
 import id.dagara.app.data.repository.CashReconciliationRepository
 import id.dagara.app.data.repository.RepositoryResult
-import id.dagara.app.data.repository.v1.IdempotencyKeyLedger
 import id.dagara.app.data.repository.v1.V1CashReconciliationRepository
 import java.lang.reflect.Proxy
 import java.math.BigDecimal
@@ -66,10 +65,8 @@ class OwnerTransactionFlagsFilterTest {
 
             val repo = V1CashReconciliationRepository(
                 apiProvider = { cashSessionApiStub },
-                keyLedger = IdempotencyKeyLedger(null),
                 deviceIdProvider = { "dev-1" },
                 currentUserIdProvider = { "owner-1" },
-                localTerminalCodeProvider = { "01" },
                 transactionApiProvider = { api },
             )
 

@@ -72,7 +72,19 @@ Sumber: review `docs/review/REVIEW-UX-SAAS.md` (lampiran C, temuan A9) dan spesi
 | Shift | Sesi kas, Sesi kasir, Cash session | "Buka shift", "Tutup shift", "Shift aktif". |
 | Kas harian | Kas Harian & Shift, Rekonsiliasi | Nama halaman pemilik untuk semua shift. |
 | Cocokkan kas | Rekonsiliasi kas | |
-| Pengeluaran kas | Expense, Kas keluar | |
+| Pengeluaran kas | Expense | Nama halaman dan laporan pemilik. Catatan laci di shift kasir disebut "Kas keluar". |
+| Uang awal | Modal kas, Modal awal, Opening cash | Uang di laci saat shift dibuka. |
+| Kas masuk | Cash in, Kas In | Uang masuk laci di luar penjualan dan cicilan piutang. Bukan omzet. |
+| Kas keluar | Cash out, Kas Out, Petty cash | Uang yang diambil dari laci. |
+| Cicilan piutang tunai | Kas masuk (untuk cicilan) | Selalu baris sendiri, tidak digabung dengan kas masuk. |
+| Uang dikembalikan | Uang keluar batal/refund, Pembatalan tunai | Uang tunai yang kembali ke pelanggan. Barisnya tampil bila lebih dari 0. |
+| Kas di laci | Saldo laci | Uang yang seharusnya ada sekarang, saat shift masih buka. |
+| Kas seharusnya | Kas sistem, Kas diharapkan, Expected cash | Hasil hitungan saat shift ditutup. |
+| Kas dihitung | Kas fisik, Kas aktual | Yang dihitung orang. Kosong bukan 0. |
+| Selisih | Difference, Variance | "Kurang Rp …", "Lebih Rp …", atau "Kas cocok". |
+| Perkiraan | Estimasi | Angka yang dihitung HP karena ada data yang belum masuk server. |
+| Batalkan catatan | Void, Hapus catatan | Untuk kas masuk/keluar yang salah catat. Statusnya "Dibatalkan". |
+| Tunai diterima | Kas masuk (di Beranda) | Penjualan tunai ditambah cicilan piutang tunai di Beranda pemilik. |
 | Batalkan | Void, Batal / Void | Aksi: "Batalkan transaksi". Status: "Dibatalkan". Alasan: "Alasan pembatalan". |
 | Refund | Retur dana, Pengembalian | Aksi: "Refund", status "Direfund", "Alasan refund", "Nomor refund". |
 | Perlu persetujuan pemilik | Manager approval, Otorisasi | |

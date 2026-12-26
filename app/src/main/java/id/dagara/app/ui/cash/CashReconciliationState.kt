@@ -1,7 +1,9 @@
 package id.dagara.app.ui.cash
 
+import id.dagara.app.data.cash.UncertainCashOut
 import id.dagara.app.data.model.CashSession
 import id.dagara.app.data.model.CashTransaction
+import id.dagara.app.data.model.expectedCash
 import id.dagara.app.data.sync.OfflineSessionAgeAlert
 import java.math.BigDecimal
 
@@ -28,10 +30,10 @@ data class CashReconciliationUiState(
     val isPettyCashDialogOpen: Boolean = false,
     val pettyCashType: id.dagara.app.data.local.cashexpense.CashMovementType = id.dagara.app.data.local.cashexpense.CashMovementType.CASH_OUT,
     val pettyCashAmountInput: String = "",
-    val pettyCashCategoryInput: String = "Bensin Armada",
+    val pettyCashCategoryInput: String = id.dagara.app.data.cash.CashEntryCategories.CASH_OUT.first(),
     val pettyCashDescriptionInput: String = "",
-    val totalCashIn: BigDecimal = BigDecimal.ZERO,
-    val totalCashOut: BigDecimal = BigDecimal.ZERO,
+    /** Kas keluar yang jawabannya belum pasti; isiannya terkunci sampai diperiksa lagi. */
+    val uncertainCashOut: UncertainCashOut? = null,
     val page: Int = 1,
     val limit: Int = CASH_TRANSACTION_PAGE_SIZE,
     val total: Long = 0,
@@ -39,9 +41,6 @@ data class CashReconciliationUiState(
     val isLoading: Boolean = false,
     val isSubmitting: Boolean = false,
     val isUsingLocalActiveSession: Boolean = false,
-    /** Penjualan tunai shift ini yang tersimpan di HP; hanya terisi saat [isUsingLocalActiveSession]. */
-    val localCashSales: BigDecimal = BigDecimal.ZERO,
-    val unsentShiftData: UnsentShiftData = UnsentShiftData(),
     val localCashSessionId: Long? = null,
     val localCashSessionSyncStatus: String? = null,
     val lastClosedSession: CashSession? = null,
@@ -55,7 +54,7 @@ data class CashReconciliationUiState(
         get() = activeSession?.status.equals("OPEN", ignoreCase = true)
 
     val systemCash: BigDecimal
-        get() = activeSession?.systemCash ?: activeSession?.openingCash ?: BigDecimal.ZERO
+        get() = activeSession?.expectedCash ?: BigDecimal.ZERO
 
     val currentStart: Long
         get() = if (total == 0L) 0 else ((page - 1L) * limit) + 1

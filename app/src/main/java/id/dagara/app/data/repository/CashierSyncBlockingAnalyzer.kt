@@ -53,7 +53,8 @@ internal object CashierSyncBlockingAnalyzer {
                     }
                 }
                 SyncEntityType.TRANSACTION,
-                SyncEntityType.CASH_EXPENSE -> {
+                SyncEntityType.CASH_EXPENSE,
+                SyncEntityType.CASH_IN -> {
                     childNodesBySession.getOrPut(sessionId) { mutableListOf() }.add(node)
                 }
                 SyncEntityType.CUSTOMER -> Unit
@@ -76,7 +77,8 @@ internal object CashierSyncBlockingAnalyzer {
             val sessionId = node.sessionLocalId ?: return@forEach
             when (node.entityType) {
                 SyncEntityType.TRANSACTION,
-                SyncEntityType.CASH_EXPENSE -> {
+                SyncEntityType.CASH_EXPENSE,
+                SyncEntityType.CASH_IN -> {
                     openNodeBySession[sessionId]?.let { openNode ->
                         if (openNode.queueId != node.queueId) {
                             directBlocker[node.queueId] = openNode.queueId

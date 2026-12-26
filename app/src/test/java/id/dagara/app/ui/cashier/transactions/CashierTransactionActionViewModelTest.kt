@@ -509,15 +509,13 @@ private class FakeTransactionActionRepository(
         RepositoryResult.Success(CashSessionPage(emptyList(), 0, page, limit, 1))
     override suspend fun getActiveSession(): RepositoryResult<CashSession?> = RepositoryResult.Success(null)
     override suspend fun getSessionById(id: String): RepositoryResult<CashSession> = error("Not used")
-    override suspend fun openSession(startingCash: BigDecimal): RepositoryResult<CashSession> = error("Not used")
-    override suspend fun closeSession(endingCashPhysical: BigDecimal, notes: String?): RepositoryResult<CashSession> = error("Not used")
     override suspend fun forceCloseSession(sessionId: String, endingCashPhysical: BigDecimal, notes: String?): RepositoryResult<CashSession> = error("Not used")
     override suspend fun getTransactions(
         page: Int, limit: Int, sessionId: String?, search: String?, receiptNumber: String?,
         cashierId: String?, customerId: String?, paymentMethod: String?, status: String?,
         startDate: String?, endDate: String?,
     ) = RepositoryResult.Success(CashTransactionPage(emptyList(), 0, page, limit, 1))
-    override suspend fun addExpense(amount: BigDecimal, description: String): RepositoryResult<CashExpense> = error("Not used")
+    override suspend fun addExpense(sessionId: String, idempotencyKey: String, amount: Long, category: String, description: String): RepositoryResult<CashExpense> = error("Not used")
     override suspend fun getExpenses(sessionId: String): RepositoryResult<List<CashExpense>> = RepositoryResult.Success(emptyList())
     override suspend fun getExpenseHistory(
         page: Int, limit: Int, sessionId: String?, startDate: String?, endDate: String?,

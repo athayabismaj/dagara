@@ -76,6 +76,16 @@ class EscPosBuilder(val paperSize: String = "58mm") {
         }
     }
 
+    /** Tulisan yang tidak muat sebaris dengan [right] tidak dipotong; nilainya turun ke baris berikutnya. */
+    fun twoColumnOrTwoLines(left: String, right: String): EscPosBuilder = apply {
+        if (left.length + right.length + 1 <= maxCharsPerLine) {
+            twoColumn(left, right)
+        } else {
+            textLine(left)
+            twoColumn("", right)
+        }
+    }
+
     /**
      * Formats three columns with equal width, e.g. for multiple signatures.
      */

@@ -17,7 +17,6 @@ import id.dagara.app.data.remote.v1.CashSessionV1Api
 import id.dagara.app.data.remote.v1.TransactionV1Api
 import id.dagara.app.data.repository.CashReconciliationRepository
 import id.dagara.app.data.repository.RepositoryResult
-import id.dagara.app.data.repository.v1.IdempotencyKeyLedger
 import id.dagara.app.data.repository.v1.V1CashReconciliationRepository
 import id.dagara.app.ui.salestransactions.SalesSortOrder
 import java.lang.reflect.Proxy
@@ -476,10 +475,8 @@ class CashierTransactionHistoryFilterAndPaginationTest {
         } as CashSessionV1Api
         return V1CashReconciliationRepository(
             apiProvider = { cashSessionApi },
-            keyLedger = IdempotencyKeyLedger(null),
             deviceIdProvider = { "dev-test-1" },
             currentUserIdProvider = { "01a26eb6-0f00-7750-89ad-4ef71f26b404" },
-            localTerminalCodeProvider = { "01" },
             transactionApiProvider = { txApi },
         )
     }

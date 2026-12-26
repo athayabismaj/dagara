@@ -1,5 +1,9 @@
 package id.dagara.app.data.repository.v1
 
+import id.dagara.app.data.model.OverdrawnExpense
+import id.dagara.app.data.model.validTotal
+import id.dagara.app.data.remote.v1.CashEntryVoidDto
+import id.dagara.app.data.remote.v1.OverdrawnExpenseDto
 import id.dagara.app.data.local.cashexpense.CashMovementType
 import id.dagara.app.data.local.database.PendingSubmissionRecord
 import id.dagara.app.data.local.database.PendingSubmissionStore
@@ -10,10 +14,8 @@ import id.dagara.app.data.remote.v1.CashExpenseListItemDto
 import id.dagara.app.data.remote.v1.CashSessionDto
 import id.dagara.app.data.remote.v1.CashSessionSummaryDto
 import id.dagara.app.data.remote.v1.CashSessionV1Api
-import id.dagara.app.data.remote.v1.CloseCashSessionRequestDto
 import id.dagara.app.data.remote.v1.CreateCashExpenseRequestDto
 import id.dagara.app.data.remote.v1.ForceCloseCashSessionV1RequestDto
-import id.dagara.app.data.remote.v1.OpenCashSessionRequestDto
 import id.dagara.app.data.model.RefundDisposition
 import id.dagara.app.data.remote.v1.CashierTransactionDto
 import id.dagara.app.data.remote.v1.CreateBatchReceivablePaymentV1RequestDto
@@ -49,14 +51,6 @@ import retrofit2.Response
 
 class V1CashReconciliationRepositoryTest {
 
-    private class MemoryStore : PendingSubmissionStore {
-        val records = mutableMapOf<String, PendingSubmissionRecord>()
-        override suspend fun load(scope: String) = records[scope]
-        override suspend fun save(record: PendingSubmissionRecord): Boolean { records[record.scope] = record; return true }
-        override suspend fun clear(scope: String) { records.remove(scope) }
-        override suspend fun purgeExpired() = Unit
-    }
-
     private fun session(
         id: String = "s-1",
         terminalCode: String = "01",
@@ -76,8 +70,6 @@ class V1CashReconciliationRepositoryTest {
 
     private class FakeApi : CashSessionV1Api {
         var active: CashSessionDto? = null
-        val openRequests = mutableListOf<OpenCashSessionRequestDto>()
-        val closeRequests = mutableListOf<Pair<String, CloseCashSessionRequestDto>>()
         val forceCloseRequests = mutableListOf<Pair<String, ForceCloseCashSessionV1RequestDto>>()
         val expenseRequests = mutableListOf<Pair<String, CreateCashExpenseRequestDto>>()
         val listQueries = mutableListOf<Map<String, String?>>()
@@ -86,8 +78,6 @@ class V1CashReconciliationRepositoryTest {
         var listExpensesHandler: suspend (String) -> List<CashExpenseDto> = { emptyList() }
         var crossSessionExpenseResponse: Response<ApiEnvelope<List<CashExpenseListItemDto>>> =
             Response.success(ApiEnvelope(emptyList()))
-        val openResponses = ArrayDeque<() -> Response<ApiEnvelope<CashSessionDto>>>()
-        val closeResponses = ArrayDeque<() -> Response<ApiEnvelope<CashSessionDto>>>()
         var summaryExpected = 350_000L
 
         override suspend fun list(
@@ -112,19 +102,10 @@ class V1CashReconciliationRepositoryTest {
         }
 
         override suspend fun getActive(): Response<ApiEnvelope<CashSessionDto?>> = Response.success(ApiEnvelope(active))
-        override suspend fun open(request: OpenCashSessionRequestDto, deviceId: String): Response<ApiEnvelope<CashSessionDto>> {
-            openRequests += request
-            return openResponses.removeFirst().invoke()
-        }
         override suspend fun get(id: String) = Response.success(ApiEnvelope(active!!))
         override suspend fun summary(id: String) = Response.success(
             ApiEnvelope(CashSessionSummaryDto(sessionId = id, sessionNumber = "SHF-09122026-01-001", expectedCash = summaryExpected, totalExpenses = 25_000))
         )
-        override suspend fun close(id: String, request: CloseCashSessionRequestDto, deviceId: String): Response<ApiEnvelope<CashSessionDto>> {
-            closeRequests += id to request
-            return closeResponses.removeFirst().invoke()
-        }
-
         override suspend fun forceClose(id: String, request: ForceCloseCashSessionV1RequestDto): Response<ApiEnvelope<CashSessionDto>> {
             forceCloseRequests += id to request
             return Response.success(
@@ -158,6 +139,7 @@ class V1CashReconciliationRepositoryTest {
             category: String?,
             expenseNumber: String?,
             search: String?,
+            includeVoided: Boolean?,
         ): Response<ApiEnvelope<List<CashExpenseListItemDto>>> {
             crossSessionExpenseQueries += mapOf(
                 "page" to page.toString(),
@@ -165,116 +147,27 @@ class V1CashReconciliationRepositoryTest {
                 "startDate" to startDate,
                 "endDate" to endDate,
                 "sessionId" to sessionId,
+                "includeVoided" to includeVoided?.toString(),
             )
             return crossSessionExpenseResponse
         }
     }
 
-    private fun repo(api: FakeApi, store: MemoryStore, localTerminal: String? = "01", keys: Iterator<String> = generateSequence(1) { it + 1 }.map { "key-$it" }.iterator()) =
+    private fun repo(api: FakeApi) =
         V1CashReconciliationRepository(
             apiProvider = { api },
-            keyLedger = IdempotencyKeyLedger(store, newKey = { keys.next() }),
             deviceIdProvider = { "android-test" },
             currentUserIdProvider = { "kasir-1" },
-            localTerminalCodeProvider = { localTerminal },
         )
 
     @Test
-    fun openTimeout_retryReusesSameKey_successReleasesKey() = runBlocking {
+    fun cashOut_goesToTheGivenShiftWithTheGivenKey() = runBlocking {
         val api = FakeApi()
-        val store = MemoryStore()
-        val repository = repo(api, store)
-        api.openResponses += { throw SocketTimeoutException("timeout") }
-        api.openResponses += { Response.success(ApiEnvelope(session())) }
-        api.openResponses += { Response.success(ApiEnvelope(session(id = "s-2"))) }
-
-        val first = repository.openSession(BigDecimal("200000"))
-        assertTrue(first is RepositoryResult.Error)
-        val second = repository.openSession(BigDecimal("200000"))
-        assertEquals("SHF-09122026-01-001", (second as RepositoryResult.Success).data.sessionNumber)
-        assertEquals(api.openRequests[0].idempotencyKey, api.openRequests[1].idempotencyKey)
-        assertTrue(store.records.isEmpty())
-
-        repository.openSession(BigDecimal("200000"))
-        assertNotEquals(api.openRequests[1].idempotencyKey, api.openRequests[2].idempotencyKey)
-    }
-
-    @Test
-    fun openRejectedDefinitively_releasesKey() = runBlocking {
-        val api = FakeApi()
-        val store = MemoryStore()
-        api.openResponses += { errorResponse(422, "VALIDATION_ERROR") }
-        val result = repo(api, store).openSession(BigDecimal("1000"))
-        assertEquals("VALIDATION_ERROR", (result as RepositoryResult.Error).code)
-        assertTrue(store.records.isEmpty())
-    }
-
-    @Test
-    fun activeSessionExists_sameTerminal_resumesSession() = runBlocking {
-        val api = FakeApi()
-        api.active = session()
-        api.openResponses += { errorResponse(409, "ACTIVE_CASH_SESSION_EXISTS", """{"sessionId":"s-1"}""") }
-        val result = repo(api, MemoryStore()).openSession(BigDecimal("50000"))
-        val resumed = (result as RepositoryResult.Success<CashSession>).data
-        assertEquals("s-1", resumed.id)
-        assertEquals(BigDecimal.valueOf(350_000), resumed.systemCash)
-    }
-
-    @Test
-    fun activeSessionExists_otherTerminal_returnsSpecificError() = runBlocking {
-        val api = FakeApi()
-        api.active = session(terminalCode = "02")
-        api.openResponses += { errorResponse(409, "ACTIVE_CASH_SESSION_EXISTS") }
-        val result = repo(api, MemoryStore(), localTerminal = "01").openSession(BigDecimal("50000"))
-        val error = result as RepositoryResult.Error
-        assertEquals("ACTIVE_CASH_SESSION_EXISTS", error.code)
-        assertEquals(V1CashReconciliationRepository.sessionOnOtherTerminalMessage("SHF-09122026-01-001", "02"), error.message)
-    }
-
-    @Test
-    fun close_usesActiveSession_andReusesKeyAfterGatewayError() = runBlocking {
-        val api = FakeApi()
-        api.active = session()
-        api.closeResponses += { errorResponse(503, "SERVICE_UNAVAILABLE") }
-        api.closeResponses += { Response.success(ApiEnvelope(session(status = "CLOSED"))) }
-        val repository = repo(api, MemoryStore())
-        repository.closeSession(BigDecimal("350000"), "  ")
-        val closed = repository.closeSession(BigDecimal("350000"), null)
-        assertEquals("CLOSED", (closed as RepositoryResult.Success).data.status)
-        assertEquals(listOf("s-1", "s-1"), api.closeRequests.map { it.first })
-        assertEquals(api.closeRequests[0].second.idempotencyKey, api.closeRequests[1].second.idempotencyKey)
-        assertEquals(350_000L, api.closeRequests[1].second.closingCash)
-        assertEquals(null, api.closeRequests[1].second.note)
-    }
-
-    @Test
-    fun close_withoutActiveSession_isSessionNotOpen() = runBlocking {
-        val result = repo(FakeApi(), MemoryStore()).closeSession(BigDecimal("1"), null)
-        assertEquals("SESSION_NOT_OPEN", (result as RepositoryResult.Error).code)
-    }
-
-    @Test
-    fun cashIn_isBlockedOnline_cashOutSendsCategory() = runBlocking {
-        val api = FakeApi()
-        api.active = session()
-        val repository = repo(api, MemoryStore())
-        val cashIn = CashMovementPolicy.submitOnline(repository, CashMovementType.CASH_IN, BigDecimal("10000"), "Modal", "tambah")
-        assertEquals(CashMovementPolicy.CASH_IN_NOT_SUPPORTED, (cashIn as RepositoryResult.Error).code)
-        assertTrue(api.expenseRequests.isEmpty())
-
-        val cashOut = CashMovementPolicy.submitOnline(repository, CashMovementType.CASH_OUT, BigDecimal("25000"), "", "Bensin")
-        assertTrue(cashOut is RepositoryResult.Success)
-        val sent = api.expenseRequests.single()
-        assertEquals("s-1", sent.first)
-        assertEquals(CashMovementPolicy.DEFAULT_CATEGORY, sent.second.category)
-        assertEquals("Bensin", sent.second.description)
-        assertEquals(25_000L, sent.second.amount)
-    }
-
-    @Test
-    fun fractionalRupiah_isRejectedLocally() = runBlocking {
-        val result = repo(FakeApi(), MemoryStore()).openSession(BigDecimal("100.50"))
-        assertEquals("VALIDATION_ERROR", (result as RepositoryResult.Error).code)
+        val result = repo(api).addExpense("s-lama", "kunci-1", 25_000, "Air / galon", "Galon")
+        assertTrue(result is RepositoryResult.Success)
+        val (shiftId, request) = api.expenseRequests.single()
+        assertEquals("s-lama", shiftId)
+        assertEquals(CreateCashExpenseRequestDto("kunci-1", 25_000, "Air / galon", "Galon"), request)
     }
 
     private class FakeTransactionApi : TransactionV1Api {
@@ -347,10 +240,8 @@ class V1CashReconciliationRepositoryTest {
         txApi.details += CashierTransactionDto(id = "tx-1", total = 300_000, paidAmount = 150_000, receivable = TransactionReceivableDto(id = "rcv-1", remainingAmount = 150_000))
         val repository = V1CashReconciliationRepository(
             apiProvider = { FakeApi() },
-            keyLedger = IdempotencyKeyLedger(MemoryStore()),
             deviceIdProvider = { "android-test" },
             currentUserIdProvider = { "kasir-1" },
-            localTerminalCodeProvider = { "01" },
             transactionApiProvider = { txApi },
             receivableApiProvider = { receivableApi },
         )
@@ -366,10 +257,8 @@ class V1CashReconciliationRepositoryTest {
 
     private fun correctionRepo(txApi: FakeTransactionApi) = V1CashReconciliationRepository(
         apiProvider = { FakeApi() },
-        keyLedger = IdempotencyKeyLedger(MemoryStore()),
         deviceIdProvider = { "android-test" },
         currentUserIdProvider = { "kasir-1" },
-        localTerminalCodeProvider = { "01" },
         transactionApiProvider = { txApi },
     )
 
@@ -498,7 +387,7 @@ class V1CashReconciliationRepositoryTest {
     fun getSessions_passesOwnerFilters_andForceCloseHitsV1Endpoint() = runBlocking {
         val api = FakeApi()
         api.listSessions = listOf(session(id = "s-9", status = "OPEN"))
-        val repository = repo(api, MemoryStore())
+        val repository = repo(api)
 
         val sessions = repository.getSessions(
             page = 1,
@@ -557,7 +446,7 @@ class V1CashReconciliationRepositoryTest {
                 },
             )
         )
-        val repository = repo(api, MemoryStore())
+        val repository = repo(api)
 
         // Rentang > 31 hari diizinkan langsung lewat GET /api/v1/sales/cash-expenses
         val page = repository.getExpenseHistory(
@@ -589,6 +478,28 @@ class V1CashReconciliationRepositoryTest {
         assertEquals(null, allQuery["startDate"])
         assertEquals(null, allQuery["endDate"])
         assertEquals("s-9", allQuery["sessionId"])
+        assertEquals("catatan batal tidak ikut kecuali diminta", null, allQuery["includeVoided"])
+    }
+
+    @Test
+    fun cancelledExpenses_areListedWithReasonButNeverSummed() = runBlocking {
+        val api = FakeApi()
+        val expense = CashExpenseListItemDto(id = "e-1", cashSessionId = "s-1", amount = 75_000, category = "Air / galon", description = "Galon", occurredAt = "2026-12-26T03:00:00Z")
+        api.crossSessionExpenseResponse = Response.success(
+            ApiEnvelope(listOf(expense, expense.copy(id = "e-2", amount = 20_000, void = CashEntryVoidDto("Salah nominal", "2026-12-26T04:00:00Z", "Sari"))))
+        )
+        val page = repo(api).getExpenseHistory(page = 1, limit = 20, cashierId = null, includeVoided = true) as RepositoryResult.Success
+        assertEquals("true", api.crossSessionExpenseQueries.single()["includeVoided"])
+        assertEquals(listOf(null, "Salah nominal"), page.data.data.map { it.cancellation?.reason })
+        assertEquals("Sari", page.data.data[1].cancellation?.cancelledBy)
+        assertEquals(75_000L, page.data.data.validTotal().toLong())
+    }
+
+    @Test
+    fun shiftDetail_carriesExpensesThatExceededTheDrawer() = runBlocking {
+        val summary = CashSessionSummaryDto(sessionId = "s-1", overdrawnExpenses = listOf(OverdrawnExpenseDto("e-1", "EXP-1", 150_000, "2026-12-26T03:00:00Z", 50_000)))
+        val shift = CashSessionDto(id = "s-1").toCashSession().mergeSummary(summary)
+        assertEquals(listOf(OverdrawnExpense("EXP-1", BigDecimal.valueOf(150_000), BigDecimal.valueOf(50_000))), shift.overdrawnExpenses)
     }
 
     @Test

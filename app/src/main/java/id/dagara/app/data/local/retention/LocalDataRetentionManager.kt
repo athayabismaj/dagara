@@ -228,7 +228,7 @@ class LocalDataRetentionManager(
                 when (queue.entityType) {
                     SyncEntityType.CASH_SESSION -> queue.entityLocalId !in protectedSessionIds
                     SyncEntityType.TRANSACTION -> queue.entityLocalId !in protectedTxIds
-                    SyncEntityType.CASH_EXPENSE -> queue.entityLocalId !in protectedExpenseIds
+                    SyncEntityType.CASH_EXPENSE, SyncEntityType.CASH_IN -> queue.entityLocalId !in protectedExpenseIds
                     SyncEntityType.CUSTOMER -> true
                 }
             }

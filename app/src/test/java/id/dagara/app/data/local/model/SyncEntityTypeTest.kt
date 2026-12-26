@@ -8,7 +8,9 @@ class SyncEntityTypeTest {
     @Test
     fun supportedOfflineTypesAreExplicitAndLimited() {
         assertEquals(
-            setOf(SyncEntityType.TRANSACTION, SyncEntityType.CASH_SESSION, SyncEntityType.CASH_EXPENSE, SyncEntityType.CUSTOMER),
+            setOf(
+                SyncEntityType.TRANSACTION, SyncEntityType.CASH_SESSION, SyncEntityType.CASH_EXPENSE, SyncEntityType.CUSTOMER, SyncEntityType.CASH_IN,
+            ),
             SyncEntityType.supported
         )
     }

@@ -505,7 +505,7 @@ internal fun OwnerHeroSummaryStatsRow(
                 modifier = Modifier.weight(1f)
             )
             OwnerHeroStatItem(
-                label = "Kas masuk",
+                label = "Tunai diterima",
                 value = when {
                     isLoading -> "—"
                     balanceHidden -> "Rp ••••••"

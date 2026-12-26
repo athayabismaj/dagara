@@ -158,13 +158,14 @@ internal fun LaporanShiftTab(
                         formatRupiahFull(closed.cashInReceivable),
                         isZero = closed.cashInReceivable == 0L,
                     ),
+                    LaporanKvRow("Kas masuk", formatRupiahFull(closed.manualCashIn), isZero = closed.manualCashIn == 0L),
                     LaporanKvRow(
                         "Pengeluaran",
                         formatMinusRupiah(closed.expenses),
                         isZero = closed.expenses == 0L,
                     ),
                     LaporanKvRow(
-                        "Pembatalan tunai",
+                        "Uang dikembalikan",
                         formatMinusRupiah(closed.cashOutReversal),
                         isZero = closed.cashOutReversal == 0L,
                     ),

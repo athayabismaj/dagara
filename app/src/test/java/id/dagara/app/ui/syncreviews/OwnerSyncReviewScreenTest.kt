@@ -48,7 +48,7 @@ class OwnerSyncReviewScreenTest {
         var state by mutableStateOf(ready())
         composeRule.setContent { SyncReviewDetailSheet(state, false, LightDagaraColors, SyncReviewSheetActions()) }
         val reasons = id.dagara.app.data.repository.v1.SyncReviewReasons.knownCodes + "KODE_BARU"
-        listOf("CHECKOUT", "CASH_EXPENSE", "CASH_SESSION_OPEN", "CASH_SESSION_CLOSE").forEach { kind ->
+        listOf("CHECKOUT", "CASH_EXPENSE", "CASH_IN", "CASH_SESSION_OPEN", "CASH_SESSION_CLOSE").forEach { kind ->
             (if (kind == "CHECKOUT") reasons else listOf("SESSION_ALREADY_CLOSED")).forEach { reason ->
                 state = ready(sampleSyncReview(kind = kind, reason = reason))
                 composeRule.onNodeWithTag("sync-review-accept").assertIsEnabled().assertHeightIsAtLeast(48.dp)

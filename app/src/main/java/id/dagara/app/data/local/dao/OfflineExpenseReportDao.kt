@@ -19,6 +19,7 @@ interface OfflineExpenseReportDao {
             syncStatus AS syncStatus
         FROM local_cash_expenses
         WHERE deletedAt IS NULL
+            AND COALESCE(category, '') NOT LIKE 'CASH_IN%'
             AND occurredAt >= :startAt
             AND occurredAt < :endAt
         ORDER BY occurredAt DESC

@@ -166,20 +166,17 @@ class KasHarianViewModel(
 
     fun openShiftDetail(session: CashSession) {
         _uiState.update { it.copy(selectedShift = session, selectedExpense = null, shiftChangesFailed = false) }
-        if (!session.isOpenShift()) loadShiftChanges(session.id)
+        loadShiftDetail(session.id)
     }
 
-    /** Daftar shift tidak memuat perubahan setelah ditutup; rinciannya diambil saat shift dibuka. */
-    private fun loadShiftChanges(sessionId: String) {
+    /** Daftar shift tidak memuat perubahan setelah ditutup dan kas keluar yang melebihi isi laci. */
+    private fun loadShiftDetail(sessionId: String) {
         shiftDetailJob?.cancel()
         shiftDetailJob = viewModelScope.launch {
             val loaded = (cashReconciliationRepository.getSessionById(sessionId) as? RepositoryResult.Success)?.data
             _uiState.update { current ->
-                if (current.selectedShift?.id != sessionId) current
-                else current.copy(
-                    selectedShift = loaded ?: current.selectedShift,
-                    shiftChangesFailed = loaded?.adjustmentsAfterClose == null,
-                )
+                val shift = current.selectedShift?.takeIf { it.id == sessionId }?.let { loaded ?: it } ?: return@update current
+                current.copy(selectedShift = shift, shiftChangesFailed = !shift.isOpenShift() && loaded?.adjustmentsAfterClose == null)
             }
         }
     }
@@ -391,6 +388,7 @@ class KasHarianViewModel(
                             sessionId = f.sessionId,
                             startDate = start?.toString(),
                             endDate = end?.toString(),
+                            includeVoided = true,
                         )
                     ) {
                         is RepositoryResult.Success -> {

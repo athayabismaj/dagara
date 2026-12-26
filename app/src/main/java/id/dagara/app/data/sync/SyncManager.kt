@@ -71,7 +71,7 @@ class SyncManager(
         payloadJson: String
     ): Long {
         require(entityType in SyncEntityType.supported) {
-            "Offline sync hanya mendukung TRANSACTION, CASH_SESSION, CASH_EXPENSE, dan CUSTOMER"
+            "Offline sync hanya mendukung ${SyncEntityType.supported.joinToString()}"
         }
         val now = clockMillis()
         return database.syncQueueDao().enqueue(

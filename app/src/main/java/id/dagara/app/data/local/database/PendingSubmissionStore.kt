@@ -16,6 +16,9 @@ object PendingSubmissionScopes {
 
     /** Isi layar "Pembayaran berhasil"; penjualannya sendiri sudah tersimpan. */
     const val LAST_SALE = "last-sale"
+
+    /** Angka shift terakhir dari server, satu per shift; dasar perkiraan kas saat offline. */
+    const val SHIFT_COPY_PREFIX = "shift-copy:"
     const val SUPPLIER_PAYMENT_PREFIX = "supplier-pay:payable:"
     const val CASHIER_PAY_DEBT = "cashier-pay-debt"
     const val CASHIER_VOID = "cashier-void"
@@ -26,6 +29,23 @@ object PendingSubmissionScopes {
 
     fun checkoutOrderId(scope: String): String =
         scope.trim().takeIf { it.startsWith(CHECKOUT_ORDER_PREFIX) }?.removePrefix(CHECKOUT_ORDER_PREFIX).orEmpty()
+
+    /** Kas keluar yang belum pasti, satu per shift. Awalannya sama dengan versi lama. */
+    const val CASH_OUT_PREFIX = "v1-cash-expense:"
+
+    /** Kunci buka dan tutup shift dari versi lama. Keduanya sekarang lewat antrean, jadi catatannya tidak dipakai lagi. */
+    private val OBSOLETE_PREFIXES = listOf("v1-cash-open:", "v1-cash-close:")
+
+    fun cashOut(shiftId: String): String = "$CASH_OUT_PREFIX${shiftId.trim()}"
+
+    fun cashOutShiftId(scope: String): String = scope.trim().removePrefix(CASH_OUT_PREFIX)
+
+    fun isCashOut(scope: String): Boolean = scope.trim().startsWith(CASH_OUT_PREFIX)
+
+    fun isObsolete(scope: String): Boolean = OBSOLETE_PREFIXES.any(scope.trim()::startsWith)
+
+    /** Menghapusnya karena umur bisa membuat penjualan atau kas keluar tercatat dua kali. */
+    fun neverExpires(scope: String): Boolean = isCheckout(scope) || isCashOut(scope) || scope.trim().startsWith(SHIFT_COPY_PREFIX)
 
     /** Penjualan yang belum pasti tidak pernah kedaluwarsa: menghapusnya bisa membuat pesanan terjual dua kali. */
     fun isCheckout(scope: String): Boolean =
@@ -48,7 +68,7 @@ object PendingSubmissionScopes {
         "$PRODUCT_EDIT_PREFIX${tenantId?.trim().orEmpty()}:${productId.trim()}"
 
     /** Catatan layar yang dihapus saat keluar akun. */
-    val SCREEN_STATE_PREFIXES = PRODUCT_SAVE_PREFIXES + LAST_SALE
+    val SCREEN_STATE_PREFIXES = PRODUCT_SAVE_PREFIXES + LAST_SALE + SHIFT_COPY_PREFIX
 
     /** Bukan data yang menunggu dikirim, jadi tidak dihitung dan tidak menahan pindah usaha. */
     fun isScreenState(scope: String): Boolean = SCREEN_STATE_PREFIXES.any(scope.trim()::startsWith)
@@ -267,7 +287,8 @@ class RoomPendingSubmissionStore(
         elapsedNow: Long,
         bootNow: Long?,
     ): Boolean {
-        if (PendingSubmissionScopes.isCheckout(entity.scope)) return false
+        if (PendingSubmissionScopes.isObsolete(entity.scope)) return true
+        if (PendingSubmissionScopes.neverExpires(entity.scope)) return false
         if (entity.createdAt <= 0L) return true
         val createdElapsed = entity.createdAtElapsedMillis
         if (createdElapsed != null &&

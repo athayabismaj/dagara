@@ -42,10 +42,6 @@ interface CashReconciliationRepository {
 
     suspend fun getSessionById(id: String): RepositoryResult<CashSession>
 
-    suspend fun openSession(startingCash: BigDecimal): RepositoryResult<CashSession>
-
-    suspend fun closeSession(endingCashPhysical: BigDecimal, notes: String?): RepositoryResult<CashSession>
-
     suspend fun forceCloseSession(sessionId: String, endingCashPhysical: BigDecimal, notes: String?): RepositoryResult<CashSession>
 
     suspend fun getTransactions(
@@ -136,14 +132,14 @@ interface CashReconciliationRepository {
         managerApprovalId: String? = null,
     ): RepositoryResult<TransactionRefundResult>
 
-    suspend fun addExpense(amount: BigDecimal, description: String): RepositoryResult<CashExpense>
-
-    /** Pengeluaran berkategori (v1 memisahkan `category` dan `description`). */
-    suspend fun addCategorizedExpense(
-        amount: BigDecimal,
+    /** Kas keluar di shift [sessionId]. Kunci dan isinya dijaga pemanggil, lihat `CashOutSubmitter`. */
+    suspend fun addExpense(
+        sessionId: String,
+        idempotencyKey: String,
+        amount: Long,
         category: String,
         description: String,
-    ): RepositoryResult<CashExpense> = addExpense(amount, "$description ($category)")
+    ): RepositoryResult<CashExpense>
 
     suspend fun getExpenses(sessionId: String): RepositoryResult<List<CashExpense>>
 
@@ -164,6 +160,8 @@ interface CashReconciliationRepository {
         cashierId: String? = null,
         category: String? = null,
         search: String? = null,
+        /** Catatan batal ikut dalam daftar; jumlahkan dengan `validTotal()`. */
+        includeVoided: Boolean = false,
     ): RepositoryResult<CashExpensePage> = getExpenseHistory(
         page = page,
         limit = limit,

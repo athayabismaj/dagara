@@ -16,6 +16,7 @@ internal const val MIN_DISMISS_REASON = 5
 internal enum class SyncReviewKind(val code: String, val label: String, val phrase: String) {
     CHECKOUT("CHECKOUT", "Penjualan", "penjualan ini"),
     CASH_EXPENSE("CASH_EXPENSE", "Pengeluaran", "pengeluaran ini"),
+    CASH_IN("CASH_IN", "Kas masuk", "kas masuk ini"),
     SESSION_OPEN("CASH_SESSION_OPEN", "Buka shift", "buka shift ini"),
     SESSION_CLOSE("CASH_SESSION_CLOSE", "Tutup shift", "tutup shift ini"),
     OTHER("", "Data kasir", "data ini"),
@@ -61,7 +62,7 @@ internal fun acceptConsequences(review: OwnerSyncReviewItem): List<String> {
             add(shiftCashText(summary.cashChange, date))
             summary.sale?.remainingAmount?.takeIf { it > 0L }?.let { add("Sisa ${formatRupiahFull(it)} dicatat sebagai piutang pelanggan.") }
         }
-        SyncReviewKind.CASH_EXPENSE -> listOf("Omzet dan stok tidak berubah.", shiftCashText(summary.cashChange, date))
+        SyncReviewKind.CASH_EXPENSE, SyncReviewKind.CASH_IN -> listOf("Omzet dan stok tidak berubah.", shiftCashText(summary.cashChange, date))
         SyncReviewKind.SESSION_OPEN -> listOf(
             "Omzet dan stok tidak berubah.",
             "Kas awal shift dicatat${amount?.let { " $it" }.orEmpty()}.",
@@ -96,6 +97,10 @@ internal fun dismissConsequences(review: OwnerSyncReviewItem): List<String> {
         SyncReviewKind.CASH_EXPENSE -> listOf(
             "Pengeluaran$amount tidak masuk laporan.",
             "Uang yang sudah keluar akan terlihat sebagai selisih kas.",
+        )
+        SyncReviewKind.CASH_IN -> listOf(
+            "Kas masuk$amount tidak dicatat di shift itu.",
+            "Uang yang sudah masuk laci akan terlihat sebagai selisih kas.",
         )
         SyncReviewKind.SESSION_OPEN -> listOf(
             "Shift ini tidak dibuka di server.",
@@ -134,6 +139,7 @@ private fun dismissedCashLine(impact: SyncReviewCashImpact): String? = when {
     impact.cashSalesImpact != 0L -> "Uang tunai ${formatRupiahFull(kotlin.math.abs(impact.cashSalesImpact))} tidak masuk kas shift."
     impact.cashExpenseImpact != 0L ->
         "Pengeluaran ${formatRupiahFull(kotlin.math.abs(impact.cashExpenseImpact))} tidak mengurangi kas shift."
+    impact.cashInImpact != 0L -> "Kas masuk ${formatRupiahFull(kotlin.math.abs(impact.cashInImpact))} tidak menambah kas shift."
     else -> null
 }
 

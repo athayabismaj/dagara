@@ -1,10 +1,11 @@
 package id.dagara.app.data.local.cashsession
 
 import androidx.room.withTransaction
+import id.dagara.app.data.cash.PhoneShift
+import id.dagara.app.data.cash.ShiftCashReader
 import id.dagara.app.data.local.checkout.exceedsMaxBaseQuantityScale
 import id.dagara.app.data.local.database.TbTerminalDatabase
 import id.dagara.app.data.local.entity.LocalCashSessionEntity
-import id.dagara.app.data.local.entity.LocalTransactionEntity
 import id.dagara.app.data.local.entity.SyncQueueEntity
 import id.dagara.app.data.local.model.ScaledDecimal2
 import id.dagara.app.data.local.model.SyncEntityType
@@ -22,6 +23,8 @@ class LocalCashSessionService(
     private val trustedOfflineClock: TrustedOfflineClock? = null,
     private val roleProvider: () -> String? = { "KASIR" },
 ) {
+    private val shiftCash = ShiftCashReader(database)
+
     private suspend fun resolveNowMillis(): Long {
         return trustedOfflineClock?.nowMillis() ?: clockMillis()
     }
@@ -30,7 +33,6 @@ class LocalCashSessionService(
         cashierUserId: String,
         startingCash: BigDecimal,
         openingNote: String? = null,
-        @Suppress("UNUSED_PARAMETER") adoptRemoteIfActive: Boolean = false, // era Ktor; diabaikan di v1
     ): LocalCashSessionResult {
         if (!AppAccessPolicy.canOpenCashSession(roleProvider())) {
             return LocalCashSessionResult.Failed("Hanya kasir yang dapat membuka sesi kas.")
@@ -91,21 +93,8 @@ class LocalCashSessionService(
         }
     }
 
-    /**
-     * Penjualan lokal sesi kas yang masih OPEN: transaksi + total pembayaran tunai.
-     * Hanya estimasi tampilan laci; angka final tetap dari server setelah sinkron.
-     */
-    suspend fun getSessionSales(localId: Long): LocalSessionSales {
-        val cashSales = database.paymentDao().sumCashPaymentsByCashSession(localId).toBigDecimal()
-        val serverCopyAt = database.cashSessionDao().getByLocalId(localId)?.serverCopyAt()
-        return LocalSessionSales(
-            transactions = database.transactionDao().getByCashSession(localId),
-            cashSales = cashSales,
-            cashSalesSinceServerCopy = serverCopyAt
-                ?.let { database.paymentDao().sumCashPaymentsSinceServerCopy(localId, it).toBigDecimal() }
-                ?: cashSales,
-        )
-    }
+    /** Kas shift ini menurut HP; lihat [ShiftCashReader]. */
+    suspend fun readShift(localId: Long, isServerCopyCurrent: Boolean = false): PhoneShift? = shiftCash.read(localId, isServerCopyCurrent)
 
     suspend fun closeLocalSession(
         localId: Long,
@@ -133,10 +122,8 @@ class LocalCashSessionService(
                 val sessionFloor = maxOf(session.openedAt, maxTx, maxExp)
                 val now = maxOf(resolveNowMillis(), sessionFloor)
                 trustedOfflineClock?.advanceLastTrustedFloor(now)
-                val cashSales = database.paymentDao().sumCashPaymentsByCashSession(localId)
-                val cashIn = database.cashExpenseDao().sumCashInByCashSession(localId)
-                val cashOut = database.cashExpenseDao().sumCashOutByCashSession(localId)
-                val expectedCash = session.startingCash + cashSales + cashIn - cashOut
+                val expectedCash = shiftCash.read(localId)?.session?.systemCash?.let(ScaledDecimal2::ofExact)
+                    ?: error("Kas seharusnya belum bisa dihitung.")
                 val actualCash = ScaledDecimal2.ofExact(closingCash)
                 database.cashSessionDao().closeSession(
                     localId = localId,
@@ -175,16 +162,28 @@ class LocalCashSessionService(
     }
 
     suspend fun validateSingleOpenSession(cashierUserId: String): String? {
-        val normalizedCashierId = cashierUserId.trim()
-        if (normalizedCashierId.isBlank()) return "Kasir sesi lokal belum valid."
+        if (cashierUserId.isBlank()) return "Kasir sesi lokal belum valid."
+        return if (openShiftOf(cashierUserId) != null) "Masih ada sesi kas lokal yang terbuka." else null
+    }
 
-        val openByCashier = database.cashSessionDao().getLatestByStatusAndCashier(
-            status = CASH_SESSION_OPEN,
-            cashierUserId = normalizedCashierId
-        )
-        if (openByCashier != null) return "Masih ada sesi kas lokal yang terbuka."
+    suspend fun find(localId: Long): LocalCashSessionEntity? = database.cashSessionDao().getByLocalId(localId)
 
-        return null
+    suspend fun openShiftOf(cashierUserId: String): LocalCashSessionEntity? =
+        database.cashSessionDao().getLatestByStatusAndCashier(CASH_SESSION_OPEN, cashierUserId.trim())
+
+    /**
+     * Menarik kembali Buka shift yang baru saja pasti ditolak server, supaya tidak ada shift yang menggantung di HP. `false` bila
+     * shift itu sudah dikenal server atau sudah punya penjualan atau catatan kas; saat itu tidak ada yang dihapus.
+     */
+    suspend fun withdrawUnsentOpening(localId: Long): Boolean = database.withTransaction {
+        val session = database.cashSessionDao().getByLocalId(localId) ?: return@withTransaction false
+        val isUsed = !session.serverId.isNullOrBlank() || !session.status.equals(CASH_SESSION_OPEN, ignoreCase = true) ||
+            database.transactionDao().getByCashSession(localId).isNotEmpty() || database.cashExpenseDao().getByCashSession(localId).isNotEmpty()
+        val opening = database.syncQueueDao().getLatestForEntityAndOperation(localId, SyncEntityType.CASH_SESSION, SyncOperation.CREATE)
+        if (isUsed || opening == null) return@withTransaction false
+        database.syncQueueDao().deleteByIds(listOf(opening.id))
+        database.cashSessionDao().deleteByLocalIds(listOf(localId))
+        true
     }
 
     private fun validateOpenInput(cashierUserId: String, startingCash: BigDecimal): String? {
@@ -204,13 +203,6 @@ sealed interface LocalCashSessionResult {
     data class Success(val session: LocalCashSessionEntity) : LocalCashSessionResult
     data class Failed(val message: String) : LocalCashSessionResult
 }
-
-data class LocalSessionSales(
-    val transactions: List<LocalTransactionEntity>,
-    val cashSales: BigDecimal,
-    /** Bagian [cashSales] yang belum termasuk di `expectedCash` salinan sesi server. */
-    val cashSalesSinceServerCopy: BigDecimal = cashSales,
-)
 
 /** Kapan angka sesi ini terakhir disalin dari server; `null` untuk sesi yang hanya ada di HP. */
 internal fun LocalCashSessionEntity.serverCopyAt(): Long? = syncedAt.takeIf { !serverId.isNullOrBlank() }

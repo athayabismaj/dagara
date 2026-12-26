@@ -5,7 +5,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import id.dagara.app.data.auth.PinUnlockService
-import id.dagara.app.data.local.cashsession.LocalCashSessionResult
+import id.dagara.app.data.cash.ActiveShift
+import id.dagara.app.data.cash.ActiveShiftFinder
+import id.dagara.app.data.cash.ShiftSendResult
 import id.dagara.app.data.local.cashsession.LocalCashSessionService
 import id.dagara.app.data.local.checkout.LocalCheckoutLookupService
 import id.dagara.app.data.local.checkout.LocalCheckoutService
@@ -19,7 +21,6 @@ import id.dagara.app.data.local.database.PendingSubmissionStore
 import id.dagara.app.data.local.database.ProductLocalDataSource
 import id.dagara.app.data.local.entity.LocalCashSessionEntity
 import id.dagara.app.data.local.mapper.displaySessionNumber
-import id.dagara.app.data.local.mapper.hasUnsyncedLocalChanges
 import id.dagara.app.data.local.receipt.ReceiptNumberFormatter
 import id.dagara.app.data.local.receipt.TerminalReceiptSequenceManager
 import id.dagara.app.data.model.CashSession
@@ -43,7 +44,7 @@ import id.dagara.app.data.sync.SyncNowScheduleResult
 import id.dagara.app.data.sync.defaultElapsedRealtimeMillis
 import id.dagara.app.data.sync.isEffectivelyOffline
 import id.dagara.app.data.sync.runSuspendCatching
-import id.dagara.app.data.sync.v1.NewCustomerResult
+import id.dagara.app.data.sync.v1.QueuedSendResult
 import id.dagara.app.navigation.AppAccessPolicy
 import id.dagara.app.ui.auth.QuickPinLockController
 import id.dagara.app.ui.checkout.controller.CartController
@@ -61,8 +62,6 @@ import id.dagara.app.ui.checkout.submit.CheckoutSubmitter
 import id.dagara.app.ui.checkout.submit.OfflineCheckoutSubmitter
 import id.dagara.app.ui.checkout.submit.OnlineCheckoutSubmitter
 import id.dagara.app.ui.common.UiText
-import id.dagara.app.ui.common.parseWholeRupiahInput
-import id.dagara.app.ui.common.sanitizeWholeRupiahInput
 import id.dagara.app.ui.common.viewModelFactory
 import java.math.BigDecimal
 import java.time.Instant
@@ -128,7 +127,9 @@ class CheckoutViewModel(
     /** Penjualan sudah pasti tersimpan. [isActive]: pesanan di keranjang, bukan yang diparkir. */
     private val onSaleCompleted: (sale: CompletedSale, isActive: Boolean) -> Unit = { _, _ -> },
     /** Mengirim pelanggan yang dibuat saat offline sebelum dipakai membayar online. */
-    private val sendNewCustomer: (suspend (customerLocalId: Long) -> NewCustomerResult)? = null,
+    private val sendNewCustomer: (suspend (customerLocalId: Long) -> QueuedSendResult)? = null,
+    /** Mengirim pembukaan shift yang tersimpan di HP tanpa menunggu putaran sinkron. */
+    private val sendShiftOpening: (suspend (shiftLocalId: Long) -> ShiftSendResult)? = null,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(
         CheckoutUiState(
@@ -298,10 +299,17 @@ class CheckoutViewModel(
         requestApproval = approvals::requestFor,
         onRefused = ::refreshAfterRefusal,
         sendNewCustomer = sendNewCustomer,
+        isShiftOnServer = ::isShiftOnServer,
+    )
+    private val activeShifts = ActiveShiftFinder(
+        repository = cashReconciliationRepository,
+        sessions = cashSessionLocalDataSource,
+        sendOpening = sendShiftOpening,
+        localTerminalCode = { terminalReceiptSequenceManager?.getCachedTerminalConfig()?.terminalCode },
+        cashierName = resolveCashierNameFallback(),
     )
     private var cashSessionLoadJob: Job? = null
     private var hasCompletedInitialCashSessionLoad = false
-    private var hasAmbiguousOpenCashSession = false
     private var beforeSessionClearedListener: (() -> Unit)? = null
 
     init {
@@ -514,55 +522,16 @@ class CheckoutViewModel(
                     return@launch
                 }
 
-                when (val result = cashReconciliationRepository.getActiveSession()) {
-                    is RepositoryResult.Success -> {
-                        hasAmbiguousOpenCashSession = false
-                        val remoteSession = result.data
-                        val activeCashSession = if (remoteSession == null) {
-                            reconcileNoActiveRemoteSessionSafely()
-                            null
-                        } else {
-                            remoteSession.toResolvedRemoteActiveCashSessionUi()
-                        }
-                        _uiState.update { state ->
-                            state.copy(
-                                activeCashSession = activeCashSession,
-                                hasActiveCashSession = activeCashSession != null,
-                                isCashSessionLoading = false,
-                                cashSessionError = null
-                            )
-                        }
-                    }
-                    is RepositoryResult.Error -> {
-                        val serverUnavailable = ServerUnavailabilityClassifier.isServerUnavailable(result)
-                        if (serverUnavailable) {
-                            connection.markServerUnreachable()
-                        }
+                when (val found = activeShifts.find(resolveCashierUserId())) {
+                    is ActiveShift.OnServer -> showShift(found.session.toActiveCashSessionUi(localId = found.local?.localId))
+                    is ActiveShift.OnPhone -> showShift(found.session.toActiveCashSessionUi())
+                    ActiveShift.None -> showShift(null)
+                    is ActiveShift.Unknown -> {
+                        val serverUnavailable = ServerUnavailabilityClassifier.isServerUnavailable(found.failure)
+                        if (serverUnavailable) connection.markServerUnreachable()
                         if (!serverUnavailable || !restoreLocalOpenCashSessionIfAvailable()) {
-                            _uiState.update { state ->
-                                state.copy(
-                                    activeCashSession = null,
-                                    hasActiveCashSession = false,
-                                    isCashSessionLoading = false,
-                                    cashSessionError = UiText.DynamicString(result.message)
-                                )
-                            }
-                        }
-                    }
-                    is RepositoryResult.Exception -> {
-                        val serverUnavailable = ServerUnavailabilityClassifier.isServerUnavailable(result)
-                        if (serverUnavailable) {
-                            connection.markServerUnreachable()
-                        }
-                        if (!serverUnavailable || !restoreLocalOpenCashSessionIfAvailable()) {
-                            _uiState.update { state ->
-                                state.copy(
-                                    activeCashSession = null,
-                                    hasActiveCashSession = false,
-                                    isCashSessionLoading = false,
-                                    cashSessionError = UiText.DynamicString("Sesi kasir gagal dicek.")
-                                )
-                            }
+                            val message = (found.failure as? RepositoryResult.Error)?.message ?: "Shift belum bisa diperiksa."
+                            showShift(null, UiText.DynamicString(message))
                         }
                     }
                 }
@@ -570,6 +539,25 @@ class CheckoutViewModel(
                 hasCompletedInitialCashSessionLoad = true
             }
         }
+    }
+
+    private fun showShift(shift: ActiveCashSessionUi?, problem: UiText? = null) = _uiState.update { state ->
+        state.copy(
+            activeCashSession = shift,
+            hasActiveCashSession = shift != null,
+            isCashSessionLoading = false,
+            cashSessionError = problem,
+        )
+    }
+
+    /** Selama shift belum dikenal server, penjualannya disimpan di HP supaya tidak ditolak atau masuk ke shift lain. */
+    private suspend fun isShiftOnServer(): Boolean {
+        val shift = _uiState.value.activeCashSession ?: return true
+        val localId = shift.localId ?: return true
+        if (shift.serverId.isNotBlank()) return true
+        if (sendShiftOpening?.invoke(localId) != ShiftSendResult.Sent) return false
+        loadCashSessionInternal(showLoading = false)
+        return true
     }
 
     private suspend fun clearSessionIfClosedLocally() {
@@ -595,207 +583,6 @@ class CheckoutViewModel(
                     hasActiveCashSession = false,
                     cashSessionError = null
                 )
-            }
-        }
-    }
-
-    fun onStartingCashChanged(value: String) {
-        hasAmbiguousOpenCashSession = false
-        val sanitized = sanitizeWholeRupiahInput(value, MAX_CASH_INPUT_LENGTH)
-        _uiState.update { state ->
-            state.copy(startingCashInput = sanitized, cashSessionError = null)
-        }
-    }
-
-    fun openCashSession() {
-        if (!_uiState.value.canOpenCashSession) {
-            _uiState.update { state ->
-                state.copy(cashSessionError = UiText.DynamicString("Hanya kasir yang dapat membuka sesi kas."))
-            }
-            return
-        }
-        val startingCash = parseWholeRupiahInput(_uiState.value.startingCashInput)
-        if (startingCash == null || startingCash < BigDecimal.ZERO) {
-            _uiState.update { state ->
-                state.copy(cashSessionError = UiText.DynamicString("Modal awal kas belum valid."))
-            }
-            return
-        }
-
-        viewModelScope.launch {
-            _uiState.update { state ->
-                state.copy(isOpeningCashSession = true, cashSessionError = null)
-            }
-
-            val wasAmbiguous = hasAmbiguousOpenCashSession
-            if (connection.isOfflineForCash(forceProbe = wasAmbiguous)) {
-                hasAmbiguousOpenCashSession = false
-                openOrReuseLocalCashSession(startingCash, adoptRemoteIfActive = wasAmbiguous)
-                return@launch
-            }
-
-            if (wasAmbiguous) {
-                when (val activeCheck = cashReconciliationRepository.getActiveSession()) {
-                    is RepositoryResult.Success -> {
-                        val existingRemote = activeCheck.data
-                        if (existingRemote != null && existingRemote.status.equals("OPEN", ignoreCase = true)) {
-                            hasAmbiguousOpenCashSession = false
-                            syncTerminalStateBestEffort()
-                            val activeCashSession = existingRemote.toMirroredActiveCashSessionUi()
-                            _uiState.update { state ->
-                                state.copy(
-                                    activeCashSession = activeCashSession,
-                                    hasActiveCashSession = true,
-                                    isOpeningCashSession = false,
-                                    startingCashInput = "",
-                                    cashSessionError = null,
-                                    errorEvent = UiText.DynamicString("Sesi kasir berhasil dibuka.")
-                                )
-                            }
-                            return@launch
-                        }
-                    }
-                    is RepositoryResult.Error -> {
-                        if (ServerUnavailabilityClassifier.isDefinitelyUnprocessedServerUnavailable(activeCheck)) {
-                            hasAmbiguousOpenCashSession = false
-                            connection.markServerUnreachable()
-                            openOrReuseLocalCashSession(startingCash, adoptRemoteIfActive = true)
-                            return@launch
-                        }
-                        if (ServerUnavailabilityClassifier.isServerUnavailable(activeCheck)) {
-                            connection.markServerUnreachable()
-                        }
-                    }
-                    is RepositoryResult.Exception -> {
-                        if (ServerUnavailabilityClassifier.isDefinitelyUnprocessedServerUnavailable(activeCheck)) {
-                            hasAmbiguousOpenCashSession = false
-                            connection.markServerUnreachable()
-                            openOrReuseLocalCashSession(startingCash, adoptRemoteIfActive = true)
-                            return@launch
-                        }
-                        if (ServerUnavailabilityClassifier.isServerUnavailable(activeCheck)) {
-                            connection.markServerUnreachable()
-                        }
-                    }
-                }
-            }
-
-            when (val result = cashReconciliationRepository.openSession(startingCash)) {
-                is RepositoryResult.Success -> {
-                    hasAmbiguousOpenCashSession = false
-                    syncTerminalStateBestEffort()
-                    val activeCashSession = result.data.toMirroredActiveCashSessionUi()
-                    _uiState.update { state ->
-                        state.copy(
-                            activeCashSession = activeCashSession,
-                            hasActiveCashSession = true,
-                            isOpeningCashSession = false,
-                            startingCashInput = "",
-                            cashSessionError = null,
-                            errorEvent = UiText.DynamicString("Sesi kasir berhasil dibuka.")
-                        )
-                    }
-                }
-                is RepositoryResult.Error -> {
-                    if (ServerUnavailabilityClassifier.isDefinitelyUnprocessedServerUnavailable(result)) {
-                        hasAmbiguousOpenCashSession = false
-                        connection.markServerUnreachable()
-                        openOrReuseLocalCashSession(startingCash)
-                    } else {
-                        if (ServerUnavailabilityClassifier.isServerUnavailable(result)) {
-                            hasAmbiguousOpenCashSession = true
-                            connection.markServerUnreachable()
-                        }
-                        _uiState.update { state ->
-                            state.copy(
-                                isOpeningCashSession = false,
-                                cashSessionError = UiText.DynamicString(result.message)
-                            )
-                        }
-                    }
-                }
-                is RepositoryResult.Exception -> {
-                    if (ServerUnavailabilityClassifier.isDefinitelyUnprocessedServerUnavailable(result)) {
-                        hasAmbiguousOpenCashSession = false
-                        connection.markServerUnreachable()
-                        openOrReuseLocalCashSession(startingCash)
-                    } else {
-                        if (ServerUnavailabilityClassifier.isServerUnavailable(result)) {
-                            hasAmbiguousOpenCashSession = true
-                            connection.markServerUnreachable()
-                        }
-                        _uiState.update { state ->
-                            state.copy(
-                                isOpeningCashSession = false,
-                                cashSessionError = UiText.DynamicString("Koneksi bermasalah. Sesi kasir gagal dibuka.")
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    private suspend fun openOrReuseLocalCashSession(
-        startingCash: BigDecimal,
-        adoptRemoteIfActive: Boolean = false,
-    ) {
-        val resolvedCashierId = resolveCashierUserId()
-        val existingOpenSession = findExistingOpenSessionForCashier(resolvedCashierId)
-        if (existingOpenSession != null) {
-            _uiState.update { state ->
-                state.copy(
-                    activeCashSession = existingOpenSession.toActiveCashSessionUi(),
-                    hasActiveCashSession = true,
-                    isOpeningCashSession = false,
-                    startingCashInput = "",
-                    cashSessionError = null,
-                    errorEvent = UiText.DynamicString(
-                        "Sesi kas aktif dari data lokal. Server tidak tersambung; transaksi akan disimpan lokal."
-                    )
-                )
-            }
-            return
-        }
-
-        val service = localCashSessionService
-        if (service == null || resolvedCashierId == null) {
-            _uiState.update { state ->
-                state.copy(
-                    isOpeningCashSession = false,
-                    cashSessionError = UiText.DynamicString("Koneksi bermasalah. Sesi kasir gagal dibuka.")
-                )
-            }
-            return
-        }
-
-        when (
-            val result = service.openLocalSession(
-                cashierUserId = resolvedCashierId,
-                startingCash = startingCash,
-                adoptRemoteIfActive = adoptRemoteIfActive,
-            )
-        ) {
-            is LocalCashSessionResult.Success -> {
-                triggerAutoSyncAfterLocalSave()
-                _uiState.update { state ->
-                    state.copy(
-                        activeCashSession = result.session.toActiveCashSessionUi(),
-                        hasActiveCashSession = true,
-                        isOpeningCashSession = false,
-                        startingCashInput = "",
-                        cashSessionError = null,
-                        errorEvent = UiText.DynamicString("Sesi kasir berhasil dibuka.")
-                    )
-                }
-            }
-            is LocalCashSessionResult.Failed -> {
-                _uiState.update { state ->
-                    state.copy(
-                        isOpeningCashSession = false,
-                        cashSessionError = UiText.DynamicString(result.message)
-                    )
-                }
             }
         }
     }
@@ -1225,7 +1012,8 @@ class CheckoutViewModel(
             atomicLocalWrite: AtomicLocalWrite,
             businessZone: () -> ZoneId,
             onSaleCompleted: (sale: CompletedSale, isActive: Boolean) -> Unit,
-            sendNewCustomer: suspend (customerLocalId: Long) -> NewCustomerResult,
+            sendNewCustomer: suspend (customerLocalId: Long) -> QueuedSendResult,
+            sendShiftOpening: suspend (shiftLocalId: Long) -> ShiftSendResult,
         ): ViewModelProvider.Factory {
             return viewModelFactory {
                 CheckoutViewModel(
@@ -1259,47 +1047,12 @@ class CheckoutViewModel(
                     businessZone = businessZone,
                     onSaleCompleted = onSaleCompleted,
                     sendNewCustomer = sendNewCustomer,
+                    sendShiftOpening = sendShiftOpening,
                 )
             }
         }
 
         private const val MAX_CASH_INPUT_LENGTH = 12
-    }
-
-    private suspend fun CashSession.toResolvedRemoteActiveCashSessionUi(): ActiveCashSessionUi? {
-        val mirroredEntity = mirrorCashSessionEntitySafely(this)
-        if (mirroredEntity != null &&
-            mirroredEntity.hasUnsyncedLocalChanges() &&
-            !mirroredEntity.status.equals("OPEN", ignoreCase = true)
-        ) {
-            return runSuspendCatching {
-                cashSessionLocalDataSource?.getLatestOpenSession(resolveCashierUserId())
-            }.getOrNull()?.toActiveCashSessionUi()
-        }
-        return toActiveCashSessionUi(localId = mirroredEntity?.localId)
-    }
-
-    private suspend fun CashSession.toMirroredActiveCashSessionUi(): ActiveCashSessionUi {
-        val localId = mirrorCashSessionSafely(this)
-        return toActiveCashSessionUi(localId = localId)
-    }
-
-    private suspend fun mirrorCashSessionSafely(session: CashSession): Long? {
-        return mirrorCashSessionEntitySafely(session)?.localId
-    }
-
-    private suspend fun mirrorCashSessionEntitySafely(session: CashSession): LocalCashSessionEntity? {
-        return runSuspendCatching {
-            cashSessionLocalDataSource?.mirrorRemoteSession(session)
-        }.getOrNull()
-    }
-
-    private suspend fun reconcileNoActiveRemoteSessionSafely() {
-        runSuspendCatching {
-            cashSessionLocalDataSource?.reconcileNoActiveRemoteSession(
-                cashierUserId = resolveCashierUserId()
-            )
-        }
     }
 }
 

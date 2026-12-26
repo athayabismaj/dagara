@@ -1,12 +1,16 @@
 package id.dagara.app.ui.kasharian
 
+import id.dagara.app.data.model.CashEntryCancellation
 import id.dagara.app.data.model.CashExpense
+import id.dagara.app.data.model.OverdrawnExpense
 import id.dagara.app.data.model.CashExpensePage
 import id.dagara.app.data.model.CashSession
 import id.dagara.app.data.model.CashSessionPage
 import id.dagara.app.data.repository.CashReconciliationRepository
 import id.dagara.app.data.repository.RepositoryResult
+import id.dagara.app.ui.kasharian.components.overdrawnExpenseText
 import id.dagara.app.ui.kasharian.components.shiftChangeLines
+import id.dagara.app.ui.kasharian.components.shiftChangeTitle
 import java.lang.reflect.Proxy
 import java.math.BigDecimal
 import java.time.LocalDate
@@ -129,6 +133,49 @@ class KasHarianViewModelTest {
             shiftChangeLines(change, showDifference = true),
         )
         assertEquals(1, shiftChangeLines(change, showDifference = false).size)
+    }
+
+    @Test
+    fun openShift_showsExpensesThatExceededTheDrawer_andNeverSaysChangesFailed() = runTest {
+        val open = sampleShifts().first { it.isOpenShift() }
+        val over = OverdrawnExpense("EXP-26122026-001", BigDecimal(150_000), BigDecimal(50_000))
+        var detail: RepositoryResult<CashSession> = RepositoryResult.Success(open.copy(overdrawnExpenses = listOf(over)))
+        val vm = KasHarianViewModel(
+            cashReconciliationRepository = fakeRepo(sampleShifts(), sampleExpenses(), totalShifts = 4L) { detail },
+            initialTab = KasHarianTab.SHIFT,
+            todayProvider = { LocalDate.of(2026, 12, 19) },
+        )
+        vm.openShiftDetail(open)
+        advanceUntilIdle()
+        assertEquals(listOf(over), vm.uiState.value.selectedShift?.overdrawnExpenses)
+        assertEquals("EXP-26122026-001 · Rp 150.000, lebih Rp 50.000 dari uang yang tercatat", overdrawnExpenseText(over))
+        detail = RepositoryResult.Error("NETWORK_ERROR", "x")
+        vm.openShiftDetail(open)
+        advanceUntilIdle()
+        assertFalse(vm.uiState.value.shiftChangesFailed)
+    }
+
+    @Test
+    fun cancelledExpense_isShownButNotCounted() {
+        val expenses = sampleExpenses().let { it + it.first().copy(id = "batal", cancellation = CashEntryCancellation("Salah nominal", "2026-12-19T10:00:00+07:00", "Rina")) }
+        assertEquals("3 catatan · 1 dibatalkan", expenseCountText(expenses))
+        val today = groupExpensesByDay(expenses, LocalDate.of(2026, 12, 19)).first()
+        assertEquals(2 to "Rp 35.000", today.items.size to today.trailingLabel)
+    }
+
+    @Test
+    fun categoryFilter_usesCashierListAndKeepsOldCategories() {
+        val old = sampleExpenses().first()
+        val categories = availableExpenseCategories(listOf(old.copy(category = "Bensin Armada"), old.copy(category = "OPERASIONAL")))
+        assertEquals(listOf("Bensin armada", "Air / galon", "Konsumsi toko", "ATK & lakban", "Lainnya", "OPERASIONAL"), categories)
+        assertEquals("catatan lama ikut tersaring", 1, filterExpenses(listOf(old.copy(category = "Bensin Armada")), ExpenseFilterState(category = "Bensin armada"), "").size)
+    }
+
+    @Test
+    fun changeTitle_namesCashIn_andFallsBackForUnknownTriggers() {
+        val change = sampleShiftChanges().first()
+        assertEquals("Kas masuk offline masuk", shiftChangeTitle(change.copy(trigger = "cash_in_sync")))
+        assertEquals("Kas seharusnya dihitung ulang", shiftChangeTitle(change.copy(trigger = "nilai_baru")))
     }
 
     private fun fakeRepo(

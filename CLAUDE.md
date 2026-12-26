@@ -71,7 +71,7 @@ docs/UI_DESIGN_RULES.md   acuan wajib untuk layar baru dan refactor UI
 - Jangan commit URL production, token, password, atau signing key.
 
 ### Offline & idempotensi
-- Offline queue hanya untuk `TRANSACTION`, `CASH_SESSION`, `CASH_EXPENSE`, dan `CUSTOMER` (pelanggan baru
+- Offline queue hanya untuk `TRANSACTION`, `CASH_SESSION`, `CASH_EXPENSE`, `CASH_IN`, dan `CUSTOMER` (pelanggan baru
   offline → `POST /customers` dengan `deviceId` + `clientGeneratedId`). Data lain wajib online.
 - Sinkron lewat `data/sync/v1/V1SyncEngine` (`/api/v1/sync/…`); payload dibekukan di `sync_queue.payloadJson`.
   Item FAILED/IN_REVIEW tidak pernah dihapus otomatis.

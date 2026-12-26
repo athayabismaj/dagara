@@ -77,6 +77,7 @@ internal object SyncReviewDetailsParser {
     private fun cashChange(kind: String, sale: SyncReviewSale?, payload: JsonObject?): Long? = when (kind) {
         "CHECKOUT" -> sale?.cashIntoDrawer
         "CASH_EXPENSE" -> payload?.long("amount")?.let { -it }
+        "CASH_IN" -> payload?.long("amount")
         else -> null
     }
 

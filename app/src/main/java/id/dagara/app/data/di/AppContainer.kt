@@ -57,6 +57,10 @@ import id.dagara.app.data.sync.BackendStatus
 import id.dagara.app.data.sync.NetworkMonitor
 import id.dagara.app.data.local.customer.LocalCustomerService
 import id.dagara.app.data.printer.label.labelOwner
+import id.dagara.app.data.cash.CashOutSubmitter
+import id.dagara.app.data.cash.QueuedShiftSender
+import id.dagara.app.data.cash.send
+import id.dagara.app.data.cash.ShiftSender
 import id.dagara.app.data.sync.v1.NewCustomerSender
 import id.dagara.app.data.sync.v1.OfflineSyncActions
 import id.dagara.app.data.sync.v1.V1SyncEngine
@@ -105,6 +109,8 @@ interface AppContainer {
     val v1SyncEngine: V1SyncEngine
     val offlineSyncActions: OfflineSyncActions
     val newCustomerSender: NewCustomerSender
+    val shiftSender: ShiftSender
+    val cashOutSubmitter: CashOutSubmitter
     val localCustomerService: LocalCustomerService
     val networkMonitor: NetworkMonitor
     val backendHealthMonitor: BackendHealthMonitor
@@ -154,6 +160,7 @@ interface AppContainer {
     val labelQueueStore: id.dagara.app.data.printer.label.LabelQueueStore
     val labelPrintJob: id.dagara.app.data.printer.label.LabelPrintJob
     val cashDrawer: id.dagara.app.data.printer.CashDrawer
+    val shiftCopyRefresher: id.dagara.app.data.cash.ShiftCopyRefresher
     val receiptPrinter: id.dagara.app.data.printer.ReceiptPrinter
     val salePrinter: id.dagara.app.ui.kasir.berhasil.SalePrinter
     val posReorderBridge: id.dagara.app.ui.checkout.PosReorderBridge
@@ -161,6 +168,12 @@ interface AppContainer {
     val mediaAccessTokenProvider: () -> String?
     suspend fun isCurrentUserPinConfirmed(): Boolean
     suspend fun markCurrentUserPinConfirmed()
+}
+
+/** Uang laci berubah lewat jawaban server: lacinya dibuka dan angka shift di HP diperbarui. */
+fun AppContainer.onServerCashMoved() {
+    cashDrawer.open()
+    shiftCopyRefresher.refresh()
 }
 
 class DefaultAppContainer(
@@ -319,6 +332,15 @@ class DefaultAppContainer(
         id.dagara.app.data.printer.CashDrawer(containerIoScope) { thermalPrinterManager.openCashDrawer(appContext) }
     }
 
+    override val shiftCopyRefresher: id.dagara.app.data.cash.ShiftCopyRefresher by lazy {
+        id.dagara.app.data.cash.ShiftCopyRefresher(
+            scope = containerIoScope,
+            repository = cashReconciliationRepository,
+            sessions = cashSessionLocalDataSource,
+            isCashier = { sessionManager.readSessionUser()?.role.equals("KASIR", ignoreCase = true) },
+        )
+    }
+
     private val printedReceiptLog: id.dagara.app.data.printer.PrintedReceiptLog by lazy {
         id.dagara.app.data.printer.PrintedReceiptLog(appContext) { sessionManager.readSessionUser()?.tenantId }
     }
@@ -381,6 +403,7 @@ class DefaultAppContainer(
             transactionDao = localDatabase.transactionDao(),
             cashExpenseDao = localDatabase.cashExpenseDao(),
             syncQueueDao = localDatabase.syncQueueDao(),
+            shiftCopies = id.dagara.app.data.cash.ShiftCopyStore(localDatabase.pendingSubmissionDao()),
         )
     }
 
@@ -495,6 +518,14 @@ class DefaultAppContainer(
 
     override val newCustomerSender: NewCustomerSender by lazy {
         NewCustomerSender(localDatabase, v1SyncEngine, ownerUserIdProvider = { sessionManager.resolveOwnerUserId() })
+    }
+
+    override val cashOutSubmitter: CashOutSubmitter by lazy {
+        CashOutSubmitter(pendingSubmissionStore, post = cashReconciliationRepository::send)
+    }
+
+    override val shiftSender: ShiftSender by lazy {
+        QueuedShiftSender(localDatabase, v1SyncEngine, ownerUserIdProvider = { sessionManager.resolveOwnerUserId() })
     }
 
     override val localCustomerService: LocalCustomerService by lazy {
@@ -711,10 +742,8 @@ class DefaultAppContainer(
     override val cashReconciliationRepository: CashReconciliationRepository by lazy {
         id.dagara.app.data.repository.v1.V1CashReconciliationRepository(
             apiProvider = { networkModule.cashSessionV1Api },
-            keyLedger = id.dagara.app.data.repository.v1.IdempotencyKeyLedger(pendingSubmissionStore),
             deviceIdProvider = { deviceIdProvider.deviceId },
             currentUserIdProvider = { sessionManager.resolveOwnerUserId() },
-            localTerminalCodeProvider = { terminalReceiptSequenceManager.getCachedTerminalConfig().terminalCode },
             backendHealthMonitor = backendHealthMonitor,
             transactionApiProvider = { networkModule.transactionV1Api },
             transactionHistoryCacheStore = transactionHistoryCacheStore,

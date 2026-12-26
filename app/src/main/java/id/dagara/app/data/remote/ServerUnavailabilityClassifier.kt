@@ -41,6 +41,8 @@ object ServerUnavailabilityClassifier {
         "SERVICE_UNAVAILABLE",
     )
 
+    private val NEVER_LEFT_PHONE_CODES = setOf("CONNECTION_FAILED", "CONNECT_TIMEOUT", "NETWORK_UNAVAILABLE")
+
     fun isServerUnavailableHttpStatus(httpStatus: Int): Boolean {
         return httpStatus == 502 || httpStatus == 503 || httpStatus == 504
     }
@@ -74,6 +76,16 @@ object ServerUnavailabilityClassifier {
             is RepositoryResult.Exception -> isDefinitelyUnprocessedThrowable(result.throwable)
             is RepositoryResult.Error -> !isAuthError(result) && isDefinitelyUnprocessedCode(result.code)
         }
+    }
+
+    /**
+     * Permintaan pasti tidak pernah meninggalkan HP. Lebih ketat dari [isDefinitelyUnprocessedServerUnavailable]: jawaban 502 dan
+     * 503 bisa datang dari perantara setelah server menyimpan datanya.
+     */
+    fun neverLeftPhone(result: RepositoryResult<*>): Boolean = when (result) {
+        is RepositoryResult.Success -> false
+        is RepositoryResult.Exception -> isDefinitelyUnprocessedThrowable(result.throwable)
+        is RepositoryResult.Error -> result.httpStatus == null && result.code.trim().uppercase(Locale.ROOT) in NEVER_LEFT_PHONE_CODES
     }
 
     fun isServerUnavailableThrowable(throwable: Throwable?): Boolean {

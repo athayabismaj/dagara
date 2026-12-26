@@ -3,7 +3,7 @@ package id.dagara.app.ui.checkout
 import id.dagara.app.data.local.checkout.LocalCheckoutLookupService
 import id.dagara.app.data.model.Customer
 import id.dagara.app.data.remote.UserFacingErrorMapper
-import id.dagara.app.data.sync.v1.NewCustomerResult
+import id.dagara.app.data.sync.v1.QueuedSendResult
 
 /** Hasil pemeriksaan pelanggan sebelum checkout/preview ONLINE. */
 internal sealed interface OnlineCustomerCheck {
@@ -27,7 +27,7 @@ internal const val CUSTOMER_PENDING_SYNC_MESSAGE =
 internal suspend fun checkOnlineCustomer(
     customer: Customer?,
     lookupService: LocalCheckoutLookupService?,
-    send: (suspend (customerLocalId: Long) -> NewCustomerResult)? = null,
+    send: (suspend (customerLocalId: Long) -> QueuedSendResult)? = null,
 ): OnlineCustomerCheck {
     if (customer == null || lookupService == null) return OnlineCustomerCheck.Ready(customer)
     if (lookupService.findCustomerByServerId(customer.id) != null) return OnlineCustomerCheck.Ready(customer)
@@ -35,8 +35,8 @@ internal suspend fun checkOnlineCustomer(
     var serverId = local.serverId
     if (serverId.isNullOrBlank() && send != null) {
         when (val result = send(local.localId)) {
-            NewCustomerResult.Sent -> serverId = lookupService.findCustomer(customer.id)?.serverId
-            NewCustomerResult.Unreachable -> return OnlineCustomerCheck.Unreachable
+            QueuedSendResult.Sent -> serverId = lookupService.findCustomer(customer.id)?.serverId
+            QueuedSendResult.Unreachable -> return OnlineCustomerCheck.Unreachable
             else -> return OnlineCustomerCheck.PendingSync(result.problemText())
         }
     }
@@ -45,13 +45,13 @@ internal suspend fun checkOnlineCustomer(
 }
 
 /** Sebab pelanggan baru belum bisa dipakai, dari kode server. */
-internal fun NewCustomerResult.problemText(): String = when (this) {
-    NewCustomerResult.Sent, NewCustomerResult.Unreachable -> CUSTOMER_PENDING_SYNC_MESSAGE
-    NewCustomerResult.Busy -> "Pelanggan baru masih dikirim. Tunggu sebentar lalu coba lagi."
-    NewCustomerResult.OwnedByOther ->
+internal fun QueuedSendResult.problemText(): String = when (this) {
+    QueuedSendResult.Sent, QueuedSendResult.Unreachable -> CUSTOMER_PENDING_SYNC_MESSAGE
+    QueuedSendResult.Busy -> "Pelanggan baru masih dikirim. Tunggu sebentar lalu coba lagi."
+    QueuedSendResult.OwnedByOther ->
         "Pelanggan ini dibuat kasir lain di HP ini dan belum terkirim. Pilih pelanggan lain, atau minta kasir itu masuk dan mengirimnya."
-    NewCustomerResult.SignInRequired -> "Pelanggan baru belum terkirim. Masuk lagi supaya bisa dikirim."
-    is NewCustomerResult.Refused -> {
+    QueuedSendResult.SignInRequired -> "Pelanggan baru belum terkirim. Masuk lagi supaya bisa dikirim."
+    is QueuedSendResult.Refused -> {
         val reason = UserFacingErrorMapper.message(httpStatus, code, message, retryAfterSeconds)
         if (isFinal) "Pelanggan baru ditolak server. $reason Pilih pelanggan lain." else "Pelanggan baru belum terkirim. $reason"
     }

@@ -479,11 +479,9 @@ class CashierShellQuickPinLockTest {
         )
         return object : CashReconciliationRepository {
             override suspend fun getActiveSession(): RepositoryResult<CashSession?> = RepositoryResult.Success(null)
-            override suspend fun openSession(startingCash: BigDecimal): RepositoryResult<CashSession> = error("unused")
             override suspend fun getSessions(page: Int, limit: Int, status: String?, startDate: String?, endDate: String?): RepositoryResult<CashSessionPage> =
                 RepositoryResult.Success(CashSessionPage(emptyList(), 0L, page, limit, 1))
             override suspend fun getSessionById(id: String): RepositoryResult<CashSession> = error("unused")
-            override suspend fun closeSession(endingCashPhysical: BigDecimal, notes: String?): RepositoryResult<CashSession> = error("unused")
             override suspend fun forceCloseSession(sessionId: String, endingCashPhysical: BigDecimal, notes: String?): RepositoryResult<CashSession> = error("unused")
             override suspend fun getTransactions(page: Int, limit: Int, sessionId: String?, search: String?, receiptNumber: String?, cashierId: String?, customerId: String?, paymentMethod: String?, status: String?, startDate: String?, endDate: String?): RepositoryResult<CashTransactionPage> =
                 RepositoryResult.Success(CashTransactionPage(emptyList(), 0L, page, limit, 1))
@@ -491,7 +489,7 @@ class CashierShellQuickPinLockTest {
                 RepositoryResult.Success(sampleDetail)
             override suspend fun voidTransaction(id: String, reason: String, idempotencyKey: String, managerApprovalId: String?): RepositoryResult<TransactionVoidResult> = error("unused")
             override suspend fun refundTransaction(id: String, reason: String, disposition: RefundDisposition, idempotencyKey: String, managerApprovalId: String?): RepositoryResult<TransactionRefundResult> = error("unused")
-            override suspend fun addExpense(amount: BigDecimal, description: String): RepositoryResult<CashExpense> = error("unused")
+            override suspend fun addExpense(sessionId: String, idempotencyKey: String, amount: Long, category: String, description: String): RepositoryResult<CashExpense> = error("unused")
             override suspend fun getExpenses(sessionId: String): RepositoryResult<List<CashExpense>> =
                 RepositoryResult.Success(emptyList())
             override suspend fun getExpenseHistory(page: Int, limit: Int, sessionId: String?, startDate: String?, endDate: String?): RepositoryResult<CashExpensePage> =

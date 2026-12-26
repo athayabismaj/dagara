@@ -1,5 +1,6 @@
 package id.dagara.app.data.local.database
 
+import id.dagara.app.data.cash.ShiftCopyStore
 import id.dagara.app.data.local.dao.CashExpenseDao
 import id.dagara.app.data.local.dao.CashSessionDao
 import id.dagara.app.data.local.dao.SyncQueueDao
@@ -17,6 +18,8 @@ class CashSessionLocalDataSource(
     private val transactionDao: TransactionDao? = null,
     private val cashExpenseDao: CashExpenseDao? = null,
     private val syncQueueDao: SyncQueueDao? = null,
+    private val shiftCopies: ShiftCopyStore? = null,
+    private val clockMillis: () -> Long = { System.currentTimeMillis() },
 ) {
     suspend fun getCachedCashSessionByServerId(serverId: String): LocalCashSessionEntity? {
         return cashSessionDao.getByServerId(serverId)
@@ -50,6 +53,11 @@ class CashSessionLocalDataSource(
         return cashSessionDao.getUnsyncedOfflineSessions()
     }
 
+    /** Ada shift lain milik kasir ini yang pembukaan atau penutupannya masih antre. */
+    suspend fun hasOtherQueuedSession(cashierUserId: String, exceptLocalId: Long): Boolean =
+        syncQueueDao?.getByStatusForOwner(SyncStatus.PENDING, cashierUserId).orEmpty()
+            .any { it.entityType == SyncEntityType.CASH_SESSION && it.entityLocalId != exceptLocalId }
+
     suspend fun mirrorRemoteSession(session: CashSession): LocalCashSessionEntity {
         // v1: sesi offline TIDAK diadopsi ke sesi server yang aktif. Item antrean merujuk sesi lewat
         // clientGeneratedId yang dibekukan; server menahan buka-sesi offline (409 ACTIVE_CASH_SESSION_EXISTS)
@@ -58,7 +66,9 @@ class CashSessionLocalDataSource(
         if (existing?.hasUnsyncedLocalChanges() == true) {
             return existing
         }
-        val entity = session.toLocalCashSessionEntity(existing = existing)
+        val now = clockMillis()
+        val entity = session.toLocalCashSessionEntity(existing = existing, now = now)
+        shiftCopies?.save(session, copiedAt = now)
         val localId = cashSessionDao.upsert(entity)
         return cashSessionDao.getByLocalId(entity.localId.takeIf { it > 0L } ?: localId)
             ?: entity.copy(localId = localId)
@@ -66,7 +76,7 @@ class CashSessionLocalDataSource(
 
     suspend fun reconcileNoActiveRemoteSession(
         cashierUserId: String? = null,
-        now: Long = System.currentTimeMillis()
+        now: Long = clockMillis()
     ): Int {
         val normalizedCashierUserId = cashierUserId?.trim()?.takeIf(String::isNotBlank)
         return cashSessionDao.markMirroredOpenSessionsClosed(

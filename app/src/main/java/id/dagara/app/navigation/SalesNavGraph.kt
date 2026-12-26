@@ -9,6 +9,7 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import id.dagara.app.data.di.AppContainer
+import id.dagara.app.data.di.onServerCashMoved
 import id.dagara.app.data.session.SessionManager
 import id.dagara.app.ui.cashier.session.CashierCloseShiftScreen
 import id.dagara.app.ui.kasharian.KasHarianRoute
@@ -67,6 +68,8 @@ internal fun NavGraphBuilder.salesGraph(navController: NavHostController, sessio
                     },
                     onLogout = logout,
                     onCashMoved = appContainer.cashDrawer::open,
+                    shiftSender = appContainer.shiftSender,
+                    cashOuts = appContainer.cashOutSubmitter,
                 )
             }
         }
@@ -127,7 +130,7 @@ internal fun NavGraphBuilder.salesGraph(navController: NavHostController, sessio
                         offlineStatusRepository = appContainer.offlineStatusRepository,
                         ownerUserIdProvider = { sessionManager.resolveOwnerUserId() },
                         businessZoneProvider = businessZoneProvider,
-                        onCashReturned = appContainer.cashDrawer::open,
+                        onCashReturned = appContainer::onServerCashMoved,
                     )
                 )
                 CashierTransactionHistoryScreen(
@@ -199,7 +202,7 @@ internal fun NavGraphBuilder.salesGraph(navController: NavHostController, sessio
                         businessZoneProvider = {
                             resolveBusinessZoneId(sessionManager.readSessionUser()?.tenantTimezone)
                         },
-                        onCashReturned = appContainer.cashDrawer::open,
+                        onCashReturned = appContainer::onServerCashMoved,
                     )
                 )
                 val isTabletLayout = LocalConfiguration.current.screenWidthDp >= 720
@@ -280,7 +283,10 @@ internal fun NavGraphBuilder.salesGraph(navController: NavHostController, sessio
                                 launchSingleTop = true
                             }
                         },
-                        onLogout = logout
+                        onLogout = logout,
+                        onCashMoved = appContainer.cashDrawer::open,
+                        shiftSender = appContainer.shiftSender,
+                    cashOuts = appContainer.cashOutSubmitter,
                     )
                 } else {
                     val tabArg = backStackEntry.arguments?.getString(AppRoute.CashReconciliation.TAB_ARG)
@@ -360,7 +366,7 @@ internal fun NavGraphBuilder.salesGraph(navController: NavHostController, sessio
                         businessZoneProvider = {
                             resolveBusinessZoneId(sessionManager.readSessionUser()?.tenantTimezone)
                         },
-                        onCashReturned = appContainer.cashDrawer::open,
+                        onCashReturned = appContainer::onServerCashMoved,
                     )
                 )
                 val uiState by adminReceiptViewModel.uiState.collectAsStateWithLifecycle()

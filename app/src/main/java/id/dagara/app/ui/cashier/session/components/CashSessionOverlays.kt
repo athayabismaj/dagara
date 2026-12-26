@@ -42,6 +42,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.dagara.app.data.model.CashSession
+import id.dagara.app.data.model.isEstimate
 import id.dagara.app.data.printer.CashSessionSummaryFormatter
 import id.dagara.app.ui.components.AppModalPrimaryButton
 import id.dagara.app.ui.components.AppModalSecondaryButton
@@ -273,9 +274,9 @@ fun SuccessModalOverlay(
                                     style = ownerTextStyle(12.sp, 16.sp, FontWeight.Bold, diffColor, tabularNumbers = true)
                                 )
                             }
-                            if (session.isEstimate) {
+                            session.estimate?.let { estimate ->
                                 Text(
-                                    CashSessionSummaryFormatter.ESTIMATE_REASON,
+                                    estimate.note(),
                                     style = ownerTextStyle(12.sp, 17.sp, FontWeight.Normal, Muted)
                                 )
                             }

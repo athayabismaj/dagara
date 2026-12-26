@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -148,7 +149,8 @@ internal fun ExpenseRow(
 ) {
     val category = expense.category?.takeIf(String::isNotBlank) ?: "Pengeluaran"
     val expDate = parseLocalDateTime(expense.createdAt)?.toLocalDate()
-    val subtitle = "$category · ${expense.userName ?: "-"}"
+    val cancellation = expense.cancellation
+    val subtitle = if (cancellation != null) "Dibatalkan · ${cancellation.reason}" else "$category · ${expense.userName ?: "-"}"
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
 
@@ -194,7 +196,8 @@ internal fun ExpenseRow(
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 text = formatRupiahFull(expense.amount.toLong()),
-                style = keuanganTextStyle(15.sp, 22.sp, FontWeight.SemiBold, colors.teks, tabularNumbers = true),
+                style = keuanganTextStyle(15.sp, 22.sp, FontWeight.SemiBold, if (cancellation != null) colors.teksKedua else colors.teks, tabularNumbers = true),
+                textDecoration = if (cancellation != null) TextDecoration.LineThrough else TextDecoration.None,
                 maxLines = 1,
             )
             Text(

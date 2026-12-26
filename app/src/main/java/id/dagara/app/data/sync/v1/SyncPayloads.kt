@@ -1,5 +1,6 @@
 package id.dagara.app.data.sync.v1
 
+import id.dagara.app.data.cash.CashEntryCategories
 import id.dagara.app.data.validation.ServerTextLimit
 import id.dagara.app.data.validation.limitChars
 import id.dagara.app.data.validation.requireServerText
@@ -71,11 +72,12 @@ object SyncPayloads {
             note = session.closingNote?.takeIf(String::isNotBlank),
         )
 
-    fun cashExpense(expense: LocalCashExpenseEntity, session: LocalCashSessionEntity): String {
-        val category = expenseCategory(expense.category)
+    /** Kas keluar atau kas masuk. */
+    fun cashEntry(expense: LocalCashExpenseEntity, session: LocalCashSessionEntity): String {
+        val category = entryCategory(expense.category)
         val description = expense.description?.trim()?.takeIf(String::isNotEmpty) ?: category
-        requireServerText(category, ServerTextLimit.EXPENSE_CATEGORY, "Kategori pengeluaran")
-        requireServerText(description, ServerTextLimit.EXPENSE_DESCRIPTION, "Keterangan pengeluaran")
+        requireServerText(category, ServerTextLimit.EXPENSE_CATEGORY, "Kategori")
+        requireServerText(description, ServerTextLimit.EXPENSE_DESCRIPTION, "Keterangan")
         return json.encodeToString(
             SyncCashExpenseRequestDto(
                 clientGeneratedId = expense.clientGeneratedId,
@@ -88,10 +90,12 @@ object SyncPayloads {
         )
     }
 
-    /** Kategori lokal berawalan `CASH_OUT:` (penanda internal) → kategori bisnis apa adanya. */
-    fun expenseCategory(raw: String?): String = raw.orEmpty().trim()
-        .removePrefix("CASH_OUT:").removePrefix("CASH_OUT").trim()
-        .ifBlank { "Lainnya" }
+    /** Awalan `CASH_OUT:`/`CASH_IN:` hanya penanda di HP dan tidak ikut terkirim. */
+    fun entryCategory(raw: String?): String = raw.orEmpty().trim()
+        .replace(ENTRY_PREFIX, "").trim()
+        .ifBlank { CashEntryCategories.OTHER }
+
+    private val ENTRY_PREFIX = Regex("^(CASH_OUT|CASH_IN):?")
 
     fun customer(customer: LocalCustomerEntity, deviceId: String): String {
         requireServerText(customer.name, ServerTextLimit.CUSTOMER_NAME, "Nama pelanggan")

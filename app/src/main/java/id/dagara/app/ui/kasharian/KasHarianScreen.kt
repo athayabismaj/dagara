@@ -91,6 +91,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import id.dagara.app.data.model.validTotal
 import id.dagara.app.data.model.CashExpense
 import id.dagara.app.data.model.CashSession
 import id.dagara.app.ui.components.RefreshableContent
@@ -662,7 +663,7 @@ private fun ExpenseTabContent(
             }
         }
     }
-    val totalAmount = filteredNoQuery.fold(BigDecimal.ZERO) { acc, e -> acc.add(e.amount) }.toLong()
+    val totalAmount = filteredNoQuery.validTotal().toLong()
     val rangeLabel = formatDateRangeLabel(filter.period, filter.startDate, filter.endDate, state.today)
 
     LazyColumn(
@@ -748,7 +749,7 @@ private fun ExpenseTabContent(
                         leftLabel = "Total pengeluaran",
                         leftSub = rangeLabel,
                         rightAmount = formatRupiahFull(totalAmount),
-                        rightSub = "${filteredNoQuery.size} catatan",
+                        rightSub = expenseCountText(filteredNoQuery),
                         gutter = gutter,
                         colors = colors,
                         testTag = "kas-harian-expense-summary",

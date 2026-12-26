@@ -48,6 +48,7 @@ data class OwnerSyncReviewPage(
 data class SyncReviewCashImpact(
     val cashSalesImpact: Long,
     val cashExpenseImpact: Long,
+    val cashInImpact: Long,
     val netCashImpact: Long,
     val note: String,
 )
@@ -247,6 +248,7 @@ private fun OwnerSyncReviewV1Dto.toDomain(zoneId: ZoneId) = OwnerSyncReviewItem(
 private fun SyncReviewCashImpactV1Dto.toDomain() = SyncReviewCashImpact(
     cashSalesImpact = cashSalesImpact,
     cashExpenseImpact = cashExpenseImpact,
+    cashInImpact = cashInImpact,
     netCashImpact = netCashImpact,
     note = note,
 )

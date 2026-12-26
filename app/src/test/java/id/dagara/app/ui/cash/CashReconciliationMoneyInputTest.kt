@@ -3,6 +3,7 @@ package id.dagara.app.ui.cash
 import android.app.Application
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import id.dagara.app.data.cash.memoryCashOuts
 import id.dagara.app.data.local.cashexpense.CashMovementType
 import id.dagara.app.data.local.cashexpense.LocalCashExpenseService
 import id.dagara.app.data.local.cashsession.LocalCashSessionService
@@ -111,6 +112,7 @@ class CashReconciliationMoneyInputTest {
         var drawer = 0
         val vm = CashReconciliationViewModel(
             repository = onlineRepo,
+            cashOuts = memoryCashOuts(onlineRepo),
             cashSessionLocalDataSource = CashSessionLocalDataSource(database.cashSessionDao()),
             localCashSessionService = LocalCashSessionService(database, deviceId = "android-dev-1"),
             localCashExpenseService = LocalCashExpenseService(database, deviceId = "android-dev-1"),
@@ -196,6 +198,7 @@ class CashReconciliationMoneyInputTest {
         }
         val vm = CashReconciliationViewModel(
             repository = onlineRepo,
+            cashOuts = memoryCashOuts(onlineRepo),
             cashSessionLocalDataSource = CashSessionLocalDataSource(database.cashSessionDao()),
             localCashSessionService = LocalCashSessionService(database, deviceId = "android-dev-1"),
             localCashExpenseService = LocalCashExpenseService(database, deviceId = "android-dev-1"),
@@ -213,8 +216,6 @@ class CashReconciliationMoneyInputTest {
         assertEquals("Pecahan 5rb", state.cashMovements[1].title)
         assertEquals("Tambah Modal Kembalian", state.cashMovements[1].categoryLabel)
         assertEquals(true, state.cashMovements[1].isCashIn)
-        assertEquals(0, BigDecimal("50000").compareTo(state.totalCashIn))
-        assertEquals(0, BigDecimal("15000").compareTo(state.totalCashOut))
     }
 
     @Test
@@ -298,7 +299,6 @@ class CashReconciliationMoneyInputTest {
             assertNull("Unexpected split payment error for '$raw'", mixed.paymentProblem())
             assertEquals(0, expected.compareTo(mixed.mixedPayment.cash))
 
-            checkoutVm.onStartingCashChanged(raw)
             assertEquals(raw, checkoutVm.uiState.value.amountPaidInput)
         }
 
@@ -307,19 +307,8 @@ class CashReconciliationMoneyInputTest {
         assertEquals("1.500,50", checkoutVm.uiState.value.amountPaidInput)
         assertNotNull(checkoutVm.uiState.value.copy(finalTotal = BigDecimal("1000")).paymentProblem())
 
-        // Check zero payment and opening session via CheckoutViewModel
         checkoutVm.onAmountPaidChanged("0")
         assertNull(checkoutVm.uiState.value.paymentProblem())
-
-        checkoutVm.onStartingCashChanged("1.500,50")
-        checkoutVm.openCashSession()
-        advanceUntilIdle()
-        assertNotNull(checkoutVm.uiState.value.cashSessionError)
-
-        checkoutVm.onStartingCashChanged("20.000")
-        checkoutVm.openCashSession()
-        advanceUntilIdle()
-        assertEquals(0, BigDecimal("20000").compareTo(onlineRepo.openedSessions.last()))
     }
 
     private fun buildCheckoutViewModel(
@@ -362,13 +351,9 @@ class CashReconciliationMoneyInputTest {
 private class OfflineCashRepo : CashReconciliationRepository {
     override suspend fun getActiveSession(): RepositoryResult<CashSession?> =
         RepositoryResult.Exception(IOException("offline"))
-    override suspend fun openSession(startingCash: BigDecimal): RepositoryResult<CashSession> =
-        RepositoryResult.Exception(ConnectException("offline"))
     override suspend fun getSessions(page: Int, limit: Int, status: String?, startDate: String?, endDate: String?): RepositoryResult<CashSessionPage> =
         RepositoryResult.Exception(IOException("offline"))
     override suspend fun getSessionById(id: String): RepositoryResult<CashSession> =
-        RepositoryResult.Exception(IOException("offline"))
-    override suspend fun closeSession(endingCashPhysical: BigDecimal, notes: String?): RepositoryResult<CashSession> =
         RepositoryResult.Exception(IOException("offline"))
     override suspend fun forceCloseSession(sessionId: String, endingCashPhysical: BigDecimal, notes: String?): RepositoryResult<CashSession> = error("unused")
     override suspend fun getTransactions(page: Int, limit: Int, sessionId: String?, search: String?, receiptNumber: String?, cashierId: String?, customerId: String?, paymentMethod: String?, status: String?, startDate: String?, endDate: String?): RepositoryResult<CashTransactionPage> =
@@ -376,7 +361,7 @@ private class OfflineCashRepo : CashReconciliationRepository {
     override suspend fun getTransactionById(id: String): RepositoryResult<CashTransactionDetail> = error("unused")
     override suspend fun voidTransaction(id: String, reason: String, idempotencyKey: String, managerApprovalId: String?): RepositoryResult<TransactionVoidResult> = error("unused")
     override suspend fun refundTransaction(id: String, reason: String, disposition: RefundDisposition, idempotencyKey: String, managerApprovalId: String?): RepositoryResult<TransactionRefundResult> = error("unused")
-    override suspend fun addExpense(amount: BigDecimal, description: String): RepositoryResult<CashExpense> =
+    override suspend fun addExpense(sessionId: String, idempotencyKey: String, amount: Long, category: String, description: String): RepositoryResult<CashExpense> =
         RepositoryResult.Exception(ConnectException("offline"))
     override suspend fun getExpenses(sessionId: String): RepositoryResult<List<CashExpense>> =
         RepositoryResult.Exception(IOException("offline"))
@@ -387,7 +372,6 @@ private class OfflineCashRepo : CashReconciliationRepository {
 
 private class RecordingOnlineCashRepo : CashReconciliationRepository {
     val recordedExpenses = mutableListOf<Pair<BigDecimal, String>>()
-    val openedSessions = mutableListOf<BigDecimal>()
     var stubbedTransactions: List<id.dagara.app.data.model.CashTransaction> = emptyList()
     var stubbedExpenses: List<CashExpense> = emptyList()
 
@@ -407,41 +391,22 @@ private class RecordingOnlineCashRepo : CashReconciliationRepository {
         )
     )
 
-    override suspend fun openSession(startingCash: BigDecimal): RepositoryResult<CashSession> {
-        openedSessions += startingCash
-        return RepositoryResult.Success(
-            CashSession(
-                id = "srv-sess-opened-${openedSessions.size}",
-                userId = "kasir-1",
-                openedAt = "2026-11-26T08:00:00+07:00",
-                closedAt = null,
-                openingCash = startingCash,
-                closingCash = null,
-                systemCash = startingCash,
-                difference = null,
-                totalExpenses = BigDecimal.ZERO,
-                notes = null,
-                status = "OPEN"
-            )
-        )
-    }
     override suspend fun getSessions(page: Int, limit: Int, status: String?, startDate: String?, endDate: String?): RepositoryResult<CashSessionPage> = error("unused")
     override suspend fun getSessionById(id: String): RepositoryResult<CashSession> = error("unused")
-    override suspend fun closeSession(endingCashPhysical: BigDecimal, notes: String?): RepositoryResult<CashSession> = error("unused")
     override suspend fun forceCloseSession(sessionId: String, endingCashPhysical: BigDecimal, notes: String?): RepositoryResult<CashSession> = error("unused")
     override suspend fun getTransactions(page: Int, limit: Int, sessionId: String?, search: String?, receiptNumber: String?, cashierId: String?, customerId: String?, paymentMethod: String?, status: String?, startDate: String?, endDate: String?): RepositoryResult<CashTransactionPage> =
         RepositoryResult.Success(CashTransactionPage(stubbedTransactions, stubbedTransactions.size.toLong(), page, limit, 1))
     override suspend fun getTransactionById(id: String): RepositoryResult<CashTransactionDetail> = error("unused")
     override suspend fun voidTransaction(id: String, reason: String, idempotencyKey: String, managerApprovalId: String?): RepositoryResult<TransactionVoidResult> = error("unused")
     override suspend fun refundTransaction(id: String, reason: String, disposition: RefundDisposition, idempotencyKey: String, managerApprovalId: String?): RepositoryResult<TransactionRefundResult> = error("unused")
-    override suspend fun addExpense(amount: BigDecimal, description: String): RepositoryResult<CashExpense> {
-        recordedExpenses += amount to description
+    override suspend fun addExpense(sessionId: String, idempotencyKey: String, amount: Long, category: String, description: String): RepositoryResult<CashExpense> {
+        recordedExpenses += amount.toBigDecimal() to description
         return RepositoryResult.Success(
             CashExpense(
                 id = "srv-exp-online-${recordedExpenses.size}",
                 sessionId = "srv-sess-online-1",
                 userId = "kasir-1",
-                amount = amount,
+                amount = amount.toBigDecimal(),
                 description = description,
                 createdAt = "2026-11-26T09:00:00+07:00"
             )

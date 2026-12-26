@@ -35,6 +35,7 @@ interface OfflineDashboardDao {
                 SELECT COALESCE(SUM(amount), 0)
                 FROM local_cash_expenses
                 WHERE deletedAt IS NULL
+                    AND COALESCE(category, '') NOT LIKE 'CASH_IN%'
                     AND occurredAt >= :startOfDay
                     AND occurredAt < :endOfDay
             ) AS localExpenseToday,

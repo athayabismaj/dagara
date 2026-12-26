@@ -28,6 +28,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import id.dagara.app.data.model.ShiftCash
+import id.dagara.app.data.model.ShiftCashPart
 import id.dagara.app.ui.cash.CashReconciliationUiState
 import id.dagara.app.ui.cash.ShiftSummary
 import id.dagara.app.ui.cash.shiftDataNote
@@ -47,6 +49,7 @@ import id.dagara.app.ui.theme.OwnerTextPrimary
 import java.math.BigDecimal
 
 internal const val SHIFT_SUMMARY_NOT_LOADED = "Ringkasan belum termuat."
+internal const val SHIFT_BREAKDOWN_INCOMPLETE = "Rincian belum lengkap."
 
 /** Menjelaskan data mana yang belum masuk angka shift, atau bahwa ringkasan server gagal dimuat. */
 @Composable
@@ -81,7 +84,7 @@ internal fun ShiftDataNotice(uiState: CashReconciliationUiState, onRetry: (() ->
 
 /** Rincian metode pembayaran dan arus kas laci dari angka shift yang sama dengan kepala layar. */
 @Composable
-internal fun ShiftBreakdownContent(summary: ShiftSummary, openingCash: BigDecimal) {
+internal fun ShiftBreakdownContent(summary: ShiftSummary) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(text = "Metode pembayaran", style = PosTypography.bodyMedium(OwnerTextPrimary))
         PaymentMethodRow(Icons.Outlined.Payments, "Tunai", null, summary.cash, OwnerGreenInk)
@@ -93,17 +96,13 @@ internal fun ShiftBreakdownContent(summary: ShiftSummary, openingCash: BigDecima
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(text = "Arus kas laci", style = PosTypography.bodyMedium(OwnerTextPrimary))
-        CashFlowRow("Modal awal", openingCash.toRupiahText(), OwnerTextPrimary)
-        CashFlowRow("Penjualan tunai", "+${summary.drawerCashSales.toRupiahText()}", OwnerGreenInk)
-        if (summary.returnedCash > BigDecimal.ZERO) {
-            CashFlowRow("Uang dikembalikan", "-${summary.returnedCash.toRupiahText()}", FieldErrorColor)
-        }
-        if (summary.cashIn > BigDecimal.ZERO) {
-            CashFlowRow("Kas masuk", "+${summary.cashIn.toRupiahText()}", OwnerGreenInk)
-        }
-        if (summary.cashOut > BigDecimal.ZERO) {
-            CashFlowRow("Kas keluar", "-${summary.cashOut.toRupiahText()}", FieldErrorColor)
-        }
+        summary.drawer?.lines?.forEach { (part, amount) ->
+            when {
+                part == ShiftCashPart.OPENING -> CashFlowRow(part.label, amount.toRupiahText(), OwnerTextPrimary)
+                part.isOut -> CashFlowRow(part.label, "-${amount.toRupiahText()}", FieldErrorColor)
+                else -> CashFlowRow(part.label, "+${amount.toRupiahText()}", OwnerGreenInk)
+            }
+        } ?: Text(SHIFT_BREAKDOWN_INCOMPLETE, style = PosTypography.caption(OwnerTextMuted, FontWeight.Normal))
     }
 }
 
@@ -151,7 +150,7 @@ private fun ShiftBreakdownContentPreview() {
     val amount = BigDecimal("150000")
     DagaraTheme {
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            ShiftBreakdownContent(ShiftSummary(amount, 3, amount, amount, amount, amount, amount, amount, amount), openingCash = amount)
+            ShiftBreakdownContent(ShiftSummary(amount, 3, amount, amount, amount, ShiftCash(amount, amount, amount, amount, amount, amount)))
         }
     }
 }

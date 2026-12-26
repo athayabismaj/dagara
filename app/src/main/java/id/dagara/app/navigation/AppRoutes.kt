@@ -399,19 +399,6 @@ sealed interface AppRoute {
         override val route = "admin/cash-sessions"
     }
 
-    data object CashReconciliationDetail : AppRoute {
-        const val SESSION_ID_ARG = "sessionId"
-        override val route = "admin/cash-reconciliation/detail?$SESSION_ID_ARG={$SESSION_ID_ARG}"
-
-        fun createRoute(sessionId: String? = null): String {
-            return if (sessionId.isNullOrBlank()) {
-                "admin/cash-reconciliation/detail"
-            } else {
-                "admin/cash-reconciliation/detail?$SESSION_ID_ARG=$sessionId"
-            }
-        }
-    }
-
     data object CashExpenses : AppRoute {
         override val route = "admin/cash-expenses"
     }

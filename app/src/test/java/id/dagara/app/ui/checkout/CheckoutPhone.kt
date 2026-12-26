@@ -27,8 +27,18 @@ import id.dagara.app.data.local.receipt.TerminalReceiptSequenceManager
 import id.dagara.app.data.model.Customer
 import id.dagara.app.data.model.CustomerCommand
 import id.dagara.app.data.model.CustomerPage
+import id.dagara.app.data.cash.FakeShiftServer
+import id.dagara.app.data.cash.CashOutSubmitter
+import id.dagara.app.data.cash.QueuedShiftSender
+import id.dagara.app.data.cash.send
+import id.dagara.app.data.cash.ShiftCopyStore
+import id.dagara.app.data.cash.ShiftSender
+import id.dagara.app.data.cash.repository
+import id.dagara.app.data.repository.CashReconciliationRepository
+import id.dagara.app.data.sync.v1.V1SyncEngine
 import id.dagara.app.data.remote.ApiEnvelope
 import id.dagara.app.data.remote.dto.ReadinessDataDto
+import id.dagara.app.data.remote.v1.HealthApi
 import id.dagara.app.data.remote.v1.SyncCheckoutRequestDto
 import id.dagara.app.data.repository.CustomerRepository
 import id.dagara.app.data.repository.RepositoryResult
@@ -36,7 +46,7 @@ import id.dagara.app.data.repository.v1.toOfflineCustomer
 import id.dagara.app.data.sync.BackendHealthMonitor
 import id.dagara.app.data.sync.NetworkConnectivity
 import id.dagara.app.data.sync.OfflineStatusRepository
-import id.dagara.app.data.sync.v1.NewCustomerResult
+import id.dagara.app.data.sync.v1.QueuedSendResult
 import id.dagara.app.data.sync.v1.SyncPayloads
 import id.dagara.app.ui.transaksi.barangmasuk.unusedProxy
 import java.math.BigDecimal
@@ -60,6 +70,8 @@ internal class CheckoutPhone(
     private val test: TestScope,
     var now: Long = 1_800_000_000_000L,
     val zone: ZoneId = ZoneId.of("Asia/Jakarta"),
+    /** Shift sungguhan dari repositori dan mesin sinkron; HP-nya mulai tanpa shift. */
+    val shiftServer: FakeShiftServer? = null,
 ) {
     val crash = CrashPoint()
     val server = FakeCheckoutServer(catalogPrice = 70_000L)
@@ -69,18 +81,28 @@ internal class CheckoutPhone(
     val database: TbTerminalDatabase = crashingDatabase(crash)
     private val products = ProductLocalDataSource(database.productDao())
     private val customers = CustomerLocalDataSource(database.customerDao())
-    private val sessions = CashSessionLocalDataSource(
+    val sessions = CashSessionLocalDataSource(
         database.cashSessionDao(), database.transactionDao(), database.cashExpenseDao(), database.syncQueueDao(),
+        ShiftCopyStore(database.pendingSubmissionDao()), { now },
     )
     val customerServer = FakeCustomerServer(customers) { now }
     val shift = FakeOpenShift { server.byReceiptResult(it) }
+    val shiftRepository: CashReconciliationRepository = shiftServer?.repository(database) { now } ?: shift
+    val engine: V1SyncEngine? = shiftServer?.let { server -> V1SyncEngine(database, { server.syncApi }, "device-test") { now } }
+    val shiftService = LocalCashSessionService(database, "device-test", { now }, roleProvider = { "KASIR" })
+    val shiftSender: ShiftSender? = engine?.let { engine -> QueuedShiftSender(database, engine, { "kasir-1" }, { now }) }
+    val cashOuts = CashOutSubmitter(
+        RoomPendingSubmissionStore(database.pendingSubmissionDao(), { "kasir-1" }, { now }), post = shiftRepository::send, clockMillis = { now },
+    )
     lateinit var app: CheckoutViewModel
+    lateinit var offlineStatus: OfflineStatusRepository
+    lateinit var receipts: TerminalReceiptSequenceManager
 
     /** Kabar "penjualan pasti tersimpan" yang memicu laci dan cetak, sejak HP ini pertama dipakai. */
     val completed = mutableListOf<Pair<CompletedSale, Boolean>>()
 
     /** Jawaban server untuk pelanggan baru; bila berhasil, id servernya sudah tertulis di HP seperti oleh mesin sinkron. */
-    var newCustomerAnswer: NewCustomerResult = NewCustomerResult.Sent
+    var newCustomerAnswer: QueuedSendResult = QueuedSendResult.Sent
     val newCustomersSent = mutableListOf<Long>()
 
     suspend fun open() {
@@ -97,7 +119,7 @@ internal class CheckoutPhone(
                 stock = money("50"), minimumStock = money("5"), syncStatus = SyncStatus.SYNCED,
             )
         )
-        database.cashSessionDao().upsert(
+        if (shiftServer == null) database.cashSessionDao().upsert(
             LocalCashSessionEntity(
                 serverId = "sess-1", clientGeneratedId = "SESSION-1", cashierUserId = "kasir-1", status = "OPEN",
                 openedAt = now - 60_000L, startingCash = money("100000"), syncStatus = SyncStatus.SYNCED,
@@ -114,10 +136,16 @@ internal class CheckoutPhone(
         server.gate = null
         val settings = LocalAppSettingsDataSource(database.appSettingDao())
         val health = BackendHealthMonitor(
-            healthApi = FakeCheckoutHealthApi(Response.success(ApiEnvelope(data = ReadinessDataDto(status = "ready", database = "up")))),
+            healthApi = object : HealthApi {
+                override suspend fun getReadiness(): Response<ApiEnvelope<ReadinessDataDto>> {
+                    if (shiftServer?.isDown == true) throw java.net.ConnectException("refused")
+                    return Response.success(ApiEnvelope(data = ReadinessDataDto(status = "ready", database = "up")))
+                }
+            },
             networkMonitor = connectivity, throttleMillis = 0L, timeoutMillis = 1_000L, clockMillis = { now },
         )
-        val receipts = TerminalReceiptSequenceManager(
+        offlineStatus = OfflineStatusRepository(connectivity, health, settings, database.syncQueueDao())
+        receipts = TerminalReceiptSequenceManager(
             database = database, localAppSettingsDataSource = settings, deviceIdProvider = { "device-test" }, clockMillis = { now },
             businessZoneProvider = { zone },
         )
@@ -125,26 +153,27 @@ internal class CheckoutPhone(
             checkoutRepository = server,
             inventoryRepository = FakeStockServer(),
             customerRepository = customerServer,
-            cashReconciliationRepository = shift,
+            cashReconciliationRepository = shiftRepository,
             cashSessionLocalDataSource = sessions,
             localCheckoutLookupService = LocalCheckoutLookupService(products, customers, database.cashSessionDao()),
             localCheckoutService = LocalCheckoutService(database, "device-test", { now }, receiptSequenceManager = receipts, businessZoneProvider = { zone }),
             businessZone = { zone },
-            offlineStatusRepository = OfflineStatusRepository(connectivity, health, settings, database.syncQueueDao()),
+            offlineStatusRepository = offlineStatus,
             clockMillis = { now },
             customerCreditReader = CustomerCreditReader(customers) { database.receivableDao() },
             pendingSubmissionStore = RoomPendingSubmissionStore(database.pendingSubmissionDao(), { "kasir-1" }, { now }),
             checkoutDraftStore = RoomCheckoutDraftStore(database.checkoutDraftDao(), { "kasir-1" }, { now }),
             productLocalDataSource = products,
             customerLocalDataSource = customers,
-            localCashSessionService = LocalCashSessionService(database, "device-test", roleProvider = { "KASIR" }),
+            localCashSessionService = shiftService,
             cashierUserId = "kasir-1",
             atomicLocalWrite = RoomAtomicLocalWrite(database),
             terminalReceiptSequenceManager = receipts,
             onSaleCompleted = { sale, isActive -> completed += sale to isActive },
+            sendShiftOpening = shiftSender?.let { it::sendOpening },
             sendNewCustomer = { localId ->
                 newCustomersSent += localId
-                if (newCustomerAnswer == NewCustomerResult.Sent) {
+                if (newCustomerAnswer == QueuedSendResult.Sent) {
                     val saved = database.customerDao().getByLocalId(localId)!!
                     customers.cacheCustomer(saved.copy(serverId = "srv-dewi", syncStatus = SyncStatus.SYNCED))
                 }
@@ -262,7 +291,7 @@ internal class CheckoutPhone(
 
     private suspend fun cashFromSales(): Long {
         val session = database.cashSessionDao().getLatestByStatus("OPEN")!!
-        return database.paymentDao().sumCashPaymentsByCashSession(session.localId).toBigDecimal().toLong()
+        return database.paymentDao().sumCashPaymentsAfter(session.localId, Long.MIN_VALUE).toBigDecimal().toLong()
     }
 
     fun close() {

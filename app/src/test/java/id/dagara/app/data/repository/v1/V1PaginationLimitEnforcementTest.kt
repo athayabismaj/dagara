@@ -186,10 +186,8 @@ class V1PaginationLimitEnforcementTest {
 
         val cashRepo = V1CashReconciliationRepository(
             apiProvider = { retrofit.create(CashSessionV1Api::class.java) },
-            keyLedger = IdempotencyKeyLedger(null),
             deviceIdProvider = { "android-dev-1" },
             currentUserIdProvider = { "usr-1" },
-            localTerminalCodeProvider = { "01" },
             transactionApiProvider = { retrofit.create(TransactionV1Api::class.java) },
         )
         val inventoryRepo = V1InventoryRepository(
@@ -462,7 +460,7 @@ class V1PaginationLimitEnforcementTest {
                     systemCash = BigDecimal("130000"),
                     difference = null,
                     totalExpenses = BigDecimal.ZERO,
-                    totalCashIn = BigDecimal.ZERO,
+                    totalReceivableCash = BigDecimal.ZERO,
                     notes = null,
                     status = "OPEN",
                 )
@@ -499,13 +497,11 @@ class V1PaginationLimitEnforcementTest {
 
         override suspend fun getSessions(page: Int, limit: Int, status: String?, startDate: String?, endDate: String?): RepositoryResult<CashSessionPage> = error("unused")
         override suspend fun getSessionById(id: String): RepositoryResult<CashSession> = error("unused")
-        override suspend fun openSession(startingCash: BigDecimal): RepositoryResult<CashSession> = error("unused")
-        override suspend fun closeSession(endingCashPhysical: BigDecimal, notes: String?): RepositoryResult<CashSession> = error("unused")
         override suspend fun forceCloseSession(sessionId: String, endingCashPhysical: BigDecimal, notes: String?): RepositoryResult<CashSession> = error("unused")
         override suspend fun getTransactionById(id: String): RepositoryResult<CashTransactionDetail> = error("unused")
         override suspend fun voidTransaction(id: String, reason: String, idempotencyKey: String, managerApprovalId: String?): RepositoryResult<TransactionVoidResult> = error("unused")
         override suspend fun refundTransaction(id: String, reason: String, disposition: RefundDisposition, idempotencyKey: String, managerApprovalId: String?): RepositoryResult<TransactionRefundResult> = error("unused")
-        override suspend fun addExpense(amount: BigDecimal, description: String): RepositoryResult<CashExpense> = error("unused")
+        override suspend fun addExpense(sessionId: String, idempotencyKey: String, amount: Long, category: String, description: String): RepositoryResult<CashExpense> = error("unused")
         override suspend fun getExpenses(sessionId: String): RepositoryResult<List<CashExpense>> = error("unused")
         override suspend fun getExpenseHistory(page: Int, limit: Int, sessionId: String?, startDate: String?, endDate: String?): RepositoryResult<CashExpensePage> = error("unused")
         override suspend fun payTransactionDebt(transactionId: String, amount: BigDecimal, method: String, idempotencyKey: String?): RepositoryResult<CashTransactionDetail> = error("unused")

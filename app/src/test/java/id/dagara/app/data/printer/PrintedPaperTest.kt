@@ -360,7 +360,7 @@ class PrintedPaperTest {
         private val SHIFT = CashSession(
             id = "ses-1234567890", userId = "k1", userName = "Rina", openedAt = "2026-12-14T08:00:00Z", closedAt = "2026-12-14T17:00:00Z",
             openingCash = rupiah(200_000), closingCash = rupiah(1_160_000), systemCash = rupiah(1_165_000), difference = rupiah(-5_000),
-            totalExpenses = rupiah(25_000), totalCashIn = rupiah(40_000), notes = "Uang kecil kurang", status = "CLOSED",
+            totalExpenses = rupiah(25_000), totalReceivableCash = rupiah(40_000), notes = "Uang kecil kurang", status = "CLOSED",
             totalCashSales = rupiah(1_000_000), totalCashOutReversal = rupiah(50_000),
         )
     }

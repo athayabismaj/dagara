@@ -117,7 +117,7 @@ class CashSessionRoleGuardTest {
     }
 
     @Test
-    fun cashReconciliationViewModel_hidesAndRejectsOpenSessionForOwnerAndAdmin_andAllowsKasir() = runTest(testDispatcher) {
+    fun cashReconciliationViewModel_hidesAndRejectsOpenSessionForOwnerAndAdmin_andOffersItToKasir() = runTest(testDispatcher) {
         listOf("OWNER", "ADMIN").forEach { forbiddenRole ->
             val repo = FakeRoleGuardCashRepository()
             val vm = CashReconciliationViewModel(repository = repo, actorRole = forbiddenRole)
@@ -129,7 +129,7 @@ class CashSessionRoleGuardTest {
             advanceUntilIdle()
 
             assertEquals("Hanya kasir yang dapat membuka sesi kas.", vm.uiState.value.errorMessage)
-            assertEquals(0, repo.openSessionCalls)
+            assertFalse(vm.uiState.value.hasActiveSession)
         }
 
         val kasirRepo = FakeRoleGuardCashRepository()
@@ -137,16 +137,10 @@ class CashSessionRoleGuardTest {
         advanceUntilIdle()
 
         assertTrue(kasirVm.uiState.value.canOpenCashSession)
-        kasirVm.onOpeningCashChanged("100000")
-        kasirVm.openSession()
-        advanceUntilIdle()
-
-        assertEquals(1, kasirRepo.openSessionCalls)
-        assertNotNull(kasirVm.uiState.value.activeSession)
     }
 
     @Test
-    fun checkoutViewModel_rejectsOpenSessionForOwnerAndAdmin_andAllowsKasir() = runTest(testDispatcher) {
+    fun checkoutViewModel_offersOpenSessionOnlyToKasir() = runTest(testDispatcher) {
         listOf("OWNER", "ADMIN").forEach { forbiddenRole ->
             val cashRepo = FakeRoleGuardCashRepository()
             val vm = CheckoutViewModel(
@@ -159,13 +153,6 @@ class CashSessionRoleGuardTest {
             advanceUntilIdle()
 
             assertFalse(vm.uiState.value.canOpenCashSession)
-            vm.onStartingCashChanged("100000")
-            vm.openCashSession()
-            advanceUntilIdle()
-
-            val err = vm.uiState.value.cashSessionError as? UiText.DynamicString
-            assertEquals("Hanya kasir yang dapat membuka sesi kas.", err?.value)
-            assertEquals(0, cashRepo.openSessionCalls)
         }
 
         val kasirRepo = FakeRoleGuardCashRepository()
@@ -179,12 +166,6 @@ class CashSessionRoleGuardTest {
         advanceUntilIdle()
 
         assertTrue(kasirVm.uiState.value.canOpenCashSession)
-        kasirVm.onStartingCashChanged("100000")
-        kasirVm.openCashSession()
-        advanceUntilIdle()
-
-        assertEquals(1, kasirRepo.openSessionCalls)
-        assertTrue(kasirVm.uiState.value.hasActiveCashSession)
     }
 
     private fun fakeCheckoutRepo(): CheckoutRepository = object : CheckoutRepository {
@@ -228,43 +209,18 @@ class CashSessionRoleGuardTest {
 }
 
 private class FakeRoleGuardCashRepository : CashReconciliationRepository {
-    var openSessionCalls = 0
-    private var activeSession: CashSession? = null
-
-    override suspend fun getActiveSession(): RepositoryResult<CashSession?> = RepositoryResult.Success(activeSession)
-
-    override suspend fun openSession(startingCash: BigDecimal): RepositoryResult<CashSession> {
-        openSessionCalls += 1
-        val created = CashSession(
-            id = "srv-sess-$openSessionCalls",
-            userId = "kasir-1",
-            userName = "Kasir",
-            openedAt = "2026-11-24T10:00:00Z",
-            closedAt = null,
-            openingCash = startingCash,
-            closingCash = null,
-            systemCash = startingCash,
-            difference = null,
-            totalExpenses = BigDecimal.ZERO,
-            totalCashIn = BigDecimal.ZERO,
-            notes = null,
-            status = "OPEN",
-        )
-        activeSession = created
-        return RepositoryResult.Success(created)
-    }
+    override suspend fun getActiveSession(): RepositoryResult<CashSession?> = RepositoryResult.Success(null)
 
     override suspend fun getSessions(page: Int, limit: Int, status: String?, startDate: String?, endDate: String?): RepositoryResult<CashSessionPage> =
         RepositoryResult.Success(CashSessionPage(data = emptyList(), total = 0L, page = page, limit = limit, totalPages = 1))
     override suspend fun getSessionById(id: String): RepositoryResult<CashSession> = error("unused")
-    override suspend fun closeSession(endingCashPhysical: BigDecimal, notes: String?): RepositoryResult<CashSession> = error("unused")
     override suspend fun forceCloseSession(sessionId: String, endingCashPhysical: BigDecimal, notes: String?): RepositoryResult<CashSession> = error("unused")
     override suspend fun getTransactions(page: Int, limit: Int, sessionId: String?, search: String?, receiptNumber: String?, cashierId: String?, customerId: String?, paymentMethod: String?, status: String?, startDate: String?, endDate: String?): RepositoryResult<CashTransactionPage> =
         RepositoryResult.Success(CashTransactionPage(data = emptyList(), total = 0L, page = page, limit = limit, totalPages = 1))
     override suspend fun getTransactionById(id: String): RepositoryResult<CashTransactionDetail> = error("unused")
     override suspend fun voidTransaction(id: String, reason: String, idempotencyKey: String, managerApprovalId: String?): RepositoryResult<TransactionVoidResult> = error("unused")
     override suspend fun refundTransaction(id: String, reason: String, disposition: RefundDisposition, idempotencyKey: String, managerApprovalId: String?): RepositoryResult<TransactionRefundResult> = error("unused")
-    override suspend fun addExpense(amount: BigDecimal, description: String): RepositoryResult<CashExpense> = error("unused")
+    override suspend fun addExpense(sessionId: String, idempotencyKey: String, amount: Long, category: String, description: String): RepositoryResult<CashExpense> = error("unused")
     override suspend fun getExpenses(sessionId: String): RepositoryResult<List<CashExpense>> = RepositoryResult.Success(emptyList())
     override suspend fun getExpenseHistory(page: Int, limit: Int, sessionId: String?, startDate: String?, endDate: String?): RepositoryResult<CashExpensePage> = error("unused")
     override suspend fun payTransactionDebt(transactionId: String, amount: BigDecimal, method: String, idempotencyKey: String?): RepositoryResult<CashTransactionDetail> = error("unused")

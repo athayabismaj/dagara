@@ -37,6 +37,7 @@ fun CashSession.toLocalCashSessionEntity(
         localId = existing?.localId ?: 0L,
         serverId = id,
         clientGeneratedId = existing?.clientGeneratedId ?: LocalIdGenerator.clientGeneratedId("SESSION"),
+        sessionNumber = sessionNumber ?: existing?.sessionNumber,
         deviceId = existing?.deviceId,
         cashierUserId = userId,
         status = status,

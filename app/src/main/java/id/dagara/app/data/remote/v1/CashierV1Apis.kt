@@ -135,24 +135,11 @@ interface CashSessionV1Api {
     @GET("/api/v1/sales/cash-sessions/active")
     suspend fun getActive(): Response<ApiEnvelope<CashSessionDto?>>
 
-    @POST("/api/v1/sales/cash-sessions/open")
-    suspend fun open(
-        @Body request: OpenCashSessionRequestDto,
-        @Header("X-Device-Id") deviceId: String,
-    ): Response<ApiEnvelope<CashSessionDto>>
-
     @GET("/api/v1/sales/cash-sessions/{id}")
     suspend fun get(@Path("id") id: String): Response<ApiEnvelope<CashSessionDto>>
 
     @GET("/api/v1/sales/cash-sessions/{id}/summary")
     suspend fun summary(@Path("id") id: String): Response<ApiEnvelope<CashSessionSummaryDto>>
-
-    @POST("/api/v1/sales/cash-sessions/{id}/close")
-    suspend fun close(
-        @Path("id") id: String,
-        @Body request: CloseCashSessionRequestDto,
-        @Header("X-Device-Id") deviceId: String,
-    ): Response<ApiEnvelope<CashSessionDto>>
 
     @POST("/api/v1/sales/cash-sessions/{id}/force-close")
     suspend fun forceClose(
@@ -182,6 +169,7 @@ interface CashSessionV1Api {
         @Query("category") category: String? = null,
         @Query("expenseNumber") expenseNumber: String? = null,
         @Query("search") search: String? = null,
+        @Query("includeVoided") includeVoided: Boolean? = null,
     ): Response<ApiEnvelope<List<CashExpenseListItemDto>>>
 }
 

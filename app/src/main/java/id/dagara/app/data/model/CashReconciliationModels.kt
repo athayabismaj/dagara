@@ -13,7 +13,10 @@ data class CashSession(
     val systemCash: BigDecimal?,
     val difference: BigDecimal?,
     val totalExpenses: BigDecimal,
-    val totalCashIn: BigDecimal = BigDecimal.ZERO,
+    /** Cicilan piutang yang dibayar tunai pada shift ini. Bukan kas masuk. */
+    val totalReceivableCash: BigDecimal = BigDecimal.ZERO,
+    /** Kas masuk yang dicatat kasir. Bukan omzet dan bukan cicilan. */
+    val totalManualCashIn: BigDecimal = BigDecimal.ZERO,
     val notes: String?,
     val status: String,
     /** Nomor sesi server Go (`SHF-…`); null untuk sesi legacy/lokal. */
@@ -32,17 +35,19 @@ data class CashSession(
     val closedByName: String? = null,
     val closeMode: String? = null,
     val hasPendingReviews: Boolean = false,
-    /** `false` bila rincian kas dari HP ini tidak lengkap, jadi [totalCashSales] tidak boleh ditampilkan. */
-    val hasCashBreakdown: Boolean = true,
-    /** Dihitung di HP dan mungkin tidak memuat penjualan online; selisihnya belum pasti. */
-    val isEstimate: Boolean = false,
+    /** Terisi bila angkanya dihitung di HP; selisihnya belum pasti. */
+    val estimate: ShiftEstimate? = null,
     /** Shift susulan yang dibuat server saat pemilik menerima data dari shift yang tidak ada di server. */
     val isRecovered: Boolean = false,
     /** `false`: uangnya belum dihitung dan [closingCash] hanya mengikuti kas seharusnya. Lihat [isCashUncounted]. */
     val isCashCounted: Boolean = true,
     /** Perubahan kas seharusnya setelah ditutup, terbaru dulu; `null` bila belum dimuat. */
     val adjustmentsAfterClose: List<CashSessionAdjustment>? = null,
+    /** Kas keluar offline yang melebihi uang di laci saat itu. */
+    val overdrawnExpenses: List<OverdrawnExpense> = emptyList(),
 )
+
+data class OverdrawnExpense(val expenseNumber: String, val amount: BigDecimal, val shortfall: BigDecimal)
 
 data class CashSessionAdjustment(
     val changedAt: String,
@@ -52,6 +57,23 @@ data class CashSessionAdjustment(
     val expectedCashAfter: BigDecimal,
     val differenceBefore: BigDecimal,
     val differenceAfter: BigDecimal,
+)
+
+val CashSession.isEstimate: Boolean get() = estimate != null
+
+/** Data shift dari server dengan angka dari [ShiftCashReader][id.dagara.app.data.cash.ShiftCashReader]. */
+fun CashSession.withFiguresOf(other: CashSession): CashSession = copy(
+    systemCash = other.systemCash,
+    totalExpenses = other.totalExpenses,
+    totalReceivableCash = other.totalReceivableCash,
+    totalManualCashIn = other.totalManualCashIn,
+    totalCashSales = other.totalCashSales,
+    totalCashOutReversal = other.totalCashOutReversal,
+    transactionCount = other.transactionCount,
+    totalSales = other.totalSales,
+    netCashSales = other.netCashSales,
+    totalNonCashSales = other.totalNonCashSales,
+    estimate = other.estimate,
 )
 
 /** Shift sudah tutup tetapi uangnya belum dihitung: selisih 0 di sini bukan berarti kas cocok. */
@@ -77,7 +99,14 @@ data class CashExpense(
     val expenseNumber: String? = null,
     val category: String? = null,
     val sessionNumber: String? = null,
+    /** Terisi bila dibatalkan: tetap ditampilkan, tetapi jangan ikut dijumlah. */
+    val cancellation: CashEntryCancellation? = null,
 )
+
+data class CashEntryCancellation(val reason: String, val cancelledAt: String, val cancelledBy: String?)
+
+/** Jumlah catatan yang masih berlaku, sama dengan total dari server. */
+fun List<CashExpense>.validTotal(): BigDecimal = filter { it.cancellation == null }.sumOf { it.amount }
 
 data class CashExpensePage(
     val data: List<CashExpense>,

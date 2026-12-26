@@ -1,6 +1,7 @@
 package id.dagara.app.data.repository
 
 import id.dagara.app.BuildConfig
+import id.dagara.app.data.cash.UncertainCashOut
 import id.dagara.app.data.local.dao.CashExpenseDao
 import id.dagara.app.data.local.dao.CashSessionDao
 import id.dagara.app.data.local.dao.PendingSubmissionDao
@@ -463,11 +464,9 @@ class CashierSyncRepository(
                 }
             }
 
-            SyncEntityType.CASH_EXPENSE -> {
+            SyncEntityType.CASH_EXPENSE, SyncEntityType.CASH_IN -> {
                 val expense = cashExpenseDao.getByLocalId(item.entityLocalId)
-                val isCashIn = expense?.category.orEmpty().let {
-                    it.startsWith("CASH_IN", ignoreCase = true) || it.startsWith("KAS_MASUK", ignoreCase = true)
-                }
+                val isCashIn = item.entityType == SyncEntityType.CASH_IN
                 val amountText = (expense?.amount ?: ScaledDecimal2.ZERO).toBigDecimal().toRupiahText()
                 val note = expense?.description?.trim()?.takeIf(String::isNotBlank)
                 val fallbackLabel = if (isCashIn) "Kas masuk" else "Pengeluaran kas"
@@ -596,6 +595,12 @@ class CashierSyncRepository(
                 Triple(CashierSyncItemKind.ONLINE_CHECKOUT, "Penjualan", summaryText)
             }
 
+            PendingSubmissionScopes.isCashOut(entity.scope) -> {
+                val cashOut = UncertainCashOut.from(entity.scope, entity.idempotencyKey, entity.intentJson, entity.createdAt)
+                val summaryText = cashOut?.let { "${it.amount.toBigDecimal().toRupiahText()} · ${it.category}" } ?: "Kas keluar shift ini"
+                Triple(CashierSyncItemKind.CASH_EXPENSE, "Kas keluar", summaryText)
+            }
+
             entity.scope == PendingSubmissionScopes.CASHIER_PAY_DEBT -> {
                 val amount = intentObj?.stringField("amountInput")?.toBigDecimalOrNull()?.toRupiahText()
                 val method = intentObj?.stringField("method")?.uppercase()?.takeIf(String::isNotBlank)
@@ -659,6 +664,8 @@ class CashierSyncRepository(
             "Belum pasti tersimpan karena koneksi sempat terputus. Buka Produk, ketuk Stok, lalu ketuk Buka di pemberitahuan atas untuk memastikannya."
         } else if (PendingSubmissionScopes.isCheckout(entity.scope)) {
             "Belum pasti tersimpan karena koneksi sempat terputus. Buka Kasir, ketuk Transaksi diparkir atau Bayar, lalu ketuk Periksa lagi. Jangan jual ulang barangnya."
+        } else if (PendingSubmissionScopes.isCashOut(entity.scope)) {
+            "Belum pasti tersimpan karena koneksi sempat terputus. Buka Kas shift, ketuk Kas In/Out, lalu ketuk Periksa lagi. Jangan catat ulang."
         } else if (status == CashierSyncItemStatus.NEEDS_CHECK) {
             if (isCashierScope) {
                 "Status di server belum pasti karena koneksi sempat terputus. Cek dulu di riwayat transaksi sebelum kirim ulang."

@@ -60,6 +60,7 @@ internal fun sampleSyncReview(
             cashChange = when (kind) {
                 "CHECKOUT" -> cash
                 "CASH_EXPENSE" -> -total
+                "CASH_IN" -> total
                 else -> null
             },
         ),

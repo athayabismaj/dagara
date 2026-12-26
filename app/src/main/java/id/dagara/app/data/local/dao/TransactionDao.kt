@@ -43,6 +43,9 @@ interface TransactionDao {
     )
     suspend fun getByCashSession(cashSessionLocalId: Long): List<LocalTransactionEntity>
 
+    @Query("UPDATE local_transactions SET cashSessionLocalId = :toLocalId WHERE cashSessionLocalId = :fromLocalId")
+    suspend fun moveToCashSession(fromLocalId: Long, toLocalId: Long): Int
+
     @Query("SELECT * FROM local_transactions WHERE syncStatus = :status ORDER BY createdAt ASC LIMIT :limit")
     suspend fun getBySyncStatus(status: SyncStatus, limit: Int): List<LocalTransactionEntity>
 

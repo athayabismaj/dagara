@@ -63,11 +63,17 @@ internal object SyncLocalEntityUpdater {
                     )
                 )
                 if (!isClose && resolvedServerId != null) {
+                    // Versi lama bisa menyalin shift ini dari server lebih dulu sebagai baris kedua: satukan isinya.
+                    dao.getAllByServerId(resolvedServerId).filter { it.localId != session.localId }.forEach { copy ->
+                        database.transactionDao().moveToCashSession(copy.localId, session.localId)
+                        database.cashExpenseDao().moveToCashSession(copy.localId, session.localId)
+                        dao.deleteByLocalIds(listOf(copy.localId))
+                    }
                     database.transactionDao().updateCashSessionServerIdForLocalSession(session.localId, resolvedServerId, now)
                     database.cashExpenseDao().updateCashSessionServerIdForLocalSession(session.localId, resolvedServerId, now)
                 }
             }
-            SyncEntityType.CASH_EXPENSE -> {
+            SyncEntityType.CASH_EXPENSE, SyncEntityType.CASH_IN -> {
                 val dao = database.cashExpenseDao()
                 val expense = dao.getByLocalId(item.entityLocalId) ?: return
                 dao.upsert(
@@ -97,7 +103,7 @@ internal object SyncLocalEntityUpdater {
         when (item.entityType) {
             SyncEntityType.CUSTOMER -> database.customerDao().updateSyncStatus(item.entityLocalId, status, now)
             SyncEntityType.CASH_SESSION -> database.cashSessionDao().updateSyncStatus(item.entityLocalId, status, null, now)
-            SyncEntityType.CASH_EXPENSE -> database.cashExpenseDao().updateSyncStatus(item.entityLocalId, status, null, now)
+            SyncEntityType.CASH_EXPENSE, SyncEntityType.CASH_IN -> database.cashExpenseDao().updateSyncStatus(item.entityLocalId, status, null, now)
             SyncEntityType.TRANSACTION -> database.transactionDao().updateSyncStatus(item.entityLocalId, status, null, now)
         }
     }

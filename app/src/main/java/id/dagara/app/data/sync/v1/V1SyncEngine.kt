@@ -124,6 +124,7 @@ class V1SyncEngine(
                 Endpoint.OPEN -> api.openCashSession(body, deviceId).toSyncResult { it.sessionNumber }
                 Endpoint.CLOSE -> api.closeCashSession(body, deviceId).toSyncResult { it.sessionNumber }
                 Endpoint.EXPENSE -> api.cashExpense(body, deviceId).toSyncResult { it.expenseNumber }
+                Endpoint.CASH_IN -> api.cashIn(body, deviceId).toSyncResult { it.cashInNumber }
                 Endpoint.CHECKOUT -> api.checkout(body, deviceId).toSyncResult { it.receiptNumber }
                 null -> SyncHttpResult.Error(httpStatus = 400, code = "UNSUPPORTED_QUEUE_ITEM", message = "Jenis data tidak dikenal.")
             }
@@ -375,7 +376,7 @@ class V1SyncEngine(
         )
     }
 
-    internal enum class Endpoint { CUSTOMER, OPEN, CLOSE, EXPENSE, CHECKOUT }
+    internal enum class Endpoint { CUSTOMER, OPEN, CLOSE, EXPENSE, CASH_IN, CHECKOUT }
 
     companion object {
         const val REVIEW_ACCEPTED = "ACCEPTED"
@@ -389,6 +390,7 @@ class V1SyncEngine(
             SyncEntityType.CUSTOMER -> Endpoint.CUSTOMER
             SyncEntityType.CASH_SESSION -> if (operation == SyncOperation.UPDATE) Endpoint.CLOSE else Endpoint.OPEN
             SyncEntityType.CASH_EXPENSE -> Endpoint.EXPENSE
+            SyncEntityType.CASH_IN -> Endpoint.CASH_IN
             SyncEntityType.TRANSACTION -> Endpoint.CHECKOUT
         }
 
@@ -396,7 +398,7 @@ class V1SyncEngine(
         internal fun SyncQueueEntity.dependencyRank(): Int = when (endpoint()) {
             Endpoint.CUSTOMER -> 0
             Endpoint.OPEN -> 1
-            Endpoint.EXPENSE, Endpoint.CHECKOUT -> 2
+            Endpoint.EXPENSE, Endpoint.CASH_IN, Endpoint.CHECKOUT -> 2
             Endpoint.CLOSE -> 3
             null -> 4
         }

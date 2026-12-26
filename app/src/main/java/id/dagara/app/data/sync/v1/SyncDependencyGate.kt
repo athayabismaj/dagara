@@ -8,7 +8,7 @@ import id.dagara.app.data.local.model.SyncStatus
 
 /**
  * Menjaga urutan data yang saling bergantung ketika item lain boleh mendahului:
- * buka shift → penjualan/pengeluaran → tutup shift, dan pelanggan baru → notanya.
+ * buka shift → penjualan/catatan kas → tutup shift, dan pelanggan baru → notanya.
  *
  * Hanya induk yang masih antre (PENDING) yang menahan. Induk FAILED/IN_REVIEW dibiarkan diputuskan
  * server, karena bisa jadi server sudah memilikinya.
@@ -16,7 +16,7 @@ import id.dagara.app.data.local.model.SyncStatus
 internal class SyncDependencyGate(private val database: TbTerminalDatabase) {
     suspend fun mustWait(item: SyncQueueEntity): Boolean = when (item.entityType) {
         SyncEntityType.CUSTOMER -> false
-        SyncEntityType.TRANSACTION, SyncEntityType.CASH_EXPENSE -> pendingParents(item).isNotEmpty()
+        SyncEntityType.TRANSACTION, SyncEntityType.CASH_EXPENSE, SyncEntityType.CASH_IN -> pendingParents(item).isNotEmpty()
         SyncEntityType.CASH_SESSION -> item.operation == SyncOperation.UPDATE && closeMustWait(item)
     }
 
