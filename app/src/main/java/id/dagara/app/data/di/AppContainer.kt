@@ -57,6 +57,7 @@ import id.dagara.app.data.sync.BackendStatus
 import id.dagara.app.data.sync.NetworkMonitor
 import id.dagara.app.data.local.customer.LocalCustomerService
 import id.dagara.app.data.printer.label.labelOwner
+import id.dagara.app.data.sync.v1.NewCustomerSender
 import id.dagara.app.data.sync.v1.OfflineSyncActions
 import id.dagara.app.data.sync.v1.V1SyncEngine
 import id.dagara.app.data.sync.OfflineSyncScheduler
@@ -103,6 +104,7 @@ interface AppContainer {
     val terminalReceiptSequenceManager: TerminalReceiptSequenceManager
     val v1SyncEngine: V1SyncEngine
     val offlineSyncActions: OfflineSyncActions
+    val newCustomerSender: NewCustomerSender
     val localCustomerService: LocalCustomerService
     val networkMonitor: NetworkMonitor
     val backendHealthMonitor: BackendHealthMonitor
@@ -489,6 +491,10 @@ class DefaultAppContainer(
             ownerUserIdProvider = { sessionManager.resolveOwnerUserId() },
             onSyncCompleted = ::onOfflineSyncCompleted,
         )
+    }
+
+    override val newCustomerSender: NewCustomerSender by lazy {
+        NewCustomerSender(localDatabase, v1SyncEngine, ownerUserIdProvider = { sessionManager.resolveOwnerUserId() })
     }
 
     override val localCustomerService: LocalCustomerService by lazy {

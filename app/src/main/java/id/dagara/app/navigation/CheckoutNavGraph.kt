@@ -255,6 +255,7 @@ private fun cashierCheckoutViewModel(
             atomicLocalWrite = remember(appContainer) { RoomAtomicLocalWrite(appContainer.localDatabase) },
             businessZone = appContainer::businessZone,
             onSaleCompleted = appContainer.salePrinter::onSold,
+            sendNewCustomer = appContainer.newCustomerSender::send,
         )
     )
     val receiptIdentity = LocalReceiptIdentity.current

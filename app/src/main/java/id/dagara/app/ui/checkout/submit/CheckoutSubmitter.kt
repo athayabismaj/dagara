@@ -11,6 +11,7 @@ import id.dagara.app.data.repository.CheckoutRepository
 import id.dagara.app.data.repository.PosCatalogRepository
 import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.sync.runSuspendCatching
+import id.dagara.app.data.sync.v1.NewCustomerResult
 import id.dagara.app.ui.checkout.CheckoutPreviewDecision
 import id.dagara.app.ui.checkout.CheckoutUiState
 import id.dagara.app.ui.checkout.CheckoutUncertainOrders
@@ -35,6 +36,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 private const val DISCOUNT_NEEDS_SERVER_MESSAGE = "Diskon memerlukan koneksi ke server dan tidak tersedia saat offline."
+private val CUSTOMER_UNREACHABLE = UiText.DynamicString("Pelanggan baru belum bisa dikirim karena koneksi bermasalah. Coba lagi.")
 
 /** Tombol bayar: menghitung total resmi, meminta persetujuan bila perlu, lalu mengirim atau menyimpan di HP. */
 internal class CheckoutSubmitter(
@@ -53,6 +55,8 @@ internal class CheckoutSubmitter(
     private val awaitRestored: suspend () -> Unit,
     private val requestApproval: suspend (CheckoutPreview) -> Unit,
     private val onRefused: (code: String) -> Unit,
+    /** Mengirim pelanggan yang dibuat saat offline; tanpa ini kasir diminta mengirimnya sendiri. */
+    private val sendNewCustomer: (suspend (customerLocalId: Long) -> NewCustomerResult)? = null,
 ) {
     fun pay() {
         val initialState = uiState.value
@@ -84,7 +88,7 @@ internal class CheckoutSubmitter(
 
     private suspend fun payOnline() {
         terminalProblem(isOffline = false)?.let { return fail(UiText.DynamicString(it)) }
-        if (!adoptSyncedCustomer()) return
+        if (!adoptSyncedCustomer(::fail) { saveOfflineInstead(CUSTOMER_UNREACHABLE) }) return
         val items = when (val resolution = resolveOnlineCheckoutItems(uiState.value.cartItems)) {
             is OnlineCheckoutItemsResult.Success -> resolution.items
             is OnlineCheckoutItemsResult.Error -> return refuse(UiText.DynamicString(resolution.message))
@@ -159,7 +163,7 @@ internal class CheckoutSubmitter(
         if (state.cartItems.isEmpty() || !state.canStartCheckout() || state.activeOrderId in uncertainOrders) return
         scope.launch {
             if (connection.isOffline()) return@launch
-            if (checkOnlineCustomer(state.selectedCustomer, localLookup) is OnlineCustomerCheck.PendingSync) return@launch
+            if (checkOnlineCustomer(state.selectedCustomer, localLookup) !is OnlineCustomerCheck.Ready) return@launch
             val result = preview(state)
             if (result is RepositoryResult.Success) {
                 uiState.update { if (it.isStillPreviewedBy(state) && it.canStartCheckout()) it.withAuthoritativePreview(result.data) else it }
@@ -190,16 +194,21 @@ internal class CheckoutSubmitter(
         posCatalog?.let { source -> runSuspendCatching { source.refresh() } }
     }
 
-    /** Tukar pelanggan offline ke id server; `false` (dengan pesan) bila belum tersinkron. */
-    suspend fun adoptSyncedCustomer(): Boolean = when (val check = checkOnlineCustomer(uiState.value.selectedCustomer, localLookup)) {
-        is OnlineCustomerCheck.Ready -> {
-            uiState.update { it.copy(selectedCustomer = check.customer) }
-            true
+    /**
+     * Tukar pelanggan offline ke id server, dan kirim lebih dulu bila belum terkirim. `false` bila belum bisa: [onRefused]
+     * mendapat sebabnya, atau [onUnreachable] dijalankan bila servernya tidak terjangkau. Isian pesanan tidak disentuh.
+     */
+    suspend fun adoptSyncedCustomer(onRefused: (UiText) -> Unit, onUnreachable: suspend () -> Unit): Boolean {
+        val asked = uiState.value.selectedCustomer
+        val check = checkOnlineCustomer(asked, localLookup, sendNewCustomer)
+        // Kasir bisa mengganti pelanggan selama yang tadi dikirim.
+        if (uiState.value.selectedCustomer?.id != asked?.id) return adoptSyncedCustomer(onRefused, onUnreachable)
+        when (check) {
+            is OnlineCustomerCheck.Ready -> uiState.update { it.copy(selectedCustomer = check.customer) }
+            is OnlineCustomerCheck.PendingSync -> onRefused(UiText.DynamicString(check.message))
+            OnlineCustomerCheck.Unreachable -> onUnreachable()
         }
-        is OnlineCustomerCheck.PendingSync -> {
-            fail(UiText.DynamicString(check.message))
-            false
-        }
+        return check is OnlineCustomerCheck.Ready
     }
 
     private suspend fun terminalProblem(isOffline: Boolean): String? {

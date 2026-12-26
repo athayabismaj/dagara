@@ -43,6 +43,7 @@ import id.dagara.app.data.sync.SyncNowScheduleResult
 import id.dagara.app.data.sync.defaultElapsedRealtimeMillis
 import id.dagara.app.data.sync.isEffectivelyOffline
 import id.dagara.app.data.sync.runSuspendCatching
+import id.dagara.app.data.sync.v1.NewCustomerResult
 import id.dagara.app.navigation.AppAccessPolicy
 import id.dagara.app.ui.auth.QuickPinLockController
 import id.dagara.app.ui.checkout.controller.CartController
@@ -126,6 +127,8 @@ class CheckoutViewModel(
     private val businessZone: () -> ZoneId = { ReceiptNumberFormatter.WIB_ZONE },
     /** Penjualan sudah pasti tersimpan. [isActive]: pesanan di keranjang, bukan yang diparkir. */
     private val onSaleCompleted: (sale: CompletedSale, isActive: Boolean) -> Unit = { _, _ -> },
+    /** Mengirim pelanggan yang dibuat saat offline sebelum dipakai membayar online. */
+    private val sendNewCustomer: (suspend (customerLocalId: Long) -> NewCustomerResult)? = null,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(
         CheckoutUiState(
@@ -237,7 +240,7 @@ class CheckoutViewModel(
         uiState = _uiState,
         scope = viewModelScope,
         preview = { submitter.preview(it) },
-        adoptSyncedCustomer = { submitter.adoptSyncedCustomer() },
+        adoptSyncedCustomer = { onRefused, onUnreachable -> submitter.adoptSyncedCustomer(onRefused, onUnreachable) },
         clockMillis = clockMillis,
         allowChange = ::allowCheckoutIntentMutation,
         openPayment = { _checkoutEvents.tryEmit(CheckoutEvent.OpenPayment) },
@@ -294,6 +297,7 @@ class CheckoutViewModel(
         awaitRestored = { pendingSubmissionRestoreJob?.join() },
         requestApproval = approvals::requestFor,
         onRefused = ::refreshAfterRefusal,
+        sendNewCustomer = sendNewCustomer,
     )
     private var cashSessionLoadJob: Job? = null
     private var hasCompletedInitialCashSessionLoad = false
@@ -1221,6 +1225,7 @@ class CheckoutViewModel(
             atomicLocalWrite: AtomicLocalWrite,
             businessZone: () -> ZoneId,
             onSaleCompleted: (sale: CompletedSale, isActive: Boolean) -> Unit,
+            sendNewCustomer: suspend (customerLocalId: Long) -> NewCustomerResult,
         ): ViewModelProvider.Factory {
             return viewModelFactory {
                 CheckoutViewModel(
@@ -1253,6 +1258,7 @@ class CheckoutViewModel(
                     atomicLocalWrite = atomicLocalWrite,
                     businessZone = businessZone,
                     onSaleCompleted = onSaleCompleted,
+                    sendNewCustomer = sendNewCustomer,
                 )
             }
         }
