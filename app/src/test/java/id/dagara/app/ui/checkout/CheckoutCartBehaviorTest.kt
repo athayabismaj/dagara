@@ -23,7 +23,7 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class CheckoutCartBehaviorTest {
     private val dispatcher = StandardTestDispatcher()
-    private val server = FakeCheckoutServer()
+    private val server = FakeCheckoutServer(catalogPrice = 1_000L)
 
     /** 1 palet = 40 sak. */
     private val semen = posProduct("SMN", stock = "100", price = "1000").copy(
@@ -197,7 +197,7 @@ class CheckoutCartBehaviorTest {
         val vm = openApp()
         vm.addProduct(semen)
         server.losesNextAnswer = true
-        vm.submitCheckout(PaymentMethod.TUNAI, BigDecimal("1000"))
+        vm.prepareCheckout()
         advanceUntilIdle()
         assertTrue(vm.state.hasAmbiguousCheckout)
         val total = vm.total()

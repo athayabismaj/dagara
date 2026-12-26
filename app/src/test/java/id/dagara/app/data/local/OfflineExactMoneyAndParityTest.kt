@@ -15,13 +15,6 @@ import id.dagara.app.data.local.checkout.LocalCheckoutResult
 import id.dagara.app.data.local.checkout.LocalCheckoutService
 import id.dagara.app.data.local.database.TbTerminalDatabase
 import id.dagara.app.data.local.model.ScaledDecimal2
-import id.dagara.app.data.model.CheckoutDiscount
-import id.dagara.app.data.model.DiscountType
-import id.dagara.app.ui.checkout.CartItem
-import id.dagara.app.ui.checkout.PaymentMethod
-import id.dagara.app.ui.checkout.SplitPaymentLineUi
-import id.dagara.app.ui.checkout.checkoutChange
-import id.dagara.app.ui.checkout.validateSplitCheckoutPayment
 import java.math.BigDecimal
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -152,21 +145,6 @@ class OfflineExactMoneyAndParityTest {
         assertEquals("100000.00", cashReport.startingCash.toBigDecimal().toPlainString())
         assertEquals("20000.00", cashReport.totalCashSales.toBigDecimal().toPlainString())
         assertEquals("750.00", cashReport.totalExpense.toBigDecimal().toPlainString())
-
-        // Verify exact change (kembalian) calculations
-        val change = checkoutChange(amountPaidInput = "50000", total = BigDecimal("19999.95"))
-        assertEquals("30000.05", change.toPlainString())
-
-        val splitRes = validateSplitCheckoutPayment(
-            lines = listOf(
-                SplitPaymentLineUi(method = PaymentMethod.QRIS, amountInput = "10000"),
-                SplitPaymentLineUi(method = PaymentMethod.TUNAI, amountInput = "20000"),
-            ),
-            total = BigDecimal("25000.30"),
-            isDpMode = false,
-            customerSelected = false
-        )
-        assertEquals("4999.70", splitRes.changeAmount.toPlainString())
     }
 
     @Test

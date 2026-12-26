@@ -12,7 +12,6 @@ import id.dagara.app.ui.checkout.CheckoutUiState
 import id.dagara.app.ui.checkout.CheckoutViewModel
 import id.dagara.app.ui.checkout.DiscountTarget
 import id.dagara.app.ui.checkout.PendingReorderConflict
-import id.dagara.app.ui.checkout.components.PriceChangedDialog
 import id.dagara.app.ui.common.UiText
 import id.dagara.app.ui.checkout.components.QuickPinLockOverlay
 import id.dagara.app.ui.kasir.pelanggan.PilihPelangganSheet
@@ -94,9 +93,6 @@ internal fun KeranjangSheets(
             onAdd = { viewModel.resolveReorderConflict(replaceExisting = false) },
             onDismiss = viewModel::dismissReorderConflict,
         )
-    }
-    state.priceChangeNotice?.let { notice ->
-        PriceChangedDialog(notice = notice, onConfirm = viewModel::acknowledgePriceChange, onDismiss = viewModel::dismissPriceChange)
     }
     state.approvalRequest?.let { request ->
         PersetujuanPemilikDialog(

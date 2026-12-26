@@ -7,7 +7,10 @@ import id.dagara.app.data.local.database.PendingSubmissionStore
 import id.dagara.app.data.model.CheckoutSubmitCommand
 import id.dagara.app.data.sync.runSuspendCatching
 import id.dagara.app.ui.common.UiText
+import id.dagara.app.ui.common.parseWholeRupiahInput
+import id.dagara.app.ui.common.toWholeRupiahInputText
 import java.math.BigDecimal
+import java.time.LocalDate
 import java.util.UUID
 import kotlinx.serialization.encodeToString
 
@@ -39,16 +42,20 @@ internal class CheckoutUncertainOrders(
 
     operator fun contains(orderId: String): Boolean = orderId in orders
 
-    /** Catatan di HP, termasuk bentuk lama (`orderId` kosong). Catatan yang tidak terbaca sama sekali dibuang. */
+    /** Catatan yang isinya tidak terbaca saat [load] terakhir: tetap disimpan, dan kasir perlu memeriksa Riwayat. */
+    var unreadableCount = 0
+        private set
+
+    /** Catatan di HP, termasuk bentuk lama (`orderId` kosong). */
     suspend fun load(): List<UncertainOrder> {
         val records = store?.loadByScopePrefix(PendingSubmissionScopes.CHECKOUT).orEmpty()
             .filter { PendingSubmissionScopes.isCheckout(it.scope) }
-        val decoded = records.mapNotNull { record ->
-            record.toUncertainOrderOrNull() ?: run {
-                store?.clear(record.scope)
-                null
-            }
-        }
+        val decoded = records.mapNotNull { it.toUncertainOrderOrNull() }
+        val unreadable = records.filter { it.toUncertainOrderOrNull() == null }
+        // Setelah tiga hari kasir sudah diberi tahu setiap kali aplikasi dibuka, dan tidak ada lagi yang bisa diperiksa darinya.
+        val (forgotten, kept) = unreadable.partition { clockMillis() - it.createdAt > UNREADABLE_KEPT_MILLIS }
+        forgotten.forEach { store?.clear(it.scope) }
+        unreadableCount = kept.size
         val knownKeys = decoded.filter { it.orderId.isNotEmpty() }.map { it.command.idempotencyKey }.toSet()
         val (duplicates, unique) = decoded.partition { it.orderId.isEmpty() && it.command.idempotencyKey in knownKeys }
         duplicates.forEach { store?.clear(it.scope) }
@@ -95,15 +102,29 @@ internal class CheckoutUncertainOrders(
         orders[orderId]?.let { store?.save(it.toRecord(PendingSubmissionStatus.AMBIGUOUS)) }
     }
 
-    /** Hasilnya sudah pasti (tersimpan atau tidak): catatannya dilepas. */
+    /** Pasti tidak tersimpan: catatannya dilepas. Pesanan yang tersimpan ditutup lewat [OrderClosing]. */
     suspend fun settle(orderId: String) {
         val settled = orders[orderId] ?: return
         orders = orders - orderId
         store?.clear(settled.scope)
     }
 
-    suspend fun saveForOwner(ownerUserId: String, orders: List<UncertainOrder>) {
-        orders.forEach { store?.saveForOwner(ownerUserId, it.toRecord(PendingSubmissionStatus.AMBIGUOUS)) }
+    /** Hanya di penyimpanan; [forget] dipanggil setelah transaksinya sah. */
+    suspend fun deleteRecord(orderId: String): Boolean {
+        val scope = orders[orderId]?.scope ?: return true
+        return store?.tryClear(scope) != false
+    }
+
+    fun forget(orderId: String) {
+        orders = orders - orderId
+    }
+
+    suspend fun saveForOwner(ownerUserId: String) {
+        all.forEach { store?.saveForOwner(ownerUserId, it.toRecord(PendingSubmissionStatus.AMBIGUOUS)) }
+    }
+
+    private companion object {
+        const val UNREADABLE_KEPT_MILLIS = 72L * 60L * 60L * 1000L
     }
 
     private fun UncertainOrder.toRecord(status: PendingSubmissionStatus) = PendingSubmissionRecord(
@@ -142,9 +163,12 @@ internal fun CheckoutUiState.toPendingSnapshot(command: CheckoutSubmitCommand) =
     transactionDiscountValue = transactionDiscount?.value?.stripTrailingZeros()?.toPlainString(),
     selectedPaymentMethod = selectedPaymentMethod.name,
     amountPaidInput = amountPaidInput,
-    isSplitPaymentEnabled = isSplitPaymentEnabled,
-    isSplitDpMode = isSplitDpMode,
-    splitPaymentLines = splitPaymentLines.map { it.toPersistedLine() },
+    dpMethod = dpMethod.name,
+    mixedCash = mixedPayment.cashInput,
+    mixedOther = mixedPayment.otherInput,
+    mixedOtherMethod = mixedPayment.otherMethod.name,
+    transferAccountId = transferAccount?.id,
+    transferReference = transferReference,
     isDeliveryEnabled = isDeliveryEnabled,
     deliveryFee = deliveryFee.toPlainString(),
     deliveryFeeInput = deliveryFeeInput,
@@ -156,6 +180,7 @@ internal fun CheckoutUiState.toPendingSnapshot(command: CheckoutSubmitCommand) =
     deliverySpecialInstructions = deliverySpecialInstructions,
     activeQuotationId = activeQuotationId,
     activeQuotationNumber = activeQuotationNumber,
+    dueDate = dueDate?.toString(),
 )
 
 /**
@@ -208,14 +233,18 @@ private fun HeldCart.withSentTotal(order: UncertainOrder): HeldCart =
 private fun CheckoutUiState.withPaymentOf(order: UncertainOrder): CheckoutUiState {
     val saved = order.snapshot
     val restored = copy(
-        selectedPaymentMethod = parsePaymentMethodOrDefault(saved.selectedPaymentMethod),
-        isSplitPaymentEnabled = saved.isSplitPaymentEnabled,
-        isSplitDpMode = saved.isSplitDpMode,
-        splitPaymentLines = saved.splitPaymentLines.map { it.toSplitPaymentLineUi() },
+        selectedPaymentMethod = saved.paymentMethod(),
+        dpMethod = parsePaymentMethodOrDefault(saved.dpMethod),
+        mixedPayment = saved.mixedPayment(),
+        chosenAccountId = saved.transferAccountId,
+        transferReference = saved.transferReference,
+        chosenDueDate = saved.dueDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: order.command.issuedDueDate(),
     ).recalculateCheckoutState(cartItems, transactionDiscount)
     return restored.copy(
         finalTotal = order.command.expectedTotal?.toBigDecimal() ?: restored.finalTotal,
-        amountPaidInput = saved.amountPaidInput.ifBlank { restored.amountPaidInput },
+        amountPaidInput = saved.downPaymentOfOldLines() ?: saved.amountPaidInput.ifBlank { restored.amountPaidInput },
+        // Ketikan kasir, supaya tidak tertimpa bila pesanannya ternyata ditolak.
+        isExactCash = saved.amountPaidInput.toLongOrNull().let { it == null || it == order.command.expectedTotal },
     )
 }
 
@@ -268,6 +297,27 @@ private fun UncertainOrder.toHeldCart(): HeldCart {
         quotationNumber = saved.activeQuotationNumber,
     )
 }
+
+private fun PersistedCheckoutPendingSubmission.paymentMethod(): PaymentMethod = when {
+    !isSplitPaymentEnabled -> parsePaymentMethodOrDefault(selectedPaymentMethod)
+    isSplitDpMode -> PaymentMethod.DP
+    else -> PaymentMethod.CAMPUR
+}
+
+/** Baris dari versi lama diringkas menjadi dua bagian; yang dikirim ulang tetap kiriman aslinya. */
+private fun PersistedCheckoutPendingSubmission.mixedPayment(): MixedPayment {
+    if (!isSplitPaymentEnabled) {
+        return MixedPayment(mixedCash, mixedOther, mixedOtherMethod?.let(::parsePaymentMethodOrDefault) ?: PaymentMethod.TRANSFER)
+    }
+    val (cash, other) = splitPaymentLines.partition { parsePaymentMethodOrDefault(it.method) == PaymentMethod.TUNAI }
+    return MixedPayment(cash.sumText(), other.sumText(), other.firstOrNull()?.let { parsePaymentMethodOrDefault(it.method) } ?: PaymentMethod.TRANSFER)
+}
+
+private fun PersistedCheckoutPendingSubmission.downPaymentOfOldLines(): String? =
+    if (isSplitPaymentEnabled && isSplitDpMode) splitPaymentLines.sumText() else null
+
+private fun List<PersistedSplitPaymentLine>.sumText(): String =
+    sumOf { parseWholeRupiahInput(it.amountInput) ?: BigDecimal.ZERO }.toWholeRupiahInputText()
 
 private fun PersistedCheckoutPendingSubmission.parsedDeliveryFee(): BigDecimal =
     deliveryFee.toBigDecimalOrNull()?.coerceAtLeast(BigDecimal.ZERO) ?: BigDecimal.ZERO

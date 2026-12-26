@@ -190,7 +190,7 @@ class OnlineCheckoutQuantityResolverTest {
         )
         vm.updateCartQuantity("prod-1__sec", 3)
 
-        vm.submitCheckout(PaymentMethod.TUNAI, BigDecimal("75000"))
+        vm.prepareCheckout()
         advanceUntilIdle()
 
         val previewCmd = fakeRepo.previewCommands.single()
@@ -227,7 +227,7 @@ class OnlineCheckoutQuantityResolverTest {
         vm.addProduct(product, isSecondary = false)
         vm.addProduct(product, isSecondary = true)
 
-        vm.submitCheckout(PaymentMethod.TUNAI, BigDecimal("35000"))
+        vm.prepareCheckout()
         advanceUntilIdle()
 
         val previewItems = fakeRepo.previewCommands.single().items
@@ -259,7 +259,7 @@ class OnlineCheckoutQuantityResolverTest {
             isSecondary = true,
         )
 
-        vm.submitCheckout(PaymentMethod.TUNAI, BigDecimal("21250"))
+        vm.prepareCheckout()
         advanceUntilIdle()
 
         assertTrue(fakeRepo.previewCommands.isEmpty())
@@ -288,7 +288,6 @@ class OnlineCheckoutQuantityResolverTest {
             paymentMethod = PaymentMethod.TUNAI,
             amountPaid = BigDecimal("75000"),
             paymentLines = null,
-            isSplitDpMode = false,
             customerId = null,
             notes = null,
             transactionDiscount = null,

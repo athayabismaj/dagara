@@ -44,7 +44,7 @@ class ThermalPrinterManager(
 
         if (prefs.printerConnectionType == "SYSTEM") {
             // Caller should open Android Print Framework dialog
-            return@withContext PrinterResult.Error("USE_SYSTEM_PRINT")
+            return@withContext PrinterResult.Error("USE_SYSTEM_PRINT", PrinterErrorReason.SYSTEM_ONLY)
         }
 
         val cachedConfig = if (storeSettings == null) localAppSettingsDataSource.getCachedStoreConfig() else null

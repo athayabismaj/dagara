@@ -286,7 +286,7 @@ class ParkedOrderRefreshTest {
         val vm = openApp()
         add(vm, "A", "2")
         server.losesNextAnswer = true
-        vm.prepareCheckout(PaymentMethod.TUNAI, BigDecimal("20000"))
+        vm.prepareCheckout()
         advanceUntilIdle()
         assertTrue(vm.uiState.value.hasAmbiguousCheckout)
 
@@ -317,7 +317,7 @@ class ParkedOrderRefreshTest {
         val vm = openApp()
         add(vm, "A")
         server.dropsNextRequest = true
-        vm.prepareCheckout(PaymentMethod.TUNAI, BigDecimal("10000"))
+        vm.prepareCheckout()
         advanceUntilIdle()
         setPrice("A", 12_000)
         assertNull(item(vm).notice)

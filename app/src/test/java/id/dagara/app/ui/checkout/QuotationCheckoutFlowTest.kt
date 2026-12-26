@@ -43,8 +43,8 @@ class QuotationCheckoutFlowTest {
     @Test
     fun previewCommand_carriesActiveQuotation() {
         val items = listOf(CheckoutSubmitItem(productId = "prod-semen", quantity = BigDecimal.ONE))
-        assertEquals("q-1", state(listOf(semen(1))).buildPreviewCommand(items, PaymentMethod.TUNAI).quotationId)
-        assertNull(state(listOf(semen(1)), quotationId = null).buildPreviewCommand(items, PaymentMethod.TUNAI).quotationId)
+        assertEquals("q-1", state(listOf(semen(1))).buildPreviewCommand(items).quotationId)
+        assertNull(state(listOf(semen(1)), quotationId = null).buildPreviewCommand(items).quotationId)
     }
 
     @Test

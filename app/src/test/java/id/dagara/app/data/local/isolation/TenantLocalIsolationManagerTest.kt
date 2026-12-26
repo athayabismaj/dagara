@@ -91,6 +91,19 @@ class TenantLocalIsolationManagerTest {
 
     /** Status baru yang belum terkirim tidak boleh lolos dari hitungan ini: datanya ikut terhapus saat pindah usaha. */
     @Test
+    fun lastSaleScreenIsNotUnsentDataAndNeverBlocksTenantSwitch() = runBlocking {
+        settings.setActiveTenant("tenant-a", "toko-a", "Toko A")
+        db.pendingSubmissionDao().upsert(
+            PendingSubmissionEntity(
+                ownerUserId = "kasir-1", scope = PendingSubmissionScopes.LAST_SALE, idempotencyKey = "order-1",
+                intentJson = "TRX-1", status = "IN_FLIGHT", createdAt = 1L, updatedAt = 1L,
+            ),
+        )
+        assertEquals(0, manager.readBlockingSummary("kasir-1").unsyncedDataCount)
+        assertFalse(manager.prepareForTenant("tenant-b") is TenantIsolationResult.Blocked)
+    }
+
+    @Test
     fun everyUnsentStatusBlocksTenantSwitchAndKeepsTheData() = runBlocking {
         SyncStatus.entries.filter { it.isUnsent }.forEachIndexed { index, status ->
             db.clearAllTables()

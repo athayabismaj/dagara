@@ -17,18 +17,12 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
-import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
 import id.dagara.app.data.model.CashTransactionDetail
 import id.dagara.app.data.model.CashTransactionItem
-import id.dagara.app.ui.checkout.CartItem
-import id.dagara.app.ui.checkout.CashierPaymentScreen
-import id.dagara.app.ui.checkout.CheckoutUiState
-import id.dagara.app.ui.checkout.PaymentMethod
-import id.dagara.app.ui.checkout.Product
 import id.dagara.app.ui.dashboard.admin.AdminDestination
 import id.dagara.app.ui.dashboard.admin.LocalAdminDestinationNavigator
 import id.dagara.app.ui.theme.DagaraTheme
@@ -320,153 +314,5 @@ class CashierIndustryLayoutTest {
 
         composeRule.onNodeWithTag("detail-struk-reorder-btn").assertIsDisplayed().performClick()
         assertEquals(1, reorderClicks)
-    }
-
-    @Test
-    @Config(qualifiers = "w412dp-h915dp-mdpi")
-    fun cashierPaymentPhoneRendersSaasLayoutAndCompletesCashCheckout() {
-        var checkoutClicks = 0
-        val selectedMethods = mutableListOf<PaymentMethod>()
-        val splitToggles = mutableListOf<Boolean>()
-        val sampleState = posStateWithCartItem().copy(
-            subtotal = BigDecimal("144000"),
-            finalTotal = BigDecimal("144000"),
-            selectedPaymentMethod = PaymentMethod.TUNAI,
-            amountPaidInput = "150000",
-        )
-
-        composeRule.setContent {
-            DagaraTheme {
-                CashierPaymentScreen(
-                    name = "Andi",
-                    role = "kasir",
-                    state = sampleState,
-                    onOpenCustomerPicker = {},
-                    onOpenNotaDiscount = {},
-                    onSelectPayment = { selectedMethods.add(it) },
-                    onAmountPaidChanged = {},
-                    onToggleSplitPayment = { splitToggles.add(it) },
-                    onCheckout = { checkoutClicks++ },
-                    onBackToCart = {},
-                )
-            }
-        }
-
-        composeRule.onNodeWithText("Pembayaran").assertIsDisplayed()
-        composeRule.onNodeWithText("Total tagihan").assertDoesNotExist()
-        composeRule.onNodeWithText("Subtotal").assertDoesNotExist()
-        composeRule.onNodeWithText("Metode pembayaran").assertIsDisplayed()
-        composeRule.onNodeWithText("Uang tunai diterima").assertIsDisplayed()
-        composeRule.onNodeWithText("Kembalian").assertIsDisplayed()
-        composeRule.onNodeWithTag("payment-method-qris").performClick()
-        composeRule.onNodeWithTag("payment-method-dp").performClick()
-        assertEquals(listOf(PaymentMethod.QRIS, PaymentMethod.DP), selectedMethods)
-
-        composeRule.onNodeWithTag("payment-split-toggle").performClick()
-        assertEquals(listOf(true), splitToggles)
-
-        composeRule.onNodeWithTag("payment-submit-button").assertIsDisplayed().performClick()
-        assertEquals(1, checkoutClicks)
-    }
-
-    @Test
-    @Config(qualifiers = "w412dp-h915dp-mdpi")
-    fun cashierPaymentPhoneShowsSummaryCardWhenDiscountApplied() {
-        val sampleState = posStateWithCartItem().copy(
-            subtotal = BigDecimal("144000"),
-            transactionDiscountAmount = BigDecimal("10000"),
-            totalDiscount = BigDecimal("10000"),
-            finalTotal = BigDecimal("134000"),
-            selectedPaymentMethod = PaymentMethod.TUNAI,
-            amountPaidInput = "150000",
-        )
-
-        composeRule.setContent {
-            DagaraTheme {
-                CashierPaymentScreen(
-                    name = "Andi",
-                    role = "kasir",
-                    state = sampleState,
-                    onOpenCustomerPicker = {},
-                    onOpenNotaDiscount = {},
-                    onSelectPayment = {},
-                    onAmountPaidChanged = {},
-                    onCheckout = {},
-                    onBackToCart = {},
-                )
-            }
-        }
-
-        composeRule.onNodeWithText("Total tagihan").assertIsDisplayed()
-        composeRule.onNodeWithText("Subtotal").assertIsDisplayed()
-    }
-
-    @Test
-    @Config(qualifiers = "w1280dp-h800dp-mdpi")
-    fun cashierPaymentTablet_cartIsReadOnlyAndUbahGoesBack() {
-        var backClicks = 0
-        var checkoutClicks = 0
-        val sampleState = posStateWithCartItem().copy(
-            subtotal = BigDecimal("144000"),
-            finalTotal = BigDecimal("144000"),
-            selectedPaymentMethod = PaymentMethod.TUNAI,
-            amountPaidInput = "150000",
-        )
-
-        composeRule.setContent {
-            DagaraTheme {
-                CashierPaymentScreen(
-                    name = "Andi",
-                    role = "kasir",
-                    state = sampleState,
-                    onOpenCustomerPicker = {},
-                    onOpenNotaDiscount = {},
-                    onSelectPayment = {},
-                    onAmountPaidChanged = {},
-                    onCheckout = { checkoutClicks++ },
-                    onBackToCart = { backClicks++ },
-                )
-            }
-        }
-
-        composeRule.onNodeWithTag("keranjang-baca").assertIsDisplayed()
-        composeRule.onNodeWithText("Semen Tiga Roda 50kg").assertIsDisplayed()
-        composeRule.onNodeWithText("2 sak × Rp 72.000").assertIsDisplayed()
-        // Isi keranjang tidak bisa diubah selama Pembayaran terbuka.
-        composeRule.onNodeWithTag("keranjang-tambah-prod-1").assertDoesNotExist()
-        composeRule.onNodeWithTag("keranjang-diskon-nota").assertDoesNotExist()
-        composeRule.onNodeWithTag("payment-discount-action").assertDoesNotExist()
-        composeRule.onNodeWithTag("keranjang-ubah").performClick()
-        assertEquals(1, backClicks)
-        composeRule.onNodeWithTag("payment-submit-button").assertIsDisplayed().performClick()
-        assertEquals(1, checkoutClicks)
-    }
-
-    private fun posStateWithCartItem(): CheckoutUiState {
-        val product = Product(
-            productId = "prod-1",
-            name = "Semen Tiga Roda 50kg",
-            unitPrice = BigDecimal("72000"),
-            sku = "SMN-50",
-            unitName = "sak",
-            categoryName = "Semen",
-            stockQty = BigDecimal("40"),
-        )
-        val cartItem = CartItem(
-            productId = product.productId,
-            productName = product.name,
-            unitPrice = product.unitPrice,
-            quantity = 2,
-            sku = product.sku,
-            unitName = product.unitName,
-        )
-        return CheckoutUiState(
-            products = listOf(product),
-            cartItems = listOf(cartItem),
-            subtotal = BigDecimal("144000"),
-            finalTotal = BigDecimal("144000"),
-            hasActiveCashSession = true,
-            isCashSessionLoading = false,
-        )
     }
 }

@@ -111,7 +111,7 @@ class QuotationOrderTest {
     }
 
     private fun TestScope.pay(vm: CheckoutViewModel) {
-        vm.prepareCheckout(PaymentMethod.TUNAI, vm.uiState.value.finalTotal)
+        vm.prepareCheckout()
         advanceUntilIdle()
     }
 

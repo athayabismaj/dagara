@@ -10,8 +10,10 @@ import androidx.compose.ui.test.onNodeWithText
 import id.dagara.app.data.model.CashTransactionDetail
 import id.dagara.app.data.model.CashTransactionItem
 import id.dagara.app.data.model.DocumentBusinessProfile
+import id.dagara.app.ui.checkout.CartItem
 import id.dagara.app.ui.checkout.CheckoutUiState
-import id.dagara.app.ui.checkout.components.PaymentBreakdownRows
+import id.dagara.app.ui.kasir.bayar.BayarActions
+import id.dagara.app.ui.kasir.bayar.BayarScreen
 import id.dagara.app.ui.kasir.keranjang.components.KeranjangRincian
 import id.dagara.app.ui.kasir.keranjang.rincianRows
 import id.dagara.app.ui.salestransactions.ReceiptSummaryCard
@@ -136,7 +138,8 @@ class DeliveryFeeScreenTest {
     }
 
     @Test fun `pembayaran`() {
-        composeRule.setContent { DagaraTheme { Column { PaymentBreakdownRows(state) } } }
+        val cart = listOf(CartItem("1", "Semen", money("64000"), 1))
+        composeRule.setContent { DagaraTheme { BayarScreen(state.copy(cartItems = cart), BayarActions(), storeName = "", fleetOptions = emptyList(), qrisImage = null) } }
         assertOutsideTotal()
     }
 

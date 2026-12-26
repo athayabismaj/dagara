@@ -80,7 +80,15 @@ internal fun CustomerAvatar(customer: Customer?, colors: DagaraColorTokens) {
 
 /** Baris pelanggan. Tanpa [onClick] hanya untuk dibaca. */
 @Composable
-internal fun KeranjangCustomerCard(customer: Customer?, onClick: (() -> Unit)?, colors: DagaraColorTokens, modifier: Modifier = Modifier) {
+internal fun KeranjangCustomerCard(
+    customer: Customer?,
+    onClick: (() -> Unit)?,
+    colors: DagaraColorTokens,
+    modifier: Modifier = Modifier,
+    /** Berada di dalam kartu lain. */
+    isInset: Boolean = false,
+    enabled: Boolean = true,
+) {
     val content: @Composable () -> Unit = {
         Row(
             modifier = Modifier.heightIn(min = 60.dp).padding(horizontal = 16.dp, vertical = 8.dp),
@@ -104,12 +112,13 @@ internal fun KeranjangCustomerCard(customer: Customer?, onClick: (() -> Unit)?, 
         }
     }
     val shape = RoundedCornerShape(12.dp)
-    val border = BorderStroke(1.dp, colors.garis)
+    val border = if (isInset) null else BorderStroke(1.dp, colors.garis)
+    val container = if (isInset) colors.disentuh else colors.permukaan
     val tagged = modifier.fillMaxWidth().testTag("keranjang-pelanggan")
     if (onClick != null) {
-        Surface(onClick = onClick, shape = shape, color = colors.permukaan, border = border, modifier = tagged, content = content)
+        Surface(onClick = onClick, enabled = enabled, shape = shape, color = container, border = border, modifier = tagged, content = content)
     } else {
-        Surface(shape = shape, color = colors.permukaan, border = border, modifier = tagged, content = content)
+        Surface(shape = shape, color = container, border = border, modifier = tagged, content = content)
     }
 }
 

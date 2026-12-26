@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import id.dagara.app.data.local.entity.LocalCustomerEntity
+import id.dagara.app.data.local.model.ScaledDecimal2
 import id.dagara.app.data.local.model.SyncStatus
 import kotlinx.coroutines.flow.Flow
 
@@ -74,6 +75,9 @@ interface CustomerDao {
         status: SyncStatus,
         updatedAt: Long
     ): Unit
+
+    @Query("UPDATE local_customers SET outstandingAmount = outstandingAmount + :amount WHERE serverId = :serverId")
+    suspend fun addOutstanding(serverId: String, amount: ScaledDecimal2): Unit
 
     @Query("UPDATE local_customers SET deletedAt = :deletedAt, syncStatus = :status WHERE localId = :localId")
     suspend fun markDeleted(

@@ -27,6 +27,7 @@ import id.dagara.app.ui.checkout.buildCreateQuotationCommand
 import id.dagara.app.ui.checkout.itemsWithoutOtherQuotation
 import id.dagara.app.ui.checkout.mergeReorderItemsIntoCart
 import id.dagara.app.ui.checkout.recalculateCheckoutState
+import id.dagara.app.ui.checkout.withDefaultPayment
 import id.dagara.app.ui.common.UiText
 import java.math.BigDecimal
 import kotlinx.coroutines.CoroutineScope
@@ -344,13 +345,8 @@ internal class QuotationController(
                 deliveryRecipientPhone = customerPhone,
                 deliveryVehiclePlate = "",
                 deliverySpecialInstructions = "",
-                isSplitPaymentEnabled = false,
-                isSplitDpMode = false,
-                splitPaymentLines = emptyList(),
-                amountPaidInput = "",
-                selectedPaymentMethod = PaymentMethod.TUNAI,
                 quickFeedbackMessage = feedback,
-            ).recalculateCheckoutState(
+            ).withDefaultPayment().recalculateCheckoutState(
                 items = plan.items,
                 discount = transactionDiscount,
             )

@@ -1,5 +1,6 @@
 package id.dagara.app.ui.checkout
 
+import id.dagara.app.data.local.customer.CustomerCredit
 import id.dagara.app.data.model.CheckoutDiscount
 import id.dagara.app.data.model.CheckoutPreview
 import id.dagara.app.data.model.Customer
@@ -8,6 +9,7 @@ import id.dagara.app.data.repository.PosCatalogSort
 import id.dagara.app.ui.common.UiText
 import java.math.BigDecimal
 import java.time.Instant
+import java.time.LocalDate
 
 /** Saringan dan kesegaran daftar produk Kasir. Dipertahankan selama pindah halaman dan layar diputar. */
 data class PosCatalogUiState(
@@ -83,9 +85,23 @@ data class CheckoutUiState(
     val isPreviewLoading: Boolean = false,
     val selectedPaymentMethod: PaymentMethod = PaymentMethod.TUNAI,
     val amountPaidInput: String = "",
-    val isSplitPaymentEnabled: Boolean = false,
-    val isSplitDpMode: Boolean = false,
-    val splitPaymentLines: List<SplitPaymentLineUi> = emptyList(),
+    /** Uang diterima mengikuti total sampai kasir mengetik jumlahnya sendiri. */
+    val isExactCash: Boolean = true,
+    /** Hari ini menurut zona waktu usaha. */
+    val businessToday: LocalDate? = null,
+    /** Jatuh tempo pilihan kasir; kosong = mengikuti termin pelanggan. */
+    val chosenDueDate: LocalDate? = null,
+    /** Hanya terisi selama pelanggan terpilih membeli tempo atau DP. */
+    val customerCredit: CustomerCredit? = null,
+    /** DP diterima lewat [PaymentMethod.TUNAI] atau [PaymentMethod.TRANSFER]. */
+    val dpMethod: PaymentMethod = PaymentMethod.TUNAI,
+    val mixedPayment: MixedPayment = MixedPayment(),
+    /** Rekening toko; yang pertama dipakai sampai kasir memilih yang lain. */
+    val transferAccounts: List<TransferAccount> = emptyList(),
+    val chosenAccountId: String? = null,
+    val transferReference: String = "",
+    /** Ketikan terakhir melewati batas, jadi kasir perlu diberi tahu. */
+    val isTransferReferenceCut: Boolean = false,
     val activeCashSession: ActiveCashSessionUi? = null,
     val hasActiveCashSession: Boolean = false,
     val canOpenCashSession: Boolean = true,
@@ -97,10 +113,12 @@ data class CheckoutUiState(
     val isLoadingMoreProducts: Boolean = false,
     val isCustomerLoading: Boolean = false,
     val isLoading: Boolean = false,
+    /** Penjualan yang baru selesai; tetap ada sampai kasir memulai transaksi baru. */
+    val completedSale: CompletedSale? = null,
     val productError: UiText? = null,
     val customerError: UiText? = null,
     val errorEvent: UiText? = null,
-    /** PRICE_CHANGED dari checkout: total server berbeda dari preview; kasir wajib konfirmasi. */
+    /** Total berubah sejak tombol bayar ditekan; kasir melihat keduanya lalu menekan lagi. */
     val priceChangeNotice: id.dagara.app.data.repository.v1.PriceChangeNotice? = null,
     val scanNotification: String? = null,
     val lastScan: ScanOutcome? = null,
@@ -127,7 +145,6 @@ data class CheckoutUiState(
     val customerPickerQuery: String = "",
     val isQuickAddCustomerOpen: Boolean = false,
     val isQuickCustomerSubmitting: Boolean = false,
-    val isQrisDialogOpen: Boolean = false,
     val storeQris: StoreQrisStatus = StoreQrisStatus.NOT_DOWNLOADED,
     val isQrisImageDownloading: Boolean = false,
     val isCameraScannerOpen: Boolean = false,
@@ -157,13 +174,6 @@ data class PendingReorderConflict(
     val quotationId: String? = null,
     val quotationNumber: String? = null,
     val transactionDiscount: CheckoutDiscount? = null,
-)
-
-data class SplitPaymentLineUi(
-    val id: String = java.util.UUID.randomUUID().toString(),
-    val method: PaymentMethod = PaymentMethod.TUNAI,
-    val amountInput: String = "",
-    val reference: String = ""
 )
 
 data class HeldCart(
@@ -283,32 +293,6 @@ data class CartItem(
         }
 }
 
-enum class PaymentMethod {
-    TUNAI,
-    TRANSFER,
-    QRIS,
-    HUTANG,
-    DP;
+enum class PaymentMethod { TUNAI, TRANSFER, QRIS, HUTANG, DP, CAMPUR }
 
-    fun displayName(): String {
-        return when (this) {
-            TUNAI -> "Tunai"
-            TRANSFER -> "Transfer"
-            QRIS -> "QRIS"
-            HUTANG -> "Hutang"
-            DP -> "DP"
-        }
-    }
-}
-
-fun PaymentMethod.apiValue(): String {
-    return when (this) {
-        PaymentMethod.TUNAI -> "tunai"
-        PaymentMethod.TRANSFER -> "transfer"
-        PaymentMethod.QRIS -> "qris"
-        PaymentMethod.HUTANG -> "hutang"
-        PaymentMethod.DP -> "dp"
-    }
-}
-
-fun PaymentMethod.displayName(): String = this.displayName()
+fun PaymentMethod.apiValue(): String = name.lowercase(java.util.Locale.ROOT)

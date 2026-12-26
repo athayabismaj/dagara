@@ -6,12 +6,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -27,6 +29,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -271,6 +274,9 @@ internal fun KasirPrimaryButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     isBusy: Boolean = false,
+    /** Tulisan di samping putaran selama menunggu. */
+    busyLabel: String? = null,
+    icon: ImageVector? = null,
 ) {
     Button(
         onClick = onClick,
@@ -286,19 +292,16 @@ internal fun KasirPrimaryButton(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
         modifier = modifier.heightIn(min = 52.dp),
     ) {
+        val content = if (enabled) colors.teksTombolHijau else colors.teksKedua
+        val shown = if (isBusy) busyLabel else label
         if (isBusy) {
-            CircularProgressIndicator(color = colors.teksKedua, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
-        } else {
-            Text(
-                label,
-                maxLines = 1,
-                style = berandaTextStyle(
-                    fontSize = 16.sp,
-                    lineHeight = 24.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = if (enabled) colors.teksTombolHijau else colors.teksKedua,
-                ),
-            )
+            CircularProgressIndicator(color = content, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
+        } else if (icon != null) {
+            Icon(icon, contentDescription = null, tint = content, modifier = Modifier.size(20.dp))
+        }
+        if (shown != null) {
+            if (isBusy || icon != null) Spacer(Modifier.width(8.dp))
+            Text(shown, maxLines = 1, style = berandaTextStyle(fontSize = 16.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold, color = content))
         }
     }
 }

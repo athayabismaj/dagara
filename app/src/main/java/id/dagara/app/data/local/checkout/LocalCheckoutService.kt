@@ -1,6 +1,7 @@
 package id.dagara.app.data.local.checkout
 
 import androidx.room.withTransaction
+import id.dagara.app.data.local.database.LocalTransactionRouteId
 import id.dagara.app.data.local.database.TbTerminalDatabase
 import id.dagara.app.data.local.entity.LocalPaymentEntity
 import id.dagara.app.data.local.entity.LocalReceivableEntity
@@ -13,7 +14,9 @@ import id.dagara.app.data.local.model.SyncEntityType
 import id.dagara.app.data.local.model.SyncOperation
 import id.dagara.app.data.local.model.SyncStatus
 import id.dagara.app.data.local.receipt.ReceiptAllocationResult
+import id.dagara.app.data.local.receipt.ReceiptNumberFormatter
 import id.dagara.app.data.local.receipt.TerminalReceiptSequenceManager
+import id.dagara.app.data.remote.v1.SyncCheckoutRequestDto
 import id.dagara.app.data.remote.v1.SyncEntityRefDto
 import id.dagara.app.data.sync.OfflineSessionAgePolicy
 import id.dagara.app.data.sync.TrustedOfflineClock
@@ -21,6 +24,7 @@ import id.dagara.app.data.sync.runSuspendCatching
 import id.dagara.app.data.sync.v1.SyncPayloads
 import java.math.BigDecimal
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
@@ -30,8 +34,23 @@ class LocalCheckoutService(
     private val clockMillis: () -> Long = { System.currentTimeMillis() },
     private val trustedOfflineClock: TrustedOfflineClock? = null,
     private val receiptSequenceManager: TerminalReceiptSequenceManager? = null,
+    private val businessZoneProvider: () -> ZoneId = { ReceiptNumberFormatter.WIB_ZONE },
 ) {
-    suspend fun saveCheckout(command: LocalCheckoutCommand): LocalCheckoutResult {
+    /** Penjualan dengan kunci ini sudah tersimpan di HP dan punya antrean kirimnya sendiri. */
+    suspend fun findSaved(clientGeneratedId: String): SavedOfflineSale? {
+        val sale = database.transactionDao().getByClientGeneratedId(clientGeneratedId) ?: return null
+        val payload = database.syncQueueDao().getLatestForEntity(sale.localId, SyncEntityType.TRANSACTION)
+            ?.payloadJson?.let(SyncPayloads::decodeCheckout) ?: return null
+        val issuedOn = Instant.ofEpochMilli(sale.occurredAt).atZone(businessZoneProvider()).toLocalDate()
+        return SavedOfflineSale(sale.localId, payload, dueDate = payload.dueDays?.let { issuedOn.plusDays(it.toLong()) })
+    }
+
+    /** Lebih longgar daripada [findSaved]: `true` juga bila rincian kirimannya sudah tidak ada. */
+    suspend fun isSaved(clientGeneratedId: String): Boolean =
+        database.transactionDao().countByClientGeneratedId(clientGeneratedId) > 0
+
+    /** [alongside] ditulis dalam transaksi yang sama, setelah penjualannya; bila gagal, penjualannya ikut batal. */
+    suspend fun saveCheckout(command: LocalCheckoutCommand, alongside: suspend (SavedOfflineSale) -> Unit = {}): LocalCheckoutResult {
         val validationError = validate(command)
         if (validationError != null) {
             return LocalCheckoutResult.Failed(validationError)
@@ -185,6 +204,8 @@ class LocalCheckoutService(
                     )
                 )
 
+                alongside(checkNotNull(findSaved(transactionClientId)) { "Penjualan tidak terbaca setelah disimpan." })
+
                 LocalCheckoutResult.Success(
                     transactionLocalId = transactionLocalId,
                     transactionClientGeneratedId = transactionClientId,
@@ -318,7 +339,8 @@ class LocalCheckoutService(
             syncStatus = SyncStatus.PENDING,
             createdAt = now,
             updatedAt = now,
-            occurredAt = occurredAt
+            occurredAt = occurredAt,
+            dueDate = v1?.dueDate?.atStartOfDay(businessZoneProvider())?.toInstant()?.toEpochMilli(),
         )
     }
 
@@ -342,6 +364,7 @@ class LocalCheckoutService(
                 occurredAtMillis = occurredAt,
                 sessionRef = sessionRef,
                 customerRef = customerRef,
+                zone = businessZoneProvider(),
             )
         )
     }
@@ -357,7 +380,7 @@ class LocalCheckoutService(
 
     private fun localTransactionCode(occurredAt: Long): String {
         val dateKey = Instant.ofEpochMilli(occurredAt)
-            .atZone(ZoneId.of("Asia/Jakarta"))
+            .atZone(businessZoneProvider())
             .toLocalDate()
             .format(DATE_FORMATTER)
         val suffix = LocalIdGenerator.clientGeneratedId("LCL")
@@ -371,4 +394,10 @@ class LocalCheckoutService(
         private const val CASH_SESSION_OPEN = "OPEN"
         val DATE_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyyMMdd")
     }
+}
+
+/** Penjualan offline yang sudah tersimpan, dengan isi yang akan (atau sudah) dikirim. */
+data class SavedOfflineSale(val localId: Long, val payload: SyncCheckoutRequestDto, val dueDate: LocalDate?) {
+    /** Untuk membuka struknya selama belum terkirim. */
+    val routeId: String get() = LocalTransactionRouteId.encode(localId)
 }

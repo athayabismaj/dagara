@@ -47,6 +47,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
@@ -150,6 +151,9 @@ internal fun KasirTextField(
     visualTransformation: VisualTransformation = VisualTransformation.None,
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
+    /** Kotak berwarna tanpa garis, untuk isian di dalam kartu halaman. */
+    isFilled: Boolean = false,
+    textStyle: TextStyle = berandaTextStyle(fontSize = 15.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium, color = colors.teks, tabularNumbers = true),
 ) {
     val interaction = remember { MutableInteractionSource() }
     val isFocused by interaction.collectIsFocusedAsState()
@@ -157,6 +161,7 @@ internal fun KasirTextField(
     val border = when {
         isError -> colors.merah
         isFocused -> colors.fokus
+        isFilled -> Color.Transparent
         else -> colors.garisKolom
     }
     if (title != null) {
@@ -177,14 +182,14 @@ internal fun KasirTextField(
         keyboardActions = keyboardActions,
         visualTransformation = visualTransformation,
         cursorBrush = SolidColor(colors.fokus),
-        textStyle = berandaTextStyle(fontSize = 15.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium, color = colors.teks, tabularNumbers = true),
+        textStyle = textStyle,
         modifier = modifier.fillMaxWidth().semantics { contentDescription = label }.testTag(testTag),
         decorationBox = { inner ->
             Row(
                 modifier = Modifier
                     .heightIn(min = 48.dp)
                     .clip(shape)
-                    .background(colors.permukaan)
+                    .background(if (isFilled) colors.disentuh else colors.permukaan)
                     .border(if (isFocused || isError) 2.dp else 1.dp, border, shape)
                     .padding(start = 14.dp, end = if (trailing == null) 14.dp else 4.dp)
                     .padding(vertical = if (minLines == 1) 0.dp else 12.dp),
@@ -198,7 +203,7 @@ internal fun KasirTextField(
                             placeholder,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            style = berandaTextStyle(fontSize = 15.sp, lineHeight = 22.sp, color = colors.teksContoh),
+                            style = textStyle.copy(color = colors.teksContoh, fontWeight = FontWeight.Normal),
                         )
                     }
                     inner()

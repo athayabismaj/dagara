@@ -17,6 +17,7 @@ import android.print.PrintManager
 import android.print.pdf.PrintedPdfDocument
 import id.dagara.app.data.local.database.CachedStoreConfig
 import id.dagara.app.data.model.CashTransactionDetail
+import id.dagara.app.data.model.PaymentReference
 import id.dagara.app.data.model.oldReceiptNumber
 import id.dagara.app.data.model.receiptNumber
 import id.dagara.app.data.model.remainingAmount
@@ -197,7 +198,7 @@ internal fun buildReceiptShareText(
     sb.appendLine("Metode    : $methods")
     if (checkoutPayments.size > 1 || checkoutPayments.any { !it.reference.isNullOrBlank() }) {
         checkoutPayments.forEach { p ->
-            val refSuffix = p.reference?.trim()?.takeIf { it.isNotBlank() }?.let { " (Ref: $it)" } ?: ""
+            val refSuffix = PaymentReference.parse(p.reference)?.parts?.joinToString(", ", " (", ")").orEmpty()
             sb.appendLine("  • ${formatReceiptPaymentMethod(p.method)}: ${p.amount.formatReceiptMoney()}$refSuffix")
         }
     }
@@ -765,7 +766,7 @@ private class TransactionReceiptPrintAdapter(
         val pdfCheckoutPayments = transaction.activeCheckoutPayments()
         if (pdfCheckoutPayments.size > 1 || pdfCheckoutPayments.any { !it.reference.isNullOrBlank() }) {
             pdfCheckoutPayments.forEach { p ->
-                val refText = p.reference?.trim()?.takeIf { it.isNotBlank() }?.let { " ($it)" } ?: ""
+                val refText = PaymentReference.parse(p.reference)?.parts?.joinToString(", ", " (", ")").orEmpty()
                 canvas.drawText("Bayar ${formatReceiptPaymentMethod(p.method)}$refText", summarySplitX + 12f, yRight + 4f, totalLabelPaint)
                 canvas.drawText(p.amount.formatReceiptMoney(), right - 4f, yRight + 4f, totalValPaint)
                 yRight += 11f

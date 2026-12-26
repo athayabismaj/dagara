@@ -91,56 +91,27 @@ object DeliveryOrderFormatter {
             return DeliveryParsedInfo(false, null, null, null)
         }
 
-        var fee: String? = null
-        var addr: String? = null
-        var cour: String? = null
-        var phone: String? = null
-        var plate: String? = null
-        var instructions: String? = null
-
-        val feeMatch = Regex("""(?:Ongkir|Biaya Kirim):\s*Rp\s*([\d\.,]+)""", RegexOption.IGNORE_CASE).find(notes)
-        if (feeMatch != null) {
-            fee = "Rp " + feeMatch.groupValues[1]
-        }
-
-        val addrMatch = Regex("""Alamat:\s*([^|]+)""", RegexOption.IGNORE_CASE).find(notes)
-        if (addrMatch != null) {
-            addr = addrMatch.groupValues[1].trim()
-        }
-
-        val supirMatch = Regex("""(?:Supir|Sopir|Driver):\s*([^|]+)""", RegexOption.IGNORE_CASE).find(notes)
-        val armadaMatch = Regex("""(?:Armada|Kendaraan|Kurir):\s*([^|]+)""", RegexOption.IGNORE_CASE).find(notes)
-        cour = when {
-            supirMatch != null && armadaMatch != null -> "${supirMatch.groupValues[1].trim()} (${armadaMatch.groupValues[1].trim()})"
-            supirMatch != null -> supirMatch.groupValues[1].trim()
-            armadaMatch != null -> armadaMatch.groupValues[1].trim()
-            else -> null
-        }
-
-        val phoneMatch = Regex("""(?:Telp|WA|No HP|Telepon):\s*([^|]+)""", RegexOption.IGNORE_CASE).find(notes)
-        if (phoneMatch != null) {
-            phone = phoneMatch.groupValues[1].trim()
-        }
-
-        val plateMatch = Regex("""(?:Plat|No Polisi|Nopol):\s*([^|]+)""", RegexOption.IGNORE_CASE).find(notes)
-        if (plateMatch != null) {
-            plate = plateMatch.groupValues[1].trim()
-        }
-
-        val instrMatch = Regex("""(?:Catatan|Instruksi):\s*([^|]+)""", RegexOption.IGNORE_CASE).find(notes)
-        if (instrMatch != null) {
-            instructions = instrMatch.groupValues[1].trim()
-        }
+        val fee = Regex("""(?:Ongkir|Biaya Kirim):\s*Rp\s*([\d\.,]+)""", RegexOption.IGNORE_CASE).find(notes)?.let { "Rp " + it.groupValues[1] }
+        val driver = notes.field("Supir|Sopir|Driver")
+        val fleet = notes.field("Armada|Kendaraan|Kurir")
+        val cour = if (driver != null && fleet != null) "$driver ($fleet)" else driver ?: fleet
 
         return DeliveryParsedInfo(
             isDelivery = true,
             deliveryFeeText = fee,
-            address = addr,
+            address = notes.field("Alamat"),
             courier = cour,
-            recipientPhone = phone,
-            vehiclePlate = plate,
-            specialInstructions = instructions
+            recipientPhone = notes.field("Telp|WA|No HP|Telepon"),
+            vehiclePlate = notes.field("Plat|No Polisi|Nopol"),
+            specialInstructions = notes.field("Catatan|Instruksi")
         )
+    }
+
+    /** Isian [labels] di catatan pengiriman; label yang ikut terketik di dalam isian lain tidak dihitung bila isiannya sendiri ada. */
+    private fun String.field(labels: String): String? {
+        val ownField = Regex("""\|\s*(?:$labels):\s*([^|]+)""", RegexOption.IGNORE_CASE)
+        val anywhere = Regex("""(?:$labels):\s*([^|]+)""", RegexOption.IGNORE_CASE)
+        return (ownField.find(this) ?: anywhere.find(this))?.groupValues?.get(1)?.trim()
     }
 
     private fun formatTimestamp(isoDate: String): String {

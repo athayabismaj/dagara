@@ -13,6 +13,9 @@ object PendingSubmissionScopes {
     const val CHECKOUT = "checkout"
     const val CHECKOUT_ORDER_PREFIX = "checkout:"
     const val PURCHASE = "purchase"
+
+    /** Isi layar "Pembayaran berhasil"; penjualannya sendiri sudah tersimpan. */
+    const val LAST_SALE = "last-sale"
     const val SUPPLIER_PAYMENT_PREFIX = "supplier-pay:payable:"
     const val CASHIER_PAY_DEBT = "cashier-pay-debt"
     const val CASHIER_VOID = "cashier-void"
@@ -32,8 +35,8 @@ object PendingSubmissionScopes {
     const val PRODUCT_CREATE_PREFIX = "product-create:"
     const val PRODUCT_EDIT_PREFIX = "product-edit:"
 
-    /** Simpan produk dan harganya; bukan antrean sinkron, jadi tidak ikut dihitung sebagai data belum terkirim. */
-    val PRODUCT_SAVE_PREFIXES = listOf(PRODUCT_PRICING_PREFIX, PRODUCT_CREATE_PREFIX, PRODUCT_EDIT_PREFIX)
+    /** Simpan produk dan harganya. */
+    private val PRODUCT_SAVE_PREFIXES = listOf(PRODUCT_PRICING_PREFIX, PRODUCT_CREATE_PREFIX, PRODUCT_EDIT_PREFIX)
 
     /** Terpisah per usaha dan per produk; pemilik barisnya (`ownerUserId`) memisahkan per pengguna. */
     fun productPricing(tenantId: String?, productId: String): String =
@@ -44,7 +47,11 @@ object PendingSubmissionScopes {
     fun productEdit(tenantId: String?, productId: String): String =
         "$PRODUCT_EDIT_PREFIX${tenantId?.trim().orEmpty()}:${productId.trim()}"
 
-    fun isProductSave(scope: String): Boolean = PRODUCT_SAVE_PREFIXES.any(scope.trim()::startsWith)
+    /** Catatan layar yang dihapus saat keluar akun. */
+    val SCREEN_STATE_PREFIXES = PRODUCT_SAVE_PREFIXES + LAST_SALE
+
+    /** Bukan data yang menunggu dikirim, jadi tidak dihitung dan tidak menahan pindah usaha. */
+    fun isScreenState(scope: String): Boolean = SCREEN_STATE_PREFIXES.any(scope.trim()::startsWith)
 
     const val PURCHASE_CREATE_PREFIX = "purchase-create:"
     const val PURCHASE_VOID_PREFIX = "purchase-void:"
@@ -120,6 +127,12 @@ interface PendingSubmissionStore {
         return save(record)
     }
     suspend fun clear(scope: String)
+
+    /** Seperti [clear], tetapi `false` bila catatannya gagal dihapus. */
+    suspend fun tryClear(scope: String): Boolean {
+        clear(scope)
+        return true
+    }
     suspend fun purgeExpired()
 }
 
@@ -172,7 +185,9 @@ class RoomPendingSubmissionStore(
             status == null ||
             isExpired
 
-        if (isInvalid) {
+        // Penjualan yang belum pasti tidak pernah dibuang diam-diam; pemanggil memberi tahu kasir bahwa isinya tidak terbaca.
+        val isUnreadableCheckout = isInvalid && isCheckout
+        if (isInvalid && !isCheckout) {
             runSuspendCatching { dao.delete(ownerUserId, entity.scope) }
             return null
         }
@@ -181,8 +196,8 @@ class RoomPendingSubmissionStore(
             scope = entity.scope,
             idempotencyKey = entity.idempotencyKey,
             intentJson = entity.intentJson,
-            payloadJson = entity.payloadJson,
-            status = status,
+            payloadJson = entity.payloadJson.takeUnless { isUnreadableCheckout },
+            status = status ?: PendingSubmissionStatus.AMBIGUOUS,
             schemaVersion = entity.schemaVersion,
             createdAt = entity.createdAt,
             updatedAt = entity.updatedAt,
@@ -224,10 +239,12 @@ class RoomPendingSubmissionStore(
         }
 
     override suspend fun clear(scope: String) {
-        withConfiguredIo {
-            val ownerUserId = resolveOwnerUserIdOrNull() ?: return@withConfiguredIo
-            runSuspendCatching { dao.delete(ownerUserId, scope) }
-        }
+        tryClear(scope)
+    }
+
+    override suspend fun tryClear(scope: String): Boolean = withConfiguredIo {
+        val ownerUserId = resolveOwnerUserIdOrNull() ?: return@withConfiguredIo false
+        runSuspendCatching { dao.delete(ownerUserId, scope) }.isSuccess
     }
 
     override suspend fun purgeExpired() {

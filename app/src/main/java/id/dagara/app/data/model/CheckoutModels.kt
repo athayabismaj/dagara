@@ -26,7 +26,8 @@ data class CheckoutSubmitCommand(
     val payments: List<CheckoutPaymentLine>? = null,
     val customerId: String? = null,
     val notes: String? = null,
-    val dueDays: Int = 30,
+    /** Hari dari tanggal nota sampai jatuh tempo; kosong bila lunas. */
+    val dueDays: Int? = null,
     val transactionDiscount: CheckoutDiscount? = null,
     val checkoutAttemptId: String? = null,
     val managerApprovalId: String? = null,

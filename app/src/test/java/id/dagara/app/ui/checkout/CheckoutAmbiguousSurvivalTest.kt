@@ -47,6 +47,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import id.dagara.app.ui.common.UiText
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -107,7 +108,7 @@ class CheckoutAmbiguousSurvivalTest {
                 stockQty = BigDecimal("20")
             )
         )
-        vm1.prepareCheckout(PaymentMethod.TUNAI, BigDecimal("70000"))
+        vm1.prepareCheckout()
         advanceUntilIdle()
 
         assertEquals(1, checkoutRepo.submittedCommands.size)
@@ -129,7 +130,7 @@ class CheckoutAmbiguousSurvivalTest {
             Product(
                 productId = "prod-2",
                 name = "Pasir",
-                unitPrice = BigDecimal("50000"),
+                unitPrice = BigDecimal("70000"),
                 unitName = "Kubik",
                 stockQty = BigDecimal("10")
             )
@@ -138,7 +139,7 @@ class CheckoutAmbiguousSurvivalTest {
 
         // Retry after restart must reuse the EXACT same idempotencyKey and NOT generate a new one
         checkoutRepo.nextSubmitResult = null // succeeds now
-        vm2.prepareCheckout(PaymentMethod.TUNAI, BigDecimal("70000"))
+        vm2.prepareCheckout()
         advanceUntilIdle()
 
         assertEquals(2, checkoutRepo.submittedCommands.size)
@@ -158,13 +159,13 @@ class CheckoutAmbiguousSurvivalTest {
             Product(
                 productId = "prod-1",
                 name = "Paku",
-                unitPrice = BigDecimal("20000"),
+                unitPrice = BigDecimal("70000"),
                 unitName = "Kg",
                 stockQty = BigDecimal("10")
             )
         )
         checkoutRepo.nextSubmitResult = RepositoryResult.Error("HTTP_502", "Bad Gateway")
-        vm1.prepareCheckout(PaymentMethod.TUNAI, BigDecimal("20000"))
+        vm1.prepareCheckout()
         advanceUntilIdle()
         val key = checkoutRepo.submittedCommands[0].idempotencyKey
 
@@ -174,7 +175,7 @@ class CheckoutAmbiguousSurvivalTest {
         assertTrue(vm2.uiState.value.hasAmbiguousCheckout)
 
         checkoutRepo.nextSubmitResult = RepositoryResult.Error("STOCK_INSUFFICIENT", "Stok kurang")
-        vm2.prepareCheckout(PaymentMethod.TUNAI, BigDecimal("20000"))
+        vm2.prepareCheckout()
         advanceUntilIdle()
 
         assertEquals(key, checkoutRepo.submittedCommands[1].idempotencyKey)
@@ -183,7 +184,7 @@ class CheckoutAmbiguousSurvivalTest {
     }
 
     @Test
-    fun corruptAndExpiredPendingCheckoutInRoom_doNotCrashNewViewModel() = runTest(dispatcher) {
+    fun unreadablePendingCheckout_isKeptAndReportedInsteadOfSilentlyDeleted() = runTest(dispatcher) {
         database.pendingSubmissionDao().upsert(
             PendingSubmissionEntity(
                 ownerUserId = "kasir-1",
@@ -203,6 +204,12 @@ class CheckoutAmbiguousSurvivalTest {
 
         assertFalse(vm.uiState.value.hasAmbiguousCheckout)
         assertTrue(vm.uiState.value.cartItems.isEmpty())
+        assertNotNull(database.pendingSubmissionDao().get("kasir-1", PendingSubmissionScopes.CHECKOUT))
+        assertEquals(UiText.DynamicString(UNREADABLE_ORDER_MESSAGE), vm.uiState.value.errorEvent)
+
+        nowMillis += 73L * 60L * 60L * 1000L
+        buildVm(FakeAmbiguousCheckoutRepository())
+        advanceUntilIdle()
         assertNull(database.pendingSubmissionDao().get("kasir-1", PendingSubmissionScopes.CHECKOUT))
     }
 

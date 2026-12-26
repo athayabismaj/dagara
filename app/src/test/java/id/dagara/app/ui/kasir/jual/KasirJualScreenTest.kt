@@ -18,7 +18,6 @@ import androidx.compose.ui.test.performTextInput
 import id.dagara.app.data.repository.PosCatalogSort
 import id.dagara.app.ui.checkout.CartItem
 import id.dagara.app.ui.checkout.CartProduct
-import id.dagara.app.ui.checkout.CashierPaymentScreen
 import id.dagara.app.ui.checkout.CheckoutUiState
 import id.dagara.app.ui.checkout.HeldCart
 import id.dagara.app.ui.checkout.PosCatalogUiState
@@ -26,6 +25,8 @@ import id.dagara.app.ui.checkout.PosCategory
 import id.dagara.app.ui.checkout.Product
 import id.dagara.app.ui.checkout.ScanOutcome
 import id.dagara.app.ui.common.UiText
+import id.dagara.app.ui.kasir.bayar.BayarActions
+import id.dagara.app.ui.kasir.bayar.BayarScreen
 import id.dagara.app.ui.kasir.keranjang.KeranjangActions
 import id.dagara.app.ui.kasir.keranjang.KeranjangScreen
 import id.dagara.app.ui.theme.DagaraTheme
@@ -416,12 +417,10 @@ class KasirJualScreenTest {
     fun totalInPayment_isTheSameForTheDefaultMethod() {
         rule.setContent {
             DagaraTheme {
-                CashierPaymentScreen(
-                    name = "Kasir", role = "KASIR", state = taxed,
-                    onOpenCustomerPicker = {}, onOpenNotaDiscount = {}, onSelectPayment = {}, onAmountPaidChanged = {}, onCheckout = {}, onBackToCart = {},
-                )
+                BayarScreen(taxed, BayarActions(), storeName = "Toko Maju", fleetOptions = emptyList(), qrisImage = null)
             }
         }
-        assertTrue(rule.onAllNodesWithText("Rp 142.100", substring = true).fetchSemanticsNodes().isNotEmpty())
+        // "Rp" dan angkanya disambung spasi tak terputus supaya tidak pindah baris.
+        assertTrue(rule.onAllNodesWithText("Rp\u00A0142.100", substring = true).fetchSemanticsNodes().isNotEmpty())
     }
 }

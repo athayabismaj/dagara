@@ -11,7 +11,6 @@ import java.math.BigDecimal
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CheckoutV1FlowTest {
@@ -64,16 +63,13 @@ class CheckoutV1FlowTest {
     @Test
     fun previewCommand_carriesPaymentTypeAndCash() {
         val items = listOf(CheckoutSubmitItem("p-1", BigDecimal.ONE))
-        val cash = CheckoutUiState().buildPreviewCommand(items, PaymentMethod.TUNAI)
-        assertEquals("PAID", cash.paymentType)
-        assertTrue(cash.hasCashPayment)
-        val credit = CheckoutUiState().buildPreviewCommand(items, PaymentMethod.HUTANG)
-        assertEquals("CREDIT", credit.paymentType)
-        val split = CheckoutUiState(
-            isSplitPaymentEnabled = true,
-            splitPaymentLines = listOf(SplitPaymentLineUi(method = PaymentMethod.TRANSFER), SplitPaymentLineUi(method = PaymentMethod.QRIS)),
-        ).buildPreviewCommand(items, PaymentMethod.TUNAI)
-        assertEquals("PAID" to false, split.paymentType to split.hasCashPayment)
+        fun preview(state: CheckoutUiState) = state.buildPreviewCommand(items).let { it.paymentType to it.hasCashPayment }
+        assertEquals("PAID" to true, preview(CheckoutUiState()))
+        assertEquals("CREDIT" to false, preview(CheckoutUiState(selectedPaymentMethod = PaymentMethod.HUTANG)))
+        assertEquals("PAID" to true, preview(CheckoutUiState(selectedPaymentMethod = PaymentMethod.CAMPUR)))
+        val dp = CheckoutUiState(selectedPaymentMethod = PaymentMethod.DP)
+        assertEquals("DOWN_PAYMENT" to true, preview(dp))
+        assertEquals("DOWN_PAYMENT" to false, preview(dp.copy(dpMethod = PaymentMethod.TRANSFER)))
     }
 
     @Test
@@ -85,15 +81,14 @@ class CheckoutV1FlowTest {
             effectiveDiscountPercent = BigDecimal.ZERO, netTotal = BigDecimal("187500"),
             cashierDiscountLimitPercent = BigDecimal.TEN, approvalRequired = false, expiresAt = "",
         )
-        val typed = CheckoutUiState(selectedPaymentMethod = PaymentMethod.TUNAI, amountPaidInput = "200000")
+        val typed = CheckoutUiState().typedCash("200000")
             .withAuthoritativePreview(preview)
         assertEquals("200000", typed.amountPaidInput)
         val empty = CheckoutUiState(selectedPaymentMethod = PaymentMethod.TUNAI, amountPaidInput = "")
             .withAuthoritativePreview(preview)
         assertEquals("187500", empty.amountPaidInput)
-        val short = CheckoutUiState(selectedPaymentMethod = PaymentMethod.TUNAI, amountPaidInput = "150000")
-            .withAuthoritativePreview(preview)
-        assertEquals("187500", short.amountPaidInput)
+        val short = CheckoutUiState().typedCash("150000").withAuthoritativePreview(preview)
+        assertEquals("uang kurang tetap terlihat kurang", "150000", short.amountPaidInput)
         val transfer = CheckoutUiState(selectedPaymentMethod = PaymentMethod.TRANSFER, amountPaidInput = "1")
             .withAuthoritativePreview(preview)
         assertEquals("187500", transfer.amountPaidInput)
@@ -131,13 +126,14 @@ class CheckoutV1FlowTest {
     @Test
     fun priceChangedBetweenShownAndFinalPreview_blocksSubmitWithNotice() {
         // Kasir melihat 2 x 9.500 (total 21.000); owner menaikkan harga ke 11.000 sebelum bayar ditekan.
-        val notice = detectPriceChangeBeforeSubmit(preview("19000", 21000L), preview("22000", 24500L))
+        val notice = detectPriceChangeBeforeSubmit(BigDecimal("21000"), preview("22000", 24500L))
         assertEquals(PriceChangeNotice(expectedTotal = 21000L, actualTotal = 24500L), notice)
     }
 
+    /** Pembeli yang sudah membayar lewat QRIS harus membayar jumlah yang sama persis dengan yang tampil. */
     @Test
-    fun onlyCashRoundingChanged_orNoShownPreview_doesNotBlockSubmit() {
-        assertNull(detectPriceChangeBeforeSubmit(preview("19000", 21000L), preview("19000", 21090L)))
-        assertNull(detectPriceChangeBeforeSubmit(null, preview("19000", 21000L)))
+    fun evenASmallDifference_blocksSubmit_andSameTotalDoesNot() {
+        assertEquals(PriceChangeNotice(21000L, 21090L), detectPriceChangeBeforeSubmit(BigDecimal("21000"), preview("19000", 21090L)))
+        assertNull(detectPriceChangeBeforeSubmit(BigDecimal("21000.00"), preview("19000", 21000L)))
     }
 }

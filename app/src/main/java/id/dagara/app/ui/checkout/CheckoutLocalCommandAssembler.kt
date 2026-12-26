@@ -2,14 +2,15 @@ package id.dagara.app.ui.checkout
 
 import id.dagara.app.data.local.checkout.LocalCheckoutCommand
 import id.dagara.app.data.local.checkout.LocalCheckoutItemCommand
-import id.dagara.app.data.local.checkout.LocalCheckoutCustomerLookup
 import id.dagara.app.data.local.checkout.LocalCheckoutLookupService
-import id.dagara.app.data.local.checkout.LocalCheckoutProductLookup
 import id.dagara.app.data.local.checkout.LocalCheckoutPaymentLineCommand
+import id.dagara.app.data.local.checkout.LocalCheckoutProductLookup
 import id.dagara.app.data.local.checkout.OfflineItemUnitResolution
 import id.dagara.app.data.local.checkout.resolveOfflineCheckoutItemUnit
+import id.dagara.app.data.local.customer.CustomerCreditReader
+import id.dagara.app.data.model.Customer
 import id.dagara.app.data.repository.v1.CheckoutV1PaymentMapper
-import id.dagara.app.ui.common.parseWholeRupiahInput
+import id.dagara.app.data.sync.runSuspendCatching
 import java.math.BigDecimal
 
 internal sealed interface LocalCheckoutCommandBuildResult {
@@ -35,6 +36,7 @@ internal fun PaymentMethod.requiresRegisteredCustomer(): Boolean =
 /** Menyusun [LocalCheckoutCommand] untuk checkout offline dari state keranjang. */
 internal class CheckoutLocalCommandAssembler(
     private val lookupService: LocalCheckoutLookupService?,
+    private val creditReader: CustomerCreditReader? = null,
 ) {
     suspend fun build(
         state: CheckoutUiState,
@@ -48,32 +50,22 @@ internal class CheckoutLocalCommandAssembler(
             ?: return LocalCheckoutCommandBuildResult.Failed("Lookup data lokal belum tersedia.")
 
         val activeSession = state.activeCashSession
-            ?: return LocalCheckoutCommandBuildResult.Failed("Sesi kasir aktif belum tersedia.")
+            ?: return LocalCheckoutCommandBuildResult.Failed("Shift belum terbuka di HP ini. Buka shift dulu.")
 
         if (activeSession.cashierUserId.isBlank()) {
-            return LocalCheckoutCommandBuildResult.Failed("Kasir sesi aktif belum valid.")
+            return LocalCheckoutCommandBuildResult.Failed("Shift yang terbuka bukan milik akun ini. Buka shift lagi.")
         }
 
         val cashSessionLocalId = activeSession.localId
             ?: lookupService.findCashSessionByServerId(activeSession.serverId)?.localId
-            ?: return LocalCheckoutCommandBuildResult.Failed("Sesi kasir lokal belum tersedia.")
+            ?: return LocalCheckoutCommandBuildResult.Failed("Shift belum tersimpan di HP ini. Sambungkan internet lalu coba lagi.")
 
         val selectedCustomer = state.selectedCustomer
-        if (state.isSplitPaymentEnabled) {
-            val splitValidation = validateSplitCheckoutPayment(
-                lines = state.splitPaymentLines,
-                total = state.finalTotal,
-                isDpMode = state.isSplitDpMode,
-                customerSelected = selectedCustomer != null
-            )
-            splitValidation.error?.let { return LocalCheckoutCommandBuildResult.Failed(it) }
-        }
         if (OfflineCheckoutPayloadPlanner.hasManualDiscount(state)) {
             return LocalCheckoutCommandBuildResult.Failed(OfflineCheckoutPayloadPlanner.MANUAL_DISCOUNT_OFFLINE_MESSAGE)
         }
-        val needsCustomer = if (state.isSplitPaymentEnabled) state.isSplitDpMode else state.selectedPaymentMethod.requiresRegisteredCustomer()
-        if (needsCustomer && selectedCustomer == null) {
-            return LocalCheckoutCommandBuildResult.Failed("Hutang/DP wajib memakai pelanggan terdaftar.")
+        if (state.isOnCredit && selectedCustomer == null) {
+            return LocalCheckoutCommandBuildResult.Failed("Pilih pelanggan dulu")
         }
 
         val customerLookup = selectedCustomer?.let { customer -> lookupService.findCustomer(customer.id) }
@@ -151,23 +143,18 @@ internal class CheckoutLocalCommandAssembler(
         val total = BigDecimal.valueOf(totals.total)
         val paidAmount = BigDecimal.valueOf(totals.paidAmount)
         val remainingAmount = BigDecimal.valueOf(totals.remainingAmount)
-        val localSplitLines = if (state.isSplitPaymentEnabled) {
-            val nonCashPaid = plan.data.payments.filter { it.method != CheckoutV1PaymentMapper.CASH }.sumOf { it.amount }
-            val remainingCashApplied = if (!state.isSplitDpMode) {
-                total.subtract(BigDecimal.valueOf(nonCashPaid)).coerceAtLeast(BigDecimal.ZERO)
-            } else null
-            state.splitPaymentLines.mapNotNull { line ->
-                val rawAmt = parseWholeRupiahInput(line.amountInput) ?: return@mapNotNull null
-                val appliedAmt = if (line.method == PaymentMethod.TUNAI && remainingCashApplied != null) {
-                    remainingCashApplied
-                } else rawAmt
+        // Kas shift menghitung baris ini, jadi tunai dicatat sebesar yang menutup total; kembaliannya tidak ikut.
+        val payments = state.paymentLines(total)?.let {
+            val change = BigDecimal.valueOf(totals.changeAmount)
+            plan.data.payments.map { line ->
+                val amount = BigDecimal.valueOf(line.amount)
                 LocalCheckoutPaymentLineCommand(
-                    method = line.method.apiValue(),
-                    amount = appliedAmt,
-                    reference = line.reference.trim().takeIf { it.isNotEmpty() }
+                    method = PaymentMethod.entries.first { CheckoutV1PaymentMapper.method(it.apiValue()) == line.method }.apiValue(),
+                    amount = if (line.method == CheckoutV1PaymentMapper.CASH) amount - change else amount,
+                    reference = line.reference,
                 )
             }
-        } else null
+        }
         return LocalCheckoutCommandBuildResult.Success(
             LocalCheckoutCommand(
                 cashierUserId = activeSession.cashierUserId,
@@ -176,10 +163,8 @@ internal class CheckoutLocalCommandAssembler(
                 customerLocalId = customerLookup?.localId,
                 customerServerId = customerLookup?.serverId,
                 customerName = selectedCustomer?.name ?: typedCustomerName.takeIf(String::isNotBlank),
-                paymentMethod = if (state.isSplitPaymentEnabled) {
-                    if (state.isSplitDpMode) "dp" else "tunai"
-                } else state.selectedPaymentMethod.apiValue(),
-                payments = localSplitLines,
+                paymentMethod = state.selectedPaymentMethod.apiValue(),
+                payments = payments,
                 subtotal = BigDecimal.valueOf(totals.grossSubtotal),
                 discount = BigDecimal.valueOf(pricing.totalDiscount),
                 taxEnabled = state.taxEnabled,
@@ -199,27 +184,14 @@ internal class CheckoutLocalCommandAssembler(
                 preAllocatedReceiptNumber = preAllocated?.receiptNumber,
                 v1 = plan.data,
             ),
-            warning = creditLimitWarning(customerLookup, remainingAmount),
+            warning = creditWarning(selectedCustomer, remainingAmount),
         )
     }
 
-    /**
-     * Limit kredit dari cache lokal hanya peringatan saat offline: penjualan tetap jalan dan server
-     * memberi flag saat sync.
-     */
-    internal fun creditLimitWarning(customer: LocalCheckoutCustomerLookup?, newDebt: BigDecimal): String? {
-        if (customer == null || newDebt.signum() <= 0 || customer.creditLimit.signum() <= 0) return null
-        val projected = customer.outstandingAmount.add(newDebt)
-        if (projected <= customer.creditLimit) return null
-        return "Piutang pelanggan melewati limit kredit (data offline). Transaksi tetap disimpan dan akan ditandai saat sinkron."
-    }
-
-    internal fun resolveLocalCheckoutPaidAmount(state: CheckoutUiState): BigDecimal? {
-        return when (state.selectedPaymentMethod) {
-            PaymentMethod.HUTANG -> BigDecimal.ZERO
-            PaymentMethod.DP -> parseWholeRupiahInput(state.amountPaidInput)
-            else -> state.finalTotal
-        }
+    /** Batas kredit hanya peringatan saat offline: penjualan tetap jalan dan server menandainya saat terkirim. */
+    private suspend fun creditWarning(customer: Customer?, newDebt: BigDecimal): String? {
+        val credit = customer?.let { runSuspendCatching { creditReader?.read(it.id) }.getOrNull() } ?: return null
+        return CREDIT_EXCEEDED_OFFLINE_MESSAGE.takeIf { credit.isExceededBy(newDebt) }
     }
 }
 
@@ -232,14 +204,19 @@ internal fun checkoutCustomerNote(state: CheckoutUiState, typedCustomerName: Str
     if (state.isDeliveryEnabled) {
         val deliveryInfo = buildString {
             append("[PENGIRIMAN] Ongkir: Rp ${state.deliveryFee.toPlainString()}")
-            if (state.deliveryAddress.isNotBlank()) append(" | Alamat: ${state.deliveryAddress.trim()}")
-            if (state.deliveryFleet.isNotBlank()) append(" | Armada: ${state.deliveryFleet.trim()}")
-            if (state.deliveryCourier.isNotBlank()) append(" | Supir: ${state.deliveryCourier.trim()}")
-            if (state.deliveryRecipientPhone.isNotBlank()) append(" | Telp: ${state.deliveryRecipientPhone.trim()}")
-            if (state.deliveryVehiclePlate.isNotBlank()) append(" | Plat: ${state.deliveryVehiclePlate.trim()}")
-            if (state.deliverySpecialInstructions.isNotBlank()) append(" | Catatan: ${state.deliverySpecialInstructions.trim()}")
+            if (state.deliveryAddress.isNotBlank()) append(" | Alamat: ${state.deliveryAddress.asNotePart()}")
+            if (state.deliveryFleet.isNotBlank()) append(" | Armada: ${state.deliveryFleet.asNotePart()}")
+            if (state.deliveryCourier.isNotBlank()) append(" | Supir: ${state.deliveryCourier.asNotePart()}")
+            if (state.deliveryRecipientPhone.isNotBlank()) append(" | Telp: ${state.deliveryRecipientPhone.asNotePart()}")
+            if (state.deliveryVehiclePlate.isNotBlank()) append(" | Plat: ${state.deliveryVehiclePlate.asNotePart()}")
+            if (state.deliverySpecialInstructions.isNotBlank()) append(" | Catatan: ${state.deliverySpecialInstructions.asNotePart()}")
         }
         parts.add(deliveryInfo)
     }
     return if (parts.isNotEmpty()) parts.joinToString(" • ") else null
 }
+
+/** `|` dan `•` memisahkan isian di catatan; bila ikut terketik, surat jalan terpotong di sana. */
+private fun String.asNotePart(): String = trim().replace(NOTE_SEPARATOR, ", ")
+
+private val NOTE_SEPARATOR = Regex("\\s*[|•]\\s*")

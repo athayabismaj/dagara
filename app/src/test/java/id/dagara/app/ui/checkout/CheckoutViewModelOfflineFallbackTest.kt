@@ -179,7 +179,7 @@ class CheckoutViewModelOfflineFallbackTest {
             advanceUntilIdle()
             assertNotNull(checkoutDraftStore.load()?.activeCartJson)
 
-            vm.prepareCheckout(PaymentMethod.TUNAI, BigDecimal("70000"))
+            vm.prepareCheckout()
             advanceUntilIdle()
 
             assertEquals("preview called once for $errorCode", 1, checkoutRepo.previewCalls)
@@ -206,7 +206,7 @@ class CheckoutViewModelOfflineFallbackTest {
         advanceUntilIdle()
         checkoutRepo.previewResult = RepositoryResult.Error("CONNECTION_FAILED", "Koneksi bermasalah")
 
-        vm.prepareCheckout(PaymentMethod.TUNAI, BigDecimal("65000"))
+        vm.prepareCheckout()
         advanceUntilIdle()
 
         assertEquals(BackendStatus.UNREACHABLE, backendHealthMonitor.status.value)
@@ -230,7 +230,7 @@ class CheckoutViewModelOfflineFallbackTest {
 
             vm.addProduct(sampleProduct())
             advanceUntilIdle()
-            vm.prepareCheckout(PaymentMethod.TUNAI, BigDecimal("70000"))
+            vm.prepareCheckout()
             advanceUntilIdle()
 
             assertEquals("HTTP $code must keep CONNECTED", BackendStatus.CONNECTED, backendHealthMonitor.status.value)
@@ -255,7 +255,7 @@ class CheckoutViewModelOfflineFallbackTest {
 
         vm.addProduct(sampleProduct())
         advanceUntilIdle()
-        vm.prepareCheckout(PaymentMethod.TUNAI, BigDecimal("70000"))
+        vm.prepareCheckout()
         advanceUntilIdle()
 
         assertEquals(0, checkoutRepo.previewCalls)
@@ -283,7 +283,7 @@ class CheckoutViewModelOfflineFallbackTest {
 
         vm.addProduct(sampleProduct())
         advanceUntilIdle()
-        vm.prepareCheckout(PaymentMethod.TUNAI, BigDecimal("70000"))
+        vm.prepareCheckout()
         advanceUntilIdle()
 
         val localIds = database.transactionDao().getPendingLocalIdsForAutoSync(SyncStatus.PENDING, 100)
@@ -306,7 +306,7 @@ class CheckoutViewModelOfflineFallbackTest {
 
         vm1.addProduct(sampleProduct())
         advanceUntilIdle()
-        vm1.prepareCheckout(PaymentMethod.TUNAI, BigDecimal("70000"))
+        vm1.prepareCheckout()
         advanceUntilIdle()
 
         assertEquals(1, checkoutRepo.submittedCommands.size)
@@ -330,7 +330,7 @@ class CheckoutViewModelOfflineFallbackTest {
         advanceUntilIdle()
 
         assertTrue(vm2.uiState.value.hasAmbiguousCheckout)
-        vm2.prepareCheckout(PaymentMethod.TUNAI, BigDecimal("70000"))
+        vm2.prepareCheckout()
         advanceUntilIdle()
 
         assertEquals(2, checkoutRepo.submittedCommands.size)
@@ -579,7 +579,7 @@ class CheckoutViewModelOfflineFallbackTest {
 
         vm.addProduct(sampleProduct())
         advanceUntilIdle()
-        vm.prepareCheckout(PaymentMethod.TUNAI, BigDecimal("70000"))
+        vm.prepareCheckout()
         advanceUntilIdle()
 
         assertEquals(1, checkoutRepo.previewCalls)
@@ -603,7 +603,7 @@ class CheckoutViewModelOfflineFallbackTest {
 
         vm.addProduct(sampleProduct())
         advanceUntilIdle()
-        vm.prepareCheckout(PaymentMethod.TUNAI, BigDecimal("70000"))
+        vm.prepareCheckout()
         advanceUntilIdle()
 
         assertEquals(BackendStatus.CONNECTED, backendHealthMonitor.status.value)
@@ -613,7 +613,7 @@ class CheckoutViewModelOfflineFallbackTest {
         // Kegagalan apa pun setelah kirim, termasuk gagal membaca jawaban, tidak membuktikan notanya tidak tersimpan.
         checkoutRepo.previewResult = null
         checkoutRepo.submitResult = RepositoryResult.Exception(SecurityException("local security exception"))
-        vm.prepareCheckout(PaymentMethod.TUNAI, BigDecimal("70000"))
+        vm.prepareCheckout()
         advanceUntilIdle()
 
         assertEquals(BackendStatus.CONNECTED, backendHealthMonitor.status.value)
@@ -845,13 +845,13 @@ private suspend fun id.dagara.app.data.local.dao.CashSessionDao.observeSessionsC
         listOfNotNull(getLatestByStatus("OPEN")?.takeIf { it.serverId != null }).size
 }
 
-private class FakeCheckoutConnectivity(initial: Boolean) : NetworkConnectivity {
+internal class FakeCheckoutConnectivity(initial: Boolean) : NetworkConnectivity {
     private val flow = MutableStateFlow(initial)
     override fun isOnline(): Boolean = flow.value
     override fun observeOnline(): Flow<Boolean> = flow
 }
 
-private class FakeCheckoutHealthApi(
+internal class FakeCheckoutHealthApi(
     var nextResponse: Response<ApiEnvelope<ReadinessDataDto>>,
 ) : HealthApi {
     var calls = 0

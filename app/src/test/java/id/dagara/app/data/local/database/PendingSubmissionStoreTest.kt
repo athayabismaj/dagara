@@ -98,7 +98,7 @@ class PendingSubmissionStoreTest {
     }
 
     @Test
-    fun load_deletesCorruptSchemaVersionOrBlankFieldsWithoutCrashing() = runTest {
+    fun load_deletesCorruptRecordsButKeepsUnreadableCheckouts() = runTest {
         val dao = database.pendingSubmissionDao()
         dao.upsert(
             PendingSubmissionEntity(
@@ -113,8 +113,8 @@ class PendingSubmissionStoreTest {
                 updatedAt = nowMillis
             )
         )
-        assertNull(store.load(PendingSubmissionScopes.CHECKOUT))
-        assertNull(dao.get("kasir-1", PendingSubmissionScopes.CHECKOUT))
+        assertNull("isi dari versi lain tidak dipakai", store.load(PendingSubmissionScopes.CHECKOUT)!!.payloadJson)
+        assertNotNull(dao.get("kasir-1", PendingSubmissionScopes.CHECKOUT))
 
         dao.upsert(
             PendingSubmissionEntity(

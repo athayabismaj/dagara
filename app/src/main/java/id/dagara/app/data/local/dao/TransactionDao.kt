@@ -18,6 +18,12 @@ interface TransactionDao {
     @Query("SELECT * FROM local_transactions WHERE localId = :localId LIMIT 1")
     suspend fun getByLocalId(localId: Long): LocalTransactionEntity?
 
+    @Query("SELECT * FROM local_transactions WHERE clientGeneratedId = :clientGeneratedId LIMIT 1")
+    suspend fun getByClientGeneratedId(clientGeneratedId: String): LocalTransactionEntity?
+
+    @Query("SELECT COUNT(*) FROM local_transactions WHERE clientGeneratedId = :clientGeneratedId")
+    suspend fun countByClientGeneratedId(clientGeneratedId: String): Int
+
     @Query("SELECT * FROM local_transactions WHERE serverId = :serverId LIMIT 1")
     suspend fun getByServerId(serverId: String): LocalTransactionEntity?
 

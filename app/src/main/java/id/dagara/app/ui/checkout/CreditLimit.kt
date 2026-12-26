@@ -1,0 +1,23 @@
+package id.dagara.app.ui.checkout
+
+import java.math.BigDecimal
+
+internal const val CREDIT_EXCEEDED_OFFLINE_MESSAGE =
+    "Melewati batas kredit menurut data terakhir di HP ini. Pemilik akan meninjaunya setelah terkirim."
+
+internal enum class CreditStatus { FINE, EXCEEDED, REFUSED }
+
+/** Bagian tagihan yang menjadi piutang bila pesanan ini diselesaikan sekarang. */
+internal val CheckoutUiState.newDebt: BigDecimal
+    get() = if (isOnCredit) (finalTotal - amountTendered()).coerceAtLeast(BigDecimal.ZERO) else BigDecimal.ZERO
+
+/** [CreditStatus.REFUSED] hanya dari data yang baru dijawab server; selain itu kasir cukup diperingatkan dan server memutuskan. */
+internal val CheckoutUiState.creditStatus: CreditStatus
+    get() {
+        val credit = customerCredit?.takeIf { it.customerId == selectedCustomer?.id } ?: return CreditStatus.FINE
+        return when {
+            !isOfflineMode && credit.isRefusedByServer(newDebt) -> CreditStatus.REFUSED
+            credit.isExceededBy(newDebt) -> CreditStatus.EXCEEDED
+            else -> CreditStatus.FINE
+        }
+    }

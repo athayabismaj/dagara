@@ -59,14 +59,14 @@ class CheckoutDecimalQuantityTest {
         assertTrue("0,33 x 2,5 = 0,825 satuan dasar", resolveOnlineCheckoutItems(listOf(roll)) is OnlineCheckoutItemsResult.Error)
     }
 
-    /** Bila tulisannya berubah, pesanan belum pasti dari versi sebelumnya mendapat kunci baru dan bisa tersimpan dua kali. */
-    @Test fun `sidik kiriman untuk jumlah bulat sama dengan versi aplikasi sebelumnya`() {
+    /** Isi yang sama harus berkunci sama saat tombol ditekan lagi. Pesanan belum pasti tidak lewat sini: kirimannya dibekukan. */
+    @Test fun `sidik kiriman tidak bergantung pada cara menulis jumlah`() {
         fun fingerprint(quantity: BigDecimal) = buildOnlineCheckoutIdempotencyFingerprint(
             items = listOf(CartItem("p1", "Semen", BigDecimal("70000"), quantity, note = "antar")),
-            paymentMethod = PaymentMethod.TUNAI, amountPaid = BigDecimal("700000"), paymentLines = null, isSplitDpMode = false,
+            paymentMethod = PaymentMethod.TUNAI, amountPaid = BigDecimal("700000"), paymentLines = null,
             customerId = null, notes = null, transactionDiscount = null, checkoutAttemptId = null, managerApprovalId = null,
         )
-        val written = "tunai|700000|false|||||||p1:10::false::antar;"
+        val written = "tunai|700000|||||||p1:10::false::antar;"
         assertEquals(written, fingerprint(BigDecimal("10")))
         assertEquals(written, fingerprint(BigDecimal("10.00")))
         assertEquals(written.replace(":10:", ":2.5:"), fingerprint(BigDecimal("2.50")))

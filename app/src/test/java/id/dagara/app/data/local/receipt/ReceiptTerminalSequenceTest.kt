@@ -239,7 +239,7 @@ class ReceiptTerminalSequenceTest {
         // 001 Online
         vm.addProduct(sampleProduct())
         advanceUntilIdle()
-        vm.prepareCheckout(PaymentMethod.TUNAI, BigDecimal("70000"))
+        vm.prepareCheckout()
         advanceUntilIdle()
         assertEquals(1, checkoutRepo.submittedCommands.size)
         assertEquals("TRX-29112026-01-001", checkoutRepo.submittedCommands[0].receiptNumber)
@@ -249,7 +249,7 @@ class ReceiptTerminalSequenceTest {
         connectivity.online = false
         vm.addProduct(sampleProduct())
         advanceUntilIdle()
-        vm.prepareCheckout(PaymentMethod.TUNAI, BigDecimal("70000"))
+        vm.prepareCheckout()
         advanceUntilIdle()
         val localTxs = database.transactionDao().getNonDeletedForCashier("kasir-A")
         assertEquals(1, localTxs.size)
@@ -261,7 +261,7 @@ class ReceiptTerminalSequenceTest {
         backendHealthMonitor.refresh(force = true)
         vm.addProduct(sampleProduct())
         advanceUntilIdle()
-        vm.prepareCheckout(PaymentMethod.TUNAI, BigDecimal("70000"))
+        vm.prepareCheckout()
         advanceUntilIdle()
         assertEquals(2, checkoutRepo.submittedCommands.size)
         assertEquals("TRX-29112026-01-003", checkoutRepo.submittedCommands[1].receiptNumber)
@@ -286,7 +286,7 @@ class ReceiptTerminalSequenceTest {
         advanceUntilIdle()
         vm1.addProduct(sampleProduct())
         advanceUntilIdle()
-        vm1.prepareCheckout(PaymentMethod.TUNAI, BigDecimal("70000"))
+        vm1.prepareCheckout()
         advanceUntilIdle()
 
         val firstCmd = checkoutRepo.submittedCommands.single()
@@ -300,7 +300,7 @@ class ReceiptTerminalSequenceTest {
         val vm2 = buildCheckoutViewModel(checkoutRepo, manager, cashierId = "kasir-A")
         advanceUntilIdle()
         assertTrue(vm2.uiState.value.hasAmbiguousCheckout)
-        vm2.prepareCheckout(PaymentMethod.TUNAI, BigDecimal("70000"))
+        vm2.prepareCheckout()
         advanceUntilIdle()
 
         assertEquals(2, checkoutRepo.submittedCommands.size)
@@ -332,7 +332,7 @@ class ReceiptTerminalSequenceTest {
 
         vm.addProduct(sampleProduct())
         advanceUntilIdle()
-        vm.prepareCheckout(PaymentMethod.TUNAI, BigDecimal("70000"))
+        vm.prepareCheckout()
         advanceUntilIdle()
 
         assertEquals("TRX-29112026-01-001", checkoutRepo.submittedCommands[0].receiptNumber)
@@ -342,7 +342,7 @@ class ReceiptTerminalSequenceTest {
 
         // Retry succeeds and gets 001 again
         checkoutRepo.nextSubmitResult = null
-        vm.prepareCheckout(PaymentMethod.TUNAI, BigDecimal("70000"))
+        vm.prepareCheckout()
         advanceUntilIdle()
         assertEquals("TRX-29112026-01-001", checkoutRepo.submittedCommands[1].receiptNumber)
         assertEquals(1, database.receiptCounterDao().get("01", "2026-11-29")?.lastSequence)
@@ -381,7 +381,7 @@ class ReceiptTerminalSequenceTest {
         fakeSalesApi.maxSequence = 5
         fakeSalesApi.serverTimeIso = "2026-11-29T12:00:05+07:00"
 
-        vm.prepareCheckout(PaymentMethod.TUNAI, BigDecimal("70000"))
+        vm.prepareCheckout()
         advanceUntilIdle()
 
         // Fase 11b-1: 001 kena 409 → counter dipulihkan dari server (5) → nomor baru 006 dikirim
@@ -414,7 +414,7 @@ class ReceiptTerminalSequenceTest {
         advanceUntilIdle()
         vmA.addProduct(sampleProduct())
         advanceUntilIdle()
-        vmA.prepareCheckout(PaymentMethod.TUNAI, BigDecimal("70000"))
+        vmA.prepareCheckout()
         advanceUntilIdle()
         assertEquals("TRX-29112026-03-001", repoA.submittedCommands.single().receiptNumber)
 
@@ -424,7 +424,7 @@ class ReceiptTerminalSequenceTest {
         advanceUntilIdle()
         vmB.addProduct(sampleProduct())
         advanceUntilIdle()
-        vmB.prepareCheckout(PaymentMethod.TUNAI, BigDecimal("70000"))
+        vmB.prepareCheckout()
         advanceUntilIdle()
         val txB = database.transactionDao().getNonDeletedForCashier("kasir-B").single()
         assertEquals("TRX-29112026-03-002", txB.transactionCode)
@@ -548,7 +548,7 @@ class ReceiptTerminalSequenceTest {
         advanceUntilIdle()
 
         // Online blocked before preview/submit
-        vm.prepareCheckout(PaymentMethod.TUNAI, BigDecimal("70000"))
+        vm.prepareCheckout()
         advanceUntilIdle()
         assertEquals(0, checkoutRepo.previewCalls)
         assertEquals(0, checkoutRepo.submittedCommands.size)
@@ -557,7 +557,7 @@ class ReceiptTerminalSequenceTest {
 
         // Offline blocked without creating local tx
         connectivity.online = false
-        vm.prepareCheckout(PaymentMethod.TUNAI, BigDecimal("70000"))
+        vm.prepareCheckout()
         advanceUntilIdle()
         assertEquals(0, database.transactionDao().getNonDeletedForCashier("kasir-A").size)
         val offlineErr = (vm.uiState.value.errorEvent as UiText.DynamicString).value

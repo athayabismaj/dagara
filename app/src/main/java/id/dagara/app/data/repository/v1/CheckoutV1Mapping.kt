@@ -190,16 +190,18 @@ object CheckoutV1Errors {
             val outstanding = details.long("outstanding")
             val newReceivable = details.long("newReceivable")
             if (limit != null && outstanding != null && newReceivable != null) {
-                "Batas kredit pelanggan terlampaui: limit ${rupiah(limit)}, piutang berjalan ${rupiah(outstanding)}, " +
-                    "piutang baru ${rupiah(newReceivable)}."
+                "Melewati batas kredit pelanggan: batas ${rupiah(limit)}, sisa piutang ${rupiah(outstanding)}, " +
+                    "penjualan ini menambah ${rupiah(newReceivable)}."
             } else {
-                "Batas kredit pelanggan terlampaui."
+                "Melewati batas kredit pelanggan."
             }
         }
-        SESSION_NOT_OPEN -> "Sesi kas tidak terbuka di terminal ini. Buka sesi kas lalu coba lagi."
-        "QUOTATION_EXPIRED" -> "Masa berlaku RAB sudah habis. Hapus tautan RAB atau buat RAB baru."
-        "QUOTATION_NOT_CONVERTIBLE" -> "RAB ini sudah dikonversi atau dibatalkan sehingga tidak bisa dipakai checkout."
-        "QUOTATION_NOT_FOUND" -> "RAB tidak ditemukan."
+        "STOCK_VERSION_CONFLICT" -> "Stok barang baru saja berubah. Tekan sekali lagi."
+        "PRODUCT_INACTIVE", "PRODUCT_NOT_FOUND" -> "Ada barang yang sudah tidak dijual. Hapus dari keranjang lalu coba lagi."
+        "CUSTOMER_INACTIVE", "CUSTOMER_NOT_FOUND" -> "Pelanggan tidak aktif lagi. Pilih yang lain."
+        SESSION_NOT_OPEN -> "Shift sudah ditutup. Buka shift dulu."
+        "QUOTATION_EXPIRED" -> "Penawaran ini sudah lewat masa berlakunya, jadi tidak bisa dijual."
+        "QUOTATION_NOT_CONVERTIBLE", "QUOTATION_NOT_FOUND" -> "Penawaran ini sudah tidak bisa dijual."
         DISCOUNT_APPROVAL_REQUIRED -> "Diskon melebihi batas kasir dan memerlukan persetujuan pemilik."
         "DISCOUNT_ATTEMPT_EXPIRED" -> "Preview diskon sudah kedaluwarsa. Tekan bayar untuk membuat preview baru dan minta persetujuan lagi."
         "DISCOUNT_ATTEMPT_ALREADY_USED" -> "Persetujuan diskon ini sudah dipakai. Tekan bayar untuk membuat preview baru."
@@ -212,17 +214,21 @@ object CheckoutV1Errors {
 
     private fun stockMessage(details: JsonObject?, productName: (String) -> String?): String {
         val items = (details?.get("items") as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
-        if (items.isEmpty()) return "Stok tidak mencukupi."
+        if (items.isEmpty()) return "Stok kurang."
         val parts = items.take(3).map { item ->
             val id = (item["productId"] as? JsonPrimitive)?.contentOrNull.orEmpty()
-            val name = productName(id) ?: "Produk"
+            val name = productName(id) ?: "Barang"
             val available = (item["available"] as? JsonPrimitive)?.contentOrNull
             val requested = (item["requested"] as? JsonPrimitive)?.contentOrNull
-            if (available != null && requested != null) "$name (tersedia $available, diminta $requested)" else name
+            if (available != null && requested != null) "$name (sisa ${quantity(available)}, diminta ${quantity(requested)})" else name
         }
-        val more = if (items.size > 3) " dan ${items.size - 3} produk lain" else ""
-        return "Stok tidak mencukupi: ${parts.joinToString(", ")}$more."
+        val more = if (items.size > 3) " dan ${items.size - 3} barang lain" else ""
+        return "Stok kurang: ${parts.joinToString(", ")}$more."
     }
+
+    /** Jumlah dari server ("2.5000") ditulis seperti di layar ("2,5"). */
+    private fun quantity(value: String): String =
+        value.toBigDecimalOrNull()?.stripTrailingZeros()?.toPlainString()?.replace('.', ',') ?: value
 
     fun rupiah(value: Long): String =
         "Rp " + NumberFormat.getIntegerInstance(Locale.forLanguageTag("id-ID")).format(value)

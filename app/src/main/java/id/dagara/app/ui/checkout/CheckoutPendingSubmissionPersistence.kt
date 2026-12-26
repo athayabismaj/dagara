@@ -32,6 +32,7 @@ internal data class PersistedCheckoutSubmitCommand(
     val payments: List<PersistedCheckoutPaymentLine>? = null,
     val customerId: String? = null,
     val notes: String? = null,
+    /** 0 = lunas. Bawaan 30 untuk catatan versi lama, yang harus terkirim lagi dengan angka yang sama. */
     val dueDays: Int = 30,
     val transactionDiscountType: String? = null,
     val transactionDiscountValue: String? = null,
@@ -55,6 +56,13 @@ internal data class PersistedCheckoutPendingSubmission(
     val transactionDiscountValue: String? = null,
     val selectedPaymentMethod: String = PaymentMethod.TUNAI.name,
     val amountPaidInput: String = "",
+    val dpMethod: String? = null,
+    val mixedCash: String = "",
+    val mixedOther: String = "",
+    val mixedOtherMethod: String? = null,
+    val transferAccountId: String? = null,
+    val transferReference: String = "",
+    // Tiga kolom ini hanya dibaca, dari catatan versi lama yang membayar dengan sampai lima baris.
     val isSplitPaymentEnabled: Boolean = false,
     val isSplitDpMode: Boolean = false,
     val splitPaymentLines: List<PersistedSplitPaymentLine> = emptyList(),
@@ -68,7 +76,8 @@ internal data class PersistedCheckoutPendingSubmission(
     val deliveryVehiclePlate: String = "",
     val deliverySpecialInstructions: String = "",
     val activeQuotationId: String? = null,
-    val activeQuotationNumber: String? = null
+    val activeQuotationNumber: String? = null,
+    val dueDate: String? = null,
 )
 
 internal fun CheckoutSubmitCommand.toPersisted(): PersistedCheckoutSubmitCommand {
@@ -95,7 +104,7 @@ internal fun CheckoutSubmitCommand.toPersisted(): PersistedCheckoutSubmitCommand
         },
         customerId = customerId,
         notes = notes,
-        dueDays = dueDays,
+        dueDays = dueDays ?: 0,
         transactionDiscountType = transactionDiscount?.type?.name,
         transactionDiscountValue = transactionDiscount?.value?.stripTrailingZeros()?.toPlainString(),
         checkoutAttemptId = checkoutAttemptId,
@@ -148,7 +157,7 @@ internal fun PersistedCheckoutSubmitCommand.toDomainOrNull(expectedKey: String):
         payments = domainPayments,
         customerId = customerId,
         notes = notes,
-        dueDays = dueDays,
+        dueDays = dueDays.takeIf { it > 0 },
         transactionDiscount = txDiscount,
         checkoutAttemptId = checkoutAttemptId,
         managerApprovalId = managerApprovalId,

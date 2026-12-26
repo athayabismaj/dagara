@@ -72,6 +72,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 interface AppContainer {
+    /** Zona waktu usaha dari sesi login (fallback WIB) untuk tanggal bisnis nota, sesi, dan jatuh tempo. */
+    fun businessZone(): java.time.ZoneId
     val serverEndpoint: id.dagara.app.data.remote.ServerEndpoint
     val deviceIdProvider: DeviceIdProvider
     val appConfigChecker: id.dagara.app.data.remote.AppConfigChecker
@@ -132,6 +134,7 @@ interface AppContainer {
     val purchasingRepository: PurchasingRepository
     val ownerSyncReviewRepository: id.dagara.app.data.repository.v1.OwnerSyncReviewRepository
     val customerRepository: CustomerRepository
+    val customerCreditReader: id.dagara.app.data.local.customer.CustomerCreditReader
     val receivableRepository: ReceivableRepository
     val reportsRepository: id.dagara.app.data.repository.v1.ReportsRepository
     val exportRepository: id.dagara.app.data.repository.v1.ExportRepository
@@ -199,7 +202,7 @@ class DefaultAppContainer(
             runCatching { catalogSyncScheduler.cancelAll() }
             runCatching { labelPrintJob.onSignedOut() }
             containerIoScope.launch {
-                PendingSubmissionScopes.PRODUCT_SAVE_PREFIXES.forEach { prefix ->
+                PendingSubmissionScopes.SCREEN_STATE_PREFIXES.forEach { prefix ->
                     runCatching { localDatabase.pendingSubmissionDao().deleteByScopePrefix(prefix) }
                 }
                 runCatching {
@@ -259,6 +262,7 @@ class DefaultAppContainer(
             database = localDatabase,
             ownerUserIdProvider = { sessionManager.resolveOwnerUserId() },
             ownerNameProvider = { sessionManager.readSessionUser()?.name },
+            businessZoneProvider = { businessZone() },
             ioDispatcher = Dispatchers.IO,
         )
     }
@@ -423,8 +427,7 @@ class DefaultAppContainer(
         )
     }
 
-    /** Zona waktu usaha dari sesi login (fallback WIB) untuk tanggal bisnis nota/sesi. */
-    private fun businessZone(): java.time.ZoneId = runCatching {
+    override fun businessZone(): java.time.ZoneId = runCatching {
         java.time.ZoneId.of(sessionManager.readSessionUser()?.tenantTimezone ?: "Asia/Jakarta")
     }.getOrDefault(id.dagara.app.data.local.receipt.ReceiptNumberFormatter.WIB_ZONE)
 
@@ -434,6 +437,7 @@ class DefaultAppContainer(
             deviceId = deviceIdProvider.deviceId,
             trustedOfflineClock = trustedOfflineClock,
             receiptSequenceManager = terminalReceiptSequenceManager,
+            businessZoneProvider = { businessZone() },
         )
     }
 
@@ -776,6 +780,10 @@ class DefaultAppContainer(
             },
             productLoader = { id -> networkModule.inventoryV1Api.getProduct(id).body()?.data },
         )
+    }
+
+    override val customerCreditReader by lazy {
+        id.dagara.app.data.local.customer.CustomerCreditReader(customerLocalDataSource) { localDatabase.receivableDao() }
     }
 
     override val customerRepository: CustomerRepository by lazy {

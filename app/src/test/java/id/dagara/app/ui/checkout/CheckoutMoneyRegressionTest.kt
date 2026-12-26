@@ -20,8 +20,6 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -80,15 +78,14 @@ class CheckoutMoneyRegressionTest {
     @Test fun `bayar campur pesanan yang ditahan tidak terbawa ke pesanan baru`() = runTest(dispatcher) {
         val vm = openApp()
         vm.addProduct(posProduct("A"))
-        vm.toggleSplitPayment(true)
-        vm.setSplitDpMode(true)
+        vm.selectPaymentMethod(PaymentMethod.CAMPUR)
+        vm.onMixedCashChanged("50000")
         vm.holdCurrentCart("Pak Budi")
         advanceUntilIdle()
 
         val state = vm.uiState.value
-        assertFalse(state.isSplitPaymentEnabled)
-        assertFalse(state.isSplitDpMode)
-        assertTrue(state.splitPaymentLines.isEmpty())
+        assertEquals(PaymentMethod.TUNAI, state.selectedPaymentMethod)
+        assertEquals(MixedPayment(), state.mixedPayment)
     }
 
     @Test fun `transaksi yang dimuat memakai Tunai walau keranjang sebelumnya Tempo`() = runTest(dispatcher) {

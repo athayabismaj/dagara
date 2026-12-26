@@ -6,6 +6,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import id.dagara.app.data.local.entity.LocalReceivableEntity
 import id.dagara.app.data.local.model.ScaledDecimal2
+import id.dagara.app.data.local.model.SyncEntityType
 import id.dagara.app.data.local.model.SyncStatus
 import kotlinx.coroutines.flow.Flow
 
@@ -22,6 +23,34 @@ interface ReceivableDao {
 
     @Query("SELECT * FROM local_receivables WHERE syncStatus = :status ORDER BY createdAt ASC LIMIT :limit")
     suspend fun getBySyncStatus(status: SyncStatus, limit: Int): List<LocalReceivableEntity>
+
+    /**
+     * Piutang dari penjualan di HP ini yang belum terhitung di data pelanggan: belum terkirim, atau baru terkirim setelah
+     * [countedUntil]. Penjualan yang dibatalkan pemilik saat peninjauan tidak ikut.
+     */
+    @Query(
+        """
+        SELECT r.remainingAmount FROM local_receivables r
+        INNER JOIN local_transactions t ON t.localId = r.transactionLocalId
+        WHERE r.deletedAt IS NULL AND t.deletedAt IS NULL
+            AND (r.customerLocalId = :customerLocalId OR (:customerServerId IS NOT NULL AND r.customerServerId = :customerServerId))
+            AND (t.syncStatus != :syncedStatus OR COALESCE(t.syncedAt, 0) > :countedUntil)
+            AND NOT EXISTS (
+                SELECT 1 FROM sync_queue q
+                WHERE q.entityLocalId = t.localId AND q.entityType = :entityType
+                    AND (q.status = :dismissedStatus OR q.lastErrorCode = :rejectedCode)
+            )
+        """
+    )
+    suspend fun getUncountedDebts(
+        customerLocalId: Long,
+        customerServerId: String?,
+        countedUntil: Long,
+        rejectedCode: String,
+        syncedStatus: SyncStatus = SyncStatus.SYNCED,
+        dismissedStatus: SyncStatus = SyncStatus.DISMISSED,
+        entityType: SyncEntityType = SyncEntityType.TRANSACTION,
+    ): List<ScaledDecimal2>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(receivable: LocalReceivableEntity): Long

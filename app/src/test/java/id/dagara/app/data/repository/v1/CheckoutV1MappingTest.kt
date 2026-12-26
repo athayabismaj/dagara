@@ -110,17 +110,17 @@ class CheckoutV1MappingTest {
 
         val stock = details("""{"items":[{"productId":"p-1","available":"2","requested":"5"}]}""")
         assertEquals(
-            "Stok tidak mencukupi: Semen 50kg (tersedia 2, diminta 5).",
+            "Stok kurang: Semen 50kg (sisa 2, diminta 5).",
             CheckoutV1Errors.message("STOCK_INSUFFICIENT", stock, "x") { if (it == "p-1") "Semen 50kg" else null },
         )
 
         val credit = details("""{"creditLimit":1000000,"outstanding":900000,"newReceivable":200000,"projectedTotal":1100000}""")
         assertEquals(
-            "Batas kredit pelanggan terlampaui: limit Rp 1.000.000, piutang berjalan Rp 900.000, piutang baru Rp 200.000.",
+            "Melewati batas kredit pelanggan: batas Rp 1.000.000, sisa piutang Rp 900.000, penjualan ini menambah Rp 200.000.",
             CheckoutV1Errors.message("CREDIT_LIMIT_EXCEEDED", credit, "x"),
         )
         assertEquals(
-            "Sesi kas tidak terbuka di terminal ini. Buka sesi kas lalu coba lagi.",
+            "Shift sudah ditutup. Buka shift dulu.",
             CheckoutV1Errors.message("SESSION_NOT_OPEN", null, "x"),
         )
         // Pesan server tidak pernah dipakai untuk mengambil keputusan; kode lain → fallback apa adanya.

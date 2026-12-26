@@ -1,5 +1,6 @@
 package id.dagara.app.data.local.checkout
 
+import id.dagara.app.data.local.receipt.ReceiptNumberFormatter
 import id.dagara.app.data.remote.v1.CheckoutDiscountDto
 import id.dagara.app.data.remote.v1.CheckoutPaymentRequestDto
 import id.dagara.app.data.remote.v1.SyncCheckoutItemRequestDto
@@ -10,6 +11,8 @@ import id.dagara.app.data.repository.v1.CheckoutV1PaymentMapper
 import id.dagara.app.data.sync.v1.SyncPayloads
 import id.dagara.app.data.sync.v1.SyncSettlementCalculator
 import java.math.BigDecimal
+import java.time.Instant
+import java.time.ZoneId
 
 /**
  * Body `/api/v1/sync/checkouts` untuk satu checkout offline. Dibuat SEKALI saat transaksi disimpan
@@ -27,6 +30,7 @@ internal object LocalCheckoutSyncPayloadMapper {
         occurredAtMillis: Long,
         sessionRef: SyncEntityRefDto,
         customerRef: SyncEntityRefDto?,
+        zone: ZoneId = ReceiptNumberFormatter.WIB_ZONE,
     ): SyncCheckoutRequestDto {
         val data = command.v1 ?: fallbackData(command)
         return SyncCheckoutRequestDto(
@@ -40,7 +44,11 @@ internal object LocalCheckoutSyncPayloadMapper {
             paymentType = data.paymentType,
             payments = data.payments,
             totals = data.totals,
-            dueDays = data.dueDays,
+            dueDays = data.dueDate?.let { dueDate ->
+                val issuedOn = Instant.ofEpochMilli(occurredAtMillis).atZone(zone).toLocalDate()
+                require(isDueDateAllowed(dueDate, issuedOn)) { DUE_DATE_IN_PAST_MESSAGE }
+                dueDays(dueDate, issuedOn)
+            },
             notes = (data.notes ?: command.note)?.trim()?.takeIf(String::isNotEmpty),
         )
     }

@@ -7,13 +7,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import id.dagara.app.ui.checkout.ActiveCashSessionUi
 import id.dagara.app.ui.checkout.CartItem
-import id.dagara.app.ui.checkout.CashierPaymentScreen
 import id.dagara.app.ui.checkout.CheckoutUiState
 import id.dagara.app.ui.checkout.Product
 import id.dagara.app.ui.dashboard.cashier.CashierMenuScreen
 import id.dagara.app.ui.dashboard.owner.DashboardNavDestination
 import id.dagara.app.ui.dashboard.owner.OwnerBerandaShell
 import id.dagara.app.ui.dashboard.owner.OwnerSidebarActiveItem
+import id.dagara.app.ui.kasir.bayar.BayarActions
+import id.dagara.app.ui.kasir.bayar.BayarScreen
 import id.dagara.app.ui.kasir.jual.KasirJualActions
 import id.dagara.app.ui.kasir.jual.KasirJualScreen
 import id.dagara.app.ui.kasir.jual.KasirJualSignals
@@ -139,17 +140,9 @@ internal fun StripSampleScreenContent(screen: StripSampleScreen, isTablet: Boole
         StripSampleScreen.KERANJANG -> KasirSampleShell(KasirMenu.KASIR) {
             KeranjangScreen(state = sampleCheckoutState(), actions = KeranjangActions(), onBack = {}, onScan = {})
         }
-        StripSampleScreen.PEMBAYARAN -> CashierPaymentScreen(
-            name = "Andi",
-            role = "kasir",
-            state = sampleCheckoutState(),
-            onOpenCustomerPicker = {},
-            onOpenNotaDiscount = {},
-            onSelectPayment = {},
-            onAmountPaidChanged = {},
-            onCheckout = {},
-            onBackToCart = {},
-        )
+        StripSampleScreen.PEMBAYARAN -> KasirSampleShell(KasirMenu.KASIR) {
+            BayarScreen(sampleCheckoutState(), BayarActions(), storeName = "Toko Maju", fleetOptions = emptyList(), qrisImage = null)
+        }
         StripSampleScreen.SINKRONISASI -> {
             val colors = rememberDagaraColors()
             SettingsPageFrame(title = "Sinkronisasi", sidebar = null, colors = colors, onBack = {}) {

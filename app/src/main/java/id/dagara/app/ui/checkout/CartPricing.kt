@@ -47,8 +47,6 @@ internal object CartPricing {
     )
 
     fun paymentTypeOf(state: CheckoutUiState): PaymentType = when {
-        state.isSplitPaymentEnabled && state.isSplitDpMode -> PaymentType.DOWN_PAYMENT
-        state.isSplitPaymentEnabled -> PaymentType.PAID
         state.selectedPaymentMethod == PaymentMethod.HUTANG -> PaymentType.CREDIT
         state.selectedPaymentMethod == PaymentMethod.DP -> PaymentType.DOWN_PAYMENT
         else -> PaymentType.PAID

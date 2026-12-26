@@ -9,13 +9,18 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.composable
 import id.dagara.app.data.di.AppContainer
+import id.dagara.app.data.local.database.RoomAtomicLocalWrite
 import id.dagara.app.data.session.SessionManager
-import id.dagara.app.ui.checkout.CashierPaymentRoute
 import id.dagara.app.ui.checkout.CheckoutViewModel
+import id.dagara.app.ui.checkout.TransferAccount
 import id.dagara.app.ui.checkout.storeQrisStatus
 import id.dagara.app.ui.common.LocalReceiptIdentity
+import id.dagara.app.ui.kasir.bayar.BayarRoute
+import id.dagara.app.ui.kasir.berhasil.PembayaranBerhasilRoute
 import id.dagara.app.ui.kasir.jual.KasirJualRoute
 import id.dagara.app.ui.kasir.keranjang.KeranjangRoute
+import id.dagara.app.ui.kasir.shell.KasirTujuan
+import id.dagara.app.ui.kasir.shell.LocalKasirNavigator
 import id.dagara.app.ui.terminal.TerminalGate
 
 internal fun NavGraphBuilder.checkoutGraph(navController: NavHostController, sessionManager: SessionManager, appContainer: AppContainer) {
@@ -38,6 +43,7 @@ internal fun NavGraphBuilder.checkoutGraph(navController: NavHostController, ses
                         launchSingleTop = true
                     }
                 }
+                val navigator = LocalKasirNavigator.current
                 TerminalGate(terminalManager = appContainer.terminalReceiptSequenceManager, onLogout = logout) {
                     val checkoutViewModel = cashierCheckoutViewModel(
                         navController = navController,
@@ -64,12 +70,18 @@ internal fun NavGraphBuilder.checkoutGraph(navController: NavHostController, ses
                                 launchSingleTop = true
                             }
                         },
-                        onNavigateToReceipt = { receiptId ->
-                            navController.navigate(AppRoute.CashierReceiptDetail.createRoute(receiptId)) {
-                                launchSingleTop = true
-                            }
-                        },
                         onLogout = logout,
+                        completedSale = { sale ->
+                            PembayaranBerhasilRoute(
+                                sale = sale,
+                                container = appContainer,
+                                onNewSale = checkoutViewModel::startNewSale,
+                                onOpenReceipt = { receiptId ->
+                                    navController.navigate(AppRoute.CashierReceiptDetail.createRoute(receiptId)) { launchSingleTop = true }
+                                },
+                                onSetUpPrinter = { navigator?.invoke(KasirTujuan.PRINTER) },
+                            )
+                        },
                     )
                 }
             }
@@ -119,14 +131,6 @@ internal fun NavGraphBuilder.checkoutGraph(navController: NavHostController, ses
                         }
                     },
                     onLogout = logout,
-                    onNavigateToReceipt = { receiptId ->
-                        navController.navigate(AppRoute.CashierReceiptDetail.createRoute(receiptId)) {
-                            popUpTo(AppRoute.CashierPos.route) {
-                                inclusive = false
-                            }
-                            launchSingleTop = true
-                        }
-                    }
                 )
             }
         }
@@ -151,27 +155,18 @@ internal fun NavGraphBuilder.checkoutGraph(navController: NavHostController, ses
                     }
                 }
 
-                CashierPaymentRoute(
-                    name = sessionUser.name,
+                BayarRoute(
+                    userName = sessionUser.name,
                     role = sessionUser.role,
-                    managerApprovalRepository = appContainer.managerApprovalRepository,
                     viewModel = cashierCheckoutViewModel(
                         navController = navController,
                         backStackEntry = backStackEntry,
                         appContainer = appContainer
                     ),
-                    onBackToCart = {
-                        navController.popBackStack()
-                    },
+                    managerApprovalRepository = appContainer.managerApprovalRepository,
+                    onBack = { navController.popBackStack(AppRoute.CashierPayment.route, inclusive = true) },
+                    onToKasir = { navController.popBackStack(AppRoute.CashierPos.route, inclusive = false) },
                     onLogout = logout,
-                    onNavigateToReceipt = { receiptId ->
-                        navController.navigate(AppRoute.CashierReceiptDetail.createRoute(receiptId)) {
-                            popUpTo(AppRoute.CashierPos.route) {
-                                inclusive = false
-                            }
-                            launchSingleTop = true
-                        }
-                    }
                 )
             }
         }
@@ -253,9 +248,17 @@ private fun cashierCheckoutViewModel(
             sessionManager = appContainer.sessionManager,
             terminalReceiptSequenceManager = appContainer.terminalReceiptSequenceManager,
             posCatalog = appContainer.posCatalogRepository,
+            customerCreditReader = appContainer.customerCreditReader,
+            atomicLocalWrite = remember(appContainer) { RoomAtomicLocalWrite(appContainer.localDatabase) },
+            businessZone = appContainer::businessZone,
         )
     )
-    val storeQris = LocalReceiptIdentity.current.storeQrisStatus()
+    val receiptIdentity = LocalReceiptIdentity.current
+    val storeQris = receiptIdentity.storeQrisStatus()
+    val accounts = remember(receiptIdentity.bankAccounts) {
+        receiptIdentity.bankAccounts.map { TransferAccount(it.id, it.bankName, it.accountNumber, it.accountHolder) }
+    }
     LaunchedEffect(checkoutViewModel, storeQris) { checkoutViewModel.onStoreQrisChanged(storeQris) }
+    LaunchedEffect(checkoutViewModel, accounts) { checkoutViewModel.onTransferAccountsChanged(accounts) }
     return checkoutViewModel
 }
