@@ -4,7 +4,7 @@ import android.app.Application
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
-import id.dagara.app.data.cash.ShiftSendResult
+import id.dagara.app.data.cash.SilentShiftSender
 import id.dagara.app.data.local.cashexpense.CashMovementType
 import id.dagara.app.data.local.cashexpense.LocalCashExpenseService
 import id.dagara.app.data.local.cashsession.LocalCashSessionService
@@ -165,7 +165,7 @@ class CashReconciliationViewModelOfflineTest {
         assertEquals("srv-cash-uuid-1", vm.uiState.value.activeSession?.id)
 
         // HTTP 400 on closeSession while connected does NOT fallback
-        repo.closeSessionResult = RepositoryResult.Error("HTTP_400", "Bad request")
+        repo.sessionByIdResult = RepositoryResult.Error("HTTP_400", "Bad request")
         vm.onClosingCashChanged("250000")
         vm.closeSession()
         advanceUntilIdle()
@@ -197,7 +197,7 @@ class CashReconciliationViewModelOfflineTest {
         backendHealthMonitor.markConnected()
         vm.loadCash()
         advanceUntilIdle()
-        repo.closeSessionResult = RepositoryResult.Error("HTTP_503", "Gateway down")
+        repo.sessionByIdResult = RepositoryResult.Error("HTTP_503", "Gateway down")
         vm.onClosingCashChanged("235000")
         vm.closeSession()
         advanceUntilIdle()
@@ -267,55 +267,6 @@ class CashReconciliationViewModelOfflineTest {
         assertEquals("CLOSED", afterVmLoad.status)
         assertEquals(SyncStatus.PENDING, afterVmLoad.syncStatus)
         assertFalse(vm.uiState.value.hasActiveSession)
-    }
-
-    @Test
-    fun closeSessionOnline_marksMirroredLocalSessionClosedAndSynced_soOfflineDoesNotRestoreOpen() = runTest(dispatcher) {
-        val openRemote = CashSession(
-            id = "srv-close-online",
-            userId = "kasir-1",
-            openedAt = "2026-04-08T01:00:00Z",
-            closedAt = null,
-            openingCash = BigDecimal("100000"),
-            closingCash = null,
-            systemCash = null,
-            difference = null,
-            totalExpenses = BigDecimal.ZERO,
-            notes = null,
-            status = "OPEN"
-        )
-        val closedRemote = openRemote.copy(
-            closedAt = "2026-04-08T09:00:00Z",
-            closingCash = BigDecimal("125000"),
-            systemCash = BigDecimal("125000"),
-            difference = BigDecimal.ZERO,
-            notes = "selesai",
-            status = "CLOSED"
-        )
-        val repo = FakeCashReconciliationOfflineRepo().apply {
-            activeSessionResult = RepositoryResult.Success(openRemote)
-            closeSessionResult = RepositoryResult.Success(closedRemote)
-        }
-        val vm = buildVm(repo)
-        advanceUntilIdle()
-        val mirroredLocalId = vm.uiState.value.localCashSessionId!!
-
-        repo.activeSessionResult = RepositoryResult.Success(null)
-        vm.onClosingCashChanged("125000")
-        vm.onClosingNotesChanged("selesai")
-        vm.closeSession()
-        advanceUntilIdle()
-
-        val localAfterOnlineClose = database.cashSessionDao().getByLocalId(mirroredLocalId)!!
-        assertEquals("CLOSED", localAfterOnlineClose.status)
-        assertEquals(SyncStatus.SYNCED, localAfterOnlineClose.syncStatus)
-
-        repo.activeSessionResult = RepositoryResult.Error("CONNECTION_FAILED", "offline")
-        vm.loadCash()
-        advanceUntilIdle()
-
-        assertFalse(vm.uiState.value.hasActiveSession)
-        assertFalse(vm.uiState.value.isUsingLocalActiveSession)
     }
 
     @Test
@@ -434,7 +385,7 @@ class CashReconciliationViewModelOfflineTest {
         val repo = FakeCashReconciliationOfflineRepo().apply {
             activeSessionResult = RepositoryResult.Success(openSession)
             addExpenseResult = RepositoryResult.Exception(IllegalStateException("Local state bug"))
-            closeSessionResult = RepositoryResult.Exception(SecurityException("Permission error"))
+            sessionByIdResult = RepositoryResult.Exception(SecurityException("Permission error"))
         }
         val vm = buildVm(repo)
         advanceUntilIdle()
@@ -782,7 +733,7 @@ class CashReconciliationViewModelOfflineTest {
             actorRole = "KASIR",
             clockMillis = { nowMillis },
             onCashMoved = { cashMoves++ },
-            sendShiftOpening = { ShiftSendResult.Settled },
+            shiftSender = SilentShiftSender,
         )
     }
 }
@@ -790,11 +741,10 @@ class CashReconciliationViewModelOfflineTest {
 private class FakeCashReconciliationOfflineRepo : CashReconciliationRepository {
     var addExpenseCalls = 0
     var activeSessionResult: RepositoryResult<CashSession?> = RepositoryResult.Success(null)
-    var closeSessionResult: RepositoryResult<CashSession> = RepositoryResult.Error("CONNECTION_FAILED", "offline")
+    var sessionByIdResult: RepositoryResult<CashSession> = RepositoryResult.Error("CONNECTION_FAILED", "offline")
     var addExpenseResult: RepositoryResult<CashExpense> = RepositoryResult.Error("CONNECTION_FAILED", "offline")
 
     override suspend fun getActiveSession(): RepositoryResult<CashSession?> = activeSessionResult
-    override suspend fun closeSession(endingCashPhysical: BigDecimal, notes: String?): RepositoryResult<CashSession> = closeSessionResult
     override suspend fun addExpense(amount: BigDecimal, description: String): RepositoryResult<CashExpense> {
         addExpenseCalls++
         return addExpenseResult
@@ -804,7 +754,7 @@ private class FakeCashReconciliationOfflineRepo : CashReconciliationRepository {
     override suspend fun getExpenses(sessionId: String): RepositoryResult<List<CashExpense>> =
         RepositoryResult.Success(emptyList())
     override suspend fun getSessions(page: Int, limit: Int, status: String?, startDate: String?, endDate: String?): RepositoryResult<CashSessionPage> = error("unused")
-    override suspend fun getSessionById(id: String): RepositoryResult<CashSession> = error("unused")
+    override suspend fun getSessionById(id: String): RepositoryResult<CashSession> = sessionByIdResult
     override suspend fun forceCloseSession(sessionId: String, endingCashPhysical: BigDecimal, notes: String?): RepositoryResult<CashSession> = error("unused")
     override suspend fun getTransactionById(id: String): RepositoryResult<CashTransactionDetail> = error("unused")
     override suspend fun voidTransaction(id: String, reason: String, idempotencyKey: String, managerApprovalId: String?): RepositoryResult<TransactionVoidResult> = error("unused")

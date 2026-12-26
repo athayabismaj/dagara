@@ -42,8 +42,6 @@ interface CashReconciliationRepository {
 
     suspend fun getSessionById(id: String): RepositoryResult<CashSession>
 
-    suspend fun closeSession(endingCashPhysical: BigDecimal, notes: String?): RepositoryResult<CashSession>
-
     suspend fun forceCloseSession(sessionId: String, endingCashPhysical: BigDecimal, notes: String?): RepositoryResult<CashSession>
 
     suspend fun getTransactions(

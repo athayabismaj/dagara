@@ -154,8 +154,6 @@ private class NoopCashReconciliationRepo : CashReconciliationRepository {
         RepositoryResult.Error("NETWORK_UNAVAILABLE", "Offline")
 
 
-    override suspend fun closeSession(endingCashPhysical: BigDecimal, notes: String?): RepositoryResult<CashSession> =
-        RepositoryResult.Error("NETWORK_UNAVAILABLE", "Offline")
 
     override suspend fun addExpense(amount: BigDecimal, description: String): RepositoryResult<CashExpense> =
         RepositoryResult.Error("NETWORK_UNAVAILABLE", "Offline")

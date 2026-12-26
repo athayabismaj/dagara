@@ -9,7 +9,6 @@ import id.dagara.app.data.remote.v1.CashSessionSummaryDto
 import id.dagara.app.data.remote.v1.CashSessionV1Api
 import id.dagara.app.data.remote.v1.CashierSyncReviewDto
 import id.dagara.app.data.remote.v1.CashierTransactionDto
-import id.dagara.app.data.remote.v1.CloseCashSessionRequestDto
 import id.dagara.app.data.remote.v1.CreateCashExpenseRequestDto
 import id.dagara.app.data.remote.v1.SyncCashExpenseRequestDto
 import id.dagara.app.data.remote.v1.SyncCheckoutRequestDto
@@ -44,6 +43,7 @@ internal class ServerShift(
     var closedAt: String? = null
     var closingCash: Long? = null
     var closeCount = 0
+    var expectedAtClose: Long? = null
     var cashSales = 0L
     var receivableCash = 0L
     var manualCashIn = 0L
@@ -84,6 +84,9 @@ internal class FakeShiftServer(private val clockMillis: () -> Long) {
     fun addShift(openingCash: Long, clientId: String? = null, terminal: String = TERMINAL, openedAt: String = now()): ServerShift =
         ServerShift("srv-shift-${shifts.size + 1}", openingCash, openedAt, terminal, clientId).also(shifts::add)
 
+    /** Pemilik menutup paksa shift yang sedang terbuka. */
+    fun closeByOwner(closingCash: Long) = close(active!!, closingCash, now())
+
     private fun now(): String = Instant.ofEpochMilli(clockMillis()).toString()
 
     @Suppress("UNCHECKED_CAST")
@@ -119,6 +122,7 @@ internal class FakeShiftServer(private val clockMillis: () -> Long) {
         shift.closedAt = at
         shift.closingCash = closingCash
         shift.closeCount++
+        shift.expectedAtClose = shift.expectedCash
     }
 
     private fun expense(shift: ServerShift, amount: Long, category: String, description: String) = CashExpenseDto(
@@ -147,18 +151,6 @@ internal class FakeShiftServer(private val clockMillis: () -> Long) {
                     )
                 )
             )
-        }
-
-        override suspend fun close(id: String, request: CloseCashSessionRequestDto, deviceId: String) = handle("close") {
-            once("close:${request.idempotencyKey}") {
-                val shift = shifts.first { it.id == id }
-                if (!shift.isOpen) {
-                    refusal(409, "SESSION_ALREADY_CLOSED")
-                } else {
-                    close(shift, request.closingCash, now())
-                    Response.success(ApiEnvelope(data = dto(shift)))
-                }
-            }
         }
 
         override suspend fun createExpense(id: String, request: CreateCashExpenseRequestDto, deviceId: String) = handle("expense") {

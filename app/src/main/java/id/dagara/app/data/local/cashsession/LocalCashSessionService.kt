@@ -178,6 +178,8 @@ class LocalCashSessionService(
         return if (openShiftOf(cashierUserId) != null) "Masih ada sesi kas lokal yang terbuka." else null
     }
 
+    suspend fun find(localId: Long): LocalCashSessionEntity? = database.cashSessionDao().getByLocalId(localId)
+
     suspend fun openShiftOf(cashierUserId: String): LocalCashSessionEntity? =
         database.cashSessionDao().getLatestByStatusAndCashier(CASH_SESSION_OPEN, cashierUserId.trim())
 

@@ -28,7 +28,8 @@ import id.dagara.app.data.model.Customer
 import id.dagara.app.data.model.CustomerCommand
 import id.dagara.app.data.model.CustomerPage
 import id.dagara.app.data.cash.FakeShiftServer
-import id.dagara.app.data.cash.ShiftOpenSender
+import id.dagara.app.data.cash.QueuedShiftSender
+import id.dagara.app.data.cash.ShiftSender
 import id.dagara.app.data.cash.repository
 import id.dagara.app.data.repository.CashReconciliationRepository
 import id.dagara.app.data.sync.v1.V1SyncEngine
@@ -85,7 +86,7 @@ internal class CheckoutPhone(
     val shiftRepository: CashReconciliationRepository = shiftServer?.repository(database) { now } ?: shift
     val engine: V1SyncEngine? = shiftServer?.let { server -> V1SyncEngine(database, { server.syncApi }, "device-test") { now } }
     val shiftService = LocalCashSessionService(database, "device-test", { now }, roleProvider = { "KASIR" })
-    val sendShiftOpening = engine?.let { engine -> ShiftOpenSender(database, engine, { "kasir-1" }, { now })::send }
+    val shiftSender: ShiftSender? = engine?.let { engine -> QueuedShiftSender(database, engine, { "kasir-1" }, { now }) }
     lateinit var app: CheckoutViewModel
     lateinit var offlineStatus: OfflineStatusRepository
     lateinit var receipts: TerminalReceiptSequenceManager
@@ -162,7 +163,7 @@ internal class CheckoutPhone(
             atomicLocalWrite = RoomAtomicLocalWrite(database),
             terminalReceiptSequenceManager = receipts,
             onSaleCompleted = { sale, isActive -> completed += sale to isActive },
-            sendShiftOpening = sendShiftOpening,
+            sendShiftOpening = shiftSender?.let { it::sendOpening },
             sendNewCustomer = { localId ->
                 newCustomersSent += localId
                 if (newCustomerAnswer == QueuedSendResult.Sent) {

@@ -40,7 +40,7 @@ internal class ShiftPhone(private val test: TestScope) {
             clockMillis = { clock },
             onCashMoved = { drawerOpened++ },
             terminalReceiptSequenceManager = kasir.receipts,
-            sendShiftOpening = kasir.sendShiftOpening,
+            shiftSender = kasir.shiftSender,
         )
         test.advanceUntilIdle()
     }

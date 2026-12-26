@@ -26,7 +26,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import id.dagara.app.data.cash.ShiftSendResult
+import id.dagara.app.data.cash.ShiftSender
 import id.dagara.app.data.local.cashexpense.LocalCashExpenseService
 import id.dagara.app.data.local.cashsession.LocalCashSessionService
 import id.dagara.app.data.local.database.CashSessionLocalDataSource
@@ -62,7 +62,7 @@ fun CashierCashSessionRoute(
     onTransactionHistoryClick: () -> Unit = {},
     onLogout: () -> Unit,
     onCashMoved: () -> Unit = {},
-    sendShiftOpening: (suspend (shiftLocalId: Long) -> ShiftSendResult)? = null,
+    shiftSender: ShiftSender? = null,
     viewModel: CashReconciliationViewModel = viewModel(
         factory = CashReconciliationViewModel.factory(
             repository = cashReconciliationRepository,
@@ -76,7 +76,7 @@ fun CashierCashSessionRoute(
             offlineSyncScheduler = offlineSyncScheduler,
             terminalReceiptSequenceManager = terminalReceiptSequenceManager,
             onCashMoved = onCashMoved,
-            sendShiftOpening = sendShiftOpening,
+            shiftSender = shiftSender,
         )
     )
 ) {

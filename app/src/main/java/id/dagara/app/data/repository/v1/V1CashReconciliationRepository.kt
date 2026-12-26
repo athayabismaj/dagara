@@ -31,7 +31,6 @@ import id.dagara.app.data.remote.v1.CashExpenseListItemDto
 import id.dagara.app.data.remote.v1.CashSessionDto
 import id.dagara.app.data.remote.v1.CashSessionSummaryDto
 import id.dagara.app.data.remote.v1.CashSessionV1Api
-import id.dagara.app.data.remote.v1.CloseCashSessionRequestDto
 import id.dagara.app.data.remote.v1.CreateCashExpenseRequestDto
 import id.dagara.app.data.repository.CashReconciliationRepository
 import id.dagara.app.data.repository.RepositoryResult
@@ -48,9 +47,9 @@ import kotlinx.coroutines.coroutineScope
  * Metode yang belum dimigrasi (riwayat sesi owner, tutup paksa) didelegasikan
  * ke [legacy] sampai fasenya.
  *
- * - Buka shift tidak lewat sini: selalu ditulis di HP dulu lalu dikirim lewat sinkron
- *   ([id.dagara.app.data.cash.ShiftOpener]), supaya server mengenali kiriman ulang sebagai shift yang sama.
- * - close/expense: idempotencyKey per sesi, dipakai ulang sampai hasil definitif.
+ * - Buka dan tutup shift tidak lewat sini: selalu ditulis di HP dulu lalu dikirim lewat sinkron
+ *   ([id.dagara.app.data.cash.ShiftOpener], [id.dagara.app.data.cash.ShiftCloser]), supaya server mengenali kiriman ulang.
+ * - expense: idempotencyKey per sesi, dipakai ulang sampai hasil definitif.
  */
 class V1CashReconciliationRepository(
     private val apiProvider: () -> CashSessionV1Api,
@@ -135,26 +134,6 @@ class V1CashReconciliationRepository(
         }
         if (result !is RepositoryResult.Success) return result
         return RepositoryResult.Success(withSummaryBestEffort(result.data))
-    }
-
-    override suspend fun closeSession(endingCashPhysical: BigDecimal, notes: String?): RepositoryResult<CashSession> {
-        val closingCash = endingCashPhysical.toWholeRupiahOrNull()
-            ?: return validationError("Kas fisik harus rupiah bulat dan tidak negatif.")
-        val active = fetchActive()
-        if (active !is RepositoryResult.Success) return active.castError()
-        val session = active.data ?: return RepositoryResult.Error(
-            SESSION_NOT_OPEN,
-            "Tidak ada sesi kas terbuka untuk ditutup.",
-        )
-        val note = notes?.trim()?.takeIf(String::isNotEmpty)
-        val scope = "$SCOPE_CLOSE${session.id}"
-        val key = keyLedger.keyFor(scope, "closingCash=$closingCash|note=${note.orEmpty()}")
-        val result = safeApiCall {
-            api.close(session.id, CloseCashSessionRequestDto(key, closingCash, note), deviceIdProvider())
-        }.toRepositoryResult { envelope -> envelope.sessionOrEmpty("CLOSE_CASH_SESSION_FAILED") }
-            .updateBackendHealth()
-        keyLedger.settle(scope, result)
-        return result
     }
 
     override suspend fun addExpense(amount: BigDecimal, description: String): RepositoryResult<CashExpense> =
@@ -547,7 +526,6 @@ class V1CashReconciliationRepository(
 
     companion object {
         const val SESSION_NOT_OPEN = "SESSION_NOT_OPEN"
-        const val SCOPE_CLOSE = "v1-cash-close:"
         const val SCOPE_EXPENSE = "v1-cash-expense:"
 
         /** `TRX-DDMMYYYY-TT-NNN` (dagara-be ARCHITECTURE.md, penomoran dokumen). */

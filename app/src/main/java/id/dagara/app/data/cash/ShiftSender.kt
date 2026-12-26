@@ -29,23 +29,31 @@ sealed interface ShiftSendResult {
     data object Settled : ShiftSendResult
 }
 
+/** Mengirim pembukaan atau penutupan shift yang sudah tersimpan di HP. */
+interface ShiftSender {
+    suspend fun sendOpening(shiftLocalId: Long): ShiftSendResult
+
+    /** `true` bila server sudah menerima penutupannya. Selain itu penutupannya tetap di antrean. */
+    suspend fun sendClosing(shiftLocalId: Long): Boolean
+}
+
 /** Batas tunggunya pendek: kasir yang menekan Buka shift harus segera bisa berjualan, juga bila internet putus. */
-class ShiftOpenSender(
+class QueuedShiftSender(
     private val database: TbTerminalDatabase,
     engine: V1SyncEngine,
     ownerUserIdProvider: () -> String?,
     clockMillis: () -> Long = { System.currentTimeMillis() },
     timeout: Duration = 10.seconds,
-) {
+) : ShiftSender {
     private val sender = QueuedItemSender(engine, ownerUserIdProvider, clockMillis, timeout)
 
-    suspend fun send(shiftLocalId: Long): ShiftSendResult {
+    override suspend fun sendOpening(shiftLocalId: Long): ShiftSendResult {
         if (isSent(shiftLocalId)) return ShiftSendResult.Sent
-        val before = queued(shiftLocalId) ?: return ShiftSendResult.Settled
+        val before = queued(shiftLocalId, SyncOperation.CREATE) ?: return ShiftSendResult.Settled
         if (before.status != SyncStatus.PENDING) return ShiftSendResult.Settled
         // Percobaan sebelumnya mungkin sudah tersimpan tanpa jawaban, jadi penolakan sebelum diolah bukan kepastian.
         val isFirstTry = before.retryCount == 0 && before.lastErrorCode == null
-        return when (val result = sender.send({ queued(shiftLocalId) }, { isSent(shiftLocalId) })) {
+        return when (val result = sender.send({ queued(shiftLocalId, SyncOperation.CREATE) }, { isSent(shiftLocalId) })) {
             QueuedSendResult.Sent -> ShiftSendResult.Sent
             QueuedSendResult.Unreachable, QueuedSendResult.Busy, QueuedSendResult.OwnedByOther -> ShiftSendResult.Unknown
             QueuedSendResult.SignInRequired ->
@@ -53,7 +61,7 @@ class ShiftOpenSender(
             is QueuedSendResult.Refused -> when {
                 result.isFinal -> ShiftSendResult.NotSaved(result.code, result.message, isFinal = true)
                 result.code.equals(ApiErrorCodes.ACTIVE_CASH_SESSION_EXISTS, ignoreCase = true) -> ShiftSendResult.OtherShiftOpen
-                queued(shiftLocalId)?.status != SyncStatus.PENDING -> ShiftSendResult.Settled
+                queued(shiftLocalId, SyncOperation.CREATE)?.status != SyncStatus.PENDING -> ShiftSendResult.Settled
                 // Tanpa status HTTP: antrean dijeda untuk seluruh akun, misalnya aplikasi wajib diperbarui.
                 result.httpStatus == null && isFirstTry -> ShiftSendResult.NotSaved(result.code, result.message, isFinal = false)
                 else -> ShiftSendResult.Unknown
@@ -61,8 +69,13 @@ class ShiftOpenSender(
         }
     }
 
+    override suspend fun sendClosing(shiftLocalId: Long): Boolean {
+        val isClosed = suspend { queued(shiftLocalId, SyncOperation.UPDATE)?.status == SyncStatus.SYNCED }
+        return sender.send({ queued(shiftLocalId, SyncOperation.UPDATE) }, isClosed) == QueuedSendResult.Sent
+    }
+
     private suspend fun isSent(localId: Long) = !database.cashSessionDao().getByLocalId(localId)?.serverId.isNullOrBlank()
 
-    private suspend fun queued(localId: Long) =
-        database.syncQueueDao().getLatestForEntityAndOperation(localId, SyncEntityType.CASH_SESSION, SyncOperation.CREATE)
+    private suspend fun queued(localId: Long, operation: SyncOperation) =
+        database.syncQueueDao().getLatestForEntityAndOperation(localId, SyncEntityType.CASH_SESSION, operation)
 }

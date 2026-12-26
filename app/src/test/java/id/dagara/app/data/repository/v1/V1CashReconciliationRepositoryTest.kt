@@ -10,7 +10,6 @@ import id.dagara.app.data.remote.v1.CashExpenseListItemDto
 import id.dagara.app.data.remote.v1.CashSessionDto
 import id.dagara.app.data.remote.v1.CashSessionSummaryDto
 import id.dagara.app.data.remote.v1.CashSessionV1Api
-import id.dagara.app.data.remote.v1.CloseCashSessionRequestDto
 import id.dagara.app.data.remote.v1.CreateCashExpenseRequestDto
 import id.dagara.app.data.remote.v1.ForceCloseCashSessionV1RequestDto
 import id.dagara.app.data.model.RefundDisposition
@@ -75,7 +74,6 @@ class V1CashReconciliationRepositoryTest {
 
     private class FakeApi : CashSessionV1Api {
         var active: CashSessionDto? = null
-        val closeRequests = mutableListOf<Pair<String, CloseCashSessionRequestDto>>()
         val forceCloseRequests = mutableListOf<Pair<String, ForceCloseCashSessionV1RequestDto>>()
         val expenseRequests = mutableListOf<Pair<String, CreateCashExpenseRequestDto>>()
         val listQueries = mutableListOf<Map<String, String?>>()
@@ -84,7 +82,6 @@ class V1CashReconciliationRepositoryTest {
         var listExpensesHandler: suspend (String) -> List<CashExpenseDto> = { emptyList() }
         var crossSessionExpenseResponse: Response<ApiEnvelope<List<CashExpenseListItemDto>>> =
             Response.success(ApiEnvelope(emptyList()))
-        val closeResponses = ArrayDeque<() -> Response<ApiEnvelope<CashSessionDto>>>()
         var summaryExpected = 350_000L
 
         override suspend fun list(
@@ -113,11 +110,6 @@ class V1CashReconciliationRepositoryTest {
         override suspend fun summary(id: String) = Response.success(
             ApiEnvelope(CashSessionSummaryDto(sessionId = id, sessionNumber = "SHF-09122026-01-001", expectedCash = summaryExpected, totalExpenses = 25_000))
         )
-        override suspend fun close(id: String, request: CloseCashSessionRequestDto, deviceId: String): Response<ApiEnvelope<CashSessionDto>> {
-            closeRequests += id to request
-            return closeResponses.removeFirst().invoke()
-        }
-
         override suspend fun forceClose(id: String, request: ForceCloseCashSessionV1RequestDto): Response<ApiEnvelope<CashSessionDto>> {
             forceCloseRequests += id to request
             return Response.success(
@@ -172,28 +164,6 @@ class V1CashReconciliationRepositoryTest {
         )
 
     @Test
-    fun close_usesActiveSession_andReusesKeyAfterGatewayError() = runBlocking {
-        val api = FakeApi()
-        api.active = session()
-        api.closeResponses += { errorResponse(503, "SERVICE_UNAVAILABLE") }
-        api.closeResponses += { Response.success(ApiEnvelope(session(status = "CLOSED"))) }
-        val repository = repo(api, MemoryStore())
-        repository.closeSession(BigDecimal("350000"), "  ")
-        val closed = repository.closeSession(BigDecimal("350000"), null)
-        assertEquals("CLOSED", (closed as RepositoryResult.Success).data.status)
-        assertEquals(listOf("s-1", "s-1"), api.closeRequests.map { it.first })
-        assertEquals(api.closeRequests[0].second.idempotencyKey, api.closeRequests[1].second.idempotencyKey)
-        assertEquals(350_000L, api.closeRequests[1].second.closingCash)
-        assertEquals(null, api.closeRequests[1].second.note)
-    }
-
-    @Test
-    fun close_withoutActiveSession_isSessionNotOpen() = runBlocking {
-        val result = repo(FakeApi(), MemoryStore()).closeSession(BigDecimal("1"), null)
-        assertEquals("SESSION_NOT_OPEN", (result as RepositoryResult.Error).code)
-    }
-
-    @Test
     fun cashIn_isBlockedOnline_cashOutSendsCategory() = runBlocking {
         val api = FakeApi()
         api.active = session()
@@ -213,7 +183,7 @@ class V1CashReconciliationRepositoryTest {
 
     @Test
     fun fractionalRupiah_isRejectedLocally() = runBlocking {
-        val result = repo(FakeApi(), MemoryStore()).closeSession(BigDecimal("100.50"), null)
+        val result = repo(FakeApi(), MemoryStore()).addExpense(BigDecimal("100.50"), "Air galon")
         assertEquals("VALIDATION_ERROR", (result as RepositoryResult.Error).code)
     }
 

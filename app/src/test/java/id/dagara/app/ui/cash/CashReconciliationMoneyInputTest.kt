@@ -354,8 +354,6 @@ private class OfflineCashRepo : CashReconciliationRepository {
         RepositoryResult.Exception(IOException("offline"))
     override suspend fun getSessionById(id: String): RepositoryResult<CashSession> =
         RepositoryResult.Exception(IOException("offline"))
-    override suspend fun closeSession(endingCashPhysical: BigDecimal, notes: String?): RepositoryResult<CashSession> =
-        RepositoryResult.Exception(IOException("offline"))
     override suspend fun forceCloseSession(sessionId: String, endingCashPhysical: BigDecimal, notes: String?): RepositoryResult<CashSession> = error("unused")
     override suspend fun getTransactions(page: Int, limit: Int, sessionId: String?, search: String?, receiptNumber: String?, cashierId: String?, customerId: String?, paymentMethod: String?, status: String?, startDate: String?, endDate: String?): RepositoryResult<CashTransactionPage> =
         RepositoryResult.Success(CashTransactionPage(emptyList(), 0L, page, limit, 1))
@@ -394,7 +392,6 @@ private class RecordingOnlineCashRepo : CashReconciliationRepository {
 
     override suspend fun getSessions(page: Int, limit: Int, status: String?, startDate: String?, endDate: String?): RepositoryResult<CashSessionPage> = error("unused")
     override suspend fun getSessionById(id: String): RepositoryResult<CashSession> = error("unused")
-    override suspend fun closeSession(endingCashPhysical: BigDecimal, notes: String?): RepositoryResult<CashSession> = error("unused")
     override suspend fun forceCloseSession(sessionId: String, endingCashPhysical: BigDecimal, notes: String?): RepositoryResult<CashSession> = error("unused")
     override suspend fun getTransactions(page: Int, limit: Int, sessionId: String?, search: String?, receiptNumber: String?, cashierId: String?, customerId: String?, paymentMethod: String?, status: String?, startDate: String?, endDate: String?): RepositoryResult<CashTransactionPage> =
         RepositoryResult.Success(CashTransactionPage(stubbedTransactions, stubbedTransactions.size.toLong(), page, limit, 1))

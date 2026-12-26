@@ -141,13 +141,6 @@ interface CashSessionV1Api {
     @GET("/api/v1/sales/cash-sessions/{id}/summary")
     suspend fun summary(@Path("id") id: String): Response<ApiEnvelope<CashSessionSummaryDto>>
 
-    @POST("/api/v1/sales/cash-sessions/{id}/close")
-    suspend fun close(
-        @Path("id") id: String,
-        @Body request: CloseCashSessionRequestDto,
-        @Header("X-Device-Id") deviceId: String,
-    ): Response<ApiEnvelope<CashSessionDto>>
-
     @POST("/api/v1/sales/cash-sessions/{id}/force-close")
     suspend fun forceClose(
         @Path("id") id: String,
