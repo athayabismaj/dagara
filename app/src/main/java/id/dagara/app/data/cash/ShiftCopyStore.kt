@@ -1,19 +1,15 @@
 package id.dagara.app.data.cash
 
 import id.dagara.app.data.local.dao.PendingSubmissionDao
-import id.dagara.app.data.local.database.PendingSubmissionRecord
 import id.dagara.app.data.local.database.PendingSubmissionScopes
-import id.dagara.app.data.local.database.PendingSubmissionStatus
 import id.dagara.app.data.local.entity.LocalCashSessionEntity
-import id.dagara.app.data.local.entity.PendingSubmissionEntity
 import id.dagara.app.data.model.CashSession
 import id.dagara.app.data.model.ShiftCash
 import id.dagara.app.data.model.cash
-import id.dagara.app.data.sync.runSuspendCatching
+import id.dagara.app.data.model.isCashUncounted
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
 import java.math.BigDecimal
+import java.time.OffsetDateTime
 
 /** Angka satu shift yang terakhir diambil dari server, lengkap dengan rinciannya. */
 @Serializable
@@ -41,15 +37,31 @@ data class ShiftCopy(
         )
 }
 
-/**
- * Disimpan sebagai catatan layar di `pending_submissions`, karena menambah kolom berarti menaikkan versi database dan itu
- * menghapus antrean yang belum terkirim. Bukan kiriman, jadi tidak dihitung sebagai data yang belum terkirim.
- */
-class ShiftCopyStore(private val dao: PendingSubmissionDao) {
+/** Shift terakhir ditutup orang lain, misalnya pemilik lewat tutup paksa. */
+@Serializable
+data class ShiftClosedByOther(
+    val shiftId: String,
+    val shiftNumber: String? = null,
+    val closedBy: String? = null,
+    val closedAt: Long? = null,
+    /** Uangnya belum dihitung, jadi selisih 0 bukan berarti kas cocok. */
+    val isCashUncounted: Boolean = false,
+)
+
+/** Angka shift terbuka yang terakhir diambil dari server, dan siapa yang menutup shift terakhir bila bukan kasir sendiri. */
+class ShiftCopyStore(dao: PendingSubmissionDao) {
+    private val store = ShiftStateStore(dao)
+
     /** Shift yang sudah ditutup di server tidak butuh salinan lagi. */
     suspend fun save(shift: CashSession, copiedAt: Long, requestedAt: Long = copiedAt) {
+        val isOpen = shift.status.equals("OPEN", ignoreCase = true)
+        if (isOpen) store.delete(shift.userId, PendingSubmissionScopes.SHIFT_CLOSED_BY_OTHER) else rememberWhoClosed(shift, copiedAt)
         val cash = shift.cash
-        if (cash == null || !shift.status.equals("OPEN", ignoreCase = true)) return dao.delete(shift.userId, scope(shift.id))
+        if (cash == null || !isOpen) {
+            store.delete(shift.userId, scope(shift.id))
+            if (!isOpen) store.delete(shift.userId, PendingSubmissionScopes.SHIFT_ENTRIES_PREFIX + shift.id)
+            return
+        }
         val copy = ShiftCopy(
             copiedAt = copiedAt,
             opening = cash.opening.toLong(), cashSales = cash.cashSales.toLong(), receivable = cash.receivable.toLong(),
@@ -58,25 +70,28 @@ class ShiftCopyStore(private val dao: PendingSubmissionDao) {
             nonCashSales = shift.totalNonCashSales?.toLong(), transactionCount = shift.transactionCount,
             hasPendingReviews = shift.hasPendingReviews, requestedAt = minOf(requestedAt, copiedAt),
         )
-        dao.upsert(
-            PendingSubmissionEntity(
-                ownerUserId = shift.userId, scope = scope(shift.id), idempotencyKey = shift.id, intentJson = shift.id,
-                payloadJson = json.encodeToString(copy), status = PendingSubmissionStatus.IN_FLIGHT.name,
-                schemaVersion = PendingSubmissionRecord.CURRENT_SCHEMA_VERSION, createdAt = copiedAt, updatedAt = copiedAt,
-            )
+        store.save(shift.userId, scope(shift.id), copy, ShiftCopy.serializer(), copiedAt)
+    }
+
+    private suspend fun rememberWhoClosed(shift: CashSession, now: Long) {
+        val closedBy = shift.closedByUserId?.takeIf(String::isNotBlank)
+        if (closedBy == null || closedBy == shift.userId) return
+        val notice = ShiftClosedByOther(
+            shiftId = shift.id, shiftNumber = shift.sessionNumber, closedBy = shift.closedByName?.trim()?.takeIf(String::isNotEmpty),
+            closedAt = shift.closedAt?.let { runCatching { OffsetDateTime.parse(it).toInstant().toEpochMilli() }.getOrNull() },
+            isCashUncounted = shift.isCashUncounted,
         )
+        store.save(shift.userId, PendingSubmissionScopes.SHIFT_CLOSED_BY_OTHER, notice, ShiftClosedByOther.serializer(), now)
     }
 
     /** `null` untuk shift yang belum dikenal server dan shift dari versi aplikasi sebelum salinan ini ada. */
     suspend fun load(shift: LocalCashSessionEntity): ShiftCopy? {
         val serverId = shift.serverId?.takeIf(String::isNotBlank) ?: return null
-        val raw = dao.get(shift.cashierUserId, scope(serverId))?.payloadJson ?: return null
-        return runSuspendCatching { json.decodeFromString<ShiftCopy>(raw) }.getOrNull()
+        return store.load(shift.cashierUserId, scope(serverId), ShiftCopy.serializer())
     }
+
+    suspend fun closedByOther(cashierUserId: String): ShiftClosedByOther? =
+        store.load(cashierUserId, PendingSubmissionScopes.SHIFT_CLOSED_BY_OTHER, ShiftClosedByOther.serializer())
 
     private fun scope(shiftId: String) = PendingSubmissionScopes.SHIFT_COPY_PREFIX + shiftId
-
-    private companion object {
-        val json = Json { ignoreUnknownKeys = true }
-    }
 }

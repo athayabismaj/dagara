@@ -14,6 +14,7 @@ import id.dagara.app.data.model.cash
 import id.dagara.app.data.printer.CashSessionSummaryFormatter
 import id.dagara.app.data.repository.v1.toCashSession
 import id.dagara.app.ui.kasharian.expectedCashAmount
+import java.time.ZoneOffset
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -52,7 +53,7 @@ class ShiftCashTest {
     )
 
     private suspend fun ShiftPhone.openExampleShift(): ServerShift {
-        val shift = server.addShift(300_000).apply { cashSales = 1_250_000; receivableCash = 200_000; manualCashIn = 150_000; returnedCash = 50_000 }
+        val shift = server.addShift(300_000).apply { cashSales = 1_250_000; receivableCash = 200_000; otherCashIn = 150_000; returnedCash = 50_000 }
         server.expenseSentByOldVersion(shift, "lama", 75_000, "Air galon", "Air galon")
         open()
         return shift
@@ -143,7 +144,7 @@ class ShiftCashTest {
         val shift = phone.openExampleShift()
         shift.cashSales += 125_000
         phone.server.expenseSentByOldVersion(shift, "baru", 20_000, "Air galon", "Air galon")
-        val owner = phone.server.cashApi.get(shift.id).body()!!.data!!.toCashSession()
+        val owner = phone.server.cashApi.get(shift.id).body()!!.data!!.toCashSession(ZoneOffset.UTC)
         assertEquals(1_880_000L, owner.expectedCashAmount())
         assertEquals(parts, owner.amounts())
         phone.close()

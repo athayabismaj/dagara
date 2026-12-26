@@ -57,7 +57,11 @@ import id.dagara.app.data.sync.BackendStatus
 import id.dagara.app.data.sync.NetworkMonitor
 import id.dagara.app.data.local.customer.LocalCustomerService
 import id.dagara.app.data.printer.label.labelOwner
+import id.dagara.app.data.cash.CashEntryRecorder
+import id.dagara.app.data.cash.CashEntrySubmitter
 import id.dagara.app.data.cash.CashOutSubmitter
+import id.dagara.app.data.cash.LastShiftReader
+import id.dagara.app.data.cash.ShiftActivityReader
 import id.dagara.app.data.cash.QueuedShiftSender
 import id.dagara.app.data.cash.send
 import id.dagara.app.data.cash.ShiftMatcher
@@ -113,6 +117,9 @@ interface AppContainer {
     val shiftSender: ShiftSender
     val shiftMatcher: ShiftMatcher
     val cashOutSubmitter: CashOutSubmitter
+    val cashEntryRecorder: CashEntryRecorder
+    val shiftActivities: ShiftActivityReader
+    val lastShift: LastShiftReader
     val localCustomerService: LocalCustomerService
     val networkMonitor: NetworkMonitor
     val backendHealthMonitor: BackendHealthMonitor
@@ -462,6 +469,7 @@ class DefaultAppContainer(
             deviceId = deviceIdProvider.deviceId,
             roleProvider = { sessionManager.readSessionUser()?.role },
             trustedOfflineClock = trustedOfflineClock,
+            zone = ::businessZone,
         )
     }
 
@@ -525,6 +533,20 @@ class DefaultAppContainer(
 
     override val cashOutSubmitter: CashOutSubmitter by lazy {
         CashOutSubmitter(pendingSubmissionStore, post = cashReconciliationRepository::send)
+    }
+
+    private val cashEntryRepository: id.dagara.app.data.repository.CashEntryRepository by lazy {
+        id.dagara.app.data.repository.v1.V1CashEntryRepository({ networkModule.cashSessionV1Api }, { deviceIdProvider.deviceId }, backendHealthMonitor)
+    }
+
+    override val cashEntryRecorder: CashEntryRecorder by lazy {
+        CashEntryRecorder(CashEntrySubmitter(pendingSubmissionStore, cashEntryRepository), localCashExpenseService, localCashSessionService)
+    }
+
+    override val shiftActivities: ShiftActivityReader by lazy { ShiftActivityReader(localDatabase, cashEntryRepository) }
+
+    override val lastShift: LastShiftReader by lazy {
+        LastShiftReader(localDatabase, cashReconciliationRepository, cashSessionLocalDataSource)
     }
 
     override val shiftMatcher: ShiftMatcher by lazy {
@@ -755,6 +777,7 @@ class DefaultAppContainer(
             transactionApiProvider = { networkModule.transactionV1Api },
             transactionHistoryCacheStore = transactionHistoryCacheStore,
             receivableApiProvider = { networkModule.receivableV1Api },
+            zone = ::businessZone,
         )
     }
 

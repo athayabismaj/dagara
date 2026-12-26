@@ -18,7 +18,7 @@ internal fun isUserPendingSubmissionScope(scope: String, tenantId: String?): Boo
 internal fun isCashierPendingSubmissionScope(scope: String): Boolean {
     val normalized = scope.trim()
     return PendingSubmissionScopes.isCheckout(normalized) ||
-        PendingSubmissionScopes.isCashOut(normalized) ||
+        PendingSubmissionScopes.isCashEntry(normalized) ||
         normalized == PendingSubmissionScopes.CASHIER_PAY_DEBT ||
         normalized == PendingSubmissionScopes.CASHIER_VOID ||
         normalized == PendingSubmissionScopes.CASHIER_REFUND ||

@@ -7,5 +7,5 @@ package id.dagara.app.data.cash
 object CashEntryCategories {
     const val OTHER = "Lainnya"
     val CASH_OUT: List<String> = listOf("Bensin armada", "Air / galon", "Konsumsi toko", "ATK & lakban", OTHER)
-    val CASH_IN: List<String> = listOf("Tambah uang kembalian", "Setoran brankas", "Titipan kasir", OTHER)
+    val CASH_IN: List<String> = listOf("Tambah uang kembalian", "Setoran brankas", "Titipan kasir", "Ongkos kirim", OTHER)
 }

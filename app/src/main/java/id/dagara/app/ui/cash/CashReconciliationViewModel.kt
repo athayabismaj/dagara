@@ -18,7 +18,7 @@ import id.dagara.app.data.cash.CloseShiftResult
 import id.dagara.app.data.cash.ShiftCloser
 import id.dagara.app.data.cash.ShiftSender
 import id.dagara.app.data.cash.UncertainCashOut
-import id.dagara.app.data.cash.toDeviceTime
+import id.dagara.app.data.cash.toShiftTime
 import id.dagara.app.data.model.withFiguresOf
 import id.dagara.app.ui.common.toRupiahText
 import id.dagara.app.data.local.cashexpense.CashMovementType
@@ -834,7 +834,7 @@ private fun LocalCashExpenseEntity.toCashMovementItem(): CashMovementItem {
         categoryLabel = parsed.categoryLabel,
         isCashIn = parsed.isCashIn,
         amount = amount.toBigDecimal(),
-        createdAt = occurredAt.toDeviceTime(),
+        createdAt = occurredAt.toShiftTime(java.time.ZoneId.systemDefault()),
         isPendingSync = syncStatus.isUnsent,
     )
 }

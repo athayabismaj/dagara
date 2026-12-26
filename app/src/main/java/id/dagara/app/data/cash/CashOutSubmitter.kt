@@ -36,7 +36,7 @@ data class UncertainCashOut(
 
         fun from(scope: String, idempotencyKey: String, intent: String, sentAt: Long): UncertainCashOut? {
             return UncertainCashOut(
-                shiftId = PendingSubmissionScopes.cashOutShiftId(scope),
+                shiftId = PendingSubmissionScopes.cashEntryShiftId(scope),
                 idempotencyKey = idempotencyKey,
                 amount = intent.removePrefix(AMOUNT).substringBefore(CATEGORY).toLongOrNull() ?: return null,
                 category = intent.substringAfter(CATEGORY, "").substringBefore(DESCRIPTION),

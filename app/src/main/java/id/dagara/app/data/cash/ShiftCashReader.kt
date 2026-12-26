@@ -36,7 +36,7 @@ data class PhoneShift(
  * Bila belum pasti apakah suatu data HP sudah termasuk angka server, kasnya tidak dihitung sama sekali ([ShiftEstimate.isMatching]);
  * [ShiftMatcher] yang memastikannya.
  */
-class ShiftCashReader(private val database: TbTerminalDatabase) {
+class ShiftCashReader(private val database: TbTerminalDatabase, private val zone: () -> ZoneId = ZoneId::systemDefault) {
     private val copies = ShiftCopyStore(database.pendingSubmissionDao())
 
     /** [isServerCopyCurrent]: angka server baru saja diambil, bukan sisa dari terakhir kali online. */
@@ -79,8 +79,8 @@ class ShiftCashReader(private val database: TbTerminalDatabase) {
         val session = CashSession(
             id = shift.serverId ?: "LOCAL-$localId",
             userId = shift.cashierUserId,
-            openedAt = shift.openedAt.toDeviceTime(),
-            closedAt = shift.closedAt?.toDeviceTime(),
+            openedAt = shift.openedAt.toShiftTime(zone()),
+            closedAt = shift.closedAt?.toShiftTime(zone()),
             openingCash = opening.opening,
             closingCash = shift.actualCash?.toBigDecimal(),
             systemCash = expected,
@@ -186,6 +186,5 @@ private fun LocalCashSessionEntity.wasOnlyOnPhone(): Boolean = serverId.isNullOr
 val LocalCashExpenseEntity.isCashIn: Boolean
     get() = category.orEmpty().let { it.startsWith("CASH_IN", ignoreCase = true) || it.startsWith("KAS_MASUK", ignoreCase = true) }
 
-/** Zona waktu HP, sama dengan waktu catatan yang datang dari server. */
-internal fun Long.toDeviceTime(): String =
-    Instant.ofEpochMilli(this).atZone(ZoneId.systemDefault()).toOffsetDateTime().toString()
+/** Bentuknya sama dengan waktu shift yang datang dari server. */
+internal fun Long.toShiftTime(zone: ZoneId): String = Instant.ofEpochMilli(this).atZone(zone).toOffsetDateTime().toString()

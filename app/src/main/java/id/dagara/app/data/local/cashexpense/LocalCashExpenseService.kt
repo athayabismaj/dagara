@@ -3,6 +3,7 @@ package id.dagara.app.data.local.cashexpense
 import androidx.room.withTransaction
 import id.dagara.app.data.cash.CashEntryCategories
 import id.dagara.app.data.cash.ShiftCashReader
+import id.dagara.app.data.cash.UncertainCashEntry
 import id.dagara.app.data.local.checkout.exceedsMaxBaseQuantityScale
 import id.dagara.app.data.local.database.TbTerminalDatabase
 import id.dagara.app.data.local.entity.LocalCashExpenseEntity
@@ -91,44 +92,72 @@ class LocalCashExpenseService(
                         return@withTransaction LocalCashExpenseResult.Failed("Kas di laci hanya ${inDrawer.toRupiahText()}.")
                     }
                 }
-                val expense = LocalCashExpenseEntity(
-                    serverId = null,
-                    clientGeneratedId = SyncPayloads.newClientGeneratedId(),
-                    deviceId = deviceId,
-                    cashSessionLocalId = cashSessionLocalId,
-                    cashSessionServerId = session.serverId,
-                    category = normalizedCategory,
-                    description = normalizedDescription,
-                    amount = ScaledDecimal2.ofExact(amount),
-                    occurredAt = now,
-                    syncStatus = SyncStatus.PENDING,
-                    createdAt = now,
-                    updatedAt = now,
-                    syncedAt = null,
-                    deletedAt = null
-                )
-                val localId = database.cashExpenseDao().upsert(expense)
-                val savedExpense = database.cashExpenseDao().getByLocalId(localId)
-                    ?: error("Mutasi kas lokal gagal dibaca ulang.")
-                database.syncQueueDao().enqueue(
-                    SyncQueueEntity(
-                        entityType = if (type == CashMovementType.CASH_IN) SyncEntityType.CASH_IN else SyncEntityType.CASH_EXPENSE,
-                        entityLocalId = localId,
-                        operation = SyncOperation.CREATE,
-                        payloadJson = SyncPayloads.cashEntry(savedExpense, session),
-                        status = SyncStatus.PENDING,
-                        createdAt = now,
-                        updatedAt = now,
-                        clientGeneratedId = savedExpense.clientGeneratedId,
-                        ownerUserId = session.cashierUserId,
-                        eventAt = savedExpense.occurredAt,
-                    )
-                )
+                val savedExpense =
+                    saveQueued(session, type, normalizedCategory, normalizedDescription, amount, now, SyncPayloads.newClientGeneratedId())
                 LocalCashExpenseResult.Success(savedExpense)
             }
         }.getOrElse { error ->
             LocalCashExpenseResult.Failed(error.message ?: "Mutasi kas lokal gagal dicatat.")
         }
+    }
+
+    /**
+     * Kas masuk atau keluar yang ternyata tidak pernah sampai ke server sebelum shiftnya ditutup. Dicatat ke shift itu dengan waktu
+     * aslinya, juga bila shiftnya sudah ditutup. Kuncinya menjadi identitas, jadi dipanggil dua kali tetap satu catatan.
+     */
+    suspend fun addMissedEntry(entry: UncertainCashEntry): LocalCashExpenseResult = runSuspendCatching {
+        database.withTransaction {
+            database.cashExpenseDao().getByClientGeneratedId(entry.idempotencyKey)?.let { return@withTransaction LocalCashExpenseResult.Success(it) }
+            val session = database.cashSessionDao().getByServerId(entry.shiftId)
+                ?: return@withTransaction LocalCashExpenseResult.Failed("Shift catatan ini tidak ditemukan di HP.")
+            val occurredAt = entry.sentAt.coerceIn(session.openedAt, maxOf(session.openedAt, session.closedAt ?: Long.MAX_VALUE))
+            LocalCashExpenseResult.Success(
+                saveQueued(session, entry.type, "${entry.type.name}: ${entry.category}", entry.description, entry.amount.toBigDecimal(), occurredAt, entry.idempotencyKey)
+            )
+        }
+    }.getOrElse { LocalCashExpenseResult.Failed("Catatan kas belum bisa disimpan di HP ini. Coba lagi.") }
+
+    private suspend fun saveQueued(
+        session: LocalCashSessionEntity,
+        type: CashMovementType,
+        category: String,
+        description: String,
+        amount: BigDecimal,
+        occurredAt: Long,
+        clientGeneratedId: String,
+    ): LocalCashExpenseEntity {
+        val now = trustedOfflineClock?.nowMillis() ?: clockMillis()
+        val localId = database.cashExpenseDao().upsert(
+            LocalCashExpenseEntity(
+                clientGeneratedId = clientGeneratedId,
+                deviceId = deviceId,
+                cashSessionLocalId = session.localId,
+                cashSessionServerId = session.serverId,
+                category = category,
+                description = description,
+                amount = ScaledDecimal2.ofExact(amount),
+                occurredAt = occurredAt,
+                syncStatus = SyncStatus.PENDING,
+                createdAt = now,
+                updatedAt = now,
+            )
+        )
+        val saved = database.cashExpenseDao().getByLocalId(localId) ?: error("Mutasi kas lokal gagal dibaca ulang.")
+        database.syncQueueDao().enqueue(
+            SyncQueueEntity(
+                entityType = if (type == CashMovementType.CASH_IN) SyncEntityType.CASH_IN else SyncEntityType.CASH_EXPENSE,
+                entityLocalId = localId,
+                operation = SyncOperation.CREATE,
+                payloadJson = SyncPayloads.cashEntry(saved, session),
+                status = SyncStatus.PENDING,
+                createdAt = now,
+                updatedAt = now,
+                clientGeneratedId = saved.clientGeneratedId,
+                ownerUserId = session.cashierUserId,
+                eventAt = saved.occurredAt,
+            )
+        )
+        return saved
     }
 
     suspend fun addLocalExpense(

@@ -15,15 +15,17 @@ import id.dagara.app.data.sync.TrustedOfflineClock
 import id.dagara.app.data.sync.v1.SyncPayloads
 import id.dagara.app.navigation.AppAccessPolicy
 import java.math.BigDecimal
+import java.time.ZoneId
 
 class LocalCashSessionService(
     private val database: TbTerminalDatabase,
     private val deviceId: String? = null,
     private val clockMillis: () -> Long = { System.currentTimeMillis() },
     private val trustedOfflineClock: TrustedOfflineClock? = null,
+    zone: () -> ZoneId = ZoneId::systemDefault,
     private val roleProvider: () -> String? = { "KASIR" },
 ) {
-    private val shiftCash = ShiftCashReader(database)
+    private val shiftCash = ShiftCashReader(database, zone)
 
     private suspend fun resolveNowMillis(): Long {
         return trustedOfflineClock?.nowMillis() ?: clockMillis()

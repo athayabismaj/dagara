@@ -35,8 +35,10 @@ import id.dagara.app.data.remote.v1.TransactionVoidV1Dto
 import id.dagara.app.data.remote.v1.VoidTransactionV1RequestDto
 import id.dagara.app.data.repository.CashReconciliationRepository
 import id.dagara.app.data.repository.RepositoryResult
+import id.dagara.app.ui.transaksi.barangmasuk.unusedProxy
 import java.math.BigDecimal
 import java.net.SocketTimeoutException
+import java.time.ZoneOffset
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -68,7 +70,7 @@ class V1CashReconciliationRepositoryTest {
         expectedCash = 200_000,
     )
 
-    private class FakeApi : CashSessionV1Api {
+    private class FakeApi : CashSessionV1Api by unusedProxy<CashSessionV1Api>() {
         var active: CashSessionDto? = null
         val forceCloseRequests = mutableListOf<Pair<String, ForceCloseCashSessionV1RequestDto>>()
         val expenseRequests = mutableListOf<Pair<String, CreateCashExpenseRequestDto>>()
@@ -125,7 +127,7 @@ class V1CashReconciliationRepositoryTest {
             expenseRequests += id to request
             return Response.success(ApiEnvelope(CashExpenseDto(id = "e-1", cashSessionId = id, amount = request.amount, category = request.category, description = request.description)))
         }
-        override suspend fun listExpenses(id: String): Response<ApiEnvelope<List<CashExpenseDto>>> =
+        override suspend fun listExpenses(id: String, includeVoided: Boolean?): Response<ApiEnvelope<List<CashExpenseDto>>> =
             Response.success(ApiEnvelope(listExpensesHandler(id)))
 
         override suspend fun listCrossSessionExpenses(
@@ -498,7 +500,7 @@ class V1CashReconciliationRepositoryTest {
     @Test
     fun shiftDetail_carriesExpensesThatExceededTheDrawer() = runBlocking {
         val summary = CashSessionSummaryDto(sessionId = "s-1", overdrawnExpenses = listOf(OverdrawnExpenseDto("e-1", "EXP-1", 150_000, "2026-12-26T03:00:00Z", 50_000)))
-        val shift = CashSessionDto(id = "s-1").toCashSession().mergeSummary(summary)
+        val shift = CashSessionDto(id = "s-1").toCashSession(ZoneOffset.UTC).mergeSummary(summary, ZoneOffset.UTC)
         assertEquals(listOf(OverdrawnExpense("EXP-1", BigDecimal.valueOf(150_000), BigDecimal.valueOf(50_000))), shift.overdrawnExpenses)
     }
 
