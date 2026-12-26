@@ -30,6 +30,8 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -128,14 +130,28 @@ class PrintedPaperTest {
     }
 
     @Test
-    fun `cash drawer setting only adds the drawer pulse in front of the receipt`() = runBlocking<Unit> {
+    fun `receipts never carry the drawer pulse, whatever the setting`() = runBlocking<Unit> {
         for (transaction in RECEIPTS.values) {
             usePrinter("58mm", drawer = false)
             val plain = printed(transaction)
             usePrinter("58mm", drawer = true)
-            // Setiap cetakan diawali `ESC @` dua byte; pulsa laci berada tepat di belakangnya.
-            assertArrayEquals(ReceiptEscPosFormatter.buildCashDrawerPulse() + plain.drop(2), printed(transaction))
+            assertArrayEquals(plain, printed(transaction))
+            assertFalse(readable(plain).contains("<1B 70"))
         }
+    }
+
+    @Test
+    fun `drawer opens with its own pulse, only when the shop uses one`() = runBlocking<Unit> {
+        usePrinter("58mm", drawer = false)
+        assertNull(manager.openCashDrawer(context))
+        settings.setDevicePreferences(DevicePreferences(printerConnectionType = "SYSTEM", openCashDrawer = true))
+        assertNull(manager.openCashDrawer(context))
+        usePrinter("58mm", drawer = true)
+        assertEquals(PrinterResult.Success, manager.openCashDrawer(context))
+        assertEquals("<1B 40><1B 70 00 19 FA><1B 70 01 19 FA>", readable(sent.single()).substringAfter('\n'))
+        sent.clear()
+        assertEquals(PrinterResult.Success, manager.printTestReceipt(context))
+        assertFalse(readable(sent.single()).contains("<1B 70"))
     }
 
     @Test

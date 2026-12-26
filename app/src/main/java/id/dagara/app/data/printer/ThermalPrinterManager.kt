@@ -82,7 +82,6 @@ class ThermalPrinterManager(
             receiptHeader = resolvedHeader,
             receiptFooter = resolvedFooter,
             paperSize = prefs.paperSize,
-            openDrawer = prefs.openCashDrawer,
             autoCut = prefs.autoCutPaper,
             bankAccounts = bankLines,
             logoImage = logoImage,
@@ -103,7 +102,6 @@ class ThermalPrinterManager(
         val testBytes = ReceiptEscPosFormatter.buildTestReceipt(
             storeName = resolvedStoreName,
             paperSize = prefs.paperSize,
-            openDrawer = prefs.openCashDrawer,
             autoCut = prefs.autoCutPaper
         )
 
@@ -116,6 +114,12 @@ class ThermalPrinterManager(
             return@withContext systemOnly("Buka laci kasir hanya didukung pada printer thermal Bluetooth atau USB.")
         }
         open(context, prefs).sendOnce(ReceiptEscPosFormatter.buildCashDrawerPulse())
+    }
+
+    /** Membuka laci uang; `null` bila setelannya mati atau printernya tidak punya laci. */
+    suspend fun openCashDrawer(context: Context): PrinterResult? = withContext(Dispatchers.IO) {
+        val prefs = localAppSettingsDataSource.getDevicePreferences()
+        if (prefs.usesCashDrawer) open(context, prefs).sendOnce(ReceiptEscPosFormatter.buildCashDrawerPulse()) else null
     }
 
     suspend fun printCustomBytes(context: Context, data: ByteArray): PrinterResult = withContext(Dispatchers.IO) {

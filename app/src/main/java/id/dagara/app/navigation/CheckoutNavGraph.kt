@@ -251,6 +251,7 @@ private fun cashierCheckoutViewModel(
             customerCreditReader = appContainer.customerCreditReader,
             atomicLocalWrite = remember(appContainer) { RoomAtomicLocalWrite(appContainer.localDatabase) },
             businessZone = appContainer::businessZone,
+            onSaleCompleted = { sale, _ -> if (sale.hasCash) appContainer.cashDrawer.open() },
         )
     )
     val receiptIdentity = LocalReceiptIdentity.current

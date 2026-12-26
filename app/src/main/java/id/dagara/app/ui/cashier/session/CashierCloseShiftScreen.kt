@@ -26,7 +26,8 @@ fun CashierCloseShiftScreen(
     cashierNameFallback: String? = null,
     onBack: () -> Unit,
     onTransactionHistoryClick: () -> Unit = {},
-    onLogout: () -> Unit
+    onLogout: () -> Unit,
+    onCashMoved: () -> Unit = {},
 ) {
     CashierCashSessionRoute(
         name = name,
@@ -43,6 +44,7 @@ fun CashierCloseShiftScreen(
         cashierNameFallback = cashierNameFallback,
         onBack = onBack,
         onTransactionHistoryClick = onTransactionHistoryClick,
-        onLogout = onLogout
+        onLogout = onLogout,
+        onCashMoved = onCashMoved,
     )
 }

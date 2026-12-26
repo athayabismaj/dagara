@@ -52,6 +52,9 @@ data class DevicePreferences(
     /** USB memakai printer yang terpasang dan printer bawaan Android dipilih saat mencetak, jadi keduanya tanpa alamat. */
     val isPrinterConfigured: Boolean
         get() = printerConnectionType != "BLUETOOTH" || printerBluetoothAddress.isNotBlank()
+
+    /** Laci hanya bisa dibuka lewat perintah thermal, bukan lewat jendela cetak Android. */
+    val usesCashDrawer: Boolean get() = openCashDrawer && printerConnectionType != "SYSTEM"
 }
 
 data class CachedStoreConfig(

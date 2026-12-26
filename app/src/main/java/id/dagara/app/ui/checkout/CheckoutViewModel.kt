@@ -124,6 +124,8 @@ class CheckoutViewModel(
     private val atomicLocalWrite: AtomicLocalWrite = AtomicLocalWrite { it() },
     /** Zona waktu usaha: hari ini, dan karenanya jatuh tempo, mengikuti toko walau zona HP berbeda. */
     private val businessZone: () -> ZoneId = { ReceiptNumberFormatter.WIB_ZONE },
+    /** Penjualan sudah pasti tersimpan. [isActive]: pesanan di keranjang, bukan yang diparkir. */
+    private val onSaleCompleted: (sale: CompletedSale, isActive: Boolean) -> Unit = { _, _ -> },
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(
         CheckoutUiState(
@@ -249,6 +251,7 @@ class CheckoutViewModel(
         orderClosing = orderClosing,
         atomicLocalWrite = atomicLocalWrite,
         onActiveOrderClosed = ::forgetActiveOrder,
+        onSold = { sale -> onSaleCompleted(sale, true) },
         requestSync = ::triggerAutoSyncAfterLocalSave,
     )
     private val onlineSubmitter: OnlineCheckoutSubmitter = OnlineCheckoutSubmitter(
@@ -269,7 +272,10 @@ class CheckoutViewModel(
         cashierUserId = ::resolveCashierUserId,
         aftermath = object : CheckoutAftermath {
             override fun onActiveOrderClosed() = forgetActiveOrder()
-            override fun onSold(order: UncertainOrder, sale: CompletedSale) = refreshAfterSale(order, sale)
+            override fun onSold(order: UncertainOrder, sale: CompletedSale, isActive: Boolean) {
+                onSaleCompleted(sale, isActive)
+                refreshAfterSale(order, sale)
+            }
             override fun onRefused(code: String) = refreshAfterRefusal(code)
         },
     )
@@ -1214,6 +1220,7 @@ class CheckoutViewModel(
             customerCreditReader: CustomerCreditReader,
             atomicLocalWrite: AtomicLocalWrite,
             businessZone: () -> ZoneId,
+            onSaleCompleted: (sale: CompletedSale, isActive: Boolean) -> Unit,
         ): ViewModelProvider.Factory {
             return viewModelFactory {
                 CheckoutViewModel(
@@ -1245,6 +1252,7 @@ class CheckoutViewModel(
                     customerCreditReader = customerCreditReader,
                     atomicLocalWrite = atomicLocalWrite,
                     businessZone = businessZone,
+                    onSaleCompleted = onSaleCompleted,
                 )
             }
         }

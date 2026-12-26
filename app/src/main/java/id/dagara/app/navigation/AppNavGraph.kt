@@ -394,6 +394,7 @@ fun AppNavGraph(
             }
         }
     ) {
+        PrinterNotices(appContainer, appNotifier)
         val isTablet = LocalConfiguration.current.screenWidthDp >= 840
         OfflineStatusStripFrame(
             phase = offlineStripPhase,

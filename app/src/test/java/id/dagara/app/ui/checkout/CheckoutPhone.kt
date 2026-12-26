@@ -73,6 +73,9 @@ internal class CheckoutPhone(
     val shift = FakeOpenShift { server.byReceiptResult(it) }
     lateinit var app: CheckoutViewModel
 
+    /** Kabar "penjualan pasti tersimpan" yang memicu laci dan cetak, sejak HP ini pertama dipakai. */
+    val completed = mutableListOf<Pair<CompletedSale, Boolean>>()
+
     suspend fun open() {
         seed()
         restart()
@@ -131,6 +134,7 @@ internal class CheckoutPhone(
             cashierUserId = "kasir-1",
             atomicLocalWrite = RoomAtomicLocalWrite(database),
             terminalReceiptSequenceManager = receipts,
+            onSaleCompleted = { sale, isActive -> completed += sale to isActive },
         )
         app.onStoreQrisChanged(StoreQrisStatus.READY)
         test.advanceUntilIdle()

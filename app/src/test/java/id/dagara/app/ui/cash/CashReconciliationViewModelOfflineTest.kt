@@ -127,6 +127,8 @@ class CashReconciliationViewModelOfflineTest {
         )
     }
 
+    private var cashMoves = 0
+
     @After
     fun tearDown() {
         database.close()
@@ -178,6 +180,7 @@ class CashReconciliationViewModelOfflineTest {
         advanceUntilIdle()
         assertEquals(BackendStatus.CONNECTED, backendHealthMonitor.status.value)
         assertTrue(localCashExpenseService.getLocalExpenses(mirrored.localId).isEmpty())
+        assertEquals("gagal dicatat, laci tetap tertutup", 0, cashMoves)
 
         // CONNECTION_FAILED on petty cash falls back to local movement on mirrored session
         repo.addExpenseResult = RepositoryResult.Error("CONNECTION_FAILED", "Koneksi bermasalah")
@@ -187,6 +190,7 @@ class CashReconciliationViewModelOfflineTest {
         advanceUntilIdle()
         assertEquals(BackendStatus.UNREACHABLE, backendHealthMonitor.status.value)
         assertEquals(1, localCashExpenseService.getLocalExpenses(mirrored.localId).size)
+        assertEquals("tercatat di HP, laci dibuka sekali", 1, cashMoves)
 
         // Restore CONNECTED + reload online state, then HTTP 503 on closeSession falls back & closes mirrored session
         backendHealthMonitor.markConnected()
@@ -836,6 +840,7 @@ class CashReconciliationViewModelOfflineTest {
             cashierNameFallback = "Kasir Satu",
             actorRole = "KASIR",
             clockMillis = { nowMillis },
+            onCashMoved = { cashMoves++ },
         )
     }
 }

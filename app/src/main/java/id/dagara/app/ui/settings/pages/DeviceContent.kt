@@ -140,7 +140,7 @@ private fun PrinterCard(state: DeviceSettingsUiState, actions: DeviceSettingsAct
             )
             SettingsSwitchRow(
                 title = "Buka laci uang otomatis",
-                description = "Laci yang tersambung ke printer terbuka setelah pembayaran tunai.",
+                description = "Laci yang tersambung ke printer terbuka saat uang tunai masuk atau keluar.",
                 checked = form.openCashDrawer,
                 onCheckedChange = { actions.onEdit { copy(openCashDrawer = it) } },
                 colors = colors,

@@ -65,7 +65,8 @@ internal fun NavGraphBuilder.salesGraph(navController: NavHostController, sessio
                             launchSingleTop = true
                         }
                     },
-                    onLogout = logout
+                    onLogout = logout,
+                    onCashMoved = appContainer.cashDrawer::open,
                 )
             }
         }
@@ -126,6 +127,7 @@ internal fun NavGraphBuilder.salesGraph(navController: NavHostController, sessio
                         offlineStatusRepository = appContainer.offlineStatusRepository,
                         ownerUserIdProvider = { sessionManager.resolveOwnerUserId() },
                         businessZoneProvider = businessZoneProvider,
+                        onCashReturned = appContainer.cashDrawer::open,
                     )
                 )
                 CashierTransactionHistoryScreen(
@@ -197,6 +199,7 @@ internal fun NavGraphBuilder.salesGraph(navController: NavHostController, sessio
                         businessZoneProvider = {
                             resolveBusinessZoneId(sessionManager.readSessionUser()?.tenantTimezone)
                         },
+                        onCashReturned = appContainer.cashDrawer::open,
                     )
                 )
                 val isTabletLayout = LocalConfiguration.current.screenWidthDp >= 720
@@ -357,6 +360,7 @@ internal fun NavGraphBuilder.salesGraph(navController: NavHostController, sessio
                         businessZoneProvider = {
                             resolveBusinessZoneId(sessionManager.readSessionUser()?.tenantTimezone)
                         },
+                        onCashReturned = appContainer.cashDrawer::open,
                     )
                 )
                 val uiState by adminReceiptViewModel.uiState.collectAsStateWithLifecycle()

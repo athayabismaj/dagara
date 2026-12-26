@@ -59,6 +59,8 @@ class CashReconciliationViewModel(
     private val clockMillis: () -> Long = { System.currentTimeMillis() },
     private val offlineSyncScheduler: OfflineSyncScheduler? = null,
     private val terminalReceiptSequenceManager: TerminalReceiptSequenceManager? = null,
+    /** Kas masuk atau keluar sudah tercatat, uangnya lewat laci. */
+    private val onCashMoved: () -> Unit = {},
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(
         CashReconciliationUiState(
@@ -662,6 +664,7 @@ class CashReconciliationViewModel(
             when (val result = CashMovementPolicy.submitOnline(repository, type, amount, cat, desc)) {
                 is RepositoryResult.Success -> {
                     hasAmbiguousPettyCashSubmit = false
+                    onCashMoved()
                     _uiState.update {
                         it.copy(
                             isPettyCashDialogOpen = false,
@@ -723,6 +726,7 @@ class CashReconciliationViewModel(
             )
         ) {
             is id.dagara.app.data.local.cashexpense.LocalCashExpenseResult.Success -> {
+                onCashMoved()
                 triggerAutoSyncAfterLocalSave()
                 _uiState.update {
                     it.copy(
@@ -1045,6 +1049,7 @@ class CashReconciliationViewModel(
             clockMillis: () -> Long = { System.currentTimeMillis() },
             offlineSyncScheduler: OfflineSyncScheduler? = null,
             terminalReceiptSequenceManager: TerminalReceiptSequenceManager? = null,
+            onCashMoved: () -> Unit = {},
         ): ViewModelProvider.Factory {
             return viewModelFactory {
                 CashReconciliationViewModel(
@@ -1059,6 +1064,7 @@ class CashReconciliationViewModel(
                     clockMillis = clockMillis,
                     offlineSyncScheduler = offlineSyncScheduler,
                     terminalReceiptSequenceManager = terminalReceiptSequenceManager,
+                    onCashMoved = onCashMoved,
                 )
             }
         }

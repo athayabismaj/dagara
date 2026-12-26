@@ -8,6 +8,7 @@ import id.dagara.app.data.model.CheckoutSubmitCommand
 import id.dagara.app.data.sync.runSuspendCatching
 import id.dagara.app.ui.checkout.CheckoutLocalCommandAssembler
 import id.dagara.app.ui.checkout.CheckoutUiState
+import id.dagara.app.ui.checkout.CompletedSale
 import id.dagara.app.ui.checkout.LocalCheckoutCommandBuildResult
 import id.dagara.app.ui.checkout.OrderClosing
 import id.dagara.app.ui.checkout.PreAllocatedLocalReceipt
@@ -25,6 +26,7 @@ internal class OfflineCheckoutSubmitter(
     private val orderClosing: OrderClosing,
     private val atomicLocalWrite: AtomicLocalWrite,
     private val onActiveOrderClosed: () -> Unit,
+    private val onSold: (CompletedSale) -> Unit,
     private val requestSync: suspend () -> Unit,
 ) {
     /** Sebabnya bila tidak tersimpan; `null` berarti tersimpan. */
@@ -71,12 +73,16 @@ internal class OfflineCheckoutSubmitter(
         val orderId = uiState.value.activeOrderId
         val sold = uiState.value.soldOrder()
         var result: LocalCheckoutResult = LocalCheckoutResult.Failed("")
+        var completed: CompletedSale? = null
         val isSaved = orderClosing.close(orderId) { writeRest ->
-            result = service.saveCheckout(sale.command) { saved -> writeRest(saved.toCompletedSale(orderId, sold, sale.warning)) }
+            result = service.saveCheckout(sale.command) { saved ->
+                writeRest(saved.toCompletedSale(orderId, sold, sale.warning).also { completed = it })
+            }
             result is LocalCheckoutResult.Success
         }
         if (isSaved) {
             onActiveOrderClosed()
+            completed?.let(onSold)
             requestSync()
         }
         return result

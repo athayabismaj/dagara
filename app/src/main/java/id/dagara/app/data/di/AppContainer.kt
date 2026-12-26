@@ -150,6 +150,7 @@ interface AppContainer {
     val labelPrinter: id.dagara.app.data.printer.label.LabelPrinter
     val labelQueueStore: id.dagara.app.data.printer.label.LabelQueueStore
     val labelPrintJob: id.dagara.app.data.printer.label.LabelPrintJob
+    val cashDrawer: id.dagara.app.data.printer.CashDrawer
     val posReorderBridge: id.dagara.app.ui.checkout.PosReorderBridge
     val activeServerBaseUrlProvider: () -> String
     val mediaAccessTokenProvider: () -> String?
@@ -306,6 +307,10 @@ class DefaultAppContainer(
             receiptMediaLocalCache = receiptMediaLocalCache,
             tenantIdProvider = { sessionManager.readSessionUser()?.tenantId },
         )
+    }
+
+    override val cashDrawer: id.dagara.app.data.printer.CashDrawer by lazy {
+        id.dagara.app.data.printer.CashDrawer(containerIoScope) { thermalPrinterManager.openCashDrawer(appContext) }
     }
 
     override val labelPrinter: id.dagara.app.data.printer.label.LabelPrinter by lazy {

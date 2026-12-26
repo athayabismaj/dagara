@@ -11,6 +11,7 @@ import id.dagara.app.data.model.ManagerApprovalGrant
 import id.dagara.app.data.model.ManagerApprovalResourceType
 import id.dagara.app.data.model.ManagerApprovalStatus
 import id.dagara.app.data.model.RefundDisposition
+import id.dagara.app.data.model.TransactionPaymentDetail
 import id.dagara.app.data.model.TransactionRefundResult
 import id.dagara.app.data.model.TransactionVoidResult
 import id.dagara.app.data.model.remainingAmount
@@ -343,6 +344,40 @@ class CashierTransactionActionViewModelTest {
         assertEquals(2, repository.payDebtCalls)
         assertEquals(0, BigDecimal("150000.50").compareTo(repository.lastPayDebtAmount))
         assertEquals(0, BigDecimal.ZERO.compareTo(viewModel.uiState.value.selectedTransaction?.remainingAmount()))
+    }
+
+    @Test
+    fun `cash drawer opens only when a cashier returns cash`() = runTest(dispatcher) {
+        fun paid(method: String, source: String = "CHECKOUT") =
+            TransactionPaymentDetail("pay-$method", method, BigDecimal("100000"), paymentSource = source, paidAt = "2026-09-01T00:00:00Z")
+        val cases = listOf(
+            Triple("KASIR", listOf(paid("CASH")), 1),
+            Triple("KASIR", listOf(paid("TRANSFER"), paid("CASH")), 1),
+            Triple("KASIR", listOf(paid("TRANSFER")), 0),
+            Triple("KASIR", listOf(paid("QRIS")), 0),
+            Triple("KASIR", emptyList(), 0),
+            // Refund pemilik dicatat server di luar laci shift.
+            Triple("OWNER", listOf(paid("CASH")), 0),
+        )
+        for ((role, payments, opened) in cases) {
+            val repository = FakeTransactionActionRepository()
+            repository.detail = transactionDetail().copy(payments = payments)
+            var drawer = 0
+            val viewModel = CashierTransactionHistoryViewModel(repository = repository, actorRole = role, onCashReturned = { drawer++ })
+            viewModel.loadReceipt(repository.detail.id)
+            advanceUntilIdle()
+            viewModel.showRefundDialog()
+            viewModel.onRefundReasonChanged("Barang rusak")
+            viewModel.submitRefund()
+            advanceUntilIdle()
+            if (role == "KASIR") {
+                assertEquals("belum disetujui, uang belum keluar", 0, drawer)
+                viewModel.onManagerApprovalGranted(grant(ManagerApprovalAction.REFUND_TRANSACTION))
+                advanceUntilIdle()
+            }
+            assertEquals(1, repository.refundCalls)
+            assertEquals("$role ${payments.map { it.method }}", opened, drawer)
+        }
     }
 
     private suspend fun loadedViewModel(
