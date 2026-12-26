@@ -92,7 +92,7 @@ class HutangBayarViewModelTest {
     }
 
     @Test
-    fun doubleTapSendsOnlyOneBatchRequestAndReusesIdempotencyKeyOnRetry() = runTest {
+    fun doubleTapSendsOnlyOneRequest_andAnUnclearResultLocksTheFormUntilItIsSettled() = runTest {
         val repo = FakeHutangPurchasingRepository()
         var seq = 0
         val vm = HutangBayarViewModel(
@@ -118,7 +118,18 @@ class HutangBayarViewModelTest {
         val firstKey = repo.batchCommands.first().idempotencyKey
         assertNotNull(firstKey)
 
-        // Retry setelah timeout harus memakai idempotencyKey yang SAMA
+        // Isian terkunci selama belum pasti.
+        val locked = vm.uiState.value
+        assertTrue(locked.isUncertain)
+        vm.onAmountChanged("1")
+        vm.selectPresetFull()
+        vm.onMethodChanged(HutangPaymentMethod.QRIS)
+        vm.onNotesChanged("x")
+        vm.toggleSelectAll()
+        vm.toggleInvoice(locked.invoices.first().id)
+        assertEquals(locked, vm.uiState.value)
+
+        // Periksa lagi mengirim ulang isi dan kunci yang sama.
         repo.pendingBatchGate = null
         repo.batchResultProvider = null
         var succeeded = false
@@ -128,5 +139,7 @@ class HutangBayarViewModelTest {
         assertTrue(succeeded)
         assertEquals(2, repo.batchCallCount)
         assertEquals(firstKey, repo.batchCommands[1].idempotencyKey)
+        assertEquals(repo.batchCommands[0], repo.batchCommands[1])
+        assertFalse(vm.uiState.value.isUncertain)
     }
 }
