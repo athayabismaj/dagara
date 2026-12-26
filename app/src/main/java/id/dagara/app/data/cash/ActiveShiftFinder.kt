@@ -46,6 +46,7 @@ class ActiveShiftFinder(
         val onPhone = unsentShifts(owners).lastOrNull { it.status.equals(OPEN, ignoreCase = true) }?.let(ActiveShift::OnPhone)
         // Shift terbuka di server bisa jadi shift ini sendiri, jadi server tidak ditanya sebelum pasti.
         if (isSendingUnknown) return onPhone ?: ActiveShift.Unknown(RepositoryResult.Exception(IOException("shift belum terkirim")))
+        val askedAt = sessions?.now() ?: 0L
         val active = repository.getActiveSession()
         if (active !is RepositoryResult.Success) return ActiveShift.Unknown(active)
         val session = active.data
@@ -54,7 +55,7 @@ class ActiveShiftFinder(
             runSuspendCatching { sessions?.reconcileNoActiveRemoteSession(cashierId) }
             return onPhone ?: ActiveShift.None
         }
-        val local = runSuspendCatching { sessions?.mirrorRemoteSession(session) }.getOrNull()
+        val local = runSuspendCatching { sessions?.mirrorRemoteSession(session, askedAt) }.getOrNull()
         val isClosedOnPhone = local != null && local.hasUnsyncedLocalChanges() && !local.status.equals(OPEN, ignoreCase = true)
         if (isClosedOnPhone) return onPhone ?: ActiveShift.None
         return if (onPhone != null && isOnOtherTerminal(session)) onPhone else ActiveShift.OnServer(session, local)
@@ -63,8 +64,9 @@ class ActiveShiftFinder(
     /** Shift yang ditutup pemilik atau HP lain: hasil hitungannya dari server, bukan tebakan HP ini. */
     private suspend fun copyShiftClosedElsewhere(cashierId: String?) {
         val shiftId = runSuspendCatching { sessions?.getLatestOpenMirroredSession(cashierId) }.getOrNull()?.serverId ?: return
+        val askedAt = sessions?.now() ?: return
         val closed = (repository.getSessionById(shiftId) as? RepositoryResult.Success)?.data ?: return
-        runSuspendCatching { sessions?.mirrorRemoteSession(closed) }
+        runSuspendCatching { sessions.mirrorRemoteSession(closed, askedAt) }
     }
 
     suspend fun isOnOtherTerminal(session: CashSession): Boolean {

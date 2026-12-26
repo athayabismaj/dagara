@@ -36,6 +36,9 @@ enum class SyncEntityType {
 
         /** Catatan kas laci: keduanya tersimpan di `local_cash_expenses`. */
         val cashEntries: List<SyncEntityType> = listOf(CASH_EXPENSE, CASH_IN)
+
+        /** Yang mengubah uang di laci. */
+        val drawerEntries: Set<SyncEntityType> = cashEntries.toSet() + TRANSACTION
     }
 }
 

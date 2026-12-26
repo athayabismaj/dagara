@@ -101,7 +101,7 @@ object CashSessionSummaryFormatter {
 
         // 3. Rincian Saldo Kas
         cashLines(session).forEach { (label, amount) -> builder.twoColumnOrTwoLines(label, amount) }
-        val systemCash = session.expectedCash
+        val systemCash = session.expectedCash ?: BigDecimal.ZERO
 
         builder.lineSeparator('-')
         builder.bold(true)
@@ -172,7 +172,7 @@ object CashSessionSummaryFormatter {
         storeName: String = ""
     ): String {
         val cashier = session.userName?.takeIf(String::isNotBlank) ?: "-"
-        val systemCash = session.expectedCash
+        val systemCash = session.expectedCash ?: BigDecimal.ZERO
         val closingCash = session.closingCash ?: systemCash
         val difference = session.difference ?: BigDecimal.ZERO
         val diffStatus = when {

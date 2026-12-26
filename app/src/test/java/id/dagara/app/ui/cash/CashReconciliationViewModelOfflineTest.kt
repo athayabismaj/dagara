@@ -262,7 +262,7 @@ class CashReconciliationViewModelOfflineTest {
         assertEquals("CLOSED", mapped.status)
         assertEquals(SyncStatus.PENDING, mapped.syncStatus)
 
-        cashSessionLocalDataSource.mirrorRemoteSession(remoteOpen)
+        cashSessionLocalDataSource.mirrorRemoteSession(remoteOpen, requestedAt = 0L)
         val afterDirectMirror = database.cashSessionDao().getByLocalId(mirroredLocalId)!!
         assertEquals("CLOSED", afterDirectMirror.status)
         assertEquals(SyncStatus.PENDING, afterDirectMirror.syncStatus)

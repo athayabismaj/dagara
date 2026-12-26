@@ -30,6 +30,8 @@ import okhttp3.ResponseBody.Companion.toResponseBody
 import okio.Buffer
 import retrofit2.Response
 
+internal class ServerReview(val save: () -> String, var status: String = "PENDING")
+
 /** Satu shift seperti yang tersimpan di server. */
 internal class ServerShift(
     val id: String,
@@ -65,6 +67,18 @@ internal class FakeShiftServer(private val clockMillis: () -> Long) {
     val shifts = mutableListOf<ServerShift>()
     val reviews = mutableListOf<String>()
 
+    /** Tinjauan di server; kuncinya `clientGeneratedId`. */
+    private val reviewItems = linkedMapOf<String, ServerReview>()
+
+    /** Kiriman ini masuk tinjauan pemilik, bukan langsung tersimpan. */
+    var sendsToReview = false
+
+    /** Pemilik menerima atau tidak mencatat semua yang sedang ditinjau. */
+    fun decideReviews(isAccepted: Boolean) = reviewItems.filterValues { it.status == "PENDING" }.forEach { (clientId, review) ->
+        review.status = if (isAccepted) "ACCEPTED" else "DISMISSED"
+        if (isAccepted) syncedIds[clientId] = review.save()
+    }
+
     /** Nama endpoint yang dipanggil, urut datangnya. */
     val calls = mutableListOf<String>()
 
@@ -76,6 +90,9 @@ internal class FakeShiftServer(private val clockMillis: () -> Long) {
 
     /** Internet putus: tidak ada yang sampai. */
     var isDown = false
+
+    /** Kiriman pasti tidak berangkat, bukan jawaban yang hilang. */
+    var refusesConnection = false
     private val byKey = mutableMapOf<String, Any>()
     private val syncedIds = mutableMapOf<String, String>()
 
@@ -97,6 +114,7 @@ internal class FakeShiftServer(private val clockMillis: () -> Long) {
     @Suppress("UNCHECKED_CAST")
     private fun <T> handle(name: String, answer: () -> Response<T>): Response<T> {
         calls += name
+        if (refusesConnection) throw java.net.ConnectException("refused")
         if (isDown) throw IOException("unexpected end of stream")
         answers.remove(name)?.let { return it as Response<T> }
         val result = answer()
@@ -198,13 +216,13 @@ internal class FakeShiftServer(private val clockMillis: () -> Long) {
         override suspend fun cashExpense(body: RequestBody, deviceId: String) = handle("sync-expense") {
             val request = SyncPayloads.json.decodeFromString<SyncCashExpenseRequestDto>(body.text())
             val shift = find(request.sessionRef) ?: return@handle missingShift()
-            sync(request.clientGeneratedId) { expense(shift, request.amount, request.category, request.description).id }
+            syncEntry(request.clientGeneratedId) { expense(shift, request.amount, request.category, request.description).id }
         }
 
         override suspend fun cashIn(body: RequestBody, deviceId: String) = handle("sync-cash-in") {
             val request = SyncPayloads.json.decodeFromString<SyncCashExpenseRequestDto>(body.text())
             val shift = find(request.sessionRef) ?: return@handle missingShift()
-            sync(request.clientGeneratedId) {
+            syncEntry(request.clientGeneratedId) {
                 shift.cashIns += request
                 shift.manualCashIn += request.amount
                 "cash-in-${shift.cashIns.size}"
@@ -214,7 +232,7 @@ internal class FakeShiftServer(private val clockMillis: () -> Long) {
         override suspend fun checkout(body: RequestBody, deviceId: String) = handle("sync-checkout") {
             val request = SyncPayloads.json.decodeFromString<SyncCheckoutRequestDto>(body.text())
             val shift = find(request.sessionRef) ?: return@handle missingShift()
-            sync(request.clientGeneratedId) {
+            syncEntry(request.clientGeneratedId) {
                 shift.saleIds += request.receiptNumber
                 shift.cashSales += request.totals.total
                 "tx-${request.receiptNumber}"
@@ -222,7 +240,10 @@ internal class FakeShiftServer(private val clockMillis: () -> Long) {
         }
 
         override suspend fun listReviews(deviceId: String, page: Int, limit: Int, status: String?): Response<ApiEnvelope<List<CashierSyncReviewDto>>> =
-            handle("reviews") { Response.success(ApiEnvelope(data = emptyList())) }
+            handle("reviews") {
+                val rows = reviewItems.map { (id, review) -> CashierSyncReviewDto(id = "rev-$id", kind = "CHECKOUT", clientGeneratedId = id, status = review.status, resultingResourceId = syncedIds[id]) }
+                Response.success(ApiEnvelope(data = rows))
+            }
     }
 
     val transactionApi: TransactionV1Api = object : TransactionV1Api by unusedProxy<TransactionV1Api>() {
@@ -231,6 +252,13 @@ internal class FakeShiftServer(private val clockMillis: () -> Long) {
             sessionId: String?, startDate: String?, endDate: String?, includeItems: Boolean?, flags: List<String>?, sort: String?,
             includeSummary: Boolean?,
         ): Response<ApiEnvelope<List<CashierTransactionDto>>> = handle("transactions") { Response.success(ApiEnvelope(data = emptyList())) }
+    }
+
+    /** Penjualan atau catatan kas; bisa masuk tinjauan. */
+    private fun syncEntry(clientId: String, create: () -> String): Response<ApiEnvelope<SyncResponseDataDto>> {
+        if (clientId in syncedIds || !sendsToReview && clientId !in reviewItems) return sync(clientId, create)
+        reviewItems.getOrPut(clientId) { ServerReview(create) }
+        return Response.success(202, ApiEnvelope(data = SyncResponseDataDto("IN_REVIEW", reviewId = "rev-$clientId", reasonCode = "OFFLINE_PRICE_CONFLICT")))
     }
 
     private inline fun sync(clientId: String, create: () -> String): Response<ApiEnvelope<SyncResponseDataDto>> {

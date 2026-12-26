@@ -367,7 +367,8 @@ class CheckoutViewModelOfflineFallbackTest {
                 totalExpenses = BigDecimal.ZERO,
                 notes = null,
                 status = "OPEN",
-            )
+            ),
+            requestedAt = 0L,
         )
         database.cashSessionDao().closeSession(
             localId = reopenedMirror.localId,

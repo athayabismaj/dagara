@@ -65,7 +65,7 @@ class ShiftCashTest {
         val saleId = database.transactionDao().upsert(
             LocalTransactionEntity(
                 clientGeneratedId = "sale-$total-$status", transactionCode = "TRX-$total", cashSessionLocalId = localShiftId(), cashierUserId = "kasir-1",
-                status = "PAID", total = amount, paidAmount = amount, syncStatus = status, syncedAt = syncedAt,
+                status = "PAID", total = amount, paidAmount = amount, syncStatus = status, syncedAt = syncedAt, createdAt = kasir.now,
             )
         )
         database.paymentDao().upsert(LocalPaymentEntity(clientGeneratedId = "pay-$total-$status", transactionLocalId = saleId, method = "CASH", amount = amount))

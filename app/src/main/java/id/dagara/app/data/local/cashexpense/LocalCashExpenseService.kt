@@ -85,8 +85,9 @@ class LocalCashExpenseService(
                 }
                 if (type == CashMovementType.CASH_OUT) {
                     val shift = ShiftCashReader(database).read(cashSessionLocalId)
-                    val inDrawer = shift?.session?.expectedCash ?: BigDecimal.ZERO
-                    if (shift?.hasPendingReviews != true && amount > inDrawer) {
+                    // Selama masih dicocokkan batasnya belum diketahui; server yang memeriksanya.
+                    val inDrawer = shift?.session?.expectedCash
+                    if (shift?.hasPendingReviews != true && inDrawer != null && amount > inDrawer) {
                         return@withTransaction LocalCashExpenseResult.Failed("Kas di laci hanya ${inDrawer.toRupiahText()}.")
                     }
                 }

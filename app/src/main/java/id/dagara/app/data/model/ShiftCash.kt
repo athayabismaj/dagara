@@ -56,10 +56,13 @@ data class ShiftCash(
 /** `null` bila rinciannya tidak diketahui atau tidak berjumlah sama dengan kas seharusnya; jangan diganti angka sebagian atau 0. */
 val CashSession.cash: ShiftCash?
     get() = ShiftCash(openingCash, totalCashSales, totalReceivableCash, totalManualCashIn, totalExpenses, totalCashOutReversal)
-        .takeIf { systemCash == null || it.expected.compareTo(systemCash) == 0 }
+        .takeIf { !isMatching && (systemCash == null || it.expected.compareTo(systemCash) == 0) }
 
-/** Kas seharusnya: angka server atau perkiraan HP apa adanya. */
-val CashSession.expectedCash: BigDecimal get() = systemCash ?: cash?.expected ?: openingCash
+/** Belum pasti data HP mana yang sudah ada di angka server, jadi tidak ada angka yang boleh ditampilkan. */
+val CashSession.isMatching: Boolean get() = estimate?.isMatching == true
+
+/** Kas seharusnya: angka server atau perkiraan HP apa adanya. `null` selama [isMatching]. */
+val CashSession.expectedCash: BigDecimal? get() = if (isMatching) null else systemCash ?: cash?.expected ?: openingCash
 
 /** Data shift di HP ini yang belum masuk server. */
 data class UnsentShiftData(
@@ -78,6 +81,8 @@ data class ShiftEstimate(
     /** Angka server baru saja diambil, jadi yang kurang hanya data di HP ini. */
     val isServerCopyCurrent: Boolean = false,
     val unsent: UnsentShiftData = UnsentShiftData(),
+    /** Ada data HP yang mungkin sudah, mungkin belum, masuk angka server. Kasnya tidak dihitung supaya tidak ada yang terhitung dua kali. */
+    val isMatching: Boolean = false,
 ) {
     /** Data mana yang belum masuk server atau belum diketahui HP ini. */
     fun note(zone: ZoneId = ZoneId.systemDefault()): String {

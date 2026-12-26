@@ -32,6 +32,7 @@ import id.dagara.app.data.cash.CashOutSubmitter
 import id.dagara.app.data.cash.QueuedShiftSender
 import id.dagara.app.data.cash.send
 import id.dagara.app.data.cash.ShiftCopyStore
+import id.dagara.app.data.cash.ShiftMatcher
 import id.dagara.app.data.cash.ShiftSender
 import id.dagara.app.data.cash.repository
 import id.dagara.app.data.repository.CashReconciliationRepository
@@ -94,6 +95,7 @@ internal class CheckoutPhone(
     val cashOuts = CashOutSubmitter(
         RoomPendingSubmissionStore(database.pendingSubmissionDao(), { "kasir-1" }, { now }), post = shiftRepository::send, clockMillis = { now },
     )
+    val shiftMatcher: ShiftMatcher? = engine?.let { engine -> ShiftMatcher(database, shiftRepository, sessions, engine, { "kasir-1" }, { now }) }
     lateinit var app: CheckoutViewModel
     lateinit var offlineStatus: OfflineStatusRepository
     lateinit var receipts: TerminalReceiptSequenceManager
@@ -291,7 +293,7 @@ internal class CheckoutPhone(
 
     private suspend fun cashFromSales(): Long {
         val session = database.cashSessionDao().getLatestByStatus("OPEN")!!
-        return database.paymentDao().sumCashPaymentsAfter(session.localId, Long.MIN_VALUE).toBigDecimal().toLong()
+        return database.paymentDao().getCashPerSale(session.localId).sumOf { it.amount.toBigDecimal() }.toLong()
     }
 
     fun close() {

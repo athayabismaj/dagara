@@ -122,8 +122,8 @@ class LocalCashSessionService(
                 val sessionFloor = maxOf(session.openedAt, maxTx, maxExp)
                 val now = maxOf(resolveNowMillis(), sessionFloor)
                 trustedOfflineClock?.advanceLastTrustedFloor(now)
+                // Kosong selama masih dicocokkan: server yang menghitungnya, dan selisihnya belum pasti.
                 val expectedCash = shiftCash.read(localId)?.session?.systemCash?.let(ScaledDecimal2::ofExact)
-                    ?: error("Kas seharusnya belum bisa dihitung.")
                 val actualCash = ScaledDecimal2.ofExact(closingCash)
                 database.cashSessionDao().closeSession(
                     localId = localId,
@@ -131,7 +131,7 @@ class LocalCashSessionService(
                     closedAt = now,
                     expectedCash = expectedCash,
                     actualCash = actualCash,
-                    difference = actualCash - expectedCash,
+                    difference = expectedCash?.let { actualCash - it },
                     closingNote = closingNote?.trim()?.takeIf(String::isNotBlank),
                     syncStatus = SyncStatus.PENDING,
                     updatedAt = now

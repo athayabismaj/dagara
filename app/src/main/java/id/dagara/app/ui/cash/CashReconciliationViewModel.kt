@@ -608,7 +608,7 @@ class CashReconciliationViewModel(
 
     private suspend fun mirrorRemoteSessionEntitySafely(session: CashSession): LocalCashSessionEntity? {
         return runSuspendCatching {
-            cashSessionLocalDataSource?.mirrorRemoteSession(session)
+            cashSessionLocalDataSource?.getCachedCashSessionByServerId(session.id)
         }.getOrNull()
     }
 

@@ -60,6 +60,7 @@ import id.dagara.app.data.printer.label.labelOwner
 import id.dagara.app.data.cash.CashOutSubmitter
 import id.dagara.app.data.cash.QueuedShiftSender
 import id.dagara.app.data.cash.send
+import id.dagara.app.data.cash.ShiftMatcher
 import id.dagara.app.data.cash.ShiftSender
 import id.dagara.app.data.sync.v1.NewCustomerSender
 import id.dagara.app.data.sync.v1.OfflineSyncActions
@@ -110,6 +111,7 @@ interface AppContainer {
     val offlineSyncActions: OfflineSyncActions
     val newCustomerSender: NewCustomerSender
     val shiftSender: ShiftSender
+    val shiftMatcher: ShiftMatcher
     val cashOutSubmitter: CashOutSubmitter
     val localCustomerService: LocalCustomerService
     val networkMonitor: NetworkMonitor
@@ -338,6 +340,7 @@ class DefaultAppContainer(
             repository = cashReconciliationRepository,
             sessions = cashSessionLocalDataSource,
             isCashier = { sessionManager.readSessionUser()?.role.equals("KASIR", ignoreCase = true) },
+            matcher = shiftMatcher,
         )
     }
 
@@ -522,6 +525,10 @@ class DefaultAppContainer(
 
     override val cashOutSubmitter: CashOutSubmitter by lazy {
         CashOutSubmitter(pendingSubmissionStore, post = cashReconciliationRepository::send)
+    }
+
+    override val shiftMatcher: ShiftMatcher by lazy {
+        ShiftMatcher(localDatabase, cashReconciliationRepository, cashSessionLocalDataSource, v1SyncEngine, { sessionManager.resolveOwnerUserId() })
     }
 
     override val shiftSender: ShiftSender by lazy {

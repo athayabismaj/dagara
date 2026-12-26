@@ -18,6 +18,7 @@ import java.math.BigDecimal
 /** Angka satu shift yang terakhir diambil dari server, lengkap dengan rinciannya. */
 @Serializable
 data class ShiftCopy(
+    /** Saat angkanya diterima. */
     val copiedAt: Long,
     val opening: Long,
     val cashSales: Long,
@@ -30,6 +31,8 @@ data class ShiftCopy(
     val nonCashSales: Long? = null,
     val transactionCount: Long? = null,
     val hasPendingReviews: Boolean = false,
+    /** Saat angkanya diminta. Yang tersimpan di server di antara keduanya belum tentu ikut terhitung. */
+    val requestedAt: Long = copiedAt,
 ) {
     val cash: ShiftCash
         get() = ShiftCash(
@@ -44,7 +47,7 @@ data class ShiftCopy(
  */
 class ShiftCopyStore(private val dao: PendingSubmissionDao) {
     /** Shift yang sudah ditutup di server tidak butuh salinan lagi. */
-    suspend fun save(shift: CashSession, copiedAt: Long) {
+    suspend fun save(shift: CashSession, copiedAt: Long, requestedAt: Long = copiedAt) {
         val cash = shift.cash
         if (cash == null || !shift.status.equals("OPEN", ignoreCase = true)) return dao.delete(shift.userId, scope(shift.id))
         val copy = ShiftCopy(
@@ -53,7 +56,7 @@ class ShiftCopyStore(private val dao: PendingSubmissionDao) {
             cashIn = cash.cashIn.toLong(), cashOut = cash.cashOut.toLong(), returned = cash.returned.toLong(),
             totalSales = shift.totalSales?.toLong(), netCashSales = shift.netCashSales?.toLong(),
             nonCashSales = shift.totalNonCashSales?.toLong(), transactionCount = shift.transactionCount,
-            hasPendingReviews = shift.hasPendingReviews,
+            hasPendingReviews = shift.hasPendingReviews, requestedAt = minOf(requestedAt, copiedAt),
         )
         dao.upsert(
             PendingSubmissionEntity(

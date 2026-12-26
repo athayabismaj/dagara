@@ -58,7 +58,10 @@ class CashSessionLocalDataSource(
         syncQueueDao?.getByStatusForOwner(SyncStatus.PENDING, cashierUserId).orEmpty()
             .any { it.entityType == SyncEntityType.CASH_SESSION && it.entityLocalId != exceptLocalId }
 
-    suspend fun mirrorRemoteSession(session: CashSession): LocalCashSessionEntity {
+    fun now(): Long = clockMillis()
+
+    /** [requestedAt]: [now] sebelum data ini diminta, supaya data HP yang terkirim di sela itu tidak dihitung dua kali. */
+    suspend fun mirrorRemoteSession(session: CashSession, requestedAt: Long): LocalCashSessionEntity {
         // v1: sesi offline TIDAK diadopsi ke sesi server yang aktif. Item antrean merujuk sesi lewat
         // clientGeneratedId yang dibekukan; server menahan buka-sesi offline (409 ACTIVE_CASH_SESSION_EXISTS)
         // sampai sesi server ditutup.
@@ -68,7 +71,7 @@ class CashSessionLocalDataSource(
         }
         val now = clockMillis()
         val entity = session.toLocalCashSessionEntity(existing = existing, now = now)
-        shiftCopies?.save(session, copiedAt = now)
+        shiftCopies?.save(session, copiedAt = now, requestedAt = requestedAt)
         val localId = cashSessionDao.upsert(entity)
         return cashSessionDao.getByLocalId(entity.localId.takeIf { it > 0L } ?: localId)
             ?: entity.copy(localId = localId)

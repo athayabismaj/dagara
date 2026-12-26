@@ -17,6 +17,7 @@ class ShiftCopyRefresher(
     private val repository: CashReconciliationRepository,
     private val sessions: CashSessionLocalDataSource,
     private val isCashier: () -> Boolean,
+    private val matcher: ShiftMatcher? = null,
 ) {
     private var job: Job? = null
 
@@ -25,9 +26,13 @@ class ShiftCopyRefresher(
         job?.cancel()
         job = scope.launch {
             runSuspendCatching {
+                val askedAt = sessions.now()
                 val shift = (repository.getActiveSession() as? RepositoryResult.Success)?.data ?: return@runSuspendCatching
                 // Shift yang belum dikenal HP ini menunggu Kas shift atau Kasir, supaya tidak tersalin sebagai baris kedua.
-                if (sessions.getCachedCashSessionByServerId(shift.id) != null) sessions.mirrorRemoteSession(shift)
+                if (sessions.getCachedCashSessionByServerId(shift.id) != null) {
+                    val saved = sessions.mirrorRemoteSession(shift, askedAt)
+                    matcher?.settle(saved.localId)
+                }
             }
         }
     }

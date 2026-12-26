@@ -239,7 +239,7 @@ internal fun CashSession.displayCashAmount(): Long =
     (if (isOpenShift()) (systemCash ?: openingCash) else (closingCash ?: systemCash ?: openingCash)).toLong()
 
 internal fun CashSession.expectedCashAmount(): Long =
-    expectedCash.toLong()
+    (expectedCash ?: openingCash).toLong()
 
 internal fun CashSession.differenceAmount(): Long {
     if (isOpenShift()) return 0L
