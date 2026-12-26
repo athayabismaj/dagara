@@ -6,15 +6,16 @@ import id.dagara.app.data.cash.ShiftActivityStatus
 import id.dagara.app.data.local.cashexpense.CashMovementType.CASH_IN
 import id.dagara.app.data.local.cashexpense.CashMovementType.CASH_OUT
 import id.dagara.app.data.local.entity.LocalCashSessionEntity
+import id.dagara.app.data.local.model.ScaledDecimal2
 import id.dagara.app.data.local.model.SyncEntityType
 import id.dagara.app.data.local.model.SyncStatus
-import id.dagara.app.data.local.model.ScaledDecimal2
 import id.dagara.app.data.model.expectedCash
 import id.dagara.app.data.model.isEstimate
 import id.dagara.app.data.model.isMatching
 import id.dagara.app.data.printer.PrinterErrorReason
 import id.dagara.app.data.printer.PrinterResult
 import id.dagara.app.data.sync.OfflineSessionAgeSeverity
+import id.dagara.app.ui.checkout.cement
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -335,6 +336,30 @@ class KasShiftViewModelTest {
         openShift("100000")
         assertEquals(100_000L, expected)
         assertEquals("pemberitahuannya selesai", null, state.sheet)
+    }
+
+    @Test fun `ditutup pemilik selagi keranjang berisi, Kasir menyebutkannya dan isinya tetap ada`() = onPhone {
+        start()
+        kasir.app.refreshCashSessionOnResume()
+        settle()
+        kasir.app.addProduct(cement())
+        settle()
+        server.closeByOwner(300_000)
+        kasir.app.refreshCashSessionOnResume()
+        settle()
+        val sale = { kasir.app.uiState.value }
+        assertFalse(sale().hasActiveCashSession)
+        assertTrue(sale().shiftClosedText, sale().shiftClosedText!!.startsWith("Ditutup Budi hari ini, "))
+        assertEquals(1, sale().cartItems.size)
+
+        act(KasShiftAction.Reload)
+        assertEquals("Budi", lastClosed!!.closedByOther!!.closedBy)
+        openShift("100000")
+        kasir.app.refreshCashSessionOnResume()
+        settle()
+        assertTrue(sale().hasActiveCashSession)
+        assertNull(sale().shiftClosedText)
+        assertEquals("keranjang dilanjutkan di shift baru", 1, sale().cartItems.size)
     }
 
     @Test fun `lembar shift lama tertutup sendiri saat shiftnya berganti`() = onPhone {

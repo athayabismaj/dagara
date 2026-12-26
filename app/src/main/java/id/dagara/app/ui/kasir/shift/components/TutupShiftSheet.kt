@@ -183,7 +183,7 @@ internal fun ShiftDitutupSheet(session: CashSession, state: KasShiftUiState, onA
         ShiftRows(
             listOfNotNull(
                 ShiftRow("Nomor shift", session.sessionNumber?.takeIf(String::isNotBlank) ?: "Belum terkirim"),
-                session.closedAt?.toInstantOrNull()?.let { ShiftRow("Ditutup", it.dayTimeText(state.now, state.zone)) },
+                session.closedAt?.toInstantOrNull()?.let { ShiftRow("Ditutup", it.dayTimeText(state.now, state.zone).replaceFirstChar(Char::uppercase)) },
                 ShiftRow(if (session.isEstimate && !session.isMatching) "Kas seharusnya (perkiraan)" else "Kas seharusnya", session.expectedText()),
                 ShiftRow("Kas dihitung", counted?.toRupiahText() ?: ShiftSlipFormatter.NOT_COUNTED),
             ),

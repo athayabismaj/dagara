@@ -72,14 +72,14 @@ internal fun KasMasukKeluarSheet(
         },
     ) {
         val inDrawer = shift.session.expectedCash
-        val after = inDrawer?.let { if (isOut) it - form.value.toBigDecimal() else it + form.value.toBigDecimal() }
+        val after = inDrawer?.let { if (isOut) it - form.value.toBigDecimal() else it + form.value.toBigDecimal() }?.takeIf { it.signum() >= 0 }
         KasirSummaryCard(
             title = "Kas di laci",
             subtitle = when {
-                inDrawer == null || isHidden || form.value <= 0 -> "Saat ini"
+                inDrawer == null || after == null || isHidden || form.value <= 0 -> "Saat ini"
                 else -> "${amountText(inDrawer, false)} ${if (isOut) "−" else "+"} ${form.value.asRupiah()}"
             },
-            amount = after?.let { amountText(it.max(java.math.BigDecimal.ZERO), isHidden) } ?: shift.session.expectedText(isHidden),
+            amount = after?.let { amountText(it, isHidden) } ?: shift.session.expectedText(isHidden),
             colors = colors,
         )
         RupiahField(

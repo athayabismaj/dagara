@@ -92,8 +92,8 @@ class KasirJualModelsTest {
     @Test
     fun `tanpa shift bilah meminta buka shift, dan selama diperiksa tidak bisa membayar`() {
         val closed = state(line("2")).copy(hasActiveCashSession = false)
-        assertEquals(KasirPayBar.NeedShift(canOpen = true), closed.payBar())
-        assertEquals(KasirPayBar.NeedShift(canOpen = false), closed.copy(canOpenCashSession = false).payBar())
+        assertEquals(KasirPayBar.NeedShift(canOpen = true, hasCart = true), closed.payBar())
+        assertEquals(KasirPayBar.NeedShift(canOpen = false, hasCart = true), closed.copy(canOpenCashSession = false).payBar())
         assertFalse((closed.copy(isCashSessionLoading = true).payBar() as KasirPayBar.Pay).isPayEnabled)
         assertEquals(KasirPayBar.Hidden, state().payBar())
     }

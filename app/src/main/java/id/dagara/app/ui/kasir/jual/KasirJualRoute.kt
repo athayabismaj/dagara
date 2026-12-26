@@ -194,6 +194,7 @@ internal fun KasirJualRoute(
 
 private fun shiftRequiredMessage(state: CheckoutUiState): String = when {
     state.isCashSessionLoading -> "Shift masih diperiksa. Coba lagi sebentar."
+    state.shiftClosedText != null && state.canOpenCashSession -> "${state.shiftClosedText} Buka shift baru untuk berjualan lagi."
     state.canOpenCashSession -> SHIFT_REQUIRED_MESSAGE
     else -> "Shift belum dibuka. Hanya kasir yang bisa membuka shift."
 }

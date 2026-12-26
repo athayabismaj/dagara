@@ -104,6 +104,8 @@ data class CheckoutUiState(
     val isTransferReferenceCut: Boolean = false,
     val activeCashSession: ActiveCashSessionUi? = null,
     val hasActiveCashSession: Boolean = false,
+    /** "Ditutup Budi hari ini, 21.05." bila shift kasir ini ditutup orang lain dan shift baru belum dibuka. */
+    val shiftClosedText: String? = null,
     val canOpenCashSession: Boolean = true,
     val isCashSessionLoading: Boolean = false,
     val cashSessionError: UiText? = null,

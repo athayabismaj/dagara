@@ -203,11 +203,16 @@ internal fun KasirShiftNeeded(bar: KasirPayBar.NeedShift, onOpenShift: () -> Uni
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                "Shift belum dibuka",
+                if (bar.closedText == null) "Shift belum dibuka" else "Shift sudah ditutup",
                 style = berandaTextStyle(fontSize = 15.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold, color = colors.teks),
             )
             Text(
-                if (bar.canOpen) "Buka shift dulu untuk mulai berjualan." else "Hanya kasir yang bisa membuka shift.",
+                when {
+                    !bar.canOpen -> "Hanya kasir yang bisa membuka shift."
+                    bar.closedText == null -> "Buka shift dulu untuk mulai berjualan."
+                    bar.hasCart -> "${bar.closedText} Keranjang tidak hilang."
+                    else -> "${bar.closedText} Buka shift baru untuk berjualan lagi."
+                },
                 style = berandaTextStyle(fontSize = 13.sp, lineHeight = 18.sp, color = colors.teksKedua),
             )
         }

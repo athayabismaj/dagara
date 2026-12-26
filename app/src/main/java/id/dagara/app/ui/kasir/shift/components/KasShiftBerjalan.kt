@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -115,27 +116,27 @@ private fun DrawerHero(state: KasShiftUiState, shift: RunningShift, colors: Daga
     val session = shift.session
     val isHidden = state.areAmountsHidden
     Column(modifier = Modifier.padding(horizontal = 4.dp)) {
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(if (session.isEstimate) "Perkiraan kas" else "Estimasi kas di laci", style = titleStyle(colors))
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(CircleShape)
-                    .clickable(role = Role.Switch) { onAction(KasShiftAction.ToggleAmounts) }
-                    .semantics { contentDescription = "Sembunyikan angka"; stateDescription = if (isHidden) "Aktif" else "Tidak aktif" }
-                    .testTag("kas-shift-mata"),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(if (isHidden) OwnerIcons.EyeOff else OwnerIcons.Eye, contentDescription = null, tint = colors.teksKedua, modifier = Modifier.size(18.dp))
+        // Nominalnya turun ke baris sendiri bila tidak muat; angka kas tidak boleh terpotong.
+        FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(if (session.isEstimate) "Perkiraan kas" else "Estimasi kas di laci", style = titleStyle(colors))
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .clickable(role = Role.Switch) { onAction(KasShiftAction.ToggleAmounts) }
+                        .semantics { contentDescription = "Sembunyikan angka"; stateDescription = if (isHidden) "Aktif" else "Tidak aktif" }
+                        .testTag("kas-shift-mata"),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(if (isHidden) OwnerIcons.EyeOff else OwnerIcons.Eye, contentDescription = null, tint = colors.teksKedua, modifier = Modifier.size(18.dp))
+                }
             }
             val size = if (session.isMatching) 17.sp else 22.sp
             Text(
                 session.expectedText(isHidden),
-                textAlign = TextAlign.End,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
                 style = berandaTextStyle(fontSize = size, lineHeight = 28.sp, fontWeight = FontWeight.Bold, color = colors.teks, tabularNumbers = true),
-                modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }.testTag("kas-shift-angka"),
+                modifier = Modifier.align(Alignment.CenterVertically).semantics { liveRegion = LiveRegionMode.Polite }.testTag("kas-shift-angka"),
             )
         }
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

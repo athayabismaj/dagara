@@ -1,5 +1,6 @@
 package id.dagara.app.data.local.database
 
+import id.dagara.app.data.cash.ShiftClosedByOther
 import id.dagara.app.data.cash.ShiftCopyStore
 import id.dagara.app.data.local.dao.CashExpenseDao
 import id.dagara.app.data.local.dao.CashSessionDao
@@ -93,4 +94,7 @@ class CashSessionLocalDataSource(
     private companion object {
         const val CASH_SESSION_OPEN = "OPEN"
     }
+
+    /** Terisi bila shift terakhir kasir ini ditutup pemilik atau perangkat lain, sampai shift baru dibuka. */
+    suspend fun shiftClosedByOther(cashierUserId: String): ShiftClosedByOther? = shiftCopies?.closedByOther(cashierUserId)
 }

@@ -88,11 +88,11 @@ internal fun CatatanKasSheet(activity: ShiftActivity, state: KasShiftUiState, on
                 ShiftRow("Jumlah", activity.signedText(state.areAmountsHidden)),
                 ShiftRow("Kategori", entry.category),
                 entry.note.takeIf(String::isNotEmpty)?.let { ShiftRow("Catatan", it) },
-                ShiftRow("Dicatat", Instant.ofEpochMilli(entry.occurredAt).dayTimeText(state.now, state.zone)),
+                ShiftRow("Dicatat", Instant.ofEpochMilli(entry.occurredAt).dayTimeText(state.now, state.zone).replaceFirstChar(Char::uppercase)),
                 entry.number?.let { ShiftRow("Nomor", it) },
                 activity.status.label?.let { ShiftRow("Status", it) },
                 cancellation?.let { ShiftRow("Alasan", it.reason) },
-                cancellation?.let { ShiftRow("Dibatalkan", Instant.ofEpochMilli(it.at).dayTimeText(state.now, state.zone)) },
+                cancellation?.let { ShiftRow("Dibatalkan", Instant.ofEpochMilli(it.at).dayTimeText(state.now, state.zone).replaceFirstChar(Char::uppercase)) },
             ),
             colors,
         )

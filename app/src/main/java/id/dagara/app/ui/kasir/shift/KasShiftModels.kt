@@ -204,10 +204,11 @@ private val DAY: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM", INDONE
 private val TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("HH.mm", INDONESIAN)
 
 /** "Ditutup Budi hari ini, 21.05." */
-internal fun ShiftClosedByOther.text(now: Instant, zone: ZoneId): String = listOfNotNull(
-    "Ditutup ${closedBy ?: "orang lain"}" + closedAt?.let { " ${Instant.ofEpochMilli(it).dayTimeText(now, zone)}" }.orEmpty() + ".",
-    "Uang di laci belum dihitung.".takeIf { isCashUncounted },
-).joinToString(" ")
+internal fun ShiftClosedByOther.closedText(now: Instant, zone: ZoneId): String =
+    "Ditutup ${closedBy ?: "orang lain"}" + closedAt?.let { " ${Instant.ofEpochMilli(it).dayTimeText(now, zone)}" }.orEmpty() + "."
+
+internal fun ShiftClosedByOther.text(now: Instant, zone: ZoneId): String =
+    closedText(now, zone) + if (isCashUncounted) " Uang di laci belum dihitung." else ""
 
 /** Yang harus dilihat kasir sebelum menutup shift; kosong bila semuanya beres. */
 internal fun KasShiftUiState.unfinishedItems(): List<UnfinishedItem> {
