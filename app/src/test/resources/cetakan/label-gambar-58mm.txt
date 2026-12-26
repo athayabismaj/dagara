@@ -1,0 +1,7 @@
+13106 byte, sidik e9ff43a82da4e69b
+<1B 40>[gambar 384 x 64, sidik 89c02933d86358dc]
+[gambar 384 x 64, sidik 6082bea806cda6b4]
+[gambar 384 x 64, sidik 3b666752e455943f]
+[gambar 384 x 64, sidik 99c9306e5c57ea80]
+[gambar 384 x 16, sidik d5b335b8169a4ba9]
+<1B 64 03><1D 56 01><1B 40>

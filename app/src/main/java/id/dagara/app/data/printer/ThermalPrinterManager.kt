@@ -14,6 +14,7 @@ class ThermalPrinterManager(
     private val localAppSettingsDataSource: LocalAppSettingsDataSource,
     private val receiptMediaLocalCache: ReceiptMediaLocalCache? = null,
     private val tenantIdProvider: () -> String? = { null },
+    private val driver: PrinterDriver = ThermalPrinterDriver,
 ) {
 
     suspend fun getAvailablePrinters(context: Context, type: PrinterConnectionType): List<PrinterDeviceItem> {
@@ -173,27 +174,5 @@ class ThermalPrinterManager(
     ): PrinterResult = open(context, connectionType, address).sendOnce(data)
 
     private suspend fun open(context: Context, connectionType: String, address: String): PrinterOpenResult =
-        when (connectionType) {
-            "BLUETOOTH" -> if (address.isBlank()) {
-                failed("Printer Bluetooth belum dipilih. Silakan pilih printer di menu Pengaturan.", PrinterErrorReason.NOT_CONFIGURED)
-            } else {
-                BluetoothPrinterDriver.open(context, address)
-            }
-            "USB" -> {
-                // Tanpa pilihan, pakai printer USB pertama yang terpasang.
-                val target = address.ifBlank { UsbPrinterDriver.getConnectedUsbPrinters(context).firstOrNull()?.address }
-                if (target == null) {
-                    failed("Tidak ada printer USB yang terdeteksi. Pastikan kabel OTG terhubung.", PrinterErrorReason.NOT_CONFIGURED)
-                } else {
-                    UsbPrinterDriver.open(context, target)
-                }
-            }
-            "SYSTEM" -> failed(
-                "Pencetakan label / slip thermal membutuhkan printer Bluetooth atau USB.",
-                PrinterErrorReason.SYSTEM_ONLY,
-            )
-            else -> failed("Tipe koneksi printer tidak dikenali: $connectionType", PrinterErrorReason.OTHER)
-        }.let(PrinterRecovery::guard)
-
-    private fun failed(message: String, reason: PrinterErrorReason) = PrinterOpenResult.Failed(PrinterResult.Error(message, reason))
+        driver.open(context, connectionType, address).let(PrinterRecovery::guard)
 }

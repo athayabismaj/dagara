@@ -1,0 +1,26 @@
+698 byte, sidik 4cca4edb2e0e5d29
+<1B 40><1B 61 01><1B 45 01><1D 21 11>TOKO DAGARA
+<1D 21 00><1B 45 00>Jl. Raya No. 1
+Telp: 0812-3456
+Lengkap dan murah
+================================
+<1B 61 00>No. Struk    TRX-14122026-01-001
+Tanggal         14/12/2026 10:00
+Kasir                       Rina
+Pelanggan                   Umum
+Status                     LUNAS
+--------------------------------
+<1B 61 00><1B 45 01>Semen Gresik 40kg
+<1B 45 00> 2 sak x Rp 65.000    Rp 130.000
+<1B 61 00><1B 45 01>Paku kayu 5cm
+<1B 45 00> 1.25 kg x Rp 20.000   Rp 25.000
+--------------------------------
+<1B 45 01>TOTAL                 Rp 155.000
+<1B 45 00>Metode Bayar               Tunai
+Uang Diterima         Rp 200.000
+Kembalian              Rp 45.000
+================================
+<1B 61 01>Terima kasih
+Simpan struk ini sebagai bukti pembayaran.
+---
+<1B 64 03>
