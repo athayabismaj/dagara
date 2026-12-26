@@ -23,7 +23,11 @@ import androidx.compose.ui.unit.dp
 import id.dagara.app.data.cash.LastShift
 import id.dagara.app.data.model.CashSession
 import id.dagara.app.data.model.ShiftEstimate
+import id.dagara.app.ui.kasir.jual.KasirPayBar
+import id.dagara.app.ui.kasir.jual.KasirShiftNeeded
 import id.dagara.app.ui.theme.DagaraTheme
+import id.dagara.app.ui.theme.LocalDagaraColors
+import java.time.ZoneId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -262,5 +266,15 @@ class KasShiftScreenTest {
             assertTrue("keluar dari kotaknya", layout.getLineRight(line) <= layout.size.width + 1f)
         }
         tag("kas-shift-catat").assertExists()
+    }
+
+    @Test fun `Kasir menyebut penutup shift, keranjang tidak hilang, dan jalan membuka shift baru`() {
+        var opened = 0
+        val closed = KasirPayBar.NeedShift(canOpen = true, closedText = sampleClosedByOther.closedText(shiftNow, ZoneId.of("Asia/Jakarta")), hasCart = true)
+        rule.setContent { DagaraTheme { KasirShiftNeeded(closed, { opened++ }, LocalDagaraColors.current) } }
+        rule.onNodeWithText("Shift sudah ditutup").assertIsDisplayed()
+        rule.onNodeWithText("Ditutup Pak Hadi hari ini, 09.16. Keranjang tidak hilang.").assertIsDisplayed()
+        tag("kasir-open-shift").performClick()
+        assertEquals(1, opened)
     }
 }

@@ -104,7 +104,8 @@ Layar: `ui/checkout/` (POS, keranjang, pembayaran), `ui/cashier/session/`, `ui/c
   `ui/cashier/session/components/`, `ui/cashier/transactions/TransactionActionDialogs.kt`.
   Sebagian di `feat/redesign-kasir-k1`: Kasir, sidebar, "Tahan transaksi", dan "Transaksi diparkir"; di `feat/redesign-kasir-k1b`:
   Keranjang, diskon, dan pelanggan; di `feat/redesign-kasir-k2`: Pembayaran dan
-  "Pembayaran berhasil"; di `feat/redesign-kasir-k3`: baris kas di Rincian, slip, dan WhatsApp. Halaman shift di K3b, riwayat di K4.
+  "Pembayaran berhasil"; di `feat/redesign-kasir-k3`: baris kas di Rincian, slip, dan WhatsApp. Halaman Kas shift selesai di
+  `feat/redesign-kasir-k3b`, riwayat di K4.
 - [ ] P1 · E7-a — Komponen offline siap pakai belum dipasang: `CatalogDiscountOfflineBadge`,
   `CachedCreditLimitInfoRow`, `UnsyncedCustomerBadge`.
   Path: `ui/components/offline/OfflineStatusComponents.kt`. Saran: pasang di item keranjang dan pemilih
@@ -117,7 +118,8 @@ Layar: `ui/checkout/` (POS, keranjang, pembayaran), `ui/cashier/session/`, `ui/c
     `QuotationController`, `HeldCartController`.
     `CatalogController`, `CustomerSelectionController`, dan `HeldCartController` selesai di `feat/redesign-kasir-k1`;
     `CartController`, `QuotationController`, dan `DiscountApprovalController` di `feat/redesign-kasir-k1b`;
-    `PaymentController`, `DeliveryController`, dan pengirim online/offline di `feat/redesign-kasir-k2`; sisanya (shift) K3.
+    `PaymentController`, `DeliveryController`, dan pengirim online/offline di `feat/redesign-kasir-k2`;
+    buka dan tutup shift pindah ke `data/cash` dan `ui/kasir/shift/` di `feat/redesign-kasir-k3b` (sekarang 1.088 baris).
   - `ui/cashier/transactions/CashierTransactionHistoryViewModel.kt` (2.235): `TransactionHistoryLoader`,
     `VoidRefundController`, `ReceivablePaymentController`; VM daftar dan detail terpisah.
   - ~~`ui/checkout/components/CashierPaymentComponents.kt` (1.843)~~ dihapus di `feat/redesign-kasir-k2`, digantikan
@@ -175,10 +177,10 @@ kas harian, cocokkan kas, pengeluaran kas, barang masuk, penawaran.
     pemilih periode ke `OwnerSelectorComponents.kt` (`feat/redesign-produk`). Kartu & grafik bisa dipisah lagi nanti.
   - `ui/dashboard/owner/OwnerSecondaryTemplateComponents.kt` (1.852): bagian yang masih berguna jadi
     `ui/designsystem` (area i), sisanya hapus bersama hero hijau.
-  - `ui/cash/CashReconciliationViewModel.kt` (916): buka, tutup, kas keluar, dan hitungan kas sudah pindah ke `data/cash` di
-    `feat/redesign-kasir-k3`; sisanya diganti halaman baru di K3b.
+  - [x] ~~`ui/cash/CashReconciliationViewModel.kt`~~: buka, tutup, kas keluar, dan hitungan kas pindah ke `data/cash` di
+    `feat/redesign-kasir-k3`; sisanya dihapus di `feat/redesign-kasir-k3b`, digantikan `ui/kasir/shift/`.
 - [ ] P1 · A9-c — Istilah tab: "Rekonsiliasi", "Kas Harian", "HPP", "Total nilai aset (HPP)" → sesuai ISTILAH.
-  *"Total nilai aset (HPP)" sudah hilang dari halaman Produk (`feat/redesign-produk`); Barang masuk memakai "Harga beli (HPP)" (`feat/redesign-transaksi-t2`); tersisa Transaksi/Keuangan. Layar "Rekonsiliasi" lama yang tidak bisa dibuka dihapus di `feat/redesign-kasir-k3`.*
+  *"Total nilai aset (HPP)" sudah hilang dari halaman Produk (`feat/redesign-produk`); Barang masuk memakai "Harga beli (HPP)" (`feat/redesign-transaksi-t2`); tersisa Transaksi/Keuangan. Layar "Rekonsiliasi" lama yang tidak bisa dibuka dihapus di `feat/redesign-kasir-k3`, dan layar kasirnya di `feat/redesign-kasir-k3b`.*
 - [ ] P2 · E2-b — Nama `Admin*`: `AdminTransactionHistoryScreen/ViewModel`, ~~`AdminCashReconciliationScreen`~~ (dihapus di `feat/redesign-kasir-k3`),
   ~~`AdminIncomingGoodsScreen`~~ (dihapus di `feat/redesign-transaksi-t2`) → nama fitur; hapus cabang non-pemilik yang tak terjangkau (BACKLOG).
 

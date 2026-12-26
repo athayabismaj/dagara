@@ -1,18 +1,27 @@
 package id.dagara.app.ui.kasir.shift
 
 import android.app.Application
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onLast
+import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
 import id.dagara.app.data.cash.LastShift
+import id.dagara.app.ui.kasir.jual.KasirPayBar
+import id.dagara.app.ui.kasir.jual.KasirShiftNeeded
 import id.dagara.app.ui.kasir.shell.KasirMenu
 import id.dagara.app.ui.kasir.shell.KasirShell
 import id.dagara.app.ui.theme.DagaraTheme
+import id.dagara.app.ui.theme.LocalDagaraColors
+import java.time.ZoneId
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -75,6 +84,12 @@ class KasShiftScreenshotTest {
     @Test fun hasil() = layar("hasil", sampleClosed.copy(sheet = KasShiftSheet.Result(1, sampleResult)))
     @Test @Config(qualifiers = GELAP) fun hasilGelap() = layar("hasil_gelap", sampleClosed.copy(sheet = KasShiftSheet.Result(1, sampleResult)))
     @Test @Config(fontScale = 1.5f) fun hurufBesar() = layar("huruf_besar", sampleRunning)
+
+    @Test fun kasirDitutupPemilik() = tangkap("kasir_ditutup_pemilik") {
+        Box(Modifier.background(LocalDagaraColors.current.permukaan).padding(16.dp)) {
+            KasirShiftNeeded(KasirPayBar.NeedShift(true, sampleClosedByOther.closedText(shiftNow, ZoneId.of("Asia/Jakarta")), hasCart = true), {}, LocalDagaraColors.current)
+        }
+    }
 
     @Test @Config(qualifiers = MENDATAR) fun mendatar() = layar("mendatar", sampleRunning)
     @Test @Config(qualifiers = MENDATAR_GELAP) fun mendatarGelap() = layar("mendatar_gelap", sampleOffline)

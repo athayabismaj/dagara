@@ -90,6 +90,10 @@ tetap dihitung per byte (8–72).
 HP tidak menyimpan penjualan online. Shift yang sudah dikenal server lalu ditutup offline ditulis "Perkiraan"
 beserta alasannya, dan selisihnya "Belum pasti". Angka pasti dihitung server saat sinkron.
 
+Data yang mungkin sudah diterima server tetapi jawabannya hilang tidak dihitung dua kali: selama HP belum bisa
+memastikannya, kas ditulis "Sedang mencocokkan" tanpa angka. Shift tetap bisa ditutup, dan selisihnya dihitung server.
+Penjualan, kas masuk, dan kas keluar yang menyusul setelah shift ditutup tetap masuk ke shift itu.
+
 ## Pindah usaha dan salinan darurat
 
 Pindah usaha di HP yang sama ditahan selama masih ada data yang belum selesai: menunggu, sedang dikirim, gagal,
