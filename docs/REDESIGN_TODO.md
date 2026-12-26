@@ -104,7 +104,7 @@ Layar: `ui/checkout/` (POS, keranjang, pembayaran), `ui/cashier/session/`, `ui/c
   `ui/cashier/session/components/`, `ui/cashier/transactions/TransactionActionDialogs.kt`.
   Sebagian di `feat/redesign-kasir-k1`: Kasir, sidebar, "Tahan transaksi", dan "Transaksi diparkir"; di `feat/redesign-kasir-k1b`:
   Keranjang, diskon, dan pelanggan; di `feat/redesign-kasir-k2`: Pembayaran dan
-  "Pembayaran berhasil". Shift di K3, riwayat di K4.
+  "Pembayaran berhasil"; di `feat/redesign-kasir-k3`: baris kas di Rincian, slip, dan WhatsApp. Halaman shift di K3b, riwayat di K4.
 - [ ] P1 · E7-a — Komponen offline siap pakai belum dipasang: `CatalogDiscountOfflineBadge`,
   `CachedCreditLimitInfoRow`, `UnsyncedCustomerBadge`.
   Path: `ui/components/offline/OfflineStatusComponents.kt`. Saran: pasang di item keranjang dan pemilih
@@ -175,10 +175,11 @@ kas harian, cocokkan kas, pengeluaran kas, barang masuk, penawaran.
     pemilih periode ke `OwnerSelectorComponents.kt` (`feat/redesign-produk`). Kartu & grafik bisa dipisah lagi nanti.
   - `ui/dashboard/owner/OwnerSecondaryTemplateComponents.kt` (1.852): bagian yang masih berguna jadi
     `ui/designsystem` (area i), sisanya hapus bersama hero hijau.
-  - `ui/cash/CashReconciliationViewModel.kt` (1.179): pantau; pecah bila disentuh.
+  - `ui/cash/CashReconciliationViewModel.kt` (916): buka, tutup, kas keluar, dan hitungan kas sudah pindah ke `data/cash` di
+    `feat/redesign-kasir-k3`; sisanya diganti halaman baru di K3b.
 - [ ] P1 · A9-c — Istilah tab: "Rekonsiliasi", "Kas Harian", "HPP", "Total nilai aset (HPP)" → sesuai ISTILAH.
-  *"Total nilai aset (HPP)" sudah hilang dari halaman Produk (`feat/redesign-produk`); Barang masuk memakai "Harga beli (HPP)" (`feat/redesign-transaksi-t2`); tersisa Transaksi/Keuangan.*
-- [ ] P2 · E2-b — Nama `Admin*`: `AdminTransactionHistoryScreen/ViewModel`, `AdminCashReconciliationScreen`,
+  *"Total nilai aset (HPP)" sudah hilang dari halaman Produk (`feat/redesign-produk`); Barang masuk memakai "Harga beli (HPP)" (`feat/redesign-transaksi-t2`); tersisa Transaksi/Keuangan. Layar "Rekonsiliasi" lama yang tidak bisa dibuka dihapus di `feat/redesign-kasir-k3`.*
+- [ ] P2 · E2-b — Nama `Admin*`: `AdminTransactionHistoryScreen/ViewModel`, ~~`AdminCashReconciliationScreen`~~ (dihapus di `feat/redesign-kasir-k3`),
   ~~`AdminIncomingGoodsScreen`~~ (dihapus di `feat/redesign-transaksi-t2`) → nama fitur; hapus cabang non-pemilik yang tak terjangkau (BACKLOG).
 
 ## (c) Halaman Pengaturan, laci, dan halaman turunannya

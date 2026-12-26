@@ -43,7 +43,11 @@ data class CashSession(
     val isCashCounted: Boolean = true,
     /** Perubahan kas seharusnya setelah ditutup, terbaru dulu; `null` bila belum dimuat. */
     val adjustmentsAfterClose: List<CashSessionAdjustment>? = null,
+    /** Kas keluar offline yang melebihi uang di laci saat itu. */
+    val overdrawnExpenses: List<OverdrawnExpense> = emptyList(),
 )
+
+data class OverdrawnExpense(val expenseNumber: String, val amount: BigDecimal, val shortfall: BigDecimal)
 
 data class CashSessionAdjustment(
     val changedAt: String,
@@ -95,7 +99,14 @@ data class CashExpense(
     val expenseNumber: String? = null,
     val category: String? = null,
     val sessionNumber: String? = null,
+    /** Terisi bila dibatalkan: tetap ditampilkan, tetapi jangan ikut dijumlah. */
+    val cancellation: CashEntryCancellation? = null,
 )
+
+data class CashEntryCancellation(val reason: String, val cancelledAt: String, val cancelledBy: String?)
+
+/** Jumlah catatan yang masih berlaku, sama dengan total dari server. */
+fun List<CashExpense>.validTotal(): BigDecimal = filter { it.cancellation == null }.sumOf { it.amount }
 
 data class CashExpensePage(
     val data: List<CashExpense>,

@@ -212,7 +212,7 @@ data class CashSessionDto(
     val updatedAt: String = "",
 )
 
-/** Perubahan kas seharusnya setelah shift ditutup; [trigger] `checkout_sync` atau `expense_sync`. */
+/** Perubahan kas seharusnya setelah shift ditutup; [trigger] `checkout_sync`, `expense_sync`, atau `cash_in_sync`. */
 @Serializable
 data class CashSessionAdjustmentDto(
     val changedAt: String = "",
@@ -222,6 +222,24 @@ data class CashSessionAdjustmentDto(
     val expectedCashAfter: Long = 0L,
     val differenceBefore: Long = 0L,
     val differenceAfter: Long = 0L,
+)
+
+/** Kas keluar offline yang melebihi uang di laci saat kejadiannya; [shortfall] bagian yang tidak tertutup. */
+@Serializable
+data class OverdrawnExpenseDto(
+    val expenseId: String,
+    val expenseNumber: String = "",
+    val amount: Long = 0L,
+    val occurredAt: String = "",
+    val shortfall: Long = 0L,
+)
+
+/** Catatan kas yang dibatalkan kasir; nominalnya tidak masuk total mana pun. */
+@Serializable
+data class CashEntryVoidDto(
+    val reason: String = "",
+    val voidedAt: String = "",
+    val voidedByName: String = "",
 )
 
 @Serializable
@@ -256,6 +274,7 @@ data class CashSessionSummaryDto(
     val recovered: Boolean = false,
     val cashCounted: Boolean? = null,
     val expenseCount: Long = 0L,
+    val overdrawnExpenses: List<OverdrawnExpenseDto> = emptyList(),
     val adjustmentsAfterClose: List<CashSessionAdjustmentDto> = emptyList(),
 )
 
@@ -286,6 +305,7 @@ data class CashExpenseDto(
     val createdByName: String = "",
     val deviceId: String? = null,
     val createdAt: String = "",
+    val void: CashEntryVoidDto? = null,
 )
 
 @Serializable
@@ -301,6 +321,7 @@ data class CashExpenseListItemDto(
     val createdByName: String = "",
     val deviceId: String? = null,
     val createdAt: String = "",
+    val void: CashEntryVoidDto? = null,
     val sessionNumber: String = "",
     val outletId: String = "",
     val outletName: String = "",

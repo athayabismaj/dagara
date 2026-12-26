@@ -49,6 +49,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -238,6 +239,7 @@ internal fun ShiftDetailSheet(
             }
 
             ShiftRecoveredNotice(session, colors)
+            ShiftOverdrawnNotice(session.overdrawnExpenses, colors)
 
             // (3) Hitungan kas
             DetailSectionBlock(title = "Hitungan kas", isTablet = isTablet, colors = colors) {
@@ -472,6 +474,7 @@ internal fun ExpenseDetailSheet(
     onOpenShift: (String) -> Unit,
 ) {
     val category = expense.category?.takeIf(String::isNotBlank) ?: "Pengeluaran"
+    val cancellation = expense.cancellation
     val shiftLabel = remember(expense.sessionNumber, expense.userName) {
         val parts = expense.sessionNumber.orEmpty().split('-')
         val no = if (parts.size >= 3) parts[2] else ""
@@ -481,9 +484,9 @@ internal fun ExpenseDetailSheet(
         }
     }
     val icon = when (category.lowercase()) {
-        "perlengkapan" -> KeuanganIcons.Box
-        "konsumsi" -> KeuanganIcons.Cup
-        "transport" -> KeuanganIcons.Truck
+        "perlengkapan", "atk & lakban" -> KeuanganIcons.Box
+        "konsumsi", "konsumsi toko", "air / galon" -> KeuanganIcons.Cup
+        "transport", "bensin armada" -> KeuanganIcons.Truck
         else -> KeuanganIcons.Wallet
     }
     val shiftShort = expense.sessionNumber.orEmpty().split('-').getOrNull(2).orEmpty()
@@ -558,14 +561,32 @@ internal fun ExpenseDetailSheet(
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = formatRupiahFull(expense.amount.toLong()),
-                    style = keuanganTextStyle(28.sp, 36.sp, FontWeight.Bold, colors.teks, tabularNumbers = true),
+                    style = keuanganTextStyle(28.sp, 36.sp, FontWeight.Bold, if (cancellation != null) colors.teksKedua else colors.teks, tabularNumbers = true),
+                    textDecoration = if (cancellation != null) TextDecoration.LineThrough else TextDecoration.None,
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = if (shiftShort.isNotBlank()) "Dibayar tunai dari kas laci shift $shiftShort"
-                    else "Dibayar tunai dari kas laci",
+                    text = when {
+                        cancellation != null -> "Dibatalkan, jadi tidak mengurangi kas laci"
+                        shiftShort.isNotBlank() -> "Dibayar tunai dari kas laci shift $shiftShort"
+                        else -> "Dibayar tunai dari kas laci"
+                    },
                     style = keuanganTextStyle(13.sp, 18.sp, color = colors.teksKedua),
                 )
+            }
+
+            if (cancellation != null) {
+                DetailSectionBlock(title = "Pembatalan", isTablet = isTablet, colors = colors) {
+                    DetailKeyValueList(
+                        rows = listOf(
+                            "Alasan" to cancellation.reason,
+                            "Dibatalkan oleh" to (cancellation.cancelledBy ?: "Kasir"),
+                            "Waktu" to formatRelativeDateTime(cancellation.cancelledAt, today),
+                        ),
+                        isTablet = isTablet,
+                        colors = colors,
+                    )
+                }
             }
 
             DetailSectionBlock(title = "Rincian", isTablet = isTablet, colors = colors) {

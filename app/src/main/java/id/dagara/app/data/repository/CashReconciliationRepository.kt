@@ -160,6 +160,8 @@ interface CashReconciliationRepository {
         cashierId: String? = null,
         category: String? = null,
         search: String? = null,
+        /** Catatan batal ikut dalam daftar; jumlahkan dengan `validTotal()`. */
+        includeVoided: Boolean = false,
     ): RepositoryResult<CashExpensePage> = getExpenseHistory(
         page = page,
         limit = limit,

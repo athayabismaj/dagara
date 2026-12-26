@@ -463,7 +463,7 @@ private fun NetSalesThreeColumns(
                 .background(colors.garis),
         )
         NetSalesMiniColumn(
-            label = "Kas masuk",
+            label = "Tunai diterima",
             value = when {
                 state.isLoading -> "—"
                 state.cashIn == null -> "—"
@@ -737,7 +737,7 @@ internal fun OwnerSummaryCardsSection(
             value = "${summary.openCashSessionCount} shift",
             statusText = if (summary.openCashSessionCount > 0L) "Berjalan" else "Semua tertutup",
             statusDotColor = if (summary.openCashSessionCount > 0L) colors.titikHijauSesi else colors.teksKedua,
-            footerPrefix = "Kas masuk",
+            footerPrefix = "Tunai diterima",
             footerHighlight = openSessionCashText,
             footerAction = false,
             onClick = onCashSessionsClick,

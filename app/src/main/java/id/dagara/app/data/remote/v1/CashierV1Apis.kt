@@ -169,6 +169,7 @@ interface CashSessionV1Api {
         @Query("category") category: String? = null,
         @Query("expenseNumber") expenseNumber: String? = null,
         @Query("search") search: String? = null,
+        @Query("includeVoided") includeVoided: Boolean? = null,
     ): Response<ApiEnvelope<List<CashExpenseListItemDto>>>
 }
 

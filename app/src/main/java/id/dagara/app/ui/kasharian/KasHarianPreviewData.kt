@@ -117,7 +117,7 @@ internal fun sampleExpenses(): List<CashExpense> = listOf(
         description = "Ongkos kuli angkut semen dari truk",
         createdAt = "2026-12-19T09:30:00+07:00",
         expenseNumber = "EXP-19122026-001",
-        category = "Transport",
+        category = "Bensin armada",
         sessionNumber = "SHF-19122026-01-01",
     ),
     CashExpense(
@@ -129,7 +129,7 @@ internal fun sampleExpenses(): List<CashExpense> = listOf(
         description = "Beli plastik packing dan lakban toko",
         createdAt = "2026-12-10T10:15:00+07:00",
         expenseNumber = "EXP-10122026-001",
-        category = "Perlengkapan",
+        category = "ATK & lakban",
         sessionNumber = "SHF-10122026-03-01",
     ),
     CashExpense(
@@ -141,7 +141,7 @@ internal fun sampleExpenses(): List<CashExpense> = listOf(
         description = "Air mineral dan snack bongkar muat semen",
         createdAt = "2026-12-09T10:15:00+07:00",
         expenseNumber = "EXP-09122026-001",
-        category = "Konsumsi",
+        category = "Konsumsi toko",
         sessionNumber = "SHF-09122026-01-01",
     ),
 )

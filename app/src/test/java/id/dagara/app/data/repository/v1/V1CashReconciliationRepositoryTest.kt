@@ -1,5 +1,9 @@
 package id.dagara.app.data.repository.v1
 
+import id.dagara.app.data.model.OverdrawnExpense
+import id.dagara.app.data.model.validTotal
+import id.dagara.app.data.remote.v1.CashEntryVoidDto
+import id.dagara.app.data.remote.v1.OverdrawnExpenseDto
 import id.dagara.app.data.local.cashexpense.CashMovementType
 import id.dagara.app.data.local.database.PendingSubmissionRecord
 import id.dagara.app.data.local.database.PendingSubmissionStore
@@ -135,6 +139,7 @@ class V1CashReconciliationRepositoryTest {
             category: String?,
             expenseNumber: String?,
             search: String?,
+            includeVoided: Boolean?,
         ): Response<ApiEnvelope<List<CashExpenseListItemDto>>> {
             crossSessionExpenseQueries += mapOf(
                 "page" to page.toString(),
@@ -142,6 +147,7 @@ class V1CashReconciliationRepositoryTest {
                 "startDate" to startDate,
                 "endDate" to endDate,
                 "sessionId" to sessionId,
+                "includeVoided" to includeVoided?.toString(),
             )
             return crossSessionExpenseResponse
         }
@@ -472,6 +478,28 @@ class V1CashReconciliationRepositoryTest {
         assertEquals(null, allQuery["startDate"])
         assertEquals(null, allQuery["endDate"])
         assertEquals("s-9", allQuery["sessionId"])
+        assertEquals("catatan batal tidak ikut kecuali diminta", null, allQuery["includeVoided"])
+    }
+
+    @Test
+    fun cancelledExpenses_areListedWithReasonButNeverSummed() = runBlocking {
+        val api = FakeApi()
+        val expense = CashExpenseListItemDto(id = "e-1", cashSessionId = "s-1", amount = 75_000, category = "Air / galon", description = "Galon", occurredAt = "2026-12-26T03:00:00Z")
+        api.crossSessionExpenseResponse = Response.success(
+            ApiEnvelope(listOf(expense, expense.copy(id = "e-2", amount = 20_000, void = CashEntryVoidDto("Salah nominal", "2026-12-26T04:00:00Z", "Sari"))))
+        )
+        val page = repo(api).getExpenseHistory(page = 1, limit = 20, cashierId = null, includeVoided = true) as RepositoryResult.Success
+        assertEquals("true", api.crossSessionExpenseQueries.single()["includeVoided"])
+        assertEquals(listOf(null, "Salah nominal"), page.data.data.map { it.cancellation?.reason })
+        assertEquals("Sari", page.data.data[1].cancellation?.cancelledBy)
+        assertEquals(75_000L, page.data.data.validTotal().toLong())
+    }
+
+    @Test
+    fun shiftDetail_carriesExpensesThatExceededTheDrawer() = runBlocking {
+        val summary = CashSessionSummaryDto(sessionId = "s-1", overdrawnExpenses = listOf(OverdrawnExpenseDto("e-1", "EXP-1", 150_000, "2026-12-26T03:00:00Z", 50_000)))
+        val shift = CashSessionDto(id = "s-1").toCashSession().mergeSummary(summary)
+        assertEquals(listOf(OverdrawnExpense("EXP-1", BigDecimal.valueOf(150_000), BigDecimal.valueOf(50_000))), shift.overdrawnExpenses)
     }
 
     @Test

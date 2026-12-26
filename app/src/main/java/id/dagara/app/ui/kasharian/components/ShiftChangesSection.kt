@@ -108,6 +108,7 @@ internal fun ShiftChangesSection(
 internal fun shiftChangeTitle(change: CashSessionAdjustment): String = when (change.trigger) {
     "checkout_sync" -> "Penjualan offline masuk"
     "expense_sync" -> "Pengeluaran offline masuk"
+    "cash_in_sync" -> "Kas masuk offline masuk"
     else -> "Kas seharusnya dihitung ulang"
 }
 

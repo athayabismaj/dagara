@@ -287,6 +287,7 @@ data class DismissSyncReviewV1Request(
 data class SyncReviewCashImpactV1Dto(
     val cashSalesImpact: Long = 0L,
     val cashExpenseImpact: Long = 0L,
+    val cashInImpact: Long = 0L,
     val netCashImpact: Long = 0L,
     val note: String = "",
 )

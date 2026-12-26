@@ -1,6 +1,8 @@
 package id.dagara.app.ui.kasharian
 
 import androidx.compose.runtime.Immutable
+import id.dagara.app.data.cash.CashEntryCategories
+import id.dagara.app.data.model.validTotal
 import id.dagara.app.data.model.CashExpense
 import id.dagara.app.data.model.CashSession
 import id.dagara.app.data.model.expectedCash
@@ -18,7 +20,6 @@ import id.dagara.app.ui.keuangan.shared.formatTimeDot as sharedFormatTimeDot
 import id.dagara.app.ui.keuangan.shared.nameInitials as sharedNameInitials
 import id.dagara.app.ui.keuangan.shared.parseLocalDateTime as sharedParseLocalDateTime
 import id.dagara.app.ui.keuangan.shared.resolvePeriodRange as sharedResolvePeriodRange
-import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.Locale
@@ -184,8 +185,6 @@ data class KasHarianUiState(
         }
 }
 
-internal val DEFAULT_EXPENSE_CATEGORIES = listOf("Perlengkapan", "Konsumsi", "Transport")
-
 internal fun resolvePeriodRange(
     period: KasPeriodPreset,
     customStart: LocalDate,
@@ -335,7 +334,7 @@ internal fun groupExpensesByDay(
         map.getOrPut(date) { mutableListOf() }.add(expense)
     }
     return map.entries.sortedByDescending { it.key }.map { (date, items) ->
-        val total = items.fold(BigDecimal.ZERO) { acc, item -> acc.add(item.amount) }.toLong()
+        val total = items.validTotal().toLong()
         DayGroup(
             dateKey = date,
             label = formatDayHeading(date, today),
@@ -345,12 +344,13 @@ internal fun groupExpensesByDay(
     }
 }
 
+/** Daftar kategori kasir, ditambah kategori lain yang sudah telanjur dipakai. */
 internal fun availableExpenseCategories(expenses: List<CashExpense>): List<String> {
     val extras = expenses.mapNotNull { it.category?.trim()?.takeIf(String::isNotEmpty) }
-        .filter { cat -> DEFAULT_EXPENSE_CATEGORIES.none { it.equals(cat, ignoreCase = true) } }
+        .filter { cat -> CashEntryCategories.CASH_OUT.none { it.equals(cat, ignoreCase = true) } }
         .distinctBy { it.lowercase(Locale.ROOT) }
         .sorted()
-    return DEFAULT_EXPENSE_CATEGORIES + extras
+    return CashEntryCategories.CASH_OUT + extras
 }
 
 internal fun shiftStatusBadge(session: CashSession): Triple<String, Boolean, ShiftStatusTone> = when {
@@ -366,4 +366,9 @@ enum class ShiftStatusTone {
     NEUTRAL,
     RED,
     AMBER,
+}
+
+internal fun expenseCountText(expenses: List<CashExpense>): String {
+    val cancelled = expenses.count { it.cancellation != null }
+    return listOfNotNull("${expenses.size - cancelled} catatan", "$cancelled dibatalkan".takeIf { cancelled > 0 }).joinToString(" · ")
 }

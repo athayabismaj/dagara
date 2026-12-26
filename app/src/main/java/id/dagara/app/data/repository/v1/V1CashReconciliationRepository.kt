@@ -1,6 +1,8 @@
 package id.dagara.app.data.repository.v1
 
+import id.dagara.app.data.model.CashEntryCancellation
 import id.dagara.app.data.model.CashExpense
+import id.dagara.app.data.model.OverdrawnExpense
 import id.dagara.app.data.model.CashExpensePage
 import id.dagara.app.data.model.CashSession
 import id.dagara.app.data.model.CashSessionAdjustment
@@ -26,6 +28,7 @@ import id.dagara.app.data.remote.DailyTotalMetaDto
 import id.dagara.app.data.remote.HistorySummaryMetaDto
 import id.dagara.app.data.remote.ServerUnavailabilityClassifier
 import id.dagara.app.data.remote.safeApiCall
+import id.dagara.app.data.remote.v1.CashEntryVoidDto
 import id.dagara.app.data.remote.v1.CashExpenseDto
 import id.dagara.app.data.remote.v1.CashExpenseListItemDto
 import id.dagara.app.data.remote.v1.CashSessionDto
@@ -446,6 +449,7 @@ class V1CashReconciliationRepository(
         cashierId: String?,
         category: String?,
         search: String?,
+        includeVoided: Boolean,
     ): RepositoryResult<CashExpensePage> {
         val safePage = page.coerceAtLeast(1)
         val safeLimit = limit.coerceIn(1, 100)
@@ -465,6 +469,7 @@ class V1CashReconciliationRepository(
                 sessionId = normalizedSessionId,
                 category = normalizedCategory,
                 search = normalizedSearch,
+                includeVoided = true.takeIf { includeVoided },
             )
         }.toRepositoryResult { envelope ->
             val meta = envelope.paginationMeta()
@@ -614,6 +619,9 @@ internal fun CashSession.mergeSummary(summary: CashSessionSummaryDto): CashSessi
     hasPendingReviews = summary.hasPendingReviews,
     isRecovered = summary.recovered,
     isCashCounted = summary.cashCounted ?: isCashCounted,
+    overdrawnExpenses = summary.overdrawnExpenses.map {
+        OverdrawnExpense(it.expenseNumber, BigDecimal.valueOf(it.amount), BigDecimal.valueOf(it.shortfall))
+    },
     adjustmentsAfterClose = summary.adjustmentsAfterClose.map {
         CashSessionAdjustment(
             changedAt = it.changedAt.toDeviceOffsetIso(),
@@ -638,7 +646,11 @@ internal fun CashExpenseDto.toCashExpense(sessionNumber: String? = null): CashEx
     expenseNumber = expenseNumber.takeIf(String::isNotBlank),
     category = category.takeIf(String::isNotBlank),
     sessionNumber = sessionNumber?.takeIf(String::isNotBlank),
+    cancellation = void?.toCancellation(),
 )
+
+private fun CashEntryVoidDto.toCancellation() =
+    CashEntryCancellation(reason.trim(), voidedAt.toDeviceOffsetIso(), voidedByName.takeIf(String::isNotBlank))
 
 internal fun CashExpenseListItemDto.toCashExpense(): CashExpense = CashExpense(
     id = id,
@@ -651,6 +663,7 @@ internal fun CashExpenseListItemDto.toCashExpense(): CashExpense = CashExpense(
     expenseNumber = expenseNumber.takeIf(String::isNotBlank),
     category = category.takeIf(String::isNotBlank),
     sessionNumber = sessionNumber.takeIf(String::isNotBlank),
+    cancellation = void?.toCancellation(),
 )
 
 private fun normalizeCashSessionStatusParam(raw: String?): String? = when (raw?.trim()?.lowercase(Locale.ROOT)) {

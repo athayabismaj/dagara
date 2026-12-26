@@ -12,7 +12,10 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import id.dagara.app.data.model.CashEntryCancellation
+import id.dagara.app.data.model.OverdrawnExpense
 import id.dagara.app.ui.theme.LightDagaraColors
+import java.math.BigDecimal
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -102,7 +105,7 @@ class KasHarianBehaviorTest {
         composeRule.onNodeWithTag("kas-harian-tab-pengeluaran").performClick()
         composeRule.onNodeWithText("Total pengeluaran").assertIsDisplayed()
         composeRule.onNodeWithText("Ongkos kuli angkut semen dari truk").assertIsDisplayed()
-        composeRule.onNodeWithText("Transport · Rina Kartika").assertIsDisplayed()
+        composeRule.onNodeWithText("Bensin armada · Rina Kartika").assertIsDisplayed()
         composeRule.onNodeWithText("Hari ini").assertDoesNotExist()
 
         // Buka detail pengeluaran
@@ -134,6 +137,41 @@ class KasHarianBehaviorTest {
         composeRule.onNodeWithText("Filter shift").assertIsDisplayed()
         // Saat parsial, tombol pakai "Terapkan filter", bukan "Tampilkan N shift"
         composeRule.onNodeWithText("Terapkan filter").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-mdpi")
+    fun ownerSeesCashInOverdrawnAndCancelledEntries() {
+        val open = sampleShifts().first { it.isOpenShift() }.copy(
+            openingCash = BigDecimal(300_000), totalCashSales = BigDecimal(1_375_000), totalReceivableCash = BigDecimal(200_000),
+            totalManualCashIn = BigDecimal(150_000), totalExpenses = BigDecimal(95_000), totalCashOutReversal = BigDecimal(50_000),
+            systemCash = BigDecimal(1_880_000), overdrawnExpenses = listOf(OverdrawnExpense("EXP-1", BigDecimal(20_000), BigDecimal(5_000))),
+        )
+        val cancelled = sampleExpenses().first().copy(id = "batal", cancellation = CashEntryCancellation("Salah nominal", "2026-12-19T10:00:00+07:00", "Rina"))
+        var state by mutableStateOf(sampleKasHarianUiState().copy(selectedShift = open, allPeriodExpenses = sampleExpenses() + cancelled))
+        composeRule.setContent {
+            KasHarianScreen(
+                state = state,
+                onBack = {}, onSelectTab = { state = state.copy(activeTab = it) }, onOpenSearch = {}, onCloseSearch = {}, onQueryChange = {},
+                onApplyShiftFilter = {}, onApplyExpenseFilter = {}, onRemoveShiftChip = {}, onRemoveExpenseChip = {},
+                onResetActiveFilter = {}, onShowAllDates = {}, onShiftClick = {}, onExpenseClick = { state = state.copy(selectedExpense = it) },
+                onOpenShiftById = {}, onOpenExpensesForShift = {}, onCloseDetailSheets = { state = state.copy(selectedShift = null) },
+                onRequestForceClose = {}, onDismissForceClose = {}, onConfirmForceClose = { _, _ -> },
+                onPrintShiftReport = {}, onDismissFeedback = {}, colors = LightDagaraColors,
+            )
+        }
+        composeRule.onNodeWithTag("detail-shift-overdrawn", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("EXP-1 · Rp 20.000, lebih Rp 5.000 dari uang yang tercatat", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+        listOf("Cicilan piutang tunai", "Kas masuk", "Uang dikembalikan", "Rp 200.000", "Rp 150.000", "Rp 50.000").forEach {
+            composeRule.onNodeWithText(it, useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+        }
+        composeRule.onNodeWithTag("detail-shift-close").performClick()
+        composeRule.onNodeWithTag("kas-harian-tab-pengeluaran").performClick()
+        composeRule.onNodeWithText("3 catatan · 1 dibatalkan").assertIsDisplayed()
+        composeRule.onNodeWithText("Dibatalkan · Salah nominal").assertIsDisplayed()
+        composeRule.onNodeWithTag("expense-row-batal").performClick()
+        composeRule.onNodeWithText("Dibatalkan, jadi tidak mengurangi kas laci").assertIsDisplayed()
+        composeRule.onNodeWithText("Dibatalkan oleh", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
     }
 
     @Test
