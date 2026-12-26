@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import id.dagara.app.data.local.checkout.LocalCheckoutLookupService
+import id.dagara.app.data.local.customer.CustomerCreditReader
 import id.dagara.app.data.local.customer.LocalCustomerService
 import id.dagara.app.data.local.database.CustomerLocalDataSource
 import id.dagara.app.data.local.database.ProductLocalDataSource
@@ -57,7 +58,8 @@ class OfflineCheckoutAssemblyTest {
             )
         )
         assembler = CheckoutLocalCommandAssembler(
-            LocalCheckoutLookupService(ProductLocalDataSource(db.productDao()), CustomerLocalDataSource(db.customerDao()), db.cashSessionDao())
+            LocalCheckoutLookupService(ProductLocalDataSource(db.productDao()), CustomerLocalDataSource(db.customerDao()), db.cashSessionDao()),
+            CustomerCreditReader(CustomerLocalDataSource(db.customerDao())) { db.receivableDao() },
         )
     }
 
@@ -110,7 +112,7 @@ class OfflineCheckoutAssemblyTest {
         )
         val ani = Customer("cust-srv", "Ani", null, null, false, BigDecimal("100000"), 0, true, "", "")
         val result = assembler.build(state(PaymentMethod.HUTANG, ani)) as LocalCheckoutCommandBuildResult.Success
-        assertNotNull(result.warning)
+        assertEquals(CREDIT_EXCEEDED_OFFLINE_MESSAGE, result.warning)
         assertEquals("cust-srv", result.command.v1!!.customerRef!!.serverId)
     }
 

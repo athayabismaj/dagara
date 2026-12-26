@@ -4,6 +4,7 @@ import androidx.lifecycle.viewModelScope
 import id.dagara.app.data.local.cashsession.LocalCashSessionService
 import id.dagara.app.data.local.checkout.LocalCheckoutLookupService
 import id.dagara.app.data.local.checkout.LocalCheckoutService
+import id.dagara.app.data.local.customer.CustomerCreditReader
 import id.dagara.app.data.local.database.CashSessionLocalDataSource
 import id.dagara.app.data.local.database.CustomerLocalDataSource
 import id.dagara.app.data.local.database.LocalAppSettingsDataSource
@@ -68,7 +69,7 @@ internal class CheckoutPhone(
     private val sessions = CashSessionLocalDataSource(
         database.cashSessionDao(), database.transactionDao(), database.cashExpenseDao(), database.syncQueueDao(),
     )
-    val customerServer = FakeCustomerServer(customers)
+    val customerServer = FakeCustomerServer(customers) { now }
     lateinit var app: CheckoutViewModel
 
     suspend fun open() {
@@ -116,6 +117,7 @@ internal class CheckoutPhone(
             businessZone = { zone },
             offlineStatusRepository = OfflineStatusRepository(connectivity, health, settings, database.syncQueueDao()),
             clockMillis = { now },
+            customerCreditReader = CustomerCreditReader(customers) { database.receivableDao() },
             pendingSubmissionStore = RoomPendingSubmissionStore(database.pendingSubmissionDao(), { "kasir-1" }, { now }),
             checkoutDraftStore = RoomCheckoutDraftStore(database.checkoutDraftDao(), { "kasir-1" }, { now }),
             productLocalDataSource = products,
@@ -247,7 +249,10 @@ internal class SwitchableConnectivity : NetworkConnectivity {
 }
 
 /** Pelanggan di server. Saat offline, yang terakhir tersimpan di HP yang dijawab, seperti repositori aslinya. */
-internal class FakeCustomerServer(private val local: CustomerLocalDataSource) : CustomerRepository by unusedProxy<CustomerRepository>() {
+internal class FakeCustomerServer(
+    private val local: CustomerLocalDataSource,
+    private val clockMillis: () -> Long,
+) : CustomerRepository by unusedProxy<CustomerRepository>() {
     /** Data terbaru di server; menjawab `GET /customers/{id}` dan ikut tersimpan ke HP. */
     var onServer: LocalCustomerEntity? = null
     var isOffline = false
@@ -258,7 +263,7 @@ internal class FakeCustomerServer(private val local: CustomerLocalDataSource) : 
 
     override suspend fun getCustomerById(id: String): RepositoryResult<Customer> {
         if (!isOffline) {
-            onServer?.let { fresh -> local.cacheCustomer(fresh.copy(localId = local.getCachedCustomerByServerId(id)?.localId ?: 0)) }
+            onServer?.let { fresh -> local.cacheCustomer(fresh.copy(updatedAt = clockMillis(), localId = local.getCachedCustomerByServerId(id)?.localId ?: 0)) }
                 ?: return RepositoryResult.Exception(java.io.IOException("Read timed out"))
         }
         return RepositoryResult.Success(local.getCachedCustomerByServerId(id)!!.toOfflineCustomer())

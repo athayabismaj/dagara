@@ -14,6 +14,7 @@ import id.dagara.app.data.local.checkout.LocalCheckoutResult
 import id.dagara.app.data.local.checkout.LocalCheckoutService
 import id.dagara.app.data.local.checkout.dueDays
 import id.dagara.app.data.local.checkout.isDueDateAllowed
+import id.dagara.app.data.local.customer.CustomerCreditReader
 import id.dagara.app.data.local.database.AtomicLocalWrite
 import id.dagara.app.data.local.database.CashSessionLocalDataSource
 import id.dagara.app.data.local.database.CheckoutDraftStore
@@ -64,6 +65,7 @@ import id.dagara.app.navigation.AppAccessPolicy
 import id.dagara.app.ui.auth.QuickPinLockController
 import id.dagara.app.ui.checkout.controller.CartController
 import id.dagara.app.ui.checkout.controller.CatalogController
+import id.dagara.app.ui.checkout.controller.CustomerCreditController
 import id.dagara.app.ui.checkout.controller.CustomerSelectionController
 import id.dagara.app.ui.checkout.controller.DiscountApprovalController
 import id.dagara.app.ui.checkout.controller.HeldCartController
@@ -133,6 +135,7 @@ class CheckoutViewModel(
     private val terminalReceiptSequenceManager: TerminalReceiptSequenceManager? = null,
     /** Daftar produk dari data di HP; tanpa ini daftar dibaca langsung dari server. */
     private val posCatalog: PosCatalogRepository? = null,
+    private val customerCreditReader: CustomerCreditReader? = null,
     private val atomicLocalWrite: AtomicLocalWrite = AtomicLocalWrite { it() },
     /** Zona waktu usaha: hari ini, dan karenanya jatuh tempo, mengikuti toko walau zona HP berbeda. */
     private val businessZone: () -> ZoneId = { ReceiptNumberFormatter.WIB_ZONE },
@@ -197,7 +200,8 @@ class CheckoutViewModel(
     private var pendingOnlineCheckout: PendingOnlineCheckout? = null
     private val cartProductTracker = CartProductTracker(_uiState, productLocalDataSource, clockMillis)
     private val uncertainOrders = CheckoutUncertainOrders(pendingSubmissionStore, clockMillis)
-    private val localCommandBuilder = CheckoutLocalCommandAssembler(localCheckoutLookupService)
+    private val localCommandBuilder = CheckoutLocalCommandAssembler(localCheckoutLookupService, customerCreditReader)
+    private val customerCredit = CustomerCreditController(_uiState, viewModelScope, customerCreditReader, customerRepository)
     private val cartDraftCoordinator: CheckoutCartDraftCoordinator? = checkoutDraftStore?.let { store ->
         CheckoutCartDraftCoordinator(
             store = store,
@@ -278,6 +282,7 @@ class CheckoutViewModel(
         }
         observeOfflineStatus()
         cartProductTracker.startObserving(viewModelScope)
+        customerCredit.start()
         loadStoreConfig()
         loadCashSession()
         syncTerminalStateBestEffort()
@@ -1132,6 +1137,7 @@ class CheckoutViewModel(
                 }
             )
         }
+        customerCredit.refresh()
     }
 
     fun onAmountPaidChanged(value: String) {
@@ -1757,11 +1763,14 @@ class CheckoutViewModel(
     private suspend fun finishSavedOrder(orderId: String, transactionId: String?) {
         val sold = soldBaseQuantities(_uiState.value.itemsOfOrder(orderId))
         if (orderId == _uiState.value.activeOrderId) forgetActiveOrder()
-        val sentAt = uncertainOrders[orderId]?.createdAt
+        val order = uncertainOrders[orderId]
+        val sentAt = order?.createdAt
+        val newDebt = order?.command?.newDebt() ?: BigDecimal.ZERO
         val closed: (CheckoutUiState) -> CheckoutUiState = { it.withOrderSaved(orderId) }
         val isWritten = orderClosing.closeOrFalse(orderId, closed) { writeRest ->
             atomicLocalWrite.run {
                 productLocalDataSource?.decrementStockByServerId(sold, clockMillis())
+                order?.command?.customerId?.takeIf { newDebt.signum() > 0 }?.let { customerLocalDataSource?.addOutstanding(it, newDebt) }
                 writeRest()
             }
         }
@@ -1772,6 +1781,7 @@ class CheckoutViewModel(
             // Kiriman yang lama belum pasti mungkin sudah terhitung di stok server yang diterima sementara itu.
             if (sentAt != null) posCatalog?.let { source -> runSuspendCatching { source.recheckStockSince(sentAt) } }
             refreshProducts()
+            order?.command?.customerId?.takeIf { newDebt.signum() > 0 }?.let { customerRepository.getCustomerById(it) }
         }
     }
 
@@ -1782,6 +1792,7 @@ class CheckoutViewModel(
         }
         uncertainOrders.settle(order.orderId)
         val reason = refusal.toCheckoutUiText()
+        if (refusal.code == CheckoutV1Errors.CREDIT_LIMIT_EXCEEDED) customerCredit.refresh()
         if (pendingOnlineCheckout?.idempotencyKey == order.command.idempotencyKey) pendingOnlineCheckout = null
         _uiState.update { state ->
             val released = state.copy(uncertainOrderIds = state.uncertainOrderIds - order.orderId)
@@ -2139,6 +2150,7 @@ class CheckoutViewModel(
             sessionManager: SessionManager? = null,
             terminalReceiptSequenceManager: TerminalReceiptSequenceManager? = null,
             posCatalog: PosCatalogRepository? = null,
+            customerCreditReader: CustomerCreditReader,
             atomicLocalWrite: AtomicLocalWrite,
             businessZone: () -> ZoneId,
         ): ViewModelProvider.Factory {
@@ -2169,6 +2181,7 @@ class CheckoutViewModel(
                     sessionManager = sessionManager,
                     terminalReceiptSequenceManager = terminalReceiptSequenceManager,
                     posCatalog = posCatalog,
+                    customerCreditReader = customerCreditReader,
                     atomicLocalWrite = atomicLocalWrite,
                     businessZone = businessZone,
                 )

@@ -254,6 +254,7 @@ private fun cashierCheckoutViewModel(
             sessionManager = appContainer.sessionManager,
             terminalReceiptSequenceManager = appContainer.terminalReceiptSequenceManager,
             posCatalog = appContainer.posCatalogRepository,
+            customerCreditReader = appContainer.customerCreditReader,
             atomicLocalWrite = remember(appContainer) { RoomAtomicLocalWrite(appContainer.localDatabase) },
             businessZone = appContainer::businessZone,
         )

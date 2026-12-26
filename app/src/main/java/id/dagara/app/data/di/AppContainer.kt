@@ -134,6 +134,7 @@ interface AppContainer {
     val purchasingRepository: PurchasingRepository
     val ownerSyncReviewRepository: id.dagara.app.data.repository.v1.OwnerSyncReviewRepository
     val customerRepository: CustomerRepository
+    val customerCreditReader: id.dagara.app.data.local.customer.CustomerCreditReader
     val receivableRepository: ReceivableRepository
     val reportsRepository: id.dagara.app.data.repository.v1.ReportsRepository
     val exportRepository: id.dagara.app.data.repository.v1.ExportRepository
@@ -779,6 +780,10 @@ class DefaultAppContainer(
             },
             productLoader = { id -> networkModule.inventoryV1Api.getProduct(id).body()?.data },
         )
+    }
+
+    override val customerCreditReader by lazy {
+        id.dagara.app.data.local.customer.CustomerCreditReader(customerLocalDataSource) { localDatabase.receivableDao() }
     }
 
     override val customerRepository: CustomerRepository by lazy {

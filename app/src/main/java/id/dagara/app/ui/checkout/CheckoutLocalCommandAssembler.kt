@@ -2,13 +2,15 @@ package id.dagara.app.ui.checkout
 
 import id.dagara.app.data.local.checkout.LocalCheckoutCommand
 import id.dagara.app.data.local.checkout.LocalCheckoutItemCommand
-import id.dagara.app.data.local.checkout.LocalCheckoutCustomerLookup
 import id.dagara.app.data.local.checkout.LocalCheckoutLookupService
 import id.dagara.app.data.local.checkout.LocalCheckoutProductLookup
 import id.dagara.app.data.local.checkout.LocalCheckoutPaymentLineCommand
 import id.dagara.app.data.local.checkout.OfflineItemUnitResolution
 import id.dagara.app.data.local.checkout.resolveOfflineCheckoutItemUnit
+import id.dagara.app.data.local.customer.CustomerCreditReader
+import id.dagara.app.data.model.Customer
 import id.dagara.app.data.repository.v1.CheckoutV1PaymentMapper
+import id.dagara.app.data.sync.runSuspendCatching
 import id.dagara.app.ui.common.parseWholeRupiahInput
 import java.math.BigDecimal
 
@@ -35,6 +37,7 @@ internal fun PaymentMethod.requiresRegisteredCustomer(): Boolean =
 /** Menyusun [LocalCheckoutCommand] untuk checkout offline dari state keranjang. */
 internal class CheckoutLocalCommandAssembler(
     private val lookupService: LocalCheckoutLookupService?,
+    private val creditReader: CustomerCreditReader? = null,
 ) {
     suspend fun build(
         state: CheckoutUiState,
@@ -199,19 +202,14 @@ internal class CheckoutLocalCommandAssembler(
                 preAllocatedReceiptNumber = preAllocated?.receiptNumber,
                 v1 = plan.data,
             ),
-            warning = creditLimitWarning(customerLookup, remainingAmount),
+            warning = creditWarning(selectedCustomer, remainingAmount),
         )
     }
 
-    /**
-     * Limit kredit dari cache lokal hanya peringatan saat offline: penjualan tetap jalan dan server
-     * memberi flag saat sync.
-     */
-    internal fun creditLimitWarning(customer: LocalCheckoutCustomerLookup?, newDebt: BigDecimal): String? {
-        if (customer == null || newDebt.signum() <= 0 || customer.creditLimit.signum() <= 0) return null
-        val projected = customer.outstandingAmount.add(newDebt)
-        if (projected <= customer.creditLimit) return null
-        return "Piutang pelanggan melewati limit kredit (data offline). Transaksi tetap disimpan dan akan ditandai saat sinkron."
+    /** Batas kredit hanya peringatan saat offline: penjualan tetap jalan dan server menandainya saat terkirim. */
+    private suspend fun creditWarning(customer: Customer?, newDebt: BigDecimal): String? {
+        val credit = customer?.let { runSuspendCatching { creditReader?.read(it.id) }.getOrNull() } ?: return null
+        return CREDIT_EXCEEDED_OFFLINE_MESSAGE.takeIf { credit.isExceededBy(newDebt) }
     }
 
     internal fun resolveLocalCheckoutPaidAmount(state: CheckoutUiState): BigDecimal? {

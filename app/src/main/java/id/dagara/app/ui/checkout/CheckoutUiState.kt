@@ -1,5 +1,6 @@
 package id.dagara.app.ui.checkout
 
+import id.dagara.app.data.local.customer.CustomerCredit
 import id.dagara.app.data.model.CheckoutDiscount
 import id.dagara.app.data.model.CheckoutPreview
 import id.dagara.app.data.model.Customer
@@ -88,6 +89,8 @@ data class CheckoutUiState(
     val businessToday: LocalDate? = null,
     /** Jatuh tempo pilihan kasir; kosong = mengikuti termin pelanggan. */
     val chosenDueDate: LocalDate? = null,
+    /** Hanya terisi selama pelanggan terpilih membeli tempo atau DP. */
+    val customerCredit: CustomerCredit? = null,
     val isSplitPaymentEnabled: Boolean = false,
     val isSplitDpMode: Boolean = false,
     val splitPaymentLines: List<SplitPaymentLineUi> = emptyList(),
