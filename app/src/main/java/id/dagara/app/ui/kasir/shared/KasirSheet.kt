@@ -302,6 +302,6 @@ internal fun KasirFieldNote(text: String, testTag: String, colors: DagaraColorTo
     )
 }
 
-/** "Budi Santoso" menjadi "BS"; nama tanpa huruf menjadi "?". */
+/** Huruf depan dua kata pertama; nama tanpa huruf menjadi "?". */
 internal fun initialsOf(name: String): String =
     name.split(' ').mapNotNull { word -> word.firstOrNull(Char::isLetterOrDigit)?.uppercaseChar() }.take(2).joinToString("").ifEmpty { "?" }
