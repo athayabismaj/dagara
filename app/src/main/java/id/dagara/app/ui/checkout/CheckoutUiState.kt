@@ -257,6 +257,8 @@ data class CartItem(
     val catalogDiscountValue: BigDecimal? = null,
     /** Harga dari RAB yang sedang dipakai pesanan ini; `null` untuk barang biasa. */
     val quotationPrice: QuotationLinePrice? = null,
+    /** Harga atau jumlah yang diubah toko, bukan kasir. */
+    val notice: CartItemNotice? = null,
 ) {
     val hasSecondaryUnit: Boolean
         get() = secondaryUnitFactor != null && secondaryUnitFactor > BigDecimal.ONE

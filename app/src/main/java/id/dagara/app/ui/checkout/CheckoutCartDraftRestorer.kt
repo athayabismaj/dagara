@@ -3,10 +3,8 @@ package id.dagara.app.ui.checkout
 import id.dagara.app.data.local.database.CustomerLocalDataSource
 import id.dagara.app.data.local.database.ProductLocalDataSource
 import id.dagara.app.data.local.entity.LocalCustomerEntity
-import id.dagara.app.data.local.entity.LocalProductEntity
 import id.dagara.app.data.model.Customer
 import id.dagara.app.data.model.ProductDetail
-import id.dagara.app.data.model.ProductPriceTier
 import id.dagara.app.data.repository.CustomerRepository
 import id.dagara.app.data.repository.InventoryRepository
 import id.dagara.app.data.repository.RepositoryResult
@@ -19,32 +17,16 @@ internal class CheckoutCartDraftRestorer(
     private val inventoryRepository: InventoryRepository,
     private val customerRepository: CustomerRepository
 ) {
-    private data class ResolvedProductMetadata(
-        val name: String,
-        val sku: String,
-        val baseUnitId: String?,
-        val baseUnitName: String,
-        val secondaryUnitId: String?,
-        val secondaryUnitName: String?,
-        val secondaryUnitFactor: BigDecimal?,
-        val retailBaseUnitPrice: BigDecimal,
-        val contractorBaseUnitPrice: BigDecimal,
-        val masterUnitDiscount: BigDecimal,
-        val priceTiers: List<ProductPriceTier>,
-        val catalogDiscountType: String? = null,
-        val catalogDiscountValue: BigDecimal? = null,
-    )
+    /** Harga dan nama barang yang masih dijual menurut katalog di HP, atau server bila HP belum mengenalnya. */
+    suspend fun latestProducts(productIds: Collection<String>): Map<String, CartProduct> =
+        productIds.filter(String::isNotBlank).distinct().mapNotNull { id -> latestProduct(id)?.let { id to it } }.toMap()
 
-    suspend fun restoreCartItems(drafts: List<PersistedCartItemDraft>): List<CartItem> {
-        if (drafts.isEmpty()) return emptyList()
-        val resolvedByProductId = mutableMapOf<String, ResolvedProductMetadata?>()
-        for (productId in drafts.map { it.productId }.distinct()) {
-            resolvedByProductId[productId] = resolveProductMetadata(productId)
+    /** Isi keranjang persis seperti saat ditinggalkan. [latest] hanya mengisi yang belum disimpan versi sebelumnya. */
+    fun restoreCartItems(drafts: List<PersistedCartItemDraft>, latest: Map<String, CartProduct>): List<CartItem> =
+        drafts.mapNotNull { draft ->
+            val item = draft.toFallbackCartItemOrNull() ?: return@mapNotNull null
+            if (draft.priceTiers != null) item else item.copy(priceTiers = latest[draft.productId]?.product?.priceTiers.orEmpty())
         }
-        return drafts.mapNotNull { draft ->
-            restoreSingleItem(draft, resolvedByProductId[draft.productId])
-        }
-    }
 
     suspend fun restoreCustomer(snapshot: PersistedCustomerSnapshot?): Customer? {
         val snap = snapshot ?: return null
@@ -62,155 +44,62 @@ internal class CheckoutCartDraftRestorer(
         return snap.toFallbackCustomerOrNull()
     }
 
-    suspend fun restoreHeldCarts(drafts: List<PersistedHeldCartDraft>): List<HeldCart> {
-        if (drafts.isEmpty()) return emptyList()
-        val allProductIds = drafts.flatMap { held -> held.items.map { it.productId } }.distinct()
-        val resolvedByProductId = mutableMapOf<String, ResolvedProductMetadata?>()
-        for (productId in allProductIds) {
-            resolvedByProductId[productId] = resolveProductMetadata(productId)
-        }
-
-        return drafts.mapNotNull { heldDraft ->
-            val items = heldDraft.items.mapNotNull { draft ->
-                restoreSingleItem(draft, resolvedByProductId[draft.productId])
-            }
+    suspend fun restoreHeldCarts(drafts: List<PersistedHeldCartDraft>, latest: Map<String, CartProduct>): List<HeldCart> =
+        drafts.mapNotNull { draft ->
+            val items = restoreCartItems(draft.items, latest)
             if (items.isEmpty()) return@mapNotNull null
-
-            val customer = restoreCustomer(heldDraft.customer)
-            val txDiscount = heldDraft.parsedTransactionDiscount()
-            val deliveryFee = heldDraft.parsedDeliveryFee()
-            val priced = CartPricing.price(
-                items = items,
-                transactionDiscount = txDiscount,
-                customerId = customer?.id,
-                isContractor = customer?.isContractor == true,
-                paymentType = id.dagara.app.domain.pricing.PaymentType.PAID,
-                hasCashPayment = false,
-                settings = id.dagara.app.domain.pricing.PricingSettings(),
-            )
-            val repricedItems = priced?.items ?: items
             HeldCart(
-                id = heldDraft.id,
-                note = heldDraft.note,
-                customer = customer,
-                items = repricedItems,
-                transactionDiscount = txDiscount,
-                deliveryFee = deliveryFee,
-                deliveryAddress = heldDraft.deliveryAddress,
-                deliveryCourier = heldDraft.deliveryCourier,
-                deliveryFleet = heldDraft.deliveryFleet,
-                deliveryRecipientPhone = heldDraft.deliveryRecipientPhone,
-                deliveryVehiclePlate = heldDraft.deliveryVehiclePlate,
-                deliverySpecialInstructions = heldDraft.deliverySpecialInstructions,
-                isDeliveryEnabled = heldDraft.isDeliveryEnabled,
-                subtotal = BigDecimal.valueOf(priced?.result?.grossSubtotal ?: 0L),
-                finalTotal = BigDecimal.valueOf(priced?.result?.total ?: 0L),
-                createdAt = heldDraft.createdAt,
-                quotationId = heldDraft.quotationId,
-                quotationNumber = heldDraft.quotationNumber,
+                id = draft.id,
+                note = draft.note,
+                customer = restoreCustomer(draft.customer),
+                items = items,
+                transactionDiscount = draft.parsedTransactionDiscount(),
+                deliveryFee = draft.parsedDeliveryFee(),
+                deliveryAddress = draft.deliveryAddress,
+                deliveryCourier = draft.deliveryCourier,
+                deliveryFleet = draft.deliveryFleet,
+                deliveryRecipientPhone = draft.deliveryRecipientPhone,
+                deliveryVehiclePlate = draft.deliveryVehiclePlate,
+                deliverySpecialInstructions = draft.deliverySpecialInstructions,
+                isDeliveryEnabled = draft.isDeliveryEnabled,
+                subtotal = draft.subtotal.toBigDecimalOrNull() ?: BigDecimal.ZERO,
+                finalTotal = draft.finalTotal.toBigDecimalOrNull() ?: BigDecimal.ZERO,
+                createdAt = draft.createdAt,
+                quotationId = draft.quotationId,
+                quotationNumber = draft.quotationNumber,
             )
         }
-    }
 
-    private suspend fun resolveProductMetadata(productId: String): ResolvedProductMetadata? {
-        if (productId.isBlank()) return null
-        val local = productLocalDataSource?.let { ds ->
-            runSuspendCatching { ds.getCachedProductByServerId(productId) }.getOrNull()
-        }
-        if (local != null && local.isActive) {
-            return local.toResolvedMetadata()
-        }
-
+    private suspend fun latestProduct(productId: String): CartProduct? {
+        cachedProduct(productId)?.let { return it }
         val remote = runSuspendCatching { inventoryRepository.getProductDetail(productId) }.getOrNull()
-        if (remote is RepositoryResult.Success && remote.data.product.isActive) {
-            return remote.data.toResolvedMetadata()
-        }
-        return null
+        val detail = (remote as? RepositoryResult.Success)?.data?.takeIf { it.product.isActive } ?: return null
+        // Detail dari server langsung disimpan ke HP; bila gagal tersimpan, jawabannya dipakai apa adanya.
+        return cachedProduct(productId) ?: CartProduct(detail.toCheckoutProduct(), isActive = true, isStockKnown = detail.stock != null)
     }
 
-    private fun restoreSingleItem(
-        draft: PersistedCartItemDraft,
-        resolved: ResolvedProductMetadata?
-    ): CartItem? {
-        val fallback = draft.toFallbackCartItemOrNull() ?: return null
-        if (resolved == null) {
-            // Product missing from local cache and server unreachable/error: keep fallback snapshot.
-            return fallback
-        }
+    private suspend fun cachedProduct(productId: String): CartProduct? = productLocalDataSource
+        ?.let { source -> runSuspendCatching { source.getCachedProductByServerId(productId) }.getOrNull() }
+        ?.toCartProduct()
+        ?.takeIf { it.isActive }
 
-        val secondaryFactor = resolved.secondaryUnitFactor?.takeIf { it > BigDecimal.ZERO }
-            ?: fallback.secondaryUnitFactor
-        val useSecondary = draft.isSecondaryUnit && secondaryFactor != null
-        val effectiveUnitPrice = if (useSecondary) {
-            resolved.retailBaseUnitPrice.multiply(secondaryFactor)
-        } else {
-            resolved.retailBaseUnitPrice
-        }
-        val effectiveUnitName = if (useSecondary) {
-            resolved.secondaryUnitName?.takeIf(String::isNotBlank)
-                ?: fallback.secondaryUnitName
-                ?: fallback.unitName
-        } else {
-            resolved.baseUnitName.ifBlank { fallback.unitName }
-        }
-
-        return fallback.copy(
-            productName = resolved.name,
-            unitPrice = effectiveUnitPrice,
-            sku = resolved.sku.ifBlank { fallback.sku },
-            unitName = effectiveUnitName,
-            baseUnitPrice = resolved.retailBaseUnitPrice,
-            baseUnitName = resolved.baseUnitName.ifBlank { fallback.baseUnitName },
-            secondaryUnitId = resolved.secondaryUnitId ?: fallback.secondaryUnitId,
-            secondaryUnitName = resolved.secondaryUnitName ?: fallback.secondaryUnitName,
-            secondaryUnitFactor = secondaryFactor,
-            isSecondaryUnit = useSecondary,
-            retailBaseUnitPrice = resolved.retailBaseUnitPrice,
-            contractorBaseUnitPrice = resolved.contractorBaseUnitPrice,
-            priceTiers = resolved.priceTiers,
-            masterUnitDiscount = resolved.masterUnitDiscount,
-            catalogDiscountType = resolved.catalogDiscountType ?: fallback.catalogDiscountType,
-            catalogDiscountValue = resolved.catalogDiscountValue ?: fallback.catalogDiscountValue,
-            baseUnitId = resolved.baseUnitId ?: fallback.baseUnitId
-        )
-    }
-
-    private fun LocalProductEntity.toResolvedMetadata(): ResolvedProductMetadata {
-        val retail = priceRetail.toBigDecimal().takeIf { it > BigDecimal.ZERO } ?: priceSell.toBigDecimal()
-        return ResolvedProductMetadata(
-            name = name,
-            sku = sku.orEmpty(),
-            baseUnitId = unitServerId,
-            baseUnitName = unitName.orEmpty(),
-            secondaryUnitId = secondaryUnitServerId,
-            secondaryUnitName = secondaryUnitName,
-            secondaryUnitFactor = secondaryUnitFactor,
-            retailBaseUnitPrice = retail,
-            contractorBaseUnitPrice = priceContractor.toBigDecimal(),
-            masterUnitDiscount = discount.toBigDecimal(),
-            priceTiers = id.dagara.app.data.local.mapper.decodePriceTiers(priceTiersJson).map {
-                ProductPriceTier(minQty = BigDecimal(it.minQty), unitPrice = BigDecimal.valueOf(it.unitPrice))
-            },
-            catalogDiscountType = catalogDiscountType,
-            catalogDiscountValue = catalogDiscountValue,
-        )
-    }
-
-    private fun ProductDetail.toResolvedMetadata(): ResolvedProductMetadata {
-        return ResolvedProductMetadata(
-            name = product.name,
-            sku = product.sku,
-            baseUnitId = product.baseUnitId,
-            baseUnitName = stock?.unitName.orEmpty(),
-            secondaryUnitId = product.secondaryUnitId,
-            secondaryUnitName = stock?.secondaryUnitName,
-            secondaryUnitFactor = product.secondaryUnitFactor,
-            retailBaseUnitPrice = product.priceRetail,
-            contractorBaseUnitPrice = product.priceContractor,
-            masterUnitDiscount = product.discount,
-            priceTiers = product.priceTiers
-        )
-    }
+    private fun ProductDetail.toCheckoutProduct() = Product(
+        productId = product.id,
+        name = product.name,
+        unitPrice = product.priceRetail,
+        sku = product.sku,
+        unitName = stock?.unitName.orEmpty(),
+        stockQty = stock?.quantity ?: BigDecimal.ZERO,
+        secondaryUnitId = product.secondaryUnitId,
+        secondaryUnitName = stock?.secondaryUnitName,
+        secondaryUnitFactor = product.secondaryUnitFactor,
+        contractorPrice = product.priceContractor,
+        priceTiers = product.priceTiers,
+        masterDiscount = product.discount,
+        baseUnitId = product.baseUnitId,
+        catalogDiscountType = product.catalogDiscountType,
+        catalogDiscountValue = product.catalogDiscountValue,
+    )
 
     private fun LocalCustomerEntity.toDomainCustomer(): Customer {
         return Customer(

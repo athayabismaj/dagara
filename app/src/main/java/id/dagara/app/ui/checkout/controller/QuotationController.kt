@@ -124,6 +124,8 @@ internal class QuotationController(
                             priceTiers = domainProduct.priceTiers,
                             masterDiscount = domainProduct.discount,
                             baseUnitId = domainProduct.baseUnitId,
+                            catalogDiscountType = domainProduct.catalogDiscountType,
+                            catalogDiscountValue = domainProduct.catalogDiscountValue,
                         )
                         resolvedMap[productId] = ReorderResolvedProduct(
                             product = uiProduct,

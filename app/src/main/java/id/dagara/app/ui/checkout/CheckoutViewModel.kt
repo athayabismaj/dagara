@@ -150,13 +150,16 @@ class CheckoutViewModel(
         .map { state -> state.errorEvent }
         .distinctUntilChanged()
     private val catalog =
-        CatalogController(_uiState, viewModelScope, inventoryRepository, posCatalog, elapsedRealtimeMillis)
+        CatalogController(_uiState, viewModelScope, inventoryRepository, posCatalog, elapsedRealtimeMillis, ::fitRestoredCartToStock)
     private val barcodeLookup = BarcodeProductLookup(findLocal = { code, twin -> posCatalog?.findBySku(code, twin) }) { page, limit, search ->
         inventoryRepository.getProductStocks(page = page, limit = limit, search = search)
     }
 
     /** Naik setiap kali isi keranjang diganti seluruhnya, supaya jawaban pindaian lama tidak masuk ke keranjang baru. */
     private var cartGeneration = 0
+
+    /** Pesanan yang dibuka lagi bersama aplikasi; jumlahnya dicocokkan sekali dengan stok yang baru disegarkan. */
+    private var reopenedOrderId: String? = null
     private var scanCount = 0
     private val customerSelection = CustomerSelectionController(
         uiState = _uiState,
@@ -186,7 +189,7 @@ class CheckoutViewModel(
     )
     private var latestOfflineStatus: OfflineStatus = OfflineStatus()
     private var pendingOnlineCheckout: PendingOnlineCheckout? = null
-    private val cartProductTracker = CartProductTracker(_uiState, productLocalDataSource)
+    private val cartProductTracker = CartProductTracker(_uiState, productLocalDataSource, clockMillis)
     private val uncertainOrders = CheckoutUncertainOrders(pendingSubmissionStore, clockMillis)
     private val localCommandBuilder = CheckoutLocalCommandAssembler(localCheckoutLookupService)
     private val cartDraftCoordinator: CheckoutCartDraftCoordinator? = checkoutDraftStore?.let { store ->
@@ -276,15 +279,16 @@ class CheckoutViewModel(
     }
 
     private suspend fun restorePersistedCheckoutState() {
-        restoreCartDraftIfAvailable()
+        val latestProducts = restoreCartDraftIfAvailable()
         restoreUncertainOrders()
-        _uiState.update { it.withParkedTotalsRefreshed() }
+        _uiState.update { it.withLatestPrices(latestProducts, storeDate(clockMillis())).withParkedTotalsRefreshed() }
+        reopenedOrderId = _uiState.value.activeOrderId.takeIf(String::isNotEmpty)
         cartDraftCoordinator?.startObserving(viewModelScope, _uiState)
     }
 
-    private suspend fun restoreCartDraftIfAvailable() {
-        val coordinator = cartDraftCoordinator ?: return
-        val restored = coordinator.restore() ?: return
+    private suspend fun restoreCartDraftIfAvailable(): Map<String, CartProduct> {
+        val coordinator = cartDraftCoordinator ?: return emptyMap()
+        val restored = coordinator.restore() ?: return emptyMap()
         _uiState.update { state ->
             val userModifiedActive = state.cartItems.isNotEmpty() ||
                 state.selectedCustomer != null ||
@@ -320,6 +324,17 @@ class CheckoutViewModel(
         }
         // Keranjang dari versi sebelumnya belum beridentitas; identitas barunya langsung disimpan.
         if (_uiState.value.activeOrderId != restored.activeOrderId) coordinator.flushNow(_uiState.value)
+        return restored.latestProducts
+    }
+
+    /** Hanya pada penyegaran pertama; sesudah itu stok yang turun cukup ditandai di kartu barangnya. */
+    private suspend fun fitRestoredCartToStock(isSynced: Boolean) {
+        pendingSubmissionRestoreJob?.join()
+        val orderId = reopenedOrderId ?: return
+        reopenedOrderId = null
+        if (!isSynced || orderId != _uiState.value.activeOrderId) return
+        cartProductTracker.reload()
+        _uiState.update { it.withQuantitiesFittedToStock() }
     }
 
     /** Keranjang beridentitas disimpan dulu, baru catatan bentuk lama dipindah, supaya keduanya selalu bisa dicocokkan. */
@@ -347,8 +362,7 @@ class CheckoutViewModel(
                             taxLabel = cached.taxLabel,
                             cashRoundingUnit = cached.cashRoundingUnit,
                             cashRoundingRule = cached.cashRoundingRule,
-                        ).recalculateCheckoutState(state.cartItems, state.transactionDiscount)
-                            .withParkedTotalsRefreshed()
+                        ).withStoreSettingsApplied()
                     }
                 }
             }
@@ -368,8 +382,7 @@ class CheckoutViewModel(
                             taxLabel = settings.taxLabel,
                             cashRoundingUnit = settings.cashRoundingUnit,
                             cashRoundingRule = settings.cashRoundingRule,
-                        ).recalculateCheckoutState(state.cartItems, state.transactionDiscount)
-                            .withParkedTotalsRefreshed()
+                        ).withStoreSettingsApplied()
                     }
                 }
                 else -> Unit

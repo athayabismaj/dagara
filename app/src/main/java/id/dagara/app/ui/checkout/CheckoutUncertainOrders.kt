@@ -213,7 +213,10 @@ private fun CheckoutUiState.withPaymentOf(order: UncertainOrder): CheckoutUiStat
         isSplitDpMode = saved.isSplitDpMode,
         splitPaymentLines = saved.splitPaymentLines.map { it.toSplitPaymentLineUi() },
     ).recalculateCheckoutState(cartItems, transactionDiscount)
-    return restored.copy(amountPaidInput = saved.amountPaidInput.ifBlank { restored.amountPaidInput })
+    return restored.copy(
+        finalTotal = order.command.expectedTotal?.toBigDecimal() ?: restored.finalTotal,
+        amountPaidInput = saved.amountPaidInput.ifBlank { restored.amountPaidInput },
+    )
 }
 
 private fun CheckoutUiState.withOrderFrom(order: UncertainOrder): CheckoutUiState {

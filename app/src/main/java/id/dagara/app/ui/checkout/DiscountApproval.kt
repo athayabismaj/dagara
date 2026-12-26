@@ -62,6 +62,7 @@ internal fun CartItem.withManualDiscount(discount: CheckoutDiscount?): CartItem 
     discountRequest = discount,
     hasManualDiscountOverride = true,
     isMasterDiscountApplied = false,
+    notice = null,
 )
 
 internal fun CheckoutUiState.withDiscountChange(change: DiscountChange): CheckoutUiState = when (val target = change.target) {

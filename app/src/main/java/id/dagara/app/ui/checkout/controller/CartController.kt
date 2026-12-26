@@ -1,7 +1,5 @@
 package id.dagara.app.ui.checkout.controller
 
-import androidx.compose.runtime.remember
-import androidx.compose.ui.input.key.type
 import id.dagara.app.data.model.CheckoutDiscount
 import id.dagara.app.data.model.DiscountType
 import id.dagara.app.data.validation.ServerTextLimit
@@ -116,7 +114,7 @@ internal class CartController(
             } else {
                 state.cartItems.map { item ->
                     if (item.cartItemId == existingItem.cartItemId) {
-                        item.copy(quantity = (item.quantity + BigDecimal.ONE).asCartQuantity())
+                        item.copy(quantity = (item.quantity + BigDecimal.ONE).asCartQuantity(), notice = null)
                     } else {
                         item
                     }
@@ -176,7 +174,7 @@ internal class CartController(
             if (quantity.signum() <= 0) {
                 state.cartItems.filterNot { it.cartItemId == cartItemId }
             } else {
-                state.cartItems.map { if (it.cartItemId == cartItemId) it.copy(quantity = quantity.asCartQuantity()) else it }
+                state.cartItems.map { if (it.cartItemId == cartItemId) it.copy(quantity = quantity.asCartQuantity(), notice = null) else it }
             },
         )
     }
@@ -251,6 +249,7 @@ private fun CartItem.inUnit(toSecondary: Boolean): CartItem {
         unitName = if (toSecondary) secondaryUnitName?.ifBlank { null } ?: "Satuan 2" else baseUnitName,
         discountRequest = discountRequest.takeUnless { isRupiahDiscount },
         hasManualDiscountOverride = hasManualDiscountOverride && !isRupiahDiscount,
+        notice = null,
     )
     return changed.copy(unitPrice = baseUnitPrice.multiply(changed.unitFactor))
 }
@@ -259,4 +258,5 @@ private fun CartItem.inUnit(toSecondary: Boolean): CartItem {
 internal fun CartItem.plusRow(other: CartItem): CartItem = copy(
     quantity = (quantity + other.quantity).asCartQuantity(),
     note = listOfNotNull(note, other.note).distinct().joinToString("; ").limitChars(ServerTextLimit.ITEM_NOTE).takeIf(String::isNotBlank),
+    notice = null,
 )

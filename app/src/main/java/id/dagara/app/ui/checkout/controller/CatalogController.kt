@@ -38,6 +38,8 @@ internal class CatalogController(
     private val inventoryRepository: InventoryRepository,
     private val posCatalog: PosCatalogRepository?,
     private val elapsedRealtimeMillis: () -> Long,
+    /** Penyegaran selesai; `false` bila server tidak terjangkau dan data di HP masih yang lama. */
+    private val onRefreshed: suspend (isSynced: Boolean) -> Unit = {},
 ) {
     private var searchJob: Job? = null
     private var refreshJob: Job? = null
@@ -148,6 +150,7 @@ internal class CatalogController(
                 isSynced = runSuspendCatching { source.refresh() }.getOrDefault(false)
             } while (refreshAgain && isSynced)
             updateCatalog { it.copy(isRefreshing = false, refreshFailed = !isSynced) }
+            onRefreshed(isSynced)
             if (!source.status.first().isReady) loadProducts()
         }
     }

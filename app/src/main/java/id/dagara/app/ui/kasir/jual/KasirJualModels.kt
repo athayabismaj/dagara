@@ -52,7 +52,7 @@ internal fun CheckoutUiState.cartProblems(): List<CartProblem> =
         val stock = known.product.stockQty
         when {
             !known.isActive -> CartProblem(productId, "$name sudah tidak dijual. Hapus dari keranjang.")
-            isOfflineMode || needed <= stock -> null
+            isOfflineMode || !known.isStockKnown || needed <= stock -> null
             stock.signum() <= 0 -> CartProblem(productId, "Stok $name habis. Hapus dari keranjang.")
             else -> CartProblem(
                 productId,
