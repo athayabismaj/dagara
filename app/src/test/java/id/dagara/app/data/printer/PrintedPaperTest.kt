@@ -43,7 +43,9 @@ import java.io.File
 import java.math.BigDecimal
 import java.nio.file.Files
 import java.security.MessageDigest
+import java.time.Instant
 import java.time.LocalDateTime
+import java.time.ZoneId
 
 /**
  * Isi kertas tidak boleh berubah tanpa sengaja. Byte yang dikirim ke printer dibandingkan dengan salinan di
@@ -212,8 +214,8 @@ class PrintedPaperTest {
     fun `shift slip and delivery note keep their contents`() = runBlocking<Unit> {
         for (paperSize in listOf("58mm", "80mm")) {
             usePrinter(paperSize)
-            val slip = printedSlip(CashSessionSummaryFormatter.buildShiftSettlementBytes(SHIFT, "Toko Dagara", paperSize))
-            sameAsBefore("slip-shift-$paperSize", withoutPrintTime(slip))
+            val slip = printedSlip(ShiftSlipFormatter.slipBytes(SHIFT, "Toko Dagara", paperSize, ZoneId.of("Asia/Jakarta"), Instant.parse("2026-12-26T14:00:00Z")))
+            sameAsBefore("slip-shift-$paperSize", slip)
             val delivery = buildSuratJalanData(
                 RECEIPTS.getValue("tempo"),
                 DocumentBusinessProfile(storeName = "Toko Dagara", branchLabel = "Pusat", address = "Jl. Raya 1", phone = "0812", fleetOptions = listOf("Pick-up toko")),
@@ -233,11 +235,6 @@ class PrintedPaperTest {
         assertTrue("Salinan $name belum ada", file.exists())
         assertEquals(name, file.readText(), actual)
     }
-
-    /** Jam cetak di slip selalu berubah. */
-    private fun withoutPrintTime(bytes: ByteArray): ByteArray = String(bytes, Charsets.ISO_8859_1)
-        .replace(Regex("""Dicetak: \d\d/\d\d/\d{4} \d\d:\d\d:\d\d"""), "Dicetak: (jam)")
-        .toByteArray(Charsets.ISO_8859_1)
 
     private fun picture(): ByteArray {
         val bitmap = Bitmap.createBitmap(32, 32, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.WHITE) }

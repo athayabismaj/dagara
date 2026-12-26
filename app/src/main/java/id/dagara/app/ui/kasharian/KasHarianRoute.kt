@@ -8,8 +8,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import id.dagara.app.DagaraApplication
-import id.dagara.app.data.printer.CashSessionSummaryFormatter
 import id.dagara.app.data.printer.PrinterResult
+import id.dagara.app.data.printer.ShiftSlipFormatter
 import id.dagara.app.data.repository.CashReconciliationRepository
 import id.dagara.app.data.repository.UserRepository
 import id.dagara.app.ui.common.LocalStoreIdentity
@@ -83,11 +83,7 @@ internal fun KasHarianRoute(
             scope.launch {
                 viewModel.setPrintingShift(true)
                 val paperSize = withContext(Dispatchers.IO) { printerManager.getPaperSize() }
-                val bytes = CashSessionSummaryFormatter.buildShiftSettlementBytes(
-                    session = session,
-                    storeName = storeName,
-                    paperSize = paperSize,
-                )
+                val bytes = ShiftSlipFormatter.slipBytes(session, storeName, paperSize, appContainer.businessZone())
                 val result = printerManager.printCustomBytes(context, bytes)
                 viewModel.setPrintingShift(false)
                 when (result) {

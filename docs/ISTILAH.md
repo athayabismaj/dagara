@@ -83,6 +83,8 @@ Sumber: review `docs/review/REVIEW-UX-SAAS.md` (lampiran C, temuan A9) dan spesi
 | Kas dihitung | Kas fisik, Kas aktual | Yang dihitung orang. Kosong bukan 0. |
 | Selisih | Difference, Variance | "Kurang Rp …", "Lebih Rp …", atau "Kas cocok". |
 | Perkiraan | Estimasi | Angka yang dihitung HP karena ada data yang belum masuk server. |
+| Sedang mencocokkan | Rp 0, angka lama | Pengganti nominal kas selama HP belum tahu data mana yang sudah masuk server. |
+| Penyebab selisih | Alasan selisih | Wajib bila kas dihitung tidak sama dengan kas seharusnya. |
 | Batalkan catatan | Void, Hapus catatan | Untuk kas masuk/keluar yang salah catat. Statusnya "Dibatalkan". |
 | Tunai diterima | Kas masuk (di Beranda) | Penjualan tunai ditambah cicilan piutang tunai di Beranda pemilik. |
 | Batalkan | Void, Batal / Void | Aksi: "Batalkan transaksi". Status: "Dibatalkan". Alasan: "Alasan pembatalan". |

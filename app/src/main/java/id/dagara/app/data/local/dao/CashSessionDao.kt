@@ -43,6 +43,16 @@ interface CashSessionDao {
     @Query(
         """
         SELECT * FROM local_cash_sessions
+        WHERE cashierUserId = :cashierUserId AND closedAt IS NOT NULL AND deletedAt IS NULL AND syncStatus != 'DISMISSED'
+        ORDER BY closedAt DESC
+        LIMIT 1
+        """
+    )
+    suspend fun getLastClosed(cashierUserId: String): LocalCashSessionEntity?
+
+    @Query(
+        """
+        SELECT * FROM local_cash_sessions
         WHERE status = :status
           AND deviceId = :deviceId
           AND deletedAt IS NULL

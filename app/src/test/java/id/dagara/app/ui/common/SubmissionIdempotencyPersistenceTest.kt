@@ -1020,8 +1020,6 @@ class SubmissionIdempotencyPersistenceTest {
                 )
             )
         }
-        override suspend fun addExpense(sessionId: String, idempotencyKey: String, amount: Long, category: String, description: String): RepositoryResult<CashExpense> = error("unused")
-        override suspend fun getExpenses(sessionId: String): RepositoryResult<List<CashExpense>> = error("unused")
         override suspend fun getExpenseHistory(page: Int, limit: Int, sessionId: String?, startDate: String?, endDate: String?): RepositoryResult<CashExpensePage> = error("unused")
     }
 }

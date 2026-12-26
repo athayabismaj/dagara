@@ -12,7 +12,9 @@ import id.dagara.app.ui.checkout.productKindCount
 import id.dagara.app.ui.checkout.toQuantityText
 import id.dagara.app.ui.checkout.usesQris
 import id.dagara.app.ui.common.toRupiahText
+import id.dagara.app.ui.kasir.jual.KasirPayBar
 import id.dagara.app.ui.kasir.jual.cartProblems
+import id.dagara.app.ui.kasir.jual.needShift
 import id.dagara.app.ui.kasir.jual.shortLabel
 import id.dagara.app.ui.kasir.jual.shortTimeText
 import java.math.BigDecimal
@@ -41,7 +43,7 @@ internal sealed interface BayarBar {
 
     data class Uncertain(val total: BigDecimal, val isChecking: Boolean) : BayarBar
 
-    data class NeedShift(val canOpen: Boolean) : BayarBar
+    data class NeedShift(val shift: KasirPayBar.NeedShift) : BayarBar
 }
 
 /** Isian terkunci selama pesanannya sedang disimpan atau belum pasti tersimpan. */
@@ -53,7 +55,7 @@ internal fun CheckoutUiState.bayarBar(): BayarBar {
     return when {
         hasAmbiguousCheckout -> BayarBar.Uncertain(finalTotal, isChecking = isLoading || checkingOrderId == activeOrderId)
         isLoading -> BayarBar.Saving(finalTotal)
-        !hasActiveCashSession && !isCashSessionLoading -> BayarBar.NeedShift(canOpenCashSession)
+        !hasActiveCashSession && !isCashSessionLoading -> BayarBar.NeedShift(needShift())
         problem != null -> BayarBar.Incomplete(problem, button)
         else -> when (selectedPaymentMethod) {
             PaymentMethod.TUNAI, PaymentMethod.CAMPUR -> BayarBar.Ready("Kembalian", changeAmount, button)

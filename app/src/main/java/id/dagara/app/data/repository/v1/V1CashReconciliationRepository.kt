@@ -41,6 +41,7 @@ import id.dagara.app.data.repository.toRepositoryResult
 import id.dagara.app.data.sync.BackendHealthMonitor
 import java.math.BigDecimal
 import java.math.RoundingMode
+import java.time.ZoneId
 import java.util.Locale
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -52,7 +53,7 @@ import kotlinx.coroutines.coroutineScope
  *
  * - Buka dan tutup shift tidak lewat sini: selalu ditulis di HP dulu lalu dikirim lewat sinkron
  *   ([id.dagara.app.data.cash.ShiftOpener], [id.dagara.app.data.cash.ShiftCloser]), supaya server mengenali kiriman ulang.
- * - Kas keluar: id shift, kunci, dan isinya dari pemanggil ([id.dagara.app.data.cash.CashOutSubmitter]).
+ * - Kas masuk, kas keluar, dan pembatalannya: [V1CashEntryRepository].
  */
 class V1CashReconciliationRepository(
     private val apiProvider: () -> CashSessionV1Api,
@@ -62,6 +63,8 @@ class V1CashReconciliationRepository(
     private val transactionApiProvider: (() -> TransactionV1Api)? = null,
     private val transactionHistoryCacheStore: TransactionHistoryCacheStore? = null,
     private val receivableApiProvider: (() -> ReceivableV1Api)? = null,
+    /** Jam shift dan catatan kas mengikuti usaha, bukan HP. */
+    private val zone: () -> ZoneId = ZoneId::systemDefault,
 ) : CashReconciliationRepository {
 
     private val api: CashSessionV1Api get() = apiProvider()
@@ -110,7 +113,7 @@ class V1CashReconciliationRepository(
             )
         }.toRepositoryResult { envelope ->
             val meta = envelope.paginationMeta()
-            val rows = envelope.data.orEmpty().map { it.toCashSession() }
+            val rows = envelope.data.orEmpty().map { it.toCashSession(zone()) }
             RepositoryResult.Success(
                 CashSessionPage(
                     data = rows,
@@ -128,23 +131,11 @@ class V1CashReconciliationRepository(
 
     override suspend fun getSessionById(id: String): RepositoryResult<CashSession> {
         val result = safeApiCall { api.get(id) }.toRepositoryResult { envelope ->
-            envelope.data?.let { RepositoryResult.Success(it.toCashSession()) } ?: emptyBody("CASH_SESSION_DETAIL_FAILED")
+            envelope.data?.let { RepositoryResult.Success(it.toCashSession(zone())) } ?: emptyBody("CASH_SESSION_DETAIL_FAILED")
         }
         if (result !is RepositoryResult.Success) return result
         return RepositoryResult.Success(withSummaryBestEffort(result.data))
     }
-
-    override suspend fun addExpense(
-        sessionId: String,
-        idempotencyKey: String,
-        amount: Long,
-        category: String,
-        description: String,
-    ): RepositoryResult<CashExpense> = safeApiCall {
-        api.createExpense(sessionId, CreateCashExpenseRequestDto(idempotencyKey, amount, category, description), deviceIdProvider())
-    }.toRepositoryResult { envelope ->
-        envelope.data?.let { RepositoryResult.Success(it.toCashExpense()) } ?: emptyBody("ADD_EXPENSE_FAILED")
-    }.updateBackendHealth()
 
     override suspend fun forceCloseSession(
         sessionId: String,
@@ -162,7 +153,7 @@ class V1CashReconciliationRepository(
                     note = note,
                 ),
             )
-        }.toRepositoryResult { envelope -> envelope.sessionOrEmpty("FORCE_CLOSE_SESSION_FAILED") }
+        }.toRepositoryResult { envelope -> envelope.sessionOrEmpty("FORCE_CLOSE_SESSION_FAILED", zone()) }
             .updateBackendHealth()
     }
 
@@ -418,11 +409,6 @@ class V1CashReconciliationRepository(
         }
     }
 
-    override suspend fun getExpenses(sessionId: String): RepositoryResult<List<CashExpense>> =
-        safeApiCall { api.listExpenses(sessionId) }.toRepositoryResult { envelope ->
-            RepositoryResult.Success(envelope.data.orEmpty().map { it.toCashExpense() })
-        }.updateBackendHealth()
-
     override suspend fun getExpenseHistory(
         page: Int,
         limit: Int,
@@ -473,7 +459,7 @@ class V1CashReconciliationRepository(
             )
         }.toRepositoryResult { envelope ->
             val meta = envelope.paginationMeta()
-            val items = envelope.data.orEmpty().map { it.toCashExpense() }
+            val items = envelope.data.orEmpty().map { it.toCashExpense(zone()) }
             RepositoryResult.Success(
                 CashExpensePage(
                     data = items,
@@ -488,13 +474,13 @@ class V1CashReconciliationRepository(
 
     private suspend fun fetchActive(): RepositoryResult<CashSession?> =
         safeApiCall { api.getActive() }.toRepositoryResult { envelope ->
-            RepositoryResult.Success(envelope.data?.toCashSession())
+            RepositoryResult.Success(envelope.data?.toCashSession(zone()))
         }
 
     private suspend fun withSummaryBestEffort(session: CashSession): CashSession {
         val summary = safeApiCall { api.summary(session.id) }
         return if (summary is id.dagara.app.data.remote.NetworkResult.Success) {
-            summary.data.data?.let { session.mergeSummary(it) } ?: session
+            summary.data.data?.let { session.mergeSummary(it, zone()) } ?: session
         } else {
             session
         }
@@ -516,8 +502,8 @@ class V1CashReconciliationRepository(
     }
 }
 
-private fun ApiEnvelope<CashSessionDto>.sessionOrEmpty(code: String): RepositoryResult<CashSession> =
-    data?.let { RepositoryResult.Success(it.toCashSession()) } ?: emptyBody(code)
+private fun ApiEnvelope<CashSessionDto>.sessionOrEmpty(code: String, zone: ZoneId): RepositoryResult<CashSession> =
+    data?.let { RepositoryResult.Success(it.toCashSession(zone)) } ?: emptyBody(code)
 
 private fun emptyBody(code: String): RepositoryResult.Error =
     RepositoryResult.Error(code, "Respons server kosong.")
@@ -564,12 +550,12 @@ internal fun BigDecimal.toWholeRupiahOrNull(): Long? {
     return runCatching { setScale(0, RoundingMode.UNNECESSARY).longValueExact() }.getOrNull()
 }
 
-internal fun CashSessionDto.toCashSession(): CashSession = CashSession(
+internal fun CashSessionDto.toCashSession(zone: ZoneId): CashSession = CashSession(
     id = id,
     userId = cashierUserId,
     userName = cashierName.takeIf(String::isNotBlank),
-    openedAt = openedAt.toDeviceOffsetIso(),
-    closedAt = closedAt?.toDeviceOffsetIso(),
+    openedAt = openedAt.toDeviceOffsetIso(zone),
+    closedAt = closedAt?.toDeviceOffsetIso(zone),
     openingCash = BigDecimal.valueOf(openingCash),
     closingCash = closingCash?.let(BigDecimal::valueOf),
     systemCash = BigDecimal.valueOf(expectedCash),
@@ -598,7 +584,7 @@ internal fun CashSessionDto.toCashSession(): CashSession = CashSession(
     isCashCounted = cashCounted ?: true,
 )
 
-internal fun CashSession.mergeSummary(summary: CashSessionSummaryDto): CashSession = copy(
+internal fun CashSession.mergeSummary(summary: CashSessionSummaryDto, zone: ZoneId): CashSession = copy(
     status = summary.status.ifBlank { status },
     systemCash = BigDecimal.valueOf(summary.expectedCash),
     totalExpenses = BigDecimal.valueOf(summary.totalExpenses),
@@ -624,7 +610,7 @@ internal fun CashSession.mergeSummary(summary: CashSessionSummaryDto): CashSessi
     },
     adjustmentsAfterClose = summary.adjustmentsAfterClose.map {
         CashSessionAdjustment(
-            changedAt = it.changedAt.toDeviceOffsetIso(),
+            changedAt = it.changedAt.toDeviceOffsetIso(zone),
             actorName = it.actorName?.takeIf(String::isNotBlank),
             trigger = it.trigger,
             expectedCashBefore = BigDecimal.valueOf(it.expectedCashBefore),
@@ -635,35 +621,34 @@ internal fun CashSession.mergeSummary(summary: CashSessionSummaryDto): CashSessi
     },
 )
 
-internal fun CashExpenseDto.toCashExpense(sessionNumber: String? = null): CashExpense = CashExpense(
+internal fun CashExpenseDto.toCashExpense(zone: ZoneId): CashExpense = CashExpense(
     id = id,
     sessionId = cashSessionId,
     userId = createdBy,
     userName = createdByName.takeIf(String::isNotBlank),
     amount = BigDecimal.valueOf(amount),
     description = description.ifBlank { category },
-    createdAt = occurredAt.ifBlank { createdAt }.toDeviceOffsetIso(),
+    createdAt = occurredAt.ifBlank { createdAt }.toDeviceOffsetIso(zone),
     expenseNumber = expenseNumber.takeIf(String::isNotBlank),
     category = category.takeIf(String::isNotBlank),
-    sessionNumber = sessionNumber?.takeIf(String::isNotBlank),
-    cancellation = void?.toCancellation(),
+    cancellation = void?.toCancellation(zone),
 )
 
-private fun CashEntryVoidDto.toCancellation() =
-    CashEntryCancellation(reason.trim(), voidedAt.toDeviceOffsetIso(), voidedByName.takeIf(String::isNotBlank))
+private fun CashEntryVoidDto.toCancellation(zone: ZoneId) =
+    CashEntryCancellation(reason.trim(), voidedAt.toDeviceOffsetIso(zone), voidedByName.takeIf(String::isNotBlank))
 
-internal fun CashExpenseListItemDto.toCashExpense(): CashExpense = CashExpense(
+internal fun CashExpenseListItemDto.toCashExpense(zone: ZoneId): CashExpense = CashExpense(
     id = id,
     sessionId = cashSessionId,
     userId = cashierUserId.ifBlank { createdBy },
     userName = cashierName.ifBlank { createdByName }.takeIf(String::isNotBlank),
     amount = BigDecimal.valueOf(amount),
     description = description.ifBlank { category },
-    createdAt = occurredAt.ifBlank { createdAt }.toDeviceOffsetIso(),
+    createdAt = occurredAt.ifBlank { createdAt }.toDeviceOffsetIso(zone),
     expenseNumber = expenseNumber.takeIf(String::isNotBlank),
     category = category.takeIf(String::isNotBlank),
     sessionNumber = sessionNumber.takeIf(String::isNotBlank),
-    cancellation = void?.toCancellation(),
+    cancellation = void?.toCancellation(zone),
 )
 
 private fun normalizeCashSessionStatusParam(raw: String?): String? = when (raw?.trim()?.lowercase(Locale.ROOT)) {

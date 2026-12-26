@@ -8,10 +8,6 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
-import id.dagara.app.ui.cash.CashReconciliationUiState
-import id.dagara.app.ui.cashier.session.components.ShiftClosureBottomSheetModal
-import id.dagara.app.ui.checkout.openShift
 import id.dagara.app.ui.auth.LogoutConfirmation
 import id.dagara.app.ui.settings.ProfileLogoutConfirmDialog
 import id.dagara.app.ui.theme.DagaraTheme
@@ -37,27 +33,6 @@ class UncertainOrdersReminderTest {
         DagaraTheme {
             CompositionLocalProvider(LocalUncertainOrders provides UncertainOrders(count) { checked++ }, content = content)
         }
-    }
-
-    private fun assertOffersCheck() {
-        composeRule.onNodeWithText(uncertainOrdersReminderText(2)).performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("uncertain-orders-check").performScrollTo().performClick()
-        assertEquals(listOf(1, 1), listOf(checked, left))
-    }
-
-    @Composable private fun CloseShift() = ShiftClosureBottomSheetModal(
-        onDismiss = { left++ }, uiState = CashReconciliationUiState(activeSession = openShift()),
-        cashAmount = "", notes = "", onCashChange = {}, onNotesChange = {}, onSubmit = {}, isSubmitting = false,
-    )
-
-    @Test fun `tutup shift mengingatkan dan menawarkan pemeriksaan`() {
-        show(2) { CloseShift() }
-        assertOffersCheck()
-    }
-
-    @Test fun `tutup shift tanpa pesanan belum pasti tidak berubah`() {
-        show(0) { CloseShift() }
-        composeRule.onNodeWithTag("uncertain-orders-reminder").assertDoesNotExist()
     }
 
     @Test fun `keluar dari menu kasir mengingatkan dan menawarkan pemeriksaan`() {

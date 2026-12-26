@@ -19,6 +19,16 @@ object PendingSubmissionScopes {
 
     /** Angka shift terakhir dari server, satu per shift; dasar perkiraan kas saat offline. */
     const val SHIFT_COPY_PREFIX = "shift-copy:"
+
+    /** Kas masuk dan kas keluar shift itu yang terakhir diambil dari server. */
+    const val SHIFT_ENTRIES_PREFIX = "shift-entries:"
+
+    /** Siapa yang menutup shift terakhir, bila bukan kasir sendiri. */
+    const val SHIFT_CLOSED_BY_OTHER = "shift-closed-by-other"
+    private val SHIFT_STATE_PREFIXES = listOf(SHIFT_COPY_PREFIX, SHIFT_ENTRIES_PREFIX, SHIFT_CLOSED_BY_OTHER)
+
+    /** Catatan layar Kas shift dari server, bukan isi yang harus diselamatkan saat ekspor darurat. */
+    fun isShiftState(scope: String): Boolean = SHIFT_STATE_PREFIXES.any(scope.trim()::startsWith)
     const val SUPPLIER_PAYMENT_PREFIX = "supplier-pay:payable:"
     const val CASHIER_PAY_DEBT = "cashier-pay-debt"
     const val CASHIER_VOID = "cashier-void"
@@ -38,14 +48,28 @@ object PendingSubmissionScopes {
 
     fun cashOut(shiftId: String): String = "$CASH_OUT_PREFIX${shiftId.trim()}"
 
-    fun cashOutShiftId(scope: String): String = scope.trim().removePrefix(CASH_OUT_PREFIX)
+    private const val CASH_IN_PREFIX = "v1-cash-in:"
+    private const val CASH_CANCEL_PREFIX = "v1-cash-void:"
 
-    fun isCashOut(scope: String): Boolean = scope.trim().startsWith(CASH_OUT_PREFIX)
+    /** Kas masuk, kas keluar, dan pembatalannya yang belum pasti; paling banyak satu per shift. */
+    val CASH_ENTRY_PREFIXES = listOf(CASH_OUT_PREFIX, CASH_IN_PREFIX, CASH_CANCEL_PREFIX)
+
+    fun cashIn(shiftId: String): String = "$CASH_IN_PREFIX${shiftId.trim()}"
+
+    fun cashCancel(shiftId: String): String = "$CASH_CANCEL_PREFIX${shiftId.trim()}"
+
+    fun isCashIn(scope: String): Boolean = scope.trim().startsWith(CASH_IN_PREFIX)
+
+    fun isCashCancel(scope: String): Boolean = scope.trim().startsWith(CASH_CANCEL_PREFIX)
+
+    fun cashEntryShiftId(scope: String): String = scope.trim().substringAfter(':')
+
+    fun isCashEntry(scope: String): Boolean = CASH_ENTRY_PREFIXES.any(scope.trim()::startsWith)
 
     fun isObsolete(scope: String): Boolean = OBSOLETE_PREFIXES.any(scope.trim()::startsWith)
 
     /** Menghapusnya karena umur bisa membuat penjualan atau kas keluar tercatat dua kali. */
-    fun neverExpires(scope: String): Boolean = isCheckout(scope) || isCashOut(scope) || scope.trim().startsWith(SHIFT_COPY_PREFIX)
+    fun neverExpires(scope: String): Boolean = isCheckout(scope) || isCashEntry(scope) || isShiftState(scope)
 
     /** Penjualan yang belum pasti tidak pernah kedaluwarsa: menghapusnya bisa membuat pesanan terjual dua kali. */
     fun isCheckout(scope: String): Boolean =
@@ -68,7 +92,7 @@ object PendingSubmissionScopes {
         "$PRODUCT_EDIT_PREFIX${tenantId?.trim().orEmpty()}:${productId.trim()}"
 
     /** Catatan layar yang dihapus saat keluar akun. */
-    val SCREEN_STATE_PREFIXES = PRODUCT_SAVE_PREFIXES + LAST_SALE + SHIFT_COPY_PREFIX
+    val SCREEN_STATE_PREFIXES = PRODUCT_SAVE_PREFIXES + LAST_SALE + SHIFT_STATE_PREFIXES
 
     /** Bukan data yang menunggu dikirim, jadi tidak dihitung dan tidak menahan pindah usaha. */
     fun isScreenState(scope: String): Boolean = SCREEN_STATE_PREFIXES.any(scope.trim()::startsWith)

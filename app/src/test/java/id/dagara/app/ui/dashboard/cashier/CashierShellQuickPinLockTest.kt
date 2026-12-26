@@ -18,7 +18,6 @@ import androidx.compose.ui.test.performScrollTo
 import id.dagara.app.data.auth.DefaultPinUnlockService
 import id.dagara.app.data.auth.InMemoryOfflinePinVerifierStore
 import id.dagara.app.data.auth.PinUnlockService
-import id.dagara.app.data.model.CashExpense
 import id.dagara.app.data.model.CashExpensePage
 import id.dagara.app.data.model.CashSession
 import id.dagara.app.data.model.CashSessionPage
@@ -53,8 +52,6 @@ import id.dagara.app.data.session.TokenStore
 import id.dagara.app.ui.auth.LocalPinUnlockService
 import id.dagara.app.ui.auth.LocalQuickPinLockClockConfig
 import id.dagara.app.ui.auth.QuickPinLockClockConfig
-import id.dagara.app.ui.cashier.session.CashierCashSessionRoute
-import id.dagara.app.ui.cashier.session.CashierCloseShiftScreen
 import id.dagara.app.ui.cashier.transactions.CashierReceiptDetailScreen
 import id.dagara.app.ui.cashier.transactions.CashierTransactionHistoryScreen
 import id.dagara.app.ui.dashboard.admin.AdminDashboardShell
@@ -62,6 +59,8 @@ import id.dagara.app.ui.dashboard.admin.AdminDestination
 import id.dagara.app.ui.kasir.shell.KasirMenu
 import id.dagara.app.ui.kasir.shell.KasirShell
 import id.dagara.app.ui.kasir.shell.rememberKasirDrawerState
+import id.dagara.app.ui.kasir.shift.KasShiftScreen
+import id.dagara.app.ui.kasir.shift.KasShiftUiState
 import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
 import java.net.ConnectException
@@ -107,7 +106,7 @@ class CashierShellQuickPinLockTest {
     }
 
     @Test
-    fun cashierCashSessionRoute_rejectsWrongPin_enforcesLockout_andAcceptsValidPin() {
+    fun kasShiftScreen_rejectsWrongPin_enforcesLockout_andAcceptsValidPin() {
         val harness = createPinHarness()
         composeRule.setContent {
             CompositionLocalProvider(
@@ -116,37 +115,9 @@ class CashierShellQuickPinLockTest {
             ) {
                 DagaraTheme {
                     Box {
-                        CashierCashSessionRoute(
-                            name = "Kasir",
-                            role = "KASIR",
-                            cashReconciliationRepository = fakeCashReconciliationRepository(),
-                            onBack = {},
-                            onLogout = {},
-                        )
-                    }
-                }
-            }
-        }
-        assertQuickPinLockFlow(harness)
-    }
-
-    @Test
-    fun cashierCloseShiftScreen_rejectsWrongPin_enforcesLockout_andAcceptsValidPin() {
-        val harness = createPinHarness()
-        composeRule.setContent {
-            CompositionLocalProvider(
-                LocalPinUnlockService provides harness.service,
-                LocalQuickPinLockClockConfig provides harness.clockConfig,
-            ) {
-                DagaraTheme {
-                    Box {
-                        CashierCloseShiftScreen(
-                            name = "Kasir",
-                            role = "KASIR",
-                            cashReconciliationRepository = fakeCashReconciliationRepository(),
-                            onBack = {},
-                            onLogout = {},
-                        )
+                        KasirShell(userName = "Kasir", role = "KASIR", activeMenu = KasirMenu.KAS_SHIFT, lockKey = "kas_shift", onLogout = {}) {
+                            KasShiftScreen(KasShiftUiState(), onAction = {})
+                        }
                     }
                 }
             }
@@ -489,9 +460,6 @@ class CashierShellQuickPinLockTest {
                 RepositoryResult.Success(sampleDetail)
             override suspend fun voidTransaction(id: String, reason: String, idempotencyKey: String, managerApprovalId: String?): RepositoryResult<TransactionVoidResult> = error("unused")
             override suspend fun refundTransaction(id: String, reason: String, disposition: RefundDisposition, idempotencyKey: String, managerApprovalId: String?): RepositoryResult<TransactionRefundResult> = error("unused")
-            override suspend fun addExpense(sessionId: String, idempotencyKey: String, amount: Long, category: String, description: String): RepositoryResult<CashExpense> = error("unused")
-            override suspend fun getExpenses(sessionId: String): RepositoryResult<List<CashExpense>> =
-                RepositoryResult.Success(emptyList())
             override suspend fun getExpenseHistory(page: Int, limit: Int, sessionId: String?, startDate: String?, endDate: String?): RepositoryResult<CashExpensePage> =
                 RepositoryResult.Success(CashExpensePage(emptyList(), 0L, page, limit, 1))
             override suspend fun payTransactionDebt(transactionId: String, amount: BigDecimal, method: String, idempotencyKey: String?): RepositoryResult<CashTransactionDetail> = error("unused")

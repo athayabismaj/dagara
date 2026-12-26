@@ -284,6 +284,7 @@ data class ForceCloseCashSessionV1RequestDto(
     val note: String? = null,
 )
 
+/** Kas keluar dan kas masuk memakai isi yang sama. */
 @Serializable
 data class CreateCashExpenseRequestDto(
     val idempotencyKey: String,
@@ -307,6 +308,22 @@ data class CashExpenseDto(
     val createdAt: String = "",
     val void: CashEntryVoidDto? = null,
 )
+
+@Serializable
+data class CashInDto(
+    val id: String,
+    val cashInNumber: String = "",
+    val cashSessionId: String = "",
+    val amount: Long = 0L,
+    val category: String = "",
+    val description: String = "",
+    val occurredAt: String = "",
+    val createdAt: String = "",
+    val void: CashEntryVoidDto? = null,
+)
+
+@Serializable
+data class VoidCashEntryRequestDto(val idempotencyKey: String, val reason: String)
 
 @Serializable
 data class CashExpenseListItemDto(

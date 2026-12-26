@@ -5,6 +5,7 @@ import id.dagara.app.data.local.id.LocalIdGenerator
 import id.dagara.app.data.local.model.ScaledDecimal2
 import id.dagara.app.data.local.model.SyncStatus
 import id.dagara.app.data.model.CashSession
+import id.dagara.app.data.model.isCashUncounted
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.OffsetDateTime
@@ -45,8 +46,9 @@ fun CashSession.toLocalCashSessionEntity(
         closedAt = closedAt?.toEpochMillisOrNull(),
         startingCash = ScaledDecimal2.ofExact(openingCash),
         expectedCash = systemCash?.let(ScaledDecimal2::ofExact),
-        actualCash = closingCash?.let(ScaledDecimal2::ofExact),
-        difference = difference?.let(ScaledDecimal2::ofExact),
+        // Yang belum dihitung dibiarkan kosong, supaya tidak terbaca sebagai kas cocok.
+        actualCash = closingCash?.takeUnless { isCashUncounted }?.let(ScaledDecimal2::ofExact),
+        difference = difference?.takeUnless { isCashUncounted }?.let(ScaledDecimal2::ofExact),
         openingNote = existing?.openingNote ?: notes,
         closingNote = if (closedAt != null) notes else existing?.closingNote,
         syncStatus = SyncStatus.SYNCED,

@@ -23,6 +23,9 @@ interface CashExpenseDao {
     @Query("SELECT * FROM local_cash_expenses WHERE localId = :localId AND deletedAt IS NULL LIMIT 1")
     suspend fun getByLocalId(localId: Long): LocalCashExpenseEntity?
 
+    @Query("SELECT * FROM local_cash_expenses WHERE clientGeneratedId = :clientGeneratedId LIMIT 1")
+    suspend fun getByClientGeneratedId(clientGeneratedId: String): LocalCashExpenseEntity?
+
     @Query("SELECT * FROM local_cash_expenses WHERE syncStatus = :status ORDER BY createdAt ASC LIMIT :limit")
     suspend fun getBySyncStatus(status: SyncStatus, limit: Int): List<LocalCashExpenseEntity>
 

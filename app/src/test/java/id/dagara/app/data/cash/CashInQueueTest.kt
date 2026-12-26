@@ -11,7 +11,7 @@ import id.dagara.app.data.remote.ApiEnvelope
 import id.dagara.app.data.remote.v1.SyncResponseDataDto
 import id.dagara.app.data.sync.partitionSyncQueueByUser
 import id.dagara.app.data.sync.v1.SyncPayloads
-import id.dagara.app.ui.cash.ShiftPhone
+import id.dagara.app.ui.kasir.shift.ShiftPhone
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -178,7 +178,7 @@ class CashInQueueTest {
         val sent = CashEntryCategories.CASH_IN.map { SyncPayloads.entryCategory("CASH_IN: $it") } + CashEntryCategories.CASH_OUT.map { SyncPayloads.entryCategory("CASH_OUT: $it") }
         assertEquals(
             listOf(
-                "Tambah uang kembalian", "Setoran brankas", "Titipan kasir", "Lainnya",
+                "Tambah uang kembalian", "Setoran brankas", "Titipan kasir", "Ongkos kirim", "Lainnya",
                 "Bensin armada", "Air / galon", "Konsumsi toko", "ATK & lakban", "Lainnya",
             ),
             sent,

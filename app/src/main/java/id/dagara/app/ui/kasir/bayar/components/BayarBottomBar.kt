@@ -25,7 +25,6 @@ import id.dagara.app.ui.dashboard.owner.berandaTextStyle
 import id.dagara.app.ui.kasir.bayar.BayarActions
 import id.dagara.app.ui.kasir.bayar.BayarBar
 import id.dagara.app.ui.kasir.jual.KasirJualIcons
-import id.dagara.app.ui.kasir.jual.KasirPayBar
 import id.dagara.app.ui.kasir.jual.KasirPrimaryButton
 import id.dagara.app.ui.kasir.jual.KasirShiftNeeded
 import id.dagara.app.ui.kasir.keranjang.withUnbrokenRupiah
@@ -90,7 +89,7 @@ internal fun BayarBottomBar(bar: BayarBar, actions: BayarActions, colors: Dagara
                         )
                     }
                 }
-                is BayarBar.NeedShift -> KasirShiftNeeded(KasirPayBar.NeedShift(bar.canOpen), actions.onOpenShift, colors)
+                is BayarBar.NeedShift -> KasirShiftNeeded(bar.shift, actions.onOpenShift, colors)
             }
         }
     }

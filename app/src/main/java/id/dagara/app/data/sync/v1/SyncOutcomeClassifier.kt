@@ -25,8 +25,8 @@ sealed interface SyncHttpResult {
         val retryAfterSeconds: Long? = null,
     ) : SyncHttpResult
 
-    /** Gagal jaringan (tanpa respons HTTP). */
-    data class Network(val message: String) : SyncHttpResult
+    /** Gagal jaringan (tanpa respons HTTP). [neverLeftPhone]: pasti tidak sampai ke server. */
+    data class Network(val message: String, val neverLeftPhone: Boolean = false) : SyncHttpResult
 
     /** Server menjawab, tetapi isinya tidak bisa dibaca aplikasi ini. */
     data class Unreadable(val message: String) : SyncHttpResult

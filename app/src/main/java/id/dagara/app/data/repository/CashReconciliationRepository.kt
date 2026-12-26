@@ -132,17 +132,6 @@ interface CashReconciliationRepository {
         managerApprovalId: String? = null,
     ): RepositoryResult<TransactionRefundResult>
 
-    /** Kas keluar di shift [sessionId]. Kunci dan isinya dijaga pemanggil, lihat `CashOutSubmitter`. */
-    suspend fun addExpense(
-        sessionId: String,
-        idempotencyKey: String,
-        amount: Long,
-        category: String,
-        description: String,
-    ): RepositoryResult<CashExpense>
-
-    suspend fun getExpenses(sessionId: String): RepositoryResult<List<CashExpense>>
-
     suspend fun getExpenseHistory(
         page: Int,
         limit: Int,

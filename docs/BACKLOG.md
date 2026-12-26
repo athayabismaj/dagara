@@ -7,7 +7,7 @@ Temuan berikut diidentifikasi saat penyesuaian Fase B1 terhadap security hardeni
 ## Selesai di Fase B1b
 
 - [SELESAI] Satuan sekunder di sync checkout offline — kini mengirim pasangan `unitId` + `baseQuantity` eksak dengan persistensi Room v5 → v6 dan klasifikasi 409 `OFFLINE_UNIT_CONFLICT` (`OfflineCheckoutSyncService.kt`, `TbTerminalDatabase.kt`, `SyncErrorClassifier.kt`)
-- [SELESAI] Peringatan proaktif umur sesi kas offline — banner peringatan pada >= 48 jam dan peringatan keras pada >= 66 jam (batas default 72 jam) di `CashierCashSessionScreen.kt`, `CashReconciliationScreen.kt`, dan `SyncCenterScreen.kt`
+- [SELESAI] Peringatan proaktif umur sesi kas offline — banner peringatan pada >= 48 jam dan peringatan keras pada >= 66 jam (batas default 72 jam) di halaman Kas shift (`ui/kasir/shift/`) dan `SyncCenterScreen.kt`
 
 ## Temuan di Luar Scope (Fase B1b)
 
@@ -193,7 +193,7 @@ Komponen berikut **siap dipakai** (belum dipasang ke layar bisnis selain label B
 - [SELESAI] Penyatuan token warna ke satu tema `DagaraColorTokens` (`LightDagaraColors` / `DarkDagaraColors` di `ui/theme/DagaraColors.kt`, menghapus `LoginTheme.kt` dan `OwnerBerandaTheme.kt`), pembaruan mode gelap abu-abu netral (`#121212` / `#1E1E1E` / `#1A1A1A`) beserta splash mode gelap (`values-night/splash_colors.xml`), serta dukungan penuh pada `LoginScreen`, `ForgotPasswordScreen`, `PinScreen`, `OwnerDashboardScreen`, `OwnerSidebar`, `OwnerSettingsScreen`, header, dan bilah bawah.
 - [RENDAH] Layar yang belum di-redesign tetap memakai mode terang (`DagaraTheme` dengan `MaterialTheme.colorScheme` terang) sampai masing-masing layar diredesain:
   - Tab/hub & layar pemilik turunan: `OwnerTransaksiScreen`, `OwnerKeuanganScreen`, `OwnerStokScreen`, daftar/form/detail produk (`OwnerDaftarProdukScreen`, `OwnerDetailProdukScreen`, `OwnerTambahProdukScreen`), pelanggan, supplier, piutang, hutang, kas harian, pengeluaran kas, cocokkan kas, barang masuk, sesuaikan stok, penawaran, riwayat transaksi/pembelian/aktivitas, laporan bisnis, ekspor/impor data, manajemen user, sesi aktif, `OwnerProfileDetailScreen`, `SyncCenterScreen`, `OwnerOnboardingScreen`.
-  - Layar kasir & POS: `TerminalGateScreen`, `CashierPosScreen`, `CashierPaymentScreen`, `CashierMenuScreen`, `CashierSyncScreen`, `CashierCashSessionScreen`, `CashierTransactionHistoryScreen`, `CashierReceivableScreen`, `QuickPinLockOverlay`.
+  - Layar kasir & POS: `TerminalGateScreen`, `CashierPosScreen`, `CashierPaymentScreen`, `CashierMenuScreen`, `CashierSyncScreen`, `CashierTransactionHistoryScreen`, `CashierReceivableScreen`, `QuickPinLockOverlay`.
   - Layar auth & pengaturan belum di-redesign: `ResetPinScreen`, `ForceChangePasswordScreen`, `TenantSelectionScreen`, `AccountSuspendedScreen`, `SharedSettingsScreen`, `SharedProfileScreen`, `SharedEditProfileScreen`, `CredentialChangeModal`.
 
 ## Lupa Kata Sandi (Redesain)

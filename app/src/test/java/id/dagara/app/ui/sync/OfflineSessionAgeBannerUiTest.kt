@@ -6,8 +6,9 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import id.dagara.app.data.sync.OfflineSessionAgePolicy
-import id.dagara.app.ui.cash.CashReconciliationUiState
-import id.dagara.app.ui.cashier.session.CashierCashSessionScreen
+import id.dagara.app.ui.kasir.shift.KasShiftPage
+import id.dagara.app.ui.kasir.shift.KasShiftScreen
+import id.dagara.app.ui.kasir.shift.KasShiftUiState
 import id.dagara.app.ui.theme.DagaraTheme
 import org.junit.Rule
 import org.junit.Test
@@ -22,26 +23,14 @@ class OfflineSessionAgeBannerUiTest {
     val composeRule = createComposeRule()
 
     @Test
-    fun cashierCashSessionScreen_displays48hWarningBanner() {
+    fun kasShiftScreen_displays48hWarningBanner() {
         val openedAt = 1_700_000_000_000L
         val hourMs = OfflineSessionAgePolicy.MILLIS_PER_HOUR
         val warningAlert = OfflineSessionAgePolicy.evaluateOpenedAt(openedAt, openedAt + 48 * hourMs)!!
 
         composeRule.setContent {
             DagaraTheme {
-                CashierCashSessionScreen(
-                    uiState = CashReconciliationUiState(
-                        isUsingLocalActiveSession = true,
-                        offlineSessionAgeAlert = warningAlert
-                    ),
-                    onOpeningCashChanged = {},
-                    onOpenSession = {},
-                    onClosingCashChanged = {},
-                    onClosingNotesChanged = {},
-                    onCloseSession = {},
-                    onShowExpenseDialog = {},
-                    onTransactionHistoryClick = {}
-                )
+                KasShiftScreen(KasShiftUiState(page = KasShiftPage.Closed(last = null), ageAlert = warningAlert), onAction = {})
             }
         }
 
@@ -52,26 +41,14 @@ class OfflineSessionAgeBannerUiTest {
     }
 
     @Test
-    fun cashierCashSessionScreen_displays66hCriticalBanner() {
+    fun kasShiftScreen_displays66hCriticalBanner() {
         val openedAt = 1_700_000_000_000L
         val hourMs = OfflineSessionAgePolicy.MILLIS_PER_HOUR
         val criticalAlert = OfflineSessionAgePolicy.evaluateOpenedAt(openedAt, openedAt + 66 * hourMs)!!
 
         composeRule.setContent {
             DagaraTheme {
-                CashierCashSessionScreen(
-                    uiState = CashReconciliationUiState(
-                        isUsingLocalActiveSession = true,
-                        offlineSessionAgeAlert = criticalAlert
-                    ),
-                    onOpeningCashChanged = {},
-                    onOpenSession = {},
-                    onClosingCashChanged = {},
-                    onClosingNotesChanged = {},
-                    onCloseSession = {},
-                    onShowExpenseDialog = {},
-                    onTransactionHistoryClick = {}
-                )
+                KasShiftScreen(KasShiftUiState(page = KasShiftPage.Closed(last = null), ageAlert = criticalAlert), onAction = {})
             }
         }
 

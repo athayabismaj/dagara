@@ -6,7 +6,7 @@ import id.dagara.app.data.sync.InternetStatus
 import id.dagara.app.data.sync.OfflineStatus
 import id.dagara.app.data.sync.OfflineStatusRepository
 
-/** Memutuskan apakah penjualan dicatat di HP atau langsung ke server. */
+/** Memutuskan apakah penjualan dan catatan kas ditulis di HP dulu atau langsung ke server. */
 internal class CheckoutConnection(private val repository: OfflineStatusRepository?) {
     private var latest: OfflineStatus = OfflineStatus()
 
@@ -22,6 +22,20 @@ internal class CheckoutConnection(private val repository: OfflineStatusRepositor
             BackendStatus.UNREACHABLE -> true
             BackendStatus.UNKNOWN -> probe(repository, force = true)
         }
+    }
+
+    /** Sebelum mengirim, server ditanya dulu supaya kiriman tidak hilang di jalan. */
+    suspend fun isOfflineBeforeSending(): Boolean {
+        val repository = repository ?: return false
+        if (!repository.isOnline() || latest.isKnownOffline()) return true
+        if (repository.currentBackendStatus() == BackendStatus.UNREACHABLE && !repository.isBackendHealthStale()) return true
+        return probe(repository, force = true)
+    }
+
+    /** Kasir menekan Coba lagi: server ditanya sekarang, juga bila baru saja tidak terjangkau. */
+    suspend fun checkNow() {
+        val repository = repository ?: return
+        if (repository.isOnline() && !latest.isKnownOffline()) probe(repository, force = true)
     }
 
     fun markServerUnreachable() {

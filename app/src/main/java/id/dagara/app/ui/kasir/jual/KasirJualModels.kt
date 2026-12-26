@@ -82,7 +82,12 @@ internal fun List<CartProblem>.shortLabel(): String? = when {
 internal sealed interface KasirPayBar {
     data object Hidden : KasirPayBar
 
-    data class NeedShift(val canOpen: Boolean) : KasirPayBar
+    data class NeedShift(
+        val canOpen: Boolean,
+        /** Siapa yang menutup shift sebelumnya dan kapan; `null` bila bukan orang lain. */
+        val closedText: String? = null,
+        val hasCart: Boolean = false,
+    ) : KasirPayBar
 
     data class Pay(
         val kindCount: Int,
@@ -96,9 +101,11 @@ internal sealed interface KasirPayBar {
     ) : KasirPayBar
 }
 
+internal fun CheckoutUiState.needShift() = KasirPayBar.NeedShift(canOpenCashSession, shiftClosedText, hasCart = cartItems.isNotEmpty())
+
 /** Totalnya selalu [CheckoutUiState.finalTotal], angka yang sama dengan Keranjang dan Pembayaran. */
 internal fun CheckoutUiState.payBar(): KasirPayBar {
-    if (!hasActiveCashSession && !isCashSessionLoading) return KasirPayBar.NeedShift(canOpenCashSession)
+    if (!hasActiveCashSession && !isCashSessionLoading) return needShift()
     if (cartItems.isEmpty()) return KasirPayBar.Hidden
     val isBusy = isLoading || isApprovalLoading || (hasAmbiguousCheckout && checkingOrderId == activeOrderId)
     // Pesanan yang belum pasti sudah terkirim; stok sekarang tidak lagi menentukan.

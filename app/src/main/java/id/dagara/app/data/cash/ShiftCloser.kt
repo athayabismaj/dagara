@@ -29,16 +29,19 @@ class ShiftCloser(
     private val sessions: CashSessionLocalDataSource?,
     private val shifts: LocalCashSessionService?,
     private val sendClosing: (suspend (shiftLocalId: Long) -> Boolean)?,
+    private val matcher: ShiftMatcher? = null,
 ) {
     suspend fun close(localId: Long, countedCash: BigDecimal, note: String, isOffline: Boolean): CloseShiftResult {
         val service = shifts ?: return CloseShiftResult.Refused("Shift belum bisa ditutup di HP ini.")
         val serverId = service.find(localId)?.serverId?.takeIf(String::isNotBlank)
         var isUnreachable = isOffline
         if (!isOffline && serverId != null) {
+            val askedAt = sessions?.now() ?: 0L
             when (val current = repository.getSessionById(serverId)) {
                 is RepositoryResult.Success -> {
-                    sessions?.mirrorRemoteSession(current.data)
+                    sessions?.mirrorRemoteSession(current.data, askedAt)
                     if (!current.data.status.equals("OPEN", ignoreCase = true)) return CloseShiftResult.OnServer(current.data, byOther = true)
+                    matcher?.settle(localId)
                 }
                 else -> {
                     isUnreachable = ServerUnavailabilityClassifier.isServerUnavailable(current)
@@ -52,9 +55,10 @@ class ShiftCloser(
         }
         val isSent = !isUnreachable && sendClosing?.invoke(localId) == true
         val onPhone = service.find(localId) ?: closed
+        val askedAt = sessions?.now() ?: 0L
         val result = onPhone.serverId?.takeIf { isSent }?.let { repository.getSessionById(it) } as? RepositoryResult.Success
             ?: return CloseShiftResult.OnPhone(onPhone, isUnreachable)
-        sessions?.mirrorRemoteSession(result.data)
+        sessions?.mirrorRemoteSession(result.data, askedAt)
         return CloseShiftResult.OnServer(result.data, byOther = false)
     }
 

@@ -9,14 +9,15 @@ import id.dagara.app.data.local.model.SyncStatus
 import id.dagara.app.data.local.stock.StockRecheck
 import id.dagara.app.data.remote.ApiEnvelope
 import id.dagara.app.data.remote.ApiErrorParser
+import id.dagara.app.data.remote.ServerUnavailabilityClassifier
 import id.dagara.app.data.remote.v1.CashierSyncReviewDto
 import id.dagara.app.data.remote.v1.SyncResponseDataDto
 import id.dagara.app.data.remote.v1.SyncV1Api
+import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.sync.OfflineSyncCoordinator
 import id.dagara.app.data.sync.runSuspendCatching
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.SerializationException
-import kotlinx.serialization.encodeToString
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
 import retrofit2.Response
@@ -108,10 +109,13 @@ class V1SyncEngine(
 
     /** Hasil kiriman beserta item yang sudah ditandai bila terkirim lewat [GeneralCustomerFallback]. */
     private suspend fun send(item: SyncQueueEntity): Pair<SyncQueueEntity, SyncItemOutcome> {
+        val sentAt = clockMillis()
+        if (item.entityType in SyncEntityType.drawerEntries) database.syncQueueDao().updateFlags(item.id, SentWindow.beforeSending(item, sentAt).flagsJson)
         val first = post(item, item.payloadJson)
         val generalPayload = GeneralCustomerFallback.payloadAfterRefusal(item, first)
         val final = generalPayload?.let { post(item, it) } ?: first
-        return GeneralCustomerFallback.mark(item, sentAsGeneral = generalPayload != null) to
+        val answered = if (item.entityType in SyncEntityType.drawerEntries) SentWindow.afterAnswer(item, final, sentAt) else item
+        return GeneralCustomerFallback.mark(answered, sentAsGeneral = generalPayload != null) to
             SyncOutcomeClassifier.classify(final)
     }
 
@@ -133,7 +137,10 @@ class V1SyncEngine(
         } catch (e: SerializationException) {
             SyncHttpResult.Unreadable(e.message.orEmpty())
         } catch (e: Exception) {
-            SyncHttpResult.Network(e.message ?: "Koneksi ke server gagal.")
+            SyncHttpResult.Network(
+                e.message ?: "Koneksi ke server gagal.",
+                neverLeftPhone = ServerUnavailabilityClassifier.neverLeftPhone(RepositoryResult.Exception(e)),
+            )
         }
     }
 
@@ -148,8 +155,7 @@ class V1SyncEngine(
                             status = SyncStatus.SYNCED,
                             serverId = outcome.serverId ?: item.serverId,
                             documentNumber = outcome.documentNumber ?: item.documentNumber,
-                            flagsJson = outcome.flags.takeIf { it.isNotEmpty() }?.let { SyncPayloads.json.encodeToString(it) }
-                                ?: RejectedContentResend.clear(item).flagsJson,
+                            flagsJson = SyncQueueMarks.withServerFlags(RejectedContentResend.clear(item), outcome.flags).flagsJson,
                             lastError = null,
                             lastErrorCode = null,
                             httpStatus = null,
@@ -222,9 +228,13 @@ class V1SyncEngine(
             }
             is SyncItemOutcome.Paused -> {
                 // Bukan kesalahan item: status & payload tidak diubah sama sekali.
+                dao.updateFlags(item.id, item.flagsJson)
                 acc.copy(paused = outcome)
             }
-            is SyncItemOutcome.AuthRequired -> acc.copy(authRequired = true)
+            is SyncItemOutcome.AuthRequired -> {
+                dao.updateFlags(item.id, item.flagsJson)
+                acc.copy(authRequired = true)
+            }
             is SyncItemOutcome.Failed -> {
                 database.withTransaction {
                     dao.update(
@@ -251,6 +261,7 @@ class V1SyncEngine(
         val dao = database.syncQueueDao()
         val waiting = dao.getByStatusForOwner(SyncStatus.IN_REVIEW, ownerUserId)
         if (waiting.isEmpty()) return@runSuspendCatching 0
+        val askedAt = clockMillis()
         val reviews = fetchReviews()
         val byClientId = reviews.associateBy { it.clientGeneratedId }
         val byReviewId = reviews.associateBy { it.id }
@@ -287,8 +298,11 @@ class V1SyncEngine(
                     if (item.entityType == SyncEntityType.TRANSACTION) stockRecheck.requestAll()
                     changed++
                 }
-                else -> if (review.reasonCode.isNotBlank() && review.reasonCode != item.reviewReasonCode) {
-                    dao.update(item.copy(reviewId = review.id, reviewReasonCode = review.reasonCode, updatedAt = now))
+                else -> {
+                    if (review.reasonCode.isNotBlank() && review.reasonCode != item.reviewReasonCode) {
+                        dao.update(item.copy(reviewId = review.id, reviewReasonCode = review.reasonCode, updatedAt = now))
+                    }
+                    if (item.entityType in SyncEntityType.drawerEntries) dao.updateFlags(item.id, SentWindow.stillWaiting(item, askedAt).flagsJson)
                 }
             }
         }

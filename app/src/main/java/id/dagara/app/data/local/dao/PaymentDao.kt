@@ -17,13 +17,10 @@ interface PaymentDao {
     @Query("SELECT * FROM local_payments WHERE transactionLocalId = :transactionLocalId AND deletedAt IS NULL ORDER BY paidAt ASC")
     suspend fun getByTransaction(transactionLocalId: Long): List<LocalPaymentEntity>
 
-    /**
-     * Pembayaran tunai shift ini yang belum terkirim atau terkirim setelah [syncedAfter]. Penjualan yang dibatalkan dan yang
-     * diputuskan pemilik untuk tidak dicatat tidak dihitung.
-     */
+    /** Pembayaran tunai per penjualan di shift ini. Penjualan yang dibatalkan dan yang diputuskan pemilik untuk tidak dicatat tidak dihitung. */
     @Query(
         """
-        SELECT COALESCE(SUM(p.amount), 0)
+        SELECT t.localId AS transactionLocalId, COALESCE(SUM(p.amount), 0) AS amount
         FROM local_payments p
         INNER JOIN local_transactions t ON t.localId = p.transactionLocalId
         WHERE t.cashSessionLocalId = :cashSessionLocalId
@@ -32,10 +29,10 @@ interface PaymentDao {
             AND t.syncStatus != 'DISMISSED'
             AND UPPER(t.status) NOT IN ('VOIDED', 'VOID', 'REFUNDED', 'REFUND')
             AND UPPER(p.method) IN ('TUNAI', 'CASH')
-            AND (t.syncedAt IS NULL OR t.syncedAt > :syncedAfter)
+        GROUP BY t.localId
         """
     )
-    suspend fun sumCashPaymentsAfter(cashSessionLocalId: Long, syncedAfter: Long): ScaledDecimal2
+    suspend fun getCashPerSale(cashSessionLocalId: Long): List<SaleCash>
 
     @Query("SELECT * FROM local_payments WHERE syncStatus = :status ORDER BY createdAt ASC LIMIT :limit")
     suspend fun getBySyncStatus(status: SyncStatus, limit: Int): List<LocalPaymentEntity>
@@ -128,3 +125,5 @@ interface PaymentDao {
         syncedStatus: SyncStatus = SyncStatus.SYNCED,
     ): Int
 }
+
+data class SaleCash(val transactionLocalId: Long, val amount: ScaledDecimal2)

@@ -155,7 +155,37 @@ interface CashSessionV1Api {
     ): Response<ApiEnvelope<CashExpenseDto>>
 
     @GET("/api/v1/sales/cash-sessions/{id}/expenses")
-    suspend fun listExpenses(@Path("id") id: String): Response<ApiEnvelope<List<CashExpenseDto>>>
+    suspend fun listExpenses(
+        @Path("id") id: String,
+        @Query("includeVoided") includeVoided: Boolean? = null,
+    ): Response<ApiEnvelope<List<CashExpenseDto>>>
+
+    @POST("/api/v1/sales/cash-sessions/{id}/expenses/{entryId}/void")
+    suspend fun voidExpense(
+        @Path("id") id: String,
+        @Path("entryId") entryId: String,
+        @Body request: VoidCashEntryRequestDto,
+    ): Response<ApiEnvelope<CashExpenseDto>>
+
+    @POST("/api/v1/sales/cash-sessions/{id}/cash-ins")
+    suspend fun createCashIn(
+        @Path("id") id: String,
+        @Body request: CreateCashExpenseRequestDto,
+        @Header("X-Device-Id") deviceId: String,
+    ): Response<ApiEnvelope<CashInDto>>
+
+    @GET("/api/v1/sales/cash-sessions/{id}/cash-ins")
+    suspend fun listCashIns(
+        @Path("id") id: String,
+        @Query("includeVoided") includeVoided: Boolean? = null,
+    ): Response<ApiEnvelope<List<CashInDto>>>
+
+    @POST("/api/v1/sales/cash-sessions/{id}/cash-ins/{entryId}/void")
+    suspend fun voidCashIn(
+        @Path("id") id: String,
+        @Path("entryId") entryId: String,
+        @Body request: VoidCashEntryRequestDto,
+    ): Response<ApiEnvelope<CashInDto>>
 
     @GET("/api/v1/sales/cash-expenses")
     suspend fun listCrossSessionExpenses(

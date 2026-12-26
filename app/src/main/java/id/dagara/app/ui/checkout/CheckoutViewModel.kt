@@ -63,6 +63,7 @@ import id.dagara.app.ui.checkout.submit.OfflineCheckoutSubmitter
 import id.dagara.app.ui.checkout.submit.OnlineCheckoutSubmitter
 import id.dagara.app.ui.common.UiText
 import id.dagara.app.ui.common.viewModelFactory
+import id.dagara.app.ui.kasir.shift.closedText
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
@@ -509,23 +510,14 @@ class CheckoutViewModel(
                 }
 
                 if (connection.isOffline()) {
-                    if (!restoreLocalOpenCashSessionIfAvailable()) {
-                        _uiState.update { state ->
-                            state.copy(
-                                activeCashSession = null,
-                                hasActiveCashSession = false,
-                                isCashSessionLoading = false,
-                                cashSessionError = null
-                            )
-                        }
-                    }
+                    if (!restoreLocalOpenCashSessionIfAvailable()) showNoShift()
                     return@launch
                 }
 
                 when (val found = activeShifts.find(resolveCashierUserId())) {
                     is ActiveShift.OnServer -> showShift(found.session.toActiveCashSessionUi(localId = found.local?.localId))
                     is ActiveShift.OnPhone -> showShift(found.session.toActiveCashSessionUi())
-                    ActiveShift.None -> showShift(null)
+                    ActiveShift.None -> showNoShift()
                     is ActiveShift.Unknown -> {
                         val serverUnavailable = ServerUnavailabilityClassifier.isServerUnavailable(found.failure)
                         if (serverUnavailable) connection.markServerUnreachable()
@@ -547,7 +539,15 @@ class CheckoutViewModel(
             hasActiveCashSession = shift != null,
             isCashSessionLoading = false,
             cashSessionError = problem,
+            shiftClosedText = null,
         )
+    }
+
+    /** Keranjang tidak disentuh, jadi bisa dilanjutkan di shift berikutnya. */
+    private suspend fun showNoShift() {
+        val closed = resolveCashierUserId()?.let { id -> runSuspendCatching { cashSessionLocalDataSource?.shiftClosedByOther(id) }.getOrNull() }
+        showShift(null)
+        _uiState.update { it.copy(shiftClosedText = closed?.closedText(Instant.ofEpochMilli(clockMillis()), businessZone())) }
     }
 
     /** Selama shift belum dikenal server, penjualannya disimpan di HP supaya tidak ditolak atau masuk ke shift lain. */

@@ -12,6 +12,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -38,6 +39,17 @@ class CashAmountTest {
 
         assertEquals("100000", phone.app.uiState.value.amountPaidInput)
         assertEquals("ongkir di luar total", BigDecimal("70000"), phone.app.uiState.value.finalTotal)
+    }
+
+    @Test fun `pemisah ribuan dan sen nol dibaca sebagai rupiah yang sama`() = phone { phone ->
+        phone.fillCart(PaymentMethod.TUNAI)
+        val typed = mapOf("80000" to 80_000L, "80.000" to 80_000L, "1.250.000" to 1_250_000L, "80000,00" to 80_000L, "80.000,0" to 80_000L)
+        for ((raw, rupiah) in typed) {
+            phone.app.onAmountPaidChanged(raw)
+            val state = phone.app.uiState.value
+            assertNull(raw, state.paymentProblem())
+            assertEquals(raw, 0, state.amountTendered().compareTo(rupiah.toBigDecimal()))
+        }
     }
 
     // B-7: uang pas tetap di atas total server yang lebih rendah

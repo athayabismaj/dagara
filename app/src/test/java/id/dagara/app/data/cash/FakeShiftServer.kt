@@ -3,7 +3,9 @@ package id.dagara.app.data.cash
 import id.dagara.app.data.local.database.RoomPendingSubmissionStore
 import id.dagara.app.data.local.database.TbTerminalDatabase
 import id.dagara.app.data.remote.ApiEnvelope
+import id.dagara.app.data.remote.v1.CashEntryVoidDto
 import id.dagara.app.data.remote.v1.CashExpenseDto
+import id.dagara.app.data.remote.v1.CashInDto
 import id.dagara.app.data.remote.v1.CashSessionDto
 import id.dagara.app.data.remote.v1.CashSessionSummaryDto
 import id.dagara.app.data.remote.v1.CashSessionV1Api
@@ -18,6 +20,7 @@ import id.dagara.app.data.remote.v1.SyncOpenCashSessionRequestDto
 import id.dagara.app.data.remote.v1.SyncResponseDataDto
 import id.dagara.app.data.remote.v1.SyncV1Api
 import id.dagara.app.data.remote.v1.TransactionV1Api
+import id.dagara.app.data.remote.v1.VoidCashEntryRequestDto
 import id.dagara.app.data.repository.v1.V1CashReconciliationRepository
 import id.dagara.app.data.sync.v1.SyncPayloads
 import id.dagara.app.ui.transaksi.barangmasuk.unusedProxy
@@ -29,6 +32,8 @@ import okhttp3.RequestBody
 import okhttp3.ResponseBody.Companion.toResponseBody
 import okio.Buffer
 import retrofit2.Response
+
+internal class ServerReview(val save: () -> String, var status: String = "PENDING")
 
 /** Satu shift seperti yang tersimpan di server. */
 internal class ServerShift(
@@ -45,16 +50,20 @@ internal class ServerShift(
     var expectedAtClose: Long? = null
     var cashSales = 0L
     var receivableCash = 0L
-    var manualCashIn = 0L
+    /** Kas masuk yang tidak dirinci di [cashIns]. */
+    var otherCashIn = 0L
     var returnedCash = 0L
     var hasPendingReviews = false
     val saleIds = mutableListOf<String>()
     val expenses = mutableListOf<CashExpenseDto>()
-    val cashIns = mutableListOf<SyncCashExpenseRequestDto>()
+    val cashIns = mutableListOf<CashInDto>()
+    var closedByOwner = false
+    var isCashCounted = true
 
     val isOpen: Boolean get() = closedAt == null
-    val expectedCash: Long
-        get() = openingCash + cashSales + receivableCash + manualCashIn - expenses.sumOf { it.amount } - returnedCash
+    val manualCashIn: Long get() = otherCashIn + cashIns.filter { it.void == null }.sumOf { it.amount }
+    val cashOut: Long get() = expenses.filter { it.void == null }.sumOf { it.amount }
+    val expectedCash: Long get() = openingCash + cashSales + receivableCash + manualCashIn - cashOut - returnedCash
 }
 
 /**
@@ -65,6 +74,18 @@ internal class FakeShiftServer(private val clockMillis: () -> Long) {
     val shifts = mutableListOf<ServerShift>()
     val reviews = mutableListOf<String>()
 
+    /** Tinjauan di server; kuncinya `clientGeneratedId`. */
+    private val reviewItems = linkedMapOf<String, ServerReview>()
+
+    /** Kiriman ini masuk tinjauan pemilik, bukan langsung tersimpan. */
+    var sendsToReview = false
+
+    /** Pemilik menerima atau tidak mencatat semua yang sedang ditinjau. */
+    fun decideReviews(isAccepted: Boolean) = reviewItems.filterValues { it.status == "PENDING" }.forEach { (clientId, review) ->
+        review.status = if (isAccepted) "ACCEPTED" else "DISMISSED"
+        if (isAccepted) syncedIds[clientId] = review.save()
+    }
+
     /** Nama endpoint yang dipanggil, urut datangnya. */
     val calls = mutableListOf<String>()
 
@@ -74,8 +95,14 @@ internal class FakeShiftServer(private val clockMillis: () -> Long) {
     /** Dijawab sebelum kunci atau identitasnya dicari. */
     val answers = mutableMapOf<String, Response<Any>>()
 
+    /** Jawaban di [answers] dipakai terus sampai dibuang. */
+    var repeatsAnswers = false
+
     /** Internet putus: tidak ada yang sampai. */
     var isDown = false
+
+    /** Kiriman pasti tidak berangkat, bukan jawaban yang hilang. */
+    var refusesConnection = false
     private val byKey = mutableMapOf<String, Any>()
     private val syncedIds = mutableMapOf<String, String>()
 
@@ -85,7 +112,12 @@ internal class FakeShiftServer(private val clockMillis: () -> Long) {
         ServerShift("srv-shift-${shifts.size + 1}", openingCash, openedAt, terminal, clientId).also(shifts::add)
 
     /** Pemilik menutup paksa shift yang sedang terbuka. */
-    fun closeByOwner(closingCash: Long) = close(active!!, closingCash, now())
+    fun closeByOwner(closingCash: Long, isCounted: Boolean = true) {
+        val shift = active!!
+        shift.closedByOwner = true
+        shift.isCashCounted = isCounted
+        close(shift, closingCash, now())
+    }
 
     /** Kas keluar yang sudah tersimpan dengan [key], tetapi jawabannya tidak pernah sampai ke versi lama. */
     fun expenseSentByOldVersion(shift: ServerShift, key: String, amount: Long, category: String, description: String) {
@@ -97,8 +129,9 @@ internal class FakeShiftServer(private val clockMillis: () -> Long) {
     @Suppress("UNCHECKED_CAST")
     private fun <T> handle(name: String, answer: () -> Response<T>): Response<T> {
         calls += name
+        if (refusesConnection) throw java.net.ConnectException("refused")
         if (isDown) throw IOException("unexpected end of stream")
-        answers.remove(name)?.let { return it as Response<T> }
+        (if (repeatsAnswers) answers[name] else answers.remove(name))?.let { return it as Response<T> }
         val result = answer()
         if (name in losesAnswerOf) {
             losesAnswerOf.clear()
@@ -119,10 +152,11 @@ internal class FakeShiftServer(private val clockMillis: () -> Long) {
         cashierName = "Sari", status = if (shift.isOpen) "OPEN" else "CLOSED", openedAt = shift.openedAt, closedAt = shift.closedAt,
         openingCash = shift.openingCash, expectedCash = shift.expectedCash, closingCash = shift.closingCash,
         difference = shift.closingCash?.let { it - shift.expectedCash }, totalCashSales = shift.cashSales,
-        totalExpenses = shift.expenses.sumOf { it.amount }, totalCashInReceivable = shift.receivableCash, totalManualCashIn = shift.manualCashIn,
+        totalExpenses = shift.cashOut, totalCashInReceivable = shift.receivableCash, totalManualCashIn = shift.manualCashIn,
         totalCashOutReversal = shift.returnedCash, hasPendingReviews = shift.hasPendingReviews,
         transactionCount = shift.saleIds.size.toLong(), totalSales = shift.cashSales, netCashSales = shift.cashSales - shift.returnedCash,
-        totalNonCashSales = 0,
+        totalNonCashSales = 0, closedByUserId = if (shift.isOpen) null else if (shift.closedByOwner) "pemilik-1" else "kasir-1",
+        closedByName = if (shift.closedByOwner) "Budi" else null, closeMode = if (shift.closedByOwner) "FORCE" else null, cashCounted = shift.isCashCounted,
     )
 
     private fun close(shift: ServerShift, closingCash: Long, at: String) {
@@ -132,10 +166,33 @@ internal class FakeShiftServer(private val clockMillis: () -> Long) {
         shift.expectedAtClose = shift.expectedCash
     }
 
-    private fun expense(shift: ServerShift, amount: Long, category: String, description: String) = CashExpenseDto(
+    private fun expense(shift: ServerShift, amount: Long, category: String, description: String, occurredAt: String = now()) = CashExpenseDto(
         id = "exp-${shift.id}-${shift.expenses.size + 1}", expenseNumber = "EXP-${shift.expenses.size + 1}", cashSessionId = shift.id,
-        amount = amount, category = category, description = description, occurredAt = now(), createdBy = "kasir-1", createdByName = "Sari",
+        amount = amount, category = category, description = description, occurredAt = occurredAt, createdBy = "kasir-1", createdByName = "Sari",
     ).also(shift.expenses::add)
+
+    private fun cashIn(shift: ServerShift, amount: Long, category: String, description: String, occurredAt: String = now()) = CashInDto(
+        id = "cash-in-${shift.cashIns.size + 1}", cashInNumber = "KMS-${shift.cashIns.size + 1}", cashSessionId = shift.id,
+        amount = amount, category = category, description = description, occurredAt = occurredAt,
+    ).also(shift.cashIns::add)
+
+    private fun <T : Any> voidEntry(
+        shiftId: String, entryId: String, request: VoidCashEntryRequestDto, entries: (ServerShift) -> MutableList<T>, idOf: (T) -> String,
+        isVoided: (T) -> Boolean, voided: (T, CashEntryVoidDto) -> T,
+    ): Response<ApiEnvelope<T>> = once("void:${request.idempotencyKey}") {
+        val shift = shifts.first { it.id == shiftId }
+        val rows = entries(shift)
+        val index = rows.indexOfFirst { idOf(it) == entryId }
+        when {
+            !shift.isOpen -> refusal(409, "SESSION_NOT_OPEN")
+            index < 0 -> refusal(404, "CASH_ENTRY_NOT_FOUND")
+            isVoided(rows[index]) -> refusal(409, "CASH_ENTRY_ALREADY_VOIDED")
+            else -> {
+                rows[index] = voided(rows[index], CashEntryVoidDto(request.reason, now(), "Sari"))
+                Response.success(201, ApiEnvelope(data = rows[index]))
+            }
+        }
+    }
 
     val cashApi: CashSessionV1Api = object : CashSessionV1Api by unusedProxy<CashSessionV1Api>() {
         override suspend fun getActive(): Response<ApiEnvelope<CashSessionDto?>> = handle("active") { Response.success(ApiEnvelope(data = active?.let(::dto))) }
@@ -151,7 +208,7 @@ internal class FakeShiftServer(private val clockMillis: () -> Long) {
                     data = CashSessionSummaryDto(
                         sessionId = shift.id, sessionNumber = "SHF-${shift.id.takeLast(1)}", terminalCode = shift.terminal,
                         status = if (shift.isOpen) "OPEN" else "CLOSED", openingCash = shift.openingCash, totalCashSales = shift.cashSales,
-                        totalCashInReceivable = shift.receivableCash, totalManualCashIn = shift.manualCashIn, totalExpenses = shift.expenses.sumOf { it.amount },
+                        totalCashInReceivable = shift.receivableCash, totalManualCashIn = shift.manualCashIn, totalExpenses = shift.cashOut,
                         totalCashOutReversal = shift.returnedCash, expectedCash = shift.expectedCash, closingCash = shift.closingCash,
                         difference = shift.closingCash?.let { it - shift.expectedCash }, transactionCount = shift.saleIds.size.toLong(),
                         totalSales = shift.cashSales, netCashSales = shift.cashSales - shift.returnedCash, totalNonCashSales = 0,
@@ -165,14 +222,34 @@ internal class FakeShiftServer(private val clockMillis: () -> Long) {
                 val shift = shifts.first { it.id == id }
                 when {
                     !shift.isOpen -> refusal(409, "SESSION_NOT_OPEN")
-                    !shift.hasPendingReviews && request.amount > shift.expectedCash -> refusal(422, "CASH_DRAWER_INSUFFICIENT")
+                    !shift.hasPendingReviews && request.amount > shift.expectedCash -> refusal(422, "CASH_DRAWER_INSUFFICIENT", """{"expectedCash":${shift.expectedCash}}""")
                     else -> Response.success(201, ApiEnvelope(data = expense(shift, request.amount, request.category, request.description)))
                 }
             }
         }
 
-        override suspend fun listExpenses(id: String) = handle("expenses") {
-            Response.success(ApiEnvelope(data = shifts.first { it.id == id }.expenses.toList()))
+        override suspend fun listExpenses(id: String, includeVoided: Boolean?) = handle("expenses") {
+            Response.success(ApiEnvelope(data = shifts.first { it.id == id }.expenses.filter { includeVoided == true || it.void == null }))
+        }
+
+        override suspend fun createCashIn(id: String, request: CreateCashExpenseRequestDto, deviceId: String) = handle("cash-in") {
+            once("cash-in:${request.idempotencyKey}") {
+                val shift = shifts.first { it.id == id }
+                if (!shift.isOpen) refusal(409, "SESSION_NOT_OPEN")
+                else Response.success(201, ApiEnvelope(data = cashIn(shift, request.amount, request.category, request.description)))
+            }
+        }
+
+        override suspend fun listCashIns(id: String, includeVoided: Boolean?) = handle("cash-ins") {
+            Response.success(ApiEnvelope(data = shifts.first { it.id == id }.cashIns.filter { includeVoided == true || it.void == null }))
+        }
+
+        override suspend fun voidExpense(id: String, entryId: String, request: VoidCashEntryRequestDto) = handle("void-expense") {
+            voidEntry(id, entryId, request, { it.expenses }, { it.id }, { it.void != null }) { entry, void -> entry.copy(void = void) }
+        }
+
+        override suspend fun voidCashIn(id: String, entryId: String, request: VoidCashEntryRequestDto) = handle("void-cash-in") {
+            voidEntry(id, entryId, request, { it.cashIns }, { it.id }, { it.void != null }) { entry, void -> entry.copy(void = void) }
         }
     }
 
@@ -198,23 +275,19 @@ internal class FakeShiftServer(private val clockMillis: () -> Long) {
         override suspend fun cashExpense(body: RequestBody, deviceId: String) = handle("sync-expense") {
             val request = SyncPayloads.json.decodeFromString<SyncCashExpenseRequestDto>(body.text())
             val shift = find(request.sessionRef) ?: return@handle missingShift()
-            sync(request.clientGeneratedId) { expense(shift, request.amount, request.category, request.description).id }
+            syncEntry(request.clientGeneratedId) { expense(shift, request.amount, request.category, request.description, request.occurredAt).id }
         }
 
         override suspend fun cashIn(body: RequestBody, deviceId: String) = handle("sync-cash-in") {
             val request = SyncPayloads.json.decodeFromString<SyncCashExpenseRequestDto>(body.text())
             val shift = find(request.sessionRef) ?: return@handle missingShift()
-            sync(request.clientGeneratedId) {
-                shift.cashIns += request
-                shift.manualCashIn += request.amount
-                "cash-in-${shift.cashIns.size}"
-            }
+            syncEntry(request.clientGeneratedId) { cashIn(shift, request.amount, request.category, request.description, request.occurredAt).id }
         }
 
         override suspend fun checkout(body: RequestBody, deviceId: String) = handle("sync-checkout") {
             val request = SyncPayloads.json.decodeFromString<SyncCheckoutRequestDto>(body.text())
             val shift = find(request.sessionRef) ?: return@handle missingShift()
-            sync(request.clientGeneratedId) {
+            syncEntry(request.clientGeneratedId) {
                 shift.saleIds += request.receiptNumber
                 shift.cashSales += request.totals.total
                 "tx-${request.receiptNumber}"
@@ -222,7 +295,10 @@ internal class FakeShiftServer(private val clockMillis: () -> Long) {
         }
 
         override suspend fun listReviews(deviceId: String, page: Int, limit: Int, status: String?): Response<ApiEnvelope<List<CashierSyncReviewDto>>> =
-            handle("reviews") { Response.success(ApiEnvelope(data = emptyList())) }
+            handle("reviews") {
+                val rows = reviewItems.map { (id, review) -> CashierSyncReviewDto(id = "rev-$id", kind = "CHECKOUT", clientGeneratedId = id, status = review.status, resultingResourceId = syncedIds[id]) }
+                Response.success(ApiEnvelope(data = rows))
+            }
     }
 
     val transactionApi: TransactionV1Api = object : TransactionV1Api by unusedProxy<TransactionV1Api>() {
@@ -231,6 +307,13 @@ internal class FakeShiftServer(private val clockMillis: () -> Long) {
             sessionId: String?, startDate: String?, endDate: String?, includeItems: Boolean?, flags: List<String>?, sort: String?,
             includeSummary: Boolean?,
         ): Response<ApiEnvelope<List<CashierTransactionDto>>> = handle("transactions") { Response.success(ApiEnvelope(data = emptyList())) }
+    }
+
+    /** Penjualan atau catatan kas; bisa masuk tinjauan. */
+    private fun syncEntry(clientId: String, create: () -> String): Response<ApiEnvelope<SyncResponseDataDto>> {
+        if (clientId in syncedIds || !sendsToReview && clientId !in reviewItems) return sync(clientId, create)
+        reviewItems.getOrPut(clientId) { ServerReview(create) }
+        return Response.success(202, ApiEnvelope(data = SyncResponseDataDto("IN_REVIEW", reviewId = "rev-$clientId", reasonCode = "OFFLINE_PRICE_CONFLICT")))
     }
 
     private inline fun sync(clientId: String, create: () -> String): Response<ApiEnvelope<SyncResponseDataDto>> {

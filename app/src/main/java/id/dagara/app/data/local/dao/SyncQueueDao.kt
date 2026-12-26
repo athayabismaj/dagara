@@ -243,6 +243,25 @@ interface SyncQueueDao {
     @Query("SELECT MIN(nextAttemptAt) FROM sync_queue WHERE status = :pending AND (ownerUserId = :ownerUserId OR ownerUserId IS NULL) AND nextAttemptAt > :nowMillis")
     suspend fun nextDeferredAttemptAt(ownerUserId: String, nowMillis: Long, pending: SyncStatus = SyncStatus.PENDING): Long?
 
+    @Query("UPDATE sync_queue SET flagsJson = :flagsJson WHERE id = :id")
+    suspend fun updateFlags(id: Long, flagsJson: String?)
+
+    /** Penjualan dan catatan kas shift [cashSessionLocalId], juga yang sudah terkirim. */
+    @Query(
+        """
+        SELECT * FROM sync_queue
+        WHERE (entityType = :transactionType AND entityLocalId IN
+                (SELECT localId FROM local_transactions WHERE cashSessionLocalId = :cashSessionLocalId))
+            OR (entityType IN (:cashEntryTypes) AND entityLocalId IN
+                (SELECT localId FROM local_cash_expenses WHERE cashSessionLocalId = :cashSessionLocalId))
+        """
+    )
+    suspend fun getAllInCashSession(
+        cashSessionLocalId: Long,
+        transactionType: SyncEntityType = SyncEntityType.TRANSACTION,
+        cashEntryTypes: List<SyncEntityType> = SyncEntityType.cashEntries,
+    ): List<SyncQueueEntity>
+
     /** Penjualan dan catatan kas shift [cashSessionLocalId] yang masih antre (menahan penutupan shift). */
     @Query(
         """

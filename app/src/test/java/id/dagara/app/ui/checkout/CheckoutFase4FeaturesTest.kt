@@ -4,7 +4,6 @@ import id.dagara.app.data.model.CashSession
 import id.dagara.app.data.model.CashTransactionDetail
 import id.dagara.app.data.model.CashTransactionItem
 import id.dagara.app.data.model.Customer
-import id.dagara.app.data.printer.CashSessionSummaryFormatter
 import id.dagara.app.data.printer.DeliveryOrderFormatter
 import org.junit.Assert.*
 import org.junit.Test
@@ -75,43 +74,6 @@ class CheckoutFase4FeaturesTest {
         assertTrue(waText.contains("Jl. Sukajadi No. 12"))
         assertTrue(waText.contains("5 Sak - Semen Gresik 50kg"))
         assertTrue(waText.contains("[ ]"))
-    }
-
-    @Test
-    fun `cash session summary formatter builds valid shift settlement slip and WhatsApp report`() {
-        val sampleSession = CashSession(
-            id = "SESSION-SHIFT-101",
-            userId = "user-1",
-            userName = "Ahmad Pratama",
-            openedAt = "2026-10-29T08:00:00Z",
-            closedAt = "2026-10-29T16:00:00Z",
-            openingCash = BigDecimal("200000"),
-            closingCash = BigDecimal("1500000"),
-            systemCash = BigDecimal("1480000"),
-            difference = BigDecimal("20000"), // Selisih lebih Rp 20.000
-            totalExpenses = BigDecimal("50000"),
-            notes = "Kas balance, ada tip pembeli Rp 20rb",
-            status = "CLOSED"
-        )
-
-        val bytes = CashSessionSummaryFormatter.buildShiftSettlementBytes(
-            session = sampleSession,
-            storeName = "TB TERMINAL",
-            paperSize = "58mm"
-        )
-
-        assertNotNull(bytes)
-        assertTrue(bytes.isNotEmpty())
-
-        val waText = CashSessionSummaryFormatter.buildShiftSettlementWhatsAppText(
-            session = sampleSession,
-            storeName = "TB TERMINAL"
-        )
-
-        assertTrue(waText.contains("LAPORAN TUTUP SHIFT KASIR"))
-        assertTrue(waText.contains("Ahmad Pratama"))
-        assertTrue(waText.contains("200.000"))
-        assertTrue(waText.contains("LEBIH (+)"))
     }
 
     @Test

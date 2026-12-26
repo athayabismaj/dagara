@@ -1,6 +1,5 @@
 package id.dagara.app.ui.common
 
-import id.dagara.app.ui.cash.components.applyPettyCashQuickChip
 import java.math.BigDecimal
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -55,14 +54,6 @@ class IdrMoneyInputParserTest {
         assertEquals("0", BigDecimal("0.00").toWholeRupiahInputText())
         assertEquals("1250000", BigDecimal("1250000").toWholeRupiahInputText())
         assertEquals("1500,5", BigDecimal("1500.50").toWholeRupiahInputText())
-    }
-
-    @Test
-    fun pettyCashQuickChip_plus20rb_formatsAndParsesCleanly() {
-        assertEquals("20.000", applyPettyCashQuickChip("", 20_000L))
-        assertEquals("20.000", applyPettyCashQuickChip("0", 20_000L))
-        assertEquals("40.000", applyPettyCashQuickChip("20.000", 20_000L))
-        assertEquals("40.000", applyPettyCashQuickChip("20000,00", 20_000L))
     }
 
     @Test

@@ -11,7 +11,6 @@ import androidx.navigation.navArgument
 import id.dagara.app.data.di.AppContainer
 import id.dagara.app.data.di.onServerCashMoved
 import id.dagara.app.data.session.SessionManager
-import id.dagara.app.ui.cashier.session.CashierCloseShiftScreen
 import id.dagara.app.ui.kasharian.KasHarianRoute
 import id.dagara.app.ui.kasharian.KasHarianTab
 import id.dagara.app.ui.cashier.transactions.CashierReceiptDetailScreen
@@ -19,6 +18,7 @@ import id.dagara.app.ui.cashier.transactions.CashierTransactionHistoryScreen
 import id.dagara.app.ui.cashier.transactions.CashierTransactionHistoryViewModel
 import id.dagara.app.ui.cashier.transactions.resolveBusinessZoneId
 import id.dagara.app.ui.kasir.shell.KasirLaporanRoute
+import id.dagara.app.ui.kasir.shift.KasShiftRoute
 import id.dagara.app.ui.quotations.QuotationsScreen
 import id.dagara.app.ui.transaksi.detail.DetailStrukRoute
 import id.dagara.app.ui.transaksi.riwayat.RiwayatPenjualanRoute
@@ -45,32 +45,7 @@ internal fun NavGraphBuilder.salesGraph(navController: NavHostController, sessio
                     }
                 }
 
-                CashierCloseShiftScreen(
-                    name = sessionUser.name,
-                    role = sessionUser.role,
-                    cashReconciliationRepository = appContainer.cashReconciliationRepository,
-                    cashSessionLocalDataSource = appContainer.cashSessionLocalDataSource,
-                    localCashSessionService = appContainer.localCashSessionService,
-                    localCashExpenseService = appContainer.localCashExpenseService,
-                    offlineStatusRepository = appContainer.offlineStatusRepository,
-                    offlineSyncScheduler = appContainer.offlineSyncScheduler,
-                    terminalReceiptSequenceManager = appContainer.terminalReceiptSequenceManager,
-                    thermalPrinterManager = appContainer.thermalPrinterManager,
-                    cashierUserId = sessionUser.userId ?: sessionUser.name,
-                    cashierNameFallback = sessionUser.name,
-                    onBack = {
-                        navController.navigateToCashierPosRoot()
-                    },
-                    onTransactionHistoryClick = {
-                        navController.navigate(AppRoute.CashierTransactionHistory.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onLogout = logout,
-                    onCashMoved = appContainer.cashDrawer::open,
-                    shiftSender = appContainer.shiftSender,
-                    cashOuts = appContainer.cashOutSubmitter,
-                )
+                KasShiftRoute(sessionUser, appContainer, onBack = { navController.navigateToCashierPosRoot() }, onLogout = logout)
             }
         }
 
@@ -262,32 +237,7 @@ internal fun NavGraphBuilder.salesGraph(navController: NavHostController, sessio
                 }
 
                 if (sessionUser.role.trim().equals("kasir", ignoreCase = true)) {
-                    CashierCloseShiftScreen(
-                        name = sessionUser.name,
-                        role = sessionUser.role,
-                        cashReconciliationRepository = appContainer.cashReconciliationRepository,
-                        cashSessionLocalDataSource = appContainer.cashSessionLocalDataSource,
-                        localCashSessionService = appContainer.localCashSessionService,
-                        localCashExpenseService = appContainer.localCashExpenseService,
-                        offlineStatusRepository = appContainer.offlineStatusRepository,
-                        offlineSyncScheduler = appContainer.offlineSyncScheduler,
-                        terminalReceiptSequenceManager = appContainer.terminalReceiptSequenceManager,
-                        thermalPrinterManager = appContainer.thermalPrinterManager,
-                        cashierUserId = sessionUser.userId ?: sessionUser.name,
-                        cashierNameFallback = sessionUser.name,
-                        onBack = {
-                            navController.navigateToCashierPosRoot()
-                        },
-                        onTransactionHistoryClick = {
-                            navController.navigate(AppRoute.CashierTransactionHistory.route) {
-                                launchSingleTop = true
-                            }
-                        },
-                        onLogout = logout,
-                        onCashMoved = appContainer.cashDrawer::open,
-                        shiftSender = appContainer.shiftSender,
-                    cashOuts = appContainer.cashOutSubmitter,
-                    )
+                    KasShiftRoute(sessionUser, appContainer, onBack = { navController.navigateToCashierPosRoot() }, onLogout = logout)
                 } else {
                     val tabArg = backStackEntry.arguments?.getString(AppRoute.CashReconciliation.TAB_ARG)
                     val initialTab = KasHarianTab.fromKey(tabArg)
