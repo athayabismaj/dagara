@@ -1,6 +1,7 @@
 package id.dagara.app.ui.cash
 
 import android.app.Application
+import id.dagara.app.data.local.cashexpense.CashMovementType
 import id.dagara.app.data.cash.FakeShiftServer
 import id.dagara.app.data.local.entity.PendingSubmissionEntity
 import id.dagara.app.data.local.model.SyncEntityType
@@ -95,6 +96,17 @@ class CashOutOnceTest {
             assertEquals("$status $code: laci dibuka sekali", 1, phone.drawerOpened)
             phone.close()
         }
+    }
+
+    @Test fun `kas masuk belum bisa dicatat dari layar ini dan tidak tersimpan diam-diam`() = runTest(dispatcher) {
+        val phone = ShiftPhone(this).also { it.server.addShift(300_000); it.open() }
+        phone.shift.showPettyCashDialog(CashMovementType.CASH_IN)
+        phone.shift.onPettyCashAmountChanged("50000")
+        phone.shift.addPettyCash()
+        advanceUntilIdle()
+        assertEquals("Kas masuk belum bisa dicatat di versi ini.", phone.shift.uiState.value.errorMessage)
+        assertTrue(phone.unsent().isEmpty())
+        phone.close()
     }
 
     @Test fun `diketuk dua kali hanya mencatat satu`() = runTest(dispatcher) {
