@@ -120,6 +120,12 @@ interface PendingSubmissionStore {
         return save(record)
     }
     suspend fun clear(scope: String)
+
+    /** Seperti [clear], tetapi `false` bila catatannya gagal dihapus. */
+    suspend fun tryClear(scope: String): Boolean {
+        clear(scope)
+        return true
+    }
     suspend fun purgeExpired()
 }
 
@@ -172,7 +178,9 @@ class RoomPendingSubmissionStore(
             status == null ||
             isExpired
 
-        if (isInvalid) {
+        // Penjualan yang belum pasti tidak pernah dibuang diam-diam; pemanggil memberi tahu kasir bahwa isinya tidak terbaca.
+        val isUnreadableCheckout = isInvalid && isCheckout
+        if (isInvalid && !isCheckout) {
             runSuspendCatching { dao.delete(ownerUserId, entity.scope) }
             return null
         }
@@ -181,8 +189,8 @@ class RoomPendingSubmissionStore(
             scope = entity.scope,
             idempotencyKey = entity.idempotencyKey,
             intentJson = entity.intentJson,
-            payloadJson = entity.payloadJson,
-            status = status,
+            payloadJson = entity.payloadJson.takeUnless { isUnreadableCheckout },
+            status = status ?: PendingSubmissionStatus.AMBIGUOUS,
             schemaVersion = entity.schemaVersion,
             createdAt = entity.createdAt,
             updatedAt = entity.updatedAt,
@@ -224,10 +232,12 @@ class RoomPendingSubmissionStore(
         }
 
     override suspend fun clear(scope: String) {
-        withConfiguredIo {
-            val ownerUserId = resolveOwnerUserIdOrNull() ?: return@withConfiguredIo
-            runSuspendCatching { dao.delete(ownerUserId, scope) }
-        }
+        tryClear(scope)
+    }
+
+    override suspend fun tryClear(scope: String): Boolean = withConfiguredIo {
+        val ownerUserId = resolveOwnerUserIdOrNull() ?: return@withConfiguredIo false
+        runSuspendCatching { dao.delete(ownerUserId, scope) }.isSuccess
     }
 
     override suspend fun purgeExpired() {

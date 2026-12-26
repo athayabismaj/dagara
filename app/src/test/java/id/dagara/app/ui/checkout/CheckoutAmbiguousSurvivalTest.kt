@@ -47,6 +47,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import id.dagara.app.ui.common.UiText
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -183,7 +184,7 @@ class CheckoutAmbiguousSurvivalTest {
     }
 
     @Test
-    fun corruptAndExpiredPendingCheckoutInRoom_doNotCrashNewViewModel() = runTest(dispatcher) {
+    fun unreadablePendingCheckout_isKeptAndReportedInsteadOfSilentlyDeleted() = runTest(dispatcher) {
         database.pendingSubmissionDao().upsert(
             PendingSubmissionEntity(
                 ownerUserId = "kasir-1",
@@ -203,6 +204,12 @@ class CheckoutAmbiguousSurvivalTest {
 
         assertFalse(vm.uiState.value.hasAmbiguousCheckout)
         assertTrue(vm.uiState.value.cartItems.isEmpty())
+        assertNotNull(database.pendingSubmissionDao().get("kasir-1", PendingSubmissionScopes.CHECKOUT))
+        assertEquals(UiText.DynamicString(UNREADABLE_ORDER_MESSAGE), vm.uiState.value.errorEvent)
+
+        nowMillis += 73L * 60L * 60L * 1000L
+        buildVm(FakeAmbiguousCheckoutRepository())
+        advanceUntilIdle()
         assertNull(database.pendingSubmissionDao().get("kasir-1", PendingSubmissionScopes.CHECKOUT))
     }
 

@@ -39,16 +39,20 @@ internal class CheckoutUncertainOrders(
 
     operator fun contains(orderId: String): Boolean = orderId in orders
 
-    /** Catatan di HP, termasuk bentuk lama (`orderId` kosong). Catatan yang tidak terbaca sama sekali dibuang. */
+    /** Catatan yang isinya tidak terbaca saat [load] terakhir: tetap disimpan, dan kasir perlu memeriksa Riwayat. */
+    var unreadableCount = 0
+        private set
+
+    /** Catatan di HP, termasuk bentuk lama (`orderId` kosong). */
     suspend fun load(): List<UncertainOrder> {
         val records = store?.loadByScopePrefix(PendingSubmissionScopes.CHECKOUT).orEmpty()
             .filter { PendingSubmissionScopes.isCheckout(it.scope) }
-        val decoded = records.mapNotNull { record ->
-            record.toUncertainOrderOrNull() ?: run {
-                store?.clear(record.scope)
-                null
-            }
-        }
+        val decoded = records.mapNotNull { it.toUncertainOrderOrNull() }
+        val unreadable = records.filter { it.toUncertainOrderOrNull() == null }
+        // Setelah tiga hari kasir sudah diberi tahu setiap kali aplikasi dibuka, dan tidak ada lagi yang bisa diperiksa darinya.
+        val (forgotten, kept) = unreadable.partition { clockMillis() - it.createdAt > UNREADABLE_KEPT_MILLIS }
+        forgotten.forEach { store?.clear(it.scope) }
+        unreadableCount = kept.size
         val knownKeys = decoded.filter { it.orderId.isNotEmpty() }.map { it.command.idempotencyKey }.toSet()
         val (duplicates, unique) = decoded.partition { it.orderId.isEmpty() && it.command.idempotencyKey in knownKeys }
         duplicates.forEach { store?.clear(it.scope) }
@@ -95,15 +99,29 @@ internal class CheckoutUncertainOrders(
         orders[orderId]?.let { store?.save(it.toRecord(PendingSubmissionStatus.AMBIGUOUS)) }
     }
 
-    /** Hasilnya sudah pasti (tersimpan atau tidak): catatannya dilepas. */
+    /** Pasti tidak tersimpan: catatannya dilepas. Pesanan yang tersimpan ditutup lewat [OrderClosing]. */
     suspend fun settle(orderId: String) {
         val settled = orders[orderId] ?: return
         orders = orders - orderId
         store?.clear(settled.scope)
     }
 
-    suspend fun saveForOwner(ownerUserId: String, orders: List<UncertainOrder>) {
-        orders.forEach { store?.saveForOwner(ownerUserId, it.toRecord(PendingSubmissionStatus.AMBIGUOUS)) }
+    /** Hanya di penyimpanan; [forget] dipanggil setelah transaksinya sah. */
+    suspend fun deleteRecord(orderId: String): Boolean {
+        val scope = orders[orderId]?.scope ?: return true
+        return store?.tryClear(scope) != false
+    }
+
+    fun forget(orderId: String) {
+        orders = orders - orderId
+    }
+
+    suspend fun saveForOwner(ownerUserId: String) {
+        all.forEach { store?.saveForOwner(ownerUserId, it.toRecord(PendingSubmissionStatus.AMBIGUOUS)) }
+    }
+
+    private companion object {
+        const val UNREADABLE_KEPT_MILLIS = 72L * 60L * 60L * 1000L
     }
 
     private fun UncertainOrder.toRecord(status: PendingSubmissionStatus) = PendingSubmissionRecord(

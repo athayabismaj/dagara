@@ -90,6 +90,9 @@ internal fun offlineSavedMessage(warning: String?): String {
     return warning?.let { "$base $it" } ?: base
 }
 
+internal const val UNREADABLE_ORDER_MESSAGE =
+    "Ada pembayaran lama yang belum pasti dan catatannya tidak terbaca. Cek Riwayat dulu sebelum menjual pesanan yang sama lagi."
+
 internal const val UNCERTAIN_ORDER_MESSAGE =
     "Pesanan ini belum pasti tersimpan. Tekan Periksa lagi, atau tahan dulu untuk melayani pembeli lain."
 private const val SAFE_TO_RECHECK = "Aman ditekan berkali-kali, karena server mengenali kiriman yang sama."

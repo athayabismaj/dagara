@@ -117,14 +117,21 @@ internal class CheckoutCartDraftCoordinator(
             } else {
                 mapped
             }
-            debounced.collect { pair ->
-                persistIfChanged(pair)
-            }
+            debounced.collect { flushNow { uiState.value } }
         }
     }
 
     /** `false` bila HP gagal menyimpannya; pemanggil tidak boleh menghapus catatan pesanan yang belum pasti. */
-    suspend fun flushNow(state: CheckoutUiState): Boolean = persistIfChanged(encodePair(state))
+    suspend fun flushNow(state: () -> CheckoutUiState): Boolean = writeLock.withLock { persistIfChanged(encodePair(state())) }
+
+    /**
+     * Menutup pesanan: [commit] menulis drafnya di dalam transaksi penyimpanan dan menjawab apakah transaksinya sah. Selama
+     * itu draf lain menunggu, dan yang menyusul selalu menulis keadaan terbaru, jadi keranjang lama tidak bisa tertulis lagi.
+     */
+    suspend fun whileClosingOrder(commit: suspend (writeDraft: suspend (CheckoutUiState) -> Boolean) -> Boolean): Boolean =
+        writeLock.withLock {
+            commit { state -> persistIfChanged(encodePair(state)) }.also { committed -> if (!committed) lastSavedPair = null }
+        }
 
     fun stopForLogout() {
         stoppedForLogout = true
@@ -132,16 +139,15 @@ internal class CheckoutCartDraftCoordinator(
         observeJob = null
     }
 
-    suspend fun flushForOwner(ownerUserId: String?, state: CheckoutUiState) {
+    /** Menunggu penyimpanan yang sedang berjalan, supaya keranjang yang baru terjual tidak ditulis lagi saat keluar. */
+    suspend fun flushForOwner(ownerUserId: String, state: () -> CheckoutUiState, alongside: suspend () -> Unit) {
         stopForLogout()
-        val resolvedOwner = ownerUserId?.trim()?.takeIf(String::isNotBlank) ?: return
-        val pair = encodePair(state)
-        lastSavedPair = pair
-        store.saveForOwner(resolvedOwner, pair.first, pair.second)
-    }
-
-    suspend fun flushAndStopForOwner(ownerUserId: String?, state: CheckoutUiState) {
-        flushForOwner(ownerUserId, state)
+        writeLock.withLock {
+            val pair = encodePair(state())
+            lastSavedPair = pair
+            store.saveForOwner(ownerUserId, pair.first, pair.second)
+            alongside()
+        }
     }
 
     fun stop() {
@@ -154,12 +160,10 @@ internal class CheckoutCartDraftCoordinator(
             CheckoutCartDraftCodec.encodeHeldCarts(state.heldCarts)
     }
 
-    private suspend fun persistIfChanged(pair: Pair<String?, String?>): Boolean = writeLock.withLock {
-        when {
-            stoppedForLogout -> false
-            lastSavedPair == pair -> true
-            else -> store.save(pair.first, pair.second).also { saved -> if (saved) lastSavedPair = pair }
-        }
+    private suspend fun persistIfChanged(pair: Pair<String?, String?>): Boolean = when {
+        stoppedForLogout -> false
+        lastSavedPair == pair -> true
+        else -> store.save(pair.first, pair.second).also { saved -> if (saved) lastSavedPair = pair }
     }
 
     companion object {

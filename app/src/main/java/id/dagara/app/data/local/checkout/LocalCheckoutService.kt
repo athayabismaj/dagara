@@ -31,7 +31,12 @@ class LocalCheckoutService(
     private val trustedOfflineClock: TrustedOfflineClock? = null,
     private val receiptSequenceManager: TerminalReceiptSequenceManager? = null,
 ) {
-    suspend fun saveCheckout(command: LocalCheckoutCommand): LocalCheckoutResult {
+    /** Penjualan dengan kunci ini sudah tersimpan di HP dan punya antrean kirimnya sendiri. */
+    suspend fun isSaved(clientGeneratedId: String): Boolean =
+        database.transactionDao().countByClientGeneratedId(clientGeneratedId) > 0
+
+    /** [alongside] ditulis dalam transaksi yang sama; bila gagal, penjualannya ikut batal. */
+    suspend fun saveCheckout(command: LocalCheckoutCommand, alongside: suspend () -> Unit = {}): LocalCheckoutResult {
         val validationError = validate(command)
         if (validationError != null) {
             return LocalCheckoutResult.Failed(validationError)
@@ -184,6 +189,8 @@ class LocalCheckoutService(
                         updatedAt = now
                     )
                 )
+
+                alongside()
 
                 LocalCheckoutResult.Success(
                     transactionLocalId = transactionLocalId,

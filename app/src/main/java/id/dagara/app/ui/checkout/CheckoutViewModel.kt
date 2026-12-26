@@ -11,6 +11,7 @@ import id.dagara.app.data.local.cashsession.LocalCashSessionService
 import id.dagara.app.data.local.checkout.LocalCheckoutLookupService
 import id.dagara.app.data.local.checkout.LocalCheckoutResult
 import id.dagara.app.data.local.checkout.LocalCheckoutService
+import id.dagara.app.data.local.database.AtomicLocalWrite
 import id.dagara.app.data.local.database.CashSessionLocalDataSource
 import id.dagara.app.data.local.database.CheckoutDraftStore
 import id.dagara.app.data.local.database.CustomerLocalDataSource
@@ -127,6 +128,7 @@ class CheckoutViewModel(
     private val terminalReceiptSequenceManager: TerminalReceiptSequenceManager? = null,
     /** Daftar produk dari data di HP; tanpa ini daftar dibaca langsung dari server. */
     private val posCatalog: PosCatalogRepository? = null,
+    private val atomicLocalWrite: AtomicLocalWrite = AtomicLocalWrite { it() },
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(
         CheckoutUiState(
@@ -200,6 +202,7 @@ class CheckoutViewModel(
             debounceMillis = cartDraftSaveDebounceMs,
         )
     }
+    private val orderClosing = OrderClosing(_uiState, cartDraftCoordinator, uncertainOrders)
     private var pendingSubmissionRestoreJob: Job? = null
     private val heldCarts = HeldCartController(
         uiState = _uiState,
@@ -251,12 +254,11 @@ class CheckoutViewModel(
             val listener = {
                 val outgoingOwner = manager.resolveOwnerUserId()
                     ?: cashierUserId?.trim()?.takeIf(String::isNotBlank)
-                val snapshotState = _uiState.value
-                val unsettledOrders = uncertainOrders.all
                 cartDraftCoordinator?.stopForLogout()
                 CoroutineScope(SupervisorJob() + logoutFlushDispatcher).launch {
-                    cartDraftCoordinator?.flushForOwner(outgoingOwner, snapshotState)
-                    if (outgoingOwner != null) uncertainOrders.saveForOwner(outgoingOwner, unsettledOrders)
+                    if (outgoingOwner == null) return@launch
+                    val saveUncertain: suspend () -> Unit = { uncertainOrders.saveForOwner(outgoingOwner) }
+                    cartDraftCoordinator?.flushForOwner(outgoingOwner, { _uiState.value }, saveUncertain) ?: saveUncertain()
                 }
                 Unit
             }
@@ -320,7 +322,7 @@ class CheckoutViewModel(
             }
         }
         // Keranjang dari versi sebelumnya belum beridentitas; identitas barunya langsung disimpan.
-        if (_uiState.value.activeOrderId != restored.activeOrderId) coordinator.flushNow(_uiState.value)
+        if (_uiState.value.activeOrderId != restored.activeOrderId) coordinator.flushNow { _uiState.value }
         return restored.latestProducts
     }
 
@@ -337,10 +339,12 @@ class CheckoutViewModel(
     /** Keranjang beridentitas disimpan dulu, baru catatan bentuk lama dipindah, supaya keduanya selalu bisa dicocokkan. */
     private suspend fun restoreUncertainOrders() {
         val restored = uncertainOrders.load().map { it.copy(orderId = it.orderIdIn(_uiState.value)) }
+        if (uncertainOrders.unreadableCount > 0) setError(UiText.DynamicString(UNREADABLE_ORDER_MESSAGE))
         if (restored.isEmpty()) return
         _uiState.update { it.withUncertainOrders(restored) }
-        cartDraftCoordinator?.flushNow(_uiState.value)
+        cartDraftCoordinator?.flushNow { _uiState.value }
         uncertainOrders.adopt(restored)
+        restored.forEach { closeIfSoldOffline(it) }
     }
 
     fun loadStoreConfig() {
@@ -964,7 +968,7 @@ class CheckoutViewModel(
 
     private fun saveDraftNow() {
         val coordinator = cartDraftCoordinator ?: return
-        viewModelScope.launch { coordinator.flushNow(_uiState.value) }
+        viewModelScope.launch { coordinator.flushNow { _uiState.value } }
     }
 
     fun toggleDelivery(enabled: Boolean) {
@@ -1477,7 +1481,7 @@ class CheckoutViewModel(
             }
             return
         }
-        val customerId = resolveCustomerIdBeforeCheckout()
+        val customerId = state.selectedCustomer?.id
         val typedCustomerName = _uiState.value.customerSearchQuery.trim()
         val isSplit = state.isSplitPaymentEnabled
         val splitResult = if (isSplit) {
@@ -1616,7 +1620,7 @@ class CheckoutViewModel(
         )
 
         // Keranjang beridentitas disimpan dulu, supaya catatan ini selalu menemukan pesanannya setelah aplikasi dibuka lagi.
-        cartDraftCoordinator?.flushNow(_uiState.value)
+        cartDraftCoordinator?.flushNow { _uiState.value }
         val orderId = _uiState.value.activeOrderId
         val persistedInFlight = uncertainOrders.begin(
             orderId = orderId,
@@ -1661,6 +1665,7 @@ class CheckoutViewModel(
 
     private suspend fun sendOrder(order: UncertainOrder, isRecheck: Boolean, receiptConflictAttempt: Int = 0) {
         val command = order.command
+        if (isRecheck && closeIfSoldOffline(order)) return
         when (val result = checkoutRepository.submitCheckout(command)) {
             is RepositoryResult.Success -> finishSavedOrder(order.orderId, result.data.transactionId)
             is RepositoryResult.Error -> {
@@ -1705,24 +1710,43 @@ class CheckoutViewModel(
         }
     }
 
-    /** Pesanan keluar dari penyimpanan keranjang dulu, baru catatannya dihapus: terputus di tengah tetap bisa diperiksa lagi. */
+    /**
+     * Kiriman ini ternyata sudah menjadi penjualan offline dengan antreannya sendiri. Mengirimnya lagi bertemu nomor nota yang
+     * sama dan berakhir sebagai nota kedua, jadi pesanannya cukup ditutup.
+     */
+    private suspend fun closeIfSoldOffline(order: UncertainOrder): Boolean {
+        val service = localCheckoutService ?: return false
+        val key = order.command.clientGeneratedId ?: order.command.idempotencyKey
+        if (runSuspendCatching { service.isSaved(key) }.getOrDefault(false).not()) return false
+        if (order.orderId == _uiState.value.activeOrderId) forgetActiveOrder()
+        orderClosing.closeOrFalse(order.orderId, { it.withOrderSaved(order.orderId) }) { atomicLocalWrite.run(it) }
+        return true
+    }
+
+    private fun forgetActiveOrder() {
+        pendingOnlineCheckout = null
+        cartGeneration++
+    }
+
     private suspend fun finishSavedOrder(orderId: String, transactionId: String?) {
-        val wasActive = orderId == _uiState.value.activeOrderId
         val sold = soldBaseQuantities(_uiState.value.itemsOfOrder(orderId))
-        if (wasActive) {
-            pendingOnlineCheckout = null
-            cartGeneration++
-        }
-        transactionId?.let { _checkoutEvents.tryEmit(CheckoutEvent.NavigateToReceipt(it)) }
-        _uiState.update { it.withOrderSaved(orderId) }
+        if (orderId == _uiState.value.activeOrderId) forgetActiveOrder()
         val sentAt = uncertainOrders[orderId]?.createdAt
+        val closed: (CheckoutUiState) -> CheckoutUiState = { it.withOrderSaved(orderId) }
+        val isWritten = orderClosing.closeOrFalse(orderId, closed) { writeRest ->
+            atomicLocalWrite.run {
+                productLocalDataSource?.decrementStockByServerId(sold, clockMillis())
+                writeRest()
+            }
+        }
+        // Server sudah menyimpannya. Bila HP gagal mencatat, catatan belum pastinya tetap ada dan aman diperiksa lagi.
+        if (!isWritten) _uiState.update(closed)
+        transactionId?.let { _checkoutEvents.tryEmit(CheckoutEvent.NavigateToReceipt(it)) }
         viewModelScope.launch {
-            productLocalDataSource?.let { ds -> runSuspendCatching { ds.decrementStockByServerId(sold, clockMillis()) } }
             // Kiriman yang lama belum pasti mungkin sudah terhitung di stok server yang diterima sementara itu.
             if (sentAt != null) posCatalog?.let { source -> runSuspendCatching { source.recheckStockSince(sentAt) } }
             refreshProducts()
         }
-        if (cartDraftCoordinator?.flushNow(_uiState.value) != false) uncertainOrders.settle(orderId)
     }
 
     /** Pasti tidak tersimpan: pesanan kembali biasa dan boleh diubah, dihapus, atau dibayar lagi dengan kunci baru. */
@@ -1780,28 +1804,29 @@ class CheckoutViewModel(
         )
         return when (val buildResult = localCommandBuilder.build(_uiState.value, preAllocated)) {
             is LocalCheckoutCommandBuildResult.Failed -> false
-            is LocalCheckoutCommandBuildResult.Success -> {
-                when (service.saveCheckout(buildResult.command)) {
-                    is LocalCheckoutResult.Success -> {
-                        val orderId = _uiState.value.activeOrderId
-                        triggerAutoSyncAfterLocalSave()
-                        cartGeneration++
-                        _uiState.update { state ->
-                            state.resetAfterSuccessfulCheckout().copy(
-                                errorEvent = UiText.DynamicString(
-                                    offlineSavedMessage(buildResult.warning)
-                                )
-                            )
-                        }
-                        cartDraftCoordinator?.flushNow(_uiState.value)
-                        // Penjualannya sudah punya antrean sendiri; catatan daring dilepas agar tidak terkirim dua kali.
-                        uncertainOrders.settle(orderId)
-                        true
-                    }
-                    is LocalCheckoutResult.Failed -> false
-                }
-            }
+            // Penjualannya punya antrean sendiri; catatan daringnya dilepas dalam transaksi yang sama agar tidak terkirim dua kali.
+            is LocalCheckoutCommandBuildResult.Success -> saveOffline(service, buildResult) is LocalCheckoutResult.Success
         }
+    }
+
+    private suspend fun saveOffline(
+        service: LocalCheckoutService,
+        sale: LocalCheckoutCommandBuildResult.Success,
+    ): LocalCheckoutResult {
+        val orderId = _uiState.value.activeOrderId
+        var result: LocalCheckoutResult = LocalCheckoutResult.Failed("")
+        val closed: (CheckoutUiState) -> CheckoutUiState = {
+            it.withOrderSaved(orderId).copy(errorEvent = UiText.DynamicString(offlineSavedMessage(sale.warning)))
+        }
+        val isSaved = orderClosing.close(orderId, closed) { writeRest ->
+            result = service.saveCheckout(sale.command, alongside = writeRest)
+            result is LocalCheckoutResult.Success
+        }
+        if (isSaved) {
+            forgetActiveOrder()
+            triggerAutoSyncAfterLocalSave()
+        }
+        return result
     }
 
     private suspend fun submitLocalCheckout(preAllocated: PreAllocatedLocalReceipt? = null) {
@@ -1838,19 +1863,8 @@ class CheckoutViewModel(
                     return
                 }
 
-                when (val result = service.saveCheckout(buildResult.command)) {
-                    is LocalCheckoutResult.Success -> {
-                        triggerAutoSyncAfterLocalSave()
-                        cartGeneration++
-                        _uiState.update { state ->
-                            state.resetAfterSuccessfulCheckout().copy(
-                                errorEvent = UiText.DynamicString(
-                                    offlineSavedMessage(buildResult.warning)
-                                )
-                            )
-                        }
-                        cartDraftCoordinator?.flushNow(_uiState.value)
-                    }
+                when (val result = saveOffline(service, buildResult)) {
+                    is LocalCheckoutResult.Success -> Unit
                     is LocalCheckoutResult.Failed -> {
                         _uiState.update { state ->
                             state.copy(
@@ -1951,24 +1965,6 @@ class CheckoutViewModel(
             }
         }
 
-    private fun resolveCustomerIdBeforeCheckout(): String? {
-        _uiState.value.selectedCustomer?.let { customer -> return customer.id }
-
-        val name = _uiState.value.customerSearchQuery.trim()
-        if (name.isBlank()) {
-            return null
-        }
-
-        _uiState.value.customers.firstOrNull { customer ->
-            customer.isActive && customer.name.equals(name, ignoreCase = true)
-        }?.let { customer ->
-            selectCustomer(customer)
-            return customer.id
-        }
-
-        return null
-    }
-
     private fun resolveAmountPaid(
         paymentMethod: PaymentMethod,
         fallbackAmount: BigDecimal
@@ -2028,6 +2024,10 @@ class CheckoutViewModel(
     private fun allowCheckoutIntentMutation(): Boolean {
         if (_uiState.value.activeOrderId in uncertainOrders) {
             setError(UiText.DynamicString(UNCERTAIN_ORDER_LOCKED_MESSAGE))
+            return false
+        }
+        if (_uiState.value.isLoading) {
+            setError(UiText.DynamicString("Sedang menyimpan, tunggu sebentar."))
             return false
         }
         pendingOnlineCheckout = null
@@ -2111,6 +2111,7 @@ class CheckoutViewModel(
             sessionManager: SessionManager? = null,
             terminalReceiptSequenceManager: TerminalReceiptSequenceManager? = null,
             posCatalog: PosCatalogRepository? = null,
+            atomicLocalWrite: AtomicLocalWrite,
         ): ViewModelProvider.Factory {
             return viewModelFactory {
                 CheckoutViewModel(
@@ -2139,6 +2140,7 @@ class CheckoutViewModel(
                     sessionManager = sessionManager,
                     terminalReceiptSequenceManager = terminalReceiptSequenceManager,
                     posCatalog = posCatalog,
+                    atomicLocalWrite = atomicLocalWrite,
                 )
             }
         }

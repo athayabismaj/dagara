@@ -9,6 +9,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.composable
 import id.dagara.app.data.di.AppContainer
+import id.dagara.app.data.local.database.RoomAtomicLocalWrite
 import id.dagara.app.data.session.SessionManager
 import id.dagara.app.ui.checkout.CashierPaymentRoute
 import id.dagara.app.ui.checkout.CheckoutViewModel
@@ -253,6 +254,7 @@ private fun cashierCheckoutViewModel(
             sessionManager = appContainer.sessionManager,
             terminalReceiptSequenceManager = appContainer.terminalReceiptSequenceManager,
             posCatalog = appContainer.posCatalogRepository,
+            atomicLocalWrite = remember(appContainer) { RoomAtomicLocalWrite(appContainer.localDatabase) },
         )
     )
     val storeQris = LocalReceiptIdentity.current.storeQrisStatus()

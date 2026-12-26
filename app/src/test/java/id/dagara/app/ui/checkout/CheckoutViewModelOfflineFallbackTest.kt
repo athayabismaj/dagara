@@ -845,13 +845,13 @@ private suspend fun id.dagara.app.data.local.dao.CashSessionDao.observeSessionsC
         listOfNotNull(getLatestByStatus("OPEN")?.takeIf { it.serverId != null }).size
 }
 
-private class FakeCheckoutConnectivity(initial: Boolean) : NetworkConnectivity {
+internal class FakeCheckoutConnectivity(initial: Boolean) : NetworkConnectivity {
     private val flow = MutableStateFlow(initial)
     override fun isOnline(): Boolean = flow.value
     override fun observeOnline(): Flow<Boolean> = flow
 }
 
-private class FakeCheckoutHealthApi(
+internal class FakeCheckoutHealthApi(
     var nextResponse: Response<ApiEnvelope<ReadinessDataDto>>,
 ) : HealthApi {
     var calls = 0
