@@ -172,7 +172,7 @@ internal fun UncertainOrder.orderIdIn(state: CheckoutUiState): String {
         ?: UUID.randomUUID().toString()
 }
 
-private fun List<CartItem>.contentKey(customerId: String?): Pair<List<Triple<String, Int, String>>, String?> =
+private fun List<CartItem>.contentKey(customerId: String?): Pair<List<Triple<String, BigDecimal, String>>, String?> =
     map { Triple(it.cartItemId, it.quantity, "${it.discountRequest?.type}:${it.discountRequest?.value?.toPlainString()}") }
         .sortedBy { it.first } to customerId
 
@@ -181,7 +181,9 @@ internal fun CheckoutUiState.withUncertainOrders(orders: List<UncertainOrder>): 
     orders.fold(this) { state, order ->
         val placed = when {
             state.activeOrderId == order.orderId -> state.withPaymentOf(order)
-            state.heldCarts.any { it.id == order.orderId } -> state
+            state.heldCarts.any { it.id == order.orderId } -> state.copy(
+                heldCarts = state.heldCarts.map { if (it.id == order.orderId) it.withSentTotal(order) else it },
+            )
             state.cartItems.isEmpty() -> state.withOrderFrom(order)
             else -> state.copy(heldCarts = state.heldCarts + order.toHeldCart())
         }
@@ -198,6 +200,10 @@ internal fun CheckoutUiState.withOrderUncertain(orderId: String, message: UiText
         errorEvent = message,
     )
 }
+
+/** Totalnya sudah terkirim, jadi tidak ikut dihitung ulang dengan harga atau pajak yang sekarang. */
+private fun HeldCart.withSentTotal(order: UncertainOrder): HeldCart =
+    order.command.expectedTotal?.toBigDecimal()?.let { copy(finalTotal = it) } ?: this
 
 private fun CheckoutUiState.withPaymentOf(order: UncertainOrder): CheckoutUiState {
     val saved = order.snapshot
@@ -237,7 +243,7 @@ private fun UncertainOrder.toHeldCart(): HeldCart {
     val customer = saved.customer?.toFallbackCustomerOrNull()
     val items = cartItems()
     val total = command.expectedTotal?.toBigDecimal()
-        ?: items.fold(BigDecimal.ZERO) { sum, item -> sum + item.unitPrice * item.quantity.toBigDecimal() }
+        ?: items.fold(BigDecimal.ZERO) { sum, item -> sum + item.unitPrice * item.quantity }
     return HeldCart(
         id = orderId,
         note = customer?.name?.let { "Pesanan $it" } ?: "Pesanan belum pasti",
@@ -271,7 +277,7 @@ private fun UncertainOrder.cartItems(): List<CartItem> =
                 productId = it.productId,
                 productName = "Barang",
                 unitPrice = BigDecimal.ZERO,
-                quantity = it.quantity.toInt().coerceAtLeast(1),
+                quantity = it.quantity.asCartQuantity(),
                 cartItemId = it.productId + it.unitId.orEmpty(),
             )
         }

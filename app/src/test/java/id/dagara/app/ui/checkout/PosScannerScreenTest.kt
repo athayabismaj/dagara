@@ -15,6 +15,9 @@ import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.pressKey
+import id.dagara.app.ui.kasir.jual.KasirJualActions
+import id.dagara.app.ui.kasir.jual.KasirJualScreen
+import id.dagara.app.ui.kasir.jual.KasirJualSignals
 import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
 import org.junit.Assert.assertEquals
@@ -38,6 +41,7 @@ class PosScannerScreenTest {
     private var state by mutableStateOf(CheckoutUiState(hasActiveCashSession = true, isProductLoading = false))
     private val scans = mutableListOf<String>()
     private val submits = mutableListOf<String>()
+    private var shiftWarnings = 0
 
     @Test
     @Config(qualifiers = "w390dp-h844dp-xhdpi")
@@ -92,7 +96,7 @@ class PosScannerScreenTest {
     fun scannerStillWorksAfterSearchIsClosed() {
         showPos()
         openSearch()
-        rule.onNodeWithTag("pos-search-back").performClick()
+        rule.onNodeWithTag("kasir-search-close").performClick()
         rule.waitForIdle()
         press("12\n")
         assertEquals(listOf("12"), scans)
@@ -107,6 +111,8 @@ class PosScannerScreenTest {
         state = state.copy(isScreenLocked = false, hasActiveCashSession = false)
         press("12\n")
         assertTrue(scans.isEmpty())
+        // Tanpa shift pindaian tidak diam saja: kasir diberi tahu.
+        assertEquals(1, shiftWarnings)
     }
 
     @Test
@@ -127,7 +133,7 @@ class PosScannerScreenTest {
     }
 
     private fun openSearch() {
-        rule.runOnIdle { isSearchOpen = true }
+        rule.onNodeWithTag("kasir-search-open").performClick()
         rule.waitForIdle()
     }
 
@@ -143,28 +149,20 @@ class PosScannerScreenTest {
 
     private fun showPos() = rule.setContent {
         DagaraTheme {
-            CashierPosScreen(
+            KasirJualScreen(
                 state = state,
-                onSearchChanged = { state = state.copy(searchQuery = it) },
-                onRefreshProducts = {},
-                onProductClick = {},
-                onCustomerSearchChanged = {},
-                onSelectCustomer = {},
-                onClearCustomer = {},
-                onUseCustomerName = {},
-                onRefreshCustomers = {},
-                onUpdateQty = { _, _ -> },
-                onSelectPayment = {},
-                onAmountPaidChanged = {},
-                onStartingCashChanged = {},
-                onOpenCashSession = {},
-                onRefreshCashSession = {},
-                onCheckout = {},
-                onNavigateToCart = {},
-                onScanBarcode = scans::add,
-                onSubmitSearch = { submits += state.searchQuery },
-                isSearchExpanded = isSearchOpen,
-                onToggleSearch = { isSearchOpen = !isSearchOpen },
+                signals = KasirJualSignals(),
+                isSearchOpen = isSearchOpen,
+                actions = KasirJualActions(
+                    onSearchChanged = { state = state.copy(searchQuery = it) },
+                    onSearchOpenChange = { isOpen ->
+                        isSearchOpen = isOpen
+                        if (!isOpen) state = state.copy(searchQuery = "")
+                    },
+                    onScan = scans::add,
+                    onSubmitSearch = { submits += state.searchQuery },
+                    onShiftRequired = { shiftWarnings++ },
+                ),
             )
         }
     }
@@ -196,7 +194,7 @@ class PosScannerScreenTest {
     }
 
     private companion object {
-        const val SEARCH = "pos-search-input"
+        const val SEARCH = "kasir-search-field"
         val KEYS = mapOf(
             '1' to Key.One, '2' to Key.Two, '3' to Key.Three, '4' to Key.Four, '5' to Key.Five, '\n' to Key.Enter,
         )

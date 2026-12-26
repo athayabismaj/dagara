@@ -3,10 +3,6 @@ package id.dagara.app.ui.transaksi.detail
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -14,7 +10,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import id.dagara.app.data.model.CashTransactionDetail
@@ -37,8 +32,6 @@ import id.dagara.app.ui.common.LocalReceiptIdentity
 import id.dagara.app.ui.common.LocalStoreIdentity
 import id.dagara.app.ui.common.displayStoreName
 import id.dagara.app.ui.common.formatWhatsAppOpenedToast
-import id.dagara.app.ui.dashboard.cashier.CashierExpandedBreakpoint
-import id.dagara.app.ui.dashboard.cashier.LocalCashierScreenChrome
 import id.dagara.app.ui.keuangan.components.KeuanganIcons
 import id.dagara.app.ui.keuangan.formatRupiahFull
 import id.dagara.app.ui.salestransactions.CetakStrukPreviewDialog
@@ -140,33 +133,14 @@ internal fun DetailStrukRoute(
                 offlineDataLabel = null,
             )
         }
-        val cashierChrome = LocalCashierScreenChrome.current
-        if (cashierChrome != null) {
-            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-                val showSidebar = maxWidth >= CashierExpandedBreakpoint
-                Row(modifier = Modifier.fillMaxSize()) {
-                    if (showSidebar) cashierChrome.tabletSidebar()
-                    FakturPenjualanScreen(
-                        data = invoiceData,
-                        onBack = { showInvoiceA5Page = false },
-                        onSharePdf = {
-                            shareInvoiceA5Pdf(context, invoiceData) { msg -> toastMessage = msg }
-                        },
-                        onPrintPdf = { printInvoiceA5Pdf(context, invoiceData) },
-                        modifier = Modifier.weight(1f).fillMaxHeight(),
-                    )
-                }
-            }
-        } else {
-            FakturPenjualanScreen(
-                data = invoiceData,
-                onBack = { showInvoiceA5Page = false },
-                onSharePdf = {
-                    shareInvoiceA5Pdf(context, invoiceData) { msg -> toastMessage = msg }
-                },
-                onPrintPdf = { printInvoiceA5Pdf(context, invoiceData) },
-            )
-        }
+        FakturPenjualanScreen(
+            data = invoiceData,
+            onBack = { showInvoiceA5Page = false },
+            onSharePdf = {
+                shareInvoiceA5Pdf(context, invoiceData) { msg -> toastMessage = msg }
+            },
+            onPrintPdf = { printInvoiceA5Pdf(context, invoiceData) },
+        )
         return
     }
 
@@ -181,31 +155,13 @@ internal fun DetailStrukRoute(
                 bankAccounts = documentProfile.bankAccounts.ifEmpty { receiptIdentity.bankAccounts },
             )
         }
-        val cashierChrome = LocalCashierScreenChrome.current
-        if (cashierChrome != null) {
-            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-                val showSidebar = maxWidth >= CashierExpandedBreakpoint
-                Row(modifier = Modifier.fillMaxSize()) {
-                    if (showSidebar) cashierChrome.tabletSidebar()
-                    SuratJalanScreen(
-                        transaction = tx,
-                        profile = effectiveProfile,
-                        tenantId = sessionUser.tenantId,
-                        customerPhone = customerPhone,
-                        onBack = { showDeliveryOrderPage = false },
-                        modifier = Modifier.weight(1f).fillMaxHeight(),
-                    )
-                }
-            }
-        } else {
-            SuratJalanScreen(
-                transaction = tx,
-                profile = effectiveProfile,
-                tenantId = sessionUser.tenantId,
-                customerPhone = customerPhone,
-                onBack = { showDeliveryOrderPage = false },
-            )
-        }
+        SuratJalanScreen(
+            transaction = tx,
+            profile = effectiveProfile,
+            tenantId = sessionUser.tenantId,
+            customerPhone = customerPhone,
+            onBack = { showDeliveryOrderPage = false },
+        )
         return
     }
 

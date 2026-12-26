@@ -162,6 +162,8 @@ data class StockLevelCashierDto(
     val version: Long = 0L,
     val lowStock: Boolean = false,
     val updatedAt: String? = null,
+    /** Hanya dikirim server kepada pemilik. */
+    val avgCost: Long? = null,
 )
 
 // endregion

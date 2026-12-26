@@ -6,7 +6,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -52,7 +51,6 @@ import id.dagara.app.data.model.ReceivablePaymentHistory
 import id.dagara.app.ui.components.RefreshableContent
 import id.dagara.app.ui.components.notifications.isReduceMotionEnabled
 import id.dagara.app.ui.components.offline.CachedCreditLimitInfoRow
-import id.dagara.app.ui.dashboard.cashier.LocalCashierScreenChrome
 import id.dagara.app.ui.dashboard.owner.OwnerBerandaDimens
 import id.dagara.app.ui.keuangan.components.KeuanganIcons
 import id.dagara.app.ui.keuangan.keuanganTextStyle
@@ -110,7 +108,6 @@ internal fun PiutangDetailScreen(
 ) {
     val context = LocalContext.current
     val reduceMotion = remember(context) { isReduceMotionEnabled(context) }
-    val cashierChrome = LocalCashierScreenChrome.current
     val listState = rememberLazyListState()
     val isScrolled by remember {
         derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 4 }
@@ -135,13 +132,8 @@ internal fun PiutangDetailScreen(
             .testTag("piutang-detail-screen"),
     ) {
         val isTablet = maxWidth >= OwnerBerandaDimens.hpBreakpoint
-        val showCashierRail = isTablet && cashierChrome != null
 
         Row(modifier = Modifier.fillMaxSize()) {
-            if (showCashierRail) {
-                cashierChrome?.tabletSidebar?.invoke()
-            }
-
             BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxSize()) {
                 val gutter = if (isTablet) maxOf(32.dp, (maxWidth - 880.dp) / 2) else 16.dp
 

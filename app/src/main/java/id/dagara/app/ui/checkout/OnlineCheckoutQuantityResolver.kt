@@ -37,9 +37,12 @@ internal fun resolveOnlineCheckoutItems(cartItems: List<CartItem>): OnlineChecko
         } else {
             null
         }
-        val qty = normalizeExactDecimal(item.quantity.toBigDecimal())
+        val qty = normalizeExactDecimal(item.quantity)
         if (qty <= BigDecimal.ZERO) {
             return OnlineCheckoutItemsResult.Error("Qty ${item.productName} belum valid.")
+        }
+        if (qty.scale() > CART_QUANTITY_SCALE) {
+            return OnlineCheckoutItemsResult.Error("Jumlah ${item.productName} maksimal 2 angka di belakang koma.")
         }
         val baseQty = normalizeExactDecimal(qty.multiply(if (secondary) item.secondaryUnitFactor!! else BigDecimal.ONE))
         if (exceedsMaxBaseQuantityScale(baseQty)) {
@@ -84,7 +87,7 @@ internal fun buildOnlineCheckoutIdempotencyFingerprint(
     append(checkoutAttemptId.orEmpty()).append('|').append(managerApprovalId.orEmpty()).append('|')
     append(transactionDiscount.fingerprintPart()).append('|')
     items.sortedBy(CartItem::cartItemId).forEach { item ->
-        append(item.cartItemId).append(':').append(item.quantity).append(':')
+        append(item.cartItemId).append(':').append(item.quantity.asCartQuantity().toPlainString()).append(':')
             .append(item.discountRequest.fingerprintPart()).append(':')
             .append(item.isSecondaryUnit).append(':')
             .append(item.secondaryUnitFactor?.let(::normalizeExactDecimal)?.toPlainString().orEmpty()).append(':')

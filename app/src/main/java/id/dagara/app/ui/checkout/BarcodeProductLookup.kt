@@ -33,6 +33,8 @@ internal fun upcTwin(code: String): String? = when {
 
 /** Mencari produk yang SKU-nya sama persis dengan kode. Besar kecil huruf diabaikan karena server juga menganggapnya satu SKU. */
 internal class BarcodeProductLookup(
+    /** Cari di data HP; `null` bila datanya belum lengkap. */
+    private val findLocal: suspend (code: String, twin: String?) -> List<ProductStock>? = { _, _ -> null },
     private val loadPage: suspend (page: Int, limit: Int, search: String) -> RepositoryResult<ProductStockPage>,
 ) {
     /** [acceptsTwin] = `false` untuk ketikan tangan: hanya SKU persis seperti yang diketik. */
@@ -41,7 +43,18 @@ internal class BarcodeProductLookup(
         if (twin == null) {
             loaded.filter { it.sku.equals(code, ignoreCase = true) }.singleOrNull()?.let { return BarcodeMatch.Found(it) }
         }
-        val matches = searchExact(code, twin) ?: return BarcodeMatch.Failed
+        // Produk baru atau yang baru diaktifkan mungkin belum sampai ke HP, jadi server ditanya bila tidak ada yang aktif.
+        val local = findLocal(code, twin).orEmpty()
+        val matches = if (local.any { it.isActive }) {
+            local
+        } else {
+            searchExact(code, twin) ?: return if (local.isEmpty()) BarcodeMatch.Failed else local.toMatch()
+        }
+        return matches.toMatch()
+    }
+
+    private fun List<ProductStock>.toMatch(): BarcodeMatch {
+        val matches = this
         val active = matches.filter { it.isActive }
         return when {
             active.size == 1 -> BarcodeMatch.Found(active.single().toCheckoutProduct())
@@ -100,4 +113,5 @@ internal fun ProductStock.toCheckoutProduct(): Product = Product(
     baseUnitId = baseUnitId,
     catalogDiscountType = catalogDiscountType,
     catalogDiscountValue = catalogDiscountValue,
+    minStock = minStock,
 )

@@ -57,6 +57,7 @@ import id.dagara.app.data.model.DiscountType
 import id.dagara.app.ui.checkout.CartItem
 import id.dagara.app.ui.checkout.PaymentMethod
 import id.dagara.app.ui.checkout.estimateDiscountAmount
+import id.dagara.app.ui.checkout.toQuantityText
 import id.dagara.app.ui.dashboard.owner.OwnerIcons
 import id.dagara.app.ui.dashboard.owner.ownerTextStyle
 import id.dagara.app.ui.theme.Brand
@@ -94,7 +95,7 @@ fun CartItemCard(
     onNoteClick: (() -> Unit)? = null,
     isReceiptMode: Boolean = false,
 ) {
-    val lineGross = item.unitPrice.multiply(item.quantity.toBigDecimal())
+    val lineGross = item.unitPrice.multiply(item.quantity)
     val discountAmount = estimateDiscountAmount(lineGross, item.discountRequest)
     val hasDiscount = item.discountRequest != null && discountAmount > BigDecimal.ZERO
     val lineNet = lineGross.subtract(discountAmount).coerceAtLeast(BigDecimal.ZERO)
@@ -319,9 +320,9 @@ fun CartItemCard(
 
                 CartQuantityStepper(
                     quantity = item.quantity,
-                    onDecrease = if (item.quantity <= 1) onRemove else onDecrease,
+                    onDecrease = if (item.quantity <= BigDecimal.ONE) onRemove else onDecrease,
                     onIncrease = onIncrease,
-                    isDeleteOnDecrease = item.quantity <= 1
+                    isDeleteOnDecrease = item.quantity <= BigDecimal.ONE
                 )
             }
         }
@@ -388,7 +389,7 @@ private fun CartModifierChip(
 
 @Composable
 private fun CartQuantityStepper(
-    quantity: Int,
+    quantity: BigDecimal,
     onDecrease: () -> Unit,
     onIncrease: () -> Unit,
     isDeleteOnDecrease: Boolean,
@@ -421,7 +422,7 @@ private fun CartQuantityStepper(
         }
 
         Text(
-            text = quantity.toString(),
+            text = quantity.toQuantityText(),
             style = PosTypography.bodyMedium(OwnerTextPrimary).copy(fontWeight = FontWeight.SemiBold),
             textAlign = TextAlign.Center,
             modifier = Modifier.widthIn(min = 24.dp)
@@ -686,7 +687,7 @@ fun CartEmptyState(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Buka parkir ($heldCartsCount)",
+                        text = "Transaksi diparkir ($heldCartsCount)",
                         style = PosTypography.bodyMedium(OwnerTextPrimary)
                     )
                 }

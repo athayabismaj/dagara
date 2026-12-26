@@ -21,6 +21,7 @@ import id.dagara.app.data.repository.CustomerRepository
 import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.domain.pricing.PricingSettings
 import id.dagara.app.ui.checkout.CheckoutViewModel
+import id.dagara.app.ui.checkout.updateCartQuantity
 import java.lang.reflect.Proxy
 import java.math.BigDecimal
 import kotlinx.coroutines.Dispatchers

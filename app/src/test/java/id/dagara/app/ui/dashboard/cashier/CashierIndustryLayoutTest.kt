@@ -6,16 +6,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -23,27 +19,21 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
-import id.dagara.app.data.local.database.DevicePreferences
 import id.dagara.app.data.model.CashTransactionDetail
 import id.dagara.app.data.model.CashTransactionItem
 import id.dagara.app.ui.checkout.CartItem
 import id.dagara.app.ui.checkout.CashierCartScreen
 import id.dagara.app.ui.checkout.CashierPaymentScreen
-import id.dagara.app.ui.checkout.CashierPosScreen
 import id.dagara.app.ui.checkout.CheckoutUiState
 import id.dagara.app.ui.checkout.PaymentMethod
 import id.dagara.app.ui.checkout.Product
-import id.dagara.app.ui.checkout.components.PosMinimalistHeader
-import id.dagara.app.ui.checkout.components.PosProductCompactCard
 import id.dagara.app.ui.dashboard.admin.AdminDestination
 import id.dagara.app.ui.dashboard.admin.LocalAdminDestinationNavigator
-import id.dagara.app.ui.dashboard.owner.OwnerMenuUiState
 import id.dagara.app.ui.theme.DagaraTheme
 import id.dagara.app.ui.transaksi.detail.DetailStrukScreen
 import id.dagara.app.ui.transaksi.riwayat.RiwayatPenjualanScreen
@@ -71,76 +61,6 @@ class CashierIndustryLayoutTest {
 
     @Test
     @Config(qualifiers = "w412dp-h915dp-mdpi")
-    fun phoneBottomNavigationFollowsIndustryOrder() {
-        composeRule.setContent {
-            DagaraTheme {
-                CashierBottomNavigation(
-                    activeDestination = CashierDestination.Pos,
-                    onDashboardClick = {},
-                    onPosClick = {},
-                    onCashSessionClick = {},
-                    onTransactionHistoryClick = {},
-                    onReceivablesClick = {},
-                )
-            }
-        }
-
-        val posLeft = composeRule.onNodeWithText("POS").assertIsDisplayed().getBoundsInRoot().left
-        val historyLeft = composeRule.onNodeWithText("Riwayat").assertIsDisplayed().getBoundsInRoot().left
-        val receivablesLeft = composeRule.onNodeWithText("Piutang").assertIsDisplayed().getBoundsInRoot().left
-        val cashLeft = composeRule.onNodeWithText("Kas").assertIsDisplayed().getBoundsInRoot().left
-        val menuLeft = composeRule.onNodeWithText("Menu").assertIsDisplayed().getBoundsInRoot().left
-
-        assertTrue("Expected POS < Riwayat", posLeft < historyLeft)
-        assertTrue("Expected Riwayat < Piutang", historyLeft < receivablesLeft)
-        assertTrue("Expected Piutang < Kas", receivablesLeft < cashLeft)
-        assertTrue("Expected Kas < Menu", cashLeft < menuLeft)
-    }
-
-    @Test
-    @Config(qualifiers = "w360dp-h800dp-mdpi")
-    fun phoneMenuTabTriggersNavigationWithoutOpeningPopupSheet() {
-        val navigatedDestinations = mutableListOf<AdminDestination>()
-
-        composeRule.setContent {
-            CompositionLocalProvider(
-                LocalAdminDestinationNavigator provides { destination ->
-                    navigatedDestinations.add(destination)
-                }
-            ) {
-                DagaraTheme {
-                    CashierDashboardShell(
-                        userName = "Kasir Andi",
-                        role = "kasir",
-                        activeDestination = CashierDestination.Pos,
-                        onDashboardClick = {},
-                        onPosClick = {},
-                        onCashSessionClick = {},
-                        onTransactionHistoryClick = {},
-                        onLogout = {},
-                        showHeader = false,
-                    ) { modifier ->
-                        Box(modifier = modifier.fillMaxSize()) {
-                            Text("Konten POS")
-                        }
-                    }
-                }
-            }
-        }
-
-        composeRule.onNodeWithTag("cashier-bottom-nav").assertIsDisplayed()
-        composeRule.onNodeWithText("POS").assertIsDisplayed()
-        composeRule.onNodeWithText("Riwayat").assertIsDisplayed()
-        composeRule.onNodeWithText("Piutang").assertIsDisplayed()
-        composeRule.onNodeWithText("Kas").assertIsDisplayed()
-        composeRule.onNodeWithTag("cashier-bottom-nav-menu").assertIsDisplayed().performClick()
-
-        assertEquals(listOf(AdminDestination.MoreHub), navigatedDestinations)
-        composeRule.onNodeWithText("Kunci Layar (PIN)").assertDoesNotExist()
-    }
-
-    @Test
-    @Config(qualifiers = "w412dp-h915dp-mdpi")
     fun cashierMenuScreenRendersFullPageOnPhoneAndOpensAccountPopupFromHeaderAvatar() {
         composeRule.setContent {
             DagaraTheme {
@@ -157,7 +77,7 @@ class CashierIndustryLayoutTest {
             roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record)
         )
 
-        composeRule.onNodeWithTag("cashier-bottom-nav").assertIsDisplayed()
+        composeRule.onNodeWithTag("cashier-menu-back").assertIsDisplayed()
         val nameBounds = composeRule.onNodeWithTag("owner-menu-profile-name", useUnmergedTree = true).getBoundsInRoot()
         val badgeBounds = composeRule.onNodeWithTag("owner-menu-role-badge", useUnmergedTree = true).getBoundsInRoot()
         assertTrue(
@@ -205,24 +125,7 @@ class CashierIndustryLayoutTest {
     fun cashierMenuScreenRendersFullPageOnTabletWithNavRail() {
         composeRule.setContent {
             DagaraTheme {
-                CashierMenuScreenContent(
-                    state = OwnerMenuUiState(
-                        userName = "Andi Pratama",
-                        role = "KASIR",
-                        storeName = "TB Maju Jaya",
-                        synced = true,
-                        syncSubtitle = "Semua data terkirim",
-                    ),
-                    onProfileAvatarClick = {},
-                    onPosClick = {},
-                    onTransactionHistoryClick = {},
-                    onReceivablesClick = {},
-                    onCashSessionClick = {},
-                    onCustomersClick = {},
-                    onSyncDataClick = {},
-                    onSettingsClick = {},
-                    onProfileClick = {},
-                )
+                CashierMenuScreen(name = "Andi Pratama", role = "KASIR", onLogout = {})
             }
         }
 
@@ -231,145 +134,11 @@ class CashierIndustryLayoutTest {
             roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record)
         )
 
-        composeRule.onNodeWithTag("cashier-tablet-nav-rail").assertIsDisplayed()
+        composeRule.onNodeWithTag("kasir-sidebar-full").assertIsDisplayed()
         composeRule.onNodeWithTag("owner-menu-avatar-btn").assertIsDisplayed()
         listOf("customers", "sync", "device-settings", "profile", "pin-lock", "help", "about", "logout").forEach {
             composeRule.onNodeWithTag("cashier-menu-item-$it").performScrollTo().assertIsDisplayed()
         }
-    }
-
-    @Test
-    @Config(qualifiers = "w1280dp-h800dp-mdpi")
-    fun posTabletSplitDisplaysLiveCartPaneAndHidesBottomDock() {
-        var navigateToCartClicks = 0
-        var navigateToPaymentClicks = 0
-        val sampleState = posStateWithCartItem()
-
-        composeRule.setContent {
-            DagaraTheme {
-                CashierPosScreen(
-                    state = sampleState,
-                    onSearchChanged = {},
-                    onRefreshProducts = {},
-                    onProductClick = {},
-                    onCustomerSearchChanged = {},
-                    onSelectCustomer = {},
-                    onClearCustomer = {},
-                    onUseCustomerName = {},
-                    onRefreshCustomers = {},
-                    onUpdateQty = { _, _ -> },
-                    onSelectPayment = {},
-                    onAmountPaidChanged = {},
-                    onStartingCashChanged = {},
-                    onOpenCashSession = {},
-                    onRefreshCashSession = {},
-                    onCheckout = {},
-                    onNavigateToCart = { navigateToCartClicks++ },
-                    onNavigateToPayment = { navigateToPaymentClicks++ },
-                )
-            }
-        }
-
-        composeRule.onNodeWithTag("pos-tablet-cart-pane").assertIsDisplayed()
-        composeRule.onNodeWithTag("pos-bottom-cart-dock").assertDoesNotExist()
-        composeRule.onNodeWithTag("pos-tablet-pay-button").assertIsDisplayed().performClick()
-        assertEquals(1, navigateToPaymentClicks)
-        assertEquals(0, navigateToCartClicks)
-
-        composeRule.onNodeWithTag("pos-tablet-customer-picker").assertIsDisplayed().performClick()
-        composeRule.onNodeWithText("Pilih Pelanggan").assertIsDisplayed()
-        assertEquals(0, navigateToCartClicks)
-    }
-
-    @Test
-    @Config(qualifiers = "w412dp-h915dp-mdpi")
-    fun posPhoneDisplaysBottomCartDockAndHidesTabletPane() {
-        val sampleState = posStateWithCartItem()
-
-        composeRule.setContent {
-            DagaraTheme {
-                CashierPosScreen(
-                    state = sampleState,
-                    onSearchChanged = {},
-                    onRefreshProducts = {},
-                    onProductClick = {},
-                    onCustomerSearchChanged = {},
-                    onSelectCustomer = {},
-                    onClearCustomer = {},
-                    onUseCustomerName = {},
-                    onRefreshCustomers = {},
-                    onUpdateQty = { _, _ -> },
-                    onSelectPayment = {},
-                    onAmountPaidChanged = {},
-                    onStartingCashChanged = {},
-                    onOpenCashSession = {},
-                    onRefreshCashSession = {},
-                    onCheckout = {},
-                    onNavigateToCart = {},
-                )
-            }
-        }
-
-        composeRule.onNodeWithTag("pos-bottom-cart-dock").assertIsDisplayed()
-        composeRule.onNodeWithTag("pos-tablet-cart-pane").assertDoesNotExist()
-        composeRule.onNodeWithText("Kasir").assertIsDisplayed()
-    }
-
-    @Test
-    @Config(qualifiers = "w412dp-h915dp-mdpi")
-    fun posHeaderExposesOwnerMinimalistSearchFilterAndCalculator() {
-        var lastSearch = ""
-        var stockOnlySelected: Boolean? = null
-        var estimatorClicks = 0
-        val sampleState = posStateWithCartItem()
-
-        composeRule.setContent {
-            DagaraTheme {
-                CashierPosScreen(
-                    state = sampleState,
-                    onSearchChanged = { lastSearch = it },
-                    onRefreshProducts = {},
-                    onProductClick = {},
-                    onCustomerSearchChanged = {},
-                    onSelectCustomer = {},
-                    onClearCustomer = {},
-                    onUseCustomerName = {},
-                    onRefreshCustomers = {},
-                    onUpdateQty = { _, _ -> },
-                    onSelectPayment = {},
-                    onAmountPaidChanged = {},
-                    onStartingCashChanged = {},
-                    onOpenCashSession = {},
-                    onRefreshCashSession = {},
-                    onCheckout = {},
-                    onNavigateToCart = {},
-                    onToggleOnlyInStock = { stockOnlySelected = it },
-                    onOpenMaterialEstimator = { estimatorClicks++ },
-                )
-            }
-        }
-
-        composeRule.onNodeWithText("Kasir").assertIsDisplayed()
-        composeRule.onNodeWithTag("pos-open-filter").assertIsDisplayed()
-        composeRule.onNodeWithText("Hitung Bahan").assertDoesNotExist()
-        composeRule.onNodeWithText("Semen Tiga Roda 50kg").assertIsDisplayed()
-
-        composeRule.onNodeWithTag("pos-toggle-search").assertIsDisplayed().performClick()
-        composeRule.onNodeWithTag("pos-search-input").assertIsDisplayed().performTextInput("semen")
-        assertEquals("semen", lastSearch)
-        composeRule.onNodeWithTag("pos-search-back").assertIsDisplayed().performClick()
-
-        composeRule.onNodeWithTag("pos-header-more-menu").assertIsDisplayed().performClick()
-        composeRule.onNodeWithTag("pos-open-calculator").assertIsDisplayed().performClick()
-        assertEquals(1, estimatorClicks)
-
-        composeRule.onNodeWithTag("pos-open-filter").assertIsDisplayed().performClick()
-        composeRule.onNodeWithTag("pos-filter-sheet").assertIsDisplayed()
-        val sheetBounds = composeRule.onNodeWithTag("pos-filter-sheet").getBoundsInRoot()
-        assertTrue((sheetBounds.bottom - sheetBounds.top) <= 612.dp)
-        composeRule.onNodeWithTag("pos-filter-stock-available").performClick()
-        composeRule.onNodeWithTag("pos-filter-apply").performClick()
-        assertEquals(true, stockOnlySelected)
     }
 
     @Test
@@ -383,11 +152,9 @@ class CashierIndustryLayoutTest {
                     userName = "Kasir Andi",
                     role = "kasir",
                     activeDestination = CashierDestination.TransactionHistory,
-                    showPhoneBottomBar = true,
                     onBack = {},
                     onLogout = {},
                 ) {
-                    val chrome = LocalCashierScreenChrome.current
                     Column(modifier = Modifier.fillMaxSize()) {
                         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                             RiwayatPenjualanScreen(
@@ -411,7 +178,6 @@ class CashierIndustryLayoutTest {
                                 autoFocusSearch = false,
                             )
                         }
-                        chrome?.phoneBottomBar?.invoke()
                     }
                 }
             }
@@ -425,7 +191,6 @@ class CashierIndustryLayoutTest {
         assertTrue("Expected RAB icon next to Search/Filter icons", rabLeft < filterLeft)
         composeRule.onNodeWithTag("cashier-history-quotations").performClick()
         assertEquals(1, quotationClicks)
-        composeRule.onNodeWithText("POS").assertIsDisplayed()
         composeRule.onNodeWithTag("nav-HOME").assertDoesNotExist()
         composeRule.onNodeWithText("Belum ada penjualan di periode ini").assertIsDisplayed()
     }
@@ -441,7 +206,6 @@ class CashierIndustryLayoutTest {
                     userName = "Kasir Andi",
                     role = "kasir",
                     activeDestination = CashierDestination.TransactionHistory,
-                    showPhoneBottomBar = true,
                     onBack = {},
                     onLogout = {},
                 ) {
@@ -522,7 +286,6 @@ class CashierIndustryLayoutTest {
                     userName = "Kasir Andi",
                     role = "kasir",
                     activeDestination = CashierDestination.TransactionHistory,
-                    showPhoneBottomBar = false,
                     onBack = {},
                     onLogout = {},
                 ) {
@@ -560,206 +323,6 @@ class CashierIndustryLayoutTest {
 
         composeRule.onNodeWithTag("detail-struk-reorder-btn").assertIsDisplayed().performClick()
         assertEquals(1, reorderClicks)
-    }
-
-    @Test
-    @Config(qualifiers = "w412dp-h915dp-mdpi")
-    fun posHeaderPhoneOnlineUsesModernSaasShiftLabelWithoutOnlineTextClutter() {
-        var printerClicks = 0
-        composeRule.setContent {
-            DagaraTheme {
-                PosMinimalistHeader(
-                    isTabletSplit = false,
-                    searchQuery = "",
-                    onSearchChanged = {},
-                    onOpenCameraScanner = {},
-                    heldCartsCount = 2,
-                    cartItemCount = 3,
-                    onOpenHeldCarts = {},
-                    onOpenHoldCartDialog = {},
-                    onOpenMaterialEstimator = {},
-                    isOnline = true,
-                    pendingSyncCount = 0,
-                    isPrinterReady = false,
-                    onPrinterClick = { printerClicks++ },
-                    shiftSubtitle = "Shift Andi · 08.00",
-                )
-            }
-        }
-
-        composeRule.onNodeWithText("Shift Andi · 08.00").assertIsDisplayed()
-        composeRule.onNodeWithText("Online", substring = true).assertDoesNotExist()
-        composeRule.onNodeWithText("Printer").assertDoesNotExist()
-        val printerBounds = composeRule.onNodeWithTag("pos-printer-off-badge").assertIsDisplayed().getBoundsInRoot()
-        val searchBounds = composeRule.onNodeWithTag("pos-toggle-search").assertIsDisplayed().getBoundsInRoot()
-        val parkirBounds = composeRule.onNodeWithText("Parkir 2").assertIsDisplayed().getBoundsInRoot()
-        assertTrue("Expected printer badge right of Parkir", printerBounds.left >= parkirBounds.right)
-        assertTrue("Expected printer badge left of Search", printerBounds.right <= searchBounds.left)
-        composeRule.onNodeWithContentDescription("Printer belum terhubung").performClick()
-        assertEquals(1, printerClicks)
-    }
-
-    @Test
-    @Config(qualifiers = "w1280dp-h800dp-mdpi")
-    fun posHeaderTabletHidesOnlinePillWhenHealthyAndShowsOfflinePillOnlyOnAlert() {
-        composeRule.setContent {
-            DagaraTheme {
-                PosMinimalistHeader(
-                    isTabletSplit = true,
-                    searchQuery = "",
-                    onSearchChanged = {},
-                    onOpenCameraScanner = {},
-                    heldCartsCount = 1,
-                    cartItemCount = 2,
-                    onOpenHeldCarts = {},
-                    onOpenHoldCartDialog = {},
-                    onOpenMaterialEstimator = {},
-                    isOnline = true,
-                    pendingSyncCount = 0,
-                    isPrinterReady = false,
-                    shiftSubtitle = "Shift Andi · 08.00",
-                )
-            }
-        }
-
-        composeRule.onNodeWithText("Shift Andi · 08.00").assertIsDisplayed()
-        composeRule.onNodeWithTag("pos-status-pill").assertDoesNotExist()
-        composeRule.onNodeWithText("Online").assertDoesNotExist()
-        val printerBounds = composeRule.onNodeWithTag("pos-printer-off-badge").assertIsDisplayed().getBoundsInRoot()
-        val searchBounds = composeRule.onNodeWithTag("pos-toggle-search").assertIsDisplayed().getBoundsInRoot()
-        val parkirBounds = composeRule.onNodeWithText("Parkir 1").assertIsDisplayed().getBoundsInRoot()
-        assertTrue("Expected printer badge right of Parkir", printerBounds.left >= parkirBounds.right)
-        assertTrue("Expected printer badge left of Search", printerBounds.right <= searchBounds.left)
-    }
-
-    @Test
-    @Config(qualifiers = "w1280dp-h800dp-mdpi")
-    fun posHeaderTabletPlacesOtherCashierPillBetweenParkirAndPrinterOffBadge() {
-        composeRule.setContent {
-            DagaraTheme {
-                PosMinimalistHeader(
-                    isTabletSplit = true,
-                    searchQuery = "",
-                    onSearchChanged = {},
-                    onOpenCameraScanner = {},
-                    heldCartsCount = 1,
-                    cartItemCount = 2,
-                    onOpenHeldCarts = {},
-                    onOpenHoldCartDialog = {},
-                    onOpenMaterialEstimator = {},
-                    isOnline = true,
-                    pendingSyncCount = 0,
-                    otherUsersPendingSyncCount = 2,
-                    isPrinterReady = false,
-                    shiftSubtitle = "Shift Andi · 08.00",
-                )
-            }
-        }
-
-        val statusBounds = composeRule.onNodeWithTag("pos-status-pill").assertIsDisplayed().getBoundsInRoot()
-        val printerBounds = composeRule.onNodeWithTag("pos-printer-off-badge").assertIsDisplayed().getBoundsInRoot()
-        val searchBounds = composeRule.onNodeWithTag("pos-toggle-search").assertIsDisplayed().getBoundsInRoot()
-        composeRule.onNodeWithText("Kasir lain: 2 belum terkirim").assertIsDisplayed()
-        assertTrue("Expected printer badge right of status pill", printerBounds.left >= statusBounds.right)
-        assertTrue("Expected printer badge left of Search", printerBounds.right <= searchBounds.left)
-    }
-
-    @Test
-    @Config(qualifiers = "w1280dp-h800dp-mdpi")
-    fun posHeaderHidesPillForOfflineAndOwnPendingBecauseStripAndSyncButtonShowThem() {
-        composeRule.setContent {
-            DagaraTheme {
-                PosMinimalistHeader(
-                    isTabletSplit = true,
-                    searchQuery = "",
-                    onSearchChanged = {},
-                    onOpenCameraScanner = {},
-                    heldCartsCount = 1,
-                    cartItemCount = 2,
-                    onOpenHeldCarts = {},
-                    onOpenHoldCartDialog = {},
-                    onOpenMaterialEstimator = {},
-                    isOnline = false,
-                    pendingSyncCount = 2,
-                    otherUsersPendingSyncCount = 0,
-                    isPrinterReady = false,
-                    shiftSubtitle = "Shift Andi · 08.00",
-                )
-            }
-        }
-
-        composeRule.onNodeWithTag("pos-status-pill").assertDoesNotExist()
-        composeRule.onNodeWithText("Offline · 2").assertDoesNotExist()
-        composeRule.onNodeWithTag("pos-printer-off-badge").assertIsDisplayed()
-    }
-
-    @Test
-    @Config(qualifiers = "w412dp-h915dp-mdpi")
-    fun posHeaderHidesPrinterOffBadgeWhenPrinterReady() {
-        composeRule.setContent {
-            DagaraTheme {
-                PosMinimalistHeader(
-                    isTabletSplit = true,
-                    searchQuery = "",
-                    onSearchChanged = {},
-                    onOpenCameraScanner = {},
-                    heldCartsCount = 0,
-                    cartItemCount = 0,
-                    onOpenHeldCarts = {},
-                    onOpenHoldCartDialog = {},
-                    onOpenMaterialEstimator = {},
-                    isOnline = true,
-                    pendingSyncCount = 0,
-                    isPrinterReady = true,
-                    shiftSubtitle = "Shift Andi · 08.00",
-                )
-            }
-        }
-
-        composeRule.onNodeWithTag("pos-printer-off-badge").assertDoesNotExist()
-        composeRule.onNodeWithTag("pos-status-pill").assertDoesNotExist()
-        composeRule.onNodeWithText("Shift Andi · 08.00").assertIsDisplayed()
-    }
-
-    @Test
-    @Config(qualifiers = "w412dp-h915dp-mdpi")
-    fun cashierPrinterStatusChipShowsUnconfiguredAndReadyStates() {
-        composeRule.setContent {
-            DagaraTheme {
-                CashierPrinterStatusChip(
-                    preferences = DevicePreferences(paperSize = "58mm", printerBluetoothAddress = "")
-                )
-            }
-        }
-        composeRule.onNodeWithText("Printer Belum Diatur").assertIsDisplayed()
-    }
-
-    @Test
-    @Config(qualifiers = "w1280dp-h800dp-mdpi")
-    fun posProductCardKeepsStockSkuUnitAndPriceClearEvenWhenInCart() {
-        val sampleProduct = Product(
-            productId = "prod-1",
-            name = "Semen Gresik PPC 40kg",
-            unitPrice = BigDecimal("65000"),
-            sku = "SMN-40",
-            unitName = "Sak",
-            categoryName = "Semen",
-            stockQty = BigDecimal("150"),
-        )
-        composeRule.setContent {
-            DagaraTheme {
-                PosProductCompactCard(
-                    product = sampleProduct,
-                    cartQty = 2,
-                    onClick = {},
-                )
-            }
-        }
-
-        composeRule.onNodeWithText("Semen Gresik PPC 40kg").assertIsDisplayed()
-        composeRule.onNodeWithText("SMN-40 · Stok 150 Sak").assertIsDisplayed()
-        composeRule.onNodeWithText("/Sak").assertIsDisplayed()
-        composeRule.onNodeWithText("2").assertIsDisplayed()
     }
 
     @Test
@@ -810,7 +373,7 @@ class CashierIndustryLayoutTest {
 
         composeRule.onNodeWithTag("cart-more-menu").assertIsDisplayed().performClick()
         // Parkir is already in bottom bar, so 3-dot menu must not duplicate Parkir actions
-        composeRule.onNodeWithText("Parkir pesanan ini").assertDoesNotExist()
+        composeRule.onNodeWithText("Tahan transaksi ini").assertDoesNotExist()
         composeRule.onNodeWithText("Simpan sebagai RAB").assertIsDisplayed().performClick()
         assertEquals(1, saveRabClicks)
 

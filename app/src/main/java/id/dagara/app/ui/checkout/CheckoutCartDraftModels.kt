@@ -17,7 +17,8 @@ internal val CheckoutPersistenceJson = Json {
 internal data class PersistedCartItemDraft(
     val productId: String,
     val cartItemId: String,
-    val quantity: Int,
+    @Serializable(with = CartQuantitySerializer::class)
+    val quantity: BigDecimal,
     val isSecondaryUnit: Boolean = false,
     val baseUnitId: String? = null,
     val secondaryUnitId: String? = null,
@@ -124,7 +125,7 @@ internal fun PersistedCartItemDraft.toCheckoutDiscountOrNull(): CheckoutDiscount
 }
 
 internal fun PersistedCartItemDraft.toFallbackCartItemOrNull(): CartItem? {
-    if (productId.isBlank() || cartItemId.isBlank() || productName.isBlank() || quantity <= 0) {
+    if (productId.isBlank() || cartItemId.isBlank() || productName.isBlank() || quantity.signum() <= 0) {
         return null
     }
     val parsedUnitPrice = unitPrice.toBigDecimalOrNull()?.takeIf { it >= BigDecimal.ZERO } ?: return null

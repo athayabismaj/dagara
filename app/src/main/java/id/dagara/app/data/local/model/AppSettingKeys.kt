@@ -54,6 +54,8 @@ object AppSettingKeys {
 
     // Fase 11b-1: delta sync katalog (/api/v1) & identitas struk dari GET /settings.
     const val DELTA_CURSOR_PREFIX = "delta_cursor_"
+    /** Harga beli di katalog dikosongkan untuk kasir; pemilik yang masuk berikutnya mengisinya lagi. */
+    const val PURCHASE_PRICES_CLEARED = "purchase_prices_cleared"
     const val CACHED_CASHIER_DISCOUNT_LIMIT_PCT = "cached_cashier_discount_limit_pct"
     const val CACHED_SHOW_LOGO_ON_RECEIPT = "cached_show_logo_on_receipt"
     const val CACHED_RECEIPT_LOGO_URL = "cached_receipt_logo_url"

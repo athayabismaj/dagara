@@ -9,8 +9,70 @@ import id.dagara.app.data.local.model.ScaledDecimal2
 import id.dagara.app.data.local.model.SyncStatus
 import kotlinx.coroutines.flow.Flow
 
+data class PosCategoryRow(val id: String, val name: String)
+
+data class PosCatalogCountRow(val total: Int, val inStock: Int)
+
 @Dao
 interface ProductDao {
+    /** Daftar Kasir. [sort] berisi nama `PosCatalogSort`; [pattern] sudah berupa pola LIKE dengan `\` sebagai escape. */
+    @Query(
+        """
+        SELECT * FROM local_products
+        WHERE deletedAt IS NULL AND isActive = 1 AND serverId IS NOT NULL
+            AND (:pattern IS NULL OR name LIKE :pattern ESCAPE '\' OR sku LIKE :pattern ESCAPE '\')
+            AND (:categoryId IS NULL OR categoryServerId = :categoryId)
+            AND (:onlyInStock = 0 OR stock > 0)
+        ORDER BY
+            CASE WHEN :sort = 'PRICE_LOW' THEN priceRetail END ASC,
+            CASE WHEN :sort = 'PRICE_HIGH' THEN priceRetail END DESC,
+            CASE WHEN :sort = 'STOCK_HIGH' THEN stock END DESC,
+            name COLLATE NOCASE ASC, localId ASC
+        LIMIT :limit
+        """
+    )
+    fun observePosCatalog(
+        pattern: String?,
+        categoryId: String?,
+        onlyInStock: Boolean,
+        sort: String,
+        limit: Int,
+    ): Flow<List<LocalProductEntity>>
+
+    @Query(
+        """
+        SELECT COUNT(*) AS total, COALESCE(SUM(stock > 0), 0) AS inStock FROM local_products
+        WHERE deletedAt IS NULL AND isActive = 1 AND serverId IS NOT NULL
+            AND (:pattern IS NULL OR name LIKE :pattern ESCAPE '\' OR sku LIKE :pattern ESCAPE '\')
+            AND (:categoryId IS NULL OR categoryServerId = :categoryId)
+        """
+    )
+    fun observePosCatalogCount(pattern: String?, categoryId: String?): Flow<PosCatalogCountRow>
+
+    /** Kategori yang punya produk aktif, dengan nama terbarunya. */
+    @Query(
+        """
+        SELECT p.categoryServerId AS id, COALESCE(MAX(c.name), MAX(p.categoryName), '') AS name
+        FROM local_products p LEFT JOIN local_categories c ON c.serverId = p.categoryServerId
+        WHERE p.deletedAt IS NULL AND p.isActive = 1 AND p.serverId IS NOT NULL AND p.categoryServerId IS NOT NULL
+        GROUP BY p.categoryServerId
+        ORDER BY name COLLATE NOCASE ASC
+        """
+    )
+    fun observePosCategories(): Flow<List<PosCategoryRow>>
+
+    /** SKU persis, termasuk yang nonaktif supaya kasir tahu sebabnya. */
+    @Query(
+        """
+        SELECT * FROM local_products
+        WHERE deletedAt IS NULL AND serverId IS NOT NULL AND (sku = :code COLLATE NOCASE OR sku = :twin COLLATE NOCASE)
+        """
+    )
+    suspend fun findBySku(code: String, twin: String): List<LocalProductEntity>
+
+    @Query("UPDATE local_products SET priceBuy = 0 WHERE priceBuy != 0")
+    suspend fun clearPurchasePrices(): Int
+
     @Query("SELECT * FROM local_products WHERE deletedAt IS NULL ORDER BY name ASC")
     fun observeProducts(): Flow<List<LocalProductEntity>>
 
@@ -50,6 +112,9 @@ interface ProductDao {
 
     @Query("SELECT * FROM local_products WHERE localId = :localId LIMIT 1")
     suspend fun getByLocalId(localId: Long): LocalProductEntity?
+
+    @Query("SELECT * FROM local_products WHERE serverId IN (:serverIds)")
+    fun observeByServerIds(serverIds: List<String>): Flow<List<LocalProductEntity>>
 
     @Query("SELECT * FROM local_products WHERE serverId = :serverId LIMIT 1")
     suspend fun getByServerId(serverId: String): LocalProductEntity?

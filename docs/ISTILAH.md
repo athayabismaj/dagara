@@ -40,7 +40,7 @@ Sumber: review `docs/review/REVIEW-UX-SAAS.md` (lampiran C, temuan A9) dan spesi
 
 | Pakai | Jangan pakai | Catatan |
 |---|---|---|
-| Jual | POS, Transaksi kasir (POS) | Nama tab kasir. "Penjualan" untuk riwayat dan laporan. |
+| Kasir | POS, Jual, Transaksi kasir (POS) | Nama halaman untuk berjualan. "Penjualan" untuk riwayat dan laporan. |
 | Penjualan baru | Transaksi baru, New sale | Tombol mulai penjualan. |
 | Keranjang | Cart, Daftar pesanan | |
 | Bayar | Checkout, Proses | Tombol yang benar-benar membuka pembayaran. |
@@ -50,7 +50,8 @@ Sumber: review `docs/review/REVIEW-UX-SAAS.md` (lampiran C, temuan A9) dan spesi
 | Uang muka (DP) | Down payment, DP saja | Sebut lengkap pada kemunculan pertama. |
 | Bayar campur | Split payment | |
 | Tempo | Kredit, Termin | Sisa tagihan yang dibayar nanti menjadi piutang. |
-| Parkir pesanan | Hold, Tahan | Menyimpan keranjang sementara. |
+| Tahan transaksi | Hold, Tunda, Parkir pesanan | Menyimpan keranjang sementara. |
+| Transaksi diparkir | Pesanan terparkir, Tertunda | Daftar transaksi yang ditahan. |
 | Diskon item, Diskon nota | Diskon transaksi, Item discount | |
 | Pembulatan | Rounding | |
 | Pajak / label pajak toko | Tax | Ikuti `taxLabel` dari toko (mis. "PPN"). |

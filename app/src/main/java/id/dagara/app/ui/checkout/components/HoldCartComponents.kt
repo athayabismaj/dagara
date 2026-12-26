@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.dagara.app.ui.checkout.CartItem
 import id.dagara.app.ui.checkout.HeldCart
+import id.dagara.app.ui.checkout.productKindCount
 import id.dagara.app.ui.components.AppModalPrimaryButton
 import id.dagara.app.ui.components.AppSheetFooter
 import id.dagara.app.ui.components.AppSheetModal
@@ -98,16 +99,16 @@ fun HoldCartDialog(
     var validationError by remember { mutableStateOf<String?>(null) }
 
     AppSheetModal(
-        title = "Tunda / parkir pesanan",
+        title = "Tahan transaksi",
         subtitle = "Simpan keranjang sementara ($itemCount barang dalam antrean)",
         onDismiss = onDismiss,
         maxPhoneHeightFraction = OWNER_FILTER_MAX_PHONE_HEIGHT_FRACTION,
         footer = { isTablet ->
             AppSheetFooter(
                 isTablet = isTablet,
-                primaryText = "Simpan & parkir",
+                primaryText = "Tahan transaksi",
                 onPrimaryClick = {
-                    val trimmed = noteInput.trim().ifBlank { "Pesanan Parkir" }
+                    val trimmed = noteInput.trim().ifBlank { "Transaksi diparkir" }
                     onConfirm(trimmed)
                 },
                 secondaryText = "Batal",
@@ -147,7 +148,7 @@ fun HoldCartDialog(
                             style = ownerTextStyle(fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, color = Ink)
                         )
                         Text(
-                            text = "Keranjang saat ini akan disimpan agar kasir dapat melayani pelanggan lain. Panggil kembali lewat tombol Parkir.",
+                            text = "Isi keranjang disimpan supaya pelanggan lain bisa dilayani dulu. Buka lagi di Transaksi diparkir.",
                             style = ownerTextStyle(fontSize = 12.sp, lineHeight = 17.sp, color = Muted)
                         )
                     }
@@ -207,7 +208,7 @@ fun HoldCartDialog(
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = {
-                        val trimmed = noteInput.trim().ifBlank { "Pesanan Parkir" }
+                        val trimmed = noteInput.trim().ifBlank { "Transaksi diparkir" }
                         onConfirm(trimmed)
                     })
                 )
@@ -267,8 +268,8 @@ fun HeldCartsSheet(
     onRecheck: (heldCartId: String) -> Unit = {},
 ) {
     AppSheetModal(
-        title = "Pesanan terparkir",
-        subtitle = "${heldCarts.size} transaksi tertunda",
+        title = "Transaksi diparkir",
+        subtitle = "${heldCarts.size} transaksi ditahan",
         onDismiss = onDismiss,
         maxPhoneHeightFraction = 0.78f,
         scrollable = false,
@@ -299,7 +300,7 @@ fun HeldCartsSheet(
                         modifier = Modifier.size(36.dp)
                     )
                     Text(
-                        text = "Tidak ada pesanan yang sedang diparkir.",
+                        text = "Tidak ada transaksi yang ditahan.",
                         style = ownerTextStyle(fontSize = 14.sp, lineHeight = 20.sp, color = Muted)
                     )
                 }
@@ -339,7 +340,6 @@ private fun HeldCartCard(
     canRecheck: Boolean = true,
     onRecheck: () -> Unit = {},
 ) {
-    val totalQty = heldCart.items.sumOf { it.quantity }
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -390,7 +390,7 @@ private fun HeldCartCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "$totalQty barang (${heldCart.items.size} SKU)",
+                    text = "${heldCart.items.productKindCount()} barang",
                     style = ownerTextStyle(fontSize = 13.sp, lineHeight = 18.sp, color = Muted)
                 )
                 Text(
@@ -474,7 +474,7 @@ private fun HeldCartCardUncertainPreview() {
         heldCart = HeldCart(
             id = "a",
             note = "Pesanan Bu Sari",
-            items = listOf(CartItem("p", "Semen", java.math.BigDecimal("70000"), 2)),
+            items = listOf(CartItem("p", "Semen", java.math.BigDecimal("70000"), java.math.BigDecimal(2))),
             subtotal = java.math.BigDecimal("140000"),
             finalTotal = java.math.BigDecimal("140000"),
         ),

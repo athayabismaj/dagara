@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -312,11 +311,12 @@ internal fun OwnerSidebarPanel(
 }
 
 @Composable
-private fun SidebarHeaderRow(
+internal fun SidebarHeaderRow(
     colors: DagaraColorTokens,
     isPhone: Boolean,
     isRail: Boolean,
     onToggleOrClose: () -> Unit,
+    toggleTestTag: String = "owner-sidebar-toggle",
 ) {
     Row(
         modifier = Modifier
@@ -350,7 +350,7 @@ private fun SidebarHeaderRow(
                 .clip(RoundedCornerShape(12.dp))
                 .clickable(role = Role.Button, onClick = onToggleOrClose)
                 .semantics { contentDescription = toggleDesc }
-                .testTag("owner-sidebar-toggle"),
+                .testTag(toggleTestTag),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -499,7 +499,7 @@ private fun SidebarBusinessBlock(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SidebarNavItemRow(
+internal fun SidebarNavItemRow(
     label: String,
     icon: ImageVector,
     selected: Boolean,
@@ -509,6 +509,8 @@ private fun SidebarNavItemRow(
     isDanger: Boolean,
     onClick: () -> Unit,
     testTag: String,
+    /** Jumlah yang menunggu, mis. data belum terkirim; di rel cukup titiknya. */
+    badgeCount: Int = 0,
 ) {
     val contentRow: @Composable () -> Unit = {
         Box(
@@ -560,7 +562,7 @@ private fun SidebarNavItemRow(
                         },
                         modifier = Modifier.size(20.dp),
                     )
-                    if (isRail && showStatusDot) {
+                    if (isRail && (showStatusDot || badgeCount > 0)) {
                         Box(
                             modifier = Modifier
                                 .offset(x = 3.dp, y = (-2).dp)
@@ -587,6 +589,23 @@ private fun SidebarNavItemRow(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
+                    if (badgeCount > 0) {
+                        Text(
+                            text = if (badgeCount > 99) "99+" else badgeCount.toString(),
+                            style = berandaTextStyle(
+                                fontSize = 12.sp,
+                                lineHeight = 16.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = colors.teksPeringatan,
+                                tabularNumbers = true,
+                            ),
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(colors.latarKuning)
+                                .padding(horizontal = 8.dp, vertical = 2.dp)
+                                .testTag("${testTag}-badge"),
+                        )
+                    }
                     if (showStatusDot) {
                         Box(
                             modifier = Modifier
@@ -616,13 +635,15 @@ private fun SidebarNavItemRow(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SidebarFooter(
+internal fun SidebarFooter(
     userName: String,
     userInitial: String,
     isRail: Boolean,
     colors: DagaraColorTokens,
     onProfileClick: () -> Unit,
     onLogoutClick: () -> Unit,
+    profileCaption: String = "Lihat profil",
+    testTagPrefix: String = "owner-sidebar",
 ) {
     if (isRail) {
         Column(
@@ -642,7 +663,7 @@ private fun SidebarFooter(
                         .size(44.dp)
                         .clip(CircleShape)
                         .clickable(role = Role.Button, onClick = onProfileClick)
-                        .testTag("owner-sidebar-profile"),
+                        .testTag("$testTagPrefix-profile"),
                     contentAlignment = Alignment.Center,
                 ) {
                     Box(
@@ -675,7 +696,7 @@ private fun SidebarFooter(
                         .size(44.dp)
                         .clip(RoundedCornerShape(10.dp))
                         .clickable(role = Role.Button, onClick = onLogoutClick)
-                        .testTag("owner-sidebar-logout"),
+                        .testTag("$testTagPrefix-logout"),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -702,7 +723,7 @@ private fun SidebarFooter(
                     .clip(RoundedCornerShape(10.dp))
                     .clickable(role = Role.Button, onClick = onProfileClick)
                     .padding(horizontal = 8.dp, vertical = 6.dp)
-                    .testTag("owner-sidebar-profile"),
+                    .testTag("$testTagPrefix-profile"),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -736,7 +757,7 @@ private fun SidebarFooter(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = "Lihat profil",
+                        text = profileCaption,
                         style = berandaTextStyle(
                             fontSize = 12.sp,
                             lineHeight = 16.sp,
@@ -752,7 +773,7 @@ private fun SidebarFooter(
                     .size(44.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .clickable(role = Role.Button, onClick = onLogoutClick)
-                    .testTag("owner-sidebar-logout"),
+                    .testTag("$testTagPrefix-logout"),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(

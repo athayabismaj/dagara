@@ -1,5 +1,6 @@
 package id.dagara.app.ui.quotations
 
+
 import id.dagara.app.ui.components.TbPagination
 
 import androidx.compose.animation.AnimatedVisibility
@@ -190,11 +191,9 @@ fun QuotationsScreen(
     CashierOwnerScreenHost(
         userName = userName,
         role = role,
-        activeDestination = CashierDestination.TransactionHistory,
-        showPhoneBottomBar = false,
+        activeDestination = CashierDestination.Menu,
         onBack = onBackClick,
         onLogout = onLogout,
-        onDashboardClick = onDashboardClick,
     ) {
         renderPenawaran()
     }

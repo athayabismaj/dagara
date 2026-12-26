@@ -10,11 +10,14 @@ import id.dagara.app.ui.checkout.ActiveCashSessionUi
 import id.dagara.app.ui.checkout.CartItem
 import id.dagara.app.ui.checkout.CashierCartScreen
 import id.dagara.app.ui.checkout.CashierPaymentScreen
-import id.dagara.app.ui.checkout.CashierPosScreen
+import androidx.compose.foundation.layout.BoxScope
+import id.dagara.app.ui.kasir.jual.KasirJualActions
+import id.dagara.app.ui.kasir.jual.KasirJualScreen
+import id.dagara.app.ui.kasir.jual.KasirJualSignals
+import id.dagara.app.ui.kasir.shell.KasirMenu
+import id.dagara.app.ui.kasir.shell.KasirShell
 import id.dagara.app.ui.checkout.CheckoutUiState
 import id.dagara.app.ui.checkout.Product
-import id.dagara.app.ui.dashboard.cashier.CashierDashboardShell
-import id.dagara.app.ui.dashboard.cashier.CashierDestination
 import id.dagara.app.ui.dashboard.cashier.CashierMenuScreen
 import id.dagara.app.ui.dashboard.owner.DashboardNavDestination
 import id.dagara.app.ui.keuangan.KeuanganScreen
@@ -126,27 +129,12 @@ internal fun StripSampleScreenContent(screen: StripSampleScreen, isTablet: Boole
             onSelectPrimaryTab = {},
         )
         StripSampleScreen.MENU_KASIR -> CashierMenuScreen(name = "Andi Pratama", role = "KASIR", onLogout = {})
-        StripSampleScreen.POS -> CashierShell(CashierDestination.Pos, showHeader = false, showBottomBar = true) { modifier ->
-            CashierPosScreen(
+        StripSampleScreen.POS -> KasirSampleShell(KasirMenu.KASIR) {
+            KasirJualScreen(
                 state = sampleCheckoutState(),
-                cashierName = "Andi",
-                onSearchChanged = {},
-                onRefreshProducts = {},
-                onProductClick = {},
-                onCustomerSearchChanged = {},
-                onSelectCustomer = {},
-                onClearCustomer = {},
-                onUseCustomerName = {},
-                onRefreshCustomers = {},
-                onUpdateQty = { _, _ -> },
-                onSelectPayment = {},
-                onAmountPaidChanged = {},
-                onStartingCashChanged = {},
-                onOpenCashSession = {},
-                onRefreshCashSession = {},
-                onCheckout = {},
-                onNavigateToCart = {},
-                modifier = modifier,
+                signals = KasirJualSignals(),
+                isSearchOpen = false,
+                actions = KasirJualActions(),
             )
         }
         StripSampleScreen.KERANJANG -> CashierCartScreen(
@@ -194,29 +182,6 @@ internal fun StripSampleScreenContent(screen: StripSampleScreen, isTablet: Boole
 }
 
 @Composable
-private fun CashierShell(
-    destination: CashierDestination,
-    showHeader: Boolean,
-    showBottomBar: Boolean,
-    pageTitle: String? = null,
-    content: @Composable (Modifier) -> Unit,
-) {
-    CashierDashboardShell(
-        userName = "Andi",
-        role = "kasir",
-        activeDestination = destination,
-        showHeader = showHeader,
-        showBottomBar = showBottomBar,
-        pageTitle = pageTitle,
-        onBackClick = if (pageTitle != null) ({}) else null,
-        onDashboardClick = {},
-        onPosClick = {},
-        onCashSessionClick = {},
-        onTransactionHistoryClick = {},
-        onProfileClick = {},
-        onSettingsClick = {},
-        onLogout = {},
-        onLockScreen = {},
-        content = content,
-    )
+private fun KasirSampleShell(menu: KasirMenu, content: @Composable BoxScope.() -> Unit) {
+    KasirShell(userName = "Andi", role = "kasir", activeMenu = menu, lockKey = "uji", onLogout = {}, content = content)
 }

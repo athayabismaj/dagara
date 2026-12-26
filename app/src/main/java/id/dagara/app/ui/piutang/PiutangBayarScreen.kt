@@ -29,7 +29,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import id.dagara.app.ui.dashboard.cashier.LocalCashierScreenChrome
 import id.dagara.app.ui.dashboard.owner.OwnerBerandaDimens
 import id.dagara.app.ui.keuangan.components.KeuanganIcons
 import id.dagara.app.ui.keuangan.formatRupiahFull
@@ -65,7 +64,6 @@ internal fun PiutangBayarScreen(
     colors: DagaraColorTokens = rememberDagaraColors(),
     modifier: Modifier = Modifier,
 ) {
-    val cashierChrome = LocalCashierScreenChrome.current
     val preview = state.preview
     val noteInputs = remember(state.invoices) { state.invoices.map { it.toFifoNoteInput() } }
 
@@ -81,13 +79,8 @@ internal fun PiutangBayarScreen(
             .testTag("piutang-bayar-screen"),
     ) {
         val isTablet = maxWidth >= OwnerBerandaDimens.hpBreakpoint
-        val showCashierRail = isTablet && cashierChrome != null
 
         Row(modifier = Modifier.fillMaxSize()) {
-            if (showCashierRail) {
-                cashierChrome?.tabletSidebar?.invoke()
-            }
-
             BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxSize()) {
                 val gutter = if (isTablet) maxOf(32.dp, (maxWidth - 880.dp) / 2) else 16.dp
 

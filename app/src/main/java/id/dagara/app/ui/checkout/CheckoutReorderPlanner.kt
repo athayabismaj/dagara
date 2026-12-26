@@ -2,7 +2,6 @@ package id.dagara.app.ui.checkout
 
 import id.dagara.app.data.model.CashTransactionItem
 import java.math.BigDecimal
-import java.math.RoundingMode
 
 data class ReorderResolvedProduct(
     val product: Product,
@@ -77,18 +76,17 @@ internal fun buildCheckoutReorderPlan(
         }
         val isSecondary = secondaryFactor != null
         val unitFactor = secondaryFactor ?: BigDecimal.ONE
-        val availableWholeQty = availableStock.divide(unitFactor, 0, RoundingMode.DOWN).toInt()
-        if (availableWholeQty <= 0) {
+        val requestedQty = txItem.quantity.takeIf { it.signum() > 0 }?.asCartQuantity() ?: BigDecimal.ONE
+        val acceptedQty = fitQuantityToStock(requestedQty, availableStock, unitFactor)
+        if (acceptedQty.signum() <= 0) {
             skipped += "${product.name} (stok habis)"
             return@forEachIndexed
         }
 
-        val requestedQty = txItem.quantity.setScale(0, RoundingMode.HALF_UP).toInt().coerceAtLeast(1)
-        val acceptedQty = minOf(requestedQty, availableWholeQty)
         if (acceptedQty < requestedQty) {
-            adjusted += "${product.name} ($requestedQty -> $acceptedQty)"
+            adjusted += "${product.name} (${requestedQty.toQuantityText()} -> ${acceptedQty.toQuantityText()})"
         }
-        remainingStockByProduct[product.productId] = availableStock.subtract(BigDecimal(acceptedQty).multiply(unitFactor))
+        remainingStockByProduct[product.productId] = availableStock.subtract(acceptedQty.multiply(unitFactor))
 
         val quotedPrice = quotationPrices[txItem.productId to txItem.unitId]?.copy(isSecondaryUnit = isSecondary)
         val catalogUnitPrice = product.unitPrice.multiply(unitFactor)
@@ -104,7 +102,7 @@ internal fun buildCheckoutReorderPlan(
         if (existingSameIdx >= 0) {
             val prev = resultItems[existingSameIdx]
             val mergedNote = listOfNotNull(prev.note, cleanNote).distinct().joinToString("; ").takeIf(String::isNotBlank)
-            resultItems[existingSameIdx] = prev.copy(quantity = prev.quantity + acceptedQty, note = mergedNote)
+            resultItems[existingSameIdx] = prev.copy(quantity = (prev.quantity + acceptedQty).asCartQuantity(), note = mergedNote)
         } else {
             val cartItemId = if (isSecondary) "${product.productId}__sec" else product.productId
             val candidateId = if (seenCartIds.add(cartItemId)) {
@@ -167,16 +165,16 @@ internal fun mergeReorderItemsIntoCart(
             .filter { it.productId == incoming.productId }
             .fold(BigDecimal.ZERO) { acc, item -> acc.add(item.equivalentBaseQuantityBigDecimal) }
 
-        val allowedWholeAdd = if (stockLimit != null) {
-            stockLimit.subtract(currentlyConsumedBase)
-                .coerceAtLeast(BigDecimal.ZERO)
-                .divide(incoming.secondaryUnitFactor?.takeIf { incoming.isSecondaryUnit } ?: BigDecimal.ONE, 0, RoundingMode.DOWN)
-                .toInt()
+        val addQty = if (stockLimit != null) {
+            fitQuantityToStock(
+                requested = incoming.quantity,
+                availableBase = stockLimit.subtract(currentlyConsumedBase),
+                unitFactor = incoming.secondaryUnitFactor?.takeIf { incoming.isSecondaryUnit } ?: BigDecimal.ONE,
+            )
         } else {
             incoming.quantity
         }
-        val addQty = minOf(incoming.quantity, allowedWholeAdd)
-        if (addQty <= 0) {
+        if (addQty.signum() <= 0) {
             capped += incoming.productName
             return@forEach
         }
@@ -192,7 +190,7 @@ internal fun mergeReorderItemsIntoCart(
         if (matchIdx >= 0) {
             val prev = merged[matchIdx]
             merged[matchIdx] = prev.copy(
-                quantity = prev.quantity + addQty,
+                quantity = (prev.quantity + addQty).asCartQuantity(),
                 unitPrice = incoming.unitPrice,
                 baseUnitPrice = incoming.baseUnitPrice,
                 quotationPrice = incoming.quotationPrice ?: prev.quotationPrice,

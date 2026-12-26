@@ -720,6 +720,23 @@ class LocalAppSettingsDataSource(
         )
     }
 
+    suspend fun clearDeltaCursor(resource: String) {
+        appSettingDao.deleteByKeys(listOf(AppSettingKeys.DELTA_CURSOR_PREFIX + resource))
+    }
+
+    suspend fun arePurchasePricesCleared(): Boolean =
+        appSettingDao.getValue(AppSettingKeys.PURCHASE_PRICES_CLEARED)?.toBooleanStrictOrNull() ?: false
+
+    suspend fun setPurchasePricesCleared(cleared: Boolean) {
+        appSettingDao.upsert(
+            AppSettingEntity(
+                key = AppSettingKeys.PURCHASE_PRICES_CLEARED,
+                value = cleared.toString(),
+                updatedAt = System.currentTimeMillis(),
+            )
+        )
+    }
+
     suspend fun clearDeltaCursors() {
         appSettingDao.deleteByKeyPrefix(AppSettingKeys.DELTA_CURSOR_PREFIX)
     }
@@ -896,6 +913,7 @@ class LocalAppSettingsDataSource(
                 AppSettingKeys.CACHED_RECEIPT_BANK_ACCOUNTS_JSON,
                 AppSettingKeys.CACHED_DOCUMENT_SETTINGS_TENANT_ID,
                 AppSettingKeys.CACHED_DOCUMENT_SETTINGS_JSON,
+                AppSettingKeys.PURCHASE_PRICES_CLEARED,
             )
         )
         appSettingDao.deleteByKeyPrefix(AppSettingKeys.DELTA_CURSOR_PREFIX)

@@ -31,7 +31,7 @@ sealed interface OfflineItemUnitResolution {
  */
 fun resolveOfflineCheckoutItemUnit(
     productName: String,
-    quantity: Int,
+    quantity: BigDecimal,
     isSecondaryUnit: Boolean,
     cartBaseUnitId: String?,
     cartSecondaryUnitId: String?,
@@ -40,7 +40,7 @@ fun resolveOfflineCheckoutItemUnit(
     cachedSecondaryUnitId: String?,
     cachedSecondaryUnitFactor: BigDecimal?
 ): OfflineItemUnitResolution {
-    if (quantity <= 0) {
+    if (quantity.signum() <= 0) {
         return OfflineItemUnitResolution.Error("Qty $productName belum valid.")
     }
 
@@ -55,7 +55,7 @@ fun resolveOfflineCheckoutItemUnit(
             ?: return OfflineItemUnitResolution.Error(
                 "Data satuan sekunder $productName belum lengkap. Segarkan produk saat online."
             )
-        val baseQuantity = normalizeExactDecimal(quantity.toBigDecimal().multiply(factor))
+        val baseQuantity = normalizeExactDecimal(quantity.multiply(factor))
         if (exceedsMaxBaseQuantityScale(baseQuantity)) {
             return OfflineItemUnitResolution.Error(
                 "Jumlah satuan dasar $productName (${baseQuantity.toPlainString()}) melebihi 2 angka desimal dan tidak didukung untuk transaksi offline."
@@ -72,7 +72,7 @@ fun resolveOfflineCheckoutItemUnit(
         ?: cachedBaseUnitId?.trim()?.takeIf(String::isNotBlank)
     return OfflineItemUnitResolution.Success(
         unitServerId = baseUnitId,
-        baseQuantity = normalizeExactDecimal(quantity.toBigDecimal()),
+        baseQuantity = normalizeExactDecimal(quantity),
         conversionFactor = BigDecimal.ONE
     )
 }

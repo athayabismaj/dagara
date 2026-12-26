@@ -92,6 +92,7 @@ import id.dagara.app.ui.checkout.canUseQris
 import id.dagara.app.ui.checkout.checkoutChange
 import id.dagara.app.ui.checkout.estimateDiscountAmount
 import id.dagara.app.ui.checkout.getCashQuickPresets
+import id.dagara.app.ui.checkout.toQuantityText
 import id.dagara.app.ui.common.parseWholeRupiahInput
 import id.dagara.app.ui.common.toRupiahText
 import id.dagara.app.ui.dashboard.owner.OwnerIcons
@@ -1377,7 +1378,7 @@ fun PaymentTabletSummaryPane(
                             if (index > 0) {
                                 HorizontalDivider(color = OwnerDivider)
                             }
-                            val lineGross = item.unitPrice.multiply(item.quantity.toBigDecimal())
+                            val lineGross = item.unitPrice.multiply(item.quantity)
                             val discountAmt = estimateDiscountAmount(lineGross, item.discountRequest)
                             val lineNet = lineGross.subtract(discountAmt).coerceAtLeast(BigDecimal.ZERO)
                             val unit = item.unitName.ifBlank { "pcs" }
@@ -1394,7 +1395,7 @@ fun PaymentTabletSummaryPane(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
-                                        text = "${item.quantity} $unit × ${item.unitPrice.toRupiahText()}",
+                                        text = "${item.quantity.toQuantityText()} $unit × ${item.unitPrice.toRupiahText()}",
                                         style = PosTypography.caption(OwnerTextMuted, FontWeight.Normal)
                                     )
                                 }

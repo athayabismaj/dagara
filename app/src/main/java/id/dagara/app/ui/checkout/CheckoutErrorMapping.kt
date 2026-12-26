@@ -90,7 +90,7 @@ internal fun offlineSavedMessage(warning: String?): String {
 }
 
 internal const val UNCERTAIN_ORDER_MESSAGE =
-    "Pesanan ini belum pasti tersimpan. Tekan Periksa lagi, atau parkir dulu untuk melayani pembeli lain."
+    "Pesanan ini belum pasti tersimpan. Tekan Periksa lagi, atau tahan dulu untuk melayani pembeli lain."
 private const val SAFE_TO_RECHECK = "Aman ditekan berkali-kali, karena server mengenali kiriman yang sama."
 
 /** Jalan keluar setelah "Periksa lagi" belum bisa memastikan; keadaannya selalu sementara. */
@@ -108,7 +108,7 @@ internal const val UNCERTAIN_ORDER_LOCKED_MESSAGE =
 
 internal fun parkedOrderUnsavedMessage(reason: UiText): UiText {
     val detail = (reason as? UiText.DynamicString)?.value.orEmpty()
-    return UiText.DynamicString("Pesanan parkir ini pasti belum tersimpan dan bisa dibuka lagi untuk dibayar. $detail".trim())
+    return UiText.DynamicString("Transaksi diparkir ini pasti belum tersimpan dan bisa dibuka lagi untuk dibayar. $detail".trim())
 }
 
 /** Nomor notanya milik transaksi lain dan nomor baru gagal diterbitkan; kiriman ini pasti tidak tersimpan. */

@@ -4,11 +4,37 @@ import id.dagara.app.data.model.Customer
 import id.dagara.app.data.model.CheckoutDiscount
 import id.dagara.app.data.model.CheckoutPreview
 import id.dagara.app.data.model.ProductPriceTier
+import id.dagara.app.data.repository.PosCatalogSort
 import id.dagara.app.ui.common.UiText
 import java.math.BigDecimal
+import java.time.Instant
+
+/** Saringan dan kesegaran daftar produk Kasir. Dipertahankan selama pindah halaman dan layar diputar. */
+data class PosCatalogUiState(
+    /** Daftar berasal dari data di HP; saringan dan urutan hanya tersedia bila `true`. */
+    val isLocal: Boolean = false,
+    /** Waktu harga dan stok terakhir disamakan dengan server. */
+    val syncedAt: Instant? = null,
+    val isRefreshing: Boolean = false,
+    val refreshFailed: Boolean = false,
+    val hasMore: Boolean = false,
+    val categories: List<PosCategory> = emptyList(),
+    val categoryId: String? = null,
+    val onlyInStock: Boolean = false,
+    val sort: PosCatalogSort = PosCatalogSort.NAME,
+    /** Produk yang cocok dengan pencarian dan kategori, dan berapa di antaranya yang stoknya tersedia. */
+    val matchCount: Int = 0,
+    val inStockCount: Int = 0,
+)
+
+/** Hasil pindaian terakhir untuk lembar pindai. [product] dan [problem] kosong selama kodenya masih dicari. */
+data class ScanOutcome(val code: String, val product: Product? = null, val problem: String? = null)
+
+data class PosCategory(val id: String, val name: String)
 
 data class CheckoutUiState(
     val products: List<Product> = emptyList(),
+    val catalog: PosCatalogUiState = PosCatalogUiState(),
     val searchQuery: String = "",
     val productPage: Int = 1,
     val productLimit: Int = 24,
@@ -20,6 +46,8 @@ data class CheckoutUiState(
     /** Identitas pesanan di keranjang; kosong selama keranjang kosong. Ikut berpindah saat pesanan diparkir. */
     val activeOrderId: String = "",
     val cartItems: List<CartItem> = emptyList(),
+    /** Stok dan status terbaru barang di keranjang; barang yang belum dikenal katalog HP tidak tercantum. */
+    val cartProducts: Map<String, CartProduct> = emptyMap(),
     val subtotal: BigDecimal = BigDecimal.ZERO,
     val itemDiscountTotal: BigDecimal = BigDecimal.ZERO,
     val transactionDiscount: CheckoutDiscount? = null,
@@ -71,6 +99,7 @@ data class CheckoutUiState(
     /** PRICE_CHANGED dari checkout: total server berbeda dari preview; kasir wajib konfirmasi. */
     val priceChangeNotice: id.dagara.app.data.repository.v1.PriceChangeNotice? = null,
     val scanNotification: String? = null,
+    val lastScan: ScanOutcome? = null,
     val heldCarts: List<HeldCart> = emptyList(),
     val isHoldCartDialogOpen: Boolean = false,
     val isHeldCartsSheetOpen: Boolean = false,
@@ -189,13 +218,15 @@ data class Product(
     val baseUnitId: String? = null,
     val catalogDiscountType: String? = null,
     val catalogDiscountValue: BigDecimal? = null,
+    val minStock: BigDecimal = BigDecimal.ZERO,
 )
 
 data class CartItem(
     val productId: String,
     val productName: String,
     val unitPrice: BigDecimal,
-    val quantity: Int,
+    /** Maksimal dua angka di belakang koma, selalu dalam bentuk [asCartQuantity]. */
+    val quantity: BigDecimal,
     val sku: String = "",
     val unitName: String = "",
     val discountRequest: CheckoutDiscount? = null,
@@ -234,9 +265,9 @@ data class CartItem(
 
     val equivalentBaseQuantityBigDecimal: BigDecimal
         get() = if (isSecondaryUnit && secondaryUnitFactor != null) {
-            quantity.toBigDecimal().multiply(secondaryUnitFactor)
+            quantity.multiply(secondaryUnitFactor)
         } else {
-            quantity.toBigDecimal()
+            quantity
         }
 }
 

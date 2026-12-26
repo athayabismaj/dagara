@@ -765,7 +765,7 @@ class CheckoutViewModelOfflineFallbackTest {
         vm.onScanBarcode("SMN-0012")
         advanceUntilIdle()
 
-        assertEquals(1, vm.uiState.value.cartItems.single().quantity)
+        assertEquals("1", vm.uiState.value.cartItems.single().quantity.toPlainString())
         assertNull(vm.uiState.value.errorEvent)
     }
 

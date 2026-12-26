@@ -1,5 +1,6 @@
 package id.dagara.app.ui.dashboard.admin
 
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
@@ -8,16 +9,13 @@ import androidx.annotation.StringRes
 import id.dagara.app.R
 import id.dagara.app.ui.dashboard.BackofficeAdaptiveShell
 import id.dagara.app.ui.dashboard.BackofficeSection
-import id.dagara.app.ui.dashboard.cashier.CashierDashboardShell
 import id.dagara.app.ui.dashboard.cashier.CashierDestination
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.unit.dp
 import id.dagara.app.navigation.AppAccessPolicy
 import id.dagara.app.navigation.AppCapability
 import id.dagara.app.ui.common.LocalStoreIdentity
 import id.dagara.app.ui.common.displayStoreName
+import id.dagara.app.ui.dashboard.cashier.toKasirMenu
+import id.dagara.app.ui.kasir.shell.KasirShell
 
 internal val LocalAdminDestinationNavigator = staticCompositionLocalOf<((AdminDestination) -> Unit)?> { null }
 
@@ -82,34 +80,13 @@ fun AdminDashboardShell(
 
     if (!AppAccessPolicy.can(role, AppCapability.BACKOFFICE)) {
         val cashierDestination = activeDestination.toCashierDestination()
-        CashierDashboardShell(
+        KasirShell(
             userName = userName,
             role = role,
-            activeDestination = cashierDestination,
-            pageTitle = pageTitle,
-            onDashboardClick = navigateOrFallback(AdminDestination.Dashboard, onDashboardClick),
-            onPosClick = navigateOrFallback(AdminDestination.NewTransaction, onSalesTransactionsClick),
-            onCashSessionClick = navigateOrFallback(AdminDestination.CashierCashSession, onCashReconciliationClick),
-            onTransactionHistoryClick = navigateOrFallback(AdminDestination.CashierTransactionHistory, onSalesTransactionsClick),
-            onStockCheckClick = navigateOrFallback(AdminDestination.Products, onProductsClick),
-            onReceivablesClick = navigateOrFallback(AdminDestination.Receivables, onReceivablesClick),
-            onCustomersClick = navigateOrFallback(AdminDestination.Customers, onCustomersClick),
-            onReceivablePaymentsClick = navigateOrFallback(AdminDestination.ReceivablePayments, onReceivablePaymentsClick),
-            onProfileClick = navigateOrFallback(AdminDestination.Profile, onProfileClick),
-            onSettingsClick = navigateOrFallback(AdminDestination.Settings, onSettingsClick),
+            activeMenu = cashierDestination.toKasirMenu(),
+            lockKey = "admin_${cashierDestination.name}",
             onLogout = onLogout,
-            showProfileMenu = activeDestination.isCashierPrimaryDestination(),
-            topBarActions = {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    topBarActions()
-                }
-            },
-            showBottomBar = showBottomBar,
-            content = content,
-        )
+        ) { content(Modifier.fillMaxSize()) }
         return
     }
 

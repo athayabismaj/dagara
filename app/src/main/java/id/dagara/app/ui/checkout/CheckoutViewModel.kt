@@ -41,6 +41,8 @@ import id.dagara.app.data.repository.CheckoutRepository
 import id.dagara.app.data.repository.CashReconciliationRepository
 import id.dagara.app.data.repository.CustomerRepository
 import id.dagara.app.data.repository.InventoryRepository
+import id.dagara.app.data.repository.PosCatalogRepository
+import id.dagara.app.data.repository.PosCatalogSort
 import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.repository.v1.StoreSettingsRepository
 import id.dagara.app.data.sync.BackendStatus
@@ -54,6 +56,9 @@ import id.dagara.app.data.sync.OfflineStatus
 import id.dagara.app.data.sync.OfflineStatusRepository
 import id.dagara.app.navigation.AppAccessPolicy
 import id.dagara.app.ui.auth.QuickPinLockController
+import id.dagara.app.ui.checkout.controller.CatalogController
+import id.dagara.app.ui.checkout.controller.CustomerSelectionController
+import id.dagara.app.ui.checkout.controller.HeldCartController
 import id.dagara.app.ui.common.UiText
 import id.dagara.app.ui.common.parseWholeRupiahInput
 import id.dagara.app.ui.common.sanitizeWholeRupiahInput
@@ -116,8 +121,8 @@ class CheckoutViewModel(
     private val sessionManager: SessionManager? = null,
     private val logoutFlushDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val terminalReceiptSequenceManager: TerminalReceiptSequenceManager? = null,
-    /** Pull-to-refresh: tarik delta katalog dari server sebelum memuat ulang daftar produk. */
-    private val catalogRefresher: (suspend () -> Unit)? = null,
+    /** Daftar produk dari data di HP; tanpa ini daftar dibaca langsung dari server. */
+    private val posCatalog: PosCatalogRepository? = null,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(
         CheckoutUiState(
@@ -136,14 +141,22 @@ class CheckoutViewModel(
     val errorEvent: Flow<UiText?> = uiState
         .map { state -> state.errorEvent }
         .distinctUntilChanged()
-    private var searchJob: Job? = null
-    private val barcodeLookup = BarcodeProductLookup { page, limit, search ->
+    private val catalog =
+        CatalogController(_uiState, viewModelScope, inventoryRepository, posCatalog, elapsedRealtimeMillis)
+    private val barcodeLookup = BarcodeProductLookup(findLocal = { code, twin -> posCatalog?.findBySku(code, twin) }) { page, limit, search ->
         inventoryRepository.getProductStocks(page = page, limit = limit, search = search)
     }
 
     /** Naik setiap kali isi keranjang diganti seluruhnya, supaya jawaban pindaian lama tidak masuk ke keranjang baru. */
     private var cartGeneration = 0
-    private var customerSearchJob: Job? = null
+    private var scanCount = 0
+    private val customerSelection = CustomerSelectionController(
+        uiState = _uiState,
+        scope = viewModelScope,
+        customerRepository = customerRepository,
+        allowChange = ::allowCheckoutIntentMutation,
+        setError = ::setError,
+    )
     private val quickPinLockController = QuickPinLockController(
         scope = viewModelScope,
         pinUnlockService = pinUnlockService,
@@ -165,7 +178,7 @@ class CheckoutViewModel(
     )
     private var latestOfflineStatus: OfflineStatus = OfflineStatus()
     private var pendingOnlineCheckout: PendingOnlineCheckout? = null
-    private var reorderedProductsCache: Map<String, ReorderResolvedProduct> = emptyMap()
+    private val cartProductTracker = CartProductTracker(_uiState, productLocalDataSource)
     private val uncertainOrders = CheckoutUncertainOrders(pendingSubmissionStore, clockMillis)
     private val localCommandBuilder = CheckoutLocalCommandAssembler(localCheckoutLookupService)
     private val cartDraftCoordinator: CheckoutCartDraftCoordinator? = checkoutDraftStore?.let { store ->
@@ -181,6 +194,15 @@ class CheckoutViewModel(
         )
     }
     private var pendingSubmissionRestoreJob: Job? = null
+    private val heldCarts = HeldCartController(
+        uiState = _uiState,
+        scope = viewModelScope,
+        isUncertain = { it in uncertainOrders },
+        onCartReplaced = { cartGeneration++ },
+        saveDraft = ::saveDraftNow,
+        awaitRestored = { pendingSubmissionRestoreJob?.join() },
+        setError = ::setError,
+    )
     private var cashSessionLoadJob: Job? = null
     private var hasCompletedInitialCashSessionLoad = false
     private var hasAmbiguousOpenCashSession = false
@@ -207,16 +229,18 @@ class CheckoutViewModel(
             restorePersistedCheckoutState()
         }
         observeOfflineStatus()
+        cartProductTracker.startObserving(viewModelScope)
         loadStoreConfig()
         loadCashSession()
         syncTerminalStateBestEffort()
-        loadProducts()
+        catalog.open()
         loadCustomers()
     }
 
     private suspend fun restorePersistedCheckoutState() {
         restoreCartDraftIfAvailable()
         restoreUncertainOrders()
+        _uiState.update { it.withParkedTotalsRefreshed() }
         cartDraftCoordinator?.startObserving(viewModelScope, _uiState)
     }
 
@@ -286,6 +310,7 @@ class CheckoutViewModel(
                             cashRoundingUnit = cached.cashRoundingUnit,
                             cashRoundingRule = cached.cashRoundingRule,
                         ).recalculateCheckoutState(state.cartItems, state.transactionDiscount)
+                            .withParkedTotalsRefreshed()
                     }
                 }
             }
@@ -306,6 +331,7 @@ class CheckoutViewModel(
                             cashRoundingUnit = settings.cashRoundingUnit,
                             cashRoundingRule = settings.cashRoundingRule,
                         ).recalculateCheckoutState(state.cartItems, state.transactionDiscount)
+                            .withParkedTotalsRefreshed()
                     }
                 }
                 else -> Unit
@@ -321,6 +347,7 @@ class CheckoutViewModel(
                 val offline = status.isEffectivelyOffline()
                 if (_uiState.value.isOfflineMode != offline) {
                     _uiState.update { it.copy(isOfflineMode = offline) }
+                    if (!offline) catalog.refreshIfDue()
                 }
             }
         }
@@ -705,336 +732,36 @@ class CheckoutViewModel(
         }
     }
 
-    fun refreshProducts() {
-        _uiState.update { it.copy(productPage = 1) }
-        val refresher = catalogRefresher ?: return loadProducts()
-        viewModelScope.launch {
-            _uiState.update { it.copy(isProductLoading = true) }
-            runSuspendCatching { refresher() }
-            loadProducts()
-        }
-    }
+    fun refreshProducts() = catalog.refreshProducts()
 
-    fun loadMoreProducts() {
-        val state = _uiState.value
-        if (state.isProductLoading || state.isLoadingMoreProducts) return
-        if (state.productPage >= state.productTotalPages) return
+    fun loadMoreProducts() = catalog.loadMoreProducts()
 
-        viewModelScope.launch {
-            val nextPage = state.productPage + 1
-            val search = state.searchQuery.trim().takeIf(String::isNotBlank)
-            _uiState.update { it.copy(isLoadingMoreProducts = true) }
+    fun refreshProductsIfDue() = catalog.refreshIfDue()
 
-            when (
-                val result = inventoryRepository.getProductStocks(
-                    page = nextPage,
-                    limit = PRODUCT_PAGE_LIMIT,
-                    search = search
-                )
-            ) {
-                is RepositoryResult.Success -> {
-                    val productPage = result.data
-                    val newItems = productPage.data
-                        .filter { it.isActive }
-                        .map { it.toCheckoutProduct() }
-                    if (!isCurrentSearch(search)) {
-                        _uiState.update { it.copy(isLoadingMoreProducts = false) }
-                        return@launch
-                    }
-                    _uiState.update { current ->
-                        val existingIds = current.products.map { it.productId }.toSet()
-                        val combined = current.products + newItems.filter { it.productId !in existingIds }
-                        current.copy(
-                            products = combined,
-                            productPage = productPage.page.coerceAtLeast(1),
-                            productLimit = productPage.limit,
-                            productTotal = productPage.total,
-                            productTotalPages = productPage.totalPages.coerceAtLeast(1),
-                            isLoadingMoreProducts = false
-                        )
-                    }
-                }
-                is RepositoryResult.Error -> {
-                    _uiState.update { it.copy(isLoadingMoreProducts = false) }
-                }
-                is RepositoryResult.Exception -> {
-                    _uiState.update { it.copy(isLoadingMoreProducts = false) }
-                }
-            }
-        }
-    }
+    fun selectCategory(categoryId: String?) = catalog.selectCategory(categoryId)
 
-    fun loadProducts() {
-        viewModelScope.launch {
-            val page = _uiState.value.productPage.coerceAtLeast(1)
-            val search = _uiState.value.searchQuery.trim().takeIf(String::isNotBlank)
-            _uiState.update { state ->
-                state.copy(isProductLoading = true, productError = null)
-            }
+    fun setProductFilter(onlyInStock: Boolean, sort: PosCatalogSort) = catalog.setFilter(onlyInStock, sort)
 
-            val result = inventoryRepository.getProductStocks(
-                page = page,
-                limit = PRODUCT_PAGE_LIMIT,
-                search = search
-            )
-            // Jawaban untuk pencarian yang sudah diganti; pemuatan untuk pencarian terbaru menyusul.
-            if (!isCurrentSearch(search)) return@launch
+    fun onSearchChanged(query: String) = catalog.onSearchChanged(query)
 
-            when (result) {
-                is RepositoryResult.Success -> {
-                    val productPage = result.data
-                    _uiState.update { state ->
-                        state.copy(
-                            products = productPage.data
-                                .filter { product -> product.isActive }
-                                .map { it.toCheckoutProduct() },
-                            productPage = productPage.page.coerceAtLeast(1),
-                            productLimit = productPage.limit,
-                            productTotal = productPage.total,
-                            productTotalPages = productPage.totalPages.coerceAtLeast(1),
-                            isProductLoading = false,
-                            productError = null
-                        )
-                    }
-                }
-                is RepositoryResult.Error -> {
-                    _uiState.update { state ->
-                        state.copy(
-                            isProductLoading = false,
-                            productError = UiText.DynamicString(result.message)
-                        )
-                    }
-                }
-                is RepositoryResult.Exception -> {
-                    _uiState.update { state ->
-                        state.copy(
-                            isProductLoading = false,
-                            productError = UiText.DynamicString("Koneksi bermasalah. Produk gagal dimuat.")
-                        )
-                    }
-                }
-            }
-        }
-    }
+    fun onProductPageChanged(page: Int) = catalog.onProductPageChanged(page)
 
-    private fun isCurrentSearch(search: String?): Boolean =
-        search == _uiState.value.searchQuery.trim().takeIf(String::isNotBlank)
+    fun loadCustomers() = customerSelection.loadCustomers()
 
-    fun onSearchChanged(query: String) {
-        _uiState.update { state ->
-            state.copy(
-                searchQuery = query,
-                productPage = 1
-            )
-        }
-        searchJob?.cancel()
-        searchJob = viewModelScope.launch {
-            delay(300)
-            loadProducts()
-        }
-    }
+    fun onCustomerSearchChanged(query: String) = customerSelection.onCustomerSearchChanged(query)
 
-    fun onProductPageChanged(page: Int) {
-        val totalPages = _uiState.value.productTotalPages.coerceAtLeast(1)
-        val targetPage = page.coerceIn(1, totalPages)
-        if (targetPage == _uiState.value.productPage || _uiState.value.isProductLoading) {
-            return
-        }
+    fun selectCustomer(customer: Customer) = customerSelection.selectCustomer(customer)
 
-        _uiState.update { state ->
-            state.copy(productPage = targetPage)
-        }
-        loadProducts()
-    }
+    fun clearSelectedCustomer() = customerSelection.clearSelectedCustomer()
 
-    fun loadCustomers() {
-        viewModelScope.launch {
-            val search = _uiState.value.customerSearchQuery.trim().takeIf(String::isNotBlank)
-            _uiState.update { state ->
-                state.copy(isCustomerLoading = true, customerError = null)
-            }
+    fun useQuickCustomerName() = customerSelection.useQuickCustomerName()
 
-            when (
-                val result = customerRepository.getCustomers(
-                    page = 1,
-                    limit = CUSTOMER_PAGE_LIMIT,
-                    search = search
-                )
-            ) {
-                is RepositoryResult.Success -> {
-                    _uiState.update { state ->
-                        state.copy(
-                            customers = result.data.data.filter(Customer::isActive),
-                            isCustomerLoading = false,
-                            customerError = null
-                        )
-                    }
-                }
-                is RepositoryResult.Error -> {
-                    _uiState.update { state ->
-                        if (result.isCustomerLookupAccessDenied()) {
-                            state.copy(
-                                customers = emptyList(),
-                                isCustomerLoading = false,
-                                customerError = null
-                            )
-                        } else {
-                            state.copy(
-                                isCustomerLoading = false,
-                                customerError = UiText.DynamicString(result.message)
-                            )
-                        }
-                    }
-                }
-                is RepositoryResult.Exception -> {
-                    _uiState.update { state ->
-                        state.copy(
-                            isCustomerLoading = false,
-                            customerError = UiText.DynamicString("Koneksi bermasalah. Pelanggan gagal dimuat.")
-                        )
-                    }
-                }
-            }
-        }
-    }
+    fun openQuickAddCustomer() = customerSelection.openQuickAddCustomer()
 
-    fun onCustomerSearchChanged(query: String) {
-        if (!allowCheckoutIntentMutation()) return
-        _uiState.update { state ->
-            state.copy(
-                customerSearchQuery = query.limitChars(ServerTextLimit.CUSTOMER_NAME),
-                selectedCustomer = null,
-                customerError = null
-            )
-        }
-        customerSearchJob?.cancel()
-        customerSearchJob = viewModelScope.launch {
-            delay(300)
-            loadCustomers()
-        }
-    }
+    fun dismissQuickAddCustomer() = customerSelection.dismissQuickAddCustomer()
 
-    fun selectCustomer(customer: Customer) {
-        if (!allowCheckoutIntentMutation()) return
-        _uiState.update { state ->
-            val updatedRecipientPhone = customer.phone?.takeIf { it.isNotBlank() } ?: state.deliveryRecipientPhone
-            val updatedAddress = if (state.deliveryAddress.isBlank() && !customer.address.isNullOrBlank()) {
-                customer.address
-            } else {
-                state.deliveryAddress
-            }
-            state.copy(
-                selectedCustomer = customer,
-                customerSearchQuery = customer.name,
-                customerError = null,
-                deliveryRecipientPhone = updatedRecipientPhone,
-                deliveryAddress = updatedAddress
-            ).recalculateCheckoutState(state.cartItems, state.transactionDiscount)
-        }
-    }
-
-    fun clearSelectedCustomer() {
-        if (!allowCheckoutIntentMutation()) return
-        _uiState.update { state ->
-            state.copy(
-                selectedCustomer = null,
-                customerSearchQuery = ""
-            ).recalculateCheckoutState(state.cartItems, state.transactionDiscount)
-        }
-        loadCustomers()
-    }
-
-    fun useQuickCustomerName() {
-        if (!allowCheckoutIntentMutation()) return
-        val name = _uiState.value.customerSearchQuery.trim()
-        if (name.isBlank()) {
-            setError(UiText.DynamicString("Nama pelanggan belum diisi."))
-            return
-        }
-
-        _uiState.update { state ->
-            state.copy(
-                customerSearchQuery = name,
-                selectedCustomer = null,
-                customerError = null
-            )
-        }
-    }
-
-    fun openQuickAddCustomer() {
-        if (!allowCheckoutIntentMutation()) return
-        _uiState.update { it.copy(isQuickAddCustomerOpen = true) }
-    }
-
-    fun dismissQuickAddCustomer() {
-        _uiState.update { it.copy(isQuickAddCustomerOpen = false, isQuickCustomerSubmitting = false) }
-    }
-
-    fun quickCreateCustomer(
-        name: String,
-        phone: String,
-        address: String
-    ) {
-        val cleanName = name.trim()
-        if (cleanName.isBlank()) {
-            _uiState.update { it.copy(customerError = UiText.DynamicString("Nama pelanggan wajib diisi.")) }
-            return
-        }
-
-        viewModelScope.launch {
-            _uiState.update { it.copy(isQuickCustomerSubmitting = true) }
-            val command = id.dagara.app.data.model.CustomerCommand(
-                name = cleanName,
-                phone = phone.trim().takeIf(String::isNotBlank),
-                address = address.trim().takeIf(String::isNotBlank),
-                isContractor = false,
-                creditLimit = BigDecimal.ZERO,
-                paymentTermDays = 0
-            )
-
-            when (val result = customerRepository.createCustomer(command)) {
-                is RepositoryResult.Success -> {
-                    val created = result.data
-                    val updatedCustomers = listOf(created) + _uiState.value.customers.filter { it.id != created.id }
-                    _uiState.update {
-                        val updatedRecipientPhone = created.phone?.takeIf { p -> p.isNotBlank() } ?: it.deliveryRecipientPhone
-                        val updatedAddress = if (it.deliveryAddress.isBlank() && !created.address.isNullOrBlank()) {
-                            created.address
-                        } else {
-                            it.deliveryAddress
-                        }
-                        it.copy(
-                            customers = updatedCustomers,
-                            selectedCustomer = created,
-                            customerSearchQuery = created.name,
-                            isQuickAddCustomerOpen = false,
-                            isQuickCustomerSubmitting = false,
-                            customerError = null,
-                            deliveryRecipientPhone = updatedRecipientPhone,
-                            deliveryAddress = updatedAddress,
-                            quickFeedbackMessage = "Pelanggan \"${created.name}\" berhasil didaftarkan!"
-                        ).recalculateCheckoutState(it.cartItems, it.transactionDiscount)
-                    }
-                }
-                is RepositoryResult.Error -> {
-                    _uiState.update {
-                        it.copy(
-                            isQuickCustomerSubmitting = false,
-                            customerError = UiText.DynamicString(result.message)
-                        )
-                    }
-                }
-                is RepositoryResult.Exception -> {
-                    _uiState.update {
-                        it.copy(
-                            isQuickCustomerSubmitting = false,
-                            customerError = UiText.DynamicString(result.throwable.message ?: "Gagal mendaftarkan pelanggan.")
-                        )
-                    }
-                }
-            }
-        }
-    }
+    fun quickCreateCustomer(name: String, phone: String, address: String) =
+        customerSelection.quickCreateCustomer(name, phone, address)
 
     fun replaceCart(items: List<CartItem>) {
         if (!allowCheckoutIntentMutation()) return
@@ -1159,7 +886,7 @@ class CheckoutViewModel(
                 return@launch
             }
 
-            reorderedProductsCache = reorderedProductsCache + resolvedMap
+            resolvedMap.values.forEach { cartProductTracker.remember(it.product) }
 
             if (_uiState.value.cartItems.isEmpty()) {
                 applyReorderReplace(
@@ -1388,6 +1115,7 @@ class CheckoutViewModel(
         }
 
         if (!allowCheckoutIntentMutation()) return false
+        cartProductTracker.remember(product)
         _uiState.update { state ->
             val existingItem = state.cartItems.firstOrNull { item ->
                 item.cartItemId == targetCartItemId
@@ -1407,7 +1135,7 @@ class CheckoutViewModel(
                     productId = product.productId,
                     productName = product.name,
                     unitPrice = effectiveUnitPrice,
-                    quantity = 1,
+                    quantity = BigDecimal.ONE,
                     sku = product.sku,
                     unitName = effectiveUnitName,
                     cartItemId = targetCartItemId,
@@ -1428,7 +1156,7 @@ class CheckoutViewModel(
             } else {
                 state.cartItems.map { item ->
                     if (item.cartItemId == existingItem.cartItemId) {
-                        item.copy(quantity = item.quantity + 1)
+                        item.copy(quantity = (item.quantity + BigDecimal.ONE).asCartQuantity())
                     } else {
                         item
                     }
@@ -1455,30 +1183,51 @@ class CheckoutViewModel(
     private fun findAndAdd(code: String, context: android.content.Context?, isTyped: Boolean) {
         val generation = cartGeneration
         viewModelScope.launch {
-            val match = runSuspendCatching {
-                barcodeLookup.find(code, _uiState.value.products, acceptsTwin = !isTyped)
-            }.getOrDefault(BarcodeMatch.Failed)
-            val problem = when {
-                match !is BarcodeMatch.Found -> match.problemMessage(code)
-                    ?.takeUnless { isTyped && (match is BarcodeMatch.NotFound || match is BarcodeMatch.Failed) }
-                generation != cartGeneration ->
-                    "Barcode \"$code\" belum masuk keranjang karena keranjangnya sudah berganti. Pindai lagi."
-                _uiState.value.isLoading ->
-                    "Barcode \"$code\" belum masuk keranjang karena pembayaran sedang diproses. Pindai lagi."
-                else -> return@launch addScanned(match.product, code, context)
-            } ?: return@launch
-            id.dagara.app.ui.barcode.BarcodeFeedbackHelper.playErrorBeep()
-            setError(UiText.DynamicString(problem))
+            findAndAddNow(code, generation, scanNumber = ++scanCount, context, isTyped)
         }
     }
 
-    private fun addScanned(product: Product, code: String, context: android.content.Context?) {
+    private suspend fun findAndAddNow(
+        code: String,
+        generation: Int,
+        scanNumber: Int,
+        context: android.content.Context?,
+        isTyped: Boolean,
+    ) {
+        if (!isTyped) _uiState.update { it.copy(lastScan = ScanOutcome(code)) }
+        val match = runSuspendCatching {
+            barcodeLookup.find(code, _uiState.value.products, acceptsTwin = !isTyped)
+        }.getOrDefault(BarcodeMatch.Failed)
+        val problem = when {
+            match !is BarcodeMatch.Found -> match.problemMessage(code)
+                ?.takeUnless { isTyped && (match is BarcodeMatch.NotFound || match is BarcodeMatch.Failed) }
+            generation != cartGeneration ->
+                "Barcode \"$code\" belum masuk keranjang karena keranjangnya sudah berganti. Pindai lagi."
+            _uiState.value.isLoading ->
+                "Barcode \"$code\" belum masuk keranjang karena pembayaran sedang diproses. Pindai lagi."
+            else -> return addScanned(match.product, code, scanNumber, context)
+        } ?: return
+        id.dagara.app.ui.barcode.BarcodeFeedbackHelper.playErrorBeep()
+        _uiState.update { it.copy(lastScan = ScanOutcome(code, problem = problem)) }
+        setError(UiText.DynamicString(problem))
+    }
+
+    private fun addScanned(product: Product, code: String, scanNumber: Int, context: android.content.Context?) {
         // Menghitung ulang keranjang menghapus errorEvent; kegagalan pindaian sebelumnya belum tentu sempat tampil.
         val unseenError = _uiState.value.errorEvent
-        if (!tryAddProduct(product)) return
+        if (!tryAddProduct(product)) {
+            val reason = (_uiState.value.errorEvent as? UiText.DynamicString)?.value
+            _uiState.update { it.copy(lastScan = ScanOutcome(code, product, problem = reason ?: "${product.name} belum masuk keranjang.")) }
+            return
+        }
         id.dagara.app.ui.barcode.BarcodeFeedbackHelper.playSuccessBeep()
         context?.let { id.dagara.app.ui.barcode.BarcodeFeedbackHelper.vibrate(it) }
-        _uiState.update { it.copy(scanNotification = "Ditambahkan: ${product.name} (+1)", errorEvent = unseenError) }
+        _uiState.update { it.copy(
+                scanNotification = "Ditambahkan: ${product.name} (+1)",
+                // Jawaban lambat dari pindaian lama tidak menimpa hasil pindaian yang lebih baru di lembar pindai.
+                lastScan = if (scanNumber == scanCount) ScanOutcome(code, product) else it.lastScan,
+                errorEvent = unseenError,
+            ) }
         // Kolom cari dikosongkan supaya pindaian berikutnya tidak menyambung kode ini.
         if (_uiState.value.searchQuery.trim().equals(code, ignoreCase = true)) onSearchChanged("")
     }
@@ -1489,12 +1238,11 @@ class CheckoutViewModel(
 
     fun updateCartQuantity(
         cartItemId: String,
-        quantity: Int
+        quantity: BigDecimal
     ) {
         val currentItem = _uiState.value.cartItems.firstOrNull { it.cartItemId == cartItemId }
             ?: return
-        val product = _uiState.value.products.firstOrNull { it.productId == currentItem.productId }
-            ?: reorderedProductsCache[currentItem.productId]?.product
+        val product = cartProductTracker.find(currentItem.productId)
 
         if (quantity > currentItem.quantity && product != null) {
             val otherItemsConsumedBaseQty = _uiState.value.cartItems
@@ -1505,7 +1253,7 @@ class CheckoutViewModel(
             } else {
                 BigDecimal.ONE
             }
-            val newThisItemBaseQty = quantity.toBigDecimal().multiply(thisItemFactor)
+            val newThisItemBaseQty = quantity.multiply(thisItemFactor)
             val totalNeededBaseQty = otherItemsConsumedBaseQty.add(newThisItemBaseQty)
 
             if (enforcesLocalStock() && totalNeededBaseQty > product.stockQty) {
@@ -1521,14 +1269,14 @@ class CheckoutViewModel(
 
         if (!allowCheckoutIntentMutation()) return
         _uiState.update { state ->
-            val updatedItems = if (quantity <= 0) {
+            val updatedItems = if (quantity.signum() <= 0) {
                 state.cartItems.filterNot { item ->
                     item.cartItemId == cartItemId
                 }
             } else {
                 state.cartItems.map { item ->
                     if (item.cartItemId == cartItemId) {
-                        item.copy(quantity = quantity)
+                        item.copy(quantity = quantity.asCartQuantity())
                     } else {
                         item
                     }
@@ -1546,13 +1294,12 @@ class CheckoutViewModel(
         val factor = currentItem.secondaryUnitFactor
         if (toSecondary && (factor == null || factor <= BigDecimal.ONE)) return
 
-        val product = _uiState.value.products.firstOrNull { it.productId == currentItem.productId }
-            ?: reorderedProductsCache[currentItem.productId]?.product
+        val product = cartProductTracker.find(currentItem.productId)
         val newFactor = if (toSecondary) (factor ?: BigDecimal.ONE) else BigDecimal.ONE
         val otherItemsConsumedBaseQty = _uiState.value.cartItems
             .filter { it.productId == currentItem.productId && it.cartItemId != cartItemId }
             .fold(BigDecimal.ZERO) { acc, item -> acc.add(item.equivalentBaseQuantityBigDecimal) }
-        val newThisItemBaseQty = currentItem.quantity.toBigDecimal().multiply(newFactor)
+        val newThisItemBaseQty = currentItem.quantity.multiply(newFactor)
         val totalNeeded = otherItemsConsumedBaseQty.add(newThisItemBaseQty)
 
         if (enforcesLocalStock() && product != null && totalNeeded > product.stockQty) {
@@ -1586,7 +1333,7 @@ class CheckoutViewModel(
                     .filterNot { it.cartItemId == cartItemId }
                     .map { item ->
                         if (item.cartItemId == targetCartItemId) {
-                            item.copy(quantity = item.quantity + currentItem.quantity)
+                            item.copy(quantity = (item.quantity + currentItem.quantity).asCartQuantity())
                         } else {
                             item
                         }
@@ -1620,7 +1367,7 @@ class CheckoutViewModel(
             setError(UiText.DynamicString(OfflineCheckoutPayloadPlanner.MANUAL_DISCOUNT_OFFLINE_MESSAGE))
             return
         }
-        val lineGross = item.unitPrice.multiply(item.quantity.toBigDecimal())
+        val lineGross = item.unitPrice.multiply(item.quantity)
         validateCheckoutDiscount(lineGross, discount)?.let { message ->
             setError(UiText.DynamicString(message))
             return
@@ -1664,52 +1411,25 @@ class CheckoutViewModel(
         }
     }
 
-    fun openHoldCartDialog() {
-        if (_uiState.value.cartItems.isEmpty()) {
-            setError(UiText.DynamicString("Keranjang kosong, tidak ada pesanan untuk diparkir."))
-            return
-        }
-        _uiState.update { it.copy(isHoldCartDialogOpen = true) }
-    }
+    fun openHoldCartDialog() = heldCarts.openHoldCartDialog()
 
-    fun dismissHoldCartDialog() {
-        _uiState.update { it.copy(isHoldCartDialogOpen = false) }
-    }
+    fun dismissHoldCartDialog() = heldCarts.dismissHoldCartDialog()
 
-    fun holdCurrentCart(note: String) {
-        if (!canSwitchOrder()) return
-        cartGeneration++
-        _uiState.update { it.withActiveOrderParked(note) }
-        saveDraftNow()
-    }
+    fun holdCurrentCart(note: String) = heldCarts.holdCurrentCart(note)
 
-    /** Selama kiriman berjalan, pesanan di keranjang tidak boleh ditukar. */
-    private fun canSwitchOrder(): Boolean {
-        if (!_uiState.value.isLoading) return true
-        setError(UiText.DynamicString("Tunggu sebentar, pesanan ini sedang dikirim."))
-        return false
-    }
+    fun openHeldCartsSheet() = heldCarts.openHeldCartsSheet()
+
+    fun openUncertainOrders() = heldCarts.openUncertainOrders()
+
+    fun dismissHeldCartsSheet() = heldCarts.dismissHeldCartsSheet()
+
+    fun resumeHeldCart(heldCartId: String) = heldCarts.resumeHeldCart(heldCartId)
+
+    fun deleteHeldCart(heldCartId: String) = heldCarts.deleteHeldCart(heldCartId)
 
     private fun saveDraftNow() {
         val coordinator = cartDraftCoordinator ?: return
         viewModelScope.launch { coordinator.flushNow(_uiState.value) }
-    }
-
-    fun openHeldCartsSheet() {
-        _uiState.update { it.copy(isHeldCartsSheetOpen = true) }
-    }
-
-    /** Tampilkan pesanan yang belum pasti di daftar parkir; yang masih di keranjang diparkir dulu, tetap terkunci. */
-    fun openUncertainOrders() {
-        viewModelScope.launch {
-            pendingSubmissionRestoreJob?.join()
-            if (_uiState.value.run { activeOrderId in uncertainOrderIds && !isLoading }) holdCurrentCart("")
-            openHeldCartsSheet()
-        }
-    }
-
-    fun dismissHeldCartsSheet() {
-        _uiState.update { it.copy(isHeldCartsSheetOpen = false) }
     }
 
     fun openPettyCashDialog(type: id.dagara.app.data.local.cashexpense.CashMovementType = id.dagara.app.data.local.cashexpense.CashMovementType.CASH_OUT) {
@@ -1802,30 +1522,6 @@ class CheckoutViewModel(
                 }
             }
         }
-    }
-
-    fun resumeHeldCart(heldCartId: String) {
-        if (!canSwitchOrder() || !allowParkedOrderChange(heldCartId)) return
-        cartGeneration++
-        _uiState.update { it.withParkedOrderResumed(heldCartId) }
-        saveDraftNow()
-    }
-
-    fun deleteHeldCart(heldCartId: String) {
-        if (!allowParkedOrderChange(heldCartId)) return
-        _uiState.update { current ->
-            current.copy(
-                heldCarts = current.heldCarts.filterNot { it.id == heldCartId },
-                quickFeedbackMessage = "Pesanan terparkir dihapus."
-            )
-        }
-        saveDraftNow()
-    }
-
-    private fun allowParkedOrderChange(heldCartId: String): Boolean {
-        if (heldCartId !in uncertainOrders) return true
-        setError(UiText.DynamicString(UNCERTAIN_ORDER_LOCKED_MESSAGE))
-        return false
     }
 
     fun toggleDelivery(enabled: Boolean) {
@@ -1952,7 +1648,7 @@ class CheckoutViewModel(
     }
 
     fun openCameraScanner() {
-        _uiState.update { it.copy(isCameraScannerOpen = true) }
+        _uiState.update { it.copy(isCameraScannerOpen = true, lastScan = null) }
     }
 
     fun dismissCameraScanner() {
@@ -2127,7 +1823,7 @@ class CheckoutViewModel(
             return
         }
         if (initialState.checkingOrderId != null) {
-            setError(UiText.DynamicString("Tunggu pemeriksaan pesanan parkir selesai, lalu bayar lagi."))
+            setError(UiText.DynamicString("Tunggu pemeriksaan transaksi diparkir selesai, lalu bayar lagi."))
             return
         }
         if (!initialState.canStartCheckout()) return
@@ -2316,7 +2012,7 @@ class CheckoutViewModel(
     fun acknowledgePriceChange() {
         _uiState.update { it.copy(priceChangeNotice = null, checkoutPreview = null) }
         viewModelScope.launch {
-            catalogRefresher?.let { refresher -> runSuspendCatching { refresher() } }
+            posCatalog?.let { source -> runSuspendCatching { source.refresh() } }
             refreshPaymentPreview()
         }
     }
@@ -2981,8 +2677,6 @@ class CheckoutViewModel(
     }
 
     companion object {
-        private const val PRODUCT_PAGE_LIMIT = 24
-        private const val CUSTOMER_PAGE_LIMIT = 12
 
         fun factory(
             checkoutRepository: CheckoutRepository,
@@ -3009,7 +2703,7 @@ class CheckoutViewModel(
             cashierNameFallback: String? = null,
             sessionManager: SessionManager? = null,
             terminalReceiptSequenceManager: TerminalReceiptSequenceManager? = null,
-            catalogRefresher: (suspend () -> Unit)? = null,
+            posCatalog: PosCatalogRepository? = null,
         ): ViewModelProvider.Factory {
             return viewModelFactory {
                 CheckoutViewModel(
@@ -3038,7 +2732,7 @@ class CheckoutViewModel(
                     cashierNameFallback = cashierNameFallback,
                     sessionManager = sessionManager,
                     terminalReceiptSequenceManager = terminalReceiptSequenceManager,
-                    catalogRefresher = catalogRefresher,
+                    posCatalog = posCatalog,
                 )
             }
         }

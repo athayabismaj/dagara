@@ -81,6 +81,10 @@ internal fun CheckoutUiState.withAuthoritativePreview(preview: CheckoutPreview):
     itemDiscountTotal = preview.itemDiscountTotal,
     transactionDiscountAmount = preview.transactionDiscountAmount,
     totalDiscount = preview.totalDiscountAmount,
+    // Tanpa ini baris PPN dan pembulatan di Rincian masih hitungan HP, sehingga jumlahnya bisa berbeda dari total server.
+    taxableBase = if (preview.serverTotal != null) preview.taxableBase else taxableBase,
+    taxAmount = if (preview.serverTotal != null) preview.taxAmount else taxAmount,
+    roundingAmount = if (preview.serverTotal != null) preview.payableTotal - preview.totalWithTax else roundingAmount,
     finalTotal = preview.payableTotal,
     checkoutPreview = preview,
     approvedManagerApprovalId = null,

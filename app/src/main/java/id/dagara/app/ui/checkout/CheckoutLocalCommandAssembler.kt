@@ -84,7 +84,7 @@ internal class CheckoutLocalCommandAssembler(
         val resolvedUnits = mutableListOf<Pair<LocalCheckoutProductLookupAndUnit, CartItem>>()
 
         for (cartItem in state.cartItems) {
-            if (cartItem.quantity <= 0) {
+            if (cartItem.quantity.signum() <= 0) {
                 return LocalCheckoutCommandBuildResult.Failed("Qty ${cartItem.productName} belum valid.")
             }
 

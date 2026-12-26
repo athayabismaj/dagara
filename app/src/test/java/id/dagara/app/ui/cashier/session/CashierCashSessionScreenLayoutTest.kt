@@ -15,8 +15,8 @@ import id.dagara.app.data.model.CashSession
 import id.dagara.app.data.model.CashTransaction
 import id.dagara.app.ui.cash.CashMovementItem
 import id.dagara.app.ui.cash.CashReconciliationUiState
-import id.dagara.app.ui.dashboard.cashier.CashierDashboardShell
-import id.dagara.app.ui.dashboard.cashier.CashierDestination
+import id.dagara.app.ui.kasir.shell.KasirMenu
+import id.dagara.app.ui.kasir.shell.KasirShell
 import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
 import org.junit.Assert.assertEquals
@@ -48,21 +48,11 @@ class CashierCashSessionScreenLayoutTest {
 
         composeRule.setContent {
             DagaraTheme {
-                CashierDashboardShell(
-                    userName = "Andi",
-                    role = "kasir",
-                    activeDestination = CashierDestination.CashSession,
-                    onDashboardClick = {},
-                    onPosClick = {},
-                    onCashSessionClick = {},
-                    onTransactionHistoryClick = {},
-                    onLogout = {},
-                    showHeader = false,
-                ) { contentModifier ->
+                KasirShell(userName = "Andi", role = "kasir", activeMenu = KasirMenu.KAS_SHIFT, lockKey = "kas", onLogout = {}) {
                     CashierCashSessionScreen(
-                        modifier = contentModifier,
                         cashierName = "Andi",
                         uiState = state,
+                        onBack = {},
                         onOpeningCashChanged = { cashChanges.add(it) },
                         onOpenSession = { openCalls++ },
                         onClosingCashChanged = {},
@@ -80,12 +70,8 @@ class CashierCashSessionScreenLayoutTest {
             roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record)
         )
 
-        composeRule.onNodeWithTag("cashier-bottom-nav").assertIsDisplayed()
-        composeRule.onNodeWithText("POS").assertIsDisplayed()
-        composeRule.onNodeWithText("Riwayat").assertIsDisplayed()
-        composeRule.onNodeWithText("Piutang").assertIsDisplayed()
-        composeRule.onNodeWithText("Kas").assertIsDisplayed()
-        composeRule.onNodeWithText("Menu").assertIsDisplayed()
+        // Tanpa bilah bawah; pulang ke Kasir lewat tombol kembali.
+        composeRule.onNodeWithTag("kas-shift-back").assertIsDisplayed()
 
         composeRule.onNodeWithText("Kas Shift").assertIsDisplayed()
         composeRule.onNodeWithText("Shift belum dibuka").assertIsDisplayed()
@@ -110,21 +96,11 @@ class CashierCashSessionScreenLayoutTest {
 
         composeRule.setContent {
             DagaraTheme {
-                CashierDashboardShell(
-                    userName = "Andi",
-                    role = "kasir",
-                    activeDestination = CashierDestination.CashSession,
-                    onDashboardClick = {},
-                    onPosClick = {},
-                    onCashSessionClick = {},
-                    onTransactionHistoryClick = {},
-                    onLogout = {},
-                    showHeader = false,
-                ) { contentModifier ->
+                KasirShell(userName = "Andi", role = "kasir", activeMenu = KasirMenu.KAS_SHIFT, lockKey = "kas", onLogout = {}) {
                     CashierCashSessionScreen(
-                        modifier = contentModifier,
                         cashierName = "Andi",
                         uiState = state,
+                        onBack = {},
                         onOpeningCashChanged = {},
                         onOpenSession = {},
                         onClosingCashChanged = {},
@@ -143,12 +119,8 @@ class CashierCashSessionScreenLayoutTest {
             roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record)
         )
 
-        composeRule.onNodeWithTag("cashier-bottom-nav").assertIsDisplayed()
-        composeRule.onNodeWithText("POS").assertIsDisplayed()
-        composeRule.onNodeWithText("Riwayat").assertIsDisplayed()
-        composeRule.onNodeWithText("Piutang").assertIsDisplayed()
-        composeRule.onNodeWithText("Kas").assertIsDisplayed()
-        composeRule.onNodeWithText("Menu").assertIsDisplayed()
+        // Tanpa bilah bawah; pulang ke Kasir lewat tombol kembali.
+        composeRule.onNodeWithTag("kas-shift-back").assertIsDisplayed()
 
         composeRule.onNodeWithText("Kas Shift").assertIsDisplayed()
         composeRule.onNodeWithText("Estimasi kas di laci").assertIsDisplayed()
@@ -187,19 +159,8 @@ class CashierCashSessionScreenLayoutTest {
 
         composeRule.setContent {
             DagaraTheme {
-                CashierDashboardShell(
-                    userName = "Andi",
-                    role = "kasir",
-                    activeDestination = CashierDestination.CashSession,
-                    onDashboardClick = {},
-                    onPosClick = {},
-                    onCashSessionClick = {},
-                    onTransactionHistoryClick = {},
-                    onLogout = {},
-                    showHeader = false,
-                ) { contentModifier ->
+                KasirShell(userName = "Andi", role = "kasir", activeMenu = KasirMenu.KAS_SHIFT, lockKey = "kas", onLogout = {}) {
                     CashierCashSessionScreen(
-                        modifier = contentModifier,
                         cashierName = "Andi",
                         uiState = state,
                         onOpeningCashChanged = {},
@@ -219,12 +180,8 @@ class CashierCashSessionScreenLayoutTest {
             roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record)
         )
 
-        composeRule.onNodeWithTag("cashier-tablet-nav-rail").assertIsDisplayed()
-        composeRule.onNodeWithText("POS").assertIsDisplayed()
-        composeRule.onNodeWithText("Riwayat").assertIsDisplayed()
-        composeRule.onNodeWithText("Piutang").assertIsDisplayed()
-        composeRule.onNodeWithText("Kas").assertIsDisplayed()
-        composeRule.onNodeWithText("Menu").assertIsDisplayed()
+        composeRule.onNodeWithTag("kasir-sidebar-full").assertIsDisplayed()
+        composeRule.onNodeWithTag("kasir-sidebar-KAS_SHIFT").assertIsDisplayed()
         composeRule.onNodeWithText("Terminal Kasir").assertDoesNotExist()
 
         composeRule.onNodeWithText("Kas Shift").assertIsDisplayed()
@@ -253,19 +210,8 @@ class CashierCashSessionScreenLayoutTest {
 
         composeRule.setContent {
             DagaraTheme {
-                CashierDashboardShell(
-                    userName = "Andi",
-                    role = "kasir",
-                    activeDestination = CashierDestination.CashSession,
-                    onDashboardClick = {},
-                    onPosClick = {},
-                    onCashSessionClick = {},
-                    onTransactionHistoryClick = {},
-                    onLogout = {},
-                    showHeader = false,
-                ) { contentModifier ->
+                KasirShell(userName = "Andi", role = "kasir", activeMenu = KasirMenu.KAS_SHIFT, lockKey = "kas", onLogout = {}) {
                     CashierCashSessionScreen(
-                        modifier = contentModifier,
                         cashierName = "Andi",
                         uiState = emptyMovementsState,
                         onOpeningCashChanged = {},

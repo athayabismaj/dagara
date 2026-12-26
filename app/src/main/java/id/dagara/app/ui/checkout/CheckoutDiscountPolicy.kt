@@ -18,10 +18,10 @@ internal fun estimateCheckoutTotals(
     transactionDiscount: CheckoutDiscount?,
 ): CheckoutEstimatedTotals {
     val gross = items.fold(BigDecimal.ZERO) { total, item ->
-        total.add(item.unitPrice.multiply(item.quantity.toBigDecimal()).money())
+        total.add(item.unitPrice.multiply(item.quantity).money())
     }.money()
     val itemDiscount = items.fold(BigDecimal.ZERO) { total, item ->
-        val lineGross = item.unitPrice.multiply(item.quantity.toBigDecimal()).money()
+        val lineGross = item.unitPrice.multiply(item.quantity).money()
         total.add(estimateDiscountAmount(lineGross, item.discountRequest))
     }.money()
     val afterItem = gross.subtract(itemDiscount).coerceAtLeast(BigDecimal.ZERO).money()

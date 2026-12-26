@@ -24,12 +24,8 @@ fun CashierCloseShiftScreen(
     thermalPrinterManager: ThermalPrinterManager? = null,
     cashierUserId: String? = null,
     cashierNameFallback: String? = null,
-    onDashboardClick: () -> Unit,
-    onPosClick: () -> Unit,
+    onBack: () -> Unit,
     onTransactionHistoryClick: () -> Unit = {},
-    onStockCheckClick: () -> Unit = {},
-    onProfileClick: () -> Unit = {},
-    onSettingsClick: () -> Unit = {},
     onLogout: () -> Unit
 ) {
     CashierCashSessionRoute(
@@ -45,12 +41,8 @@ fun CashierCloseShiftScreen(
         thermalPrinterManager = thermalPrinterManager,
         cashierUserId = cashierUserId,
         cashierNameFallback = cashierNameFallback,
-        onDashboardClick = onDashboardClick,
-        onPosClick = onPosClick,
+        onBack = onBack,
         onTransactionHistoryClick = onTransactionHistoryClick,
-        onStockCheckClick = onStockCheckClick,
-        onProfileClick = onProfileClick,
-        onSettingsClick = onSettingsClick,
         onLogout = onLogout
     )
 }

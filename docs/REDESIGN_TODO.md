@@ -39,6 +39,7 @@ Layar: `ui/checkout/` (POS, keranjang, pembayaran), `ui/cashier/session/`, `ui/c
   Saran: dok "Bayar" langsung ke Pembayaran (keranjang dibuka dengan mengetuk ringkasan item); layar **Selesai**
   khusus kasir dengan kembalian besar, Cetak struk, Kirim lewat WhatsApp, tombol utama "Penjualan baru". Target
   4 ketukan di HP. Tablet tetap dari panel keranjang.
+  Sebagian di `feat/redesign-kasir-k1`: Bayar di Kasir langsung ke Pembayaran (tunai uang pas 4 → 3 ketukan). Layar Selesai menyusul di K2.
 - [ ] **🔴 P0 · B11 — "Cetak struk otomatis" tidak berpengaruh.** `autoPrintReceipt` hanya disimpan, checkout
   tidak membacanya.
   Path: `ui/settings/SharedSettingsScreen.kt:2306`, `ui/settings/SettingsViewModel.kt:86,301`,
@@ -55,13 +56,14 @@ Layar: `ui/checkout/` (POS, keranjang, pembayaran), `ui/cashier/session/`, `ui/c
   Saran: ikat ke `OfflineStatus`, status shift, nomor perangkat, dan `BuildConfig.VERSION_NAME/VERSION_CODE`
   (data sama dengan halaman Tentang Dagara, area h). Bila belum, hapus baris yang tidak nyata.
   Selesai di `feat/rapikan-pengaturan`: lembar palsu dihapus; versi, nomor perangkat, dan status kirim yang nyata ada di Bantuan & dukungan.
-- [ ] **🔴 P0 · A5 — Pendaftaran perangkat kasir terlewati.** Kasir mendarat langsung di `cashier/pos`;
+- [x] **🔴 P0 · A5 — Pendaftaran perangkat kasir terlewati.** Kasir mendarat langsung di `cashier/pos`;
   `TerminalGateRoute` hanya ada di route `dashboard`. Error `TERMINAL_NOT_REGISTERED` baru muncul saat bayar.
   *(cek di perangkat)*
   Path: `navigation/AppRoutes.kt` (`resolveLandingRoute`), `navigation/DashboardNavGraph.kt:154-160`,
   `ui/terminal/TerminalGateScreen.kt`, `ui/checkout/CheckoutErrorMapping.kt:26`.
   Saran: gerbang perangkat sebelum POS (landing kasir atau `checkoutGraph`) memakai status perangkat lokal;
   keputusan tetap dari `error.code`. Test navigasi.
+  Selesai di `feat/redesign-kasir-k1`: `TerminalGate` membungkus Kasir; perangkat yang pernah terdaftar tetap masuk saat offline.
 - [x] **🔴 P0 · A9-a — Pesan error mengarah ke menu yang tidak ada** ("Pengaturan Perangkat"; menu bernama
   "Perangkat & printer") dan memakai "Owner".
   Path: `ui/checkout/CheckoutErrorMapping.kt:27,33`, `data/remote/UserFacingErrorMapper.kt:106`,
@@ -72,11 +74,13 @@ Layar: `ui/checkout/` (POS, keranjang, pembayaran), `ui/cashier/session/`, `ui/c
   pemetaan `error.code` tidak berubah. Sesuaikan test yang memeriksa teks.
   Selesai di `feat/rapikan-pengaturan`: pesannya memakai "Perangkat kasir", "Perangkat & printer", dan "pemilik". Sisa kata
   "terminal" di Panduan memulai dibereskan saat layar itu diredesign.
-- [ ] P1 · C2 — Scan barcode diam saja bila shift belum dibuka.
+- [x] P1 · C2 — Scan barcode diam saja bila shift belum dibuka.
   Path: `ui/checkout/CashierPosScreen.kt:238-239`. Saran: pesan "Buka shift dulu" saat scan tanpa shift.
+  Selesai di `feat/redesign-kasir-k1`.
 - [ ] P1 · C7 — Status printer baru diketahui saat cetak gagal.
   Path: chip printer di `ui/dashboard/cashier/CashierDashboardShell.kt:643`. Saran: status printer dan
   "Coba cetak lagi" di layar Selesai (gabung dengan B11).
+  Sebagian di `feat/redesign-kasir-k1`: tanda printer belum dipasang di header Kasir dan sidebar. Sisanya K2.
 - [ ] P1 · B12 / C6 — Dua implementasi kunci layar: kasir memakai `QuickPinLockOverlay` gaya lama, pemilik
   memakai route `pin`; pemilik selalu kembali ke Beranda setelah buka kunci (BACKLOG).
   Path: `ui/checkout/components/QuickPinLockOverlay.kt`, `ui/dashboard/cashier/CashierDashboardShell.kt:175-275`,
@@ -92,6 +96,7 @@ Layar: `ui/checkout/` (POS, keranjang, pembayaran), `ui/cashier/session/`, `ui/c
   "Sinkron Data", "Terminal Kasir", kapital tidak konsisten.
   Path: `ui/dashboard/cashier/CashierDashboardShell.kt:414-420,985-988,1201-1243`,
   `ui/cashier/session/components/`, `ui/cashier/transactions/TransactionActionDialogs.kt`.
+  Sebagian di `feat/redesign-kasir-k1`: Kasir, sidebar, "Tahan transaksi", dan "Transaksi diparkir". Shift di K3, riwayat di K4.
 - [ ] P1 · E7-a — Komponen offline siap pakai belum dipasang: `CatalogDiscountOfflineBadge`,
   `CachedCreditLimitInfoRow`, `UnsyncedCustomerBadge`.
   Path: `ui/components/offline/OfflineStatusComponents.kt`. Saran: pasang di item keranjang dan pemilih
@@ -100,12 +105,13 @@ Layar: `ui/checkout/` (POS, keranjang, pembayaran), `ui/cashier/session/`, `ui/c
   - `ui/checkout/CheckoutViewModel.kt` (3.240): `CartController`, `CustomerSelectionController`,
     `PaymentController`, `CashSessionGate`, `OnlineCheckoutSubmitter`/`OfflineCheckoutSubmitter`,
     `QuotationController`, `HeldCartController`.
+    `CatalogController`, `CustomerSelectionController`, dan `HeldCartController` selesai di `feat/redesign-kasir-k1`; sisanya K1b–K3.
   - `ui/cashier/transactions/CashierTransactionHistoryViewModel.kt` (2.235): `TransactionHistoryLoader`,
     `VoidRefundController`, `ReceivablePaymentController`; VM daftar dan detail terpisah.
   - `ui/checkout/components/CashierPaymentComponents.kt` (1.843): `PaymentMethodSelector`, `CashTenderSection`,
     `SplitPaymentSection`, `DownPaymentSection`, `DeliverySection`, `PaymentSummarySection`.
-  - `ui/dashboard/cashier/CashierDashboardShell.kt` (1.815): bilah bawah, rel, laci, chip status, sheet info
-    perangkat, host kunci layar.
+  - ~~`ui/dashboard/cashier/CashierDashboardShell.kt` (1.815)~~ dan ~~`ui/checkout/CashierPosScreen.kt`~~ dihapus di
+    `feat/redesign-kasir-k1`, digantikan `ui/kasir/shell/` dan `ui/kasir/jual/`.
   - `ui/salestransactions/AdminReceiptDetailScreen.kt` (2.540): pindahkan teks bagikan, PDF, dan cetak ke
     `ui/receipt/print` atau `data/printer`; dipakai ulang area (b).
   - `ui/dashboard/owner/OwnerDetailStrukComponents.kt` (1.607): bagian struk, aksi, dialog batalkan/refund.

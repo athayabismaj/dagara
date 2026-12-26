@@ -20,6 +20,7 @@ import id.dagara.app.data.local.database.OfflineTransactionHistoryLoader
 import id.dagara.app.data.local.database.PendingSubmissionScopes
 import id.dagara.app.data.local.database.PendingSubmissionStore
 import id.dagara.app.data.local.database.ProductLocalDataSource
+import id.dagara.app.data.local.database.PurchasePriceGuard
 import id.dagara.app.data.local.database.RoomCheckoutDraftStore
 import id.dagara.app.data.local.database.RoomPendingSubmissionStore
 import id.dagara.app.data.local.database.RoomTransactionHistoryCacheStore
@@ -40,6 +41,7 @@ import id.dagara.app.data.repository.InventoryRepository
 import id.dagara.app.data.repository.ManagerApprovalRepository
 import id.dagara.app.data.repository.OfflineDashboardRepository
 import id.dagara.app.data.repository.OfflineReportRepository
+import id.dagara.app.data.repository.PosCatalogRepository
 import id.dagara.app.data.repository.RemoteAuthRepository
 import id.dagara.app.data.repository.SyncMonitoringRepository
 import id.dagara.app.data.repository.PurchasingRepository
@@ -49,6 +51,7 @@ import id.dagara.app.data.repository.v1.V1MemberRepository
 import id.dagara.app.data.repository.CashierSyncRepository
 import id.dagara.app.data.session.IdleLockTracker
 import id.dagara.app.data.session.SessionManager
+import id.dagara.app.data.session.canSeeStockValue
 import id.dagara.app.data.sync.BackendHealthMonitor
 import id.dagara.app.data.sync.BackendStatus
 import id.dagara.app.data.sync.NetworkMonitor
@@ -109,6 +112,8 @@ interface AppContainer {
     val syncManager: SyncManager
     val offlineSyncScheduler: OfflineSyncScheduler
     val catalogSyncRepository: id.dagara.app.data.sync.catalog.CatalogSyncRepository
+    val posCatalogRepository: PosCatalogRepository
+    val purchasePriceGuard: PurchasePriceGuard
     val catalogSyncScheduler: id.dagara.app.data.sync.catalog.CatalogSyncScheduler
     val pinUnlockService: PinUnlockService
     val authRepository: AuthRepository
@@ -345,6 +350,19 @@ class DefaultAppContainer(
             elapsedRealtimeMillis = { SystemClock.elapsedRealtime() },
             outletApiProvider = { networkModule.outletV1Api },
             receiptMediaLocalCache = receiptMediaLocalCache,
+            storesCost = { sessionManager.readSessionUser()?.canSeeStockValue() == true },
+        )
+    }
+
+    override val purchasePriceGuard: PurchasePriceGuard by lazy {
+        PurchasePriceGuard(localDatabase.productDao(), localAppSettingsDataSource)
+    }
+
+    override val posCatalogRepository: PosCatalogRepository by lazy {
+        PosCatalogRepository(
+            productDao = localDatabase.productDao(),
+            appSettingDao = localDatabase.appSettingDao(),
+            syncCatalog = { catalogSyncRepository.syncAll() },
         )
     }
 

@@ -28,6 +28,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -118,6 +119,7 @@ fun KasHeroHeader(
     openedAt: String?,
     sessionNumber: String? = null,
     onLockClick: (() -> Unit)? = null,
+    onBack: (() -> Unit)? = null,
     /** `null` bila ringkasan server belum termuat. */
     omzet: BigDecimal? = BigDecimal.ZERO,
     transactionCount: Long = 0L,
@@ -169,10 +171,20 @@ fun KasHeroHeader(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(56.dp)
-                    .padding(start = 18.dp, end = 12.dp),
+                    .padding(start = if (onBack == null) 18.dp else 4.dp, end = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
+                if (onBack != null) {
+                    IconButton(onClick = onBack, modifier = Modifier.size(48.dp).testTag("kas-shift-back")) {
+                        OwnerVectorIcon(
+                            imageVector = OwnerIcons.ChevronLeft,
+                            contentDescription = "Kembali",
+                            tint = OnBrand,
+                            size = 24.dp,
+                        )
+                    }
+                }
                 Column(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.Center

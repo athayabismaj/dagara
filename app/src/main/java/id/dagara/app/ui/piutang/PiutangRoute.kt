@@ -57,7 +57,6 @@ internal fun PiutangRoute(
     val content: @Composable () -> Unit = {
         PiutangScreen(
             state = state,
-            showBackButton = !isCashier,
             onBack = onBack,
             onSelectTab = viewModel::selectTab,
             onOpenSearch = viewModel::openSearch,
@@ -101,11 +100,8 @@ internal fun PiutangRoute(
             } else {
                 CashierDestination.Receivables
             },
-            showPhoneBottomBar = true,
             onBack = onBack,
             onLogout = onLogout,
-            onDashboardClick = onDashboardClick,
-            onReceivablesClick = { viewModel.selectTab(PiutangTab.TAGIHAN) },
             onCustomersClick = onCustomersClick,
             onReceivablePaymentsClick = { viewModel.selectTab(PiutangTab.PEMBAYARAN) },
         ) {

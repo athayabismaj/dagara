@@ -34,14 +34,14 @@ private val sampleCartItemsFase3 = listOf(
         productId = "P01",
         productName = "Semen Gresik PPC 40kg",
         unitPrice = BigDecimal("65000"),
-        quantity = 2,
+        quantity = BigDecimal(2),
         unitName = "Sak"
     ),
     CartItem(
         productId = "P05",
         productName = "Paku Kayu 5cm (2 Inci) SNI Super Kuat",
         unitPrice = BigDecimal("18000"),
-        quantity = 2,
+        quantity = BigDecimal(2),
         unitName = "Kg"
     )
 )

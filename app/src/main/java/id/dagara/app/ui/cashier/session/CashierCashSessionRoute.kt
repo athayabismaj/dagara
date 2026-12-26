@@ -39,8 +39,8 @@ import id.dagara.app.data.sync.OfflineSyncScheduler
 import id.dagara.app.ui.cash.CashReconciliationViewModel
 import id.dagara.app.ui.cashier.session.components.SuccessModalOverlay
 import id.dagara.app.ui.components.TopFloatingCapsule
-import id.dagara.app.ui.dashboard.cashier.CashierDashboardShell
-import id.dagara.app.ui.dashboard.cashier.CashierDestination
+import id.dagara.app.ui.kasir.shell.KasirMenu
+import id.dagara.app.ui.kasir.shell.KasirShell
 import kotlinx.coroutines.launch
 
 @Composable
@@ -57,12 +57,8 @@ fun CashierCashSessionRoute(
     thermalPrinterManager: ThermalPrinterManager? = null,
     cashierUserId: String? = null,
     cashierNameFallback: String? = null,
-    onDashboardClick: () -> Unit,
-    onPosClick: () -> Unit,
+    onBack: () -> Unit,
     onTransactionHistoryClick: () -> Unit = {},
-    onStockCheckClick: () -> Unit = {},
-    onProfileClick: () -> Unit = {},
-    onSettingsClick: () -> Unit = {},
     onLogout: () -> Unit,
     viewModel: CashReconciliationViewModel = viewModel(
         factory = CashReconciliationViewModel.factory(
@@ -116,22 +112,15 @@ fun CashierCashSessionRoute(
         }
     }
 
-    CashierDashboardShell(
+    KasirShell(
         userName = name,
         role = role,
-        activeDestination = CashierDestination.CashSession,
-        onDashboardClick = onDashboardClick,
-        onPosClick = onPosClick,
-        onCashSessionClick = {},
-        onTransactionHistoryClick = onTransactionHistoryClick,
-        onStockCheckClick = onStockCheckClick,
-        onProfileClick = onProfileClick,
-        onSettingsClick = onSettingsClick,
+        activeMenu = KasirMenu.KAS_SHIFT,
+        lockKey = "kas_shift",
         onLogout = onLogout,
-        showHeader = false
-    ) { contentModifier ->
+    ) {
         CashierCashSessionScreen(
-            modifier = contentModifier,
+            onBack = onBack,
             cashierName = name,
             uiState = uiState,
             onOpeningCashChanged = viewModel::onOpeningCashChanged,

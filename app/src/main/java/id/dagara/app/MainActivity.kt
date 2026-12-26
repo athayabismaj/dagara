@@ -26,6 +26,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
+import id.dagara.app.data.session.canSeeStockValue
 import id.dagara.app.data.worker.StockAlertWorker
 import id.dagara.app.data.remote.AppConfigCheckOutcome
 import id.dagara.app.ui.auth.AppUpdateRequiredDialog
@@ -59,6 +60,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -314,6 +317,16 @@ class MainActivity : FragmentActivity() {
                                     )
                                 }
                                 launch {
+                                    // Berlaku juga saat offline: kasir tidak boleh menyisakan harga beli pemilik di HP.
+                                    sessionManager.activeSessionFlow
+                                        .filterNotNull()
+                                        .map { it.canSeeStockValue() }
+                                        .distinctUntilChanged()
+                                        .collect { canSeeCost ->
+                                            runSuspendCatching { appContainer.purchasePriceGuard.onSignedIn(canSeeCost) }
+                                        }
+                                }
+                                launch {
                                     // Fase 11b-1: delta sync katalog saat app dibuka / setelah login / setelah unlock.
                                     combine(
                                         onlineState,
@@ -325,6 +338,11 @@ class MainActivity : FragmentActivity() {
                                         .distinctUntilChanged()
                                         .collect { activeUserId ->
                                             if (activeUserId != null) {
+                                                runSuspendCatching {
+                                                    appContainer.purchasePriceGuard.onSignedIn(
+                                                        sessionManager.readSessionUser()?.canSeeStockValue() == true,
+                                                    )
+                                                }
                                                 appContainer.catalogSyncScheduler.schedulePeriodic()
                                                 appContainer.catalogSyncScheduler.syncNow()
                                             }

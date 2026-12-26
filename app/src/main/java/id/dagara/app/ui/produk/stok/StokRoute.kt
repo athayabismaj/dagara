@@ -16,6 +16,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import id.dagara.app.data.repository.InventoryRepository
 import id.dagara.app.data.repository.StockCatalogRepository
 import id.dagara.app.data.session.SessionUser
+import id.dagara.app.data.session.canSeeStockValue
 import id.dagara.app.ui.cashier.transactions.resolveBusinessZoneId
 import id.dagara.app.ui.produk.sesuaikan.PendingAdjustments
 import id.dagara.app.ui.produk.sesuaikan.PendingAdjustmentsViewModel
@@ -37,8 +38,6 @@ internal class StokNavigation(
     val onProfile: () -> Unit,
     val onLogout: () -> Unit,
 )
-
-internal fun SessionUser.canSeeStockValue(): Boolean = role.trim().equals("OWNER", ignoreCase = true)
 
 /** [restockOnly] = dibuka dari notifikasi atau kotak stok menipis; [startTab] = tab pertama yang tampil. */
 @Composable

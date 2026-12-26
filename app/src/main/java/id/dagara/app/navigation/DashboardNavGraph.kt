@@ -37,7 +37,6 @@ import id.dagara.app.ui.suppliers.AdminSupplierDetailScreen
 import id.dagara.app.ui.suppliers.AdminSupplierFormScreen
 import id.dagara.app.ui.suppliers.AdminSupplierScreen
 import id.dagara.app.ui.suppliers.SupplierViewModel
-import id.dagara.app.ui.terminal.TerminalGateRoute
 import id.dagara.app.ui.transaksi.TransaksiRoute
 import id.dagara.app.ui.transaksi.detail.DetailNotaPembelianRoute
 import id.dagara.app.ui.transaksi.riwayat.RiwayatPembelianRoute
@@ -157,12 +156,7 @@ internal fun NavGraphBuilder.dashboardGraph(
                     }
 
                     "kasir" -> {
-                        // Fase 11b-1: POS hanya untuk perangkat yang terdaftar sebagai terminal.
-                        TerminalGateRoute(
-                            terminalManager = appContainer.terminalReceiptSequenceManager,
-                            onRegistered = { navController.navigateToCashierPosRoot() },
-                            onLogout = logout,
-                        )
+                        LaunchedEffect(Unit) { navController.navigateToCashierPosRoot() }
                     }
 
                     else -> {
@@ -442,20 +436,16 @@ internal fun NavGraphBuilder.dashboardGraph(
                     }
                 }
             } else {
-                fun navigateRootTab(route: String) {
-                    navController.navigate(route) {
-                        popUpTo(AppRoute.CashierPos.route) { inclusive = false }
-                        launchSingleTop = true
-                    }
-                }
                 CashierMenuScreen(
                     name = sessionUser.name,
                     role = sessionUser.role,
                     authRepository = appContainer.authRepository,
-                    onPosClick = { navController.navigateToCashierPosRoot() },
-                    onTransactionHistoryClick = { navigateRootTab(AppRoute.CashierTransactionHistory.route) },
-                    onReceivablesClick = { navigateRootTab(AppRoute.Receivables.route) },
-                    onCashSessionClick = { navigateRootTab(AppRoute.CashierCashSession.route) },
+                    onBack = { navController.navigateToCashierPosRoot() },
+                    onQuotationsClick = if (AppRouteAccessPolicy.isAllowed(AppRoute.Quotations.route, sessionUser)) {
+                        { navController.navigate(AppRoute.Quotations.route) { launchSingleTop = true } }
+                    } else {
+                        null
+                    },
                     onCustomersClick = {
                         navController.navigate(AppRoute.Customers.route) { launchSingleTop = true }
                     },

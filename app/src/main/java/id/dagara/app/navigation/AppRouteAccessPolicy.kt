@@ -1,6 +1,7 @@
 package id.dagara.app.navigation
 
 import id.dagara.app.data.session.SessionUser
+import id.dagara.app.ui.kasir.shell.canOpenKasirReports
 import java.util.Locale
 
 /**
@@ -222,6 +223,7 @@ internal object AppRouteAccessPolicy {
         if (mustChangePassword) {
             return value in ALWAYS_PUBLIC_OR_GATE_ROUTES
         }
+        if (value == AppRoute.CashierReports.route) return canOpenKasirReports(capabilities)
         val capability = requiredCapability(value) ?: return false
         if (capability == AppCapability.AUTH) return true
         return AppAccessPolicy.can(capabilities, capability)
@@ -234,6 +236,9 @@ internal object AppRouteAccessPolicy {
         }
         if (user?.mustChangePassword == true) {
             return value in ALWAYS_PUBLIC_OR_GATE_ROUTES
+        }
+        if (value == AppRoute.CashierReports.route) {
+            return user != null && canOpenKasirReports(AppAccessPolicy.effectiveCapabilities(user))
         }
         val capability = requiredCapability(value) ?: return false
         if (capability == AppCapability.AUTH) return true

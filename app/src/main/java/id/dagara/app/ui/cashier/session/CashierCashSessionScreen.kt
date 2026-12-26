@@ -84,6 +84,7 @@ fun CashierCashSessionScreen(
     extraMessage: String? = null,
     extraIsError: Boolean = false,
     onDismissExtraMessage: () -> Unit = {},
+    onBack: (() -> Unit)? = null,
 ) {
     val isClosingError = uiState.hasActiveSession && !uiState.isExpenseDialogOpen && uiState.errorMessage != null
     val closingErrorText = if (isClosingError) uiState.errorMessage else null
@@ -137,11 +138,13 @@ fun CashierCashSessionScreen(
             .fillMaxSize()
             .background(OwnerHeroGreen)
     ) {
-        val isTablet = maxWidth >= 768.dp
+        // Dihitung dari ruang di samping sidebar, bukan dari lebar layar.
+        val isTablet = maxWidth >= 720.dp
         val isInitialLoading = uiState.isLoading && !uiState.isSubmitting
 
         Column(modifier = Modifier.fillMaxSize()) {
             KasHeroHeader(
+                onBack = onBack,
                 hasActiveSession = uiState.hasActiveSession,
                 openedAt = uiState.activeSession?.openedAt,
                 sessionNumber = uiState.activeSession?.sessionNumber,

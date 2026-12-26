@@ -66,6 +66,9 @@ data class SessionUser(
     val capabilities: Set<String> = emptySet(),
 )
 
+/** Harga beli, nilai stok, dan laba hanya untuk pemilik. */
+internal fun SessionUser.canSeeStockValue(): Boolean = role.trim().equals("OWNER", ignoreCase = true)
+
 class SharedPreferencesTokenStore(
     context: Context
 ) : TokenStore {
