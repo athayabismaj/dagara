@@ -89,6 +89,71 @@ class CheckoutCartBehaviorTest {
         assertEquals(listOf("2 palet"), vm.rows())
     }
 
+    @Test fun `dua palet delapan puluh sak ditolak saat stok 79 dan diterima saat stok 80`() = runTest(dispatcher) {
+        listOf("79" to listOf("2 sak"), "80" to listOf("2 palet")).forEach { (stock, expected) ->
+            val vm = openApp()
+            repeat(2) { vm.addProduct(semen.copy(stockQty = BigDecimal(stock))) }
+            vm.toggleCartItemUnit("id-SMN", toSecondary = true)
+            assertEquals("stok $stock", expected, vm.rows())
+            assertEquals(stock == "79", vm.message().contains("Stok hanya cukup untuk 1 palet"))
+        }
+    }
+
+    @Test fun `mengetik dua palet dihitung delapan puluh sak`() = runTest(dispatcher) {
+        listOf("79" to "1 palet", "80" to "2 palet").forEach { (stock, expected) ->
+            val vm = openApp()
+            vm.addProduct(semen.copy(stockQty = BigDecimal(stock)), isSecondary = true)
+            vm.typeCartQuantity("id-SMN__sec", BigDecimal("2"))
+            assertEquals(listOf("2 palet"), vm.rows())
+            vm.finishTypingCartQuantity("id-SMN__sec")
+            assertEquals("stok $stock", listOf(expected), vm.rows())
+        }
+    }
+
+    @Test fun `ganti satuan menghitung ulang diskon persen dan melepas potongan rupiah`() = runTest(dispatcher) {
+        val vm = openApp()
+        repeat(2) { vm.addProduct(semen) }
+        vm.setItemDiscount("id-SMN", CheckoutDiscount(DiscountType.PERCENTAGE, BigDecimal.TEN))
+        assertEquals(1_800L, vm.total())
+        vm.toggleCartItemUnit("id-SMN", toSecondary = true)
+        assertEquals(72_000L, vm.total())
+
+        vm.setItemDiscount("id-SMN__sec", CheckoutDiscount(DiscountType.FIXED_AMOUNT, BigDecimal("5000")))
+        vm.toggleCartItemUnit("id-SMN__sec", toSecondary = false)
+        assertEquals(2_000L, vm.total())
+        assertTrue(vm.message().contains("dihapus karena satuannya diganti"))
+    }
+
+    @Test fun `diskon katalog tetap dihitung mesin setelah ganti satuan`() = runTest(dispatcher) {
+        val vm = openApp()
+        vm.addProduct(semen.copy(catalogDiscountType = "FIXED_AMOUNT", catalogDiscountValue = BigDecimal("100")))
+        assertEquals(900L, vm.total())
+        vm.toggleCartItemUnit("id-SMN", toSecondary = true)
+        assertEquals(36_000L, vm.total())
+        assertFalse(vm.message().contains("dihapus"))
+    }
+
+    @Test fun `baris yang menyatu menyimpan kedua catatannya`() = runTest(dispatcher) {
+        val vm = openApp()
+        vm.addProduct(semen, isSecondary = true)
+        vm.addProduct(semen)
+        vm.setItemNote("id-SMN__sec", "kirim pagi")
+        vm.setItemNote("id-SMN", "ambil sendiri")
+        vm.toggleCartItemUnit("id-SMN", toSecondary = true)
+        assertEquals("kirim pagi; ambil sendiri", vm.state.cartItems.single().note)
+    }
+
+    @Test fun `jumlah nol saat mengetik tidak menghapus barang`() = runTest(dispatcher) {
+        val vm = openApp()
+        repeat(3) { vm.addProduct(semen) }
+        vm.typeCartQuantity("id-SMN", BigDecimal.ZERO)
+        vm.finishTypingCartQuantity("id-SMN")
+        assertEquals(listOf("3 sak"), vm.rows())
+        vm.typeCartQuantity("id-SMN", BigDecimal("2.5"))
+        assertEquals(listOf("2.5 sak"), vm.rows())
+        assertEquals(2_500L, vm.total())
+    }
+
     @Test fun `diskon barang dan diskon nota mengurangi total`() = runTest(dispatcher) {
         val vm = openApp()
         vm.addProduct(posProduct("A"))

@@ -256,6 +256,10 @@ data class CartItem(
     val hasSecondaryUnit: Boolean
         get() = secondaryUnitFactor != null && secondaryUnitFactor > BigDecimal.ONE
 
+    /** Isi satu satuan yang sedang dipakai, dalam satuan dasar. */
+    val unitFactor: BigDecimal
+        get() = secondaryUnitFactor?.takeIf { isSecondaryUnit } ?: BigDecimal.ONE
+
     val equivalentBaseQuantity: Double
         get() = if (isSecondaryUnit && secondaryUnitFactor != null) {
             quantity.toDouble() * secondaryUnitFactor.toDouble()

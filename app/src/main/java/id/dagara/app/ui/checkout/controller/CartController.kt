@@ -1,17 +1,22 @@
 package id.dagara.app.ui.checkout.controller
 
 import id.dagara.app.data.model.CheckoutDiscount
+import id.dagara.app.data.model.DiscountType
 import id.dagara.app.data.validation.ServerTextLimit
 import id.dagara.app.data.validation.limitChars
 import id.dagara.app.ui.barcode.BarcodeFeedbackHelper
 import id.dagara.app.ui.checkout.CartItem
+import id.dagara.app.ui.checkout.CartPricing
 import id.dagara.app.ui.checkout.CartProductTracker
 import id.dagara.app.ui.checkout.CheckoutUiState
 import id.dagara.app.ui.checkout.OfflineCheckoutPayloadPlanner
 import id.dagara.app.ui.checkout.Product
 import id.dagara.app.ui.checkout.asCartQuantity
 import id.dagara.app.ui.checkout.estimateCheckoutTotals
+import id.dagara.app.ui.checkout.fitQuantityToStock
+import id.dagara.app.ui.checkout.hasValidBaseQuantity
 import id.dagara.app.ui.checkout.recalculateCheckoutState
+import id.dagara.app.ui.checkout.toQuantityText
 import id.dagara.app.ui.checkout.validateCheckoutDiscount
 import id.dagara.app.ui.checkout.withEmptyCart
 import id.dagara.app.ui.common.UiText
@@ -124,128 +129,99 @@ internal class CartController(
         return true
     }
 
-    fun updateQuantity(
-        cartItemId: String,
-        quantity: BigDecimal
-    ) {
-        val currentItem = uiState.value.cartItems.firstOrNull { it.cartItemId == cartItemId }
-            ?: return
-        val product = productTracker.find(currentItem.productId)
-
-        if (quantity > currentItem.quantity && product != null) {
-            val otherItemsConsumedBaseQty = uiState.value.cartItems
-                .filter { it.productId == currentItem.productId && it.cartItemId != cartItemId }
-                .fold(BigDecimal.ZERO) { acc, item -> acc.add(item.equivalentBaseQuantityBigDecimal) }
-            val thisItemFactor = if (currentItem.isSecondaryUnit && currentItem.secondaryUnitFactor != null) {
-                currentItem.secondaryUnitFactor
-            } else {
-                BigDecimal.ONE
+    fun updateQuantity(cartItemId: String, quantity: BigDecimal) {
+        val item = itemOf(cartItemId) ?: return
+        val product = productTracker.find(item.productId)
+        if (quantity > item.quantity && product != null && enforcesLocalStock()) {
+            val available = availableFor(item, product)
+            if (quantity.multiply(item.unitFactor) > available) {
+                val left = "${available.coerceAtLeast(BigDecimal.ZERO).toQuantityText()} ${product.unitName}"
+                setError(UiText.DynamicString("Stok ${product.name} tidak cukup (tersedia $left)."))
+                return
             }
-            val newThisItemBaseQty = quantity.multiply(thisItemFactor)
-            val totalNeededBaseQty = otherItemsConsumedBaseQty.add(newThisItemBaseQty)
+        }
+        if (!allowChange()) return
+        putQuantity(cartItemId, quantity)
+    }
 
-            if (enforcesLocalStock() && totalNeededBaseQty > product.stockQty) {
-                val sisa = product.stockQty.subtract(otherItemsConsumedBaseQty).coerceAtLeast(BigDecimal.ZERO)
+    /**
+     * Jumlah yang sedang diketik langsung dihitung, juga bila melebihi stok: barangnya tampil kurang dan belum bisa dibayar
+     * sampai [finishTypingQuantity].
+     */
+    fun typeQuantity(cartItemId: String, quantity: BigDecimal) {
+        val item = itemOf(cartItemId) ?: return
+        if (quantity.signum() <= 0 || quantity.compareTo(item.quantity) == 0 || !quantity.hasValidBaseQuantity(item.unitFactor)) return
+        if (allowChange()) putQuantity(cartItemId, quantity)
+    }
+
+    /** Selesai mengetik: yang melebihi stok dikurangi sampai muat. Stok yang sudah habis dibiarkan bertanda kurang. */
+    fun finishTypingQuantity(cartItemId: String) {
+        val item = itemOf(cartItemId) ?: return
+        val product = productTracker.find(item.productId)
+        if (product == null || !enforcesLocalStock() || uiState.value.hasAmbiguousCheckout) return
+        val fitting = fitQuantityToStock(item.quantity, availableFor(item, product), item.unitFactor)
+        if (fitting.signum() <= 0 || fitting >= item.quantity || !allowChange()) return
+        putQuantity(cartItemId, fitting)
+        setError(UiText.DynamicString("Stok ${item.productName} hanya cukup untuk ${fitting.toQuantityText()} ${item.unitName}."))
+    }
+
+    private fun itemOf(cartItemId: String): CartItem? = uiState.value.cartItems.firstOrNull { it.cartItemId == cartItemId }
+
+    /** Sisa stok dalam satuan dasar setelah baris lain dari produk yang sama. */
+    private fun availableFor(item: CartItem, product: Product): BigDecimal = uiState.value.cartItems
+        .filter { it.productId == item.productId && it.cartItemId != item.cartItemId }
+        .fold(product.stockQty) { left, other -> left.subtract(other.equivalentBaseQuantityBigDecimal) }
+
+    private fun putQuantity(cartItemId: String, quantity: BigDecimal) = uiState.update { state ->
+        state.withCart(
+            if (quantity.signum() <= 0) {
+                state.cartItems.filterNot { it.cartItemId == cartItemId }
+            } else {
+                state.cartItems.map { if (it.cartItemId == cartItemId) it.copy(quantity = quantity.asCartQuantity()) else it }
+            },
+        )
+    }
+
+    /** Angkanya tetap, satuannya berganti: 2 sak menjadi 2 palet. Ditolak bila stoknya tidak cukup. */
+    fun changeUnit(cartItemId: String, toSecondary: Boolean) {
+        val item = itemOf(cartItemId) ?: return
+        if (item.isSecondaryUnit == toSecondary || (toSecondary && !item.hasSecondaryUnit)) return
+        val changed = item.inUnit(toSecondary)
+        val product = productTracker.find(item.productId)
+        if (enforcesLocalStock() && product != null) {
+            val available = availableFor(item, product)
+            if (changed.equivalentBaseQuantityBigDecimal > available) {
+                val fitting = fitQuantityToStock(changed.quantity, available, changed.unitFactor)
                 setError(
                     UiText.DynamicString(
-                        "Stok ${product.name} tidak cukup (tersedia ${sisa.stripTrailingZeros().toPlainString()} ${product.unitName})."
-                    )
+                        if (fitting.signum() > 0) {
+                            "Stok hanya cukup untuk ${fitting.toQuantityText()} ${changed.unitName}."
+                        } else {
+                            "Stok tidak cukup untuk 1 ${changed.unitName}."
+                        },
+                    ),
                 )
                 return
             }
         }
-
-        if (!allowChange()) return
-        uiState.update { state ->
-            val updatedItems = if (quantity.signum() <= 0) {
-                state.cartItems.filterNot { item ->
-                    item.cartItemId == cartItemId
-                }
-            } else {
-                state.cartItems.map { item ->
-                    if (item.cartItemId == cartItemId) {
-                        item.copy(quantity = quantity.asCartQuantity())
-                    } else {
-                        item
-                    }
-                }
-            }
-
-            state.withCart(updatedItems)
-        }
-    }
-
-    fun changeUnit(cartItemId: String, toSecondary: Boolean) {
-        val currentItem = uiState.value.cartItems.firstOrNull { it.cartItemId == cartItemId }
-            ?: return
-        if (currentItem.isSecondaryUnit == toSecondary) return
-        val factor = currentItem.secondaryUnitFactor
-        if (toSecondary && (factor == null || factor <= BigDecimal.ONE)) return
-
-        val product = productTracker.find(currentItem.productId)
-        val newFactor = if (toSecondary) (factor ?: BigDecimal.ONE) else BigDecimal.ONE
-        val otherItemsConsumedBaseQty = uiState.value.cartItems
-            .filter { it.productId == currentItem.productId && it.cartItemId != cartItemId }
-            .fold(BigDecimal.ZERO) { acc, item -> acc.add(item.equivalentBaseQuantityBigDecimal) }
-        val newThisItemBaseQty = currentItem.quantity.multiply(newFactor)
-        val totalNeeded = otherItemsConsumedBaseQty.add(newThisItemBaseQty)
-
-        if (enforcesLocalStock() && product != null && totalNeeded > product.stockQty) {
-            val sisa = product.stockQty.subtract(otherItemsConsumedBaseQty).coerceAtLeast(BigDecimal.ZERO)
-            setError(
-                UiText.DynamicString(
-                    "Stok ${currentItem.productName} tidak cukup untuk beralih satuan (tersedia ${sisa.stripTrailingZeros().toPlainString()} ${currentItem.baseUnitName})."
-                )
-            )
+        if (!changed.quantity.hasValidBaseQuantity(changed.unitFactor)) {
+            setError(UiText.DynamicString("${changed.quantity.toQuantityText()} ${changed.unitName} tidak bisa dihitung. Ubah dulu jumlahnya."))
             return
         }
-
         if (!allowChange()) return
-
-        val targetCartItemId = if (toSecondary) "${currentItem.productId}__sec" else currentItem.productId
-        val newUnitPrice = if (toSecondary) {
-            currentItem.baseUnitPrice.multiply(factor ?: BigDecimal.ONE)
-        } else {
-            currentItem.baseUnitPrice
-        }
-        val newUnitName = if (toSecondary) {
-            currentItem.secondaryUnitName?.ifBlank { "Satuan 2" } ?: "Satuan 2"
-        } else {
-            currentItem.baseUnitName
-        }
-
+        val hasTarget = uiState.value.cartItems.any { it.cartItemId == changed.cartItemId }
         uiState.update { state ->
-            val existingTarget = state.cartItems.firstOrNull { it.cartItemId == targetCartItemId }
-            val updatedItems = if (existingTarget != null) {
-                state.cartItems
-                    .filterNot { it.cartItemId == cartItemId }
-                    .map { item ->
-                        if (item.cartItemId == targetCartItemId) {
-                            item.copy(quantity = (item.quantity + currentItem.quantity).asCartQuantity())
-                        } else {
-                            item
-                        }
-                    }
-            } else {
-                state.cartItems.map { item ->
-                    if (item.cartItemId == cartItemId) {
-                        item.copy(
-                            cartItemId = targetCartItemId,
-                            unitPrice = newUnitPrice,
-                            unitName = newUnitName,
-                            isSecondaryUnit = toSecondary,
-                            discountRequest = null,
-                            hasManualDiscountOverride = false,
-                            isMasterDiscountApplied = false,
-                        )
-                    } else {
-                        item
-                    }
-                }
-            }
-
-            state.withCart(updatedItems)
+            state.withCart(
+                if (hasTarget) {
+                    state.cartItems.filterNot { it.cartItemId == cartItemId }
+                        .map { if (it.cartItemId == changed.cartItemId) it.plusRow(item) else it }
+                } else {
+                    state.cartItems.map { if (it.cartItemId == cartItemId) changed else it }
+                },
+            )
         }
+        val lostDiscount = CartPricing.manualDiscountOf(item) != null && (hasTarget || CartPricing.manualDiscountOf(changed) == null)
+        if (lostDiscount) setError(UiText.DynamicString("Diskon ${item.productName} dihapus karena satuannya diganti."))
     }
 
     fun setItemDiscount(cartItemId: String, discount: CheckoutDiscount?) {
@@ -311,3 +287,22 @@ internal fun CheckoutUiState.withCart(items: List<CartItem>): CheckoutUiState =
 
 internal fun CheckoutUiState.withTransactionDiscount(discount: CheckoutDiscount?): CheckoutUiState =
     recalculateCheckoutState(cartItems, discount)
+
+/** Diskon persen ikut dihitung ulang di satuan baru; potongan rupiah dilepas karena dihitung untuk satuan lama. */
+private fun CartItem.inUnit(toSecondary: Boolean): CartItem {
+    val isRupiahDiscount = CartPricing.manualDiscountOf(this)?.type == DiscountType.FIXED_AMOUNT
+    val changed = copy(
+        cartItemId = if (toSecondary) "${productId}__sec" else productId,
+        isSecondaryUnit = toSecondary,
+        unitName = if (toSecondary) secondaryUnitName?.ifBlank { null } ?: "Satuan 2" else baseUnitName,
+        discountRequest = discountRequest.takeUnless { isRupiahDiscount },
+        hasManualDiscountOverride = hasManualDiscountOverride && !isRupiahDiscount,
+    )
+    return changed.copy(unitPrice = baseUnitPrice.multiply(changed.unitFactor))
+}
+
+/** Dua baris yang satuannya menjadi sama. Server menolak produk dan satuan yang sama dua kali dalam satu transaksi. */
+internal fun CartItem.plusRow(other: CartItem): CartItem = copy(
+    quantity = (quantity + other.quantity).asCartQuantity(),
+    note = listOfNotNull(note, other.note).distinct().joinToString("; ").limitChars(ServerTextLimit.ITEM_NOTE).takeIf(String::isNotBlank),
+)

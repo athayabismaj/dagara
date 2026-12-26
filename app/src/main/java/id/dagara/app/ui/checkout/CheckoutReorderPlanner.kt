@@ -1,6 +1,7 @@
 package id.dagara.app.ui.checkout
 
 import id.dagara.app.data.model.CashTransactionItem
+import id.dagara.app.ui.checkout.controller.plusRow
 import java.math.BigDecimal
 
 data class ReorderResolvedProduct(
@@ -183,14 +184,11 @@ internal fun mergeReorderItemsIntoCart(
         }
 
         val matchIdx = merged.indexOfFirst {
-            it.productId == incoming.productId &&
-                it.isSecondaryUnit == incoming.isSecondaryUnit &&
-                (it.note ?: "") == (incoming.note ?: "")
+            it.productId == incoming.productId && it.isSecondaryUnit == incoming.isSecondaryUnit
         }
         if (matchIdx >= 0) {
             val prev = merged[matchIdx]
-            merged[matchIdx] = prev.copy(
-                quantity = (prev.quantity + addQty).asCartQuantity(),
+            merged[matchIdx] = prev.plusRow(incoming.copy(quantity = addQty)).copy(
                 unitPrice = incoming.unitPrice,
                 baseUnitPrice = incoming.baseUnitPrice,
                 quotationPrice = incoming.quotationPrice ?: prev.quotationPrice,

@@ -878,6 +878,10 @@ class CheckoutViewModel(
 
     fun updateCartQuantity(cartItemId: String, quantity: BigDecimal) = cart.updateQuantity(cartItemId, quantity)
 
+    fun typeCartQuantity(cartItemId: String, quantity: BigDecimal) = cart.typeQuantity(cartItemId, quantity)
+
+    fun finishTypingCartQuantity(cartItemId: String) = cart.finishTypingQuantity(cartItemId)
+
     fun toggleCartItemUnit(cartItemId: String, toSecondary: Boolean) = cart.changeUnit(cartItemId, toSecondary)
 
     fun setItemDiscount(cartItemId: String, discount: CheckoutDiscount?) = cart.setItemDiscount(cartItemId, discount)
