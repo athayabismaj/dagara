@@ -42,12 +42,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import id.dagara.app.data.model.CashTransactionDetail
 import id.dagara.app.data.model.ManagerApprovalContext
-import id.dagara.app.data.model.ManagerApprovalGrant
 import id.dagara.app.data.model.RefundDisposition
 import id.dagara.app.data.model.receiptNumber
 import id.dagara.app.data.model.remainingAmount
 import id.dagara.app.data.repository.ManagerApprovalRepository
+import id.dagara.app.data.transactions.ReversalType
 import id.dagara.app.data.validation.charCount
 import id.dagara.app.ui.common.parseWholeRupiahOrExactRemainingInput
 import id.dagara.app.ui.common.toWholeRupiahInputText
@@ -67,6 +68,9 @@ import id.dagara.app.ui.theme.OwnerAmberInk
 import id.dagara.app.ui.theme.OwnerBorder
 import id.dagara.app.ui.theme.OwnerDivider
 import id.dagara.app.ui.theme.SurfaceWhite
+import id.dagara.app.ui.transaksi.detail.ReversalActions
+import id.dagara.app.ui.transaksi.detail.ReversalUiState
+import id.dagara.app.ui.transaksi.detail.components.DrawerShortageNotice
 import java.math.BigDecimal
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
@@ -74,55 +78,59 @@ import java.util.Locale
 
 @Composable
 internal fun TransactionActionDialogs(
-    state: CashierTransactionHistoryUiState,
+    state: ReversalUiState,
+    transaction: CashTransactionDetail?,
     managerApprovalRepository: ManagerApprovalRepository,
-    onDismissVoid: () -> Unit,
-    onVoidReasonChanged: (String) -> Unit,
-    onConfirmVoid: () -> Unit,
-    onDismissRefund: () -> Unit,
-    onRefundReasonChanged: (String) -> Unit,
-    onRefundDispositionChanged: (RefundDisposition) -> Unit,
-    onConfirmRefund: () -> Unit,
-    onApprovalGranted: (ManagerApprovalGrant) -> Unit,
-    onApprovalDismissed: () -> Unit,
+    actions: ReversalActions,
 ) {
-    if (state.isVoidDialogOpen) {
-        VoidTransactionBottomSheet(
-            targetReceiptNumber = state.selectedTransaction?.receiptNumber()?.ifBlank { state.selectedTransaction?.id.orEmpty() } ?: "-",
-            reason = state.voidReasonInput,
-            error = state.voidErrorMessage,
-            submitting = state.isSubmittingVoid,
-            ambiguous = state.isVoidOutcomeAmbiguous,
-            onReasonChanged = onVoidReasonChanged,
-            onDismiss = onDismissVoid,
-            onConfirm = onConfirmVoid,
-        )
-    }
-    if (state.isRefundDialogOpen) {
-        RefundTransactionBottomSheet(
-            targetReceiptNumber = state.selectedTransaction?.receiptNumber()?.ifBlank { state.selectedTransaction?.id.orEmpty() } ?: "-",
-            disposition = state.refundDisposition,
-            reason = state.refundReasonInput,
-            error = state.refundErrorMessage,
-            submitting = state.isSubmittingRefund,
-            ambiguous = state.isRefundOutcomeAmbiguous,
-            onDispositionChanged = onRefundDispositionChanged,
-            onReasonChanged = onRefundReasonChanged,
-            onDismiss = onDismissRefund,
-            onConfirm = onConfirmRefund,
-        )
-    }
-    val action = state.pendingManagerApprovalAction
-    val transaction = state.selectedTransaction
-    if (action != null && transaction != null) {
+    val form = state.form ?: return
+    transaction ?: return
+    if (state.isAwaitingApproval) {
         ManagerApprovalDialog(
-            context = ManagerApprovalContext(action = action, resourceId = transaction.id),
+            context = ManagerApprovalContext(action = form.type.approvalAction, resourceId = transaction.id),
             repository = managerApprovalRepository,
-            onDismiss = onApprovalDismissed,
-            onApproved = onApprovalGranted,
+            onDismiss = actions::cancelApproval,
+            onApproved = actions::onApprovalGranted,
+        )
+        return
+    }
+    val isUncertain = state.uncertain != null
+    val error = state.error ?: UNCERTAIN_NOTE.takeIf { isUncertain }
+    val shortageNotice: @Composable () -> Unit = {
+        state.drawerShortage?.takeUnless { isUncertain }?.let {
+            DrawerShortageNotice(it, form.isCashReady, enabled = !state.isSending, onConfirm = actions::setCashReady)
+        }
+    }
+    when (form.type) {
+        ReversalType.VOID -> VoidTransactionBottomSheet(
+            targetReceiptNumber = transaction.receiptNumber(),
+            reason = form.reason,
+            error = error,
+            submitting = state.isSending,
+            ambiguous = isUncertain,
+            onReasonChanged = actions::setReason,
+            onDismiss = actions::close,
+            onConfirm = actions::submit,
+            notice = shortageNotice,
+        )
+        ReversalType.REFUND -> RefundTransactionBottomSheet(
+            targetReceiptNumber = transaction.receiptNumber(),
+            disposition = form.disposition,
+            reason = form.reason,
+            error = error,
+            submitting = state.isSending,
+            ambiguous = isUncertain,
+            onDispositionChanged = actions::setDisposition,
+            onReasonChanged = actions::setReason,
+            onDismiss = actions::close,
+            onConfirm = actions::submit,
+            notice = shortageNotice,
         )
     }
 }
+
+private const val UNCERTAIN_NOTE =
+    "Belum pasti tersimpan karena koneksi sempat terputus. Isiannya terkunci sampai Periksa lagi memastikannya."
 
 @Composable
 private fun VoidTransactionBottomSheet(
@@ -134,6 +142,7 @@ private fun VoidTransactionBottomSheet(
     onReasonChanged: (String) -> Unit,
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
+    notice: @Composable () -> Unit = {},
 ) {
     val canConfirm = !submitting && reason.trim().charCount() >= 5
     AppSheetModal(
@@ -145,7 +154,7 @@ private fun VoidTransactionBottomSheet(
         footer = { isTablet ->
             AppSheetFooter(
                 isTablet = isTablet,
-                primaryText = if (ambiguous) "Periksa status" else "Konfirmasi",
+                primaryText = if (ambiguous) "Periksa lagi" else "Konfirmasi",
                 onPrimaryClick = onConfirm,
                 secondaryText = "Batal",
                 onSecondaryClick = onDismiss,
@@ -160,6 +169,7 @@ private fun VoidTransactionBottomSheet(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+            notice()
             // Informative Helper Alert Box
             TransactionNoticeAlert(
                 title = "Ketentuan Pembatalan (Void)",
@@ -257,13 +267,6 @@ private fun VoidTransactionBottomSheet(
                     ),
                     modifier = Modifier.fillMaxWidth(),
                 )
-
-                if (ambiguous) {
-                    Text(
-                        text = "Alasan dikunci agar retry memakai request dan idempotency key yang sama.",
-                        style = ownerTextStyle(12.sp, 16.sp, FontWeight.Normal, FieldErrorColor),
-                    )
-                }
             }
         }
     }
@@ -281,6 +284,7 @@ private fun RefundTransactionBottomSheet(
     onReasonChanged: (String) -> Unit,
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
+    notice: @Composable () -> Unit = {},
 ) {
     val canConfirm = !submitting && reason.trim().charCount() >= 5
     AppSheetModal(
@@ -292,7 +296,7 @@ private fun RefundTransactionBottomSheet(
         footer = { isTablet ->
             AppSheetFooter(
                 isTablet = isTablet,
-                primaryText = if (ambiguous) "Periksa status" else "Konfirmasi",
+                primaryText = if (ambiguous) "Periksa lagi" else "Konfirmasi",
                 onPrimaryClick = onConfirm,
                 secondaryText = "Batal",
                 onSecondaryClick = onDismiss,
@@ -306,6 +310,7 @@ private fun RefundTransactionBottomSheet(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+            notice()
             // Informative Notice Box
             TransactionNoticeAlert(
                 title = "Ketentuan Pengembalian Dana",
@@ -486,260 +491,6 @@ private fun RefundTransactionBottomSheet(
                     ),
                     modifier = Modifier.fillMaxWidth(),
                 )
-
-                if (ambiguous) {
-                    Text(
-                        text = "Alasan dikunci agar retry memakai request dan idempotency key yang sama.",
-                        style = ownerTextStyle(12.sp, 16.sp, FontWeight.Normal, FieldErrorColor),
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-internal fun CashierPayDebtDialog(
-    state: CashierTransactionHistoryUiState,
-    onDismiss: () -> Unit,
-    onAmountChanged: (String) -> Unit,
-    onMethodChanged: (String) -> Unit,
-    onConfirm: () -> Unit,
-) {
-    val submitting = state.isSubmittingDebt
-    val remaining = state.selectedTransaction?.remainingAmount() ?: BigDecimal.ZERO
-    val remainingFormatted = "Rp " + DecimalFormat("#,###", DecimalFormatSymbols(Locale.forLanguageTag("id-ID"))).format(remaining)
-    val amountValid = (parseWholeRupiahOrExactRemainingInput(state.payDebtAmountInput, remaining) ?: BigDecimal.ZERO) > BigDecimal.ZERO
-
-    AppSheetModal(
-        title = "Terima pelunasan",
-        subtitle = "Masukkan nominal pelunasan sisa tagihan",
-        onDismiss = { if (!submitting) onDismiss() },
-        dismissOnClickOutside = !submitting,
-        maxPhoneHeightFraction = 0.85f,
-        footer = { isTablet ->
-            AppSheetFooter(
-                isTablet = isTablet,
-                primaryText = "Simpan",
-                onPrimaryClick = onConfirm,
-                secondaryText = "Batal",
-                onSecondaryClick = onDismiss,
-                primaryEnabled = !submitting && amountValid,
-                secondaryEnabled = !submitting,
-                isLoading = submitting
-            )
-        }
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            // Sisa Tagihan Minimalist Row
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(ChipBg, RoundedCornerShape(12.dp))
-                    .border(BorderStroke(1.dp, OwnerBorder), RoundedCornerShape(12.dp))
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = "Sisa tagihan",
-                    style = ownerTextStyle(13.sp, 18.sp, FontWeight.Medium, Muted),
-                )
-                Text(
-                    text = remainingFormatted,
-                    style = ownerTextStyle(15.sp, 20.sp, FontWeight.Bold, Ink, tabularNumbers = true),
-                )
-            }
-
-            // Input Field: Nominal bayar
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    text = "Nominal bayar",
-                    style = ownerTextStyle(14.sp, 20.sp, FontWeight.SemiBold, Ink),
-                )
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(50.dp)
-                        .background(SurfaceWhite, RoundedCornerShape(12.dp))
-                        .border(BorderStroke(1.dp, OwnerBorder), RoundedCornerShape(12.dp))
-                        .padding(horizontal = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = "Rp",
-                        style = ownerTextStyle(16.sp, 20.sp, FontWeight.SemiBold, Muted),
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Box(
-                        modifier = Modifier.weight(1f),
-                        contentAlignment = Alignment.CenterStart,
-                    ) {
-                        if (state.payDebtAmountInput.isEmpty()) {
-                            Text(
-                                text = "0",
-                                style = ownerTextStyle(18.sp, 22.sp, FontWeight.Bold, Muted.copy(alpha = 0.5f)),
-                            )
-                        }
-                        BasicTextField(
-                            value = state.payDebtAmountInput,
-                            onValueChange = onAmountChanged,
-                            enabled = !submitting,
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(
-                                keyboardType = KeyboardType.Number
-                            ),
-                            textStyle = ownerTextStyle(18.sp, 22.sp, FontWeight.Bold, Ink, tabularNumbers = true),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                    if (state.payDebtAmountInput.isNotEmpty() && !submitting) {
-                        Box(
-                            modifier = Modifier
-                                .size(24.dp)
-                                .clip(CircleShape)
-                                .clickable { onAmountChanged("") },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                Icons.Default.Close,
-                                contentDescription = "Bersihkan",
-                                tint = Muted,
-                                modifier = Modifier.size(16.dp),
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Quick Amount Shortcuts (Chips)
-            val remainingLong = remaining.toLong()
-            val chips = remember(remaining) {
-                buildList {
-                    add("Bayar penuh" to remaining.toWholeRupiahInputText())
-                    if (remainingLong >= 20000L) {
-                        val half = (remainingLong / 2L / 1000L) * 1000L
-                        if (half > 0 && half != remainingLong) {
-                            val formatted = "Rp " + DecimalFormat("#,###", DecimalFormatSymbols(Locale.forLanguageTag("id-ID"))).format(half)
-                            add(formatted to half.toString())
-                        }
-                    }
-                    if (remainingLong >= 50000L) {
-                        val smaller = (remainingLong / 5L / 1000L) * 1000L
-                        if (smaller > 0 && smaller != remainingLong) {
-                            val formatted = "Rp " + DecimalFormat("#,###", DecimalFormatSymbols(Locale.forLanguageTag("id-ID"))).format(smaller)
-                            add(formatted to smaller.toString())
-                        }
-                    } else if (remainingLong > 10000L) {
-                        add("Rp 10.000" to "10000")
-                    }
-                }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                chips.forEach { (label, value) ->
-                    val isSelected = state.payDebtAmountInput == value
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(if (isSelected) BrandTint else ChipBg)
-                            .border(
-                                BorderStroke(1.dp, if (isSelected) Brand.copy(alpha = 0.45f) else OwnerBorder),
-                                RoundedCornerShape(10.dp),
-                            )
-                            .clickable(enabled = !submitting) { onAmountChanged(value) }
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = label,
-                            style = ownerTextStyle(
-                                fontSize = 12.sp,
-                                lineHeight = 16.sp,
-                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                color = if (isSelected) Brand else Ink
-                            ),
-                        )
-                    }
-                }
-            }
-
-            // Metode Penerimaan Segmented Selector
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    text = "Metode penerimaan",
-                    style = ownerTextStyle(14.sp, 20.sp, FontWeight.SemiBold, Ink),
-                )
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(ChipBg, RoundedCornerShape(12.dp))
-                        .border(BorderStroke(1.dp, OwnerBorder), RoundedCornerShape(12.dp))
-                        .padding(4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    val methods = listOf(
-                        Triple("TUNAI", "Tunai", Icons.Outlined.Payments),
-                        Triple("TRANSFER", "Transfer", Icons.Outlined.AccountBalance),
-                        Triple("QRIS", "QRIS", Icons.Outlined.QrCodeScanner),
-                    )
-                    methods.forEach { (key, label, icon) ->
-                        val isSelected = state.payDebtMethodInput.equals(key, ignoreCase = true)
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(40.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(if (isSelected) Brand else Color.Transparent)
-                                .clickable(enabled = !submitting) { onMethodChanged(key) },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Icon(
-                                    imageVector = icon,
-                                    contentDescription = null,
-                                    tint = if (isSelected) OnBrand else Muted,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                                Text(
-                                    text = label,
-                                    style = ownerTextStyle(
-                                        fontSize = 13.sp,
-                                        lineHeight = 18.sp,
-                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                        color = if (isSelected) OnBrand else Ink
-                                    ),
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            state.payDebtError?.takeIf(String::isNotBlank)?.let { errorMsg ->
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = FieldErrorColor.copy(alpha = 0.08f),
-                    border = BorderStroke(1.dp, FieldErrorColor.copy(alpha = 0.35f)),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(
-                        text = errorMsg,
-                        style = ownerTextStyle(13.sp, 18.sp, FontWeight.Medium, FieldErrorColor),
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                    )
-                }
             }
         }
     }

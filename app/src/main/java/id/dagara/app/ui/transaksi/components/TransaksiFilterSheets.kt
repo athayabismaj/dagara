@@ -40,6 +40,7 @@ import id.dagara.app.ui.transaksi.SalesHistorySort
 import id.dagara.app.ui.transaksi.SalesPaymentMethodFilter
 import id.dagara.app.ui.transaksi.SalesReviewFlagFilter
 import id.dagara.app.ui.transaksi.SalesStatusFilter
+import id.dagara.app.ui.transaksi.THIS_SHIFT
 import id.dagara.app.ui.transaksi.formatCountId
 
 @Immutable
@@ -82,6 +83,7 @@ internal fun SalesHistoryFilterSheet(
     onDraftChanged: (SalesHistoryFilterDraft) -> Unit,
     onDismiss: () -> Unit,
     onApply: (SalesHistoryFilterDraft) -> Unit,
+    showShiftFilter: Boolean = false,
 ) {
     var draft by remember(initialDraft) { mutableStateOf(initialDraft) }
 
@@ -111,7 +113,28 @@ internal fun SalesHistoryFilterSheet(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp, vertical = 4.dp),
         ) {
-            FilterSectionHeader(title = "Status", colors = colors, topPadding = 6.dp)
+            if (showShiftFilter) {
+                FilterSectionHeader(title = "Shift", colors = colors, topPadding = 6.dp)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    listOf(false to "Semua shift saya", true to THIS_SHIFT).forEach { (isThisShift, label) ->
+                        FilterChipPill(
+                            label = label,
+                            count = null,
+                            selected = draft.isThisShiftOnly == isThisShift,
+                            leadingDotColor = null,
+                            showCheckIcon = false,
+                            colors = colors,
+                            onClick = { draft = draft.copy(isThisShiftOnly = isThisShift) },
+                            testTag = if (isThisShift) "sales-filter-shift-ini" else "sales-filter-shift-semua",
+                        )
+                    }
+                }
+                FilterDivider(colors)
+            }
+            FilterSectionHeader(title = "Status", colors = colors, topPadding = if (showShiftFilter) 14.dp else 6.dp)
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),

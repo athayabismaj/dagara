@@ -85,13 +85,13 @@ internal fun formatDayHeading(date: LocalDate, today: LocalDate): String {
     }
 }
 
-internal fun parseLocalDateTime(iso: String?): LocalDateTime? {
+internal fun parseLocalDateTime(iso: String?, zone: ZoneId = ZoneId.systemDefault()): LocalDateTime? {
     if (iso.isNullOrBlank()) return null
     val trimmed = iso.trim()
     return runCatching {
-        OffsetDateTime.parse(trimmed).atZoneSameInstant(ZoneId.systemDefault()).toLocalDateTime()
+        OffsetDateTime.parse(trimmed).atZoneSameInstant(zone).toLocalDateTime()
     }.recoverCatching {
-        Instant.parse(trimmed).atZone(ZoneId.systemDefault()).toLocalDateTime()
+        Instant.parse(trimmed).atZone(zone).toLocalDateTime()
     }.recoverCatching {
         LocalDateTime.parse(trimmed.take(19), DateTimeFormatter.ISO_LOCAL_DATE_TIME)
     }.recoverCatching {
@@ -107,13 +107,19 @@ internal fun parseLocalDate(raw: String?): LocalDate? {
         .getOrNull()
 }
 
-internal fun formatTimeDot(iso: String?): String {
-    val dt = parseLocalDateTime(iso) ?: return "-"
+/** Tanggal kejadian di [zone]. Tanggal tanpa jam (jatuh tempo) tidak digeser. */
+internal fun dateIn(zone: ZoneId, raw: String?): LocalDate? =
+    if (raw != null && raw.trim().length > DATE_LENGTH) parseLocalDateTime(raw, zone)?.toLocalDate() else parseLocalDate(raw)
+
+private const val DATE_LENGTH = 10
+
+internal fun formatTimeDot(iso: String?, zone: ZoneId = ZoneId.systemDefault()): String {
+    val dt = parseLocalDateTime(iso, zone) ?: return "-"
     return "%02d.%02d".format(dt.hour, dt.minute)
 }
 
-internal fun formatRelativeDateTime(iso: String?, today: LocalDate): String {
-    val dt = parseLocalDateTime(iso) ?: return "-"
+internal fun formatRelativeDateTime(iso: String?, today: LocalDate, zone: ZoneId = ZoneId.systemDefault()): String {
+    val dt = parseLocalDateTime(iso, zone) ?: return "-"
     val dateLabel = if (dt.toLocalDate() == today) "Hari ini" else formatDateShort(dt.toLocalDate())
     return "$dateLabel, ${"%02d.%02d".format(dt.hour, dt.minute)}"
 }

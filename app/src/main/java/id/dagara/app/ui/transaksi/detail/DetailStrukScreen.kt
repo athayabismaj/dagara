@@ -21,8 +21,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Print
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
+import androidx.compose.material.icons.outlined.Print
 import androidx.compose.material.icons.outlined.Replay
 import androidx.compose.material.icons.outlined.Wallet
 import androidx.compose.material3.HorizontalDivider
@@ -30,6 +30,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -47,8 +48,10 @@ import id.dagara.app.data.model.CashTransactionDetail
 import id.dagara.app.data.model.oldReceiptNumber
 import id.dagara.app.data.model.receiptNumber
 import id.dagara.app.data.model.remainingAmount
-import id.dagara.app.ui.dashboard.owner.OwnerBerandaDimens
+import id.dagara.app.ui.common.LocalBusinessZone
+import id.dagara.app.ui.common.today
 import id.dagara.app.ui.components.notifications.isReduceMotionEnabled
+import id.dagara.app.ui.dashboard.owner.OwnerBerandaDimens
 import id.dagara.app.ui.keuangan.components.KeuanganIcons
 import id.dagara.app.ui.keuangan.keuanganTextStyle
 import id.dagara.app.ui.keuangan.shared.EmptyStateBlock
@@ -78,6 +81,15 @@ import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.ZoneId
 
+/** Tambahan halaman kasir pada layar yang dipakai bersama pemilik. */
+@Immutable
+internal class KasirDetailExtras(
+    /** Pengganti bagian Koreksi milik pemilik. */
+    val correction: @Composable () -> Unit,
+    /** Lembar koreksi dan hasilnya. */
+    val sheets: @Composable () -> Unit = {},
+)
+
 @Composable
 internal fun DetailStrukScreen(
     transaction: CashTransactionDetail?,
@@ -106,9 +118,11 @@ internal fun DetailStrukScreen(
     onReorderClick: (() -> Unit)?,
     onVoidClick: () -> Unit,
     onRefundClick: () -> Unit,
-    today: LocalDate = LocalDate.now(ZoneId.of("Asia/Jakarta")),
+    zone: ZoneId = LocalBusinessZone.current,
+    today: LocalDate = zone.today(),
     modifier: Modifier = Modifier,
     colors: DagaraColorTokens = rememberDagaraColors(),
+    kasir: KasirDetailExtras? = null,
 ) {
     val context = LocalContext.current
     val reduceMotion = remember(context) { isReduceMotionEnabled(context) }
@@ -201,15 +215,8 @@ internal fun DetailStrukScreen(
                     else -> {
                         val walkIn = isWalkInCustomer(transaction.customerName)
                         val customerDisplay = if (walkIn) "Pelanggan umum" else transaction.customerName!!.trim()
-                        val remaining = transaction.remainingAmount()
-                        val heroFooter = when {
-                            transaction.status.equals("VOIDED", ignoreCase = true) -> "Transaksi ini sudah dibatalkan."
-                            transaction.status.equals("REFUNDED", ignoreCase = true) -> "Transaksi ini sudah direfund penuh."
-                            remaining > BigDecimal.ZERO -> "Dibayar ${formatRoundedRupiah(transaction.paidAmount)} · sisa ${formatRoundedRupiah(remaining)}"
-                            else -> "Dibayar ${formatSaleMethodsLabel(transaction.paymentMethods).lowercase()} ${formatRoundedRupiah(transaction.paidAmount)}"
-                        }
                         val (paymentRows, emphasized) = remember(transaction) { buildPaymentRows(transaction) }
-                        val infoRows = remember(transaction, today) { buildInfoRows(transaction, today) }
+                        val infoRows = remember(transaction, today, zone) { buildInfoRows(transaction, today, zone, isForCashier = kasir != null) }
                         val totalQty = remember(transaction.items) {
                             transaction.items.fold(BigDecimal.ZERO) { acc, it -> acc.add(it.quantity) }
                         }
@@ -246,7 +253,7 @@ internal fun DetailStrukScreen(
                                 label = "Total penjualan",
                                 amountText = formatRoundedRupiah(transaction.total),
                                 status = statusDisplay!!,
-                                footerText = heroFooter,
+                                footerText = transaction.heroFooter(),
                                 secondaryFooterText = if (isServerActionsDisabled) serverActionsDisabledMessage else null,
                                 secondaryFooterColor = colors.teksPeringatan,
                                 colors = colors,
@@ -368,7 +375,9 @@ internal fun DetailStrukScreen(
                                 )
                             }
 
-                            if (!isFinalCancelled && (canVoid || canRefund)) {
+                            if (kasir != null) {
+                                kasir.correction()
+                            } else if (!isFinalCancelled && (canVoid || canRefund)) {
                                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     DetailSectionTitle(title = "Koreksi", colors = colors)
                                     DetailCorrectionButtons(
@@ -403,7 +412,7 @@ internal fun DetailStrukScreen(
                             contentAlignment = Alignment.Center,
                         ) {
                             PrimarySheetButton(
-                                label = "Cetak struk",
+                                label = if (kasir == null) "Cetak struk" else "Cetak ulang",
                                 enabled = true,
                                 colors = colors,
                                 onClick = onPrintClick,
@@ -428,5 +437,19 @@ internal fun DetailStrukScreen(
                 modifier = Modifier.align(Alignment.TopCenter),
             )
         }
+    }
+}
+
+/** Kalimat di bawah total. Untuk refund yang disebut uang yang kembali, karena nota tempo hanya mengembalikan yang sudah dibayar. */
+internal fun CashTransactionDetail.heroFooter(): String {
+    val remaining = remainingAmount()
+    val refunded = refundedAmount
+    return when {
+        status.equals("VOIDED", ignoreCase = true) -> "Transaksi ini sudah dibatalkan."
+        status.equals("REFUNDED", ignoreCase = true) && refunded == null -> "Transaksi ini sudah direfund penuh."
+        status.equals("REFUNDED", ignoreCase = true) && refunded != null ->
+            if (refunded > BigDecimal.ZERO) "${formatRoundedRupiah(refunded)} sudah dikembalikan ke pembeli." else "Transaksi ini sudah direfund. Tidak ada uang yang dikembalikan."
+        remaining > BigDecimal.ZERO -> "Dibayar ${formatRoundedRupiah(paidAmount)} · sisa ${formatRoundedRupiah(remaining)}"
+        else -> "Dibayar ${formatSaleMethodsLabel(paymentMethods).lowercase()} ${formatRoundedRupiah(paidAmount)}"
     }
 }

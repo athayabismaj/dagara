@@ -216,47 +216,6 @@ class V1CashReconciliationRepositoryTest {
         }
     }
 
-    private class FakeReceivableApi : ReceivableV1Api {
-        val paymentRequests = mutableListOf<CreateReceivablePaymentV1RequestDto>()
-        override suspend fun list(page: Int, limit: Int, customerId: String?, status: String?, dueFilter: String?, dueFrom: String?, dueTo: String?, search: String?) = error("unused")
-        override suspend fun customerSummaries(page: Int, limit: Int, dueFilter: String?) = error("unused")
-        override suspend fun detail(id: String) = error("unused")
-        override suspend fun createOpeningBalance(request: CreateStandaloneReceivableV1RequestDto): Response<ApiEnvelope<ReceivableV1Dto>> = error("unused")
-        override suspend fun createAdjustment(request: CreateStandaloneReceivableV1RequestDto): Response<ApiEnvelope<ReceivableV1Dto>> = error("unused")
-        override suspend fun reversePayment(id: String, request: ReverseReceivablePaymentV1RequestDto): Response<ApiEnvelope<ReceivablePaymentV1Dto>> = error("unused")
-        override suspend fun createPayment(request: CreateReceivablePaymentV1RequestDto): Response<ApiEnvelope<ReceivablePaymentV1Dto>> {
-            paymentRequests += request
-            return Response.success(ApiEnvelope(ReceivablePaymentV1Dto(id = "p-1", paymentNumber = "RCP-1")))
-        }
-        override suspend fun createBatchPayment(request: CreateBatchReceivablePaymentV1RequestDto): Response<ApiEnvelope<ReceivablePaymentV1Dto>> = error("unused")
-        override suspend fun paymentDetail(id: String): Response<ApiEnvelope<ReceivablePaymentV1Dto>> = error("unused")
-        override suspend fun listPayments(page: Int, limit: Int, dateFrom: String?, dateTo: String?, method: String?, receivedByUserId: String?, customerId: String?, receivableId: String?, entryType: String?, search: String?) = error("unused")
-        override suspend fun paymentReceipt(id: String) = error("unused")
-    }
-
-    @Test
-    fun payTransactionDebt_paysTransactionReceivableViaV1_andReturnsFreshDetail() = runBlocking {
-        val txApi = FakeTransactionApi()
-        val receivableApi = FakeReceivableApi()
-        txApi.details += CashierTransactionDto(id = "tx-1", total = 300_000, paidAmount = 100_000, receivable = TransactionReceivableDto(id = "rcv-1", remainingAmount = 200_000))
-        txApi.details += CashierTransactionDto(id = "tx-1", total = 300_000, paidAmount = 150_000, receivable = TransactionReceivableDto(id = "rcv-1", remainingAmount = 150_000))
-        val repository = V1CashReconciliationRepository(
-            apiProvider = { FakeApi() },
-            deviceIdProvider = { "android-test" },
-            currentUserIdProvider = { "kasir-1" },
-            transactionApiProvider = { txApi },
-            receivableApiProvider = { receivableApi },
-        )
-        val result = repository.payTransactionDebt("tx-1", BigDecimal("50000"), "TUNAI", "pay-key-1") as RepositoryResult.Success
-        assertEquals(0, BigDecimal("150000").compareTo(result.data.paidAmount))
-        assertEquals(CreateReceivablePaymentV1RequestDto("pay-key-1", "rcv-1", 50_000, "CASH"), receivableApi.paymentRequests.single())
-
-        txApi.details += CashierTransactionDto(id = "tx-2", total = 10_000, paidAmount = 10_000)
-        val noReceivable = repository.payTransactionDebt("tx-2", BigDecimal("1000"), "TUNAI", "pay-key-2") as RepositoryResult.Error
-        assertEquals("RECEIVABLE_NOT_FOUND", noReceivable.code)
-        assertEquals(1, receivableApi.paymentRequests.size)
-    }
-
     private fun correctionRepo(txApi: FakeTransactionApi) = V1CashReconciliationRepository(
         apiProvider = { FakeApi() },
         deviceIdProvider = { "android-test" },

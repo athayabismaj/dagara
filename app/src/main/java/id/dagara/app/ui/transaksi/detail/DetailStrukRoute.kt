@@ -12,18 +12,23 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import id.dagara.app.data.di.AppContainer
+import id.dagara.app.data.di.cashierShiftReader
+import id.dagara.app.data.di.onServerCashMoved
 import id.dagara.app.data.model.CashTransactionDetail
-import id.dagara.app.data.model.ManagerApprovalGrant
-import id.dagara.app.data.model.RefundDisposition
 import id.dagara.app.data.model.receiptNumber
 import id.dagara.app.data.model.remainingAmount
 import id.dagara.app.data.repository.CustomerRepository
 import id.dagara.app.data.repository.ManagerApprovalRepository
 import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.session.SessionUser
+import id.dagara.app.data.transactions.PhoneSaleState
+import id.dagara.app.data.transactions.PhoneSalesReader
+import id.dagara.app.data.transactions.ReversalType
 import id.dagara.app.navigation.AppAccessPolicy
 import id.dagara.app.navigation.AppCapability
-import id.dagara.app.ui.cashier.transactions.CashierTransactionHistoryUiState
 import id.dagara.app.ui.cashier.transactions.TransactionActionDialogs
 import id.dagara.app.ui.cashier.transactions.transactionActionAccess
 import id.dagara.app.ui.common.DocumentWhatsAppSheet
@@ -32,6 +37,7 @@ import id.dagara.app.ui.common.LocalReceiptIdentity
 import id.dagara.app.ui.common.LocalStoreIdentity
 import id.dagara.app.ui.common.displayStoreName
 import id.dagara.app.ui.common.formatWhatsAppOpenedToast
+import id.dagara.app.ui.common.viewModelFactory
 import id.dagara.app.ui.keuangan.components.KeuanganIcons
 import id.dagara.app.ui.keuangan.formatRupiahFull
 import id.dagara.app.ui.salestransactions.CetakStrukPreviewDialog
@@ -46,29 +52,40 @@ import java.math.RoundingMode
 import kotlinx.coroutines.delay
 
 @Composable
+internal fun detailStrukViewModel(container: AppContainer, user: SessionUser): DetailStrukViewModel = viewModel(
+    factory = viewModelFactory {
+        DetailStrukViewModel(
+            repository = container.cashReconciliationRepository,
+            actorRole = user.role,
+            offlineLoader = container.offlineTransactionHistoryLoader,
+            cacheStore = container.transactionHistoryCacheStore,
+            phone = PhoneSalesReader(container.localDatabase.transactionDao(), container.offlineTransactionHistoryLoader, cashierId = { user.userId }),
+            syncActions = container.offlineSyncActions,
+            offlineStatusRepository = container.offlineStatusRepository,
+            pendingSubmissionStore = container.pendingSubmissionStore,
+            readShift = container.cashierShiftReader(user)::read,
+            onCashReturned = container::onServerCashMoved,
+        )
+    },
+)
+
+@Composable
 internal fun DetailStrukRoute(
     sessionUser: SessionUser,
-    uiState: CashierTransactionHistoryUiState,
+    transactionId: String,
+    viewModel: DetailStrukViewModel,
     managerApprovalRepository: ManagerApprovalRepository,
     customerRepository: CustomerRepository? = null,
     onBack: () -> Unit,
-    onRetry: () -> Unit,
     onPayReceivableClick: ((customerId: String, receivableId: String?) -> Unit)? = null,
     onCustomerClick: ((String) -> Unit)? = null,
     onReorderClick: ((CashTransactionDetail) -> Unit)? = null,
-    onShowVoid: () -> Unit,
-    onHideVoid: () -> Unit,
-    onVoidReasonChanged: (String) -> Unit,
-    onSubmitVoid: () -> Unit,
-    onShowRefund: () -> Unit,
-    onHideRefund: () -> Unit,
-    onRefundReasonChanged: (String) -> Unit,
-    onRefundDispositionChanged: (RefundDisposition) -> Unit,
-    onSubmitRefund: () -> Unit,
-    onApprovalGranted: (ManagerApprovalGrant) -> Unit,
-    onApprovalDismissed: () -> Unit,
-    onClearFeedback: () -> Unit,
+    kasir: KasirDetailExtras? = null,
 ) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val reversal by viewModel.reversal.collectAsStateWithLifecycle()
+    val reversalActions = viewModel.reversalActions
+    LaunchedEffect(viewModel, transactionId) { viewModel.load(transactionId) }
     val context = LocalContext.current
     val storeIdentity = LocalStoreIdentity.current
     val receiptIdentity = LocalReceiptIdentity.current
@@ -79,9 +96,9 @@ internal fun DetailStrukRoute(
     var showInvoiceA5Page by rememberSaveable { mutableStateOf(false) }
     var showDeliveryOrderPage by rememberSaveable { mutableStateOf(false) }
     var toastMessage by remember { mutableStateOf<String?>(null) }
-    var customerPhone by remember(uiState.selectedTransaction?.customerId) { mutableStateOf<String?>(null) }
+    var customerPhone by remember(uiState.transaction?.customerId) { mutableStateOf<String?>(null) }
 
-    val tx = uiState.selectedTransaction
+    val tx = uiState.transaction
 
     LaunchedEffect(tx?.customerId, customerRepository) {
         val custId = tx?.customerId?.takeIf(String::isNotBlank)
@@ -95,16 +112,22 @@ internal fun DetailStrukRoute(
         }
     }
 
-    LaunchedEffect(uiState.receiptMessage) {
-        if (!uiState.receiptMessage.isNullOrBlank()) {
-            toastMessage = uiState.receiptMessage
+    LaunchedEffect(uiState.message) {
+        uiState.message?.let {
+            toastMessage = it
+            viewModel.clearMessage()
+        }
+    }
+    LaunchedEffect(reversal.done) {
+        if (kasir == null) reversal.done?.let {
+            toastMessage = it.message()
+            reversalActions.dismissDone()
         }
     }
     LaunchedEffect(toastMessage) {
         if (toastMessage != null) {
             delay(2400L)
             toastMessage = null
-            onClearFeedback()
         }
     }
 
@@ -191,11 +214,15 @@ internal fun DetailStrukRoute(
 
     DetailStrukScreen(
         transaction = tx,
-        isLoading = uiState.isReceiptLoading,
+        isLoading = uiState.isLoading,
         errorMessage = uiState.errorMessage,
         offlineDataLabel = uiState.offlineDataLabel,
         isServerActionsDisabled = uiState.isServerActionsDisabled,
-        serverActionsDisabledMessage = uiState.serverActionsDisabledMessage,
+        serverActionsDisabledMessage = when {
+            kasir == null || !uiState.isLocalUnsyncedReceipt -> uiState.serverActionsDisabledMessage
+            uiState.phoneState == PhoneSaleState.IN_REVIEW -> "Tersimpan di HP ini, menunggu keputusan pemilik."
+            else -> "Tersimpan di HP ini, akan dikirim saat online."
+        },
         canViewMargin = canViewMargin,
         canVoid = actionAccess?.canVoid == true,
         canRefund = actionAccess?.canRefund == true,
@@ -204,7 +231,7 @@ internal fun DetailStrukRoute(
         canReorder = canReorder,
         toastMessage = toastMessage,
         onBack = onBack,
-        onRetry = onRetry,
+        onRetry = viewModel::reload,
         onCopyReceiptNo = { receiptNo ->
             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
             clipboard?.setPrimaryClip(ClipData.newPlainText("Nomor struk", receiptNo))
@@ -226,14 +253,15 @@ internal fun DetailStrukRoute(
         },
         onCustomerClick = onCustomerClick,
         onReorderClick = onReorderClick?.let { cb -> { tx?.let(cb) } },
-        onVoidClick = onShowVoid,
-        onRefundClick = onShowRefund,
+        onVoidClick = { reversalActions.open(ReversalType.VOID) },
+        onRefundClick = { reversalActions.open(ReversalType.REFUND) },
+        kasir = kasir,
     )
 
     if (showPrintDialog && tx != null) {
         CetakStrukPreviewDialog(
             transaction = tx,
-            refundResult = uiState.refundResult,
+            refundResult = reversal.refund ?: uiState.refundResult,
             onDismiss = { showPrintDialog = false },
         )
     }
@@ -283,17 +311,12 @@ internal fun DetailStrukRoute(
         )
     }
 
+    if (kasir != null) return kasir.sheets()
+
     TransactionActionDialogs(
-        state = uiState,
+        state = reversal,
+        transaction = tx,
         managerApprovalRepository = managerApprovalRepository,
-        onDismissVoid = onHideVoid,
-        onVoidReasonChanged = onVoidReasonChanged,
-        onConfirmVoid = onSubmitVoid,
-        onDismissRefund = onHideRefund,
-        onRefundReasonChanged = onRefundReasonChanged,
-        onRefundDispositionChanged = onRefundDispositionChanged,
-        onConfirmRefund = onSubmitRefund,
-        onApprovalGranted = onApprovalGranted,
-        onApprovalDismissed = onApprovalDismissed,
+        actions = reversalActions,
     )
 }

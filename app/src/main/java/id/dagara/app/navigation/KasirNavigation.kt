@@ -28,6 +28,7 @@ internal val KasirTujuan.route: String
         KasirTujuan.KASIR -> AppRoute.CashierPos.route
         KasirTujuan.LAPORAN -> AppRoute.CashierReports.route
         KasirTujuan.RIWAYAT -> AppRoute.CashierTransactionHistory.route
+        KasirTujuan.RIWAYAT_SHIFT -> AppRoute.CashierTransactionHistory.thisShiftRoute
         KasirTujuan.PIUTANG -> AppRoute.Receivables.route
         KasirTujuan.PENGATURAN -> AppRoute.CashierMenu.route
         KasirTujuan.KAS_SHIFT -> AppRoute.CashierCashSession.route
@@ -48,7 +49,7 @@ internal fun NavHostController.openKasirPage(tujuan: KasirTujuan) {
         navigateToCashierPosRoot()
         return
     }
-    if (currentBackStackEntry?.destination?.route?.substringBefore('?') == tujuan.route) return
+    if (currentBackStackEntry?.destination?.route?.substringBefore('?') == tujuan.route.substringBefore('?')) return
     navigate(tujuan.route) {
         if (tujuan in sidebarPages) popUpTo(AppRoute.CashierPos.route) { inclusive = false }
         launchSingleTop = true

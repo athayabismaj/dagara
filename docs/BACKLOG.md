@@ -97,6 +97,7 @@ Temuan berikut diidentifikasi saat pengerjaan Fase B2c-min namun tidak diubah pa
 ## Catatan Arsitektur Refund & Void (Fase B2e-2)
 
 - **[CATATAN WAJIB]** `CashierTransactionHistoryViewModel` saat ini memakai ulang `refundIdempotencyKey` dan `voidIdempotencyKey` per `transactionId` selama hasil permintaan sebelumnya belum pasti (meskipun `reason`, `returnDisposition`, atau `managerApprovalId` berubah) karena setiap transaksi hanya dapat direfund penuh atau di-void penuh satu kali. **Jika kelak fitur refund sebagian (partial refund) ditambahkan, aturan pemakaian ulang key per `transactionId` ini wajib ditinjau ulang.**
+- **[DIPERBARUI di `feat/redesign-kasir-k4`]** Aturan kunci batalkan dan refund sekarang ada di `data/transactions/TransactionReversalSubmitter`: satu catatan per nota, disimpan sebelum dikirim, dan isinya terkunci sampai jawabannya pasti. `CashierTransactionHistoryViewModel`, `AdminTransactionHistoryViewModel`, dan `ReceivableCustomerDetailViewModel` yang disebut di dokumen ini sudah dihapus.
 
 ## Catatan Go-Live (Fase B2e-2)
 

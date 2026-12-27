@@ -24,6 +24,9 @@ internal enum class KasirTujuan {
     KASIR,
     LAPORAN,
     RIWAYAT,
+
+    /** Riwayat penjualan yang langsung disaring ke shift ini. */
+    RIWAYAT_SHIFT,
     PIUTANG,
     PENGATURAN,
     KAS_SHIFT,

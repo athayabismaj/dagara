@@ -2,6 +2,7 @@ package id.dagara.app.navigation
 
 import androidx.compose.foundation.layout.padding
 import id.dagara.app.ui.checkout.components.LocalUncertainOrders
+import id.dagara.app.ui.common.LocalBusinessZone
 import id.dagara.app.ui.kasir.shell.KasirTujuan
 import id.dagara.app.ui.kasir.shell.LocalKasirNavigator
 import id.dagara.app.ui.kasir.shell.LocalKasirSidebarSignals
@@ -307,6 +308,7 @@ fun AppNavGraph(
 
     CompositionLocalProvider(
         LocalAppNotifier provides appNotifier,
+        LocalBusinessZone provides remember(sessionUser?.tenantTimezone) { appContainer.businessZone() },
         LocalKasirNavigator provides openKasirPage,
         LocalKasirSidebarSignals provides kasirSidebarSignals,
         LocalUncertainOrders provides uncertainOrders,

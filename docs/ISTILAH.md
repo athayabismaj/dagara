@@ -89,6 +89,10 @@ Sumber: review `docs/review/REVIEW-UX-SAAS.md` (lampiran C, temuan A9) dan spesi
 | Tunai diterima | Kas masuk (di Beranda) | Penjualan tunai ditambah cicilan piutang tunai di Beranda pemilik. |
 | Batalkan | Void, Batal / Void | Aksi: "Batalkan transaksi". Status: "Dibatalkan". Alasan: "Alasan pembatalan". |
 | Refund | Retur dana, Pengembalian | Aksi: "Refund", status "Direfund", "Alasan refund", "Nomor refund". |
+| Kembalikan ke pembeli | Uang refund, Dana kembali | Uang yang harus diserahkan kasir setelah batalkan atau refund, satu baris per cara bayar. |
+| Barangnya | Disposisi, Return disposition | Pilihan saat refund: "Kembali ke stok", "Rusak", "Tidak kembali". Dua yang terakhir tidak menambah stok. |
+| Koreksi (di Detail struk) | Aksi transaksi | Bagian berisi Batalkan transaksi dan Refund, atau sebab belum bisa. |
+| Semua shift saya / Shift ini | Semua shift, Shift saya | Pilihan shift di Riwayat penjualan kasir. Kasir hanya melihat transaksinya sendiri. |
 | Perlu persetujuan pemilik | Manager approval, Otorisasi | |
 | Penawaran (RAB) | RAB saja, Quotation | Tulis "Penawaran (RAB)" pada judul dan kemunculan pertama, lalu "Penawaran". |
 

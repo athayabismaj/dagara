@@ -11,10 +11,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import id.dagara.app.data.cash.ActiveShiftFinder
 import id.dagara.app.data.cash.ShiftCloser
 import id.dagara.app.data.cash.ShiftOpener
 import id.dagara.app.data.di.AppContainer
+import id.dagara.app.data.di.activeShiftFinder
 import id.dagara.app.data.local.receipt.TerminalSyncResult
 import id.dagara.app.data.model.CashSession
 import id.dagara.app.data.model.differenceText
@@ -86,7 +86,7 @@ internal fun KasShiftRoute(user: SessionUser, container: AppContainer, onBack: (
             onAction = { action ->
                 when (action) {
                     KasShiftAction.Back -> onBack()
-                    KasShiftAction.ShowHistory -> navigator?.invoke(KasirTujuan.RIWAYAT)
+                    KasShiftAction.ShowHistory -> navigator?.invoke(KasirTujuan.RIWAYAT_SHIFT)
                     KasShiftAction.CheckFirst -> checkFirst((state.sheet as? KasShiftSheet.Unfinished)?.items?.firstOrNull())
                     KasShiftAction.SendWhatsApp -> isWhatsAppOpen = true
                     KasShiftAction.SetUpPrinter -> {
@@ -129,7 +129,7 @@ private fun AppContainer.kasShiftSignals(user: SessionUser) = KasShiftSignals(
 
 private fun AppContainer.kasShiftSources(user: SessionUser): KasShiftSources {
     val terminalCode: suspend () -> String? = { terminalReceiptSequenceManager.getCachedTerminalConfig()?.terminalCode }
-    val finder = ActiveShiftFinder(cashReconciliationRepository, cashSessionLocalDataSource, shiftSender::sendOpening, terminalCode, user.name)
+    val finder = activeShiftFinder(user)
     return KasShiftSources(
         cashierId = user.userId ?: user.name,
         cashierName = user.name,

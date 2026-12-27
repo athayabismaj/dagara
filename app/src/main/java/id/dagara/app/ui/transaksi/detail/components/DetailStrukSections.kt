@@ -20,9 +20,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Undo
 import androidx.compose.material.icons.automirrored.outlined.Chat
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
+import androidx.compose.material.icons.automirrored.outlined.Undo
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.LocalShipping
@@ -51,12 +51,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.dagara.app.data.model.CashTransactionDetail
 import id.dagara.app.data.model.CashTransactionItem
+import id.dagara.app.data.model.RefundDisposition
 import id.dagara.app.data.model.oldReceiptNumber
 import id.dagara.app.data.model.receiptNumber
 import id.dagara.app.data.model.remainingAmount
 import id.dagara.app.data.printer.DELIVERY_FEE_LABEL
 import id.dagara.app.data.printer.DELIVERY_FEE_OUTSIDE_TOTAL_LABEL
 import id.dagara.app.data.printer.receiptAdjustments
+import id.dagara.app.data.transactions.ReversalType
+import id.dagara.app.data.transactions.moneyToReturn
 import id.dagara.app.ui.keuangan.components.KeuanganIcons
 import id.dagara.app.ui.keuangan.keuanganTextStyle
 import id.dagara.app.ui.keuangan.shared.ListCard
@@ -64,7 +67,9 @@ import id.dagara.app.ui.keuangan.shared.formatRelativeDateTime
 import id.dagara.app.ui.keuangan.shared.nameInitials
 import id.dagara.app.ui.theme.DagaraColorTokens
 import id.dagara.app.ui.transaksi.TransaksiStatusDisplay
+import id.dagara.app.ui.transaksi.detail.goodsLabel
 import id.dagara.app.ui.transaksi.formatDynamicTaxLabel
+import id.dagara.app.ui.transaksi.formatPaymentMethodId
 import id.dagara.app.ui.transaksi.formatQtyClean
 import id.dagara.app.ui.transaksi.formatReviewFlagLabel
 import id.dagara.app.ui.transaksi.formatRoundedRupiah
@@ -73,6 +78,7 @@ import id.dagara.app.ui.transaksi.isWalkInCustomer
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.LocalDate
+import java.time.ZoneId
 
 @Composable
 internal fun DetailEntityHeader(
@@ -564,16 +570,25 @@ internal fun buildPaymentRows(tx: CashTransactionDetail): Pair<List<Pair<String,
     }
 
     val isCash = tx.paymentMethods.any { it.lowercase() in setOf("cash", "tunai") } || tx.amountTendered > BigDecimal.ZERO
-    val remaining = tx.remainingAmount()
+    val atSale = tx.moneyToReturn()
+    val paidAtSale = if (atSale.isEmpty()) tx.paidAmount else atSale.sumOf { it.amount }
+    if (atSale.size > 1) {
+        atSale.forEach { rows += formatPaymentMethodId(it.method) to formatRoundedRupiah(it.amount) }
+    }
     if (isCash) {
-        val tendered = if (tx.amountTendered > BigDecimal.ZERO) tx.amountTendered else tx.paidAmount
-        rows += "Uang diterima" to formatRoundedRupiah(tendered)
+        val cash = atSale.firstOrNull { it.isCash }?.amount ?: paidAtSale
+        rows += "Uang diterima" to formatRoundedRupiah(if (tx.amountTendered > BigDecimal.ZERO) tx.amountTendered else cash)
         rows += "Kembalian" to formatRoundedRupiah(tx.changeAmount.coerceAtLeast(BigDecimal.ZERO))
-    } else {
-        rows += "Dibayar" to formatRoundedRupiah(tx.paidAmount)
-        if (remaining > BigDecimal.ZERO) {
-            rows += "Sisa piutang" to formatRoundedRupiah(remaining)
-        }
+    } else if (atSale.size <= 1) {
+        rows += "Dibayar" to formatRoundedRupiah(paidAtSale)
+    }
+    val installments = tx.paidAmount - paidAtSale
+    if (installments > BigDecimal.ZERO) {
+        rows += "Cicilan piutang" to formatRoundedRupiah(installments)
+    }
+    val remaining = tx.remainingAmount()
+    if (remaining > BigDecimal.ZERO && ReversalType.ofFinalStatus(tx.status) == null) {
+        rows += "Sisa piutang" to formatRoundedRupiah(remaining)
     }
 
     return rows to setOf("Total")
@@ -582,8 +597,11 @@ internal fun buildPaymentRows(tx: CashTransactionDetail): Pair<List<Pair<String,
 internal fun buildInfoRows(
     tx: CashTransactionDetail,
     today: LocalDate,
+    zone: ZoneId = ZoneId.systemDefault(),
+    /** Kasir juga melihat waktu koreksinya dan nasib barangnya. */
+    isForCashier: Boolean = false,
 ): List<Pair<String, String>> = buildList {
-    add("Tanggal" to formatRelativeDateTime(tx.createdAt, today))
+    add("Tanggal" to formatRelativeDateTime(tx.createdAt, today, zone))
     add("Kasir" to (tx.cashierName?.ifBlank { "-" } ?: "-"))
     add("Metode" to formatSaleMethodsLabel(tx.paymentMethods))
     add("No. struk" to tx.receiptNumber())
@@ -596,13 +614,16 @@ internal fun buildInfoRows(
     }
     if (tx.status.equals("VOIDED", ignoreCase = true) || tx.status.equals("VOID", ignoreCase = true)) {
         tx.voidNumber?.takeIf(String::isNotBlank)?.let { add("No. pembatalan" to it) }
+        tx.voidedAt?.takeIf { isForCashier }?.let { add("Dibatalkan pada" to formatRelativeDateTime(it, today, zone)) }
         tx.voidedByName?.takeIf(String::isNotBlank)?.let { add("Dibatalkan oleh" to it) }
         tx.voidReason?.takeIf(String::isNotBlank)?.let { add("Alasan pembatalan" to it) }
     }
     if (tx.status.equals("REFUNDED", ignoreCase = true) || tx.status.equals("REFUND", ignoreCase = true)) {
         tx.refundNumber?.takeIf(String::isNotBlank)?.let { add("No. refund" to it) }
+        tx.refundedAt?.takeIf { isForCashier }?.let { add("Direfund pada" to formatRelativeDateTime(it, today, zone)) }
         tx.refundRequestedByName?.takeIf(String::isNotBlank)?.let { add("Direfund oleh" to it) }
         tx.refundReason?.takeIf(String::isNotBlank)?.let { add("Alasan refund" to it) }
+        RefundDisposition.entries.firstOrNull { isForCashier && it.apiValue.equals(tx.refundDisposition, ignoreCase = true) }?.let { add("Barangnya" to it.goodsLabel) }
     }
 }
 

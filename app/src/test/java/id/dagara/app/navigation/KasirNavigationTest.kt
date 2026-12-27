@@ -11,6 +11,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import id.dagara.app.data.local.entity.LocalCashSessionEntity
 import id.dagara.app.ui.kasir.jual.rememberExitGuard
 import id.dagara.app.ui.kasir.shell.KasirTujuan
@@ -40,7 +41,14 @@ class KasirNavigationTest {
         rule.setContent {
             nav = rememberNavController()
             NavHost(nav, startDestination = AppRoute.CashierPos.route) {
-                KasirTujuan.entries.forEach { tujuan ->
+                composable(
+                    AppRoute.CashierTransactionHistory.routePattern,
+                    arguments = listOf(navArgument(AppRoute.CashierTransactionHistory.SHIFT_ARG) { defaultValue = "" }),
+                ) { entry ->
+                    val shift = entry.arguments?.getString(AppRoute.CashierTransactionHistory.SHIFT_ARG)
+                    Text(if (shift == AppRoute.CashierTransactionHistory.THIS_SHIFT) KasirTujuan.RIWAYAT_SHIFT.name else KasirTujuan.RIWAYAT.name)
+                }
+                (KasirTujuan.entries - KasirTujuan.RIWAYAT - KasirTujuan.RIWAYAT_SHIFT).forEach { tujuan ->
                     composable(tujuan.route) {
                         if (tujuan == KasirTujuan.KASIR) {
                             holders += viewModel<CartHolder>()
@@ -91,6 +99,16 @@ class KasirNavigationTest {
         open(KasirTujuan.PIUTANG)
         open(KasirTujuan.KASIR)
         assertEquals(1, holders.size)
+    }
+
+    @Test
+    fun shiftHistory_opensFilteredAndReturnsToTheShiftPage() {
+        openApp()
+        open(KasirTujuan.KAS_SHIFT)
+        open(KasirTujuan.RIWAYAT_SHIFT)
+        back()
+        assertEquals(KasirTujuan.KAS_SHIFT.route, current)
+        assertEquals(AppCapability.OWN_TRANSACTIONS, AppRouteAccessPolicy.requiredCapability(AppRoute.CashierTransactionHistory.routePattern))
     }
 
     @Test

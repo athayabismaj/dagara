@@ -17,7 +17,7 @@ import id.dagara.app.data.repository.InventoryRepository
 import id.dagara.app.data.repository.StockCatalogRepository
 import id.dagara.app.data.session.SessionUser
 import id.dagara.app.data.session.canSeeStockValue
-import id.dagara.app.ui.cashier.transactions.resolveBusinessZoneId
+import id.dagara.app.ui.common.resolveBusinessZoneId
 import id.dagara.app.ui.produk.sesuaikan.PendingAdjustments
 import id.dagara.app.ui.produk.sesuaikan.PendingAdjustmentsViewModel
 import id.dagara.app.ui.produk.shared.OnScreenResumed

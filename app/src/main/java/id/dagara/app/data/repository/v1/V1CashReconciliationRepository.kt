@@ -62,7 +62,6 @@ class V1CashReconciliationRepository(
     private val backendHealthMonitor: BackendHealthMonitor? = null,
     private val transactionApiProvider: (() -> TransactionV1Api)? = null,
     private val transactionHistoryCacheStore: TransactionHistoryCacheStore? = null,
-    private val receivableApiProvider: (() -> ReceivableV1Api)? = null,
     /** Jam shift dan catatan kas mengikuti usaha, bukan HP. */
     private val zone: () -> ZoneId = ZoneId::systemDefault,
 ) : CashReconciliationRepository {
@@ -367,47 +366,6 @@ class V1CashReconciliationRepository(
         }.updateBackendHealth()
     }
 
-    /**
-     * Pelunasan dari detail transaksi: `receivable.id` transaksi → `POST /receivable-payments`
-     * (pengganti `/sales/transactions/{id}/pay`), lalu detail transaksi terbaru dimuat ulang.
-     */
-    override suspend fun payTransactionDebt(
-        transactionId: String,
-        amount: BigDecimal,
-        method: String,
-        idempotencyKey: String?,
-    ): RepositoryResult<CashTransactionDetail> {
-        val txApi = transactionApiProvider?.invoke()
-        val receivableApi = receivableApiProvider?.invoke()
-        if (txApi == null || receivableApi == null) {
-            return RepositoryResult.Error("CONFIG_ERROR", "Layanan pembayaran piutang v1 belum dikonfigurasi.")
-        }
-        val wholeAmount = amount.toWholeRupiahOrNull()?.takeIf { it > 0 }
-            ?: return validationError("Nominal pembayaran harus rupiah bulat lebih dari 0.")
-        val detail = safeApiCall { txApi.detail(transactionId) }.toRepositoryResult { envelope ->
-            envelope.data?.let { RepositoryResult.Success(it) } ?: emptyBody("TRANSACTION_DETAIL_FAILED")
-        }
-        val transaction = (detail as? RepositoryResult.Success)?.data ?: return detail.castError()
-        val receivable = transaction.receivable?.takeIf { it.id.isNotBlank() && it.isActive }
-            ?: return RepositoryResult.Error("RECEIVABLE_NOT_FOUND", "Transaksi ini tidak memiliki piutang aktif.")
-        val request = CreateReceivablePaymentV1RequestDto(
-            idempotencyKey = idempotencyKey?.takeIf(String::isNotBlank) ?: java.util.UUID.randomUUID().toString(),
-            receivableId = receivable.id,
-            amount = wholeAmount,
-            method = V1ReceivableRepository.toApiPaymentMethod(method),
-        )
-        val paid = safeApiCall { receivableApi.createPayment(request) }.toRepositoryResult { envelope ->
-            envelope.data?.let { RepositoryResult.Success(it) } ?: emptyBody("RECEIVABLE_PAYMENT_FAILED")
-        }.withReceivablePaymentMessage().updateBackendHealth()
-        if (paid !is RepositoryResult.Success) return paid.castError()
-        return when (val refreshed = getTransactionById(transactionId)) {
-            is RepositoryResult.Success -> refreshed
-            // Pembayaran sudah tercatat; detail lama + nominal baru lebih baik daripada error.
-            else -> RepositoryResult.Success(
-                transaction.toCashTransactionDetail().let { it.copy(paidAmount = it.paidAmount + BigDecimal.valueOf(wholeAmount)) }
-            )
-        }
-    }
 
     override suspend fun getExpenseHistory(
         page: Int,
@@ -510,13 +468,6 @@ private fun emptyBody(code: String): RepositoryResult.Error =
 
 private fun validationError(message: String): RepositoryResult.Error =
     RepositoryResult.Error("VALIDATION_ERROR", message)
-
-@Suppress("UNCHECKED_CAST")
-private fun <T> RepositoryResult<*>.castError(): RepositoryResult<T> = when (this) {
-    is RepositoryResult.Success -> error("castError dipanggil pada Success")
-    is RepositoryResult.Error -> this
-    is RepositoryResult.Exception -> this
-}
 
 internal fun TransactionVoidV1Dto.toVoidResult(fallbackTransactionId: String, replay: Boolean) = TransactionVoidResult(
     voidId = voidId,

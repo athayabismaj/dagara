@@ -103,7 +103,6 @@ import id.dagara.app.data.model.remainingAmount
 import id.dagara.app.data.printer.receiptAdjustments
 import id.dagara.app.data.repository.CashReconciliationRepository
 import id.dagara.app.data.repository.ManagerApprovalRepository
-import id.dagara.app.ui.cashier.transactions.CashierTransactionHistoryViewModel
 import id.dagara.app.ui.cashier.transactions.transactionActionAccess
 import id.dagara.app.ui.common.LocalReceiptIdentity
 import id.dagara.app.ui.common.LocalStoreIdentity

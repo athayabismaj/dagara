@@ -13,6 +13,8 @@ import id.dagara.app.data.sync.OfflineStatusRepository
 import id.dagara.app.data.sync.v1.OfflineSyncActions
 import id.dagara.app.navigation.AppAccessPolicy
 import id.dagara.app.navigation.AppCapability
+import id.dagara.app.ui.common.LocalBusinessZone
+import id.dagara.app.ui.common.today
 
 @Composable
 internal fun RiwayatPenjualanRoute(
@@ -29,6 +31,7 @@ internal fun RiwayatPenjualanRoute(
     val canViewReviewFlags = remember(sessionUser) {
         AppAccessPolicy.can(sessionUser, AppCapability.ALL_TRANSACTIONS)
     }
+    val zone = LocalBusinessZone.current
     val viewModel: RiwayatPenjualanViewModel = viewModel(
         factory = RiwayatPenjualanViewModel.factory(
             repository = repository,
@@ -37,6 +40,7 @@ internal fun RiwayatPenjualanRoute(
             offlineHistoryLoader = offlineHistoryLoader,
             offlineStatusRepository = offlineStatusRepository,
             ownerUserIdProvider = ownerUserIdProvider,
+            todayProvider = zone::today,
         )
     )
     val state by viewModel.uiState.collectAsStateWithLifecycle()

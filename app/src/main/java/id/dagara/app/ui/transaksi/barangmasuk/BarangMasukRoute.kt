@@ -13,7 +13,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import id.dagara.app.data.local.database.PendingSubmissionScopes
 import id.dagara.app.data.session.SessionUser
-import id.dagara.app.ui.cashier.transactions.resolveBusinessZoneId
+import id.dagara.app.ui.common.resolveBusinessZoneId
 import id.dagara.app.ui.produk.shared.OnScreenResumed
 import id.dagara.app.ui.produk.shared.ProdukSidebarHost
 import id.dagara.app.ui.suppliers.CreatedSupplierBridge

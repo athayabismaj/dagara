@@ -16,7 +16,7 @@ import id.dagara.app.data.repository.ProductCatalogRepository
 import id.dagara.app.data.repository.ProductPricingRepository
 import id.dagara.app.data.repository.ProductWriteRepository
 import id.dagara.app.data.session.SessionUser
-import id.dagara.app.ui.cashier.transactions.resolveBusinessZoneId
+import id.dagara.app.ui.common.resolveBusinessZoneId
 import id.dagara.app.ui.common.LocalProductTaxSettings
 import id.dagara.app.ui.produk.shared.OnScreenResumed
 import id.dagara.app.ui.produk.shared.ProdukSidebarHost

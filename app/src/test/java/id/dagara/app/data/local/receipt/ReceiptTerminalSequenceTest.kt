@@ -57,16 +57,16 @@ import id.dagara.app.data.model.RefundDisposition
 import id.dagara.app.data.model.RegisterTerminalRequestDto
 import id.dagara.app.data.model.TransactionRefundResult
 import id.dagara.app.data.model.TransactionVoidResult
-import id.dagara.app.data.remote.v1.HealthApi
 import id.dagara.app.data.remote.ApiEnvelope
-import id.dagara.app.data.remote.dto.ReadinessDataDto
 import id.dagara.app.data.remote.PreDispatchIOException
+import id.dagara.app.data.remote.dto.ReadinessDataDto
 import id.dagara.app.data.remote.dto.TerminalV1Dto
 import id.dagara.app.data.remote.v1.CheckoutPreviewRequestDto
 import id.dagara.app.data.remote.v1.CheckoutRequestDto
 import id.dagara.app.data.remote.v1.CheckoutV1Api
 import id.dagara.app.data.remote.v1.CreateManagerApprovalRequestDto
 import id.dagara.app.data.remote.v1.CreateTerminalRequestDto
+import id.dagara.app.data.remote.v1.HealthApi
 import id.dagara.app.data.remote.v1.ReassignTerminalV1Dto
 import id.dagara.app.data.remote.v1.ReceiptSequenceDto
 import id.dagara.app.data.remote.v1.TerminalV1Api
@@ -85,8 +85,8 @@ import id.dagara.app.ui.checkout.CheckoutViewModel
 import id.dagara.app.ui.checkout.PaymentMethod
 import id.dagara.app.ui.checkout.Product
 import id.dagara.app.ui.common.UiText
-import id.dagara.app.ui.salestransactions.AdminTransactionHistoryViewModel
 import id.dagara.app.ui.settings.CashierDeviceViewModel
+import id.dagara.app.ui.transaksi.riwayat.RiwayatPenjualanViewModel
 import java.io.IOException
 import java.math.BigDecimal
 import java.net.ConnectException
@@ -687,14 +687,14 @@ class ReceiptTerminalSequenceTest {
             }
         }
 
-        val vm = AdminTransactionHistoryViewModel(repository = historyRepo)
+        val vm = RiwayatPenjualanViewModel(repository = historyRepo)
         advanceUntilIdle()
-        assertEquals(2, vm.uiState.value.transactions.size)
+        assertEquals(2, vm.uiState.value.items.size)
 
         vm.updateSearchQuery("TRX-29112026-01-1000")
         advanceUntilIdle()
         assertEquals("TRX-29112026-01-1000", capturedSearches.last())
-        assertEquals(listOf("TRX-29112026-01-1000"), vm.uiState.value.transactions.map { it.receiptId })
+        assertEquals(listOf("TRX-29112026-01-1000"), vm.uiState.value.items.map { it.receiptId })
     }
 
     private fun buildSequenceManager(): TerminalReceiptSequenceManager {
@@ -890,7 +890,6 @@ class ReceiptTerminalSequenceTest {
         override suspend fun voidTransaction(id: String, reason: String, idempotencyKey: String, managerApprovalId: String?): RepositoryResult<TransactionVoidResult> = error("unused")
         override suspend fun refundTransaction(id: String, reason: String, disposition: RefundDisposition, idempotencyKey: String, managerApprovalId: String?): RepositoryResult<TransactionRefundResult> = error("unused")
         override suspend fun getExpenseHistory(page: Int, limit: Int, sessionId: String?, startDate: String?, endDate: String?): RepositoryResult<CashExpensePage> = error("unused")
-        override suspend fun payTransactionDebt(transactionId: String, amount: BigDecimal, method: String, idempotencyKey: String?): RepositoryResult<CashTransactionDetail> = error("unused")
     }
 
     private class FakeSeqInventoryRepo : InventoryRepository {

@@ -277,6 +277,8 @@ data class CashTransactionItem(
     val unitCost: BigDecimal? = null,
     val cogsSubtotal: BigDecimal? = null,
     val grossProfit: BigDecimal? = null,
+    /** Jumlah dalam satuan dasar stok; `null` bila tidak diketahui. */
+    val baseQuantity: BigDecimal? = null,
 )
 
 data class CashTransactionPage(

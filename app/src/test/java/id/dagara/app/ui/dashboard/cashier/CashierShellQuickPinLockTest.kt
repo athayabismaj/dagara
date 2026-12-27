@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
@@ -33,6 +34,7 @@ import id.dagara.app.data.model.ProductStockPage
 import id.dagara.app.data.model.ProductUnit
 import id.dagara.app.data.model.ProductUnitPage
 import id.dagara.app.data.model.RefundDisposition
+import id.dagara.app.data.session.SessionUser
 import id.dagara.app.data.model.TransactionRefundResult
 import id.dagara.app.data.model.TransactionVoidResult
 import id.dagara.app.data.remote.ApiEnvelope
@@ -41,19 +43,16 @@ import id.dagara.app.data.remote.NetworkResult
 import id.dagara.app.data.remote.dto.UnlockDataDto
 import id.dagara.app.data.remote.dto.UnlockRequestDto
 import id.dagara.app.data.remote.v1.AuthApi
+import id.dagara.app.data.repository.ApproverOption
 import id.dagara.app.data.repository.CashReconciliationRepository
 import id.dagara.app.data.repository.InventoryRepository
-import id.dagara.app.data.repository.ApproverOption
 import id.dagara.app.data.repository.ManagerApprovalRepository
 import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.session.SessionManager
-import id.dagara.app.data.session.SessionUser
 import id.dagara.app.data.session.TokenStore
 import id.dagara.app.ui.auth.LocalPinUnlockService
 import id.dagara.app.ui.auth.LocalQuickPinLockClockConfig
 import id.dagara.app.ui.auth.QuickPinLockClockConfig
-import id.dagara.app.ui.cashier.transactions.CashierReceiptDetailScreen
-import id.dagara.app.ui.cashier.transactions.CashierTransactionHistoryScreen
 import id.dagara.app.ui.dashboard.admin.AdminDashboardShell
 import id.dagara.app.ui.dashboard.admin.AdminDestination
 import id.dagara.app.ui.kasir.shell.KasirMenu
@@ -62,6 +61,10 @@ import id.dagara.app.ui.kasir.shell.rememberKasirDrawerState
 import id.dagara.app.ui.kasir.shift.KasShiftScreen
 import id.dagara.app.ui.kasir.shift.KasShiftUiState
 import id.dagara.app.ui.theme.DagaraTheme
+import id.dagara.app.ui.transaksi.detail.DetailStrukRoute
+import id.dagara.app.ui.transaksi.detail.DetailStrukViewModel
+import id.dagara.app.ui.transaksi.riwayat.RiwayatPenjualanScreen
+import id.dagara.app.ui.transaksi.riwayat.RiwayatPenjualanUiState
 import java.math.BigDecimal
 import java.net.ConnectException
 import kotlinx.coroutines.Dispatchers
@@ -135,14 +138,13 @@ class CashierShellQuickPinLockTest {
             ) {
                 DagaraTheme {
                     Box {
-                        CashierTransactionHistoryScreen(
-                            name = "Kasir",
-                            role = "KASIR",
-                            cashReconciliationRepository = fakeCashReconciliationRepository(),
-                            onBack = {},
-                            onReceiptClick = {},
-                            onLogout = {},
-                        )
+                        KasirShell(userName = "Kasir", role = "KASIR", activeMenu = KasirMenu.LAPORAN, lockKey = "riwayat", onLogout = {}) {
+                            RiwayatPenjualanScreen(
+                                state = RiwayatPenjualanUiState(isLoading = false), canViewReviewFlags = false, onBack = {}, onSearchQueryChange = {},
+                                onApplyPeriod = { _, _, _ -> }, onSeeAllDates = {}, onApplyFilter = {}, onRemoveFilterChip = {}, onResetFilters = {},
+                                onFilterDraftChanged = {}, onLoadNextPage = {}, onRetryLoadMore = {}, onRefresh = null, onDismissError = {}, onSaleClick = {},
+                            )
+                        }
                     }
                 }
             }
@@ -160,20 +162,20 @@ class CashierShellQuickPinLockTest {
             ) {
                 DagaraTheme {
                     Box {
-                        CashierReceiptDetailScreen(
-                            name = "Kasir",
-                            role = "KASIR",
-                            transactionId = "tx-1",
-                            cashReconciliationRepository = fakeCashReconciliationRepository(),
-                            managerApprovalRepository = object : ManagerApprovalRepository {
-                                override suspend fun approvers(): NetworkResult<List<ApproverOption>> = NetworkResult.Success(emptyList())
-                                override suspend fun createApproval(
-                                    command: CreateManagerApprovalCommand,
-                                ): NetworkResult<ApiResponse<ManagerApprovalGrant>> = error("unused")
-                            },
-                            onBackClick = {},
-                            onLogout = {},
-                        )
+                        KasirShell(userName = "Kasir", role = "KASIR", activeMenu = KasirMenu.LAPORAN, lockKey = "detail_struk", onLogout = {}) {
+                            DetailStrukRoute(
+                                sessionUser = SessionUser(userId = "kasir-1", name = "Kasir", role = "KASIR", isActive = true),
+                                transactionId = "tx-1",
+                                viewModel = remember { DetailStrukViewModel(fakeCashReconciliationRepository(), "KASIR") },
+                                managerApprovalRepository = object : ManagerApprovalRepository {
+                                    override suspend fun approvers(): NetworkResult<List<ApproverOption>> = NetworkResult.Success(emptyList())
+                                    override suspend fun createApproval(
+                                        command: CreateManagerApprovalCommand,
+                                    ): NetworkResult<ApiResponse<ManagerApprovalGrant>> = error("unused")
+                                },
+                                onBack = {},
+                            )
+                        }
                     }
                 }
             }
@@ -462,7 +464,6 @@ class CashierShellQuickPinLockTest {
             override suspend fun refundTransaction(id: String, reason: String, disposition: RefundDisposition, idempotencyKey: String, managerApprovalId: String?): RepositoryResult<TransactionRefundResult> = error("unused")
             override suspend fun getExpenseHistory(page: Int, limit: Int, sessionId: String?, startDate: String?, endDate: String?): RepositoryResult<CashExpensePage> =
                 RepositoryResult.Success(CashExpensePage(emptyList(), 0L, page, limit, 1))
-            override suspend fun payTransactionDebt(transactionId: String, amount: BigDecimal, method: String, idempotencyKey: String?): RepositoryResult<CashTransactionDetail> = error("unused")
         }
     }
 
