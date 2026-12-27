@@ -33,6 +33,13 @@ interface TransactionDao {
     @Query("SELECT * FROM local_transactions WHERE deletedAt IS NULL AND cashierUserId = :cashierUserId ORDER BY occurredAt DESC")
     suspend fun getNonDeletedForCashier(cashierUserId: String): List<LocalTransactionEntity>
 
+    /** Belum tercatat di server dan belum diputuskan pemilik; lihat [SyncStatus.isUnsent]. */
+    @Query(
+        "SELECT * FROM local_transactions WHERE deletedAt IS NULL AND cashierUserId = :cashierUserId " +
+            "AND syncStatus NOT IN ('SYNCED', 'DISMISSED') ORDER BY occurredAt DESC, localId DESC"
+    )
+    fun observeUnsentOfCashier(cashierUserId: String): Flow<List<LocalTransactionEntity>>
+
     @Query(
         """
         SELECT * FROM local_transactions

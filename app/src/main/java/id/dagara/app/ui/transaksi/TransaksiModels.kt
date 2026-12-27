@@ -8,6 +8,7 @@ import id.dagara.app.data.model.HistoryDailyTotal
 import id.dagara.app.data.model.HistoryListSummary
 import id.dagara.app.data.model.PurchaseSummary
 import id.dagara.app.data.model.isVoidedPurchase
+import id.dagara.app.data.transactions.PhoneSaleState
 import id.dagara.app.ui.keuangan.formatRupiahFull
 import id.dagara.app.ui.keuangan.shared.KeuanganPeriodPreset
 import id.dagara.app.ui.keuangan.shared.formatDateRangeLabel
@@ -69,15 +70,20 @@ internal enum class PurchaseHistorySort(val label: String, val apiValue: String)
     TEMPO_TERDEKAT("Tempo terdekat", "due_date"),
 }
 
+internal const val THIS_SHIFT = "Shift ini"
+
 @Immutable
 internal data class SalesHistoryFilterDraft(
     val status: SalesStatusFilter = SalesStatusFilter.SEMUA,
     val paymentMethod: SalesPaymentMethodFilter = SalesPaymentMethodFilter.SEMUA,
     val reviewFlag: SalesReviewFlagFilter = SalesReviewFlagFilter.SEMUA,
     val sort: SalesHistorySort = SalesHistorySort.TERBARU,
+    /** Hanya di halaman kasir. */
+    val isThisShiftOnly: Boolean = false,
 ) {
     val hasActiveNonPeriodFilter: Boolean
-        get() = status != SalesStatusFilter.SEMUA ||
+        get() = isThisShiftOnly ||
+            status != SalesStatusFilter.SEMUA ||
             paymentMethod != SalesPaymentMethodFilter.SEMUA ||
             reviewFlag != SalesReviewFlagFilter.SEMUA
 
@@ -85,12 +91,14 @@ internal data class SalesHistoryFilterDraft(
         get() = hasActiveNonPeriodFilter || sort != SalesHistorySort.TERBARU
 
     fun activeChips(): List<Pair<String, String>> = buildList {
+        if (isThisShiftOnly) add("shift" to THIS_SHIFT)
         if (status != SalesStatusFilter.SEMUA) add("status" to status.label)
         if (paymentMethod != SalesPaymentMethodFilter.SEMUA) add("method" to paymentMethod.label)
         if (reviewFlag != SalesReviewFlagFilter.SEMUA) add("flag" to reviewFlag.label)
     }
 
     fun removeChip(key: String): SalesHistoryFilterDraft = when (key) {
+        "shift" -> copy(isThisShiftOnly = false)
         "status" -> copy(status = SalesStatusFilter.SEMUA)
         "method" -> copy(paymentMethod = SalesPaymentMethodFilter.SEMUA)
         "flag" -> copy(reviewFlag = SalesReviewFlagFilter.SEMUA)
@@ -266,6 +274,13 @@ internal fun formatPeriodButtonLabel(
 } else {
     formatDateRangeLabel(period, customStart, customEnd, today)
 }
+
+/** Nota yang masih di HP; status bayarnya baru pasti setelah terkirim. */
+internal fun PhoneSaleState.toStatusDisplay(colors: DagaraColorTokens): TransaksiStatusDisplay = TransaksiStatusDisplay(
+    label = if (this == PhoneSaleState.IN_REVIEW) "Perlu ditinjau" else "Belum terkirim",
+    color = colors.teksPeringatan,
+    showDot = true,
+)
 
 /**
  * Label pajak dinamis dari snapshot data transaksi — tidak pernah memakai tarif 11% tetap.

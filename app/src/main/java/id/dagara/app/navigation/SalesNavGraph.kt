@@ -15,9 +15,9 @@ import id.dagara.app.data.session.SessionManager
 import id.dagara.app.ui.kasharian.KasHarianRoute
 import id.dagara.app.ui.kasharian.KasHarianTab
 import id.dagara.app.ui.cashier.transactions.CashierReceiptDetailScreen
-import id.dagara.app.ui.cashier.transactions.CashierTransactionHistoryScreen
 import id.dagara.app.ui.cashier.transactions.CashierTransactionHistoryViewModel
 import id.dagara.app.ui.cashier.transactions.resolveBusinessZoneId
+import id.dagara.app.ui.kasir.riwayat.KasirRiwayatRoute
 import id.dagara.app.ui.kasir.shell.KasirLaporanRoute
 import id.dagara.app.ui.kasir.shift.KasShiftRoute
 import id.dagara.app.ui.quotations.QuotationsScreen
@@ -72,63 +72,40 @@ internal fun NavGraphBuilder.salesGraph(navController: NavHostController, sessio
             }
         }
 
-        composable(AppRoute.CashierTransactionHistory.route) {
+        composable(
+            route = AppRoute.CashierTransactionHistory.routePattern,
+            arguments = listOf(
+                navArgument(AppRoute.CashierTransactionHistory.SHIFT_ARG) {
+                    type = NavType.StringType
+                    defaultValue = ""
+                }
+            ),
+        ) { backStackEntry ->
             val sessionUser = sessionManager.readSessionUser()
+            val logout: () -> Unit = {
+                sessionManager.logout()
+                navController.navigate(AppRoute.Login.route) {
+                    popUpTo(0)
+                    launchSingleTop = true
+                }
+            }
 
             if (sessionUser == null) {
-                LaunchedEffect(Unit) {
-                    sessionManager.logout()
-                    navController.navigate(AppRoute.Login.route) {
-                        popUpTo(0)
-                        launchSingleTop = true
-                    }
-                }
+                LaunchedEffect(Unit) { logout() }
             } else {
-                val logout: () -> Unit = {
-                    sessionManager.logout()
-                    navController.navigate(AppRoute.Login.route) {
-                        popUpTo(0)
-                        launchSingleTop = true
-                    }
-                }
-
-                val businessZoneProvider = {
-                    resolveBusinessZoneId(sessionManager.readSessionUser()?.tenantTimezone)
-                }
-                val historyViewModel: CashierTransactionHistoryViewModel = viewModel(
-                    factory = CashierTransactionHistoryViewModel.factory(
-                        repository = appContainer.cashReconciliationRepository,
-                        transactionDao = appContainer.localDatabase.transactionDao(),
-                        offlineSyncActions = appContainer.offlineSyncActions,
-                        pendingSubmissionStore = appContainer.pendingSubmissionStore,
-                        offlineHistoryLoader = appContainer.offlineTransactionHistoryLoader,
-                        transactionHistoryCacheStore = appContainer.transactionHistoryCacheStore,
-                        offlineStatusRepository = appContainer.offlineStatusRepository,
-                        ownerUserIdProvider = { sessionManager.resolveOwnerUserId() },
-                        businessZoneProvider = businessZoneProvider,
-                        onCashReturned = appContainer::onServerCashMoved,
-                    )
-                )
-                CashierTransactionHistoryScreen(
-                    name = sessionUser.name,
-                    role = sessionUser.role,
-                    cashReconciliationRepository = appContainer.cashReconciliationRepository,
-                    transactionDao = appContainer.localDatabase.transactionDao(),
-                    offlineSyncActions = appContainer.offlineSyncActions,
-                    businessZone = businessZoneProvider(),
-                    viewModel = historyViewModel,
+                KasirRiwayatRoute(
+                    user = sessionUser,
+                    container = appContainer,
+                    startWithThisShift = backStackEntry.arguments
+                        ?.getString(AppRoute.CashierTransactionHistory.SHIFT_ARG) == AppRoute.CashierTransactionHistory.THIS_SHIFT,
                     onBack = { if (!navController.popBackStack()) navController.navigateToCashierPosRoot() },
-                    onReceiptClick = { transactionId ->
+                    onSaleClick = { transactionId ->
                         navController.navigate(AppRoute.CashierReceiptDetail.createRoute(transactionId)) {
                             launchSingleTop = true
                         }
                     },
-                    onQuotationsClick = {
-                        navController.navigate(AppRoute.Quotations.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onLogout = logout
+                    onQuotationsClick = { navController.navigate(AppRoute.Quotations.route) { launchSingleTop = true } },
+                    onLogout = logout,
                 )
             }
         }

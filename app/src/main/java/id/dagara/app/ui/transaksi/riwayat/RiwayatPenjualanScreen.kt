@@ -25,6 +25,7 @@ import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -39,6 +40,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.dagara.app.data.model.CashTransaction
+import id.dagara.app.data.transactions.PhoneSaleState
 import id.dagara.app.ui.auth.AlertType
 import id.dagara.app.ui.auth.AppAlert
 import id.dagara.app.ui.components.RefreshableContent
@@ -58,13 +60,28 @@ import id.dagara.app.ui.theme.DagaraSystemBarAppearance
 import id.dagara.app.ui.theme.rememberDagaraColors
 import id.dagara.app.ui.transaksi.SalesHistoryFilterDraft
 import id.dagara.app.ui.transaksi.SalesHistorySort
+import id.dagara.app.ui.transaksi.TransaksiStatusDisplay
 import id.dagara.app.ui.transaksi.components.FilterPreviewState
 import id.dagara.app.ui.transaksi.components.SalesHistoryFilterSheet
 import id.dagara.app.ui.transaksi.components.TransaksiPeriodeSheet
 import id.dagara.app.ui.transaksi.components.TransaksiSaleRow
 import id.dagara.app.ui.transaksi.formatDailyHeaderTrailing
 import id.dagara.app.ui.transaksi.formatPeriodButtonLabel
+import id.dagara.app.ui.transaksi.resolveSaleStatusDisplay
+import id.dagara.app.ui.transaksi.toStatusDisplay
 import java.time.LocalDate
+
+/** Tambahan halaman kasir pada layar yang dipakai bersama pemilik. */
+@Immutable
+internal class KasirRiwayatExtras(
+    val phoneRows: Map<String, PhoneSaleState> = emptyMap(),
+    /** Pengganti nama periode, misalnya saat mencari di semua tanggal. */
+    val periodLabel: String? = null,
+    val notices: (@Composable () -> Unit)? = null,
+)
+
+private fun KasirRiwayatExtras?.statusOf(sale: CashTransaction, colors: DagaraColorTokens): TransaksiStatusDisplay =
+    this?.phoneRows?.get(sale.id)?.toStatusDisplay(colors) ?: resolveSaleStatusDisplay(sale.status, colors)
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -90,6 +107,8 @@ internal fun RiwayatPenjualanScreen(
     onSyncAllLocalClick: (() -> Unit)? = null,
     onQuotationsClick: (() -> Unit)? = null,
     autoFocusSearch: Boolean = true,
+    /** Khusus kasir: nota yang masih di HP dan keterangannya. */
+    kasir: KasirRiwayatExtras? = null,
     listState: LazyListState = rememberLazyListState(),
     modifier: Modifier = Modifier,
     colors: DagaraColorTokens = rememberDagaraColors(),
@@ -158,7 +177,7 @@ internal fun RiwayatPenjualanScreen(
     ) {
         val isTablet = maxWidth >= 600.dp
         val gutter = if (isTablet) 32.dp else 16.dp
-        val periodLabel = formatPeriodButtonLabel(state.period, state.customStart, state.customEnd, state.today)
+        val periodLabel = kasir?.periodLabel ?: formatPeriodButtonLabel(state.period, state.customStart, state.customEnd, state.today)
 
         Column(modifier = Modifier.fillMaxSize()) {
             RiwayatTopHeader(
@@ -252,10 +271,19 @@ internal fun RiwayatPenjualanScreen(
                             Spacer(modifier = Modifier.height(16.dp))
                         }
 
+                        if (kasir?.notices != null) {
+                            item(key = "kasir-notices") {
+                                Box(modifier = Modifier.padding(horizontal = gutter)) { kasir.notices.invoke() }
+                                Spacer(modifier = Modifier.height(16.dp))
+                            }
+                        }
+
                         when {
                             state.isLoading -> item(key = "loading") {
                                 SkeletonCard(count = 5, gutter = gutter, colors = colors, reduceMotion = reduceMotion)
                             }
+                            // Belum tentu kosong: daftarnya gagal dimuat.
+                            kasir != null && state.items.isEmpty() && state.error != null -> Unit
                             state.items.isEmpty() -> item(key = "empty") {
                                 val hasFilterOrSearch = state.filter.hasActiveNonPeriodFilter || state.query.isNotBlank()
                                 when {
@@ -325,6 +353,7 @@ internal fun RiwayatPenjualanScreen(
                                                         isTablet = isTablet,
                                                         colors = colors,
                                                         onClick = { onSaleClick(tx.id) },
+                                                        status = kasir.statusOf(tx, colors),
                                                     )
                                                 }
                                             }
@@ -345,6 +374,7 @@ internal fun RiwayatPenjualanScreen(
                                                 isTablet = isTablet,
                                                 colors = colors,
                                                 onClick = { onSaleClick(tx.id) },
+                                                status = kasir.statusOf(tx, colors),
                                             )
                                         }
                                     }
@@ -429,6 +459,7 @@ internal fun RiwayatPenjualanScreen(
                     showFilterSheet = false
                     onApplyFilter(draft)
                 },
+                showShiftFilter = kasir != null,
             )
         }
     }

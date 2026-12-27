@@ -6,6 +6,7 @@ import id.dagara.app.data.local.entity.LocalPaymentEntity
 import id.dagara.app.data.local.entity.LocalTransactionEntity
 import id.dagara.app.data.local.entity.LocalTransactionItemEntity
 import id.dagara.app.data.local.model.SyncEntityType
+import id.dagara.app.data.local.model.SyncStatus
 import id.dagara.app.data.local.retention.LocalRetentionPolicy
 import id.dagara.app.data.model.CashTransaction
 import id.dagara.app.data.model.CashTransactionDetail
@@ -30,6 +31,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 private val OFFLINE_WIB_ZONE: ZoneId = ZoneId.of("Asia/Jakarta")
+private val REFUNDED = setOf("refunded", "refund", "direfund", "dikembalikan")
 
 object LocalTransactionRouteId {
     const val PREFIX = "local:"
@@ -159,6 +161,7 @@ class OfflineTransactionHistoryLoader(
         val cachedClientIds = cachedRows.mapNotNull { it.clientGeneratedId?.trim()?.takeIf(String::isNotBlank) }.toSet()
 
         val dedupedLocalRows = localRows.filter { local ->
+            if (local.syncStatus == SyncStatus.DISMISSED) return@filter false
             val serverId = local.serverId?.trim()?.takeIf(String::isNotBlank)
             val clientId = local.clientGeneratedId.trim()
             val matchesServerId = serverId != null && serverId in cachedServerIds
@@ -168,11 +171,11 @@ class OfflineTransactionHistoryLoader(
 
         val cachedTransactions = cachedRows.map { it.toCashTransaction() }
         val localTransactions = dedupedLocalRows.map { local ->
-            mapLocalEntityToSummary(local)
+            summaryOf(local)
         }
 
         val merged = (localTransactions + cachedTransactions)
-            .filter { tx -> tx.matchesFilter(filter) }
+            .filter { tx -> matches(tx, filter) }
 
         val sorted = when (filter.sortOrder) {
             OfflineHistorySortOrder.NEWEST -> merged.sortedByDescending { it.createdAt }
@@ -289,7 +292,7 @@ class OfflineTransactionHistoryLoader(
         )
     }
 
-    private suspend fun mapLocalEntityToSummary(local: LocalTransactionEntity): CashTransaction {
+    internal suspend fun summaryOf(local: LocalTransactionEntity): CashTransaction {
         val payments = runSuspendCatching {
             database.paymentDao().getByTransaction(local.localId)
         }.getOrDefault(emptyList())
@@ -307,7 +310,7 @@ class OfflineTransactionHistoryLoader(
             cashierName = cashierName,
             paymentMethods = paymentMethods,
             type = "PENJUALAN",
-            status = local.status,
+            status = if (local.serverId.isNullOrBlank() && local.remainingAmount.isPositive && local.paidAmount.isPositive) "PARTIAL" else local.status,
             total = local.total.toBigDecimal(),
             paidAmount = local.paidAmount.toBigDecimal(),
             remainingAmount = local.remainingAmount.toBigDecimal(),
@@ -459,6 +462,8 @@ class OfflineTransactionHistoryLoader(
         )
     }
 
+    fun matches(transaction: CashTransaction, filter: OfflineHistoryFilter): Boolean = transaction.matchesFilter(filter)
+
     private fun CashTransaction.matchesFilter(filter: OfflineHistoryFilter): Boolean {
         val query = filter.query.trim()
         if (query.isNotBlank()) {
@@ -476,7 +481,7 @@ class OfflineTransactionHistoryLoader(
                 (target == "dp" && normalized in setOf("dp", "partial")) ||
                 (target in setOf("hutang", "tempo", "belum lunas") && normalized in setOf("hutang", "tempo", "unpaid", "belum lunas")) ||
                 (target in setOf("voided", "void", "dibatalkan", "cancelled", "batal") && normalized in setOf("voided", "void", "dibatalkan", "cancelled", "batal")) ||
-                (target in setOf("refunded", "refund", "dikembalikan") && normalized in setOf("refunded", "refund", "dikembalikan"))
+                (target in REFUNDED && normalized in REFUNDED)
             if (!matchesStatus) return false
         }
 

@@ -61,8 +61,8 @@ internal fun TransaksiSaleRow(
     colors: DagaraColorTokens,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    status: TransaksiStatusDisplay = resolveSaleStatusDisplay(transaction.status, colors),
 ) {
-    val status = resolveSaleStatusDisplay(transaction.status, colors)
     val walkIn = isWalkInCustomer(transaction.customerName)
     val title = saleRowTitle(transaction)
     val method = formatSaleMethodsLabel(transaction.paymentMethods)

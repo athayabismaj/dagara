@@ -86,7 +86,7 @@ internal fun KasShiftRoute(user: SessionUser, container: AppContainer, onBack: (
             onAction = { action ->
                 when (action) {
                     KasShiftAction.Back -> onBack()
-                    KasShiftAction.ShowHistory -> navigator?.invoke(KasirTujuan.RIWAYAT)
+                    KasShiftAction.ShowHistory -> navigator?.invoke(KasirTujuan.RIWAYAT_SHIFT)
                     KasShiftAction.CheckFirst -> checkFirst((state.sheet as? KasShiftSheet.Unfinished)?.items?.firstOrNull())
                     KasShiftAction.SendWhatsApp -> isWhatsAppOpen = true
                     KasShiftAction.SetUpPrinter -> {

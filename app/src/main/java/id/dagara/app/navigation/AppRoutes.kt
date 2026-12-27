@@ -190,7 +190,11 @@ sealed interface AppRoute {
     }
 
     data object CashierTransactionHistory : AppRoute {
+        const val SHIFT_ARG = "shift"
+        const val THIS_SHIFT = "ini"
         override val route = "cashier/transactions"
+        val routePattern = "$route?$SHIFT_ARG={$SHIFT_ARG}"
+        val thisShiftRoute = "$route?$SHIFT_ARG=$THIS_SHIFT"
     }
 
     data object CashierReceiptDetail : AppRoute {
