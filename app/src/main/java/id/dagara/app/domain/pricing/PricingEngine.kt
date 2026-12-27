@@ -10,7 +10,8 @@ import java.util.Locale
  * Port 1:1 dari `dagara-be/internal/pricing` (pricing.go, discount.go, rounding.go).
  *
  * Urutan langkah, aturan pembulatan (HALF_UP menjauhi nol), dan pesan validasi
- * sengaja disamakan dengan backend; paritas dijaga oleh `PricingEngineGoldenTest`
+ * sengaja disamakan dengan backend; paritas dijaga oleh `PricingEngineServerExamplesTest` (600 keranjang acak yang
+ * dijawab server) dan `PricingEngineGoldenTest`
  * (salinan 30 golden case + 7 validasi + fingerprint dari `pricing_test.go`).
  *
  * Fungsi murni tanpa dependensi Android. Melempar [PricingException] untuk input tidak sah.

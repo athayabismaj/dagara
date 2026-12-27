@@ -1,0 +1,126 @@
+// Pembuat contoh-acak.txt. Hasil di berkas itu ditulis oleh kode harga server, bukan oleh aplikasi.
+// Jalankan ulang hanya bila rumus server berubah:
+//   1. salin berkas ini ke dagara-be/cmd/contoh/main.go (salinan kerja, jangan di-commit di sana);
+//   2. go run ./cmd/contoh 600 > <repo aplikasi>/app/src/test/resources/harga/contoh-acak.txt
+//   3. PricingEngineServerExamplesTest di aplikasi harus hijau lagi tanpa mengubah contohnya.
+package main
+
+import (
+	"bufio"
+	"fmt"
+	"math/rand"
+	"os"
+	"strconv"
+	"strings"
+
+	"github.com/google/uuid"
+	"github.com/shopspring/decimal"
+
+	"github.com/athayabismaj/dagara-be/internal/entity"
+	"github.com/athayabismaj/dagara-be/internal/pricing"
+)
+
+func dec(r *rand.Rand, max int64, scale int32) decimal.Decimal {
+	return decimal.New(r.Int63n(max)+1, -int32(r.Intn(int(scale)+1)))
+}
+
+func id(r *rand.Rand) uuid.UUID {
+	var b [16]byte
+	r.Read(b[:])
+	return uuid.UUID(b)
+}
+
+func main() {
+	n, _ := strconv.Atoi(os.Args[1])
+	r := rand.New(rand.NewSource(20261228))
+	w := bufio.NewWriter(os.Stdout)
+	defer w.Flush()
+	types := []entity.CatalogDiscountType{entity.CatalogDiscountPercentage, entity.CatalogDiscountFixedAmount}
+	units := []int64{0, 100, 500, 1000}
+	rules := []entity.CashRoundingRule{entity.CashRoundingNearest, entity.CashRoundingDown, entity.CashRoundingUp}
+	pays := []entity.PaymentType{entity.PaymentTypePaid, entity.PaymentTypePaid, entity.PaymentTypeDownPayment, entity.PaymentTypeCredit}
+	discount := func(max int64) (entity.CatalogDiscountType, decimal.Decimal) {
+		t := types[r.Intn(2)]
+		if t == entity.CatalogDiscountPercentage {
+			return t, dec(r, 9900, 2).Mod(decimal.NewFromInt(100)).Add(decimal.New(1, -2))
+		}
+		return t, dec(r, max, 2)
+	}
+	for c := 0; c < n; c++ {
+		st := entity.TenantSettings{TaxEnabled: r.Intn(3) > 0, CashRoundingUnit: units[r.Intn(4)], CashRoundingRule: rules[r.Intn(3)]}
+		st.TaxRate = []float64{0, 11, 12, 10, 1.1, 0.29, 7.35, 2.2}[r.Intn(8)]
+		st.TaxMode = []entity.TaxMode{entity.TaxModeExclude, entity.TaxModeInclude}[r.Intn(2)]
+		st.CashierDiscountLimitPct = []float64{0, 5, 10, 12.5, 33.33}[r.Intn(5)]
+		in := pricing.CalculateInput{
+			IsContractor: r.Intn(3) == 0, PaymentType: pays[r.Intn(4)], HasCashPayment: r.Intn(2) == 0,
+			Settings: st, Products: map[uuid.UUID]pricing.ProductSnapshot{},
+		}
+		// Seperempat contoh adalah belanja kecil, supaya batas pembulatan tunai ikut teruji.
+		maxPrice, maxQty, k := int64(300000), int64(5000), r.Intn(4)+1
+		if r.Intn(4) == 0 {
+			maxPrice, maxQty, k = 700, 2, 1
+		}
+		var f []string
+		add := func(v ...any) {
+			for _, x := range v {
+				f = append(f, fmt.Sprint(x))
+			}
+		}
+		add(st.TaxEnabled, st.TaxRate, st.TaxMode, st.CashierDiscountLimitPct, st.CashRoundingUnit, st.CashRoundingRule, in.IsContractor, in.PaymentType, in.HasCashPayment, k)
+		for i := 0; i < k; i++ {
+			p := pricing.ProductSnapshot{ID: id(r), Name: "b", BaseUnitID: id(r), BaseUnitSymbol: "u", PriceRetail: r.Int63n(maxPrice) + 1}
+			if r.Intn(2) == 0 {
+				p.PriceContractor = r.Int63n(maxPrice)
+			}
+			su, fac := id(r), dec(r, 100000, 4)
+			p.SecondaryUnitID, p.SecondaryUnitFactor = &su, &fac
+			dt, dv := "-", "0"
+			if r.Intn(2) == 0 {
+				t, v := discount(p.PriceRetail * 2)
+				p.CatalogDiscountType, p.CatalogDiscountValue = &t, &v
+				dt, dv = string(t), v.String()
+			}
+			if r.Intn(2) == 0 {
+				p.PriceTiers = []entity.ProductPriceTier{{MinQty: dec(r, 500, 2), UnitPrice: r.Int63n(maxPrice)}, {MinQty: dec(r, 5000, 2), UnitPrice: r.Int63n(maxPrice)}}
+			}
+			it := pricing.ItemInput{ProductID: p.ID, Quantity: dec(r, maxQty, 2)}
+			second := r.Intn(2) == 0
+			if second {
+				it.UnitID = &su
+			}
+			mt, mv := "-", "0"
+			if r.Intn(3) == 0 {
+				t, v := discount(50000)
+				it.Discount = &pricing.DiscountInput{Type: t, Value: v}
+				mt, mv = string(t), v.String()
+			}
+			in.Products[p.ID] = p
+			in.Items = append(in.Items, it)
+			add(p.ID, p.BaseUnitID, su, fac, p.PriceRetail, p.PriceContractor, dt, dv, len(p.PriceTiers))
+			for _, t := range p.PriceTiers {
+				add(t.MinQty, t.UnitPrice)
+			}
+			add(it.Quantity, second, mt, mv)
+		}
+		tt, tv := "-", "0"
+		if r.Intn(3) == 0 {
+			t, v := discount(50000)
+			in.TransactionDiscount = &pricing.DiscountInput{Type: t, Value: v}
+			tt, tv = string(t), v.String()
+		}
+		add(tt, tv)
+		fmt.Fprintln(w, strings.Join(f, " ")+" => "+result(in))
+	}
+}
+
+func result(in pricing.CalculateInput) string {
+	res, err := pricing.Calculate(in)
+	if err != nil {
+		return "DITOLAK"
+	}
+	var lines []string
+	for _, i := range res.Items {
+		lines = append(lines, fmt.Sprintf("%d/%d/%d/%d", i.UnitPrice, i.GrossAmount, i.DiscountAmount, i.Subtotal))
+	}
+	return fmt.Sprintf("%s#%d#%d#%d#%d#%t#%s", strings.Join(lines, ";"), res.TaxableBase, res.TaxAmount, res.RoundingAmount, res.Total, res.ApprovalRequired, res.DiscountFingerprint)
+}
