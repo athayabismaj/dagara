@@ -1,21 +1,19 @@
 package id.dagara.app.ui.checkout.controller
 
 import id.dagara.app.data.model.Customer
-import id.dagara.app.data.model.CustomerCommand
 import id.dagara.app.data.repository.CustomerRepository
 import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.validation.ServerTextLimit
 import id.dagara.app.data.validation.limitChars
 import id.dagara.app.ui.checkout.CartItemNotice
 import id.dagara.app.ui.checkout.CheckoutUiState
-import id.dagara.app.ui.checkout.isCustomerLookupAccessDenied
 import id.dagara.app.ui.checkout.recalculateCheckoutState
 import id.dagara.app.ui.common.UiText
-import java.math.BigDecimal
-import java.util.UUID
+import id.dagara.app.ui.kasir.pelanggan.PelangganLoader
+import id.dagara.app.ui.kasir.pelanggan.newCustomerCommand
+import id.dagara.app.ui.kasir.pelanggan.newCustomerFailure
+import id.dagara.app.ui.kasir.shared.SEARCH_DELAY_MILLIS
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -27,78 +25,31 @@ internal class CustomerSelectionController(
     private val customerRepository: CustomerRepository,
     /** `false` bila pesanan di keranjang terkunci; alasannya sudah ditampilkan. */
     private val allowChange: () -> Boolean,
-    private val setError: (UiText) -> Unit,
 ) {
-    private var customerSearchJob: Job? = null
-    private var createAttempt: CreateAttempt? = null
+    private val list = PelangganLoader(scope, customerRepository, query = { uiState.value.customerPickerQuery })
 
-    fun loadCustomers() {
-        scope.launch {
-            val query = uiState.value.customerPickerQuery
-            val search = query.trim().takeIf(String::isNotBlank)
-            uiState.update { state ->
-                state.copy(isCustomerLoading = true, customerError = null)
-            }
-
-            val result = customerRepository.getCustomers(page = 1, limit = CUSTOMER_PAGE_LIMIT, search = search)
-            // Jawaban untuk kata cari yang sudah diganti; pemuatan untuk kata cari terbaru menyusul.
-            if (uiState.value.customerPickerQuery != query) return@launch
-            when (result) {
-                is RepositoryResult.Success -> {
-                    val saved = result.data.data.filter(Customer::isActive)
-                    val unsent = customerRepository.getUnsentCustomers(search)
-                        .filter { new -> saved.none { it.id == new.id || (it.name.equals(new.name, true) && it.phone == new.phone) } }
-                    uiState.update { state ->
-                        state.copy(
-                            customers = unsent + saved,
-                            isCustomerLoading = false,
-                            customerError = null
-                        )
-                    }
-                }
-                is RepositoryResult.Error -> {
-                    uiState.update { state ->
-                        if (result.isCustomerLookupAccessDenied()) {
-                            state.copy(
-                                customers = emptyList(),
-                                isCustomerLoading = false,
-                                customerError = null
-                            )
-                        } else {
-                            state.copy(
-                                isCustomerLoading = false,
-                                customerError = UiText.DynamicString(result.message)
-                            )
-                        }
-                    }
-                }
-                is RepositoryResult.Exception -> {
-                    uiState.update { state ->
-                        state.copy(
-                            isCustomerLoading = false,
-                            customerError = UiText.DynamicString("Koneksi bermasalah. Pelanggan gagal dimuat.")
-                        )
-                    }
-                }
-            }
-        }
+    init {
+        scope.launch { list.state.collect { loaded -> uiState.update { it.copy(customerList = loaded) } } }
     }
+
+    fun loadCustomers() = list.refresh()
+
+    fun loadMoreCustomers() = list.loadMore()
+
+    fun retryCustomers() = list.retry()
 
     fun openCustomerPicker() {
         if (!allowChange()) return
+        val wasSearching = uiState.value.customerPickerQuery.isNotBlank()
         uiState.update { it.copy(isCustomerPickerOpen = true, customerPickerQuery = "", customerError = null) }
-        loadCustomers()
+        if (wasSearching) list.restart() else list.refresh()
     }
 
     fun dismissCustomerPicker() = uiState.update { it.copy(isCustomerPickerOpen = false) }
 
     fun onCustomerSearchChanged(query: String) {
         uiState.update { it.copy(customerPickerQuery = query.limitChars(ServerTextLimit.CUSTOMER_NAME), customerError = null) }
-        customerSearchJob?.cancel()
-        customerSearchJob = scope.launch {
-            delay(300)
-            loadCustomers()
-        }
+        list.restart(SEARCH_DELAY_MILLIS)
     }
 
     fun selectCustomer(customer: Customer) {
@@ -125,68 +76,32 @@ internal class CustomerSelectionController(
 
     fun quickCreateCustomer(name: String, phone: String, address: String) {
         if (uiState.value.isQuickCustomerSubmitting || !allowChange()) return
-        val cleanName = name.trim()
-        if (cleanName.isBlank()) {
+        val command = newCustomerCommand(name, phone, address)
+        if (command.name.isEmpty()) {
             uiState.update { it.copy(customerError = UiText.DynamicString("Nama pelanggan wajib diisi.")) }
             return
         }
-        val cleanPhone = phone.trim().takeIf(String::isNotBlank)
-        // Percobaan ulang untuk orang yang sama memakai kunci yang sama; server mengembalikan data yang sudah ada.
-        val attempt = createAttempt?.takeIf { it.name == cleanName && it.phone == cleanPhone }
-            ?: CreateAttempt(cleanName, cleanPhone, UUID.randomUUID().toString()).also { createAttempt = it }
-
         uiState.update { it.copy(isQuickCustomerSubmitting = true, customerError = null) }
         scope.launch {
-            val command = CustomerCommand(
-                name = cleanName,
-                phone = cleanPhone,
-                address = address.trim().takeIf(String::isNotBlank),
-                isContractor = false,
-                creditLimit = BigDecimal.ZERO,
-                paymentTermDays = 0,
-                clientGeneratedId = attempt.clientGeneratedId,
-            )
-
-            when (val result = customerRepository.createCustomer(command)) {
-                is RepositoryResult.Success -> {
-                    createAttempt = null
-                    val created = result.data
-                    uiState.update { state ->
-                        state.copy(
-                            customers = listOf(created) + state.customers.filter { it.id != created.id },
-                            isQuickAddCustomerOpen = false,
-                            isQuickCustomerSubmitting = false,
-                            quickFeedbackMessage = "Pelanggan \"${created.name}\" disimpan dan dipilih.",
-                        ).withCustomer(created)
-                    }
+            val result = customerRepository.createCustomer(command)
+            if (result is RepositoryResult.Success) {
+                val created = result.data
+                list.add(created)
+                uiState.update { state ->
+                    state.copy(
+                        isQuickAddCustomerOpen = false,
+                        isQuickCustomerSubmitting = false,
+                        quickFeedbackMessage = "Pelanggan \"${created.name}\" disimpan dan dipilih.",
+                    ).withCustomer(created)
                 }
-                is RepositoryResult.Error -> {
-                    uiState.update {
-                        it.copy(
-                            isQuickCustomerSubmitting = false,
-                            customerError = UiText.DynamicString(result.message)
-                        )
-                    }
-                }
-                is RepositoryResult.Exception -> {
-                    uiState.update {
-                        it.copy(
-                            isQuickCustomerSubmitting = false,
-                            customerError = UiText.DynamicString("Pelanggan belum tersimpan. Periksa koneksi, lalu coba lagi.")
-                        )
-                    }
+            } else {
+                uiState.update {
+                    it.copy(isQuickCustomerSubmitting = false, customerError = result.newCustomerFailure()?.let(UiText::DynamicString))
                 }
             }
         }
     }
-
-    private companion object {
-        const val CUSTOMER_PAGE_LIMIT = 50
-    }
 }
-
-/** Data yang diisi kasir untuk satu pelanggan baru, beserta kunci pembuatannya. */
-private data class CreateAttempt(val name: String, val phone: String?, val clientGeneratedId: String)
 
 private fun CheckoutUiState.withCustomer(customer: Customer): CheckoutUiState = copy(
     selectedCustomer = customer,

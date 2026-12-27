@@ -101,8 +101,11 @@ object PendingSubmissionScopes {
     fun productEdit(tenantId: String?, productId: String): String =
         "$PRODUCT_EDIT_PREFIX${tenantId?.trim().orEmpty()}:${productId.trim()}"
 
+    /** Kunci pelanggan baru yang hasilnya belum diketahui. */
+    const val CUSTOMER_CREATE = "customer-create"
+
     /** Catatan layar yang dihapus saat keluar akun. */
-    val SCREEN_STATE_PREFIXES = PRODUCT_SAVE_PREFIXES + LAST_SALE + SHIFT_STATE_PREFIXES
+    val SCREEN_STATE_PREFIXES = PRODUCT_SAVE_PREFIXES + LAST_SALE + CUSTOMER_CREATE + SHIFT_STATE_PREFIXES
 
     /** Bukan data yang menunggu dikirim, jadi tidak dihitung dan tidak menahan pindah usaha. */
     fun isScreenState(scope: String): Boolean = SCREEN_STATE_PREFIXES.any(scope.trim()::startsWith)

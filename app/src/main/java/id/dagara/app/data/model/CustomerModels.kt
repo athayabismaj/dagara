@@ -23,7 +23,9 @@ data class CustomerPage(
     val total: Long,
     val page: Int,
     val limit: Int,
-    val totalPages: Int
+    val totalPages: Int,
+    /** Terisi bila datanya dari HP karena tidak tersambung: kapan terakhir diperbarui, atau 0 bila belum pernah. */
+    val savedAtMillis: Long? = null,
 )
 
 data class CustomerCommand(

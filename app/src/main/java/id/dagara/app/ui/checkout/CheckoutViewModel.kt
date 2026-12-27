@@ -165,7 +165,6 @@ class CheckoutViewModel(
         scope = viewModelScope,
         customerRepository = customerRepository,
         allowChange = ::allowCheckoutIntentMutation,
-        setError = ::setError,
     )
     private val connection = CheckoutConnection(offlineStatusRepository)
     private val cartProductTracker = CartProductTracker(_uiState, productLocalDataSource, clockMillis)
@@ -319,7 +318,7 @@ class CheckoutViewModel(
         loadCashSession()
         syncTerminalStateBestEffort()
         catalog.open()
-        loadCustomers()
+        customerSelection.loadCustomers()
     }
 
     private suspend fun restorePersistedCheckoutState() {
@@ -623,7 +622,9 @@ class CheckoutViewModel(
 
     fun onSearchChanged(query: String) = catalog.onSearchChanged(query)
 
-    fun loadCustomers() = customerSelection.loadCustomers()
+    fun loadMoreCustomers() = customerSelection.loadMoreCustomers()
+
+    fun retryCustomers() = customerSelection.retryCustomers()
 
     fun onCustomerSearchChanged(query: String) = customerSelection.onCustomerSearchChanged(query)
 

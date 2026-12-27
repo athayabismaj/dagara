@@ -1,6 +1,7 @@
 package id.dagara.app.data.repository.v1
 
 import id.dagara.app.data.local.customer.LocalCustomerService
+import id.dagara.app.data.local.customer.NewCustomerKeys
 import id.dagara.app.data.local.database.CustomerLocalDataSource
 import id.dagara.app.data.local.entity.LocalCustomerEntity
 import id.dagara.app.data.model.Customer
@@ -10,7 +11,6 @@ import id.dagara.app.data.remote.ServerUnavailabilityClassifier
 import id.dagara.app.data.repository.CustomerRepository
 import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.sync.runSuspendCatching
-import id.dagara.app.data.sync.v1.SyncPayloads
 
 /**
  * Pelanggan saat offline: daftar dibaca dari cache lokal, pelanggan baru disimpan lokal lalu
@@ -23,6 +23,7 @@ class OfflineCapableCustomerRepository(
     private val customerLocalDataSource: CustomerLocalDataSource,
     private val isOffline: suspend () -> Boolean,
     private val ownerUserIdProvider: () -> String?,
+    private val newCustomerKeys: NewCustomerKeys,
 ) : CustomerRepository by online {
 
     override suspend fun getCustomers(page: Int, limit: Int, search: String?, status: String?): RepositoryResult<CustomerPage> {
@@ -57,7 +58,13 @@ class OfflineCapableCustomerRepository(
     }
 
     override suspend fun createCustomer(command: CustomerCommand): RepositoryResult<Customer> {
-        val keyed = command.copy(clientGeneratedId = command.clientGeneratedId ?: SyncPayloads.newClientGeneratedId())
+        if (command.clientGeneratedId != null) return createKeyed(command)
+        val result = createKeyed(command.copy(clientGeneratedId = newCustomerKeys.keyFor(command)))
+        if (result is RepositoryResult.Success) newCustomerKeys.onSaved()
+        return result
+    }
+
+    private suspend fun createKeyed(keyed: CustomerCommand): RepositoryResult<Customer> {
         if (!isOffline()) {
             val result = online.createCustomer(keyed)
             if (!ServerUnavailabilityClassifier.isServerUnavailable(result)) return result
@@ -78,6 +85,7 @@ class OfflineCapableCustomerRepository(
         return RepositoryResult.Success(pageResult)
     }
 
+    /** Dari data di HP, beserta kapan data itu terakhir diperbarui. */
     private suspend fun loadCachedPage(page: Int, limit: Int, search: String?, status: String?): CustomerPage {
         val cached = customerLocalDataSource.getCachedCustomers(page, limit, search, status)
         return CustomerPage(
@@ -86,6 +94,7 @@ class OfflineCapableCustomerRepository(
             page = cached.page,
             limit = cached.limit,
             totalPages = cached.totalPages.coerceAtLeast(1),
+            savedAtMillis = cached.data.filterNot { it.serverId.isNullOrBlank() }.maxOfOrNull { it.updatedAt } ?: 0L,
         )
     }
 

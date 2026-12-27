@@ -10,6 +10,8 @@ import java.io.IOException
 import java.math.BigDecimal
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -18,6 +20,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withContext
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -45,14 +48,14 @@ class CheckoutCustomerSelectionTest {
     @Test fun `daftar hanya memuat pelanggan aktif dan pencarian menunggu ketikan berhenti`() = runTest(dispatcher) {
         customers.all += customer("lama", "Budi Lama").copy(isActive = false)
         val vm = openApp()
-        assertEquals(listOf("Budi", "Citra"), vm.uiState.value.customers.map { it.name })
+        assertEquals(listOf("Budi", "Citra"), vm.uiState.value.customerList.items.map { it.name })
 
         customers.searches.clear()
         "Cit".indices.forEach { vm.onCustomerSearchChanged("Cit".take(it + 1)); advanceTimeBy(100) }
         advanceUntilIdle()
 
         assertEquals(listOf<String?>("Cit"), customers.searches)
-        assertEquals(listOf("Citra"), vm.uiState.value.customers.map { it.name })
+        assertEquals(listOf("Citra"), vm.uiState.value.customerList.items.map { it.name })
     }
 
     @Test fun `memilih pelanggan mengisi penerima tanpa menimpa alamat yang sudah diketik`() = runTest(dispatcher) {
@@ -70,7 +73,7 @@ class CheckoutCustomerSelectionTest {
         advanceUntilIdle()
         assertNull(vm.uiState.value.selectedCustomer)
         assertEquals("", vm.uiState.value.customerSearchQuery)
-        assertEquals(2, vm.uiState.value.customers.size)
+        assertEquals(2, vm.uiState.value.customerList.items.size)
     }
 
     @Test fun `harga kontraktor dihitung ulang saat pelanggan dipilih dan dilepas`() = runTest(dispatcher) {
@@ -97,7 +100,7 @@ class CheckoutCustomerSelectionTest {
         assertNull(customers.created.single().address)
         with(vm.uiState.value) {
             assertEquals("Dewi", selectedCustomer?.name)
-            assertEquals("Dewi", customers.first().name)
+            assertEquals("Dewi", customerList.items.first().name)
             assertFalse(isQuickAddCustomerOpen || isQuickCustomerSubmitting)
         }
     }
@@ -135,28 +138,65 @@ class CheckoutCustomerSelectionTest {
         assertNull(vm.uiState.value.selectedCustomer)
     }
 
-    @Test fun `mencoba lagi untuk orang yang sama memakai kunci yang sama dan orang lain memakai kunci baru`() = runTest(dispatcher) {
+    @Test fun `ketuk Simpan dua kali hanya mengirim sekali`() = runTest(dispatcher) {
         val vm = openApp()
-        customers.failure = RepositoryResult.Exception(IllegalStateException("jawaban tidak terbaca"))
-        listOf("Dewi", "Dewi", "Anton").forEach { vm.quickCreateCustomer(it, "0822", ""); advanceUntilIdle() }
-        customers.failure = null
-        vm.quickCreateCustomer("Anton", "0822", "Jl. Baru")
-        vm.quickCreateCustomer("Anton", "0822", "Jl. Baru")
+        repeat(2) { vm.quickCreateCustomer("Anton", "0822", "Jl. Baru") }
         advanceUntilIdle()
+        assertEquals(1, customers.attempts.size)
+    }
 
-        val keys = customers.attempts.map { it.name to it.clientGeneratedId }
-        assertEquals("ketuk dua kali hanya mengirim sekali", 4, keys.size)
-        assertEquals(keys[0], keys[1])
-        assertEquals(keys[2], keys[3])
-        assertTrue(keys[1].second != keys[2].second && keys.all { it.second != null })
+    @Test fun `semua pelanggan toko besar bisa dimuat tanpa ganda dan tanpa terlewat`() = runTest(dispatcher) {
+        customers.all.clear()
+        (1..120).forEach { customers.all += customer("p$it", "Pelanggan %03d".format(it)) }
+        val vm = openApp()
+        assertEquals(50, vm.uiState.value.customerList.items.size)
+        assertTrue(vm.uiState.value.customerList.hasMore)
+
+        repeat(4) { vm.loadMoreCustomers(); advanceUntilIdle() }
+        assertEquals((1..120).map { "p$it" }, vm.uiState.value.customerList.items.map { it.id })
+        assertFalse(vm.uiState.value.customerList.hasMore)
+    }
+
+    @Test fun `halaman berikutnya yang gagal tidak menghapus yang sudah tampil dan bisa dicoba lagi`() = runTest(dispatcher) {
+        customers.all.clear()
+        (1..60).forEach { customers.all += customer("p$it", "Pelanggan %03d".format(it)) }
+        val vm = openApp()
+        customers.listFailure = RepositoryResult.Exception(IOException("putus"))
+        vm.loadMoreCustomers()
+        advanceUntilIdle()
+        assertEquals(50, vm.uiState.value.customerList.items.size)
+        assertTrue(vm.uiState.value.customerList.error != null)
+
+        customers.listFailure = null
+        vm.retryCustomers()
+        advanceUntilIdle()
+        assertEquals(60, vm.uiState.value.customerList.items.size)
+        assertNull(vm.uiState.value.customerList.error)
+    }
+
+    @Test fun `jawaban pencarian lama yang datang terlambat dibuang`() = runTest(dispatcher) {
+        val vm = openApp()
+        customers.answerDelay = { search -> if (search == "Bud") 5_000L else 0L }
+        vm.onCustomerSearchChanged("Bud")
+        advanceTimeBy(1_000)
+        vm.onCustomerSearchChanged("Citra")
+        advanceUntilIdle()
+        assertEquals(listOf("citra"), vm.uiState.value.customerList.items.map { it.id })
     }
 
     @Test fun `pelanggan yang belum terkirim tetap bisa dipilih dari daftar`() = runTest(dispatcher) {
         customers.unsent += customer("kunci-dewi", "Dewi").copy(isUnsent = true)
         customers.unsent += customer("kunci-budi", "Budi").copy(isUnsent = true)
         val vm = openApp()
-        assertEquals(listOf("Dewi", "Budi", "Citra"), vm.uiState.value.customers.map { it.name })
-        assertTrue(vm.uiState.value.customers.first().isUnsent)
+        assertEquals(listOf("Dewi", "Budi", "Citra"), vm.uiState.value.customerList.items.map { it.name })
+        assertTrue(vm.uiState.value.customerList.items.first().isUnsent)
+    }
+
+    @Test fun `pelanggan belum terkirim yang hanya bernama sama tidak disembunyikan`() = runTest(dispatcher) {
+        customers.unsent += customer("kunci-budi", "Budi").copy(phone = null, isUnsent = true)
+        customers.unsent += customer("kunci-citra", "Citra").copy(phone = "08-11", isUnsent = true)
+        val vm = openApp()
+        assertEquals(listOf("kunci-budi", "budi", "citra"), vm.uiState.value.customerList.items.map { it.id })
     }
 
     @Test fun `pelanggan pesanan yang belum pasti tidak bisa diganti`() = runTest(dispatcher) {
@@ -179,7 +219,7 @@ class CheckoutCustomerSelectionTest {
         with(vm.uiState.value) {
             assertNull(selectedCustomer)
             assertEquals("", customerSearchQuery)
-            assertTrue(customers.none { it.name == "Dewi" })
+            assertTrue(customerList.items.none { it.name == "Dewi" })
             assertFalse(isQuickAddCustomerOpen || isCustomerPickerOpen)
         }
     }
@@ -201,11 +241,17 @@ private class FakeCustomers : CustomerRepository by unusedProxy<CustomerReposito
     val attempts = mutableListOf<CustomerCommand>()
     val unsent = mutableListOf<Customer>()
     var failure: RepositoryResult<Customer>? = null
+    var listFailure: RepositoryResult.Exception? = null
+    var answerDelay: (String?) -> Long = { 0L }
 
     override suspend fun getCustomers(page: Int, limit: Int, search: String?, status: String?): RepositoryResult<CustomerPage> {
         searches += search
+        // Repositori sungguhan bisa menelan pembatalan, jadi jawabannya tetap datang.
+        withContext(NonCancellable) { delay(answerDelay(search)) }
+        listFailure?.let { return it }
         val found = all.filter { search == null || it.name.contains(search, ignoreCase = true) }
-        return RepositoryResult.Success(CustomerPage(found, found.size.toLong(), page, limit, 1))
+        val shown = found.drop((page - 1) * limit).take(limit)
+        return RepositoryResult.Success(CustomerPage(shown, found.size.toLong(), page, limit, (found.size + limit - 1) / limit))
     }
 
     override suspend fun getUnsentCustomers(search: String?) =

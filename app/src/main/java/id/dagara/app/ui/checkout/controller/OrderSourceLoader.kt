@@ -84,7 +84,7 @@ internal class OrderSourceLoader(
         if (id.isNullOrBlank()) return null to null
         val label = name?.trim()?.ifEmpty { null } ?: "Pelanggan"
         val found = (customerRepository.getCustomerById(id) as? RepositoryResult.Success)?.data
-            ?: uiState.value.customers.firstOrNull { it.id == id }
+            ?: uiState.value.customerList.items.firstOrNull { it.id == id }
         return when {
             found == null -> null to "$label belum bisa dimuat. Pilih pelanggannya sebelum membayar."
             !found.isActive -> null to "$label sudah nonaktif. Pilih pelanggan lain sebelum membayar."

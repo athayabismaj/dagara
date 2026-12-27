@@ -15,7 +15,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 @Immutable
-internal data class PagedState<T>(
+data class PagedState<T>(
     val items: List<T> = emptyList(),
     val isLoading: Boolean = true,
     val isLoadingMore: Boolean = false,

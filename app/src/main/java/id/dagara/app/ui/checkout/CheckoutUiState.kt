@@ -8,6 +8,7 @@ import id.dagara.app.data.model.ProductPriceTier
 import id.dagara.app.data.repository.PosCatalogSort
 import id.dagara.app.ui.checkout.controller.LoadedOrder
 import id.dagara.app.ui.common.UiText
+import id.dagara.app.ui.kasir.shared.PagedState
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
@@ -43,7 +44,8 @@ data class CheckoutUiState(
     val productLimit: Int = 24,
     val productTotal: Long = 0,
     val productTotalPages: Int = 1,
-    val customers: List<Customer> = emptyList(),
+    /** Pelanggan di lembar pemilih. */
+    val customerList: PagedState<Customer> = PagedState(isLoading = false),
     val customerSearchQuery: String = "",
     val selectedCustomer: Customer? = null,
     /** Identitas pesanan di keranjang; kosong selama keranjang kosong. Ikut berpindah saat pesanan diparkir. */
@@ -112,7 +114,6 @@ data class CheckoutUiState(
     val cashSessionError: UiText? = null,
     val isProductLoading: Boolean = false,
     val isLoadingMoreProducts: Boolean = false,
-    val isCustomerLoading: Boolean = false,
     val isLoading: Boolean = false,
     /** Penjualan yang baru selesai; tetap ada sampai kasir memulai transaksi baru. */
     val completedSale: CompletedSale? = null,

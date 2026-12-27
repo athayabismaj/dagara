@@ -45,15 +45,14 @@ internal fun KeranjangSheets(
     }
     if (state.isCustomerPickerOpen) {
         PilihPelangganSheet(
-            customers = state.customers,
+            list = state.customerList,
             selectedId = state.selectedCustomer?.id,
             query = state.customerPickerQuery,
-            isLoading = state.isCustomerLoading,
-            error = (state.customerError as? UiText.DynamicString)?.value,
             onQueryChanged = viewModel::onCustomerSearchChanged,
             onSelect = { customer -> if (customer != null) viewModel.selectCustomer(customer) else viewModel.clearSelectedCustomer() },
             onAddCustomer = viewModel::openQuickAddCustomer,
-            onRetry = viewModel::loadCustomers,
+            onRetry = viewModel::retryCustomers,
+            onLoadMore = viewModel::loadMoreCustomers,
             onDismiss = viewModel::dismissCustomerPicker,
         )
     }

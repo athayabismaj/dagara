@@ -915,6 +915,7 @@ class DefaultAppContainer(
             customerLocalDataSource = customerLocalDataSource,
             isOffline = { offlineStatusRepository.isEffectivelyOffline() },
             ownerUserIdProvider = { sessionManager.resolveOwnerUserId() },
+            newCustomerKeys = id.dagara.app.data.local.customer.NewCustomerKeys(pendingSubmissionStore),
         )
     }
 
