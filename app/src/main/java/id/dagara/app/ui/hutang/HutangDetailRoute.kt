@@ -6,6 +6,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
+import id.dagara.app.data.local.database.PendingSubmissionStore
 import id.dagara.app.data.repository.PurchasingRepository
 import id.dagara.app.data.session.SessionUser
 import id.dagara.app.ui.common.LocalBusinessZone
@@ -19,6 +20,7 @@ internal fun HutangDetailRoute(
     sessionUser: SessionUser,
     supplierId: String,
     purchasingRepository: PurchasingRepository,
+    pendingSubmissionStore: PendingSubmissionStore? = null,
     pendingFeedback: String? = null,
     onConsumeFeedback: () -> Unit = {},
     onBack: () -> Unit,
@@ -36,6 +38,7 @@ internal fun HutangDetailRoute(
             purchasingRepository = purchasingRepository,
             capabilities = capabilities,
             today = zone::today,
+            pendingSubmissionStore = pendingSubmissionStore,
         ),
     )
     val state by viewModel.uiState.collectAsState()
@@ -70,5 +73,6 @@ internal fun HutangDetailRoute(
         },
         onDismissFeedback = viewModel::dismissFeedback,
         onRetry = viewModel::load,
+        onCheckCancelAgain = viewModel::checkCancelAgain,
     )
 }

@@ -133,6 +133,7 @@ internal fun NavGraphBuilder.purchasingGraph(navController: NavHostController, s
                     sessionUser = sessionUser,
                     supplierId = supplierId,
                     purchasingRepository = appContainer.purchasingRepository,
+                    pendingSubmissionStore = appContainer.pendingSubmissionStore,
                     pendingFeedback = pendingFeedback,
                     onConsumeFeedback = {
                         backStackEntry.savedStateHandle[HUTANG_PAYMENT_FEEDBACK_KEY] = null

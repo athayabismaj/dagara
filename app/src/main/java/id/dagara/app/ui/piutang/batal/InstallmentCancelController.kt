@@ -24,7 +24,7 @@ import kotlinx.serialization.json.longOrNull
 /** Pemilik membatalkan pembayaran piutang. Dipakai halaman Piutang pelanggan dan Detail piutang. */
 internal class InstallmentCancelController(
     private val scope: CoroutineScope,
-    private val submitter: InstallmentCancelSubmitter,
+    private val submitter: InstallmentCancelSubmitter<ReceivablePaymentReceipt>,
     private val shifts: CashReconciliationRepository?,
     private val onChange: (InstallmentCancelState?) -> Unit,
     /** Pembayaran itu sudah batal; daftar perlu dimuat ulang. */
@@ -70,7 +70,7 @@ internal class InstallmentCancelController(
             submitter.send(
                 InstallmentCancellation(
                     paymentId = current.target.id,
-                    customerName = current.target.customerName,
+                    partyName = current.target.customerName,
                     amount = current.target.amount.toLong(),
                     reason = reason,
                     cashSessionId = drawer?.sessionId,
@@ -86,7 +86,7 @@ internal class InstallmentCancelController(
         submit { submitter.checkAgain(sent) }
     }
 
-    private fun submit(send: suspend () -> CancelInstallmentResult) {
+    private fun submit(send: suspend () -> CancelInstallmentResult<ReceivablePaymentReceipt>) {
         val wasUncertain = state?.uncertain != null
         update { it.copy(isSubmitting = true, error = null, blockers = emptyList()) }
         scope.launch {

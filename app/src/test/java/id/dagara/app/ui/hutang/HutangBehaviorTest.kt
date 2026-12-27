@@ -14,6 +14,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
+import id.dagara.app.ui.hutang.batal.SupplierCancelState
 import id.dagara.app.ui.theme.LightDagaraColors
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -58,8 +59,8 @@ class HutangBehaviorTest {
                 onSupplierClick = {},
                 onPaymentClick = { state = state.copy(selectedPayment = it) },
                 onClosePaymentDetail = { state = state.copy(selectedPayment = null) },
-                onRequestCancelPayment = { state = state.copy(cancelTarget = it) },
-                onDismissCancelDialog = { state = state.copy(cancelTarget = null) },
+                onRequestCancelPayment = { state = state.copy(cancel = SupplierCancelState(it)) },
+                onDismissCancelDialog = { state = state.copy(cancel = null) },
                 onConfirmCancelPayment = {},
                 onPrintPaymentReceipt = {},
                 onRecordBillClick = { recordBillClicks++ },
@@ -124,8 +125,8 @@ class HutangBehaviorTest {
                 onRetryAging = {}, onRetryTagihan = {}, onSupplierClick = {},
                 onPaymentClick = { state = state.copy(selectedPayment = it) },
                 onClosePaymentDetail = { state = state.copy(selectedPayment = null) },
-                onRequestCancelPayment = { state = state.copy(cancelTarget = it) },
-                onDismissCancelDialog = { state = state.copy(cancelTarget = null) },
+                onRequestCancelPayment = { state = state.copy(cancel = SupplierCancelState(it)) },
+                onDismissCancelDialog = { state = state.copy(cancel = null) },
                 onConfirmCancelPayment = {},
                 onPrintPaymentReceipt = {},
                 onRecordBillClick = { recordBillClicks++ },

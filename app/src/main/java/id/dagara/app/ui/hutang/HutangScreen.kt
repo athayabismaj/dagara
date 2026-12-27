@@ -65,7 +65,7 @@ import id.dagara.app.ui.keuangan.shared.KeuanganToast
 import id.dagara.app.ui.keuangan.shared.ListCard
 import id.dagara.app.ui.keuangan.shared.SkeletonCard
 import id.dagara.app.ui.keuangan.shared.SummaryOneRow
-import id.dagara.app.ui.keuangan.shared.TagihanCancelPaymentDialog
+import id.dagara.app.ui.hutang.batal.HutangCancelPaymentDialog
 import id.dagara.app.ui.keuangan.shared.TagihanDueFilter
 import id.dagara.app.ui.keuangan.shared.TagihanFilterSheet
 import id.dagara.app.ui.keuangan.shared.TagihanPartyRow
@@ -79,6 +79,7 @@ import id.dagara.app.ui.keuangan.shared.TagihanStatusFilter
 import id.dagara.app.ui.keuangan.shared.formatDateRangeLabel
 import id.dagara.app.ui.keuangan.shared.formatDateWithYear
 import id.dagara.app.ui.keuangan.shared.formatPeriodChipLabel
+import id.dagara.app.ui.keuangan.shared.uncertainCancellationNotices
 import id.dagara.app.ui.keuangan.shared.uncertainPaymentNotices
 import id.dagara.app.ui.statussinkron.LocalSyncButtonController
 import id.dagara.app.ui.statussinkron.RegisterShellSyncLayer
@@ -121,6 +122,8 @@ internal fun HutangScreen(
     onDismissFeedback: () -> Unit,
     onRefresh: (() -> Unit)? = null,
     onOpenPayment: (partyId: String) -> Unit = {},
+    onOpenUncertainCancellation: (paymentId: String) -> Unit = {},
+    onCheckCancelAgain: () -> Unit = {},
     initialFabExpanded: Boolean = false,
     colors: DagaraColorTokens = rememberDagaraColors(),
     autoFocusSearch: Boolean = true,
@@ -216,6 +219,7 @@ internal fun HutangScreen(
                     if (state.activeTab == HutangTab.TAGIHAN) {
                         HutangTagihanContent(
                             onOpenPayment = onOpenPayment,
+                            onOpenUncertainCancellation = onOpenUncertainCancellation,
                             state = state,
                             gutter = gutter,
                             isTablet = isTablet,
@@ -232,6 +236,7 @@ internal fun HutangScreen(
                     } else {
                         HutangPembayaranContent(
                             onOpenPayment = onOpenPayment,
+                            onOpenUncertainCancellation = onOpenUncertainCancellation,
                             state = state,
                             gutter = gutter,
                             isTablet = isTablet,
@@ -411,24 +416,10 @@ internal fun HutangScreen(
             }
         }
 
-        val cancelTarget = state.cancelTarget
+        val cancel = state.cancel
         val selectedPayment = state.selectedPayment
-        if (cancelTarget != null) {
-            TagihanCancelPaymentDialog(
-                paymentKey = cancelTarget.id,
-                amount = cancelTarget.amount.toLong(),
-                partyName = cancelTarget.supplierName,
-                preposition = "ke",
-                debtLabel = "hutang",
-                restoredBalance = cancelTarget.balanceBefore.toLong().coerceAtLeast(0L),
-                isSubmitting = state.isCancelling,
-                errorMessage = state.cancelError,
-                blockingItems = state.cancelBlockers,
-                colors = colors,
-                testTagPrefix = "hutang",
-                onDismiss = onDismissCancelDialog,
-                onConfirm = onConfirmCancelPayment,
-            )
+        if (cancel != null) {
+            HutangCancelPaymentDialog(cancel, colors, onDismissCancelDialog, onConfirmCancelPayment, onCheckCancelAgain)
         } else if (selectedPayment != null) {
             TagihanPaymentDetailSheet(
                 model = selectedPayment.toPaymentDetailModel(),
@@ -594,6 +585,7 @@ private fun HutangTagihanContent(
     onRetryTagihan: () -> Unit,
     onSupplierClick: (SupplierPayableSummary) -> Unit,
     onOpenPayment: (String) -> Unit,
+    onOpenUncertainCancellation: (String) -> Unit,
 ) {
     val filter = state.tagihanFilter
     val rowsNoQuery = remember(state.suppliers, filter, state.today) {
@@ -624,6 +616,7 @@ private fun HutangTagihanContent(
             testTagPrefix = "hutang",
             onOpen = onOpenPayment,
         )
+        uncertainCancellationNotices(state.uncertainCancellations, gutter, colors, onOpenUncertainCancellation, "hutang")
         if (activeChips.isNotEmpty()) {
             item(key = "tagihan-chips") {
                 ActiveFilterChipsRow(
@@ -743,6 +736,7 @@ private fun HutangPembayaranContent(
     onShowAllDates: () -> Unit,
     onPaymentClick: (SupplierPaymentEntry) -> Unit,
     onOpenPayment: (String) -> Unit,
+    onOpenUncertainCancellation: (String) -> Unit,
 ) {
     val filter = state.paymentFilter
     val rowsNoQuery = remember(state.allPeriodPayments, filter) {
@@ -789,6 +783,7 @@ private fun HutangPembayaranContent(
             testTagPrefix = "hutang",
             onOpen = onOpenPayment,
         )
+        uncertainCancellationNotices(state.uncertainCancellations, gutter, colors, onOpenUncertainCancellation, "hutang")
         if (activeChips.isNotEmpty()) {
             item(key = "pay-chips") {
                 ActiveFilterChipsRow(

@@ -656,8 +656,14 @@ class CashierSyncRepository(
 
             PendingSubmissionScopes.isReceivableCancel(entity.scope) -> {
                 val sent = UncertainInstallmentCancellation.from(entity.scope, entity.idempotencyKey, entity.intentJson, entity.createdAt)?.cancellation
-                val summaryText = sent?.let { "${it.customerName} · ${it.amount.toBigDecimal().toRupiahText()}" }
+                val summaryText = sent?.let { "${it.partyName} · ${it.amount.toBigDecimal().toRupiahText()}" }
                 Triple(CashierSyncItemKind.RECEIVABLE_PAYMENT, "Batalkan pembayaran piutang", summaryText ?: "Pembatalan pembayaran piutang")
+            }
+
+            PendingSubmissionScopes.isSupplierCancel(entity.scope) -> {
+                val sent = UncertainInstallmentCancellation.from(entity.scope, entity.idempotencyKey, entity.intentJson, entity.createdAt)?.cancellation
+                val summaryText = sent?.let { "${it.partyName} · ${it.amount.toBigDecimal().toRupiahText()}" }
+                Triple(CashierSyncItemKind.SUPPLIER_PAYMENT, "Batalkan pembayaran hutang", summaryText ?: "Pembatalan pembayaran hutang supplier")
             }
 
             entity.scope.startsWith(PendingSubmissionScopes.SUPPLIER_PAYMENT_PREFIX) -> {
@@ -698,6 +704,8 @@ class CashierSyncRepository(
             "Belum pasti tersimpan karena koneksi sempat terputus. Buka $page, ketuk Buka pembayaran, lalu ketuk Periksa lagi. Jangan catat ulang."
         } else if (PendingSubmissionScopes.isReceivableCancel(entity.scope)) {
             "Belum pasti tersimpan karena koneksi sempat terputus. Buka Piutang, ketuk Buka pembatalan, lalu ketuk Periksa lagi."
+        } else if (PendingSubmissionScopes.isSupplierCancel(entity.scope)) {
+            "Belum pasti tersimpan karena koneksi sempat terputus. Buka Hutang supplier, ketuk Buka pembatalan, lalu ketuk Periksa lagi."
         } else if (reversalType != null) {
             val note = reversal?.receiptNumber?.let { "nota $it" } ?: "notanya"
             "Belum pasti tersimpan karena koneksi sempat terputus. Buka $note di Riwayat penjualan, lalu ketuk Periksa lagi."

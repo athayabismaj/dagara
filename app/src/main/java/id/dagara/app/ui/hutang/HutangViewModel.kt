@@ -4,25 +4,25 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import id.dagara.app.data.local.database.PendingSubmissionStore
+import id.dagara.app.data.model.PaymentPartOfBatchInfo
 import id.dagara.app.data.model.SupplierPaymentEntry
+import id.dagara.app.data.payments.supplierCancelSubmitter
 import id.dagara.app.data.payments.DebtPaymentType
 import id.dagara.app.data.payments.uncertainDebtPayments
+import id.dagara.app.data.payments.uncertainInstallmentCancellations
 import id.dagara.app.data.repository.PurchasingRepository
 import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.repository.UserRepository
 import id.dagara.app.data.repository.getAllUsers
 import id.dagara.app.data.repository.v1.ReportsRepository
-import id.dagara.app.data.repository.v1.V1PurchasingRepository
-import id.dagara.app.ui.common.SubmissionIdempotencyTracker
+import id.dagara.app.ui.hutang.batal.SupplierCancelController
 import id.dagara.app.ui.keuangan.shared.KeuanganPeriodPreset
 import id.dagara.app.ui.keuangan.shared.TagihanPaymentMethodFilter
 import id.dagara.app.ui.keuangan.shared.TagihanPaymentStatusFilter
 import id.dagara.app.ui.keuangan.shared.TagihanPersonOption
-import id.dagara.app.ui.keuangan.shared.TagihanSort
 import id.dagara.app.ui.keuangan.shared.TagihanStatusFilter
 import id.dagara.app.ui.keuangan.shared.TagihanDueFilter
 import id.dagara.app.ui.keuangan.shared.UncertainPaymentNotice
-import id.dagara.app.ui.keuangan.shared.formatBlockingItemsMessage
 import id.dagara.app.ui.keuangan.shared.resolvePeriodRange
 import id.dagara.app.ui.keuangan.shared.toAgingCardBuckets
 import id.dagara.app.ui.keuangan.shared.withName
@@ -70,9 +70,12 @@ class HutangViewModel(
     )
     val uiState: StateFlow<HutangUiState> = _uiState.asStateFlow()
 
-    private val reverseIdempotencyTracker = SubmissionIdempotencyTracker<String>(
-        prefix = "sup-rev",
-        keyGenerator = keyGenerator,
+    private val cancelController = SupplierCancelController(
+        scope = viewModelScope,
+        submitter = supplierCancelSubmitter(purchasingRepository, pendingSubmissionStore, keyGenerator),
+        onChange = { cancel -> _uiState.update { it.copy(cancel = cancel) } },
+        onCancelled = ::onPaymentCancelled,
+        onOpenBatch = ::openBatchOf,
     )
 
     private var tagihanJob: Job? = null
@@ -144,6 +147,8 @@ class HutangViewModel(
             _uiState.update { state ->
                 state.copy(uncertainPayments = payments.map { UncertainPaymentNotice(it, known[it.payment.partyId]) })
             }
+            val cancellations = store.uncertainInstallmentCancellations(DebtPaymentType.SUPPLIER)
+            _uiState.update { it.copy(uncertainCancellations = cancellations) }
             if (payments.isEmpty()) return@launch
             tagihanJob?.join()
             for (notice in _uiState.value.uncertainPayments.filter { it.partyName == null }) {
@@ -231,9 +236,7 @@ class HutangViewModel(
             it.copy(
                 selectedPayment = payment,
                 detailLoading = true,
-                cancelTarget = null,
-                cancelError = null,
-                cancelBlockers = emptyList(),
+                cancel = null,
             )
         }
         viewModelScope.launch {
@@ -256,9 +259,7 @@ class HutangViewModel(
         _uiState.update {
             it.copy(
                 detailLoading = true,
-                cancelTarget = null,
-                cancelError = null,
-                cancelBlockers = emptyList(),
+                cancel = null,
                 feedbackMessage = toastMessage ?: it.feedbackMessage,
             )
         }
@@ -282,118 +283,47 @@ class HutangViewModel(
     }
 
     fun closePaymentDetail() {
-        reverseIdempotencyTracker.onDialogDismissed()
+        cancelController.close()
         _uiState.update {
             it.copy(
                 selectedPayment = null,
                 detailLoading = false,
-                cancelTarget = null,
-                cancelError = null,
-                cancelBlockers = emptyList(),
+                cancel = null,
             )
         }
     }
 
     fun openCancelDialog(payment: SupplierPaymentEntry) {
-        if (!capabilities.canManagePayables || payment.isReversed) return
-        _uiState.update {
-            it.copy(cancelTarget = payment, cancelError = null, cancelBlockers = emptyList())
+        if (capabilities.canManagePayables && !payment.isReversed) cancelController.open(payment)
+    }
+
+    /** Dari pemberitahuan di daftar, juga setelah aplikasi ditutup. */
+    fun openUncertainCancellation(paymentId: String) {
+        viewModelScope.launch {
+            when (val result = purchasingRepository.getSupplierPaymentDetail(paymentId)) {
+                is RepositoryResult.Success -> cancelController.open(result.data)
+                else -> showFeedback("Belum bisa dibuka. Butuh internet.")
+            }
         }
     }
 
     fun dismissCancelDialog() {
-        reverseIdempotencyTracker.onDialogDismissed()
-        _uiState.update { it.copy(cancelTarget = null, cancelError = null, cancelBlockers = emptyList()) }
+        cancelController.close()
+        loadUncertainPayments()
     }
 
-    fun confirmCancelPayment(reasonRaw: String) {
-        val target = _uiState.value.cancelTarget ?: return
-        if (!capabilities.canManagePayables || _uiState.value.isCancelling) return
-        val reason = reasonRaw.trim()
-        if (reason.length < 5) {
-            _uiState.update {
-                it.copy(cancelError = "Alasan pembatalan minimal 5 karakter.", cancelBlockers = emptyList())
-            }
-            return
-        }
-        val idempotencyKey = reverseIdempotencyTracker.resolveKey("${target.id}|$reason")
-        viewModelScope.launch {
-            _uiState.update { it.copy(isCancelling = true, cancelError = null, cancelBlockers = emptyList()) }
-            try {
-                when (
-                    val result = purchasingRepository.reverseSupplierPayment(
-                        paymentId = target.id,
-                        reason = reason,
-                        idempotencyKey = idempotencyKey,
-                    )
-                ) {
-                    is RepositoryResult.Success -> {
-                        reverseIdempotencyTracker.onSuccess()
-                        _uiState.update {
-                            it.copy(
-                                isCancelling = false,
-                                cancelTarget = null,
-                                selectedPayment = null,
-                                cancelError = null,
-                                cancelBlockers = emptyList(),
-                                feedbackMessage = "Pembayaran dibatalkan.",
-                            )
-                        }
-                        refresh()
-                    }
-                    is RepositoryResult.Error -> {
-                        reverseIdempotencyTracker.onError(result.code, result.message)
-                        when (result.code) {
-                            "SUPPLIER_PAYMENT_PART_OF_BATCH" -> {
-                                val batchInfo = V1PurchasingRepository.parsePaymentPartOfBatch(result.details)
-                                if (batchInfo != null) {
-                                    val label = batchInfo.paymentNumber.ifBlank { "induk" }
-                                    _uiState.update {
-                                        it.copy(isCancelling = false, cancelTarget = null, cancelError = null, cancelBlockers = emptyList())
-                                    }
-                                    openPaymentDetailById(
-                                        paymentId = batchInfo.batchId,
-                                        toastMessage = "Pembayaran ini bagian dari pembayaran gabungan $label. Membuka pembayaran induknya.",
-                                    )
-                                } else {
-                                    _uiState.update {
-                                        it.copy(
-                                            isCancelling = false,
-                                            cancelError = "Pembayaran ini bagian dari pembayaran gabungan. Batalkan lewat pembayaran induknya.",
-                                        )
-                                    }
-                                }
-                            }
-                            "SUPPLIER_PAYMENT_NOT_LATEST" -> {
-                                val blockers = V1PurchasingRepository.parseBatchReversalBlockers(result.details)
-                                _uiState.update {
-                                    it.copy(
-                                        isCancelling = false,
-                                        cancelError = formatBlockingItemsMessage(blockers),
-                                        cancelBlockers = blockers,
-                                    )
-                                }
-                            }
-                            else -> _uiState.update {
-                                it.copy(isCancelling = false, cancelError = result.message, cancelBlockers = emptyList())
-                            }
-                        }
-                    }
-                    is RepositoryResult.Exception -> {
-                        reverseIdempotencyTracker.onException()
-                        _uiState.update {
-                            it.copy(
-                                isCancelling = false,
-                                cancelError = "Koneksi ke server gagal. Periksa jaringan lalu coba lagi.",
-                                cancelBlockers = emptyList(),
-                            )
-                        }
-                    }
-                }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            }
-        }
+    fun confirmCancelPayment(reason: String) = cancelController.confirm(reason)
+
+    fun checkCancelAgain() = cancelController.checkAgain()
+
+    private fun onPaymentCancelled(message: String) {
+        _uiState.update { it.copy(selectedPayment = null, feedbackMessage = message) }
+        refresh()
+    }
+
+    private fun openBatchOf(batch: PaymentPartOfBatchInfo) {
+        val label = batch.paymentNumber.ifBlank { "induk" }
+        openPaymentDetailById(batch.batchId, "Pembayaran ini bagian dari pembayaran gabungan $label. Membuka pembayaran induknya.")
     }
 
     fun showFeedback(message: String) {

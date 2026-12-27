@@ -60,22 +60,24 @@ class HutangDetailViewModelTest {
                 code = "SUPPLIER_PAYMENT_NOT_LATEST",
                 message = "blocked",
                 details = supplierNotLatestDetails("PO-28112026-004", "SPY-99"),
+                httpStatus = 409,
             )
         }
         vm.confirmCancelPayment("Alasan pembatalan valid")
         advanceUntilIdle()
-        assertTrue(vm.uiState.value.cancelError!!.contains("PO-28112026-004"))
+        assertTrue(vm.uiState.value.cancel!!.error!!.contains("PO-28112026-004"))
 
         repo.reverseResultProvider = { _, _, _ ->
             RepositoryResult.Error(
                 code = "SUPPLIER_PAYMENT_PART_OF_BATCH",
                 message = "batch",
                 details = supplierPartOfBatchDetails("sp-batch-1", "SPY-19122026-003"),
+                httpStatus = 409,
             )
         }
         vm.confirmCancelPayment("Alasan pembatalan valid")
         advanceUntilIdle()
-        assertNull(vm.uiState.value.cancelTarget)
+        assertNull(vm.uiState.value.cancel)
         assertEquals("sp-batch-1", vm.uiState.value.selectedPayment?.id)
 
         vm.openCancelDialog(payment)

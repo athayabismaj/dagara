@@ -1,13 +1,14 @@
 package id.dagara.app.ui.hutang
 
 import androidx.compose.runtime.Immutable
-import id.dagara.app.data.model.BatchReversalBlockerItem
 import id.dagara.app.data.model.SupplierPayable
 import id.dagara.app.data.model.SupplierPayableSummary
 import id.dagara.app.data.model.SupplierPaymentEntry
+import id.dagara.app.data.payments.UncertainInstallmentCancellation
 import id.dagara.app.data.session.SessionUser
 import id.dagara.app.navigation.AppAccessPolicy
 import id.dagara.app.navigation.AppCapability
+import id.dagara.app.ui.hutang.batal.SupplierCancelState
 import id.dagara.app.ui.keuangan.shared.AgingCardBuckets
 import id.dagara.app.ui.keuangan.shared.FifoNoteInput
 import id.dagara.app.ui.keuangan.shared.KeuanganPeriodPreset
@@ -131,6 +132,7 @@ data class HutangUiState(
 
     /** Terisi hanya bila ada pembayaran yang jawabannya belum pasti, yang tertua dulu. */
     val uncertainPayments: List<UncertainPaymentNotice> = emptyList(),
+    val uncertainCancellations: List<UncertainInstallmentCancellation> = emptyList(),
 
     // Tab Tagihan
     val tagihanFilter: HutangTagihanFilterState = HutangTagihanFilterState(),
@@ -157,10 +159,7 @@ data class HutangUiState(
     // Detail pembayaran & Batalkan pembayaran
     val selectedPayment: SupplierPaymentEntry? = null,
     val detailLoading: Boolean = false,
-    val cancelTarget: SupplierPaymentEntry? = null,
-    val isCancelling: Boolean = false,
-    val cancelError: String? = null,
-    val cancelBlockers: List<BatchReversalBlockerItem> = emptyList(),
+    val cancel: SupplierCancelState? = null,
 
     val feedbackMessage: String? = null,
 ) {

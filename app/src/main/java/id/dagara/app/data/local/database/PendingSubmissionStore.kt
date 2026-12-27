@@ -78,7 +78,8 @@ object PendingSubmissionScopes {
 
     /** Menghapusnya karena umur bisa membuat uang tercatat dua kali, atau hasilnya tidak pernah diketahui kasir. */
     fun neverExpires(scope: String): Boolean = isCheckout(scope) || isCashEntry(scope) || isShiftState(scope) ||
-        isReceivableBatchPayment(scope) || isSupplierBatchPayment(scope) || isReversal(scope) || isReceivableCancel(scope)
+        isReceivableBatchPayment(scope) || isSupplierBatchPayment(scope) || isReversal(scope) || isReceivableCancel(scope) ||
+        isSupplierCancel(scope)
 
     /** Penjualan yang belum pasti tidak pernah kedaluwarsa: menghapusnya bisa membuat pesanan terjual dua kali. */
     fun isCheckout(scope: String): Boolean =
@@ -148,6 +149,14 @@ object PendingSubmissionScopes {
     fun receivableCancel(paymentId: String): String = "$RECEIVABLE_CANCEL_PREFIX${paymentId.trim()}"
 
     fun isReceivableCancel(scope: String): Boolean = scope.trim().startsWith(RECEIVABLE_CANCEL_PREFIX)
+
+    /** Pemilik membatalkan pembayaran hutang supplier: satu catatan per pembayaran. */
+    const val SUPPLIER_CANCEL_PREFIX = "supplier-cancel:"
+
+    fun supplierCancel(paymentId: String): String = "$SUPPLIER_CANCEL_PREFIX${paymentId.trim()}"
+
+    fun isSupplierCancel(scope: String): Boolean = scope.trim().startsWith(SUPPLIER_CANCEL_PREFIX)
+
     private const val BATCH_SUFFIX = ":batch"
 
     fun supplierBatchPayment(supplierId: String): String = "$SUPPLIER_BATCH_PAYMENT_PREFIX${supplierId.trim()}$BATCH_SUFFIX"

@@ -8,7 +8,7 @@ import id.dagara.app.data.model.Receivable
 import id.dagara.app.data.local.database.PendingSubmissionStore
 import id.dagara.app.data.model.PaymentPartOfBatchInfo
 import id.dagara.app.data.model.ReceivablePaymentHistory
-import id.dagara.app.data.payments.InstallmentCancelSubmitter
+import id.dagara.app.data.payments.receivableCancelSubmitter
 import id.dagara.app.data.repository.CustomerRepository
 import id.dagara.app.data.repository.CashReconciliationRepository
 import id.dagara.app.data.repository.ReceivableRepository
@@ -110,7 +110,7 @@ class PiutangDetailViewModel(
 
     private val cancelController = InstallmentCancelController(
         scope = viewModelScope,
-        submitter = InstallmentCancelSubmitter(receivableRepository, pendingSubmissionStore, keyGenerator),
+        submitter = receivableCancelSubmitter(receivableRepository, pendingSubmissionStore, keyGenerator),
         shifts = cashReconciliationRepository,
         onChange = { cancel -> _uiState.update { it.copy(cancel = cancel) } },
         onCancelled = ::onPaymentCancelled,
