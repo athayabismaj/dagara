@@ -160,7 +160,7 @@ class V1ReceivableRepositoryTest {
             CreateReceivablePaymentCommand("r-1", BigDecimal("1000"), "tunai", null, null, "idem-2")
         ) as RepositoryResult.Error
         assertEquals("SESSION_NOT_OPEN", error.code)
-        assertEquals("Buka sesi kas terlebih dahulu untuk menerima pembayaran tunai.", error.message)
+        assertEquals("Buka shift dulu untuk menerima tunai.", error.message)
     }
 
     @Test

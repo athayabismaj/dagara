@@ -974,7 +974,7 @@ class CheckoutViewModel(
                 isCashSessionLoading = false,
                 cashSessionError = null,
                 errorEvent = UiText.DynamicString(
-                    "Sesi kas aktif dari data lokal. Server tidak tersambung; transaksi akan disimpan lokal."
+                    "Shift aktif. Server tidak tersambung, jadi transaksi disimpan di HP ini dulu."
                 )
             )
         }

@@ -389,7 +389,7 @@ class AppFeedbackAndStatusBannerTest {
         // Passive fallback notices are suppressed when connection is already offline/unreachable
         assertNull(
             notifier.warning(
-                title = "Sesi kas aktif dari data lokal. Server tidak tersambung. Transaksi akan disimpan lokal."
+                title = "Shift aktif. Server tidak tersambung, jadi transaksi disimpan di HP ini dulu."
             )
         )
         assertNull(
@@ -410,7 +410,7 @@ class AppFeedbackAndStatusBannerTest {
         val raceNotifier = AppNotifier()
         raceNotifier.isConnectionOfflineOrUnreachable = false
         val firstId = raceNotifier.warning(
-            title = "Sesi kas aktif dari data lokal. Server tidak tersambung."
+            title = "Shift aktif. Server tidak tersambung, jadi transaksi disimpan di HP ini dulu."
         )
         assertTrue(firstId != null)
         assertEquals(1, raceNotifier.toasts.value.size)

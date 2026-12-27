@@ -323,7 +323,7 @@ class V1ReceivableRepository(
 
         /** Pesan per `error.code` pembayaran piutang (bukan dari teks server). */
         fun receivablePaymentMessage(code: String, fallback: String): String = when (code) {
-            "SESSION_NOT_OPEN" -> "Buka sesi kas terlebih dahulu untuk menerima pembayaran tunai."
+            "SESSION_NOT_OPEN" -> "Buka shift dulu untuk menerima tunai."
             "RECEIVABLE_PAYMENT_EXCEEDS_BALANCE" -> "Nominal pembayaran melebihi sisa piutang."
             "RECEIVABLE_ALREADY_PAID" -> "Piutang ini sudah lunas."
             "RECEIVABLE_NO_UNPAID" -> "Tidak ada nota piutang yang belum lunas."

@@ -217,11 +217,11 @@ internal object UserFacingErrorMapper {
             normalizedCode == ApiErrorCodes.TRANSACTION_HAS_RECEIVABLE_PAYMENTS ->
                 "Transaksi masih memiliki pembayaran piutang aktif. Batalkan pembayaran piutang lebih dulu."
             normalizedCode == ApiErrorCodes.CASH_SESSION_NOT_FOUND ->
-                "Sesi kas tidak ditemukan."
+                "Shift tidak ditemukan."
             normalizedCode == ApiErrorCodes.SESSION_ALREADY_CLOSED ->
-                "Sesi kas sudah ditutup sebelumnya."
+                "Shift sudah ditutup sebelumnya."
             normalizedCode == ApiErrorCodes.SESSION_NOT_OPEN ->
-                "Belum ada sesi kas terbuka untuk pembayaran tunai di laci."
+                "Belum ada shift yang terbuka untuk menerima tunai."
             normalizedCode == ApiErrorCodes.RECEIVABLE_NOT_FOUND ->
                 "Catatan piutang tidak ditemukan."
             normalizedCode == ApiErrorCodes.RECEIVABLE_INACTIVE ->

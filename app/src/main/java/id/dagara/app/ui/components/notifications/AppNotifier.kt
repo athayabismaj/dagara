@@ -24,10 +24,10 @@ internal fun isPassiveConnectionOrLocalFallbackNotice(text: String?): Boolean {
     if (isExplicitUserActionConfirmation) return false
 
     return listOf(
-        "sesi kas aktif dari data lokal",
+        "shift aktif. server tidak tersambung",
         "mode kas lokal aktif",
         "server kas tidak tersambung",
-        "transaksi akan disimpan lokal",
+        "transaksi disimpan di hp ini dulu",
     ).any { it in lower }
 }
 
