@@ -68,6 +68,21 @@ Perintah ini tidak memakai jaringan. Cocokkan jumlahnya dengan yang tertulis di 
    perangkatnya. Shift yang masih terbuka di server ditutup dari sana.
 8. Simpan salinannya sampai kas hari itu cocok, kemudian hapus.
 
+## Ganti HP
+
+Tidak ada data Dagara yang ikut lewat cadangan Google atau alat pindah HP. Ini disengaja: antrean dan kunci kiriman yang
+hidup di dua HP bisa mencatat penjualan yang sama dua kali. HP baru mulai kosong, lalu mengambil semua yang sudah terkirim
+dari server. Yang belum terkirim, transaksi diparkir, dan catatan belum pasti hanya ada di HP lama.
+
+Sebelum HP lama direset, dijual, atau aplikasinya dihapus:
+
+1. Setiap akun yang pernah dipakai di HP lama masuk, lalu buka Sinkronisasi sampai tertulis "Semua data sudah terkirim".
+2. Selesaikan atau hapus transaksi diparkir, tuntaskan yang "Belum pasti tersimpan" lewat "Periksa lagi", lalu tutup shift.
+3. Pasang aplikasi di HP baru, masuk, dan daftarkan HP itu sebagai perangkat kasir. Identitas perangkat ikut HP-nya, jadi
+   HP baru selalu dianggap perangkat lain.
+
+HP lama yang rusak sebelum langkah 1 selesai: data yang belum terkirim tidak bisa diambil dari server maupun cadangan Google.
+
 ## Untuk pengembang
 
 - Menaikkan `DATABASE_VERSION` wajib disertai `Migration` di `TbTerminalDatabase.MIGRATIONS`, skema `N.json`, dan contoh isi
