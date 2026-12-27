@@ -128,6 +128,11 @@ Temuan berikut diidentifikasi saat pengerjaan Fase B2c-min namun tidak diubah pa
   menurut urutan datang. Saat komputer sibuk, permintaan anggota bisa tiba lebih dulu dan menerima jawaban outlet; form tidak terisi, sehingga
   `submit()` berhenti di validasi dan `PUT` tidak pernah dikirim. Menukar urutan kedua jawaban di test menghasilkan galat yang sama persis.
   Perbaikan: pakai `Dispatcher` MockWebServer yang menjawab menurut path, bukan antrean. Yang bermasalah test-nya, bukan aplikasinya.
+- [RENDAH] `CloseShiftOnceTest` ("penjualan yang belum terkirim masuk dulu…") dan `CashOutOnceTest` ("pasti belum tersimpan, isiannya bisa
+  diubah lagi") pernah gagal saat komputer sangat sibuk (2026-12-27): sekali saat dua Gradle berjalan bersamaan, dua kali saat diberi beban CPU
+  dan `ShiftPhone` sedang diubah sementara. Dengan `ShiftPhone` yang sekarang dan beban yang sama: lulus 10 dari 10 di
+  `feat/redesign-kasir-k5b` dan 13 dari 13 di `main`. Sebabnya **belum terbukti**. Dugaan: test tidak menunggu kabar perubahan dari Room.
+  Bila muncul lagi, periksa dulu apakah angka di halaman Kas shift memang terlambat sebelum menganggapnya masalah test saja.
 
 
 ## Kontrak Backend & Android — Identitas & Pembayaran Toko Bagian B (Desain Terkunci)
