@@ -12,10 +12,7 @@ import id.dagara.app.data.model.signedText
 import id.dagara.app.ui.common.toRupiahText
 import java.math.BigDecimal
 import java.time.Instant
-import java.time.OffsetDateTime
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 /** Slip kas shift dan laporannya lewat WhatsApp, dari satu daftar baris sehingga tulisan dan angkanya selalu sama. */
 object ShiftSlipFormatter {
@@ -24,62 +21,58 @@ object ShiftSlipFormatter {
     const val MATCHING = "Sedang mencocokkan"
     private const val NO_DETAILS = "Belum termuat"
 
-    private data class Row(val label: String, val value: String, val isStrong: Boolean = false)
-
-    private class Report(val title: String, val identity: List<Row>, val cash: List<Row>, val result: List<Row>, val notes: List<String>)
+    private class Report(val title: String, val identity: List<SlipRow>, val cash: List<SlipRow>, val result: List<SlipRow>, val notes: List<String>)
 
     fun slipBytes(session: CashSession, storeName: String, paperSize: String, zone: ZoneId, printedAt: Instant = Instant.now()): ByteArray {
         val report = session.report(zone)
         val builder = EscPosBuilder(paperSize)
         builder.align(EscPosBuilder.Alignment.CENTER)
-        if (storeName.isNotBlank()) builder.bold(true).also { b -> wrap(storeName.trim(), b.maxCharsPerLine).forEach(b::textLine) }.bold(false)
+        if (storeName.isNotBlank()) builder.bold(true).wrappedLines(storeName.trim()).bold(false)
         builder.textLine(report.title)
         builder.lineSeparator('-').align(EscPosBuilder.Alignment.LEFT)
-        fun rows(rows: List<Row>) = rows.forEach { builder.bold(it.isStrong).twoColumnOrTwoLines(it.label, it.value).bold(false) }
-        rows(report.identity)
+        builder.slipRows(report.identity)
         builder.lineSeparator('-')
-        rows(report.cash)
+        builder.slipRows(report.cash)
         builder.lineSeparator('-')
-        rows(report.result)
+        builder.slipRows(report.result)
         if (report.notes.isNotEmpty()) builder.lineSeparator('-')
-        report.notes.forEach { note -> wrap(note, builder.maxCharsPerLine).forEach(builder::textLine) }
+        report.notes.forEach(builder::wrappedLines)
         builder.feed(1).twoColumn("Kasir", "Pemilik").feed(3).twoColumn("(............)", "(............)").feed(1)
-        builder.align(EscPosBuilder.Alignment.CENTER).textLine("Dicetak ${printedAt.atZone(zone).format(TIME)}")
+        builder.align(EscPosBuilder.Alignment.CENTER).textLine("Dicetak ${printedAt.atZone(zone).slipTime()}")
         return builder.feed(3).cutPaper(fullCut = false).build()
     }
 
     fun whatsAppText(session: CashSession, storeName: String, zone: ZoneId): String {
         val report = session.report(zone)
-        fun text(rows: List<Row>) = rows.joinToString("\n") { "${it.label}: ${if (it.isStrong) "*${it.value}*" else it.value}" }
         return listOf(
             listOfNotNull(storeName.trim().takeIf(String::isNotEmpty)?.let { "*$it*" }, "*${report.title}*").joinToString("\n"),
-            text(report.identity), text(report.cash), text(report.result), report.notes.joinToString("\n"),
+            report.identity.whatsAppText(), report.cash.whatsAppText(), report.result.whatsAppText(), report.notes.joinToString("\n"),
         ).filter(String::isNotEmpty).joinToString("\n\n")
     }
 
     private fun CashSession.report(zone: ZoneId): Report {
         val isOpen = status.equals("OPEN", ignoreCase = true)
         val figures = cash?.lines
-        val details = figures?.map { Row(it.part.label, it.signedText()) }
-            ?: listOf(Row(ShiftCashPart.OPENING.label, openingCash.toRupiahText()), Row("Rincian", NO_DETAILS))
+        val details = figures?.map { SlipRow(it.part.label, it.signedText()) }
+            ?: listOf(SlipRow(ShiftCashPart.OPENING.label, openingCash.toRupiahText()), SlipRow("Rincian", NO_DETAILS))
         val counted = closingCash
         val isUncounted = isCashUncounted || counted == null
         return Report(
             title = if (isOpen) "Slip kas shift - belum ditutup" else "Slip tutup shift",
             identity = listOfNotNull(
-                Row("Nomor shift", sessionNumber?.takeIf(String::isNotBlank) ?: "Belum terkirim"),
-                Row("Kasir", userName?.takeIf(String::isNotBlank) ?: "-"),
-                terminalCode?.takeIf(String::isNotBlank)?.let { Row("Perangkat", it) },
-                Row("Buka", openedAt.timeText(zone)),
-                closedAt?.takeUnless { isOpen }?.let { Row("Tutup", it.timeText(zone)) },
-                closedByName?.takeIf { !isOpen && it.isNotBlank() && !closedByUserId.isNullOrBlank() && closedByUserId != userId }?.let { Row("Ditutup oleh", it) },
-                Row("Jenis", "Shift susulan").takeIf { isRecovered },
+                SlipRow("Nomor shift", sessionNumber?.takeIf(String::isNotBlank) ?: "Belum terkirim"),
+                SlipRow("Kasir", userName?.takeIf(String::isNotBlank) ?: "-"),
+                terminalCode?.takeIf(String::isNotBlank)?.let { SlipRow("Perangkat", it) },
+                SlipRow("Buka", openedAt.slipTime(zone)),
+                closedAt?.takeUnless { isOpen }?.let { SlipRow("Tutup", it.slipTime(zone)) },
+                closedByName?.takeIf { !isOpen && it.isNotBlank() && !closedByUserId.isNullOrBlank() && closedByUserId != userId }?.let { SlipRow("Ditutup oleh", it) },
+                SlipRow("Jenis", "Shift susulan").takeIf { isRecovered },
             ),
             cash = details,
             result = listOfNotNull(
-                Row(if (isEstimate) "Perkiraan kas" else "Kas seharusnya", expectedCash?.toRupiahText() ?: MATCHING, isStrong = true),
-                Row("Kas dihitung", if (isUncounted) NOT_COUNTED else counted!!.toRupiahText(), isStrong = true).takeUnless { isOpen },
-                Row(
+                SlipRow(if (isEstimate) "Perkiraan kas" else "Kas seharusnya", expectedCash?.toRupiahText() ?: MATCHING, isStrong = true),
+                SlipRow("Kas dihitung", if (isUncounted) NOT_COUNTED else counted!!.toRupiahText(), isStrong = true).takeUnless { isOpen },
+                SlipRow(
                     "Selisih",
                     when {
                         isUncounted -> NOT_COUNTED
@@ -98,19 +91,4 @@ object ShiftSlipFormatter {
             ),
         )
     }
-
-    /** Dipotong di antara kata; kata yang lebih panjang dari kertas diteruskan ke baris berikutnya. */
-    private fun wrap(text: String, width: Int): List<String> {
-        val lines = mutableListOf("")
-        for (word in text.split(Regex("\\s+")).flatMap { it.chunked(width) }) {
-            val last = lines.last()
-            if (last.isEmpty()) lines[lines.lastIndex] = word else if (last.length + 1 + word.length <= width) lines[lines.lastIndex] = "$last $word" else lines += word
-        }
-        return lines
-    }
-
-    private fun String.timeText(zone: ZoneId): String =
-        runCatching { OffsetDateTime.parse(this).atZoneSameInstant(zone).format(TIME) }.getOrDefault("-")
-
-    private val TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM yyyy, HH.mm", Locale.forLanguageTag("id-ID"))
 }

@@ -60,6 +60,7 @@ internal fun NavGraphBuilder.receivableGraph(navController: NavHostController, s
                     userRepository = appContainer.userRepository,
                     initialTab = PiutangTab.fromKey(tabArg),
                     today = appContainer::businessToday,
+                    proofPrinter = appContainer.paymentProofPrinter,
                     pendingSubmissionStore = appContainer.pendingSubmissionStore,
                     pendingFeedback = pendingFeedback,
                     onConsumeFeedback = {
@@ -144,6 +145,7 @@ internal fun NavGraphBuilder.receivableGraph(navController: NavHostController, s
                     customerRepository = appContainer.customerRepository,
                     offlineStatusRepository = appContainer.offlineStatusRepository,
                     today = appContainer::businessToday,
+                    proofPrinter = appContainer.paymentProofPrinter,
                     pendingFeedback = pendingFeedback,
                     onConsumeFeedback = {
                         backStackEntry.savedStateHandle[PIUTANG_PAYMENT_FEEDBACK_KEY] = null
@@ -217,6 +219,7 @@ internal fun NavGraphBuilder.receivableGraph(navController: NavHostController, s
                     customerRepository = appContainer.customerRepository,
                     offlineStatusRepository = appContainer.offlineStatusRepository,
                     today = appContainer::businessToday,
+                    proofPrinter = appContainer.paymentProofPrinter,
                     pendingSubmissionStore = appContainer.pendingSubmissionStore,
                     onBack = { navController.popBackStack() },
                     onPaymentSuccess = { feedback ->

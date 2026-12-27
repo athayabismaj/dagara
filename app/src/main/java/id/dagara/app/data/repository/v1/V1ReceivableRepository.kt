@@ -13,6 +13,7 @@ import id.dagara.app.data.model.ReceivablePage
 import id.dagara.app.data.model.ReceivablePaymentAllocation
 import id.dagara.app.data.model.ReceivablePaymentHistory
 import id.dagara.app.data.model.ReceivablePaymentHistoryPage
+import id.dagara.app.data.model.ReceivablePaymentProof
 import id.dagara.app.data.model.ReceivablePaymentReceipt
 import id.dagara.app.data.model.ReverseReceivablePaymentCommand
 import id.dagara.app.data.remote.ApiEnvelope
@@ -296,14 +297,26 @@ class V1ReceivableRepository(
     }
 
     /** Kuitansi `RCP-…`: data struk pembayaran piutang dari server. */
-    override suspend fun getReceivablePaymentReceipt(paymentId: String): RepositoryResult<ReceivablePaymentHistory> =
+    override suspend fun getReceivablePaymentReceipt(paymentId: String): RepositoryResult<ReceivablePaymentProof> =
         safeApiCall { api.paymentReceipt(paymentId) }.toRepositoryResult { envelope ->
             val receipt = envelope.data ?: return@toRepositoryResult RepositoryResult.Error("EMPTY_BODY", "Respons server kosong.")
             val history = receipt.payment.toHistory()
             RepositoryResult.Success(
-                receipt.receivableRemaining?.let { history.copy(receivableRemainingAmount = BigDecimal.valueOf(it)) } ?: history
+                ReceivablePaymentProof(
+                    payment = history.copy(
+                        receivableRemainingAmount = receipt.receivableRemaining?.rp() ?: history.receivableRemainingAmount,
+                        allocations = receipt.allocations.map { it.toAllocation() }.ifEmpty { history.allocations },
+                    ),
+                    storeName = receipt.tenantName,
+                    outletName = receipt.outletName,
+                    address = receipt.outletAddress,
+                    phone = receipt.outletPhone,
+                    header = receipt.receiptHeader,
+                    footer = receipt.receiptFooter,
+                    customerPhone = receipt.customerPhone?.takeIf(String::isNotBlank),
+                )
             )
-        }
+        }.withReceivablePaymentMessage()
 
     companion object {
         /** UI memakai `tunai`/`transfer`/`qris`; kontrak v1 `CASH`/`TRANSFER`/`QRIS`. */

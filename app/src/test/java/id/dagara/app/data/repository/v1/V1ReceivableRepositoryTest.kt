@@ -207,7 +207,7 @@ class V1ReceivableRepositoryTest {
         assertEquals(null, api.lastDueFilter)
         assertEquals(0, BigDecimal("200000").compareTo(list.data.data.single().remainingAmount))
         val receipt = repository.getReceivablePaymentReceipt("p-9") as RepositoryResult.Success
-        assertEquals(0, BigDecimal("50000").compareTo(receipt.data.receivableRemainingAmount))
+        assertEquals(0, BigDecimal("50000").compareTo(receipt.data.payment.receivableRemainingAmount))
     }
 
     @Test

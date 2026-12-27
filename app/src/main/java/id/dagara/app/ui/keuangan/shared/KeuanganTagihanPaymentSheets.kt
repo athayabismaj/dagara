@@ -226,6 +226,8 @@ internal fun TagihanPaymentDetailSheet(
     today: LocalDate,
     isTablet: Boolean,
     canCancel: Boolean,
+    /** Mengapa pembayaran ini tidak bisa dibatalkan oleh pembacanya. */
+    cancelNote: String? = null,
     colors: DagaraColorTokens,
     testTagPrefix: String,
     onDismiss: () -> Unit,
@@ -420,6 +422,11 @@ internal fun TagihanPaymentDetailSheet(
                         style = keuanganTextStyle(13.sp, 18.sp, color = colors.teksKedua),
                     )
                 }
+            }
+
+            if (cancelNote != null && !model.isReversed && !model.isReversalEntry) {
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(cancelNote, style = keuanganTextStyle(13.sp, 18.sp, color = colors.teksKedua), modifier = Modifier.testTag("$testTagPrefix-payment-cancel-note"))
             }
 
             if (canShowCancelButton) {

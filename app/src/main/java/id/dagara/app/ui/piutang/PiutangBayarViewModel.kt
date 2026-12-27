@@ -113,7 +113,7 @@ class PiutangBayarViewModel(
     /** Dibaca ulang setiap kembali ke halaman ini. Shift yang belum terkirim ikut dikirim. */
     fun refreshShift() {
         val read = readShift ?: return
-        if (_uiState.value.lastReceipt != null) return
+        if (_uiState.value.isRecorded) return
         shiftJob?.cancel()
         shiftJob = viewModelScope.launch {
             _uiState.update { it.copy(isCheckingShift = true) }
@@ -129,6 +129,7 @@ class PiutangBayarViewModel(
         method = PiutangPaymentMethod.entries.firstOrNull { it.name == savedState.get<String>(METHOD) } ?: method,
         reference = savedState[REFERENCE] ?: reference,
         notes = savedState[NOTES] ?: notes,
+        recordedPaymentId = savedState[RECORDED],
     )
 
     /** Pilihan nota baru disimpan setelah notanya pernah termuat; sebelum itu belum ada yang bisa dipilih. */
@@ -312,7 +313,7 @@ class PiutangBayarViewModel(
 
     fun submit(onSuccess: (ReceivablePaymentReceipt) -> Unit = {}) {
         val current = _uiState.value
-        if (current.isSubmitting || current.lastReceipt != null) return
+        if (current.isSubmitting || current.isRecorded) return
         if (!current.isOnline) {
             _uiState.update {
                 it.copy(submitError = "Pembayaran piutang memerlukan koneksi internet.")
@@ -335,8 +336,10 @@ class PiutangBayarViewModel(
                     if (result.payment.method == PiutangPaymentMethod.TUNAI.apiValue) onCashReceived()
                     uncertain = null
                     forgetForm()
+                    val recordedId = result.receipt.id.takeIf { readShift != null }
+                    savedState[RECORDED] = recordedId
                     _uiState.update {
-                        it.copy(isSubmitting = false, isUncertain = false, submitError = null, lastReceipt = result.receipt)
+                        it.copy(isSubmitting = false, isUncertain = false, submitError = null, lastReceipt = result.receipt, recordedPaymentId = recordedId)
                     }
                     onSuccess(result.receipt)
                 }
@@ -391,6 +394,7 @@ class PiutangBayarViewModel(
         private const val METHOD = "metode"
         private const val REFERENCE = "referensi"
         private const val NOTES = "catatan"
+        private const val RECORDED = "tersimpan"
         private const val KNOWN_REMAINING = "sisa"
 
         fun factory(

@@ -43,20 +43,20 @@ class ReceiptPrinter(
     }
 
     suspend fun isReprint(transaction: CashTransactionDetail): Boolean = withContext(Dispatchers.IO) {
-        isCashier() && (log.wasSent(transaction) || wasSentToAndroid(transaction))
+        isCashier() && (log.wasSent(transaction) || context.wasSentToAndroidPrinter(androidPrintJobName(transaction)))
     }
 
     private suspend fun bytesOf(transaction: CashTransactionDetail) = manager.receiptBytes(transaction, isReprint = isReprint(transaction))
 
-    /** Jendela cetak Android tidak mengabari aplikasi, tetapi daftar pekerjaannya bisa dibaca. */
-    private fun wasSentToAndroid(transaction: CashTransactionDetail): Boolean {
-        val name = androidPrintJobName(transaction)
-        val jobs = runCatching { (context.getSystemService(Context.PRINT_SERVICE) as? PrintManager)?.printJobs }.getOrNull().orEmpty()
-        return jobs.any { it.wasSent() && it.info.label == name }
-    }
-
-    private fun PrintJob.wasSent(): Boolean = isQueued || isStarted || isBlocked || isCompleted || isFailed
 }
+
+/** Jendela cetak Android tidak mengabari aplikasi, tetapi daftar pekerjaannya bisa dibaca. */
+internal fun Context.wasSentToAndroidPrinter(jobName: String): Boolean {
+    val jobs = runCatching { (getSystemService(Context.PRINT_SERVICE) as? PrintManager)?.printJobs }.getOrNull().orEmpty()
+    return jobs.any { it.wasSent() && it.info.label == jobName }
+}
+
+private fun PrintJob.wasSent(): Boolean = isQueued || isStarted || isBlocked || isCompleted || isFailed
 
 /** Nama pekerjaan di antrean cetak Android; dipakai lagi untuk mengenali struk yang sudah pernah dicetak. */
 internal fun androidPrintJobName(transaction: CashTransactionDetail): String =

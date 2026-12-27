@@ -68,6 +68,7 @@ import id.dagara.app.ui.keuangan.shared.TagihanPartyHeader
 import id.dagara.app.ui.piutang.components.PiutangCancelPaymentDialog
 import id.dagara.app.ui.piutang.components.PiutangPaymentDetailSheet
 import id.dagara.app.ui.piutang.components.PiutangPaymentRow
+import id.dagara.app.ui.piutang.components.PiutangStaleNotice
 import id.dagara.app.ui.piutang.components.PiutangWhatsAppSheet
 import id.dagara.app.ui.piutang.components.PiutangWhatsAppTarget
 import id.dagara.app.ui.statussinkron.LocalSyncButtonController
@@ -224,6 +225,12 @@ internal fun PiutangDetailScreen(
                                         colors = colors,
                                         modifier = Modifier.padding(bottom = 12.dp),
                                     )
+                                }
+
+                                if (state.capabilities.isCashier && state.isStale) {
+                                    item(key = "detail-stale") {
+                                        PiutangStaleNotice(state.cachedAtMillis, colors, Modifier.padding(bottom = 12.dp))
+                                    }
                                 }
 
                                 if (!state.isOnline && state.creditLimit > BigDecimal.ZERO) {
@@ -440,6 +447,7 @@ internal fun PiutangDetailScreen(
                 today = state.today,
                 isTablet = isTablet,
                 canCancel = state.capabilities.canManageReceivables,
+                cancelNote = "Hanya pemilik yang bisa membatalkan pembayaran.".takeIf { state.capabilities.isCashier },
                 colors = colors,
                 onDismiss = onClosePaymentDetail,
                 onRequestCancel = onRequestCancelPayment,
@@ -462,6 +470,7 @@ internal fun PiutangDetailScreen(
                 ),
                 initialCustomerId = state.customerId,
                 today = state.today,
+                phoneHint = MISSING_PHONE_HINT.takeIf { state.capabilities.isCashier },
                 isTablet = isTablet,
                 colors = colors,
                 onCopied = { onShowFeedback("Pesan disalin.") },

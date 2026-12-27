@@ -50,6 +50,8 @@ data class PiutangBayarUiState(
     val isUncertain: Boolean = false,
     val submitError: String? = null,
     val lastReceipt: ReceivablePaymentReceipt? = null,
+    /** Pembayaran kasir yang sudah tersimpan; bertahan saat Android mematikan aplikasi, supaya tidak dicatat lagi. */
+    val recordedPaymentId: String? = null,
     val today: LocalDate = LocalDate.now(),
     val shift: ReceivingShift = ReceivingShift.NOT_USED,
     val isCheckingShift: Boolean = false,
@@ -76,10 +78,12 @@ data class PiutangBayarUiState(
         get() = !isUncertain && method == PiutangPaymentMethod.TUNAI && (shift == ReceivingShift.CLOSED || shift == ReceivingShift.NOT_SENT)
 
     val canSubmit: Boolean
-        get() = !isSubmitting && isOnline && lastReceipt == null && (isUncertain || (!loading && validationError == null && !isWaitingForShift))
+        get() = !isSubmitting && isOnline && !isRecorded && (isUncertain || (!loading && validationError == null && !isWaitingForShift))
 
     internal val isLocked: Boolean
-        get() = isUncertain || isSubmitting || lastReceipt != null
+        get() = isUncertain || isSubmitting || isRecorded
+
+    internal val isRecorded: Boolean get() = lastReceipt != null || recordedPaymentId != null
 
     internal val isForCashier: Boolean get() = shift != ReceivingShift.NOT_USED
 }

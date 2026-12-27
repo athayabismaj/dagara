@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import id.dagara.app.data.repository.CustomerRepository
+import id.dagara.app.data.printer.PaymentProofPrinter
 import id.dagara.app.data.repository.ReceivableRepository
 import id.dagara.app.data.session.SessionUser
 import id.dagara.app.data.sync.OfflineStatusRepository
@@ -14,6 +15,8 @@ import id.dagara.app.ui.common.LocalBusinessZone
 import id.dagara.app.ui.dashboard.cashier.CashierDestination
 import id.dagara.app.ui.dashboard.cashier.CashierOwnerScreenHost
 import id.dagara.app.ui.dashboard.isOwnerPersona
+import id.dagara.app.ui.piutang.bukti.BuktiBayarHost
+import id.dagara.app.ui.piutang.bukti.buktiBayarViewModel
 import id.dagara.app.ui.statussinkron.OnSyncSucceeded
 import java.time.LocalDate
 
@@ -25,6 +28,8 @@ internal fun PiutangDetailRoute(
     customerRepository: CustomerRepository?,
     offlineStatusRepository: OfflineStatusRepository?,
     today: () -> LocalDate,
+    /** Hanya dipakai kasir; pemilik mencetak bukti A5. */
+    proofPrinter: PaymentProofPrinter? = null,
     pendingFeedback: String? = null,
     onConsumeFeedback: () -> Unit = {},
     onBack: () -> Unit,
@@ -63,6 +68,8 @@ internal fun PiutangDetailRoute(
 
     OnSyncSucceeded { viewModel.load() }
 
+    val bukti = proofPrinter?.takeIf { isCashier }?.let { buktiBayarViewModel(receivableRepository, it) }
+
     val content: @Composable () -> Unit = {
         PiutangDetailScreen(
             state = state,
@@ -80,8 +87,13 @@ internal fun PiutangDetailRoute(
             onDismissCancelDialog = viewModel::dismissCancelDialog,
             onConfirmCancelPayment = viewModel::confirmCancelPayment,
             onPrintPaymentReceipt = { payment ->
-                printPiutangPaymentReceipt(context, payment, zone)
-                viewModel.showFeedback("Mencetak bukti ${payment.paymentNumber}.")
+                if (bukti != null) {
+                    viewModel.closePaymentDetail()
+                    bukti.show(payment.id, printsNow = true)
+                } else {
+                    printPiutangPaymentReceipt(context, payment, zone)
+                    viewModel.showFeedback("Mencetak bukti ${payment.paymentNumber}.")
+                }
             },
             onShowFeedback = viewModel::showFeedback,
             onDismissFeedback = viewModel::dismissFeedback,
@@ -100,6 +112,7 @@ internal fun PiutangDetailRoute(
         ) {
             content()
         }
+        if (bukti != null) BuktiBayarHost(bukti, recorded = null, isJustRecorded = false, onDone = bukti::close)
     } else {
         content()
     }

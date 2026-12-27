@@ -70,7 +70,7 @@ class PiutangBayarFormTest {
         assertNull(vm.state.remainingChange)
     }
 
-    @Test fun `isian bertahan saat aplikasi dimatikan Android dan hilang setelah tersimpan`() = runTest(dispatcher) {
+    @Test fun `isian bertahan saat aplikasi dimatikan Android`() = runTest(dispatcher) {
         open().apply {
             onAmountChanged("50000")
             onMethodChanged(PiutangPaymentMethod.TRANSFER)
@@ -84,7 +84,13 @@ class PiutangBayarFormTest {
         assertEquals(Triple(PiutangPaymentMethod.TRANSFER, "BCA 881", "titip"), Triple(vm.state.method, vm.state.reference, vm.state.notes))
         submit(vm)
         assertEquals(50_000L, server.paidTotal)
-        assertEquals("", open().state.reference)
+    }
+
+    @Test fun `isian pembayaran yang tersimpan tidak terbawa ke pembayaran berikutnya`() = runTest(dispatcher) {
+        val first = open(isOwner = true)
+        first.onNotesChanged("titip")
+        submit(first)
+        assertEquals("", open(isOwner = true).state.notes)
     }
 
     @Test fun `sisa yang berubah selama mengisi disebutkan dan jumlah lama tidak lolos`() = runTest(dispatcher) {
@@ -158,6 +164,17 @@ class PiutangBayarFormTest {
         assertEquals("Ketukan sesudah berhasil", 1, drawerOpened)
         assertEquals(50_000L, server.paidTotal)
         assertEquals(2, server.sentPayments.size)
+    }
+
+    @Test fun `pembayaran yang sudah tersimpan tidak bisa dicatat lagi setelah Android mematikan aplikasi`() = runTest(dispatcher) {
+        val first = open()
+        first.onAmountChanged("50000")
+        submit(first)
+        val vm = open()
+        assertEquals(first.state.recordedPaymentId, vm.state.recordedPaymentId)
+        assertTrue(vm.state.recordedPaymentId != null)
+        submit(vm)
+        assertEquals(1, server.sentPayments.size)
     }
 
     @Test fun `transfer dan QRIS tidak membuka laci`() = runTest(dispatcher) {

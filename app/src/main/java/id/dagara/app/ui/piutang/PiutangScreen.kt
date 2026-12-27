@@ -71,6 +71,7 @@ import id.dagara.app.ui.piutang.components.PiutangPaymentDetailSheet
 import id.dagara.app.ui.piutang.components.PiutangPaymentFilterSheet
 import id.dagara.app.ui.piutang.components.PiutangPaymentRow
 import id.dagara.app.ui.piutang.components.PiutangSpeedDialFab
+import id.dagara.app.ui.piutang.components.PiutangStaleNotice
 import id.dagara.app.ui.piutang.components.PiutangTabletHeaderActions
 import id.dagara.app.ui.piutang.components.PiutangTagihanFilterSheet
 import id.dagara.app.ui.piutang.components.PiutangWhatsAppSheet
@@ -221,6 +222,10 @@ internal fun PiutangScreen(
                             } else Modifier
                         )
 
+                    val loadedAt = state.customersLoadedAt
+                    if (state.capabilities.isCashier && state.tagihanError != null && loadedAt != null) {
+                        PiutangStaleNotice(loadedAt, colors, Modifier.fillMaxWidth().padding(start = gutter, end = gutter, top = 12.dp))
+                    }
                     Box(modifier = bodyModifier) {
                         val content: @Composable () -> Unit = {
                             if (state.activeTab == PiutangTab.TAGIHAN) {
@@ -368,6 +373,7 @@ internal fun PiutangScreen(
                 today = state.today,
                 isTablet = isTablet,
                 canCancel = state.capabilities.canManageReceivables,
+                cancelNote = "Hanya pemilik yang bisa membatalkan pembayaran.".takeIf { state.capabilities.isCashier },
                 colors = colors,
                 onDismiss = onClosePaymentDetail,
                 onRequestCancel = onRequestCancelPayment,
@@ -378,17 +384,20 @@ internal fun PiutangScreen(
         if (state.quickBillOpen) {
             val targets = remember(state.customers, state.quickBillInvoicesByCustomer) {
                 state.customers
-                    .filter { it.totalRemaining > BigDecimal.ZERO }
+                    // Rincian yang termuat kosong berarti piutangnya baru saja lunas.
+                    .filter { it.totalRemaining > BigDecimal.ZERO && state.quickBillInvoicesByCustomer[it.customerId]?.isEmpty() != true }
                     .sortedByDescending { it.totalRemaining }
                     .map { cust ->
+                        // Rincian yang baru dimuat lebih baru daripada ringkasannya, jadi angkanya diambil dari sana.
+                        val notes = state.quickBillInvoicesByCustomer[cust.customerId]?.takeIf { it.isNotEmpty() }
                         PiutangWhatsAppTarget(
                             customerId = cust.customerId,
                             customerName = cust.customerName,
                             customerPhone = cust.customerPhone,
-                            totalRemaining = cust.totalRemaining.toLong().coerceAtLeast(0L),
-                            unpaidCount = cust.unpaidCount,
-                            nearestDueDate = cust.nearestDueDate,
-                            unpaidInvoices = state.quickBillInvoicesByCustomer[cust.customerId].orEmpty(),
+                            totalRemaining = notes?.sumOf { it.remainingAmount.toLong() } ?: cust.totalRemaining.toLong().coerceAtLeast(0L),
+                            unpaidCount = notes?.size?.toLong() ?: cust.unpaidCount,
+                            nearestDueDate = notes?.firstOrNull()?.dueDate ?: cust.nearestDueDate,
+                            unpaidInvoices = notes.orEmpty(),
                         )
                     }
             }
@@ -397,6 +406,8 @@ internal fun PiutangScreen(
                 today = state.today,
                 isTablet = isTablet,
                 isLoadingInvoices = state.quickBillLoadingCustomerId != null,
+                hasInvoiceProblem = state.quickBillFailedCustomerId != null,
+                phoneHint = MISSING_PHONE_HINT.takeIf { state.capabilities.isCashier },
                 colors = colors,
                 onSelectCustomer = onLoadQuickBillCustomer,
                 onCopied = { onShowFeedback("Pesan disalin.") },

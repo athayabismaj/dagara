@@ -90,7 +90,7 @@ class PartialListFailureTest {
         advanceUntilIdle()
         assertNull(vm.uiState.value.quickBillInvoicesByCustomer["cust-1"])
         assertNull(vm.uiState.value.quickBillLoadingCustomerId)
-        assertNotNull(vm.uiState.value.feedbackMessage)
+        assertEquals("cust-1", vm.uiState.value.quickBillFailedCustomerId)
 
         server.failReceivablesPage = null
         vm.loadQuickBillInvoices("cust-1")

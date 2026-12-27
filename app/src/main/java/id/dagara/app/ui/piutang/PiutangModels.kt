@@ -14,6 +14,7 @@ import id.dagara.app.data.repository.v1.AgingReport
 import id.dagara.app.data.session.SessionUser
 import id.dagara.app.navigation.AppAccessPolicy
 import id.dagara.app.navigation.AppCapability
+import id.dagara.app.ui.dashboard.isOwnerPersona
 import id.dagara.app.ui.keuangan.formatRupiahFull
 import id.dagara.app.ui.keuangan.shared.AgingCardBuckets
 import id.dagara.app.ui.keuangan.shared.FifoNoteInput
@@ -81,6 +82,7 @@ data class PiutangCapabilities(
     val canViewPaymentsTab: Boolean = true,
     val canManageReceivables: Boolean = false,
     val canLoadMembers: Boolean = false,
+    val isCashier: Boolean = false,
 ) {
     companion object {
         fun fromUser(user: SessionUser?): PiutangCapabilities {
@@ -91,6 +93,7 @@ data class PiutangCapabilities(
                 canViewPaymentsTab = AppAccessPolicy.can(caps, AppCapability.RECEIVABLE_PAYMENTS),
                 canManageReceivables = AppAccessPolicy.can(caps, AppCapability.ADJUST_RECEIVABLES),
                 canLoadMembers = AppAccessPolicy.can(caps, AppCapability.USER_MANAGEMENT),
+                isCashier = user != null && !isOwnerPersona(user.role),
             )
         }
     }
@@ -195,6 +198,7 @@ data class PiutangUiState(
     val customers: List<CustomerReceivableSummary> = emptyList(),
     /** Jumlah pelanggan menurut server; null bila belum dimuat. */
     val customerCount: Long? = null,
+    val customersLoadedAt: Long? = null,
     /** Total piutang seluruh pelanggan dari server; null bila belum dimuat. */
     val serverTotal: PiutangServerTotal? = null,
     val noteMatches: PiutangNoteMatches = PiutangNoteMatches(),
@@ -229,6 +233,7 @@ data class PiutangUiState(
     val quickBillOpen: Boolean = false,
     val quickBillInvoicesByCustomer: Map<String, List<Receivable>> = emptyMap(),
     val quickBillLoadingCustomerId: String? = null,
+    val quickBillFailedCustomerId: String? = null,
 
     val feedbackMessage: String? = null,
 ) {
@@ -485,6 +490,8 @@ internal fun buildPiutangWhatsAppMessage(
     nearestDueDate: String?,
     format: WhatsAppMessageFormat,
     bankAccounts: List<ReceiptBankAccountDto> = emptyList(),
+    /** Menurut ringkasan pelanggan bila rincian notanya belum dimuat. */
+    unpaidCount: Long = unpaidInvoices.size.toLong(),
 ): String {
     val cleanStore = storeName.trim().ifBlank { "Toko" }
     val nearestLabel = parseLocalDate(nearestDueDate)?.let(::formatDateWithYear) ?: "-"
@@ -512,7 +519,7 @@ internal fun buildPiutangWhatsAppMessage(
             appendLine("Kami informasikan rekap tagihanmu di $cleanStore:")
             appendLine()
             appendLine("• Total sisa tagihan: $totalLabel")
-            appendLine("• Jumlah nota: ${unpaidInvoices.size} nota belum lunas")
+            appendLine("• Jumlah nota: $unpaidCount nota belum lunas")
             appendLine("• Jatuh tempo terdekat: $nearestLabel")
             appendLine()
             appendLine(transferLine)

@@ -253,7 +253,8 @@ class PiutangBayarViewModelTest {
         }
         override suspend fun getReceivablePayments(page: Int, limit: Int, receivableId: String?, customerId: String?, method: String?, userId: String?, customerSearch: String?, receiverSearch: String?, status: String?, dateFrom: String?, dateTo: String?) =
             RepositoryResult.Success(ReceivablePaymentHistoryPage(emptyList(), 0L, 1, limit, 1))
-        override suspend fun getReceivablePaymentReceipt(paymentId: String): RepositoryResult<ReceivablePaymentHistory> = error("unused")
+        override suspend fun getReceivablePaymentReceipt(paymentId: String) = error("unused")
+        override suspend fun getReceivablePaymentDetail(paymentId: String): RepositoryResult<ReceivablePaymentHistory> = error("unused")
         override suspend fun reverseReceivablePayment(command: ReverseReceivablePaymentCommand): RepositoryResult<ReceivablePaymentReceipt> = error("unused")
     }
 }

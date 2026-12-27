@@ -12,6 +12,7 @@ import android.print.PrintDocumentAdapter
 import android.print.PrintDocumentInfo
 import android.print.PrintManager
 import android.print.pdf.PrintedPdfDocument
+import id.dagara.app.data.printer.paymentProofJobName
 import id.dagara.app.ui.keuangan.formatRupiahFull
 import java.io.FileOutputStream
 import java.time.ZoneId
@@ -45,7 +46,7 @@ internal fun printTagihanPaymentReceipt(
 ) {
     val printManager = context.getSystemService(Context.PRINT_SERVICE) as? PrintManager ?: return
     printManager.print(
-        "Bukti-${receipt.paymentNumber}",
+        paymentProofJobName(receipt.paymentNumber),
         TagihanReceiptPrintAdapter(context, receipt),
         PrintAttributes.Builder()
             .setMediaSize(PrintAttributes.MediaSize.ISO_A5)

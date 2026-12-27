@@ -44,6 +44,8 @@ data class PiutangDetailUiState(
     val error: String? = null,
     val isOnline: Boolean = true,
     val cachedAtMillis: Long = System.currentTimeMillis(),
+    /** Pemuatan terakhir gagal, jadi yang tampil adalah data [cachedAtMillis]. */
+    val isStale: Boolean = false,
     val today: LocalDate = LocalDate.now(),
     val capabilities: PiutangCapabilities = PiutangCapabilities(),
 
@@ -156,6 +158,7 @@ class PiutangDetailViewModel(
                         receivables = invoices,
                         payments = paymentsList,
                         loading = false,
+                        isStale = failure != null && invoices.isNotEmpty(),
                         error = notesResult.loadFailureText().takeIf { invoices.isEmpty() },
                         feedbackMessage = if (failure != null && invoices.isNotEmpty()) STALE_DATA else it.feedbackMessage,
                         cachedAtMillis = if (failure == null) System.currentTimeMillis() else it.cachedAtMillis,

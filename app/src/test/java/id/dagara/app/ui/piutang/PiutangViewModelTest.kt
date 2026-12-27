@@ -200,7 +200,8 @@ class PiutangViewModelTest {
         override suspend fun createReceivablePayment(command: CreateReceivablePaymentCommand): RepositoryResult<ReceivablePaymentReceipt> = error("unused")
         override suspend fun getReceivablePayments(page: Int, limit: Int, receivableId: String?, customerId: String?, method: String?, userId: String?, customerSearch: String?, receiverSearch: String?, status: String?, dateFrom: String?, dateTo: String?) =
             RepositoryResult.Success(ReceivablePaymentHistoryPage(samplePiutangPayments(), 3L, 1, limit, 1))
-        override suspend fun getReceivablePaymentReceipt(paymentId: String): RepositoryResult<ReceivablePaymentHistory> =
+        override suspend fun getReceivablePaymentReceipt(paymentId: String) = error("unused")
+        override suspend fun getReceivablePaymentDetail(paymentId: String): RepositoryResult<ReceivablePaymentHistory> =
             detailById[paymentId]?.let { RepositoryResult.Success(it) } ?: RepositoryResult.Error("NOT_FOUND", "missing")
         override suspend fun reverseReceivablePayment(command: ReverseReceivablePaymentCommand) = onReverse(command)
     }

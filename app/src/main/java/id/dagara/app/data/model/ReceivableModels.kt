@@ -187,6 +187,30 @@ data class ReceivablePaymentHistory(
     val allocations: List<ReceivablePaymentAllocation> = emptyList(),
 )
 
+/** Isi bukti bayar menurut server. Identitas toko mengikuti outlet tempat uangnya diterima. */
+data class ReceivablePaymentProof(
+    val payment: ReceivablePaymentHistory,
+    val storeName: String,
+    val outletName: String,
+    val address: String?,
+    val phone: String?,
+    val header: String?,
+    val footer: String?,
+    val customerPhone: String?,
+)
+
+/** Seluruh piutang seorang pelanggan yang belum dibayar. */
+data class CustomerDebt(val remaining: BigDecimal, val nearestDueDate: String?)
+
+/** Satu nota yang ikut terbayar, dengan sisanya tepat setelah pembayaran itu. */
+data class PaidNote(val number: String, val paid: BigDecimal, val remaining: BigDecimal)
+
+fun ReceivablePaymentHistory.paidNotes(): List<PaidNote> =
+    allocations.toPaidNotes().ifEmpty { listOf(PaidNote(receivableNumber ?: transactionId ?: "Nota", amount, balanceAfter)) }
+
+fun List<ReceivablePaymentAllocation>.toPaidNotes(): List<PaidNote> =
+    sortedBy { it.allocationOrder }.map { PaidNote(it.receivableNumber ?: it.transactionReceiptNumber ?: "Nota ${it.allocationOrder}", it.amount, it.balanceAfter) }
+
 data class ReceivablePaymentHistoryPage(
     val data: List<ReceivablePaymentHistory>,
     val total: Long,

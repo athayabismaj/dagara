@@ -31,7 +31,7 @@ import id.dagara.app.ui.theme.rememberDagaraColors
 /** Yang harus diketahui kasir sebelum mengisi: shiftnya, dan sisa piutang yang berubah. */
 @Composable
 internal fun BayarPiutangNotices(state: PiutangBayarUiState, onOpenShift: () -> Unit, onCheckShift: () -> Unit, colors: DagaraColorTokens) {
-    if (state.isUncertain || state.lastReceipt != null) return
+    if (state.isUncertain || state.isRecorded) return
     Column(modifier = Modifier.padding(bottom = if (state.hasNotices) 16.dp else 0.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         state.remainingChange?.let { change ->
             Text(

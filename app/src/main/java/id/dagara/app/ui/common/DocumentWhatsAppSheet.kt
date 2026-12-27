@@ -60,7 +60,6 @@ import id.dagara.app.ui.keuangan.shared.SheetIconButton
 import id.dagara.app.ui.piutang.parseWhatsAppFormattedText
 import id.dagara.app.ui.theme.DagaraColorTokens
 import id.dagara.app.ui.theme.LocalDagaraColors
-import java.net.URLEncoder
 
 const val NON_INDONESIAN_PHONE_ERROR = "Nomor harus nomor Indonesia (+62)."
 private const val MIN_INDONESIAN_LOCAL_DIGITS = 9
@@ -133,32 +132,6 @@ fun formatWhatsAppOpenedToast(displayPhone: String): String =
 fun copyDocumentTextToClipboard(context: Context, label: String, text: String) {
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
     clipboard?.setPrimaryClip(ClipData.newPlainText(label, text))
-}
-
-fun openWhatsAppWithMessage(
-    context: Context,
-    validation: IndonesianPhoneValidation.Valid,
-    message: String,
-): Boolean {
-    val encoded = URLEncoder.encode(message, "UTF-8")
-    val uri = Uri.parse("https://api.whatsapp.com/send?phone=${validation.e164Digits}&text=$encoded")
-    val directIntent = Intent(Intent.ACTION_VIEW, uri).apply {
-        flags = Intent.FLAG_ACTIVITY_NEW_TASK
-    }
-    return runCatching {
-        context.startActivity(directIntent)
-        true
-    }.getOrElse {
-        runCatching {
-            val fallback = Intent(Intent.ACTION_SEND).apply {
-                type = "text/plain"
-                putExtra(Intent.EXTRA_TEXT, message)
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK
-            }
-            context.startActivity(Intent.createChooser(fallback, "Buka WhatsApp"))
-            true
-        }.getOrDefault(false)
-    }
 }
 
 private fun readPhoneFromContactUri(context: Context, uri: Uri): String? {
@@ -441,7 +414,7 @@ internal fun DocumentWhatsAppSheet(
                 icon = KeuanganIcons.Chat,
                 onClick = {
                     val target = validPhone ?: return@PrimarySheetButton
-                    openWhatsAppWithMessage(context, target, messageText)
+                    openWhatsApp(context, target.e164Digits, messageText)
                     onOpened(target.displayFormatted)
                     onDismiss()
                 },

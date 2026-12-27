@@ -427,11 +427,8 @@ class PiutangViewModel(
     }
 
     fun openQuickBill() {
-        _uiState.update { it.copy(quickBillOpen = true) }
-        val firstWithDebt = _uiState.value.customers.firstOrNull { it.totalRemaining.signum() > 0 }
-        if (firstWithDebt != null) {
-            loadQuickBillInvoices(firstWithDebt.customerId)
-        }
+        // Lembarnya sendiri yang meminta rincian pelanggan yang tampil. Rincian lama dibuang karena bisa sudah dicicil.
+        _uiState.update { it.copy(quickBillOpen = true, quickBillInvoicesByCustomer = emptyMap(), quickBillFailedCustomerId = null) }
     }
 
     fun closeQuickBill() {
@@ -441,7 +438,7 @@ class PiutangViewModel(
     fun loadQuickBillInvoices(customerId: String) {
         if (_uiState.value.quickBillInvoicesByCustomer.containsKey(customerId)) return
         viewModelScope.launch {
-            _uiState.update { it.copy(quickBillLoadingCustomerId = customerId) }
+            _uiState.update { it.copy(quickBillLoadingCustomerId = customerId, quickBillFailedCustomerId = null) }
             try {
                 val result = receivableRepository.getAllReceivables(customerId)
                 _uiState.update { current ->
@@ -454,7 +451,7 @@ class PiutangViewModel(
                         )
                         else -> current.copy(
                             quickBillLoadingCustomerId = stillLoading,
-                            feedbackMessage = "Rincian nota belum bisa dimuat. Coba lagi.",
+                            quickBillFailedCustomerId = customerId,
                         )
                     }
                 }
@@ -482,6 +479,7 @@ class PiutangViewModel(
                         it.copy(
                             customers = result.data.rows,
                             customerCount = result.data.total,
+                            customersLoadedAt = System.currentTimeMillis(),
                             tagihanLoading = false,
                             tagihanError = null,
                         )
