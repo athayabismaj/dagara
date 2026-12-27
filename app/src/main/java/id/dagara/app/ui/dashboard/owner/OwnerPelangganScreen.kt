@@ -50,7 +50,6 @@ import id.dagara.app.ui.customers.CustomerCategoryFilter
 import id.dagara.app.ui.customers.CustomerListUiState
 import id.dagara.app.ui.customers.CustomerStatusFilter
 import id.dagara.app.ui.dashboard.LocalBackofficePageNavigation
-import id.dagara.app.ui.dashboard.cashier.LocalCashierScreenChrome
 import id.dagara.app.ui.dashboard.admin.AdminDestination
 import id.dagara.app.ui.dashboard.admin.LocalAdminDestinationNavigator
 import id.dagara.app.ui.theme.OwnerLine
@@ -137,8 +136,7 @@ internal fun OwnerPelangganRoute(
 ) {
     val destinationNavigator = LocalAdminDestinationNavigator.current
     val pageBack = LocalBackofficePageNavigation.current.onBack
-    val cashierChrome = LocalCashierScreenChrome.current
-    val navigateBack: () -> Unit = onBack ?: pageBack ?: cashierChrome?.onBack ?: {
+    val navigateBack: () -> Unit = onBack ?: pageBack ?: {
         destinationNavigator?.invoke(AdminDestination.MoreHub) ?: onDashboardClick()
     }
 

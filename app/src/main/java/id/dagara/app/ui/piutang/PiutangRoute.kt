@@ -14,8 +14,8 @@ import id.dagara.app.data.repository.UserRepository
 import id.dagara.app.data.repository.v1.ReportsRepository
 import id.dagara.app.data.session.SessionUser
 import id.dagara.app.ui.common.LocalBusinessZone
-import id.dagara.app.ui.dashboard.cashier.CashierDestination
-import id.dagara.app.ui.dashboard.cashier.CashierOwnerScreenHost
+import id.dagara.app.ui.kasir.shell.KasirMenu
+import id.dagara.app.ui.kasir.shell.KasirShell
 import id.dagara.app.ui.dashboard.isOwnerPersona
 import id.dagara.app.ui.produk.shared.OnScreenResumed
 import id.dagara.app.ui.piutang.bukti.BuktiBayarHost
@@ -43,7 +43,6 @@ internal fun PiutangRoute(
     onAddAdjustmentClick: () -> Unit,
     onAddOpeningBalanceClick: () -> Unit,
     onDashboardClick: () -> Unit = {},
-    onCustomersClick: () -> Unit = {},
     onLogout: () -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -132,18 +131,11 @@ internal fun PiutangRoute(
     }
 
     if (isCashier) {
-        CashierOwnerScreenHost(
+        KasirShell(
             userName = sessionUser.name,
             role = sessionUser.role,
-            activeDestination = if (state.activeTab == PiutangTab.PEMBAYARAN) {
-                CashierDestination.ReceivablePayments
-            } else {
-                CashierDestination.Receivables
-            },
-            onBack = onBack,
+            activeMenu = KasirMenu.LAPORAN,
             onLogout = onLogout,
-            onCustomersClick = onCustomersClick,
-            onReceivablePaymentsClick = { viewModel.selectTab(PiutangTab.PEMBAYARAN) },
         ) {
             content()
         }

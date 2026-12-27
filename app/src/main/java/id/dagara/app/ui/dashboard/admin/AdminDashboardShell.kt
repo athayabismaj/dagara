@@ -1,155 +1,17 @@
 package id.dagara.app.ui.dashboard.admin
 
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.annotation.StringRes
 import id.dagara.app.R
-import id.dagara.app.ui.dashboard.BackofficeAdaptiveShell
 import id.dagara.app.ui.dashboard.BackofficeSection
-import id.dagara.app.ui.dashboard.cashier.CashierDestination
-import id.dagara.app.navigation.AppAccessPolicy
-import id.dagara.app.navigation.AppCapability
-import id.dagara.app.ui.common.LocalStoreIdentity
-import id.dagara.app.ui.common.displayStoreName
-import id.dagara.app.ui.dashboard.cashier.toKasirMenu
-import id.dagara.app.ui.kasir.shell.KasirShell
 
 internal val LocalAdminDestinationNavigator = staticCompositionLocalOf<((AdminDestination) -> Unit)?> { null }
-
-@Composable
-fun AdminDashboardShell(
-    userName: String,
-    role: String,
-    activeDestination: AdminDestination,
-    onDashboardClick: () -> Unit,
-    onProductsClick: () -> Unit,
-    onAddProductClick: () -> Unit = onProductsClick,
-    onProductCategoriesClick: () -> Unit = onProductsClick,
-    onProductUnitsClick: () -> Unit = onProductsClick,
-    onCashReconciliationClick: () -> Unit = {},
-    onSalesTransactionsClick: () -> Unit = {},
-    onReportsClick: () -> Unit = {},
-    onSyncCenterClick: () -> Unit = {},
-    onPriceManagementClick: () -> Unit = {},
-    onStockOpnameClick: () -> Unit = {},
-    onStockOpnameFormClick: () -> Unit = onStockOpnameClick,
-    onIncomingGoodsClick: () -> Unit = {},
-    onIncomingGoodsFormClick: () -> Unit = onIncomingGoodsClick,
-    onSuppliersClick: () -> Unit = onIncomingGoodsClick,
-    onPurchaseHistoryClick: () -> Unit = onIncomingGoodsClick,
-    onStockReportClick: () -> Unit = onReportsClick,
-    onSupplierDebtsClick: () -> Unit = {},
-    onCashExpensesClick: () -> Unit = onCashReconciliationClick,
-    onReceivablesClick: () -> Unit = {},
-    onReceivablePaymentsClick: () -> Unit = onReceivablesClick,
-    onCustomersClick: () -> Unit = {},
-    onOperationalAuditClick: () -> Unit = {},
-    onUserManagementClick: () -> Unit = {},
-    onSecurityLogClick: () -> Unit = {},
-    onProfileClick: () -> Unit = {},
-    onSettingsClick: () -> Unit = {},
-    onStoreSettingsClick: () -> Unit = onSettingsClick,
-    onDeviceSettingsClick: () -> Unit = onSettingsClick,
-    pageTitle: String? = null,
-    onBack: (() -> Unit)? = null,
-    showPageHeader: Boolean = true,
-    showBottomBar: Boolean = true,
-    topBarActions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {},
-    onLogout: () -> Unit,
-    content: @Composable (Modifier) -> Unit
-) {
-    val destinationNavigator = LocalAdminDestinationNavigator.current
-    fun navigateOrFallback(destination: AdminDestination, fallback: () -> Unit): () -> Unit = {
-        destinationNavigator?.invoke(destination) ?: fallback()
-    }
-
-    fun selectSection(section: BackofficeSection) {
-        when (section) {
-            BackofficeSection.HOME -> navigateOrFallback(AdminDestination.Dashboard, onDashboardClick)()
-            BackofficeSection.TRANSACTIONS -> navigateOrFallback(AdminDestination.TransactionsHub, onSalesTransactionsClick)()
-            BackofficeSection.FINANCE -> navigateOrFallback(AdminDestination.FinanceHub, onReceivablesClick)()
-            BackofficeSection.STOCK -> navigateOrFallback(AdminDestination.StockHub, onProductsClick)()
-            BackofficeSection.MENU -> navigateOrFallback(AdminDestination.MoreHub, onSettingsClick)()
-        }
-    }
-
-    if (!AppAccessPolicy.can(role, AppCapability.BACKOFFICE)) {
-        val cashierDestination = activeDestination.toCashierDestination()
-        KasirShell(
-            userName = userName,
-            role = role,
-            activeMenu = cashierDestination.toKasirMenu(),
-            onLogout = onLogout,
-        ) { content(Modifier.fillMaxSize()) }
-        return
-    }
-
-    val storeName = LocalStoreIdentity.current.displayStoreName()
-    BackofficeAdaptiveShell(
-        userName = userName,
-        role = role,
-        activeSection = activeDestination.backofficeSection(role),
-        onSectionSelected = ::selectSection,
-        onProfileClick = navigateOrFallback(AdminDestination.Profile, onProfileClick),
-        onSettingsClick = navigateOrFallback(AdminDestination.Settings, onSettingsClick),
-        onSyncCenterClick = navigateOrFallback(AdminDestination.SyncCenter, onSyncCenterClick),
-        onReportsClick = navigateOrFallback(AdminDestination.Reports, onReportsClick),
-        onLogout = onLogout,
-        pageTitle = pageTitle ?: activeDestination.backofficePageTitleRes()?.let { stringResource(it) }
-            ?: activeDestination.backofficeHeaderTitle(role),
-        pageSubtitle = activeDestination.backofficeHeaderSubtitle(role, storeName),
-        onBack = onBack,
-        topBarActions = topBarActions,
-        showPageHeader = showPageHeader,
-        showProfileMenu = activeDestination.isBackofficeRootDestination(),
-        showBottomBar = showBottomBar && activeDestination.isBackofficeRootDestination(),
-        isRootDestination = activeDestination.isBackofficeRootDestination(),
-    ) { contentModifier ->
-        content(contentModifier)
-    }
-}
-
-internal fun AdminDestination.toCashierDestination(): CashierDestination = when (this) {
-    AdminDestination.NewTransaction,
-    AdminDestination.Products,
-    AdminDestination.ProductsRestock -> CashierDestination.Pos
-    AdminDestination.CashierCashSession,
-    AdminDestination.CashReconciliation,
-    AdminDestination.CashSessionHistory,
-    AdminDestination.CashExpenses -> CashierDestination.CashSession
-    AdminDestination.CashierTransactionHistory,
-    AdminDestination.SalesTransactions -> CashierDestination.TransactionHistory
-    AdminDestination.Receivables,
-    AdminDestination.OpeningReceivableForm,
-    AdminDestination.AdjustmentReceivableForm -> CashierDestination.Receivables
-    AdminDestination.ReceivablePayments -> CashierDestination.ReceivablePayments
-    AdminDestination.Customers,
-    AdminDestination.CustomerForm -> CashierDestination.Customers
-    AdminDestination.Profile -> CashierDestination.Profile
-    AdminDestination.Settings,
-    AdminDestination.DeviceSettings -> CashierDestination.Settings
-    AdminDestination.MoreHub -> CashierDestination.Menu
-    else -> CashierDestination.Dashboard
-}
 
 internal fun AdminDestination.isBackofficeRootDestination(): Boolean = when (this) {
     AdminDestination.Dashboard,
     AdminDestination.TransactionsHub,
     AdminDestination.FinanceHub,
     AdminDestination.StockHub -> true
-    else -> false
-}
-
-internal fun AdminDestination.isCashierPrimaryDestination(): Boolean = when (this) {
-    AdminDestination.Dashboard,
-    AdminDestination.NewTransaction,
-    AdminDestination.CashierCashSession,
-    AdminDestination.CashierTransactionHistory,
-    AdminDestination.Receivables,
-    AdminDestination.MoreHub -> true
     else -> false
 }
 

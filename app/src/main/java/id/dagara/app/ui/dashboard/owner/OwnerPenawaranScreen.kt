@@ -64,7 +64,6 @@ import id.dagara.app.data.model.QuotationSummary
 import id.dagara.app.ui.components.RefreshableContent
 import id.dagara.app.ui.components.TopFloatingCapsule
 import id.dagara.app.ui.dashboard.LocalBackofficePageNavigation
-import id.dagara.app.ui.dashboard.cashier.LocalCashierScreenChrome
 import id.dagara.app.ui.dashboard.admin.AdminDestination
 import id.dagara.app.ui.dashboard.admin.LocalAdminDestinationNavigator
 import id.dagara.app.ui.quotations.ALL_QUOTATION_STATUSES
@@ -94,7 +93,6 @@ private val QuotationCancelledBorder = Color(0xFFF5C6D3)
 internal fun OwnerPenawaranRoute(
     uiState: QuotationsUiState,
     storeName: String,
-    canConvertToPos: Boolean,
     isSearchExpanded: Boolean,
     showFilterPopup: Boolean,
     onOpenSearch: () -> Unit,
@@ -107,7 +105,6 @@ internal fun OwnerPenawaranRoute(
     onOpenDetail: (String) -> Unit,
     onDismissDetail: () -> Unit,
     onUpdateStatus: (String, QuotationStatus) -> Unit,
-    onConvertToTransaction: (QuotationDetail) -> Unit,
     onRefresh: () -> Unit,
     onLoadNextPage: () -> Unit,
     onRetryLoadMore: (Int) -> Unit,
@@ -116,13 +113,11 @@ internal fun OwnerPenawaranRoute(
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
     autoFocusSearch: Boolean = true,
-    showOwnerConversionHint: Boolean = false,
 ) {
     val context = LocalContext.current
     val destinationNavigator = LocalAdminDestinationNavigator.current
     val pageBack = LocalBackofficePageNavigation.current.onBack
-    val cashierChrome = LocalCashierScreenChrome.current
-    val navigateBack: () -> Unit = pageBack ?: cashierChrome?.onBack ?: onBack ?: {
+    val navigateBack: () -> Unit = pageBack ?: onBack ?: {
         destinationNavigator?.invoke(AdminDestination.MoreHub) ?: Unit
     }
 
@@ -300,8 +295,6 @@ internal fun OwnerPenawaranRoute(
         OwnerPenawaranDetailModal(
             detail = detail,
             storeName = storeName,
-            canConvertToPos = canConvertToPos,
-            showOwnerConversionHint = showOwnerConversionHint,
             isMutating = uiState.isMutating,
             onDismiss = onDismissDetail,
             onPrintPdf = { printQuotationPdf(context, detail, storeName) },
@@ -311,11 +304,7 @@ internal fun OwnerPenawaranRoute(
                     onUpdateStatus(detail.id, QuotationStatus.SENT)
                 }
             },
-            onCancel = { onUpdateStatus(detail.id, QuotationStatus.CANCELLED) },
-            onConvertToTransaction = {
-                onDismissDetail()
-                onConvertToTransaction(detail)
-            }
+            onCancel = { onUpdateStatus(detail.id, QuotationStatus.CANCELLED) }
         )
     }
 }
@@ -689,14 +678,11 @@ internal fun OwnerPenawaranRow(
 internal fun OwnerPenawaranDetailModal(
     detail: QuotationDetail,
     storeName: String,
-    canConvertToPos: Boolean,
     isMutating: Boolean,
     onDismiss: () -> Unit,
     onPrintPdf: () -> Unit,
     onShareText: () -> Unit,
     onCancel: () -> Unit,
-    onConvertToTransaction: () -> Unit,
-    showOwnerConversionHint: Boolean = false,
 ) {
     val isEditable = detail.status == QuotationStatus.DRAFT || detail.status == QuotationStatus.SENT
     val isCancelled = detail.status == QuotationStatus.CANCELLED
@@ -720,13 +706,10 @@ internal fun OwnerPenawaranDetailModal(
                 OwnerPenawaranDetailFooter(
                     isTablet = isTablet,
                     isEditable = isEditable,
-                    canConvertToPos = canConvertToPos,
-                    showOwnerConversionHint = showOwnerConversionHint,
                     isMutating = isMutating,
                     onShareText = onShareText,
                     onPrintPdf = onPrintPdf,
-                    onCancel = onCancel,
-                    onConvertToTransaction = onConvertToTransaction
+                    onCancel = onCancel
                 )
             }
         ) {
@@ -1040,13 +1023,10 @@ private fun QuotationDetailDivider() {
 private fun OwnerPenawaranDetailFooter(
     isTablet: Boolean,
     isEditable: Boolean,
-    canConvertToPos: Boolean,
-    showOwnerConversionHint: Boolean,
     isMutating: Boolean,
     onShareText: () -> Unit,
     onPrintPdf: () -> Unit,
     onCancel: () -> Unit,
-    onConvertToTransaction: () -> Unit
 ) {
     val startEndPadding = if (isTablet) 24.dp else 20.dp
     val buttonShape = RoundedCornerShape(16.dp)
@@ -1070,13 +1050,7 @@ private fun OwnerPenawaranDetailFooter(
                 .padding(start = startEndPadding, top = 12.dp, end = startEndPadding, bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            OwnerPenawaranV1DetailActionOrHint(
-                canConvertToPos = canConvertToPos,
-                showOwnerConversionHint = showOwnerConversionHint,
-                isEditable = isEditable,
-                isMutating = isMutating,
-                onConvertToTransaction = onConvertToTransaction,
-            )
+            if (isEditable) OwnerPenawaranKonversiHint()
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1500,13 +1474,11 @@ internal fun OwnerPenawaranDetailPhonePreview() {
         OwnerPenawaranDetailModal(
             detail = sampleReferenceQuotationDetail(),
             storeName = "TB Maju Jaya",
-            canConvertToPos = false,
             isMutating = false,
             onDismiss = {},
             onPrintPdf = {},
             onShareText = {},
-            onCancel = {},
-            onConvertToTransaction = {}
+            onCancel = {}
         )
     }
 }

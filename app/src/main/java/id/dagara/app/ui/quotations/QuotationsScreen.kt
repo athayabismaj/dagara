@@ -28,8 +28,6 @@ fun QuotationsScreen(
     OwnerPenawaranRoute(
         uiState = uiState,
         storeName = storeName,
-        canConvertToPos = false,
-        showOwnerConversionHint = true,
         isSearchExpanded = isSearchExpanded,
         showFilterPopup = showFilterPopup,
         onOpenSearch = { isSearchExpanded = true },
@@ -45,7 +43,6 @@ fun QuotationsScreen(
         onOpenDetail = viewModel::openDetail,
         onDismissDetail = viewModel::dismissDetail,
         onUpdateStatus = viewModel::updateStatus,
-        onConvertToTransaction = {},
         onRefresh = viewModel::refresh,
         onLoadNextPage = viewModel::loadNextPage,
         onRetryLoadMore = viewModel::retryLoadMore,

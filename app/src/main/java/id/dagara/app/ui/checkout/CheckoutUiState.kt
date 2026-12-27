@@ -215,12 +215,6 @@ data class ActiveCashSessionUi(
     val sessionNumber: String? = null,
 )
 
-/** Sesi yang hanya ada di perangkat (belum punya id server) → mutasi kas wajib lewat antrean lokal. */
-fun ActiveCashSessionUi?.isLocalOnlySession(): Boolean {
-    val id = this?.serverId?.trim().orEmpty()
-    return id.isEmpty() || id.startsWith("LOCAL-", ignoreCase = true)
-}
-
 data class Product(
     val productId: String,
     val name: String,

@@ -79,8 +79,6 @@ class ForgotPinBehaviorTest {
                     PinScreen(
                         viewModel = authVm,
                         userName = "Hendra Wijaya",
-                        userRoleLabel = "Pemilik",
-                        isOwner = true,
                         forgotPinEntryState = entryState,
                         onConsumeForgotPinNotice = forgotVm::consumeEntryNotice,
                         onUnlockSuccess = {},
@@ -222,8 +220,6 @@ class ForgotPinBehaviorTest {
                     PinScreen(
                         state = PinUiState(
                             userName = "Sari Lestari",
-                            userRoleLabel = "Kasir",
-                            isOwner = false,
                             initials = "SL",
                             isLockedOut = lockedOut,
                             lockoutSecondsRemaining = 42L,

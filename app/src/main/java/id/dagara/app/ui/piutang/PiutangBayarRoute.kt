@@ -16,8 +16,8 @@ import id.dagara.app.data.repository.CustomerRepository
 import id.dagara.app.data.repository.ReceivableRepository
 import id.dagara.app.data.session.SessionUser
 import id.dagara.app.data.sync.OfflineStatusRepository
-import id.dagara.app.ui.dashboard.cashier.CashierDestination
-import id.dagara.app.ui.dashboard.cashier.CashierOwnerScreenHost
+import id.dagara.app.ui.kasir.shell.KasirMenu
+import id.dagara.app.ui.kasir.shell.KasirShell
 import id.dagara.app.ui.dashboard.isOwnerPersona
 import id.dagara.app.ui.keuangan.formatRupiahFull
 import id.dagara.app.ui.piutang.bukti.BuktiBayarHost
@@ -46,7 +46,6 @@ internal fun PiutangBayarRoute(
     proofPrinter: PaymentProofPrinter? = null,
     onDashboardClick: () -> Unit = {},
     onReceivablesClick: () -> Unit = {},
-    onCustomersClick: () -> Unit = {},
     onLogout: () -> Unit = {},
 ) {
     val isCashier = !isOwnerPersona(sessionUser.role)
@@ -92,13 +91,11 @@ internal fun PiutangBayarRoute(
     }
 
     if (isCashier) {
-        CashierOwnerScreenHost(
+        KasirShell(
             userName = sessionUser.name,
             role = sessionUser.role,
-            activeDestination = CashierDestination.Receivables,
-            onBack = onBack,
+            activeMenu = KasirMenu.LAPORAN,
             onLogout = onLogout,
-            onCustomersClick = onCustomersClick,
         ) {
             content()
         }

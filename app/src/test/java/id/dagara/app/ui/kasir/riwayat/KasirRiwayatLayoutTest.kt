@@ -1,4 +1,4 @@
-package id.dagara.app.ui.dashboard.cashier
+package id.dagara.app.ui.kasir.riwayat
 
 import android.app.Application
 import androidx.compose.foundation.layout.Box
@@ -19,6 +19,8 @@ import id.dagara.app.ui.theme.DagaraTheme
 import id.dagara.app.ui.transaksi.detail.DetailStrukScreen
 import id.dagara.app.ui.transaksi.riwayat.RiwayatPenjualanScreen
 import id.dagara.app.ui.transaksi.riwayat.RiwayatPenjualanUiState
+import id.dagara.app.ui.kasir.shell.KasirShell
+import id.dagara.app.ui.kasir.shell.KasirMenu
 import id.dagara.app.ui.transaksi.sampleSalesList
 import java.math.BigDecimal
 import org.junit.Assert.assertEquals
@@ -34,7 +36,7 @@ import org.robolectric.annotation.GraphicsMode
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], application = Application::class)
-class CashierIndustryLayoutTest {
+class KasirRiwayatLayoutTest {
 
     @get:Rule
     val composeRule = createComposeRule()
@@ -46,13 +48,7 @@ class CashierIndustryLayoutTest {
 
         composeRule.setContent {
             DagaraTheme {
-                CashierOwnerScreenHost(
-                    userName = "Kasir Andi",
-                    role = "kasir",
-                    activeDestination = CashierDestination.TransactionHistory,
-                    onBack = {},
-                    onLogout = {},
-                ) {
+                KasirShell(userName = "Kasir Andi", role = "kasir", activeMenu = KasirMenu.LAPORAN, onLogout = {}) {
                     Column(modifier = Modifier.fillMaxSize()) {
                         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                             RiwayatPenjualanScreen(
@@ -100,13 +96,7 @@ class CashierIndustryLayoutTest {
 
         composeRule.setContent {
             DagaraTheme {
-                CashierOwnerScreenHost(
-                    userName = "Kasir Andi",
-                    role = "kasir",
-                    activeDestination = CashierDestination.TransactionHistory,
-                    onBack = {},
-                    onLogout = {},
-                ) {
+                KasirShell(userName = "Kasir Andi", role = "kasir", activeMenu = KasirMenu.LAPORAN, onLogout = {}) {
                     RiwayatPenjualanScreen(
                         state = RiwayatPenjualanUiState(
                             items = sampleSalesList(),
@@ -180,13 +170,7 @@ class CashierIndustryLayoutTest {
 
         composeRule.setContent {
             DagaraTheme {
-                CashierOwnerScreenHost(
-                    userName = "Kasir Andi",
-                    role = "kasir",
-                    activeDestination = CashierDestination.TransactionHistory,
-                    onBack = {},
-                    onLogout = {},
-                ) {
+                KasirShell(userName = "Kasir Andi", role = "kasir", activeMenu = KasirMenu.LAPORAN, onLogout = {}) {
                     DetailStrukScreen(
                         transaction = tx,
                         isLoading = false,

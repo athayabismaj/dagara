@@ -84,9 +84,6 @@ internal val CheckoutUiState.paymentLineMethods: List<PaymentMethod>?
 internal fun CheckoutUiState.hasCashPaymentFor(paymentType: PaymentType): Boolean =
     paymentType != PaymentType.CREDIT && PaymentMethod.TUNAI in (paymentLineMethods ?: listOf(selectedPaymentMethod))
 
-internal val CheckoutUiState.usesTransfer: Boolean
-    get() = selectedPaymentMethod == PaymentMethod.TRANSFER || paymentLineMethods.orEmpty().contains(PaymentMethod.TRANSFER)
-
 internal val CheckoutUiState.usesQris: Boolean
     get() = selectedPaymentMethod == PaymentMethod.QRIS || paymentLineMethods.orEmpty().contains(PaymentMethod.QRIS)
 

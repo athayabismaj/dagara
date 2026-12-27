@@ -224,7 +224,6 @@ internal fun NavGraphBuilder.authGraph(
             }
         } else {
             val isOwner = sessionUser.role.trim().equals("OWNER", ignoreCase = true)
-            val userRoleLabel = if (isOwner) "Pemilik" else "Kasir"
             val ownerBiometricEnabled by remember(appContainer) {
                 appContainer?.localAppSettingsDataSource?.observeOwnerBiometricUnlock() ?: flowOf(false)
             }.collectAsState(initial = false)
@@ -235,29 +234,18 @@ internal fun NavGraphBuilder.authGraph(
             var blockingSummary by remember {
                 mutableStateOf(TenantLocalIsolationManager.TenantBlockingSummary())
             }
-            var hasOpenCashierShift by remember { mutableStateOf(false) }
 
-            LaunchedEffect(appContainer, sessionUser.userId, isOwner, guardRefreshSeq) {
+            LaunchedEffect(appContainer, sessionUser.userId, guardRefreshSeq) {
                 if (appContainer != null) {
                     blockingSummary = runCatching {
                         appContainer.tenantLocalIsolationManager.readBlockingSummary(sessionManager.resolveOwnerUserId())
                     }.getOrDefault(
                         TenantLocalIsolationManager.TenantBlockingSummary(),
                     )
-                    hasOpenCashierShift = if (!isOwner) {
-                        runCatching {
-                            appContainer.cashSessionLocalDataSource.getLatestOpenSession(sessionUser.userId) != null
-                        }.getOrDefault(false)
-                    } else {
-                        false
-                    }
                 }
             }
 
-            val openCashSessions = maxOf(
-                blockingSummary.openCashSessionsCount,
-                if (hasOpenCashierShift) 1 else 0,
-            )
+            val openCashSessions = blockingSummary.openCashSessionsCount
             val offlineUnsynced = offlineStatus?.let {
                 it.totalSyncBadgeCount + it.otherUsersPendingSyncCount
             } ?: 0
@@ -308,8 +296,6 @@ internal fun NavGraphBuilder.authGraph(
             PinScreen(
                 viewModel = authViewModel,
                 userName = sessionUser.name,
-                userRoleLabel = userRoleLabel,
-                isOwner = isOwner,
                 showBackButton = false,
                 logoutGuardInfo = logoutGuardInfo,
                 onRefreshLogoutGuard = { guardRefreshSeq += 1 },

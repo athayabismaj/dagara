@@ -14,12 +14,7 @@ tiap layar cukup dibongkar sekali. Saat mengerjakan satu area, selesaikan semua 
 
 ## Ringkasan P0
 
-| Area | Item P0 |
-|---|---|
-| (a) Alur kasir | A5 |
-| (j) Butuh backend | A8 (keputusan produk) |
-
-Sisa: **2 item P0**. Selesai: B11 (`feat/redesign-kasir-k2b`); C1 (`feat/redesign-kasir-k2`); B9-a (`feat/redesign-profil`); A9-a, B1, B2, B5 (`feat/rapikan-pengaturan`).
+Tidak ada item P0 yang tersisa di daftar ini. Selesai: A8 (keputusan pemilik, 27 Desember 2026); A5 (`feat/redesign-kasir-k1`); B11 (`feat/redesign-kasir-k2b`); C1 (`feat/redesign-kasir-k2`); B9-a (`feat/redesign-profil`); A9-a, B1, B2, B5 (`feat/rapikan-pengaturan`).
 
 Urutan pengerjaan yang disarankan: P0 dulu sebagai perbaikan kecil, lalu (a)+(i) bersamaan, (a) shift & riwayat,
 (b), (d), (e), (f), (c), (g). (h) bisa kapan saja sebelum uji coba.
@@ -93,7 +88,7 @@ Layar: `ui/checkout/` (POS, keranjang, pembayaran), `ui/cashier/session/`, `ui/c
   Saran: satu layar kunci (komponen PinScreen) sebagai overlay di atas back stack untuk kedua peran.
   Bagian kasir selesai di `feat/redesign-kasir-k5`: satu layar kunci (`ui/kasir/kunci/`) di atas semua halaman kasir, jadi setelah
   dibuka kasir kembali ke tempat terakhir; `QuickPinLockOverlay` dihapus. Kunci kedua peran bertahan setelah aplikasi ditutup paksa.
-  Sisa: pemilik masih memakai route `pin` dan kembali ke Beranda.
+  Cabang kasir di `PinScreen` dihapus di `feat/redesign-kasir-k5b`. Sisa: pemilik masih memakai route `pin` dan kembali ke Beranda.
 - [x] P1 · C5-a — POS pindah ke tata letak tablet baru di 720dp; spesifikasi 600dp.
   Path: `ui/checkout/CashierPosScreen.kt:250`. Saran: pakai WindowSizeClass Dagara dari area (i).
   Selesai di `feat/redesign-kasir-k1b`: keranjang menetap di kanan mulai 600dp.
@@ -111,13 +106,15 @@ Layar: `ui/checkout/` (POS, keranjang, pembayaran), `ui/cashier/session/`, `ui/c
   `feat/redesign-kasir-k3b`; Riwayat, Detail struk, Batalkan, dan Refund kasir di `feat/redesign-kasir-k4`; Piutang,
   Bayar piutang, dan bukti bayar kasir di `feat/redesign-kasir-k4b`. Sisa: lembar batalkan dan refund
   milik pemilik (`ui/cashier/transactions/TransactionActionDialogs.kt`, "Void transaksi?" dan "Full refund?"), sengaja belum diubah.
-  Pengaturan, Bantuan & tentang, Kunci layar, Notifikasi, dan Kalkulator bahan kasir di `feat/redesign-kasir-k5`.
-- [ ] P1 · E7-a — Komponen offline siap pakai belum dipasang: `CatalogDiscountOfflineBadge`,
+  Pengaturan, Bantuan & tentang, Kunci layar, Notifikasi, dan Kalkulator bahan kasir di `feat/redesign-kasir-k5`; Penawaran dan
+  Pelanggan kasir di `feat/redesign-kasir-k5b`.
+- [x] P1 · E7-a — Komponen offline siap pakai belum dipasang: `CatalogDiscountOfflineBadge`,
   `CachedCreditLimitInfoRow`, `UnsyncedCustomerBadge`.
   Path: `ui/components/offline/OfflineStatusComponents.kt`. Saran: pasang di item keranjang dan pemilih
   pelanggan POS (panduan di `docs/BACKLOG.md` bagian B3).
   Sebagian di `feat/redesign-kasir-k1b`: "diskon toko" di kartu barang dan "Belum terkirim" di pemilih pelanggan. Batas
-  kredit tersimpan beserta waktu datanya di `feat/redesign-kasir-k2` (Tempo dan DP).
+  kredit tersimpan beserta waktu datanya di `feat/redesign-kasir-k2` (Tempo dan DP). Selesai di `feat/redesign-kasir-k5b`: halaman
+  Pelanggan kasir menandai "Belum terkirim" dan menulis waktu datanya saat offline. Lencana lama tersisa untuk layar pemilik (E7-e).
 - [ ] P1 · E3/E4-a — File gemuk di area ini (pecah saat disentuh):
   - `ui/checkout/CheckoutViewModel.kt` (3.240): `CartController`, `CustomerSelectionController`,
     `PaymentController`, `CashSessionGate`, `OnlineCheckoutSubmitter`/`OfflineCheckoutSubmitter`,
@@ -125,7 +122,8 @@ Layar: `ui/checkout/` (POS, keranjang, pembayaran), `ui/cashier/session/`, `ui/c
     `CatalogController`, `CustomerSelectionController`, dan `HeldCartController` selesai di `feat/redesign-kasir-k1`;
     `CartController`, `QuotationController`, dan `DiscountApprovalController` di `feat/redesign-kasir-k1b`;
     `PaymentController`, `DeliveryController`, dan pengirim online/offline di `feat/redesign-kasir-k2`;
-    buka dan tutup shift pindah ke `data/cash` dan `ui/kasir/shift/` di `feat/redesign-kasir-k3b` (sekarang 1.088 baris).
+    buka dan tutup shift pindah ke `data/cash` dan `ui/kasir/shift/` di `feat/redesign-kasir-k3b`
+    (1.038 baris di `feat/redesign-kasir-k5b`).
   - ~~`ui/cashier/transactions/CashierTransactionHistoryViewModel.kt` (2.289)~~ dipecah dan dihapus di `feat/redesign-kasir-k4`,
     digantikan `ui/kasir/riwayat/`, `ui/kasir/detail/`, `ui/transaksi/detail/DetailStrukViewModel.kt`, `ReversalController.kt`, dan
     `data/transactions/`.
@@ -163,7 +161,8 @@ kas harian, cocokkan kas, pengeluaran kas, barang masuk, penawaran.
 - [ ] P1 · A1-b — Penawaran pindah ke tab Transaksi (dari Pengaturan).
   Path: `ui/dashboard/owner/OwnerTransaksiScreen.kt`, `ui/dashboard/owner/OwnerPenawaranScreen.kt` (1.512),
   `ui/dashboard/owner/OwnerSettingsScreen.kt:160-170`.
-  Saran: kartu "Penawaran (RAB)" di tab Transaksi; pecah `OwnerPenawaranScreen.kt` (daftar, detail, konversi).
+  Saran: kartu "Penawaran (RAB)" di tab Transaksi; pecah `OwnerPenawaranScreen.kt` (daftar dan detail).
+  Kasir punya halaman sendiri di `feat/redesign-kasir-k5b` (`ui/kasir/penawaran/`), jadi layar ini tinggal milik pemilik.
 - [x] P1 · B4 — Pemilik tidak melihat status offline di tab; hanya toast saat berubah dan badge di Pengaturan.
   *Selesai di `feat/status-offline-sinkron`:* strip Offline/Online di status bar semua halaman (pemilik & kasir)
   menggantikan toast koneksi, titik status header hijau, chip jaringan kasir, dan indikator offline lama.
@@ -288,7 +287,7 @@ Layar: `OwnerPelanggan*`, `OwnerDetailPelanggan*`, `OwnerTambahPelanggan*`, `Own
   Saran: hapus berkas tema per fitur, pakai token Dagara.
 - [ ] P1 · E7-e — Pasang `UnsyncedCustomerBadge` di daftar/detail pelanggan dan ~~`CachedCreditLimitInfoRow` di
   detail piutang saat offline~~ (terpasang di `ui/piutang/PiutangDetailScreen.kt` pada `feat/redesign-keuangan-k2`;
-  tersisa `UnsyncedCustomerBadge` untuk area Pelanggan) (`ui/components/offline/OfflineStatusComponents.kt`).
+  Pelanggan kasir selesai di `feat/redesign-kasir-k5b`; tersisa `UnsyncedCustomerBadge` untuk Pelanggan pemilik) (`ui/components/offline/OfflineStatusComponents.kt`).
 - [ ] P1 · A9-e — Istilah: "Utang" → "Hutang" *(layar Hutang supplier/Detail/Bayar selesai di `feat/redesign-keuangan-k3`)*, "Khusus Owner untuk koreksi saldo…" → "pemilik".
 - [ ] P2 · E2-e / E7-e — Ganti nama `AdminCustomerScreens.kt`, `AdminOpeningReceivableScreen.kt`,
   `AdminAdjustmentReceivableScreen.kt`, `AdminOpeningSupplierDebtScreen.kt`, `AdminAdjustmentSupplierDebtScreen.kt`;
@@ -461,7 +460,7 @@ Dikerjakan bersamaan dengan area (a) supaya layar berikutnya tinggal merakit.
   halaman memanggil fungsi yang sama. Unit test untuk capability server yang berbeda dari bawaan.
 - [ ] P1 · E6 — Ledakan callback navigasi (±25 callback laci per route lama) vs `LocalAdminDestinationNavigator`.
   Path: `navigation/DashboardNavGraph.kt` (1.332), `navigation/InventoryNavGraph.kt` (1.105),
-  `ui/dashboard/admin/AdminDashboardShell.kt`.
+  `ui/dashboard/admin/AdminDashboardShell.kt` (kerangkanya sudah dihapus di `feat/redesign-kasir-k5b`; tinggal daftar tujuan).
   Saran: satu `DagaraNavigator` yang di-inject; layar hanya memanggil `navigate(Destination)`.
   Sisa dari Produk: alias route lama dan callback `onStockOpnameFormClick` di layar laci, serta nama berkas
   `OwnerCatalogComponents.kt`, dibereskan di sini.
@@ -477,7 +476,10 @@ Dikerjakan bersamaan dengan area (a) supaya layar berikutnya tinggal merakit.
   `feat/status-offline-sinkron`; tinggal banner di atas), `OwnerGreetingRow` (`ui/dashboard/owner/OwnerDashboardComponents.kt`), `ui/dashboard/RootScreenTitle.kt`,
   `ui/dashboard/DashboardPalette.kt` (sebagian), ~~`BackofficeAccountPopoverOverlay`~~, ~~`CashierShellSidebar`~~
   (dihapus di `feat/rapikan-pengaturan`), `ownerMenuParentRoute` selalu `null`
-  (`navigation/BackofficeNavigationFlow.kt:58`).
+  (`navigation/BackofficeNavigationFlow.kt:58`). `AdminDashboardShell`, `CashierOwnerScreenHost`, `CameraBarcodeScannerDialog`, dan
+  `PosTokens` dihapus di `feat/redesign-kasir-k5b`. Sisa milik pemilik tanpa pemakai: `BackofficeAdaptiveShell`,
+  `ui/dashboard/offline/OfflineDashboardSection.kt`, `ui/dashboard/owner/OwnerDashboardReportCards.kt`, `ui/components/AdaptiveLayout.kt`,
+  `ui/components/TBTopAppBar.kt`, `ui/components/TbMobileListControls.kt`, `ui/components/TbPagination.kt`, `ui/auth/AuthAdaptiveScaffold.kt`.
 - [ ] P2 · E8 — Nama `Tb*`: komponen (`TbPagination`, `TbMobileListControls`, `TBTopAppBar`, `TbWindowWidthClass`,
   `TbLayoutInfo`, `TbAdaptiveBox`) diganti saat disatukan ke `designsystem`. `TbTerminalDatabase`
   (`data/local/database/TbTerminalDatabase.kt`, 41 rujukan) → `DagaraDatabase` hanya bersama pemindahan folder
@@ -488,7 +490,8 @@ Dikerjakan bersamaan dengan area (a) supaya layar berikutnya tinggal merakit.
 
 Tidak dikerjakan di Android sebelum kontrak backend ada di `dagara-be/docs/openapi/v1.yaml`.
 
-- [ ] **🔴 P0 (keputusan) · A8 — Pemilik tidak bisa berjualan** (OWNER tanpa `POS`/`CASH_SESSION`).
+- [x] **🔴 P0 (keputusan) · A8 — Pemilik tidak bisa berjualan** (OWNER tanpa `POS`/`CASH_SESSION`).
+  Keputusan pemilik (27 Desember 2026): pemilik BELUM bisa berjualan. Bila ikut menjaga kasir, ia memakai akun kasir. Izin peran tidak berubah.
   Path: `navigation/AppRouteAccessPolicy.kt:35-56`, `ui/dashboard/owner/OwnerTransaksiScreen.kt:253-259`,
   backend `dagara-be/internal/entity/role.go:15`.
   Saran: putuskan sebelum uji coba. Tanpa backend: tombol "Masuk sebagai kasir" (ganti pengguna lewat PIN, area a).

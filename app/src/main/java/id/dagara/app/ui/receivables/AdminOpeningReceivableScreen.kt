@@ -1,49 +1,14 @@
 package id.dagara.app.ui.receivables
 
 import androidx.compose.animation.*
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.automirrored.outlined.List
-import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import id.dagara.app.data.model.Customer
 import id.dagara.app.data.repository.CustomerRepository
-import id.dagara.app.ui.common.parseWholeRupiahInput
 import id.dagara.app.ui.components.AppDatePickerDialog
-import id.dagara.app.ui.dashboard.admin.AdminDashboardShell
-import id.dagara.app.ui.dashboard.admin.AdminDestination
-import id.dagara.app.ui.dashboard.cashier.CashierDestination
-import id.dagara.app.ui.dashboard.cashier.CashierOwnerScreenHost
-import id.dagara.app.ui.dashboard.isOwnerPersona
 import id.dagara.app.ui.dashboard.owner.OwnerSaldoAwalPiutangRoute
 import java.math.BigDecimal
 import java.text.NumberFormat
@@ -85,8 +50,6 @@ private fun formatIndoDate(dateStr: String): String {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AdminOpeningReceivableScreen(
-    name: String,
-    role: String,
     customerId: String? = null,
     viewModel: ReceivableViewModel,
     customerRepository: CustomerRepository,
@@ -101,14 +64,12 @@ fun AdminOpeningReceivableScreen(
     onIncomingGoodsFormClick: () -> Unit = onIncomingGoodsClick,
     onSupplierDebtsClick: () -> Unit = {},
     onReceivablesClick: () -> Unit = {},
-    onCustomersClick: () -> Unit = {},
-    onAddCustomerClick: () -> Unit = onCustomersClick,
+    onAddCustomerClick: () -> Unit = {},
     onReportsClick: () -> Unit = {},
     onOperationalAuditClick: () -> Unit = {},
     onProfileClick: () -> Unit = {},
     onSettingsClick: () -> Unit = {},
     onBackToReceivables: () -> Unit,
-    onLogout: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val configuration = LocalConfiguration.current
@@ -186,36 +147,18 @@ fun AdminOpeningReceivableScreen(
         )
     }
 
-    val renderOpeningReceivable: @Composable () -> Unit = {
-        OwnerSaldoAwalPiutangRoute(
-            uiState = uiState,
-            onOpenCustomerPicker = { showCustomerPickerDialog = true },
-            onAmountChanged = viewModel::onOpeningAmountChanged,
-            onLegacyInvoiceChanged = viewModel::onOpeningLegacyInvoiceChanged,
-            onPickDebtDate = { showDebtDatePicker = true },
-            onPickDueDate = { showDueDatePicker = true },
-            onNotesChanged = viewModel::onOpeningNotesChanged,
-            onSubmit = viewModel::submitOpeningBalance,
-            onDismissError = viewModel::clearMessage,
-            onBack = onBackToReceivables,
-            onDashboardClick = onDashboardClick,
-            onReceivablesClick = onReceivablesClick
-        )
-    }
-
-    if (isOwnerPersona(role)) {
-        renderOpeningReceivable()
-        return
-    }
-
-    CashierOwnerScreenHost(
-        userName = name,
-        role = role,
-        activeDestination = CashierDestination.Receivables,
+    OwnerSaldoAwalPiutangRoute(
+        uiState = uiState,
+        onOpenCustomerPicker = { showCustomerPickerDialog = true },
+        onAmountChanged = viewModel::onOpeningAmountChanged,
+        onLegacyInvoiceChanged = viewModel::onOpeningLegacyInvoiceChanged,
+        onPickDebtDate = { showDebtDatePicker = true },
+        onPickDueDate = { showDueDatePicker = true },
+        onNotesChanged = viewModel::onOpeningNotesChanged,
+        onSubmit = viewModel::submitOpeningBalance,
+        onDismissError = viewModel::clearMessage,
         onBack = onBackToReceivables,
-        onLogout = onLogout,
-        onCustomersClick = onCustomersClick,
-    ) {
-        renderOpeningReceivable()
-    }
+        onDashboardClick = onDashboardClick,
+        onReceivablesClick = onReceivablesClick
+    )
 }

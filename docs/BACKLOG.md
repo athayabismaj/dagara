@@ -27,9 +27,9 @@ Temuan berikut diidentifikasi saat pengerjaan Fase B1b namun tidak diubah pada f
 
 Temuan berikut diidentifikasi saat pengerjaan Fase B1c namun tidak diubah pada fase ini agar ruang lingkup tetap terisolasi:
 
-- [SEDANG] Menggabungkan baris keranjang dengan `productId` sama (satuan dasar + satuan sekunder) menjadi satu baris satuan dasar pada checkout online — app/src/main/java/id/dagara/app/ui/checkout/OnlineCheckoutQuantityResolver.kt, app/src/main/java/id/dagara/app/ui/checkout/CheckoutViewModel.kt — Saat ini keranjang berisi produk sama dalam satuan dasar + sekunder diblokir sebelum preview/submit online agar sesuai validasi backend online (jalur sync offline `/api/sales/checkout/sync` sudah mendukung item duplikat `productId`) — Fase B2
+- [SELESAI] (dibuktikan `DuaSatuanSatuNotaTest`, `feat/redesign-kasir-k5b`: 1 palet dan 3 sak barang yang sama terjual dalam satu nota, online dan offline; server hanya menolak pasangan produk dan satuan yang sama persis) Menggabungkan baris keranjang dengan `productId` sama (satuan dasar + satuan sekunder) menjadi satu baris satuan dasar pada checkout online — app/src/main/java/id/dagara/app/ui/checkout/OnlineCheckoutQuantityResolver.kt, app/src/main/java/id/dagara/app/ui/checkout/CheckoutViewModel.kt — Saat ini keranjang berisi produk sama dalam satuan dasar + sekunder diblokir sebelum preview/submit online agar sesuai validasi backend online (jalur sync offline `/api/sales/checkout/sync` sudah mendukung item duplikat `productId`) — Fase B2
 - [SEDANG] Kebijakan rupiah bulat end-to-end (harga, pajak, diskon, total) — fase backend tersendiri; putuskan aturan pembulatan memakai rounding settings toko.
-- [RENDAH] AdminPriceManagementScreen: input diskon harga katalog kemungkinan membaca '15.000' sebagai 15 — masuk fase rupiah bulat end-to-end.
+- [SELESAI] (layarnya sudah diganti Edit harga; "15.000" terbaca 15000, dijaga `EditHargaFormTest`) AdminPriceManagementScreen: input diskon harga katalog kemungkinan membaca '15.000' sebagai 15 — masuk fase rupiah bulat end-to-end.
 
 ## Selesai di Fase B2a
 
@@ -247,7 +247,7 @@ Temuan saat P4 (`feat/redesign-produk-p4`), tidak diubah di sana.
   - Sekarang: hanya SKU yang sama persis milik satu produk aktif yang masuk (`BarcodeProductLookup.kt`). Selain itu tampil
     "Barcode … tidak ditemukan", atau alasannya bila produknya nonaktif, stoknya habis, atau server tidak menjawab.
 - [RENDAH] Pemindai kamera kasir: bila dua barcode terlihat sekaligus di gambar, yang dipakai adalah yang pertama dilaporkan ML Kit,
-  bukan yang paling tengah (`CameraBarcodeScannerDialog.kt`). Barangnya selalu sesuai salah satu barcode itu.
+  bukan yang paling tengah (`BarcodeCameraPreview.kt`). Barangnya selalu sesuai salah satu barcode itu.
 - [RENDAH] Pindai di Barang Masuk, Sesuaikan Stok, dan Hitung stok hanya memeriksa halaman pertama hasil pencarian dan tidak mengenali
   UPC-A 12 angka sebagai EAN-13 berawalan nol. Tidak pernah memilih barang yang salah, tetapi bisa menjawab "tidak ditemukan" untuk
   SKU pendek yang ada. Kasir sudah memakai `BarcodeProductLookup`; bisa dipakai bersama.
@@ -300,9 +300,21 @@ kenaikan versi mengosongkan penjualan yang belum terkirim dan keranjang di HP. K
 
 ## Kunci layar, notifikasi, dan kalkulator kasir (`feat/redesign-kasir-k5`)
 
-- [RENDAH] Isi aplikasi tetap terlihat di daftar aplikasi terakhir. Belum ada aturan untuk menyembunyikannya (`FLAG_SECURE`); bila dipasang,
-  tangkapan layar juga ikut terblokir. Perlu keputusan pemilik.
-- [RENDAH] `PinScreen` masih punya cabang untuk kasir yang tidak lagi dibuka; dibersihkan saat layar kunci pemilik disentuh (B12).
+- [SELESAI] Keputusan pemilik (27 Desember 2026): isi aplikasi di daftar aplikasi terakhir tidak disembunyikan.
+- [SELESAI] Cabang kasir di `PinScreen` dihapus (`feat/redesign-kasir-k5b`).
 - [RENDAH] Kode mati: `ui/payables/SupplierDebtDetailViewModel.kt` hanya dipakai test dan masih memakai kunci di memori.
 - [RENDAH] `CLAUDE.md` menulis PIN 4–6 angka, sedangkan server mewajibkan PIN baru tepat 6 angka dan menolak yang mudah ditebak. PIN lama
   4–5 angka tetap bisa membuka kunci.
+
+## Penawaran, Pelanggan, dan pembersihan kasir (`feat/redesign-kasir-k5b`)
+
+- [SEDANG] Backend: `POST /sales/quotations` belum menerima kunci pencegah ganda. Aplikasi mencegah ketuk dua kali dan tidak mengirim ulang
+  sendiri; setelah jawaban hilang kasir diminta memeriksa daftar Penawaran dulu.
+- [SEDANG] Backend: jawaban `PATCH /customers/{id}` dan mengaktifkan pelanggan mengirim `outstandingAmount` 0 walau pelanggan punya piutang,
+  lalu tersimpan di HP pemilik sampai daftar dimuat ulang.
+- [SEDANG] Isian **jumlah** barang (barang masuk, sesuaikan stok, stok awal dan minimum, jumlah minimum grosir) membaca titik sebagai koma: "1.500"
+  menjadi "1,50". Terlihat langsung di kolomnya. Isian harga dan diskon tidak terkena (`cleanDecimal`, bukan `cleanMoney`).
+- [RENDAH] Backend: ringkasan penawaran tidak membawa jumlah barang, dan daftarnya tidak bisa diurutkan di server. Untuk "Terlama" dan
+  "Nilai terbesar" aplikasi memuat semua halaman dulu.
+- [RENDAH] Backend: `VALIDATION_ERROR` pelanggan tidak membawa `details`, jadi pesan tidak bisa ditempel ke kolomnya.
+- [RENDAH] Penawaran pemilik masih menulis "Jadi Transaksi" dan "menu POS"; menyusul saat layar pemilik diredesain (A1-b).

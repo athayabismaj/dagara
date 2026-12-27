@@ -2,7 +2,6 @@ package id.dagara.app.ui.dashboard
 
 import id.dagara.app.ui.dashboard.admin.AdminDestination
 import id.dagara.app.ui.dashboard.admin.isBackofficeRootDestination
-import id.dagara.app.ui.dashboard.admin.isCashierPrimaryDestination
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -25,23 +24,5 @@ class ShellProfileVisibilityTest {
         secondary.forEach { destination ->
             assertFalse("Expected secondary $destination", destination.isBackofficeRootDestination())
         }
-    }
-
-    @Test
-    fun `admin destination mapping for cashier only enables profile icon on primary tabs`() {
-        assertTrue(AdminDestination.Dashboard.isCashierPrimaryDestination())
-        assertTrue(AdminDestination.NewTransaction.isCashierPrimaryDestination())
-        assertTrue(AdminDestination.CashierCashSession.isCashierPrimaryDestination())
-        assertTrue(AdminDestination.CashierTransactionHistory.isCashierPrimaryDestination())
-        assertTrue(AdminDestination.Receivables.isCashierPrimaryDestination())
-        assertTrue(AdminDestination.MoreHub.isCashierPrimaryDestination())
-
-        assertFalse(AdminDestination.SalesTransactions.isCashierPrimaryDestination())
-        assertFalse(AdminDestination.Products.isCashierPrimaryDestination())
-        assertFalse(AdminDestination.Customers.isCashierPrimaryDestination())
-        assertFalse(AdminDestination.ReceivablePayments.isCashierPrimaryDestination())
-        assertFalse(AdminDestination.Profile.isCashierPrimaryDestination())
-        assertFalse(AdminDestination.Settings.isCashierPrimaryDestination())
-        assertFalse(AdminDestination.OpeningReceivableForm.isCashierPrimaryDestination())
     }
 }

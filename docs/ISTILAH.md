@@ -97,6 +97,10 @@ Sumber: review `docs/review/REVIEW-UX-SAAS.md` (lampiran C, temuan A9) dan spesi
 | Kalkulator bahan | Estimator, Estimasi material | Hasilnya "Perkiraan kebutuhan". |
 | Cadangan potongan | Waste | Tambahan persen untuk keramik yang terpotong. |
 | Penawaran (RAB) | RAB saja, Quotation | Tulis "Penawaran (RAB)" pada judul dan kemunculan pertama, lalu "Penawaran". |
+| Draf / Terkirim / Jadi penjualan / Dibatalkan / Kedaluwarsa | Draft, Sent, Converted, Expired | Status penawaran di halaman kasir. "Terkirim" berarti sudah dibagikan ke pelanggan. |
+| Muat ke keranjang | Proses transaksi kasir (POS), Konversi | Penawaran menjadi isi keranjang. Keranjang yang berisi ditahan dulu dan tidak hilang. |
+| Pakai di keranjang | Pilih pelanggan (di halaman Pelanggan) | Memasang pelanggan ke keranjang yang sedang dibuat. |
+| Belanja terakhir lewat kamu | Total belanja, Riwayat pelanggan | Kasir hanya melihat transaksinya sendiri, jadi jangan disebut total. |
 
 ## Data, stok, dan pembelian
 

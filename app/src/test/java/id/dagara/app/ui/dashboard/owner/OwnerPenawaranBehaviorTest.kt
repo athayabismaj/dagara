@@ -93,7 +93,6 @@ class OwnerPenawaranBehaviorTest {
                         selectedDetail = detail
                     ),
                     storeName = "TB Maju Jaya",
-                    canConvertToPos = false,
                     isSearchExpanded = false,
                     showFilterPopup = false,
                     onOpenSearch = {},
@@ -108,7 +107,6 @@ class OwnerPenawaranBehaviorTest {
                     onUpdateStatus = { id, status ->
                         if (status == QuotationStatus.CANCELLED) cancelledId = id
                     },
-                    onConvertToTransaction = {},
                     onRefresh = {},
                     onLoadNextPage = {},
                     onRetryLoadMore = {},
@@ -134,7 +132,7 @@ class OwnerPenawaranBehaviorTest {
         composeRule.onNodeWithTag("quotation-detail-sheet").assertIsDisplayed()
         composeRule.onNodeWithText("Detail penawaran").assertIsDisplayed()
         composeRule.onNodeWithText("Besi Beton Polos 10mm").assertIsDisplayed()
-        composeRule.onNodeWithTag("quotation-detail-convert").assertDoesNotExist()
+        composeRule.onNodeWithTag("quotation-owner-pos-conversion-hint").assertIsDisplayed()
         composeRule.onNodeWithTag("quotation-detail-share").assertIsDisplayed()
         composeRule.onNodeWithTag("quotation-detail-print").assertIsDisplayed()
         composeRule.onNodeWithTag("quotation-detail-cancel").performClick()

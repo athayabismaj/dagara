@@ -123,7 +123,7 @@ class ContractorOriginReviewTest {
         composeRule.setContent { DagaraTheme { TambahPelangganSheet(initialQuery = "", isSaving = false, error = null, onSave = { _, _, _ -> }, onDismiss = {}) } }
         composeRule.onNodeWithText("Tambah pelanggan").assertIsDisplayed()
         composeRule.onNodeWithText("Pelanggan proyek / kontraktor").assertDoesNotExist()
-        composeRule.onNodeWithText("Disimpan sebagai pelanggan umum. Kontraktor hanya bisa ditambahkan pemilik.").assertExists()
+        composeRule.onNodeWithText("Disimpan sebagai pelanggan biasa. Kontraktor hanya bisa ditambahkan pemilik.").assertExists()
     }
 
     @androidx.compose.runtime.Composable

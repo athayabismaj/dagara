@@ -113,7 +113,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import id.dagara.app.ui.auth.DotsPattern
 import id.dagara.app.ui.auth.RingsPattern
-import id.dagara.app.ui.dashboard.cashier.LocalCashierScreenChrome
 import id.dagara.app.ui.theme.OnBrand
 import id.dagara.app.ui.theme.OwnerHeaderGlass
 import id.dagara.app.ui.theme.OwnerHeaderGlassBorder
@@ -1641,53 +1640,14 @@ internal fun GreenTabletSplitScaffold(
 ) {
     OwnerDarkStatusBarIcons()
 
-    val cashierChrome = LocalCashierScreenChrome.current
-    if (cashierChrome == null) {
-        Row(
-            modifier = modifier
-                .fillMaxSize()
-                .background(Color.White)
-        ) {
-            navRail()
-            GreenTabletSplitBody(
-                heroPanelWidth = 400.dp,
-                includeNavBarBottomPadding = true,
-                title = title,
-                avatar = avatar,
-                summaryContent = summaryContent,
-                titleFontSize = titleFontSize,
-                trailingAction = trailingAction,
-                customTopBar = customTopBar,
-                heroTopContent = heroTopContent,
-                summaryAtBottom = summaryAtBottom,
-                statsContent = statsContent,
-                bottomHeroContent = bottomHeroContent,
-                sheetBackgroundColor = sheetBackgroundColor,
-                sheetTopPadding = sheetTopPadding,
-                sheetFillViewportContent = sheetFillViewportContent,
-                customSheetContent = customSheetContent,
-                sheetContent = sheetContent,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-            )
-        }
-        return
-    }
-
-    // Layar kasir: sidebar digambar kerangka kasir, jadi hanya badan halaman yang disusun di sini.
-    BoxWithConstraints(
+    Row(
         modifier = modifier
             .fillMaxSize()
             .background(Color.White)
     ) {
-        val heroPanelWidth = if (maxWidth < 760.dp) {
-            (maxWidth * 0.43f).coerceIn(250.dp, 360.dp)
-        } else {
-            400.dp
-        }
+        navRail()
         GreenTabletSplitBody(
-            heroPanelWidth = heroPanelWidth,
+            heroPanelWidth = 400.dp,
             includeNavBarBottomPadding = true,
             title = title,
             avatar = avatar,
@@ -1704,7 +1664,9 @@ internal fun GreenTabletSplitScaffold(
             sheetFillViewportContent = sheetFillViewportContent,
             customSheetContent = customSheetContent,
             sheetContent = sheetContent,
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
         )
     }
 }

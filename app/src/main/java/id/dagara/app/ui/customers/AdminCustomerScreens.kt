@@ -1,85 +1,24 @@
 package id.dagara.app.ui.customers
 
 
-import id.dagara.app.ui.common.sanitizeWholeRupiahInput
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.ChevronLeft
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Save
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.Phone
-import androidx.compose.material.icons.outlined.Place
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.SearchOff
-import androidx.compose.material.icons.outlined.People
-import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.ui.draw.clip
-import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.Warning
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -89,32 +28,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.focus.FocusDirection
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import id.dagara.app.data.model.Customer
 import id.dagara.app.data.repository.CustomerRepository
-import id.dagara.app.ui.dashboard.admin.AdminDashboardShell
-import id.dagara.app.ui.dashboard.admin.AdminDestination
-import id.dagara.app.ui.dashboard.cashier.CashierDestination
-import id.dagara.app.ui.dashboard.cashier.CashierOwnerScreenHost
-import id.dagara.app.ui.dashboard.isOwnerPersona
 import id.dagara.app.ui.dashboard.owner.CustomerSortOrder
 import id.dagara.app.ui.dashboard.owner.FilterFooter
 import id.dagara.app.ui.dashboard.owner.FilterSection
@@ -125,61 +45,23 @@ import id.dagara.app.ui.dashboard.owner.OwnerDetailPelangganRoute
 import id.dagara.app.ui.dashboard.owner.OwnerPelangganRoute
 import id.dagara.app.ui.dashboard.owner.OwnerTambahPelangganRoute
 import id.dagara.app.ui.dashboard.owner.SalesFilterChipOption
-import id.dagara.app.ui.dashboard.owner.ownerTextStyle
-import id.dagara.app.ui.theme.Brand
-import id.dagara.app.ui.theme.Ink
-import id.dagara.app.ui.theme.Muted
-import id.dagara.app.ui.theme.OnBrand
-import id.dagara.app.ui.components.RefreshableContent
-import id.dagara.app.ui.components.AppConfirmationSpec
-import id.dagara.app.ui.components.AppConfirmDialog
-import id.dagara.app.ui.components.AppEmptyState
 import id.dagara.app.ui.components.AppErrorState
 import id.dagara.app.ui.components.SkeletonBox
-import id.dagara.app.ui.components.TbMobileControlSheet
-import id.dagara.app.ui.components.TbMobileFilterButton
-import id.dagara.app.ui.components.TbMobileSheetDoneButton
-import id.dagara.app.ui.components.TbPagination
-import id.dagara.app.ui.components.TopFloatingCapsule
 import id.dagara.app.navigation.AppAccessPolicy
 import id.dagara.app.navigation.AppCapability
-import java.math.BigDecimal
-import java.text.NumberFormat
 import java.util.Locale
 
 @Composable
-
 fun AdminCustomerListScreen(
-    name: String,
     role: String,
     customerRepository: CustomerRepository,
     onDashboardClick: () -> Unit,
-    onProductsClick: () -> Unit,
-    onAddProductClick: () -> Unit,
-    onProductCategoriesClick: () -> Unit,
-    onProductUnitsClick: () -> Unit,
-    onCashReconciliationClick: () -> Unit = {},
-    onSalesTransactionsClick: () -> Unit = {},
-    onReportsClick: () -> Unit = {},
-    onPriceManagementClick: () -> Unit = {},
-    onStockOpnameClick: () -> Unit,
-    onStockOpnameFormClick: () -> Unit,
-    onIncomingGoodsClick: () -> Unit,
-    onIncomingGoodsFormClick: () -> Unit,
-    onSupplierDebtsClick: () -> Unit,
-    onReceivablesClick: () -> Unit = {},
-    onCustomersClick: () -> Unit,
-    onOperationalAuditClick: () -> Unit = {},
-    onProfileClick: () -> Unit = {},
-    onSettingsClick: () -> Unit = {},
     onAddCustomerClick: () -> Unit,
-    onEditCustomerClick: (String) -> Unit,
     onCustomerDetailClick: (String) -> Unit,
-    onBackToPrevious: (() -> Unit)? = null,
-    onLogout: () -> Unit,
+    onBack: () -> Unit,
     viewModel: CustomerListViewModel = viewModel(
         factory = CustomerListViewModel.factory(customerRepository)
-    )
+    ),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var customerToDeactivate by remember { mutableStateOf<Customer?>(null) }
@@ -197,159 +79,82 @@ fun AdminCustomerListScreen(
     }
 
     var sortOrder by rememberSaveable { mutableStateOf(CustomerSortOrder.NAME_ASC) }
-    val renderCustomers: @Composable () -> Unit = {
-        OwnerPelangganRoute(
-            uiState = uiState,
-            canManage = canManage,
-            isSearchExpanded = isSearchExpanded,
-            sortOrder = sortOrder,
-            onOpenSearch = { isSearchExpanded = true },
-            onCloseSearch = {
-                isSearchExpanded = false
-                if (uiState.searchQuery.isNotEmpty()) {
-                    viewModel.onSearchChanged("")
-                }
-            },
-            onSearchChanged = viewModel::onSearchChanged,
-            onOpenFilter = { showFilterPopup = true },
-            onAddCustomerClick = onAddCustomerClick,
-            onCustomerDetailClick = onCustomerDetailClick,
-            onRefresh = viewModel::refresh,
-            onLoadNextPage = viewModel::nextPage,
-            onRetryLoadMore = { page -> viewModel.loadCustomers(page) },
-            onBack = onBackToPrevious ?: onDashboardClick,
-            onDashboardClick = onDashboardClick,
-            onDismissMessage = viewModel::clearMessage,
-            loadingContent = { isTablet ->
-                CustomerListLoading(compact = !isTablet)
-            },
-            errorContent = {
-                CustomerCenteredError(
-                    message = uiState.errorMessage ?: "Pelanggan gagal dimuat. Silakan periksa koneksi atau coba lagi.",
-                    onRetry = viewModel::refresh
-                )
+    OwnerPelangganRoute(
+        uiState = uiState,
+        canManage = canManage,
+        isSearchExpanded = isSearchExpanded,
+        sortOrder = sortOrder,
+        onOpenSearch = { isSearchExpanded = true },
+        onCloseSearch = {
+            isSearchExpanded = false
+            if (uiState.searchQuery.isNotEmpty()) {
+                viewModel.onSearchChanged("")
             }
-        )
-        if (showFilterPopup) {
-            CustomerFilterBottomSheet(
-                uiState = uiState,
-                onDismiss = { showFilterPopup = false },
-                onApply = viewModel::onFilterApplied,
-                sortOrder = sortOrder,
-                onSortApply = { sortOrder = it }
+        },
+        onSearchChanged = viewModel::onSearchChanged,
+        onOpenFilter = { showFilterPopup = true },
+        onAddCustomerClick = onAddCustomerClick,
+        onCustomerDetailClick = onCustomerDetailClick,
+        onRefresh = viewModel::refresh,
+        onLoadNextPage = viewModel::nextPage,
+        onRetryLoadMore = { page -> viewModel.loadCustomers(page) },
+        onBack = onBack,
+        onDashboardClick = onDashboardClick,
+        onDismissMessage = viewModel::clearMessage,
+        loadingContent = { isTablet ->
+            CustomerListLoading(compact = !isTablet)
+        },
+        errorContent = {
+            CustomerCenteredError(
+                message = uiState.errorMessage ?: "Pelanggan gagal dimuat. Silakan periksa koneksi atau coba lagi.",
+                onRetry = viewModel::refresh
             )
         }
-    }
-
-    if (isOwnerPersona(role)) {
-        renderCustomers()
-        return
-    }
-
-    CashierOwnerScreenHost(
-        userName = name,
-        role = role,
-        activeDestination = CashierDestination.Customers,
-        onBack = onBackToPrevious ?: onDashboardClick,
-        onLogout = onLogout,
-        onCustomersClick = {},
-    ) {
-        renderCustomers()
+    )
+    if (showFilterPopup) {
+        CustomerFilterBottomSheet(
+            uiState = uiState,
+            onDismiss = { showFilterPopup = false },
+            onApply = viewModel::onFilterApplied,
+            sortOrder = sortOrder,
+            onSortApply = { sortOrder = it }
+        )
     }
 }
 
 @Composable
 fun AdminCustomerFormScreen(
-    name: String,
-    role: String,
     customerRepository: CustomerRepository,
     customerId: String?,
     onDashboardClick: () -> Unit,
-    onProductsClick: () -> Unit,
-    onAddProductClick: () -> Unit,
-    onProductCategoriesClick: () -> Unit,
-    onProductUnitsClick: () -> Unit,
-    onCashReconciliationClick: () -> Unit = {},
-    onSalesTransactionsClick: () -> Unit = {},
-    onReportsClick: () -> Unit = {},
-    onPriceManagementClick: () -> Unit = {},
-    onStockOpnameClick: () -> Unit,
-    onStockOpnameFormClick: () -> Unit,
-    onIncomingGoodsClick: () -> Unit,
-    onIncomingGoodsFormClick: () -> Unit,
-    onSupplierDebtsClick: () -> Unit,
-    onReceivablesClick: () -> Unit = {},
-    onCustomersClick: () -> Unit,
-    onOperationalAuditClick: () -> Unit = {},
-    onProfileClick: () -> Unit = {},
-    onSettingsClick: () -> Unit = {},
     onBackToCustomers: () -> Unit,
-    onLogout: () -> Unit,
     viewModel: CustomerFormViewModel = viewModel(
         factory = CustomerFormViewModel.factory(customerRepository, customerId)
-    )
+    ),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    val renderCustomerForm: @Composable () -> Unit = {
-        OwnerTambahPelangganRoute(
-            uiState = uiState,
-            onInputChanged = viewModel::onInputChanged,
-            onSave = viewModel::save,
-            onSavedReset = viewModel::resetSavedState,
-            onBack = onBackToCustomers,
-            onDashboardClick = onDashboardClick,
-            canSetContractorAndCredit = AppAccessPolicy.can(role, AppCapability.EDIT_CUSTOMERS)
-        )
-    }
-
-    if (isOwnerPersona(role)) {
-        renderCustomerForm()
-        return
-    }
-
-    CashierOwnerScreenHost(
-        userName = name,
-        role = role,
-        activeDestination = CashierDestination.Customers,
+    OwnerTambahPelangganRoute(
+        uiState = uiState,
+        onInputChanged = viewModel::onInputChanged,
+        onSave = viewModel::save,
+        onSavedReset = viewModel::resetSavedState,
         onBack = onBackToCustomers,
-        onLogout = onLogout,
-        onCustomersClick = onCustomersClick,
-    ) {
-        renderCustomerForm()
-    }
+        onDashboardClick = onDashboardClick
+    )
 }
 
 @Composable
 fun AdminCustomerDetailScreen(
-    name: String,
     role: String,
     customerRepository: CustomerRepository,
     customerId: String,
     onDashboardClick: () -> Unit,
-    onProductsClick: () -> Unit,
-    onAddProductClick: () -> Unit,
-    onProductCategoriesClick: () -> Unit,
-    onProductUnitsClick: () -> Unit,
-    onCashReconciliationClick: () -> Unit = {},
-    onSalesTransactionsClick: () -> Unit = {},
-    onReportsClick: () -> Unit = {},
-    onPriceManagementClick: () -> Unit = {},
-    onStockOpnameClick: () -> Unit,
-    onStockOpnameFormClick: () -> Unit,
-    onIncomingGoodsClick: () -> Unit,
-    onIncomingGoodsFormClick: () -> Unit,
-    onSupplierDebtsClick: () -> Unit,
-    onReceivablesClick: () -> Unit = {},
     onCustomersClick: () -> Unit,
-    onOperationalAuditClick: () -> Unit = {},
-    onProfileClick: () -> Unit = {},
-    onSettingsClick: () -> Unit = {},
     onEditCustomerClick: (String) -> Unit,
-    onLogout: () -> Unit,
     viewModel: CustomerDetailViewModel = viewModel(
         factory = CustomerDetailViewModel.factory(customerRepository, customerId)
-    )
+    ),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val canManage = AppAccessPolicy.can(role, AppCapability.EDIT_CUSTOMERS)
@@ -360,38 +165,20 @@ fun AdminCustomerDetailScreen(
         wasDisplayed = true
     }
 
-    val renderCustomerDetail: @Composable () -> Unit = {
-        OwnerDetailPelangganRoute(
-            uiState = uiState,
-            canManage = canManage,
-            onBack = onCustomersClick,
-            onRetry = viewModel::loadDetail,
-            onEditCustomerClick = onEditCustomerClick,
-            onDeactivateConfirm = viewModel::deactivate,
-            onClearActionError = viewModel::clearActionError,
-            onDeactivatedReset = viewModel::resetDeactivatedState,
-            onDashboardClick = onDashboardClick,
-            onActivateClick = viewModel::activate,
-            onUndoActivateClick = viewModel::undoActivate,
-            onReactivatedReset = viewModel::resetReactivatedState
-        )
-    }
-
-    if (isOwnerPersona(role)) {
-        renderCustomerDetail()
-        return
-    }
-
-    CashierOwnerScreenHost(
-        userName = name,
-        role = role,
-        activeDestination = CashierDestination.Customers,
+    OwnerDetailPelangganRoute(
+        uiState = uiState,
+        canManage = canManage,
         onBack = onCustomersClick,
-        onLogout = onLogout,
-        onCustomersClick = onCustomersClick,
-    ) {
-        renderCustomerDetail()
-    }
+        onRetry = viewModel::loadDetail,
+        onEditCustomerClick = onEditCustomerClick,
+        onDeactivateConfirm = viewModel::deactivate,
+        onClearActionError = viewModel::clearActionError,
+        onDeactivatedReset = viewModel::resetDeactivatedState,
+        onDashboardClick = onDashboardClick,
+        onActivateClick = viewModel::activate,
+        onUndoActivateClick = viewModel::undoActivate,
+        onReactivatedReset = viewModel::resetReactivatedState
+    )
 }
 
 @Composable

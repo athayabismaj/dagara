@@ -100,18 +100,13 @@ internal fun NavGraphBuilder.receivableGraph(navController: NavHostController, s
                             launchSingleTop = true
                         }
                     },
-                    onCustomersClick = {
-                        navController.navigate(AppRoute.Customers.route) {
-                            launchSingleTop = true
-                        }
-                    },
                     onLogout = {
                         sessionManager.logout()
                         navController.navigate(AppRoute.Login.route) {
                             popUpTo(0)
                             launchSingleTop = true
                         }
-                    }
+                    },
                 )
             }
         }
@@ -171,14 +166,13 @@ internal fun NavGraphBuilder.receivableGraph(navController: NavHostController, s
                     },
                     onDashboardClick = { navController.navigate(AppRoute.Dashboard.route) { launchSingleTop = true } },
                     onReceivablesClick = { navController.navigate(AppRoute.Receivables.tagihanRoute) { launchSingleTop = true } },
-                    onCustomersClick = { navController.navigate(AppRoute.Customers.route) { launchSingleTop = true } },
                     onLogout = {
                         sessionManager.logout()
                         navController.navigate(AppRoute.Login.route) {
                             popUpTo(0)
                             launchSingleTop = true
                         }
-                    }
+                    },
                 )
             }
         }
@@ -238,14 +232,13 @@ internal fun NavGraphBuilder.receivableGraph(navController: NavHostController, s
                     onOpenShift = { navController.navigate(AppRoute.CashierCashSession.route) { launchSingleTop = true } },
                     onDashboardClick = { navController.navigate(AppRoute.Dashboard.route) { launchSingleTop = true } },
                     onReceivablesClick = { navController.navigate(AppRoute.Receivables.tagihanRoute) { launchSingleTop = true } },
-                    onCustomersClick = { navController.navigate(AppRoute.Customers.route) { launchSingleTop = true } },
                     onLogout = {
                         sessionManager.logout()
                         navController.navigate(AppRoute.Login.route) {
                             popUpTo(0)
                             launchSingleTop = true
                         }
-                    }
+                    },
                 )
             }
         }
@@ -289,8 +282,6 @@ internal fun NavGraphBuilder.receivableGraph(navController: NavHostController, s
                 )
 
                 AdminOpeningReceivableScreen(
-                    name = sessionUser.name,
-                    role = sessionUser.role,
                     customerId = customerId,
                     viewModel = viewModel,
                     customerRepository = appContainer.customerRepository,
@@ -300,7 +291,6 @@ internal fun NavGraphBuilder.receivableGraph(navController: NavHostController, s
                     onIncomingGoodsClick = { navController.navigate(AppRoute.BackofficeTransactions.route) { launchSingleTop = true } },
                     onSupplierDebtsClick = { navController.navigate(AppRoute.SupplierDebts.route) { launchSingleTop = true } },
                     onReceivablesClick = { navController.navigate(AppRoute.Receivables.route) { launchSingleTop = true } },
-                    onCustomersClick = { navController.navigate(AppRoute.Customers.route) { launchSingleTop = true } },
                     onAddCustomerClick = { navController.navigate(AppRoute.AddCustomer.route) { launchSingleTop = true } },
                     onReportsClick = { navController.navigate(AppRoute.Reports.route) { launchSingleTop = true } },
                     onOperationalAuditClick = { navController.navigate(AppRoute.OperationalAudit.route) { launchSingleTop = true } },
@@ -311,13 +301,6 @@ internal fun NavGraphBuilder.receivableGraph(navController: NavHostController, s
                             navController.navigate(AppRoute.Receivables.route) { launchSingleTop = true }
                         }
                     },
-                    onLogout = {
-                        sessionManager.logout()
-                        navController.navigate(AppRoute.Login.route) {
-                            popUpTo(0)
-                            launchSingleTop = true
-                        }
-                    }
                 )
             }
         }
@@ -409,7 +392,6 @@ internal fun NavGraphBuilder.receivableGraph(navController: NavHostController, s
                 KasirPelangganPage(navController, sessionManager, appContainer, sessionUser)
             } else {
                 AdminCustomerListScreen(
-                    name = sessionUser.name,
                     role = sessionUser.role,
                     customerRepository = appContainer.customerRepository,
                     onDashboardClick = {
@@ -417,85 +399,8 @@ internal fun NavGraphBuilder.receivableGraph(navController: NavHostController, s
                             launchSingleTop = true
                         }
                     },
-                    onProductsClick = {
-                        navController.navigate(AppRoute.Products.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onAddProductClick = {
-                        navController.navigate(AppRoute.AddProduct.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onProductCategoriesClick = {
-                        navController.navigate(AppRoute.KategoriSatuan.kategoriRoute) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onProductUnitsClick = {
-                        navController.navigate(AppRoute.KategoriSatuan.satuanRoute) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onCashReconciliationClick = {
-                        val isCashier = sessionUser.role.trim().equals("kasir", ignoreCase = true)
-                        val target = if (isCashier) AppRoute.CashierCashSession.route else AppRoute.CashReconciliation.route
-                        navController.navigate(target) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onSalesTransactionsClick = {
-                        navController.navigate(AppRoute.SalesTransactions.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onReportsClick = {
-                        navController.navigate(AppRoute.Reports.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onPriceManagementClick = {
-                        navController.navigate(AppRoute.PriceManagement.route) {
-                            launchSingleTop = true
-                        }
-                    },                                    onStockOpnameClick = {
-                        navController.navigate(AppRoute.StockOpname.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onStockOpnameFormClick = {
-                        navController.navigate(AppRoute.StockOpnameForm.createRoute()) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onIncomingGoodsClick = {
-                        navController.navigate(AppRoute.BackofficeTransactions.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onIncomingGoodsFormClick = {
-                        navController.navigate(AppRoute.IncomingGoodsForm.createRoute()) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onSupplierDebtsClick = {
-                        navController.navigate(AppRoute.SupplierDebts.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onReceivablesClick = {
-                        navController.navigate(AppRoute.Receivables.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onCustomersClick = {},
                     onAddCustomerClick = {
                         navController.navigate(AppRoute.AddCustomer.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onEditCustomerClick = { customerId ->
-                        navController.navigate(AppRoute.EditCustomer.createRoute(customerId)) {
                             launchSingleTop = true
                         }
                     },
@@ -504,20 +409,13 @@ internal fun NavGraphBuilder.receivableGraph(navController: NavHostController, s
                             launchSingleTop = true
                         }
                     },
-                    onBackToPrevious = {
+                    onBack = {
                         if (!navController.popBackStack()) {
                             navController.navigate(AppRoute.Dashboard.route) {
                                 launchSingleTop = true
                             }
                         }
                     },
-                    onLogout = {
-                        sessionManager.logout()
-                        navController.navigate(AppRoute.Login.route) {
-                            popUpTo(0)
-                            launchSingleTop = true
-                        }
-                    }
                 )
             }
         }
@@ -543,8 +441,6 @@ internal fun NavGraphBuilder.receivableGraph(navController: NavHostController, s
                 }
             } else {
                 AdminCustomerFormScreen(
-                    name = sessionUser.name,
-                    role = sessionUser.role,
                     customerId = null,
                     customerRepository = appContainer.customerRepository,
                     onDashboardClick = {
@@ -552,108 +448,11 @@ internal fun NavGraphBuilder.receivableGraph(navController: NavHostController, s
                             launchSingleTop = true
                         }
                     },
-                    onProductsClick = {
-                        navController.navigate(AppRoute.Products.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onAddProductClick = {
-                        navController.navigate(AppRoute.AddProduct.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onProductCategoriesClick = {
-                        navController.navigate(AppRoute.KategoriSatuan.kategoriRoute) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onProductUnitsClick = {
-                        navController.navigate(AppRoute.KategoriSatuan.satuanRoute) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onCashReconciliationClick = {
-                        val isCashier = sessionUser.role.trim().equals("kasir", ignoreCase = true)
-                        val target = if (isCashier) AppRoute.CashierCashSession.route else AppRoute.CashReconciliation.route
-                        navController.navigate(target) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onSalesTransactionsClick = {
-                        navController.navigate(AppRoute.SalesTransactions.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onReportsClick = {
-                        navController.navigate(AppRoute.Reports.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onPriceManagementClick = {
-                        navController.navigate(AppRoute.PriceManagement.route) {
-                            launchSingleTop = true
-                        }
-                    },                                    onStockOpnameClick = {
-                        navController.navigate(AppRoute.StockOpname.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onStockOpnameFormClick = {
-                        navController.navigate(AppRoute.StockOpnameForm.createRoute()) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onIncomingGoodsClick = {
-                        navController.navigate(AppRoute.BackofficeTransactions.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onIncomingGoodsFormClick = {
-                        navController.navigate(AppRoute.IncomingGoodsForm.createRoute()) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onSupplierDebtsClick = {
-                        navController.navigate(AppRoute.SupplierDebts.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onReceivablesClick = {
-                        navController.navigate(AppRoute.Receivables.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onCustomersClick = {
+                    onBackToCustomers = {
                         navController.navigate(AppRoute.Customers.route) {
                             launchSingleTop = true
                         }
                     },
-                    onOperationalAuditClick = {
-                        navController.navigate(AppRoute.OperationalAudit.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onProfileClick = {
-                        navController.navigate(AppRoute.AdminProfile.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onSettingsClick = {
-                        navController.navigate(AppRoute.AdminSettings.route) {
-                            launchSingleTop = true
-                        }
-                    },                                    onBackToCustomers = {
-                        navController.navigate(AppRoute.Customers.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onLogout = {
-                        sessionManager.logout()
-                        navController.navigate(AppRoute.Login.route) {
-                            popUpTo(0)
-                            launchSingleTop = true
-                        }
-                    }
                 )
             }
         }
@@ -680,8 +479,6 @@ internal fun NavGraphBuilder.receivableGraph(navController: NavHostController, s
                 }
             } else {
                 AdminCustomerFormScreen(
-                    name = sessionUser.name,
-                    role = sessionUser.role,
                     customerId = customerId,
                     customerRepository = appContainer.customerRepository,
                     onDashboardClick = {
@@ -689,108 +486,11 @@ internal fun NavGraphBuilder.receivableGraph(navController: NavHostController, s
                             launchSingleTop = true
                         }
                     },
-                    onProductsClick = {
-                        navController.navigate(AppRoute.Products.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onAddProductClick = {
-                        navController.navigate(AppRoute.AddProduct.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onProductCategoriesClick = {
-                        navController.navigate(AppRoute.KategoriSatuan.kategoriRoute) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onProductUnitsClick = {
-                        navController.navigate(AppRoute.KategoriSatuan.satuanRoute) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onCashReconciliationClick = {
-                        val isCashier = sessionUser.role.trim().equals("kasir", ignoreCase = true)
-                        val target = if (isCashier) AppRoute.CashierCashSession.route else AppRoute.CashReconciliation.route
-                        navController.navigate(target) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onSalesTransactionsClick = {
-                        navController.navigate(AppRoute.SalesTransactions.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onReportsClick = {
-                        navController.navigate(AppRoute.Reports.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onPriceManagementClick = {
-                        navController.navigate(AppRoute.PriceManagement.route) {
-                            launchSingleTop = true
-                        }
-                    },                                    onStockOpnameClick = {
-                        navController.navigate(AppRoute.StockOpname.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onStockOpnameFormClick = {
-                        navController.navigate(AppRoute.StockOpnameForm.createRoute()) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onIncomingGoodsClick = {
-                        navController.navigate(AppRoute.BackofficeTransactions.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onIncomingGoodsFormClick = {
-                        navController.navigate(AppRoute.IncomingGoodsForm.createRoute()) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onSupplierDebtsClick = {
-                        navController.navigate(AppRoute.SupplierDebts.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onReceivablesClick = {
-                        navController.navigate(AppRoute.Receivables.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onCustomersClick = {
+                    onBackToCustomers = {
                         navController.navigate(AppRoute.Customers.route) {
                             launchSingleTop = true
                         }
                     },
-                    onOperationalAuditClick = {
-                        navController.navigate(AppRoute.OperationalAudit.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onProfileClick = {
-                        navController.navigate(AppRoute.AdminProfile.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onSettingsClick = {
-                        navController.navigate(AppRoute.AdminSettings.route) {
-                            launchSingleTop = true
-                        }
-                    },                                    onBackToCustomers = {
-                        navController.navigate(AppRoute.Customers.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onLogout = {
-                        sessionManager.logout()
-                        navController.navigate(AppRoute.Login.route) {
-                            popUpTo(0)
-                            launchSingleTop = true
-                        }
-                    }
                 )
             }
         }
@@ -825,7 +525,6 @@ internal fun NavGraphBuilder.receivableGraph(navController: NavHostController, s
                 }
             } else {
                 AdminCustomerDetailScreen(
-                    name = sessionUser.name,
                     role = sessionUser.role,
                     customerId = customerId,
                     customerRepository = appContainer.customerRepository,
@@ -834,108 +533,16 @@ internal fun NavGraphBuilder.receivableGraph(navController: NavHostController, s
                             launchSingleTop = true
                         }
                     },
-                    onProductsClick = {
-                        navController.navigate(AppRoute.Products.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onAddProductClick = {
-                        navController.navigate(AppRoute.AddProduct.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onProductCategoriesClick = {
-                        navController.navigate(AppRoute.KategoriSatuan.kategoriRoute) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onProductUnitsClick = {
-                        navController.navigate(AppRoute.KategoriSatuan.satuanRoute) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onCashReconciliationClick = {
-                        val isCashier = sessionUser.role.trim().equals("kasir", ignoreCase = true)
-                        val target = if (isCashier) AppRoute.CashierCashSession.route else AppRoute.CashReconciliation.route
-                        navController.navigate(target) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onSalesTransactionsClick = {
-                        navController.navigate(AppRoute.SalesTransactions.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onReportsClick = {
-                        navController.navigate(AppRoute.Reports.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onPriceManagementClick = {
-                        navController.navigate(AppRoute.PriceManagement.route) {
-                            launchSingleTop = true
-                        }
-                    },                                    onStockOpnameClick = {
-                        navController.navigate(AppRoute.StockOpname.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onStockOpnameFormClick = {
-                        navController.navigate(AppRoute.StockOpnameForm.createRoute()) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onIncomingGoodsClick = {
-                        navController.navigate(AppRoute.BackofficeTransactions.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onIncomingGoodsFormClick = {
-                        navController.navigate(AppRoute.IncomingGoodsForm.createRoute()) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onSupplierDebtsClick = {
-                        navController.navigate(AppRoute.SupplierDebts.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onReceivablesClick = {
-                        navController.navigate(AppRoute.Receivables.route) {
-                            launchSingleTop = true
-                        }
-                    },
                     onCustomersClick = {
                         navController.navigate(AppRoute.Customers.route) {
                             launchSingleTop = true
                         }
                     },
-                    onOperationalAuditClick = {
-                        navController.navigate(AppRoute.OperationalAudit.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onProfileClick = {
-                        navController.navigate(AppRoute.AdminProfile.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onSettingsClick = {
-                        navController.navigate(AppRoute.AdminSettings.route) {
-                            launchSingleTop = true
-                        }
-                    },                                    onEditCustomerClick = { targetCustomerId ->
+                    onEditCustomerClick = { targetCustomerId ->
                         navController.navigate(AppRoute.EditCustomer.createRoute(targetCustomerId)) {
                             launchSingleTop = true
                         }
                     },
-                    onLogout = {
-                        sessionManager.logout()
-                        navController.navigate(AppRoute.Login.route) {
-                            popUpTo(0)
-                            launchSingleTop = true
-                        }
-                    }
                 )
             }
         }
