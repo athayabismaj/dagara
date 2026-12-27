@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.viewmodel.compose.viewModel
+import id.dagara.app.data.cash.CashierShift
 import id.dagara.app.data.local.database.PendingSubmissionStore
 import id.dagara.app.data.repository.CustomerRepository
 import id.dagara.app.data.repository.ReceivableRepository
@@ -13,6 +14,8 @@ import id.dagara.app.ui.dashboard.cashier.CashierDestination
 import id.dagara.app.ui.dashboard.cashier.CashierOwnerScreenHost
 import id.dagara.app.ui.dashboard.isOwnerPersona
 import id.dagara.app.ui.keuangan.formatRupiahFull
+import id.dagara.app.ui.produk.shared.OnScreenResumed
+import id.dagara.app.ui.statussinkron.OnSyncSucceeded
 import java.time.LocalDate
 
 @Composable
@@ -28,6 +31,8 @@ internal fun PiutangBayarRoute(
     onBack: () -> Unit,
     onPaymentSuccess: (String) -> Unit,
     onCashReceived: () -> Unit,
+    readShift: suspend () -> CashierShift = { CashierShift.Unknown },
+    onOpenShift: () -> Unit = {},
     onDashboardClick: () -> Unit = {},
     onReceivablesClick: () -> Unit = {},
     onCustomersClick: () -> Unit = {},
@@ -45,10 +50,14 @@ internal fun PiutangBayarRoute(
             pendingSubmissionStore = pendingSubmissionStore,
             today = today,
             // Tunai yang diterima pemilik dicatat server di luar laci kasir.
+            readShift = readShift.takeIf { isCashier },
             onCashReceived = { if (sessionUser.role.equals("KASIR", ignoreCase = true)) onCashReceived() },
         ),
     )
     val state by viewModel.uiState.collectAsState()
+
+    OnScreenResumed(viewModel::refreshShift)
+    OnSyncSucceeded { viewModel.refreshShift() }
 
     val content: @Composable () -> Unit = {
         PiutangBayarScreen(
@@ -68,6 +77,8 @@ internal fun PiutangBayarRoute(
                 }
             },
             onRetryLoad = viewModel::loadInvoices,
+            onOpenShift = onOpenShift,
+            onCheckShift = viewModel::refreshShift,
         )
     }
 

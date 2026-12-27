@@ -35,6 +35,8 @@ internal class KasShiftSignals(
     /** Jumlah data di antrean; berubah saat ada yang terkirim. */
     val queuedCount: Flow<Int>,
     val uncertainSaleCount: Flow<Int>,
+    /** Cicilan piutang tunai. */
+    val uncertainInstallmentCount: Flow<Int>,
 )
 
 internal class KasShiftViewModel(
@@ -61,6 +63,7 @@ internal class KasShiftViewModel(
     init {
         viewModelScope.launch { areAmountsHidden.collect { hidden -> state.update { it.copy(areAmountsHidden = hidden) } } }
         viewModelScope.launch { signals.uncertainSaleCount.collect { count -> state.update { it.copy(uncertainSaleCount = count) } } }
+        viewModelScope.launch { signals.uncertainInstallmentCount.collect { count -> state.update { it.copy(uncertainInstallmentCount = count) } } }
         viewModelScope.launch { signals.offlineStatus.collect(sources.connection::onStatusChanged) }
         viewModelScope.launch {
             combine(signals.queuedCount, signals.offlineStatus) { count, status -> count to status.isServerReachable }

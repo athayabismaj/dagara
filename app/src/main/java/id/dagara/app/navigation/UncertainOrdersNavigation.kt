@@ -8,7 +8,10 @@ import androidx.compose.runtime.rememberUpdatedState
 import id.dagara.app.data.di.AppContainer
 import id.dagara.app.data.local.dao.PendingSubmissionDao
 import id.dagara.app.data.local.database.PendingSubmissionScopes
+import id.dagara.app.data.payments.DebtPaymentType
+import id.dagara.app.data.payments.UncertainDebtPayment
 import id.dagara.app.ui.checkout.components.UncertainOrders
+import id.dagara.app.ui.keuangan.shared.TagihanPaymentMethod
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
@@ -19,6 +22,19 @@ internal fun PendingSubmissionDao.observeUncertainOrderCount(userId: String?): F
     val owner = userId?.trim()?.takeIf(String::isNotEmpty) ?: return flowOf(0)
     return observeForOwner(owner)
         .map { rows -> rows.count { PendingSubmissionScopes.isCheckout(it.scope) } }
+        .distinctUntilChanged()
+}
+
+/** Cicilan piutang tunai milik [userId] yang belum pasti tersimpan. Uangnya sudah ada di laci shift yang terbuka. */
+internal fun PendingSubmissionDao.observeUncertainInstallmentCount(userId: String?): Flow<Int> {
+    val owner = userId?.trim()?.takeIf(String::isNotEmpty) ?: return flowOf(0)
+    return observeForOwner(owner)
+        .map { rows ->
+            rows.count { row ->
+                val payment = UncertainDebtPayment.from(row.scope, row.idempotencyKey, row.intentJson, row.createdAt)?.payment
+                payment?.type == DebtPaymentType.RECEIVABLE && payment.method == TagihanPaymentMethod.TUNAI.apiValue
+            }
+        }
         .distinctUntilChanged()
 }
 

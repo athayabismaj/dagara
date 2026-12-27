@@ -9,6 +9,8 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -382,6 +384,8 @@ internal fun TagihanFifoNotesCard(
     testTagPrefix: String,
     onToggleNote: (String) -> Unit,
     isLocked: Boolean = false,
+    /** Nomor nota menjadi judul baris, dan nota yang terbayar sebagian menyebut sisanya. */
+    showsNumbers: Boolean = false,
 ) {
     ListCard(colors = colors, modifier = Modifier.lockedLook(isLocked)) {
         notes.forEachIndexed { idx, invoice ->
@@ -398,6 +402,7 @@ internal fun TagihanFifoNotesCard(
                 colors = colors,
                 testTag = "$testTagPrefix-note-${invoice.id}",
                 enabled = !isLocked,
+                showsNumber = showsNumbers,
                 onClick = { onToggleNote(invoice.id) },
             )
         }
@@ -425,6 +430,8 @@ internal fun TagihanPayBottomBar(
     testTagPrefix: String,
     onSubmit: () -> Unit,
     isUncertain: Boolean = false,
+    /** Yang harus dilakukan dulu sebelum bisa menyimpan. */
+    waitingText: String? = null,
 ) {
     Surface(
         color = colors.permukaan,
@@ -466,6 +473,11 @@ internal fun TagihanPayBottomBar(
                         validationError != null -> Text(
                             text = if (selectedEmpty) "Pilih nota yang dibayar" else "Periksa jumlah dibayar",
                             style = keuanganTextStyle(13.sp, 18.sp, FontWeight.Medium, colors.merah),
+                        )
+                        waitingText != null -> Text(
+                            text = waitingText,
+                            style = keuanganTextStyle(13.sp, 18.sp, FontWeight.Medium, colors.merah),
+                            modifier = Modifier.testTag("$testTagPrefix-waiting"),
                         )
                         else -> {
                             Text(
@@ -608,6 +620,7 @@ private fun FifoNoteRow(
     colors: DagaraColorTokens,
     testTag: String,
     enabled: Boolean,
+    showsNumber: Boolean,
     onClick: () -> Unit,
 ) {
     val debtDate = parseLocalDate(invoice.debtDate) ?: parseLocalDate(invoice.createdAt)
@@ -619,6 +632,7 @@ private fun FifoNoteRow(
         dueDate != null -> "Tempo ${formatDateShort(dueDate)}"
         else -> "Tanpa jatuh tempo"
     }
+    val dateTitle = "Nota ${debtDate?.let(::formatDateShort) ?: invoice.debtDate.take(10)}"
     val (resultText, resultColor, resultWeight) = when (previewStatus) {
         FifoNotePreviewStatus.TIDAK_DIBAYAR -> Triple("Tidak dibayar", colors.teksKedua, FontWeight.Normal)
         FifoNotePreviewStatus.LUNAS -> Triple("Lunas", colors.teks, FontWeight.SemiBold)
@@ -660,30 +674,52 @@ private fun FifoNoteRow(
                 )
             }
         }
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = "Nota ${debtDate?.let(::formatDateShort) ?: invoice.debtDate.take(10)}",
-                style = keuanganTextStyle(15.sp, 22.sp, FontWeight.SemiBold, colors.teks),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = tempoLabel,
-                style = keuanganTextStyle(13.sp, 18.sp, color = if (isOverdue) colors.merah else colors.teksKedua),
-                maxLines = 1,
-            )
+        val amounts = @Composable {
+            Column(horizontalAlignment = Alignment.End) {
+                Text(
+                    text = formatRupiahFull(invoice.remainingAmount.coerceAtLeast(0L)),
+                    style = keuanganTextStyle(15.sp, 22.sp, FontWeight.SemiBold, colors.teks, tabularNumbers = true),
+                    maxLines = 1,
+                )
+                Text(
+                    text = resultText,
+                    style = keuanganTextStyle(13.sp, 18.sp, resultWeight, resultColor),
+                    maxLines = 1,
+                )
+                if (showsNumber && previewStatus == FifoNotePreviewStatus.SEBAGIAN) {
+                    Text(
+                        text = "Sisa ${formatRupiahFull(invoice.remainingAmount - allocatedAmount)}",
+                        style = keuanganTextStyle(13.sp, 18.sp, color = colors.teksKedua, tabularNumbers = true),
+                        maxLines = 1,
+                        modifier = Modifier.testTag("$testTag-sisa"),
+                    )
+                }
+            }
         }
-        Column(horizontalAlignment = Alignment.End) {
-            Text(
-                text = formatRupiahFull(invoice.remainingAmount.coerceAtLeast(0L)),
-                style = keuanganTextStyle(15.sp, 22.sp, FontWeight.SemiBold, colors.teks, tabularNumbers = true),
-                maxLines = 1,
-            )
-            Text(
-                text = resultText,
-                style = keuanganTextStyle(13.sp, 18.sp, resultWeight, resultColor),
-                maxLines = 1,
-            )
+        val tempoStyle = keuanganTextStyle(13.sp, 18.sp, color = if (isOverdue) colors.merah else colors.teksKedua)
+        if (showsNumber) {
+            // Nomor nota dan sisanya harus terbaca utuh, juga dengan huruf besar.
+            FlowRow(modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column {
+                    Text(text = invoice.displayNumber, style = keuanganTextStyle(15.sp, 22.sp, FontWeight.SemiBold, colors.teks))
+                    Text(text = "$dateTitle · $tempoLabel", style = tempoStyle)
+                }
+                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                    // Nominal yang tidak muat turun ke baris berikutnya, bukan terpotong.
+                    Box(modifier = Modifier.width(IntrinsicSize.Max)) { amounts() }
+                }
+            }
+        } else {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = dateTitle,
+                    style = keuanganTextStyle(15.sp, 22.sp, FontWeight.SemiBold, colors.teks),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(text = tempoLabel, style = tempoStyle, maxLines = 1)
+            }
+            amounts()
         }
     }
 }

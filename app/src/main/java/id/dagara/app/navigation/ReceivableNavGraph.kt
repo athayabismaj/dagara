@@ -8,6 +8,7 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import id.dagara.app.data.di.businessToday
+import id.dagara.app.data.di.cashierShiftReader
 import id.dagara.app.data.di.onServerCashMoved
 import id.dagara.app.data.di.AppContainer
 import id.dagara.app.data.session.SessionManager
@@ -225,6 +226,9 @@ internal fun NavGraphBuilder.receivableGraph(navController: NavHostController, s
                         navController.popBackStack()
                     },
                     onCashReceived = appContainer::onServerCashMoved,
+                    readShift = { appContainer.cashierShiftReader(sessionUser).read() },
+                    // Ditumpuk, supaya kembali dari Kas shift membuka isian yang sama.
+                    onOpenShift = { navController.navigate(AppRoute.CashierCashSession.route) { launchSingleTop = true } },
                     onDashboardClick = { navController.navigate(AppRoute.Dashboard.route) { launchSingleTop = true } },
                     onReceivablesClick = { navController.navigate(AppRoute.Receivables.tagihanRoute) { launchSingleTop = true } },
                     onCustomersClick = { navController.navigate(AppRoute.Customers.route) { launchSingleTop = true } },

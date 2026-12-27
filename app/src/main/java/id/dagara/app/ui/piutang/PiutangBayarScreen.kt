@@ -42,6 +42,8 @@ import id.dagara.app.ui.keuangan.shared.TagihanPayBottomBar
 import id.dagara.app.ui.keuangan.shared.TagihanPayFormCard
 import id.dagara.app.ui.keuangan.shared.TagihanPayOfflineBanner
 import id.dagara.app.ui.keuangan.shared.TagihanUncertainPaymentNotice
+import id.dagara.app.ui.piutang.components.BayarPiutangNotices
+import id.dagara.app.ui.piutang.components.BayarPiutangOutcome
 import id.dagara.app.ui.theme.DagaraColorTokens
 import id.dagara.app.ui.theme.DagaraSystemBarAppearance
 import id.dagara.app.ui.theme.DarkDagaraColors
@@ -62,6 +64,8 @@ internal fun PiutangBayarScreen(
     onToggleSelectAll: () -> Unit,
     onSubmit: () -> Unit,
     onRetryLoad: () -> Unit,
+    onOpenShift: () -> Unit = {},
+    onCheckShift: () -> Unit = {},
     colors: DagaraColorTokens = rememberDagaraColors(),
     modifier: Modifier = Modifier,
 ) {
@@ -174,10 +178,20 @@ internal fun PiutangBayarScreen(
                             } else if (!state.isOnline) {
                                 item(key = "pay-offline") {
                                     TagihanPayOfflineBanner(
-                                        message = "Pembayaran piutang memerlukan koneksi internet. Sambungkan jaringan lalu coba lagi.",
+                                        message = if (state.isForCashier) {
+                                            "Bayar piutang butuh internet. Isian ini tetap ada sampai tersambung lagi."
+                                        } else {
+                                            "Pembayaran piutang memerlukan koneksi internet. Sambungkan jaringan lalu coba lagi."
+                                        },
                                         colors = colors,
                                         testTag = "piutang-bayar-offline-banner",
                                     )
+                                }
+                            }
+
+                            if (state.isForCashier) {
+                                item(key = "pay-cashier-notices") {
+                                    BayarPiutangNotices(state, onOpenShift, onCheckShift, colors)
                                 }
                             }
 
@@ -210,6 +224,9 @@ internal fun PiutangBayarScreen(
                                     onNotesChanged = onNotesChanged,
                                 )
                             }
+                            if (state.isForCashier) {
+                                item(key = "pay-outcome") { BayarPiutangOutcome(state, colors) }
+                            }
 
                             // Nota yang dibayar bisa sudah lunas atau belum termuat.
                             if (state.invoices.isNotEmpty() || !state.isUncertain) {
@@ -233,6 +250,7 @@ internal fun PiutangBayarScreen(
                                         colors = colors,
                                         testTagPrefix = "piutang-bayar",
                                         isLocked = state.isUncertain,
+                                        showsNumbers = state.isForCashier,
                                         onToggleNote = onToggleInvoice,
                                     )
                                 }
@@ -253,6 +271,11 @@ internal fun PiutangBayarScreen(
                         colors = colors,
                         testTagPrefix = "piutang-bayar",
                         isUncertain = state.isUncertain,
+                        waitingText = when {
+                            !state.isWaitingForShift -> null
+                            state.shift == ReceivingShift.CLOSED -> "Buka shift dulu untuk tunai"
+                            else -> "Kirim shift dulu untuk tunai"
+                        },
                         onSubmit = onSubmit,
                     )
                 }

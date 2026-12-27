@@ -56,6 +56,12 @@ internal fun NavHostController.openKasirPage(tujuan: KasirTujuan) {
     }
 }
 
+/** Kembali dari Kas shift. Yang datang dari Bayar piutang untuk membuka shift kembali ke isiannya. */
+internal fun NavHostController.leaveShiftPage() {
+    val isFromPayment = previousBackStackEntry?.destination?.route == AppRoute.ReceivablePaymentForm.route
+    if (!isFromPayment || !popBackStack()) navigateToCashierPosRoot()
+}
+
 /** Keadaan yang ditandai di sidebar kasir, dibaca dari data di HP. */
 @Composable
 internal fun rememberKasirSidebarSignals(
