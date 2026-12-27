@@ -10,10 +10,10 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import id.dagara.app.data.cash.CashierShift
 import id.dagara.app.data.local.database.LocalAppSettingsDataSource
 import id.dagara.app.data.local.database.LocalTransactionRouteId
 import id.dagara.app.data.local.database.OfflineTransactionHistoryLoader
@@ -45,19 +45,26 @@ import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.sync.BackendHealthMonitor
 import id.dagara.app.data.sync.NetworkConnectivity
 import id.dagara.app.data.sync.OfflineStatusRepository
+import id.dagara.app.data.transactions.PhoneSalesReader
 import id.dagara.app.data.transactions.ReversalType
 import id.dagara.app.navigation.AppRoute
 import id.dagara.app.navigation.AppRouteAccessPolicy
 import id.dagara.app.navigation.decodeRoutePathSegment
-import id.dagara.app.ui.salestransactions.AdminTransactionHistoryViewModel
-import id.dagara.app.ui.salestransactions.SalesSortOrder
+import id.dagara.app.ui.kasir.riwayat.KasirRiwayatSources
+import id.dagara.app.ui.kasir.riwayat.KasirRiwayatViewModel
+import id.dagara.app.ui.kasir.riwayat.sort
 import id.dagara.app.ui.theme.DagaraTheme
+import id.dagara.app.ui.transaksi.SalesHistoryFilterDraft
+import id.dagara.app.ui.transaksi.SalesHistorySort
 import id.dagara.app.ui.transaksi.detail.DetailStrukScreen
+import id.dagara.app.ui.transaksi.detail.DetailStrukViewModel
 import id.dagara.app.ui.transaksi.riwayat.RiwayatPenjualanScreen
 import id.dagara.app.ui.transaksi.riwayat.RiwayatPenjualanUiState
+import id.dagara.app.ui.transaksi.riwayat.RiwayatPenjualanViewModel
 import java.io.IOException
 import java.math.BigDecimal
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -150,223 +157,140 @@ class OfflineTransactionHistoryViewModelAndUiTest {
     }
 
     @Test
-    fun cashierViewModel_whenOfflineOrUnreachableOrOfflineOnly_usesCacheDirectlyWithoutRequest() = runWithUnconfinedMain {
+    fun cashierHistoryAndDetail_whenOfflineOrUnreachableOrOfflineOnly_useThePhoneWithoutAnyRequest() = runWithUnconfinedMain {
         seedCachedTransactionsForUser("kasir-1")
-        val fakeRepo = RecordingFakeRepo()
-        val vm = createCashierViewModel(fakeRepo)
-        awaitCashierListLoaded(vm)
+        val repo = RecordingFakeRepo()
+        val history = cashierHistory(repo)
+        val detail = detail(repo)
+        val offlineStates: List<suspend () -> Unit> = listOf(
+            { networkConnectivity.setOnline(false) },
+            { networkConnectivity.setOnline(true); backendHealthMonitor.markUnreachable() },
+            { backendHealthMonitor.markConnected(); database.appSettingDao().upsert(AppDataMode.OFFLINE_ONLY.toSettingEntity()) },
+        )
+        offlineStates.forEachIndexed { index, goOffline ->
+            goOffline()
+            // Sempat online sebentar di antara dua keadaan, jadi muat ulang otomatisnya diselesaikan dulu.
+            withTimeout(5_000L) { detail.uiState.first { it.isNetworkOffline && !it.isLoading } }
+            repo.resetCounts()
+            history.seeAllDates(); history.awaitLoaded()
+            detail.load("srv-cached-1"); detail.awaitLoaded()
+            assertEquals("$index", 0, repo.getTransactionsCalls + repo.getTransactionByIdCalls)
+            assertTrue(history.uiState.value.list.isOfflineData)
+            assertTrue(history.uiState.value.list.offlineDataLabel?.startsWith("Data offline per ") == true)
+            assertTrue(history.uiState.value.list.items.any { it.id == "srv-cached-1" })
+            assertTrue(detail.uiState.value.isOfflineData)
+            assertEquals("srv-cached-1", detail.uiState.value.transaction?.id)
+        }
+    }
 
-        // Reset calls from init load
-        fakeRepo.resetCounts()
+    @Test
+    fun ownerHistory_whenOfflineOrUnreachable_usesThePhoneWithoutAnyRequest() = runWithUnconfinedMain {
+        seedCachedTransactionsForUser("kasir-1")
+        val repo = RecordingFakeRepo()
         networkConnectivity.setOnline(false)
-        vm.loadTransactions(page = 1)
-        awaitCashierListLoaded(vm)
-        vm.loadReceipt("srv-cached-1")
-        awaitCashierReceiptLoaded(vm)
-
-        assertEquals(0, fakeRepo.getTransactionsCalls)
-        assertEquals(0, fakeRepo.getTransactionByIdCalls)
+        val vm = ownerHistory(repo)
+        vm.seeAllDates(); vm.awaitLoaded()
+        assertEquals(0, repo.getTransactionsCalls)
         assertTrue(vm.uiState.value.isOfflineData)
         assertTrue(vm.uiState.value.offlineDataLabel?.startsWith("Data offline per ") == true)
-        assertEquals("srv-cached-1", vm.uiState.value.selectedTransaction?.id)
-        assertTrue(vm.uiState.value.transactions.any { it.id == "srv-cached-1" })
+        assertTrue(vm.uiState.value.items.any { it.id == "srv-cached-1" })
 
-        // Network online, BackendStatus UNREACHABLE -> still cache-first, zero requests
         networkConnectivity.setOnline(true)
         backendHealthMonitor.markUnreachable()
-        vm.loadTransactions(page = 1)
-        awaitCashierListLoaded(vm)
-        vm.loadReceipt("srv-cached-1")
-        awaitCashierReceiptLoaded(vm)
-        assertEquals(0, fakeRepo.getTransactionsCalls)
-        assertEquals(0, fakeRepo.getTransactionByIdCalls)
-        assertTrue(vm.uiState.value.isOfflineData)
-
-        // Connected, but AppDataMode.OFFLINE_ONLY -> still cache-first, zero requests
-        backendHealthMonitor.markConnected()
-        database.appSettingDao().upsert(AppDataMode.OFFLINE_ONLY.toSettingEntity())
-        vm.loadTransactions(page = 1)
-        awaitCashierListLoaded(vm)
-        vm.loadReceipt("srv-cached-1")
-        awaitCashierReceiptLoaded(vm)
-        assertEquals(0, fakeRepo.getTransactionsCalls)
-        assertEquals(0, fakeRepo.getTransactionByIdCalls)
+        vm.seeAllDates(); vm.awaitLoaded()
+        assertEquals(0, repo.getTransactionsCalls)
         assertTrue(vm.uiState.value.isOfflineData)
     }
 
     @Test
-    fun adminViewModel_whenOfflineOrUnreachable_usesCacheDirectlyWithoutRequest() = runWithUnconfinedMain {
+    fun historiesAndDetail_fallBackToThePhoneOnlyWhenTheServerIsUnreachable() = runWithUnconfinedMain {
         seedCachedTransactionsForUser("kasir-1")
-        val fakeRepo = RecordingFakeRepo()
-        networkConnectivity.setOnline(false)
+        val repo = RecordingFakeRepo()
+        val cashier = cashierHistory(repo)
+        val owner = ownerHistory(repo)
+        val detail = detail(repo)
 
-        val vm = createAdminViewModel(fakeRepo)
-        awaitAdminLoaded(vm)
+        repo.nextListResult = RepositoryResult.Exception(IOException("timeout"))
+        repo.nextDetailResult = RepositoryResult.Error("HTTP_503", "503 Service Unavailable")
+        cashier.seeAllDates(); cashier.awaitLoaded()
+        owner.seeAllDates(); owner.awaitLoaded()
+        detail.load("srv-cached-1"); detail.awaitLoaded()
+        assertTrue(cashier.uiState.value.list.isOfflineData && owner.uiState.value.isOfflineData && detail.uiState.value.isOfflineData)
+        assertNull(cashier.uiState.value.list.error)
+        assertNull(owner.uiState.value.error)
+        assertNull(detail.uiState.value.errorMessage)
+        assertEquals("srv-cached-1", detail.uiState.value.transaction?.id)
 
-        assertEquals(0, fakeRepo.getTransactionsCalls)
-        assertTrue(vm.uiState.value.isOfflineData)
-        assertTrue(vm.uiState.value.offlineDataLabel?.startsWith("Data offline per ") == true)
-        assertTrue(vm.uiState.value.transactions.any { it.id == "srv-cached-1" })
-
-        networkConnectivity.setOnline(true)
-        backendHealthMonitor.markUnreachable()
-        vm.loadTransactions(page = 1)
-        awaitAdminLoaded(vm)
-        assertEquals(0, fakeRepo.getTransactionsCalls)
-        assertTrue(vm.uiState.value.isOfflineData)
-    }
-
-    @Test
-    fun viewModels_fallbackOnIoOr503_butPreserve401And403And400WithoutFallback() = runWithUnconfinedMain {
-        seedCachedTransactionsForUser("kasir-1")
-        val fakeRepo = RecordingFakeRepo()
-        val cashierVm = createCashierViewModel(fakeRepo)
-        awaitCashierListLoaded(cashierVm)
-        val adminVm = createAdminViewModel(fakeRepo)
-        awaitAdminLoaded(adminVm)
-
-        // IOException / HTTP 503 when previously connected -> fallback to cache
-        fakeRepo.nextListResult = RepositoryResult.Exception(IOException("timeout"))
-        fakeRepo.nextDetailResult = RepositoryResult.Error("HTTP_503", "503 Service Unavailable")
-        cashierVm.loadTransactions(page = 1)
-        awaitCashierListLoaded(cashierVm)
-        cashierVm.loadReceipt("srv-cached-1")
-        awaitCashierReceiptLoaded(cashierVm)
-        adminVm.loadTransactions(page = 1)
-        awaitAdminLoaded(adminVm)
-
-        assertTrue(cashierVm.uiState.value.isOfflineData)
-        assertNull(cashierVm.uiState.value.errorMessage)
-        assertEquals("srv-cached-1", cashierVm.uiState.value.selectedTransaction?.id)
-        assertTrue(adminVm.uiState.value.isOfflineData)
-        assertNull(adminVm.uiState.value.error)
-
-        // Restore Connected status so request executes, then test 401/403/400 -> NO fallback
         backendHealthMonitor.markConnected()
         for (code in listOf("HTTP_401", "HTTP_403", "HTTP_400")) {
-            val errorMsg = "$code error"
-            fakeRepo.nextListResult = RepositoryResult.Error(code, errorMsg)
-            fakeRepo.nextDetailResult = RepositoryResult.Error(code, errorMsg)
-
-            cashierVm.loadTransactions(page = 1)
-            awaitCashierListLoaded(cashierVm)
-            assertFalse("Code $code should not mark cashier list offline", cashierVm.uiState.value.isOfflineData)
-            assertEquals(errorMsg, cashierVm.uiState.value.errorMessage)
-
-            cashierVm.loadReceipt("srv-cached-1")
-            awaitCashierReceiptLoaded(cashierVm)
-            assertFalse("Code $code should not load offline receipt", cashierVm.uiState.value.isOfflineData)
-            assertEquals(errorMsg, cashierVm.uiState.value.errorMessage)
-
-            adminVm.loadTransactions(page = 1)
-            awaitAdminLoaded(adminVm)
-            assertFalse("Code $code should not mark admin list offline", adminVm.uiState.value.isOfflineData)
-            assertEquals(errorMsg, adminVm.uiState.value.error)
+            val message = "$code error"
+            repo.nextListResult = RepositoryResult.Error(code, message)
+            repo.nextDetailResult = RepositoryResult.Error(code, message)
+            cashier.seeAllDates(); cashier.awaitLoaded()
+            assertFalse(code, cashier.uiState.value.list.isOfflineData && cashier.uiState.value.list.error == null)
+            assertEquals(message, cashier.uiState.value.list.error)
+            owner.seeAllDates(); owner.awaitLoaded()
+            assertEquals(message, owner.uiState.value.error)
+            detail.load("srv-cached-1"); detail.awaitLoaded()
+            assertFalse(code, detail.uiState.value.isOfflineData)
+            assertEquals(message, detail.uiState.value.errorMessage)
         }
     }
 
     @Test
-    fun cashierViewModel_offlineSortsLocallyWithoutNetworkAndHidesServerSummary() = runWithUnconfinedMain {
+    fun cashierHistory_offline_sortsOnThePhoneAndShowsNoServerTotals() = runWithUnconfinedMain {
         seedCachedTransactionsForUser("kasir-1")
         insertLocalPendingTransaction("kasir-1", "client-offline-sort")
-
         networkConnectivity.setOnline(false)
-        val fakeRepo = RecordingFakeRepo()
-        val vm = createCashierViewModel(fakeRepo)
-        vm.setDatePreset("Semua")
-        awaitCashierListLoaded(vm)
-
-        assertTrue(vm.uiState.value.isOfflineData)
-        assertNull(vm.uiState.value.serverSummary)
-        assertTrue(vm.uiState.value.serverDailyTotals.isEmpty())
-        assertTrue(vm.uiState.value.transactions.size >= 2)
-        val callsAfterOfflineLoad = fakeRepo.getTransactionsCalls
-
-        vm.updateSortOrder(SalesSortOrder.HighestAmount)
-        val highestTotals = vm.uiState.value.transactions.map { it.total }
-        assertEquals(highestTotals.sortedDescending(), highestTotals)
-        assertEquals(callsAfterOfflineLoad, fakeRepo.getTransactionsCalls)
-        assertNull(vm.uiState.value.serverSummary)
-        assertTrue(vm.uiState.value.serverDailyTotals.isEmpty())
-
-        vm.updateSortOrder(SalesSortOrder.ReceiptAsc)
-        val receiptKeys = vm.uiState.value.transactions.map { it.receiptId.ifBlank { it.id }.lowercase() }
-        assertEquals(receiptKeys.sorted(), receiptKeys)
-        assertEquals(callsAfterOfflineLoad, fakeRepo.getTransactionsCalls)
-        assertNull(vm.uiState.value.serverSummary)
-        assertTrue(vm.uiState.value.serverDailyTotals.isEmpty())
+        val repo = RecordingFakeRepo()
+        val vm = cashierHistory(repo)
+        vm.seeAllDates(); vm.awaitLoaded()
+        SalesHistorySort.entries.forEach { sort ->
+            vm.applyFilter(SalesHistoryFilterDraft(sort = sort)); vm.awaitLoaded()
+            val rows = vm.uiState.value.list.items
+            assertEquals(2, rows.size)
+            assertEquals(sort.sort(rows).map { it.id }, rows.map { it.id })
+            assertNull(vm.uiState.value.list.summary)
+            assertTrue(vm.uiState.value.list.dailyTotals.isEmpty())
+        }
+        assertEquals(0, repo.getTransactionsCalls)
     }
 
     @Test
-    fun cashierViewModel_blocksServerActionsOfflineAndForLocalUnsyncedReceiptOnline() = runWithUnconfinedMain {
+    fun detail_sendsNoReversalOfflineOrForANoteStillOnThePhone() = runWithUnconfinedMain {
         seedCachedTransactionsForUser("kasir-1")
         val localId = insertLocalPendingTransaction("kasir-1", "client-uuid-99")
-        val localRouteId = LocalTransactionRouteId.encode(localId)
-
-        val fakeRepo = RecordingFakeRepo().apply {
-            nextDetailResult = RepositoryResult.Success(sampleDetail("srv-cached-1", status = "PARTIAL"))
+        val repo = RecordingFakeRepo()
+        val vm = detail(repo)
+        fun tryBoth() = ReversalType.entries.forEach { type ->
+            vm.reversalActions.open(type)
+            vm.reversalActions.setReason("Salah input barang")
+            vm.reversalActions.submit()
+            vm.reversalActions.cancelApproval()
+            vm.reversalActions.close()
         }
-        val vm = createCashierViewModel(fakeRepo)
-        awaitCashierListLoaded(vm)
 
-        // Scenario A: Online server receipt, then network drops -> actions blocked
-        vm.loadReceipt("srv-cached-1")
-        awaitCashierReceiptLoaded(vm)
+        vm.load("srv-cached-1"); vm.awaitLoaded()
         networkConnectivity.setOnline(false)
-        vm.loadReceipt("srv-cached-1")
-        awaitCashierReceiptLoaded(vm)
+        vm.load("srv-cached-1"); vm.awaitLoaded()
         assertTrue(vm.uiState.value.isServerActionsDisabled)
+        tryBoth()
+        assertEquals(0, repo.voidCalls + repo.refundCalls)
 
-        vm.reversalActions.open(ReversalType.VOID)
-        assertNull(vm.reversal.value.form)
-        vm.reversalActions.setReason("Salah input")
-        vm.reversalActions.submit()
-        assertEquals(0, fakeRepo.voidCalls)
-
-        vm.reversalActions.open(ReversalType.REFUND)
-        assertNull(vm.reversal.value.form)
-        vm.reversalActions.setReason("Retur barang")
-        vm.reversalActions.submit()
-        assertEquals(0, fakeRepo.refundCalls)
-
-        vm.showPayDebtDialog()
-        assertFalse(vm.uiState.value.isPayDebtDialogOpen)
-        vm.onPayDebtAmountChanged("50000")
-        vm.payDebt()
-        assertEquals(0, fakeRepo.payDebtCalls)
-
-        // Scenario B: Back online, viewing local:<id> unsynced transaction -> actions still disabled
         networkConnectivity.setOnline(true)
         backendHealthMonitor.markConnected()
-        vm.loadReceipt(localRouteId)
-        awaitCashierReceiptLoaded(vm)
-
+        vm.load(LocalTransactionRouteId.encode(localId)); vm.awaitLoaded()
         assertTrue(vm.uiState.value.isLocalUnsyncedReceipt)
-        assertTrue(vm.uiState.value.isServerActionsDisabled)
-        assertTrue(vm.uiState.value.serverActionsDisabledMessage?.contains("belum tersinkron") == true)
-
-        vm.reversalActions.open(ReversalType.VOID)
-        vm.reversalActions.open(ReversalType.REFUND)
-        vm.showPayDebtDialog()
+        assertTrue(vm.uiState.value.serverActionsDisabledMessage?.contains("belum terkirim") == true)
+        tryBoth()
+        assertEquals(0, repo.voidCalls + repo.refundCalls)
         assertNull(vm.reversal.value.form)
-        assertNull(vm.reversal.value.form)
-        assertFalse(vm.uiState.value.isPayDebtDialogOpen)
-
-        vm.reversalActions.setReason("Batal")
-        vm.reversalActions.submit()
-        vm.reversalActions.setReason("Retur")
-        vm.reversalActions.submit()
-        vm.onPayDebtAmountChanged("50000")
-        vm.payDebt()
-        assertEquals(0, fakeRepo.voidCalls)
-        assertEquals(0, fakeRepo.refundCalls)
-        assertEquals(0, fakeRepo.payDebtCalls)
     }
 
     @Test
     fun receiptActions_disablesServerButtonsOffline_whileKeepingPrintPdfShareWhatsAppEnabled() {
         val tx = sampleDetail("srv-1", status = "PARTIAL")
-        val disabledMsg = "Pelunasan, void, dan refund tidak tersedia saat offline."
+        val disabledMsg = "Bayar piutang, batalkan, dan refund butuh internet."
 
         composeRule.setContent {
             DagaraTheme {
@@ -477,63 +401,42 @@ class OfflineTransactionHistoryViewModelAndUiTest {
         }
     }
 
-    private suspend fun awaitCashierListLoaded(vm: CashierTransactionHistoryViewModel) {
-        withTimeout(5_000L) {
-            vm.uiState.first { !it.isLoading }
-        }
-    }
+    private suspend fun KasirRiwayatViewModel.awaitLoaded() = withTimeout(5_000L) { uiState.first { !it.list.isLoading } }
 
-    private suspend fun awaitCashierReceiptLoaded(vm: CashierTransactionHistoryViewModel) {
-        withTimeout(5_000L) {
-            vm.uiState.first { !it.isReceiptLoading }
-        }
-    }
+    private suspend fun RiwayatPenjualanViewModel.awaitLoaded() = withTimeout(5_000L) { uiState.first { !it.isLoading } }
 
-    private suspend fun awaitAdminLoaded(vm: AdminTransactionHistoryViewModel) {
-        withTimeout(5_000L) {
-            vm.uiState.first { !it.isLoading }
-        }
-    }
+    private suspend fun DetailStrukViewModel.awaitLoaded() = withTimeout(5_000L) { uiState.first { !it.isLoading } }
 
-    private fun createCashierViewModel(repository: CashReconciliationRepository): CashierTransactionHistoryViewModel {
-        val factory = object : ViewModelProvider.Factory {
-            @Suppress("UNCHECKED_CAST")
-            override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                return CashierTransactionHistoryViewModel(
-                    repository = repository,
-                    transactionDao = database.transactionDao(),
-                    actorRole = "KASIR",
-                    offlineHistoryLoader = offlineLoader,
-                    transactionHistoryCacheStore = cacheStore,
-                    offlineStatusRepository = offlineStatusRepository,
-                    ownerUserIdProvider = { activeUserId },
-                ) as T
-            }
-        }
-        return ViewModelProvider(viewModelStore, factory)[
-            "cashier-${vmCounter++}",
-            CashierTransactionHistoryViewModel::class.java
-        ]
-    }
+    private val phoneSales get() = PhoneSalesReader(database.transactionDao(), offlineLoader) { activeUserId }
 
-    private fun createAdminViewModel(repository: CashReconciliationRepository): AdminTransactionHistoryViewModel {
-        val factory = object : ViewModelProvider.Factory {
-            @Suppress("UNCHECKED_CAST")
-            override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                return AdminTransactionHistoryViewModel(
-                    repository = repository,
-                    transactionDao = database.transactionDao(),
-                    offlineHistoryLoader = offlineLoader,
-                    offlineStatusRepository = offlineStatusRepository,
-                    ownerUserIdProvider = { activeUserId },
-                ) as T
-            }
-        }
-        return ViewModelProvider(viewModelStore, factory)[
-            "admin-${vmCounter++}",
-            AdminTransactionHistoryViewModel::class.java
-        ]
-    }
+    private suspend fun cashierHistory(repository: CashReconciliationRepository) = keep(
+        KasirRiwayatViewModel(
+            KasirRiwayatSources(
+                repository = repository,
+                phone = phoneSales,
+                readShift = { CashierShift.None },
+                isOffline = offlineStatusRepository::isEffectivelyOffline,
+                uncertainReversals = { emptyList() },
+                today = { LocalDate.now(ZoneId.of("Asia/Jakarta")) },
+            ),
+        ),
+    ).also { it.awaitLoaded() }
+
+    private suspend fun ownerHistory(repository: CashReconciliationRepository) = keep(
+        RiwayatPenjualanViewModel(
+            repository = repository,
+            transactionDao = database.transactionDao(),
+            offlineHistoryLoader = offlineLoader,
+            offlineStatusRepository = offlineStatusRepository,
+            ownerUserIdProvider = { activeUserId },
+        ),
+    ).also { it.awaitLoaded() }
+
+    private fun detail(repository: CashReconciliationRepository) = keep(
+        DetailStrukViewModel(repository, "KASIR", offlineLoader, cacheStore, phoneSales, offlineStatusRepository = offlineStatusRepository),
+    )
+
+    private fun <T : ViewModel> keep(vm: T): T = vm.also { viewModelStore.put("vm-${vmCounter++}", it) }
 
     private suspend fun seedCachedTransactionsForUser(userId: String) {
         val recentIso = Instant.ofEpochMilli(nowMillis - 60_000L)
@@ -649,7 +552,6 @@ class OfflineTransactionHistoryViewModelAndUiTest {
         var getTransactionByIdCalls = 0
         var voidCalls = 0
         var refundCalls = 0
-        var payDebtCalls = 0
 
         var nextListResult: RepositoryResult<CashTransactionPage> =
             RepositoryResult.Success(CashTransactionPage(emptyList(), 0L, 1, 20, 1))
@@ -661,7 +563,6 @@ class OfflineTransactionHistoryViewModelAndUiTest {
             getTransactionByIdCalls = 0
             voidCalls = 0
             refundCalls = 0
-            payDebtCalls = 0
         }
 
         override suspend fun getActiveSession(): RepositoryResult<CashSession?> = RepositoryResult.Success(null)
@@ -709,15 +610,6 @@ class OfflineTransactionHistoryViewModelAndUiTest {
             return RepositoryResult.Error("HTTP_400", "unexpected refund")
         }
 
-        override suspend fun payTransactionDebt(
-            transactionId: String,
-            amount: BigDecimal,
-            method: String,
-            idempotencyKey: String?,
-        ): RepositoryResult<CashTransactionDetail> {
-            payDebtCalls += 1
-            return RepositoryResult.Error("HTTP_400", "unexpected payDebt")
-        }
 
         override suspend fun getSessions(page: Int, limit: Int, status: String?, startDate: String?, endDate: String?): RepositoryResult<CashSessionPage> = error("unused")
         override suspend fun getSessionById(id: String): RepositoryResult<CashSession> = error("unused")

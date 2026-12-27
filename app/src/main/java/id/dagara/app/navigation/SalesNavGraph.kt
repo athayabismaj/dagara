@@ -9,22 +9,17 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import id.dagara.app.data.di.AppContainer
-import id.dagara.app.data.di.cashierShiftReader
-import id.dagara.app.data.di.onServerCashMoved
 import id.dagara.app.data.session.SessionManager
 import id.dagara.app.ui.kasharian.KasHarianRoute
 import id.dagara.app.ui.kasharian.KasHarianTab
-import id.dagara.app.ui.cashier.transactions.CashierReceiptDetailScreen
-import id.dagara.app.ui.cashier.transactions.CashierTransactionHistoryViewModel
-import id.dagara.app.ui.cashier.transactions.resolveBusinessZoneId
+import id.dagara.app.ui.kasir.detail.KasirDetailStrukRoute
 import id.dagara.app.ui.kasir.riwayat.KasirRiwayatRoute
 import id.dagara.app.ui.kasir.shell.KasirLaporanRoute
 import id.dagara.app.ui.kasir.shift.KasShiftRoute
 import id.dagara.app.ui.quotations.QuotationsScreen
 import id.dagara.app.ui.transaksi.detail.DetailStrukRoute
+import id.dagara.app.ui.transaksi.detail.detailStrukViewModel
 import id.dagara.app.ui.transaksi.riwayat.RiwayatPenjualanRoute
-import androidx.compose.runtime.getValue
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 internal fun NavGraphBuilder.salesGraph(navController: NavHostController, sessionManager: SessionManager, appContainer: AppContainer) {
         composable(AppRoute.CashierCashSession.route) {
             val sessionUser = sessionManager.readSessionUser()
@@ -142,47 +137,22 @@ internal fun NavGraphBuilder.salesGraph(navController: NavHostController, sessio
                     }
                 }
 
-                val cashierReceiptViewModel: CashierTransactionHistoryViewModel = viewModel(
-                    factory = CashierTransactionHistoryViewModel.factory(
-                        repository = appContainer.cashReconciliationRepository,
-                        transactionDao = appContainer.localDatabase.transactionDao(),
-                        actorRole = sessionUser.role,
-                        pendingSubmissionStore = appContainer.pendingSubmissionStore,
-                        offlineHistoryLoader = appContainer.offlineTransactionHistoryLoader,
-                        transactionHistoryCacheStore = appContainer.transactionHistoryCacheStore,
-                        offlineStatusRepository = appContainer.offlineStatusRepository,
-                        ownerUserIdProvider = { sessionManager.resolveOwnerUserId() },
-                        businessZoneProvider = {
-                            resolveBusinessZoneId(sessionManager.readSessionUser()?.tenantTimezone)
-                        },
-                        readShift = appContainer.cashierShiftReader(sessionUser)::read,
-                        onCashReturned = appContainer::onServerCashMoved,
-                    )
-                )
                 val isTabletLayout = LocalConfiguration.current.screenWidthDp >= 720
-                CashierReceiptDetailScreen(
-                    name = sessionUser.name,
-                    role = sessionUser.role,
+                KasirDetailStrukRoute(
+                    user = sessionUser,
+                    container = appContainer,
                     transactionId = transactionId,
-                    cashReconciliationRepository = appContainer.cashReconciliationRepository,
-                    managerApprovalRepository = appContainer.managerApprovalRepository,
-                    customerRepository = appContainer.customerRepository,
-                    viewModel = cashierReceiptViewModel,
-                    onBackClick = { navController.popBackStack() },
-                    onLogout = logout,
-                    onReorderClick = { tx ->
+                    onBack = { navController.popBackStack() },
+                    onReorder = { tx ->
                         appContainer.posReorderBridge.enqueue(tx)
-                        navigateAfterReorderEnqueue(
-                            navController = navController,
-                            isTablet = isTabletLayout,
-                        )
+                        navigateAfterReorderEnqueue(navController = navController, isTablet = isTabletLayout)
                     },
-                    onPayReceivableClick = { customerId, receivableId ->
+                    onPayReceivable = { customerId, receivableId ->
                         navController.navigate(AppRoute.ReceivablePaymentForm.createRoute(customerId, receivableId)) {
                             launchSingleTop = true
                         }
                     },
-                    sessionUser = sessionUser,
+                    onLogout = logout,
                 )
             }
         }
@@ -282,36 +252,13 @@ internal fun NavGraphBuilder.salesGraph(navController: NavHostController, sessio
                     }
                 }
             } else {
-                val adminReceiptViewModel: CashierTransactionHistoryViewModel = viewModel(
-                    factory = CashierTransactionHistoryViewModel.factory(
-                        repository = appContainer.cashReconciliationRepository,
-                        transactionDao = appContainer.localDatabase.transactionDao(),
-                        actorRole = sessionUser.role,
-                        pendingSubmissionStore = appContainer.pendingSubmissionStore,
-                        offlineHistoryLoader = appContainer.offlineTransactionHistoryLoader,
-                        transactionHistoryCacheStore = appContainer.transactionHistoryCacheStore,
-                        offlineStatusRepository = appContainer.offlineStatusRepository,
-                        ownerUserIdProvider = { sessionManager.resolveOwnerUserId() },
-                        businessZoneProvider = {
-                            resolveBusinessZoneId(sessionManager.readSessionUser()?.tenantTimezone)
-                        },
-                        onCashReturned = appContainer::onServerCashMoved,
-                    )
-                )
-                val uiState by adminReceiptViewModel.uiState.collectAsStateWithLifecycle()
-                val reversal by adminReceiptViewModel.reversal.collectAsStateWithLifecycle()
-                LaunchedEffect(transactionId) {
-                    adminReceiptViewModel.loadReceipt(transactionId)
-                }
                 DetailStrukRoute(
                     sessionUser = sessionUser,
-                    uiState = uiState,
-                    reversal = reversal,
-                    reversalActions = adminReceiptViewModel.reversalActions,
+                    transactionId = transactionId,
+                    viewModel = detailStrukViewModel(appContainer, sessionUser),
                     managerApprovalRepository = appContainer.managerApprovalRepository,
                     customerRepository = appContainer.customerRepository,
                     onBack = { navController.popBackStack() },
-                    onRetry = { adminReceiptViewModel.loadReceipt(transactionId) },
                     onPayReceivableClick = { customerId, receivableId ->
                         navController.navigate(AppRoute.ReceivablePaymentForm.createRoute(customerId, receivableId)) {
                             launchSingleTop = true
@@ -322,7 +269,6 @@ internal fun NavGraphBuilder.salesGraph(navController: NavHostController, sessio
                             launchSingleTop = true
                         }
                     },
-                    onClearFeedback = adminReceiptViewModel::clearFeedback,
                 )
             }
         }

@@ -313,7 +313,6 @@ class CheckoutStoreSettingsRegressionTest {
         override suspend fun voidTransaction(id: String, reason: String, idempotencyKey: String, managerApprovalId: String?) = error("unused")
         override suspend fun refundTransaction(id: String, reason: String, disposition: RefundDisposition, idempotencyKey: String, managerApprovalId: String?) = error("unused")
         override suspend fun getExpenseHistory(page: Int, limit: Int, sessionId: String?, startDate: String?, endDate: String?) = error("unused")
-        override suspend fun payTransactionDebt(transactionId: String, amount: BigDecimal, method: String, idempotencyKey: String?) = error("unused")
     }
 
     private class FakeRegInventoryRepo : InventoryRepository {

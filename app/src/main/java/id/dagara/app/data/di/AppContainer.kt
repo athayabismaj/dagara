@@ -789,7 +789,6 @@ class DefaultAppContainer(
             backendHealthMonitor = backendHealthMonitor,
             transactionApiProvider = { networkModule.transactionV1Api },
             transactionHistoryCacheStore = transactionHistoryCacheStore,
-            receivableApiProvider = { networkModule.receivableV1Api },
             zone = ::businessZone,
         )
     }

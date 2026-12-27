@@ -67,16 +67,3 @@ internal fun transactionActionErrorMessage(code: String, fallback: String): Stri
 
 internal const val TRANSACTION_ALREADY_VOIDED = "TRANSACTION_ALREADY_VOIDED"
 internal const val TRANSACTION_ALREADY_REFUNDED = "TRANSACTION_ALREADY_REFUNDED"
-
-/** Hasil belum pasti atau konflik sementara: idempotencyKey yang sama wajib dipakai ulang. */
-internal fun isAmbiguousTransactionActionError(code: String): Boolean =
-    code.startsWith("HTTP_5") || code in setOf(
-        "NETWORK_TIMEOUT",
-        "NETWORK_UNAVAILABLE",
-        "CONNECTION_FAILED",
-        "CONNECT_TIMEOUT",
-        "CONNECTION_INTERRUPTED",
-        "INVALID_RESPONSE",
-        "EMPTY_BODY",
-        "STOCK_VERSION_CONFLICT",
-    )

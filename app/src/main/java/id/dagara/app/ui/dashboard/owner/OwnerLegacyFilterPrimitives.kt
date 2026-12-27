@@ -61,8 +61,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import id.dagara.app.ui.components.HistoryDatePickerDialog
-import id.dagara.app.ui.salestransactions.AdminTransactionHistoryUiState
-import id.dagara.app.ui.salestransactions.SalesSortOrder
 import id.dagara.app.ui.theme.Brand
 import id.dagara.app.ui.theme.Ink
 import id.dagara.app.ui.theme.Muted

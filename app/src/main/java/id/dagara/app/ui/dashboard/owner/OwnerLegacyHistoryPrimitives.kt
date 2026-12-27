@@ -49,8 +49,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import id.dagara.app.data.model.CashTransaction
-import id.dagara.app.ui.salestransactions.AdminTransactionHistoryUiState
-import id.dagara.app.ui.salestransactions.SalesSortOrder
 import id.dagara.app.ui.theme.Brand
 import id.dagara.app.ui.theme.OnBrand
 import id.dagara.app.ui.theme.OwnerGreenInk

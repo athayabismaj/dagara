@@ -20,12 +20,11 @@ import id.dagara.app.data.remote.NetworkResult
 import id.dagara.app.data.repository.ApproverOption
 import id.dagara.app.data.repository.ManagerApprovalRepository
 import id.dagara.app.data.session.SessionUser
-import id.dagara.app.ui.cashier.transactions.CashierTransactionHistoryUiState
 import id.dagara.app.ui.common.LocalStoreIdentity
 import id.dagara.app.ui.theme.DagaraTheme
 import id.dagara.app.ui.transaksi.detail.DetailStrukRoute
-import id.dagara.app.ui.transaksi.detail.NoReversalActions
-import id.dagara.app.ui.transaksi.detail.ReversalUiState
+import id.dagara.app.ui.transaksi.detail.DetailStrukViewModel
+import id.dagara.app.ui.transaksi.detail.ReversalTestServer
 import java.math.BigDecimal
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -116,17 +115,15 @@ class ReceiptLegacyModalsAndDeliveryOrderTest {
                 command: CreateManagerApprovalCommand,
             ): NetworkResult<ApiResponse<ManagerApprovalGrant>> = error("unused")
         }
+        val viewModel = DetailStrukViewModel(ReversalTestServer(sample), "OWNER")
         composeRule.setContent {
             DagaraTheme {
                 DetailStrukRoute(
                     sessionUser = SessionUser(userId = "u-owner", name = "Pemilik", role = "OWNER", isActive = true),
-                    uiState = CashierTransactionHistoryUiState(selectedTransaction = sample),
-                    reversal = ReversalUiState(),
-                    reversalActions = NoReversalActions,
+                    transactionId = sample.id,
+                    viewModel = viewModel,
                     managerApprovalRepository = approvalRepo,
                     onBack = {},
-                    onRetry = {},
-                    onClearFeedback = {},
                 )
             }
         }

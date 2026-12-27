@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import id.dagara.app.data.local.database.OfflineTransactionHistoryLoader
 import id.dagara.app.data.local.database.PendingSubmissionScopes
 import id.dagara.app.data.local.database.PendingSubmissionStatus
 import id.dagara.app.data.local.database.RoomPendingSubmissionStore
@@ -27,8 +28,9 @@ import id.dagara.app.data.model.TransactionRefundResult
 import id.dagara.app.data.model.TransactionVoidResult
 import id.dagara.app.data.repository.CashReconciliationRepository
 import id.dagara.app.data.repository.RepositoryResult
+import id.dagara.app.data.transactions.PhoneSalesReader
 import id.dagara.app.data.transactions.ReversalType
-import id.dagara.app.ui.salestransactions.AdminTransactionHistoryViewModel
+import id.dagara.app.ui.transaksi.detail.DetailStrukViewModel
 import id.dagara.app.ui.transaksi.detail.message
 import java.io.IOException
 import java.math.BigDecimal
@@ -88,7 +90,7 @@ class CashierRefundVoidRoomSurvivalTest {
     }
 
     @Test
-    fun syncedOfflineTransactionLaterRefunded_updatesRoomCache_reloadsHistoryAndDisablesActions() = runTest(dispatcher) {
+    fun refundedNoteFromThisPhone_updatesTheCopyOnThePhoneAndDisablesActions() = runTest(dispatcher) {
         val txDao = database.transactionDao()
         txDao.upsert(
             LocalTransactionEntity(
@@ -107,32 +109,21 @@ class CashierRefundVoidRoomSurvivalTest {
         val repo = FakeRoomRefundVoidRepo().apply {
             historyItems = listOf(summaryRow("tx-hp-1", "LUNAS"))
         }
-        val vm = CashierTransactionHistoryViewModel(
-            repository = repo,
-            transactionDao = txDao,
-            actorRole = "OWNER",
-            pendingSubmissionStore = store,
-            clockMillis = { nowMillis },
-        )
-        advanceUntilIdle()
-        val initialTxCalls = repo.getTransactionsCalls
-
-        vm.loadReceipt("tx-hp-1")
+        val vm = DetailStrukViewModel(repo, "OWNER", phone = phoneSales(), pendingSubmissionStore = store, clockMillis = { nowMillis })
+        vm.load("tx-hp-1")
         advanceUntilIdle()
         vm.reversalActions.open(ReversalType.REFUND)
         vm.reversalActions.setReason("Pelanggan mengembalikan barang")
         vm.reversalActions.submit()
         advanceUntilIdle()
 
-        assertEquals("REFUNDED", vm.uiState.value.selectedTransaction?.status)
-        assertEquals("REFUNDED", vm.uiState.value.transactions.single { it.id == "tx-hp-1" }.status)
-        assertTrue(repo.getTransactionsCalls > initialTxCalls)
+        assertEquals("REFUNDED", vm.uiState.value.transaction?.status)
         assertEquals("REFUNDED", txDao.getByServerId("tx-hp-1")?.status)
 
         val access = transactionActionAccess(
             role = "OWNER",
-            transactionStatus = vm.uiState.value.selectedTransaction!!.status,
-            transactionType = vm.uiState.value.selectedTransaction!!.type,
+            transactionStatus = vm.uiState.value.transaction!!.status,
+            transactionType = vm.uiState.value.transaction!!.type,
         )
         assertFalse(access.canRefund)
         assertFalse(access.canVoid)
@@ -159,13 +150,7 @@ class CashierRefundVoidRoomSurvivalTest {
             historyItems = listOf(summaryRow("tx-offline-2", "refunded"))
         }
 
-        val adminVm = AdminTransactionHistoryViewModel(
-            repository = repo,
-            transactionDao = txDao,
-        )
-        advanceUntilIdle()
-
-        assertEquals("refunded", adminVm.uiState.value.transactions.single().status)
+        phoneSales().copyStatuses(repo.historyItems, nowMillis)
         assertEquals("REFUNDED", txDao.getByServerId("tx-offline-2")?.status)
 
         val summary = database.offlineSalesReportDao()
@@ -176,7 +161,7 @@ class CashierRefundVoidRoomSurvivalTest {
     }
 
     @Test
-    fun alreadyRefundedResponse_updatesDetailHistoryRoomCache_andBlocksDoubleRefund() = runTest(dispatcher) {
+    fun alreadyRefundedResponse_updatesDetailAndRoomCache_andBlocksDoubleRefund() = runTest(dispatcher) {
         val txDao = database.transactionDao()
         txDao.upsert(
             LocalTransactionEntity(
@@ -195,18 +180,10 @@ class CashierRefundVoidRoomSurvivalTest {
         val repo = FakeRoomRefundVoidRepo().apply {
             historyItems = listOf(summaryRow("tx-hp-1", "lunas"))
         }
-        val vm = CashierTransactionHistoryViewModel(
-            repository = repo,
-            transactionDao = txDao,
-            actorRole = "OWNER",
-            pendingSubmissionStore = store,
-            clockMillis = { nowMillis },
-        )
-        advanceUntilIdle()
-        vm.loadReceipt("tx-hp-1")
+        val vm = DetailStrukViewModel(repo, "OWNER", phone = phoneSales(), pendingSubmissionStore = store, clockMillis = { nowMillis })
+        vm.load("tx-hp-1")
         advanceUntilIdle()
         val detailCallsBefore = repo.getTransactionByIdCalls
-        val historyCallsBefore = repo.getTransactionsCalls
 
         vm.reversalActions.open(ReversalType.REFUND)
         vm.reversalActions.setReason("Barang dikembalikan pelanggan")
@@ -218,9 +195,7 @@ class CashierRefundVoidRoomSurvivalTest {
 
         assertEquals(1, repo.refundCalls.size)
         assertTrue(repo.getTransactionByIdCalls > detailCallsBefore)
-        assertTrue(repo.getTransactionsCalls > historyCallsBefore)
-        assertEquals("REFUNDED", vm.uiState.value.selectedTransaction?.status)
-        assertEquals("refunded", vm.uiState.value.transactions.single { it.id == "tx-hp-1" }.status)
+        assertEquals("REFUNDED", vm.uiState.value.transaction?.status)
         assertEquals("REFUNDED", txDao.getByServerId("tx-hp-1")?.status)
         assertNull(vm.reversal.value.form)
         assertNull(store.load(ReversalType.REFUND.scope("tx-hp-1")))
@@ -231,6 +206,11 @@ class CashierRefundVoidRoomSurvivalTest {
         advanceUntilIdle()
         assertEquals(1, repo.refundCalls.size)
     }
+
+    private fun phoneSales() = PhoneSalesReader(
+        database.transactionDao(),
+        OfflineTransactionHistoryLoader(database, { "kasir-1" }, { "Sari" }, ioDispatcher = Dispatchers.Unconfined),
+    ) { "kasir-1" }
 
     private fun summaryRow(id: String, status: String) = CashTransaction(
         id = id,
@@ -245,16 +225,6 @@ class CashierRefundVoidRoomSurvivalTest {
         paidAmount = BigDecimal("100000"),
         remainingAmount = BigDecimal.ZERO,
         createdAt = "2026-11-28T00:00:00Z",
-    )
-
-    private fun grant(approvalId: String, action: ManagerApprovalAction, txId: String) = ManagerApprovalGrant(
-        approvalId = approvalId,
-        action = action,
-        resourceType = ManagerApprovalResourceType.TRANSACTION,
-        resourceId = txId,
-        status = ManagerApprovalStatus.APPROVED,
-        createdAt = "2026-11-28T00:00:00Z",
-        expiresAt = "2026-11-28T00:05:00Z",
     )
 }
 
@@ -350,5 +320,4 @@ private class FakeRoomRefundVoidRepo : CashReconciliationRepository {
         return RepositoryResult.Success(CashTransactionPage(historyItems, historyItems.size.toLong(), 1, limit, 1))
     }
     override suspend fun getExpenseHistory(page: Int, limit: Int, sessionId: String?, startDate: String?, endDate: String?): RepositoryResult<CashExpensePage> = error("unused")
-    override suspend fun payTransactionDebt(transactionId: String, amount: BigDecimal, method: String, idempotencyKey: String?): RepositoryResult<CashTransactionDetail> = error("unused")
 }

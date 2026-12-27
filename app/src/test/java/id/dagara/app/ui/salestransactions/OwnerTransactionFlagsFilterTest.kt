@@ -7,6 +7,9 @@ import id.dagara.app.data.remote.v1.TransactionV1Api
 import id.dagara.app.data.repository.CashReconciliationRepository
 import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.repository.v1.V1CashReconciliationRepository
+import id.dagara.app.ui.transaksi.SalesHistoryFilterDraft
+import id.dagara.app.ui.transaksi.SalesReviewFlagFilter
+import id.dagara.app.ui.transaksi.riwayat.RiwayatPenjualanViewModel
 import java.lang.reflect.Proxy
 import java.math.BigDecimal
 import kotlinx.coroutines.Dispatchers
@@ -115,7 +118,7 @@ class OwnerTransactionFlagsFilterTest {
     }
 
     @Test
-    fun adminHistoryViewModelForwardsSelectedFlagsToRepository() = runTest(dispatcher) {
+    fun ownerHistoryForwardsTheSelectedReviewFlag() = runTest(dispatcher) {
         var capturedFlags: List<String>? = null
         val repo = Proxy.newProxyInstance(
             CashReconciliationRepository::class.java.classLoader,
@@ -157,22 +160,13 @@ class OwnerTransactionFlagsFilterTest {
             }
         } as CashReconciliationRepository
 
-        val vm = AdminTransactionHistoryViewModel(repository = repo)
+        val vm = RiwayatPenjualanViewModel(repository = repo)
         advanceUntilIdle()
+        assertEquals(null, capturedFlags)
 
-        vm.applyFilters(
-            status = "Semua",
-            paymentMethod = "Semua",
-            startDateStr = null,
-            endDateStr = null,
-            preset = "Semua",
-            sortOrder = SalesSortOrder.Newest,
-            selectedFlags = listOf("OCCURRED_AT_ADJUSTED_BY_OWNER"),
-        )
+        vm.applyFilter(SalesHistoryFilterDraft(reviewFlag = SalesReviewFlagFilter.OCCURRED_AT_ADJUSTED_BY_OWNER))
         advanceUntilIdle()
-
         assertEquals(listOf("OCCURRED_AT_ADJUSTED_BY_OWNER"), capturedFlags)
-        assertEquals(listOf("OCCURRED_AT_ADJUSTED_BY_OWNER"), vm.uiState.value.selectedFlags)
-        assertEquals(listOf("OCCURRED_AT_ADJUSTED_BY_OWNER"), vm.uiState.value.transactions.single().flags)
+        assertEquals(listOf("OCCURRED_AT_ADJUSTED_BY_OWNER"), vm.uiState.value.items.single().flags)
     }
 }

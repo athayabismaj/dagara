@@ -159,10 +159,4 @@ interface CashReconciliationRepository {
         endDate = endDate,
     )
 
-    suspend fun payTransactionDebt(
-        transactionId: String,
-        amount: BigDecimal,
-        method: String,
-        idempotencyKey: String? = null,
-    ): RepositoryResult<CashTransactionDetail>
 }

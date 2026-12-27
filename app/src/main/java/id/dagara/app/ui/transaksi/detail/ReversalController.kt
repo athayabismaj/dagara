@@ -109,8 +109,8 @@ internal class ReversalController(
     private var approvalId: String? = null
     private val isCashier = actorRole.trim().equals(CASHIER_ROLE, ignoreCase = true)
 
-    /** Dipanggil setiap kali detail nota dimuat dari server. */
-    suspend fun onNoteLoaded(loaded: CashTransactionDetail) {
+    /** Dipanggil setiap kali detail nota dimuat. [isFromServer] `false`: salinan di HP, jadi belum ada yang bisa dipastikan. */
+    suspend fun onNoteLoaded(loaded: CashTransactionDetail, isFromServer: Boolean = true) {
         if (note?.id != loaded.id) {
             _state.value = ReversalUiState()
             approvalId = null
@@ -122,12 +122,13 @@ internal class ReversalController(
         val uncertain = submitter.uncertain(loaded.id)
         _state.update { it.copy(uncertain = uncertain) }
         // Notanya sudah final, jadi kiriman ulang tidak mungkin mengubah apa pun dan pasti menjawab kiriman siapa yang berhasil.
-        if (uncertain != null && ReversalType.ofFinalStatus(loaded.status) != null) check(uncertain)
+        if (isFromServer && uncertain != null && ReversalType.ofFinalStatus(loaded.status) != null) check(uncertain)
     }
 
     override fun open(type: ReversalType) {
         val note = note ?: return
-        if (blockedMessage() != null) return
+        // Lembar kasir tetap terbuka tanpa internet dan menahan kirimannya, supaya isiannya tidak hilang.
+        if (!isCashier && blockedMessage() != null) return
         val uncertain = _state.value.uncertain
         if (uncertain == null && !access(note).canDo(type)) return
         _state.update { it.copy(form = uncertain?.reversal?.toForm() ?: ReversalForm(type), error = null, done = null) }

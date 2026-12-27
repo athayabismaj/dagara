@@ -76,9 +76,11 @@ class PhoneSalesReader(
     fun matches(sale: PhoneSale, filter: OfflineHistoryFilter): Boolean = loader.matches(sale.sale, filter)
 
     /** Nota yang dibatalkan atau direfund di tempat lain ikut berubah di HP, supaya laporan offline tidak menghitungnya. */
-    suspend fun copyStatuses(server: List<CashTransaction>, now: Long) = server.forEach { sale ->
-        val status = sale.status.trim().uppercase().takeIf(String::isNotEmpty) ?: return@forEach
-        runSuspendCatching { dao.updateStatusByServerId(sale.id, status, now) }
+    suspend fun copyStatuses(server: List<CashTransaction>, now: Long) = server.forEach { copyStatus(it.id, it.status, now) }
+
+    suspend fun copyStatus(serverId: String, serverStatus: String, now: Long) {
+        val status = serverStatus.trim().uppercase().takeIf(String::isNotEmpty) ?: return
+        runSuspendCatching { dao.updateStatusByServerId(serverId, status, now) }
     }
 
     private suspend fun toPhoneSale(row: LocalTransactionEntity): PhoneSale? {

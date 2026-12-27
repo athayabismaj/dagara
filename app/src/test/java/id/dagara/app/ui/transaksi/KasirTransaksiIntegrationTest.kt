@@ -1,7 +1,6 @@
 package id.dagara.app.ui.transaksi
 
 import android.app.Application
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
@@ -26,11 +25,11 @@ import id.dagara.app.data.repository.ManagerApprovalRepository
 import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.session.SessionUser
 import id.dagara.app.data.transactions.ReversalType
-import id.dagara.app.ui.cashier.transactions.CashierTransactionHistoryViewModel
 import id.dagara.app.ui.offline.LocalPendingTransactionUi
 import id.dagara.app.ui.theme.DagaraTheme
 import id.dagara.app.ui.theme.LightDagaraColors
 import id.dagara.app.ui.transaksi.detail.DetailStrukRoute
+import id.dagara.app.ui.transaksi.detail.DetailStrukViewModel
 import id.dagara.app.ui.transaksi.riwayat.RiwayatPenjualanScreen
 import id.dagara.app.ui.transaksi.riwayat.RiwayatPenjualanUiState
 import java.lang.reflect.Proxy
@@ -138,7 +137,7 @@ class KasirTransaksiIntegrationTest {
 
     @Test
     @Config(qualifiers = "w390dp-h844dp-mdpi")
-    fun cashierDetailStrukShowsOfflineLabelAndRequiresOwnerApprovalForVoidAndRefund() = runTest {
+    fun cashierDetailStrukRequiresOwnerApprovalForVoidAndRefund() = runTest {
         val tx = CashTransactionDetail(
             id = "tx-kasir-1",
             receiptId = "STR-22122026-009",
@@ -214,34 +213,25 @@ class KasirTransaksiIntegrationTest {
                 command: CreateManagerApprovalCommand,
             ): NetworkResult<ApiResponse<ManagerApprovalGrant>> = error("unused")
         }
-        val vm = CashierTransactionHistoryViewModel(
-            repository = repo,
-            actorRole = "KASIR",
-        )
-        vm.loadReceipt(tx.id)
+        val vm = DetailStrukViewModel(repo, "KASIR")
+        vm.load(tx.id)
         advanceUntilIdle()
 
         val kasirUser = SessionUser(userId = "u-kasir", name = "Rina", role = "KASIR", isActive = true)
         composeRule.setContent {
             DagaraTheme {
-                val state by vm.uiState.collectAsState()
-                val reversal by vm.reversal.collectAsState()
                 DetailStrukRoute(
                     sessionUser = kasirUser,
-                    uiState = state.copy(offlineDataLabel = "Data offline per 22 Des 10:15"),
-                    reversal = reversal,
-                    reversalActions = vm.reversalActions,
+                    transactionId = tx.id,
+                    viewModel = vm,
                     managerApprovalRepository = approvalRepo,
                     onBack = {},
-                    onRetry = {},
-                    onClearFeedback = vm::clearFeedback,
                 )
             }
         }
 
-        // Label offline tampil di Detail struk kasir
-        composeRule.onNodeWithTag("detail-struk-offline-label").assertIsDisplayed()
-        composeRule.onNodeWithText("Data offline per 22 Des 10:15").assertIsDisplayed()
+        advanceUntilIdle()
+        composeRule.waitForIdle()
 
         // Alur Batalkan -> sheet alasan -> konfirmasi -> dialog Persetujuan pemilik diperlukan
         composeRule.onNodeWithTag("detail-struk-void-btn").performScrollTo().performClick()

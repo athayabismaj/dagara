@@ -83,7 +83,6 @@ class TransactionActionPolicyTest {
         assertTrue(transactionActionErrorMessage("TRANSACTION_HAS_RECEIVABLE_PAYMENTS", "x").contains("Piutang"))
         assertTrue(transactionActionErrorMessage("SESSION_NOT_OPEN", "x").contains("shift"))
         assertEquals("fallback", transactionActionErrorMessage("SOMETHING_NEW", "fallback"))
-        assertTrue(isAmbiguousTransactionActionError("STOCK_VERSION_CONFLICT"))
     }
 
     @Test

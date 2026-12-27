@@ -8,3 +8,11 @@ import java.time.ZoneId
 internal val LocalBusinessZone = staticCompositionLocalOf<ZoneId> { ZoneId.systemDefault() }
 
 internal fun ZoneId.today(): LocalDate = LocalDate.now(this)
+
+private val DEFAULT_BUSINESS_ZONE: ZoneId = ZoneId.of("Asia/Jakarta")
+
+/** Zona waktu usaha dari teks profil; kosong atau tidak dikenal berarti Asia/Jakarta. */
+internal fun resolveBusinessZoneId(rawTimezone: String?): ZoneId {
+    val trimmed = rawTimezone?.trim()?.takeIf { it.isNotEmpty() } ?: return DEFAULT_BUSINESS_ZONE
+    return runCatching { ZoneId.of(trimmed) }.getOrElse { DEFAULT_BUSINESS_ZONE }
+}

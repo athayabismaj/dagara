@@ -97,7 +97,6 @@ internal class ReversalTestServer(vararg notes: CashTransactionDetail) : CashRec
     override suspend fun getSessionById(id: String): RepositoryResult<CashSession> = error("Tidak dipakai")
     override suspend fun forceCloseSession(sessionId: String, endingCashPhysical: BigDecimal, notes: String?): RepositoryResult<CashSession> = error("Tidak dipakai")
     override suspend fun getExpenseHistory(page: Int, limit: Int, sessionId: String?, startDate: String?, endDate: String?): RepositoryResult<CashExpensePage> = error("Tidak dipakai")
-    override suspend fun payTransactionDebt(transactionId: String, amount: BigDecimal, method: String, idempotencyKey: String?): RepositoryResult<CashTransactionDetail> = error("Tidak dipakai")
 
     companion object {
         private const val AT = "2026-12-28T03:00:00Z"
