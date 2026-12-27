@@ -9,6 +9,8 @@ import id.dagara.app.data.remote.ServerUnavailabilityClassifier
 import id.dagara.app.data.repository.CashReconciliationRepository
 import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.repository.hasCode
+import id.dagara.app.data.repository.isClearRefusal
+import id.dagara.app.data.repository.settlesEarlierRequest
 import java.util.UUID
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
@@ -92,7 +94,7 @@ class TransactionReversalSubmitter(
     private suspend fun judge(sent: UncertainReversal, error: RepositoryResult.Error, isFirstTry: Boolean): ReversalResult {
         if (error.hasCode(ApiErrorCodes.IDEMPOTENCY_KEY_REUSED)) return judgeByNote(sent, error)
         if (!isFirstTry && isAboutApproval(error.code)) return ReversalResult.Uncertain(sent)
-        val isDecisive = !error.code.startsWith("HTTP_5") && error.code !in UNCERTAIN_CODES
+        val isDecisive = if (isFirstTry) error.isClearRefusal else error.settlesEarlierRequest(::comesAfterKeyLookup)
         if (!isDecisive) return ReversalResult.Uncertain(sent)
         return error.finalStatus()?.let(ReversalResult::AlreadyFinal) ?: ReversalResult.Refused(error)
     }
@@ -129,7 +131,4 @@ class TransactionReversalSubmitter(
 
 private fun isAboutApproval(code: String): Boolean = code.trim().uppercase().startsWith("MANAGER_APPROVAL_")
 
-private val UNCERTAIN_CODES = setOf(
-    "NETWORK_TIMEOUT", "NETWORK_UNAVAILABLE", "CONNECTION_FAILED", "CONNECT_TIMEOUT", "CONNECTION_INTERRUPTED", "INVALID_RESPONSE",
-    "EMPTY_BODY", "STOCK_VERSION_CONFLICT",
-)
+private fun comesAfterKeyLookup(code: String): Boolean = isAboutApproval(code) || code == ApiErrorCodes.VOID_REQUIRES_OWNER

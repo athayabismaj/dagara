@@ -5,12 +5,14 @@ import id.dagara.app.data.transactions.ReversalType.REFUND
 import id.dagara.app.data.transactions.ReversalType.VOID
 import id.dagara.app.data.transactions.TransactionReversalSubmitter
 import id.dagara.app.ui.transaksi.detail.ReversalTestServer.Companion.note
+import id.dagara.app.ui.transaksi.detail.ReversalTestServer.Companion.refusal
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -20,6 +22,34 @@ class UncertainReversalTest {
     private val phone = PhoneStore()
     private val server = ReversalTestServer(note("a", "cash" to 60_000, "transfer" to 40_000), note("b", "cash" to 25_000))
     private var drawer = 0
+
+    @Test
+    fun `R-3 an answer that says nothing about the lost one keeps it locked`() = bothTypes { type ->
+        server.loseNextAnswer = true
+        val page = open("a", type)
+        page.submit("Salah barang", approval = "ok-1")
+        assertTrue(page.isUncertain)
+        listOf(
+            refusal(500, "INTERNAL_SERVER_ERROR"), refusal(401, "UNAUTHORIZED"), refusal(429, "RATE_LIMITED"), refusal(409, "CONFLICT"),
+        ).forEach { answer ->
+            server.refusals += answer
+            page.checkAgain()
+            assertTrue("$type ${answer.code}", page.isUncertain)
+        }
+        page.checkAgain()
+        assertFalse(page.isUncertain)
+        assertEquals("isi dan kuncinya tidak pernah berubah", 1, server.calls.toSet().size)
+        assertEquals(6, server.calls.size)
+        assertEquals(1, drawer)
+    }
+
+    @Test
+    fun `R-3 a coded 500 on the first try is uncertain`() = bothTypes { type ->
+        server.refusals += refusal(500, "INTERNAL_SERVER_ERROR")
+        val page = open("a", type)
+        page.submit("Salah barang", approval = "ok-1")
+        assertTrue(page.isUncertain)
+    }
 
     @Test
     fun `R-4 every note keeps its own record`() = bothTypes { type ->
