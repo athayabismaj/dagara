@@ -123,12 +123,11 @@ private fun Long.rp(): BigDecimal = BigDecimal.valueOf(this)
 private fun String?.toDiscountType(): DiscountType? =
     this?.trim()?.uppercase()?.let { raw -> DiscountType.entries.firstOrNull { it.name == raw } }
 
-/**
- * `status` EXPIRED adalah status efektif server; UI sudah menandai kedaluwarsa dari `validUntil`,
- * jadi yang ditampilkan adalah status tersimpan (DRAFT/SENT).
- */
+private val QuotationV1Dto.isExpired: Boolean get() = status.equals("EXPIRED", ignoreCase = true)
+
+/** `status` EXPIRED adalah status efektif server; status tersimpannya (DRAFT/SENT) tetap dibawa. */
 internal fun QuotationV1Dto.displayStatus(): QuotationStatus =
-    if (status.equals("EXPIRED", ignoreCase = true)) QuotationStatus.fromApi(storedStatus) else QuotationStatus.fromApi(status)
+    if (isExpired) QuotationStatus.fromApi(storedStatus) else QuotationStatus.fromApi(status)
 
 internal fun QuotationV1Dto.toSummary() = QuotationSummary(
     id = id,
@@ -145,6 +144,7 @@ internal fun QuotationV1Dto.toSummary() = QuotationSummary(
     convertedTransactionId = convertedTransactionId,
     convertedReceiptNumber = convertedReceiptNumber?.takeIf(String::isNotBlank),
     createdAt = createdAt,
+    isExpired = isExpired,
 )
 
 internal fun QuotationV1Dto.toDetail() = QuotationDetail(
@@ -194,4 +194,5 @@ internal fun QuotationV1Dto.toDetail() = QuotationDetail(
                 ?.let { CheckoutDiscount(it, item.discountValue) },
         )
     },
+    isExpired = isExpired,
 )

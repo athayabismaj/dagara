@@ -46,6 +46,8 @@ data class QuotationSummary(
     val convertedTransactionId: String? = null,
     val convertedReceiptNumber: String? = null,
     val createdAt: String,
+    /** Dihitung server dari tanggal toko; [status] tetap berisi status yang tersimpan. */
+    val isExpired: Boolean = false,
 )
 
 data class QuotationPage(
@@ -85,6 +87,8 @@ data class QuotationDetail(
     val createdAt: String,
     val updatedAt: String,
     val items: List<QuotationItemDetail>,
+    /** Dihitung server dari tanggal toko; [status] tetap berisi status yang tersimpan. */
+    val isExpired: Boolean = false,
 )
 
 data class CreateQuotationItemCommand(
