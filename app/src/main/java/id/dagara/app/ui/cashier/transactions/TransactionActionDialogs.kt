@@ -70,6 +70,7 @@ import id.dagara.app.ui.theme.OwnerDivider
 import id.dagara.app.ui.theme.SurfaceWhite
 import id.dagara.app.ui.transaksi.detail.ReversalActions
 import id.dagara.app.ui.transaksi.detail.ReversalUiState
+import id.dagara.app.ui.transaksi.detail.components.DrawerShortageNotice
 import java.math.BigDecimal
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
@@ -95,6 +96,11 @@ internal fun TransactionActionDialogs(
     }
     val isUncertain = state.uncertain != null
     val error = state.error ?: UNCERTAIN_NOTE.takeIf { isUncertain }
+    val shortageNotice: @Composable () -> Unit = {
+        state.drawerShortage?.takeUnless { isUncertain }?.let {
+            DrawerShortageNotice(it, form.isCashReady, enabled = !state.isSending, onConfirm = actions::setCashReady)
+        }
+    }
     when (form.type) {
         ReversalType.VOID -> VoidTransactionBottomSheet(
             targetReceiptNumber = transaction.receiptNumber(),
@@ -105,6 +111,7 @@ internal fun TransactionActionDialogs(
             onReasonChanged = actions::setReason,
             onDismiss = actions::close,
             onConfirm = actions::submit,
+            notice = shortageNotice,
         )
         ReversalType.REFUND -> RefundTransactionBottomSheet(
             targetReceiptNumber = transaction.receiptNumber(),
@@ -117,6 +124,7 @@ internal fun TransactionActionDialogs(
             onReasonChanged = actions::setReason,
             onDismiss = actions::close,
             onConfirm = actions::submit,
+            notice = shortageNotice,
         )
     }
 }
@@ -134,6 +142,7 @@ private fun VoidTransactionBottomSheet(
     onReasonChanged: (String) -> Unit,
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
+    notice: @Composable () -> Unit = {},
 ) {
     val canConfirm = !submitting && reason.trim().charCount() >= 5
     AppSheetModal(
@@ -160,6 +169,7 @@ private fun VoidTransactionBottomSheet(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+            notice()
             // Informative Helper Alert Box
             TransactionNoticeAlert(
                 title = "Ketentuan Pembatalan (Void)",
@@ -274,6 +284,7 @@ private fun RefundTransactionBottomSheet(
     onReasonChanged: (String) -> Unit,
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
+    notice: @Composable () -> Unit = {},
 ) {
     val canConfirm = !submitting && reason.trim().charCount() >= 5
     AppSheetModal(
@@ -299,6 +310,7 @@ private fun RefundTransactionBottomSheet(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+            notice()
             // Informative Notice Box
             TransactionNoticeAlert(
                 title = "Ketentuan Pengembalian Dana",

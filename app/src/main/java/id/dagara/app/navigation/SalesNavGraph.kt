@@ -9,6 +9,7 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import id.dagara.app.data.di.AppContainer
+import id.dagara.app.data.di.cashierShiftReader
 import id.dagara.app.data.di.onServerCashMoved
 import id.dagara.app.data.session.SessionManager
 import id.dagara.app.ui.kasharian.KasHarianRoute
@@ -177,6 +178,7 @@ internal fun NavGraphBuilder.salesGraph(navController: NavHostController, sessio
                         businessZoneProvider = {
                             resolveBusinessZoneId(sessionManager.readSessionUser()?.tenantTimezone)
                         },
+                        readShift = appContainer.cashierShiftReader(sessionUser)::read,
                         onCashReturned = appContainer::onServerCashMoved,
                     )
                 )

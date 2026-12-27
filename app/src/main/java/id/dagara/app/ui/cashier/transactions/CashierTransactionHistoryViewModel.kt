@@ -3,6 +3,7 @@ package id.dagara.app.ui.cashier.transactions
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import id.dagara.app.data.cash.CashierShift
 import id.dagara.app.data.local.dao.TransactionDao
 import id.dagara.app.data.local.database.LocalTransactionRouteId
 import id.dagara.app.data.local.database.OfflineHistoryFilter
@@ -90,6 +91,7 @@ class CashierTransactionHistoryViewModel(
     private val offlineStatusRepository: OfflineStatusRepository? = null,
     private val ownerUserIdProvider: (() -> String?)? = null,
     private val businessZoneProvider: () -> ZoneId = { DEFAULT_BUSINESS_ZONE },
+    readShift: suspend () -> CashierShift = { CashierShift.Unknown },
     /** Uang tunai dikembalikan ke pelanggan dari laci. */
     onCashReturned: () -> Unit = {},
 ) : ViewModel() {
@@ -112,6 +114,7 @@ class CashierTransactionHistoryViewModel(
         submitter = TransactionReversalSubmitter(repository, pendingSubmissionStore, idempotencyKeyGenerator, clockMillis),
         actorRole = actorRole,
         blockedMessage = { _uiState.value.serverActionsDisabledMessage },
+        readShift = readShift,
         onCashReturned = onCashReturned,
         onFinal = { transactionId, type ->
             syncLocalTransactionStatus(transactionId, type.finalStatus)
@@ -1360,6 +1363,7 @@ class CashierTransactionHistoryViewModel(
             offlineStatusRepository: OfflineStatusRepository? = null,
             ownerUserIdProvider: (() -> String?)? = null,
             businessZoneProvider: () -> ZoneId = { DEFAULT_BUSINESS_ZONE },
+            readShift: suspend () -> CashierShift = { CashierShift.Unknown },
             onCashReturned: () -> Unit = {},
         ): ViewModelProvider.Factory {
             return viewModelFactory {
@@ -1374,6 +1378,7 @@ class CashierTransactionHistoryViewModel(
                     offlineStatusRepository = offlineStatusRepository,
                     ownerUserIdProvider = ownerUserIdProvider,
                     businessZoneProvider = businessZoneProvider,
+                    readShift = readShift,
                     onCashReturned = onCashReturned,
                 )
             }

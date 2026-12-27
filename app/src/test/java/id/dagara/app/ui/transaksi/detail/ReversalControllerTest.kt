@@ -3,6 +3,7 @@ package id.dagara.app.ui.transaksi.detail
 import android.app.Application
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import id.dagara.app.data.cash.CashierShift
 import id.dagara.app.data.local.database.PendingSubmissionRecord
 import id.dagara.app.data.local.database.PendingSubmissionScopes
 import id.dagara.app.data.local.database.PendingSubmissionStatus
@@ -167,6 +168,42 @@ class ReversalControllerTest {
     }
 
     @Test
+    fun `R-8 a cashier confirms the cash first when the drawer is short`() = runTest {
+        ReversalType.entries.forEach { type ->
+            server.notes["a"] = note("a", "cash" to 60_000, "transfer" to 40_000)
+            server.calls.clear()
+            val page = open("KASIR", shift = CashierShift.Open("shift-1", drawerCash = BigDecimal("45000")))
+            page.open(type)
+            page.setReason("Salah barang")
+            advanceUntilIdle()
+            assertEquals(DrawerShortage(inDrawer = BigDecimal("45000"), missing = BigDecimal("15000")), page.state.value.drawerShortage)
+            page.submit()
+            assertFalse("belum dicentang", page.state.value.isAwaitingApproval)
+            assertNotNull(page.state.value.error)
+            page.setCashReady(true)
+            page.submit()
+            page.onApprovalGranted(approval("ok-1", type.approvalAction, "a"))
+            advanceUntilIdle()
+            assertEquals(1, server.calls.size)
+        }
+    }
+
+    @Test
+    fun `R-8 no warning when the drawer is enough, unknown, or not the cashier's`() = runTest {
+        listOf(
+            "KASIR" to CashierShift.Open("shift-1", BigDecimal("100000")),
+            "KASIR" to CashierShift.Open("shift-1", drawerCash = null),
+            "KASIR" to CashierShift.Unknown,
+            "OWNER" to CashierShift.Open("shift-1", BigDecimal.ZERO),
+        ).forEach { (role, shift) ->
+            val page = open(role, shift = shift)
+            page.open(REFUND)
+            advanceUntilIdle()
+            assertNull("$role $shift", page.state.value.drawerShortage)
+        }
+    }
+
+    @Test
     fun `a note already final elsewhere is told by code and details, not by the message`() = runTest {
         val page = open("OWNER")
         server.notes["a"] = server.notes.getValue("a").copy(status = "REFUNDED")
@@ -239,8 +276,8 @@ class ReversalControllerTest {
         PendingSubmissionRecord(scope, "k-$scope", intent, status = PendingSubmissionStatus.AMBIGUOUS, createdAt = 1L, updatedAt = 1L)
 
     /** Nota dimuat seperti sebelum statusnya berubah di server, supaya pemeriksaan otomatis tidak ikut campur. */
-    private fun TestScope.open(role: String, store: PendingSubmissionStore = phone): ReversalController {
-        val controller = ReversalController(this, TransactionReversalSubmitter(server, store), role, onCashReturned = { drawer++ })
+    private fun TestScope.open(role: String, store: PendingSubmissionStore = phone, shift: CashierShift = CashierShift.Unknown): ReversalController {
+        val controller = ReversalController(this, TransactionReversalSubmitter(server, store), role, readShift = { shift }, onCashReturned = { drawer++ })
         launch { controller.onNoteLoaded(server.notes.getValue("a").copy(status = "PAID")) }
         advanceUntilIdle()
         return controller

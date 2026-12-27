@@ -1,6 +1,7 @@
 package id.dagara.app.ui.transaksi.detail
 
 import androidx.compose.runtime.Immutable
+import id.dagara.app.data.cash.CashierShift
 import id.dagara.app.data.model.CashTransactionDetail
 import id.dagara.app.data.model.ManagerApprovalGrant
 import id.dagara.app.data.model.RefundDisposition
@@ -17,6 +18,7 @@ import id.dagara.app.ui.cashier.transactions.TransactionActionAccess
 import id.dagara.app.ui.cashier.transactions.transactionActionAccess
 import id.dagara.app.ui.cashier.transactions.transactionActionErrorMessage
 import id.dagara.app.ui.cashier.transactions.validateActionApproval
+import java.math.BigDecimal
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -29,7 +31,13 @@ internal data class ReversalForm(
     val type: ReversalType,
     val reason: String = "",
     val disposition: RefundDisposition = RefundDisposition.RETURN_TO_STOCK,
+    /** Kasir memastikan uangnya ada walau perkiraan isi laci kurang. */
+    val isCashReady: Boolean = false,
 )
+
+/** Tunai yang harus dikembalikan melebihi perkiraan isi laci. Hanya peringatan: server tidak menahannya. */
+@Immutable
+internal data class DrawerShortage(val inDrawer: BigDecimal, val missing: BigDecimal)
 
 /** Hasil yang sudah pasti, untuk diberitahukan ke pengguna. */
 @Immutable
@@ -52,7 +60,17 @@ internal data class ReversalUiState(
     val error: String? = null,
     val done: ReversalDone? = null,
     val refund: TransactionRefundResult? = null,
+    /** Uang yang kembali ke pembeli bila nota ini dibatalkan atau direfund. */
+    val returned: List<ReturnedMoney> = emptyList(),
+    val shift: CashierShift = CashierShift.Unknown,
 ) {
+    val drawerShortage: DrawerShortage?
+        get() {
+            val inDrawer = (shift as? CashierShift.Open)?.drawerCash ?: return null
+            val missing = returned.filter { it.isCash }.sumOf { it.amount } - inDrawer
+            return DrawerShortage(inDrawer, missing).takeIf { missing > BigDecimal.ZERO }
+        }
+
     val isLocked: Boolean get() = isSending || uncertain != null
 }
 
@@ -61,6 +79,8 @@ internal interface ReversalActions {
     fun close()
     fun setReason(value: String)
     fun setDisposition(value: RefundDisposition)
+
+    fun setCashReady(value: Boolean)
 
     /** Mengirim isian, atau memeriksa lagi kiriman yang belum pasti. */
     fun submit()
@@ -76,6 +96,8 @@ internal class ReversalController(
     private val actorRole: String,
     /** Alasan aksi server tidak bisa dipakai sekarang, misalnya sedang offline. */
     private val blockedMessage: () -> String? = { null },
+    /** Hanya dibaca untuk kasir; yang dilakukan pemilik terjadi di luar laci kasir. */
+    private val readShift: suspend () -> CashierShift = { CashierShift.Unknown },
     /** Uang tunai dikembalikan ke pelanggan dari laci. */
     private val onCashReturned: () -> Unit = {},
     private val onFinal: suspend (transactionId: String, type: ReversalType) -> Unit = { _, _ -> },
@@ -85,6 +107,7 @@ internal class ReversalController(
 
     private var note: CashTransactionDetail? = null
     private var approvalId: String? = null
+    private val isCashier = actorRole.trim().equals(CASHIER_ROLE, ignoreCase = true)
 
     /** Dipanggil setiap kali detail nota dimuat dari server. */
     suspend fun onNoteLoaded(loaded: CashTransactionDetail) {
@@ -93,6 +116,8 @@ internal class ReversalController(
             approvalId = null
         }
         note = loaded
+        _state.update { it.copy(returned = loaded.moneyToReturn()) }
+        refreshShift()
         if (_state.value.isSending) return
         val uncertain = submitter.uncertain(loaded.id)
         _state.update { it.copy(uncertain = uncertain) }
@@ -106,6 +131,11 @@ internal class ReversalController(
         val uncertain = _state.value.uncertain
         if (uncertain == null && !access(note).canDo(type)) return
         _state.update { it.copy(form = uncertain?.reversal?.toForm() ?: ReversalForm(type), error = null, done = null) }
+        refreshShift()
+    }
+
+    private fun refreshShift() {
+        if (isCashier) scope.launch { readShift().let { shift -> _state.update { it.copy(shift = shift) } } }
     }
 
     override fun close() {
@@ -119,6 +149,8 @@ internal class ReversalController(
     }
 
     override fun setDisposition(value: RefundDisposition) = editForm { copy(disposition = value) }
+
+    override fun setCashReady(value: Boolean) = editForm { copy(isCashReady = value) }
 
     private fun editForm(change: ReversalForm.() -> ReversalForm) = _state.update {
         if (it.isLocked) it else it.copy(form = it.form?.change(), error = null)
@@ -139,6 +171,7 @@ internal class ReversalController(
         if (!access.canDo(form.type)) return fail("Status transaksi ini tidak bisa diubah lagi.")
         val reason = form.reason.trim()
         if (reason.length < MIN_REASON) return fail("Tulis alasannya, paling sedikit $MIN_REASON huruf.")
+        if (state.drawerShortage != null && !form.isCashReady) return fail("Pastikan uangnya ada, lalu centang \"$CASH_READY\".")
         if (access.requiresManagerApproval && approvalId == null) return _state.update { it.copy(isAwaitingApproval = true, error = null) }
         val reversal = TransactionReversal(
             type = form.type,
@@ -162,8 +195,7 @@ internal class ReversalController(
         when (result) {
             is ReversalResult.Saved -> {
                 val done = ReversalDone(result.reversal.type, note.moneyToReturn(), result.wasUncertain)
-                // Yang dilakukan pemilik terjadi di luar laci kasir.
-                if (actorRole.equals(CASHIER_ROLE, ignoreCase = true) && done.returned.any { it.isCash }) onCashReturned()
+                if (isCashier && done.returned.any { it.isCash }) onCashReturned()
                 finish(note, done, result.refund)
             }
             is ReversalResult.AlreadyFinal -> finish(note, ReversalDone(result.type, returned = emptyList(), isByOther = true), refund = null)
@@ -184,7 +216,7 @@ internal class ReversalController(
 
     private suspend fun finish(note: CashTransactionDetail, done: ReversalDone, refund: TransactionRefundResult?) {
         approvalId = null
-        _state.value = ReversalUiState(done = done, refund = refund)
+        _state.update { ReversalUiState(done = done, refund = refund, returned = it.returned, shift = it.shift) }
         onFinal(note.id, done.type)
     }
 
@@ -214,5 +246,7 @@ internal class ReversalController(
         const val CASHIER_ROLE = "KASIR"
     }
 }
+
+internal const val CASH_READY = "Uangnya sudah ada"
 
 private fun TransactionReversal.toForm() = ReversalForm(type, reason, disposition ?: RefundDisposition.RETURN_TO_STOCK)

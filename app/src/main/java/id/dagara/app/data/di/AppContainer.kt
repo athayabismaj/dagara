@@ -7,6 +7,9 @@ import id.dagara.app.data.auth.EncryptedOfflinePinVerifierStore
 import id.dagara.app.data.auth.OfflinePinVerifierStore
 import id.dagara.app.data.auth.PinUnlockService
 import id.dagara.app.data.auth.resolvePinVerifierUserId
+import id.dagara.app.data.cash.ActiveShiftFinder
+import id.dagara.app.data.cash.CashierShiftReader
+import id.dagara.app.data.session.SessionUser
 import id.dagara.app.data.local.cashexpense.LocalCashExpenseService
 import id.dagara.app.data.local.cashsession.LocalCashSessionService
 import id.dagara.app.data.local.checkout.LocalCheckoutLookupService
@@ -184,6 +187,18 @@ fun AppContainer.onServerCashMoved() {
     cashDrawer.open()
     shiftCopyRefresher.refresh()
 }
+
+/** Satu cara mencari shift kasir yang terbuka, untuk Kas shift dan Detail struk. */
+fun AppContainer.activeShiftFinder(user: SessionUser) = ActiveShiftFinder(
+    repository = cashReconciliationRepository,
+    sessions = cashSessionLocalDataSource,
+    sendOpening = shiftSender::sendOpening,
+    localTerminalCode = { terminalReceiptSequenceManager.getCachedTerminalConfig()?.terminalCode },
+    cashierName = user.name,
+)
+
+fun AppContainer.cashierShiftReader(user: SessionUser) =
+    CashierShiftReader(activeShiftFinder(user), localCashSessionService, cashierId = user.userId ?: user.name)
 
 class DefaultAppContainer(
     context: Context

@@ -9,6 +9,7 @@ internal object NoReversalActions : ReversalActions {
     override fun close() = Unit
     override fun setReason(value: String) = Unit
     override fun setDisposition(value: RefundDisposition) = Unit
+    override fun setCashReady(value: Boolean) = Unit
     override fun submit() = Unit
     override fun onApprovalGranted(grant: ManagerApprovalGrant) = Unit
     override fun cancelApproval() = Unit
