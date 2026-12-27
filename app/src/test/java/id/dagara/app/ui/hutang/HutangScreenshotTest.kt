@@ -12,6 +12,7 @@ import com.github.takahirom.roborazzi.captureScreenRoboImage
 import id.dagara.app.data.payments.DebtPayment
 import id.dagara.app.data.payments.DebtPaymentType
 import id.dagara.app.data.payments.UncertainDebtPayment
+import id.dagara.app.ui.hutang.batal.SupplierCancelState
 import id.dagara.app.ui.keuangan.shared.UncertainPaymentNotice
 import id.dagara.app.ui.theme.DagaraColorTokens
 import id.dagara.app.ui.theme.DarkDagaraColors
@@ -195,7 +196,7 @@ class HutangScreenshotTest {
     @Test @Config(qualifiers = "w390dp-h844dp-mdpi")
     fun batalkanTunaiHpTerang() {
         val payment = sampleHutangUiState(HutangTab.PEMBAYARAN).allPeriodPayments.first()
-        composeRule.setContent { Hutang(LightDagaraColors, sampleHutangUiState(HutangTab.PEMBAYARAN).copy(cancelTarget = payment)) }
+        composeRule.setContent { Hutang(LightDagaraColors, sampleHutangUiState(HutangTab.PEMBAYARAN).copy(cancel = SupplierCancelState(payment))) }
         composeRule.waitForIdle()
         captureScreenRoboImage(file = output("hutang_batalkan_hp_terang"), roborazziOptions = options)
     }

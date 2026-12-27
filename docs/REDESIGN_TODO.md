@@ -91,6 +91,9 @@ Layar: `ui/checkout/` (POS, keranjang, pembayaran), `ui/cashier/session/`, `ui/c
   Path: `ui/checkout/components/QuickPinLockOverlay.kt`, `ui/dashboard/cashier/CashierDashboardShell.kt:175-275`,
   `navigation/AppNavGraph.kt:268-282`, `ui/auth/PinScreen.kt`.
   Saran: satu layar kunci (komponen PinScreen) sebagai overlay di atas back stack untuk kedua peran.
+  Bagian kasir selesai di `feat/redesign-kasir-k5`: satu layar kunci (`ui/kasir/kunci/`) di atas semua halaman kasir, jadi setelah
+  dibuka kasir kembali ke tempat terakhir; `QuickPinLockOverlay` dihapus. Kunci kedua peran bertahan setelah aplikasi ditutup paksa.
+  Sisa: pemilik masih memakai route `pin` dan kembali ke Beranda.
 - [x] P1 · C5-a — POS pindah ke tata letak tablet baru di 720dp; spesifikasi 600dp.
   Path: `ui/checkout/CashierPosScreen.kt:250`. Saran: pakai WindowSizeClass Dagara dari area (i).
   Selesai di `feat/redesign-kasir-k1b`: keranjang menetap di kanan mulai 600dp.
@@ -108,6 +111,7 @@ Layar: `ui/checkout/` (POS, keranjang, pembayaran), `ui/cashier/session/`, `ui/c
   `feat/redesign-kasir-k3b`; Riwayat, Detail struk, Batalkan, dan Refund kasir di `feat/redesign-kasir-k4`; Piutang,
   Bayar piutang, dan bukti bayar kasir di `feat/redesign-kasir-k4b`. Sisa: lembar batalkan dan refund
   milik pemilik (`ui/cashier/transactions/TransactionActionDialogs.kt`, "Void transaksi?" dan "Full refund?"), sengaja belum diubah.
+  Pengaturan, Bantuan & tentang, Kunci layar, Notifikasi, dan Kalkulator bahan kasir di `feat/redesign-kasir-k5`.
 - [ ] P1 · E7-a — Komponen offline siap pakai belum dipasang: `CatalogDiscountOfflineBadge`,
   `CachedCreditLimitInfoRow`, `UnsyncedCustomerBadge`.
   Path: `ui/components/offline/OfflineStatusComponents.kt`. Saran: pasang di item keranjang dan pemilih
@@ -151,9 +155,9 @@ kas harian, cocokkan kas, pengeluaran kas, barang masuk, penawaran.
   *Sisa:* ~~Kategori & Satuan masih dua halaman terpisah (belum halaman bertab).~~ Selesai di
   `feat/redesign-kategori-satuan` (lihat bagian f).
 - [ ] P1 · D4 — Hero hijau lama masih dipakai ketiga tab dan Menu kasir; pindah tab dari Beranda terasa
-  seperti aplikasi lain. *Stok/Produk selesai di `feat/redesign-produk`; Transaksi selesai di `feat/redesign-transaksi-t1`; tersisa Keuangan, Menu kasir.*
+  seperti aplikasi lain. *Stok/Produk selesai di `feat/redesign-produk`; Transaksi selesai di `feat/redesign-transaksi-t1`; Menu kasir menjadi Pengaturan di `feat/redesign-kasir-k5` (`ui/kasir/pengaturan/`); tersisa Keuangan.*
   Path: `ui/dashboard/owner/GreenCollapsingHeader.kt` (2.027), `OwnerTransaksiScreen.kt`,
-  `OwnerKeuanganScreen.kt`, `OwnerStokScreen.kt`, `ui/dashboard/cashier/CashierMenuScreen.kt`.
+  `OwnerKeuanganScreen.kt`, `OwnerStokScreen.kt`.
   Saran: header & kartu gaya Beranda; setelah tidak ada pemakai, hapus `GreenCollapsingHeader.kt`
   (termasuk `OwnerDarkStatusBarIcons` yang tak terpakai).
 - [ ] P1 · A1-b — Penawaran pindah ke tab Transaksi (dari Pengaturan).

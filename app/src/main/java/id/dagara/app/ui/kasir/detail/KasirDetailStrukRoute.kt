@@ -37,7 +37,7 @@ internal fun KasirDetailStrukRoute(
     onLogout: () -> Unit,
 ) {
     val viewModel = detailStrukViewModel(container, user)
-    KasirShell(userName = user.name, role = user.role, activeMenu = KasirMenu.LAPORAN, lockKey = "detail_struk", onLogout = onLogout) {
+    KasirShell(userName = user.name, role = user.role, activeMenu = KasirMenu.LAPORAN, onLogout = onLogout) {
         DetailStrukRoute(
             sessionUser = user,
             transactionId = transactionId,

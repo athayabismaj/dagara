@@ -137,9 +137,11 @@ internal class ReversalTestServer(vararg notes: CashTransactionDetail) : CashRec
 /** Isi HP yang bertahan saat aplikasi ditutup. */
 internal class PhoneStore : PendingSubmissionStore {
     val records = linkedMapOf<String, PendingSubmissionRecord>()
+    var isFull = false
     override suspend fun load(scope: String) = records[scope]
     override suspend fun loadByScopePrefix(scopePrefix: String) = records.values.filter { it.scope.startsWith(scopePrefix) }
     override suspend fun save(record: PendingSubmissionRecord): Boolean {
+        if (isFull) return false
         records[record.scope] = record
         return true
     }

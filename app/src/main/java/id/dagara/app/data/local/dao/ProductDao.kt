@@ -110,6 +110,9 @@ interface ProductDao {
     @Query("SELECT COUNT(*) FROM local_products WHERE deletedAt IS NULL AND isActive = 1 AND stockUpdatedAt IS NOT NULL AND stock <= minimumStock")
     suspend fun countCachedRestockProducts(): Long
 
+    @Query("SELECT COUNT(*) FROM local_products WHERE deletedAt IS NULL AND isActive = 1 AND stockUpdatedAt IS NOT NULL AND stock <= minimumStock")
+    fun observeRestockCount(): Flow<Int>
+
     @Query("SELECT * FROM local_products WHERE localId = :localId LIMIT 1")
     suspend fun getByLocalId(localId: Long): LocalProductEntity?
 

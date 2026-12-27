@@ -180,12 +180,22 @@ class V1ProductCatalogRepository(
         )
     }.getOrNull()
 
+    override suspend fun cachedRestock(): CachedCatalog<List<ProductCatalogItem>>? = runSuspendCatching {
+        val savedAt = lastStockSyncProvider() ?: return@runSuspendCatching null
+        val rows = productDao.getLowStockProducts().sortedBy(LocalProductEntity::stockRatio)
+        CachedCatalog(rows.map { ProductCatalogItem(it.toProductStock(), it.cachedStock(), effectiveRetail = null) }, savedAt)
+    }.getOrNull()
+
     companion object {
         const val MAX_PAGE_SIZE = 200
         const val MAX_HISTORY_PAGE_SIZE = 100
         const val INVALID_RESPONSE = "INVALID_RESPONSE"
     }
 }
+
+/** Sisa stok dibanding minimumnya; 0 berarti habis. */
+private fun LocalProductEntity.stockRatio(): Double =
+    if (minimumStock.isPositive) stock.minorUnits.toDouble() / minimumStock.minorUnits else 0.0
 
 /** Jumlah stok baru dianggap diketahui setelah baris ini pernah disinkronkan dari server. */
 private fun LocalProductEntity.cachedStock(): CatalogStock? {

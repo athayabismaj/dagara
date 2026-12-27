@@ -98,5 +98,7 @@ internal fun HutangRoute(
         onDismissFeedback = viewModel::dismissFeedback,
         onRefresh = viewModel::refresh,
         onOpenPayment = onOpenPayment,
+        onOpenUncertainCancellation = viewModel::openUncertainCancellation,
+        onCheckCancelAgain = viewModel::checkCancelAgain,
     )
 }

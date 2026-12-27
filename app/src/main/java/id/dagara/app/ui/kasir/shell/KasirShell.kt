@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -41,10 +40,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import id.dagara.app.data.auth.PinUnlockService
 import id.dagara.app.navigation.effectiveCapabilitiesFor
-import id.dagara.app.ui.auth.AlertType
-import id.dagara.app.ui.auth.AppAlert
 import id.dagara.app.ui.auth.LogoutConfirmation
 import id.dagara.app.ui.common.LocalStoreIdentity
 import id.dagara.app.ui.common.LocalTerminalIdentity
@@ -52,11 +48,10 @@ import id.dagara.app.ui.common.displayStoreName
 import id.dagara.app.ui.common.displayTerminalLabel
 import id.dagara.app.ui.components.notifications.isReduceMotionEnabled
 import id.dagara.app.ui.dashboard.LocalBackofficeSidebarState
-import id.dagara.app.ui.dashboard.cashier.CashierQuickPinLockHostOverlay
-import id.dagara.app.ui.dashboard.cashier.rememberCashierQuickPinLockHostState
 import id.dagara.app.ui.dashboard.owner.OwnerBerandaDimens
 import id.dagara.app.ui.dashboard.owner.OwnerBerandaLayoutMode
 import id.dagara.app.ui.dashboard.owner.resolveOwnerBerandaLayoutMode
+import id.dagara.app.ui.kasir.kunci.LocalKasirLock
 import id.dagara.app.ui.statussinkron.LocalSyncButtonController
 import id.dagara.app.ui.statussinkron.RegisterShellSyncLayer
 import id.dagara.app.ui.statussinkron.SyncButtonLayer
@@ -92,7 +87,7 @@ internal fun rememberKasirDrawerState(initialOpen: Boolean = false): KasirDrawer
     rememberSaveable(saver = KasirDrawerState.Saver) { KasirDrawerState(initialOpen) }
 
 /**
- * Kerangka semua halaman kasir: sidebar, konfirmasi keluar, pop up notifikasi, tombol sinkron, dan kunci layar.
+ * Kerangka semua halaman kasir: sidebar, konfirmasi keluar, tombol sinkron, dan kunci layar.
  * HP memakai laci yang dibuka dari header Kasir; tablet tegak rel dan laci; tablet mendatar sidebar yang bisa dilipat.
  */
 @Composable
@@ -100,14 +95,9 @@ internal fun KasirShell(
     userName: String,
     role: String,
     activeMenu: KasirMenu?,
-    /** Pembeda kunci layar antarhalaman. */
-    lockKey: String,
     onLogout: () -> Unit,
     modifier: Modifier = Modifier,
     drawer: KasirDrawerState = rememberKasirDrawerState(),
-    /** Pengunci milik halaman; `null` = kerangka yang mengunci dan menampilkan papan PIN. */
-    onLockScreen: (() -> Unit)? = null,
-    pinUnlockService: PinUnlockService? = null,
     /** `false` menahan pindah halaman dan keluar akun, misalnya selama pembayaran sedang disimpan. */
     canLeave: () -> Boolean = { true },
     signals: KasirSidebarSignals = LocalKasirSidebarSignals.current,
@@ -119,27 +109,22 @@ internal fun KasirShell(
     val terminalLabel = LocalTerminalIdentity.current.displayTerminalLabel("")
     val capabilities = effectiveCapabilitiesFor(role)
     val groups = remember(capabilities, signals) { buildKasirSidebar(capabilities, signals) }
-    val lockHost = rememberCashierQuickPinLockHostState(
-        keySuffix = lockKey,
-        onLockScreen = onLockScreen,
-        pinUnlockService = pinUnlockService,
-    )
+    val lockScreen = LocalKasirLock.current
     val collapse = LocalBackofficeSidebarState.current
     val context = LocalContext.current
     val animMillis = remember(context) { if (isReduceMotionEnabled(context)) 0 else DRAWER_ANIM_MILLIS }
     var showLogout by rememberSaveable { mutableStateOf(false) }
-    var showNotice by rememberSaveable { mutableStateOf(false) }
 
     fun openMenu(menu: KasirMenu) {
         drawer.close()
-        if (menu != KasirMenu.KUNCI_LAYAR && menu != KasirMenu.NOTIFIKASI && !canLeave()) return
+        if (menu != KasirMenu.KUNCI_LAYAR && !canLeave()) return
         when (menu) {
             KasirMenu.KASIR -> navigator?.invoke(KasirTujuan.KASIR)
-            KasirMenu.NOTIFIKASI -> showNotice = true
+            KasirMenu.NOTIFIKASI -> navigator?.invoke(KasirTujuan.NOTIFIKASI)
             KasirMenu.LAPORAN -> navigator?.invoke(KasirTujuan.LAPORAN)
             KasirMenu.PENGATURAN -> navigator?.invoke(KasirTujuan.PENGATURAN)
             KasirMenu.KAS_SHIFT -> navigator?.invoke(KasirTujuan.KAS_SHIFT)
-            KasirMenu.KUNCI_LAYAR -> lockHost.onLock()
+            KasirMenu.KUNCI_LAYAR -> lockScreen?.invoke()
         }
     }
 
@@ -226,35 +211,9 @@ internal fun KasirShell(
             }
         }
 
-        AppAlert(
-            type = if (signals.sync.needsAttention) AlertType.Warning else AlertType.Success,
-            title = if (signals.sync.needsAttention) "Perlu perhatian sinkronisasi" else "Semua sistem normal",
-            message = if (signals.sync.needsAttention) {
-                signals.sync.message
-            } else {
-                "Tidak ada notifikasi baru. Status sinkronisasi kasir aktif."
-            },
-            actionLabel = if (signals.sync.needsAttention) "Lihat" else null,
-            onAction = {
-                showNotice = false
-                if (canLeave()) navigator?.invoke(KasirTujuan.SINKRON)
-            },
-            onDismiss = { showNotice = false },
-            visible = showNotice,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(start = 16.dp, end = 16.dp, bottom = if (isPhone) 96.dp else 24.dp),
-        )
-
         if (showLogout) {
             LogoutConfirmation(onDismiss = { showLogout = false }, onLogout = { if (canLeave()) onLogout() else showLogout = false }, colors = colors)
         }
-
-        CashierQuickPinLockHostOverlay(
-            userName = userName,
-            enabled = onLockScreen == null,
-            lockHost = lockHost,
-        )
     }
 }
 

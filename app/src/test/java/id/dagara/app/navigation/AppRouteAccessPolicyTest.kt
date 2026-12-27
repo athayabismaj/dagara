@@ -19,6 +19,8 @@ class AppRouteAccessPolicyTest {
         assertTrue(AppRouteAccessPolicy.isAllowed(AppRoute.Customers.route, "kasir"))
         assertTrue(AppRouteAccessPolicy.isAllowed(AppRoute.Receivables.route, "kasir"))
         assertTrue(AppRouteAccessPolicy.isAllowed(AppRoute.ReceivablePayments.route, "kasir"))
+        assertTrue(AppRouteAccessPolicy.isAllowed(AppRoute.CashierNotifications.route, "kasir"))
+        assertTrue(AppRouteAccessPolicy.isAllowed(AppRoute.CashierCalculator.route, "kasir"))
         assertFalse(AppRouteAccessPolicy.isAllowed("cashier/stock-check", "kasir"))
         assertFalse(AppRouteAccessPolicy.isAllowed(AppRoute.StockReport.route, "kasir"))
         assertFalse(AppRouteAccessPolicy.isAllowed(AppRoute.StockOpname.route, "kasir"))
@@ -65,6 +67,8 @@ class AppRouteAccessPolicyTest {
         assertTrue(AppRouteAccessPolicy.isAllowed(AppRoute.DataExport.route, "OWNER"))
         assertFalse(AppRouteAccessPolicy.isAllowed(AppRoute.DataExport.route, "KASIR"))
         assertFalse(AppRouteAccessPolicy.isAllowed(AppRoute.CashierPos.route, "owner"))
+        assertFalse(AppRouteAccessPolicy.isAllowed(AppRoute.CashierNotifications.route, "owner"))
+        assertFalse(AppRouteAccessPolicy.isAllowed(AppRoute.CashierCalculator.route, "owner"))
         assertFalse(AppRouteAccessPolicy.isAllowed(AppRoute.Dashboard.route, "guest"))
     }
 

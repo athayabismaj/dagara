@@ -7,7 +7,8 @@ import id.dagara.app.ui.keuangan.shared.TagihanPaymentDetailSheet
 import id.dagara.app.ui.piutang.batal.CashSource
 import id.dagara.app.ui.piutang.batal.InstallmentCancelState
 import id.dagara.app.ui.piutang.batal.OUTSIDE_DRAWER_LABEL
-import id.dagara.app.ui.piutang.batal.PembatalanBelumPasti
+import id.dagara.app.ui.keuangan.shared.PembatalanBelumPasti
+import id.dagara.app.ui.piutang.batal.sourceText
 import id.dagara.app.ui.piutang.batal.UangDiambilDariSection
 import id.dagara.app.ui.piutang.paymentIsPaidFull
 import id.dagara.app.ui.piutang.toPaymentDetailModel
@@ -70,7 +71,7 @@ internal fun PiutangCancelPaymentDialog(
         onConfirm = { reason -> if (uncertain != null) onCheckAgain() else onConfirm(reason) },
         isReady = state.isReady,
         extraContent = when {
-            uncertain != null -> ({ PembatalanBelumPasti(uncertain, colors) })
+            uncertain != null -> ({ PembatalanBelumPasti(colors, "piutang", uncertain.sourceText) })
             state.cash != null -> ({ UangDiambilDariSection(state.cash, !state.isSubmitting, colors, onChooseSource, onReloadSources) })
             else -> null
         },

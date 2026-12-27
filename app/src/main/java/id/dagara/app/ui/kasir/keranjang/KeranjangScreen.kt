@@ -34,6 +34,7 @@ import id.dagara.app.ui.kasir.jual.KasirPayBar
 import id.dagara.app.ui.kasir.jual.payBar
 import id.dagara.app.ui.kasir.keranjang.components.KeranjangMenu
 import id.dagara.app.ui.kasir.keranjang.components.QuantityTypingGuard
+import id.dagara.app.ui.kasir.kunci.LocalKasirTerkunci
 import id.dagara.app.ui.keuangan.components.KeuanganIcons
 import id.dagara.app.ui.statussinkron.SyncObstacleKind
 import id.dagara.app.ui.statussinkron.syncButtonObstacle
@@ -60,7 +61,7 @@ internal fun KeranjangScreen(
             .fillMaxSize()
             .background(colors.latar)
             .hardwareBarcodeScanner(
-                enabled = !state.isScreenLocked,
+                enabled = !LocalKasirTerkunci.current,
                 onScannedInField = { code ->
                     guard.undo(code)
                     onScan(code)

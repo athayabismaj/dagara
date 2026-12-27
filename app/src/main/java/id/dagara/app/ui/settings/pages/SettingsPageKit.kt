@@ -51,6 +51,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import id.dagara.app.ui.dashboard.owner.OwnerSidebarActiveItem
+import id.dagara.app.ui.kasir.pengaturan.KasirSettingsShell
+import id.dagara.app.ui.kasir.pengaturan.KasirSettingsUser
 import id.dagara.app.ui.produk.shared.ProdukPageShell
 import id.dagara.app.ui.produk.shared.ProdukSidebarModel
 import id.dagara.app.ui.produk.shared.guardedBy
@@ -73,7 +75,7 @@ private val ButtonShape = RoundedCornerShape(ProfileDimens.buttonCorner)
 
 /**
  * Kerangka satu halaman pengaturan. Bila [hasUnsavedChanges], semua jalan keluar (tombol kembali dan
- * menu samping) meminta konfirmasi dulu. [sidebar] kosong untuk kasir.
+ * menu samping) meminta konfirmasi dulu. [sidebar] untuk pemilik, [kasir] untuk kasir.
  */
 @Composable
 internal fun SettingsPageFrame(
@@ -82,6 +84,7 @@ internal fun SettingsPageFrame(
     colors: DagaraColorTokens,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    kasir: KasirSettingsUser? = null,
     message: String? = null,
     onMessageShown: () -> Unit = {},
     hasUnsavedChanges: Boolean = false,
@@ -94,56 +97,59 @@ internal fun SettingsPageFrame(
     BackHandler { leave(onBack) }
     DagaraSystemBarAppearance(lightStatusBars = !colors.isDark, lightNavigationBars = !colors.isDark)
 
-    ProdukPageShell(
-        sidebar = sidebar?.copy(activeItem = OwnerSidebarActiveItem.PENGATURAN)?.guardedBy(leave),
-        colors = colors,
-        modifier = modifier,
-    ) { isTablet ->
-        Column(modifier = Modifier.fillMaxSize()) {
-            ProfileTopHeader(
-                title = title,
-                isTablet = isTablet,
-                isScrolled = scrollState.value > 0,
-                colors = colors,
-                onBack = { leave(onBack) },
-                backTestTag = "settings-back",
-                titleTestTag = "settings-title",
-            )
-            Box(
-                modifier = Modifier.weight(1f).fillMaxWidth().imePadding().verticalScroll(scrollState),
-                contentAlignment = Alignment.TopCenter,
-            ) {
-                Column(
-                    modifier = Modifier
-                        .widthIn(max = ProfileDimens.portraitMaxWidth)
-                        .fillMaxWidth()
-                        .navigationBarsPadding()
-                        .padding(
-                            start = ProfileDimens.phoneHorizontalPadding,
-                            end = ProfileDimens.phoneHorizontalPadding,
-                            top = 16.dp,
-                            bottom = ProfileDimens.bottomPadding,
-                        )
-                        .testTag("settings-content"),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                ) { content(isTablet) }
-            }
-        }
-        ProfileToastBanner(
-            toast = remember(message) {
-                message?.let { ProfileToastState(id = System.nanoTime(), message = it, tone = ProfileToastTone.SUCCESS) }
-            },
-            onDismiss = onMessageShown,
+    val page: @Composable () -> Unit = {
+        ProdukPageShell(
+            sidebar = sidebar?.copy(activeItem = OwnerSidebarActiveItem.PENGATURAN)?.guardedBy(leave),
             colors = colors,
-            reduceMotion = rememberProfileReduceMotion(),
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .statusBarsPadding()
-                .padding(top = 12.dp, start = 16.dp, end = 16.dp)
-                .zIndex(1f),
-            testTag = "settings-toast",
-        )
+            modifier = modifier,
+        ) { isTablet ->
+            Column(modifier = Modifier.fillMaxSize()) {
+                ProfileTopHeader(
+                    title = title,
+                    isTablet = isTablet,
+                    isScrolled = scrollState.value > 0,
+                    colors = colors,
+                    onBack = { leave(onBack) },
+                    backTestTag = "settings-back",
+                    titleTestTag = "settings-title",
+                )
+                Box(
+                    modifier = Modifier.weight(1f).fillMaxWidth().imePadding().verticalScroll(scrollState),
+                    contentAlignment = Alignment.TopCenter,
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .widthIn(max = ProfileDimens.portraitMaxWidth)
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .padding(
+                                start = ProfileDimens.phoneHorizontalPadding,
+                                end = ProfileDimens.phoneHorizontalPadding,
+                                top = 16.dp,
+                                bottom = ProfileDimens.bottomPadding,
+                            )
+                            .testTag("settings-content"),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                    ) { content(isTablet) }
+                }
+            }
+            ProfileToastBanner(
+                toast = remember(message) {
+                    message?.let { ProfileToastState(id = System.nanoTime(), message = it, tone = ProfileToastTone.SUCCESS) }
+                },
+                onDismiss = onMessageShown,
+                colors = colors,
+                reduceMotion = rememberProfileReduceMotion(),
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .statusBarsPadding()
+                    .padding(top = 12.dp, start = 16.dp, end = 16.dp)
+                    .zIndex(1f),
+                testTag = "settings-toast",
+            )
+        }
     }
+    if (kasir == null) page() else KasirSettingsShell(kasir, colors, leave, page)
 
     pendingLeave?.let { action ->
         ProfileConfirmDialog(

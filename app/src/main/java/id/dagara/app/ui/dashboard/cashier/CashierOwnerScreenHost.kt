@@ -3,11 +3,24 @@ package id.dagara.app.ui.dashboard.cashier
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
-import id.dagara.app.data.auth.PinUnlockService
 import id.dagara.app.ui.dashboard.admin.AdminDestination
 import id.dagara.app.ui.dashboard.admin.LocalAdminDestinationNavigator
 import id.dagara.app.ui.kasir.shell.KasirMenu
 import id.dagara.app.ui.kasir.shell.KasirShell
+
+enum class CashierDestination {
+    Dashboard,
+    Pos,
+    CashSession,
+    TransactionHistory,
+    Customers,
+    Receivables,
+    ReceivablePayments,
+    SyncData,
+    Menu,
+    Profile,
+    Settings
+}
 
 /**
  * Tindakan khusus peran kasir untuk layar `Owner*` yang dipakai bersama.
@@ -47,8 +60,6 @@ internal fun CashierOwnerScreenHost(
     onLogout: () -> Unit,
     onCustomersClick: (() -> Unit)? = null,
     onReceivablePaymentsClick: (() -> Unit)? = null,
-    onLockScreen: (() -> Unit)? = null,
-    pinUnlockService: PinUnlockService? = null,
     content: @Composable () -> Unit,
 ) {
     val adminNavigator = LocalAdminDestinationNavigator.current
@@ -63,10 +74,7 @@ internal fun CashierOwnerScreenHost(
         userName = userName,
         role = role,
         activeMenu = activeDestination.toKasirMenu(),
-        lockKey = "owner_host_${activeDestination.name}",
         onLogout = onLogout,
-        onLockScreen = onLockScreen,
-        pinUnlockService = pinUnlockService,
     ) {
         CompositionLocalProvider(LocalCashierScreenChrome provides chrome) { content() }
     }

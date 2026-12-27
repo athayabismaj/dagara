@@ -2,25 +2,12 @@ package id.dagara.app.data.repository.v1
 
 import id.dagara.app.data.local.dao.CustomerDao
 import id.dagara.app.data.local.dao.ProductDao
-import id.dagara.app.data.model.CashExpense
-import id.dagara.app.data.model.CashExpensePage
-import id.dagara.app.data.model.CashSession
-import id.dagara.app.data.model.CashSessionPage
-import id.dagara.app.data.model.CashTransaction
-import id.dagara.app.data.model.CashTransactionDetail
-import id.dagara.app.data.model.CashTransactionPage
 import id.dagara.app.data.model.CreateUserCommand
 import id.dagara.app.data.model.ManagedUser
-import id.dagara.app.data.model.RefundDisposition
-import id.dagara.app.data.model.TransactionRefundResult
-import id.dagara.app.data.model.TransactionVoidResult
 import id.dagara.app.data.model.UpdateUserCommand
 import id.dagara.app.data.model.UserPage
 import id.dagara.app.data.model.UserRole
 import id.dagara.app.data.remote.ApiEnvelope
-import id.dagara.app.data.remote.dto.AuthMembershipDto
-import id.dagara.app.data.remote.dto.AuthTenantDto
-import id.dagara.app.data.remote.dto.AuthUserDto
 import id.dagara.app.data.remote.dto.ChangePasswordRequestDto
 import id.dagara.app.data.remote.dto.ChangePinRequestDto
 import id.dagara.app.data.remote.dto.DeviceSessionDto
@@ -35,7 +22,6 @@ import id.dagara.app.data.remote.v1.MembersV1Api
 import id.dagara.app.data.remote.v1.OutletV1Api
 import id.dagara.app.data.remote.v1.TerminalV1Api
 import id.dagara.app.data.remote.v1.TransactionV1Api
-import id.dagara.app.data.repository.CashReconciliationRepository
 import id.dagara.app.data.repository.RemoteAuthRepository
 import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.repository.UserRepository
@@ -43,12 +29,10 @@ import id.dagara.app.data.session.SessionManager
 import id.dagara.app.data.session.SessionUser
 import id.dagara.app.data.session.TokenStore
 import id.dagara.app.ui.audit.AdminOperationalAuditViewModel
-import id.dagara.app.ui.dashboard.cashier.CashierDashboardViewModel
 import id.dagara.app.ui.users.EditUserViewModel
 import id.dagara.app.ui.users.UserDetailViewModel
 import id.dagara.app.ui.users.UserManagementViewModel
 import java.lang.reflect.Proxy
-import java.math.BigDecimal
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -380,7 +364,7 @@ class V1PaginationLimitEnforcementTest {
     }
 
     @Test
-    fun auditAndCashierDashboardViewModels_useLimitAtMost100() = runTest {
+    fun auditViewModel_usesLimitAtMost100() = runTest {
         server.enqueue(MockResponse().setResponseCode(200).setBody("""{"data":[],"meta":{"page":1,"limit":20,"total":0,"totalPages":1}}"""))
         val userRepo = RecordingPagedUserRepository(
             pages = mapOf(1 to UserPage(emptyList(), 0L, 1, 100, 1))
@@ -395,14 +379,6 @@ class V1PaginationLimitEnforcementTest {
         val auditReq = server.takeRequest()
         assertTrue((auditReq.requestUrl?.queryParameter("limit")?.toInt() ?: 0) <= 100)
         assertNotNull(auditVm.uiState.value)
-
-        val txRepo = RecordingCashierRepo()
-        val dashVm = CashierDashboardViewModel(repository = txRepo)
-        advanceUntilIdle()
-
-        assertEquals(listOf(1 to 100, 2 to 100), txRepo.requests)
-        assertEquals(2, dashVm.uiState.value.todayTransactionsCount)
-        assertEquals(BigDecimal("30000"), dashVm.uiState.value.todaySalesRevenue)
     }
 
     private fun sampleUser(id: String, role: String, name: String) = ManagedUser(
@@ -443,66 +419,6 @@ class V1PaginationLimitEnforcementTest {
         override suspend fun createUser(command: CreateUserCommand): RepositoryResult<ManagedUser> = error("unused")
         override suspend fun updateUser(userId: String, command: UpdateUserCommand): RepositoryResult<ManagedUser> = error("unused")
         override suspend fun deactivateUser(userId: String): RepositoryResult<Unit> = error("unused")
-    }
-
-    private class RecordingCashierRepo : CashReconciliationRepository {
-        val requests = mutableListOf<Pair<Int, Int>>()
-
-        override suspend fun getActiveSession(): RepositoryResult<CashSession?> =
-            RepositoryResult.Success(
-                CashSession(
-                    id = "sess-1",
-                    userId = "usr-1",
-                    userName = "Kasir",
-                    openedAt = "2026-12-13T08:00:00Z",
-                    closedAt = null,
-                    openingCash = BigDecimal("100000"),
-                    closingCash = null,
-                    systemCash = BigDecimal("130000"),
-                    difference = null,
-                    totalExpenses = BigDecimal.ZERO,
-                    totalReceivableCash = BigDecimal.ZERO,
-                    notes = null,
-                    status = "OPEN",
-                )
-            )
-
-        override suspend fun getTransactions(
-            page: Int,
-            limit: Int,
-            sessionId: String?,
-            search: String?,
-            receiptNumber: String?,
-            cashierId: String?,
-            customerId: String?,
-            paymentMethod: String?,
-            status: String?,
-            startDate: String?,
-            endDate: String?,
-        ): RepositoryResult<CashTransactionPage> {
-            requests += page to limit
-            val tx = CashTransaction(
-                id = "tx-$page",
-                receiptId = "TRX-13122026-01-00$page",
-                sessionId = sessionId.orEmpty(),
-                customerId = null,
-                customerName = null,
-                type = "SALE",
-                status = "PAID",
-                total = BigDecimal("15000"),
-                paidAmount = BigDecimal("15000"),
-                createdAt = "2026-12-13T09:00:00Z",
-            )
-            return RepositoryResult.Success(CashTransactionPage(listOf(tx), 2L, page, limit, 2))
-        }
-
-        override suspend fun getSessions(page: Int, limit: Int, status: String?, startDate: String?, endDate: String?): RepositoryResult<CashSessionPage> = error("unused")
-        override suspend fun getSessionById(id: String): RepositoryResult<CashSession> = error("unused")
-        override suspend fun forceCloseSession(sessionId: String, endingCashPhysical: BigDecimal, notes: String?): RepositoryResult<CashSession> = error("unused")
-        override suspend fun getTransactionById(id: String): RepositoryResult<CashTransactionDetail> = error("unused")
-        override suspend fun voidTransaction(id: String, reason: String, idempotencyKey: String, managerApprovalId: String?): RepositoryResult<TransactionVoidResult> = error("unused")
-        override suspend fun refundTransaction(id: String, reason: String, disposition: RefundDisposition, idempotencyKey: String, managerApprovalId: String?): RepositoryResult<TransactionRefundResult> = error("unused")
-        override suspend fun getExpenseHistory(page: Int, limit: Int, sessionId: String?, startDate: String?, endDate: String?): RepositoryResult<CashExpensePage> = error("unused")
     }
 
     private class UnusedAuthApi : AuthApi {

@@ -41,6 +41,9 @@ class IdleLockTracker(
     @Volatile
     private var lastActivityBootCount: Long? = null
 
+    @Volatile
+    private var lastTimeoutMinutes: Int = 0
+
     private var lastPersistAttemptElapsedMillis: Long = Long.MIN_VALUE / 2
     private var lastPersistedElapsedMillis: Long = Long.MIN_VALUE / 2
 
@@ -94,6 +97,16 @@ class IdleLockTracker(
         _activityVersionFlow.value = activitySeq.incrementAndGet()
     }
 
+    /**
+     * Pemeriksaan cepat dari memori, tanpa membaca penyimpanan: `true` bila batas waktunya pasti sudah lewat.
+     * `false` belum tentu aman; [evaluateStartupOrResumeLock] tetap yang memutuskan.
+     */
+    fun hasExpiredInMemory(): Boolean {
+        val timeoutMinutes = lastTimeoutMinutes
+        val lastActivity = synchronized(stateLock) { lastActivityElapsedMillis } ?: return false
+        return timeoutMinutes > 0 && elapsedRealtimeMillis() - lastActivity >= timeoutMinutes * 60_000L
+    }
+
     suspend fun flushActivitySnapshot() {
         val snapshotElapsed: Long?
         synchronized(stateLock) {
@@ -142,6 +155,7 @@ class IdleLockTracker(
         if (isCurrentlyLocked) return true
         return withContext(ioDispatcher) {
             val timeoutMinutes = localAppSettingsDataSource.getEffectiveAutoLockMinutes(role)
+            lastTimeoutMinutes = timeoutMinutes
             if (timeoutMinutes <= 0) return@withContext false
 
             val nowElapsed = elapsedRealtimeMillis()
@@ -177,6 +191,11 @@ class IdleLockTracker(
             }
             shouldLock
         }
+    }
+
+    /** Batas waktu yang sedang berlaku; 0 = kunci otomatis mati. */
+    fun onTimeoutChanged(timeoutMinutes: Int) {
+        lastTimeoutMinutes = timeoutMinutes
     }
 
     suspend fun remainingMillisBeforeLock(timeoutMinutes: Int): Long? {

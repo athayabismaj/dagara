@@ -33,6 +33,10 @@ object BluetoothPrinterDriver {
         }
     }
 
+    /** `null` = HP ini tidak punya Bluetooth atau keadaannya tidak bisa dibaca. */
+    fun isBluetoothOn(context: Context): Boolean? =
+        getBluetoothAdapter(context)?.let { adapter -> runCatching { adapter.isEnabled }.getOrNull() }
+
     private fun getBluetoothAdapter(context: Context): BluetoothAdapter? = runCatching {
         val manager = context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
         @Suppress("DEPRECATION")

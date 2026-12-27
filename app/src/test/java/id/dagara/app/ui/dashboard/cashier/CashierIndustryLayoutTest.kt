@@ -5,33 +5,22 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.swipeUp
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
-import com.github.takahirom.roborazzi.RoborazziOptions
-import com.github.takahirom.roborazzi.RoborazziTaskType
-import com.github.takahirom.roborazzi.captureRoboImage
 import id.dagara.app.data.model.CashTransactionDetail
 import id.dagara.app.data.model.CashTransactionItem
-import id.dagara.app.ui.dashboard.admin.AdminDestination
-import id.dagara.app.ui.dashboard.admin.LocalAdminDestinationNavigator
 import id.dagara.app.ui.theme.DagaraTheme
 import id.dagara.app.ui.transaksi.detail.DetailStrukScreen
 import id.dagara.app.ui.transaksi.riwayat.RiwayatPenjualanScreen
 import id.dagara.app.ui.transaksi.riwayat.RiwayatPenjualanUiState
 import id.dagara.app.ui.transaksi.sampleSalesList
 import java.math.BigDecimal
-import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -49,88 +38,6 @@ class CashierIndustryLayoutTest {
 
     @get:Rule
     val composeRule = createComposeRule()
-
-    @Test
-    @Config(qualifiers = "w412dp-h915dp-mdpi")
-    fun cashierMenuScreenRendersFullPageOnPhoneAndOpensAccountPopupFromHeaderAvatar() {
-        composeRule.setContent {
-            DagaraTheme {
-                CashierMenuScreen(
-                    name = "Andi Pratama",
-                    role = "KASIR",
-                    onLogout = {},
-                )
-            }
-        }
-
-        composeRule.onRoot().captureRoboImage(
-            "build/roborazzi/cashier_menu_phone.png",
-            roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record)
-        )
-
-        composeRule.onNodeWithTag("cashier-menu-back").assertIsDisplayed()
-        val nameBounds = composeRule.onNodeWithTag("owner-menu-profile-name", useUnmergedTree = true).getBoundsInRoot()
-        val badgeBounds = composeRule.onNodeWithTag("owner-menu-role-badge", useUnmergedTree = true).getBoundsInRoot()
-        assertTrue(
-            "Expected role badge left-aligned with profile name (name=${nameBounds.left}, badge=${badgeBounds.left})",
-            abs(badgeBounds.left.value - nameBounds.left.value) <= 2f
-        )
-
-        // Mengetuk avatar profil di hero header membuka bottom sheet akun bergaya Owner
-        composeRule.onNodeWithTag("owner-menu-avatar-btn").assertIsDisplayed().performClick()
-        composeRule.onNodeWithTag("account-sheet").assertIsDisplayed()
-        listOf("profile", "lock", "sync", "logout").forEach { composeRule.onNodeWithTag("account-row-$it").assertIsDisplayed() }
-        composeRule.onNodeWithTag("account-row-device-settings").assertDoesNotExist()
-        composeRule.onNodeWithText("Keluar semua perangkat").assertDoesNotExist()
-    }
-
-    @Test
-    @Config(qualifiers = "w412dp-h915dp-mdpi")
-    fun cashierMenuListsEveryPageAndAsksBeforeSigningOut() {
-        var signOutCount = 0
-        val opened = mutableListOf<AdminDestination>()
-        composeRule.setContent {
-            CompositionLocalProvider(LocalAdminDestinationNavigator provides { opened += it }) {
-                DagaraTheme { CashierMenuScreen(name = "Andi Pratama", role = "KASIR", onLogout = { signOutCount++ }) }
-            }
-        }
-
-        listOf("customers", "sync", "device-settings", "profile", "pin-lock", "help", "about", "logout").forEach {
-            composeRule.onNodeWithTag("cashier-menu-item-$it").performScrollTo().assertIsDisplayed()
-        }
-        composeRule.onNodeWithText("Cek Stok").assertDoesNotExist()
-        composeRule.onNodeWithTag("cashier-menu-item-help").performScrollTo().performClick()
-        composeRule.onNodeWithTag("cashier-menu-item-about").performScrollTo().performClick()
-        assertEquals(listOf(AdminDestination.Help, AdminDestination.About), opened)
-
-        // Baris terakhir harus bisa digulir sampai lepas dari bar bawah.
-        composeRule.onNodeWithTag("cashier-menu-item-about").performTouchInput { swipeUp(startY = centerY, endY = centerY - 600f) }
-        composeRule.onNodeWithTag("cashier-menu-item-logout").assertIsDisplayed().performClick()
-        assertEquals(0, signOutCount)
-        composeRule.onNodeWithTag("account-confirm-logout").performClick()
-        assertEquals(1, signOutCount)
-    }
-
-    @Test
-    @Config(qualifiers = "w1024dp-h768dp-mdpi")
-    fun cashierMenuScreenRendersFullPageOnTabletWithNavRail() {
-        composeRule.setContent {
-            DagaraTheme {
-                CashierMenuScreen(name = "Andi Pratama", role = "KASIR", onLogout = {})
-            }
-        }
-
-        composeRule.onRoot().captureRoboImage(
-            "build/roborazzi/cashier_menu_tablet.png",
-            roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record)
-        )
-
-        composeRule.onNodeWithTag("kasir-sidebar-full").assertIsDisplayed()
-        composeRule.onNodeWithTag("owner-menu-avatar-btn").assertIsDisplayed()
-        listOf("customers", "sync", "device-settings", "profile", "pin-lock", "help", "about", "logout").forEach {
-            composeRule.onNodeWithTag("cashier-menu-item-$it").performScrollTo().assertIsDisplayed()
-        }
-    }
 
     @Test
     @Config(qualifiers = "w412dp-h915dp-mdpi")

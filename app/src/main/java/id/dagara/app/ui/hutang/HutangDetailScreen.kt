@@ -49,7 +49,7 @@ import id.dagara.app.ui.keuangan.shared.ListCard
 import id.dagara.app.ui.keuangan.shared.PrimarySheetButton
 import id.dagara.app.ui.keuangan.shared.SkeletonCard
 import id.dagara.app.ui.keuangan.shared.TagihanBalanceHeroCard
-import id.dagara.app.ui.keuangan.shared.TagihanCancelPaymentDialog
+import id.dagara.app.ui.hutang.batal.HutangCancelPaymentDialog
 import id.dagara.app.ui.keuangan.shared.TagihanDetailNotaSheet
 import id.dagara.app.ui.keuangan.shared.TagihanDetailSegmentBar
 import id.dagara.app.ui.keuangan.shared.TagihanInvoiceRow
@@ -86,6 +86,7 @@ internal fun HutangDetailScreen(
     onPrintPaymentReceipt: (SupplierPaymentEntry) -> Unit,
     onDismissFeedback: () -> Unit,
     onRetry: () -> Unit,
+    onCheckCancelAgain: () -> Unit = {},
     colors: DagaraColorTokens = rememberDagaraColors(),
     modifier: Modifier = Modifier,
 ) {
@@ -340,24 +341,10 @@ internal fun HutangDetailScreen(
             )
         }
 
-        val cancelTarget = state.cancelTarget
+        val cancel = state.cancel
         val selectedPayment = state.selectedPayment
-        if (cancelTarget != null) {
-            TagihanCancelPaymentDialog(
-                paymentKey = cancelTarget.id,
-                amount = cancelTarget.amount.toLong(),
-                partyName = cancelTarget.supplierName,
-                preposition = "ke",
-                debtLabel = "hutang",
-                restoredBalance = cancelTarget.balanceBefore.toLong().coerceAtLeast(0L),
-                isSubmitting = state.isCancelling,
-                errorMessage = state.cancelError,
-                blockingItems = state.cancelBlockers,
-                colors = colors,
-                testTagPrefix = "hutang",
-                onDismiss = onDismissCancelDialog,
-                onConfirm = onConfirmCancelPayment,
-            )
+        if (cancel != null) {
+            HutangCancelPaymentDialog(cancel, colors, onDismissCancelDialog, onConfirmCancelPayment, onCheckCancelAgain)
         } else if (selectedPayment != null) {
             TagihanPaymentDetailSheet(
                 model = selectedPayment.toPaymentDetailModel(),

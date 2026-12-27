@@ -26,7 +26,6 @@ import id.dagara.app.ui.common.displayStoreName
 import id.dagara.app.ui.components.TopFloatingCapsule
 import id.dagara.app.ui.kasir.bayar.components.rememberQrisImage
 import id.dagara.app.ui.kasir.jual.TapGuard
-import id.dagara.app.ui.kasir.keranjang.CheckoutScreenLock
 import id.dagara.app.ui.kasir.keranjang.KeranjangSheets
 import id.dagara.app.ui.kasir.keranjang.keranjangActions
 import id.dagara.app.ui.kasir.shell.KasirMenu
@@ -89,9 +88,7 @@ internal fun BayarRoute(
         userName = userName,
         role = role,
         activeMenu = KasirMenu.KASIR,
-        lockKey = "bayar",
         onLogout = onLogout,
-        onLockScreen = viewModel::lockScreen,
         canLeave = {
             val isSaving = viewModel.uiState.value.isLoading
             if (isSaving) message = SAVING_MESSAGE
@@ -120,7 +117,6 @@ internal fun BayarRoute(
         )
     }
     KeranjangSheets(state, viewModel, managerApprovalRepository, onOpenCart = onBack)
-    CheckoutScreenLock(userName, state, viewModel)
 }
 
 /** Total resmi diminta lagi setiap kali isi pesanan atau cara bayarnya berubah. */

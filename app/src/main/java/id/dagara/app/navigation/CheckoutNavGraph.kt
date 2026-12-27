@@ -2,6 +2,8 @@ package id.dagara.app.navigation
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavBackStackEntry
@@ -55,6 +57,7 @@ internal fun NavGraphBuilder.checkoutGraph(navController: NavHostController, ses
                         checkoutViewModel = checkoutViewModel
                     )
 
+                    val requestedSearch by appContainer.posReorderBridge.requestedSearch.collectAsState()
                     KasirJualRoute(
                         userName = sessionUser.name,
                         role = sessionUser.role,
@@ -71,6 +74,8 @@ internal fun NavGraphBuilder.checkoutGraph(navController: NavHostController, ses
                             }
                         },
                         onLogout = logout,
+                        requestedSearch = requestedSearch,
+                        onSearchOpened = appContainer.posReorderBridge::consumeSearch,
                         completedSale = { sale ->
                             PembayaranBerhasilRoute(
                                 sale = sale,
@@ -239,7 +244,6 @@ private fun cashierCheckoutViewModel(
             storeSettingsRepository = appContainer.storeSettingsRepository,
             quotationRepository = appContainer.quotationRepository,
             actorRole = appContainer.sessionManager.readSessionUser()?.role.orEmpty(),
-            pinUnlockService = appContainer.pinUnlockService,
             pendingSubmissionStore = appContainer.pendingSubmissionStore,
             checkoutDraftStore = appContainer.checkoutDraftStore,
             productLocalDataSource = appContainer.productLocalDataSource,

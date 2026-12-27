@@ -26,6 +26,8 @@ import kotlinx.coroutines.withContext
 internal val KasirTujuan.route: String
     get() = when (this) {
         KasirTujuan.KASIR -> AppRoute.CashierPos.route
+        KasirTujuan.NOTIFIKASI -> AppRoute.CashierNotifications.route
+        KasirTujuan.KALKULATOR -> AppRoute.CashierCalculator.route
         KasirTujuan.LAPORAN -> AppRoute.CashierReports.route
         KasirTujuan.RIWAYAT -> AppRoute.CashierTransactionHistory.route
         KasirTujuan.RIWAYAT_SHIFT -> AppRoute.CashierTransactionHistory.thisShiftRoute
@@ -38,7 +40,7 @@ internal val KasirTujuan.route: String
     }
 
 /** Halaman sidebar menggantikan halaman yang terbuka, jadi tombol kembali dari sana selalu pulang ke Kasir. */
-private val sidebarPages = setOf(KasirTujuan.LAPORAN, KasirTujuan.PENGATURAN, KasirTujuan.KAS_SHIFT)
+private val sidebarPages = setOf(KasirTujuan.NOTIFIKASI, KasirTujuan.LAPORAN, KasirTujuan.PENGATURAN, KasirTujuan.KAS_SHIFT)
 
 /**
  * Membuka halaman kasir. Entri Kasir tidak pernah dibuang dari tumpukan karena di sanalah keranjang hidup;
@@ -83,6 +85,9 @@ internal fun rememberKasirSidebarSignals(
             flowOf(null)
         }
     }.collectAsState(initial = null)
+    val lowStockCount by remember(appContainer, isCashier) {
+        if (isCashier) appContainer.localDatabase.productDao().observeRestockCount().distinctUntilChanged() else flowOf(0)
+    }.collectAsState(initial = 0)
     // Pengaturan printer dibaca ulang setiap pindah halaman, jadi tandanya hilang sepulang dari Pengaturan.
     var printer by remember { mutableStateOf<DevicePreferences?>(null) }
     LaunchedEffect(appContainer, isCashier, currentRoute) {
@@ -93,12 +98,13 @@ internal fun rememberKasirSidebarSignals(
     val printerProblem by appContainer.thermalPrinterManager.problem.collectAsState()
     val isPrinterConfigured = printer?.isPrinterConfigured
     val isPrinterFailing = printer?.let { printerProblem?.isAbout(it) } == true
-    return remember(user?.outletName, isPrinterConfigured, isPrinterFailing, isShiftOpen, offlineStatus, snapshot) {
+    return remember(user?.outletName, isPrinterConfigured, isPrinterFailing, isShiftOpen, lowStockCount, offlineStatus, snapshot) {
         KasirSidebarSignals(
             outletName = user?.outletName,
             isPrinterConfigured = isPrinterConfigured,
             isPrinterFailing = isPrinterFailing,
             isShiftOpen = isShiftOpen,
+            hasLowStock = lowStockCount > 0,
             unsentCount = offlineStatus.totalSyncBadgeCount,
             otherUsersUnsentCount = offlineStatus.otherUsersPendingSyncCount,
             sync = kasirSyncNotice(offlineStatus, snapshot),

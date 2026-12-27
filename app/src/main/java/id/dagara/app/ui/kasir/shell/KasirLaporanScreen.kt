@@ -1,9 +1,7 @@
 package id.dagara.app.ui.kasir.shell
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -11,7 +9,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -26,7 +23,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -63,7 +59,6 @@ internal fun KasirLaporanRoute(
         userName = userName,
         role = role,
         activeMenu = KasirMenu.LAPORAN,
-        lockKey = "laporan",
         onLogout = onLogout,
     ) {
         KasirLaporanScreen(
@@ -99,38 +94,25 @@ internal fun KasirLaporanScreen(
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = gutter, vertical = if (isTablet) 24.dp else 16.dp),
             ) {
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = colors.permukaan,
-                    border = BorderStroke(1.dp, colors.garis),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column {
-                        if (showSalesHistory) {
-                            LaporanRow(
-                                title = "Riwayat penjualan",
-                                subtitle = "Struk dan total penjualan",
-                                icon = OwnerIcons.Receipt,
-                                testTag = "kasir-laporan-riwayat",
-                                colors = colors,
-                                onClick = onSalesHistoryClick,
-                            )
-                        }
-                        if (showSalesHistory && showReceivables) {
-                            HorizontalDivider(thickness = 1.dp, color = colors.garis)
-                        }
-                        if (showReceivables) {
-                            LaporanRow(
-                                title = "Piutang pelanggan",
-                                subtitle = "Tagihan dan pembayaran pelanggan",
-                                icon = KeuanganIcons.Inbox,
-                                testTag = "kasir-laporan-piutang",
-                                colors = colors,
-                                onClick = onReceivablesClick,
-                            )
-                        }
-                    }
-                }
+                KasirMenuCard(
+                    entries = listOfNotNull(
+                        KasirMenuEntry(
+                            title = "Riwayat penjualan",
+                            subtitle = "Struk dan total penjualan",
+                            icon = OwnerIcons.Receipt,
+                            testTag = "kasir-laporan-riwayat",
+                            onClick = onSalesHistoryClick,
+                        ).takeIf { showSalesHistory },
+                        KasirMenuEntry(
+                            title = "Piutang pelanggan",
+                            subtitle = "Tagihan dan pembayaran pelanggan",
+                            icon = KeuanganIcons.Inbox,
+                            testTag = "kasir-laporan-piutang",
+                            onClick = onReceivablesClick,
+                        ).takeIf { showReceivables },
+                    ),
+                    colors = colors,
+                )
             }
         }
     }
@@ -181,45 +163,6 @@ internal fun KasirPageHeader(
             }
             HorizontalDivider(thickness = 1.dp, color = colors.garisHeader)
         }
-    }
-}
-
-@Composable
-private fun LaporanRow(
-    title: String,
-    subtitle: String,
-    icon: ImageVector,
-    testTag: String,
-    colors: DagaraColorTokens,
-    onClick: () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(role = Role.Button, onClick = onClick)
-            .heightIn(min = 68.dp)
-            .padding(horizontal = 16.dp, vertical = 12.dp)
-            .testTag(testTag),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        Icon(icon, contentDescription = null, tint = colors.teksKedua, modifier = Modifier.size(22.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = berandaTextStyle(
-                    fontSize = 15.sp,
-                    lineHeight = 22.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = colors.teks,
-                ),
-            )
-            Text(
-                text = subtitle,
-                style = berandaTextStyle(fontSize = 13.sp, lineHeight = 18.sp, color = colors.teksKedua),
-            )
-        }
-        Icon(OwnerIcons.ChevronRight, contentDescription = null, tint = colors.teksContoh, modifier = Modifier.size(18.dp))
     }
 }
 

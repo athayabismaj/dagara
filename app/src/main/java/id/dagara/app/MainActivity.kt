@@ -22,6 +22,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -29,6 +31,7 @@ import androidx.compose.ui.Alignment
 import id.dagara.app.data.session.canSeeStockValue
 import id.dagara.app.data.worker.StockAlertWorker
 import id.dagara.app.data.remote.AppConfigCheckOutcome
+import id.dagara.app.navigation.shouldOpenPinPage
 import id.dagara.app.ui.auth.AppUpdateRequiredDialog
 import id.dagara.app.ui.auth.ForgotPinViewModel
 import androidx.compose.ui.Modifier
@@ -42,6 +45,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import id.dagara.app.data.local.model.AppDataMode
 import id.dagara.app.data.session.SessionEvent
+import id.dagara.app.data.session.applyStartupLock
 import id.dagara.app.data.sync.BackendStatus
 import id.dagara.app.data.sync.observeAutoSyncTriggers
 import id.dagara.app.data.sync.observeBackendRecoveryPolling
@@ -49,6 +53,10 @@ import id.dagara.app.data.sync.observeConnectedClockRecalibration
 import id.dagara.app.data.sync.runSuspendCatching
 import id.dagara.app.navigation.AppNavGraph
 import id.dagara.app.navigation.AppRoute
+import id.dagara.app.navigation.LockCover
+import id.dagara.app.navigation.ResumeLockCheck
+import id.dagara.app.navigation.openPinScreen
+import id.dagara.app.navigation.shouldCoverContent
 import id.dagara.app.navigation.resolveStartDestination
 import id.dagara.app.ui.auth.AuthViewModel
 import id.dagara.app.ui.dashboard.isOwnerPersona
@@ -56,7 +64,6 @@ import id.dagara.app.ui.theme.DagaraTheme
 import id.dagara.app.ui.theme.LocalDagaraColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -65,15 +72,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-
-internal fun shouldNavigateToPinOnStart(
-    requiresPinUnlock: Boolean,
-    currentRoute: String?,
-): Boolean = requiresPinUnlock &&
-    currentRoute != AppRoute.Pin.route &&
-    currentRoute != AppRoute.ResetPin.route &&
-    currentRoute != AppRoute.ForceChangePassword.route &&
-    currentRoute != AppRoute.AccountSuspended.route
 
 internal class SplashHoldController(
     private val maxHoldMillis: Long = SPLASH_MAX_HOLD_MILLIS,
@@ -158,18 +156,14 @@ class MainActivity : FragmentActivity() {
                     },
                 ) {
                     val navigationReady = remember { mutableStateOf(false) }
+                    val resumeLockCheck = remember { ResumeLockCheck() }
                     val appUpdateRequiredState = remember { mutableStateOf<SessionEvent.AppUpdateRequired?>(null) }
                     val accountSuspendedState = remember { mutableStateOf<SessionEvent.AccountSuspended?>(null) }
                     val activityScope = rememberCoroutineScope()
                     LaunchedEffect(Unit) {
                         withContext(Dispatchers.IO) {
                             appContainer.appConfigChecker.checkOnStart()
-                            val shouldLock = appContainer.idleLockTracker.evaluateStartupOrResumeLock(
-                                hasActiveSession = appContainer.sessionManager.hasAccessToken(),
-                                role = appContainer.sessionManager.readSessionUser()?.role,
-                                isCurrentlyLocked = false,
-                            )
-                            appContainer.sessionManager.setPinUnlockRequired(shouldLock)
+                            appContainer.sessionManager.applyStartupLock(appContainer.idleLockTracker)
                         }
                         navigationReady.value = true
                         splashHoldController.markInitializationCompleted()
@@ -393,6 +387,7 @@ class MainActivity : FragmentActivity() {
                                         )
                                     }
                                         .collectLatest { (hasSession, requiresPin, timeoutMinutes) ->
+                                            appContainer.idleLockTracker.onTimeoutChanged(timeoutMinutes)
                                             if (!hasSession || requiresPin || timeoutMinutes <= 0) {
                                                 return@collectLatest
                                             }
@@ -412,20 +407,8 @@ class MainActivity : FragmentActivity() {
                                                     sessionManager.lockForResume()
                                                     withContext(Dispatchers.Main.immediate) {
                                                         val currentRoute = navController.currentDestination?.route
-                                                        if (shouldNavigateToPinOnStart(
-                                                                sessionManager.requiresPinUnlock(),
-                                                                currentRoute,
-                                                            )
-                                                        ) {
-                                                            navController.navigate(AppRoute.Pin.route) {
-                                                                val graphId = runCatching { navController.graph.id }.getOrNull()
-                                                                if (graphId != null) {
-                                                                    popUpTo(graphId) { inclusive = true }
-                                                                } else {
-                                                                    popUpTo(0)
-                                                                }
-                                                                launchSingleTop = true
-                                                            }
+                                                        if (sessionManager.shouldOpenPinPage(currentRoute)) {
+                                                            navController.openPinScreen()
                                                         }
                                                         if (sessionManager.requiresPinUnlock() ||
                                                             currentRoute == AppRoute.Pin.route
@@ -494,18 +477,25 @@ class MainActivity : FragmentActivity() {
                         val observer = LifecycleEventObserver { _, event ->
                             when (event) {
                                 Lifecycle.Event.ON_STOP -> {
+                                    if (sessionManager.hasAccessToken()) resumeLockCheck.begin()
                                     lifecycleScope.launch(Dispatchers.IO) {
                                         appContainer.idleLockTracker.flushActivitySnapshot()
                                     }
                                 }
                                 Lifecycle.Event.ON_START -> {
+                                    // Kunci langsung bila sudah pasti lewat waktu, sebelum isi halaman sempat digambar.
+                                    if (appContainer.idleLockTracker.hasExpiredInMemory()) sessionManager.lockForResume()
                                     lifecycleScope.launch {
-                                        val shouldLock = withContext(Dispatchers.IO) {
-                                            appContainer.idleLockTracker.evaluateStartupOrResumeLock(
-                                                hasActiveSession = sessionManager.hasAccessToken(),
-                                                role = sessionManager.readSessionUser()?.role,
-                                                isCurrentlyLocked = sessionManager.requiresPinUnlock(),
-                                            )
+                                        val shouldLock = try {
+                                            withContext(Dispatchers.IO) {
+                                                appContainer.idleLockTracker.evaluateStartupOrResumeLock(
+                                                    hasActiveSession = sessionManager.hasAccessToken(),
+                                                    role = sessionManager.readSessionUser()?.role,
+                                                    isCurrentlyLocked = sessionManager.requiresPinUnlock(),
+                                                )
+                                            }
+                                        } finally {
+                                            resumeLockCheck.finish()
                                         }
                                         if (shouldLock && !sessionManager.requiresPinUnlock()) {
                                             if (BuildConfig.DEBUG) {
@@ -519,16 +509,8 @@ class MainActivity : FragmentActivity() {
                                             sessionManager.lockForResume()
                                         }
                                         val currentRoute = navController.currentDestination?.route
-                                        if (shouldNavigateToPinOnStart(sessionManager.requiresPinUnlock(), currentRoute)) {
-                                            navController.navigate(AppRoute.Pin.route) {
-                                                val graphId = runCatching { navController.graph.id }.getOrNull()
-                                                if (graphId != null) {
-                                                    popUpTo(graphId) { inclusive = true }
-                                                } else {
-                                                    popUpTo(0)
-                                                }
-                                                launchSingleTop = true
-                                            }
+                                        if (sessionManager.shouldOpenPinPage(currentRoute)) {
+                                            navController.openPinScreen()
                                         }
                                         if (sessionManager.requiresPinUnlock() || currentRoute == AppRoute.Pin.route) {
                                             authViewModel.refreshPersistedLockout()
@@ -559,6 +541,8 @@ class MainActivity : FragmentActivity() {
                         openRestock = openRestock.value,
                         onRestockOpened = { openRestock.value = false },
                     )
+                    val requiresPin by sessionManager.pinUnlockRequiredFlow.collectAsState()
+                    LockCover(visible = shouldCoverContent(requiresPin, resumeLockCheck.isPending, activeRoute))
                         } else {
                             StartupLoadingFallback()
                         }

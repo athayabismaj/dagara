@@ -78,11 +78,11 @@ internal fun rememberBluetoothRequest(onGranted: () -> Unit): () -> Unit {
     }
 }
 
-private fun Context.openAppSettings() {
+internal fun Context.openAppSettings() {
     runCatching { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))) }
 }
 
-private tailrec fun Context.findActivity(): Activity? = when (this) {
+internal tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
     is ContextWrapper -> baseContext.findActivity()
     else -> null

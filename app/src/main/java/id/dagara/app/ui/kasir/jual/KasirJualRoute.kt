@@ -23,12 +23,11 @@ import id.dagara.app.ui.checkout.CheckoutEvent
 import id.dagara.app.ui.checkout.CheckoutUiState
 import id.dagara.app.ui.checkout.CheckoutViewModel
 import id.dagara.app.ui.checkout.CompletedSale
-import id.dagara.app.ui.checkout.components.MaterialEstimatorDialog
 import id.dagara.app.ui.common.UiText
 import id.dagara.app.ui.components.TopFloatingCapsule
-import id.dagara.app.ui.kasir.keranjang.CheckoutScreenLock
 import id.dagara.app.ui.kasir.keranjang.KeranjangSheets
 import id.dagara.app.ui.kasir.keranjang.keranjangActions
+import id.dagara.app.ui.kasir.kunci.LocalKasirTerkunci
 import id.dagara.app.ui.kasir.shared.isTabletWidth
 import id.dagara.app.ui.kasir.shell.KasirMenu
 import id.dagara.app.ui.kasir.shell.KasirShell
@@ -54,6 +53,9 @@ internal fun KasirJualRoute(
     onCartClick: () -> Unit,
     onPayClick: () -> Unit,
     onLogout: () -> Unit,
+    /** Kata cari dari Notifikasi atau Kalkulator, sekali pakai. */
+    requestedSearch: String? = null,
+    onSearchOpened: () -> Unit = {},
     /** Lembar "Pembayaran berhasil"; penjualannya sudah tersimpan. */
     completedSale: @Composable (CompletedSale) -> Unit = {},
 ) {
@@ -65,8 +67,13 @@ internal fun KasirJualRoute(
     val drawer = rememberKasirDrawerState()
     var message by remember { mutableStateOf<String?>(null) }
     var isSearchOpen by rememberSaveable { mutableStateOf(false) }
-    var isCalculatorOpen by rememberSaveable { mutableStateOf(false) }
 
+    LaunchedEffect(requestedSearch) {
+        val query = requestedSearch ?: return@LaunchedEffect
+        isSearchOpen = true
+        viewModel.searchAllProducts(query)
+        onSearchOpened()
+    }
     OnScreenResumed {
         viewModel.refreshCashSessionOnResume()
         viewModel.refreshProductsIfDue()
@@ -125,7 +132,7 @@ internal fun KasirJualRoute(
         onCloseScanner = viewModel::dismissCameraScanner,
         onOpenHeldCarts = viewModel::openHeldCartsSheet,
         onHoldCart = { requireShift(viewModel::openHoldCartDialog) },
-        onOpenCalculator = { isCalculatorOpen = true },
+        onOpenCalculator = { navigator?.invoke(KasirTujuan.KALKULATOR) },
         cart = keranjangActions(viewModel, onOpenShift = { navigator?.invoke(KasirTujuan.KAS_SHIFT) }),
         onCartClick = onCartClick,
         onPayClick = { requireShift(viewModel::continueToPayment) },
@@ -139,10 +146,8 @@ internal fun KasirJualRoute(
         userName = userName,
         role = role,
         activeMenu = KasirMenu.KASIR,
-        lockKey = "kasir",
         onLogout = onLogout,
         drawer = drawer,
-        onLockScreen = viewModel::lockScreen,
     ) {
         KasirJualScreen(
             state = state,
@@ -177,19 +182,8 @@ internal fun KasirJualRoute(
 
     val hasCartPane = isTabletWidth()
     KeranjangSheets(state, viewModel, managerApprovalRepository, onOpenCart = { if (!hasCartPane) onCartClick() })
-    if (isCalculatorOpen) {
-        MaterialEstimatorDialog(
-            onDismiss = { isCalculatorOpen = false },
-            onApplySearchQuery = { query ->
-                isCalculatorOpen = false
-                isSearchOpen = true
-                viewModel.onSearchChanged(query)
-            },
-        )
-    }
     // Lembarnya jendela tersendiri, jadi tidak ditampilkan di atas layar yang dikunci.
-    state.completedSale?.takeIf { !state.isScreenLocked }?.let { completedSale(it) }
-    CheckoutScreenLock(userName, state, viewModel)
+    state.completedSale?.takeIf { !LocalKasirTerkunci.current }?.let { completedSale(it) }
 }
 
 private fun shiftRequiredMessage(state: CheckoutUiState): String = when {
@@ -214,3 +208,10 @@ internal fun rememberExitGuard(hasCart: Boolean): Boolean {
 }
 
 private const val EXIT_WINDOW_MILLIS = 2_000L
+
+/** Mencari di semua barang: kategori dan "hanya yang ada stok" bisa menyembunyikan barang yang dicari. Keranjang tetap. */
+internal fun CheckoutViewModel.searchAllProducts(query: String) {
+    selectCategory(null)
+    setProductFilter(false, uiState.value.catalog.sort)
+    onSearchChanged(query)
+}

@@ -37,6 +37,9 @@ interface PinUnlockService {
     suspend fun recordOnlineVerifiedPin(pin: String)
     suspend fun readActiveLockout(): PinUnlockResult.Failed? = null
     fun clearOfflineState()
+
+    /** Dipanggil saat layar dikunci, sebelum papan PIN tampil. */
+    fun onScreenLocked() {}
 }
 
 class DefaultPinUnlockService(
@@ -192,6 +195,10 @@ class DefaultPinUnlockService(
 
     override fun clearOfflineState() {
         verifierStore.clearAll()
+    }
+
+    override fun onScreenLocked() {
+        sessionManager.rememberScreenLock()
     }
 
     private suspend fun handleOnlineResponse(

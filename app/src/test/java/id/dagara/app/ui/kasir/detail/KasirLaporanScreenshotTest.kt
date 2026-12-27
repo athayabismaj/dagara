@@ -64,7 +64,7 @@ class KasirLaporanScreenshotTest {
     @get:Rule val rule = createComposeRule()
 
     private fun capture(name: String, scrollTo: String? = null, content: @Composable () -> Unit) {
-        rule.setContent { DagaraTheme { KasirShell("Rina", "KASIR", KasirMenu.LAPORAN, "laporan", {}) { content() } } }
+        rule.setContent { DagaraTheme { KasirShell("Rina", "KASIR", KasirMenu.LAPORAN, {}) { content() } } }
         rule.waitForIdle()
         scrollTo?.let { rule.onNodeWithTag(it).performScrollTo(); rule.waitForIdle() }
         rule.onAllNodes(isRoot()).onLast().captureRoboImage("build/roborazzi/kasir_laporan_$name.png", roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record))

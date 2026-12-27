@@ -64,9 +64,9 @@ import id.dagara.app.ui.keuangan.shared.SummaryOneRow
 import id.dagara.app.ui.keuangan.shared.formatDateRangeLabel
 import id.dagara.app.ui.keuangan.shared.formatDateWithYear
 import id.dagara.app.ui.keuangan.shared.formatPeriodChipLabel
+import id.dagara.app.ui.keuangan.shared.uncertainCancellationNotices
 import id.dagara.app.ui.keuangan.shared.uncertainPaymentNotices
 import id.dagara.app.ui.piutang.batal.CashSource
-import id.dagara.app.ui.piutang.batal.uncertainCancellationNotices
 import id.dagara.app.ui.piutang.components.PiutangCancelPaymentDialog
 import id.dagara.app.ui.piutang.components.PiutangCustomerRow
 import id.dagara.app.ui.piutang.components.PiutangPaymentDetailSheet

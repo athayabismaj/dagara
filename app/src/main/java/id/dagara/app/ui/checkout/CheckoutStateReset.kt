@@ -2,7 +2,7 @@ package id.dagara.app.ui.checkout
 
 /**
  * State setelah checkout sukses: keranjang/pembayaran/pelanggan dikosongkan, sedangkan konteks
- * lingkungan (katalog, sesi kas, pengaturan toko, status offline, batas diskon, kunci layar) dipertahankan.
+ * lingkungan (katalog, sesi kas, pengaturan toko, status offline, batas diskon) dipertahankan.
  * Status offline wajib ikut: aliran status koneksi hanya memancarkan perubahan, jadi nilai yang
  * hilang di sini tidak akan dipulihkan sampai koneksi benar-benar berubah.
  */
@@ -33,9 +33,4 @@ internal fun CheckoutUiState.resetAfterSuccessfulCheckout(): CheckoutUiState = C
     businessToday = businessToday,
     cashierDiscountLimitPct = cashierDiscountLimitPct,
     isOfflineMode = isOfflineMode,
-    isScreenLocked = isScreenLocked,
-    lockPinError = lockPinError,
-    isUnlockingScreen = isUnlockingScreen,
-    lockScreenLockedUntilEpochMillis = lockScreenLockedUntilEpochMillis,
-    lockScreenRemainingSeconds = lockScreenRemainingSeconds,
 )

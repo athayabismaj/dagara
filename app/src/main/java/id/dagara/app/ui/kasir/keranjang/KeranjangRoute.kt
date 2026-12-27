@@ -77,9 +77,7 @@ internal fun KeranjangRoute(
         userName = userName,
         role = role,
         activeMenu = KasirMenu.KASIR,
-        lockKey = "keranjang",
         onLogout = onLogout,
-        onLockScreen = viewModel::lockScreen,
     ) {
         KeranjangScreen(
             state = state,
@@ -105,5 +103,4 @@ internal fun KeranjangRoute(
         )
     }
     KeranjangSheets(state, viewModel, managerApprovalRepository, onOpenCart = {})
-    CheckoutScreenLock(userName, state, viewModel)
 }

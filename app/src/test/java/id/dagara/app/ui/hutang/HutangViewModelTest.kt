@@ -99,12 +99,13 @@ class HutangViewModelTest {
                 code = "SUPPLIER_PAYMENT_NOT_LATEST",
                 message = "raw backend msg",
                 details = supplierNotLatestDetails("PO-20112026-001", "SPY-20122026-011"),
+                httpStatus = 409,
             )
         }
         vm.confirmCancelPayment("Salah input nominal")
         advanceUntilIdle()
-        assertTrue(vm.uiState.value.cancelError!!.contains("PO-20112026-001"))
-        assertEquals(1, vm.uiState.value.cancelBlockers.size)
+        assertTrue(vm.uiState.value.cancel!!.error!!.contains("PO-20112026-001"))
+        assertEquals(1, vm.uiState.value.cancel!!.blockers.size)
 
         // 2. SUPPLIER_PAYMENT_PART_OF_BATCH -> buka pembayaran induk
         repo.reverseResultProvider = { _, _, _ ->
@@ -112,11 +113,12 @@ class HutangViewModelTest {
                 code = "SUPPLIER_PAYMENT_PART_OF_BATCH",
                 message = "raw",
                 details = supplierPartOfBatchDetails("sp-batch-1", "SPY-19122026-003"),
+                httpStatus = 409,
             )
         }
         vm.confirmCancelPayment("Salah input nominal")
         advanceUntilIdle()
-        assertNull(vm.uiState.value.cancelTarget)
+        assertNull(vm.uiState.value.cancel)
         assertEquals("sp-batch-1", vm.uiState.value.selectedPayment?.id)
         assertTrue(vm.uiState.value.feedbackMessage!!.contains("SPY-19122026-003"))
 

@@ -134,12 +134,6 @@ data class CheckoutUiState(
     val deliveryRecipientPhone: String = "",
     val deliveryVehiclePlate: String = "",
     val deliverySpecialInstructions: String = "",
-    val isScreenLocked: Boolean = false,
-    val lockPinInput: String = "",
-    val lockPinError: String? = null,
-    val isUnlockingScreen: Boolean = false,
-    val lockScreenLockedUntilEpochMillis: Long? = null,
-    val lockScreenRemainingSeconds: Long = 0L,
     val isCustomerPickerOpen: Boolean = false,
     /** Kata cari di Pilih pelanggan; tidak memengaruhi pelanggan yang sudah terpilih. */
     val customerPickerQuery: String = "",

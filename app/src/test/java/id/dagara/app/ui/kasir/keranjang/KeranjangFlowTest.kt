@@ -2,8 +2,11 @@ package id.dagara.app.ui.kasir.keranjang
 
 import android.app.Application
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
@@ -34,6 +37,7 @@ import id.dagara.app.ui.checkout.FakeStockServer
 import id.dagara.app.ui.checkout.discountOf
 import id.dagara.app.ui.checkout.posProduct
 import id.dagara.app.ui.checkout.stockOf
+import id.dagara.app.ui.kasir.kunci.LocalKasirTerkunci
 import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
 import kotlinx.coroutines.Dispatchers
@@ -82,9 +86,11 @@ class KeranjangFlowTest {
             val product = if (index == 0) palletized else posProduct("B")
             repeat(count) { vm.addProduct(product) }
         }
-        rule.setContent { DagaraTheme { Page() } }
+        rule.setContent { DagaraTheme { CompositionLocalProvider(LocalKasirTerkunci provides isLocked) { Page() } } }
         rule.waitForIdle()
     }
+
+    private var isLocked by mutableStateOf(false)
 
     @Composable
     private fun Page() {
@@ -225,7 +231,7 @@ class KeranjangFlowTest {
         open()
         tap("keranjang-diskon-catatan-id-A")
         rule.onNodeWithTag("diskon-simpan").assertIsDisplayed()
-        vm.lockScreen()
+        isLocked = true
         rule.waitForIdle()
         rule.onNodeWithTag("diskon-simpan").assertDoesNotExist()
     }

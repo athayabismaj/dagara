@@ -6,7 +6,7 @@ import androidx.lifecycle.viewModelScope
 import id.dagara.app.data.local.database.PendingSubmissionStore
 import id.dagara.app.data.model.PaymentPartOfBatchInfo
 import id.dagara.app.data.model.ReceivablePaymentHistory
-import id.dagara.app.data.payments.InstallmentCancelSubmitter
+import id.dagara.app.data.payments.receivableCancelSubmitter
 import id.dagara.app.data.payments.DebtPaymentType
 import id.dagara.app.data.payments.uncertainDebtPayments
 import id.dagara.app.data.payments.uncertainInstallmentCancellations
@@ -80,7 +80,7 @@ class PiutangViewModel(
 
     private val cancelController = InstallmentCancelController(
         scope = viewModelScope,
-        submitter = InstallmentCancelSubmitter(receivableRepository, pendingSubmissionStore, keyGenerator),
+        submitter = receivableCancelSubmitter(receivableRepository, pendingSubmissionStore, keyGenerator),
         shifts = cashReconciliationRepository,
         onChange = { cancel -> _uiState.update { it.copy(cancel = cancel) } },
         onCancelled = ::onPaymentCancelled,
@@ -168,7 +168,7 @@ class PiutangViewModel(
                 state.copy(uncertainPayments = payments.map { UncertainPaymentNotice(it, known[it.payment.partyId]) })
             }
             if (capabilities.canManageReceivables) {
-                val cancellations = store.uncertainInstallmentCancellations()
+                val cancellations = store.uncertainInstallmentCancellations(DebtPaymentType.RECEIVABLE)
                 _uiState.update { it.copy(uncertainCancellations = cancellations) }
             }
             if (payments.isEmpty()) return@launch

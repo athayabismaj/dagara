@@ -5,6 +5,7 @@ import id.dagara.app.data.model.CachedCatalogCounts
 import id.dagara.app.data.model.CatalogPriceField
 import id.dagara.app.data.model.CatalogPriceHistoryPage
 import id.dagara.app.data.model.ProductCatalogDetail
+import id.dagara.app.data.model.ProductCatalogItem
 import id.dagara.app.data.model.ProductCatalogPage
 import id.dagara.app.data.model.ProductCatalogQuery
 
@@ -39,4 +40,7 @@ interface ProductCatalogRepository {
     suspend fun cachedDetail(productId: String): CachedCatalog<ProductCatalogDetail>?
 
     suspend fun cachedCounts(): CachedCatalog<CachedCatalogCounts>?
+
+    /** Barang yang stoknya sudah di batas minimum, paling kritis dulu; aturannya sama dengan `stockStatus=restock`. */
+    suspend fun cachedRestock(): CachedCatalog<List<ProductCatalogItem>>? = null
 }

@@ -42,7 +42,7 @@ internal fun KasirRiwayatRoute(
     val uncertainOrders = LocalUncertainOrders.current
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onResume() }
 
-    KasirShell(userName = user.name, role = user.role, activeMenu = KasirMenu.LAPORAN, lockKey = "riwayat", onLogout = onLogout) {
+    KasirShell(userName = user.name, role = user.role, activeMenu = KasirMenu.LAPORAN, onLogout = onLogout) {
         RiwayatPenjualanScreen(
             state = state.list,
             canViewReviewFlags = false,

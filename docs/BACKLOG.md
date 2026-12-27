@@ -277,12 +277,32 @@ Daftar lain yang masih berhenti sebelum data terakhir, dan sisa temuan saat memp
 
 ## Piutang kasir & batalkan pembayaran (`feat/redesign-kasir-k4b`)
 
-- [SEDANG] Batalkan pembayaran hutang supplier masih memakai kunci di memori (`SubmissionIdempotencyTracker` di `HutangViewModel` dan
-  `HutangDetailViewModel`). Setelah jawaban hilang lalu aplikasi mati, statusnya harus dilihat sendiri di daftar. Contohnya sudah ada di
-  `InstallmentCancelSubmitter`.
+- [SELESAI] Batalkan pembayaran hutang supplier memakai kiriman yang disimpan di HP, jadi bertahan setelah aplikasi mati
+  (`feat/redesign-kasir-k5`).
 - [SEDANG] Backend: selama shift penerima masih terbuka, `POST /receivable-payments/{id}/reversal` tanpa `cashSessionId` selalu mengambil dari laci
   itu. Jadi "Bukan dari laci" hanya bisa ditawarkan setelah shiftnya ditutup.
 - [RENDAH] Backend: `receivableRemaining` di `GET /receivable-payments/{id}/receipt` hanya sisa nota yang dibayar, bukan seluruh piutang
   pelanggan. Tidak dijelaskan di OpenAPI; aplikasi menghitung sisa pelanggan dari `GET /receivables`.
 - [RENDAH] Printer yang lewat layanan cetak Android tidak bisa mencetak kertas struk, jadi bukti bayar kasir keluar sebagai halaman A5.
 - [RENDAH] `WhatsAppReceiptHelper.buildWhatsAppReceiptText` dan `ReceivableRepository.createReceivablePayment` (bayar satu nota) hanya dipakai test.
+
+## Branch kecil setelah K5: pembaruan database tidak pernah menghapus data
+
+WAJIB sebelum uji coba di toko. Sekarang `TbTerminalDatabase` memakai `fallbackToDestructiveMigration(dropAllTables = true)`, jadi setiap
+kenaikan versi mengosongkan penjualan yang belum terkirim dan keranjang di HP. Keputusan pemilik (27 Desember 2026):
+
+- [TINGGI] Penghapusan saat pembaruan dimatikan. Versi 15 menjadi awal; setiap versi berikutnya wajib punya `Migration` sendiri.
+- [TINGGI] Bila migrasi gagal, aplikasi berhenti dengan penjelasan dan jalan menyelamatkan data (misalnya menyimpan salinan berkas database
+  untuk dibagikan ke dukungan). Database tidak pernah dikosongkan, dan data yang belum terkirim tidak boleh hilang.
+- [TINGGI] Test pembaruan mulai dari versi database 15 (memakai `app/schemas`), termasuk antrean yang belum terkirim, keranjang, dan
+  kiriman yang belum pasti, serta test migrasi yang sengaja digagalkan: data lama masih utuh.
+- [SEDANG] Setelah selesai, perbarui aturan Room di `CLAUDE.md` ("perubahan skema era Go boleh destruktif").
+
+## Kunci layar, notifikasi, dan kalkulator kasir (`feat/redesign-kasir-k5`)
+
+- [RENDAH] Isi aplikasi tetap terlihat di daftar aplikasi terakhir. Belum ada aturan untuk menyembunyikannya (`FLAG_SECURE`); bila dipasang,
+  tangkapan layar juga ikut terblokir. Perlu keputusan pemilik.
+- [RENDAH] `PinScreen` masih punya cabang untuk kasir yang tidak lagi dibuka; dibersihkan saat layar kunci pemilik disentuh (B12).
+- [RENDAH] Kode mati: `ui/payables/SupplierDebtDetailViewModel.kt` hanya dipakai test dan masih memakai kunci di memori.
+- [RENDAH] `CLAUDE.md` menulis PIN 4–6 angka, sedangkan server mewajibkan PIN baru tepat 6 angka dan menolak yang mudah ditebak. PIN lama
+  4–5 angka tetap bisa membuka kunci.

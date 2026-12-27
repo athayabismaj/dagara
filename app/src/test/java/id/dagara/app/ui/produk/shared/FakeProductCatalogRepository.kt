@@ -39,6 +39,7 @@ internal class FakeProductCatalogRepository : ProductCatalogRepository {
     var onCachedPage: (String, Int, Int) -> CachedCatalog<ProductCatalogPage>? = { _, _, _ -> null }
     var cachedDetailValue: CachedCatalog<ProductCatalogDetail>? = null
     var cachedCountsValue: CachedCatalog<CachedCatalogCounts>? = null
+    var cachedRestockValue: CachedCatalog<List<ProductCatalogItem>>? = null
 
     override suspend fun getPage(
         query: ProductCatalogQuery,
@@ -73,6 +74,8 @@ internal class FakeProductCatalogRepository : ProductCatalogRepository {
     override suspend fun cachedDetail(productId: String) = cachedDetailValue
 
     override suspend fun cachedCounts() = cachedCountsValue
+
+    override suspend fun cachedRestock() = cachedRestockValue
 }
 
 internal fun <T> offline(): RepositoryResult<T> = RepositoryResult.Exception(IOException("putus"))

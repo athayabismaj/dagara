@@ -1,7 +1,5 @@
 package id.dagara.app.ui.kasir.keranjang
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
@@ -13,7 +11,7 @@ import id.dagara.app.ui.checkout.CheckoutViewModel
 import id.dagara.app.ui.checkout.DiscountTarget
 import id.dagara.app.ui.checkout.PendingReorderConflict
 import id.dagara.app.ui.common.UiText
-import id.dagara.app.ui.checkout.components.QuickPinLockOverlay
+import id.dagara.app.ui.kasir.kunci.LocalKasirTerkunci
 import id.dagara.app.ui.kasir.pelanggan.PilihPelangganSheet
 import id.dagara.app.ui.kasir.pelanggan.TambahPelangganSheet
 import id.dagara.app.ui.kasir.shared.KasirFieldNote
@@ -35,7 +33,7 @@ internal fun KeranjangSheets(
     onOpenCart: () -> Unit,
 ) {
     // Pop up berada di jendela sendiri, jadi akan tetap tampil di atas kunci layar.
-    if (state.isScreenLocked) return
+    if (LocalKasirTerkunci.current) return
     state.discountSheet?.let { sheet ->
         DiskonSheet(sheet, state, onSave = viewModel::saveDiscountSheet, onDismiss = viewModel::dismissDiscountSheet)
     }
@@ -133,23 +131,6 @@ internal fun KeranjangBerisiSheet(
         if (conflict.plan.adjustedItems.isNotEmpty() || conflict.plan.skippedItems.isNotEmpty()) {
             KasirFieldNote(conflict.plan.buildFeedbackMessage(), "salin-nota-penyesuaian", colors)
         }
-    }
-}
-
-/** Papan PIN di atas layar yang dikunci kasir. */
-@Composable
-internal fun CheckoutScreenLock(userName: String, state: CheckoutUiState, viewModel: CheckoutViewModel) {
-    if (!state.isScreenLocked) return
-    Box(modifier = Modifier.fillMaxSize()) {
-        QuickPinLockOverlay(
-            cashierName = userName,
-            pinInput = state.lockPinInput,
-            errorMessage = state.lockPinError,
-            onPinChange = viewModel::updateLockPinInput,
-            onUnlock = { viewModel.unlockScreen() },
-            isLoading = state.isUnlockingScreen,
-            isLockedOut = state.lockScreenRemainingSeconds > 0L,
-        )
     }
 }
 

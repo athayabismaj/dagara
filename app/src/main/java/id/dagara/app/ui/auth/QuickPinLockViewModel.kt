@@ -36,7 +36,6 @@ internal data class QuickPinLockClockConfig(
     val lockoutTickIntervalMillis: Long = 1_000L,
 )
 
-internal val LocalPinUnlockService = staticCompositionLocalOf<PinUnlockService?> { null }
 internal val LocalQuickPinLockClockConfig = staticCompositionLocalOf { QuickPinLockClockConfig() }
 
 /**
@@ -65,6 +64,7 @@ internal class QuickPinLockController(
     }
 
     fun lockScreen() {
+        pinUnlockService?.onScreenLocked()
         val nowElapsed = elapsedRealtimeMillis()
         if (lockScreenDeadlineElapsedMillis > nowElapsed) {
             val remaining = remainingLockSecondsUntilElapsed(lockScreenDeadlineElapsedMillis)

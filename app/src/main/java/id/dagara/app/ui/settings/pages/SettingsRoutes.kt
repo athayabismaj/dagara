@@ -13,6 +13,7 @@ import id.dagara.app.navigation.AppAccessPolicy
 import id.dagara.app.navigation.AppCapability
 import id.dagara.app.ui.auth.BiometricPromptMode
 import id.dagara.app.ui.auth.resolveOwnerBiometricMode
+import id.dagara.app.ui.kasir.pengaturan.KasirSettingsUser
 import id.dagara.app.ui.produk.shared.ProdukSidebarHost
 import id.dagara.app.ui.settings.BankAccountsViewModel
 import id.dagara.app.ui.settings.CashierDeviceViewModel
@@ -54,6 +55,7 @@ internal fun SettingsPageHost.Frame(
             sidebar = null,
             colors = colors,
             onBack = onBack,
+            kasir = KasirSettingsUser(user.name, user.role, onLogout),
             message = message,
             onMessageShown = onMessageShown,
             hasUnsavedChanges = hasUnsavedChanges,

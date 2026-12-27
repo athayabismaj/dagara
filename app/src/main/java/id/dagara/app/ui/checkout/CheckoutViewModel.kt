@@ -4,7 +4,6 @@ import androidx.compose.ui.semantics.error
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import id.dagara.app.data.auth.PinUnlockService
 import id.dagara.app.data.cash.ActiveShift
 import id.dagara.app.data.cash.ActiveShiftFinder
 import id.dagara.app.data.cash.ShiftSendResult
@@ -46,7 +45,6 @@ import id.dagara.app.data.sync.isEffectivelyOffline
 import id.dagara.app.data.sync.runSuspendCatching
 import id.dagara.app.data.sync.v1.QueuedSendResult
 import id.dagara.app.navigation.AppAccessPolicy
-import id.dagara.app.ui.auth.QuickPinLockController
 import id.dagara.app.ui.checkout.controller.CartController
 import id.dagara.app.ui.checkout.controller.CatalogController
 import id.dagara.app.ui.checkout.controller.CustomerCreditController
@@ -104,10 +102,8 @@ class CheckoutViewModel(
     private val storeSettingsRepository: StoreSettingsRepository? = null,
     private val quotationRepository: id.dagara.app.data.repository.QuotationRepository? = null,
     private val actorRole: String = "KASIR",
-    private val pinUnlockService: PinUnlockService? = null,
     private val clockMillis: () -> Long = { System.currentTimeMillis() },
     private val elapsedRealtimeMillis: () -> Long = { defaultElapsedRealtimeMillis() },
-    private val lockoutTickIntervalMillis: Long = 1_000L,
     private val pendingSubmissionStore: PendingSubmissionStore? = null,
     private val checkoutDraftStore: CheckoutDraftStore? = null,
     private val productLocalDataSource: ProductLocalDataSource? = null,
@@ -168,25 +164,6 @@ class CheckoutViewModel(
         customerRepository = customerRepository,
         allowChange = ::allowCheckoutIntentMutation,
         setError = ::setError,
-    )
-    private val quickPinLockController = QuickPinLockController(
-        scope = viewModelScope,
-        pinUnlockService = pinUnlockService,
-        clockMillis = clockMillis,
-        elapsedRealtimeMillis = elapsedRealtimeMillis,
-        lockoutTickIntervalMillis = lockoutTickIntervalMillis,
-        onStateChanged = { lockState ->
-            _uiState.update {
-                it.copy(
-                    isScreenLocked = lockState.isScreenLocked,
-                    lockPinInput = lockState.pinInput,
-                    lockPinError = lockState.errorMessage,
-                    isUnlockingScreen = lockState.isUnlocking,
-                    lockScreenLockedUntilEpochMillis = lockState.lockedUntilEpochMillis,
-                    lockScreenRemainingSeconds = lockState.remainingLockSeconds,
-                )
-            }
-        },
     )
     private val connection = CheckoutConnection(offlineStatusRepository)
     private val cartProductTracker = CartProductTracker(_uiState, productLocalDataSource, clockMillis)
@@ -833,28 +810,11 @@ class CheckoutViewModel(
 
     fun updateDeliverySpecialInstructions(instructions: String) = delivery.updateDeliverySpecialInstructions(instructions)
 
-    fun lockScreen() {
-        quickPinLockController.lockScreen()
-    }
-
-    fun refreshQuickPinLockout() {
-        quickPinLockController.refreshLockout()
-    }
-
-    fun updateLockPinInput(pin: String) {
-        quickPinLockController.updatePinInput(pin)
-    }
-
-    fun unlockScreen() {
-        quickPinLockController.unlockScreen()
-    }
-
     override fun onCleared() {
         beforeSessionClearedListener?.let { listener ->
             sessionManager?.removeBeforeSessionClearedListener(listener)
         }
         beforeSessionClearedListener = null
-        quickPinLockController.clear()
         cartDraftCoordinator?.stop()
         super.onCleared()
     }
@@ -997,7 +957,6 @@ class CheckoutViewModel(
             storeSettingsRepository: StoreSettingsRepository? = null,
             quotationRepository: id.dagara.app.data.repository.QuotationRepository? = null,
             actorRole: String = "KASIR",
-            pinUnlockService: PinUnlockService? = null,
             pendingSubmissionStore: PendingSubmissionStore? = null,
             checkoutDraftStore: CheckoutDraftStore? = null,
             productLocalDataSource: ProductLocalDataSource? = null,
@@ -1030,7 +989,6 @@ class CheckoutViewModel(
                     storeSettingsRepository = storeSettingsRepository,
                     quotationRepository = quotationRepository,
                     actorRole = actorRole,
-                    pinUnlockService = pinUnlockService,
                     elapsedRealtimeMillis = { defaultElapsedRealtimeMillis() },
                     pendingSubmissionStore = pendingSubmissionStore,
                     checkoutDraftStore = checkoutDraftStore,

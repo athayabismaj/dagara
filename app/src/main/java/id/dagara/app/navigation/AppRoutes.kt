@@ -185,6 +185,14 @@ sealed interface AppRoute {
         override val route = "cashier/menu"
     }
 
+    data object CashierNotifications : AppRoute {
+        override val route = "cashier/notifications"
+    }
+
+    data object CashierCalculator : AppRoute {
+        override val route = "cashier/calculator"
+    }
+
     data object CashierReports : AppRoute {
         override val route = "cashier/reports"
     }
@@ -571,7 +579,7 @@ internal fun SessionManager.resolveStartDestination(): String {
         return AppRoute.ForceChangePassword.route
     }
 
-    return if (requiresPinUnlock()) {
+    return if (requiresPinUnlock() && !isLockedOverPage(sessionUser.role)) {
         AppRoute.Pin.route
     } else {
         resolveLandingRoute(sessionUser)

@@ -82,7 +82,6 @@ fun AdminDashboardShell(
             userName = userName,
             role = role,
             activeMenu = cashierDestination.toKasirMenu(),
-            lockKey = "admin_${cashierDestination.name}",
             onLogout = onLogout,
         ) { content(Modifier.fillMaxSize()) }
         return

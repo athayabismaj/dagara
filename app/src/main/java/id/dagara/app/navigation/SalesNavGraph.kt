@@ -13,6 +13,9 @@ import id.dagara.app.data.session.SessionManager
 import id.dagara.app.ui.kasharian.KasHarianRoute
 import id.dagara.app.ui.kasharian.KasHarianTab
 import id.dagara.app.ui.kasir.detail.KasirDetailStrukRoute
+import id.dagara.app.ui.kasir.kalkulator.KalkulatorRoute
+import id.dagara.app.ui.kasir.notifikasi.KasirNotifikasiRoute
+import id.dagara.app.ui.kasir.notifikasi.KasirNotifikasiViewModel
 import id.dagara.app.ui.kasir.riwayat.KasirRiwayatRoute
 import id.dagara.app.ui.kasir.shell.KasirLaporanRoute
 import id.dagara.app.ui.kasir.shift.KasShiftRoute
@@ -43,6 +46,36 @@ internal fun NavGraphBuilder.salesGraph(navController: NavHostController, sessio
 
                 KasShiftRoute(sessionUser, appContainer, onBack = navController::leaveShiftPage, onLogout = logout)
             }
+        }
+
+        composable(AppRoute.CashierNotifications.route) {
+            // Tanpa sesi, penjaga halaman di AppNavGraph yang mengembalikan ke halaman masuk.
+            val sessionUser = sessionManager.readSessionUser() ?: return@composable
+            KasirNotifikasiRoute(
+                userName = sessionUser.name,
+                role = sessionUser.role,
+                viewModel = viewModel(factory = KasirNotifikasiViewModel.factory(appContainer.productCatalogRepository)),
+                onBack = navController::navigateToCashierPosRoot,
+                onOpenProduct = { item ->
+                    appContainer.posReorderBridge.requestSearch(item.name)
+                    navController.navigateToCashierPosRoot()
+                },
+                onLogout = { logout(sessionManager, navController) },
+            )
+        }
+
+        composable(AppRoute.CashierCalculator.route) {
+            val sessionUser = sessionManager.readSessionUser() ?: return@composable
+            KalkulatorRoute(
+                userName = sessionUser.name,
+                role = sessionUser.role,
+                onBack = navController::navigateToCashierPosRoot,
+                onSearch = { query ->
+                    appContainer.posReorderBridge.requestSearch(query)
+                    navController.navigateToCashierPosRoot()
+                },
+                onLogout = { logout(sessionManager, navController) },
+            )
         }
 
         composable(AppRoute.CashierReports.route) {

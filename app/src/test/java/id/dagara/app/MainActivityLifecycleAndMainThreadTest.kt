@@ -24,6 +24,7 @@ import id.dagara.app.data.sync.BackendHealthMonitor
 import id.dagara.app.data.sync.BackendStatus
 import id.dagara.app.data.sync.NetworkConnectivity
 import id.dagara.app.navigation.AppRoute
+import id.dagara.app.navigation.shouldNavigateToPin
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
@@ -98,12 +99,12 @@ class MainActivityLifecycleAndMainThreadTest {
     }
 
     @Test
-    fun shouldNavigateToPinOnStart_skipsWhenAlreadyOnPinRouteOrResetPinOrNotLocked() {
-        assertFalse(shouldNavigateToPinOnStart(requiresPinUnlock = true, currentRoute = AppRoute.Pin.route))
-        assertFalse(shouldNavigateToPinOnStart(requiresPinUnlock = true, currentRoute = AppRoute.ResetPin.route))
-        assertFalse(shouldNavigateToPinOnStart(requiresPinUnlock = false, currentRoute = AppRoute.Dashboard.route))
-        assertTrue(shouldNavigateToPinOnStart(requiresPinUnlock = true, currentRoute = AppRoute.Dashboard.route))
-        assertTrue(shouldNavigateToPinOnStart(requiresPinUnlock = true, currentRoute = null))
+    fun shouldNavigateToPin_skipsWhenAlreadyOnPinRouteOrResetPinOrNotLocked() {
+        assertFalse(shouldNavigateToPin(requiresPinUnlock = true, currentRoute = AppRoute.Pin.route))
+        assertFalse(shouldNavigateToPin(requiresPinUnlock = true, currentRoute = AppRoute.ResetPin.route))
+        assertFalse(shouldNavigateToPin(requiresPinUnlock = false, currentRoute = AppRoute.Dashboard.route))
+        assertTrue(shouldNavigateToPin(requiresPinUnlock = true, currentRoute = AppRoute.Dashboard.route))
+        assertTrue(shouldNavigateToPin(requiresPinUnlock = true, currentRoute = null))
     }
 
     @Test
