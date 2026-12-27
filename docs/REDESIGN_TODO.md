@@ -105,7 +105,8 @@ Layar: `ui/checkout/` (POS, keranjang, pembayaran), `ui/cashier/session/`, `ui/c
   Sebagian di `feat/redesign-kasir-k1`: Kasir, sidebar, "Tahan transaksi", dan "Transaksi diparkir"; di `feat/redesign-kasir-k1b`:
   Keranjang, diskon, dan pelanggan; di `feat/redesign-kasir-k2`: Pembayaran dan
   "Pembayaran berhasil"; di `feat/redesign-kasir-k3`: baris kas di Rincian, slip, dan WhatsApp. Halaman Kas shift selesai di
-  `feat/redesign-kasir-k3b`, riwayat di K4.
+  `feat/redesign-kasir-k3b`; Riwayat, Detail struk, Batalkan, dan Refund kasir di `feat/redesign-kasir-k4`. Sisa: lembar batalkan dan refund
+  milik pemilik (`ui/cashier/transactions/TransactionActionDialogs.kt`, "Void transaksi?" dan "Full refund?"), sengaja belum diubah.
 - [ ] P1 · E7-a — Komponen offline siap pakai belum dipasang: `CatalogDiscountOfflineBadge`,
   `CachedCreditLimitInfoRow`, `UnsyncedCustomerBadge`.
   Path: `ui/components/offline/OfflineStatusComponents.kt`. Saran: pasang di item keranjang dan pemilih
@@ -120,18 +121,19 @@ Layar: `ui/checkout/` (POS, keranjang, pembayaran), `ui/cashier/session/`, `ui/c
     `CartController`, `QuotationController`, dan `DiscountApprovalController` di `feat/redesign-kasir-k1b`;
     `PaymentController`, `DeliveryController`, dan pengirim online/offline di `feat/redesign-kasir-k2`;
     buka dan tutup shift pindah ke `data/cash` dan `ui/kasir/shift/` di `feat/redesign-kasir-k3b` (sekarang 1.088 baris).
-  - `ui/cashier/transactions/CashierTransactionHistoryViewModel.kt` (2.235): `TransactionHistoryLoader`,
-    `VoidRefundController`, `ReceivablePaymentController`; VM daftar dan detail terpisah.
+  - ~~`ui/cashier/transactions/CashierTransactionHistoryViewModel.kt` (2.289)~~ dipecah dan dihapus di `feat/redesign-kasir-k4`,
+    digantikan `ui/kasir/riwayat/`, `ui/kasir/detail/`, `ui/transaksi/detail/DetailStrukViewModel.kt`, `ReversalController.kt`, dan
+    `data/transactions/`.
   - ~~`ui/checkout/components/CashierPaymentComponents.kt` (1.843)~~ dihapus di `feat/redesign-kasir-k2`, digantikan
     `ui/kasir/bayar/` dan `ui/kasir/berhasil/`.
   - ~~`ui/dashboard/cashier/CashierDashboardShell.kt` (1.815)~~ dan ~~`ui/checkout/CashierPosScreen.kt`~~ dihapus di
     `feat/redesign-kasir-k1`, digantikan `ui/kasir/shell/` dan `ui/kasir/jual/`.
-  - `ui/salestransactions/AdminReceiptDetailScreen.kt` (2.540): pindahkan teks bagikan, PDF, dan cetak ke
-    `ui/receipt/print` atau `data/printer`; dipakai ulang area (b).
+  - ~~`ui/salestransactions/AdminReceiptDetailScreen.kt` (2.540)~~ sudah digantikan `ui/transaksi/detail/`, dipakai kasir dan pemilik.
   - `ui/dashboard/owner/OwnerDetailStrukComponents.kt` (1.607): bagian struk, aksi, dialog batalkan/refund.
   - ~~`ui/salestransactions/DeliveryOrderComponents.kt` (1.653): pratinjau surat jalan vs formatter cetak.~~ *(dihapus di `feat/redesign-transaksi-t3`, digantikan paket `ui/transaksi/dokumen/`, `ui/transaksi/faktur/`, dan `ui/transaksi/suratjalan/`)*
-- [ ] P2 · E2-a — Nama `Admin*` di detail struk: `ui/salestransactions/AdminReceiptDetailScreen.kt`
-  → nama fitur saat dipindah ke paket `kasir/` atau `transaksi/`.
+- [x] P2 · E2-a — Nama `Admin*` di detail struk: `ui/salestransactions/AdminReceiptDetailScreen.kt`
+  → nama fitur saat dipindah ke paket `kasir/` atau `transaksi/`. Selesai di `feat/redesign-kasir-k4`
+  (`AdminTransactionHistoryViewModel` yang tersisa juga dihapus).
 
 ## (b) Tab Transaksi, Keuangan, Stok pemilik
 
