@@ -19,6 +19,7 @@ import id.dagara.app.data.repository.v1.OnboardingStatus
 import id.dagara.app.data.repository.v1.StoreSettingsRepository
 import id.dagara.app.data.repository.v1.TerminalRepository
 import id.dagara.app.data.validation.CredentialValidator
+import id.dagara.app.ui.common.readNumber
 import id.dagara.app.ui.common.viewModelFactory
 import java.math.BigDecimal
 import kotlinx.coroutines.async
@@ -280,7 +281,7 @@ class OwnerOnboardingViewModel(
 
     fun saveTaxAndAdvance() {
         val state = _uiState.value
-        val parsedRate = state.taxRateInput.trim().replace(',', '.').toBigDecimalOrNull()
+        val parsedRate = readNumber(state.taxRateInput)
         if (state.taxEnabled && (parsedRate == null || parsedRate < BigDecimal.ZERO || parsedRate > BigDecimal("100"))) {
             _uiState.update { it.copy(error = "Tarif pajak harus antara 0% sampai 100%.") }
             return

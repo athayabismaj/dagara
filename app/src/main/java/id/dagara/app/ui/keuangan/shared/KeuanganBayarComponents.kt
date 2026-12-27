@@ -52,6 +52,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import id.dagara.app.ui.common.typeRupiah
 import id.dagara.app.ui.keuangan.components.KeuanganIcons
 import id.dagara.app.ui.keuangan.formatRupiahFull
 import id.dagara.app.ui.keuangan.keuanganTextStyle
@@ -589,7 +590,7 @@ private fun TagihanAmountInputBox(
         )
         BasicTextField(
             value = display,
-            onValueChange = { next -> onValueChange(next.filter { it.isDigit() }) },
+            onValueChange = { next -> onValueChange(typeRupiah(display, next).text) },
             enabled = enabled,
             singleLine = true,
             interactionSource = interactionSource,

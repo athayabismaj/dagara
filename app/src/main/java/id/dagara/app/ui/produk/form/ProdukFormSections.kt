@@ -22,15 +22,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import id.dagara.app.ui.common.NumberRule
 import id.dagara.app.ui.keuangan.shared.ListCard
 import id.dagara.app.ui.produk.harga.CostFields
 import id.dagara.app.ui.produk.harga.EditHargaContent
 import id.dagara.app.ui.produk.harga.FieldPair
 import id.dagara.app.ui.produk.harga.SellingFields
 import id.dagara.app.ui.produk.harga.TierList
-import id.dagara.app.ui.produk.harga.cleanDecimal
-import id.dagara.app.ui.produk.harga.cleanMoney
 import id.dagara.app.ui.produk.harga.moneyStyle
+import id.dagara.app.ui.produk.harga.quantityStyle
 import id.dagara.app.ui.produk.produkTextStyle
 import id.dagara.app.ui.produk.shared.ProdukFieldNote
 import id.dagara.app.ui.produk.shared.ProdukFieldStyle
@@ -194,11 +194,11 @@ private fun SecondUnitFields(content: ProdukFormContent) = with(content) {
             ProdukFormField(
                 label = "Isi per ${form.secondUnit?.name ?: "satuan kedua"}",
                 value = form.secondFactor,
-                onValueChange = { typed -> edit { it.copy(secondFactor = cleanDecimal(typed, maxDigits = 6, maxFraction = 4)) } },
+                onValueChange = { typed -> edit { it.copy(secondFactor = typed) } },
                 colors = colors,
                 testTag = "produk-form-isi",
                 modifier = modifier,
-                style = ProdukFieldStyle(suffix = form.unitName, placeholder = "0", keyboardType = KeyboardType.Decimal),
+                style = quantityStyle.copy(suffix = form.unitName, placeholder = "0", number = NumberRule(maxDigits = 6, maxDecimals = 4)),
                 enabled = enabled,
                 error = errorOf(FormField.SECOND_FACTOR, local = form.secondFactor.isNotEmpty()),
             )
@@ -231,7 +231,7 @@ private fun InitialCostField(content: ProdukFormContent) = with(content) {
     ProdukFormField(
         label = "Harga beli (HPP)",
         value = form.price.cost,
-        onValueChange = { typed -> edit { it.copy(price = it.price.copy(cost = cleanMoney(typed))) } },
+        onValueChange = { typed -> edit { it.copy(price = it.price.copy(cost = typed)) } },
         colors = colors,
         testTag = "produk-form-hpp",
         style = moneyStyle.copy(isLarge = true, placeholder = "Belum diisi"),
@@ -284,7 +284,7 @@ private fun ExistingTiers(content: ProdukFormContent) = with(content) {
 
 @Composable
 internal fun StockSection(content: ProdukFormContent) = with(content) {
-    val quantityStyle = ProdukFieldStyle(suffix = form.unitName, placeholder = "0", keyboardType = KeyboardType.Decimal)
+    val stockStyle = quantityStyle.copy(suffix = form.unitName, placeholder = "0", number = NumberRule(maxDigits = STOCK_DIGITS))
     Column {
         ProdukSectionHeader(title = "Stok", colors = colors)
         ProdukFormCard(isTablet = isTablet, colors = colors) {
@@ -293,10 +293,10 @@ internal fun StockSection(content: ProdukFormContent) = with(content) {
                 ProdukFormField(
                     label = "Stok awal",
                     value = form.openingStock,
-                    onValueChange = { typed -> edit { it.copy(openingStock = cleanDecimal(typed, maxDigits = STOCK_DIGITS)) } },
+                    onValueChange = { typed -> edit { it.copy(openingStock = typed) } },
                     colors = colors,
                     testTag = "produk-form-stok-awal",
-                    style = quantityStyle,
+                    style = stockStyle,
                     enabled = enabled,
                     error = errorOf(FormField.OPENING_STOCK),
                     helper = {
@@ -307,10 +307,10 @@ internal fun StockSection(content: ProdukFormContent) = with(content) {
             ProdukFormField(
                 label = "Stok minimum",
                 value = form.minStock,
-                onValueChange = { typed -> edit { it.copy(minStock = cleanDecimal(typed, maxDigits = STOCK_DIGITS)) } },
+                onValueChange = { typed -> edit { it.copy(minStock = typed) } },
                 colors = colors,
                 testTag = "produk-form-stok-minimum",
-                style = quantityStyle,
+                style = stockStyle,
                 enabled = enabled,
                 error = errorOf(FormField.MIN_STOCK),
                 helper = { ProdukFieldNote("Masuk daftar Perlu restok bila stok sampai angka ini.", colors.teksKedua) },

@@ -59,6 +59,7 @@ import androidx.compose.ui.zIndex
 import id.dagara.app.data.remote.UserFacingErrorMapper
 import id.dagara.app.ui.auth.AlertType
 import id.dagara.app.ui.auth.AppAlert
+import id.dagara.app.ui.common.typeRupiah
 import id.dagara.app.ui.customers.CUSTOMER_FIELD_ADDRESS
 import id.dagara.app.ui.customers.CUSTOMER_FIELD_CREDIT_LIMIT
 import id.dagara.app.ui.customers.CUSTOMER_FIELD_NAME
@@ -364,7 +365,7 @@ internal fun OwnerTambahPelangganRoute(
                 phoneErrorLocal = validateOwnerCustomerPhone(phoneText)
             },
             onCreditLimitChange = { raw ->
-                val digits = raw.filter(Char::isDigit).trimStart('0').take(12)
+                val digits = typeRupiah(creditDigits, raw).text.trimStart('0')
                 creditDigits = digits
                 syncInput(credit = digits)
             },

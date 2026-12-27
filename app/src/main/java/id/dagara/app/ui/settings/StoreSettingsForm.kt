@@ -3,6 +3,7 @@ package id.dagara.app.ui.settings
 import id.dagara.app.data.model.DocumentSettingsValidator
 import id.dagara.app.data.model.StoreSettings
 import id.dagara.app.data.model.UpdateStoreSettingsCommand
+import id.dagara.app.ui.common.readNumber
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.util.Locale
@@ -153,7 +154,7 @@ private fun isValidPercent(raw: String): Boolean {
     return value in StoreSettingsLimits.PERCENT && value.scale() <= StoreSettingsLimits.DECIMALS
 }
 
-private fun decimalOrNull(raw: String): BigDecimal? = raw.trim().replace(',', '.').toBigDecimalOrNull()
+private fun decimalOrNull(raw: String): BigDecimal? = readNumber(raw)
 
 /** Server menghitung per karakter; `length` Kotlin menghitung emoji sebagai dua. */
 private fun String.characterCount(): Int = codePointCount(0, length)

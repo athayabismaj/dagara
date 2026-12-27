@@ -1,6 +1,7 @@
 package id.dagara.app.ui.produk.harga
 
 import id.dagara.app.domain.pricing.PricingSettings
+import id.dagara.app.ui.common.UNREADABLE_NUMBER
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -23,14 +24,19 @@ class EditHargaFormTest {
     }
 
     @Test
-    fun `money and quantity inputs keep only what the server accepts`() {
-        assertEquals("9500", cleanMoney("Rp 9.500"))
-        assertEquals("15000", cleanMoney("15.000"))
-        assertEquals("0", cleanMoney("000"))
-        assertEquals("", cleanMoney("abc"))
-        assertEquals("2,55", cleanDecimal("2.555"))
-        assertEquals("0,5", cleanDecimal(",5"))
-        assertEquals("100", cleanDecimal("0100"))
+    fun `angka yang belum terbaca menahan simpan, bukan dianggap kosong`() {
+        val tier = check(tiers("1.50.0" to "9000"))
+        assertEquals(UNREADABLE_NUMBER, tier.tiers.single().minQty!!.message)
+        assertTrue(tier.hasErrors)
+        val discount = check(form.copy(discountKind = DiscountKind.PERCENT, discountValue = "1.50.0"))
+        assertEquals(UNREADABLE_NUMBER, discount.discount!!.message)
+        assertFalse(discount.discount!!.isMissing)
+    }
+
+    @Test
+    fun `angka bertitik tersimpan seperti artinya`() {
+        val update = buildPricingUpdate(tiers("1.500" to "9000", "12.500" to "8600"), base)
+        assertEquals(listOf("1500", "12500"), update.pricing.tiers.map { it.minQty.toPlainString() })
     }
 
     @Test

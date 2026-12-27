@@ -43,6 +43,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import id.dagara.app.ui.checkout.TypedQuantity
 import id.dagara.app.ui.checkout.toQuantityText
 import id.dagara.app.ui.checkout.typeQuantity
 import id.dagara.app.ui.dashboard.owner.OwnerIcons
@@ -74,6 +75,12 @@ internal class QuantityTypingGuard {
     }
 }
 
+/** Keterangan di bawah kolom jumlah; [isMeaning] = arti angkanya, bukan kesalahan. */
+internal data class QuantityNote(val text: String, val isMeaning: Boolean)
+
+private fun TypedQuantity.note(): QuantityNote? =
+    message?.let { QuantityNote(it, isMeaning = false) } ?: meaning?.let { QuantityNote(it, isMeaning = true) }
+
 /** Tombol kurang, kolom jumlah yang bisa diketik, dan tombol tambah. Di jumlah 1 ke bawah, tombol kurang menghapus barang. */
 @Composable
 internal fun KeranjangStepper(
@@ -83,7 +90,7 @@ internal fun KeranjangStepper(
     onStep: (Int) -> Unit,
     onType: (BigDecimal) -> Unit,
     onTyped: () -> Unit,
-    onMessage: (String?) -> Unit,
+    onMessage: (QuantityNote?) -> Unit,
     colors: DagaraColorTokens,
     modifier: Modifier = Modifier,
 ) {
@@ -144,13 +151,13 @@ private fun QuantityField(
     guard: QuantityTypingGuard,
     onType: (BigDecimal) -> Unit,
     onTyped: () -> Unit,
-    onMessage: (String?) -> Unit,
+    onMessage: (QuantityNote?) -> Unit,
     colors: DagaraColorTokens,
 ) {
     val focusManager = LocalFocusManager.current
     var field by remember(row.cartItemId) { mutableStateOf(TextFieldValue(row.quantity.toQuantityText())) }
     var isFocused by remember { mutableStateOf(false) }
-    val history = remember(row.cartItemId) { mutableListOf<String>() }
+    val history = remember(row.cartItemId) { mutableListOf<Pair<String, BigDecimal>>() }
     val currentRow by rememberUpdatedState(row)
     val currentOnType by rememberUpdatedState(onType)
     val currentOnTyped by rememberUpdatedState(onTyped)
@@ -160,10 +167,12 @@ private fun QuantityField(
 
     val undo: (Int) -> Unit = remember(row.cartItemId) {
         { keystrokes ->
-            val before = history.getOrNull((history.size - keystrokes).coerceAtLeast(0)) ?: currentRow.quantity.toQuantityText()
+            // Jumlah di keranjang ikut dikembalikan: kolom yang sedang kosong tidak punya jumlah untuk dibaca ulang.
+            val (before, quantity) = history.getOrNull((history.size - keystrokes).coerceAtLeast(0))
+                ?: (currentRow.quantity.toQuantityText() to currentRow.quantity)
             history.clear()
             field = TextFieldValue(before, TextRange(before.length))
-            read(before).quantity?.let(currentOnType)
+            currentOnType(quantity)
             currentOnMessage(null)
         }
     }
@@ -180,11 +189,11 @@ private fun QuantityField(
                 field = typed
                 return@BasicTextField
             }
-            history += field.text
+            history += field.text to currentRow.quantity
             val read = read(typed.text)
             val isRefused = read.text == field.text
             field = if (isRefused) field else TextFieldValue(read.text, TextRange(typed.selection.end.coerceAtMost(read.text.length)))
-            currentOnMessage(read.message)
+            currentOnMessage(read.note())
             if (!isRefused) read.quantity?.let(currentOnType)
         },
         enabled = enabled,

@@ -4,6 +4,8 @@ import id.dagara.app.data.costing.MovingAverageCalculator
 import id.dagara.app.data.model.ProductStock
 import id.dagara.app.data.model.StockAdjustmentCommand
 import id.dagara.app.data.model.StockPosition
+import id.dagara.app.ui.common.UNREADABLE_NUMBER
+import id.dagara.app.ui.common.isUnreadableNumber
 import id.dagara.app.ui.produk.harga.FieldIssue
 import id.dagara.app.ui.produk.harga.decimal
 import java.math.BigDecimal
@@ -195,6 +197,7 @@ internal fun checkAdjustment(form: AdjustForm, stock: StockBasis, today: LocalDa
     return AdjustCheck(
         type = if (isOpening && stock.hasHistory) FieldIssue("Barang ini sudah punya mutasi. Pakai Opname.") else null,
         quantity = when {
+            isUnreadableNumber(form.quantity) -> FieldIssue(UNREADABLE_NUMBER)
             quantity == null -> FieldIssue(
                 when (form.type) {
                     AdjustType.OPNAME -> "Isi jumlah hasil hitung."

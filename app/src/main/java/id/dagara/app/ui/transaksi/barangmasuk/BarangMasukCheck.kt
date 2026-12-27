@@ -1,6 +1,8 @@
 package id.dagara.app.ui.transaksi.barangmasuk
 
 import id.dagara.app.data.costing.MovingAverageCalculator
+import id.dagara.app.ui.common.UNREADABLE_NUMBER
+import id.dagara.app.ui.common.isUnreadableNumber
 import id.dagara.app.ui.keuangan.formatRupiahFull
 import id.dagara.app.ui.produk.harga.FieldIssue
 import id.dagara.app.ui.produk.harga.decimal
@@ -83,6 +85,7 @@ private fun checkItem(item: ItemInput, form: BarangMasukForm): ItemCheck {
             else -> null
         },
         quantity = when {
+            isUnreadableNumber(item.quantity) -> FieldIssue(UNREADABLE_NUMBER)
             quantity == null -> FieldIssue("Isi jumlah ${item.product.name}.", isMissing = true)
             quantity.signum() <= 0 -> FieldIssue("Jumlah harus lebih dari 0.")
             (quantity * item.product.unitFactor(item.unit)).setScale(2, RoundingMode.HALF_UP).signum() <= 0 ->

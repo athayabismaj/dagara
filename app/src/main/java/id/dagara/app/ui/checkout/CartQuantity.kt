@@ -1,5 +1,8 @@
 package id.dagara.app.ui.checkout
 
+import id.dagara.app.ui.common.numberMeaning
+import id.dagara.app.ui.common.readNumber
+import id.dagara.app.ui.common.typeNumber
 import java.math.BigDecimal
 import java.math.RoundingMode
 import kotlinx.serialization.KSerializer
@@ -27,44 +30,34 @@ internal fun Int.asCartQuantity(): BigDecimal = BigDecimal.valueOf(toLong())
 internal fun BigDecimal.toQuantityText(): String = asCartQuantity().toPlainString().replace('.', ',')
 
 /** Isi kolom jumlah setelah satu ketikan. [quantity] `null` selama belum menjadi jumlah; keranjang memakai yang sebelumnya. */
-internal data class TypedQuantity(val text: String, val quantity: BigDecimal?, val message: String? = null)
+internal data class TypedQuantity(
+    val text: String,
+    val quantity: BigDecimal?,
+    val message: String? = null,
+    /** Arti tulisan yang memakai titik, misalnya "Dibaca 1.500 (seribu lima ratus)."; bukan kesalahan. */
+    val meaning: String? = null,
+)
 
 /**
- * Membaca ketikan di kolom jumlah. Koma dan titik berarti sama, begitu pula angka dan koma dari keyboard bahasa lain. Ketikan
- * yang tidak terbaca ditolak seluruhnya, tidak pernah dibuang sebagian: "2;5" tidak boleh menjadi 25.
+ * Membaca ketikan di kolom jumlah dengan aturan angka yang sama untuk seluruh aplikasi ([typeNumber]). Ketikan yang tidak
+ * terbaca ditolak seluruhnya, tidak pernah dibuang sebagian: "2;5" tidak boleh menjadi 25.
  */
 internal fun typeQuantity(previous: String, typed: String, unitFactor: BigDecimal, baseUnitName: String): TypedQuantity {
-    val text = typed.trim().map { it.toQuantityCharOrNull() ?: return refuseTyping(previous, unitFactor, baseUnitName) }.joinToString("")
-    if (text.count { it == ',' } > 1) return refuseTyping(previous, unitFactor, baseUnitName)
-    val whole = text.substringBefore(',').trimStart('0').ifEmpty { if (text.isEmpty() || text == ",") "" else "0" }
-    val decimals = text.substringAfter(',', "")
-    if (decimals.length > CART_QUANTITY_SCALE) {
-        return refuseTyping(previous, unitFactor, baseUnitName).copy(message = "Paling banyak 2 angka di belakang koma.")
-    }
-    if (whole.length > MAX_WHOLE_DIGITS) return refuseTyping(previous, unitFactor, baseUnitName)
-    val shown = (if (text.startsWith(",")) "0" else whole) + if (',' in text) ",$decimals" else ""
-    return readQuantity(shown, unitFactor, baseUnitName)
+    val number = typeNumber(previous, typed, MAX_WHOLE_DIGITS, CART_QUANTITY_SCALE)
+    val read = readQuantity(number.text, unitFactor, baseUnitName)
+    return if (number.message == null) read else read.copy(message = number.message)
 }
-
-private fun refuseTyping(previous: String, unitFactor: BigDecimal, baseUnitName: String): TypedQuantity =
-    readQuantity(previous, unitFactor, baseUnitName)
 
 /** Jumlah dalam satuan dasar juga dibatasi server dua angka di belakang koma, misalnya 0,33 roll isi 2,5 meter. */
 private fun readQuantity(text: String, unitFactor: BigDecimal, baseUnitName: String): TypedQuantity {
-    val quantity = text.replace(',', '.').removeSuffix(".").toBigDecimalOrNull()?.takeIf { it.signum() > 0 }?.asCartQuantity()
-        ?: return TypedQuantity(text, null)
-    if (quantity.hasValidBaseQuantity(unitFactor)) return TypedQuantity(text, quantity)
+    val quantity = readNumber(text)?.takeIf { it.signum() > 0 }?.asCartQuantity() ?: return TypedQuantity(text, null)
+    if (quantity.hasValidBaseQuantity(unitFactor)) return TypedQuantity(text, quantity, meaning = numberMeaning(text))
     val base = quantity.multiply(unitFactor).toQuantityText()
     return TypedQuantity(text, null, "Jumlah ini sama dengan $base $baseUnitName. Paling banyak 2 angka di belakang koma.")
 }
 
 internal fun BigDecimal.hasValidBaseQuantity(unitFactor: BigDecimal): Boolean =
     multiply(unitFactor).asCartQuantity().scale() <= CART_QUANTITY_SCALE
-
-private fun Char.toQuantityCharOrNull(): Char? = when {
-    this in ",.\u066B\u060C\uFF0C\uFF0E" -> ','
-    else -> Character.digit(this, 10).takeIf { it >= 0 }?.let { '0' + it }
-}
 
 private const val MAX_WHOLE_DIGITS = 7
 

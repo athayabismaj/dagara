@@ -44,6 +44,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import id.dagara.app.ui.barcode.withoutScannedCodes
 import id.dagara.app.data.printer.label.LabelLayout
 import id.dagara.app.data.printer.label.LabelPaper
 import id.dagara.app.data.printer.label.LabelQueueItem
@@ -137,6 +138,7 @@ internal fun CountStepper(
         modifier = Modifier
             .widthIn(min = 44.dp, max = 72.dp)
             .heightIn(min = 48.dp)
+            .withoutScannedCodes(value.toString()) { _, before -> onChange(before.toInt()) }
             .semantics { contentDescription = description }
             .testTag(testTag),
         decorationBox = { inner -> Box(contentAlignment = Alignment.Center, modifier = Modifier.heightIn(min = 48.dp)) { inner() } },

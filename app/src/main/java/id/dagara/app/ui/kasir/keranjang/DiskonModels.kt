@@ -14,26 +14,35 @@ import id.dagara.app.ui.checkout.toQuantityText
 import id.dagara.app.ui.checkout.typeQuantity
 import id.dagara.app.ui.checkout.validateCheckoutDiscount
 import id.dagara.app.ui.checkout.withDiscountChange
+import id.dagara.app.ui.common.numberMeaning
+import id.dagara.app.ui.common.readNumber
 import id.dagara.app.ui.common.toRupiahText
+import id.dagara.app.ui.common.typeRupiah
 import java.math.BigDecimal
 
 /** Isian diskon yang belum disimpan. Persen boleh berkoma; rupiah hanya angka bulat. */
 @Immutable
 internal data class DiskonInput(val isPercent: Boolean = true, val text: String = "") {
     fun typed(value: String): DiskonInput = copy(
-        text = if (isPercent) {
-            typeQuantity(text, value.removeSuffix("%"), BigDecimal.ONE, "").text
-        } else {
-            // Koma dibiarkan terlihat dan ditolak; membuangnya akan mengubah 1500,50 menjadi 150050.
-            value.filter { it.isDigit() || it == ',' }.trimStart('0').take(MAX_RUPIAH_DIGITS)
+        text = when {
+            isPercent -> typeQuantity(text, value, BigDecimal.ONE, "").text
+            // Koma yang diketik dibiarkan terlihat dan ditolak; membuangnya akan mengubah 1500,50 menjadi 150050.
+            isTypingComma(value) -> value
+            else -> typeRupiah(text, value).text.trimStart('0')
         },
     )
+
+    private fun isTypingComma(value: String): Boolean =
+        TYPED_COMMA.matches(value) && (value.dropLast(1) == text || value == text.dropLast(1))
+
+    /** Arti persen yang ditulis dengan titik; rupiah sudah tampil dengan titik ribuan. */
+    val meaning: String? get() = if (isPercent) numberMeaning(text) else null
 
     val hasRupiahComma: Boolean get() = !isPercent && ',' in text
 
     /** Kosong atau 0 berarti tanpa diskon. */
     fun toDiscount(): CheckoutDiscount? {
-        val value = text.replace(',', '.').removeSuffix(".").toBigDecimalOrNull()?.takeIf { it.signum() > 0 } ?: return null
+        val value = readNumber(text)?.takeIf { it.signum() > 0 } ?: return null
         return CheckoutDiscount(if (isPercent) DiscountType.PERCENTAGE else DiscountType.FIXED_AMOUNT, value)
     }
 
@@ -44,7 +53,7 @@ internal data class DiskonInput(val isPercent: Boolean = true, val text: String 
             DiscountType.FIXED_AMOUNT -> DiskonInput(isPercent = false, text = discount.value.toBigInteger().toString())
         }
 
-        private const val MAX_RUPIAH_DIGITS = 12
+        private val TYPED_COMMA = Regex("\\d{1,12},\\d*")
     }
 }
 

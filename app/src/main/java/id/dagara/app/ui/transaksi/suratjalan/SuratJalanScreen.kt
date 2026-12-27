@@ -87,6 +87,7 @@ import id.dagara.app.data.printer.PrinterResult
 import id.dagara.app.data.printer.ThermalPrinterManager
 import id.dagara.app.ui.common.DocumentWhatsAppSheet
 import id.dagara.app.ui.common.formatWhatsAppOpenedToast
+import id.dagara.app.ui.common.typeRupiah
 import id.dagara.app.ui.components.TopFloatingCapsule
 import id.dagara.app.ui.keuangan.components.KeuanganIcons
 import id.dagara.app.ui.keuangan.keuanganTextStyle
@@ -984,7 +985,7 @@ private fun SjCurrencyInput(
             BasicTextField(
                 value = formatted,
                 onValueChange = { next ->
-                    onDigitsChange(next.filter(Char::isDigit).take(12))
+                    onDigitsChange(typeRupiah(formatted, next).text)
                 },
                 singleLine = true,
                 textStyle = keuanganTextStyle(14.sp, 20.sp, FontWeight.Medium, colors.teks),

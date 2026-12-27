@@ -1,5 +1,14 @@
 package id.dagara.app.ui.produk.form
 
+import id.dagara.app.data.model.CatalogStockStatus
+import id.dagara.app.data.model.ProductCatalogDetail
+import id.dagara.app.data.model.ProductPriceTier
+import id.dagara.app.ui.common.numberMeaning
+import id.dagara.app.ui.produk.harga.buildPricingUpdate
+import id.dagara.app.ui.produk.harga.decimal
+import id.dagara.app.ui.produk.shared.testProduct
+import id.dagara.app.ui.produk.shared.testStock
+import java.math.BigDecimal
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -47,5 +56,48 @@ class ProdukFormTest {
         assertEquals("Baru", merged.name)
         assertEquals("30", merged.minStock)
         assertEquals(listOf("nama jadi Lain", "stok minimum jadi 30"), describeProdukChanges(base, latest))
+    }
+
+    private fun oldProduct(quantity: String, discount: String) = ProductCatalogDetail(
+        product = testProduct("p-1", "Kabel", priceRetail = "1500", priceContractor = "1400").copy(
+            baseUnitId = "meter",
+            secondaryUnitId = "rol",
+            secondaryUnitName = "rol",
+            secondaryUnitFactor = BigDecimal(quantity),
+            minStock = BigDecimal(quantity),
+            catalogDiscountType = "PERCENTAGE",
+            catalogDiscountValue = BigDecimal(discount),
+            priceTiers = listOf(ProductPriceTier(minQty = BigDecimal(quantity), unitPrice = BigDecimal("1300"))),
+        ),
+        stock = testStock("10", CatalogStockStatus.SAFE).copy(avgCost = 1_000),
+        retail = null,
+        updatedAt = "v1",
+        categoryId = "cat-1",
+    )
+
+    @Test
+    fun `membuka lalu menyimpan nilai lama tanpa mengubah apa pun tidak mengubah angkanya`() {
+        listOf("1500", "1500.00", "12500", "1.50", "2.5", "1.333", "1234.56", "1500000").forEach { quantity ->
+            listOf("1.5", "12.50", "10").forEach { discount ->
+                val base = oldProduct(quantity, discount).toProdukBase()
+                assertTrue(changedParts(base.form, base).isEmpty())
+                val price = buildPricingUpdate(base.form.price, base.price).pricing
+                assertEquals(quantity, 0, BigDecimal(quantity).compareTo(price.tiers.single().minQty))
+                assertEquals(discount, 0, BigDecimal(discount).compareTo(price.discount!!.value))
+                assertEquals(1500L to 1400L, price.retail to price.contractor)
+                val body = base.form.toRequest(base).toString()
+                assertEquals(quantity, 0, BigDecimal(quantity).compareTo(base.form.minStock.decimal()))
+                assertTrue(body, body.contains(BigDecimal(quantity).stripTrailingZeros().toPlainString()))
+                assertNull("tidak ada arti lain", numberMeaning(base.form.minStock))
+            }
+        }
+    }
+
+    @Test
+    fun `stok awal dan minimum yang belum terbaca menahan simpan`() {
+        val check = checkProdukForm(sampleNewProdukForm().copy(openingStock = "1.500.0", minStock = "1.50.0"), null)
+        assertEquals(setOf(FormField.OPENING_STOCK, FormField.MIN_STOCK), check.errors.keys)
+        assertFalse(check.isValid)
+        assertEquals("1500", sampleNewProdukForm().copy(openingStock = "1.500").openingQuantity!!.toPlainString())
     }
 }

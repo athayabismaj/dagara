@@ -60,7 +60,7 @@ internal fun KeranjangItemCard(
     colors: DagaraColorTokens,
     modifier: Modifier = Modifier,
 ) {
-    var typingMessage by remember(row.cartItemId) { mutableStateOf<String?>(null) }
+    var typingMessage by remember(row.cartItemId) { mutableStateOf<QuantityNote?>(null) }
     val id = row.cartItemId
     Surface(
         shape = RoundedCornerShape(12.dp),
@@ -113,8 +113,8 @@ internal fun KeranjangItemCard(
             }
             typingMessage?.let {
                 Text(
-                    it,
-                    style = berandaTextStyle(fontSize = 13.sp, lineHeight = 18.sp, color = colors.merah),
+                    it.text,
+                    style = berandaTextStyle(fontSize = 13.sp, lineHeight = 18.sp, color = if (it.isMeaning) colors.teks else colors.merah),
                     modifier = Modifier
                         .padding(top = 4.dp, end = 4.dp)
                         .semantics { liveRegion = LiveRegionMode.Polite }

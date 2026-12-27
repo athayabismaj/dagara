@@ -48,10 +48,9 @@ import id.dagara.app.ui.keuangan.shared.DatePickModal
 import id.dagara.app.ui.keuangan.shared.formatDateWithYear
 import id.dagara.app.ui.produk.detail.ProdukTile
 import id.dagara.app.ui.produk.harga.FieldIssue
-import id.dagara.app.ui.produk.harga.cleanDecimal
-import id.dagara.app.ui.produk.harga.cleanMoney
 import id.dagara.app.ui.produk.harga.decimal
 import id.dagara.app.ui.produk.harga.moneyStyle
+import id.dagara.app.ui.produk.harga.quantityStyle
 import id.dagara.app.ui.produk.mutasi.signedQtyUnit
 import id.dagara.app.ui.produk.produkTextStyle
 import id.dagara.app.ui.produk.shared.OutletChoiceButton
@@ -222,10 +221,10 @@ internal fun QuantitySection(content: SesuaikanStokContent) = with(content) {
             ProdukFormField(
                 label = quantityLabel(form.type),
                 value = form.quantity,
-                onValueChange = { typed -> edit { it.copy(quantity = cleanDecimal(typed)) } },
+                onValueChange = { typed -> edit { it.copy(quantity = typed) } },
                 colors = colors,
                 testTag = "sesuaikan-jumlah",
-                style = ProdukFieldStyle(suffix = unit, placeholder = "0", isLarge = true, keyboardType = KeyboardType.Decimal),
+                style = quantityStyle.copy(suffix = unit, placeholder = "0", isLarge = true),
                 enabled = enabled,
                 error = state.check.quantity.shown,
                 inputModifier = Modifier.focusRequester(focus),
@@ -391,7 +390,7 @@ internal fun CostSection(content: SesuaikanStokContent) = with(content) {
             ProdukFormField(
                 label = "Harga beli per ${stock.unit}",
                 value = form.unitCost,
-                onValueChange = { typed -> edit { it.copy(unitCost = cleanMoney(typed)) } },
+                onValueChange = { typed -> edit { it.copy(unitCost = typed) } },
                 colors = colors,
                 testTag = "sesuaikan-harga",
                 style = moneyStyle.copy(placeholder = "0"),

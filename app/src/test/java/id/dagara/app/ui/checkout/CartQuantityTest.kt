@@ -16,10 +16,20 @@ class CartQuantityTest {
 
     private fun paste(text: String, before: String = "1") = typeQuantity(before, text, BigDecimal.ONE, "sak")
 
-    @Test fun `koma dan titik sama-sama menjadi koma`() {
+    @Test fun `koma dan titik desimal terbaca sama dan artinya ditampilkan`() {
         assertEquals("2,5" to BigDecimal("2.5"), type("2,5").run { text to quantity })
-        assertEquals("2,5" to BigDecimal("2.5"), type("2.5").run { text to quantity })
+        assertEquals("2.5" to BigDecimal("2.5"), type("2.5").run { text to quantity })
+        assertEquals("Dibaca 2,5.", type("2.5").meaning)
+        assertNull(type("2,5").meaning)
         assertEquals(BigDecimal("2.5"), paste("2,50").quantity)
+    }
+
+    @Test fun `titik ribuan terbaca sama seperti di layar pemilik`() {
+        listOf(type("1.500"), paste("1.500"), paste("*1.500* sak")).forEach {
+            assertEquals("1.500" to BigDecimal(1500), it.text to it.quantity)
+            assertEquals("Dibaca 1.500 (seribu lima ratus). Kalau maksudnya 1,5, tulis dengan koma.", it.meaning)
+        }
+        assertEquals(BigDecimal("1234.56"), type("1.234,56").quantity)
     }
 
     @Test fun `angka dan koma keyboard bahasa lain terbaca sama`() {
@@ -40,7 +50,6 @@ class CartQuantityTest {
         assertEquals("2,55", typed.text)
         assertEquals(BigDecimal("2.55"), typed.quantity)
         assertTrue(typed.message!!.contains("2 angka"))
-        assertEquals(BigDecimal.ONE, paste("1.250").quantity)
     }
 
     @Test fun `kosong, nol, dan koma saja belum menjadi jumlah tetapi teksnya tetap`() {
