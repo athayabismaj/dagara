@@ -36,11 +36,11 @@ class DagaraApplication : Application() {
             )
         )
         CoroutineScope(Dispatchers.IO).launch {
+            runCatching { StockAlertScheduler.followSession(this@DagaraApplication, appContainer.sessionManager.activeSessionFlow) }
+        }
+        CoroutineScope(Dispatchers.IO).launch {
             runCatching {
                 LocalTempFileCleaner.cleanLegacyBackupArtifacts(this@DagaraApplication)
-            }
-            runCatching {
-                StockAlertScheduler.schedulePeriodic(this@DagaraApplication)
             }
             runCatching {
                 val prefs = appContainer.localAppSettingsDataSource.getDevicePreferences()

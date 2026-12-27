@@ -23,6 +23,8 @@ internal enum class KasirMenu(val label: String) {
 /** Halaman yang bisa dibuka dari kerangka kasir. */
 internal enum class KasirTujuan {
     KASIR,
+    NOTIFIKASI,
+    KALKULATOR,
     LAPORAN,
     RIWAYAT,
 
@@ -47,6 +49,8 @@ internal data class KasirSidebarSignals(
     /** Printer yang sudah diatur gagal saat terakhir dipakai. */
     val isPrinterFailing: Boolean = false,
     val isShiftOpen: Boolean? = null,
+    /** Ada barang yang stoknya habis atau di bawah minimum, menurut data di HP. */
+    val hasLowStock: Boolean = false,
     val unsentCount: Int = 0,
     /** Data kasir lain di HP ini yang belum terkirim. */
     val otherUsersUnsentCount: Int = 0,
@@ -55,10 +59,9 @@ internal data class KasirSidebarSignals(
 
 internal val LocalKasirSidebarSignals = staticCompositionLocalOf { KasirSidebarSignals() }
 
-/** Isi pop up notifikasi: status sinkron HP ini. */
+/** Status sinkron HP ini untuk baris Sinkronisasi di Pengaturan. */
 @Immutable
 internal data class KasirSyncNotice(
-    val needsAttention: Boolean = false,
     val message: String = "",
     val status: KasirSyncStatus = KasirSyncStatus.TERKIRIM,
 )
@@ -81,7 +84,7 @@ internal fun buildKasirSidebar(
     return listOf(
         listOfNotNull(
             KasirSidebarItem(KasirMenu.KASIR).takeIf { can(AppCapability.POS) },
-            KasirSidebarItem(KasirMenu.NOTIFIKASI, hasDot = signals.sync.needsAttention),
+            KasirSidebarItem(KasirMenu.NOTIFIKASI, hasDot = signals.hasLowStock).takeIf { can(AppCapability.POS) },
         ),
         listOfNotNull(
             KasirSidebarItem(KasirMenu.LAPORAN).takeIf { canOpenKasirReports(capabilities) },
@@ -119,9 +122,6 @@ internal fun kasirStoreCaption(outletName: String?, terminalLabel: String?): Str
 internal fun kasirSyncNotice(offlineStatus: OfflineStatus, snapshot: SyncMonitoringSnapshot): KasirSyncNotice {
     val isSynced = isKasirSynced(offlineStatus, snapshot)
     return KasirSyncNotice(
-        needsAttention = !isSynced ||
-            snapshot.totalPending > 0 ||
-            offlineStatus.pendingSyncCount > 0,
         message = formatMenuSyncSubtitle(offlineStatus, snapshot, isSynced),
         status = kasirSyncStatus(offlineStatus, snapshot),
     )

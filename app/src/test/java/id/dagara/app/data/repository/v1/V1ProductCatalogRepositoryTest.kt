@@ -17,6 +17,7 @@ import id.dagara.app.data.model.ProductCatalogQuery
 import id.dagara.app.data.remote.v1.InventoryV1Api
 import id.dagara.app.data.repository.RepositoryResult
 import java.math.BigDecimal
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
@@ -257,6 +258,27 @@ class V1ProductCatalogRepositoryTest {
         lastSync = null
         assertNull(repository.cachedCounts()!!.data.restockCount)
         assertNotNull(repository.cachedDetail("a"))
+    }
+
+    @Test
+    fun `cached restock lists the same products as the count, most critical first`() = runBlocking {
+        db.productDao().upsertProducts(
+            listOf(
+                local("menipis", stock = 9, minimum = 10),
+                local("kritis", stock = 10, minimum = 100),
+                local("aman", stock = 21, minimum = 20),
+                local("habis", stock = 0, minimum = 5),
+                local("nonaktif", stock = 0, minimum = 5, active = false),
+                local("belum-diketahui", stock = 0, minimum = 5, stockUpdatedAt = null),
+            )
+        )
+        val cached = repository.cachedRestock()!!
+        assertEquals(listOf("habis", "kritis", "menipis"), cached.data.map { it.id })
+        assertEquals(lastSync, cached.savedAt)
+        assertEquals(cached.data.size, db.productDao().observeRestockCount().first())
+
+        lastSync = null
+        assertNull(repository.cachedRestock())
     }
 
     private fun local(

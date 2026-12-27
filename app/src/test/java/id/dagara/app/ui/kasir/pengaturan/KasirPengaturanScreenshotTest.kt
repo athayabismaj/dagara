@@ -42,7 +42,7 @@ internal class KasirPengaturanScreenshotTest(private val ukuran: String, private
         val dibuka = mutableListOf<AppRoute>()
         rule.potretKasir(
             "pengaturan", ukuran, layar, gelap,
-            KasirSidebarSignals(outletName = "Pusat", isPrinterConfigured = false, unsentCount = 3, sync = KasirSyncNotice(true, "Belum terkirim (3)", KasirSyncStatus.BELUM_TERKIRIM)),
+            KasirSidebarSignals(outletName = "Pusat", isPrinterConfigured = false, unsentCount = 3, sync = KasirSyncNotice("Belum terkirim (3)", KasirSyncStatus.BELUM_TERKIRIM)),
         ) { KasirPengaturanRoute(kasir, onBack = {}, onOpen = { dibuka += it }, onLogout = {}) }
 
         rule.onNodeWithText("Atur").assertIsDisplayed()

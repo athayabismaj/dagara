@@ -54,6 +54,9 @@ internal fun KasirJualRoute(
     onCartClick: () -> Unit,
     onPayClick: () -> Unit,
     onLogout: () -> Unit,
+    /** Kata cari dari Notifikasi atau Kalkulator, sekali pakai. */
+    requestedSearch: String? = null,
+    onSearchOpened: () -> Unit = {},
     /** Lembar "Pembayaran berhasil"; penjualannya sudah tersimpan. */
     completedSale: @Composable (CompletedSale) -> Unit = {},
 ) {
@@ -67,6 +70,12 @@ internal fun KasirJualRoute(
     var isSearchOpen by rememberSaveable { mutableStateOf(false) }
     var isCalculatorOpen by rememberSaveable { mutableStateOf(false) }
 
+    LaunchedEffect(requestedSearch) {
+        val query = requestedSearch ?: return@LaunchedEffect
+        isSearchOpen = true
+        viewModel.searchAllProducts(query)
+        onSearchOpened()
+    }
     OnScreenResumed {
         viewModel.refreshCashSessionOnResume()
         viewModel.refreshProductsIfDue()
@@ -211,3 +220,10 @@ internal fun rememberExitGuard(hasCart: Boolean): Boolean {
 }
 
 private const val EXIT_WINDOW_MILLIS = 2_000L
+
+/** Mencari di semua barang: kategori dan "hanya yang ada stok" bisa menyembunyikan barang yang dicari. Keranjang tetap. */
+internal fun CheckoutViewModel.searchAllProducts(query: String) {
+    selectCategory(null)
+    setProductFilter(false, uiState.value.catalog.sort)
+    onSearchChanged(query)
+}

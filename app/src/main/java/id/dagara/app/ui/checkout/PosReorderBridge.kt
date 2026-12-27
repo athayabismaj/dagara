@@ -24,6 +24,19 @@ class PosReorderBridge {
 
     fun consumeUncertainOrdersRequest(): Boolean = _uncertainOrdersRequested.compareAndSet(expect = true, update = false)
 
+    private val _requestedSearch = MutableStateFlow<String?>(null)
+
+    /** Kata cari yang diminta Notifikasi atau Kalkulator; keranjang tidak ikut berubah. */
+    val requestedSearch: StateFlow<String?> = _requestedSearch.asStateFlow()
+
+    fun requestSearch(query: String) {
+        _requestedSearch.value = query
+    }
+
+    fun consumeSearch() {
+        _requestedSearch.value = null
+    }
+
     fun enqueue(transaction: CashTransactionDetail) {
         _pendingReorder.value = transaction
     }
@@ -54,5 +67,6 @@ class PosReorderBridge {
         _pendingReorder.value = null
         _pendingQuotation.value = null
         _uncertainOrdersRequested.value = false
+        _requestedSearch.value = null
     }
 }

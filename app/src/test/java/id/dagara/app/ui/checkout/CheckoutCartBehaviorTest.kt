@@ -2,6 +2,7 @@ package id.dagara.app.ui.checkout
 
 import id.dagara.app.data.model.CheckoutDiscount
 import id.dagara.app.data.model.DiscountType
+import id.dagara.app.ui.kasir.jual.searchAllProducts
 import java.math.BigDecimal
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -61,6 +62,19 @@ class CheckoutCartBehaviorTest {
         assertTrue(vm.message().contains("tidak cukup"))
         vm.updateCartQuantity("id-SMN__sec", 3)
         assertEquals(listOf("2 palet", "20 sak"), vm.rows())
+    }
+
+    @Test fun `mencari dari Notifikasi atau Kalkulator membuka semua barang dan tidak menyentuh keranjang`() = runTest(dispatcher) {
+        val vm = openApp()
+        repeat(2) { vm.addProduct(semen) }
+        vm.selectCategory("kategori-lain")
+        vm.setProductFilter(onlyInStock = true, sort = vm.state.catalog.sort)
+        vm.searchAllProducts("Pasir Pasang")
+        advanceUntilIdle()
+        assertEquals("Pasir Pasang", vm.state.searchQuery)
+        assertNull(vm.state.catalog.categoryId)
+        assertFalse(vm.state.catalog.onlyInStock)
+        assertEquals(listOf("2 sak"), vm.rows())
     }
 
     @Test fun `stok habis tidak bisa ditambah saat online`() = runTest(dispatcher) {

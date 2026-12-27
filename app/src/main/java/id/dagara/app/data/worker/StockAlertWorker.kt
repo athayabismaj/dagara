@@ -15,13 +15,18 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import id.dagara.app.DagaraApplication
 import id.dagara.app.MainActivity
 import id.dagara.app.R
 import id.dagara.app.data.local.database.TbTerminalDatabase
 import id.dagara.app.data.local.entity.LocalProductEntity
+import id.dagara.app.data.session.SessionUser
 import java.math.BigDecimal
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 
 /**
  * Background Worker (WorkManager) yang bertugas memeriksa stok produk di database lokal
@@ -43,6 +48,9 @@ class StockAlertWorker(
     }
 
     override suspend fun doWork(): Result {
+        // Pekerjaan yang terjadwal dari versi lama masih bisa berjalan di HP kasir sebelum aplikasinya dibuka lagi.
+        val user = (context.applicationContext as? DagaraApplication)?.appContainer?.sessionManager?.readSessionUser()
+        if (!StockAlertScheduler.isFor(user)) return Result.success()
         return try {
             val database = TbTerminalDatabase.getInstance(context)
             val lowStockProducts = database.productDao().getLowStockProducts()
@@ -128,6 +136,20 @@ private fun formatStock(stock: BigDecimal): String = stock.stripTrailingZeros().
  * Utilitas untuk mengaktifkan dan mengelola penjadwalan StockAlertWorker.
  */
 object StockAlertScheduler {
+    /** Hanya pemilik yang sedang masuk; kasir melihat stok menipis di halaman Notifikasi. */
+    internal fun isFor(user: SessionUser?): Boolean = user?.role?.trim().equals("OWNER", ignoreCase = true)
+
+    /** Menjadwalkan untuk pemilik, dan membatalkan jadwal (juga dari versi lama) untuk kasir atau setelah keluar akun. */
+    internal suspend fun followSession(context: Context, sessions: Flow<SessionUser?>) {
+        sessions.map(::isFor).distinctUntilChanged().collect { isOwner ->
+            if (isOwner) schedulePeriodic(context) else cancel(context)
+        }
+    }
+
+    private fun cancel(context: Context) {
+        WorkManager.getInstance(context).cancelUniqueWork(StockAlertWorker.UNIQUE_WORK_NAME)
+        NotificationManagerCompat.from(context).cancel(StockAlertWorker.NOTIFICATION_ID)
+    }
 
     /**
      * Menjadwalkan pemeriksaan stok berkala setiap [intervalHours] jam.

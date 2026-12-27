@@ -10,7 +10,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import id.dagara.app.navigation.ServerCapability
 import id.dagara.app.ui.theme.DagaraTheme
@@ -80,13 +79,10 @@ class KasirShellTest {
     }
 
     @Test
-    fun notification_showsUnsyncedDataAndLeadsToSync() {
-        show(KasirSidebarSignals(sync = KasirSyncNotice(needsAttention = true, message = "2 data gagal terkirim")))
+    fun notification_opensItsOwnPage() {
+        show()
         openMenu(KasirMenu.NOTIFIKASI)
-        rule.onNodeWithText("2 data gagal terkirim").assertIsDisplayed()
-        rule.onNodeWithText("Lihat").performClick()
-        rule.waitForIdle()
-        assertEquals(listOf(KasirTujuan.SINKRON), visited)
+        assertEquals(listOf(KasirTujuan.NOTIFIKASI), visited)
     }
 
     @Test
@@ -152,7 +148,7 @@ class KasirShellTest {
     fun marks_pointToTheMenuThatSolvesThem() {
         val items = menus(
             ServerCapability.KASIR_DEFAULT_SET,
-            KasirSidebarSignals(isPrinterConfigured = false, isShiftOpen = false, unsentCount = 3, sync = KasirSyncNotice(needsAttention = true)),
+            KasirSidebarSignals(isPrinterConfigured = false, isShiftOpen = false, unsentCount = 3, hasLowStock = true),
         ).associateBy { it.menu }
         assertTrue(items.getValue(KasirMenu.NOTIFIKASI).hasDot)
         assertTrue(items.getValue(KasirMenu.KAS_SHIFT).hasDot)

@@ -111,7 +111,7 @@ class KasirJualScreenshotTest {
             activeMenu = KasirMenu.KASIR,
             onLogout = {},
             drawer = rememberKasirDrawerState(sidebar),
-            signals = KasirSidebarSignals("Pusat", isPrinterConfigured = false, isShiftOpen = true, unsentCount = 3, sync = KasirSyncNotice(true, "")),
+            signals = KasirSidebarSignals("Pusat", isPrinterConfigured = false, isShiftOpen = true, unsentCount = 3, sync = KasirSyncNotice("")),
         ) {
             KasirJualScreen(
                 state = state,
