@@ -239,7 +239,6 @@ private fun cashierCheckoutViewModel(
             storeSettingsRepository = appContainer.storeSettingsRepository,
             quotationRepository = appContainer.quotationRepository,
             actorRole = appContainer.sessionManager.readSessionUser()?.role.orEmpty(),
-            pinUnlockService = appContainer.pinUnlockService,
             pendingSubmissionStore = appContainer.pendingSubmissionStore,
             checkoutDraftStore = appContainer.checkoutDraftStore,
             productLocalDataSource = appContainer.productLocalDataSource,

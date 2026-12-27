@@ -12,10 +12,17 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.click
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
+import id.dagara.app.data.session.SessionManager
+import id.dagara.app.data.session.SessionUser
+import id.dagara.app.data.session.TokenStore
 import id.dagara.app.ui.theme.DagaraTheme
 import java.io.File
 import org.junit.Assert.assertEquals
@@ -67,6 +74,39 @@ class LockCoverTest {
     }
 
     @Test
+    fun `kasir dibuka di halamannya dengan layar kunci di atasnya, pemilik di halaman PIN`() {
+        fun sesi(role: String) = SessionManager(TokenSementara(SessionUser(userId = "u", name = "Rina", role = role, isActive = true))).apply { lockForResume() }
+
+        assertEquals(AppRoute.CashierPos.route, sesi("KASIR").resolveStartDestination())
+        assertFalse(sesi("KASIR").shouldOpenPinPage(AppRoute.CashierPayment.route))
+        assertEquals(AppRoute.Pin.route, sesi("OWNER").resolveStartDestination())
+        assertTrue(sesi("OWNER").shouldOpenPinPage(AppRoute.Dashboard.route))
+        // Kasir tidak pernah melihat halamannya tanpa penutup selama terkunci.
+        assertTrue(shouldCoverContent(sesi("KASIR").requiresPinUnlock(), isCheckingResume = false, AppRoute.CashierPos.route))
+    }
+
+    @Test
+    fun `selesai atau batal ganti PIN mengembalikan kasir ke halaman semula`() {
+        lateinit var nav: NavHostController
+        rule.setContent {
+            nav = rememberNavController()
+            NavHost(nav, AppRoute.CashierPos.route) {
+                listOf(AppRoute.CashierPos, AppRoute.CashierMenu, AppRoute.Pin, AppRoute.ResetPin).forEach { halaman -> composable(halaman.route) {} }
+            }
+        }
+        fun buka(vararg route: String) = rule.runOnIdle { route.forEach { nav.navigate(it) } }
+        fun kembali(role: String): String? {
+            rule.runOnIdle { nav.returnToLock(role) }
+            return rule.runOnIdle { nav.currentDestination?.route }
+        }
+
+        buka(AppRoute.CashierMenu.route, AppRoute.ResetPin.route)
+        assertEquals(AppRoute.CashierMenu.route, kembali("KASIR"))
+        buka(AppRoute.Pin.route, AppRoute.ResetPin.route)
+        assertEquals(AppRoute.Pin.route, kembali("OWNER"))
+    }
+
+    @Test
     fun `penutupnya polos dan menahan sentuhan`() {
         var ditekan = 0
         rule.setContent {
@@ -88,4 +128,14 @@ class LockCoverTest {
         val warna = buildSet { for (x in 0 until gambar.width step 3) for (y in 0 until gambar.height step 3) add(gambar.getPixel(x, y)) }
         assertEquals("Hanya satu warna", 1, warna.size)
     }
+}
+
+private class TokenSementara(private var user: SessionUser?) : TokenStore {
+    override fun readAccessToken(): String? = "akses"
+    override fun readRefreshToken(): String? = "segar"
+    override fun saveAccessToken(token: String) = Unit
+    override fun saveTokens(accessToken: String, refreshToken: String) = Unit
+    override fun readSessionUser(): SessionUser? = user
+    override fun saveSessionUser(user: SessionUser) { this.user = user }
+    override fun clearAccessToken() { user = null }
 }

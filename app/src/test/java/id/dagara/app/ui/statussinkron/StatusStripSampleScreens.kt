@@ -158,5 +158,5 @@ internal fun StripSampleScreenContent(screen: StripSampleScreen, isTablet: Boole
 
 @Composable
 private fun KasirSampleShell(menu: KasirMenu, content: @Composable BoxScope.() -> Unit) {
-    KasirShell(userName = "Andi", role = "kasir", activeMenu = menu, lockKey = "uji", onLogout = {}, content = content)
+    KasirShell(userName = "Andi", role = "kasir", activeMenu = menu, onLogout = {}, content = content)
 }

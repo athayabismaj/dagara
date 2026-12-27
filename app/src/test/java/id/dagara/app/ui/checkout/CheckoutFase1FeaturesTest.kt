@@ -3,9 +3,6 @@ package id.dagara.app.ui.checkout
 import id.dagara.app.data.model.Customer
 import java.math.BigDecimal
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -79,31 +76,5 @@ class CheckoutFase1FeaturesTest {
         assertTrue(heldCart.isDeliveryEnabled)
         assertEquals(BigDecimal("50000"), heldCart.deliveryFee)
         assertEquals("Jl. Merdeka No. 45", heldCart.deliveryAddress)
-    }
-
-    @Test
-    fun `quick pin lock state handles locking and unlocking logic`() {
-        val lockedState = CheckoutUiState(
-            isScreenLocked = true,
-            lockPinInput = "1234",
-            lockPinError = null
-        )
-        assertTrue(lockedState.isScreenLocked)
-        assertEquals("1234", lockedState.lockPinInput)
-
-        // Salah PIN
-        val wrongPinState = lockedState.copy(lockPinError = "PIN salah. Coba lagi.")
-        assertTrue(wrongPinState.isScreenLocked)
-        assertNotNull(wrongPinState.lockPinError)
-
-        // Benar PIN -> Unlock
-        val unlockedState = wrongPinState.copy(
-            isScreenLocked = false,
-            lockPinInput = "",
-            lockPinError = null
-        )
-        assertFalse(unlockedState.isScreenLocked)
-        assertEquals("", unlockedState.lockPinInput)
-        assertNull(unlockedState.lockPinError)
     }
 }

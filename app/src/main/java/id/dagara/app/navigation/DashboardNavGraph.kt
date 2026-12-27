@@ -382,13 +382,7 @@ internal fun NavGraphBuilder.dashboardGraph(
                         },
                         onEditProfileClick = null,
                         onLogout = onLogout,
-                        onPinLocked = {
-                            sessionManager.lockForResume()
-                            navController.navigate(AppRoute.Pin.route) {
-                                popUpTo(0)
-                                launchSingleTop = true
-                            }
-                        },
+                        onPinLocked = sessionManager::lockForResume,
                         onNavigateToResetPin = {
                             navController.navigate(AppRoute.ResetPin.route) {
                                 launchSingleTop = true

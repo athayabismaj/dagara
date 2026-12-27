@@ -1,6 +1,7 @@
 package id.dagara.app.ui.checkout
 
 import android.app.Application
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -19,6 +20,7 @@ import id.dagara.app.ui.kasir.jual.KasirJualScreen
 import id.dagara.app.ui.kasir.jual.KasirJualSignals
 import id.dagara.app.ui.kasir.keranjang.KeranjangActions
 import id.dagara.app.ui.kasir.keranjang.KeranjangScreen
+import id.dagara.app.ui.kasir.kunci.LocalKasirTerkunci
 import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
 import org.junit.Assert.assertEquals
@@ -107,9 +109,10 @@ class PosScannerScreenTest {
     @Config(qualifiers = "w390dp-h844dp-xhdpi")
     fun lockedScreenOrNoShift_ignoresTheScanner() {
         showPos()
-        state = state.copy(isScreenLocked = true)
+        isLocked = true
         press("12\n")
-        state = state.copy(isScreenLocked = false, hasActiveCashSession = false)
+        isLocked = false
+        state = state.copy(hasActiveCashSession = false)
         press("12\n")
         assertTrue(scans.isEmpty())
         // Tanpa shift pindaian tidak diam saja: kasir diberi tahu.
@@ -148,9 +151,11 @@ class PosScannerScreenTest {
         rule.waitForIdle()
     }
 
+    private var isLocked by mutableStateOf(false)
+
     private fun showPos() = rule.setContent {
         DagaraTheme {
-            KasirJualScreen(
+            CompositionLocalProvider(LocalKasirTerkunci provides isLocked) { KasirJualScreen(
                 state = state,
                 signals = KasirJualSignals(),
                 isSearchOpen = isSearchOpen,
@@ -164,7 +169,7 @@ class PosScannerScreenTest {
                     onSubmitSearch = { submits += state.searchQuery },
                     onShiftRequired = { shiftWarnings++ },
                 ),
-            )
+            ) }
         }
     }
 

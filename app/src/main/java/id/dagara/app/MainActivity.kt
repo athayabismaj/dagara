@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import id.dagara.app.data.session.canSeeStockValue
 import id.dagara.app.data.worker.StockAlertWorker
 import id.dagara.app.data.remote.AppConfigCheckOutcome
+import id.dagara.app.navigation.shouldOpenPinPage
 import id.dagara.app.ui.auth.AppUpdateRequiredDialog
 import id.dagara.app.ui.auth.ForgotPinViewModel
 import androidx.compose.ui.Modifier
@@ -56,7 +57,6 @@ import id.dagara.app.navigation.LockCover
 import id.dagara.app.navigation.ResumeLockCheck
 import id.dagara.app.navigation.openPinScreen
 import id.dagara.app.navigation.shouldCoverContent
-import id.dagara.app.navigation.shouldNavigateToPin
 import id.dagara.app.navigation.resolveStartDestination
 import id.dagara.app.ui.auth.AuthViewModel
 import id.dagara.app.ui.dashboard.isOwnerPersona
@@ -64,7 +64,6 @@ import id.dagara.app.ui.theme.DagaraTheme
 import id.dagara.app.ui.theme.LocalDagaraColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -408,11 +407,7 @@ class MainActivity : FragmentActivity() {
                                                     sessionManager.lockForResume()
                                                     withContext(Dispatchers.Main.immediate) {
                                                         val currentRoute = navController.currentDestination?.route
-                                                        if (shouldNavigateToPin(
-                                                                sessionManager.requiresPinUnlock(),
-                                                                currentRoute,
-                                                            )
-                                                        ) {
+                                                        if (sessionManager.shouldOpenPinPage(currentRoute)) {
                                                             navController.openPinScreen()
                                                         }
                                                         if (sessionManager.requiresPinUnlock() ||
@@ -514,7 +509,7 @@ class MainActivity : FragmentActivity() {
                                             sessionManager.lockForResume()
                                         }
                                         val currentRoute = navController.currentDestination?.route
-                                        if (shouldNavigateToPin(sessionManager.requiresPinUnlock(), currentRoute)) {
+                                        if (sessionManager.shouldOpenPinPage(currentRoute)) {
                                             navController.openPinScreen()
                                         }
                                         if (sessionManager.requiresPinUnlock() || currentRoute == AppRoute.Pin.route) {

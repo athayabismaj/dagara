@@ -43,7 +43,7 @@ class KasShiftScreenshotTest {
     @get:Rule val rule = createComposeRule()
 
     private fun layar(nama: String, state: KasShiftUiState) = tangkap(nama) {
-        KasirShell("Budi Santoso", "KASIR", KasirMenu.KAS_SHIFT, "kas_shift", {}) { KasShiftScreen(state, onAction = {}) }
+        KasirShell("Budi Santoso", "KASIR", KasirMenu.KAS_SHIFT, {}) { KasShiftScreen(state, onAction = {}) }
     }
 
     private fun tangkap(nama: String, isi: @Composable () -> Unit) {

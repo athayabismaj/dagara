@@ -40,6 +40,7 @@ import id.dagara.app.ui.components.RefreshableContent
 import id.dagara.app.ui.dashboard.owner.OwnerBerandaDimens
 import id.dagara.app.ui.kasir.keranjang.KeranjangPane
 import id.dagara.app.ui.kasir.keranjang.components.QuantityTypingGuard
+import id.dagara.app.ui.kasir.kunci.LocalKasirTerkunci
 import id.dagara.app.ui.kasir.shell.LocalKasirHasRail
 import id.dagara.app.ui.statussinkron.SyncObstacleKind
 import id.dagara.app.ui.statussinkron.syncButtonObstacle
@@ -100,7 +101,7 @@ internal fun KasirJualScreen(
             .fillMaxSize()
             .background(colors.latar)
             .hardwareBarcodeScanner(
-                enabled = !state.isScreenLocked,
+                enabled = !LocalKasirTerkunci.current,
                 onScannedInField = { code ->
                     // Kolom cari berisi kode ini saja, bukan sambungan dari teks sebelumnya.
                     if (!typingGuard.undo(code)) actions.onSearchChanged(cleanBarcode(code))

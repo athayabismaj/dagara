@@ -59,7 +59,6 @@ internal fun KasirLaporanRoute(
         userName = userName,
         role = role,
         activeMenu = KasirMenu.LAPORAN,
-        lockKey = "laporan",
         onLogout = onLogout,
     ) {
         KasirLaporanScreen(

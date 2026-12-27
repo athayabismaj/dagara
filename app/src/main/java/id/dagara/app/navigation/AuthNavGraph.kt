@@ -215,6 +215,13 @@ internal fun NavGraphBuilder.authGraph(
                     launchSingleTop = true
                 }
             }
+        } else if (isLockedOverPage(sessionUser.role)) {
+            LaunchedEffect(Unit) {
+                navController.navigate(resolveLandingRoute(sessionUser)) {
+                    popUpTo(AppRoute.Pin.route) { inclusive = true }
+                    launchSingleTop = true
+                }
+            }
         } else {
             val isOwner = sessionUser.role.trim().equals("OWNER", ignoreCase = true)
             val userRoleLabel = if (isOwner) "Pemilik" else "Kasir"
@@ -332,7 +339,8 @@ internal fun NavGraphBuilder.authGraph(
         }
     }
 
-    composable(AppRoute.ResetPin.route) {
+    // Dibuka dari layar kunci tanpa transisi: halaman yang terkunci tidak boleh terlihat memudar.
+    composable(AppRoute.ResetPin.route, enterTransition = { if (sessionManager.requiresPinUnlock()) EnterTransition.None else null }) {
         val sessionUser = sessionManager.readSessionUser()
         val hasAccessToken = sessionManager.hasAccessToken()
         val activeForgotPinViewModel = forgotPinViewModel
@@ -369,13 +377,7 @@ internal fun NavGraphBuilder.authGraph(
                         navController.popBackStack()
                     } else {
                         authViewModel.notifyPinResetSuccess()
-                        val popped = navController.popBackStack(AppRoute.Pin.route, inclusive = false)
-                        if (!popped) {
-                            navController.navigate(AppRoute.Pin.route) {
-                                popUpTo(AppRoute.ResetPin.route) { inclusive = true }
-                                launchSingleTop = true
-                            }
-                        }
+                        navController.returnToLock(sessionUser.role)
                     }
                 },
                 onBackToPin = {
@@ -384,13 +386,7 @@ internal fun NavGraphBuilder.authGraph(
                     if (fromProfile) {
                         navController.popBackStack()
                     } else {
-                        val popped = navController.popBackStack(AppRoute.Pin.route, inclusive = false)
-                        if (!popped) {
-                            navController.navigate(AppRoute.Pin.route) {
-                                popUpTo(AppRoute.ResetPin.route) { inclusive = true }
-                                launchSingleTop = true
-                            }
-                        }
+                        navController.returnToLock(sessionUser.role)
                     }
                 },
             )

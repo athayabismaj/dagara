@@ -29,7 +29,6 @@ internal fun KasirSettingsShell(
             userName = user.name,
             role = user.role,
             activeMenu = KasirMenu.PENGATURAN,
-            lockKey = "pengaturan",
             onLogout = user.onLogout,
             colors = colors,
         ) { content() }

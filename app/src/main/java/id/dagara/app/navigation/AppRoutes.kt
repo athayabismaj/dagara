@@ -571,7 +571,7 @@ internal fun SessionManager.resolveStartDestination(): String {
         return AppRoute.ForceChangePassword.route
     }
 
-    return if (requiresPinUnlock()) {
+    return if (requiresPinUnlock() && !isLockedOverPage(sessionUser.role)) {
         AppRoute.Pin.route
     } else {
         resolveLandingRoute(sessionUser)

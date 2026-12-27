@@ -3,6 +3,10 @@ package id.dagara.app.navigation
 import androidx.compose.foundation.layout.padding
 import id.dagara.app.ui.checkout.components.LocalUncertainOrders
 import id.dagara.app.ui.common.LocalBusinessZone
+import id.dagara.app.ui.kasir.kunci.KasirLockHost
+import id.dagara.app.ui.kasir.kunci.KasirLockNotice
+import id.dagara.app.ui.kasir.kunci.LocalKasirLock
+import id.dagara.app.ui.kasir.kunci.LocalKasirTerkunci
 import id.dagara.app.ui.kasir.shell.KasirTujuan
 import id.dagara.app.ui.kasir.shell.LocalKasirNavigator
 import id.dagara.app.ui.kasir.shell.LocalKasirSidebarSignals
@@ -46,7 +50,6 @@ import id.dagara.app.ui.auth.LocalLogoutAllDevices
 import id.dagara.app.ui.auth.LocalSignOut
 import id.dagara.app.ui.auth.logoutAllDevicesMessage
 import id.dagara.app.ui.auth.LocalOwnerSwitchTenant
-import id.dagara.app.ui.auth.LocalPinUnlockService
 import id.dagara.app.ui.auth.SwitchTenantModalDialog
 import id.dagara.app.ui.managerapproval.LocalOwnerPinSetupBridge
 import id.dagara.app.ui.managerapproval.OwnerPinSetupBridge
@@ -202,7 +205,7 @@ fun AppNavGraph(
     }
 
     LaunchedEffect(openRestock, currentRoute, sessionUser) {
-        if (openRestock && isReadyForNotificationTarget(currentRoute, sessionUser)) {
+        if (openRestock && !sessionManager.requiresPinUnlock() && isReadyForNotificationTarget(currentRoute, sessionUser)) {
             onRestockOpened()
             val target = AppRoute.Products.createRoute(restockOnly = true)
             if (AppRouteAccessPolicy.isAllowed(target, sessionUser)) navController.navigate(target)
@@ -306,8 +309,16 @@ fun AppNavGraph(
         { tujuan: KasirTujuan -> navController.openKasirPage(tujuan) }
     }
 
+    val requiresPin by sessionManager.pinUnlockRequiredFlow.collectAsState()
+    val isKasirLocked = requiresPin && isLockedOverPage(sessionRole)
+
     CompositionLocalProvider(
         LocalAppNotifier provides appNotifier,
+        LocalKasirLock provides {
+            sessionManager.lockForResume()
+            if (!isLockedOverPage(sessionRole)) navController.openPinScreen()
+        },
+        LocalKasirTerkunci provides isKasirLocked,
         LocalBusinessZone provides remember(sessionUser?.tenantTimezone) { appContainer.businessZone() },
         LocalKasirNavigator provides openKasirPage,
         LocalKasirSidebarSignals provides kasirSidebarSignals,
@@ -318,7 +329,6 @@ fun AppNavGraph(
         LocalBackofficeSidebarState provides backofficeSidebarState,
         LocalProductTaxSettings provides productTaxSettings,
         LocalCashierSyncNavigator provides cashierSyncNavigator,
-        LocalPinUnlockService provides appContainer.pinUnlockService,
         LocalOwnerSwitchTenant provides (
             if (isOwnerSession && sessionUser?.mustChangePassword != true) {
                 { showSwitchTenantDialog.value = true }
@@ -438,6 +448,17 @@ fun AppNavGraph(
                 userGraph(navController, sessionManager, appContainer)
             }
 
+            if (isKasirLocked && currentRoute != null && shouldCoverContent(requiresPin, isCheckingResume = false, currentRoute)) {
+                KasirLock(
+                    userName = sessionUser?.name.orEmpty(),
+                    appContainer = appContainer,
+                    authViewModel = authViewModel,
+                    forgotPinViewModel = resolvedForgotPinViewModel,
+                    navController = navController,
+                    onLogout = { signOut(authViewModel, sessionManager, navController) },
+                )
+            }
+
             if (showSwitchTenantDialog.value) {
                 SwitchTenantModalDialog(
                     viewModel = authViewModel,
@@ -500,6 +521,36 @@ fun AppNavGraph(
             }
         }
     }
+}
+
+/** Layar kunci kasir beserta jalan keluarnya: kode ganti PIN atau keluar akun. */
+@Composable
+private fun KasirLock(
+    userName: String,
+    appContainer: AppContainer,
+    authViewModel: AuthViewModel,
+    forgotPinViewModel: ForgotPinViewModel,
+    navController: NavHostController,
+    onLogout: () -> Unit,
+) {
+    val forgotPin by forgotPinViewModel.entryState.collectAsState()
+    val resetPin by forgotPinViewModel.uiState.collectAsState()
+    val savedPinMessage by authViewModel.pinNotice.collectAsState()
+    LaunchedEffect(resetPin.shouldNavigateToResetScreen) {
+        if (resetPin.shouldNavigateToResetScreen) {
+            forgotPinViewModel.consumeNavigationToResetScreen()
+            navController.navigate(AppRoute.ResetPin.route) { launchSingleTop = true }
+        }
+    }
+    KasirLockHost(
+        userName = userName,
+        pinUnlockService = appContainer.pinUnlockService,
+        onForgotPin = { forgotPinViewModel.requestStartForgotPin(isOnline = appContainer.networkMonitor.isOnline()) },
+        onLogout = onLogout,
+        forgotPin = forgotPin,
+        notice = savedPinMessage?.let { KasirLockNotice(it, isError = false, onShown = authViewModel::clearPinNotice) }
+            ?: forgotPin.noticeMessage?.let { KasirLockNotice(it, isError = true, onShown = forgotPinViewModel::consumeEntryNotice) },
+    )
 }
 
 /** Tujuan notifikasi baru dibuka setelah layar awal pengguna tampil, bukan di atas login atau PIN. */

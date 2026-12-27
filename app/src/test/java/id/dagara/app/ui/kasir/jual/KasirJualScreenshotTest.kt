@@ -109,7 +109,6 @@ class KasirJualScreenshotTest {
             userName = "Andi Saputra",
             role = "KASIR",
             activeMenu = KasirMenu.KASIR,
-            lockKey = "kasir",
             onLogout = {},
             drawer = rememberKasirDrawerState(sidebar),
             signals = KasirSidebarSignals("Pusat", isPrinterConfigured = false, isShiftOpen = true, unsentCount = 3, sync = KasirSyncNotice(true, "")),
@@ -191,6 +190,6 @@ class KasirJualScreenshotTest {
     @Test fun laporan() = tangkapIsi("laporan") { KasirLaporanScreen(true, true, {}, {}, {}) }
 
     @Test @Config(qualifiers = MENDATAR) fun laporanTablet() = tangkapIsi("laporan_mendatar") {
-        KasirShell("Andi Saputra", "KASIR", KasirMenu.LAPORAN, "laporan", {}) { KasirLaporanScreen(true, true, {}, {}, {}) }
+        KasirShell("Andi Saputra", "KASIR", KasirMenu.LAPORAN, {}) { KasirLaporanScreen(true, true, {}, {}, {}) }
     }
 }

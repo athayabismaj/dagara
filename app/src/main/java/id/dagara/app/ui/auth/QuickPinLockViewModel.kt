@@ -36,7 +36,6 @@ internal data class QuickPinLockClockConfig(
     val lockoutTickIntervalMillis: Long = 1_000L,
 )
 
-internal val LocalPinUnlockService = staticCompositionLocalOf<PinUnlockService?> { null }
 internal val LocalQuickPinLockClockConfig = staticCompositionLocalOf { QuickPinLockClockConfig() }
 
 /**

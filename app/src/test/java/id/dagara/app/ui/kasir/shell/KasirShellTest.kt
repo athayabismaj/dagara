@@ -42,7 +42,6 @@ class KasirShellTest {
                     userName = "Andi",
                     role = "KASIR",
                     activeMenu = KasirMenu.KASIR,
-                    lockKey = "uji",
                     onLogout = { logouts++ },
                     drawer = drawer,
                     signals = signals,

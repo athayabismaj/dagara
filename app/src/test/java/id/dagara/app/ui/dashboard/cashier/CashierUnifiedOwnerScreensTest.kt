@@ -80,7 +80,6 @@ class CashierUnifiedOwnerScreensTest {
                 onLogout = {},
                 onCustomersClick = onCustomersClick,
                 onReceivablePaymentsClick = onReceivablePaymentsClick,
-                onLockScreen = {},
             ) {
                 content()
             }

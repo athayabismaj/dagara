@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.navigation.NavHostController
+import id.dagara.app.data.session.SessionManager
 import id.dagara.app.ui.theme.LocalDagaraColors
 
 /** Menandai bahwa aplikasi baru kembali ke depan dan batas waktu kuncinya belum selesai diperiksa. */
@@ -41,6 +42,23 @@ internal fun shouldNavigateToPin(requiresPinUnlock: Boolean, currentRoute: Strin
         currentRoute != AppRoute.ResetPin.route &&
         currentRoute != AppRoute.ForceChangePassword.route &&
         currentRoute != AppRoute.AccountSuspended.route
+
+/** Kasir dikunci di atas halamannya, jadi halaman PIN hanya untuk pemilik. */
+internal fun isLockedOverPage(role: String?): Boolean = role?.trim().equals("KASIR", ignoreCase = true)
+
+internal fun SessionManager.shouldOpenPinPage(currentRoute: String?): Boolean =
+    !isLockedOverPage(readSessionUser()?.role) && shouldNavigateToPin(requiresPinUnlock(), currentRoute)
+
+/** Menutup halaman ganti PIN dari layar kunci: kasir kembali ke halaman semula yang masih terkunci. */
+internal fun NavHostController.returnToLock(role: String?) {
+    val isOverPage = isLockedOverPage(role)
+    val isBack = if (isOverPage) popBackStack() else popBackStack(AppRoute.Pin.route, inclusive = false)
+    if (isBack) return
+    navigate(if (isOverPage) AppRoute.CashierPos.route else AppRoute.Pin.route) {
+        popUpTo(AppRoute.ResetPin.route) { inclusive = true }
+        launchSingleTop = true
+    }
+}
 
 /** Membuka layar PIN dan membuang halaman di belakangnya. */
 internal fun NavHostController.openPinScreen() {
