@@ -1,7 +1,6 @@
 package id.dagara.app.navigation
 
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
@@ -9,14 +8,19 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import id.dagara.app.data.di.AppContainer
+import id.dagara.app.data.di.businessToday
 import id.dagara.app.data.session.SessionManager
+import id.dagara.app.ui.dashboard.isOwnerPersona
 import id.dagara.app.ui.kasharian.KasHarianRoute
 import id.dagara.app.ui.kasharian.KasHarianTab
 import id.dagara.app.ui.kasir.detail.KasirDetailStrukRoute
 import id.dagara.app.ui.kasir.kalkulator.KalkulatorRoute
 import id.dagara.app.ui.kasir.notifikasi.KasirNotifikasiRoute
 import id.dagara.app.ui.kasir.notifikasi.KasirNotifikasiViewModel
+import id.dagara.app.ui.kasir.penawaran.PenawaranRoute
+import id.dagara.app.ui.kasir.penawaran.PenawaranViewModel
 import id.dagara.app.ui.kasir.riwayat.KasirRiwayatRoute
+import id.dagara.app.ui.kasir.shared.isTabletWidth
 import id.dagara.app.ui.kasir.shell.KasirLaporanRoute
 import id.dagara.app.ui.kasir.shift.KasShiftRoute
 import id.dagara.app.ui.quotations.QuotationsScreen
@@ -170,7 +174,7 @@ internal fun NavGraphBuilder.salesGraph(navController: NavHostController, sessio
                     }
                 }
 
-                val isTabletLayout = LocalConfiguration.current.screenWidthDp >= 720
+                val isTabletLayout = isTabletWidth()
                 KasirDetailStrukRoute(
                     user = sessionUser,
                     container = appContainer,
@@ -319,38 +323,28 @@ internal fun NavGraphBuilder.salesGraph(navController: NavHostController, sessio
                     }
                 }
             } else {
-                val isTabletLayout = LocalConfiguration.current.screenWidthDp >= 720
-                QuotationsScreen(
-                    role = sessionUser.role,
-                    quotationRepository = appContainer.quotationRepository,
-                    userName = sessionUser.name,
-                    onDashboardClick = {
-                        navController.navigate(AppRoute.Dashboard.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onLogout = {
-                        sessionManager.logout()
-                        navController.navigate(AppRoute.Login.route) {
-                            popUpTo(0)
-                            launchSingleTop = true
-                        }
-                    },
-                    onBackClick = {
-                        if (!navController.popBackStack()) {
-                            navController.navigate(AppRoute.Dashboard.route) {
-                                launchSingleTop = true
-                            }
-                        }
-                    },
-                    onConvertToTransaction = { detail ->
-                        appContainer.posReorderBridge.enqueueQuotation(detail)
-                        navigateAfterReorderEnqueue(
-                            navController = navController,
-                            isTablet = isTabletLayout,
-                        )
-                    }
-                )
+                if (isOwnerPersona(sessionUser.role)) {
+                    QuotationsScreen(
+                        quotationRepository = appContainer.quotationRepository,
+                        onBackClick = {
+                            if (!navController.popBackStack()) navController.navigate(AppRoute.Dashboard.route) { launchSingleTop = true }
+                        },
+                    )
+                } else {
+                    val isTabletLayout = isTabletWidth()
+                    PenawaranRoute(
+                        userName = sessionUser.name,
+                        role = sessionUser.role,
+                        viewModel = viewModel(factory = PenawaranViewModel.factory(appContainer.quotationRepository, appContainer::businessToday)),
+                        today = appContainer::businessToday,
+                        onBack = { if (!navController.popBackStack()) navController.navigateToCashierPosRoot() },
+                        onLoadToCart = { quotation ->
+                            appContainer.posReorderBridge.enqueueQuotation(quotation)
+                            navigateAfterReorderEnqueue(navController = navController, isTablet = isTabletLayout)
+                        },
+                        onLogout = { logout(sessionManager, navController) },
+                    )
+                }
             }
         }
 
