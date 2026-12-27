@@ -33,7 +33,7 @@ Sumber: review `docs/review/REVIEW-UX-SAAS.md` (lampiran C, temuan A9) dan spesi
 | Sesi login aktif | Device session, Sesi perangkat | |
 | Keluar | Logout, Log out, Sign out | |
 | Keluar semua perangkat | Logout all, Keluar dari semua perangkat | |
-| Kunci layar | Lock, Kunci Layar (PIN) | |
+| Kunci layar | Lock, Kunci Layar (PIN) | Tombol di layar kunci: "Buka", "Lupa PIN", "Keluar". |
 | Ganti pengguna | Switch user, Ganti akun | |
 
 ## Penjualan dan kasir
@@ -94,6 +94,8 @@ Sumber: review `docs/review/REVIEW-UX-SAAS.md` (lampiran C, temuan A9) dan spesi
 | Koreksi (di Detail struk) | Aksi transaksi | Bagian berisi Batalkan transaksi dan Refund, atau sebab belum bisa. |
 | Semua shift saya / Shift ini | Semua shift, Shift saya | Pilihan shift di Riwayat penjualan kasir. Kasir hanya melihat transaksinya sendiri. |
 | Perlu persetujuan pemilik | Manager approval, Otorisasi | |
+| Kalkulator bahan | Estimator, Estimasi material | Hasilnya "Perkiraan kebutuhan". |
+| Cadangan potongan | Waste | Tambahan persen untuk keramik yang terpotong. |
 | Penawaran (RAB) | RAB saja, Quotation | Tulis "Penawaran (RAB)" pada judul dan kemunculan pertama, lalu "Penawaran". |
 
 ## Data, stok, dan pembelian
@@ -164,7 +166,8 @@ Sumber: review `docs/review/REVIEW-UX-SAAS.md` (lampiran C, temuan A9) dan spesi
 | Kabel USB | USB OTG | |
 | Riwayat aktivitas | Audit log, Log operasional | |
 | Ekspor data, Impor data | Export, Import | |
-| Notifikasi | Alert, Pemberitahuan | |
-| Bantuan & dukungan | Help, Support | |
-| Tentang Dagara | About | |
+| Notifikasi | Alert, Pemberitahuan | Untuk kasir hanya berisi barang yang stoknya habis atau menipis. |
+| Bantuan & dukungan | Help, Support | Halaman pemilik. |
+| Tentang Dagara | About | Halaman pemilik. |
+| Bantuan & tentang | – | Satu halaman untuk kasir: hubungi bantuan, versi, dan nomor perangkat. |
 | Panduan memulai | Onboarding, Setup wizard | |

@@ -244,6 +244,6 @@ private const val DISABLED_ALPHA = 0.45f
 @Composable
 private fun KasirLockScreenPreview() {
     DagaraTheme {
-        KasirLockScreen("Budi Santoso", QuickPinLockUiState(isScreenLocked = true, pinInput = "123"), {}, {}, {}, {})
+        KasirLockScreen("Kasir", QuickPinLockUiState(isScreenLocked = true, pinInput = "123"), {}, {}, {}, {})
     }
 }

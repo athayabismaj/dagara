@@ -2,12 +2,12 @@ package id.dagara.app.ui.kasir.shell
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
+import id.dagara.app.data.local.model.SyncStatus
 import id.dagara.app.data.repository.SyncMonitoringSnapshot
 import id.dagara.app.data.sync.BackendStatus
 import id.dagara.app.data.sync.OfflineStatus
 import id.dagara.app.navigation.AppAccessPolicy
 import id.dagara.app.navigation.AppCapability
-import id.dagara.app.ui.dashboard.owner.formatMenuSyncSubtitle
 import id.dagara.app.ui.statussinkron.isOfflineForStrip
 
 /** Menu di sidebar kasir, urut dari atas. */
@@ -122,7 +122,7 @@ internal fun kasirStoreCaption(outletName: String?, terminalLabel: String?): Str
 internal fun kasirSyncNotice(offlineStatus: OfflineStatus, snapshot: SyncMonitoringSnapshot): KasirSyncNotice {
     val isSynced = isKasirSynced(offlineStatus, snapshot)
     return KasirSyncNotice(
-        message = formatMenuSyncSubtitle(offlineStatus, snapshot, isSynced),
+        message = syncSubtitle(offlineStatus, snapshot, isSynced),
         status = kasirSyncStatus(offlineStatus, snapshot),
     )
 }
@@ -141,3 +141,40 @@ internal fun isKasirSynced(offlineStatus: OfflineStatus, snapshot: SyncMonitorin
         offlineStatus.failedSyncCount == 0 &&
         snapshot.totalFailed == 0 &&
         snapshot.totalConflict == 0
+
+private fun syncSubtitle(
+    offlineStatus: OfflineStatus,
+    syncSnapshot: SyncMonitoringSnapshot,
+    synced: Boolean,
+    nowMillis: Long = System.currentTimeMillis()
+): String {
+    if (syncSnapshot.totalSyncing > 0) {
+        return "Sedang mengirim data…"
+    }
+    val failed = maxOf(syncSnapshot.totalFailed, offlineStatus.failedSyncCount)
+    if (failed > 0) {
+        return "$failed data gagal terkirim"
+    }
+    val pending = maxOf(syncSnapshot.totalPending, offlineStatus.pendingSyncCount)
+    if (pending > 0) {
+        return "Belum terkirim ($pending)"
+    }
+    val latestSyncedAt = syncSnapshot.queueItems
+        .asSequence()
+        .filter { it.syncStatus == SyncStatus.SYNCED }
+        .maxOfOrNull { it.updatedAt }
+    if (latestSyncedAt != null && latestSyncedAt > 0L) {
+        val elapsedMinutes = ((nowMillis - latestSyncedAt) / 60_000L).coerceAtLeast(0L)
+        return when {
+            elapsedMinutes < 1L -> "Terakhir baru saja"
+            elapsedMinutes < 60L -> "Terakhir $elapsedMinutes menit lalu"
+            elapsedMinutes < 24L * 60L -> "Terakhir ${elapsedMinutes / 60L} jam lalu"
+            else -> "Terakhir ${elapsedMinutes / (24L * 60L)} hari lalu"
+        }
+    }
+    return when {
+        synced -> "Semua data terkirim"
+        !offlineStatus.isInternetOnline -> "Menunggu internet"
+        else -> "Status sinkronisasi aktif"
+    }
+}
