@@ -278,13 +278,6 @@ data class CartItem(
     val unitFactor: BigDecimal
         get() = secondaryUnitFactor?.takeIf { isSecondaryUnit } ?: BigDecimal.ONE
 
-    val equivalentBaseQuantity: Double
-        get() = if (isSecondaryUnit && secondaryUnitFactor != null) {
-            quantity.toDouble() * secondaryUnitFactor.toDouble()
-        } else {
-            quantity.toDouble()
-        }
-
     val equivalentBaseQuantityBigDecimal: BigDecimal
         get() = if (isSecondaryUnit && secondaryUnitFactor != null) {
             quantity.multiply(secondaryUnitFactor)

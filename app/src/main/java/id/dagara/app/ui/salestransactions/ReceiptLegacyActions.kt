@@ -4,8 +4,8 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.graphics.Canvas
 import android.graphics.Paint
-import android.graphics.pdf.PdfDocument
 import android.os.Bundle
 import android.os.CancellationSignal
 import android.os.ParcelFileDescriptor
@@ -29,7 +29,7 @@ import id.dagara.app.data.printer.PrinterErrorReason
 import id.dagara.app.data.printer.PrinterResult
 import id.dagara.app.data.printer.REPRINT_MARK
 import id.dagara.app.data.printer.androidPrintJobName
-import id.dagara.app.data.printer.receiptAdjustments
+import id.dagara.app.data.printer.receiptTotals
 import id.dagara.app.data.remote.dto.ReceiptBankAccountDto
 import id.dagara.app.ui.common.displayContactLine
 import id.dagara.app.ui.common.displayReceiptSubtitle
@@ -151,16 +151,11 @@ internal fun buildReceiptShareText(
         }
     }
     sb.appendLine("--------------------------------")
-    val grossSubtotal = transaction.items.fold(BigDecimal.ZERO) { acc, item ->
-        acc.add(item.priceAtTransaction.multiply(item.quantity))
-    }
-    val totalItemSubtotal = transaction.items.fold(BigDecimal.ZERO) { acc, item ->
-        acc.add(item.subtotal)
-    }
-    val itemDiscount = grossSubtotal.subtract(totalItemSubtotal).coerceAtLeast(BigDecimal.ZERO)
-    val adjustments = transaction.receiptAdjustments()
-    val diskonNota = adjustments.noteDiscount
-    val deliveryFee = adjustments.deliveryFeeInTotal
+    val totals = transaction.receiptTotals()
+    val grossSubtotal = totals.subtotal
+    val itemDiscount = totals.itemDiscount
+    val diskonNota = totals.noteDiscount
+    val deliveryFee = totals.deliveryFeeInTotal
     val hasTax = transaction.hasVisibleTax()
     val hasRounding = transaction.roundingAmount.compareTo(BigDecimal.ZERO) != 0
 
@@ -191,8 +186,8 @@ internal fun buildReceiptShareText(
         }
     }
     sb.appendLine("TOTAL     : ${transaction.total.formatReceiptMoney()}")
-    if (adjustments.deliveryFeeOutsideTotal > BigDecimal.ZERO) {
-        sb.appendLine("$DELIVERY_FEE_LABEL: ${adjustments.deliveryFeeOutsideTotal.formatReceiptMoney()} $DELIVERY_FEE_OUTSIDE_TOTAL_NOTE")
+    if (totals.deliveryFeeOutsideTotal > BigDecimal.ZERO) {
+        sb.appendLine("$DELIVERY_FEE_LABEL: ${totals.deliveryFeeOutsideTotal.formatReceiptMoney()} $DELIVERY_FEE_OUTSIDE_TOTAL_NOTE")
     }
     val checkoutPayments = transaction.activeCheckoutPayments()
     val methods = if (checkoutPayments.isNotEmpty()) {
@@ -305,7 +300,7 @@ internal fun printTransactionReceiptPdf(
     )
 }
 
-private class TransactionReceiptPrintAdapter(
+internal class TransactionReceiptPrintAdapter(
     private val context: Context,
     private val transaction: CashTransactionDetail,
     private val storeConfig: CachedStoreConfig = CachedStoreConfig(),
@@ -341,7 +336,7 @@ private class TransactionReceiptPrintAdapter(
         try {
             if (signal.isCanceled) return callback.onWriteCancelled()
             val page = document.startPage(0)
-            drawInvoice(page)
+            drawInvoice(page.canvas, page.info.pageWidth.toFloat(), page.info.pageHeight.toFloat())
             document.finishPage(page)
             FileOutputStream(destination.fileDescriptor).use(document::writeTo)
             callback.onWriteFinished(arrayOf(PageRange.ALL_PAGES))
@@ -352,11 +347,7 @@ private class TransactionReceiptPrintAdapter(
         }
     }
 
-    private fun drawInvoice(page: PdfDocument.Page) {
-        val canvas = page.canvas
-        val pageWidth = page.info.pageWidth.toFloat()
-        val pageHeight = page.info.pageHeight.toFloat()
-
+    internal fun drawInvoice(canvas: Canvas, pageWidth: Float, pageHeight: Float) {
         val left = 28f
         val right = pageWidth - 28f
         val printableWidth = right - left
@@ -689,16 +680,11 @@ private class TransactionReceiptPrintAdapter(
             isAntiAlias = true
         }
 
-        val pdfGrossSubtotal = transaction.items.fold(BigDecimal.ZERO) { acc, item ->
-            acc.add(item.priceAtTransaction.multiply(item.quantity))
-        }
-        val pdfTotalItemSubtotal = transaction.items.fold(BigDecimal.ZERO) { acc, item ->
-            acc.add(item.subtotal)
-        }
-        val pdfItemDiscount = pdfGrossSubtotal.subtract(pdfTotalItemSubtotal).coerceAtLeast(BigDecimal.ZERO)
-        val pdfAdjustments = transaction.receiptAdjustments()
-        val pdfDiskonNota = pdfAdjustments.noteDiscount
-        val pdfDeliveryFee = pdfAdjustments.deliveryFeeInTotal
+        val pdfTotals = transaction.receiptTotals()
+        val pdfGrossSubtotal = pdfTotals.subtotal
+        val pdfItemDiscount = pdfTotals.itemDiscount
+        val pdfDiskonNota = pdfTotals.noteDiscount
+        val pdfDeliveryFee = pdfTotals.deliveryFeeInTotal
         val pdfHasTax = transaction.hasVisibleTax()
         val pdfHasRounding = transaction.roundingAmount.compareTo(BigDecimal.ZERO) != 0
 
@@ -768,9 +754,9 @@ private class TransactionReceiptPrintAdapter(
         canvas.drawText("TOTAL TAGIHAN", summarySplitX + 12f, yRight + 11.5f, grandLabelPaint)
         canvas.drawText(transaction.total.formatReceiptMoney(), right - 4f, yRight + 11.5f, grandValPaint)
         yRight += 21f
-        if (pdfAdjustments.deliveryFeeOutsideTotal > BigDecimal.ZERO) {
+        if (pdfTotals.deliveryFeeOutsideTotal > BigDecimal.ZERO) {
             canvas.drawText(DELIVERY_FEE_OUTSIDE_TOTAL_LABEL, summarySplitX + 12f, yRight + 4f, totalLabelPaint)
-            canvas.drawText(pdfAdjustments.deliveryFeeOutsideTotal.formatReceiptMoney(), right - 4f, yRight + 4f, totalValPaint)
+            canvas.drawText(pdfTotals.deliveryFeeOutsideTotal.formatReceiptMoney(), right - 4f, yRight + 4f, totalValPaint)
             yRight += 12f
         }
 

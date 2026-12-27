@@ -57,7 +57,7 @@ import id.dagara.app.data.model.receiptNumber
 import id.dagara.app.data.model.remainingAmount
 import id.dagara.app.data.printer.DELIVERY_FEE_LABEL
 import id.dagara.app.data.printer.DELIVERY_FEE_OUTSIDE_TOTAL_LABEL
-import id.dagara.app.data.printer.receiptAdjustments
+import id.dagara.app.data.printer.receiptTotals
 import id.dagara.app.data.transactions.ReversalType
 import id.dagara.app.data.transactions.moneyToReturn
 import id.dagara.app.ui.keuangan.components.KeuanganIcons
@@ -536,15 +536,11 @@ internal fun CorrectionActionRow(
 
 internal fun buildPaymentRows(tx: CashTransactionDetail): Pair<List<Pair<String, String>>, Set<String>> {
     val rows = mutableListOf<Pair<String, String>>()
-    val itemsSubtotal = if (tx.grossSubtotal > BigDecimal.ZERO) {
-        tx.grossSubtotal
-    } else {
-        tx.items.fold(BigDecimal.ZERO) { acc, it -> acc.add(it.subtotal) }
-    }
-    rows += "Subtotal" to formatRoundedRupiah(itemsSubtotal)
+    val totals = tx.receiptTotals()
+    rows += "Subtotal" to formatRoundedRupiah(totals.subtotal)
 
-    if (tx.totalDiscountAmount > BigDecimal.ZERO) {
-        rows += "Diskon" to "−${formatRoundedRupiah(tx.totalDiscountAmount)}"
+    if (totals.hasDiscount) {
+        rows += "Diskon" to "−${formatRoundedRupiah(totals.itemDiscount + totals.noteDiscount)}"
     }
 
     val taxLabel = formatDynamicTaxLabel(tx)
@@ -560,13 +556,12 @@ internal fun buildPaymentRows(tx: CashTransactionDetail): Pair<List<Pair<String,
         rows += "Pembulatan tunai" to "$sign${formatRoundedRupiah(tx.roundingAmount.abs())}"
     }
 
-    val adjustments = tx.receiptAdjustments()
-    if (adjustments.deliveryFeeInTotal > BigDecimal.ZERO) {
-        rows += DELIVERY_FEE_LABEL to "+${formatRoundedRupiah(adjustments.deliveryFeeInTotal)}"
+    if (totals.deliveryFeeInTotal > BigDecimal.ZERO) {
+        rows += DELIVERY_FEE_LABEL to "+${formatRoundedRupiah(totals.deliveryFeeInTotal)}"
     }
     rows += "Total" to formatRoundedRupiah(tx.total)
-    if (adjustments.deliveryFeeOutsideTotal > BigDecimal.ZERO) {
-        rows += DELIVERY_FEE_OUTSIDE_TOTAL_LABEL to formatRoundedRupiah(adjustments.deliveryFeeOutsideTotal)
+    if (totals.deliveryFeeOutsideTotal > BigDecimal.ZERO) {
+        rows += DELIVERY_FEE_OUTSIDE_TOTAL_LABEL to formatRoundedRupiah(totals.deliveryFeeOutsideTotal)
     }
 
     val isCash = tx.paymentMethods.any { it.lowercase() in setOf("cash", "tunai") } || tx.amountTendered > BigDecimal.ZERO

@@ -71,7 +71,7 @@ internal fun buildCheckoutReorderPlan(
         remainingStockByProduct[product.productId] = availableStock.subtract(acceptedQty.multiply(unitFactor))
 
         val quotedPrice = quotationPrices[txItem.productId to txItem.unitId]?.copy(isSecondaryUnit = isSecondary)
-        val catalogUnitPrice = product.unitPrice.multiply(unitFactor)
+        val catalogUnitPrice = product.unitPrice.unitPriceFor(unitFactor)
         if (quotedPrice == null && txItem.priceAtTransaction.compareTo(catalogUnitPrice) != 0) {
             priceUpdated += product.name
         }

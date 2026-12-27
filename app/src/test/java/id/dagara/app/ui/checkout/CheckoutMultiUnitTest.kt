@@ -86,13 +86,11 @@ class CheckoutMultiUnitTest {
 
         assertTrue(baseItem.hasSecondaryUnit)
         assertFalse(baseItem.isSecondaryUnit)
-        assertEquals(5.0, baseItem.equivalentBaseQuantity, 0.001)
         assertEquals(0, BigDecimal("5").compareTo(baseItem.equivalentBaseQuantityBigDecimal))
 
         assertTrue(secondaryItem.hasSecondaryUnit)
         assertTrue(secondaryItem.isSecondaryUnit)
         // 2 Sak * 50 = 100 Kg base quantity
-        assertEquals(100.0, secondaryItem.equivalentBaseQuantity, 0.001)
         assertEquals(0, BigDecimal("100").compareTo(secondaryItem.equivalentBaseQuantityBigDecimal))
     }
 

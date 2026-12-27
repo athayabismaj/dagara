@@ -275,7 +275,7 @@ private fun UncertainOrder.toHeldCart(): HeldCart {
     val customer = saved.customer?.toFallbackCustomerOrNull()
     val items = cartItems()
     val total = command.expectedTotal?.toBigDecimal()
-        ?: items.fold(BigDecimal.ZERO) { sum, item -> sum + item.unitPrice * item.quantity }
+        ?: items.fold(BigDecimal.ZERO) { sum, item -> sum + item.unitPrice.unitPriceFor(item.quantity) }
     return HeldCart(
         id = orderId,
         note = customer?.name?.let { "Pesanan $it" } ?: "Pesanan belum pasti",

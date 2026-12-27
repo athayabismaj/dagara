@@ -458,6 +458,7 @@ class OfflineTransactionHistoryLoader(
             quantity = quantity.toBigDecimal(),
             priceAtTransaction = priceAtTransaction.toBigDecimal(),
             subtotal = subtotal.toBigDecimal(),
+            discountAmount = discount.toBigDecimal(),
             note = note,
         )
     }

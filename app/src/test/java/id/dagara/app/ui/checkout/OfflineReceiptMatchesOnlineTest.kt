@@ -158,7 +158,7 @@ class OfflineReceiptMatchesOnlineTest {
         tx.grossSubtotal, tx.itemDiscountTotal, tx.transactionDiscountAmount, tx.totalDiscountAmount, tx.taxableBase, tx.taxAmount,
         tx.roundingAmount, tx.total, tx.paidAmount, tx.amountTendered, tx.changeAmount,
     ).map { it.stripTrailingZeros().toPlainString() } +
-        tx.items.map { "${it.productName} ${it.quantity.stripTrailingZeros().toPlainString()} ${it.unitName} ${it.subtotal.toLong()}" } +
+        tx.items.map { "${it.productName} ${it.quantity.stripTrailingZeros().toPlainString()} ${it.unitName} ${it.subtotal.toLong()} ${it.discountAmount?.toLong()}" } +
         tx.payments.map { "${it.method} ${it.amount.toLong()} ${it.reference}" } +
         listOf(tx.paymentMethods.toString(), tx.status, "${tx.receivableRemainingAmount?.toLong()}")
 
@@ -189,7 +189,7 @@ class OfflineReceiptMatchesOnlineTest {
                 TransactionItemDto(
                     productId = item.productId, productName = item.productName.orEmpty(), unitId = item.unitId.orEmpty(),
                     unitSymbol = symbols.getValue(item.unitId.orEmpty()), quantity = item.qty, unitPrice = pricing.items[index].unitPrice,
-                    subtotal = item.subtotal, note = item.note,
+                    discountAmount = pricing.items[index].discountAmount, subtotal = item.subtotal, note = item.note,
                 )
             },
             payments = sent.payments.mapIndexed { index, line ->

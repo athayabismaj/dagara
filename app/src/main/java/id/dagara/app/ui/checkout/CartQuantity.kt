@@ -76,6 +76,9 @@ internal fun fitQuantityToStock(requested: BigDecimal, availableBase: BigDecimal
     }
 }
 
+/** Harga satu satuan berisi [unitFactor] satuan dasar, dibulatkan ke rupiah seperti di server. */
+internal fun BigDecimal.unitPriceFor(unitFactor: BigDecimal): BigDecimal = multiply(unitFactor).setScale(0, RoundingMode.HALF_UP)
+
 /** Banyak macam barang; satu produk dengan dua satuan tetap satu macam. */
 internal fun List<CartItem>.productKindCount(): Int = distinctBy { it.productId }.size
 

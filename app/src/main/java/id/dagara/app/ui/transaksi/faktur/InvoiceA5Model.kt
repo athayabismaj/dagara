@@ -5,7 +5,7 @@ import id.dagara.app.data.model.DocumentBusinessProfile
 import id.dagara.app.data.model.receiptNumber
 import id.dagara.app.data.printer.DELIVERY_FEE_LABEL
 import id.dagara.app.data.printer.DELIVERY_FEE_OUTSIDE_TOTAL_LABEL
-import id.dagara.app.data.printer.receiptAdjustments
+import id.dagara.app.data.printer.receiptTotals
 import id.dagara.app.data.remote.dto.ReceiptBankAccountDto
 import id.dagara.app.ui.common.IndonesianNumberWords
 import id.dagara.app.ui.keuangan.formatRupiahFull
@@ -98,29 +98,9 @@ data class InvoiceA5Data(
 }
 
 fun computeInvoiceArithmetic(tx: CashTransactionDetail): InvoiceA5Arithmetic {
-    val grossFromItems = tx.items.fold(BigDecimal.ZERO) { acc, item ->
-        acc.add(item.priceAtTransaction.multiply(item.quantity))
-    }.toLongSafe()
-    val grossSubtotal = if (tx.grossSubtotal > BigDecimal.ZERO) {
-        tx.grossSubtotal.toLongSafe()
-    } else {
-        grossFromItems
-    }
-    val itemSubtotalSum = tx.items.fold(BigDecimal.ZERO) { acc, item ->
-        acc.add(item.subtotal)
-    }.toLongSafe()
-    val computedItemDiscount = (grossSubtotal - itemSubtotalSum).coerceAtLeast(0L)
-    val itemDiscount = if (tx.itemDiscountTotal > BigDecimal.ZERO) {
-        tx.itemDiscountTotal.toLongSafe()
-    } else {
-        computedItemDiscount
-    }
-    val noteDiscount = when {
-        tx.transactionDiscountAmount > BigDecimal.ZERO -> tx.transactionDiscountAmount.toLongSafe()
-        tx.totalDiscountAmount > BigDecimal.ZERO ->
-            (tx.totalDiscountAmount.toLongSafe() - itemDiscount).coerceAtLeast(0L)
-        else -> 0L
-    }
+    val totals = tx.receiptTotals()
+    val itemDiscount = totals.itemDiscount.toLongSafe()
+    val noteDiscount = totals.noteDiscount.toLongSafe()
     val totalDiscount = itemDiscount + noteDiscount
     val taxActive = tx.taxEnabled && tx.taxAmount > BigDecimal.ZERO
     val taxAmount = if (taxActive) tx.taxAmount.toLongSafe() else 0L
@@ -129,7 +109,7 @@ fun computeInvoiceArithmetic(tx: CashTransactionDetail): InvoiceA5Arithmetic {
     val rounding = tx.roundingAmount.toLongSafe()
     val total = tx.total.toLongSafe()
     return InvoiceA5Arithmetic(
-        grossSubtotal = grossSubtotal,
+        grossSubtotal = totals.subtotal.toLongSafe(),
         itemDiscount = itemDiscount,
         noteDiscount = noteDiscount,
         totalDiscount = totalDiscount,
@@ -192,13 +172,13 @@ fun buildInvoiceA5Data(
             val sign = if (arithmetic.roundingAmount < 0L) "−" else "+"
             add(InvoiceA5AmountRow("Pembulatan tunai", "$sign${formatRupiahFull(kotlin.math.abs(arithmetic.roundingAmount))}"))
         }
-        val adjustments = tx.receiptAdjustments()
-        if (adjustments.deliveryFeeInTotal > BigDecimal.ZERO) {
-            add(InvoiceA5AmountRow(DELIVERY_FEE_LABEL, "+${formatRupiahFull(adjustments.deliveryFeeInTotal.toLongSafe())}"))
+        val totals = tx.receiptTotals()
+        if (totals.deliveryFeeInTotal > BigDecimal.ZERO) {
+            add(InvoiceA5AmountRow(DELIVERY_FEE_LABEL, "+${formatRupiahFull(totals.deliveryFeeInTotal.toLongSafe())}"))
         }
         add(InvoiceA5AmountRow("Total tagihan", formatRupiahFull(arithmetic.total), isGrandTotal = true, isBold = true))
-        if (adjustments.deliveryFeeOutsideTotal > BigDecimal.ZERO) {
-            add(InvoiceA5AmountRow(DELIVERY_FEE_OUTSIDE_TOTAL_LABEL, formatRupiahFull(adjustments.deliveryFeeOutsideTotal.toLongSafe())))
+        if (totals.deliveryFeeOutsideTotal > BigDecimal.ZERO) {
+            add(InvoiceA5AmountRow(DELIVERY_FEE_OUTSIDE_TOTAL_LABEL, formatRupiahFull(totals.deliveryFeeOutsideTotal.toLongSafe())))
         }
     }
 
