@@ -65,9 +65,11 @@ import id.dagara.app.ui.keuangan.shared.TagihanDetailNotaSheet
 import id.dagara.app.ui.keuangan.shared.TagihanDetailSegmentBar
 import id.dagara.app.ui.keuangan.shared.TagihanInvoiceRow
 import id.dagara.app.ui.keuangan.shared.TagihanPartyHeader
+import id.dagara.app.ui.piutang.batal.CashSource
 import id.dagara.app.ui.piutang.components.PiutangCancelPaymentDialog
 import id.dagara.app.ui.piutang.components.PiutangPaymentDetailSheet
 import id.dagara.app.ui.piutang.components.PiutangPaymentRow
+import id.dagara.app.ui.piutang.components.PiutangStaleNotice
 import id.dagara.app.ui.piutang.components.PiutangWhatsAppSheet
 import id.dagara.app.ui.piutang.components.PiutangWhatsAppTarget
 import id.dagara.app.ui.statussinkron.LocalSyncButtonController
@@ -99,6 +101,9 @@ internal fun PiutangDetailScreen(
     onRequestCancelPayment: (ReceivablePaymentHistory) -> Unit,
     onDismissCancelDialog: () -> Unit,
     onConfirmCancelPayment: (String) -> Unit,
+    onChooseCashSource: (CashSource) -> Unit = {},
+    onReloadCashSources: () -> Unit = {},
+    onCheckCancelAgain: () -> Unit = {},
     onPrintPaymentReceipt: (ReceivablePaymentHistory) -> Unit,
     onShowFeedback: (String) -> Unit,
     onDismissFeedback: () -> Unit,
@@ -224,6 +229,12 @@ internal fun PiutangDetailScreen(
                                         colors = colors,
                                         modifier = Modifier.padding(bottom = 12.dp),
                                     )
+                                }
+
+                                if (state.capabilities.isCashier && state.isStale) {
+                                    item(key = "detail-stale") {
+                                        PiutangStaleNotice(state.cachedAtMillis, colors, Modifier.padding(bottom = 12.dp))
+                                    }
                                 }
 
                                 if (!state.isOnline && state.creditLimit > BigDecimal.ZERO) {
@@ -374,6 +385,7 @@ internal fun PiutangDetailScreen(
                                                     if (idx > 0) HorizontalDivider(thickness = 1.dp, color = colors.garis)
                                                     PiutangPaymentRow(
                                                         payment = payment,
+                                                        isReturnedOutsideDrawer = payment.id in state.outsideDrawerIds,
                                                         today = state.today,
                                                         isTablet = isTablet,
                                                         showCustomerName = false,
@@ -422,17 +434,17 @@ internal fun PiutangDetailScreen(
             )
         }
 
-        val cancelTarget = state.cancelTarget
+        val cancel = state.cancel
         val selectedPayment = state.selectedPayment
-        if (cancelTarget != null) {
+        if (cancel != null) {
             PiutangCancelPaymentDialog(
-                payment = cancelTarget,
-                isSubmitting = state.isCancelling,
-                errorMessage = state.cancelError,
-                blockingItems = state.cancelBlockers,
+                state = cancel,
                 colors = colors,
                 onDismiss = onDismissCancelDialog,
                 onConfirm = onConfirmCancelPayment,
+                onChooseSource = onChooseCashSource,
+                onReloadSources = onReloadCashSources,
+                onCheckAgain = onCheckCancelAgain,
             )
         } else if (selectedPayment != null) {
             PiutangPaymentDetailSheet(
@@ -440,6 +452,8 @@ internal fun PiutangDetailScreen(
                 today = state.today,
                 isTablet = isTablet,
                 canCancel = state.capabilities.canManageReceivables,
+                isReturnedOutsideDrawer = selectedPayment.id in state.outsideDrawerIds,
+                cancelNote = "Hanya pemilik yang bisa membatalkan pembayaran.".takeIf { state.capabilities.isCashier },
                 colors = colors,
                 onDismiss = onClosePaymentDetail,
                 onRequestCancel = onRequestCancelPayment,
@@ -462,6 +476,7 @@ internal fun PiutangDetailScreen(
                 ),
                 initialCustomerId = state.customerId,
                 today = state.today,
+                phoneHint = MISSING_PHONE_HINT.takeIf { state.capabilities.isCashier },
                 isTablet = isTablet,
                 colors = colors,
                 onCopied = { onShowFeedback("Pesan disalin.") },

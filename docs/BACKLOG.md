@@ -274,3 +274,15 @@ Daftar lain yang masih berhenti sebelum data terakhir, dan sisa temuan saat memp
   Terasa berat bila pelanggannya ratusan.
 - [RENDAH] `DetailNotaPembelianViewModel` mencari hutang nota di 50 baris pertama, hanya untuk server lama yang tidak mengirim id hutangnya.
 - [RENDAH] Kode mati: `OwnerKeuanganScreen.kt` (`OwnerKeuanganRoute`).
+
+## Piutang kasir & batalkan pembayaran (`feat/redesign-kasir-k4b`)
+
+- [SEDANG] Batalkan pembayaran hutang supplier masih memakai kunci di memori (`SubmissionIdempotencyTracker` di `HutangViewModel` dan
+  `HutangDetailViewModel`). Setelah jawaban hilang lalu aplikasi mati, statusnya harus dilihat sendiri di daftar. Contohnya sudah ada di
+  `InstallmentCancelSubmitter`.
+- [SEDANG] Backend: selama shift penerima masih terbuka, `POST /receivable-payments/{id}/reversal` tanpa `cashSessionId` selalu mengambil dari laci
+  itu. Jadi "Bukan dari laci" hanya bisa ditawarkan setelah shiftnya ditutup.
+- [RENDAH] Backend: `receivableRemaining` di `GET /receivable-payments/{id}/receipt` hanya sisa nota yang dibayar, bukan seluruh piutang
+  pelanggan. Tidak dijelaskan di OpenAPI; aplikasi menghitung sisa pelanggan dari `GET /receivables`.
+- [RENDAH] Printer yang lewat layanan cetak Android tidak bisa mencetak kertas struk, jadi bukti bayar kasir keluar sebagai halaman A5.
+- [RENDAH] `WhatsAppReceiptHelper.buildWhatsAppReceiptText` dan `ReceivableRepository.createReceivablePayment` (bayar satu nota) hanya dipakai test.

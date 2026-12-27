@@ -65,12 +65,15 @@ import id.dagara.app.ui.keuangan.shared.formatDateRangeLabel
 import id.dagara.app.ui.keuangan.shared.formatDateWithYear
 import id.dagara.app.ui.keuangan.shared.formatPeriodChipLabel
 import id.dagara.app.ui.keuangan.shared.uncertainPaymentNotices
+import id.dagara.app.ui.piutang.batal.CashSource
+import id.dagara.app.ui.piutang.batal.uncertainCancellationNotices
 import id.dagara.app.ui.piutang.components.PiutangCancelPaymentDialog
 import id.dagara.app.ui.piutang.components.PiutangCustomerRow
 import id.dagara.app.ui.piutang.components.PiutangPaymentDetailSheet
 import id.dagara.app.ui.piutang.components.PiutangPaymentFilterSheet
 import id.dagara.app.ui.piutang.components.PiutangPaymentRow
 import id.dagara.app.ui.piutang.components.PiutangSpeedDialFab
+import id.dagara.app.ui.piutang.components.PiutangStaleNotice
 import id.dagara.app.ui.piutang.components.PiutangTabletHeaderActions
 import id.dagara.app.ui.piutang.components.PiutangTagihanFilterSheet
 import id.dagara.app.ui.piutang.components.PiutangWhatsAppSheet
@@ -111,6 +114,10 @@ internal fun PiutangScreen(
     onRequestCancelPayment: (ReceivablePaymentHistory) -> Unit,
     onDismissCancelDialog: () -> Unit,
     onConfirmCancelPayment: (String) -> Unit,
+    onChooseCashSource: (CashSource) -> Unit = {},
+    onReloadCashSources: () -> Unit = {},
+    onCheckCancelAgain: () -> Unit = {},
+    onOpenUncertainCancellation: (paymentId: String) -> Unit = {},
     onPrintPaymentReceipt: (ReceivablePaymentHistory) -> Unit,
     onOpenQuickBill: () -> Unit,
     onCloseQuickBill: () -> Unit,
@@ -221,11 +228,16 @@ internal fun PiutangScreen(
                             } else Modifier
                         )
 
+                    val loadedAt = state.customersLoadedAt
+                    if (state.capabilities.isCashier && state.tagihanError != null && loadedAt != null) {
+                        PiutangStaleNotice(loadedAt, colors, Modifier.fillMaxWidth().padding(start = gutter, end = gutter, top = 12.dp))
+                    }
                     Box(modifier = bodyModifier) {
                         val content: @Composable () -> Unit = {
                             if (state.activeTab == PiutangTab.TAGIHAN) {
                                 PiutangTagihanContent(
                                     onOpenPayment = onOpenPayment,
+                                    onOpenUncertainCancellation = onOpenUncertainCancellation,
                                     state = state,
                                     gutter = gutter,
                                     isTablet = isTablet,
@@ -242,6 +254,7 @@ internal fun PiutangScreen(
                             } else {
                                 PiutangPembayaranContent(
                                     onOpenPayment = onOpenPayment,
+                                    onOpenUncertainCancellation = onOpenUncertainCancellation,
                                     state = state,
                                     gutter = gutter,
                                     isTablet = isTablet,
@@ -350,17 +363,17 @@ internal fun PiutangScreen(
             }
         }
 
-        val cancelTarget = state.cancelTarget
+        val cancel = state.cancel
         val selectedPayment = state.selectedPayment
-        if (cancelTarget != null) {
+        if (cancel != null) {
             PiutangCancelPaymentDialog(
-                payment = cancelTarget,
-                isSubmitting = state.isCancelling,
-                errorMessage = state.cancelError,
-                blockingItems = state.cancelBlockers,
+                state = cancel,
                 colors = colors,
                 onDismiss = onDismissCancelDialog,
                 onConfirm = onConfirmCancelPayment,
+                onChooseSource = onChooseCashSource,
+                onReloadSources = onReloadCashSources,
+                onCheckAgain = onCheckCancelAgain,
             )
         } else if (selectedPayment != null) {
             PiutangPaymentDetailSheet(
@@ -368,6 +381,8 @@ internal fun PiutangScreen(
                 today = state.today,
                 isTablet = isTablet,
                 canCancel = state.capabilities.canManageReceivables,
+                isReturnedOutsideDrawer = selectedPayment.id in state.outsideDrawerIds,
+                cancelNote = "Hanya pemilik yang bisa membatalkan pembayaran.".takeIf { state.capabilities.isCashier },
                 colors = colors,
                 onDismiss = onClosePaymentDetail,
                 onRequestCancel = onRequestCancelPayment,
@@ -378,17 +393,20 @@ internal fun PiutangScreen(
         if (state.quickBillOpen) {
             val targets = remember(state.customers, state.quickBillInvoicesByCustomer) {
                 state.customers
-                    .filter { it.totalRemaining > BigDecimal.ZERO }
+                    // Rincian yang termuat kosong berarti piutangnya baru saja lunas.
+                    .filter { it.totalRemaining > BigDecimal.ZERO && state.quickBillInvoicesByCustomer[it.customerId]?.isEmpty() != true }
                     .sortedByDescending { it.totalRemaining }
                     .map { cust ->
+                        // Rincian yang baru dimuat lebih baru daripada ringkasannya, jadi angkanya diambil dari sana.
+                        val notes = state.quickBillInvoicesByCustomer[cust.customerId]?.takeIf { it.isNotEmpty() }
                         PiutangWhatsAppTarget(
                             customerId = cust.customerId,
                             customerName = cust.customerName,
                             customerPhone = cust.customerPhone,
-                            totalRemaining = cust.totalRemaining.toLong().coerceAtLeast(0L),
-                            unpaidCount = cust.unpaidCount,
-                            nearestDueDate = cust.nearestDueDate,
-                            unpaidInvoices = state.quickBillInvoicesByCustomer[cust.customerId].orEmpty(),
+                            totalRemaining = notes?.sumOf { it.remainingAmount.toLong() } ?: cust.totalRemaining.toLong().coerceAtLeast(0L),
+                            unpaidCount = notes?.size?.toLong() ?: cust.unpaidCount,
+                            nearestDueDate = notes?.firstOrNull()?.dueDate ?: cust.nearestDueDate,
+                            unpaidInvoices = notes.orEmpty(),
                         )
                     }
             }
@@ -397,6 +415,8 @@ internal fun PiutangScreen(
                 today = state.today,
                 isTablet = isTablet,
                 isLoadingInvoices = state.quickBillLoadingCustomerId != null,
+                hasInvoiceProblem = state.quickBillFailedCustomerId != null,
+                phoneHint = MISSING_PHONE_HINT.takeIf { state.capabilities.isCashier },
                 colors = colors,
                 onSelectCustomer = onLoadQuickBillCustomer,
                 onCopied = { onShowFeedback("Pesan disalin.") },
@@ -563,6 +583,7 @@ private fun PiutangTagihanContent(
     onRetryAging: () -> Unit,
     onCustomerClick: (CustomerReceivableSummary) -> Unit,
     onOpenPayment: (String) -> Unit,
+    onOpenUncertainCancellation: (String) -> Unit,
 ) {
     val filter = state.tagihanFilter
     val rowsNoQuery = remember(state.customers, filter, state.today) {
@@ -592,6 +613,7 @@ private fun PiutangTagihanContent(
             testTagPrefix = "piutang",
             onOpen = onOpenPayment,
         )
+        uncertainCancellationNotices(state.uncertainCancellations, gutter, colors, onOpenUncertainCancellation)
         if (activeChips.isNotEmpty()) {
             item(key = "tagihan-chips") {
                 ActiveFilterChipsRow(
@@ -711,6 +733,7 @@ private fun PiutangPembayaranContent(
     onShowAllDates: () -> Unit,
     onPaymentClick: (ReceivablePaymentHistory) -> Unit,
     onOpenPayment: (String) -> Unit,
+    onOpenUncertainCancellation: (String) -> Unit,
 ) {
     val filter = state.paymentFilter
     val rowsNoQuery = remember(state.allPeriodPayments, filter) {
@@ -757,6 +780,7 @@ private fun PiutangPembayaranContent(
             testTagPrefix = "piutang",
             onOpen = onOpenPayment,
         )
+        uncertainCancellationNotices(state.uncertainCancellations, gutter, colors, onOpenUncertainCancellation)
         if (activeChips.isNotEmpty()) {
             item(key = "pay-chips") {
                 ActiveFilterChipsRow(
@@ -848,6 +872,7 @@ private fun PiutangPembayaranContent(
                                 if (idx > 0) HorizontalDivider(thickness = 1.dp, color = colors.garis)
                                 PiutangPaymentRow(
                                     payment = payment,
+                                    isReturnedOutsideDrawer = payment.id in state.outsideDrawerIds,
                                     today = state.today,
                                     isTablet = isTablet,
                                     showCustomerName = true,

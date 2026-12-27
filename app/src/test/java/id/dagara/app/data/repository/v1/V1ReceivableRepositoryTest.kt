@@ -160,7 +160,7 @@ class V1ReceivableRepositoryTest {
             CreateReceivablePaymentCommand("r-1", BigDecimal("1000"), "tunai", null, null, "idem-2")
         ) as RepositoryResult.Error
         assertEquals("SESSION_NOT_OPEN", error.code)
-        assertEquals("Buka sesi kas terlebih dahulu untuk menerima pembayaran tunai.", error.message)
+        assertEquals("Buka shift dulu untuk menerima tunai.", error.message)
     }
 
     @Test
@@ -207,7 +207,7 @@ class V1ReceivableRepositoryTest {
         assertEquals(null, api.lastDueFilter)
         assertEquals(0, BigDecimal("200000").compareTo(list.data.data.single().remainingAmount))
         val receipt = repository.getReceivablePaymentReceipt("p-9") as RepositoryResult.Success
-        assertEquals(0, BigDecimal("50000").compareTo(receipt.data.receivableRemainingAmount))
+        assertEquals(0, BigDecimal("50000").compareTo(receipt.data.payment.receivableRemainingAmount))
     }
 
     @Test
@@ -253,6 +253,9 @@ class V1ReceivableRepositoryTest {
         assertEquals("REVERSAL", reversed.data.entryType)
         assertEquals("p-1", reversed.data.reversedPaymentId)
         assertEquals("p-1" to ReverseReceivablePaymentV1RequestDto("rev-k2", "Salah nominal input"), api.reverseRequests.single())
+
+        repository.reverseReceivablePayment(ReverseReceivablePaymentCommand("p-1", "Salah nominal input", "rev-k3", cashSessionId = "s-2"))
+        assertEquals("s-2", api.reverseRequests.last().second.cashSessionId)
     }
 
     @Test

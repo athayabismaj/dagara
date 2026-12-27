@@ -20,10 +20,12 @@ class PrintedReceiptLog(private val preferences: SharedPreferences, private val 
 
     /** Dipanggil sebelum struknya dikirim, jadi aplikasi yang mati di tengah cetakan tetap tercatat. */
     @Synchronized
-    fun markSent(transaction: CashTransactionDetail) {
-        val entry = entry(transaction.receiptNumber())
+    fun markSent(receiptNumber: String) {
+        val entry = entry(receiptNumber)
         if (entry !in read(SENT)) add(SENT, entry, MAX_SENT)
     }
+
+    fun markSent(transaction: CashTransactionDetail) = markSent(transaction.receiptNumber())
 
     @Synchronized
     fun wasSent(transaction: CashTransactionDetail): Boolean =

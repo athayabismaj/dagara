@@ -22,6 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -152,7 +153,7 @@ internal fun BayarChoices(choices: List<BayarChoice>, enabled: Boolean, colors: 
 }
 
 /** Baris [BayarRadioList]. */
-internal data class BayarOption(val id: String, val title: String, val subtitle: String? = null)
+internal data class BayarOption(val id: String, val title: String, val subtitle: String? = null, val isAvailable: Boolean = true)
 
 @Composable
 internal fun BayarRadioList(
@@ -171,7 +172,8 @@ internal fun BayarRadioList(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 52.dp)
-                    .selectable(selected = isSelected, enabled = enabled, role = Role.RadioButton) { onSelect(option.id) }
+                    .selectable(selected = isSelected, enabled = enabled && option.isAvailable, role = Role.RadioButton) { onSelect(option.id) }
+                    .alpha(if (option.isAvailable) 1f else 0.6f)
                     .padding(horizontal = 14.dp, vertical = 8.dp)
                     .testTag("$testTag-$index"),
                 verticalAlignment = Alignment.CenterVertically,

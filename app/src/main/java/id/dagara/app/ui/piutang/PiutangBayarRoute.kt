@@ -1,10 +1,17 @@
 package id.dagara.app.ui.piutang
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewmodel.compose.viewModel
+import id.dagara.app.data.cash.CashierShift
 import id.dagara.app.data.local.database.PendingSubmissionStore
+import id.dagara.app.data.model.toPaidNotes
+import id.dagara.app.data.printer.PaymentProofPrinter
 import id.dagara.app.data.repository.CustomerRepository
 import id.dagara.app.data.repository.ReceivableRepository
 import id.dagara.app.data.session.SessionUser
@@ -13,6 +20,12 @@ import id.dagara.app.ui.dashboard.cashier.CashierDestination
 import id.dagara.app.ui.dashboard.cashier.CashierOwnerScreenHost
 import id.dagara.app.ui.dashboard.isOwnerPersona
 import id.dagara.app.ui.keuangan.formatRupiahFull
+import id.dagara.app.ui.piutang.bukti.BuktiBayarHost
+import id.dagara.app.ui.piutang.bukti.RecordedPayment
+import id.dagara.app.ui.piutang.bukti.buktiBayarViewModel
+import id.dagara.app.ui.produk.shared.OnScreenResumed
+import id.dagara.app.ui.statussinkron.OnSyncSucceeded
+import java.time.LocalDate
 
 @Composable
 internal fun PiutangBayarRoute(
@@ -23,9 +36,14 @@ internal fun PiutangBayarRoute(
     customerRepository: CustomerRepository?,
     offlineStatusRepository: OfflineStatusRepository?,
     pendingSubmissionStore: PendingSubmissionStore?,
+    today: () -> LocalDate,
     onBack: () -> Unit,
     onPaymentSuccess: (String) -> Unit,
     onCashReceived: () -> Unit,
+    readShift: suspend () -> CashierShift = { CashierShift.Unknown },
+    onOpenShift: () -> Unit = {},
+    /** Hanya kasir; pemilik mencetak bukti A5 dari riwayat pembayaran. */
+    proofPrinter: PaymentProofPrinter? = null,
     onDashboardClick: () -> Unit = {},
     onReceivablesClick: () -> Unit = {},
     onCustomersClick: () -> Unit = {},
@@ -41,11 +59,16 @@ internal fun PiutangBayarRoute(
             customerRepository = customerRepository,
             offlineStatusRepository = offlineStatusRepository,
             pendingSubmissionStore = pendingSubmissionStore,
+            today = today,
             // Tunai yang diterima pemilik dicatat server di luar laci kasir.
+            readShift = readShift.takeIf { isCashier },
             onCashReceived = { if (sessionUser.role.equals("KASIR", ignoreCase = true)) onCashReceived() },
         ),
     )
     val state by viewModel.uiState.collectAsState()
+
+    OnScreenResumed(viewModel::refreshShift)
+    OnSyncSucceeded { viewModel.refreshShift() }
 
     val content: @Composable () -> Unit = {
         PiutangBayarScreen(
@@ -60,11 +83,11 @@ internal fun PiutangBayarRoute(
             onToggleInvoice = viewModel::toggleInvoice,
             onToggleSelectAll = viewModel::toggleSelectAll,
             onSubmit = {
-                viewModel.submit { receipt ->
-                    onPaymentSuccess("Pembayaran ${formatRupiahFull(receipt.amount.toLong())} dicatat.")
-                }
+                viewModel.submit { receipt -> if (!isCashier) onPaymentSuccess(recordedText(receipt.amount.toLong())) }
             },
             onRetryLoad = viewModel::loadInvoices,
+            onOpenShift = onOpenShift,
+            onCheckShift = viewModel::refreshShift,
         )
     }
 
@@ -79,7 +102,26 @@ internal fun PiutangBayarRoute(
         ) {
             content()
         }
+        if (proofPrinter != null) {
+            val bukti = buktiBayarViewModel(receivableRepository, proofPrinter)
+            var hasLeft by remember { mutableStateOf(false) }
+            LaunchedEffect(state.recordedPaymentId) { state.recordedPaymentId?.let(bukti::show) }
+            BuktiBayarHost(
+                viewModel = bukti,
+                recorded = state.lastReceipt?.let { RecordedPayment(it.customerName, it.amount.toLong(), it.method, it.allocations.toPaidNotes()) },
+                isJustRecorded = true,
+                onDone = {
+                    if (!hasLeft) {
+                        hasLeft = true
+                        val amount = state.lastReceipt?.amount ?: bukti.uiState.value.proof?.payment?.amount
+                        onPaymentSuccess(recordedText(amount?.toLong()))
+                    }
+                },
+            )
+        }
     } else {
         content()
     }
 }
+
+private fun recordedText(amount: Long?): String = if (amount == null) "Pembayaran dicatat." else "Pembayaran ${formatRupiahFull(amount)} dicatat."

@@ -213,7 +213,7 @@ private fun resolveTopFeedbackTone(
     if (explicitTone != null) return explicitTone
     val lower = text.orEmpty().lowercase()
     val isPassiveLocalFallback = listOf(
-        "sesi kas aktif dari data lokal",
+        "shift aktif. server tidak tersambung",
         "mode kas lokal aktif",
     ).any { it in lower }
     if (isPassiveLocalFallback) return TopFeedbackTone.WARNING

@@ -9,6 +9,7 @@ import id.dagara.app.data.cash.ShiftOpener
 import id.dagara.app.data.local.cashexpense.CashMovementType
 import id.dagara.app.data.model.CashSession
 import id.dagara.app.data.printer.PrinterResult
+import id.dagara.app.navigation.observeUncertainInstallmentCount
 import id.dagara.app.navigation.observeUncertainOrderCount
 import id.dagara.app.ui.checkout.submit.CheckoutConnection
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -75,6 +76,7 @@ internal class ShiftPhone(private val test: TestScope) {
                 offlineStatus = kasir.offlineStatus.status,
                 queuedCount = database.syncQueueDao().observePendingCount(),
                 uncertainSaleCount = database.pendingSubmissionDao().observeUncertainOrderCount(cashierId),
+                uncertainInstallmentCount = database.pendingSubmissionDao().observeUncertainInstallmentCount(cashierId),
             ),
             canOpenShift = canOpenShift,
             areAmountsHidden = areAmountsHidden,

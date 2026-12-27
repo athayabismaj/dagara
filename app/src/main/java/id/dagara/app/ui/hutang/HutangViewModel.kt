@@ -557,6 +557,7 @@ class HutangViewModel(
             capabilities: HutangCapabilities,
             initialTab: HutangTab?,
             pendingSubmissionStore: PendingSubmissionStore?,
+            today: () -> LocalDate,
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
@@ -567,6 +568,7 @@ class HutangViewModel(
                     capabilities = capabilities,
                     initialTab = initialTab,
                     pendingSubmissionStore = pendingSubmissionStore,
+                    todayProvider = today,
                 ) as T
         }
     }

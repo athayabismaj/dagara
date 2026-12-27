@@ -174,6 +174,7 @@ interface AppContainer {
     val cashDrawer: id.dagara.app.data.printer.CashDrawer
     val shiftCopyRefresher: id.dagara.app.data.cash.ShiftCopyRefresher
     val receiptPrinter: id.dagara.app.data.printer.ReceiptPrinter
+    val paymentProofPrinter: id.dagara.app.data.printer.PaymentProofPrinter
     val salePrinter: id.dagara.app.ui.kasir.berhasil.SalePrinter
     val posReorderBridge: id.dagara.app.ui.checkout.PosReorderBridge
     val activeServerBaseUrlProvider: () -> String
@@ -196,6 +197,9 @@ fun AppContainer.activeShiftFinder(user: SessionUser) = ActiveShiftFinder(
     localTerminalCode = { terminalReceiptSequenceManager.getCachedTerminalConfig()?.terminalCode },
     cashierName = user.name,
 )
+
+/** Tanggal hari ini di zona waktu usaha. */
+fun AppContainer.businessToday(): java.time.LocalDate = java.time.LocalDate.now(businessZone())
 
 fun AppContainer.cashierShiftReader(user: SessionUser) =
     CashierShiftReader(activeShiftFinder(user), localCashSessionService, cashierId = user.userId ?: user.name)
@@ -377,6 +381,10 @@ class DefaultAppContainer(
             log = printedReceiptLog,
             isCashier = { sessionManager.readSessionUser()?.role.equals("KASIR", ignoreCase = true) },
         )
+    }
+
+    override val paymentProofPrinter: id.dagara.app.data.printer.PaymentProofPrinter by lazy {
+        id.dagara.app.data.printer.PaymentProofPrinter(appContext, thermalPrinterManager, printedReceiptLog, ::businessZone)
     }
 
     override val salePrinter: id.dagara.app.ui.kasir.berhasil.SalePrinter by lazy {

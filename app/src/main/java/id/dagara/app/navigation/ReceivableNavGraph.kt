@@ -7,6 +7,8 @@ import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
+import id.dagara.app.data.di.businessToday
+import id.dagara.app.data.di.cashierShiftReader
 import id.dagara.app.data.di.onServerCashMoved
 import id.dagara.app.data.di.AppContainer
 import id.dagara.app.data.session.SessionManager
@@ -57,7 +59,10 @@ internal fun NavGraphBuilder.receivableGraph(navController: NavHostController, s
                     reportsRepository = appContainer.reportsRepository,
                     userRepository = appContainer.userRepository,
                     initialTab = PiutangTab.fromKey(tabArg),
+                    today = appContainer::businessToday,
+                    proofPrinter = appContainer.paymentProofPrinter,
                     pendingSubmissionStore = appContainer.pendingSubmissionStore,
+                    cashReconciliationRepository = appContainer.cashReconciliationRepository,
                     pendingFeedback = pendingFeedback,
                     onConsumeFeedback = {
                         backStackEntry.savedStateHandle[PIUTANG_PAYMENT_FEEDBACK_KEY] = null
@@ -140,6 +145,10 @@ internal fun NavGraphBuilder.receivableGraph(navController: NavHostController, s
                     receivableRepository = appContainer.receivableRepository,
                     customerRepository = appContainer.customerRepository,
                     offlineStatusRepository = appContainer.offlineStatusRepository,
+                    today = appContainer::businessToday,
+                    proofPrinter = appContainer.paymentProofPrinter,
+                    pendingSubmissionStore = appContainer.pendingSubmissionStore,
+                    cashReconciliationRepository = appContainer.cashReconciliationRepository,
                     pendingFeedback = pendingFeedback,
                     onConsumeFeedback = {
                         backStackEntry.savedStateHandle[PIUTANG_PAYMENT_FEEDBACK_KEY] = null
@@ -212,6 +221,8 @@ internal fun NavGraphBuilder.receivableGraph(navController: NavHostController, s
                     receivableRepository = appContainer.receivableRepository,
                     customerRepository = appContainer.customerRepository,
                     offlineStatusRepository = appContainer.offlineStatusRepository,
+                    today = appContainer::businessToday,
+                    proofPrinter = appContainer.paymentProofPrinter,
                     pendingSubmissionStore = appContainer.pendingSubmissionStore,
                     onBack = { navController.popBackStack() },
                     onPaymentSuccess = { feedback ->
@@ -221,6 +232,9 @@ internal fun NavGraphBuilder.receivableGraph(navController: NavHostController, s
                         navController.popBackStack()
                     },
                     onCashReceived = appContainer::onServerCashMoved,
+                    readShift = { appContainer.cashierShiftReader(sessionUser).read() },
+                    // Ditumpuk, supaya kembali dari Kas shift membuka isian yang sama.
+                    onOpenShift = { navController.navigate(AppRoute.CashierCashSession.route) { launchSingleTop = true } },
                     onDashboardClick = { navController.navigate(AppRoute.Dashboard.route) { launchSingleTop = true } },
                     onReceivablesClick = { navController.navigate(AppRoute.Receivables.tagihanRoute) { launchSingleTop = true } },
                     onCustomersClick = { navController.navigate(AppRoute.Customers.route) { launchSingleTop = true } },

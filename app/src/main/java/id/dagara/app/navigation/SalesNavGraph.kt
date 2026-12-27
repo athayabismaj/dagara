@@ -41,7 +41,7 @@ internal fun NavGraphBuilder.salesGraph(navController: NavHostController, sessio
                     }
                 }
 
-                KasShiftRoute(sessionUser, appContainer, onBack = { navController.navigateToCashierPosRoot() }, onLogout = logout)
+                KasShiftRoute(sessionUser, appContainer, onBack = navController::leaveShiftPage, onLogout = logout)
             }
         }
 
@@ -188,7 +188,7 @@ internal fun NavGraphBuilder.salesGraph(navController: NavHostController, sessio
                 }
 
                 if (sessionUser.role.trim().equals("kasir", ignoreCase = true)) {
-                    KasShiftRoute(sessionUser, appContainer, onBack = { navController.navigateToCashierPosRoot() }, onLogout = logout)
+                    KasShiftRoute(sessionUser, appContainer, onBack = navController::leaveShiftPage, onLogout = logout)
                 } else {
                     val tabArg = backStackEntry.arguments?.getString(AppRoute.CashReconciliation.TAB_ARG)
                     val initialTab = KasHarianTab.fromKey(tabArg)

@@ -7,6 +7,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import id.dagara.app.data.di.AppContainer
+import id.dagara.app.data.di.businessToday
 import id.dagara.app.data.di.cashierShiftReader
 import id.dagara.app.data.session.SessionUser
 import id.dagara.app.data.transactions.PhoneSalesReader
@@ -22,7 +23,6 @@ import id.dagara.app.ui.kasir.shell.KasirTujuan
 import id.dagara.app.ui.kasir.shell.LocalKasirNavigator
 import id.dagara.app.ui.transaksi.riwayat.KasirRiwayatExtras
 import id.dagara.app.ui.transaksi.riwayat.RiwayatPenjualanScreen
-import java.time.LocalDate
 
 @Composable
 internal fun KasirRiwayatRoute(
@@ -87,5 +87,5 @@ private fun AppContainer.kasirRiwayatSources(user: SessionUser) = KasirRiwayatSo
     readShift = cashierShiftReader(user)::read,
     isOffline = CheckoutConnection(offlineStatusRepository)::isOffline,
     uncertainReversals = pendingSubmissionStore::uncertainReversals,
-    today = { LocalDate.now(businessZone()) },
+    today = { businessToday() },
 )

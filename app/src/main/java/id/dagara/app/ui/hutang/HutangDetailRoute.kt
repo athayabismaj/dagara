@@ -8,6 +8,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import id.dagara.app.data.repository.PurchasingRepository
 import id.dagara.app.data.session.SessionUser
+import id.dagara.app.ui.common.LocalBusinessZone
+import id.dagara.app.ui.common.today
 import id.dagara.app.ui.keuangan.shared.printTagihanPaymentReceipt
 import id.dagara.app.ui.produk.shared.OnScreenResumed
 import id.dagara.app.ui.statussinkron.OnSyncSucceeded
@@ -24,6 +26,7 @@ internal fun HutangDetailRoute(
     onPaySingleNoteClick: (String, String) -> Unit,
 ) {
     val context = LocalContext.current
+    val zone = LocalBusinessZone.current
     val capabilities = HutangCapabilities.fromUser(sessionUser)
 
     val viewModel: HutangDetailViewModel = viewModel(
@@ -32,6 +35,7 @@ internal fun HutangDetailRoute(
             supplierId = supplierId,
             purchasingRepository = purchasingRepository,
             capabilities = capabilities,
+            today = zone::today,
         ),
     )
     val state by viewModel.uiState.collectAsState()
@@ -61,7 +65,7 @@ internal fun HutangDetailRoute(
         onDismissCancelDialog = viewModel::dismissCancelDialog,
         onConfirmCancelPayment = viewModel::confirmCancelPayment,
         onPrintPaymentReceipt = { payment ->
-            printTagihanPaymentReceipt(context, payment.toPrintableReceipt())
+            printTagihanPaymentReceipt(context, payment.toPrintableReceipt(zone))
             viewModel.showFeedback("Mencetak bukti ${payment.paymentNumber}.")
         },
         onDismissFeedback = viewModel::dismissFeedback,

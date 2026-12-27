@@ -9,6 +9,7 @@ import id.dagara.app.data.model.Receivable
 import id.dagara.app.data.model.ReceivablePage
 import id.dagara.app.data.model.ReceivablePaymentHistory
 import id.dagara.app.data.model.ReceivablePaymentHistoryPage
+import id.dagara.app.data.model.ReceivablePaymentProof
 import id.dagara.app.data.model.ReceivablePaymentReceipt
 import id.dagara.app.data.model.ReverseReceivablePaymentCommand
 
@@ -54,8 +55,7 @@ interface ReceivableRepository {
 
     suspend fun getReceivablePaymentDetail(
         paymentId: String,
-    ): RepositoryResult<ReceivablePaymentHistory> =
-        getReceivablePaymentReceipt(paymentId)
+    ): RepositoryResult<ReceivablePaymentHistory>
 
     suspend fun getReceivablePayments(
         page: Int = 1,
@@ -94,7 +94,7 @@ interface ReceivableRepository {
         dateTo = dateTo,
     )
 
-    suspend fun getReceivablePaymentReceipt(paymentId: String): RepositoryResult<ReceivablePaymentHistory>
+    suspend fun getReceivablePaymentReceipt(paymentId: String): RepositoryResult<ReceivablePaymentProof>
 
     suspend fun reverseReceivablePayment(
         command: ReverseReceivablePaymentCommand,

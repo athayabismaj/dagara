@@ -605,7 +605,8 @@ class CashierUnifiedOwnerScreensTest {
                 ReceivablePaymentHistoryPage(samplePayments, samplePayments.size.toLong(), page, limit, 1)
             )
 
-            override suspend fun getReceivablePaymentReceipt(paymentId: String): RepositoryResult<ReceivablePaymentHistory> =
+            override suspend fun getReceivablePaymentReceipt(paymentId: String) = error("unused")
+            override suspend fun getReceivablePaymentDetail(paymentId: String): RepositoryResult<ReceivablePaymentHistory> =
                 error("unused")
 
             override suspend fun reverseReceivablePayment(command: ReverseReceivablePaymentCommand): RepositoryResult<ReceivablePaymentReceipt> =
@@ -627,6 +628,7 @@ class CashierUnifiedOwnerScreensTest {
                     reportsRepository = null,
                     userRepository = null,
                     initialTab = PiutangTab.TAGIHAN,
+                    today = { java.time.LocalDate.of(2026, 12, 27) },
                     onBack = {},
                     onCustomerDetailClick = {},
                     onAddAdjustmentClick = {},

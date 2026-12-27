@@ -13,6 +13,7 @@ import id.dagara.app.ui.piutang.PiutangDetailViewModel
 import id.dagara.app.ui.piutang.PiutangViewModel
 import id.dagara.app.ui.piutang.ReceivableTestServer
 import java.math.BigDecimal
+import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -47,7 +48,7 @@ class PartialListFailureTest {
     @Test
     fun receivableDetail_showsErrorThenEveryNote_andKeepsThemWhenRefreshFails() = runTest(dispatcher) {
         val server = receivables()
-        val vm = PiutangDetailViewModel("cust-1", server.repository)
+        val vm = PiutangDetailViewModel("cust-1", server.repository, todayProvider = { LocalDate.of(2026, 12, 27) })
         advanceUntilIdle()
         assertNotNull(vm.uiState.value.error)
         assertEquals(0L, vm.uiState.value.totalRemaining)
@@ -68,7 +69,7 @@ class PartialListFailureTest {
     @Test
     fun receivablePayment_waitsForEveryNote() = runTest(dispatcher) {
         val server = receivables()
-        val vm = PiutangBayarViewModel(customerId = "cust-1", receivableRepository = server.repository)
+        val vm = PiutangBayarViewModel(customerId = "cust-1", receivableRepository = server.repository, todayProvider = { LocalDate.of(2026, 12, 27) })
         advanceUntilIdle()
         assertNotNull(vm.uiState.value.loadError)
         assertTrue(vm.uiState.value.invoices.isEmpty())
@@ -83,13 +84,13 @@ class PartialListFailureTest {
     @Test
     fun billMessage_isNotBuiltFromSomeNotes_andCanBeRetried() = runTest(dispatcher) {
         val server = receivables()
-        val vm = PiutangViewModel(server.repository, null)
+        val vm = PiutangViewModel(server.repository, null, todayProvider = { LocalDate.of(2026, 12, 27) })
         advanceUntilIdle()
         vm.loadQuickBillInvoices("cust-1")
         advanceUntilIdle()
         assertNull(vm.uiState.value.quickBillInvoicesByCustomer["cust-1"])
         assertNull(vm.uiState.value.quickBillLoadingCustomerId)
-        assertNotNull(vm.uiState.value.feedbackMessage)
+        assertEquals("cust-1", vm.uiState.value.quickBillFailedCustomerId)
 
         server.failReceivablesPage = null
         vm.loadQuickBillInvoices("cust-1")

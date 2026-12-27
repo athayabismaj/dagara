@@ -125,7 +125,9 @@ data class PaymentPartOfBatchInfo(
 data class ReverseReceivablePaymentCommand(
     val paymentId: String,
     val reason: String,
-    val idempotencyKey: String
+    val idempotencyKey: String,
+    /** Shift terbuka yang uangnya berkurang; hanya untuk tunai. */
+    val cashSessionId: String? = null,
 )
 
 data class ReceivablePaymentReceipt(
@@ -152,7 +154,20 @@ data class ReceivablePaymentReceipt(
     val isBatch: Boolean = false,
     val allocationCount: Int = 1,
     val allocations: List<ReceivablePaymentAllocation> = emptyList(),
+    val cashLocation: CashLocation = CashLocation.NONE,
 )
+
+/** Tempat uang tunai sebuah pembayaran menurut server. */
+enum class CashLocation {
+    DRAWER,
+    OUTSIDE_DRAWER,
+    NONE,
+    ;
+
+    companion object {
+        fun fromRaw(raw: String?): CashLocation = entries.firstOrNull { it.name == raw?.trim()?.uppercase() } ?: NONE
+    }
+}
 
 data class ReceivablePaymentHistory(
     val id: String,
@@ -185,7 +200,34 @@ data class ReceivablePaymentHistory(
     val reversedByName: String? = null,
     val reversalReason: String? = null,
     val allocations: List<ReceivablePaymentAllocation> = emptyList(),
+    val cashLocation: CashLocation = CashLocation.NONE,
+    /** Shift yang menerima uangnya. */
+    val cashSessionId: String? = null,
 )
+
+/** Isi bukti bayar menurut server. Identitas toko mengikuti outlet tempat uangnya diterima. */
+data class ReceivablePaymentProof(
+    val payment: ReceivablePaymentHistory,
+    val storeName: String,
+    val outletName: String,
+    val address: String?,
+    val phone: String?,
+    val header: String?,
+    val footer: String?,
+    val customerPhone: String?,
+)
+
+/** Seluruh piutang seorang pelanggan yang belum dibayar. */
+data class CustomerDebt(val remaining: BigDecimal, val nearestDueDate: String?)
+
+/** Satu nota yang ikut terbayar, dengan sisanya tepat setelah pembayaran itu. */
+data class PaidNote(val number: String, val paid: BigDecimal, val remaining: BigDecimal)
+
+fun ReceivablePaymentHistory.paidNotes(): List<PaidNote> =
+    allocations.toPaidNotes().ifEmpty { listOf(PaidNote(receivableNumber ?: transactionId ?: "Nota", amount, balanceAfter)) }
+
+fun List<ReceivablePaymentAllocation>.toPaidNotes(): List<PaidNote> =
+    sortedBy { it.allocationOrder }.map { PaidNote(it.receivableNumber ?: it.transactionReceiptNumber ?: "Nota ${it.allocationOrder}", it.amount, it.balanceAfter) }
 
 data class ReceivablePaymentHistoryPage(
     val data: List<ReceivablePaymentHistory>,

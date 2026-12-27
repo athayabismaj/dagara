@@ -1,8 +1,5 @@
 package id.dagara.app.ui.salestransactions
 
-import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.ui.graphics.Color
 import id.dagara.app.data.model.CashTransactionDetail
 import id.dagara.app.data.model.PaymentReference
@@ -16,25 +13,14 @@ import id.dagara.app.data.remote.dto.ReceiptBankAccountDto
 import id.dagara.app.ui.common.toDisplayDateTime
 import id.dagara.app.ui.common.toRupiahText
 import java.math.BigDecimal
-import java.net.URLEncoder
 
 val WhatsAppGreen = Color(0xFF25D366)
 val WhatsAppDarkGreen = Color(0xFF128C7E)
 
 /**
- * Utilitas helper untuk membuat teks struk WhatsApp yang rapi dan memicu Intent pengiriman.
+ * Teks struk WhatsApp.
  */
 object WhatsAppReceiptHelper {
-
-    fun formatPhoneNumber(input: String): String {
-        val digits = input.filter(Char::isDigit)
-        return when {
-            digits.startsWith("0") -> "62" + digits.substring(1)
-            digits.startsWith("62") -> digits
-            digits.isNotBlank() -> "62$digits"
-            else -> ""
-        }
-    }
 
     fun buildWhatsAppReceiptText(
         transaction: CashTransactionDetail,
@@ -178,46 +164,5 @@ object WhatsAppReceiptHelper {
         }
         sb.appendLine("Simpan pesan ini sebagai bukti transaksi sah.")
         return sb.toString()
-    }
-
-    fun sendViaWhatsApp(
-        context: Context,
-        transaction: CashTransactionDetail,
-        targetPhoneNumber: String? = null,
-        storeName: String = "",
-        bankAccounts: List<ReceiptBankAccountDto> = emptyList(),
-    ) {
-        val text = buildWhatsAppReceiptText(transaction, storeName, bankAccounts)
-        val formattedPhone = targetPhoneNumber?.let { formatPhoneNumber(it) }.orEmpty()
-
-        try {
-            val url = if (formattedPhone.isNotBlank()) {
-                "https://api.whatsapp.com/send?phone=$formattedPhone&text=${URLEncoder.encode(text, "UTF-8")}"
-            } else {
-                "https://api.whatsapp.com/send?text=${URLEncoder.encode(text, "UTF-8")}"
-            }
-
-            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
-                setPackage("com.whatsapp")
-            }
-
-            // Jika WhatsApp terpasang, buka langsung
-            if (intent.resolveActivity(context.packageManager) != null) {
-                context.startActivity(intent)
-            } else {
-                // Fallback jika com.whatsapp tidak langsung match (misal WhatsApp Business / browser)
-                val fallbackIntent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
-                context.startActivity(fallbackIntent)
-            }
-        } catch (_: Exception) {
-            // Fallback kedua: Android share chooser
-            val sendIntent = Intent().apply {
-                action = Intent.ACTION_SEND
-                putExtra(Intent.EXTRA_TEXT, text)
-                type = "text/plain"
-            }
-            val chooser = Intent.createChooser(sendIntent, "Kirim Struk via")
-            context.startActivity(chooser)
-        }
     }
 }

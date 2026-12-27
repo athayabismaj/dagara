@@ -79,7 +79,7 @@ internal data class CloseForm(val counted: String = "", val note: String = "") {
 /** Satu hal yang belum beres sebelum shift ditutup. */
 @Immutable
 internal data class UnfinishedItem(val kind: Kind, val title: String, val message: String) {
-    enum class Kind { CASH_ENTRY, SALE, NOT_SENT, IN_REVIEW }
+    enum class Kind { CASH_ENTRY, SALE, INSTALLMENT, NOT_SENT, IN_REVIEW }
 }
 
 @Immutable
@@ -116,6 +116,7 @@ internal data class KasShiftUiState(
     /** Kiriman kas yang jawabannya hilang. */
     val uncertain: UncertainCashEntry? = null,
     val uncertainSaleCount: Int = 0,
+    val uncertainInstallmentCount: Int = 0,
     val ageAlert: OfflineSessionAgeAlert? = null,
     val sheet: KasShiftSheet? = null,
     val question: KasShiftQuestion? = null,
@@ -219,6 +220,9 @@ internal fun KasShiftUiState.unfinishedItems(): List<UnfinishedItem> {
         },
         uncertainSaleCount.takeIf { it > 0 }?.let {
             UnfinishedItem(UnfinishedItem.Kind.SALE, "$it penjualan belum pasti", "Bila ternyata belum tersimpan, pesanannya tetap ada di Transaksi diparkir.")
+        },
+        uncertainInstallmentCount.takeIf { it > 0 }?.let {
+            UnfinishedItem(UnfinishedItem.Kind.INSTALLMENT, "$it cicilan piutang tunai belum pasti", "Uangnya masuk shift ini hanya bila dipastikan sebelum shift ditutup.")
         },
         shift.unsent.text()?.let { UnfinishedItem(UnfinishedItem.Kind.NOT_SENT, "$it belum terkirim", "Terkirim sendiri setelah online dan tetap masuk shift ini.") },
         shift.inReview.text()?.let { UnfinishedItem(UnfinishedItem.Kind.IN_REVIEW, "$it menunggu pemilik", "Masuk shift ini setelah pemilik menerimanya.") },

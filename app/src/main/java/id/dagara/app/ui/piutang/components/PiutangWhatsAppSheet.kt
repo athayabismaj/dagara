@@ -49,6 +49,8 @@ import id.dagara.app.data.model.Receivable
 import id.dagara.app.ui.common.LocalReceiptIdentity
 import id.dagara.app.ui.common.LocalStoreIdentity
 import id.dagara.app.ui.common.displayStoreName
+import id.dagara.app.ui.common.openWhatsApp
+import id.dagara.app.ui.kasir.shared.KasirOutlineButton
 import id.dagara.app.ui.keuangan.components.KeuanganIcons
 import id.dagara.app.ui.keuangan.formatRupiahFull
 import id.dagara.app.ui.keuangan.keuanganTextStyle
@@ -65,7 +67,7 @@ import id.dagara.app.ui.piutang.buildPiutangWhatsAppMessage
 import id.dagara.app.ui.piutang.copyTextToClipboard
 import id.dagara.app.ui.piutang.daysOverdue
 import id.dagara.app.ui.piutang.parseWhatsAppFormattedText
-import id.dagara.app.ui.piutang.sendPiutangWhatsAppReminder
+import id.dagara.app.ui.piutang.whatsAppDigits
 import id.dagara.app.ui.theme.DagaraColorTokens
 import java.time.LocalDate
 
@@ -87,6 +89,9 @@ internal fun PiutangWhatsAppSheet(
     today: LocalDate,
     isTablet: Boolean,
     isLoadingInvoices: Boolean = false,
+    hasInvoiceProblem: Boolean = false,
+    /** Petunjuk untuk pelanggan tanpa nomor. */
+    phoneHint: String? = null,
     colors: DagaraColorTokens,
     onSelectCustomer: (String) -> Unit = {},
     onCopied: () -> Unit = {},
@@ -97,8 +102,8 @@ internal fun PiutangWhatsAppSheet(
     val storeName = LocalStoreIdentity.current.displayStoreName()
     val bankAccounts = LocalReceiptIdentity.current.bankAccounts
 
-    var selectedId by remember(initialCustomerId, targets) {
-        mutableStateOf(initialCustomerId ?: targets.firstOrNull()?.customerId)
+    var selectedId by remember(initialCustomerId) {
+        mutableStateOf(initialCustomerId)
     }
     val selected = targets.firstOrNull { it.customerId == selectedId } ?: targets.firstOrNull()
     var format by remember(selected?.customerId) { mutableStateOf(WhatsAppMessageFormat.RINGKAS) }
@@ -107,6 +112,7 @@ internal fun PiutangWhatsAppSheet(
         selected?.customerId?.let(onSelectCustomer)
     }
 
+    val areDetailsMissing = format == WhatsAppMessageFormat.RINCIAN_NOTA && selected?.unpaidInvoices?.isEmpty() == true
     val messageText = remember(selected, format, storeName, bankAccounts) {
         if (selected == null) "" else {
             buildPiutangWhatsAppMessage(
@@ -117,6 +123,7 @@ internal fun PiutangWhatsAppSheet(
                 nearestDueDate = selected.nearestDueDate,
                 format = format,
                 bankAccounts = bankAccounts,
+                unpaidCount = selected.unpaidCount,
             )
         }
     }
@@ -253,6 +260,14 @@ internal fun PiutangWhatsAppSheet(
                 }
             }
 
+            if (phoneHint != null && whatsAppDigits(selected.customerPhone) == null) {
+                Text(
+                    text = phoneHint,
+                    style = keuanganTextStyle(14.sp, 20.sp, color = colors.teks),
+                    modifier = Modifier.padding(bottom = 8.dp).testTag("piutang-wa-tanpa-nomor"),
+                )
+            }
+
             val isOverdue = daysOverdue(selected.nearestDueDate, today) > 0L
             val dueText = parseLocalDate(selected.nearestDueDate)?.let(::formatDateWithYear) ?: "-"
             DetailKeyValueList(
@@ -326,7 +341,7 @@ internal fun PiutangWhatsAppSheet(
                 Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(6.dp))
-                        .clickable(role = Role.Button) {
+                        .clickable(enabled = !areDetailsMissing, role = Role.Button) {
                             copyTextToClipboard(context, "Pesan tagihan", messageText)
                             onCopied()
                         }
@@ -359,7 +374,15 @@ internal fun PiutangWhatsAppSheet(
                     .padding(horizontal = 16.dp, vertical = 14.dp)
                     .testTag("piutang-wa-preview"),
             ) {
-                if (format == WhatsAppMessageFormat.RINCIAN_NOTA && isLoadingInvoices && selected.unpaidInvoices.isEmpty()) {
+                if (areDetailsMissing && hasInvoiceProblem && !isLoadingInvoices) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = "Rincian nota belum bisa dimuat.",
+                            style = keuanganTextStyle(14.sp, 21.sp, color = colors.teks),
+                        )
+                        KasirOutlineButton("Coba lagi", { onSelectCustomer(selected.customerId) }, "piutang-wa-coba-lagi", colors)
+                    }
+                } else if (areDetailsMissing) {
                     Text(
                         text = "Memuat rincian nota…",
                         style = keuanganTextStyle(14.sp, 21.sp, color = colors.teksKedua),
@@ -381,11 +404,11 @@ internal fun PiutangWhatsAppSheet(
         ) {
             PrimarySheetButton(
                 label = "Kirim ke WhatsApp",
-                enabled = messageText.isNotBlank(),
+                enabled = messageText.isNotBlank() && !areDetailsMissing,
                 colors = colors,
                 icon = KeuanganIcons.Chat,
                 onClick = {
-                    sendPiutangWhatsAppReminder(context, messageText, selected.customerPhone)
+                    openWhatsApp(context, whatsAppDigits(selected.customerPhone), messageText)
                     onSent(selected.customerPhone.orEmpty())
                     onDismiss()
                 },

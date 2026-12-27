@@ -139,6 +139,7 @@ data class CreateStandaloneReceivableV1RequestDto(
 data class ReverseReceivablePaymentV1RequestDto(
     val idempotencyKey: String,
     val reason: String,
+    val cashSessionId: String? = null,
 )
 
 @Serializable
@@ -219,5 +220,14 @@ data class ReceivablePaymentV1Dto(
 @Serializable
 data class ReceivablePaymentReceiptV1Dto(
     val payment: ReceivablePaymentV1Dto,
+    val tenantName: String = "",
+    val outletName: String = "",
+    val outletAddress: String? = null,
+    val outletPhone: String? = null,
+    val receiptHeader: String? = null,
+    val receiptFooter: String? = null,
+    val customerPhone: String? = null,
+    /** Sisa nota yang ikut dibayar saja, bukan seluruh piutang pelanggan. */
     val receivableRemaining: Long? = null,
+    val allocations: List<ReceivablePaymentAllocationV1Dto> = emptyList(),
 )

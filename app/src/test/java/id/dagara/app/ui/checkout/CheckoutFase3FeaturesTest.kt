@@ -13,14 +13,6 @@ import org.junit.Test
 class CheckoutFase3FeaturesTest {
 
     @Test
-    fun whatsAppReceiptHelper_formatsPhoneNumberCorrectly() {
-        assertEquals("628123456789", WhatsAppReceiptHelper.formatPhoneNumber("08123456789"))
-        assertEquals("628123456789", WhatsAppReceiptHelper.formatPhoneNumber("628123456789"))
-        assertEquals("628123456789", WhatsAppReceiptHelper.formatPhoneNumber("+62 812-3456-789"))
-        assertEquals("62857123456", WhatsAppReceiptHelper.formatPhoneNumber("0857-123-456"))
-    }
-
-    @Test
     fun whatsAppReceiptHelper_buildsStructuredReceiptText() {
         val transaction = CashTransactionDetail(
             id = "trx-101",

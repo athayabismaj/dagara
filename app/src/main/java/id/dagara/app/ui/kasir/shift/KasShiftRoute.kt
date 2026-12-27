@@ -22,6 +22,7 @@ import id.dagara.app.data.model.expectedCash
 import id.dagara.app.data.printer.ShiftSlipFormatter
 import id.dagara.app.data.session.SessionUser
 import id.dagara.app.data.sync.runSuspendCatching
+import id.dagara.app.navigation.observeUncertainInstallmentCount
 import id.dagara.app.navigation.observeUncertainOrderCount
 import id.dagara.app.ui.checkout.components.LocalUncertainOrders
 import id.dagara.app.ui.checkout.submit.CheckoutConnection
@@ -76,6 +77,7 @@ internal fun KasShiftRoute(user: SessionUser, container: AppContainer, onBack: (
             // Kartu "belum pasti" ada di halaman ini.
             UnfinishedItem.Kind.CASH_ENTRY, null -> Unit
             UnfinishedItem.Kind.SALE -> uncertainOrders.onCheck()
+            UnfinishedItem.Kind.INSTALLMENT -> navigator?.invoke(KasirTujuan.PIUTANG)
             UnfinishedItem.Kind.NOT_SENT, UnfinishedItem.Kind.IN_REVIEW -> navigator?.invoke(KasirTujuan.SINKRON)
         }
     }
@@ -125,6 +127,7 @@ private fun AppContainer.kasShiftSignals(user: SessionUser) = KasShiftSignals(
     offlineStatus = offlineStatusRepository.status,
     queuedCount = localDatabase.syncQueueDao().observePendingCount(),
     uncertainSaleCount = localDatabase.pendingSubmissionDao().observeUncertainOrderCount(user.userId),
+    uncertainInstallmentCount = localDatabase.pendingSubmissionDao().observeUncertainInstallmentCount(user.userId),
 )
 
 private fun AppContainer.kasShiftSources(user: SessionUser): KasShiftSources {

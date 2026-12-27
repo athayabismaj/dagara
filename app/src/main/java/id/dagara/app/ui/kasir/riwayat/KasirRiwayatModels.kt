@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import id.dagara.app.data.model.CashTransaction
 import id.dagara.app.data.transactions.PhoneSaleState
 import id.dagara.app.data.transactions.UncertainReversal
+import id.dagara.app.ui.common.toRupiahText
 import id.dagara.app.ui.transaksi.SalesHistorySort
 import id.dagara.app.ui.transaksi.riwayat.RiwayatPenjualanUiState
 import java.math.BigDecimal
@@ -22,8 +23,21 @@ internal data class KasirRiwayatUiState(
     val uncertainReversals: List<UncertainReversal> = emptyList(),
     val shiftNote: String? = null,
 ) {
+    /** Yang sudah sampai di server tetapi menunggu keputusan pemilik; bagian dari [unsentCount]. */
+    val inReviewCount: Int get() = phoneRows.values.count { it == PhoneSaleState.IN_REVIEW }
+
     /** Kata cari berlaku untuk semua tanggal; periodenya kembali saat kata carinya dihapus. */
     val isSearchingAllDates: Boolean get() = list.query.isNotBlank()
+}
+
+/** Judul dan isi pemberitahuan untuk nota yang belum masuk hitungan server. */
+internal fun KasirRiwayatUiState.unsentNotice(): Pair<String, String> {
+    val total = if (list.summary == null) "Totalnya ${unsentTotal.toRupiahText()}." else "${unsentTotal.toRupiahText()} belum termasuk di total penjualan."
+    return when (inReviewCount) {
+        0 -> "$unsentCount transaksi belum terkirim" to total
+        unsentCount -> "$unsentCount transaksi menunggu keputusan pemilik" to total
+        else -> "$unsentCount transaksi belum tercatat di server" to "$inReviewCount di antaranya menunggu keputusan pemilik. $total"
+    }
 }
 
 /** Urutan yang sama dengan server, untuk menempatkan nota di HP di antara baris server. */

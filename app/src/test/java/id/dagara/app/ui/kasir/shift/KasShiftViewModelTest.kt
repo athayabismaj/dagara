@@ -5,6 +5,7 @@ import id.dagara.app.data.cash.FakeShiftServer
 import id.dagara.app.data.cash.ShiftActivityStatus
 import id.dagara.app.data.local.cashexpense.CashMovementType.CASH_IN
 import id.dagara.app.data.local.cashexpense.CashMovementType.CASH_OUT
+import id.dagara.app.data.local.database.RoomPendingSubmissionStore
 import id.dagara.app.data.local.entity.LocalCashSessionEntity
 import id.dagara.app.data.local.model.ScaledDecimal2
 import id.dagara.app.data.local.model.SyncEntityType
@@ -12,8 +13,12 @@ import id.dagara.app.data.local.model.SyncStatus
 import id.dagara.app.data.model.expectedCash
 import id.dagara.app.data.model.isEstimate
 import id.dagara.app.data.model.isMatching
+import id.dagara.app.data.payments.DebtPayment
+import id.dagara.app.data.payments.DebtPaymentSubmitter
+import id.dagara.app.data.payments.DebtPaymentType
 import id.dagara.app.data.printer.PrinterErrorReason
 import id.dagara.app.data.printer.PrinterResult
+import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.sync.OfflineSessionAgeSeverity
 import id.dagara.app.ui.checkout.cement
 import kotlinx.coroutines.Dispatchers
@@ -214,6 +219,23 @@ class KasShiftViewModelTest {
         val items = (state.sheet as KasShiftSheet.Unfinished).items
         assertEquals(listOf(UnfinishedItem.Kind.CASH_ENTRY), items.map { it.kind })
         assertTrue(items.single().message, items.single().message.contains("Rp 20.000"))
+    }
+
+    @Test fun `cicilan tunai yang belum pasti diingatkan sebelum tutup shift, transfer tidak`() = onPhone {
+        start()
+        val store = RoomPendingSubmissionStore(database.pendingSubmissionDao(), ownerUserIdProvider = { "kasir-1" })
+        suspend fun leaveUncertain(customerId: String, method: String) {
+            val payment = DebtPayment(DebtPaymentType.RECEIVABLE, customerId, 50_000L, method, "", "", listOf("n-1"))
+            DebtPaymentSubmitter<Unit>(DebtPaymentType.RECEIVABLE, customerId, store) { _, _ -> RepositoryResult.Error("NETWORK_ERROR", "putus") }.send(payment)
+        }
+        leaveUncertain("cust-1", "transfer")
+        settle()
+        assertEquals(0, state.uncertainInstallmentCount)
+        leaveUncertain("cust-2", "tunai")
+        settle()
+        act(KasShiftAction.CloseShift)
+        val item = (state.sheet as KasShiftSheet.Unfinished).items.single()
+        assertEquals(UnfinishedItem.Kind.INSTALLMENT to "1 cicilan piutang tunai belum pasti", item.kind to item.title)
     }
 
     @Test fun `catatan HP dan server satu daftar tanpa kembar`() = onPhone {

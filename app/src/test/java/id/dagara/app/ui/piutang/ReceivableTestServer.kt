@@ -100,6 +100,10 @@ internal class ReceivableTestServer(customerCount: Int) {
             payments[body.text("idempotencyKey")] = body
             return reply(201, """{"data":{"id":"p-${payments.size}","amount":${body.long("amount")},"method":"${body.text("method")}"}}""")
         }
+        if (url.encodedPath.endsWith("/receipt")) {
+            val id = url.pathSegments[url.pathSegments.size - 2]
+            return reply(200, """{"data":{"payment":{"id":"$id","paymentNumber":"RCP-1","customerId":"cust-1","customerName":"Pak Budi","amount":200000,"method":"CASH"},"tenantName":"Toko","receivableRemaining":50000}}""")
+        }
         if (limit > 100) return reply(400, """{"error":{"code":"VALIDATION_ERROR","message":"limit"}}""")
         val rows = when (url.encodedPath) {
             "/api/v1/receivables/summary/customers" -> {

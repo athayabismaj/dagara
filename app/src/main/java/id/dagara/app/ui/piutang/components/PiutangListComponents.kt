@@ -40,10 +40,11 @@ internal fun PiutangPaymentRow(
     isTablet: Boolean,
     showCustomerName: Boolean,
     colors: DagaraColorTokens,
+    isReturnedOutsideDrawer: Boolean = false,
     onClick: () -> Unit,
 ) {
     TagihanPaymentRow(
-        model = payment.toPaymentRowModel(),
+        model = payment.toPaymentRowModel().copy(reversalWarning = "Uang kembali bukan dari laci".takeIf { isReturnedOutsideDrawer }),
         today = today,
         isTablet = isTablet,
         showPartyName = showCustomerName,

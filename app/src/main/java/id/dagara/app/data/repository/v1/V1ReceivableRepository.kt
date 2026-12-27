@@ -1,6 +1,7 @@
 package id.dagara.app.data.repository.v1
 
 import id.dagara.app.data.model.BatchReversalBlockerItem
+import id.dagara.app.data.model.CashLocation
 import id.dagara.app.data.model.CreateBatchReceivablePaymentCommand
 import id.dagara.app.data.model.CreateOpeningReceivableCommand
 import id.dagara.app.data.model.CreateReceivableAdjustmentCommand
@@ -13,6 +14,7 @@ import id.dagara.app.data.model.ReceivablePage
 import id.dagara.app.data.model.ReceivablePaymentAllocation
 import id.dagara.app.data.model.ReceivablePaymentHistory
 import id.dagara.app.data.model.ReceivablePaymentHistoryPage
+import id.dagara.app.data.model.ReceivablePaymentProof
 import id.dagara.app.data.model.ReceivablePaymentReceipt
 import id.dagara.app.data.model.ReverseReceivablePaymentCommand
 import id.dagara.app.data.remote.ApiEnvelope
@@ -163,6 +165,7 @@ class V1ReceivableRepository(
         val request = ReverseReceivablePaymentV1RequestDto(
             idempotencyKey = command.idempotencyKey,
             reason = reason,
+            cashSessionId = command.cashSessionId.blankToNull(),
         )
         return safeApiCall { api.reversePayment(command.paymentId, request) }.toRepositoryResult { envelope ->
             val payment = envelope.data ?: return@toRepositoryResult RepositoryResult.Error(
@@ -296,14 +299,26 @@ class V1ReceivableRepository(
     }
 
     /** Kuitansi `RCP-…`: data struk pembayaran piutang dari server. */
-    override suspend fun getReceivablePaymentReceipt(paymentId: String): RepositoryResult<ReceivablePaymentHistory> =
+    override suspend fun getReceivablePaymentReceipt(paymentId: String): RepositoryResult<ReceivablePaymentProof> =
         safeApiCall { api.paymentReceipt(paymentId) }.toRepositoryResult { envelope ->
             val receipt = envelope.data ?: return@toRepositoryResult RepositoryResult.Error("EMPTY_BODY", "Respons server kosong.")
             val history = receipt.payment.toHistory()
             RepositoryResult.Success(
-                receipt.receivableRemaining?.let { history.copy(receivableRemainingAmount = BigDecimal.valueOf(it)) } ?: history
+                ReceivablePaymentProof(
+                    payment = history.copy(
+                        receivableRemainingAmount = receipt.receivableRemaining?.rp() ?: history.receivableRemainingAmount,
+                        allocations = receipt.allocations.map { it.toAllocation() }.ifEmpty { history.allocations },
+                    ),
+                    storeName = receipt.tenantName,
+                    outletName = receipt.outletName,
+                    address = receipt.outletAddress,
+                    phone = receipt.outletPhone,
+                    header = receipt.receiptHeader,
+                    footer = receipt.receiptFooter,
+                    customerPhone = receipt.customerPhone?.takeIf(String::isNotBlank),
+                )
             )
-        }
+        }.withReceivablePaymentMessage()
 
     companion object {
         /** UI memakai `tunai`/`transfer`/`qris`; kontrak v1 `CASH`/`TRANSFER`/`QRIS`. */
@@ -323,7 +338,7 @@ class V1ReceivableRepository(
 
         /** Pesan per `error.code` pembayaran piutang (bukan dari teks server). */
         fun receivablePaymentMessage(code: String, fallback: String): String = when (code) {
-            "SESSION_NOT_OPEN" -> "Buka sesi kas terlebih dahulu untuk menerima pembayaran tunai."
+            "SESSION_NOT_OPEN" -> "Buka shift dulu untuk menerima tunai."
             "RECEIVABLE_PAYMENT_EXCEEDS_BALANCE" -> "Nominal pembayaran melebihi sisa piutang."
             "RECEIVABLE_ALREADY_PAID" -> "Piutang ini sudah lunas."
             "RECEIVABLE_NO_UNPAID" -> "Tidak ada nota piutang yang belum lunas."
@@ -439,6 +454,7 @@ internal fun ReceivablePaymentV1Dto.toReceipt(replay: Boolean) = ReceivablePayme
     receivableStatus = statusAfter,
     receivableRemainingAmount = balanceAfter.rp(),
     idempotentReplay = replay,
+    cashLocation = CashLocation.fromRaw(cashLocation),
     isBatch = isBatch,
     allocationCount = allocationCount.coerceAtLeast(1),
     allocations = allocations.map { it.toAllocation() },
@@ -478,5 +494,7 @@ internal fun ReceivablePaymentV1Dto.toHistory() = ReceivablePaymentHistory(
     reversedAt = reversedAt?.takeIf(String::isNotBlank),
     reversedByName = reversedByName?.takeIf(String::isNotBlank),
     reversalReason = reversalReason?.takeIf(String::isNotBlank),
+    cashLocation = CashLocation.fromRaw(cashLocation),
+    cashSessionId = cashSessionId?.takeIf(String::isNotBlank),
     allocations = allocations.map { it.toAllocation() },
 )

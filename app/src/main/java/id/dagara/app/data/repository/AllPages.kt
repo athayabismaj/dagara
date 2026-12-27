@@ -1,5 +1,6 @@
 package id.dagara.app.data.repository
 
+import id.dagara.app.data.model.CashLocation
 import id.dagara.app.data.model.CashSession
 import id.dagara.app.data.model.CustomerReceivableSummary
 import id.dagara.app.data.model.ManagedUser
@@ -79,6 +80,24 @@ suspend fun ReceivableRepository.getAllPaymentsOf(customerId: String): Repositor
         getReceivablePaymentsFiltered(page = page, limit = limit, customerId = customerId, entryType = "PAYMENT")
             .toPageRows { PageRows(it.data, it.total, it.totalPages) }
     }
+
+/**
+ * Id pembayaran tunai yang uangnya dikembalikan bukan dari laci. Tempat uang kembali hanya tertulis di entri pembatalannya, yang tidak
+ * pernah lebih tua dari pembayarannya.
+ */
+suspend fun ReceivableRepository.getIdsReturnedOutsideDrawer(customerId: String?, dateFrom: String?): RepositoryResult<Set<String>> {
+    val result = loadAllPages(ReceivablePaymentHistory::id) { page, limit ->
+        getReceivablePaymentsFiltered(page = page, limit = limit, customerId = customerId, method = "CASH", entryType = "REVERSAL", dateFrom = dateFrom)
+            .toPageRows { PageRows(it.data, it.total, it.totalPages) }
+    }
+    return when (result) {
+        is RepositoryResult.Success -> RepositoryResult.Success(
+            result.data.rows.filter { it.cashLocation == CashLocation.OUTSIDE_DRAWER }.mapNotNullTo(mutableSetOf()) { it.reversedPaymentId }
+        )
+        is RepositoryResult.Error -> result
+        is RepositoryResult.Exception -> result
+    }
+}
 
 /** Pelanggan yang nota belum lunasnya cocok dengan [query] menurut pencarian server (nomor nota, struk, atau nota lama). */
 suspend fun ReceivableRepository.findCustomersWithUnpaidNote(query: String): RepositoryResult<Set<String>> {

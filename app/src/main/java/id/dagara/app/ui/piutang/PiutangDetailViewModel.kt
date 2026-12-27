@@ -4,20 +4,25 @@ import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import id.dagara.app.data.model.BatchReversalBlockerItem
 import id.dagara.app.data.model.Receivable
+import id.dagara.app.data.local.database.PendingSubmissionStore
+import id.dagara.app.data.model.PaymentPartOfBatchInfo
 import id.dagara.app.data.model.ReceivablePaymentHistory
-import id.dagara.app.data.model.ReverseReceivablePaymentCommand
+import id.dagara.app.data.payments.InstallmentCancelSubmitter
 import id.dagara.app.data.repository.CustomerRepository
+import id.dagara.app.data.repository.CashReconciliationRepository
 import id.dagara.app.data.repository.ReceivableRepository
 import id.dagara.app.data.repository.RepositoryResult
+import id.dagara.app.data.repository.getIdsReturnedOutsideDrawer
 import id.dagara.app.data.repository.getAllPaymentsOf
 import id.dagara.app.data.repository.getAllReceivables
 import id.dagara.app.data.repository.loadFailureText
-import id.dagara.app.data.repository.v1.V1ReceivableRepository
 import id.dagara.app.data.sync.OfflineStatusRepository
 import id.dagara.app.ui.keuangan.shared.TagihanDetailSegment
-import id.dagara.app.ui.common.SubmissionIdempotencyTracker
+import id.dagara.app.ui.piutang.batal.CashSource
+import id.dagara.app.ui.piutang.batal.InstallmentCancelController
+import id.dagara.app.ui.piutang.batal.InstallmentCancelState
+import id.dagara.app.ui.piutang.batal.isCash
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.util.UUID
@@ -44,6 +49,8 @@ data class PiutangDetailUiState(
     val error: String? = null,
     val isOnline: Boolean = true,
     val cachedAtMillis: Long = System.currentTimeMillis(),
+    /** Pemuatan terakhir gagal, jadi yang tampil adalah data [cachedAtMillis]. */
+    val isStale: Boolean = false,
     val today: LocalDate = LocalDate.now(),
     val capabilities: PiutangCapabilities = PiutangCapabilities(),
 
@@ -51,10 +58,9 @@ data class PiutangDetailUiState(
     val selectedNote: Receivable? = null,
     val selectedPayment: ReceivablePaymentHistory? = null,
     val detailLoading: Boolean = false,
-    val cancelTarget: ReceivablePaymentHistory? = null,
-    val isCancelling: Boolean = false,
-    val cancelError: String? = null,
-    val cancelBlockers: List<BatchReversalBlockerItem> = emptyList(),
+    val cancel: InstallmentCancelState? = null,
+    /** Pembayaran batal yang uangnya dikembalikan bukan dari laci. */
+    val outsideDrawerIds: Set<String> = emptySet(),
     val whatsAppOpen: Boolean = false,
     val feedbackMessage: String? = null,
 ) {
@@ -86,8 +92,10 @@ class PiutangDetailViewModel(
     private val customerRepository: CustomerRepository? = null,
     private val offlineStatusRepository: OfflineStatusRepository? = null,
     private val capabilities: PiutangCapabilities = PiutangCapabilities(),
-    private val todayProvider: () -> LocalDate = { LocalDate.now() },
+    private val todayProvider: () -> LocalDate,
     private val keyGenerator: () -> String = { UUID.randomUUID().toString() },
+    private val pendingSubmissionStore: PendingSubmissionStore? = null,
+    private val cashReconciliationRepository: CashReconciliationRepository? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -100,9 +108,13 @@ class PiutangDetailViewModel(
     )
     val uiState: StateFlow<PiutangDetailUiState> = _uiState.asStateFlow()
 
-    private val reverseTracker = SubmissionIdempotencyTracker<String>(
-        prefix = "rcv-rev",
-        keyGenerator = keyGenerator,
+    private val cancelController = InstallmentCancelController(
+        scope = viewModelScope,
+        submitter = InstallmentCancelSubmitter(receivableRepository, pendingSubmissionStore, keyGenerator),
+        shifts = cashReconciliationRepository,
+        onChange = { cancel -> _uiState.update { it.copy(cancel = cancel) } },
+        onCancelled = ::onPaymentCancelled,
+        onOpenBatch = ::openBatchOf,
     )
 
     private var loadJob: Job? = null
@@ -124,7 +136,7 @@ class PiutangDetailViewModel(
     fun load() {
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
-            _uiState.update { it.copy(loading = true, error = null) }
+            _uiState.update { it.copy(loading = true, error = null, today = todayProvider()) }
             try {
                 val notesResult = receivableRepository.getAllReceivables(customerId)
                 val paymentsResult = if (capabilities.canViewPaymentsTab) receivableRepository.getAllPaymentsOf(customerId) else null
@@ -156,10 +168,15 @@ class PiutangDetailViewModel(
                         receivables = invoices,
                         payments = paymentsList,
                         loading = false,
+                        isStale = failure != null && invoices.isNotEmpty(),
                         error = notesResult.loadFailureText().takeIf { invoices.isEmpty() },
                         feedbackMessage = if (failure != null && invoices.isNotEmpty()) STALE_DATA else it.feedbackMessage,
                         cachedAtMillis = if (failure == null) System.currentTimeMillis() else it.cachedAtMillis,
                     )
+                }
+                if (capabilities.canManageReceivables && paymentsList.any { it.isReversed && it.isCash }) {
+                    val outside = receivableRepository.getIdsReturnedOutsideDrawer(customerId, dateFrom = null)
+                    if (outside is RepositoryResult.Success) _uiState.update { it.copy(outsideDrawerIds = outside.data) }
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -192,9 +209,7 @@ class PiutangDetailViewModel(
             it.copy(
                 selectedPayment = payment,
                 detailLoading = true,
-                cancelTarget = null,
-                cancelError = null,
-                cancelBlockers = emptyList(),
+                cancel = null,
             )
         }
         viewModelScope.launch {
@@ -217,9 +232,7 @@ class PiutangDetailViewModel(
         _uiState.update {
             it.copy(
                 detailLoading = true,
-                cancelTarget = null,
-                cancelError = null,
-                cancelBlockers = emptyList(),
+                cancel = null,
                 feedbackMessage = toastMessage ?: it.feedbackMessage,
             )
         }
@@ -243,106 +256,33 @@ class PiutangDetailViewModel(
     }
 
     fun closePaymentDetail() {
-        reverseTracker.onDialogDismissed()
-        _uiState.update {
-            it.copy(
-                selectedPayment = null,
-                detailLoading = false,
-                cancelTarget = null,
-                cancelError = null,
-                cancelBlockers = emptyList(),
-            )
-        }
+        cancelController.close()
+        _uiState.update { it.copy(selectedPayment = null, detailLoading = false) }
     }
 
     fun openCancelDialog(payment: ReceivablePaymentHistory) {
-        if (!capabilities.canManageReceivables || payment.isReversed) return
-        _uiState.update { it.copy(cancelTarget = payment, cancelError = null, cancelBlockers = emptyList()) }
+        if (capabilities.canManageReceivables && !payment.isReversed) cancelController.open(payment)
     }
 
-    fun dismissCancelDialog() {
-        reverseTracker.onDialogDismissed()
-        _uiState.update { it.copy(cancelTarget = null, cancelError = null, cancelBlockers = emptyList()) }
+    fun dismissCancelDialog() = cancelController.close()
+
+    fun chooseCashSource(source: CashSource) = cancelController.choose(source)
+
+    fun reloadCashSources() = cancelController.reloadShifts()
+
+    fun confirmCancelPayment(reason: String) = cancelController.confirm(reason)
+
+    fun checkCancelAgain() = cancelController.checkAgain()
+
+    private fun onPaymentCancelled(message: String) {
+        _uiState.update { it.copy(selectedPayment = null, feedbackMessage = message) }
+        load()
     }
 
-    fun confirmCancelPayment(reasonRaw: String) {
-        val target = _uiState.value.cancelTarget ?: return
-        if (!capabilities.canManageReceivables || _uiState.value.isCancelling) return
-        val reason = reasonRaw.trim()
-        if (reason.length < 5) {
-            _uiState.update { it.copy(cancelError = "Alasan pembatalan minimal 5 karakter.", cancelBlockers = emptyList()) }
-            return
-        }
-        val key = reverseTracker.resolveKey("${target.id}|$reason")
-        viewModelScope.launch {
-            _uiState.update { it.copy(isCancelling = true, cancelError = null, cancelBlockers = emptyList()) }
-            try {
-                when (
-                    val result = receivableRepository.reverseReceivablePayment(
-                        ReverseReceivablePaymentCommand(target.id, reason, key)
-                    )
-                ) {
-                    is RepositoryResult.Success -> {
-                        reverseTracker.onSuccess()
-                        _uiState.update {
-                            it.copy(
-                                isCancelling = false,
-                                cancelTarget = null,
-                                selectedPayment = null,
-                                cancelError = null,
-                                cancelBlockers = emptyList(),
-                                feedbackMessage = "Pembayaran dibatalkan.",
-                            )
-                        }
-                        load()
-                    }
-                    is RepositoryResult.Error -> {
-                        reverseTracker.onError(result.code, result.message)
-                        when (result.code) {
-                            "RECEIVABLE_PAYMENT_PART_OF_BATCH" -> {
-                                val batchInfo = V1ReceivableRepository.parsePaymentPartOfBatch(result.details)
-                                if (batchInfo != null) {
-                                    _uiState.update { it.copy(isCancelling = false, cancelTarget = null, cancelError = null, cancelBlockers = emptyList()) }
-                                    openPaymentDetailById(
-                                        batchInfo.batchId,
-                                        "Pembayaran ini bagian dari pembayaran gabungan ${batchInfo.paymentNumber}. Membuka pembayaran induknya.",
-                                    )
-                                } else {
-                                    _uiState.update {
-                                        it.copy(
-                                            isCancelling = false,
-                                            cancelError = "Pembayaran ini bagian dari pembayaran gabungan. Batalkan lewat pembayaran induknya.",
-                                        )
-                                    }
-                                }
-                            }
-                            "RECEIVABLE_PAYMENT_NOT_LATEST", "PAYMENT_NOT_LATEST" -> {
-                                val blockers = V1ReceivableRepository.parseBatchReversalBlockers(result.details)
-                                _uiState.update {
-                                    it.copy(
-                                        isCancelling = false,
-                                        cancelError = formatBlockingItemsMessage(blockers),
-                                        cancelBlockers = blockers,
-                                    )
-                                }
-                            }
-                            else -> _uiState.update {
-                                it.copy(isCancelling = false, cancelError = result.message, cancelBlockers = emptyList())
-                            }
-                        }
-                    }
-                    is RepositoryResult.Exception -> {
-                        reverseTracker.onException()
-                        _uiState.update {
-                            it.copy(isCancelling = false, cancelError = "Koneksi ke server gagal. Periksa jaringan lalu coba lagi.")
-                        }
-                    }
-                }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            }
-        }
-    }
+    private fun openBatchOf(batch: PaymentPartOfBatchInfo) = openPaymentDetailById(
+        paymentId = batch.batchId,
+        toastMessage = "Pembayaran ini bagian dari pembayaran gabungan ${batch.paymentNumber.ifBlank { "induk" }}. Membuka pembayaran induknya.",
+    )
 
     fun showFeedback(message: String) {
         _uiState.update { it.copy(feedbackMessage = message) }
@@ -361,6 +301,9 @@ class PiutangDetailViewModel(
             customerRepository: CustomerRepository?,
             offlineStatusRepository: OfflineStatusRepository?,
             capabilities: PiutangCapabilities,
+            pendingSubmissionStore: PendingSubmissionStore?,
+            cashReconciliationRepository: CashReconciliationRepository?,
+            today: () -> LocalDate,
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
@@ -370,6 +313,9 @@ class PiutangDetailViewModel(
                     customerRepository = customerRepository,
                     offlineStatusRepository = offlineStatusRepository,
                     capabilities = capabilities,
+                    pendingSubmissionStore = pendingSubmissionStore,
+                    cashReconciliationRepository = cashReconciliationRepository,
+                    todayProvider = today,
                 ) as T
         }
     }

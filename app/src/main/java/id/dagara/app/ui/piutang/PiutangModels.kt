@@ -6,6 +6,8 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import id.dagara.app.data.model.BatchReversalBlockerItem
+import id.dagara.app.data.payments.UncertainInstallmentCancellation
+import id.dagara.app.ui.piutang.batal.InstallmentCancelState
 import id.dagara.app.data.model.CustomerReceivableSummary
 import id.dagara.app.data.model.Receivable
 import id.dagara.app.data.model.ReceivablePaymentHistory
@@ -14,6 +16,7 @@ import id.dagara.app.data.repository.v1.AgingReport
 import id.dagara.app.data.session.SessionUser
 import id.dagara.app.navigation.AppAccessPolicy
 import id.dagara.app.navigation.AppCapability
+import id.dagara.app.ui.dashboard.isOwnerPersona
 import id.dagara.app.ui.keuangan.formatRupiahFull
 import id.dagara.app.ui.keuangan.shared.AgingCardBuckets
 import id.dagara.app.ui.keuangan.shared.FifoNoteInput
@@ -81,6 +84,7 @@ data class PiutangCapabilities(
     val canViewPaymentsTab: Boolean = true,
     val canManageReceivables: Boolean = false,
     val canLoadMembers: Boolean = false,
+    val isCashier: Boolean = false,
 ) {
     companion object {
         fun fromUser(user: SessionUser?): PiutangCapabilities {
@@ -91,6 +95,7 @@ data class PiutangCapabilities(
                 canViewPaymentsTab = AppAccessPolicy.can(caps, AppCapability.RECEIVABLE_PAYMENTS),
                 canManageReceivables = AppAccessPolicy.can(caps, AppCapability.ADJUST_RECEIVABLES),
                 canLoadMembers = AppAccessPolicy.can(caps, AppCapability.USER_MANAGEMENT),
+                isCashier = user != null && !isOwnerPersona(user.role),
             )
         }
     }
@@ -189,12 +194,14 @@ data class PiutangUiState(
 
     /** Terisi hanya bila ada pembayaran yang jawabannya belum pasti, yang tertua dulu. */
     val uncertainPayments: List<UncertainPaymentNotice> = emptyList(),
+    val uncertainCancellations: List<UncertainInstallmentCancellation> = emptyList(),
 
     // Tab Tagihan
     val tagihanFilter: PiutangTagihanFilterState = PiutangTagihanFilterState(),
     val customers: List<CustomerReceivableSummary> = emptyList(),
     /** Jumlah pelanggan menurut server; null bila belum dimuat. */
     val customerCount: Long? = null,
+    val customersLoadedAt: Long? = null,
     /** Total piutang seluruh pelanggan dari server; null bila belum dimuat. */
     val serverTotal: PiutangServerTotal? = null,
     val noteMatches: PiutangNoteMatches = PiutangNoteMatches(),
@@ -220,15 +227,15 @@ data class PiutangUiState(
     // Detail pembayaran & Batalkan pembayaran
     val selectedPayment: ReceivablePaymentHistory? = null,
     val detailLoading: Boolean = false,
-    val cancelTarget: ReceivablePaymentHistory? = null,
-    val isCancelling: Boolean = false,
-    val cancelError: String? = null,
-    val cancelBlockers: List<BatchReversalBlockerItem> = emptyList(),
+    val cancel: InstallmentCancelState? = null,
+    /** Pembayaran batal yang uangnya dikembalikan bukan dari laci. */
+    val outsideDrawerIds: Set<String> = emptySet(),
 
     // Lembar Tagih cepat (WhatsApp)
     val quickBillOpen: Boolean = false,
     val quickBillInvoicesByCustomer: Map<String, List<Receivable>> = emptyMap(),
     val quickBillLoadingCustomerId: String? = null,
+    val quickBillFailedCustomerId: String? = null,
 
     val feedbackMessage: String? = null,
 ) {
@@ -485,6 +492,8 @@ internal fun buildPiutangWhatsAppMessage(
     nearestDueDate: String?,
     format: WhatsAppMessageFormat,
     bankAccounts: List<ReceiptBankAccountDto> = emptyList(),
+    /** Menurut ringkasan pelanggan bila rincian notanya belum dimuat. */
+    unpaidCount: Long = unpaidInvoices.size.toLong(),
 ): String {
     val cleanStore = storeName.trim().ifBlank { "Toko" }
     val nearestLabel = parseLocalDate(nearestDueDate)?.let(::formatDateWithYear) ?: "-"
@@ -512,7 +521,7 @@ internal fun buildPiutangWhatsAppMessage(
             appendLine("Kami informasikan rekap tagihanmu di $cleanStore:")
             appendLine()
             appendLine("• Total sisa tagihan: $totalLabel")
-            appendLine("• Jumlah nota: ${unpaidInvoices.size} nota belum lunas")
+            appendLine("• Jumlah nota: $unpaidCount nota belum lunas")
             appendLine("• Jatuh tempo terdekat: $nearestLabel")
             appendLine()
             appendLine(transferLine)
