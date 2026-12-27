@@ -194,7 +194,7 @@ class PiutangBayarFormTest {
         val vm = open()
         vm.onAmountChanged("150000")
         assertEquals("Melunasi 1 nota. TRX-002 masih sisa Rp 50.000. 1 nota lain belum terbayar.", vm.state.outcomeText())
-        assertEquals("Rp 150.000 masuk ke laci shift Anda.", vm.state.destinationText())
+        assertEquals("Rp 150.000 masuk ke laci shiftmu.", vm.state.destinationText())
         vm.onMethodChanged(PiutangPaymentMethod.QRIS)
         assertEquals("Tidak masuk laci.", vm.state.destinationText())
         vm.selectPresetFull()

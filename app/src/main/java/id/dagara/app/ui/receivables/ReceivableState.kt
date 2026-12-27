@@ -3,7 +3,6 @@ package id.dagara.app.ui.receivables
 import id.dagara.app.data.model.Receivable
 import id.dagara.app.data.model.Customer
 import id.dagara.app.data.model.CustomerReceivableSummary
-import id.dagara.app.data.model.ReceivablePaymentReceipt
 import java.math.BigDecimal
 import java.time.LocalDate
 
@@ -19,15 +18,7 @@ data class ReceivableUiState(
     val limit: Int = RECEIVABLE_PAGE_SIZE,
     val total: Long = 0,
     val totalPages: Int = 1,
-    val selectedReceivable: Receivable? = null,
-    val paymentAmountInput: String = "",
-    val paymentMethod: ReceivablePaymentMethod = ReceivablePaymentMethod.Cash,
-    val referenceInput: String = "",
-    val notesInput: String = "",
-    val paymentIdempotencyKey: String = "",
-    val lastPaymentReceipt: ReceivablePaymentReceipt? = null,
     val isLoading: Boolean = false,
-    val isSubmittingPayment: Boolean = false,
     val isOpeningBalanceOpen: Boolean = false,
     val openingCustomerId: String = "",
     val openingAmountInput: String = "",
@@ -122,16 +113,6 @@ enum class ReceivableDueFilter(val apiValue: String?, val label: String) {
     Overdue("OVERDUE", "Lewat jatuh tempo"),
     DueToday("DUE_TODAY", "Jatuh tempo hari ini"),
     Upcoming("UPCOMING", "Akan jatuh tempo")
-}
-
-enum class ReceivablePaymentMethod(
-    val apiValue: String,
-    val label: String,
-    val description: String
-) {
-    Cash("tunai", "Tunai", "Dibayar langsung di kas"),
-    Transfer("transfer", "Transfer", "Dibayar melalui bank"),
-    Qris("qris", "QRIS", "Dibayar menggunakan QRIS")
 }
 
 internal const val RECEIVABLE_PAGE_SIZE = 100

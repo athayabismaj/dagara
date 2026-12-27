@@ -3,7 +3,6 @@ package id.dagara.app.ui.receivables
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import id.dagara.app.data.model.CreateReceivablePaymentCommand
 import id.dagara.app.data.model.CreateOpeningReceivableCommand
 import id.dagara.app.data.model.CreateReceivableAdjustmentCommand
 import id.dagara.app.data.model.Customer
@@ -18,7 +17,6 @@ import id.dagara.app.ui.common.toWholeRupiahInputText
 import id.dagara.app.ui.common.viewModelFactory
 import java.math.BigDecimal
 import java.time.LocalDate
-import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -179,34 +177,6 @@ class ReceivableViewModel(
         val state = _uiState.value
         val next = (state.page + 1).coerceAtMost(state.totalPages.coerceAtLeast(1))
         if (next != state.page) loadReceivables(next)
-    }
-
-    fun openPayment(receivable: Receivable) {
-        _uiState.update {
-            it.copy(
-                selectedReceivable = receivable,
-                paymentAmountInput = receivable.remainingAmount.toWholeRupiahInputText(),
-                paymentMethod = ReceivablePaymentMethod.Cash,
-                referenceInput = "",
-                notesInput = "",
-                paymentIdempotencyKey = "receivable-pay-${UUID.randomUUID()}",
-                lastPaymentReceipt = null,
-                errorMessage = null,
-                message = null
-            )
-        }
-    }
-
-    fun closePayment() {
-        _uiState.update { it.copy(selectedReceivable = null, isSubmittingPayment = false) }
-    }
-
-    fun dismissPaymentReceipt() {
-        _uiState.update { it.copy(lastPaymentReceipt = null) }
-    }
-
-    fun onPaymentAmountChanged(value: String) {
-        _uiState.update { it.copy(paymentAmountInput = sanitizeWholeRupiahInput(value)) }
     }
 
     fun openOpeningBalance() {
@@ -406,61 +376,6 @@ class ReceivableViewModel(
         }
     }
 
-    fun onPaymentMethodChanged(method: ReceivablePaymentMethod) {
-        _uiState.update { it.copy(paymentMethod = method) }
-    }
-
-    fun onReferenceChanged(value: String) {
-        _uiState.update { it.copy(referenceInput = value) }
-    }
-
-    fun onNotesChanged(value: String) {
-        _uiState.update { it.copy(notesInput = value) }
-    }
-
-    fun submitPayment() {
-        val state = _uiState.value
-        val receivable = state.selectedReceivable ?: return
-        val amount = validateReceivablePaymentInput(
-            state.paymentAmountInput,
-            receivable.remainingAmount,
-            state.paymentIdempotencyKey
-        ).getOrElse { return setActionError(it.message ?: "Pembayaran belum valid.") }
-        if (state.isSubmittingPayment) return
-
-        viewModelScope.launch {
-            _uiState.update { it.copy(isSubmittingPayment = true, errorMessage = null, message = null) }
-            val command = CreateReceivablePaymentCommand(
-                receivableId = receivable.id,
-                amount = amount,
-                method = state.paymentMethod.apiValue,
-                reference = state.referenceInput.trim().takeIf(String::isNotBlank),
-                notes = state.notesInput.trim().takeIf(String::isNotBlank),
-                idempotencyKey = state.paymentIdempotencyKey.ifBlank {
-                    "receivable-pay-${UUID.randomUUID()}"
-                }
-            )
-
-            when (val result = receivableRepository.createReceivablePayment(command)) {
-                is RepositoryResult.Success -> {
-                    _uiState.update {
-                        it.copy(
-                            selectedReceivable = null,
-                            isSubmittingPayment = false,
-                            lastPaymentReceipt = result.data,
-                            message = "Pembayaran piutang ${receivable.customerName} berhasil dicatat."
-                        )
-                    }
-                    loadReceivables()
-                    loadCustomerSummaries()
-                }
-
-                is RepositoryResult.Error -> setActionError(result.message)
-                is RepositoryResult.Exception -> setActionError("Pembayaran gagal dicatat karena koneksi bermasalah.")
-            }
-        }
-    }
-
     fun resetOpeningBalanceSaved() {
         _uiState.update { it.copy(isOpeningBalanceSaved = false) }
     }
@@ -538,7 +453,7 @@ class ReceivableViewModel(
     }
 
     private fun setActionError(message: String) {
-        _uiState.update { it.copy(isSubmittingPayment = false, errorMessage = message) }
+        _uiState.update { it.copy(errorMessage = message) }
     }
 
     private fun setOpeningError(message: String) {

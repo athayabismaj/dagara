@@ -104,6 +104,10 @@ Sumber: review `docs/review/REVIEW-UX-SAAS.md` (lampiran C, temuan A9) dan spesi
 | Supplier | Pemasok, Vendor | |
 | Piutang | Piutang pelanggan saja bila konteks jelas; jangan "Receivable" | Uang yang belum dibayar pelanggan. |
 | Pembayaran piutang | Pelunasan, Bayar hutang (untuk pelanggan) | |
+| Bukti bayar | Kuitansi, Receipt | Bukti pembayaran piutang. Kasir di kertas struk, pemilik di A5. Cetakan berikutnya bertanda "Cetak ulang". |
+| Tagih cepat | Quick bill, Penagihan | Menyusun pesan tagihan WhatsApp untuk satu pelanggan. |
+| Uang diambil dari | Sumber dana, Refund source | Pilihan saat pemilik membatalkan pembayaran piutang tunai: shift yang terbuka, atau "Bukan dari laci". |
+| Bukan dari laci | Di luar laci, Outside drawer | Uang yang dikembalikan tanpa mengurangi kas shift mana pun. Selalu dengan peringatan. |
 | Hutang | Utang, Payable | Uang toko ke supplier; nama menu "Hutang supplier". |
 | Pembayaran hutang | Pelunasan supplier | |
 | Saldo awal | Opening balance | "Saldo awal piutang", "Saldo awal hutang". Untuk stok: jenis penyesuaian untuk stok pertama satu produk. |

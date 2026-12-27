@@ -23,7 +23,7 @@ import java.time.Instant
 internal fun PiutangStaleNotice(loadedAtMillis: Long, colors: DagaraColorTokens, modifier: Modifier = Modifier) {
     val time = Instant.ofEpochMilli(loadedAtMillis).atZone(LocalBusinessZone.current).slipTime()
     Text(
-        "Belum bisa diperbarui. Ini data $time.",
+        "Belum bisa diperbarui. Data per $time.",
         style = keuanganTextStyle(14.sp, 20.sp, FontWeight.Medium, colors.teksPeringatan),
         modifier = modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("piutang-data-lama"),
     )

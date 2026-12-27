@@ -105,6 +105,6 @@ internal fun PiutangBayarUiState.outcomeText(): String? {
 internal fun PiutangBayarUiState.destinationText(): String? = when {
     !isForCashier || isUncertain || validationError != null -> null
     method != PiutangPaymentMethod.TUNAI -> "Tidak masuk laci."
-    shift == ReceivingShift.OPEN -> "${formatRupiahFull(enteredAmount)} masuk ke laci shift Anda."
+    shift == ReceivingShift.OPEN -> "${formatRupiahFull(enteredAmount)} masuk ke laci shiftmu."
     else -> null
 }

@@ -105,7 +105,8 @@ Layar: `ui/checkout/` (POS, keranjang, pembayaran), `ui/cashier/session/`, `ui/c
   Sebagian di `feat/redesign-kasir-k1`: Kasir, sidebar, "Tahan transaksi", dan "Transaksi diparkir"; di `feat/redesign-kasir-k1b`:
   Keranjang, diskon, dan pelanggan; di `feat/redesign-kasir-k2`: Pembayaran dan
   "Pembayaran berhasil"; di `feat/redesign-kasir-k3`: baris kas di Rincian, slip, dan WhatsApp. Halaman Kas shift selesai di
-  `feat/redesign-kasir-k3b`; Riwayat, Detail struk, Batalkan, dan Refund kasir di `feat/redesign-kasir-k4`. Sisa: lembar batalkan dan refund
+  `feat/redesign-kasir-k3b`; Riwayat, Detail struk, Batalkan, dan Refund kasir di `feat/redesign-kasir-k4`; Piutang,
+  Bayar piutang, dan bukti bayar kasir di `feat/redesign-kasir-k4b`. Sisa: lembar batalkan dan refund
   milik pemilik (`ui/cashier/transactions/TransactionActionDialogs.kt`, "Void transaksi?" dan "Full refund?"), sengaja belum diubah.
 - [ ] P1 · E7-a — Komponen offline siap pakai belum dipasang: `CatalogDiscountOfflineBadge`,
   `CachedCreditLimitInfoRow`, `UnsyncedCustomerBadge`.
@@ -272,6 +273,9 @@ Layar: `OwnerPelanggan*`, `OwnerDetailPelanggan*`, `OwnerTambahPelanggan*`, `Own
 - [ ] P1 · A1-c — Pastikan halaman Pelanggan/Supplier mendukung pintu masuk baru dari laci (Kelola) dan tab
   Keuangan (Piutang/Hutang) tanpa daftar ganda. Tambah pelanggan maksimal 3 ketukan.
 - [x] P1 · E3-e — `ui/dashboard/owner/OwnerPembayaranPiutangScreen.kt` (1.578): dihapus & digantikan paket `ui/piutang/` (`feat/redesign-keuangan-k2`).
+- [x] P1 · R-3, R-19, R-20, R-21 — Piutang kasir: bukti bayar di kertas struk, shift diperiksa sebelum mengisi, pesan Tagih cepat dari nota
+  yang baru dimuat, dan pembatalan pembayaran dengan kunci yang disimpan di HP. Alur bayar lama di `ReceivableViewModel` dan
+  `ReceivablePaymentValidation.kt` dihapus (`feat/redesign-kasir-k4b`).
 - [ ] P1 · D3-e — Warna hardcoded & tema per fitur: ~~`ui/receivables/ReceivablePaymentDialog.kt` (30)~~,
   ~~`ReceivableCustomerDetailScreen.kt` (27)~~, ~~`ReceivablePaymentScreen.kt` (21)~~, ~~`SlidingCustomerSheetViews.kt` (20)~~,
   ~~`ui/receivables/ReceivableStyle.kt`~~ (dihapus di `feat/redesign-keuangan-k2`),

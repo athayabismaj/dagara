@@ -61,7 +61,7 @@ internal fun BayarPiutangNotices(state: PiutangBayarUiState, onOpenShift: () -> 
             )
             else -> KasirNoticeCard(
                 title = "Shift belum bisa diperiksa",
-                message = "Tunai hanya tersimpan bila shift Anda sudah terbuka.",
+                message = "Tunai hanya tersimpan bila shiftmu sudah terbuka.",
                 actionLabel = if (isChecking) "Memeriksa…" else "Coba lagi",
                 onAction = { if (!isChecking) onCheckShift() },
                 testTag = "piutang-bayar-shift-tidak-diketahui",
