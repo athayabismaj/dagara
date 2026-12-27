@@ -66,9 +66,12 @@ class V1CustomerRepository(
             deviceId = deviceIdProvider(),
             clientGeneratedId = command.clientGeneratedId ?: UUID.randomUUID().toString(),
         )
-        return safeApiCall { catalogApiProvider().createCustomer(request, deviceIdProvider()) }
+        // 200: kiriman ulang, pelanggannya sudah ada di server dan mungkin sudah berutang.
+        var isResend = false
+        return safeApiCall { catalogApiProvider().createCustomer(request, deviceIdProvider()).also { isResend = it.code() == HTTP_OK } }
             .toRepositoryResult { envelope ->
                 val dto = envelope.data ?: return@toRepositoryResult RepositoryResult.Error("EMPTY_BODY", "Respons pelanggan kosong.")
+                if (isResend) return@toRepositoryResult RepositoryResult.Success(saveKeepingDebt(dto))
                 cacheBestEffort(dto)
                 RepositoryResult.Success(dto.toCustomer())
             }
@@ -92,8 +95,7 @@ class V1CustomerRepository(
         )
         return safeApiCall { catalogApiProvider().updateCustomer(id, request) }.toRepositoryResult { envelope ->
             val dto = envelope.data ?: return@toRepositoryResult RepositoryResult.Error("EMPTY_BODY", "Respons pelanggan kosong.")
-            cacheBestEffort(dto)
-            RepositoryResult.Success(dto.toCustomer())
+            RepositoryResult.Success(saveKeepingDebt(dto))
         }
     }
 
@@ -115,8 +117,7 @@ class V1CustomerRepository(
     override suspend fun activateCustomer(id: String): RepositoryResult<Customer> {
         val result = safeApiCall { catalogApiProvider().activateCustomer(id) }.toRepositoryResult { envelope ->
             val dto = envelope.data ?: return@toRepositoryResult RepositoryResult.Error("EMPTY_BODY", "Respons pelanggan kosong.")
-            cacheBestEffort(dto)
-            RepositoryResult.Success(dto.toCustomer())
+            RepositoryResult.Success(saveKeepingDebt(dto))
         }
         if (result is RepositoryResult.Error) {
             if (result.httpStatus == 409 ||
@@ -151,11 +152,32 @@ class V1CustomerRepository(
         return result
     }
 
+    /**
+     * Jawaban ubah, aktifkan, dan kiriman ulang selalu berisi piutang 0; server hanya menghitungnya di daftar dan rincian.
+     * Piutang yang sudah dikenal HP dipertahankan beserta umurnya, karena keduanya menentukan batas kredit saat offline.
+     */
+    private suspend fun saveKeepingDebt(dto: CustomerDataDto): Customer {
+        val existing = runSuspendCatching { customerDao.getByServerId(dto.id) }.getOrNull()
+        if (existing == null) {
+            val detail = runSuspendCatching { catalogApiProvider().getCustomer(dto.id).body()?.data }.getOrNull() ?: return dto.toCustomer()
+            cacheBestEffort(detail)
+            return detail.toCustomer()
+        }
+        val saved = dto.toLocalCustomerEntity(existing, clockMillis())
+            .copy(outstandingAmount = existing.outstandingAmount, updatedAt = existing.updatedAt)
+        runSuspendCatching { customerDao.upsert(saved) }
+        return dto.toCustomer().copy(outstandingAmount = existing.outstandingAmount.toBigDecimal())
+    }
+
     private suspend fun cacheBestEffort(dto: CustomerDataDto) {
         runSuspendCatching {
             val existing = customerDao.getByServerId(dto.id)
             customerDao.upsert(dto.toLocalCustomerEntity(existing, clockMillis()))
         }
+    }
+
+    private companion object {
+        const val HTTP_OK = 200
     }
 }
 
