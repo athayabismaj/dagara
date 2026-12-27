@@ -1,10 +1,5 @@
 package id.dagara.app.ui.settings.pages
 
-import android.Manifest
-import android.content.pm.PackageManager
-import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -16,13 +11,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import id.dagara.app.data.printer.PrinterConnectionType
 import id.dagara.app.data.printer.PrinterDeviceItem
 import id.dagara.app.data.validation.CredentialValidator
@@ -74,7 +68,13 @@ internal fun ColumnScope.DeviceSettingsContent(
 @Composable
 private fun PrinterCard(state: DeviceSettingsUiState, actions: DeviceSettingsActions, colors: DagaraColorTokens) {
     val form = state.form
-    val scanBluetooth = rememberBluetoothScan(actions.onScan)
+    var hasSearched by rememberSaveable(form.connectionType) { mutableStateOf(false) }
+    val bluetooth = rememberBluetoothSearch {
+        hasSearched = true
+        actions.onScan()
+    }
+    val isNothingFound = hasSearched && !state.isScanningPrinters && state.availablePrinters.isEmpty() &&
+        state.error == null && bluetooth.obstacle == null
 
     SettingsCard(title = "Printer struk", colors = colors, modifier = Modifier.testTag("settings-section-device")) {
         SettingsChoices(
@@ -91,9 +91,20 @@ private fun PrinterCard(state: DeviceSettingsUiState, actions: DeviceSettingsAct
         when (form.connectionType) {
             PrinterConnectionType.BLUETOOTH -> {
                 SettingsValue("Printer dipilih", form.printerName.ifBlank { "Belum dipilih" }, colors)
-                SettingsHint("Pasangkan printer lewat pengaturan Bluetooth HP dulu, lalu cari di sini.", colors)
+                if (isNothingFound) {
+                    SettingsWarning(
+                        "Printer belum ditemukan. Pasangkan printer di pengaturan Bluetooth HP dulu.", colors, Modifier.testTag("settings-no-printer"),
+                    )
+                } else {
+                    SettingsHint("Pasangkan printer lewat pengaturan Bluetooth HP dulu, lalu cari di sini.", colors)
+                }
+                bluetooth.obstacle?.let { BluetoothObstacleNotice(it, bluetooth.solve, colors) }
                 SettingsOutlineButton(
-                    "Cari printer", scanBluetooth, colors, Modifier.testTag("settings-scan-printers"), isLoading = state.isScanningPrinters,
+                    text = if (isNothingFound) "Cari lagi" else "Cari printer",
+                    onClick = bluetooth.search,
+                    colors = colors,
+                    modifier = Modifier.testTag("settings-scan-printers"),
+                    isLoading = state.isScanningPrinters,
                 )
                 if (state.availablePrinters.isNotEmpty()) {
                     SettingsChoices(
@@ -169,20 +180,6 @@ private fun PrinterCard(state: DeviceSettingsUiState, actions: DeviceSettingsAct
                 )
             }
         }
-    }
-}
-
-/** Android 12+ meminta izin Bluetooth sebelum daftar printer bisa dibaca. */
-@Composable
-private fun rememberBluetoothScan(onScan: () -> Unit): () -> Unit {
-    val context = LocalContext.current
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) onScan()
-    }
-    return {
-        val needsPermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
-        if (needsPermission) launcher.launch(Manifest.permission.BLUETOOTH_CONNECT) else onScan()
     }
 }
 
