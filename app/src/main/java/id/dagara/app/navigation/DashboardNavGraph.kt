@@ -24,6 +24,8 @@ import id.dagara.app.ui.dashboard.cashier.CashierMenuScreen
 import id.dagara.app.ui.dashboard.isOwnerPersona
 import id.dagara.app.ui.dashboard.owner.DashboardNavDestination
 import id.dagara.app.ui.dashboard.owner.OwnerDashboardScreen
+import id.dagara.app.ui.kasir.pengaturan.KasirSettingsShell
+import id.dagara.app.ui.kasir.pengaturan.KasirSettingsUser
 import id.dagara.app.ui.keuangan.KeuanganRoute
 import id.dagara.app.ui.onboarding.OwnerOnboardingRoute
 import id.dagara.app.ui.produk.ProdukRoute
@@ -34,6 +36,7 @@ import id.dagara.app.ui.suppliers.AdminSupplierDetailScreen
 import id.dagara.app.ui.suppliers.AdminSupplierFormScreen
 import id.dagara.app.ui.suppliers.AdminSupplierScreen
 import id.dagara.app.ui.suppliers.SupplierViewModel
+import id.dagara.app.ui.theme.rememberDagaraColors
 import id.dagara.app.ui.transaksi.TransaksiRoute
 import id.dagara.app.ui.transaksi.detail.DetailNotaPembelianRoute
 import id.dagara.app.ui.transaksi.riwayat.RiwayatPembelianRoute
@@ -366,46 +369,38 @@ internal fun NavGraphBuilder.dashboardGraph(
                     .collectAsState()
                 val externalToast = if (pinResetSuccess) "PIN baru tersimpan." else null
 
-                ProfileRoute(
-                    fallbackName = sessionUser.name,
-                    fallbackRole = sessionUser.role,
-                    profileViewModel = profileViewModel,
-                    onBack = {
-                        if (!navController.popBackStack()) {
-                            navController.navigateToCashierPosRoot()
-                        }
-                    },
-                    onEditProfileClick = null,
-                    onLogout = {
-                        if (authViewModel != null) {
-                            authViewModel.logoutCurrentDevice {
-                                navController.navigate(AppRoute.Login.route) {
-                                    popUpTo(0)
-                                    launchSingleTop = true
-                                }
+                val onLogout = { signOut(authViewModel, sessionManager, navController) }
+                KasirSettingsShell(KasirSettingsUser(sessionUser.name, sessionUser.role, onLogout), rememberDagaraColors()) {
+                    ProfileRoute(
+                        fallbackName = sessionUser.name,
+                        fallbackRole = sessionUser.role,
+                        profileViewModel = profileViewModel,
+                        onBack = {
+                            if (!navController.popBackStack()) {
+                                navController.navigateToCashierPosRoot()
                             }
-                        } else {
-                            logout(sessionManager, navController)
-                        }
-                    },
-                    onPinLocked = {
-                        sessionManager.lockForResume()
-                        navController.navigate(AppRoute.Pin.route) {
-                            popUpTo(0)
-                            launchSingleTop = true
-                        }
-                    },
-                    onNavigateToResetPin = {
-                        navController.navigate(AppRoute.ResetPin.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    forgotPinViewModel = forgotPinViewModel,
-                    externalToastMessage = externalToast,
-                    onConsumeExternalToast = {
-                        backStackEntry.savedStateHandle["profile_pin_reset_success"] = false
-                    },
-                )
+                        },
+                        onEditProfileClick = null,
+                        onLogout = onLogout,
+                        onPinLocked = {
+                            sessionManager.lockForResume()
+                            navController.navigate(AppRoute.Pin.route) {
+                                popUpTo(0)
+                                launchSingleTop = true
+                            }
+                        },
+                        onNavigateToResetPin = {
+                            navController.navigate(AppRoute.ResetPin.route) {
+                                launchSingleTop = true
+                            }
+                        },
+                        forgotPinViewModel = forgotPinViewModel,
+                        externalToastMessage = externalToast,
+                        onConsumeExternalToast = {
+                            backStackEntry.savedStateHandle["profile_pin_reset_success"] = false
+                        },
+                    )
+                }
             }
         }
 
