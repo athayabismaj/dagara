@@ -6,7 +6,9 @@ import id.dagara.app.data.model.CheckoutPreview
 import id.dagara.app.data.model.Customer
 import id.dagara.app.data.model.ProductPriceTier
 import id.dagara.app.data.repository.PosCatalogSort
+import id.dagara.app.ui.checkout.controller.LoadedOrder
 import id.dagara.app.ui.common.UiText
+import id.dagara.app.ui.kasir.shared.PagedState
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
@@ -42,7 +44,8 @@ data class CheckoutUiState(
     val productLimit: Int = 24,
     val productTotal: Long = 0,
     val productTotalPages: Int = 1,
-    val customers: List<Customer> = emptyList(),
+    /** Pelanggan di lembar pemilih. */
+    val customerList: PagedState<Customer> = PagedState(isLoading = false),
     val customerSearchQuery: String = "",
     val selectedCustomer: Customer? = null,
     /** Identitas pesanan di keranjang; kosong selama keranjang kosong. Ikut berpindah saat pesanan diparkir. */
@@ -111,7 +114,6 @@ data class CheckoutUiState(
     val cashSessionError: UiText? = null,
     val isProductLoading: Boolean = false,
     val isLoadingMoreProducts: Boolean = false,
-    val isCustomerLoading: Boolean = false,
     val isLoading: Boolean = false,
     /** Penjualan yang baru selesai; tetap ada sampai kasir memulai transaksi baru. */
     val completedSale: CompletedSale? = null,
@@ -145,6 +147,9 @@ data class CheckoutUiState(
     val quickFeedbackMessage: String? = null,
     val isReordering: Boolean = false,
     val pendingReorderConflict: PendingReorderConflict? = null,
+    val loadedOrderNotice: LoadedOrderNotice? = null,
+    /** Server menolak penawaran di keranjang saat dibayar. */
+    val isQuotationRefused: Boolean = false,
     val activeQuotationId: String? = null,
     val activeQuotationNumber: String? = null,
     val isSaveQuotationDialogOpen: Boolean = false,
@@ -155,20 +160,27 @@ data class CheckoutUiState(
     val quotationNotesInput: String = "",
     /** Sebab penawaran belum tersimpan, ditulis di lembarnya. */
     val quotationError: String? = null,
+    /** Jawaban penyimpanan penawaran terakhir hilang; daftarnya perlu diperiksa sebelum menyimpan lagi. */
+    val isQuotationSaveUncertain: Boolean = false,
 ) {
     /** Pesanan di keranjang belum pasti tersimpan: terkunci sampai diperiksa. */
     val hasAmbiguousCheckout: Boolean get() = activeOrderId in uncertainOrderIds
 }
 
-data class PendingReorderConflict(
-    val receiptNumber: String,
-    val plan: CheckoutReorderPlan,
-    val customer: Customer? = null,
-    val resolvedProducts: Map<String, ReorderResolvedProduct> = emptyMap(),
-    val quotationId: String? = null,
-    val quotationNumber: String? = null,
-    val transactionDiscount: CheckoutDiscount? = null,
-)
+/** Nota lama disalin saat keranjang masih berisi. */
+data class PendingReorderConflict(val receiptNumber: String, val order: LoadedOrder)
+
+/** Yang perlu dibaca kasir setelah nota lama atau penawaran dimuat. */
+data class LoadedOrderNotice(
+    val title: String,
+    /** Satu kalimat per barang yang dilewati atau jumlahnya berubah. */
+    val problems: List<String> = emptyList(),
+    val note: String? = null,
+    /** Nama pesanan sebelumnya yang baru saja ditahan. */
+    val parkedNote: String? = null,
+) {
+    val isWorthReading: Boolean get() = problems.isNotEmpty() || note != null || parkedNote != null
+}
 
 data class HeldCart(
     val id: String = java.util.UUID.randomUUID().toString(),
@@ -202,12 +214,6 @@ data class ActiveCashSessionUi(
     val status: String,
     val sessionNumber: String? = null,
 )
-
-/** Sesi yang hanya ada di perangkat (belum punya id server) → mutasi kas wajib lewat antrean lokal. */
-fun ActiveCashSessionUi?.isLocalOnlySession(): Boolean {
-    val id = this?.serverId?.trim().orEmpty()
-    return id.isEmpty() || id.startsWith("LOCAL-", ignoreCase = true)
-}
 
 data class Product(
     val productId: String,

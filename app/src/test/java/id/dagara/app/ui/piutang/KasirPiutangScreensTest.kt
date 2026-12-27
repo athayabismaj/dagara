@@ -1,4 +1,4 @@
-package id.dagara.app.ui.dashboard.cashier
+package id.dagara.app.ui.piutang
 
 import android.app.Application
 import androidx.compose.runtime.Composable
@@ -13,7 +13,6 @@ import id.dagara.app.data.model.CreateOpeningReceivableCommand
 import id.dagara.app.data.model.CreateReceivableAdjustmentCommand
 import id.dagara.app.data.model.CreateReceivablePaymentCommand
 import id.dagara.app.data.model.CustomerReceivableSummaryPage
-import id.dagara.app.data.model.QuotationStatus
 import id.dagara.app.data.model.Receivable
 import id.dagara.app.data.model.ReceivablePage
 import id.dagara.app.data.model.ReceivablePaymentHistory
@@ -24,28 +23,8 @@ import id.dagara.app.data.repository.ReceivableRepository
 import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.session.SessionUser
 import id.dagara.app.navigation.ServerCapability
-import id.dagara.app.ui.piutang.PiutangCapabilities
-import id.dagara.app.ui.piutang.PiutangDetailScreen
-import id.dagara.app.ui.piutang.PiutangRoute
-import id.dagara.app.ui.piutang.PiutangScreen
-import id.dagara.app.ui.piutang.PiutangTab
-import id.dagara.app.ui.piutang.samplePiutangDetailUiState
-import id.dagara.app.ui.piutang.samplePiutangPayments
-import id.dagara.app.ui.piutang.samplePiutangUiState
-import id.dagara.app.ui.customers.CustomerDetailUiState
-import id.dagara.app.ui.customers.CustomerFormUiState
-import id.dagara.app.ui.customers.CustomerListUiState
-import id.dagara.app.ui.dashboard.owner.CustomerSortOrder
-import id.dagara.app.ui.dashboard.owner.OwnerDetailPelangganRoute
-import id.dagara.app.ui.dashboard.owner.OwnerPelangganRoute
-import id.dagara.app.ui.dashboard.owner.OwnerPenawaranRoute
-import id.dagara.app.ui.dashboard.owner.OwnerSaldoAwalPiutangRoute
-import id.dagara.app.ui.dashboard.owner.OwnerTambahPelangganRoute
-import id.dagara.app.ui.dashboard.owner.sampleReferenceCustomers
-import id.dagara.app.ui.dashboard.owner.sampleReferenceQuotationDetail
-import id.dagara.app.ui.dashboard.owner.sampleReferenceQuotations
-import id.dagara.app.ui.quotations.QuotationsUiState
-import id.dagara.app.ui.receivables.ReceivableUiState
+import id.dagara.app.ui.kasir.shell.KasirShell
+import id.dagara.app.ui.kasir.shell.KasirMenu
 import id.dagara.app.ui.theme.DagaraTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -58,31 +37,15 @@ import org.robolectric.annotation.GraphicsMode
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], application = Application::class)
-class CashierUnifiedOwnerScreensTest {
+class KasirPiutangScreensTest {
 
     @get:Rule
     val composeRule = createComposeRule()
 
     @Composable
-    private fun CashierHostWrapper(
-        activeDestination: CashierDestination,
-        onBack: () -> Unit = {},
-        onCustomersClick: () -> Unit = {},
-        onReceivablePaymentsClick: () -> Unit = {},
-        content: @Composable () -> Unit,
-    ) {
+    private fun CashierHostWrapper(content: @Composable () -> Unit) {
         DagaraTheme {
-            CashierOwnerScreenHost(
-                userName = "Kasir Andi",
-                role = "kasir",
-                activeDestination = activeDestination,
-                onBack = onBack,
-                onLogout = {},
-                onCustomersClick = onCustomersClick,
-                onReceivablePaymentsClick = onReceivablePaymentsClick,
-            ) {
-                content()
-            }
+            KasirShell(userName = "Kasir Andi", role = "kasir", activeMenu = KasirMenu.LAPORAN, onLogout = {}) { content() }
         }
     }
 
@@ -103,10 +66,7 @@ class CashierUnifiedOwnerScreensTest {
             CompositionLocalProvider(
                 LocalAdminDestinationNavigator provides { dest -> visitedAdminDest.add(dest) }
             ) {
-                CashierHostWrapper(
-                    activeDestination = CashierDestination.Receivables,
-                    onBack = { backClicks++ },
-                ) {
+                CashierHostWrapper {
                     PiutangScreen(
                         state = samplePiutangUiState(PiutangTab.TAGIHAN, cashierCaps),
                         showBackButton = true,
@@ -154,9 +114,7 @@ class CashierUnifiedOwnerScreensTest {
         )
 
         composeRule.setContent {
-            CashierHostWrapper(
-                activeDestination = CashierDestination.Receivables,
-            ) {
+            CashierHostWrapper {
                 PiutangScreen(
                     state = samplePiutangUiState(PiutangTab.TAGIHAN, cashierCaps).copy(customers = emptyList()),
                     showBackButton = false,
@@ -193,10 +151,7 @@ class CashierUnifiedOwnerScreensTest {
         )
 
         composeRule.setContent {
-            CashierHostWrapper(
-                activeDestination = CashierDestination.Receivables,
-                onBack = { backClicks++ },
-            ) {
+            CashierHostWrapper {
                 PiutangScreen(
                     state = samplePiutangUiState(PiutangTab.TAGIHAN, cashierCaps),
                     showBackButton = false,
@@ -247,164 +202,12 @@ class CashierUnifiedOwnerScreensTest {
     }
 
     @Test
-    @Config(qualifiers = "w412dp-h915dp-mdpi")
-    fun phonePelangganListUsesCashierChromeAndBackWorks() {
-        val customers = sampleReferenceCustomers()
-        var listBackClicks = 0
-
-        composeRule.setContent {
-            CashierHostWrapper(
-                activeDestination = CashierDestination.Customers,
-                onBack = { listBackClicks++ },
-            ) {
-                OwnerPelangganRoute(
-                    uiState = CustomerListUiState(
-                        customers = customers,
-                        totalCustomers = customers.size.toLong(),
-                        page = 1,
-                        totalPages = 1,
-                        isLoading = false,
-                    ),
-                    canManage = true,
-                    isSearchExpanded = false,
-                    sortOrder = CustomerSortOrder.NAME_ASC,
-                    onOpenSearch = {},
-                    onCloseSearch = {},
-                    onSearchChanged = {},
-                    onOpenFilter = {},
-                    onAddCustomerClick = {},
-                    onCustomerDetailClick = {},
-                    onRefresh = {},
-                    onLoadNextPage = {},
-                    onRetryLoadMore = {},
-                    onBack = { listBackClicks++ },
-                    onDashboardClick = {},
-                    onDismissMessage = {},
-                    loadingContent = {},
-                    errorContent = {},
-                )
-            }
-        }
-
-        composeRule.onNodeWithTag("nav-HOME").assertDoesNotExist()
-        composeRule.onNodeWithTag("pelanggan-back-btn").performClick()
-        assertEquals(1, listBackClicks)
-    }
-
-    @Test
-    @Config(qualifiers = "w412dp-h915dp-mdpi")
-    fun phonePelangganDetailUsesCashierChromeAndBackWorks() {
-        val customers = sampleReferenceCustomers()
-        var detailBackClicks = 0
-
-        composeRule.setContent {
-            CashierHostWrapper(
-                activeDestination = CashierDestination.Customers,
-                onBack = { detailBackClicks++ },
-            ) {
-                OwnerDetailPelangganRoute(
-                    uiState = CustomerDetailUiState(
-                        customer = customers.first(),
-                        isLoading = false,
-                    ),
-                    canManage = true,
-                    onBack = { detailBackClicks++ },
-                    onRetry = {},
-                    onEditCustomerClick = {},
-                    onDeactivateConfirm = {},
-                    onClearActionError = {},
-                    onDeactivatedReset = {},
-                    onDashboardClick = {},
-                    isOnlineOverride = true,
-                )
-            }
-        }
-
-        composeRule.onNodeWithTag("detail-pelanggan-back-btn").performClick()
-        assertEquals(1, detailBackClicks)
-    }
-
-    @Test
-    @Config(qualifiers = "w412dp-h915dp-mdpi")
-    fun phonePelangganFormUsesCashierChromeAndBackWorks() {
-        var formBackClicks = 0
-
-        composeRule.setContent {
-            CashierHostWrapper(
-                activeDestination = CashierDestination.Customers,
-                onBack = { formBackClicks++ },
-            ) {
-                OwnerTambahPelangganRoute(
-                    uiState = CustomerFormUiState(),
-                    onInputChanged = {},
-                    onSave = {},
-                    onSavedReset = {},
-                    onBack = { formBackClicks++ },
-                    onDashboardClick = {},
-                )
-            }
-        }
-
-        composeRule.onNodeWithTag("tambah-pelanggan-back-btn").performClick()
-        assertEquals(1, formBackClicks)
-    }
-
-    @Test
-    @Config(qualifiers = "w1024dp-h768dp-mdpi")
-    fun tabletPelangganListUsesCashierSidebarNotOwnerNavRail() {
-        val customers = sampleReferenceCustomers()
-        var backClicks = 0
-
-        composeRule.setContent {
-            CashierHostWrapper(
-                activeDestination = CashierDestination.Customers,
-                onBack = { backClicks++ },
-            ) {
-                OwnerPelangganRoute(
-                    uiState = CustomerListUiState(
-                        customers = customers,
-                        totalCustomers = customers.size.toLong(),
-                        page = 1,
-                        totalPages = 1,
-                        isLoading = false,
-                    ),
-                    canManage = true,
-                    isSearchExpanded = false,
-                    sortOrder = CustomerSortOrder.NAME_ASC,
-                    onOpenSearch = {},
-                    onCloseSearch = {},
-                    onSearchChanged = {},
-                    onOpenFilter = {},
-                    onAddCustomerClick = {},
-                    onCustomerDetailClick = {},
-                    onRefresh = {},
-                    onLoadNextPage = {},
-                    onRetryLoadMore = {},
-                    onBack = { backClicks++ },
-                    onDashboardClick = {},
-                    onDismissMessage = {},
-                    loadingContent = {},
-                    errorContent = {},
-                )
-            }
-        }
-
-        composeRule.onNodeWithTag("kasir-sidebar-full").assertIsDisplayed()
-        composeRule.onNodeWithTag("nav-HOME").assertDoesNotExist()
-        composeRule.onNodeWithTag("pelanggan-back-btn").performClick()
-        assertEquals(1, backClicks)
-    }
-
-    @Test
     @Config(qualifiers = "w1024dp-h768dp-mdpi")
     fun tabletDetailPiutangUsesCashierSidebarAndBackWorks() {
         var detailBackClicks = 0
 
         composeRule.setContent {
-            CashierHostWrapper(
-                activeDestination = CashierDestination.Receivables,
-                onBack = { detailBackClicks++ },
-            ) {
+            CashierHostWrapper {
                 PiutangDetailScreen(
                     state = samplePiutangDetailUiState().copy(
                         capabilities = PiutangCapabilities(
@@ -431,39 +234,6 @@ class CashierUnifiedOwnerScreensTest {
     }
 
     @Test
-    @Config(qualifiers = "w1024dp-h768dp-mdpi")
-    fun tabletSaldoAwalUsesCashierSidebarAndBackWorks() {
-        var openingBackClicks = 0
-
-        composeRule.setContent {
-            CashierHostWrapper(
-                activeDestination = CashierDestination.Receivables,
-                onBack = { openingBackClicks++ },
-            ) {
-                OwnerSaldoAwalPiutangRoute(
-                    uiState = ReceivableUiState(isLoading = false),
-                    onOpenCustomerPicker = {},
-                    onAmountChanged = {},
-                    onLegacyInvoiceChanged = {},
-                    onPickDebtDate = {},
-                    onPickDueDate = {},
-                    onNotesChanged = {},
-                    onSubmit = {},
-                    onDismissError = {},
-                    onBack = { openingBackClicks++ },
-                    onDashboardClick = {},
-                    onReceivablesClick = {},
-                )
-            }
-        }
-
-        composeRule.onNodeWithTag("kasir-sidebar-full").assertIsDisplayed()
-        composeRule.onNodeWithTag("nav-FINANCE").assertDoesNotExist()
-        composeRule.onNodeWithTag("opening-receivable-back-btn").performClick()
-        assertEquals(1, openingBackClicks)
-    }
-
-    @Test
     @Config(qualifiers = "w412dp-h915dp-mdpi")
     fun pembayaranPiutangShowsCashierBottomNavHidesReversalAndBackWorks() {
         val cashierCaps = PiutangCapabilities(
@@ -476,9 +246,7 @@ class CashierUnifiedOwnerScreensTest {
             .copy(selectedPayment = samplePiutangPayments().first())
 
         composeRule.setContent {
-            CashierHostWrapper(
-                activeDestination = CashierDestination.ReceivablePayments,
-            ) {
+            CashierHostWrapper {
                 PiutangScreen(
                     state = state,
                     showBackButton = false,
@@ -496,60 +264,6 @@ class CashierUnifiedOwnerScreensTest {
 
         composeRule.onNodeWithTag("nav-FINANCE").assertDoesNotExist()
         composeRule.onNodeWithTag("piutang-payment-cancel-btn").assertDoesNotExist()
-    }
-
-    @Test
-    @Config(qualifiers = "w1024dp-h768dp-mdpi")
-    fun penawaranShowsCashierSidebarSupportsConvertToPosAndBackWorks() {
-        val sample = sampleReferenceQuotations()
-        val detail = sampleReferenceQuotationDetail().copy(status = QuotationStatus.SENT)
-        var backClicks = 0
-        var convertedCount = 0
-
-        composeRule.setContent {
-            CashierHostWrapper(
-                activeDestination = CashierDestination.TransactionHistory,
-                onBack = { backClicks++ },
-            ) {
-                OwnerPenawaranRoute(
-                    uiState = QuotationsUiState(
-                        quotations = sample,
-                        total = sample.size.toLong(),
-                        page = 1,
-                        totalPages = 1,
-                        selectedDetail = detail,
-                    ),
-                    storeName = "TB Maju Jaya",
-                    canConvertToPos = true,
-                    isSearchExpanded = false,
-                    showFilterPopup = false,
-                    onOpenSearch = {},
-                    onCloseSearch = {},
-                    onSearchChanged = {},
-                    onOpenFilter = {},
-                    onDismissFilter = {},
-                    onApplyFilter = { _, _, _, _ -> },
-                    onResetFilters = {},
-                    onOpenDetail = {},
-                    onDismissDetail = {},
-                    onUpdateStatus = { _, _ -> },
-                    onConvertToTransaction = { convertedCount++ },
-                    onRefresh = {},
-                    onLoadNextPage = {},
-                    onRetryLoadMore = {},
-                    onBack = { backClicks++ },
-                    onDismissMessage = {},
-                    autoFocusSearch = false,
-                )
-            }
-        }
-
-        composeRule.onNodeWithTag("kasir-sidebar-full").assertIsDisplayed()
-        composeRule.onNodeWithTag("nav-TRANSACTIONS").assertDoesNotExist()
-        composeRule.onNodeWithTag("quotation-detail-convert").assertIsDisplayed().performClick()
-        assertEquals(1, convertedCount)
-        composeRule.onNodeWithTag("quotations-back-btn").performClick()
-        assertEquals(1, backClicks)
     }
 
     @Test

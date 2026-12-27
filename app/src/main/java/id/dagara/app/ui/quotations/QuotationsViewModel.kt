@@ -188,27 +188,6 @@ class QuotationsViewModel(
         loadQuotations(page = 1)
     }
 
-    fun onStatusSelected(status: String) {
-        _uiState.update { it.copy(selectedStatus = status) }
-        loadQuotations(page = 1)
-    }
-
-    fun clearStatusFilter() {
-        _uiState.update { it.copy(selectedStatus = ALL_QUOTATION_STATUSES) }
-        loadQuotations(page = 1)
-    }
-
-    fun clearDateFilter() {
-        _uiState.update {
-            it.copy(
-                selectedPeriodPreset = "Semua",
-                startDate = null,
-                endDate = null,
-            )
-        }
-        loadQuotations(page = 1)
-    }
-
     fun resetFilters() {
         _uiState.update {
             it.copy(
@@ -275,16 +254,6 @@ class QuotationsViewModel(
                 }
             }
         }
-    }
-
-    fun nextPage() {
-        val s = _uiState.value
-        if (s.page < s.totalPages) loadQuotations(s.page + 1)
-    }
-
-    fun previousPage() {
-        val s = _uiState.value
-        if (s.page > 1) loadQuotations(s.page - 1)
     }
 
     fun clearActionMessage() {

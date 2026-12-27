@@ -168,6 +168,3 @@ internal fun PersistedActiveCartDraft.parsedDeliveryFee(): BigDecimal =
 
 internal fun PersistedHeldCartDraft.parsedDeliveryFee(): BigDecimal =
     deliveryFee.toBigDecimalOrNull()?.coerceAtLeast(BigDecimal.ZERO) ?: BigDecimal.ZERO
-
-internal fun PersistedCustomerSnapshot?.toFallbackOrNull(): Customer? =
-    this?.toFallbackCustomerOrNull()

@@ -10,6 +10,8 @@ import id.dagara.app.data.repository.QuotationRepository
 import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.ui.transaksi.barangmasuk.unusedProxy
 import java.math.BigDecimal
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -65,35 +67,36 @@ class CheckoutQuotationBehaviorTest {
         assertFalse(vm.uiState.value.isReordering)
     }
 
-    @Test fun `keranjang yang berisi menunggu pilihan ganti atau tambahkan`() = runTest(dispatcher) {
+    @Test fun `keranjang yang berisi menunggu pilihan tahan atau tambahkan`() = runTest(dispatcher) {
         val vm = openApp()
         vm.addProduct(posProduct("A"))
         vm.reorderFromTransaction(receipt("A" to 2, "B" to 1))
         advanceUntilIdle()
         assertEquals(listOf("A 1"), vm.rows())
-        vm.resolveReorderConflict(replaceExisting = false)
+        vm.quotations.resolveReorderConflict(holdCurrent = false)
         assertEquals(listOf("A 3", "B 1"), vm.rows())
 
         vm.reorderFromTransaction(receipt("B" to 2))
         advanceUntilIdle()
-        vm.dismissReorderConflict()
+        vm.quotations.dismissReorderConflict()
         assertEquals(listOf("A 3", "B 1"), vm.rows())
 
         vm.reorderFromTransaction(receipt("B" to 2))
         advanceUntilIdle()
-        vm.resolveReorderConflict(replaceExisting = true)
+        vm.quotations.resolveReorderConflict(holdCurrent = true)
         assertEquals(listOf("B 2"), vm.rows())
+        assertEquals("yang lama ditahan, bukan dibuang", listOf("A 3", "B 1"), vm.uiState.value.heldCarts.single().items.map { "${it.sku} ${it.quantity}" })
         assertNull(vm.uiState.value.pendingReorderConflict)
     }
 
     @Test fun `menyimpan penawaran mengirim isi keranjang dan membiarkan keranjangnya`() = runTest(dispatcher) {
         val vm = openApp()
-        vm.openSaveQuotationDialog()
+        vm.quotationSaving.open()
         assertFalse(vm.uiState.value.isSaveQuotationDialogOpen)
         vm.addProduct(posProduct("A"))
-        vm.openSaveQuotationDialog()
-        vm.onQuotationNotesChanged("Teras")
-        vm.submitQuotation()
+        vm.quotationSaving.open()
+        vm.quotationSaving.onNotesChanged("Teras")
+        vm.quotationSaving.submit()
         advanceUntilIdle()
 
         assertEquals("Teras", quotations.created.single().notes)
@@ -102,29 +105,71 @@ class CheckoutQuotationBehaviorTest {
     }
 
     @Test fun `gagal menyimpan penawaran membiarkan lembarnya terbuka`() = runTest(dispatcher) {
-        quotations.failure = RepositoryResult.Error("VALIDATION", "Belum bisa disimpan.")
+        quotations.failure = RepositoryResult.Error("VALIDATION_ERROR", "Belum bisa disimpan.", httpStatus = 400)
         val vm = openApp()
         vm.addProduct(posProduct("A"))
-        vm.openSaveQuotationDialog()
-        vm.submitQuotation()
+        vm.quotationSaving.open()
+        vm.quotationSaving.submit()
         advanceUntilIdle()
         assertTrue(vm.uiState.value.isSaveQuotationDialogOpen)
         assertEquals("Belum bisa disimpan.", vm.uiState.value.quotationError)
-        vm.openSaveQuotationDialog()
+        vm.quotationSaving.open()
         assertNull(vm.uiState.value.quotationError)
+    }
+
+    @Test fun `dua ketukan simpan hanya mengirim satu penawaran`() = runTest(dispatcher) {
+        val vm = openApp()
+        vm.addProduct(posProduct("A"))
+        vm.quotationSaving.open()
+        vm.quotationSaving.submit()
+        vm.quotationSaving.submit()
+        advanceUntilIdle()
+        assertEquals(1, quotations.created.size)
+    }
+
+    @Test fun `jawaban yang hilang tidak dikirim ulang dan disebut belum pasti`() = runTest(dispatcher) {
+        val unclear = listOf(
+            RepositoryResult.Exception(SocketTimeoutException("lama")),
+            RepositoryResult.Error("HTTP_502", "gangguan", httpStatus = 502),
+        )
+        unclear.forEach { answer ->
+            quotations.created.clear()
+            quotations.failure = answer
+            val vm = openApp()
+            vm.addProduct(posProduct("A"))
+            vm.quotationSaving.open()
+            vm.quotationSaving.submit()
+            advanceUntilIdle()
+            assertEquals(1, quotations.created.size)
+            assertTrue(vm.uiState.value.isQuotationSaveUncertain && vm.uiState.value.isSaveQuotationDialogOpen)
+
+            vm.quotationSaving.onListOpened()
+            assertFalse(vm.uiState.value.isQuotationSaveUncertain || vm.uiState.value.isSaveQuotationDialogOpen)
+        }
+    }
+
+    @Test fun `koneksi yang tidak pernah tersambung pasti belum tersimpan`() = runTest(dispatcher) {
+        quotations.failure = RepositoryResult.Exception(UnknownHostException("mati"))
+        val vm = openApp()
+        vm.addProduct(posProduct("A"))
+        vm.quotationSaving.open()
+        vm.quotationSaving.submit()
+        advanceUntilIdle()
+        assertFalse(vm.uiState.value.isQuotationSaveUncertain)
+        assertEquals("Belum tersimpan. Simpan penawaran butuh internet.", vm.uiState.value.quotationError)
     }
 
     @Test fun `penawaran memakai nama yang diketik, dan nama saja untuk pelanggan yang belum terkirim`() = runTest(dispatcher) {
         val vm = openApp()
         vm.addProduct(posProduct("A"))
         fun save() {
-            vm.openSaveQuotationDialog()
-            vm.submitQuotation()
+            vm.quotationSaving.open()
+            vm.quotationSaving.submit()
             advanceUntilIdle()
         }
-        vm.openSaveQuotationDialog()
-        vm.onQuotationNameChanged("  Proyek Ruko ")
-        vm.submitQuotation()
+        vm.quotationSaving.open()
+        vm.quotationSaving.onNameChanged("  Proyek Ruko ")
+        vm.quotationSaving.submit()
         advanceUntilIdle()
         val ratna = Customer("kunci-hp", "Bu Ratna", null, null, false, BigDecimal.ZERO, 0, true, "", "", isUnsent = true)
         vm.selectCustomer(ratna)

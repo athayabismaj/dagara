@@ -35,8 +35,6 @@ import id.dagara.app.data.session.SessionManager
 import id.dagara.app.data.session.TokenStore
 import id.dagara.app.ui.auth.LocalQuickPinLockClockConfig
 import id.dagara.app.ui.auth.QuickPinLockClockConfig
-import id.dagara.app.ui.dashboard.admin.AdminDashboardShell
-import id.dagara.app.ui.dashboard.admin.AdminDestination
 import id.dagara.app.ui.kasir.shell.KasirMenu
 import id.dagara.app.ui.kasir.shell.KasirShell
 import id.dagara.app.ui.kasir.shell.rememberKasirDrawerState
@@ -156,10 +154,9 @@ class KasirLockHostTest {
     fun `halaman yang dipakai bersama pemilik juga bisa dikunci`() {
         val harness = createPinHarness()
         tampilkan(harness) {
-            AdminDashboardShell(
-                userName = "Budi Santoso", role = "kasir", activeDestination = AdminDestination.Receivables,
-                onDashboardClick = {}, onProductsClick = {}, onLogout = {},
-            ) { modifier -> Box(modifier = modifier.fillMaxSize()) }
+            KasirShell(userName = "Budi Santoso", role = "kasir", activeMenu = KasirMenu.LAPORAN, onLogout = {}) {
+                Box(modifier = Modifier.fillMaxSize())
+            }
         }
         kunci()
         ketik("654321")

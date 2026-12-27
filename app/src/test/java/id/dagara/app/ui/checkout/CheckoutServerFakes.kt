@@ -52,7 +52,7 @@ internal class FakeCheckoutServer(
     /** Total setelah diskon barang dan diskon nota, seperti yang dihitung server. */
     private fun totalOf(items: List<CheckoutSubmitItem>, quotationId: String?, discount: CheckoutDiscount?): Long {
         val afterItems = items.sumOf { item ->
-            val line = item.quantity * priceFor(quotationId).toBigDecimal()
+            val line = item.quantity * (priceFor(quotationId) * factorOf(item.unitId)).toBigDecimal()
             line - item.discountRequest.amountOn(line)
         }
         return (afterItems - discount.amountOn(afterItems)).toLong()
@@ -63,6 +63,11 @@ internal class FakeCheckoutServer(
         DiscountType.PERCENTAGE -> gross * value / BigDecimal(100)
         DiscountType.FIXED_AMOUNT -> value
     }
+
+    /** Isi satu satuan kedua dalam satuan dasar, menurut id satuannya. */
+    var unitFactors = emptyMap<String, Long>()
+
+    private fun factorOf(unitId: String?): Long = unitFactors[unitId] ?: 1L
 
     private fun priceFor(quotationId: String?): Long = quotationId?.let(quotePrices::get) ?: catalogPrice
 
@@ -76,7 +81,7 @@ internal class FakeCheckoutServer(
                 checkoutAttemptId = if (needsApproval) "attempt-${previews.size}" else "attempt-${command.items.hashCode()}",
                 discountFingerprint = "fp",
                 items = command.items.map {
-                    val line = it.quantity.multiply(price)
+                    val line = it.quantity.multiply(price).multiply(factorOf(it.unitId).toBigDecimal())
                     CheckoutPreviewItem(it.productId, it.quantity, price, line, null, BigDecimal.ZERO, BigDecimal.ZERO, line)
                 },
                 grossSubtotal = total,

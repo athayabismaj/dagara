@@ -14,6 +14,7 @@ import id.dagara.app.ui.checkout.CheckoutUiState
 import id.dagara.app.ui.dashboard.owner.berandaTextStyle
 import id.dagara.app.ui.kasir.keranjang.components.KeranjangCustomerCard
 import id.dagara.app.ui.kasir.shared.KasirFieldNote
+import id.dagara.app.ui.kasir.shared.KasirOutlineButton
 import id.dagara.app.ui.kasir.shared.KasirSheet
 import id.dagara.app.ui.kasir.shared.KasirTextField
 import id.dagara.app.ui.keuangan.shared.PrimarySheetButton
@@ -29,6 +30,8 @@ internal fun SimpanPenawaranSheet(
     onNotesChanged: (String) -> Unit,
     onSave: () -> Unit,
     onDismiss: () -> Unit,
+    /** Membuka daftar penawaran untuk memeriksa kiriman yang belum pasti. */
+    onOpenList: () -> Unit,
     colors: DagaraColorTokens = rememberDagaraColors(),
 ) {
     val isSaving = state.isSavingQuotation
@@ -39,9 +42,15 @@ internal fun SimpanPenawaranSheet(
         onDismiss = { if (!isSaving) onDismiss() },
         colors = colors,
         footer = {
+            val canSave = !isSaving && (customer != null || state.quotationNameInput.isNotBlank())
+            if (state.isQuotationSaveUncertain && !isSaving) {
+                KasirOutlineButton("Simpan lagi", onSave, "penawaran-simpan-lagi", colors, Modifier.weight(1f), enabled = canSave)
+                PrimarySheetButton("Periksa daftar", enabled = true, colors, onOpenList, "penawaran-periksa", modifier = Modifier.weight(1f))
+                return@KasirSheet
+            }
             PrimarySheetButton(
                 label = if (isSaving) "Menyimpan…" else "Simpan penawaran",
-                enabled = !isSaving && (customer != null || state.quotationNameInput.isNotBlank()),
+                enabled = canSave,
                 colors = colors,
                 onClick = onSave,
                 testTag = "penawaran-simpan",
@@ -85,6 +94,16 @@ internal fun SimpanPenawaranSheet(
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
         )
         state.quotationError?.let { KasirFieldNote(it, "penawaran-galat", colors, isError = true) }
+        if (state.isQuotationSaveUncertain && !isSaving) {
+            KasirFieldNote(
+                "Jawaban server tidak sampai, jadi penawaran ini belum pasti tersimpan. Aplikasi tidak mengirimnya ulang. " +
+                    "Periksa daftar penawaran dulu; simpan lagi hanya bila belum ada di sana.",
+                "penawaran-belum-pasti",
+                colors,
+                isError = true,
+                scrollsIntoView = true,
+            )
+        }
         KasirFieldNote("Stok tidak berkurang dan isi keranjang tidak berubah.", "penawaran-keterangan", colors)
     }
 }

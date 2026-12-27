@@ -26,7 +26,6 @@ import id.dagara.app.data.model.CustomerReceivableSummary
 import id.dagara.app.ui.common.parseWholeRupiahInput
 import id.dagara.app.ui.components.TopFloatingCapsule
 import id.dagara.app.ui.dashboard.LocalBackofficePageNavigation
-import id.dagara.app.ui.dashboard.cashier.LocalCashierScreenChrome
 import id.dagara.app.ui.dashboard.admin.AdminDestination
 import id.dagara.app.ui.dashboard.admin.LocalAdminDestinationNavigator
 import id.dagara.app.ui.receivables.ReceivableUiState
@@ -59,8 +58,7 @@ internal fun OwnerSaldoAwalPiutangRoute(
 ) {
     val destinationNavigator = LocalAdminDestinationNavigator.current
     val pageBack = LocalBackofficePageNavigation.current.onBack
-    val cashierChrome = LocalCashierScreenChrome.current
-    val navigateBack: () -> Unit = pageBack ?: cashierChrome?.onBack ?: onBack ?: onReceivablesClick
+    val navigateBack: () -> Unit = pageBack ?: onBack ?: onReceivablesClick
     val handleNavSelect: (DashboardNavDestination) -> Unit = { destination ->
         when (destination) {
             DashboardNavDestination.BERANDA ->

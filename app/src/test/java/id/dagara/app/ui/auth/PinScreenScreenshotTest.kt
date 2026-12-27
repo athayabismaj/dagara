@@ -66,8 +66,6 @@ class PinScreenScreenshotTest {
 
     private fun baseEntryState(pin: String = "123", error: String? = null) = PinUiState(
         userName = "Hendra Wijaya",
-        userRoleLabel = "Pemilik",
-        isOwner = true,
         initials = "HW",
         pin = pin,
         error = error,
@@ -75,8 +73,6 @@ class PinScreenScreenshotTest {
 
     private fun baseLockedState() = PinUiState(
         userName = "Rani Putri",
-        userRoleLabel = "Kasir",
-        isOwner = false,
         initials = "RP",
         isLockedOut = true,
         lockoutSecondsRemaining = 45L,
@@ -180,8 +176,6 @@ class PinScreenScreenshotTest {
         darkTheme = false,
         state = PinUiState(
             userName = "Kasir Cabang Utama Barokah Jaya Sejahtera",
-            userRoleLabel = "Kasir",
-            isOwner = false,
             initials = "KC",
             isLockedOut = true,
             lockoutSecondsRemaining = 45L,

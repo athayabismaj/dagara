@@ -51,9 +51,11 @@ import id.dagara.app.ui.produk.ProdukIcons
 import id.dagara.app.ui.theme.DagaraColorTokens
 
 /** "Kontraktor · 0812-5505-1005" atau "Biasa". */
+internal fun Customer.kindText(): String = if (isContractor) "Kontraktor" else "Biasa"
+
 internal fun Customer.summaryText(): String =
     listOfNotNull(
-        if (isContractor) "Kontraktor" else "Biasa",
+        kindText(),
         phone?.trim()?.takeIf(String::isNotEmpty),
         "Belum terkirim".takeIf { isUnsent },
     ).joinToString(" · ")

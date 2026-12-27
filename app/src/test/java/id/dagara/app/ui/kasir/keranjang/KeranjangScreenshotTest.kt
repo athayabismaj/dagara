@@ -24,6 +24,7 @@ import id.dagara.app.ui.checkout.Product
 import id.dagara.app.ui.checkout.recalculateCheckoutState
 import id.dagara.app.ui.kasir.pelanggan.PilihPelangganSheet
 import id.dagara.app.ui.kasir.pelanggan.TambahPelangganSheet
+import id.dagara.app.ui.kasir.shared.PagedState
 import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
 import java.time.Instant
@@ -122,7 +123,7 @@ class KeranjangScreenshotTest {
     private val pelanggan = listOf(pelanggan("1", "Bu Ratna", belumTerkirim = true), cipta, pelanggan("3", "Toko Sinar Jaya", telepon = null))
 
     private fun pilih(nama: String) =
-        tangkap(nama) { PilihPelangganSheet(pelanggan, "2", "", isLoading = false, error = null, {}, {}, {}, {}, {}) }
+        tangkap(nama) { PilihPelangganSheet(PagedState(pelanggan, isLoading = false), "2", "", {}, {}, {}, {}, {}, {}) }
 
     @Test fun pilihPelanggan() = pilih("pilih_pelanggan")
     @Test @Config(qualifiers = HP_GELAP) fun pilihPelangganGelap() = pilih("pilih_pelanggan_gelap")
@@ -132,5 +133,5 @@ class KeranjangScreenshotTest {
     @Test fun tambahPelanggan() = tambah("tambah_pelanggan")
     @Test @Config(qualifiers = HP_GELAP) fun tambahPelangganGelap() = tambah("tambah_pelanggan_gelap")
 
-    @Test fun penawaran() = tangkap("penawaran") { SimpanPenawaranSheet(isi, {}, {}, {}, {}, {}) }
+    @Test fun penawaran() = tangkap("penawaran") { SimpanPenawaranSheet(isi, {}, {}, {}, {}, {}, {}) }
 }

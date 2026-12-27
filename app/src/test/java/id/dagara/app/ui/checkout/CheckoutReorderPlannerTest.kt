@@ -64,7 +64,6 @@ class CheckoutReorderPlannerTest {
         assertEquals(listOf("Semen 50kg"), plan.priceUpdatedItems)
         assertTrue(plan.skippedItems.isEmpty())
         assertTrue(plan.adjustedItems.isEmpty())
-        assertTrue(plan.buildFeedbackMessage().contains("2 item disalin ke keranjang"))
     }
 
     @Test
@@ -85,11 +84,15 @@ class CheckoutReorderPlannerTest {
 
         assertEquals(1, plan.items.size)
         assertEquals("4", plan.items[0].quantity.toPlainString())
-        assertEquals(1, plan.adjustedItems.size)
-        assertEquals(3, plan.skippedItems.size)
-        val msg = plan.buildFeedbackMessage()
-        assertTrue(msg.contains("1 qty disesuaikan stok"))
-        assertTrue(msg.contains("3 item dilewati"))
+        assertEquals(
+            listOf(
+                "Besi Beton: stok habis, tidak dimuat",
+                "Pipa PVC: nonaktif, tidak dimuat",
+                "Produk Hilang: sudah tidak ada, tidak dimuat",
+                "Cat Tembok: 6 → 4 sak (stok tidak cukup)",
+            ),
+            plan.problems,
+        )
     }
 
     @Test

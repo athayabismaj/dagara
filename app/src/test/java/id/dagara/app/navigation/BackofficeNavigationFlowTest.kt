@@ -1,10 +1,8 @@
 package id.dagara.app.navigation
 
+import org.junit.Assert.*
 import id.dagara.app.R
 import id.dagara.app.ui.dashboard.admin.AdminDestination
-import id.dagara.app.ui.dashboard.admin.toCashierDestination
-import id.dagara.app.ui.dashboard.cashier.CashierDestination
-import org.junit.Assert.*
 import org.junit.Test
 
 class BackofficeNavigationFlowTest {
@@ -114,11 +112,5 @@ class BackofficeNavigationFlowTest {
             AdminDestination.CashierDevices,
             AdminDestination.SetupGuide,
         ).forEach { assertFalse("$it terbuka untuk kasir", AppRouteAccessPolicy.isAllowed(it.adminRouteOrNull("kasir"), "kasir")) }
-
-        assertEquals(CashierDestination.CashSession, AdminDestination.CashierCashSession.toCashierDestination())
-        assertEquals(CashierDestination.CashSession, AdminDestination.CashReconciliation.toCashierDestination())
-        assertEquals(CashierDestination.CashSession, AdminDestination.CashSessionHistory.toCashierDestination())
-        assertEquals(CashierDestination.TransactionHistory, AdminDestination.CashierTransactionHistory.toCashierDestination())
-        assertEquals(CashierDestination.Receivables, AdminDestination.Receivables.toCashierDestination())
     }
 }

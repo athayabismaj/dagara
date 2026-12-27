@@ -132,6 +132,7 @@ class OfflineCheckoutAssemblyTest {
             customerLocalDataSource = CustomerLocalDataSource(db.customerDao()),
             isOffline = { true },
             ownerUserIdProvider = { "kasir-1" },
+            newCustomerKeys = id.dagara.app.data.local.customer.NewCustomerKeys(id.dagara.app.data.local.database.InMemoryPendingSubmissionStore()),
         )
         val created = (repo.createCustomer(CustomerCommand("Citra", null, null, true, BigDecimal.ZERO, 0)) as RepositoryResult.Success).data
         val page = (repo.getCustomers(1, 10, "Cit", null) as RepositoryResult.Success).data

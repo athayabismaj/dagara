@@ -15,28 +15,8 @@ data class CheckoutReorderPlan(
     val adjustedItems: List<String> = emptyList(),
     val priceUpdatedItems: List<String> = emptyList(),
 ) {
-    fun buildFeedbackMessage(): String {
-        if (items.isEmpty()) {
-            val reason = skippedItems.firstOrNull()
-            return if (reason != null) {
-                "Tidak ada barang yang dapat disalin: $reason"
-            } else {
-                "Tidak ada barang pada transaksi ini untuk disalin."
-            }
-        }
-
-        val parts = mutableListOf("${items.size} item disalin ke keranjang")
-        if (adjustedItems.isNotEmpty()) {
-            parts += "${adjustedItems.size} qty disesuaikan stok"
-        }
-        if (skippedItems.isNotEmpty()) {
-            parts += "${skippedItems.size} item dilewati (stok kosong/nonaktif)"
-        }
-        if (priceUpdatedItems.isNotEmpty()) {
-            parts += "harga mengikuti tarif terbaru"
-        }
-        return parts.joinToString(" • ") + "."
-    }
+    /** Kalimat untuk setiap barang yang tidak dimuat atau jumlahnya berubah. */
+    val problems: List<String> get() = skippedItems + adjustedItems
 }
 
 internal fun buildCheckoutReorderPlan(
@@ -60,11 +40,11 @@ internal fun buildCheckoutReorderPlan(
         val displayName = txItem.productName.ifBlank { "Produk" }
         val resolved = resolvedProducts[txItem.productId]
         if (resolved == null) {
-            skipped += "$displayName (tidak ditemukan)"
+            skipped += "$displayName: sudah tidak ada, tidak dimuat"
             return@forEachIndexed
         }
         if (!resolved.isActive) {
-            skipped += "${resolved.product.name} (nonaktif)"
+            skipped += "${resolved.product.name}: nonaktif, tidak dimuat"
             return@forEachIndexed
         }
 
@@ -80,12 +60,13 @@ internal fun buildCheckoutReorderPlan(
         val requestedQty = txItem.quantity.takeIf { it.signum() > 0 }?.asCartQuantity() ?: BigDecimal.ONE
         val acceptedQty = fitQuantityToStock(requestedQty, availableStock, unitFactor)
         if (acceptedQty.signum() <= 0) {
-            skipped += "${product.name} (stok habis)"
+            skipped += "${product.name}: stok habis, tidak dimuat"
             return@forEachIndexed
         }
 
         if (acceptedQty < requestedQty) {
-            adjusted += "${product.name} (${requestedQty.toQuantityText()} -> ${acceptedQty.toQuantityText()})"
+            val unit = txItem.unitName.orEmpty().trim()
+            adjusted += "${product.name}: ${requestedQty.toQuantityText()} → ${"${acceptedQty.toQuantityText()} $unit".trim()} (stok tidak cukup)"
         }
         remainingStockByProduct[product.productId] = availableStock.subtract(acceptedQty.multiply(unitFactor))
 

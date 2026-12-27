@@ -45,6 +45,18 @@ class NewCustomerBeforePaymentTest {
         phone.close()
     }
 
+    @Test fun `pakai di keranjang saat keranjang masih dipulihkan tidak tertimpa isi lama`() = runTest(dispatcher) {
+        val phone = CheckoutPhone(this).also { it.open() }
+        val budi = phone.knowCustomer()
+        phone.fillCart(PaymentMethod.TUNAI, phone.addUnsentCustomer())
+        phone.restart { useCustomer(budi) }
+        with(phone.app.uiState.value) {
+            assertEquals("budi", selectedCustomer?.id)
+            assertEquals(1, cartItems.size)
+        }
+        phone.close()
+    }
+
     @Test fun `hanya melihat total tidak mengirim pelanggan`() = runTest(dispatcher) {
         val phone = CheckoutPhone(this).also { it.open() }
         phone.fillCart(PaymentMethod.HUTANG, phone.addUnsentCustomer())

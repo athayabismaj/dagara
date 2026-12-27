@@ -24,6 +24,7 @@ import id.dagara.app.ui.kasir.keranjang.KeranjangRoute
 import id.dagara.app.ui.kasir.shell.KasirTujuan
 import id.dagara.app.ui.kasir.shell.LocalKasirNavigator
 import id.dagara.app.ui.terminal.TerminalGate
+import kotlinx.coroutines.flow.filterNotNull
 
 internal fun NavGraphBuilder.checkoutGraph(navController: NavHostController, sessionManager: SessionManager, appContainer: AppContainer) {
         composable(AppRoute.CashierPos.route) { backStackEntry ->
@@ -202,6 +203,12 @@ private fun ConsumePosReorderEffects(
                     checkoutViewModel.reorderFromQuotation(consumed)
                 }
             }
+        }
+    }
+    LaunchedEffect(Unit) {
+        appContainer.posReorderBridge.pendingCustomer.filterNotNull().collect { customer ->
+            appContainer.posReorderBridge.consumeCustomer()
+            checkoutViewModel.useCustomer(customer)
         }
     }
     LaunchedEffect(Unit) {

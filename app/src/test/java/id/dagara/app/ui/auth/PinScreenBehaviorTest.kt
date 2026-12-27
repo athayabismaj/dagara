@@ -650,8 +650,6 @@ class PinScreenBehaviorTest {
                 PinScreen(
                     state = PinUiState(
                         userName = "Rani Putri",
-                        userRoleLabel = "Kasir",
-                        isOwner = false,
                         initials = "RP",
                     ),
                     onDigit = {},
@@ -760,8 +758,6 @@ class PinScreenBehaviorTest {
                 PinScreen(
                     state = PinUiState(
                         userName = "Rani Putri",
-                        userRoleLabel = "Kasir",
-                        isOwner = false,
                         initials = "RP",
                         logoutGuardInfo = PinLogoutGuardInfo(
                             openCashSessionsCount = 1,
@@ -780,7 +776,7 @@ class PinScreenBehaviorTest {
         composeRule.onNodeWithTag("pin-user-chip").performClick()
         composeRule.onNodeWithText("Ganti pengguna").assertIsDisplayed()
         composeRule.onNodeWithText("Rani Putri").assertIsDisplayed()
-        composeRule.onNodeWithText("Kasir").assertIsDisplayed()
+        composeRule.onNodeWithText("Pemilik").assertIsDisplayed()
 
         composeRule.onNodeWithTag("pin-switch-account-option").performClick()
         composeRule.onNodeWithText("Keluar dan masuk dengan akun lain?").assertIsDisplayed()

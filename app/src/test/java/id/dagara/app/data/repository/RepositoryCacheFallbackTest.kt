@@ -198,6 +198,7 @@ class RepositoryCacheFallbackTest {
             customerLocalDataSource = localSource,
             isOffline = { false },
             ownerUserIdProvider = { "owner-1" },
+            newCustomerKeys = id.dagara.app.data.local.customer.NewCustomerKeys(id.dagara.app.data.local.database.InMemoryPendingSubmissionStore()),
         )
 
         val unavailableResponders: List<() -> Response<ApiEnvelope<List<CustomerDataDto>>>> = listOf(

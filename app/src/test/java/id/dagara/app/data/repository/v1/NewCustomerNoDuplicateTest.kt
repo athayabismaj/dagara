@@ -5,7 +5,9 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import id.dagara.app.data.local.customer.LocalCustomerService
+import id.dagara.app.data.local.customer.NewCustomerKeys
 import id.dagara.app.data.local.database.CustomerLocalDataSource
+import id.dagara.app.data.local.database.RoomPendingSubmissionStore
 import id.dagara.app.data.local.database.TbTerminalDatabase
 import id.dagara.app.data.model.Customer
 import id.dagara.app.data.model.CustomerCommand
@@ -14,7 +16,12 @@ import id.dagara.app.data.remote.v1.SyncV1Api
 import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.sync.v1.V1SyncEngine
 import java.math.BigDecimal
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
@@ -48,6 +55,8 @@ class NewCustomerNoDuplicateTest {
     /** Pelanggan yang benar-benar tersimpan di server, menurut `deviceId` + `clientGeneratedId`. */
     private val saved = linkedMapOf<String, JsonObject>()
     private var losesNextAnswer = false
+    private var losesPowerNext = false
+    private var garblesNextAnswer = false
     private var refusesNext = false
     private var isOffline = false
 
@@ -66,6 +75,14 @@ class NewCustomerNoDuplicateTest {
                 if (losesNextAnswer) {
                     losesNextAnswer = false
                     return MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST)
+                }
+                if (losesPowerNext) {
+                    losesPowerNext = false
+                    return MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE)
+                }
+                if (garblesNextAnswer) {
+                    garblesNextAnswer = false
+                    return json(200, "<html>Masuk ke WiFi</html>")
                 }
                 val id = "srv-${saved.keys.indexOf(key) + 1}"
                 val name = saved.getValue(key).getValue("name")
@@ -90,15 +107,17 @@ class NewCustomerNoDuplicateTest {
             .addConverterFactory(Json { ignoreUnknownKeys = true; explicitNulls = false }.asConverterFactory("application/json".toMediaType()))
             .build()
 
-    private val repository by lazy {
-        OfflineCapableCustomerRepository(
-            online = V1CustomerRepository({ retrofit().create(CatalogV1Api::class.java) }, database.customerDao(), { DEVICE }),
-            localCustomerService = LocalCustomerService(database, DEVICE),
-            customerLocalDataSource = CustomerLocalDataSource(database.customerDao()),
-            isOffline = { isOffline },
-            ownerUserIdProvider = { "kasir-1" },
-        )
-    }
+    private val repository get() = openApp()
+
+    /** Aplikasi yang baru dibuka; yang tersisa hanya isi HP. */
+    private fun openApp() = OfflineCapableCustomerRepository(
+        online = V1CustomerRepository({ retrofit().create(CatalogV1Api::class.java) }, database.customerDao(), { DEVICE }),
+        localCustomerService = LocalCustomerService(database, DEVICE),
+        customerLocalDataSource = CustomerLocalDataSource(database.customerDao()),
+        isOffline = { isOffline },
+        ownerUserIdProvider = { "kasir-1" },
+        newCustomerKeys = NewCustomerKeys(RoomPendingSubmissionStore(database.pendingSubmissionDao(), { "kasir-1" })),
+    )
 
     private suspend fun send() = V1SyncEngine(database, { retrofit().create(SyncV1Api::class.java) }, deviceId = DEVICE).runOnce("kasir-1")
 
@@ -154,6 +173,32 @@ class NewCustomerNoDuplicateTest {
         assertEquals("CUSTOMER_PHONE_EXISTS", (result as RepositoryResult.Error).code)
         assertTrue(repository.getUnsentCustomers(null).isEmpty())
         assertFalse("Dewi" in cachedNames())
+    }
+
+    @Test fun `aplikasi mati sebelum jawaban datang lalu orang yang sama disimpan lagi tetap satu pelanggan`() = runBlocking {
+        losesPowerNext = true
+        val dying = launch(Dispatchers.IO) { openApp().createCustomer(dewi()) }
+        withTimeout(10_000) { while (saved.isEmpty()) delay(10) }
+        dying.cancelAndJoin()
+
+        assertEquals("srv-1", openApp().createCustomer(dewi()).customer().id)
+        assertEquals(1, saved.size)
+    }
+
+    @Test fun `jawaban yang tidak terbaca lalu simpan lagi tetap satu pelanggan`() = runBlocking {
+        garblesNextAnswer = true
+        openApp().createCustomer(dewi())
+        openApp().createCustomer(dewi())
+        send()
+        assertEquals(1, saved.size)
+    }
+
+    @Test fun `orang lain dan orang bernama sama sesudah tersimpan adalah pelanggan baru`() = runBlocking {
+        val first = openApp().createCustomer(dewi()).customer()
+        val sameName = openApp().createCustomer(dewi()).customer()
+        val other = openApp().createCustomer(dewi().copy(name = "Anton")).customer()
+        assertEquals(3, setOf(first.id, sameName.id, other.id).size)
+        assertEquals(3, saved.size)
     }
 
     private companion object {

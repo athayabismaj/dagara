@@ -68,8 +68,6 @@ fun PinLockedPhoneDesignPreview() {
         PinScreen(
             state = PinUiState(
                 userName = "Rani Putri",
-                userRoleLabel = "Kasir",
-                isOwner = false,
                 initials = "RP",
                 isLockedOut = true,
                 lockoutSecondsRemaining = 45L,
@@ -90,8 +88,6 @@ fun PinLockedTabletDesignPreview() {
         PinScreen(
             state = PinUiState(
                 userName = "Rani Putri",
-                userRoleLabel = "Kasir",
-                isOwner = false,
                 initials = "RP",
                 isLockedOut = true,
                 lockoutSecondsRemaining = 45L,

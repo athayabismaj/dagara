@@ -95,8 +95,6 @@ data class PinLogoutGuardInfo(
 @Immutable
 data class PinUiState(
     val userName: String = "Pemilik Toko",
-    val userRoleLabel: String = "Pemilik",
-    val isOwner: Boolean = true,
     val initials: String = "PT",
     val pin: String = "",
     val error: String? = null,
@@ -119,8 +117,6 @@ fun PinScreen(
     onBackToLogin: () -> Unit,
     onForgotPin: () -> Unit = {},
     onBiometricClick: (() -> Unit)? = null,
-    userRoleLabel: String = "Pemilik",
-    isOwner: Boolean = true,
     showBackButton: Boolean = false,
     onBackClick: (() -> Unit)? = null,
     logoutGuardInfo: PinLogoutGuardInfo = PinLogoutGuardInfo(),
@@ -181,8 +177,6 @@ fun PinScreen(
     PinScreen(
         state = PinUiState(
             userName = displayName,
-            userRoleLabel = userRoleLabel,
-            isOwner = isOwner,
             initials = buildPinUserInitials(displayName),
             pin = pin,
             error = pinFieldError,
@@ -547,7 +541,7 @@ private fun PhonePinLayout(
         Column(modifier = Modifier.fillMaxSize()) {
             PinTopBar(
                 userName = state.userName,
-                userRoleLabel = state.userRoleLabel,
+                userRoleLabel = "Pemilik",
                 initials = state.initials,
                 colors = colors,
                 reduceMotion = reduceMotion,
@@ -650,7 +644,7 @@ private fun TabletPinLayout(
                 Column(modifier = Modifier.fillMaxSize()) {
                     PinTopBar(
                         userName = state.userName,
-                        userRoleLabel = state.userRoleLabel,
+                        userRoleLabel = "Pemilik",
                         initials = state.initials,
                         colors = colors,
                         reduceMotion = reduceMotion,
@@ -732,7 +726,7 @@ private fun TabletPinLayout(
                 Column(modifier = Modifier.fillMaxSize()) {
                     PinTopBar(
                         userName = state.userName,
-                        userRoleLabel = state.userRoleLabel,
+                        userRoleLabel = "Pemilik",
                         initials = state.initials,
                         colors = colors,
                         reduceMotion = reduceMotion,

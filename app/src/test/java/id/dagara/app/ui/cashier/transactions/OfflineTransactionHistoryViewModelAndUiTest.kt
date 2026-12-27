@@ -247,9 +247,8 @@ class OfflineTransactionHistoryViewModelAndUiTest {
         vm.seeAllDates(); vm.awaitLoaded()
         SalesHistorySort.entries.forEach { sort ->
             vm.applyFilter(SalesHistoryFilterDraft(sort = sort)); vm.awaitLoaded()
-            val rows = vm.uiState.value.list.items
-            assertEquals(2, rows.size)
-            assertEquals(sort.sort(rows).map { it.id }, rows.map { it.id })
+            // Tanda selesai memuat dan barisnya ditulis berurutan; di sini keduanya berjalan di thread lain.
+            withTimeout(5_000L) { vm.uiState.first { it.list.items.size == 2 && sort.sort(it.list.items) == it.list.items } }
             assertNull(vm.uiState.value.list.summary)
             assertTrue(vm.uiState.value.list.dailyTotals.isEmpty())
         }

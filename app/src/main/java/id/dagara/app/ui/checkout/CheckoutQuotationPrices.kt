@@ -45,7 +45,7 @@ internal fun CartItem.quotationOverride(): QuotationLineOverride? {
 /** Isi RAB untuk keranjang. RAB yang lewat masa berlakunya memakai harga biasa, sama seperti di server. */
 internal class QuotationCartSource(quotation: QuotationDetail, nowMillis: Long) {
     private val validUntil = quotation.lastValidDay()
-    private val isExpired = validUntil != null && validUntil < storeDate(nowMillis)
+    val isExpired = validUntil != null && validUntil < storeDate(nowMillis)
 
     val items: List<CashTransactionItem> = quotation.items.map { item ->
         CashTransactionItem(
@@ -81,7 +81,3 @@ private fun QuotationItemDetail.toLinePrice(validUntil: LocalDate?): QuotationLi
 
 /** Berlaku sampai akhir hari `validUntil` waktu toko (WIB); tanggal yang tidak terbaca dianggap masih berlaku. */
 private fun QuotationDetail.lastValidDay(): LocalDate? = runCatching { LocalDate.parse(validUntil.orEmpty().take(10)) }.getOrNull()
-
-/** Satu pesanan hanya bisa memakai satu RAB; harga RAB sebelumnya dilepas bila RAB lain yang dipakai. */
-internal fun CheckoutUiState.itemsWithoutOtherQuotation(quotationId: String?): List<CartItem> =
-    if (quotationId == null || quotationId == activeQuotationId) cartItems else cartItems.map { it.copy(quotationPrice = null) }

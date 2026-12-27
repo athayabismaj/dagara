@@ -52,8 +52,10 @@ import id.dagara.app.ui.checkout.controller.CustomerSelectionController
 import id.dagara.app.ui.checkout.controller.DeliveryController
 import id.dagara.app.ui.checkout.controller.DiscountApprovalController
 import id.dagara.app.ui.checkout.controller.HeldCartController
+import id.dagara.app.ui.checkout.controller.OrderSourceLoader
 import id.dagara.app.ui.checkout.controller.PaymentController
 import id.dagara.app.ui.checkout.controller.QuotationController
+import id.dagara.app.ui.checkout.controller.SaveQuotationController
 import id.dagara.app.ui.checkout.submit.CheckoutAftermath
 import id.dagara.app.ui.checkout.submit.CheckoutConnection
 import id.dagara.app.ui.checkout.submit.CheckoutSubmitter
@@ -163,7 +165,7 @@ class CheckoutViewModel(
         scope = viewModelScope,
         customerRepository = customerRepository,
         allowChange = ::allowCheckoutIntentMutation,
-        setError = ::setError,
+        awaitRestored = { pendingSubmissionRestoreJob?.join() },
     )
     private val connection = CheckoutConnection(offlineStatusRepository)
     private val cartProductTracker = CartProductTracker(_uiState, productLocalDataSource, clockMillis)
@@ -202,19 +204,20 @@ class CheckoutViewModel(
         allowChange = ::allowCheckoutIntentMutation,
         setError = ::setError,
     )
-    private val quotations = QuotationController(
+    internal val quotations = QuotationController(
         uiState = _uiState,
         scope = viewModelScope,
-        quotationRepository = quotationRepository,
-        inventoryRepository = inventoryRepository,
-        customerRepository = customerRepository,
-        localLookup = localCheckoutLookupService,
+        loader = OrderSourceLoader(uiState, inventoryRepository, customerRepository, localCheckoutLookupService),
+        heldCarts = heldCarts,
         productTracker = cartProductTracker,
         clockMillis = clockMillis,
         onCartReplaced = { cartGeneration++ },
         allowChange = ::allowCheckoutIntentMutation,
+        saveDraft = ::saveDraftNow,
+        awaitRestored = { pendingSubmissionRestoreJob?.join() },
         setError = ::setError,
     )
+    internal val quotationSaving = SaveQuotationController(_uiState, viewModelScope, quotationRepository, ::setError)
     private val approvals = DiscountApprovalController(
         uiState = _uiState,
         scope = viewModelScope,
@@ -258,7 +261,7 @@ class CheckoutViewModel(
                 onSaleCompleted(sale, isActive)
                 refreshAfterSale(order, sale)
             }
-            override fun onRefused(code: String) = refreshAfterRefusal(code)
+            override fun onRefused(code: String, isActive: Boolean) = refreshAfterRefusal(code, isActive)
         },
     )
     private val submitter: CheckoutSubmitter = CheckoutSubmitter(
@@ -275,7 +278,7 @@ class CheckoutViewModel(
         clockMillis = clockMillis,
         awaitRestored = { pendingSubmissionRestoreJob?.join() },
         requestApproval = approvals::requestFor,
-        onRefused = ::refreshAfterRefusal,
+        onRefused = { refreshAfterRefusal(it, isActive = true) },
         sendNewCustomer = sendNewCustomer,
         isShiftOnServer = ::isShiftOnServer,
     )
@@ -316,7 +319,7 @@ class CheckoutViewModel(
         loadCashSession()
         syncTerminalStateBestEffort()
         catalog.open()
-        loadCustomers()
+        customerSelection.loadCustomers()
     }
 
     private suspend fun restorePersistedCheckoutState() {
@@ -620,11 +623,15 @@ class CheckoutViewModel(
 
     fun onSearchChanged(query: String) = catalog.onSearchChanged(query)
 
-    fun loadCustomers() = customerSelection.loadCustomers()
+    fun loadMoreCustomers() = customerSelection.loadMoreCustomers()
+
+    fun retryCustomers() = customerSelection.retryCustomers()
 
     fun onCustomerSearchChanged(query: String) = customerSelection.onCustomerSearchChanged(query)
 
     fun selectCustomer(customer: Customer) = customerSelection.selectCustomer(customer)
+
+    fun useCustomer(customer: Customer) = customerSelection.useCustomer(customer)
 
     fun clearSelectedCustomer() = customerSelection.clearSelectedCustomer()
 
@@ -645,22 +652,6 @@ class CheckoutViewModel(
         quotations.reorderFromTransaction(transaction)
 
     fun reorderFromQuotation(quotation: id.dagara.app.data.model.QuotationDetail) = quotations.reorderFromQuotation(quotation)
-
-    fun resolveReorderConflict(replaceExisting: Boolean) = quotations.resolveReorderConflict(replaceExisting)
-
-    fun dismissReorderConflict() = quotations.dismissReorderConflict()
-
-    fun openSaveQuotationDialog() = quotations.openSaveQuotationDialog()
-
-    fun dismissSaveQuotationDialog() = quotations.dismissSaveQuotationDialog()
-
-    fun onQuotationNameChanged(value: String) = quotations.onNameChanged(value)
-
-    fun onQuotationValidDaysChanged(value: String) = quotations.onValidDaysChanged(value)
-
-    fun onQuotationNotesChanged(value: String) = quotations.onNotesChanged(value)
-
-    fun submitQuotation() = quotations.submitQuotation()
 
     fun addProduct(product: Product, isSecondary: Boolean = false) {
         cart.tryAddProduct(product, isSecondary)
@@ -888,10 +879,11 @@ class CheckoutViewModel(
     }
 
     /** Yang membuat server menolak dimuat lagi, supaya layar menampilkan keadaan yang sebenarnya. */
-    private fun refreshAfterRefusal(code: String) = when (code) {
+    private fun refreshAfterRefusal(code: String, isActive: Boolean) = when (code) {
         in STALE_CATALOG_CODES -> submitter.refreshPrices()
         CheckoutV1Errors.CREDIT_LIMIT_EXCEEDED -> customerCredit.refresh()
         CheckoutV1Errors.SESSION_NOT_OPEN -> loadCashSessionInternal(showLoading = false)
+        in QUOTATION_REFUSED_CODES -> if (isActive) quotations.onRefusedAtPayment() else Unit
         else -> Unit
     }
 
