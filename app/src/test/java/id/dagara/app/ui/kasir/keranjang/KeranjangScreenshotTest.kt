@@ -132,5 +132,5 @@ class KeranjangScreenshotTest {
     @Test fun tambahPelanggan() = tambah("tambah_pelanggan")
     @Test @Config(qualifiers = HP_GELAP) fun tambahPelangganGelap() = tambah("tambah_pelanggan_gelap")
 
-    @Test fun penawaran() = tangkap("penawaran") { SimpanPenawaranSheet(isi, {}, {}, {}, {}, {}) }
+    @Test fun penawaran() = tangkap("penawaran") { SimpanPenawaranSheet(isi, {}, {}, {}, {}, {}, {}) }
 }

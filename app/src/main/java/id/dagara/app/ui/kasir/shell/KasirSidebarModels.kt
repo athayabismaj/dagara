@@ -36,6 +36,7 @@ internal enum class KasirTujuan {
     PROFIL,
     PRINTER,
     SINKRON,
+    PENAWARAN,
 }
 
 /** Pembuka halaman kasir; `null` di luar aplikasi yang berjalan (pratinjau dan test layar). */

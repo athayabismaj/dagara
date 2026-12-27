@@ -36,6 +36,7 @@ internal val KasirTujuan.route: String
         KasirTujuan.KAS_SHIFT -> AppRoute.CashierCashSession.route
         KasirTujuan.PROFIL -> AppRoute.CashierProfile.route
         KasirTujuan.PRINTER -> AppRoute.CashierSettings.route
+        KasirTujuan.PENAWARAN -> AppRoute.Quotations.route
         KasirTujuan.SINKRON -> AppRoute.CashierSync.route
     }
 

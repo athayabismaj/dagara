@@ -70,7 +70,7 @@ internal interface CheckoutAftermath {
     fun onSold(order: UncertainOrder, sale: CompletedSale, isActive: Boolean)
 
     /** Pasti ditolak dengan `error.code` ini; data di HP yang membuatnya keliru perlu dimuat lagi. */
-    fun onRefused(code: String)
+    fun onRefused(code: String, isActive: Boolean)
 }
 
 /**
@@ -262,7 +262,7 @@ internal class OnlineCheckoutSubmitter(
                 errorEvent = reason,
             )
         }
-        aftermath.onRefused(refusal.code)
+        aftermath.onRefused(refusal.code, order.orderId == uiState.value.activeOrderId)
     }
 
     private suspend fun keepUncertain(orderId: String, isRecheck: Boolean, isTooEarly: Boolean = false) {

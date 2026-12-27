@@ -37,7 +37,7 @@ class CheckoutDecimalQuantityTest {
     @Test fun `jumlah berkoma yang melebihi stok dikurangi dan diberitahukan`() {
         val plan = copied("7.5", stock = "4.25")
         assertEquals("4", plan.items.single().quantity.toString())
-        assertEquals(listOf("Kabel (7,5 -> 4)"), plan.adjustedItems)
+        assertEquals(listOf("Kabel: 7,5 → 4 meter (stok tidak cukup)"), plan.adjustedItems)
         assertEquals("0.25", copied("2.5", stock = "0.25").items.single().quantity.toString())
     }
 

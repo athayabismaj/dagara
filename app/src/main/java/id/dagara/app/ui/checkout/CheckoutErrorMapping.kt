@@ -57,6 +57,9 @@ internal fun RepositoryResult.Error.isCustomerLookupAccessDenied(): Boolean =
 
 private const val HTTP_FORBIDDEN = 403
 
+/** Penawaran di keranjang tidak bisa jadi penjualan lagi. */
+internal val QUOTATION_REFUSED_CODES = setOf("QUOTATION_NOT_CONVERTIBLE", "QUOTATION_NOT_FOUND", "QUOTATION_EXPIRED")
+
 /** Server menolak karena harga, stok, atau barangnya sudah berbeda dari daftar di HP ini. */
 internal val STALE_CATALOG_CODES =
     setOf("PRICE_CHANGED", "STOCK_INSUFFICIENT", "STOCK_VERSION_CONFLICT", "PRODUCT_INACTIVE", "PRODUCT_NOT_FOUND")

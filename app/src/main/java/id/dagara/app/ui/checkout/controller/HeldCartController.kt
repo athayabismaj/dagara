@@ -84,7 +84,7 @@ internal class HeldCartController(
     }
 
     /** Selama kiriman berjalan, pesanan di keranjang tidak boleh ditukar. */
-    private fun canSwitchOrder(): Boolean {
+    fun canSwitchOrder(): Boolean {
         if (!uiState.value.isLoading) return true
         setError(UiText.DynamicString("Tunggu sebentar, pesanan ini sedang dikirim."))
         return false

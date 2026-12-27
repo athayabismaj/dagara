@@ -45,8 +45,11 @@ internal class FakeStockServer(vararg products: ProductStock) : InventoryReposit
     var failure: RepositoryResult<ProductStockPage>? = null
     val searches = mutableListOf<String?>()
 
+    /** Jawaban rincian produk; tanpa isi berarti koneksinya putus. */
+    val details = mutableMapOf<String, RepositoryResult<id.dagara.app.data.model.ProductDetail>>()
+
     override suspend fun getProductDetail(id: String): RepositoryResult<id.dagara.app.data.model.ProductDetail> =
-        RepositoryResult.Error("NOT_FOUND", "Produk tidak ditemukan")
+        details[id] ?: RepositoryResult.Exception(java.io.IOException("putus"))
 
     fun hold(search: String) = CompletableDeferred<Unit>().also { held[search] = it }
 
