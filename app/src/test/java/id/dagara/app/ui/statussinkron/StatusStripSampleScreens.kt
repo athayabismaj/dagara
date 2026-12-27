@@ -9,7 +9,6 @@ import id.dagara.app.ui.checkout.ActiveCashSessionUi
 import id.dagara.app.ui.checkout.CartItem
 import id.dagara.app.ui.checkout.CheckoutUiState
 import id.dagara.app.ui.checkout.Product
-import id.dagara.app.ui.dashboard.cashier.CashierMenuScreen
 import id.dagara.app.ui.dashboard.owner.DashboardNavDestination
 import id.dagara.app.ui.dashboard.owner.OwnerBerandaShell
 import id.dagara.app.ui.dashboard.owner.OwnerSidebarActiveItem
@@ -20,8 +19,11 @@ import id.dagara.app.ui.kasir.jual.KasirJualScreen
 import id.dagara.app.ui.kasir.jual.KasirJualSignals
 import id.dagara.app.ui.kasir.keranjang.KeranjangActions
 import id.dagara.app.ui.kasir.keranjang.KeranjangScreen
+import id.dagara.app.ui.kasir.pengaturan.KasirPengaturanItem
+import id.dagara.app.ui.kasir.pengaturan.KasirPengaturanScreen
 import id.dagara.app.ui.kasir.shell.KasirMenu
 import id.dagara.app.ui.kasir.shell.KasirShell
+import id.dagara.app.ui.kasir.shell.KasirSidebarSignals
 import id.dagara.app.ui.keuangan.KeuanganScreen
 import id.dagara.app.ui.keuangan.sampleKeuanganUiState
 import id.dagara.app.ui.produk.ProdukScreen
@@ -128,7 +130,9 @@ internal fun StripSampleScreenContent(screen: StripSampleScreen, isTablet: Boole
             onAction = {},
             onSelectPrimaryTab = {},
         )
-        StripSampleScreen.MENU_KASIR -> CashierMenuScreen(name = "Andi Pratama", role = "KASIR", onLogout = {})
+        StripSampleScreen.MENU_KASIR -> KasirSampleShell(KasirMenu.PENGATURAN) {
+            KasirPengaturanScreen(KasirPengaturanItem.entries, KasirSidebarSignals(), onBack = {}, onOpen = {})
+        }
         StripSampleScreen.POS -> KasirSampleShell(KasirMenu.KASIR) {
             KasirJualScreen(
                 state = sampleCheckoutState(),

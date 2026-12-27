@@ -15,7 +15,6 @@ import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import id.dagara.app.data.auth.DefaultPinUnlockService
 import id.dagara.app.data.auth.InMemoryOfflinePinVerifierStore
 import id.dagara.app.data.auth.PinUnlockService
@@ -239,30 +238,6 @@ class CashierShellQuickPinLockTest {
 
     @Test
     @Config(qualifiers = "w412dp-h915dp-mdpi")
-    fun cashierMenuScreen_phoneFullPageAndHeaderAvatarPopupTriggerQuickPinLock() {
-        val harness = createPinHarness()
-        composeRule.setContent {
-            CompositionLocalProvider(
-                LocalPinUnlockService provides harness.service,
-                LocalQuickPinLockClockConfig provides harness.clockConfig,
-            ) {
-                DagaraTheme {
-                    CashierMenuScreen(
-                        name = "Kasir",
-                        role = "KASIR",
-                        onLogout = {},
-                    )
-                }
-            }
-        }
-
-        composeRule.onNodeWithTag("cashier-menu-item-pin-lock").performScrollTo().assertIsDisplayed()
-
-        assertMenuAccountSheetLocksScreen()
-    }
-
-    @Test
-    @Config(qualifiers = "w412dp-h915dp-mdpi")
     fun kasirShell_phoneDrawerLocksScreen_rejectsWrongPin_andAcceptsValidPin() {
         val harness = createPinHarness()
         composeRule.setContent {
@@ -284,21 +259,6 @@ class CashierShellQuickPinLockTest {
         }
 
         assertQuickPinLockFlow(harness)
-    }
-
-    private fun assertMenuAccountSheetLocksScreen() {
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("owner-menu-avatar-btn").performClick()
-        composeRule.waitForIdle()
-        assertAccountSheetRows()
-        composeRule.onNodeWithTag("account-row-lock").performClick()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithText("Layar Terkunci Sementara").assertIsDisplayed()
-    }
-
-    private fun assertAccountSheetRows() {
-        composeRule.onNodeWithTag("account-sheet").assertIsDisplayed()
-        listOf("profile", "lock", "sync", "logout").forEach { composeRule.onNodeWithTag("account-row-$it").assertIsDisplayed() }
     }
 
     private fun assertQuickPinLockFlow(harness: PinTestHarness) {

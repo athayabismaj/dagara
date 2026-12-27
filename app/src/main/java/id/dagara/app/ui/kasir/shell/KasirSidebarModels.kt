@@ -8,6 +8,7 @@ import id.dagara.app.data.sync.OfflineStatus
 import id.dagara.app.navigation.AppAccessPolicy
 import id.dagara.app.navigation.AppCapability
 import id.dagara.app.ui.dashboard.owner.formatMenuSyncSubtitle
+import id.dagara.app.ui.statussinkron.isOfflineForStrip
 
 /** Menu di sidebar kasir, urut dari atas. */
 internal enum class KasirMenu(val label: String) {
@@ -59,7 +60,10 @@ internal val LocalKasirSidebarSignals = staticCompositionLocalOf { KasirSidebarS
 internal data class KasirSyncNotice(
     val needsAttention: Boolean = false,
     val message: String = "",
+    val status: KasirSyncStatus = KasirSyncStatus.TERKIRIM,
 )
+
+internal enum class KasirSyncStatus { TERKIRIM, BELUM_TERKIRIM, MENGIRIM, OFFLINE, GAGAL }
 
 @Immutable
 internal data class KasirSidebarItem(
@@ -119,7 +123,16 @@ internal fun kasirSyncNotice(offlineStatus: OfflineStatus, snapshot: SyncMonitor
             snapshot.totalPending > 0 ||
             offlineStatus.pendingSyncCount > 0,
         message = formatMenuSyncSubtitle(offlineStatus, snapshot, isSynced),
+        status = kasirSyncStatus(offlineStatus, snapshot),
     )
+}
+
+internal fun kasirSyncStatus(offlineStatus: OfflineStatus, snapshot: SyncMonitoringSnapshot): KasirSyncStatus = when {
+    snapshot.totalSyncing > 0 -> KasirSyncStatus.MENGIRIM
+    offlineStatus.failedSyncCount > 0 || snapshot.totalFailed > 0 || snapshot.totalConflict > 0 -> KasirSyncStatus.GAGAL
+    offlineStatus.isOfflineForStrip() -> KasirSyncStatus.OFFLINE
+    offlineStatus.totalSyncBadgeCount > 0 || snapshot.totalPending > 0 -> KasirSyncStatus.BELUM_TERKIRIM
+    else -> KasirSyncStatus.TERKIRIM
 }
 
 internal fun isKasirSynced(offlineStatus: OfflineStatus, snapshot: SyncMonitoringSnapshot): Boolean =

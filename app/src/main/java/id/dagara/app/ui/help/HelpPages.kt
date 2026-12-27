@@ -22,7 +22,9 @@ import androidx.compose.ui.tooling.preview.Preview
 import id.dagara.app.BuildConfig
 import id.dagara.app.data.remote.AppVersionInfo
 import id.dagara.app.data.repository.CashierSyncSnapshot
+import id.dagara.app.ui.common.LocalStoreIdentity
 import id.dagara.app.ui.common.LocalTerminalIdentity
+import id.dagara.app.ui.common.displayStoreName
 import id.dagara.app.ui.settings.pages.Frame
 import id.dagara.app.ui.settings.pages.SettingsCard
 import id.dagara.app.ui.settings.pages.SettingsError
@@ -49,6 +51,7 @@ internal fun HelpRoute(
     val syncFlow = remember(container) { container.cashierSyncRepository.observeSnapshot() }
     val sync by syncFlow.collectAsState(initial = null)
     val deviceCode = LocalTerminalIdentity.current.terminalCode
+    val storeName = LocalStoreIdentity.current.displayStoreName()
     val info = remember(sync, deviceCode, host.user) {
         SupportInfo.create(
             appVersion = "${AppVersionInfo.versionName} (${AppVersionInfo.versionCode})",
@@ -63,7 +66,9 @@ internal fun HelpRoute(
     val contact = remember { SupportContact.from(BuildConfig.SUPPORT_WHATSAPP, BuildConfig.SUPPORT_EMAIL) }
     var openError by remember { mutableStateOf<String?>(null) }
 
-    host.Frame(title = "Bantuan & dukungan", colors = colors) {
+    // Kasir punya satu halaman bantuan; pemilik membuka Tentang dari menunya sendiri.
+    val isCashier = !host.hasOwnerSidebar
+    host.Frame(title = if (isCashier) "Bantuan & tentang" else "Bantuan & dukungan", colors = colors) {
         HelpContent(
             info = info.takeIf { sync != null },
             contact = contact,
@@ -80,6 +85,14 @@ internal fun HelpRoute(
                 openError = "Aplikasi email tidak bisa dibuka di HP ini.".takeUnless { context.open(Intent(Intent.ACTION_SENDTO, uri)) }
             },
         )
+        if (isCashier) {
+            AboutContent(
+                versionName = AppVersionInfo.versionName,
+                colors = colors,
+                storeName = listOfNotNull(storeName, host.user.outletName).distinct().joinToString(" · "),
+                terminalCode = deviceCode,
+            )
+        }
     }
 }
 
@@ -172,9 +185,17 @@ internal fun AboutRoute(host: SettingsPageHost) {
 }
 
 @Composable
-internal fun ColumnScope.AboutContent(versionName: String, colors: DagaraColorTokens) {
+internal fun ColumnScope.AboutContent(
+    versionName: String,
+    colors: DagaraColorTokens,
+    /** Hanya untuk kasir, supaya bisa disebut saat menelepon pemilik. */
+    storeName: String? = null,
+    terminalCode: String? = null,
+) {
     SettingsCard(title = "Dagara", description = "Catatan dagang untuk toko bangunan.", colors = colors) {
         SettingsValue("Versi aplikasi", versionName, colors, valueTestTag = "about-version")
+        storeName?.takeIf(String::isNotBlank)?.let { SettingsValue("Toko", it, colors) }
+        terminalCode?.takeIf(String::isNotBlank)?.let { SettingsValue("Kasir", it, colors) }
         SettingsHint("Penjualan tetap bisa dicatat saat offline dan dikirim sendiri setelah HP tersambung.", colors)
     }
 }

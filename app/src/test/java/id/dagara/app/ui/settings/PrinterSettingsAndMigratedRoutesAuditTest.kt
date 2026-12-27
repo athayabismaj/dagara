@@ -41,8 +41,10 @@ import id.dagara.app.ui.auth.BiometricPromptMode
 import id.dagara.app.ui.auth.resolveOwnerBiometricMode
 import id.dagara.app.ui.dashboard.admin.AdminDestination
 import id.dagara.app.ui.dashboard.admin.LocalAdminDestinationNavigator
-import id.dagara.app.ui.dashboard.cashier.CashierMenuScreen
 import id.dagara.app.ui.dashboard.owner.OwnerSettingsRoute
+import id.dagara.app.ui.kasir.pengaturan.KasirPengaturanItem
+import id.dagara.app.ui.kasir.pengaturan.KasirPengaturanScreen
+import id.dagara.app.ui.kasir.shell.KasirSidebarSignals
 import id.dagara.app.ui.theme.DagaraTheme
 import id.dagara.app.ui.users.OwnerAddUserScreen
 import id.dagara.app.ui.users.OwnerEditUserScreen
@@ -133,12 +135,7 @@ class PrinterSettingsAndMigratedRoutesAuditTest {
                             onLogout = {},
                         )
                     }
-                    3 -> CashierMenuScreen(
-                        name = "Budi Kasir",
-                        role = "KASIR",
-                        authRepository = fakeAuthRepo,
-                        onLogout = {},
-                    )
+                    3 -> KasirPengaturanScreen(KasirPengaturanItem.entries, KasirSidebarSignals(), onBack = {}, onOpen = {})
                     4 -> ProfileRoute(
                         fallbackName = "Owner",
                         fallbackRole = "OWNER",
@@ -222,7 +219,7 @@ class PrinterSettingsAndMigratedRoutesAuditTest {
             }
         }
 
-        // B. OwnerSettingsRoute & CashierMenuScreen
+        // B. OwnerSettingsRoute & Pengaturan kasir
         composeRule.onNodeWithTag("owner-settings-item-USERS_ACCESS").performScrollTo().assertIsDisplayed()
         routeStep = 3
         composeRule.waitForIdle()
