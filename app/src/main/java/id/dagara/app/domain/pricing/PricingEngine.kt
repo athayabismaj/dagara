@@ -410,7 +410,8 @@ object PricingEngine {
 
     /**
      * Pembulatan tunai hanya bila `PAID` + ada pembayaran tunai + total > 0 + unit 100/500/1000.
-     * Mengembalikan (roundingAmount, finalTotal).
+     * Bila hasil pembulatan menjadi 0, total sebelum pembulatan yang ditagih: belanja kecil tidak pernah
+     * menjadi gratis. Mengembalikan (roundingAmount, finalTotal).
      */
     fun computeCashRounding(
         totalBeforeRounding: Long,
@@ -431,6 +432,7 @@ object PricingEngine {
             CashRoundingRule.UP -> base + unit
             CashRoundingRule.NEAREST -> if (rem * 2 >= unit) base + unit else base
         }
+        if (rounded == 0L) return 0L to totalBeforeRounding
         return (rounded - totalBeforeRounding) to rounded
     }
 
