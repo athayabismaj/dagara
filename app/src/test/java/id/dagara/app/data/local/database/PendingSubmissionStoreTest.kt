@@ -97,6 +97,53 @@ class PendingSubmissionStoreTest {
         assertNull(database.pendingSubmissionDao().get("kasir-1", PendingSubmissionScopes.PURCHASE))
     }
 
+    /** Setelah tiga hari pun uang dan stoknya tetap belum pasti, jadi hanya "Periksa lagi" yang boleh menghapus catatannya. */
+    @Test
+    fun uncertainMoneyAndStockRecordsWaitForPeriksaLagi_howeverOldTheyAre() = runTest {
+        val scopes = listOf(
+            PendingSubmissionScopes.purchaseCreate("usaha-1"),
+            PendingSubmissionScopes.purchaseVoid("usaha-1", "nota-1"),
+            PendingSubmissionScopes.stockAdjust("usaha-1", "outlet-1", "produk-1"),
+            PendingSubmissionScopes.productCreate("usaha-1"),
+            PendingSubmissionScopes.productEdit("usaha-1", "produk-1"),
+            PendingSubmissionScopes.productPricing("usaha-1", "produk-1"),
+            PendingSubmissionScopes.checkoutOrder("pesanan-1"),
+            PendingSubmissionScopes.cashOut("shift-1"),
+            PendingSubmissionScopes.receivableBatchPayment("pelanggan-1"),
+        )
+        val created = nowMillis
+        scopes.forEach { scope ->
+            store.save(
+                PendingSubmissionRecord(
+                    scope = scope, idempotencyKey = "kunci-$scope", intentJson = "{}", payloadJson = "{}",
+                    status = PendingSubmissionStatus.AMBIGUOUS, createdAt = created, updatedAt = created,
+                )
+            )
+        }
+        nowMillis = created + 40L * 24L * 3_600_000L
+        store.purgeExpired()
+        scopes.forEach { assertEquals(it, "kunci-$it", store.load(it)?.idempotencyKey) }
+    }
+
+    /** Setiap "Periksa lagi" yang gagal menulis ulang catatannya; umurnya tetap dihitung dari kiriman pertama. */
+    @Test
+    fun savingTheSameRequestAgainKeepsWhenItWasFirstSent() = runTest {
+        val scope = PendingSubmissionScopes.purchaseCreate("usaha-1")
+        fun record(key: String) = PendingSubmissionRecord(
+            scope = scope, idempotencyKey = key, intentJson = "{}", status = PendingSubmissionStatus.AMBIGUOUS,
+            createdAt = nowMillis, updatedAt = nowMillis,
+        )
+        val first = nowMillis
+        store.save(record("kunci-1"))
+        nowMillis += 5_000L
+        store.save(record("kunci-1"))
+        assertEquals(first, store.load(scope)!!.createdAt)
+        assertEquals(nowMillis, store.load(scope)!!.updatedAt)
+
+        store.save(record("kunci-2"))
+        assertEquals("kiriman lain mulai dari awal", nowMillis, store.load(scope)!!.createdAt)
+    }
+
     @Test
     fun load_deletesCorruptRecordsButKeepsUnreadableCheckouts() = runTest {
         val dao = database.pendingSubmissionDao()

@@ -13,6 +13,7 @@ import id.dagara.app.data.sync.BackendHealthMonitor
 import id.dagara.app.data.sync.BackendStatus
 import id.dagara.app.data.sync.OfflineSessionAgeAlert
 import id.dagara.app.data.sync.OfflineSyncScheduler
+import id.dagara.app.data.sync.OtherUserUncertain
 import id.dagara.app.data.sync.observeAnySyncRunning
 import id.dagara.app.data.sync.SyncManager
 import id.dagara.app.data.sync.SyncNowScheduleResult
@@ -87,6 +88,7 @@ data class CashierSyncUiState(
     val clockWarning: CashierClockWarning? = null,
     val debugClockInfo: String? = null,
     val otherUsersPendingSyncCount: Int = 0,
+    val otherUsersUncertain: List<OtherUserUncertain> = emptyList(),
     val isSyncing: Boolean = false,
     val feedbackMessage: String? = null,
     val isFeedbackError: Boolean = false,
@@ -161,6 +163,7 @@ class CashierSyncViewModel(
                         clockWarning = snapshot.clockWarning,
                         debugClockInfo = snapshot.debugClockInfo,
                         otherUsersPendingSyncCount = snapshot.otherUsersPendingSyncCount,
+                        otherUsersUncertain = snapshot.otherUsersUncertain,
                         isSyncing = runnerRunning || awaitingRunCompletion,
                         feedbackMessage = nextFeedback,
                         isFeedbackError = nextFeedbackError,

@@ -118,7 +118,9 @@ internal class FakeStore : PendingSubmissionStore {
     override suspend fun loadByScopePrefix(scopePrefix: String) = records.values.filter { it.scope.startsWith(scopePrefix) }
 
     override suspend fun save(record: PendingSubmissionRecord): Boolean {
-        if (canSave) records[record.scope] = record
+        // Sama dengan penyimpanan di HP: kiriman yang sama tetap memakai waktu kirim pertamanya.
+        val firstSentAt = records[record.scope]?.takeIf { it.idempotencyKey == record.idempotencyKey }?.createdAt ?: record.createdAt
+        if (canSave) records[record.scope] = record.copy(createdAt = minOf(firstSentAt, record.createdAt))
         return canSave
     }
 

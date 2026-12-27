@@ -1,7 +1,9 @@
 package id.dagara.app.ui.transaksi.barangmasuk
 
 import androidx.lifecycle.SavedStateHandle
+import id.dagara.app.data.local.database.PendingSubmissionRecord
 import id.dagara.app.data.local.database.PendingSubmissionScopes
+import id.dagara.app.data.local.database.PendingSubmissionStatus
 import id.dagara.app.data.model.OutletSummary
 import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.ui.produk.form.FakeStore
@@ -264,6 +266,41 @@ class BarangMasukViewModelTest {
         assertNotEquals(purchasing.commands[0].idempotencyKey, purchasing.commands[1].idempotencyKey)
     }
 
+    /** Server mengingat kunci 30 hari. Sesudahnya nota yang sudah tersimpan dijawab 500 terus-menerus. */
+    @Test fun `nota yang terlalu lama belum pasti diputuskan lewat riwayat`() = runTest {
+        purchasing.onCreate = { RepositoryResult.Exception(SocketTimeoutException()) }
+        val vm = viewModel()
+        advanceUntilIdle()
+        vm.fill()
+        vm.save()
+        advanceUntilIdle()
+
+        reject("INTERNAL_SERVER_ERROR", 500)
+        nowMillis += 29 * DAY_MILLIS
+        vm.checkAgain()
+        advanceUntilIdle()
+        assertEquals("Selama kuncinya diingat, galat server belum menjawab apa pun", SavePhase.UNCONFIRMED, vm.now.phase)
+
+        nowMillis += 2 * DAY_MILLIS
+        vm.checkAgain()
+        advanceUntilIdle()
+        assertEquals(SavePhase.EDITING, vm.now.phase)
+        assertTrue(vm.now.notice!!.opensHistory)
+        assertTrue(store.records.isEmpty())
+        assertEquals(1, purchasing.commands.map { it.idempotencyKey }.distinct().size)
+    }
+
+    @Test fun `catatan yang tidak terbaca tidak hilang diam-diam`() = runTest {
+        store.records[SCOPE] = PendingSubmissionRecord(
+            SCOPE, "kunci-lama", "{}", "{rusak", PendingSubmissionStatus.AMBIGUOUS, createdAt = 1L, updatedAt = 1L,
+        )
+        val vm = viewModel()
+        advanceUntilIdle()
+        assertTrue(vm.now.notice!!.opensHistory)
+        assertEquals(SavePhase.EDITING, vm.now.phase)
+        assertTrue(store.records.isEmpty())
+    }
+
     // ---------- mengganti nota lama ----------
 
     @Test fun `catat ulang terisi dari nota lama dengan pembanding`() = runTest {
@@ -412,6 +449,7 @@ class BarangMasukViewModelTest {
     }
 
     private companion object {
+        const val DAY_MILLIS = 86_400_000L
         val SCOPE = PendingSubmissionScopes.purchaseCreate("usaha-1")
         fun outlet(id: String) = OutletSummary(id, id, "Outlet $id")
     }

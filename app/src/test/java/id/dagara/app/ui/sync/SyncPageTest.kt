@@ -20,6 +20,9 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import id.dagara.app.data.local.isolation.TenantRecoveryStep
 import id.dagara.app.data.local.isolation.TenantRecoveryUiState
 import id.dagara.app.data.repository.CashierSyncItemUi
+import id.dagara.app.data.sync.OtherUserUncertain
+import id.dagara.app.data.repository.CashierSyncItemStatus
+import id.dagara.app.data.repository.CashierSyncItemKind
 import id.dagara.app.data.sync.OfflineSessionAgePolicy
 import id.dagara.app.ui.auth.TenantRecoveryContent
 import id.dagara.app.ui.cashier.sync.CashierSyncUiState
@@ -117,6 +120,34 @@ class SyncPageTest {
         composeRule.onNodeWithTag("offline-session-age-critical-banner").assertIsDisplayed()
         composeRule.onNodeWithText(alert.message).assertIsDisplayed()
     }
+
+    private val withOldRecords = previewSyncState.copy(
+        otherUsersUncertain = listOf(OtherUserUncertain("Andi", 2, 9), OtherUserUncertain(null, 1, 2)),
+        items = previewSyncState.items + CashierSyncItemUi(
+            id = "pending-1", kind = CashierSyncItemKind.PURCHASE, title = "Barang masuk", summary = "Nota barang masuk",
+            createdAtMillis = 1_794_600_000_000L, status = CashierSyncItemStatus.NEEDS_CHECK, isPendingSubmission = true, ageDays = 5,
+            failureReason = "Belum pasti tersimpan karena koneksi sempat terputus. Buka Transaksi, ketuk Barang masuk, lalu ketuk Periksa lagi.",
+        ),
+    )
+
+    @Test
+    fun oldUncertainRecordsShowTheirAge_andTheOwnerSeesWhoMustLogIn() {
+        show(withOldRecords, isOwner = true)
+        composeRule.onNodeWithText("Andi punya 2 catatan belum pasti di HP ini, yang terlama sudah 9 hari.", substring = true)
+            .performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Akun lain punya 1 catatan belum pasti di HP ini, sudah 2 hari.", substring = true)
+            .performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("· sudah 5 hari", substring = true).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun cashierDoesNotSeeRecordsOfOtherAccounts() {
+        show(withOldRecords)
+        composeRule.onAllNodesWithTag("sync-other-uncertain").assertCountEquals(0)
+    }
+
+    @Test fun catatanLamaTerang() { show(withOldRecords, isOwner = true); capture("catatan_lama_terang") }
+    @Test fun catatanLamaGelap() { show(withOldRecords, isOwner = true, colors = DarkDagaraColors); capture("catatan_lama_gelap") }
 
     @Test fun kasirTerang() { show(previewSyncState); capture("kasir_terang") }
     @Test fun pemilikGelap() { show(previewSyncState.copy(isServerOnline = false), isOwner = true, colors = DarkDagaraColors); capture("pemilik_gelap") }

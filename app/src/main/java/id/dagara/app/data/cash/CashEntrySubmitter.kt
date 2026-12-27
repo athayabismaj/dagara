@@ -12,6 +12,7 @@ import id.dagara.app.data.remote.ServerUnavailabilityClassifier
 import id.dagara.app.data.remote.UserFacingErrorMapper
 import id.dagara.app.data.repository.CashEntryRepository
 import id.dagara.app.data.repository.RepositoryResult
+import id.dagara.app.data.repository.judgedByKeyAge
 import id.dagara.app.ui.common.toRupiahText
 import java.util.UUID
 import kotlinx.serialization.Serializable
@@ -125,7 +126,11 @@ class CashEntrySubmitter(
         )
     )
 
-    suspend fun checkAgain(entry: UncertainCashEntry): CashEntrySendResult = settle(entry, post(entry), isFirstTry = false)
+    suspend fun checkAgain(entry: UncertainCashEntry): CashEntrySendResult {
+        val answer = post(entry)
+        // Pembatalan dijawab server dari status catatannya sendiri, jadi umur kuncinya tidak berpengaruh.
+        return settle(entry, if (entry.cancels == null) answer.judgedByKeyAge(entry.sentAt, clockMillis()) else answer, isFirstTry = false)
+    }
 
     /** Dipanggil setelah [CashEntrySendResult.ShiftClosed] aman dicatat di antrean. */
     suspend fun forget(entry: UncertainCashEntry) = store.clear(entry.scope)

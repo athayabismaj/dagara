@@ -70,5 +70,7 @@ object AppSettingKeys {
     const val CACHED_DOCUMENT_SETTINGS_TENANT_ID = "cached_document_settings_tenant_id"
     /** Ajakan membatalkan nota pembelian yang sudah ada gantinya, per usaha, pengguna, dan nota. */
     const val PURCHASE_VOID_REMINDER_PREFIX = "purchase_void_reminder_"
+    /** Nama akun yang pernah masuk di HP ini, per pengguna. */
+    const val DEVICE_USER_NAME_PREFIX = "device_user_name_"
     const val ONBOARDING_FULLSCREEN_SEEN_PREFIX = "onboarding_fullscreen_seen_"
 }

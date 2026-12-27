@@ -94,6 +94,18 @@ Data yang mungkin sudah diterima server tetapi jawabannya hilang tidak dihitung 
 memastikannya, kas ditulis "Sedang mencocokkan" tanpa angka. Shift tetap bisa ditutup, dan selisihnya dihitung server.
 Penjualan, kas masuk, dan kas keluar yang menyusul setelah shift ditutup tetap masuk ke shift itu.
 
+## Catatan belum pasti
+
+Kiriman langsung yang jawabannya hilang (penjualan, kas, bayar dan batal bayar piutang/hutang, batalkan dan refund nota,
+barang masuk dan pembatalannya, sesuaikan stok, simpan produk) disimpan di `pending_submissions` tanpa batas waktu. Hanya
+jawaban server lewat "Periksa lagi" yang menghapusnya. Umurnya dihitung dari kiriman pertama.
+
+- Halaman Sinkronisasi menulis "sudah N hari" setelah lewat sehari, beserta tempat menekan "Periksa lagi".
+- Pemilik juga melihat akun mana di HP itu yang masih punya catatan lama: nama, jumlah, dan umur terlama, tanpa isinya.
+  Catatan di HP lain tidak terlihat dari sini, karena server tidak pernah menerimanya.
+- Server mengingat kunci kiriman 30 hari. Sesudahnya penolakan atau galat 500 tidak membuktikan apa pun, jadi "Periksa lagi"
+  menyelesaikan catatannya dan meminta pengguna melihat riwayat dulu sebelum mencatat lagi (`judgedByKeyAge`).
+
 ## Pindah usaha dan salinan darurat
 
 Pindah usaha di HP yang sama ditahan selama masih ada data yang belum selesai: menunggu, sedang dikirim, gagal,

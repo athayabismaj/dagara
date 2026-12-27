@@ -100,6 +100,8 @@ data class CachedTerminalConfig(
 class LocalAppSettingsDataSource(
     private val appSettingDao: AppSettingDao
 ) {
+    val userNames = DeviceUserNames(appSettingDao)
+
     suspend fun getDataMode(): AppDataMode {
         return appSettingDao.get(AppSettingKeys.DATA_MODE)?.toAppDataMode()
             ?: AppDataMode.SYNC_SERVER
@@ -924,6 +926,7 @@ class LocalAppSettingsDataSource(
         appSettingDao.deleteByKeyPrefix(AppSettingKeys.SYNC_LAST_SUCCESS_PREFIX)
         appSettingDao.deleteByKeyPrefix(AppSettingKeys.SYNC_TIME_CONFLICT_RECOVERED_PREFIX)
         appSettingDao.deleteByKeyPrefix(AppSettingKeys.PURCHASE_VOID_REMINDER_PREFIX)
+        appSettingDao.deleteByKeyPrefix(AppSettingKeys.DEVICE_USER_NAME_PREFIX)
     }
 
     /**

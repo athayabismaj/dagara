@@ -28,12 +28,15 @@ import id.dagara.app.data.sync.OfflineSessionAgePolicy
 import id.dagara.app.data.sync.OfflineStatus
 import id.dagara.app.data.sync.OfflineStatusRepository
 import id.dagara.app.data.sync.OfflineTimeConflictPolicy
+import id.dagara.app.data.sync.OtherUserUncertain
 import id.dagara.app.data.sync.TrustedClockReading
 import id.dagara.app.data.sync.TrustedClockStatus
 import id.dagara.app.data.sync.TrustedOfflineClock
+import id.dagara.app.data.sync.ageInDays
 import id.dagara.app.data.sync.isCashierPendingSubmissionScope
 import id.dagara.app.data.sync.isPendingSubmissionActive
 import id.dagara.app.data.sync.isUserPendingSubmissionScope
+import id.dagara.app.data.sync.otherUsersUncertain
 import id.dagara.app.data.sync.partitionSyncQueueByUser
 import id.dagara.app.data.sync.v1.GeneralCustomerFallback
 import id.dagara.app.data.sync.v1.SyncPayloads
@@ -127,6 +130,8 @@ data class CashierSyncItemUi(
     val amountText: String? = null,
     /** Isi kiriman beku; hanya dipakai alat pengembang di build debug. */
     val payloadJson: String? = null,
+    /** Umur catatan belum pasti dalam hari; 0 bila belum lewat sehari. */
+    val ageDays: Int = 0,
 )
 
 data class CashierSyncSnapshot(
@@ -145,6 +150,7 @@ data class CashierSyncSnapshot(
     val clockWarning: CashierClockWarning? = null,
     val debugClockInfo: String? = null,
     val otherUsersPendingSyncCount: Int = 0,
+    val otherUsersUncertain: List<OtherUserUncertain> = emptyList(),
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -175,6 +181,9 @@ class CashierSyncRepository(
         val ownerUserId: String?,
         val pendingSubmissions: List<PendingSubmissionEntity>,
         val lastSuccessfulSyncAtMillis: Long?,
+        /** Semua akun di HP ini; hanya untuk menghitung milik akun lain. */
+        val allSubmissions: List<PendingSubmissionEntity> = emptyList(),
+        val userNames: Map<String, String> = emptyMap(),
     )
 
     private val userScopedFlow: Flow<UserScopedData> = activeUserIdFlow
@@ -195,11 +204,15 @@ class CashierSyncRepository(
                 combine(
                     pendingSubmissionDao.observeForOwner(resolvedId),
                     localAppSettingsDataSource.observeLastSuccessfulSyncAt(resolvedId),
-                ) { submissions, lastSyncAt ->
+                    pendingSubmissionDao.observeAll(),
+                    localAppSettingsDataSource.userNames.observe(),
+                ) { submissions, lastSyncAt, all, names ->
                     UserScopedData(
                         ownerUserId = resolvedId,
                         pendingSubmissions = submissions,
                         lastSuccessfulSyncAtMillis = lastSyncAt,
+                        allSubmissions = all,
+                        userNames = names,
                     )
                 }
             }
@@ -290,17 +303,10 @@ class CashierSyncRepository(
         val elapsedNow = monotonicClockMillis()
         val bootNow = bootCountProvider()
         val activeTenantId = activeTenantIdProvider()
+        val isActive = { entity: PendingSubmissionEntity -> isPendingSubmissionActive(entity, wallNow, elapsedNow, bootNow) }
         val submissionUiItems = userScoped.pendingSubmissions
-            .filter { entity ->
-                isUserPendingSubmissionScope(entity.scope, activeTenantId) &&
-                    isPendingSubmissionActive(
-                        entity = entity,
-                        wallNow = wallNow,
-                        elapsedNow = elapsedNow,
-                        bootNow = bootNow,
-                    )
-            }
-            .map(::mapPendingSubmissionItem)
+            .filter { isUserPendingSubmissionScope(it.scope, activeTenantId) && isActive(it) }
+            .map { mapPendingSubmissionItem(it, ageInDays(it.createdAt, wallNow)) }
 
         val allItems = (queueUiItems + submissionUiItems)
             .sortedWith(
@@ -349,6 +355,9 @@ class CashierSyncRepository(
             clockWarning = clockWarning,
             debugClockInfo = debugClockInfo,
             otherUsersPendingSyncCount = partitioned.otherUsersPendingSyncCount,
+            otherUsersUncertain = otherUsersUncertain(
+                userScoped.allSubmissions, userScoped.ownerUserId, activeTenantId, userScoped.userNames, wallNow, isActive,
+            ),
         )
     }
 
@@ -580,12 +589,10 @@ class CashierSyncRepository(
             .format(SHORT_TIME_FORMATTER)
     }
 
-    private fun mapPendingSubmissionItem(entity: PendingSubmissionEntity): CashierSyncItemUi {
-        val submissionStatus = PendingSubmissionStatus.fromRaw(entity.status)
-        val status = when (submissionStatus) {
-            PendingSubmissionStatus.IN_FLIGHT -> CashierSyncItemStatus.SENDING
-            PendingSubmissionStatus.AMBIGUOUS, null -> CashierSyncItemStatus.NEEDS_CHECK
-        }
+    private fun mapPendingSubmissionItem(entity: PendingSubmissionEntity, ageDays: Int): CashierSyncItemUi {
+        // Aplikasi yang mati di tengah kiriman meninggalkan IN_FLIGHT; setelah sehari itu jelas bukan kiriman yang sedang jalan.
+        val isSending = PendingSubmissionStatus.fromRaw(entity.status) == PendingSubmissionStatus.IN_FLIGHT && ageDays == 0
+        val status = if (isSending) CashierSyncItemStatus.SENDING else CashierSyncItemStatus.NEEDS_CHECK
         val intentObj = parseJsonObjectOrNull(entity.intentJson)
         val payloadObj = entity.payloadJson?.let(::parseJsonObjectOrNull)
         val debtPaymentType = DebtPaymentType.ofScope(entity.scope)
@@ -728,6 +735,7 @@ class CashierSyncRepository(
             status = status,
             failureReason = reasonText,
             isPendingSubmission = true,
+            ageDays = ageDays,
         )
     }
 
