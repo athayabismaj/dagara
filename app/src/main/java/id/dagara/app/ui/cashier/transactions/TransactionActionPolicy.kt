@@ -5,9 +5,6 @@ import id.dagara.app.data.model.ManagerApprovalAction
 import id.dagara.app.data.model.ManagerApprovalGrant
 import id.dagara.app.navigation.AppAccessPolicy
 import id.dagara.app.navigation.AppCapability
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.contentOrNull
 
 internal data class TransactionActionAccess(
     val canVoid: Boolean,
@@ -58,10 +55,10 @@ internal fun transactionActionErrorMessage(code: String, fallback: String): Stri
     "MANAGER_APPROVAL_REQUESTER_MISMATCH" -> "Persetujuan tidak cocok dengan transaksi atau tindakan ini."
     TRANSACTION_ALREADY_VOIDED -> "Transaksi sudah pernah dibatalkan."
     TRANSACTION_ALREADY_REFUNDED -> "Transaksi sudah pernah direfund."
-    "TRANSACTION_ALREADY_FINAL" -> "Transaksi sudah berstatus final dan tidak dapat diproses ulang."
-    "VOID_REQUIRES_OWNER" -> "Void transaksi ini hanya bisa dilakukan pemilik (bukan transaksi kamu atau sesi kasnya sudah ditutup)."
-    "TRANSACTION_HAS_RECEIVABLE_PAYMENTS" -> "Transaksi sudah memiliki pembayaran piutang sehingga tidak dapat dibatalkan/direfund."
-    "SESSION_NOT_OPEN" -> "Buka sesi kas terlebih dahulu untuk memproses refund."
+    "TRANSACTION_ALREADY_FINAL" -> "Transaksi ini sudah dibatalkan atau direfund."
+    "VOID_REQUIRES_OWNER" -> "Transaksi ini hanya bisa dibatalkan pemilik, karena bukan transaksimu atau shift-nya sudah ditutup."
+    "TRANSACTION_HAS_RECEIVABLE_PAYMENTS" -> "Piutang transaksi ini sudah dicicil. Batalkan cicilannya lebih dulu."
+    "SESSION_NOT_OPEN" -> "Buka shift dulu untuk refund."
     "STOCK_INSUFFICIENT" -> "Stok tidak mencukupi untuk memproses tindakan ini."
     "STOCK_VERSION_CONFLICT" -> "Stok sedang diperbarui. Coba lagi."
     "TRANSACTION_NOT_FOUND" -> "Transaksi tidak ditemukan di server."
@@ -70,19 +67,6 @@ internal fun transactionActionErrorMessage(code: String, fallback: String): Stri
 
 internal const val TRANSACTION_ALREADY_VOIDED = "TRANSACTION_ALREADY_VOIDED"
 internal const val TRANSACTION_ALREADY_REFUNDED = "TRANSACTION_ALREADY_REFUNDED"
-
-private val NEW_APPROVAL_CODES = setOf(
-    "MANAGER_APPROVAL_REQUIRED",
-    "MANAGER_APPROVAL_EXPIRED",
-    "MANAGER_APPROVAL_ALREADY_USED",
-    "MANAGER_APPROVAL_NOT_FOUND",
-    "MANAGER_APPROVAL_ACTION_MISMATCH",
-    "MANAGER_APPROVAL_RESOURCE_MISMATCH",
-    "MANAGER_APPROVAL_RESOURCE_TYPE_MISMATCH",
-    "MANAGER_APPROVAL_REQUESTER_MISMATCH",
-)
-
-internal fun requiresNewActionApproval(code: String): Boolean = code.trim().uppercase() in NEW_APPROVAL_CODES
 
 /** Hasil belum pasti atau konflik sementara: idempotencyKey yang sama wajib dipakai ulang. */
 internal fun isAmbiguousTransactionActionError(code: String): Boolean =
@@ -96,20 +80,3 @@ internal fun isAmbiguousTransactionActionError(code: String): Boolean =
         "EMPTY_BODY",
         "STOCK_VERSION_CONFLICT",
     )
-
-/** `409 TRANSACTION_ALREADY_FINAL` dengan `details.status = REFUNDED` (keputusan dari code + details). */
-internal fun isTransactionAlreadyRefundedError(code: String, details: JsonObject?): Boolean =
-    finalStatusOf(code, details) == "REFUNDED"
-
-/** `409 TRANSACTION_ALREADY_FINAL` dengan `details.status = VOIDED`. */
-internal fun isTransactionAlreadyVoidedError(code: String, details: JsonObject?): Boolean =
-    finalStatusOf(code, details) == "VOIDED"
-
-/** Key yang sama dipakai untuk payload berbeda: cek status terbaru sebelum membuat key baru. */
-internal fun isTransactionActionIdempotencyConflictError(code: String): Boolean =
-    code.trim().uppercase() == "IDEMPOTENCY_KEY_REUSED"
-
-private fun finalStatusOf(code: String, details: JsonObject?): String? {
-    if (code.trim().uppercase() != "TRANSACTION_ALREADY_FINAL") return null
-    return (details?.get("status") as? JsonPrimitive)?.contentOrNull?.trim()?.uppercase()
-}

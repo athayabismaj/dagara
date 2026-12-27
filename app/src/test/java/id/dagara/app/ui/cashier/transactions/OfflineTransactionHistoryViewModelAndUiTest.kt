@@ -45,6 +45,7 @@ import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.sync.BackendHealthMonitor
 import id.dagara.app.data.sync.NetworkConnectivity
 import id.dagara.app.data.sync.OfflineStatusRepository
+import id.dagara.app.data.transactions.ReversalType
 import id.dagara.app.navigation.AppRoute
 import id.dagara.app.navigation.AppRouteAccessPolicy
 import id.dagara.app.navigation.decodeRoutePathSegment
@@ -316,16 +317,16 @@ class OfflineTransactionHistoryViewModelAndUiTest {
         awaitCashierReceiptLoaded(vm)
         assertTrue(vm.uiState.value.isServerActionsDisabled)
 
-        vm.showVoidDialog()
-        assertFalse(vm.uiState.value.isVoidDialogOpen)
-        vm.onVoidReasonChanged("Salah input")
-        vm.submitVoid()
+        vm.reversalActions.open(ReversalType.VOID)
+        assertNull(vm.reversal.value.form)
+        vm.reversalActions.setReason("Salah input")
+        vm.reversalActions.submit()
         assertEquals(0, fakeRepo.voidCalls)
 
-        vm.showRefundDialog()
-        assertFalse(vm.uiState.value.isRefundDialogOpen)
-        vm.onRefundReasonChanged("Retur barang")
-        vm.submitRefund()
+        vm.reversalActions.open(ReversalType.REFUND)
+        assertNull(vm.reversal.value.form)
+        vm.reversalActions.setReason("Retur barang")
+        vm.reversalActions.submit()
         assertEquals(0, fakeRepo.refundCalls)
 
         vm.showPayDebtDialog()
@@ -344,17 +345,17 @@ class OfflineTransactionHistoryViewModelAndUiTest {
         assertTrue(vm.uiState.value.isServerActionsDisabled)
         assertTrue(vm.uiState.value.serverActionsDisabledMessage?.contains("belum tersinkron") == true)
 
-        vm.showVoidDialog()
-        vm.showRefundDialog()
+        vm.reversalActions.open(ReversalType.VOID)
+        vm.reversalActions.open(ReversalType.REFUND)
         vm.showPayDebtDialog()
-        assertFalse(vm.uiState.value.isVoidDialogOpen)
-        assertFalse(vm.uiState.value.isRefundDialogOpen)
+        assertNull(vm.reversal.value.form)
+        assertNull(vm.reversal.value.form)
         assertFalse(vm.uiState.value.isPayDebtDialogOpen)
 
-        vm.onVoidReasonChanged("Batal")
-        vm.submitVoid()
-        vm.onRefundReasonChanged("Retur")
-        vm.submitRefund()
+        vm.reversalActions.setReason("Batal")
+        vm.reversalActions.submit()
+        vm.reversalActions.setReason("Retur")
+        vm.reversalActions.submit()
         vm.onPayDebtAmountChanged("50000")
         vm.payDebt()
         assertEquals(0, fakeRepo.voidCalls)

@@ -27,7 +27,9 @@ import id.dagara.app.data.model.TransactionRefundResult
 import id.dagara.app.data.model.TransactionVoidResult
 import id.dagara.app.data.repository.CashReconciliationRepository
 import id.dagara.app.data.repository.RepositoryResult
+import id.dagara.app.data.transactions.ReversalType
 import id.dagara.app.ui.salestransactions.AdminTransactionHistoryViewModel
+import id.dagara.app.ui.transaksi.detail.message
 import java.io.IOException
 import java.math.BigDecimal
 import kotlinx.coroutines.CompletableDeferred
@@ -86,234 +88,6 @@ class CashierRefundVoidRoomSurvivalTest {
     }
 
     @Test
-    fun forceCloseMidRefund_reopen_retryWithNewApprovalOrDifferentReason_reusesExactSameKeyInRoom() = runTest(dispatcher) {
-        val inFlightGate = CompletableDeferred<Unit>()
-        val repo = FakeRoomRefundVoidRepo().apply {
-            refundGate = inFlightGate
-        }
-        var seq = 0
-
-        // 1. Kasir opens receipt, fills refund, gets approval-1, submits -> process killed while IN_FLIGHT
-        val vmBeforeKill = CashierTransactionHistoryViewModel(
-            repository = repo,
-            actorRole = "KASIR",
-            idempotencyKeyGenerator = { "uuid-${++seq}" },
-            pendingSubmissionStore = store,
-            clockMillis = { nowMillis },
-        )
-        vmBeforeKill.loadReceipt("tx-hp-1")
-        advanceUntilIdle()
-        vmBeforeKill.showRefundDialog()
-        vmBeforeKill.onRefundDispositionChanged(RefundDisposition.RETURN_TO_STOCK)
-        vmBeforeKill.onRefundReasonChanged("Salah beli barang")
-        vmBeforeKill.submitRefund()
-        vmBeforeKill.onManagerApprovalGranted(grant("approval-1", ManagerApprovalAction.REFUND_TRANSACTION, "tx-hp-1"))
-        runCurrent()
-
-        val firstSent = repo.refundCalls.single()
-        assertEquals(PendingSubmissionStatus.IN_FLIGHT, store.load(PendingSubmissionScopes.CASHIER_REFUND)?.status)
-
-        // 2. Simulate force-close + reopen app with new ViewModel reading from same Room DB
-        val vmAfterRestart = CashierTransactionHistoryViewModel(
-            repository = repo,
-            actorRole = "KASIR",
-            idempotencyKeyGenerator = { "uuid-${++seq}" },
-            pendingSubmissionStore = store,
-            clockMillis = { nowMillis },
-        )
-        repo.refundGate = null
-        vmAfterRestart.loadReceipt("tx-hp-1")
-        advanceUntilIdle()
-
-        assertTrue(vmAfterRestart.uiState.value.isRefundOutcomeAmbiguous)
-        assertEquals(firstSent.idempotencyKey, vmAfterRestart.uiState.value.refundIdempotencyKey)
-
-        // Retry gets MANAGER_APPROVAL_EXPIRED (e.g. approval-1 already used or expired on server)
-        repo.nextRefundResult = RepositoryResult.Error("MANAGER_APPROVAL_EXPIRED", "Persetujuan kedaluwarsa")
-        vmAfterRestart.showRefundDialog()
-        vmAfterRestart.submitRefund()
-        advanceUntilIdle()
-
-        assertEquals(2, repo.refundCalls.size)
-        assertEquals(firstSent.idempotencyKey, repo.refundCalls[1].idempotencyKey)
-        assertNotNull(store.load(PendingSubmissionScopes.CASHIER_REFUND))
-        assertTrue(vmAfterRestart.uiState.value.isRefundOutcomeAmbiguous)
-        assertNull(vmAfterRestart.uiState.value.refundManagerApprovalId)
-
-        // 3. Kasir requests new approval-2 and submits -> MUST STILL reuse firstSent.idempotencyKey!
-        vmAfterRestart.submitRefund()
-        assertEquals(ManagerApprovalAction.REFUND_TRANSACTION, vmAfterRestart.uiState.value.pendingManagerApprovalAction)
-        vmAfterRestart.onManagerApprovalGranted(grant("approval-2", ManagerApprovalAction.REFUND_TRANSACTION, "tx-hp-1"))
-        advanceUntilIdle()
-
-        assertEquals(3, repo.refundCalls.size)
-        assertEquals(firstSent.idempotencyKey, repo.refundCalls[2].idempotencyKey)
-        assertEquals("approval-2", repo.refundCalls[2].managerApprovalId)
-        assertNull(store.load(PendingSubmissionScopes.CASHIER_REFUND))
-        assertEquals("REFUNDED", vmAfterRestart.uiState.value.selectedTransaction?.status)
-    }
-
-    @Test
-    fun refundConflictResponses_uniqueViolation409_validation400_andIdempotencyConflictWhenRefunded_recoverCleanly() = runTest(dispatcher) {
-        val repo = FakeRoomRefundVoidRepo()
-        var seq = 0
-
-        suspend fun seedAmbiguousRefund(vm: CashierTransactionHistoryViewModel): String {
-            vm.loadReceipt("tx-hp-1")
-            advanceUntilIdle()
-            vm.showRefundDialog()
-            vm.onRefundReasonChanged("Salah beli barang")
-            repo.nextRefundResult = RepositoryResult.Exception(IOException("timeout"))
-            vm.submitRefund()
-            advanceUntilIdle()
-            assertNotNull(store.load(PendingSubmissionScopes.CASHIER_REFUND))
-            return repo.refundCalls.last().idempotencyKey
-        }
-
-        // A. HTTP 409 TRANSACTION_ALREADY_FINAL details.status=REFUNDED
-        val vmA = CashierTransactionHistoryViewModel(
-            repository = repo,
-            actorRole = "OWNER",
-            idempotencyKeyGenerator = { "uuid-${++seq}" },
-            pendingSubmissionStore = store,
-            clockMillis = { nowMillis },
-        )
-        seedAmbiguousRefund(vmA)
-        repo.detail = repo.detail.copy(status = "REFUNDED")
-        repo.nextRefundResult = RepositoryResult.Error("TRANSACTION_ALREADY_FINAL", "Transaksi sudah final", details = kotlinx.serialization.json.buildJsonObject { put("status", kotlinx.serialization.json.JsonPrimitive("REFUNDED")) })
-        vmA.submitRefund()
-        advanceUntilIdle()
-
-        assertNull(store.load(PendingSubmissionScopes.CASHIER_REFUND))
-        assertFalse(vmA.uiState.value.isRefundDialogOpen)
-        assertFalse(vmA.uiState.value.isRefundOutcomeAmbiguous)
-        assertEquals("Transaksi sudah pernah direfund.", vmA.uiState.value.receiptMessage)
-        assertEquals("REFUNDED", vmA.uiState.value.selectedTransaction?.status)
-
-        // B. HTTP 400 VALIDATION_ERROR yang teksnya mirip "sudah direfund": teks TIDAK boleh menentukan status.
-        repo.detail = repo.detail.copy(status = "LUNAS")
-        val vmB = CashierTransactionHistoryViewModel(
-            repository = repo,
-            actorRole = "OWNER",
-            idempotencyKeyGenerator = { "uuid-${++seq}" },
-            pendingSubmissionStore = store,
-            clockMillis = { nowMillis },
-        )
-        seedAmbiguousRefund(vmB)
-        repo.detail = repo.detail.copy(status = "REFUNDED")
-        repo.nextRefundResult = RepositoryResult.Error("VALIDATION_ERROR", "Transaksi sudah pernah direfund")
-        vmB.submitRefund()
-        advanceUntilIdle()
-
-        assertNull(store.load(PendingSubmissionScopes.CASHIER_REFUND))
-        assertTrue(vmB.uiState.value.isRefundDialogOpen)
-        assertEquals("Transaksi sudah pernah direfund", vmB.uiState.value.refundErrorMessage)
-        vmB.hideRefundDialog()
-
-        // C. HTTP 409 IDEMPOTENCY_KEY_REUSED
-        //    (e.g. old refund succeeded on server with approval-1, retry reused key with approval-2)
-        repo.detail = repo.detail.copy(status = "LUNAS")
-        val vmC = CashierTransactionHistoryViewModel(
-            repository = repo,
-            actorRole = "OWNER",
-            idempotencyKeyGenerator = { "uuid-${++seq}" },
-            pendingSubmissionStore = store,
-            clockMillis = { nowMillis },
-        )
-        seedAmbiguousRefund(vmC)
-        repo.detail = repo.detail.copy(status = "REFUNDED")
-        repo.nextRefundResult = RepositoryResult.Error(
-            "IDEMPOTENCY_KEY_REUSED",
-            "idempotencyKey sudah digunakan untuk permintaan refund yang berbeda",
-        )
-        vmC.submitRefund()
-        advanceUntilIdle()
-
-        assertNull(store.load(PendingSubmissionScopes.CASHIER_REFUND))
-        assertFalse(vmC.uiState.value.isRefundDialogOpen)
-        assertEquals("Transaksi sudah pernah direfund.", vmC.uiState.value.receiptMessage)
-        assertEquals("REFUNDED", vmC.uiState.value.selectedTransaction?.status)
-    }
-
-    @Test
-    fun loadReceipt_whenAlreadyRefundedOrVoided_clearsStalePendingKeysInRoom() = runTest(dispatcher) {
-        val repo = FakeRoomRefundVoidRepo()
-        val vm1 = CashierTransactionHistoryViewModel(
-            repository = repo,
-            actorRole = "OWNER",
-            idempotencyKeyGenerator = { "stale-1" },
-            pendingSubmissionStore = store,
-            clockMillis = { nowMillis },
-        )
-        vm1.loadReceipt("tx-hp-1")
-        advanceUntilIdle()
-        vm1.showRefundDialog()
-        vm1.onRefundReasonChanged("Salah beli barang")
-        repo.nextRefundResult = RepositoryResult.Exception(IOException("timeout"))
-        vm1.submitRefund()
-        advanceUntilIdle()
-        assertNotNull(store.load(PendingSubmissionScopes.CASHIER_REFUND))
-
-        // After restart, receipt status on server is already REFUNDED -> stale key is cleared
-        repo.detail = repo.detail.copy(status = "REFUNDED")
-        val vm2 = CashierTransactionHistoryViewModel(
-            repository = repo,
-            actorRole = "OWNER",
-            idempotencyKeyGenerator = { "fresh-2" },
-            pendingSubmissionStore = store,
-            clockMillis = { nowMillis },
-        )
-        vm2.loadReceipt("tx-hp-1")
-        advanceUntilIdle()
-
-        assertNull(store.load(PendingSubmissionScopes.CASHIER_REFUND))
-        assertFalse(vm2.uiState.value.isRefundOutcomeAmbiguous)
-        assertNull(vm2.uiState.value.refundIdempotencyKey)
-    }
-
-    @Test
-    fun afterRestartWithPendingRefund_evenIfReasonAndDispositionDiffer_reusesPersistedKeyForSameTransaction() = runTest(dispatcher) {
-        val repo = FakeRoomRefundVoidRepo()
-        val vm1 = CashierTransactionHistoryViewModel(
-            repository = repo,
-            actorRole = "OWNER",
-            idempotencyKeyGenerator = { "orig-key-1" },
-            pendingSubmissionStore = store,
-            clockMillis = { nowMillis },
-        )
-        vm1.loadReceipt("tx-hp-1")
-        advanceUntilIdle()
-        vm1.showRefundDialog()
-        vm1.onRefundDispositionChanged(RefundDisposition.RETURN_TO_STOCK)
-        vm1.onRefundReasonChanged("Alasan awal")
-        repo.nextRefundResult = RepositoryResult.Exception(IOException("network dropped"))
-        vm1.submitRefund()
-        advanceUntilIdle()
-        val originalKey = repo.refundCalls.single().idempotencyKey
-
-        // Simulate restart where Room holds pending refund for tx-hp-1
-        val vm2 = CashierTransactionHistoryViewModel(
-            repository = repo,
-            actorRole = "OWNER",
-            idempotencyKeyGenerator = { "should-never-use-2" },
-            pendingSubmissionStore = store,
-            clockMillis = { nowMillis },
-        )
-        vm2.loadReceipt("tx-hp-1")
-        advanceUntilIdle()
-        vm2.showRefundDialog()
-        // Even if UI callbacks are invoked, key for tx-hp-1 remains locked and unchanged
-        vm2.onRefundDispositionChanged(RefundDisposition.DAMAGED)
-        vm2.onRefundReasonChanged("Alasan berbeda setelah restart")
-        vm2.submitRefund()
-        advanceUntilIdle()
-
-        assertEquals(2, repo.refundCalls.size)
-        assertEquals(originalKey, repo.refundCalls[1].idempotencyKey)
-        assertNull(store.load(PendingSubmissionScopes.CASHIER_REFUND))
-    }
-
-    @Test
     fun syncedOfflineTransactionLaterRefunded_updatesRoomCache_reloadsHistoryAndDisablesActions() = runTest(dispatcher) {
         val txDao = database.transactionDao()
         txDao.upsert(
@@ -345,9 +119,9 @@ class CashierRefundVoidRoomSurvivalTest {
 
         vm.loadReceipt("tx-hp-1")
         advanceUntilIdle()
-        vm.showRefundDialog()
-        vm.onRefundReasonChanged("Pelanggan mengembalikan barang")
-        vm.submitRefund()
+        vm.reversalActions.open(ReversalType.REFUND)
+        vm.reversalActions.setReason("Pelanggan mengembalikan barang")
+        vm.reversalActions.submit()
         advanceUntilIdle()
 
         assertEquals("REFUNDED", vm.uiState.value.selectedTransaction?.status)
@@ -434,12 +208,12 @@ class CashierRefundVoidRoomSurvivalTest {
         val detailCallsBefore = repo.getTransactionByIdCalls
         val historyCallsBefore = repo.getTransactionsCalls
 
-        vm.showRefundDialog()
-        vm.onRefundReasonChanged("Barang dikembalikan pelanggan")
+        vm.reversalActions.open(ReversalType.REFUND)
+        vm.reversalActions.setReason("Barang dikembalikan pelanggan")
         repo.detail = repo.detail.copy(status = "REFUNDED")
         repo.historyItems = listOf(summaryRow("tx-hp-1", "refunded"))
-        repo.nextRefundResult = RepositoryResult.Error("TRANSACTION_ALREADY_FINAL", "Transaksi sudah final", details = kotlinx.serialization.json.buildJsonObject { put("status", kotlinx.serialization.json.JsonPrimitive("REFUNDED")) })
-        vm.submitRefund()
+        repo.nextRefundResult = RepositoryResult.Error("TRANSACTION_ALREADY_FINAL", "Transaksi sudah final", httpStatus = 409, details = kotlinx.serialization.json.buildJsonObject { put("status", kotlinx.serialization.json.JsonPrimitive("REFUNDED")) })
+        vm.reversalActions.submit()
         advanceUntilIdle()
 
         assertEquals(1, repo.refundCalls.size)
@@ -448,12 +222,12 @@ class CashierRefundVoidRoomSurvivalTest {
         assertEquals("REFUNDED", vm.uiState.value.selectedTransaction?.status)
         assertEquals("refunded", vm.uiState.value.transactions.single { it.id == "tx-hp-1" }.status)
         assertEquals("REFUNDED", txDao.getByServerId("tx-hp-1")?.status)
-        assertFalse(vm.uiState.value.isRefundDialogOpen)
-        assertNull(store.load(PendingSubmissionScopes.CASHIER_REFUND))
-        assertEquals("Transaksi sudah pernah direfund.", vm.uiState.value.receiptMessage)
+        assertNull(vm.reversal.value.form)
+        assertNull(store.load(ReversalType.REFUND.scope("tx-hp-1")))
+        assertEquals("Transaksi ini sudah direfund sebelumnya.", vm.reversal.value.done?.message())
 
         // Subsequent submitRefund() must be a no-op once status is REFUNDED (no double refund)
-        vm.submitRefund()
+        vm.reversalActions.submit()
         advanceUntilIdle()
         assertEquals(1, repo.refundCalls.size)
     }

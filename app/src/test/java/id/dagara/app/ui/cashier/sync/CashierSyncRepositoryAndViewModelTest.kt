@@ -332,9 +332,9 @@ class CashierSyncRepositoryAndViewModelTest {
         database.pendingSubmissionDao().upsert(
             PendingSubmissionEntity(
                 ownerUserId = "kasir-a",
-                scope = PendingSubmissionScopes.CASHIER_REFUND,
+                scope = PendingSubmissionScopes.CASHIER_REFUND_PREFIX + "tx-1",
                 idempotencyKey = "idem-refund-a",
-                intentJson = """{"transactionId":"tx-1","reason":"Barang rusak","dispositionName":"RETURN_TO_STOCK"}""",
+                intentJson = """{"transactionId":"tx-1","reason":"Barang rusak","dispositionName":"RETURN_TO_STOCK","receiptNumber":"TRX-1"}""",
                 status = PendingSubmissionStatus.AMBIGUOUS.name,
                 createdAt = fakeClockMillis - 10_000L,
                 updatedAt = fakeClockMillis - 10_000L,
@@ -346,9 +346,9 @@ class CashierSyncRepositoryAndViewModelTest {
         database.pendingSubmissionDao().upsert(
             PendingSubmissionEntity(
                 ownerUserId = "kasir-a",
-                scope = PendingSubmissionScopes.CASHIER_VOID,
-                idempotencyKey = "idem-void-expired",
-                intentJson = """{"transactionId":"tx-old","reason":"Batal"}""",
+                scope = PendingSubmissionScopes.CASHIER_PAY_DEBT,
+                idempotencyKey = "idem-debt-expired",
+                intentJson = """{"transactionId":"tx-old","amountInput":"50000"}""",
                 status = PendingSubmissionStatus.AMBIGUOUS.name,
                 createdAt = fakeClockMillis - 80L * 3_600_000L,
                 updatedAt = fakeClockMillis - 80L * 3_600_000L,
@@ -410,7 +410,8 @@ class CashierSyncRepositoryAndViewModelTest {
         val refundItem = snapshot.items.first { it.isPendingSubmission }
         assertEquals(CashierSyncItemKind.REFUND_TRANSACTION, refundItem.kind)
         assertEquals(CashierSyncItemStatus.NEEDS_CHECK, refundItem.status)
-        assertTrue(refundItem.summary.contains("Barang rusak"))
+        assertEquals("TRX-1 · Barang rusak", refundItem.summary)
+        assertTrue(refundItem.failureReason!!.contains("Buka nota TRX-1 di Riwayat penjualan, lalu ketuk Periksa lagi"))
 
             val statusBadge = offlineStatusRepository.status.first {
                 it.pendingSyncCount == 3 && it.pendingSubmissionCount == 1

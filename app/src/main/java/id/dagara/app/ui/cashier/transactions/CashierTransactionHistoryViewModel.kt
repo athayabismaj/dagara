@@ -23,13 +23,9 @@ import id.dagara.app.data.model.CashTransaction
 import id.dagara.app.data.model.HistoryDailyTotal
 import id.dagara.app.data.model.HistoryListSummary
 import id.dagara.app.data.model.remainingAmount
-import id.dagara.app.data.model.ManagerApprovalAction
-import id.dagara.app.data.model.ManagerApprovalGrant
-import id.dagara.app.data.model.RefundDisposition
 import id.dagara.app.data.model.matchesReceiptNumber
 import id.dagara.app.data.remote.ServerUnavailabilityClassifier
 import id.dagara.app.data.remote.UserFacingErrorMapper
-import id.dagara.app.data.printer.hasCashReceived
 import id.dagara.app.data.repository.CashReconciliationRepository
 import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.sync.BackendStatus
@@ -37,12 +33,16 @@ import id.dagara.app.data.sync.v1.OfflineItemSyncResult
 import id.dagara.app.data.sync.v1.OfflineSyncActions
 import id.dagara.app.data.sync.OfflineStatusRepository
 import id.dagara.app.data.sync.runSuspendCatching
+import id.dagara.app.data.transactions.TransactionReversalSubmitter
 import id.dagara.app.ui.common.parseWholeRupiahOrExactRemainingInput
 import id.dagara.app.ui.common.sanitizeWholeRupiahInput
 import id.dagara.app.ui.common.toWholeRupiahInputText
 import id.dagara.app.ui.common.viewModelFactory
 import id.dagara.app.ui.offline.toLocalPendingTransactionUi
 import id.dagara.app.ui.salestransactions.SalesSortOrder
+import id.dagara.app.ui.transaksi.detail.ReversalActions
+import id.dagara.app.ui.transaksi.detail.ReversalController
+import id.dagara.app.ui.transaksi.detail.ReversalUiState
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
@@ -77,21 +77,6 @@ private data class PersistedCashierPayDebtPending(
     val fingerprint: String
 )
 
-@Serializable
-private data class PersistedCashierVoidPending(
-    val transactionId: String,
-    val reason: String,
-    val managerApprovalId: String? = null
-)
-
-@Serializable
-private data class PersistedCashierRefundPending(
-    val transactionId: String,
-    val reason: String,
-    val dispositionName: String,
-    val managerApprovalId: String? = null
-)
-
 class CashierTransactionHistoryViewModel(
     private val repository: CashReconciliationRepository,
     private val transactionDao: TransactionDao? = null,
@@ -106,7 +91,7 @@ class CashierTransactionHistoryViewModel(
     private val ownerUserIdProvider: (() -> String?)? = null,
     private val businessZoneProvider: () -> ZoneId = { DEFAULT_BUSINESS_ZONE },
     /** Uang tunai dikembalikan ke pelanggan dari laci. */
-    private val onCashReturned: () -> Unit = {},
+    onCashReturned: () -> Unit = {},
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(
         businessToday().format(DateTimeFormatter.ISO_LOCAL_DATE).let { initialToday ->
@@ -122,6 +107,23 @@ class CashierTransactionHistoryViewModel(
     )
     val uiState: StateFlow<CashierTransactionHistoryUiState> = _uiState.asStateFlow()
 
+    private val reversalController = ReversalController(
+        scope = viewModelScope,
+        submitter = TransactionReversalSubmitter(repository, pendingSubmissionStore, idempotencyKeyGenerator, clockMillis),
+        actorRole = actorRole,
+        blockedMessage = { _uiState.value.serverActionsDisabledMessage },
+        onCashReturned = onCashReturned,
+        onFinal = { transactionId, type ->
+            syncLocalTransactionStatus(transactionId, type.finalStatus)
+            transactionHistoryCacheStore?.updateStatus(transactionId, type.finalStatus)
+            _uiState.update { it.withTerminalStatusLocally(transactionId, type.finalStatus) }
+            loadReceipt(transactionId, preserveMessage = true)
+            loadTransactions(_uiState.value.page)
+        },
+    )
+    internal val reversal: StateFlow<ReversalUiState> = reversalController.state
+    internal val reversalActions: ReversalActions = reversalController
+
     private var searchJob: Job? = null
     private var loadJob: Job? = null
     private var activeLoadSequence: Long = 0L
@@ -135,21 +137,11 @@ class CashierTransactionHistoryViewModel(
     private var restoredPayDebtKey: String? = null
     private var restoredPayDebtCreatedAt: Long? = null
     private var activePayDebtCreatedAt: Long? = null
-    private var restoredVoid: PersistedCashierVoidPending? = null
-    private var restoredVoidKey: String? = null
-    private var restoredVoidCreatedAt: Long? = null
-    private var activeVoidCreatedAt: Long? = null
-    private var restoredRefund: PersistedCashierRefundPending? = null
-    private var restoredRefundKey: String? = null
-    private var restoredRefundCreatedAt: Long? = null
-    private var activeRefundCreatedAt: Long? = null
     private val pendingActionsRestoreJob: Job
 
     init {
         pendingActionsRestoreJob = viewModelScope.launch {
             restorePendingPayDebt()
-            restorePendingVoid()
-            restorePendingRefund()
         }
         observeOfflineStatus()
         observeLocalPendingTransactions()
@@ -200,72 +192,6 @@ class CashierTransactionHistoryViewModel(
                     payDebtMethodInput = dto.method,
                     payDebtIdempotencyKey = record.idempotencyKey,
                     isPayDebtOutcomeAmbiguous = true,
-                )
-            }
-        }
-    }
-
-    private suspend fun restorePendingVoid() {
-        val store = pendingSubmissionStore ?: return
-        val record = store.load(PendingSubmissionScopes.CASHIER_VOID) ?: return
-        val dto = runSuspendCatching {
-            CashierPayDebtPersistenceJson.decodeFromString<PersistedCashierVoidPending>(record.intentJson)
-        }.getOrElse {
-            store.clear(PendingSubmissionScopes.CASHIER_VOID)
-            return
-        }
-        if (dto.transactionId.isBlank() || dto.reason.isBlank() || record.idempotencyKey.isBlank()) {
-            store.clear(PendingSubmissionScopes.CASHIER_VOID)
-            return
-        }
-        restoredVoid = dto
-        restoredVoidKey = record.idempotencyKey
-        restoredVoidCreatedAt = record.createdAt
-
-        val selected = _uiState.value.selectedTransaction
-        if (selected != null && selected.id == dto.transactionId && !_uiState.value.isSubmittingVoid) {
-            activeVoidCreatedAt = record.createdAt
-            _uiState.update { state ->
-                state.copy(
-                    voidReasonInput = dto.reason,
-                    voidIdempotencyKey = record.idempotencyKey,
-                    voidManagerApprovalId = dto.managerApprovalId,
-                    isVoidOutcomeAmbiguous = true,
-                )
-            }
-        }
-    }
-
-    private suspend fun restorePendingRefund() {
-        val store = pendingSubmissionStore ?: return
-        val record = store.load(PendingSubmissionScopes.CASHIER_REFUND) ?: return
-        val dto = runSuspendCatching {
-            CashierPayDebtPersistenceJson.decodeFromString<PersistedCashierRefundPending>(record.intentJson)
-        }.getOrElse {
-            store.clear(PendingSubmissionScopes.CASHIER_REFUND)
-            return
-        }
-        val disposition = RefundDisposition.entries.firstOrNull {
-            it.name.equals(dto.dispositionName.trim(), ignoreCase = true)
-        }
-        if (dto.transactionId.isBlank() || dto.reason.isBlank() || disposition == null || record.idempotencyKey.isBlank()) {
-            store.clear(PendingSubmissionScopes.CASHIER_REFUND)
-            return
-        }
-        restoredRefund = dto
-        restoredRefundKey = record.idempotencyKey
-        restoredRefundCreatedAt = record.createdAt
-
-        val selected = _uiState.value.selectedTransaction
-        if (selected != null && selected.id == dto.transactionId && !_uiState.value.isSubmittingRefund) {
-            activeRefundCreatedAt = record.createdAt
-            _uiState.update { state ->
-                state.copy(
-                    refundReasonInput = dto.reason,
-                    refundDisposition = disposition,
-                    refundIdempotencyKey = record.idempotencyKey,
-                    refundManagerApprovalId = dto.managerApprovalId,
-                    isRefundOutcomeAmbiguous = true,
                 )
             }
         }
@@ -937,18 +863,6 @@ class CashierTransactionHistoryViewModel(
                     payDebtIdempotencyKey = if (switchingReceipt) null else state.payDebtIdempotencyKey,
                     isPayDebtOutcomeAmbiguous = if (switchingReceipt) false else state.isPayDebtOutcomeAmbiguous,
                     payDebtError = if (switchingReceipt) null else state.payDebtError,
-                    isVoidDialogOpen = if (switchingReceipt) false else state.isVoidDialogOpen,
-                    voidReasonInput = if (switchingReceipt) "" else state.voidReasonInput,
-                    voidIdempotencyKey = if (switchingReceipt) null else state.voidIdempotencyKey,
-                    voidManagerApprovalId = if (switchingReceipt) null else state.voidManagerApprovalId,
-                    isVoidOutcomeAmbiguous = if (switchingReceipt) false else state.isVoidOutcomeAmbiguous,
-                    voidErrorMessage = if (switchingReceipt) null else state.voidErrorMessage,
-                    isRefundDialogOpen = if (switchingReceipt) false else state.isRefundDialogOpen,
-                    refundReasonInput = if (switchingReceipt) "" else state.refundReasonInput,
-                    refundIdempotencyKey = if (switchingReceipt) null else state.refundIdempotencyKey,
-                    refundManagerApprovalId = if (switchingReceipt) null else state.refundManagerApprovalId,
-                    isRefundOutcomeAmbiguous = if (switchingReceipt) false else state.isRefundOutcomeAmbiguous,
-                    refundErrorMessage = if (switchingReceipt) null else state.refundErrorMessage,
                 )
             }
 
@@ -963,34 +877,11 @@ class CashierTransactionHistoryViewModel(
                 is RepositoryResult.Success -> {
                     pendingActionsRestoreJob.join()
                     syncLocalTransactionStatus(result.data.id, result.data.status)
-                    val isTerminalVoided = result.data.status.equals("VOIDED", ignoreCase = true)
-                    val isTerminalRefunded = result.data.status.equals("REFUNDED", ignoreCase = true)
-                    if (isTerminalVoided && restoredVoid?.transactionId == result.data.id) {
-                        clearPersistedVoidState()
-                    }
-                    if (isTerminalRefunded && restoredRefund?.transactionId == result.data.id) {
-                        clearPersistedRefundState()
-                    }
                     val pendingForReceipt = restoredPayDebt?.takeIf { it.transactionId == result.data.id }
                     val pendingKey = restoredPayDebtKey?.takeIf { pendingForReceipt != null && it.isNotBlank() }
                     if (pendingForReceipt != null && pendingKey != null) {
                         lastSubmittedPayDebtFingerprint = pendingForReceipt.fingerprint
                         activePayDebtCreatedAt = restoredPayDebtCreatedAt
-                    }
-                    val pendingVoid = restoredVoid?.takeIf { it.transactionId == result.data.id }
-                    val pendingVoidKey = restoredVoidKey?.takeIf { pendingVoid != null && it.isNotBlank() }
-                    if (pendingVoid != null && pendingVoidKey != null) {
-                        activeVoidCreatedAt = restoredVoidCreatedAt
-                    }
-                    val pendingRefund = restoredRefund?.takeIf { it.transactionId == result.data.id }
-                    val pendingRefundKey = restoredRefundKey?.takeIf { pendingRefund != null && it.isNotBlank() }
-                    val pendingRefundDisposition = pendingRefund?.let { dto ->
-                        RefundDisposition.entries.firstOrNull {
-                            it.name.equals(dto.dispositionName.trim(), ignoreCase = true)
-                        }
-                    }
-                    if (pendingRefund != null && pendingRefundKey != null && pendingRefundDisposition != null) {
-                        activeRefundCreatedAt = restoredRefundCreatedAt
                     }
                     _uiState.update { state ->
                         state.copy(
@@ -1005,19 +896,9 @@ class CashierTransactionHistoryViewModel(
                             payDebtMethodInput = pendingForReceipt?.method ?: state.payDebtMethodInput,
                             payDebtIdempotencyKey = pendingKey ?: state.payDebtIdempotencyKey,
                             isPayDebtOutcomeAmbiguous = if (pendingKey != null) true else state.isPayDebtOutcomeAmbiguous,
-                            isVoidDialogOpen = if (isTerminalVoided) false else state.isVoidDialogOpen,
-                            voidReasonInput = pendingVoid?.takeIf { pendingVoidKey != null }?.reason ?: state.voidReasonInput,
-                            voidIdempotencyKey = if (isTerminalVoided) null else pendingVoidKey ?: state.voidIdempotencyKey,
-                            voidManagerApprovalId = if (isTerminalVoided) null else pendingVoid?.takeIf { pendingVoidKey != null }?.managerApprovalId ?: state.voidManagerApprovalId,
-                            isVoidOutcomeAmbiguous = if (isTerminalVoided) false else if (pendingVoidKey != null) true else state.isVoidOutcomeAmbiguous,
-                            isRefundDialogOpen = if (isTerminalRefunded) false else state.isRefundDialogOpen,
-                            refundReasonInput = pendingRefund?.takeIf { pendingRefundKey != null && pendingRefundDisposition != null }?.reason ?: state.refundReasonInput,
-                            refundDisposition = pendingRefundDisposition?.takeIf { pendingRefundKey != null } ?: state.refundDisposition,
-                            refundIdempotencyKey = if (isTerminalRefunded) null else pendingRefundKey?.takeIf { pendingRefundDisposition != null } ?: state.refundIdempotencyKey,
-                            refundManagerApprovalId = if (isTerminalRefunded) null else pendingRefund?.takeIf { pendingRefundKey != null && pendingRefundDisposition != null }?.managerApprovalId ?: state.refundManagerApprovalId,
-                            isRefundOutcomeAmbiguous = if (isTerminalRefunded) false else if (pendingRefundKey != null && pendingRefundDisposition != null) true else state.isRefundOutcomeAmbiguous,
                         )
                     }
+                    reversalController.onNoteLoaded(result.data)
                 }
                 is RepositoryResult.Error -> {
                     if (ServerUnavailabilityClassifier.isServerUnavailable(result) && loader != null) {
@@ -1085,776 +966,6 @@ class CashierTransactionHistoryViewModel(
                     )
                 }
             }
-        }
-    }
-
-    fun showVoidDialog() {
-        val currentState = _uiState.value
-        if (currentState.isServerActionsDisabled) {
-            _uiState.update { it.copy(errorMessage = it.serverActionsDisabledMessage) }
-            return
-        }
-        val transaction = currentState.selectedTransaction ?: return
-        if (!transactionActionAccess(actorRole, transaction.status, transaction.type).canVoid) return
-        _uiState.update {
-            val pendingForSelected = restoredVoid?.takeIf { dto ->
-                dto.transactionId == transaction.id && !restoredVoidKey.isNullOrBlank()
-            }
-            when {
-                it.isVoidOutcomeAmbiguous && !it.voidIdempotencyKey.isNullOrBlank() -> it.copy(
-                    isVoidDialogOpen = true,
-                    voidErrorMessage = null,
-                )
-                pendingForSelected != null -> {
-                    activeVoidCreatedAt = restoredVoidCreatedAt
-                    it.copy(
-                        isVoidDialogOpen = true,
-                        voidReasonInput = pendingForSelected.reason,
-                        voidIdempotencyKey = restoredVoidKey,
-                        voidManagerApprovalId = pendingForSelected.managerApprovalId,
-                        isVoidOutcomeAmbiguous = true,
-                        voidErrorMessage = null,
-                    )
-                }
-                else -> it.copy(
-                    isVoidDialogOpen = true,
-                    voidReasonInput = "",
-                    voidIdempotencyKey = if (pendingActionsRestoreJob.isCompleted) {
-                        "void-mobile-${idempotencyKeyGenerator()}"
-                    } else {
-                        null
-                    },
-                    voidErrorMessage = null,
-                )
-            }
-        }
-    }
-
-    fun hideVoidDialog() {
-        if (_uiState.value.isSubmittingVoid) return
-        _uiState.update {
-            it.copy(
-                isVoidDialogOpen = false,
-                voidReasonInput = if (it.isVoidOutcomeAmbiguous) it.voidReasonInput else "",
-                voidIdempotencyKey = if (it.isVoidOutcomeAmbiguous) it.voidIdempotencyKey else null,
-                voidErrorMessage = null,
-            )
-        }
-    }
-
-    fun onVoidReasonChanged(value: String) {
-        if (_uiState.value.isVoidOutcomeAmbiguous) return
-        if (value.length <= 1000) {
-            val selectedId = _uiState.value.selectedTransaction?.id
-            val pendingSameTransaction = selectedId != null &&
-                restoredVoid?.transactionId == selectedId &&
-                !restoredVoidKey.isNullOrBlank()
-            if (pendingActionsRestoreJob.isCompleted && (restoredVoid != null || restoredVoidKey != null) && !pendingSameTransaction) {
-                viewModelScope.launch { clearPersistedVoidState() }
-            }
-            _uiState.update {
-                it.copy(
-                    voidReasonInput = value,
-                    voidIdempotencyKey = when {
-                        pendingSameTransaction -> restoredVoidKey
-                        pendingActionsRestoreJob.isCompleted -> "void-mobile-${idempotencyKeyGenerator()}"
-                        else -> null
-                    },
-                    voidErrorMessage = null,
-                )
-            }
-        }
-    }
-
-    fun submitVoid() {
-        val state = _uiState.value
-        if (state.isSubmittingVoid) return
-        if (state.isServerActionsDisabled) {
-            _uiState.update {
-                it.copy(
-                    isVoidDialogOpen = false,
-                    voidErrorMessage = it.serverActionsDisabledMessage,
-                    errorMessage = it.serverActionsDisabledMessage,
-                )
-            }
-            return
-        }
-        val transaction = state.selectedTransaction ?: return
-        if (!transactionActionAccess(actorRole, transaction.status, transaction.type).canVoid) {
-            _uiState.update { it.copy(voidErrorMessage = "Status transaksi ini tidak dapat dibatalkan.") }
-            return
-        }
-        val reason = state.voidReasonInput.trim()
-        val validationError = validateTransactionVoidReason(reason)
-        if (validationError != null) {
-            _uiState.update { it.copy(voidErrorMessage = validationError) }
-            return
-        }
-        val access = transactionActionAccess(actorRole, transaction.status, transaction.type)
-        if (access.requiresManagerApproval && state.voidManagerApprovalId == null) {
-            _uiState.update {
-                it.copy(
-                    isVoidDialogOpen = false,
-                    pendingManagerApprovalAction = ManagerApprovalAction.VOID_TRANSACTION,
-                )
-            }
-            return
-        }
-        executeVoid(transaction.id, reason, state.voidIdempotencyKey, state.voidManagerApprovalId)
-    }
-
-    private fun executeVoid(
-        transactionId: String,
-        reason: String,
-        requestedIdempotencyKey: String?,
-        managerApprovalId: String?,
-    ) {
-        if (_uiState.value.isSubmittingVoid) return
-        _uiState.update {
-            it.copy(
-                isSubmittingVoid = true,
-                voidErrorMessage = null,
-                pendingManagerApprovalAction = null,
-            )
-        }
-        viewModelScope.launch {
-            pendingActionsRestoreJob.join()
-            // Satu transaksi hanya dapat di-void penuh satu kali. Selama hasil permintaan sebelumnya
-            // untuk transactionId yang sama masih belum pasti, idempotencyKey lama wajib dipakai ulang
-            // meskipun alasan atau managerApprovalId berubah (mis. setelah restart / perpanjangan approval).
-            val pendingSameTransaction = restoredVoid?.let {
-                it.transactionId == transactionId && !restoredVoidKey.isNullOrBlank()
-            } == true
-            val resolvedKey = if (pendingSameTransaction) {
-                activeVoidCreatedAt = restoredVoidCreatedAt
-                restoredVoidKey!!
-            } else {
-                val candidate = requestedIdempotencyKey ?: "void-mobile-${idempotencyKeyGenerator()}"
-                if (candidate != restoredVoidKey) {
-                    activeVoidCreatedAt = null
-                }
-                candidate
-            }
-            val resolvedApprovalId = managerApprovalId ?: restoredVoid?.takeIf { pendingSameTransaction }?.managerApprovalId
-            val pendingDto = PersistedCashierVoidPending(
-                transactionId = transactionId,
-                reason = reason,
-                managerApprovalId = resolvedApprovalId,
-            )
-            _uiState.update {
-                it.copy(
-                    voidIdempotencyKey = resolvedKey,
-                    voidManagerApprovalId = resolvedApprovalId,
-                )
-            }
-            val persistedInFlight = persistPendingVoid(pendingDto, resolvedKey, PendingSubmissionStatus.IN_FLIGHT)
-            if (!persistedInFlight) {
-                _uiState.update {
-                    it.copy(
-                        isSubmittingVoid = false,
-                        isVoidDialogOpen = true,
-                        voidErrorMessage = UserFacingErrorMapper.message(),
-                    )
-                }
-                return@launch
-            }
-
-            when (
-                val result = repository.voidTransaction(
-                    transactionId,
-                    reason,
-                    resolvedKey,
-                    resolvedApprovalId,
-                )
-            ) {
-                is RepositoryResult.Success -> {
-                    clearPersistedVoidState()
-                    openDrawerToReturnCash(transactionId)
-                    syncLocalTransactionStatus(transactionId, "VOIDED")
-                    _uiState.update { state ->
-                        val updated = state.withTerminalStatusLocally(transactionId, "VOIDED")
-                        updated.copy(
-                            isSubmittingVoid = false,
-                            isVoidDialogOpen = false,
-                            voidIdempotencyKey = null,
-                            voidManagerApprovalId = null,
-                            isVoidOutcomeAmbiguous = false,
-                            receiptMessage = if (result.data.idempotentReplay) {
-                                "Void sebelumnya sudah berhasil."
-                            } else {
-                                "Transaksi berhasil dibatalkan."
-                            },
-                        )
-                    }
-                    loadReceipt(transactionId, preserveMessage = true)
-                    loadTransactions(_uiState.value.page)
-                }
-                is RepositoryResult.Error -> {
-                    if (isTransactionAlreadyVoidedError(result.code, result.details)) {
-                        clearPersistedVoidState()
-                        syncLocalTransactionStatus(transactionId, "VOIDED")
-                        transactionHistoryCacheStore?.updateStatus(transactionId, "VOIDED")
-                        _uiState.update { state ->
-                            val updated = state.withTerminalStatusLocally(transactionId, "VOIDED")
-                            updated.copy(
-                                isSubmittingVoid = false,
-                                isVoidDialogOpen = false,
-                                voidIdempotencyKey = null,
-                                voidManagerApprovalId = null,
-                                isVoidOutcomeAmbiguous = false,
-                                voidErrorMessage = null,
-                                receiptMessage = transactionActionErrorMessage(TRANSACTION_ALREADY_VOIDED, result.message),
-                            )
-                        }
-                        loadReceipt(transactionId, preserveMessage = true)
-                        loadTransactions(_uiState.value.page)
-                        return@launch
-                    }
-                    if (isTransactionActionIdempotencyConflictError(result.code)) {
-                        val latestResult = repository.getTransactionById(transactionId)
-                        if (latestResult is RepositoryResult.Success &&
-                            latestResult.data.status.equals("VOIDED", ignoreCase = true)
-                        ) {
-                            clearPersistedVoidState()
-                            syncLocalTransactionStatus(transactionId, latestResult.data.status)
-                            _uiState.update { state ->
-                                val updated = state.withTerminalStatusLocally(transactionId, latestResult.data.status)
-                                updated.copy(
-                                    selectedTransaction = latestResult.data,
-                                    isSubmittingVoid = false,
-                                    isVoidDialogOpen = false,
-                                    voidIdempotencyKey = null,
-                                    voidManagerApprovalId = null,
-                                    isVoidOutcomeAmbiguous = false,
-                                    voidErrorMessage = null,
-                                    receiptMessage = transactionActionErrorMessage(TRANSACTION_ALREADY_VOIDED, result.message),
-                                )
-                            }
-                            loadTransactions(_uiState.value.page)
-                            return@launch
-                        }
-                        clearPersistedVoidState()
-                        _uiState.update {
-                            it.copy(
-                                isSubmittingVoid = false,
-                                isVoidDialogOpen = true,
-                                voidIdempotencyKey = null,
-                                voidManagerApprovalId = null,
-                                isVoidOutcomeAmbiguous = false,
-                                voidErrorMessage = transactionActionErrorMessage(result.code, result.message),
-                            )
-                        }
-                        return@launch
-                    }
-                    val approvalInvalid = requiresNewActionApproval(result.code)
-                    val ambiguous = isAmbiguousTransactionActionError(result.code)
-                    val keepPendingKey = ambiguous || approvalInvalid
-                    if (keepPendingKey) {
-                        val dtoToSave = pendingDto.copy(
-                            managerApprovalId = if (approvalInvalid) null else resolvedApprovalId
-                        )
-                        persistPendingVoid(dtoToSave, resolvedKey, PendingSubmissionStatus.AMBIGUOUS)
-                    } else {
-                        clearPersistedVoidState()
-                    }
-                    _uiState.update {
-                        it.copy(
-                            isSubmittingVoid = false,
-                            isVoidDialogOpen = true,
-                            voidIdempotencyKey = if (keepPendingKey) resolvedKey else null,
-                            voidManagerApprovalId = if (approvalInvalid) null else it.voidManagerApprovalId,
-                            isVoidOutcomeAmbiguous = keepPendingKey,
-                            voidErrorMessage = transactionActionErrorMessage(result.code, result.message),
-                        )
-                    }
-                }
-                is RepositoryResult.Exception -> {
-                    persistPendingVoid(pendingDto, resolvedKey, PendingSubmissionStatus.AMBIGUOUS)
-                    _uiState.update {
-                        it.copy(
-                            isSubmittingVoid = false,
-                            isVoidDialogOpen = true,
-                            isVoidOutcomeAmbiguous = true,
-                            voidErrorMessage = "Status void belum dapat dipastikan. Tekan konfirmasi lagi untuk memeriksa request yang sama.",
-                        )
-                    }
-                }
-            }
-        }
-    }
-
-    fun showRefundDialog() {
-        val currentState = _uiState.value
-        if (currentState.isServerActionsDisabled) {
-            _uiState.update { it.copy(errorMessage = it.serverActionsDisabledMessage) }
-            return
-        }
-        val transaction = currentState.selectedTransaction ?: return
-        if (!transactionActionAccess(actorRole, transaction.status, transaction.type).canRefund) return
-        _uiState.update {
-            val pendingForSelected = restoredRefund?.takeIf { dto ->
-                dto.transactionId == transaction.id && !restoredRefundKey.isNullOrBlank()
-            }
-            val restoredDisposition = pendingForSelected?.let { dto ->
-                RefundDisposition.entries.firstOrNull { d ->
-                    d.name.equals(dto.dispositionName.trim(), ignoreCase = true)
-                }
-            }
-            when {
-                it.isRefundOutcomeAmbiguous && !it.refundIdempotencyKey.isNullOrBlank() -> it.copy(
-                    isRefundDialogOpen = true,
-                    refundErrorMessage = null,
-                )
-                pendingForSelected != null && restoredDisposition != null -> {
-                    activeRefundCreatedAt = restoredRefundCreatedAt
-                    it.copy(
-                        isRefundDialogOpen = true,
-                        refundReasonInput = pendingForSelected.reason,
-                        refundDisposition = restoredDisposition,
-                        refundIdempotencyKey = restoredRefundKey,
-                        refundManagerApprovalId = pendingForSelected.managerApprovalId,
-                        isRefundOutcomeAmbiguous = true,
-                        refundErrorMessage = null,
-                    )
-                }
-                else -> it.copy(
-                    isRefundDialogOpen = true,
-                    refundReasonInput = "",
-                    refundDisposition = RefundDisposition.RETURN_TO_STOCK,
-                    refundIdempotencyKey = if (pendingActionsRestoreJob.isCompleted) {
-                        "refund-mobile-${idempotencyKeyGenerator()}"
-                    } else {
-                        null
-                    },
-                    refundErrorMessage = null,
-                )
-            }
-        }
-    }
-
-    fun hideRefundDialog() {
-        if (_uiState.value.isSubmittingRefund) return
-        _uiState.update {
-            it.copy(
-                isRefundDialogOpen = false,
-                refundReasonInput = if (it.isRefundOutcomeAmbiguous) it.refundReasonInput else "",
-                refundIdempotencyKey = if (it.isRefundOutcomeAmbiguous) it.refundIdempotencyKey else null,
-                refundErrorMessage = null,
-            )
-        }
-    }
-
-    fun onRefundReasonChanged(value: String) {
-        if (_uiState.value.isRefundOutcomeAmbiguous) return
-        if (value.length <= 1000) {
-            val selectedId = _uiState.value.selectedTransaction?.id
-            val pendingSameTransaction = selectedId != null &&
-                restoredRefund?.transactionId == selectedId &&
-                !restoredRefundKey.isNullOrBlank()
-            if (pendingActionsRestoreJob.isCompleted && (restoredRefund != null || restoredRefundKey != null) && !pendingSameTransaction) {
-                viewModelScope.launch { clearPersistedRefundState() }
-            }
-            _uiState.update {
-                it.copy(
-                    refundReasonInput = value,
-                    refundIdempotencyKey = when {
-                        pendingSameTransaction -> restoredRefundKey
-                        pendingActionsRestoreJob.isCompleted -> "refund-mobile-${idempotencyKeyGenerator()}"
-                        else -> null
-                    },
-                    refundErrorMessage = null,
-                )
-            }
-        }
-    }
-
-    fun onRefundDispositionChanged(disposition: RefundDisposition) {
-        if (_uiState.value.isRefundOutcomeAmbiguous) return
-        val selectedId = _uiState.value.selectedTransaction?.id
-        val pendingSameTransaction = selectedId != null &&
-            restoredRefund?.transactionId == selectedId &&
-            !restoredRefundKey.isNullOrBlank()
-        if (pendingActionsRestoreJob.isCompleted && (restoredRefund != null || restoredRefundKey != null) && !pendingSameTransaction) {
-            viewModelScope.launch { clearPersistedRefundState() }
-        }
-        _uiState.update {
-            it.copy(
-                refundDisposition = disposition,
-                refundIdempotencyKey = when {
-                    pendingSameTransaction -> restoredRefundKey
-                    pendingActionsRestoreJob.isCompleted -> "refund-mobile-${idempotencyKeyGenerator()}"
-                    else -> null
-                },
-                refundErrorMessage = null,
-            )
-        }
-    }
-
-    fun submitRefund() {
-        val state = _uiState.value
-        if (state.isSubmittingRefund) return
-        if (state.isServerActionsDisabled) {
-            _uiState.update {
-                it.copy(
-                    isRefundDialogOpen = false,
-                    refundErrorMessage = it.serverActionsDisabledMessage,
-                    errorMessage = it.serverActionsDisabledMessage,
-                )
-            }
-            return
-        }
-        val transaction = state.selectedTransaction ?: return
-        if (!transactionActionAccess(actorRole, transaction.status, transaction.type).canRefund) {
-            _uiState.update { it.copy(refundErrorMessage = "Status transaksi ini tidak dapat direfund.") }
-            return
-        }
-        val reason = state.refundReasonInput.trim()
-        val validationError = validateTransactionRefundReason(reason)
-        if (validationError != null) {
-            _uiState.update { it.copy(refundErrorMessage = validationError) }
-            return
-        }
-        val access = transactionActionAccess(actorRole, transaction.status, transaction.type)
-        if (access.requiresManagerApproval && state.refundManagerApprovalId == null) {
-            _uiState.update {
-                it.copy(
-                    isRefundDialogOpen = false,
-                    pendingManagerApprovalAction = ManagerApprovalAction.REFUND_TRANSACTION,
-                )
-            }
-            return
-        }
-        executeRefund(
-            transactionId = transaction.id,
-            reason = reason,
-            disposition = state.refundDisposition,
-            requestedIdempotencyKey = state.refundIdempotencyKey,
-            managerApprovalId = state.refundManagerApprovalId,
-        )
-    }
-
-    /** Pembatalan dan refund oleh kasir mengembalikan uang dari laci shift-nya; yang dilakukan pemilik terjadi di luar laci kasir. */
-    private fun openDrawerToReturnCash(transactionId: String) {
-        val receipt = _uiState.value.selectedTransaction?.takeIf { it.id == transactionId } ?: return
-        if (actorRole.equals("KASIR", ignoreCase = true) && receipt.hasCashReceived()) onCashReturned()
-    }
-
-    private fun executeRefund(
-        transactionId: String,
-        reason: String,
-        disposition: RefundDisposition,
-        requestedIdempotencyKey: String?,
-        managerApprovalId: String?,
-    ) {
-        if (_uiState.value.isSubmittingRefund) return
-        _uiState.update {
-            it.copy(
-                isSubmittingRefund = true,
-                refundErrorMessage = null,
-                pendingManagerApprovalAction = null,
-            )
-        }
-        viewModelScope.launch {
-            pendingActionsRestoreJob.join()
-            // Satu transaksi hanya dapat direfund penuh satu kali (uq_transaction_refund_transaction).
-            // Selama hasil permintaan sebelumnya untuk transactionId yang sama masih belum pasti,
-            // idempotencyKey lama wajib dipakai ulang meskipun alasan, disposisi, atau managerApprovalId
-            // berubah (mis. setelah tutup paksa/restart atau saat meminta manager approval baru).
-            // CATATAN: Jika kelak fitur refund sebagian (partial refund) ditambahkan, aturan reuse per
-            // transactionId ini wajib ditinjau ulang agar tidak mencampur dua refund berbeda.
-            val pendingSameTransaction = restoredRefund?.let {
-                it.transactionId == transactionId && !restoredRefundKey.isNullOrBlank()
-            } == true
-            val resolvedKey = if (pendingSameTransaction) {
-                activeRefundCreatedAt = restoredRefundCreatedAt
-                restoredRefundKey!!
-            } else {
-                val candidate = requestedIdempotencyKey ?: "refund-mobile-${idempotencyKeyGenerator()}"
-                if (candidate != restoredRefundKey) {
-                    activeRefundCreatedAt = null
-                }
-                candidate
-            }
-            val resolvedApprovalId = managerApprovalId ?: restoredRefund?.takeIf { pendingSameTransaction }?.managerApprovalId
-            val pendingDto = PersistedCashierRefundPending(
-                transactionId = transactionId,
-                reason = reason,
-                dispositionName = disposition.name,
-                managerApprovalId = resolvedApprovalId,
-            )
-            _uiState.update {
-                it.copy(
-                    refundIdempotencyKey = resolvedKey,
-                    refundManagerApprovalId = resolvedApprovalId,
-                )
-            }
-            val persistedInFlight = persistPendingRefund(pendingDto, resolvedKey, PendingSubmissionStatus.IN_FLIGHT)
-            if (!persistedInFlight) {
-                _uiState.update {
-                    it.copy(
-                        isSubmittingRefund = false,
-                        isRefundDialogOpen = true,
-                        refundErrorMessage = UserFacingErrorMapper.message(),
-                    )
-                }
-                return@launch
-            }
-
-            when (
-                val result = repository.refundTransaction(
-                    id = transactionId,
-                    reason = reason,
-                    disposition = disposition,
-                    idempotencyKey = resolvedKey,
-                    managerApprovalId = resolvedApprovalId,
-                )
-            ) {
-                is RepositoryResult.Success -> {
-                    clearPersistedRefundState()
-                    openDrawerToReturnCash(transactionId)
-                    syncLocalTransactionStatus(transactionId, "REFUNDED")
-                    _uiState.update { state ->
-                        val updated = state.withTerminalStatusLocally(transactionId, "REFUNDED")
-                        updated.copy(
-                            isSubmittingRefund = false,
-                            isRefundDialogOpen = false,
-                            refundIdempotencyKey = null,
-                            refundManagerApprovalId = null,
-                            isRefundOutcomeAmbiguous = false,
-                            refundResult = result.data,
-                            receiptMessage = if (result.data.idempotentReplay) {
-                                "Refund sebelumnya sudah berhasil."
-                            } else {
-                                "Refund transaksi berhasil."
-                            },
-                        )
-                    }
-                    loadReceipt(transactionId, preserveMessage = true)
-                    loadTransactions(_uiState.value.page)
-                }
-                is RepositoryResult.Error -> {
-                    if (isTransactionAlreadyRefundedError(result.code, result.details)) {
-                        clearPersistedRefundState()
-                        syncLocalTransactionStatus(transactionId, "REFUNDED")
-                        transactionHistoryCacheStore?.updateStatus(transactionId, "REFUNDED")
-                        _uiState.update { state ->
-                            val updated = state.withTerminalStatusLocally(transactionId, "REFUNDED")
-                            updated.copy(
-                                isSubmittingRefund = false,
-                                isRefundDialogOpen = false,
-                                refundIdempotencyKey = null,
-                                refundManagerApprovalId = null,
-                                isRefundOutcomeAmbiguous = false,
-                                refundErrorMessage = null,
-                                receiptMessage = transactionActionErrorMessage(TRANSACTION_ALREADY_REFUNDED, result.message),
-                            )
-                        }
-                        loadReceipt(transactionId, preserveMessage = true)
-                        loadTransactions(_uiState.value.page)
-                        return@launch
-                    }
-                    if (isTransactionActionIdempotencyConflictError(result.code)) {
-                        val latestResult = repository.getTransactionById(transactionId)
-                        if (latestResult is RepositoryResult.Success &&
-                            latestResult.data.status.equals("REFUNDED", ignoreCase = true)
-                        ) {
-                            clearPersistedRefundState()
-                            syncLocalTransactionStatus(transactionId, latestResult.data.status)
-                            _uiState.update { state ->
-                                val updated = state.withTerminalStatusLocally(transactionId, latestResult.data.status)
-                                updated.copy(
-                                    selectedTransaction = latestResult.data,
-                                    isSubmittingRefund = false,
-                                    isRefundDialogOpen = false,
-                                    refundIdempotencyKey = null,
-                                    refundManagerApprovalId = null,
-                                    isRefundOutcomeAmbiguous = false,
-                                    refundErrorMessage = null,
-                                    receiptMessage = transactionActionErrorMessage(TRANSACTION_ALREADY_REFUNDED, result.message),
-                                )
-                            }
-                            loadTransactions(_uiState.value.page)
-                            return@launch
-                        }
-                        clearPersistedRefundState()
-                        _uiState.update {
-                            it.copy(
-                                isSubmittingRefund = false,
-                                isRefundDialogOpen = true,
-                                refundIdempotencyKey = null,
-                                refundManagerApprovalId = null,
-                                isRefundOutcomeAmbiguous = false,
-                                refundErrorMessage = transactionActionErrorMessage(result.code, result.message),
-                            )
-                        }
-                        return@launch
-                    }
-                    val approvalInvalid = requiresNewActionApproval(result.code)
-                    val ambiguous = isAmbiguousTransactionActionError(result.code)
-                    val keepPendingKey = ambiguous || approvalInvalid
-                    if (keepPendingKey) {
-                        val dtoToSave = pendingDto.copy(
-                            managerApprovalId = if (approvalInvalid) null else resolvedApprovalId
-                        )
-                        persistPendingRefund(dtoToSave, resolvedKey, PendingSubmissionStatus.AMBIGUOUS)
-                    } else {
-                        clearPersistedRefundState()
-                    }
-                    _uiState.update {
-                        it.copy(
-                            isSubmittingRefund = false,
-                            isRefundDialogOpen = true,
-                            refundIdempotencyKey = if (keepPendingKey) resolvedKey else null,
-                            refundManagerApprovalId = if (approvalInvalid) null else it.refundManagerApprovalId,
-                            isRefundOutcomeAmbiguous = keepPendingKey,
-                            refundErrorMessage = transactionActionErrorMessage(result.code, result.message),
-                        )
-                    }
-                }
-                is RepositoryResult.Exception -> {
-                    persistPendingRefund(pendingDto, resolvedKey, PendingSubmissionStatus.AMBIGUOUS)
-                    _uiState.update {
-                        it.copy(
-                            isSubmittingRefund = false,
-                            isRefundDialogOpen = true,
-                            isRefundOutcomeAmbiguous = true,
-                            refundErrorMessage = "Status refund belum dapat dipastikan. Tekan konfirmasi lagi untuk memeriksa request yang sama.",
-                        )
-                    }
-                }
-            }
-        }
-    }
-
-    private suspend fun persistPendingVoid(
-        dto: PersistedCashierVoidPending,
-        idempotencyKey: String,
-        status: PendingSubmissionStatus
-    ): Boolean {
-        val store = pendingSubmissionStore ?: return true
-        val now = clockMillis()
-        val createdAt = if (restoredVoidKey == idempotencyKey || activeVoidCreatedAt != null) {
-            activeVoidCreatedAt ?: now
-        } else {
-            now
-        }
-        val saved = store.save(
-            PendingSubmissionRecord(
-                scope = PendingSubmissionScopes.CASHIER_VOID,
-                idempotencyKey = idempotencyKey,
-                intentJson = CashierPayDebtPersistenceJson.encodeToString(dto),
-                payloadJson = null,
-                status = status,
-                createdAt = createdAt,
-                updatedAt = now
-            )
-        )
-        if (saved) {
-            activeVoidCreatedAt = createdAt
-            restoredVoid = dto
-            restoredVoidKey = idempotencyKey
-            restoredVoidCreatedAt = createdAt
-        }
-        return saved
-    }
-
-    private suspend fun clearPersistedVoidState() {
-        restoredVoid = null
-        restoredVoidKey = null
-        restoredVoidCreatedAt = null
-        activeVoidCreatedAt = null
-        pendingSubmissionStore?.clear(PendingSubmissionScopes.CASHIER_VOID)
-    }
-
-    private suspend fun persistPendingRefund(
-        dto: PersistedCashierRefundPending,
-        idempotencyKey: String,
-        status: PendingSubmissionStatus
-    ): Boolean {
-        val store = pendingSubmissionStore ?: return true
-        val now = clockMillis()
-        val createdAt = if (restoredRefundKey == idempotencyKey || activeRefundCreatedAt != null) {
-            activeRefundCreatedAt ?: now
-        } else {
-            now
-        }
-        val saved = store.save(
-            PendingSubmissionRecord(
-                scope = PendingSubmissionScopes.CASHIER_REFUND,
-                idempotencyKey = idempotencyKey,
-                intentJson = CashierPayDebtPersistenceJson.encodeToString(dto),
-                payloadJson = null,
-                status = status,
-                createdAt = createdAt,
-                updatedAt = now
-            )
-        )
-        if (saved) {
-            activeRefundCreatedAt = createdAt
-            restoredRefund = dto
-            restoredRefundKey = idempotencyKey
-            restoredRefundCreatedAt = createdAt
-        }
-        return saved
-    }
-
-    private suspend fun clearPersistedRefundState() {
-        restoredRefund = null
-        restoredRefundKey = null
-        restoredRefundCreatedAt = null
-        activeRefundCreatedAt = null
-        pendingSubmissionStore?.clear(PendingSubmissionScopes.CASHIER_REFUND)
-    }
-
-    fun onManagerApprovalGranted(grant: ManagerApprovalGrant) {
-        val state = _uiState.value
-        val transaction = state.selectedTransaction ?: return
-        val expectedAction = state.pendingManagerApprovalAction ?: return
-        val error = validateActionApproval(expectedAction, transaction, grant)
-        if (error != null) {
-            _uiState.update {
-                it.copy(
-                    pendingManagerApprovalAction = null,
-                    isVoidDialogOpen = expectedAction == ManagerApprovalAction.VOID_TRANSACTION,
-                    isRefundDialogOpen = expectedAction == ManagerApprovalAction.REFUND_TRANSACTION,
-                    voidErrorMessage = error.takeIf { expectedAction == ManagerApprovalAction.VOID_TRANSACTION },
-                    refundErrorMessage = error.takeIf { expectedAction == ManagerApprovalAction.REFUND_TRANSACTION },
-                )
-            }
-            return
-        }
-        when (expectedAction) {
-            ManagerApprovalAction.VOID_TRANSACTION -> {
-                _uiState.update {
-                    it.copy(voidManagerApprovalId = grant.approvalId, pendingManagerApprovalAction = null)
-                }
-                submitVoid()
-            }
-            ManagerApprovalAction.REFUND_TRANSACTION -> {
-                _uiState.update {
-                    it.copy(refundManagerApprovalId = grant.approvalId, pendingManagerApprovalAction = null)
-                }
-                submitRefund()
-            }
-            ManagerApprovalAction.DISCOUNT_OVERRIDE -> {
-                _uiState.update {
-                    it.copy(
-                        pendingManagerApprovalAction = null,
-                        errorMessage = "Persetujuan diskon tidak dapat digunakan untuk Void atau Refund.",
-                    )
-                }
-            }
-        }
-    }
-
-    fun cancelManagerApproval() {
-        val action = _uiState.value.pendingManagerApprovalAction ?: return
-        _uiState.update {
-            it.copy(
-                pendingManagerApprovalAction = null,
-                isVoidDialogOpen = action == ManagerApprovalAction.VOID_TRANSACTION,
-                isRefundDialogOpen = action == ManagerApprovalAction.REFUND_TRANSACTION,
-            )
         }
     }
 

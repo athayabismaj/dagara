@@ -1,11 +1,14 @@
 package id.dagara.app.data.payments
 
-import id.dagara.app.data.local.database.PendingSubmissionRecord
+import id.dagara.app.data.local.database.InMemoryPendingSubmissionStore
 import id.dagara.app.data.local.database.PendingSubmissionStatus
 import id.dagara.app.data.local.database.PendingSubmissionStore
 import id.dagara.app.data.remote.ApiErrorCodes
 import id.dagara.app.data.remote.ServerUnavailabilityClassifier
 import id.dagara.app.data.repository.RepositoryResult
+import id.dagara.app.data.repository.hasCode
+import id.dagara.app.data.repository.isClearRefusal
+import id.dagara.app.data.repository.settlesEarlierRequest
 import java.util.UUID
 
 sealed interface DebtPaymentResult<out R> {
@@ -30,7 +33,7 @@ class DebtPaymentSubmitter<R>(
     private val clockMillis: () -> Long = { System.currentTimeMillis() },
     private val post: suspend (payment: DebtPayment, idempotencyKey: String) -> RepositoryResult<R>,
 ) {
-    private val store: PendingSubmissionStore = store ?: MemoryStore()
+    private val store: PendingSubmissionStore = store ?: InMemoryPendingSubmissionStore()
     private val scope = type.scope(partyId)
 
     suspend fun uncertain(): UncertainDebtPayment? = store.load(scope)?.let(UncertainDebtPayment::from)
@@ -75,40 +78,7 @@ class DebtPaymentSubmitter<R>(
         return result
     }
 
-    /**
-     * Hanya 4xx yang memutuskan nasib kiriman pertama. `CONFLICT` tidak: kiriman dengan kunci yang sama masih diproses.
-     *
-     * Saat memeriksa ulang syaratnya lebih ketat. Penolakan yang keluar sebelum server mencari kuncinya (belum masuk, terlalu
-     * sering, aplikasi harus diperbarui) tidak mengatakan apa pun tentang kiriman sebelumnya.
-     */
-    private fun RepositoryResult.Error.isDecisive(isFirstTry: Boolean): Boolean {
-        val status = httpStatus ?: return false
-        if (status !in CLIENT_ERRORS || status == HTTP_TIMEOUT || hasCode(ApiErrorCodes.CONFLICT)) return false
-        return isFirstTry || (status in STATUSES_AFTER_LOOKUP && !code.startsWith("HTTP_") && !ServerUnavailabilityClassifier.isAuthError(this))
-    }
+    private fun RepositoryResult.Error.isDecisive(isFirstTry: Boolean): Boolean = if (isFirstTry) isClearRefusal else settlesEarlierRequest()
 
-    private fun RepositoryResult<*>.noteWhileUncertain(): String? =
-        (this as? RepositoryResult.Error)?.message?.takeIf { httpStatus in CLIENT_ERRORS && httpStatus != HTTP_TIMEOUT && !hasCode(ApiErrorCodes.CONFLICT) }
-
-    private fun RepositoryResult.Error.hasCode(expected: String): Boolean = code.trim().equals(expected, ignoreCase = true)
-
-    /** Untuk pemanggil tanpa penyimpanan, misalnya pratinjau. */
-    private class MemoryStore : PendingSubmissionStore {
-        private var record: PendingSubmissionRecord? = null
-        override suspend fun load(scope: String) = record
-        override suspend fun save(record: PendingSubmissionRecord): Boolean {
-            this.record = record
-            return true
-        }
-        override suspend fun clear(scope: String) {
-            record = null
-        }
-        override suspend fun purgeExpired() = Unit
-    }
-
-    private companion object {
-        const val HTTP_TIMEOUT = 408
-        val CLIENT_ERRORS = 400..499
-        val STATUSES_AFTER_LOOKUP = setOf(400, 404, 409, 422)
-    }
+    private fun RepositoryResult<*>.noteWhileUncertain(): String? = (this as? RepositoryResult.Error)?.takeIf { it.isClearRefusal }?.message
 }

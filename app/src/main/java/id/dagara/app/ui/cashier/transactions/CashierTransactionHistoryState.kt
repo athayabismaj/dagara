@@ -8,8 +8,6 @@ import id.dagara.app.data.model.HistoryDailyTotal
 import id.dagara.app.data.model.HistoryListSummary
 import id.dagara.app.ui.offline.LocalPendingTransactionUi
 import java.time.LocalDate
-import id.dagara.app.data.model.ManagerApprovalAction
-import id.dagara.app.data.model.RefundDisposition
 import id.dagara.app.data.model.TransactionRefundResult
 
 data class CashierTransactionHistoryUiState(
@@ -51,23 +49,7 @@ data class CashierTransactionHistoryUiState(
     val payDebtError: String? = null,
     val isSubmittingDebt: Boolean = false,
     val isPayDebtOutcomeAmbiguous: Boolean = false,
-    val isVoidDialogOpen: Boolean = false,
-    val voidReasonInput: String = "",
-    val voidIdempotencyKey: String? = null,
-    val isSubmittingVoid: Boolean = false,
-    val voidErrorMessage: String? = null,
-    val voidManagerApprovalId: String? = null,
-    val isVoidOutcomeAmbiguous: Boolean = false,
-    val isRefundDialogOpen: Boolean = false,
-    val refundReasonInput: String = "",
-    val refundDisposition: RefundDisposition = RefundDisposition.RETURN_TO_STOCK,
-    val refundIdempotencyKey: String? = null,
-    val isSubmittingRefund: Boolean = false,
-    val refundErrorMessage: String? = null,
-    val refundManagerApprovalId: String? = null,
-    val isRefundOutcomeAmbiguous: Boolean = false,
     val refundResult: TransactionRefundResult? = null,
-    val pendingManagerApprovalAction: ManagerApprovalAction? = null,
     val isOfflineData: Boolean = false,
     val offlineDataLabel: String? = null,
     val offlineDataCachedAtMillis: Long? = null,

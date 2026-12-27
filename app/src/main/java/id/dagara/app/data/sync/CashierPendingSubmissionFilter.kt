@@ -18,8 +18,7 @@ internal fun isCashierPendingSubmissionScope(scope: String): Boolean {
     return PendingSubmissionScopes.isCheckout(normalized) ||
         PendingSubmissionScopes.isCashEntry(normalized) ||
         normalized == PendingSubmissionScopes.CASHIER_PAY_DEBT ||
-        normalized == PendingSubmissionScopes.CASHIER_VOID ||
-        normalized == PendingSubmissionScopes.CASHIER_REFUND ||
+        PendingSubmissionScopes.isReversal(normalized) ||
         normalized.startsWith(PendingSubmissionScopes.RECEIVABLE_PAYMENT_PREFIX)
 }
 

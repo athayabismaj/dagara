@@ -24,6 +24,8 @@ import id.dagara.app.ui.cashier.transactions.CashierTransactionHistoryUiState
 import id.dagara.app.ui.common.LocalStoreIdentity
 import id.dagara.app.ui.theme.DagaraTheme
 import id.dagara.app.ui.transaksi.detail.DetailStrukRoute
+import id.dagara.app.ui.transaksi.detail.NoReversalActions
+import id.dagara.app.ui.transaksi.detail.ReversalUiState
 import java.math.BigDecimal
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -119,20 +121,11 @@ class ReceiptLegacyModalsAndDeliveryOrderTest {
                 DetailStrukRoute(
                     sessionUser = SessionUser(userId = "u-owner", name = "Pemilik", role = "OWNER", isActive = true),
                     uiState = CashierTransactionHistoryUiState(selectedTransaction = sample),
+                    reversal = ReversalUiState(),
+                    reversalActions = NoReversalActions,
                     managerApprovalRepository = approvalRepo,
                     onBack = {},
                     onRetry = {},
-                    onShowVoid = {},
-                    onHideVoid = {},
-                    onVoidReasonChanged = {},
-                    onSubmitVoid = {},
-                    onShowRefund = {},
-                    onHideRefund = {},
-                    onRefundReasonChanged = {},
-                    onRefundDispositionChanged = {},
-                    onSubmitRefund = {},
-                    onApprovalGranted = {},
-                    onApprovalDismissed = {},
                     onClearFeedback = {},
                 )
             }

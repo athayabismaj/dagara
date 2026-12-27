@@ -1,8 +1,8 @@
 package id.dagara.app.ui.transaksi
 
 import android.app.Application
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -14,17 +14,18 @@ import androidx.compose.ui.test.performTextInput
 import id.dagara.app.data.local.model.SyncStatus
 import id.dagara.app.data.model.CashTransactionDetail
 import id.dagara.app.data.model.CashTransactionItem
+import id.dagara.app.data.model.CreateManagerApprovalCommand
 import id.dagara.app.data.model.HistoryDailyTotal
 import id.dagara.app.data.model.HistoryListSummary
 import id.dagara.app.data.model.ManagerApprovalGrant
 import id.dagara.app.data.remote.ApiResponse
 import id.dagara.app.data.remote.NetworkResult
-import id.dagara.app.data.model.CreateManagerApprovalCommand
-import id.dagara.app.data.repository.CashReconciliationRepository
 import id.dagara.app.data.repository.ApproverOption
+import id.dagara.app.data.repository.CashReconciliationRepository
 import id.dagara.app.data.repository.ManagerApprovalRepository
 import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.session.SessionUser
+import id.dagara.app.data.transactions.ReversalType
 import id.dagara.app.ui.cashier.transactions.CashierTransactionHistoryViewModel
 import id.dagara.app.ui.offline.LocalPendingTransactionUi
 import id.dagara.app.ui.theme.DagaraTheme
@@ -224,23 +225,15 @@ class KasirTransaksiIntegrationTest {
         composeRule.setContent {
             DagaraTheme {
                 val state by vm.uiState.collectAsState()
+                val reversal by vm.reversal.collectAsState()
                 DetailStrukRoute(
                     sessionUser = kasirUser,
                     uiState = state.copy(offlineDataLabel = "Data offline per 22 Des 10:15"),
+                    reversal = reversal,
+                    reversalActions = vm.reversalActions,
                     managerApprovalRepository = approvalRepo,
                     onBack = {},
                     onRetry = {},
-                    onShowVoid = vm::showVoidDialog,
-                    onHideVoid = vm::hideVoidDialog,
-                    onVoidReasonChanged = vm::onVoidReasonChanged,
-                    onSubmitVoid = vm::submitVoid,
-                    onShowRefund = vm::showRefundDialog,
-                    onHideRefund = vm::hideRefundDialog,
-                    onRefundReasonChanged = vm::onRefundReasonChanged,
-                    onRefundDispositionChanged = vm::onRefundDispositionChanged,
-                    onSubmitRefund = vm::submitRefund,
-                    onApprovalGranted = vm::onManagerApprovalGranted,
-                    onApprovalDismissed = vm::cancelManagerApproval,
                     onClearFeedback = vm::clearFeedback,
                 )
             }
@@ -255,21 +248,21 @@ class KasirTransaksiIntegrationTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Void transaksi?").assertIsDisplayed()
         composeRule.onNodeWithText("Contoh: Salah input jumlah atau pelanggan batal beli", substring = true)
-        vm.onVoidReasonChanged("Salah input harga barang")
+        vm.reversalActions.setReason("Salah input harga barang")
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Konfirmasi").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Persetujuan pemilik diperlukan").assertIsDisplayed()
         composeRule.onNodeWithTag("approval-username-input").assertIsDisplayed()
         composeRule.onNodeWithTag("approval-pin-input").assertIsDisplayed()
-        vm.cancelManagerApproval()
-        vm.hideVoidDialog()
+        vm.reversalActions.cancelApproval()
+        vm.reversalActions.close()
         composeRule.waitForIdle()
 
         // Alur Refund penuh -> sheet alasan -> konfirmasi -> dialog Persetujuan pemilik diperlukan
         composeRule.onNodeWithTag("detail-struk-refund-btn").performScrollTo().performClick()
         composeRule.waitForIdle()
-        vm.onRefundReasonChanged("Barang dikembalikan pelanggan")
+        vm.reversalActions.setReason("Barang dikembalikan pelanggan")
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Konfirmasi").performClick()
         composeRule.waitForIdle()

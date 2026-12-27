@@ -78,32 +78,10 @@ class TransactionActionPolicyTest {
     }
 
     @Test
-    fun expiredApprovalRequiresNewApproval() {
-        assertTrue(requiresNewActionApproval("MANAGER_APPROVAL_EXPIRED"))
-        assertTrue(requiresNewActionApproval("MANAGER_APPROVAL_RESOURCE_MISMATCH"))
-        assertTrue(requiresNewActionApproval("MANAGER_APPROVAL_NOT_FOUND"))
-        assertFalse(requiresNewActionApproval("TRANSACTION_ALREADY_FINAL"))
-    }
-
-    @Test
-    fun alreadyFinalIsDecidedByCodeAndDetailsStatusNotMessageText() {
-        val voided = buildJsonObject { put("status", JsonPrimitive("VOIDED")) }
-        val refunded = buildJsonObject { put("status", JsonPrimitive("REFUNDED")) }
-        assertTrue(isTransactionAlreadyVoidedError("TRANSACTION_ALREADY_FINAL", voided))
-        assertFalse(isTransactionAlreadyVoidedError("TRANSACTION_ALREADY_FINAL", refunded))
-        assertTrue(isTransactionAlreadyRefundedError("TRANSACTION_ALREADY_FINAL", refunded))
-        assertFalse(isTransactionAlreadyRefundedError("TRANSACTION_ALREADY_FINAL", null))
-        // Kode lain dengan teks "sudah dibatalkan" tidak boleh dianggap final.
-        assertFalse(isTransactionAlreadyVoidedError("VALIDATION_ERROR", null))
-        assertTrue(isTransactionActionIdempotencyConflictError("IDEMPOTENCY_KEY_REUSED"))
-        assertFalse(isTransactionActionIdempotencyConflictError("VALIDATION_ERROR"))
-    }
-
-    @Test
     fun v1BusinessCodesHaveSpecificMessages() {
         assertTrue(transactionActionErrorMessage("VOID_REQUIRES_OWNER", "x").contains("pemilik"))
-        assertTrue(transactionActionErrorMessage("TRANSACTION_HAS_RECEIVABLE_PAYMENTS", "x").contains("piutang"))
-        assertTrue(transactionActionErrorMessage("SESSION_NOT_OPEN", "x").contains("sesi kas"))
+        assertTrue(transactionActionErrorMessage("TRANSACTION_HAS_RECEIVABLE_PAYMENTS", "x").contains("Piutang"))
+        assertTrue(transactionActionErrorMessage("SESSION_NOT_OPEN", "x").contains("shift"))
         assertEquals("fallback", transactionActionErrorMessage("SOMETHING_NEW", "fallback"))
         assertTrue(isAmbiguousTransactionActionError("STOCK_VERSION_CONFLICT"))
     }

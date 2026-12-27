@@ -37,6 +37,7 @@ fun CashierReceiptDetailScreen(
     )
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val reversal by viewModel.reversal.collectAsStateWithLifecycle()
     val effectiveUser = remember(sessionUser, name, role) {
         sessionUser ?: SessionUser(name = name, role = role, isActive = true)
     }
@@ -55,6 +56,8 @@ fun CashierReceiptDetailScreen(
         DetailStrukRoute(
             sessionUser = effectiveUser,
             uiState = uiState,
+            reversal = reversal,
+            reversalActions = viewModel.reversalActions,
             managerApprovalRepository = managerApprovalRepository,
             customerRepository = customerRepository,
             onBack = onBackClick,
@@ -62,17 +65,6 @@ fun CashierReceiptDetailScreen(
             onPayReceivableClick = onPayReceivableClick,
             onCustomerClick = null,
             onReorderClick = onReorderClick,
-            onShowVoid = viewModel::showVoidDialog,
-            onHideVoid = viewModel::hideVoidDialog,
-            onVoidReasonChanged = viewModel::onVoidReasonChanged,
-            onSubmitVoid = viewModel::submitVoid,
-            onShowRefund = viewModel::showRefundDialog,
-            onHideRefund = viewModel::hideRefundDialog,
-            onRefundReasonChanged = viewModel::onRefundReasonChanged,
-            onRefundDispositionChanged = viewModel::onRefundDispositionChanged,
-            onSubmitRefund = viewModel::submitRefund,
-            onApprovalGranted = viewModel::onManagerApprovalGranted,
-            onApprovalDismissed = viewModel::cancelManagerApproval,
             onClearFeedback = viewModel::clearFeedback,
         )
     }

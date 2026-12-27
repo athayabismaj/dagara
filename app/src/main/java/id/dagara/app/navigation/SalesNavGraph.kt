@@ -320,12 +320,15 @@ internal fun NavGraphBuilder.salesGraph(navController: NavHostController, sessio
                     )
                 )
                 val uiState by adminReceiptViewModel.uiState.collectAsStateWithLifecycle()
+                val reversal by adminReceiptViewModel.reversal.collectAsStateWithLifecycle()
                 LaunchedEffect(transactionId) {
                     adminReceiptViewModel.loadReceipt(transactionId)
                 }
                 DetailStrukRoute(
                     sessionUser = sessionUser,
                     uiState = uiState,
+                    reversal = reversal,
+                    reversalActions = adminReceiptViewModel.reversalActions,
                     managerApprovalRepository = appContainer.managerApprovalRepository,
                     customerRepository = appContainer.customerRepository,
                     onBack = { navController.popBackStack() },
@@ -340,17 +343,6 @@ internal fun NavGraphBuilder.salesGraph(navController: NavHostController, sessio
                             launchSingleTop = true
                         }
                     },
-                    onShowVoid = adminReceiptViewModel::showVoidDialog,
-                    onHideVoid = adminReceiptViewModel::hideVoidDialog,
-                    onVoidReasonChanged = adminReceiptViewModel::onVoidReasonChanged,
-                    onSubmitVoid = adminReceiptViewModel::submitVoid,
-                    onShowRefund = adminReceiptViewModel::showRefundDialog,
-                    onHideRefund = adminReceiptViewModel::hideRefundDialog,
-                    onRefundReasonChanged = adminReceiptViewModel::onRefundReasonChanged,
-                    onRefundDispositionChanged = adminReceiptViewModel::onRefundDispositionChanged,
-                    onSubmitRefund = adminReceiptViewModel::submitRefund,
-                    onApprovalGranted = adminReceiptViewModel::onManagerApprovalGranted,
-                    onApprovalDismissed = adminReceiptViewModel::cancelManagerApproval,
                     onClearFeedback = adminReceiptViewModel::clearFeedback,
                 )
             }

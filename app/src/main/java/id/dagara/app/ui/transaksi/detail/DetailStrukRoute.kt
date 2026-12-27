@@ -13,14 +13,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import id.dagara.app.data.model.CashTransactionDetail
-import id.dagara.app.data.model.ManagerApprovalGrant
-import id.dagara.app.data.model.RefundDisposition
 import id.dagara.app.data.model.receiptNumber
 import id.dagara.app.data.model.remainingAmount
 import id.dagara.app.data.repository.CustomerRepository
 import id.dagara.app.data.repository.ManagerApprovalRepository
 import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.session.SessionUser
+import id.dagara.app.data.transactions.ReversalType
 import id.dagara.app.navigation.AppAccessPolicy
 import id.dagara.app.navigation.AppCapability
 import id.dagara.app.ui.cashier.transactions.CashierTransactionHistoryUiState
@@ -49,6 +48,8 @@ import kotlinx.coroutines.delay
 internal fun DetailStrukRoute(
     sessionUser: SessionUser,
     uiState: CashierTransactionHistoryUiState,
+    reversal: ReversalUiState,
+    reversalActions: ReversalActions,
     managerApprovalRepository: ManagerApprovalRepository,
     customerRepository: CustomerRepository? = null,
     onBack: () -> Unit,
@@ -56,17 +57,6 @@ internal fun DetailStrukRoute(
     onPayReceivableClick: ((customerId: String, receivableId: String?) -> Unit)? = null,
     onCustomerClick: ((String) -> Unit)? = null,
     onReorderClick: ((CashTransactionDetail) -> Unit)? = null,
-    onShowVoid: () -> Unit,
-    onHideVoid: () -> Unit,
-    onVoidReasonChanged: (String) -> Unit,
-    onSubmitVoid: () -> Unit,
-    onShowRefund: () -> Unit,
-    onHideRefund: () -> Unit,
-    onRefundReasonChanged: (String) -> Unit,
-    onRefundDispositionChanged: (RefundDisposition) -> Unit,
-    onSubmitRefund: () -> Unit,
-    onApprovalGranted: (ManagerApprovalGrant) -> Unit,
-    onApprovalDismissed: () -> Unit,
     onClearFeedback: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -98,6 +88,12 @@ internal fun DetailStrukRoute(
     LaunchedEffect(uiState.receiptMessage) {
         if (!uiState.receiptMessage.isNullOrBlank()) {
             toastMessage = uiState.receiptMessage
+        }
+    }
+    LaunchedEffect(reversal.done) {
+        reversal.done?.let {
+            toastMessage = it.message()
+            reversalActions.dismissDone()
         }
     }
     LaunchedEffect(toastMessage) {
@@ -226,14 +222,14 @@ internal fun DetailStrukRoute(
         },
         onCustomerClick = onCustomerClick,
         onReorderClick = onReorderClick?.let { cb -> { tx?.let(cb) } },
-        onVoidClick = onShowVoid,
-        onRefundClick = onShowRefund,
+        onVoidClick = { reversalActions.open(ReversalType.VOID) },
+        onRefundClick = { reversalActions.open(ReversalType.REFUND) },
     )
 
     if (showPrintDialog && tx != null) {
         CetakStrukPreviewDialog(
             transaction = tx,
-            refundResult = uiState.refundResult,
+            refundResult = reversal.refund ?: uiState.refundResult,
             onDismiss = { showPrintDialog = false },
         )
     }
@@ -284,16 +280,9 @@ internal fun DetailStrukRoute(
     }
 
     TransactionActionDialogs(
-        state = uiState,
+        state = reversal,
+        transaction = tx,
         managerApprovalRepository = managerApprovalRepository,
-        onDismissVoid = onHideVoid,
-        onVoidReasonChanged = onVoidReasonChanged,
-        onConfirmVoid = onSubmitVoid,
-        onDismissRefund = onHideRefund,
-        onRefundReasonChanged = onRefundReasonChanged,
-        onRefundDispositionChanged = onRefundDispositionChanged,
-        onConfirmRefund = onSubmitRefund,
-        onApprovalGranted = onApprovalGranted,
-        onApprovalDismissed = onApprovalDismissed,
+        actions = reversalActions,
     )
 }

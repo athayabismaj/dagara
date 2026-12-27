@@ -42,12 +42,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import id.dagara.app.data.model.CashTransactionDetail
 import id.dagara.app.data.model.ManagerApprovalContext
-import id.dagara.app.data.model.ManagerApprovalGrant
 import id.dagara.app.data.model.RefundDisposition
 import id.dagara.app.data.model.receiptNumber
 import id.dagara.app.data.model.remainingAmount
 import id.dagara.app.data.repository.ManagerApprovalRepository
+import id.dagara.app.data.transactions.ReversalType
 import id.dagara.app.data.validation.charCount
 import id.dagara.app.ui.common.parseWholeRupiahOrExactRemainingInput
 import id.dagara.app.ui.common.toWholeRupiahInputText
@@ -67,6 +68,8 @@ import id.dagara.app.ui.theme.OwnerAmberInk
 import id.dagara.app.ui.theme.OwnerBorder
 import id.dagara.app.ui.theme.OwnerDivider
 import id.dagara.app.ui.theme.SurfaceWhite
+import id.dagara.app.ui.transaksi.detail.ReversalActions
+import id.dagara.app.ui.transaksi.detail.ReversalUiState
 import java.math.BigDecimal
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
@@ -74,55 +77,52 @@ import java.util.Locale
 
 @Composable
 internal fun TransactionActionDialogs(
-    state: CashierTransactionHistoryUiState,
+    state: ReversalUiState,
+    transaction: CashTransactionDetail?,
     managerApprovalRepository: ManagerApprovalRepository,
-    onDismissVoid: () -> Unit,
-    onVoidReasonChanged: (String) -> Unit,
-    onConfirmVoid: () -> Unit,
-    onDismissRefund: () -> Unit,
-    onRefundReasonChanged: (String) -> Unit,
-    onRefundDispositionChanged: (RefundDisposition) -> Unit,
-    onConfirmRefund: () -> Unit,
-    onApprovalGranted: (ManagerApprovalGrant) -> Unit,
-    onApprovalDismissed: () -> Unit,
+    actions: ReversalActions,
 ) {
-    if (state.isVoidDialogOpen) {
-        VoidTransactionBottomSheet(
-            targetReceiptNumber = state.selectedTransaction?.receiptNumber()?.ifBlank { state.selectedTransaction?.id.orEmpty() } ?: "-",
-            reason = state.voidReasonInput,
-            error = state.voidErrorMessage,
-            submitting = state.isSubmittingVoid,
-            ambiguous = state.isVoidOutcomeAmbiguous,
-            onReasonChanged = onVoidReasonChanged,
-            onDismiss = onDismissVoid,
-            onConfirm = onConfirmVoid,
-        )
-    }
-    if (state.isRefundDialogOpen) {
-        RefundTransactionBottomSheet(
-            targetReceiptNumber = state.selectedTransaction?.receiptNumber()?.ifBlank { state.selectedTransaction?.id.orEmpty() } ?: "-",
-            disposition = state.refundDisposition,
-            reason = state.refundReasonInput,
-            error = state.refundErrorMessage,
-            submitting = state.isSubmittingRefund,
-            ambiguous = state.isRefundOutcomeAmbiguous,
-            onDispositionChanged = onRefundDispositionChanged,
-            onReasonChanged = onRefundReasonChanged,
-            onDismiss = onDismissRefund,
-            onConfirm = onConfirmRefund,
-        )
-    }
-    val action = state.pendingManagerApprovalAction
-    val transaction = state.selectedTransaction
-    if (action != null && transaction != null) {
+    val form = state.form ?: return
+    transaction ?: return
+    if (state.isAwaitingApproval) {
         ManagerApprovalDialog(
-            context = ManagerApprovalContext(action = action, resourceId = transaction.id),
+            context = ManagerApprovalContext(action = form.type.approvalAction, resourceId = transaction.id),
             repository = managerApprovalRepository,
-            onDismiss = onApprovalDismissed,
-            onApproved = onApprovalGranted,
+            onDismiss = actions::cancelApproval,
+            onApproved = actions::onApprovalGranted,
+        )
+        return
+    }
+    val isUncertain = state.uncertain != null
+    val error = state.error ?: UNCERTAIN_NOTE.takeIf { isUncertain }
+    when (form.type) {
+        ReversalType.VOID -> VoidTransactionBottomSheet(
+            targetReceiptNumber = transaction.receiptNumber(),
+            reason = form.reason,
+            error = error,
+            submitting = state.isSending,
+            ambiguous = isUncertain,
+            onReasonChanged = actions::setReason,
+            onDismiss = actions::close,
+            onConfirm = actions::submit,
+        )
+        ReversalType.REFUND -> RefundTransactionBottomSheet(
+            targetReceiptNumber = transaction.receiptNumber(),
+            disposition = form.disposition,
+            reason = form.reason,
+            error = error,
+            submitting = state.isSending,
+            ambiguous = isUncertain,
+            onDispositionChanged = actions::setDisposition,
+            onReasonChanged = actions::setReason,
+            onDismiss = actions::close,
+            onConfirm = actions::submit,
         )
     }
 }
+
+private const val UNCERTAIN_NOTE =
+    "Belum pasti tersimpan karena koneksi sempat terputus. Isiannya terkunci sampai Periksa lagi memastikannya."
 
 @Composable
 private fun VoidTransactionBottomSheet(
@@ -145,7 +145,7 @@ private fun VoidTransactionBottomSheet(
         footer = { isTablet ->
             AppSheetFooter(
                 isTablet = isTablet,
-                primaryText = if (ambiguous) "Periksa status" else "Konfirmasi",
+                primaryText = if (ambiguous) "Periksa lagi" else "Konfirmasi",
                 onPrimaryClick = onConfirm,
                 secondaryText = "Batal",
                 onSecondaryClick = onDismiss,
@@ -257,13 +257,6 @@ private fun VoidTransactionBottomSheet(
                     ),
                     modifier = Modifier.fillMaxWidth(),
                 )
-
-                if (ambiguous) {
-                    Text(
-                        text = "Alasan dikunci agar retry memakai request dan idempotency key yang sama.",
-                        style = ownerTextStyle(12.sp, 16.sp, FontWeight.Normal, FieldErrorColor),
-                    )
-                }
             }
         }
     }
@@ -292,7 +285,7 @@ private fun RefundTransactionBottomSheet(
         footer = { isTablet ->
             AppSheetFooter(
                 isTablet = isTablet,
-                primaryText = if (ambiguous) "Periksa status" else "Konfirmasi",
+                primaryText = if (ambiguous) "Periksa lagi" else "Konfirmasi",
                 onPrimaryClick = onConfirm,
                 secondaryText = "Batal",
                 onSecondaryClick = onDismiss,
@@ -486,13 +479,6 @@ private fun RefundTransactionBottomSheet(
                     ),
                     modifier = Modifier.fillMaxWidth(),
                 )
-
-                if (ambiguous) {
-                    Text(
-                        text = "Alasan dikunci agar retry memakai request dan idempotency key yang sama.",
-                        style = ownerTextStyle(12.sp, 16.sp, FontWeight.Normal, FieldErrorColor),
-                    )
-                }
             }
         }
     }

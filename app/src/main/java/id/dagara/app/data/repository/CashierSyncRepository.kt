@@ -36,6 +36,8 @@ import id.dagara.app.data.sync.isUserPendingSubmissionScope
 import id.dagara.app.data.sync.partitionSyncQueueByUser
 import id.dagara.app.data.sync.v1.GeneralCustomerFallback
 import id.dagara.app.data.sync.v1.SyncPayloads
+import id.dagara.app.data.transactions.ReversalType
+import id.dagara.app.data.transactions.UncertainReversal
 import id.dagara.app.ui.cashier.sync.CashierSyncErrorFormatter
 import id.dagara.app.ui.common.toRupiahText
 import java.time.Instant
@@ -586,6 +588,8 @@ class CashierSyncRepository(
         val intentObj = parseJsonObjectOrNull(entity.intentJson)
         val payloadObj = entity.payloadJson?.let(::parseJsonObjectOrNull)
         val debtPaymentType = DebtPaymentType.ofScope(entity.scope)
+        val reversalType = ReversalType.ofScope(entity.scope)
+        val reversal = UncertainReversal.from(entity.scope, entity.idempotencyKey, entity.intentJson, entity.createdAt)?.reversal
 
         val (kind, title, summary) = when {
             PendingSubmissionScopes.isCheckout(entity.scope) -> {
@@ -614,16 +618,14 @@ class CashierSyncRepository(
                 Triple(CashierSyncItemKind.PAY_DEBT, "Pembayaran piutang", summaryText)
             }
 
-            entity.scope == PendingSubmissionScopes.CASHIER_VOID -> {
-                val reason = intentObj?.stringField("reason")?.takeIf(String::isNotBlank)
-                val summaryText = reason ?: "Pembatalan transaksi"
-                Triple(CashierSyncItemKind.VOID_TRANSACTION, "Batalkan transaksi", summaryText)
-            }
-
-            entity.scope == PendingSubmissionScopes.CASHIER_REFUND -> {
-                val reason = intentObj?.stringField("reason")?.takeIf(String::isNotBlank)
-                val summaryText = reason ?: "Refund transaksi"
-                Triple(CashierSyncItemKind.REFUND_TRANSACTION, "Refund", summaryText)
+            reversalType != null -> {
+                val summaryText = listOfNotNull(reversal?.receiptNumber, reversal?.reason).joinToString(" · ")
+                when (reversalType) {
+                    ReversalType.VOID ->
+                        Triple(CashierSyncItemKind.VOID_TRANSACTION, "Batalkan transaksi", summaryText.ifBlank { "Pembatalan transaksi" })
+                    ReversalType.REFUND ->
+                        Triple(CashierSyncItemKind.REFUND_TRANSACTION, "Refund", summaryText.ifBlank { "Refund transaksi" })
+                }
             }
 
             // Harga beli dan nama supplier tidak pernah ditulis di sini; isinya dilihat di form Barang masuk.
@@ -687,6 +689,9 @@ class CashierSyncRepository(
         } else if (debtPaymentType != null) {
             val page = if (debtPaymentType == DebtPaymentType.RECEIVABLE) "Piutang" else "Hutang supplier"
             "Belum pasti tersimpan karena koneksi sempat terputus. Buka $page, ketuk Buka pembayaran, lalu ketuk Periksa lagi. Jangan catat ulang."
+        } else if (reversalType != null) {
+            val note = reversal?.receiptNumber?.let { "nota $it" } ?: "notanya"
+            "Belum pasti tersimpan karena koneksi sempat terputus. Buka $note di Riwayat penjualan, lalu ketuk Periksa lagi."
         } else if (status == CashierSyncItemStatus.NEEDS_CHECK) {
             if (isCashierScope) {
                 "Status di server belum pasti karena koneksi sempat terputus. Cek dulu di riwayat transaksi sebelum kirim ulang."

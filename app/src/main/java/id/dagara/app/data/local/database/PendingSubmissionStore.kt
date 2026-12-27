@@ -31,8 +31,16 @@ object PendingSubmissionScopes {
     fun isShiftState(scope: String): Boolean = SHIFT_STATE_PREFIXES.any(scope.trim()::startsWith)
     const val SUPPLIER_PAYMENT_PREFIX = "supplier-pay:payable:"
     const val CASHIER_PAY_DEBT = "cashier-pay-debt"
+
+    /** Bentuk lama: satu catatan untuk semua nota. Hanya dibaca untuk dipindahkan ke lingkup per nota. */
     const val CASHIER_VOID = "cashier-void"
     const val CASHIER_REFUND = "cashier-refund"
+
+    /** Batalkan dan refund yang belum pasti, satu catatan per nota. */
+    const val CASHIER_VOID_PREFIX = "$CASHIER_VOID:"
+    const val CASHIER_REFUND_PREFIX = "$CASHIER_REFUND:"
+
+    fun isReversal(scope: String): Boolean = scope.trim().substringBefore(':').let { it == CASHIER_VOID || it == CASHIER_REFUND }
 
     /** Satu catatan per pesanan kasir, jadi pesanan lain tetap bisa dijual. */
     fun checkoutOrder(orderId: String): String = "$CHECKOUT_ORDER_PREFIX${orderId.trim()}"
@@ -68,9 +76,9 @@ object PendingSubmissionScopes {
 
     fun isObsolete(scope: String): Boolean = OBSOLETE_PREFIXES.any(scope.trim()::startsWith)
 
-    /** Menghapusnya karena umur bisa membuat penjualan, kas keluar, atau pembayaran tercatat dua kali. */
+    /** Menghapusnya karena umur bisa membuat uang tercatat dua kali, atau hasilnya tidak pernah diketahui kasir. */
     fun neverExpires(scope: String): Boolean = isCheckout(scope) || isCashEntry(scope) || isShiftState(scope) ||
-        isReceivableBatchPayment(scope) || isSupplierBatchPayment(scope)
+        isReceivableBatchPayment(scope) || isSupplierBatchPayment(scope) || isReversal(scope)
 
     /** Penjualan yang belum pasti tidak pernah kedaluwarsa: menghapusnya bisa membuat pesanan terjual dua kali. */
     fun isCheckout(scope: String): Boolean =
