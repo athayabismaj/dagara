@@ -152,6 +152,8 @@ internal fun NavGraphBuilder.salesGraph(navController: NavHostController, sessio
                             launchSingleTop = true
                         }
                     },
+                    onOpenReceivable = { customerId: String -> navController.navigate(AppRoute.ReceivableCustomerDetail.createRoute(customerId)) { launchSingleTop = true } }
+                        .takeIf { AppAccessPolicy.can(sessionUser, AppCapability.RECEIVABLES) },
                     onLogout = logout,
                 )
             }

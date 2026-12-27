@@ -1,9 +1,14 @@
 package id.dagara.app.ui.transaksi.detail
 
+import id.dagara.app.data.model.RefundDisposition
+import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.transactions.ReturnedMoney
 import id.dagara.app.data.transactions.ReversalType
+import id.dagara.app.ui.cashier.transactions.transactionActionErrorMessage
 import id.dagara.app.ui.common.toRupiahText
 import id.dagara.app.ui.transaksi.formatPaymentMethodId
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 /** "Rp 60.000 tunai dan Rp 40.000 transfer". */
 internal fun List<ReturnedMoney>.toSentence(): String {
@@ -25,3 +30,20 @@ internal fun ReversalDone.message(): String {
 }
 
 internal val ReversalType.title: String get() = if (this == ReversalType.VOID) "Batalkan transaksi" else "Refund"
+
+/** Isi "Barangnya" pada refund. */
+internal val RefundDisposition.goodsLabel: String
+    get() = when (this) {
+        RefundDisposition.RETURN_TO_STOCK -> "Kembali ke stok"
+        RefundDisposition.DAMAGED -> "Rusak"
+        RefundDisposition.NOT_RETURNED -> "Tidak kembali"
+    }
+
+/** Penolakan dibaca dari kode dan rinciannya, bukan dari teks pesannya. */
+internal fun RepositoryResult.Error.reversalMessage(): String {
+    if (code == "TRANSACTION_HAS_RECEIVABLE_PAYMENTS") {
+        val paid = ((details as? JsonObject)?.get("paidAmount") as? JsonPrimitive)?.content?.toBigDecimalOrNull()?.takeIf { it.signum() > 0 }
+        if (paid != null) return "Nota ini sudah dicicil ${paid.toRupiahText()}. Batalkan cicilannya lebih dulu di Piutang, bagian Pembayaran. Hanya pemilik yang bisa membatalkannya."
+    }
+    return transactionActionErrorMessage(code, message)
+}

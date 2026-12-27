@@ -46,9 +46,9 @@ internal fun validateActionApproval(
 
 internal fun transactionActionErrorMessage(code: String, fallback: String): String = when (code.trim().uppercase()) {
     "MANAGER_APPROVAL_REQUIRED" -> "Tindakan ini memerlukan persetujuan pemilik."
-    "MANAGER_APPROVAL_EXPIRED" -> "Persetujuan telah kedaluwarsa. Minta persetujuan baru."
-    "MANAGER_APPROVAL_ALREADY_USED" -> "Persetujuan sudah digunakan. Minta persetujuan baru."
-    "MANAGER_APPROVAL_NOT_FOUND" -> "Persetujuan tidak ditemukan. Minta persetujuan baru."
+    "MANAGER_APPROVAL_EXPIRED" -> "Persetujuannya sudah habis waktu. Masukkan PIN lagi."
+    "MANAGER_APPROVAL_ALREADY_USED" -> "Persetujuannya sudah terpakai. Masukkan PIN lagi."
+    "MANAGER_APPROVAL_NOT_FOUND" -> "Persetujuannya tidak ditemukan. Masukkan PIN lagi."
     "MANAGER_APPROVAL_ACTION_MISMATCH",
     "MANAGER_APPROVAL_RESOURCE_MISMATCH",
     "MANAGER_APPROVAL_RESOURCE_TYPE_MISMATCH",
@@ -56,7 +56,7 @@ internal fun transactionActionErrorMessage(code: String, fallback: String): Stri
     TRANSACTION_ALREADY_VOIDED -> "Transaksi sudah pernah dibatalkan."
     TRANSACTION_ALREADY_REFUNDED -> "Transaksi sudah pernah direfund."
     "TRANSACTION_ALREADY_FINAL" -> "Transaksi ini sudah dibatalkan atau direfund."
-    "VOID_REQUIRES_OWNER" -> "Transaksi ini hanya bisa dibatalkan pemilik, karena bukan transaksimu atau shift-nya sudah ditutup."
+    "VOID_REQUIRES_OWNER" -> "Hanya pemilik yang bisa membatalkan transaksi ini, karena shiftnya sudah ditutup atau dicatat kasir lain. Transaksimu sendiri masih bisa direfund."
     "TRANSACTION_HAS_RECEIVABLE_PAYMENTS" -> "Piutang transaksi ini sudah dicicil. Batalkan cicilannya lebih dulu."
     "SESSION_NOT_OPEN" -> "Buka shift dulu untuk refund."
     "STOCK_INSUFFICIENT" -> "Stok tidak mencukupi untuk memproses tindakan ini."

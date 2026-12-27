@@ -64,6 +64,7 @@ internal fun KasirRiwayatRoute(
             kasir = KasirRiwayatExtras(
                 phoneRows = state.phoneRows,
                 periodLabel = "Dari semua tanggal".takeIf { state.isSearchingAllDates },
+                emptySearchMessage = "Hanya transaksi yang kamu catat yang tampil di sini. Untuk transaksi kasir lain, minta pemilik membatalkan atau merefundnya.",
                 notices = if (!state.hasNotices(uncertainOrders.count)) null else {
                     {
                         KasirRiwayatNotices(

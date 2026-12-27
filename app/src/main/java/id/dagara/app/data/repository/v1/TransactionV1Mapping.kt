@@ -99,6 +99,7 @@ internal fun CashierTransactionDto.toCashTransactionDetail(): CashTransactionDet
             unitCost = item.unitCost?.rp(),
             cogsSubtotal = item.cogsSubtotal?.rp(),
             grossProfit = item.grossProfit?.rp(),
+            baseQuantity = item.baseQuantity.takeIf { it.signum() > 0 },
         )
     },
     totalCogs = totalCogs?.rp(),

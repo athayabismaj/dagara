@@ -24,6 +24,7 @@ import id.dagara.app.data.repository.CustomerRepository
 import id.dagara.app.data.repository.ManagerApprovalRepository
 import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.session.SessionUser
+import id.dagara.app.data.transactions.PhoneSaleState
 import id.dagara.app.data.transactions.PhoneSalesReader
 import id.dagara.app.data.transactions.ReversalType
 import id.dagara.app.navigation.AppAccessPolicy
@@ -79,6 +80,7 @@ internal fun DetailStrukRoute(
     onPayReceivableClick: ((customerId: String, receivableId: String?) -> Unit)? = null,
     onCustomerClick: ((String) -> Unit)? = null,
     onReorderClick: ((CashTransactionDetail) -> Unit)? = null,
+    kasir: KasirDetailExtras? = null,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val reversal by viewModel.reversal.collectAsStateWithLifecycle()
@@ -117,7 +119,7 @@ internal fun DetailStrukRoute(
         }
     }
     LaunchedEffect(reversal.done) {
-        reversal.done?.let {
+        if (kasir == null) reversal.done?.let {
             toastMessage = it.message()
             reversalActions.dismissDone()
         }
@@ -216,7 +218,11 @@ internal fun DetailStrukRoute(
         errorMessage = uiState.errorMessage,
         offlineDataLabel = uiState.offlineDataLabel,
         isServerActionsDisabled = uiState.isServerActionsDisabled,
-        serverActionsDisabledMessage = uiState.serverActionsDisabledMessage,
+        serverActionsDisabledMessage = when {
+            kasir == null || !uiState.isLocalUnsyncedReceipt -> uiState.serverActionsDisabledMessage
+            uiState.phoneState == PhoneSaleState.IN_REVIEW -> "Tersimpan di HP ini, menunggu keputusan pemilik."
+            else -> "Tersimpan di HP ini, akan dikirim saat online."
+        },
         canViewMargin = canViewMargin,
         canVoid = actionAccess?.canVoid == true,
         canRefund = actionAccess?.canRefund == true,
@@ -249,6 +255,7 @@ internal fun DetailStrukRoute(
         onReorderClick = onReorderClick?.let { cb -> { tx?.let(cb) } },
         onVoidClick = { reversalActions.open(ReversalType.VOID) },
         onRefundClick = { reversalActions.open(ReversalType.REFUND) },
+        kasir = kasir,
     )
 
     if (showPrintDialog && tx != null) {
@@ -303,6 +310,8 @@ internal fun DetailStrukRoute(
             onDismiss = { showWhatsAppDialog = false },
         )
     }
+
+    if (kasir != null) return kasir.sheets()
 
     TransactionActionDialogs(
         state = reversal,

@@ -4,7 +4,6 @@ import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import id.dagara.app.data.model.CreateManagerApprovalCommand
-import id.dagara.app.data.model.ManagerApprovalAction
 import id.dagara.app.data.model.ManagerApprovalContext
 import id.dagara.app.data.model.ManagerApprovalGrant
 import id.dagara.app.data.remote.NetworkResult
@@ -40,13 +39,12 @@ internal data class PersetujuanPemilikUiState(
         get() = ownerId != null && !isSubmitting && lockedSeconds == 0L && CredentialValidator.isValidPin(pin)
 }
 
-/** PIN pemilik untuk diskon di atas batas kasir. PIN hanya di memori dan dikosongkan setelah kirim, gagal, atau batal. */
+/** PIN pemilik untuk satu tindakan kasir: diskon di atas batas, pembatalan, atau refund. PIN hanya di memori dan dikosongkan setelah kirim, gagal, atau batal. */
 internal class PersetujuanPemilikViewModel(
-    attemptId: String,
+    private val context: ManagerApprovalContext,
     private val repository: ManagerApprovalRepository,
     private val elapsedMillis: () -> Long = SystemClock::elapsedRealtime,
 ) : ViewModel() {
-    private val context = ManagerApprovalContext(action = ManagerApprovalAction.DISCOUNT_OVERRIDE, resourceId = attemptId)
     private val _uiState = MutableStateFlow(PersetujuanPemilikUiState())
     val uiState: StateFlow<PersetujuanPemilikUiState> = _uiState.asStateFlow()
 
@@ -81,10 +79,11 @@ internal class PersetujuanPemilikViewModel(
         _uiState.update { it.copy(pin = value.filter(Char::isDigit).take(CredentialValidator.PIN_MAX_LENGTH), error = null) }
     }
 
-    fun submit() {
+    /** [onAnswer] menerima persetujuannya, atau `null` bila ditolak atau tidak jadi dikirim. */
+    fun submit(onAnswer: (ManagerApprovalGrant?) -> Unit = {}) {
         val state = _uiState.value
-        val owner = state.owners?.firstOrNull { it.membershipId == state.ownerId } ?: return
-        if (!state.canSubmit) return
+        val owner = state.owners?.firstOrNull { it.membershipId == state.ownerId }
+        if (owner == null || !state.canSubmit) return onAnswer(null)
         val command = CreateManagerApprovalCommand(
             action = context.action,
             resourceType = context.resourceType,
@@ -93,7 +92,7 @@ internal class PersetujuanPemilikViewModel(
             approverPin = state.pin,
             approverMembershipId = owner.membershipId,
         )
-        _uiState.update { it.copy(pin = "", isSubmitting = true, error = null) }
+        _uiState.update { it.copy(pin = "", isSubmitting = true, error = null, grant = null) }
         viewModelScope.launch {
             when (val result = repository.createApproval(command)) {
                 is NetworkResult.Success -> {
@@ -103,10 +102,14 @@ internal class PersetujuanPemilikViewModel(
                 is NetworkResult.Error -> showRefusal(owner.membershipId, result)
                 is NetworkResult.Exception -> fail("Butuh internet untuk memeriksa PIN pemilik.")
             }
+            onAnswer(_uiState.value.grant)
         }
     }
 
     fun clearPin() = _uiState.update { it.copy(pin = "") }
+
+    /** Lembarnya ditutup: yang tersisa hanya daftar pemilik dan hitung mundur kuncinya. */
+    fun reset() = _uiState.update { it.copy(pin = "", error = null, grant = null) }
 
     private fun showRefusal(membershipId: String, refusal: NetworkResult.Error) {
         val seconds = refusal.retryAfterSeconds?.takeIf { it > 0 }
@@ -134,7 +137,7 @@ internal class PersetujuanPemilikViewModel(
     companion object {
         private const val MILLIS = 1_000L
 
-        fun factory(attemptId: String, repository: ManagerApprovalRepository) =
-            viewModelFactory { PersetujuanPemilikViewModel(attemptId, repository) }
+        fun factory(context: ManagerApprovalContext, repository: ManagerApprovalRepository) =
+            viewModelFactory { PersetujuanPemilikViewModel(context, repository) }
     }
 }

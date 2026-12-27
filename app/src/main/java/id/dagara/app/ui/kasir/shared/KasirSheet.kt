@@ -1,6 +1,7 @@
 package id.dagara.app.ui.kasir.shared
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -19,6 +20,8 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -31,8 +34,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -295,13 +300,43 @@ internal fun KasirOutlineButton(
     }
 }
 
-/** Keterangan di bawah isian. Pesan salah dibacakan begitu muncul. */
+/** Tombol untuk tindakan yang tidak bisa dibatalkan lagi. */
 @Composable
-internal fun KasirFieldNote(text: String, testTag: String, colors: DagaraColorTokens, isError: Boolean = false) {
+internal fun KasirDangerButton(label: String, onClick: () -> Unit, testTag: String, colors: DagaraColorTokens, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        shape = RoundedCornerShape(10.dp),
+        color = if (enabled) colors.tombolMerah else colors.garis,
+        modifier = modifier.heightIn(min = 48.dp).testTag(testTag),
+    ) {
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 16.dp)) {
+            Text(
+                label,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = berandaTextStyle(fontSize = 15.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold, color = if (enabled) colors.teksTombolMerah else colors.teksKedua),
+            )
+        }
+    }
+}
+
+/** Keterangan di bawah isian. Pesan salah dibacakan begitu muncul, dan digulirkan ke layar bila berada di bawah lipatan lembar. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun KasirFieldNote(text: String, testTag: String, colors: DagaraColorTokens, isError: Boolean = false, scrollsIntoView: Boolean = false) {
+    val position = remember { BringIntoViewRequester() }
+    if (scrollsIntoView) {
+        LaunchedEffect(text) {
+            withFrameNanos {} // Letaknya baru diketahui setelah digambar.
+            position.bringIntoView()
+        }
+    }
     Text(
         text,
         style = berandaTextStyle(fontSize = 13.sp, lineHeight = 20.sp, color = if (isError) colors.merah else colors.teksKedua, tabularNumbers = true),
         modifier = Modifier
+            .bringIntoViewRequester(position)
             .then(if (isError) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier)
             .testTag(testTag),
     )

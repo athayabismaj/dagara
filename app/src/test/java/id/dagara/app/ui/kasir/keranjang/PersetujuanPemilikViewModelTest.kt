@@ -1,12 +1,15 @@
 package id.dagara.app.ui.kasir.keranjang
 
 import id.dagara.app.data.model.CreateManagerApprovalCommand
+import id.dagara.app.data.model.ManagerApprovalAction
+import id.dagara.app.data.model.ManagerApprovalContext
 import id.dagara.app.data.model.ManagerApprovalGrant
 import id.dagara.app.data.model.ManagerApprovalStatus
 import id.dagara.app.data.remote.ApiResponse
 import id.dagara.app.data.remote.NetworkResult
 import id.dagara.app.data.repository.ApproverOption
 import id.dagara.app.data.repository.ManagerApprovalRepository
+import id.dagara.app.ui.kasir.shared.countdownText
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -55,7 +58,7 @@ class PersetujuanPemilikViewModelTest {
     }
 
     private fun TestScope.open(repository: FakeOwners) =
-        PersetujuanPemilikViewModel("attempt-1", repository, elapsedMillis = { testScheduler.currentTime }).also { runCurrent() }
+        PersetujuanPemilikViewModel(ManagerApprovalContext(ManagerApprovalAction.DISCOUNT_OVERRIDE, "attempt-1"), repository, elapsedMillis = { testScheduler.currentTime }).also { runCurrent() }
 
     private fun PersetujuanPemilikViewModel.type(pin: String) {
         onPinChanged(pin)

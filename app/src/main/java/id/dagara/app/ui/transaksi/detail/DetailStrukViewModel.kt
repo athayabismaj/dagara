@@ -91,6 +91,7 @@ internal class DetailStrukViewModel(
             _uiState.update { it.copy(transaction = it.transaction?.takeIf { note -> note.id == transactionId }?.copy(status = type.finalStatus) ?: it.transaction) }
             load(transactionId)
         },
+        onOutdated = ::reload,
     )
     val reversal: StateFlow<ReversalUiState> = reversalController.state
     val reversalActions: ReversalActions = reversalController

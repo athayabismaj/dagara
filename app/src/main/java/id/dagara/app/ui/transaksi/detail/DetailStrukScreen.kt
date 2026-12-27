@@ -21,8 +21,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Print
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
+import androidx.compose.material.icons.outlined.Print
 import androidx.compose.material.icons.outlined.Replay
 import androidx.compose.material.icons.outlined.Wallet
 import androidx.compose.material3.HorizontalDivider
@@ -30,6 +30,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -49,8 +50,8 @@ import id.dagara.app.data.model.receiptNumber
 import id.dagara.app.data.model.remainingAmount
 import id.dagara.app.ui.common.LocalBusinessZone
 import id.dagara.app.ui.common.today
-import id.dagara.app.ui.dashboard.owner.OwnerBerandaDimens
 import id.dagara.app.ui.components.notifications.isReduceMotionEnabled
+import id.dagara.app.ui.dashboard.owner.OwnerBerandaDimens
 import id.dagara.app.ui.keuangan.components.KeuanganIcons
 import id.dagara.app.ui.keuangan.keuanganTextStyle
 import id.dagara.app.ui.keuangan.shared.EmptyStateBlock
@@ -79,6 +80,15 @@ import id.dagara.app.ui.transaksi.resolveSaleStatusDisplay
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.ZoneId
+
+/** Tambahan halaman kasir pada layar yang dipakai bersama pemilik. */
+@Immutable
+internal class KasirDetailExtras(
+    /** Pengganti bagian Koreksi milik pemilik. */
+    val correction: @Composable () -> Unit,
+    /** Lembar koreksi dan hasilnya. */
+    val sheets: @Composable () -> Unit = {},
+)
 
 @Composable
 internal fun DetailStrukScreen(
@@ -112,6 +122,7 @@ internal fun DetailStrukScreen(
     today: LocalDate = zone.today(),
     modifier: Modifier = Modifier,
     colors: DagaraColorTokens = rememberDagaraColors(),
+    kasir: KasirDetailExtras? = null,
 ) {
     val context = LocalContext.current
     val reduceMotion = remember(context) { isReduceMotionEnabled(context) }
@@ -205,7 +216,7 @@ internal fun DetailStrukScreen(
                         val walkIn = isWalkInCustomer(transaction.customerName)
                         val customerDisplay = if (walkIn) "Pelanggan umum" else transaction.customerName!!.trim()
                         val (paymentRows, emphasized) = remember(transaction) { buildPaymentRows(transaction) }
-                        val infoRows = remember(transaction, today, zone) { buildInfoRows(transaction, today, zone) }
+                        val infoRows = remember(transaction, today, zone) { buildInfoRows(transaction, today, zone, isForCashier = kasir != null) }
                         val totalQty = remember(transaction.items) {
                             transaction.items.fold(BigDecimal.ZERO) { acc, it -> acc.add(it.quantity) }
                         }
@@ -364,7 +375,9 @@ internal fun DetailStrukScreen(
                                 )
                             }
 
-                            if (!isFinalCancelled && (canVoid || canRefund)) {
+                            if (kasir != null) {
+                                kasir.correction()
+                            } else if (!isFinalCancelled && (canVoid || canRefund)) {
                                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     DetailSectionTitle(title = "Koreksi", colors = colors)
                                     DetailCorrectionButtons(
@@ -399,7 +412,7 @@ internal fun DetailStrukScreen(
                             contentAlignment = Alignment.Center,
                         ) {
                             PrimarySheetButton(
-                                label = "Cetak struk",
+                                label = if (kasir == null) "Cetak struk" else "Cetak ulang",
                                 enabled = true,
                                 colors = colors,
                                 onClick = onPrintClick,

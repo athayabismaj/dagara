@@ -78,6 +78,7 @@ internal class KasirRiwayatExtras(
     val phoneRows: Map<String, PhoneSaleState> = emptyMap(),
     /** Pengganti nama periode, misalnya saat mencari di semua tanggal. */
     val periodLabel: String? = null,
+    val emptySearchMessage: String? = null,
     val notices: (@Composable () -> Unit)? = null,
 )
 
@@ -292,7 +293,7 @@ internal fun RiwayatPenjualanScreen(
                                     hasFilterOrSearch && state.query.isNotBlank() -> EmptyStateBlock(
                                         icon = Icons.Outlined.Search,
                                         title = "Tidak ada hasil untuk \"${state.query.trim()}\"",
-                                        message = "Periksa ejaannya atau cari dengan kata lain.",
+                                        message = kasir?.emptySearchMessage ?: "Periksa ejaannya atau cari dengan kata lain.",
                                         actionLabel = "Hapus filter",
                                         onAction = onResetFilters,
                                         colors = colors,
