@@ -116,6 +116,8 @@ data class TagihanPaymentRowModel(
     val amount: Long,
     val isReversed: Boolean,
     val isPaidFull: Boolean,
+    /** Peringatan pembayaran batal, misalnya uangnya tidak kembali dari laci. */
+    val reversalWarning: String? = null,
 )
 
 @Immutable
@@ -160,6 +162,7 @@ data class TagihanPaymentDetailModel(
     val isReversalEntry: Boolean = false,
     val allocations: List<TagihanPaymentAllocationRow> = emptyList(),
     val cancelSentencePreposition: String = "dari",
+    val returnedFrom: String? = null,
 )
 
 @Immutable

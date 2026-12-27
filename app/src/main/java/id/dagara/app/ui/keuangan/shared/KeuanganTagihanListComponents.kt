@@ -242,6 +242,9 @@ internal fun TagihanPaymentRow(
                     )
                 }
             }
+            model.reversalWarning?.let {
+                Text(it, style = keuanganTextStyle(13.sp, 18.sp, FontWeight.Medium, colors.teksPeringatan), modifier = Modifier.testTag("$testTag-peringatan"))
+            }
         }
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(

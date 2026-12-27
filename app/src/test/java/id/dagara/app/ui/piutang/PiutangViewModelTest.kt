@@ -111,6 +111,7 @@ class PiutangViewModelTest {
         // 1. NOT_LATEST menampilkan blockingItems
         reverseResult = RepositoryResult.Error(
             code = "RECEIVABLE_PAYMENT_NOT_LATEST",
+            httpStatus = 409,
             message = "blocked",
             details = Json.decodeFromString<JsonObject>(
                 """{"blockingItems":[{"receivableId":"rec-1","documentNumber":"TRX-01122026-01-001","latestPaymentId":"p-new","latestPaymentNumber":"RCP-21122026-006"}]}"""
@@ -129,13 +130,14 @@ class PiutangViewModelTest {
         vm.openCancelDialog(samplePay)
         vm.confirmCancelPayment("Salah nominal")
         advanceUntilIdle()
-        assertEquals(1, vm.uiState.value.cancelBlockers.size)
-        assertTrue(vm.uiState.value.cancelError.orEmpty().contains("TRX-01122026-01-001"))
-        assertTrue(vm.uiState.value.cancelError.orEmpty().contains("RCP-21122026-006"))
+        assertEquals(1, vm.uiState.value.cancel!!.blockers.size)
+        assertTrue(vm.uiState.value.cancel!!.error.orEmpty().contains("TRX-01122026-01-001"))
+        assertTrue(vm.uiState.value.cancel!!.error.orEmpty().contains("RCP-21122026-006"))
 
         // 2. PART_OF_BATCH membuka pembayaran induknya
         reverseResult = RepositoryResult.Error(
             code = "RECEIVABLE_PAYMENT_PART_OF_BATCH",
+            httpStatus = 409,
             message = "part of batch",
             details = Json.decodeFromString<JsonObject>(
                 """{"batchId":"batch-parent-1","paymentNumber":"RCP-PARENT-01"}"""
@@ -143,7 +145,7 @@ class PiutangViewModelTest {
         )
         vm.confirmCancelPayment("Salah nominal")
         advanceUntilIdle()
-        assertNull(vm.uiState.value.cancelTarget)
+        assertNull(vm.uiState.value.cancel)
         assertEquals("batch-parent-1", vm.uiState.value.selectedPayment?.id)
         assertTrue(vm.uiState.value.feedbackMessage.orEmpty().contains("RCP-PARENT-01"))
 
@@ -174,7 +176,7 @@ class PiutangViewModelTest {
         )
         advanceUntilIdle()
         kasirVm.openCancelDialog(samplePay)
-        assertNull(kasirVm.uiState.value.cancelTarget)
+        assertNull(kasirVm.uiState.value.cancel)
         assertNotNull(kasirVm.uiState.value.allPeriodPayments)
     }
 

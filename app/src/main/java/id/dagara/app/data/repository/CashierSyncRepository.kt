@@ -20,6 +20,7 @@ import id.dagara.app.data.local.model.SyncOperation
 import id.dagara.app.data.local.model.SyncStatus
 import id.dagara.app.data.payments.DebtPaymentType
 import id.dagara.app.data.payments.UncertainDebtPayment
+import id.dagara.app.data.payments.UncertainInstallmentCancellation
 import id.dagara.app.data.remote.v1.CreateCustomerRequestDto
 import id.dagara.app.data.sync.BackendStatus
 import id.dagara.app.data.sync.OfflineSessionAgeAlert
@@ -653,6 +654,12 @@ class CashierSyncRepository(
                 }
             }
 
+            PendingSubmissionScopes.isReceivableCancel(entity.scope) -> {
+                val sent = UncertainInstallmentCancellation.from(entity.scope, entity.idempotencyKey, entity.intentJson, entity.createdAt)?.cancellation
+                val summaryText = sent?.let { "${it.customerName} · ${it.amount.toBigDecimal().toRupiahText()}" }
+                Triple(CashierSyncItemKind.RECEIVABLE_PAYMENT, "Batalkan pembayaran piutang", summaryText ?: "Pembatalan pembayaran piutang")
+            }
+
             entity.scope.startsWith(PendingSubmissionScopes.SUPPLIER_PAYMENT_PREFIX) -> {
                 val amount = intentObj?.stringField("normalizedAmount")?.toBigDecimalOrNull()?.toRupiahText()
                 val method = intentObj?.stringField("method")?.uppercase()?.takeIf(String::isNotBlank)
@@ -689,6 +696,8 @@ class CashierSyncRepository(
         } else if (debtPaymentType != null) {
             val page = if (debtPaymentType == DebtPaymentType.RECEIVABLE) "Piutang" else "Hutang supplier"
             "Belum pasti tersimpan karena koneksi sempat terputus. Buka $page, ketuk Buka pembayaran, lalu ketuk Periksa lagi. Jangan catat ulang."
+        } else if (PendingSubmissionScopes.isReceivableCancel(entity.scope)) {
+            "Belum pasti tersimpan karena koneksi sempat terputus. Buka Piutang, ketuk Buka pembatalan, lalu ketuk Periksa lagi."
         } else if (reversalType != null) {
             val note = reversal?.receiptNumber?.let { "nota $it" } ?: "notanya"
             "Belum pasti tersimpan karena koneksi sempat terputus. Buka $note di Riwayat penjualan, lalu ketuk Periksa lagi."

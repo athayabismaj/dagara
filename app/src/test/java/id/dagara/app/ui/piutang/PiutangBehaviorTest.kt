@@ -16,6 +16,7 @@ import id.dagara.app.navigation.AppRoute
 import id.dagara.app.navigation.AppRouteAccessPolicy
 import id.dagara.app.navigation.ServerCapability
 import id.dagara.app.data.session.SessionUser
+import id.dagara.app.ui.piutang.batal.InstallmentCancelState
 import id.dagara.app.ui.theme.LightDagaraColors
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -59,8 +60,8 @@ class PiutangBehaviorTest {
                 onCustomerClick = {},
                 onPaymentClick = { state = state.copy(selectedPayment = it) },
                 onClosePaymentDetail = { state = state.copy(selectedPayment = null) },
-                onRequestCancelPayment = { state = state.copy(cancelTarget = it) },
-                onDismissCancelDialog = { state = state.copy(cancelTarget = null) },
+                onRequestCancelPayment = { state = state.copy(cancel = InstallmentCancelState(it)) },
+                onDismissCancelDialog = { state = state.copy(cancel = null) },
                 onConfirmCancelPayment = {},
                 onPrintPaymentReceipt = {},
                 onOpenQuickBill = { state = state.copy(quickBillOpen = true) },
@@ -118,8 +119,8 @@ class PiutangBehaviorTest {
                 onApplyTagihanFilter = {}, onRemoveTagihanChip = {}, onResetTagihanFilter = {},
                 onApplyPaymentFilter = {}, onRemovePaymentChip = {}, onResetPaymentFilter = {}, onShowAllPaymentDates = {},
                 onRetryAging = {}, onCustomerClick = {}, onPaymentClick = {}, onClosePaymentDetail = { state = state.copy(selectedPayment = null) },
-                onRequestCancelPayment = { state = state.copy(cancelTarget = it) },
-                onDismissCancelDialog = { state = state.copy(cancelTarget = null) },
+                onRequestCancelPayment = { state = state.copy(cancel = InstallmentCancelState(it)) },
+                onDismissCancelDialog = { state = state.copy(cancel = null) },
                 onConfirmCancelPayment = {},
                 onPrintPaymentReceipt = {},
                 onOpenQuickBill = { quickBillClicks++ },

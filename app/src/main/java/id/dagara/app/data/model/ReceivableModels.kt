@@ -125,7 +125,9 @@ data class PaymentPartOfBatchInfo(
 data class ReverseReceivablePaymentCommand(
     val paymentId: String,
     val reason: String,
-    val idempotencyKey: String
+    val idempotencyKey: String,
+    /** Shift terbuka yang uangnya berkurang; hanya untuk tunai. */
+    val cashSessionId: String? = null,
 )
 
 data class ReceivablePaymentReceipt(
@@ -152,7 +154,20 @@ data class ReceivablePaymentReceipt(
     val isBatch: Boolean = false,
     val allocationCount: Int = 1,
     val allocations: List<ReceivablePaymentAllocation> = emptyList(),
+    val cashLocation: CashLocation = CashLocation.NONE,
 )
+
+/** Tempat uang tunai sebuah pembayaran menurut server. */
+enum class CashLocation {
+    DRAWER,
+    OUTSIDE_DRAWER,
+    NONE,
+    ;
+
+    companion object {
+        fun fromRaw(raw: String?): CashLocation = entries.firstOrNull { it.name == raw?.trim()?.uppercase() } ?: NONE
+    }
+}
 
 data class ReceivablePaymentHistory(
     val id: String,
@@ -185,6 +200,9 @@ data class ReceivablePaymentHistory(
     val reversedByName: String? = null,
     val reversalReason: String? = null,
     val allocations: List<ReceivablePaymentAllocation> = emptyList(),
+    val cashLocation: CashLocation = CashLocation.NONE,
+    /** Shift yang menerima uangnya. */
+    val cashSessionId: String? = null,
 )
 
 /** Isi bukti bayar menurut server. Identitas toko mengikuti outlet tempat uangnya diterima. */

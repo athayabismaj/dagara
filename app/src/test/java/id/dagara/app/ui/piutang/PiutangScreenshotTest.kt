@@ -12,6 +12,7 @@ import com.github.takahirom.roborazzi.captureScreenRoboImage
 import id.dagara.app.data.payments.DebtPayment
 import id.dagara.app.data.payments.DebtPaymentType
 import id.dagara.app.data.payments.UncertainDebtPayment
+import id.dagara.app.ui.piutang.batal.InstallmentCancelState
 import id.dagara.app.ui.keuangan.shared.UncertainPaymentNotice
 import id.dagara.app.ui.theme.DagaraColorTokens
 import id.dagara.app.ui.theme.DarkDagaraColors
@@ -204,7 +205,7 @@ class PiutangScreenshotTest {
 
     @Test @Config(qualifiers = "w390dp-h844dp-mdpi")
     fun batalkanTransferHpTerang() = captureScreen("piutang_batalkan_transfer_hp_terang") {
-        Piutang(LightDagaraColors, samplePiutangUiState(PiutangTab.PEMBAYARAN).copy(cancelTarget = payment("pay-1")))
+        Piutang(LightDagaraColors, samplePiutangUiState(PiutangTab.PEMBAYARAN).copy(cancel = InstallmentCancelState(payment("pay-1"))))
     }
 
     @Test @Config(qualifiers = "w390dp-h844dp-mdpi")

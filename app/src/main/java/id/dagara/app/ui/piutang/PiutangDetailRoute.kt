@@ -6,6 +6,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
+import id.dagara.app.data.local.database.PendingSubmissionStore
+import id.dagara.app.data.repository.CashReconciliationRepository
 import id.dagara.app.data.repository.CustomerRepository
 import id.dagara.app.data.printer.PaymentProofPrinter
 import id.dagara.app.data.repository.ReceivableRepository
@@ -30,6 +32,8 @@ internal fun PiutangDetailRoute(
     today: () -> LocalDate,
     /** Hanya dipakai kasir; pemilik mencetak bukti A5. */
     proofPrinter: PaymentProofPrinter? = null,
+    pendingSubmissionStore: PendingSubmissionStore? = null,
+    cashReconciliationRepository: CashReconciliationRepository? = null,
     pendingFeedback: String? = null,
     onConsumeFeedback: () -> Unit = {},
     onBack: () -> Unit,
@@ -53,6 +57,8 @@ internal fun PiutangDetailRoute(
             customerRepository = customerRepository,
             offlineStatusRepository = offlineStatusRepository,
             capabilities = capabilities,
+            pendingSubmissionStore = pendingSubmissionStore,
+            cashReconciliationRepository = cashReconciliationRepository.takeIf { capabilities.canManageReceivables },
             today = today,
         ),
     )
@@ -86,6 +92,9 @@ internal fun PiutangDetailRoute(
             onRequestCancelPayment = viewModel::openCancelDialog,
             onDismissCancelDialog = viewModel::dismissCancelDialog,
             onConfirmCancelPayment = viewModel::confirmCancelPayment,
+            onChooseCashSource = viewModel::chooseCashSource,
+            onReloadCashSources = viewModel::reloadCashSources,
+            onCheckCancelAgain = viewModel::checkCancelAgain,
             onPrintPaymentReceipt = { payment ->
                 if (bukti != null) {
                     viewModel.closePaymentDetail()

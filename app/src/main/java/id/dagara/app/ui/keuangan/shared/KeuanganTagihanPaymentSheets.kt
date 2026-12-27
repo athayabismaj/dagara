@@ -27,6 +27,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -373,6 +375,7 @@ internal fun TagihanPaymentDetailSheet(
                 if (!model.reference.isNullOrBlank()) add("Referensi" to model.reference)
                 if (!model.notes.isNullOrBlank()) add("Catatan" to model.notes)
                 if (model.isReversed) {
+                    model.returnedFrom?.let { add("Uang diambil dari" to it) }
                     val revBy = model.reversedByName?.takeIf(String::isNotBlank)
                     val revTime = model.reversedAt?.let { formatRelativeDateTime(it, today, zone) }
                     val revLabel = listOfNotNull(revTime, revBy?.let { "oleh $it" }).joinToString(" ")
@@ -498,10 +501,16 @@ internal fun TagihanCancelPaymentDialog(
     testTagPrefix: String,
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit,
+    /** Isian lain yang harus lengkap ([isReady]) sebelum bisa dibatalkan. */
+    isReady: Boolean = true,
+    extraContent: (@Composable () -> Unit)? = null,
+    /** Alasan pada kiriman yang belum pasti; terisi berarti tidak ada yang bisa diubah dan tombolnya memeriksa lagi. */
+    lockedReason: String? = null,
 ) {
-    var reason by remember(paymentKey) { mutableStateOf("") }
+    var reason by rememberSaveable(paymentKey) { mutableStateOf("") }
+    LaunchedEffect(lockedReason) { if (lockedReason != null) reason = lockedReason }
     val trimmed = reason.trim()
-    val canConfirm = trimmed.length >= 5 && !isSubmitting
+    val canConfirm = (lockedReason != null || (trimmed.length >= 5 && isReady)) && !isSubmitting
 
     Dialog(
         onDismissRequest = { if (!isSubmitting) onDismiss() },
@@ -533,63 +542,71 @@ internal fun TagihanCancelPaymentDialog(
                     .testTag("$testTagPrefix-cancel-dialog"),
             ) {
                 Column(modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 16.dp)) {
-                    Text(
-                        text = "Batalkan pembayaran?",
-                        style = keuanganTextStyle(17.sp, 24.sp, FontWeight.Bold, colors.teks),
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = "${formatRupiahFull(amount)} $preposition $partyName. Sisa $debtLabel kembali jadi ${formatRupiahFull(restoredBalance.coerceAtLeast(0L))}.",
-                        style = keuanganTextStyle(14.sp, 20.sp, color = colors.teksKedua),
-                    )
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    Text(
-                        text = "Alasan",
-                        style = keuanganTextStyle(13.sp, 18.sp, FontWeight.SemiBold, colors.teks),
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    SingleFocusField(
-                        value = reason,
-                        onValueChange = { if (it.length <= 80) reason = it },
-                        placeholder = "Misalnya salah nominal",
-                        keyboardType = KeyboardType.Text,
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                        keyboardActions = KeyboardActions(onDone = { if (canConfirm) onConfirm(reason) }),
-                        isError = !errorMessage.isNullOrBlank(),
-                        colors = colors,
-                        testTag = "$testTagPrefix-cancel-reason-input",
-                    )
-                    if (trimmed.isNotEmpty() && trimmed.length < 5) {
-                        Spacer(modifier = Modifier.height(4.dp))
+                    Column(modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
                         Text(
-                            text = "Minimal 5 karakter.",
-                            style = keuanganTextStyle(12.sp, 16.sp, color = colors.teksKedua),
+                            text = "Batalkan pembayaran?",
+                            style = keuanganTextStyle(17.sp, 24.sp, FontWeight.Bold, colors.teks),
                         )
-                    }
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "${formatRupiahFull(amount)} $preposition $partyName. Sisa $debtLabel kembali jadi ${formatRupiahFull(restoredBalance.coerceAtLeast(0L))}.",
+                            style = keuanganTextStyle(14.sp, 20.sp, color = colors.teksKedua),
+                        )
+                        Spacer(modifier = Modifier.height(16.dp))
 
-                    if (!errorMessage.isNullOrBlank()) {
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(colors.latarMerah)
-                                .padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
+                        if (extraContent != null) {
+                            extraContent()
+                            Spacer(modifier = Modifier.height(16.dp))
+                        }
+
+                        Text(
+                            text = "Alasan",
+                            style = keuanganTextStyle(13.sp, 18.sp, FontWeight.SemiBold, colors.teks),
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        if (lockedReason != null) Text(lockedReason, style = keuanganTextStyle(15.sp, 22.sp, color = colors.teks))
+                        else SingleFocusField(
+                            value = reason,
+                            onValueChange = { if (it.length <= 80) reason = it },
+                            placeholder = "Misalnya salah nominal",
+                            keyboardType = KeyboardType.Text,
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                            keyboardActions = KeyboardActions(onDone = { if (canConfirm) onConfirm(reason) }),
+                            isError = !errorMessage.isNullOrBlank(),
+                            colors = colors,
+                            testTag = "$testTagPrefix-cancel-reason-input",
+                        )
+                        if (lockedReason == null && trimmed.isNotEmpty() && trimmed.length < 5) {
+                            Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = errorMessage,
-                                style = keuanganTextStyle(13.sp, 18.sp, FontWeight.Medium, colors.merah),
-                                modifier = Modifier.testTag("$testTagPrefix-cancel-error"),
+                                text = "Minimal 5 karakter.",
+                                style = keuanganTextStyle(12.sp, 16.sp, color = colors.teksKedua),
                             )
-                            blockingItems.forEach { blocker ->
-                                val doc = blocker.documentNumber.ifBlank { "Nota" }
-                                val payNo = blocker.latestPaymentNumber.ifBlank { "-" }
+                        }
+
+                        if (!errorMessage.isNullOrBlank()) {
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(colors.latarMerah)
+                                    .padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
                                 Text(
-                                    text = "• $doc (pembayaran $payNo)",
-                                    style = keuanganTextStyle(12.sp, 16.sp, FontWeight.SemiBold, colors.merah),
+                                    text = errorMessage,
+                                    style = keuanganTextStyle(13.sp, 18.sp, FontWeight.Medium, colors.merah),
+                                    modifier = Modifier.testTag("$testTagPrefix-cancel-error"),
                                 )
+                                blockingItems.forEach { blocker ->
+                                    val doc = blocker.documentNumber.ifBlank { "Nota" }
+                                    val payNo = blocker.latestPaymentNumber.ifBlank { "-" }
+                                    Text(
+                                        text = "• $doc (pembayaran $payNo)",
+                                        style = keuanganTextStyle(12.sp, 16.sp, FontWeight.SemiBold, colors.merah),
+                                    )
+                                }
                             }
                         }
                     }
@@ -621,7 +638,11 @@ internal fun TagihanCancelPaymentDialog(
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
-                                text = if (isSubmitting) "Membatalkan..." else "Batalkan",
+                                text = when {
+                                    lockedReason != null -> if (isSubmitting) "Memeriksa..." else "Periksa lagi"
+                                    isSubmitting -> "Membatalkan..."
+                                    else -> "Batalkan"
+                                },
                                 style = keuanganTextStyle(
                                     14.sp,
                                     20.sp,

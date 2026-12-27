@@ -139,6 +139,7 @@ data class CreateStandaloneReceivableV1RequestDto(
 data class ReverseReceivablePaymentV1RequestDto(
     val idempotencyKey: String,
     val reason: String,
+    val cashSessionId: String? = null,
 )
 
 @Serializable

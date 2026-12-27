@@ -62,6 +62,7 @@ internal fun NavGraphBuilder.receivableGraph(navController: NavHostController, s
                     today = appContainer::businessToday,
                     proofPrinter = appContainer.paymentProofPrinter,
                     pendingSubmissionStore = appContainer.pendingSubmissionStore,
+                    cashReconciliationRepository = appContainer.cashReconciliationRepository,
                     pendingFeedback = pendingFeedback,
                     onConsumeFeedback = {
                         backStackEntry.savedStateHandle[PIUTANG_PAYMENT_FEEDBACK_KEY] = null
@@ -146,6 +147,8 @@ internal fun NavGraphBuilder.receivableGraph(navController: NavHostController, s
                     offlineStatusRepository = appContainer.offlineStatusRepository,
                     today = appContainer::businessToday,
                     proofPrinter = appContainer.paymentProofPrinter,
+                    pendingSubmissionStore = appContainer.pendingSubmissionStore,
+                    cashReconciliationRepository = appContainer.cashReconciliationRepository,
                     pendingFeedback = pendingFeedback,
                     onConsumeFeedback = {
                         backStackEntry.savedStateHandle[PIUTANG_PAYMENT_FEEDBACK_KEY] = null

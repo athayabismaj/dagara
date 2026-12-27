@@ -6,6 +6,8 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import id.dagara.app.data.model.BatchReversalBlockerItem
+import id.dagara.app.data.payments.UncertainInstallmentCancellation
+import id.dagara.app.ui.piutang.batal.InstallmentCancelState
 import id.dagara.app.data.model.CustomerReceivableSummary
 import id.dagara.app.data.model.Receivable
 import id.dagara.app.data.model.ReceivablePaymentHistory
@@ -192,6 +194,7 @@ data class PiutangUiState(
 
     /** Terisi hanya bila ada pembayaran yang jawabannya belum pasti, yang tertua dulu. */
     val uncertainPayments: List<UncertainPaymentNotice> = emptyList(),
+    val uncertainCancellations: List<UncertainInstallmentCancellation> = emptyList(),
 
     // Tab Tagihan
     val tagihanFilter: PiutangTagihanFilterState = PiutangTagihanFilterState(),
@@ -224,10 +227,9 @@ data class PiutangUiState(
     // Detail pembayaran & Batalkan pembayaran
     val selectedPayment: ReceivablePaymentHistory? = null,
     val detailLoading: Boolean = false,
-    val cancelTarget: ReceivablePaymentHistory? = null,
-    val isCancelling: Boolean = false,
-    val cancelError: String? = null,
-    val cancelBlockers: List<BatchReversalBlockerItem> = emptyList(),
+    val cancel: InstallmentCancelState? = null,
+    /** Pembayaran batal yang uangnya dikembalikan bukan dari laci. */
+    val outsideDrawerIds: Set<String> = emptySet(),
 
     // Lembar Tagih cepat (WhatsApp)
     val quickBillOpen: Boolean = false,

@@ -253,6 +253,9 @@ class V1ReceivableRepositoryTest {
         assertEquals("REVERSAL", reversed.data.entryType)
         assertEquals("p-1", reversed.data.reversedPaymentId)
         assertEquals("p-1" to ReverseReceivablePaymentV1RequestDto("rev-k2", "Salah nominal input"), api.reverseRequests.single())
+
+        repository.reverseReceivablePayment(ReverseReceivablePaymentCommand("p-1", "Salah nominal input", "rev-k3", cashSessionId = "s-2"))
+        assertEquals("s-2", api.reverseRequests.last().second.cashSessionId)
     }
 
     @Test

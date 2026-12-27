@@ -1,6 +1,7 @@
 package id.dagara.app.data.repository.v1
 
 import id.dagara.app.data.model.BatchReversalBlockerItem
+import id.dagara.app.data.model.CashLocation
 import id.dagara.app.data.model.CreateBatchReceivablePaymentCommand
 import id.dagara.app.data.model.CreateOpeningReceivableCommand
 import id.dagara.app.data.model.CreateReceivableAdjustmentCommand
@@ -164,6 +165,7 @@ class V1ReceivableRepository(
         val request = ReverseReceivablePaymentV1RequestDto(
             idempotencyKey = command.idempotencyKey,
             reason = reason,
+            cashSessionId = command.cashSessionId.blankToNull(),
         )
         return safeApiCall { api.reversePayment(command.paymentId, request) }.toRepositoryResult { envelope ->
             val payment = envelope.data ?: return@toRepositoryResult RepositoryResult.Error(
@@ -452,6 +454,7 @@ internal fun ReceivablePaymentV1Dto.toReceipt(replay: Boolean) = ReceivablePayme
     receivableStatus = statusAfter,
     receivableRemainingAmount = balanceAfter.rp(),
     idempotentReplay = replay,
+    cashLocation = CashLocation.fromRaw(cashLocation),
     isBatch = isBatch,
     allocationCount = allocationCount.coerceAtLeast(1),
     allocations = allocations.map { it.toAllocation() },
@@ -491,5 +494,7 @@ internal fun ReceivablePaymentV1Dto.toHistory() = ReceivablePaymentHistory(
     reversedAt = reversedAt?.takeIf(String::isNotBlank),
     reversedByName = reversedByName?.takeIf(String::isNotBlank),
     reversalReason = reversalReason?.takeIf(String::isNotBlank),
+    cashLocation = CashLocation.fromRaw(cashLocation),
+    cashSessionId = cashSessionId?.takeIf(String::isNotBlank),
     allocations = allocations.map { it.toAllocation() },
 )

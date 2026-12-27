@@ -19,6 +19,8 @@ import id.dagara.app.data.local.model.ScaledDecimal2
 import id.dagara.app.data.local.model.SyncEntityType
 import id.dagara.app.data.local.model.SyncOperation
 import id.dagara.app.data.local.model.SyncStatus
+import id.dagara.app.data.payments.InstallmentCancellation
+import id.dagara.app.data.payments.UncertainInstallmentCancellation
 import id.dagara.app.data.remote.ApiEnvelope
 import id.dagara.app.data.remote.dto.ReadinessDataDto
 import id.dagara.app.data.remote.v1.HealthApi
@@ -1071,6 +1073,20 @@ class CashierSyncRepositoryAndViewModelTest {
                     bootCount = 1L,
                 )
             )
+            val cancellation = UncertainInstallmentCancellation(
+                InstallmentCancellation("p-1", "Pak Budi", 200_000L, "Salah nominal", isCash = true), "rcv-rev-1", fakeClockMillis - 4_000L,
+            ).record(PendingSubmissionStatus.AMBIGUOUS, fakeClockMillis - 4_000L)
+            database.pendingSubmissionDao().upsert(
+                PendingSubmissionEntity(
+                    ownerUserId = "owner-1",
+                    scope = cancellation.scope,
+                    idempotencyKey = cancellation.idempotencyKey,
+                    intentJson = cancellation.intentJson,
+                    status = cancellation.status.name,
+                    createdAt = cancellation.createdAt,
+                    updatedAt = cancellation.updatedAt,
+                )
+            )
             // Other user's pending submission & sync_queue item must NOT appear in owner's item list
             database.pendingSubmissionDao().upsert(
                 PendingSubmissionEntity(
@@ -1104,13 +1120,15 @@ class CashierSyncRepositoryAndViewModelTest {
                 )
             )
 
-            val snapshot = ownerSyncRepo.observeSnapshot().first { it.items.size == 2 }
+            val snapshot = ownerSyncRepo.observeSnapshot().first { it.items.size == 3 }
             assertEquals(1, snapshot.sendingCount)
-            assertEquals(1, snapshot.needsCheckCount)
+            assertEquals(2, snapshot.needsCheckCount)
             assertEquals(1, snapshot.otherUsersPendingSyncCount)
             val supItem = snapshot.items.first { it.kind == CashierSyncItemKind.SUPPLIER_PAYMENT }
             assertEquals("Pembayaran hutang supplier", supItem.title)
             assertTrue(supItem.summary.contains("TRANSFER"))
+            val cancelItem = snapshot.items.first { it.title == "Batalkan pembayaran piutang" }
+            assertEquals("Pak Budi · Rp 200.000", cancelItem.summary)
             val purItem = snapshot.items.first { it.kind == CashierSyncItemKind.PURCHASE }
             assertEquals("Barang masuk", purItem.title)
             assertFalse("Harga beli tidak ditulis di Status sinkron", purItem.summary.contains("150"))
