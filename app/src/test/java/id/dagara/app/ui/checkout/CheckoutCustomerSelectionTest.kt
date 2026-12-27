@@ -76,6 +76,19 @@ class CheckoutCustomerSelectionTest {
         assertEquals(2, vm.uiState.value.customerList.items.size)
     }
 
+    @Test fun `pakai di keranjang dari halaman Pelanggan mengganti pelanggan dan harganya`() = runTest(dispatcher) {
+        val vm = openApp()
+        vm.addProduct(posProduct("A").copy(contractorPrice = BigDecimal("8000")))
+        vm.useCustomer(customers.all.last().copy(isContractor = true))
+        advanceUntilIdle()
+        with(vm.uiState.value) {
+            assertEquals("citra", selectedCustomer?.id)
+            assertEquals(1, cartItems.size)
+            assertEquals(0, BigDecimal("8000").compareTo(finalTotal))
+            assertEquals("Pelanggan \"Citra\" dipakai di keranjang.", quickFeedbackMessage)
+        }
+    }
+
     @Test fun `harga kontraktor dihitung ulang saat pelanggan dipilih dan dilepas`() = runTest(dispatcher) {
         val vm = openApp()
         vm.addProduct(posProduct("A").copy(contractorPrice = BigDecimal("8000")))
@@ -209,6 +222,9 @@ class CheckoutCustomerSelectionTest {
         advanceUntilIdle()
         assertTrue(vm.uiState.value.hasAmbiguousCheckout)
 
+        vm.useCustomer(customers.all.first())
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.errorEvent != null)
         vm.selectCustomer(customers.all.first())
         vm.onCustomerSearchChanged("Citra")
         vm.openQuickAddCustomer()

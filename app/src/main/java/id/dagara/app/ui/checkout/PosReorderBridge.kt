@@ -1,6 +1,7 @@
 package id.dagara.app.ui.checkout
 
 import id.dagara.app.data.model.CashTransactionDetail
+import id.dagara.app.data.model.Customer
 import id.dagara.app.data.model.QuotationDetail
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -63,7 +64,21 @@ class PosReorderBridge {
         return captured
     }
 
+    private val _pendingCustomer = MutableStateFlow<Customer?>(null)
+
+    /** "Pakai di keranjang" dari halaman Pelanggan. */
+    val pendingCustomer: StateFlow<Customer?> = _pendingCustomer.asStateFlow()
+
+    fun enqueueCustomer(customer: Customer) {
+        _pendingCustomer.value = customer
+    }
+
+    fun consumeCustomer() {
+        _pendingCustomer.value = null
+    }
+
     fun clear() {
+        _pendingCustomer.value = null
         _pendingReorder.value = null
         _pendingQuotation.value = null
         _uncertainOrdersRequested.value = false

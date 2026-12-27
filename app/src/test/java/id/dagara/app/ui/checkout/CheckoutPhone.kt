@@ -138,8 +138,8 @@ internal class CheckoutPhone(
         LocalAppSettingsDataSource(database.appSettingDao()).setTerminalConfig("01", "Kasir depan", now)
     }
 
-    /** ViewModel baru di atas penyimpanan yang sama = aplikasi dibuka lagi. */
-    fun restart() {
+    /** ViewModel baru di atas penyimpanan yang sama = aplikasi dibuka lagi. [whileOpening] terjadi sebelum isi HP selesai dibaca. */
+    fun restart(whileOpening: CheckoutViewModel.() -> Unit = {}) {
         if (::app.isInitialized) app.viewModelScope.cancel()
         test.advanceUntilIdle()
         crash.revive()
@@ -191,6 +191,7 @@ internal class CheckoutPhone(
             },
         )
         app.onStoreQrisChanged(StoreQrisStatus.READY)
+        app.whileOpening()
         test.advanceUntilIdle()
     }
 

@@ -15,6 +15,7 @@ import id.dagara.app.data.session.SessionManager
 import id.dagara.app.ui.customers.AdminCustomerDetailScreen
 import id.dagara.app.ui.customers.AdminCustomerFormScreen
 import id.dagara.app.ui.customers.AdminCustomerListScreen
+import id.dagara.app.ui.dashboard.isOwnerPersona
 import id.dagara.app.ui.piutang.PiutangBayarRoute
 import id.dagara.app.ui.piutang.PiutangDetailRoute
 import id.dagara.app.ui.piutang.PiutangRoute
@@ -404,6 +405,8 @@ internal fun NavGraphBuilder.receivableGraph(navController: NavHostController, s
                         launchSingleTop = true
                     }
                 }
+            } else if (!isOwnerPersona(sessionUser.role)) {
+                KasirPelangganPage(navController, sessionManager, appContainer, sessionUser)
             } else {
                 AdminCustomerListScreen(
                     name = sessionUser.name,
@@ -527,6 +530,14 @@ internal fun NavGraphBuilder.receivableGraph(navController: NavHostController, s
                     sessionManager.logout()
                     navController.navigate(AppRoute.Login.route) {
                         popUpTo(0)
+                        launchSingleTop = true
+                    }
+                }
+            } else if (!isOwnerPersona(sessionUser.role)) {
+                // Kasir menambah dan melihat rincian dari halaman Pelanggan.
+                LaunchedEffect(Unit) {
+                    navController.navigate(AppRoute.Customers.route) {
+                        popUpTo(AppRoute.AddCustomer.route) { inclusive = true }
                         launchSingleTop = true
                     }
                 }
@@ -801,6 +812,14 @@ internal fun NavGraphBuilder.receivableGraph(navController: NavHostController, s
                     sessionManager.logout()
                     navController.navigate(AppRoute.Login.route) {
                         popUpTo(0)
+                        launchSingleTop = true
+                    }
+                }
+            } else if (!isOwnerPersona(sessionUser.role)) {
+                // Kasir menambah dan melihat rincian dari halaman Pelanggan.
+                LaunchedEffect(Unit) {
+                    navController.navigate(AppRoute.Customers.route) {
+                        popUpTo(AppRoute.CustomerDetail.route) { inclusive = true }
                         launchSingleTop = true
                     }
                 }

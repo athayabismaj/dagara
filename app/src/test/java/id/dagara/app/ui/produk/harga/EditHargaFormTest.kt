@@ -25,6 +25,7 @@ class EditHargaFormTest {
     @Test
     fun `money and quantity inputs keep only what the server accepts`() {
         assertEquals("9500", cleanMoney("Rp 9.500"))
+        assertEquals("15000", cleanMoney("15.000"))
         assertEquals("0", cleanMoney("000"))
         assertEquals("", cleanMoney("abc"))
         assertEquals("2,55", cleanDecimal("2.555"))

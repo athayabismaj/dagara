@@ -27,6 +27,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,6 +35,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -42,6 +44,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.dagara.app.ui.dashboard.owner.OwnerBerandaDimens
@@ -170,7 +173,7 @@ internal fun ListFilterButton(isActive: Boolean, onClick: () -> Unit, testTag: S
     }
 }
 
-/** Dua baris teks di kiri, nominal dan keterangannya di kanan. */
+/** Dua baris teks di kiri, nominal dan keterangannya di kanan; pada huruf besar nominalnya turun ke bawah teks. */
 @Composable
 internal fun KasirListRow(
     title: String,
@@ -184,6 +187,14 @@ internal fun KasirListRow(
     subtitleColor: Color = colors.teksKedua,
     leading: (@Composable () -> Unit)? = null,
 ) {
+    val density = LocalDensity.current
+    val isLargeText = density.fontScale >= LARGE_TEXT_SCALE
+    val figures: @Composable () -> Unit = {
+        if (amount.isNotEmpty()) {
+            Text(amount, style = berandaTextStyle(15.sp, 22.sp, FontWeight.SemiBold, colors.teks, tabularNumbers = true))
+        }
+        if (caption.isNotEmpty()) Text(caption, style = berandaTextStyle(13.sp, 18.sp, FontWeight.Medium, captionColor))
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -194,7 +205,8 @@ internal fun KasirListRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        leading?.invoke()
+        // Huruf depan dan tanggal berada di kotak berukuran tetap, jadi tidak ikut membesar.
+        leading?.let { CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 1f), it) }
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 title,
@@ -203,15 +215,9 @@ internal fun KasirListRow(
                 style = berandaTextStyle(15.sp, 22.sp, FontWeight.SemiBold, colors.teks),
             )
             Text(subtitle, style = berandaTextStyle(13.sp, 18.sp, color = subtitleColor, tabularNumbers = true))
+            if (isLargeText) figures()
         }
-        if (amount.isNotEmpty() || caption.isNotEmpty()) {
-            Column(horizontalAlignment = Alignment.End) {
-                if (amount.isNotEmpty()) {
-                    Text(amount, style = berandaTextStyle(15.sp, 22.sp, FontWeight.SemiBold, colors.teks, tabularNumbers = true))
-                }
-                if (caption.isNotEmpty()) Text(caption, style = berandaTextStyle(13.sp, 18.sp, FontWeight.Medium, captionColor))
-            }
-        }
+        if (!isLargeText && (amount.isNotEmpty() || caption.isNotEmpty())) Column(horizontalAlignment = Alignment.End) { figures() }
     }
 }
 
@@ -341,6 +347,7 @@ internal fun DetailHeading(title: String, subtitle: String, colors: DagaraColorT
     }
 }
 
+private const val LARGE_TEXT_SCALE = 1.5f
 private val LIST_MAX_WIDTH = 840.dp
 private val CARD_CORNER = 14.dp
 private const val SKELETON_COUNT = 6

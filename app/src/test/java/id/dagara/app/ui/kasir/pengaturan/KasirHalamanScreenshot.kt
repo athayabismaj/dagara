@@ -38,10 +38,12 @@ internal fun ComposeContentTestRule.potretKasir(
     qualifiers: String,
     gelap: Boolean,
     signals: KasirSidebarSignals = KasirSidebarSignals(outletName = "Pusat"),
+    skalaHuruf: Float = 1f,
     sebelumPotret: ComposeContentTestRule.() -> Unit = {},
     isi: @Composable (DagaraColorTokens) -> Unit,
 ) {
     RuntimeEnvironment.setQualifiers(if (gelap) qualifiers.replace("-mdpi", "-night-mdpi") else qualifiers)
+    RuntimeEnvironment.setFontScale(skalaHuruf)
     val colors = if (gelap) DarkDagaraColors else LightDagaraColors
     setContent {
         DagaraTheme(darkTheme = gelap) {

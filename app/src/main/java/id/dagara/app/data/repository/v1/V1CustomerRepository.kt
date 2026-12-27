@@ -171,4 +171,5 @@ internal fun CustomerDataDto.toCustomer(): Customer = Customer(
     createdAt = createdAt,
     updatedAt = updatedAt,
     code = code.takeIf(String::isNotBlank),
+    outstandingAmount = BigDecimal.valueOf(outstandingAmount),
 )

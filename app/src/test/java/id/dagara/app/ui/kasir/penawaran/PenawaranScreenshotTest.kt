@@ -105,6 +105,20 @@ class PenawaranScreenshotTest(private val ukuran: String, private val layar: Str
     }
 
     @Test
+    fun daftarHurufBesar() = rule.potretKasir("penawaran_daftar_huruf200", ukuran, layar, gelap, skalaHuruf = 2f) { colors ->
+        PenawaranScreen(PenawaranUiState(list = PagedState(baris, isLoading = false)), {}, {}, {}, {}, {}, {}, {}, colors)
+    }
+
+    @Test
+    fun detailHurufBesar() = rule.potretKasir(
+        "penawaran_detail_huruf200", ukuran, layar, gelap, skalaHuruf = 2f,
+        sebelumPotret = {
+            onNodeWithTag("penawaran-muat", useUnmergedTree = true).assertIsDisplayed()
+            onNodeWithTag("penawaran-total", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+        },
+    ) { colors -> PenawaranDetailSheet(PenawaranDetail("q", rincian, isLoading = false), PenawaranDetailActions(), colors) }
+
+    @Test
     fun filter() = rule.potretKasir("penawaran_filter", ukuran, layar, gelap) { colors ->
         PenawaranFilterSheet(PenawaranFilter(status = PenawaranStatus.EXPIRED), LocalDate.of(2026, 12, 27), {}, {}, colors)
     }

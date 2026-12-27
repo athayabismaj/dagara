@@ -182,7 +182,7 @@ internal fun NavGraphBuilder.salesGraph(navController: NavHostController, sessio
                     onBack = { navController.popBackStack() },
                     onReorder = { tx ->
                         appContainer.posReorderBridge.enqueue(tx)
-                        navigateAfterReorderEnqueue(navController = navController, isTablet = isTabletLayout)
+                        navController.navigateToCart(isTabletLayout)
                     },
                     onPayReceivable = { customerId, receivableId ->
                         navController.navigate(AppRoute.ReceivablePaymentForm.createRoute(customerId, receivableId)) {
@@ -340,7 +340,7 @@ internal fun NavGraphBuilder.salesGraph(navController: NavHostController, sessio
                         onBack = { if (!navController.popBackStack()) navController.navigateToCashierPosRoot() },
                         onLoadToCart = { quotation ->
                             appContainer.posReorderBridge.enqueueQuotation(quotation)
-                            navigateAfterReorderEnqueue(navController = navController, isTablet = isTabletLayout)
+                            navController.navigateToCart(isTabletLayout)
                         },
                         onLogout = { logout(sessionManager, navController) },
                     )
@@ -350,24 +350,16 @@ internal fun NavGraphBuilder.salesGraph(navController: NavHostController, sessio
 
 }
 
-private fun navigateAfterReorderEnqueue(
-    navController: NavHostController,
-    isTablet: Boolean,
-) {
+/** Membuka keranjang dari halaman lain. Di tablet keranjang sudah ada di samping katalog. */
+internal fun NavHostController.navigateToCart(isTablet: Boolean) {
     val hasPosInBackStack = runCatching {
-        navController.getBackStackEntry(AppRoute.CashierPos.route)
+        getBackStackEntry(AppRoute.CashierPos.route)
         true
     }.getOrDefault(false)
     if (hasPosInBackStack) {
-        navController.popBackStack(AppRoute.CashierPos.route, inclusive = false)
+        popBackStack(AppRoute.CashierPos.route, inclusive = false)
     } else {
-        navController.navigate(AppRoute.CashierPos.route) {
-            launchSingleTop = true
-        }
+        navigate(AppRoute.CashierPos.route) { launchSingleTop = true }
     }
-    if (!isTablet) {
-        navController.navigate(AppRoute.CashierCart.route) {
-            launchSingleTop = true
-        }
-    }
+    if (!isTablet) navigate(AppRoute.CashierCart.route) { launchSingleTop = true }
 }

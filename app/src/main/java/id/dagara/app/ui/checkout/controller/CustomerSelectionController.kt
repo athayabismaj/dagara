@@ -25,6 +25,7 @@ internal class CustomerSelectionController(
     private val customerRepository: CustomerRepository,
     /** `false` bila pesanan di keranjang terkunci; alasannya sudah ditampilkan. */
     private val allowChange: () -> Boolean,
+    private val awaitRestored: suspend () -> Unit,
 ) {
     private val list = PelangganLoader(scope, customerRepository, query = { uiState.value.customerPickerQuery })
 
@@ -55,6 +56,15 @@ internal class CustomerSelectionController(
     fun selectCustomer(customer: Customer) {
         if (!allowChange()) return
         uiState.update { it.withCustomer(customer) }
+    }
+
+    /** Dari halaman Pelanggan. Menunggu keranjang dipulihkan, supaya pilihannya tidak tertimpa. */
+    fun useCustomer(customer: Customer) {
+        scope.launch {
+            awaitRestored()
+            if (!allowChange()) return@launch
+            uiState.update { it.withCustomer(customer).copy(quickFeedbackMessage = "Pelanggan \"${customer.name}\" dipakai di keranjang.") }
+        }
     }
 
     /** Kembali ke Pelanggan umum: harga retail, tanpa data pelanggan. */

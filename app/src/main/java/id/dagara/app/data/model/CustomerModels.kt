@@ -16,6 +16,8 @@ data class Customer(
     val code: String? = null,
     /** Dibuat di HP ini dan belum terkirim ke server; [id] masih berisi kunci pembuatannya. */
     val isUnsent: Boolean = false,
+    /** Sisa piutang menurut server; `null` bila server belum mengenal pelanggan ini. */
+    val outstandingAmount: BigDecimal? = null,
 )
 
 data class CustomerPage(

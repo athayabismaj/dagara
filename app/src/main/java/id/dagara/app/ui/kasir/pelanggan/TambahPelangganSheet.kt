@@ -43,6 +43,7 @@ internal fun TambahPelangganSheet(
     error: String?,
     onSave: (name: String, phone: String, address: String) -> Unit,
     onDismiss: () -> Unit,
+    saveLabel: String = "Simpan dan pilih",
     colors: DagaraColorTokens = rememberDagaraColors(),
 ) {
     val isPhone = isPhoneQuery(initialQuery)
@@ -61,7 +62,7 @@ internal fun TambahPelangganSheet(
         onDismiss = { if (!isSaving) onDismiss() },
         colors = colors,
         footer = {
-            PrimarySheetButton(if (isSaving) "Menyimpan…" else "Simpan dan pilih", canSave, colors, ::save, "pelanggan-baru-simpan", modifier = Modifier.weight(1f))
+            PrimarySheetButton(if (isSaving) "Menyimpan…" else saveLabel, canSave, colors, ::save, "pelanggan-baru-simpan", modifier = Modifier.weight(1f))
         },
     ) {
         KasirTextField(
@@ -99,7 +100,7 @@ internal fun TambahPelangganSheet(
             keyboardActions = KeyboardActions(onDone = { save() }),
         )
         error?.let { KasirFieldNote(it, "pelanggan-baru-galat", colors, isError = true) }
-        KasirFieldNote("Disimpan sebagai pelanggan umum. Kontraktor hanya bisa ditambahkan pemilik.", "pelanggan-baru-keterangan", colors)
+        KasirFieldNote("Disimpan sebagai pelanggan biasa. Kontraktor hanya bisa ditambahkan pemilik.", "pelanggan-baru-keterangan", colors)
     }
 }
 

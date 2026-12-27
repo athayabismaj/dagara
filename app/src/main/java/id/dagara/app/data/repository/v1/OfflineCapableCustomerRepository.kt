@@ -118,4 +118,5 @@ internal fun LocalCustomerEntity.toOfflineCustomer(): Customer = Customer(
     createdAt = remoteCreatedAt.orEmpty(),
     updatedAt = remoteUpdatedAt.orEmpty(),
     isUnsent = serverId.isNullOrBlank(),
+    outstandingAmount = outstandingAmount.toBigDecimal().takeUnless { serverId.isNullOrBlank() },
 )

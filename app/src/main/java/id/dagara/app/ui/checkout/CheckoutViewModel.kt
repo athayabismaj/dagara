@@ -165,6 +165,7 @@ class CheckoutViewModel(
         scope = viewModelScope,
         customerRepository = customerRepository,
         allowChange = ::allowCheckoutIntentMutation,
+        awaitRestored = { pendingSubmissionRestoreJob?.join() },
     )
     private val connection = CheckoutConnection(offlineStatusRepository)
     private val cartProductTracker = CartProductTracker(_uiState, productLocalDataSource, clockMillis)
@@ -629,6 +630,8 @@ class CheckoutViewModel(
     fun onCustomerSearchChanged(query: String) = customerSelection.onCustomerSearchChanged(query)
 
     fun selectCustomer(customer: Customer) = customerSelection.selectCustomer(customer)
+
+    fun useCustomer(customer: Customer) = customerSelection.useCustomer(customer)
 
     fun clearSelectedCustomer() = customerSelection.clearSelectedCustomer()
 
