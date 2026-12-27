@@ -160,6 +160,33 @@ class KasirRiwayatViewModelTest {
         assertEquals(0, BigDecimal(10_000).compareTo(state.unsentTotal))
     }
 
+    @Test fun `nota yang menunggu keputusan pemilik tidak hilang dari riwayat`() = runTest {
+        val mine = sellOnPhone("TRX-1", total = 7_000)
+        open(startWithThisShift = true)
+        edit(mine) { copy(syncStatus = SyncStatus.IN_REVIEW) }; advanceUntilIdle()
+        fun assertShown(where: String) {
+            assertEquals(where, listOf("local:$mine"), ids)
+            assertEquals(where, mapOf("local:$mine" to PhoneSaleState.IN_REVIEW), state.phoneRows)
+            assertEquals(where, "1 transaksi menunggu keputusan pemilik", state.unsentNotice().first)
+        }
+        assertShown("shift ini")
+        vm.resetFilters(); advanceUntilIdle()
+        assertShown("semua")
+        // Shiftnya sudah ditutup.
+        shift = CashierShift.None
+        vm.refresh(); advanceUntilIdle()
+        assertShown("setelah shift ditutup")
+        isOffline = true
+        vm.refresh(); advanceUntilIdle()
+        assertShown("offline")
+
+        val waiting = sellOnPhone("TRX-2", total = 3_000); advanceUntilIdle()
+        assertEquals("2 transaksi belum tercatat di server" to "1 di antaranya menunggu keputusan pemilik. Totalnya Rp 10.000.", state.unsentNotice())
+        edit(mine) { copy(syncStatus = SyncStatus.DISMISSED) }; advanceUntilIdle()
+        assertEquals("yang diputuskan tidak dicatat", listOf("local:$waiting"), ids)
+        assertEquals("1 transaksi belum terkirim", state.unsentNotice().first)
+    }
+
     @Test fun `nota yang baru terkirim tidak hilang dan tidak ganda sebelum server memuatnya`() = runTest {
         val localId = sellOnPhone("TRX-1")
         open()

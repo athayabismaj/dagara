@@ -13,7 +13,6 @@ import androidx.compose.ui.unit.sp
 import id.dagara.app.data.transactions.ReversalType
 import id.dagara.app.data.transactions.TransactionReversal
 import id.dagara.app.data.transactions.UncertainReversal
-import id.dagara.app.ui.common.toRupiahText
 import id.dagara.app.ui.dashboard.owner.berandaTextStyle
 import id.dagara.app.ui.kasir.jual.KasirNoticeCard
 import id.dagara.app.ui.theme.DagaraColorTokens
@@ -65,9 +64,10 @@ internal fun KasirRiwayatNotices(
             )
         }
         if (state.unsentCount > 0) {
+            val (title, message) = state.unsentNotice()
             KasirNoticeCard(
-                title = "${state.unsentCount} transaksi belum terkirim",
-                message = if (state.list.summary == null) "Totalnya ${state.unsentTotal.toRupiahText()}." else "${state.unsentTotal.toRupiahText()} belum termasuk di total penjualan.",
+                title = title,
+                message = message,
                 actionLabel = "Lihat",
                 onAction = onOpenSync,
                 testTag = "kasir-riwayat-belum-terkirim",
