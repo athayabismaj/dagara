@@ -14,6 +14,9 @@ import id.dagara.app.data.local.cashexpense.LocalCashExpenseService
 import id.dagara.app.data.local.cashsession.LocalCashSessionService
 import id.dagara.app.data.local.checkout.LocalCheckoutLookupService
 import id.dagara.app.data.local.checkout.LocalCheckoutService
+import id.dagara.app.data.local.database.DatabaseFiles
+import id.dagara.app.data.local.database.DatabaseGate
+import id.dagara.app.data.local.database.DatabaseRescueCopy
 import id.dagara.app.data.local.database.CashSessionLocalDataSource
 import id.dagara.app.data.local.database.CategoryLocalDataSource
 import id.dagara.app.data.local.database.CheckoutDraftStore
@@ -95,6 +98,9 @@ interface AppContainer {
     val sessionManager: SessionManager
     val idleLockTracker: IdleLockTracker
     val localDatabase: TbTerminalDatabase
+    val databaseGate: DatabaseGate
+    val databaseRescueCopy: DatabaseRescueCopy
+    val databaseRescuePinVerifier: id.dagara.app.data.local.isolation.TenantRecoveryPinVerifier
     val pendingSubmissionStore: PendingSubmissionStore
     val checkoutDraftStore: CheckoutDraftStore
     val transactionHistoryCacheStore: TransactionHistoryCacheStore
@@ -262,6 +268,16 @@ class DefaultAppContainer(
 
     override val localDatabase: TbTerminalDatabase by lazy {
         TbTerminalDatabase.getInstance(appContext)
+    }
+
+    private val databaseFiles by lazy { DatabaseFiles(appContext) }
+
+    override val databaseGate: DatabaseGate by lazy {
+        DatabaseGate(databaseFiles) { localDatabase }.also { gate -> TbTerminalDatabase.onDamaged = gate::onDamaged }
+    }
+
+    override val databaseRescueCopy: DatabaseRescueCopy by lazy {
+        DatabaseRescueCopy(databaseFiles, workDirectory = java.io.File(appContext.noBackupFilesDir, "data-stop"))
     }
 
     override val pendingSubmissionStore: PendingSubmissionStore by lazy {
@@ -707,14 +723,21 @@ class DefaultAppContainer(
     }
 
     override val tenantRecoveryPinVerifier: id.dagara.app.data.local.isolation.TenantRecoveryPinVerifier by lazy {
-        id.dagara.app.data.local.isolation.TenantRecoveryPinVerifier(
-            verifierStore = offlinePinVerifierStore,
-            ioDispatcher = Dispatchers.IO,
-            cryptoDispatcher = Dispatchers.Default,
-            elapsedRealtimeMillis = { SystemClock.elapsedRealtime() },
-            bootCountProvider = { readDeviceBootCount(appContext) },
-        )
+        recoveryPinVerifier(revokesAtMaxAttempts = true)
     }
+
+    override val databaseRescuePinVerifier: id.dagara.app.data.local.isolation.TenantRecoveryPinVerifier by lazy {
+        recoveryPinVerifier(revokesAtMaxAttempts = false)
+    }
+
+    private fun recoveryPinVerifier(revokesAtMaxAttempts: Boolean) = id.dagara.app.data.local.isolation.TenantRecoveryPinVerifier(
+        verifierStore = offlinePinVerifierStore,
+        ioDispatcher = Dispatchers.IO,
+        cryptoDispatcher = Dispatchers.Default,
+        elapsedRealtimeMillis = { SystemClock.elapsedRealtime() },
+        bootCountProvider = { readDeviceBootCount(appContext) },
+        revokesAtMaxAttempts = revokesAtMaxAttempts,
+    )
 
     override val localTenantEmergencyExporter: id.dagara.app.data.local.isolation.LocalTenantEmergencyExporter by lazy {
         id.dagara.app.data.local.isolation.LocalTenantEmergencyExporter(

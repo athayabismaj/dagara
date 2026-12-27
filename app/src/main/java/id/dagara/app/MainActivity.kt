@@ -43,6 +43,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import id.dagara.app.data.local.database.DatabaseState
 import id.dagara.app.data.local.model.AppDataMode
 import id.dagara.app.data.session.SessionEvent
 import id.dagara.app.data.session.applyStartupLock
@@ -60,6 +61,7 @@ import id.dagara.app.navigation.shouldCoverContent
 import id.dagara.app.navigation.resolveStartDestination
 import id.dagara.app.ui.auth.AuthViewModel
 import id.dagara.app.ui.dashboard.isOwnerPersona
+import id.dagara.app.ui.datastop.DataStopRoute
 import id.dagara.app.ui.theme.DagaraTheme
 import id.dagara.app.ui.theme.LocalDagaraColors
 import kotlinx.coroutines.Dispatchers
@@ -160,13 +162,24 @@ class MainActivity : FragmentActivity() {
                     val appUpdateRequiredState = remember { mutableStateOf<SessionEvent.AppUpdateRequired?>(null) }
                     val accountSuspendedState = remember { mutableStateOf<SessionEvent.AccountSuspended?>(null) }
                     val activityScope = rememberCoroutineScope()
-                    LaunchedEffect(Unit) {
+                    val databaseState by appContainer.databaseGate.state.collectAsState()
+                    LaunchedEffect(databaseState is DatabaseState.Stopped) {
+                        if (navigationReady.value) return@LaunchedEffect
+                        if (!appContainer.databaseGate.open()) {
+                            splashHoldController.markInitializationCompleted()
+                            return@LaunchedEffect
+                        }
                         withContext(Dispatchers.IO) {
                             appContainer.appConfigChecker.checkOnStart()
                             appContainer.sessionManager.applyStartupLock(appContainer.idleLockTracker)
                         }
                         navigationReady.value = true
                         splashHoldController.markInitializationCompleted()
+                    }
+
+                    (databaseState as? DatabaseState.Stopped)?.let {
+                        DataStopRoute(it.reason, appContainer)
+                        return@Surface
                     }
 
                     Box(modifier = Modifier.fillMaxSize()) {

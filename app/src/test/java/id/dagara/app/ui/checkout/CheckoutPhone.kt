@@ -77,13 +77,13 @@ internal class CheckoutPhone(
     val zone: ZoneId = ZoneId.of("Asia/Jakarta"),
     /** Shift sungguhan dari repositori dan mesin sinkron; HP-nya mulai tanpa shift. */
     val shiftServer: FakeShiftServer? = null,
+    val crash: CrashPoint = CrashPoint(),
+    val database: TbTerminalDatabase = crashingDatabase(crash),
 ) {
-    val crash = CrashPoint()
     val server = FakeCheckoutServer(catalogPrice = 70_000L)
     val connectivity = SwitchableConnectivity()
     var crashAfter = 0
     var survived = false
-    val database: TbTerminalDatabase = crashingDatabase(crash)
     private val products = ProductLocalDataSource(database.productDao())
     private val customers = CustomerLocalDataSource(database.customerDao())
     val sessions = CashSessionLocalDataSource(

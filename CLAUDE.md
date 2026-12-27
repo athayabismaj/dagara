@@ -110,7 +110,7 @@ Setiap tugas redesign layar/area WAJIB:
 2. Beberapa file sudah sangat besar (> 2.000 baris), misalnya `CheckoutViewModel`,
    `CashierPaymentScreen`, `SharedSettingsScreen`, `AdminReceiptDetailScreen`. Jangan ditambah;
    ekstrak logika ke kelas yang bisa diuji dan pecah UI ke komponen.
-3. Room: selama belum ada pengguna production, perubahan skema era Go boleh destruktif (v12).
-   SETELAH go-live wajib migrasi tanpa `fallbackToDestructiveMigration`.
+3. Room: versi 15 adalah awal data toko. Perubahan skema wajib migrasi, tanpa `fallbackToDestructiveMigration` atau jalur lain
+   yang mengosongkan database, disertai skema dan contoh isinya (`docs/PENYELAMATAN_DATA.md`).
 4. Tambah unit test untuk setiap perubahan perilaku; jalankan perintah build di atas sebelum selesai
    dan laporkan hasilnya apa adanya.
