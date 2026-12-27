@@ -91,7 +91,6 @@ class TransactionReversalSubmitter(
     /** Server memeriksa kunci, status nota, dan persetujuan dalam satu transaksi database, jadi penolakan sesudahnya berarti tidak tersimpan. */
     private suspend fun judge(sent: UncertainReversal, error: RepositoryResult.Error, isFirstTry: Boolean): ReversalResult {
         if (error.hasCode(ApiErrorCodes.IDEMPOTENCY_KEY_REUSED)) return judgeByNote(sent, error)
-        if (!isFirstTry && isAboutApproval(error.code)) return ReversalResult.Uncertain(sent)
         val isDecisive = if (isFirstTry) error.isClearRefusal else error.settlesEarlierRequest(::comesAfterKeyLookup)
         if (!isDecisive) return ReversalResult.Uncertain(sent)
         return error.finalStatus()?.let(ReversalResult::AlreadyFinal) ?: ReversalResult.Refused(error)

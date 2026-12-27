@@ -13,6 +13,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -114,6 +115,26 @@ class UncertainReversalTest {
         assertFalse(reopened.isUncertain)
         assertTrue(reopened.message.isNotBlank())
         assertEquals(0, drawer)
+    }
+
+    @Test
+    fun `R-7 an expired approval means nothing was saved, so the form opens again`() = bothTypes { type ->
+        server.dropNextRequest = true
+        val page = open("a", type)
+        page.submit("Salah barang", approval = "ok-1")
+        server.expiredApprovals += "ok-1"
+        page.checkAgain()
+        assertFalse(page.isUncertain)
+        assertTrue(phone.records.isEmpty())
+        assertEquals("Salah barang", page.form?.reason)
+        assertTrue(page.error, page.error.startsWith("Kiriman sebelumnya tidak tersimpan."))
+
+        page.submit("Salah jumlah", approval = "ok-2")
+        val sent = server.calls.last()
+        assertEquals("Salah jumlah", sent.reason)
+        assertEquals("ok-2", sent.approvalId)
+        assertNotEquals(server.calls.first().key, sent.key)
+        assertEquals(1, drawer)
     }
 
     private fun bothTypes(check: suspend TestScope.(ReversalType) -> Unit) = listOf(VOID, REFUND).forEach { type ->
