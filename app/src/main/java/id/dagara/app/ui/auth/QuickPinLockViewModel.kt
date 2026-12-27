@@ -65,6 +65,7 @@ internal class QuickPinLockController(
     }
 
     fun lockScreen() {
+        pinUnlockService?.onScreenLocked()
         val nowElapsed = elapsedRealtimeMillis()
         if (lockScreenDeadlineElapsedMillis > nowElapsed) {
             val remaining = remainingLockSecondsUntilElapsed(lockScreenDeadlineElapsedMillis)

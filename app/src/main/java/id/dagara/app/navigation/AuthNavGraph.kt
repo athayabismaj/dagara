@@ -1,5 +1,6 @@
 package id.dagara.app.navigation
 
+import androidx.compose.animation.EnterTransition
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -202,7 +203,8 @@ internal fun NavGraphBuilder.authGraph(
         )
     }
 
-    composable(AppRoute.Pin.route) {
+    // Tanpa transisi: halaman sebelumnya tidak boleh terlihat memudar di balik layar PIN.
+    composable(AppRoute.Pin.route, enterTransition = { EnterTransition.None }) {
         val sessionUser = sessionManager.readSessionUser()
 
         if (sessionUser == null) {

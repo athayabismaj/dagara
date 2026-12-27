@@ -328,15 +328,7 @@ fun AppNavGraph(
             if (isOwnerSession && sessionManager.hasAccessToken()) {
                 {
                     sessionManager.lockForResume()
-                    navController.navigate(AppRoute.Pin.route) {
-                        val graphId = runCatching { navController.graph.id }.getOrNull()
-                        if (graphId != null) {
-                            popUpTo(graphId) { inclusive = true }
-                        } else {
-                            popUpTo(0)
-                        }
-                        launchSingleTop = true
-                    }
+                    navController.openPinScreen()
                 }
             } else null
         ),

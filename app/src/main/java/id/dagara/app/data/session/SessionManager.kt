@@ -41,6 +41,10 @@ interface TokenStore {
     fun saveLastCashierTenantCode(tenantCode: String) {}
     fun readCachedOwnerTenants(): List<TenantOption> = emptyList()
     fun saveCachedOwnerTenants(tenants: List<TenantOption>) {}
+
+    /** Layar sedang terkunci. Hanya tandanya yang disimpan, tanpa PIN, dan ikut terhapus bersama sesinya. */
+    fun isScreenLocked(): Boolean = false
+    fun saveScreenLocked(locked: Boolean) {}
 }
 
 data class SessionUser(
@@ -296,6 +300,7 @@ class SharedPreferencesTokenStore(
                 .remove(TENANT_STATUS_KEY)
                 .remove(CAPABILITIES_KEY)
                 .remove(CACHED_OWNER_TENANTS_KEY)
+                .remove(SCREEN_LOCKED_KEY)
                 .commit()
         }
     }
@@ -308,6 +313,16 @@ class SharedPreferencesTokenStore(
         val cleaned = tenantCode.trim()
         if (cleaned.isEmpty()) return
         preferences.edit().putString(LAST_CASHIER_TENANT_CODE_KEY, cleaned).commit()
+    }
+
+    override fun isScreenLocked(): Boolean = preferences.getBoolean(SCREEN_LOCKED_KEY, false)
+
+    /** Ditulis langsung ke penyimpanan, supaya tetap ada walau aplikasi ditutup paksa sesaat kemudian. */
+    override fun saveScreenLocked(locked: Boolean) {
+        if (locked == isScreenLocked()) return
+        val editor = preferences.edit()
+        if (locked) editor.putBoolean(SCREEN_LOCKED_KEY, true) else editor.remove(SCREEN_LOCKED_KEY)
+        editor.commit()
     }
 
     override fun readCachedOwnerTenants(): List<TenantOption> {
@@ -412,6 +427,7 @@ class SharedPreferencesTokenStore(
         const val CAPABILITIES_KEY = "capabilities"
         const val LAST_CASHIER_TENANT_CODE_KEY = "last_cashier_tenant_code"
         const val CACHED_OWNER_TENANTS_KEY = "cached_owner_tenants"
+        const val SCREEN_LOCKED_KEY = "screen_locked"
         const val ANDROID_KEY_STORE = "AndroidKeyStore"
         const val KEY_ALIAS = "dagara_session_key_v1"
         const val TRANSFORMATION = "AES/GCM/NoPadding"
@@ -495,6 +511,7 @@ class SessionManager(
         }
         tokenStore.saveTokens(token, refreshToken)
         tokenStore.saveSessionUser(user)
+        tokenStore.saveScreenLocked(false)
         _activeSessionFlow.value = tokenStore.readSessionUser() ?: user
         _activeUserIdFlow.value = nextIdentity
         val previousPinLock = requiresPinUnlock
@@ -541,8 +558,17 @@ class SessionManager(
         return tokenStore.hasStoredAccessToken()
     }
 
+    /** Layar dikunci dan belum dibuka dengan PIN, termasuk sebelum aplikasi terakhir ditutup. */
+    fun isScreenLockRemembered(): Boolean = hasAccessToken() && tokenStore.isScreenLocked()
+
+    /** Mengingat bahwa layar dikunci, supaya tetap terkunci bila aplikasi mati sebelum PIN dimasukkan. */
+    fun rememberScreenLock() {
+        if (hasAccessToken()) tokenStore.saveScreenLocked(true)
+    }
+
     fun lockForResume() {
         if (hasAccessToken()) {
+            tokenStore.saveScreenLocked(true)
             val previous = requiresPinUnlock
             requiresPinUnlock = true
             _pinUnlockRequiredFlow.value = true
@@ -552,6 +578,7 @@ class SessionManager(
 
     fun markPinUnlocked() {
         if (hasAccessToken()) {
+            tokenStore.saveScreenLocked(false)
             val previous = requiresPinUnlock
             requiresPinUnlock = false
             _pinUnlockRequiredFlow.value = false
@@ -562,6 +589,7 @@ class SessionManager(
     fun setPinUnlockRequired(required: Boolean) {
         val previous = requiresPinUnlock
         val effective = hasAccessToken() && required
+        tokenStore.saveScreenLocked(effective)
         requiresPinUnlock = effective
         _pinUnlockRequiredFlow.value = effective
         if (previous != effective || effective) {

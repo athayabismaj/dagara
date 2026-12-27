@@ -70,6 +70,24 @@ class IdleLockTrackerTest {
     }
 
     @Test
+    fun `pemeriksaan cepat hanya mengunci bila batasnya pasti lewat`() = runBlocking {
+        var nowElapsed = 10_000L
+        val settings = LocalAppSettingsDataSource(FakeIdleAppSettingDao())
+        val tracker = IdleLockTracker(settings, { nowElapsed }, { 1L }, kotlinx.coroutines.Dispatchers.Unconfined)
+        assertFalse("Belum ada catatan", tracker.hasExpiredInMemory())
+
+        tracker.markSessionActiveNow()
+        tracker.onTimeoutChanged(5)
+        nowElapsed += 5L * 60_000L - 1L
+        assertFalse(tracker.hasExpiredInMemory())
+        nowElapsed += 1L
+        assertTrue(tracker.hasExpiredInMemory())
+
+        tracker.onTimeoutChanged(0)
+        assertFalse("Kunci otomatis mati", tracker.hasExpiredInMemory())
+    }
+
+    @Test
     fun wallClockManipulationPlusOrMinusDoesNotBypassOrPrematurelyLock() {
         val snapshot = IdleActivitySnapshot(elapsedMillis = 100_000L, bootCount = 3L)
 
@@ -246,7 +264,7 @@ class IdleLockTrackerTest {
     }
 }
 
-private class FakeIdleAppSettingDao : AppSettingDao {
+internal class FakeIdleAppSettingDao : AppSettingDao {
     private val values = linkedMapOf<String, AppSettingEntity>()
     private val flow = MutableStateFlow<List<AppSettingEntity>>(emptyList())
     var batchWrites: Int = 0
