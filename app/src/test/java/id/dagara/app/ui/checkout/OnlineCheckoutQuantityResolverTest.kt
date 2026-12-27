@@ -1,5 +1,8 @@
 package id.dagara.app.ui.checkout
 
+import id.dagara.app.data.local.checkout.OfflineItemUnitResolution
+import id.dagara.app.data.local.checkout.resolveOfflineCheckoutItemUnit
+import id.dagara.app.data.local.checkout.secondUnitNotSellable
 import id.dagara.app.data.model.CashExpense
 import id.dagara.app.data.model.CashExpensePage
 import id.dagara.app.data.model.CashSession
@@ -31,6 +34,8 @@ import id.dagara.app.data.repository.CheckoutRepository
 import id.dagara.app.data.repository.CustomerRepository
 import id.dagara.app.data.repository.InventoryRepository
 import id.dagara.app.data.repository.RepositoryResult
+import id.dagara.app.domain.pricing.PaymentType
+import id.dagara.app.domain.pricing.PricingSettings
 import java.math.BigDecimal
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -127,7 +132,8 @@ class OnlineCheckoutQuantityResolverTest {
         )
         assertTrue(invalidResult is OnlineCheckoutItemsResult.Error)
         assertEquals(
-            "Jumlah satuan dasar Kawat melebihi 2 angka desimal",
+            "Satuan kedua Kawat belum bisa dipakai karena isinya lebih dari 2 angka di belakang koma. " +
+                "Jual dalam satuan dasar, dan minta pemilik membetulkan isinya di Edit produk.",
             (invalidResult as OnlineCheckoutItemsResult.Error).message,
         )
     }
@@ -265,7 +271,46 @@ class OnlineCheckoutQuantityResolverTest {
         assertTrue(fakeRepo.previewCommands.isEmpty())
         assertTrue(fakeRepo.submitCommands.isEmpty())
         val errorMsg = (vm.uiState.value.errorEvent as? id.dagara.app.ui.common.UiText.DynamicString)?.value
-        assertEquals("Jumlah satuan dasar Kawat melebihi 2 angka desimal", errorMsg)
+        assertEquals(secondUnitNotSellable("Kawat"), errorMsg)
+    }
+
+    @Test
+    fun `produk lama dengan isi terlalu rinci tetap terjual dalam satuan dasar, online dan offline`() {
+        val kawat = CartItem(
+            productId = "prod-1", productName = "Kawat", unitPrice = BigDecimal("10000"), quantity = BigDecimal("2.5"), unitName = "Meter",
+            baseUnitId = "unit-m", secondaryUnitId = "unit-roll", secondaryUnitName = "Roll", secondaryUnitFactor = BigDecimal("2.1255"),
+        )
+        val online = resolveOnlineCheckoutItems(listOf(kawat)) as OnlineCheckoutItemsResult.Success
+        assertEquals(null to BigDecimal("2.5"), online.items.single().let { it.unitId to it.quantity })
+        assertEquals(25_000L, CartPricing.price(listOf(kawat), null, null, false, PaymentType.PAID, true, PricingSettings())!!.result.total)
+
+        fun offline(isSecondary: Boolean) = resolveOfflineCheckoutItemUnit(
+            productName = "Kawat", quantity = BigDecimal("2.5"), isSecondaryUnit = isSecondary, cartBaseUnitId = "unit-m",
+            cartSecondaryUnitId = "unit-roll", cartSecondaryUnitFactor = BigDecimal("2.1255"),
+            cachedBaseUnitId = null, cachedSecondaryUnitId = null, cachedSecondaryUnitFactor = null,
+        )
+        assertEquals(OfflineItemUnitResolution.Success("unit-m", BigDecimal("2.5"), BigDecimal.ONE), offline(isSecondary = false))
+        assertEquals(OfflineItemUnitResolution.Error(secondUnitNotSellable("Kawat")), offline(isSecondary = true))
+    }
+
+    @Test
+    fun `mengganti ke satuan kedua yang isinya terlalu rinci dijelaskan dan keranjang tidak berubah`() = runTest(testDispatcher) {
+        val vm = buildViewModel(
+            checkoutRepository = RecordingCheckoutRepository(),
+            products = listOf(sampleStock(productId = "prod-1", factor = BigDecimal("2.125"))),
+        )
+        advanceUntilIdle()
+        vm.addProduct(
+            Product(
+                productId = "prod-1", name = "Kawat", unitPrice = BigDecimal("10000"), sku = "KWT-1", unitName = "Meter",
+                stockQty = BigDecimal("50"), baseUnitId = "unit-m", secondaryUnitId = "unit-roll", secondaryUnitName = "Roll",
+                secondaryUnitFactor = BigDecimal("2.125"),
+            ),
+        )
+        val before = vm.uiState.value.cartItems
+        vm.toggleCartItemUnit(before.single().cartItemId, toSecondary = true)
+        assertEquals(before, vm.uiState.value.cartItems)
+        assertEquals(secondUnitNotSellable("Kawat"), (vm.uiState.value.errorEvent as? id.dagara.app.ui.common.UiText.DynamicString)?.value)
     }
 
     @Test

@@ -13,6 +13,8 @@ import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -189,6 +191,17 @@ class ProdukFormScreenTest {
         node("grosir-1").performScrollTo().performTextReplacement("57000")
         assertEquals("57000", state.form!!.price.tiers.single().price)
         node("simpan").assertIsEnabled()
+    }
+
+    @Test
+    fun oldSecondUnitContentExplainsHowToFixIt() {
+        val base = sampleProdukBase().let {
+            it.copy(form = it.form.copy(hasSecondUnit = true, secondUnit = FormOption("u-rol", "rol"), secondFactor = "5,8555"))
+        }
+        setScreen(ProdukFormUiState(isNew = false, base = base, form = base.form))
+        composeRule.onNodeWithTag("produk-form-isi-lama").performScrollTo().assertTextContains("misalnya 5,86", substring = true)
+        composeRule.onNode(hasTestTag("produk-form-isi") and hasSetTextAction()).performTextReplacement("5,86")
+        composeRule.onNodeWithTag("produk-form-isi-lama").assertDoesNotExist()
     }
 
     @Test

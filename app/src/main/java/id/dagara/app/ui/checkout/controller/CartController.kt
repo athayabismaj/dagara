@@ -5,6 +5,8 @@ import id.dagara.app.data.model.DiscountType
 import id.dagara.app.data.validation.ServerTextLimit
 import id.dagara.app.data.validation.limitChars
 import id.dagara.app.ui.barcode.BarcodeFeedbackHelper
+import id.dagara.app.data.local.checkout.hasTooPreciseUnitFactor
+import id.dagara.app.data.local.checkout.secondUnitNotSellable
 import id.dagara.app.ui.checkout.CartItem
 import id.dagara.app.ui.checkout.CartPricing
 import id.dagara.app.ui.checkout.CartProductTracker
@@ -204,7 +206,12 @@ internal class CartController(
             }
         }
         if (!changed.quantity.hasValidBaseQuantity(changed.unitFactor)) {
-            setError(UiText.DynamicString("${changed.quantity.toQuantityText()} ${changed.unitName} tidak bisa dihitung. Ubah dulu jumlahnya."))
+            val reason = if (hasTooPreciseUnitFactor(changed.unitFactor)) {
+                secondUnitNotSellable(item.productName)
+            } else {
+                "${changed.quantity.toQuantityText()} ${changed.unitName} tidak bisa dihitung. Ubah dulu jumlahnya."
+            }
+            setError(UiText.DynamicString(reason))
             return
         }
         if (!allowChange()) return

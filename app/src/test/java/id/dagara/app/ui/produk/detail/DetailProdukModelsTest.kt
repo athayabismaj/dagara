@@ -114,6 +114,8 @@ class DetailProdukModelsTest {
         val rows = rows(sample.copy(product = product, stock = sample.stock?.copy(lastCountedAt = "2026-12-12T05:00:00Z")))
         assertEquals("Ikut harga retail", rows["Harga kontraktor"]?.value)
         assertEquals("1 dus = 12 lembar", rows["Satuan kedua"]?.value)
+        val tooPrecise = sample.copy(product = product.copy(secondaryUnitFactor = BigDecimal("5.8555")))
+        assertEquals("1 dus = 5,8555 lembar (belum bisa dijual, betulkan di Edit produk)", rows(tooPrecise)["Satuan kedua"]?.value)
         assertEquals("12 Des 2026", rows["Terakhir dihitung"]?.value)
         assertEquals("Belum pernah", rows(sample)["Terakhir dihitung"]?.value)
     }

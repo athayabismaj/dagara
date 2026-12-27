@@ -1,5 +1,6 @@
 package id.dagara.app.ui.produk.detail
 
+import id.dagara.app.data.local.checkout.hasTooPreciseUnitFactor
 import id.dagara.app.data.model.CatalogEffectivePrice
 import id.dagara.app.data.model.CatalogStockStatus
 import id.dagara.app.data.model.ProductCatalogDetail
@@ -193,7 +194,9 @@ internal fun detailStockRows(detail: ProductCatalogDetail, cost: CostDisplay, is
         val factor = product.secondaryUnitFactor
         val secondary = product.secondaryUnitName?.trim().orEmpty()
         if (secondary.isNotEmpty() && factor != null && factor.signum() > 0) {
-            add(DetailRow("Satuan kedua", "1 $secondary = ${formatProdukQtyUnit(factor, unit)}"))
+            val isUsable = factor > BigDecimal.ONE && !hasTooPreciseUnitFactor(factor)
+            val hint = if (isUsable) "" else " (belum bisa dijual, betulkan di Edit produk)"
+            add(DetailRow("Satuan kedua", "1 $secondary = ${formatProdukQtyUnit(factor, unit)}$hint"))
         }
         if (!isFromCache) {
             val counted = parseLocalDateTime(detail.stock?.lastCountedAt)?.toLocalDate()

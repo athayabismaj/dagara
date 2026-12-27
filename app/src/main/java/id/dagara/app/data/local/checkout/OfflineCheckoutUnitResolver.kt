@@ -14,6 +14,16 @@ fun exceedsMaxBaseQuantityScale(baseQuantity: BigDecimal): Boolean {
     return normalizeExactDecimal(baseQuantity).scale() > 2
 }
 
+/** Server menghitung stok dan harga paling banyak dua angka di belakang koma, jadi isi satuan kedua juga. */
+const val MAX_UNIT_FACTOR_DECIMALS = 2
+
+fun hasTooPreciseUnitFactor(factor: BigDecimal): Boolean = exceedsMaxBaseQuantityScale(factor)
+
+/** Produk lama yang isi satuan keduanya terlalu rinci: tetap bisa dijual dalam satuan dasar sampai pemilik membetulkannya. */
+internal fun secondUnitNotSellable(productName: String): String =
+    "Satuan kedua $productName belum bisa dipakai karena isinya lebih dari $MAX_UNIT_FACTOR_DECIMALS angka di belakang koma. " +
+        "Jual dalam satuan dasar, dan minta pemilik membetulkan isinya di Edit produk."
+
 sealed interface OfflineItemUnitResolution {
     data class Success(
         val unitServerId: String?,
@@ -57,6 +67,7 @@ fun resolveOfflineCheckoutItemUnit(
             )
         val baseQuantity = normalizeExactDecimal(quantity.multiply(factor))
         if (exceedsMaxBaseQuantityScale(baseQuantity)) {
+            if (hasTooPreciseUnitFactor(factor)) return OfflineItemUnitResolution.Error(secondUnitNotSellable(productName))
             return OfflineItemUnitResolution.Error(
                 "Jumlah satuan dasar $productName (${baseQuantity.toPlainString()}) melebihi 2 angka desimal dan tidak didukung untuk transaksi offline."
             )

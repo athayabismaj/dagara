@@ -1,7 +1,9 @@
 package id.dagara.app.ui.checkout
 
 import id.dagara.app.data.local.checkout.exceedsMaxBaseQuantityScale
+import id.dagara.app.data.local.checkout.hasTooPreciseUnitFactor
 import id.dagara.app.data.local.checkout.normalizeExactDecimal
+import id.dagara.app.data.local.checkout.secondUnitNotSellable
 import id.dagara.app.data.model.CheckoutDiscount
 import id.dagara.app.data.model.CheckoutPaymentLine
 import id.dagara.app.data.model.CheckoutSubmitItem
@@ -45,8 +47,11 @@ internal fun resolveOnlineCheckoutItems(cartItems: List<CartItem>): OnlineChecko
         if (qty.scale() > CART_QUANTITY_SCALE) {
             return OnlineCheckoutItemsResult.Error("Jumlah ${item.productName} maksimal 2 angka di belakang koma.")
         }
-        val baseQty = normalizeExactDecimal(qty.multiply(if (secondary) item.secondaryUnitFactor!! else BigDecimal.ONE))
+        val baseQty = normalizeExactDecimal(qty.multiply(item.unitFactor))
         if (exceedsMaxBaseQuantityScale(baseQty)) {
+            if (hasTooPreciseUnitFactor(item.unitFactor)) {
+                return OnlineCheckoutItemsResult.Error(secondUnitNotSellable(item.productName))
+            }
             return OnlineCheckoutItemsResult.Error(
                 "Jumlah satuan dasar ${item.productName} melebihi 2 angka desimal"
             )

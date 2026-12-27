@@ -1,5 +1,6 @@
 package id.dagara.app.ui.checkout
 
+import id.dagara.app.data.local.checkout.hasTooPreciseUnitFactor
 import id.dagara.app.ui.common.numberMeaning
 import id.dagara.app.ui.common.readNumber
 import id.dagara.app.ui.common.typeNumber
@@ -52,6 +53,9 @@ internal fun typeQuantity(previous: String, typed: String, unitFactor: BigDecima
 private fun readQuantity(text: String, unitFactor: BigDecimal, baseUnitName: String): TypedQuantity {
     val quantity = readNumber(text)?.takeIf { it.signum() > 0 }?.asCartQuantity() ?: return TypedQuantity(text, null)
     if (quantity.hasValidBaseQuantity(unitFactor)) return TypedQuantity(text, quantity, meaning = numberMeaning(text))
+    if (hasTooPreciseUnitFactor(unitFactor)) {
+        return TypedQuantity(text, null, "Isi satuan ini belum bisa dihitung. Pakai satuan $baseUnitName.")
+    }
     val base = quantity.multiply(unitFactor).toQuantityText()
     return TypedQuantity(text, null, "Jumlah ini sama dengan $base $baseUnitName. Paling banyak 2 angka di belakang koma.")
 }
