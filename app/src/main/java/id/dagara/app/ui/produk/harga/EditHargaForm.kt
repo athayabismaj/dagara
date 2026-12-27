@@ -9,14 +9,15 @@ import id.dagara.app.data.model.ProductPricing
 import id.dagara.app.data.model.ProductPricingUpdate
 import id.dagara.app.domain.pricing.PricingSettings
 import id.dagara.app.ui.keuangan.formatRupiahFull
+import id.dagara.app.ui.common.UNREADABLE_NUMBER
+import id.dagara.app.ui.common.isUnreadableNumber
+import id.dagara.app.ui.common.readNumber
 import java.math.BigDecimal
 import java.math.RoundingMode
 import kotlinx.serialization.Serializable
 
 internal const val MAX_TIERS = 10
 internal const val MAX_REASON = 500
-private const val MAX_MONEY_DIGITS = 12
-private const val MAX_QTY_DIGITS = 9
 
 @Serializable
 internal enum class DiscountKind(val label: String, val apiValue: String?) {
@@ -29,7 +30,7 @@ internal enum class DiscountKind(val label: String, val apiValue: String?) {
 @Serializable
 internal data class TierInput(val id: Int, val minQty: String, val price: String)
 
-/** Isian apa adanya: rupiah berupa angka saja, jumlah dan persen boleh memakai koma. */
+/** Isian apa adanya: rupiah berupa angka saja, jumlah dan persen boleh memakai koma dan titik. */
 @Serializable
 internal data class PriceForm(
     /** Kosong = harga beli belum diisi. */
@@ -102,21 +103,7 @@ internal fun BigDecimal.toInput(): String =
     if (signum() == 0) "0" else stripTrailingZeros().toPlainString().replace('.', ',')
 
 private fun String.money(): Long? = toLongOrNull()
-internal fun String.decimal(): BigDecimal? = trimEnd(',').replace(',', '.').toBigDecimalOrNull()
-
-/** Rupiah: angka saja, tanpa nol di depan. */
-internal fun cleanMoney(input: String): String {
-    val digits = input.filter { it in '0'..'9' }.take(MAX_MONEY_DIGITS)
-    return digits.trimStart('0').ifEmpty { if (digits.isEmpty()) "" else "0" }
-}
-
-/** Jumlah atau persen: angka dengan satu koma dan paling banyak [maxFraction] angka di belakangnya. */
-internal fun cleanDecimal(input: String, maxDigits: Int = MAX_QTY_DIGITS, maxFraction: Int = 2): String {
-    val allowed = input.replace('.', ',').filter { it in '0'..'9' || it == ',' }
-    val whole = allowed.substringBefore(',').take(maxDigits).trimStart('0')
-    if (',' !in allowed) return whole.ifEmpty { if (allowed.isEmpty()) "" else "0" }
-    return whole.ifEmpty { "0" } + "," + allowed.substringAfter(',').replace(",", "").take(maxFraction)
-}
+internal fun String.decimal(): BigDecimal? = readNumber(this)
 
 internal fun PriceForm.withNewTier(): PriceForm {
     if (tiers.size >= MAX_TIERS) return this
@@ -187,6 +174,7 @@ private fun tierIssue(form: PriceForm, index: Int, tier: TierInput, unit: String
     val retail = form.retailValue
     return TierIssue(
         minQty = when {
+            isUnreadableNumber(tier.minQty) -> FieldIssue(UNREADABLE_NUMBER)
             minQty == null -> FieldIssue("Isi jumlahnya.", isMissing = true)
             minQty <= BigDecimal.ONE -> FieldIssue("Harus lebih dari 1 $unit.")
             previousQty != null && minQty <= previousQty ->
@@ -206,6 +194,7 @@ private fun tierIssue(form: PriceForm, index: Int, tier: TierInput, unit: String
 
 private fun discountIssue(form: PriceForm): FieldIssue? {
     if (form.discountKind == DiscountKind.NONE) return null
+    if (isUnreadableNumber(form.discountValue)) return FieldIssue(UNREADABLE_NUMBER)
     val value = form.discountValue.decimal() ?: return FieldIssue("Isi besar diskonnya, atau pilih Tidak ada.", isMissing = true)
     if (form.discountKind == DiscountKind.PERCENT) {
         val inRange = value >= BigDecimal.ONE && value <= BigDecimal(99)

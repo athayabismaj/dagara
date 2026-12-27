@@ -1069,6 +1069,8 @@ class RemoteAuthRepository private constructor(
                 tenantCode = auth.tenant.code,
                 tenantName = auth.tenant.name,
             )
+            // Hanya untuk menyebut nama di pemberitahuan, jadi tidak boleh menggagalkan masuk.
+            runSuspendCatching { localAppSettingsDataSource?.userNames?.remember(sessionUser.userId.orEmpty(), sessionUser.name) }
             if (!sessionUser.mustChangePassword) {
                 syncTenantSettingsBestEffort(auth.tenant.id, auth.tenant.code, auth.tenant.name)
                 runSuspendCatching { onLoginSuccess?.invoke() }

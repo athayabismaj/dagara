@@ -36,12 +36,15 @@ class DagaraApplication : Application() {
             )
         )
         CoroutineScope(Dispatchers.IO).launch {
+            // Membuka database selagi layar pertama disiapkan, jadi tidak menambah waktu tunggu.
+            if (!appContainer.databaseGate.open()) return@launch
             runCatching { StockAlertScheduler.followSession(this@DagaraApplication, appContainer.sessionManager.activeSessionFlow) }
         }
         CoroutineScope(Dispatchers.IO).launch {
             runCatching {
                 LocalTempFileCleaner.cleanLegacyBackupArtifacts(this@DagaraApplication)
             }
+            if (!appContainer.databaseGate.open()) return@launch
             runCatching {
                 val prefs = appContainer.localAppSettingsDataSource.getDevicePreferences()
                 id.dagara.app.ui.barcode.BarcodeFeedbackHelper.isSoundEnabled = prefs.scannerSoundFeedback

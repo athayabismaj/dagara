@@ -86,7 +86,7 @@ internal enum class PayMethod(val label: String, val apiValue: String) {
     TEMPO("Tempo", "TEMPO"),
 }
 
-/** Isian apa adanya: rupiah berupa angka saja, jumlah boleh memakai koma, tanggal ISO. */
+/** Isian apa adanya: rupiah berupa angka saja, jumlah boleh memakai koma dan titik, tanggal ISO. */
 @Serializable
 internal data class BarangMasukForm(
     val date: String,

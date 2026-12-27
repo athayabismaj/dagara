@@ -30,6 +30,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.dagara.app.data.model.CheckoutDiscount
+import id.dagara.app.ui.barcode.withoutScannedCodes
 import id.dagara.app.data.validation.charCount
 import id.dagara.app.data.validation.limitChars
 import id.dagara.app.ui.checkout.CheckoutUiState
@@ -109,6 +110,7 @@ internal fun DiskonSheet(
             KasirSummaryCard("${state.cartItems.productKindCount()} barang", "Subtotal ${preview.base}", preview.result, colors)
         }
         DiscountField(input, enabled = !isOffline && !isBusy, isError = preview.problem != null, onChange = { input = it }, colors = colors)
+        input.meaning?.let { KasirFieldNote(it, "diskon-arti", colors) }
         when {
             isOffline -> {
                 KasirFieldNote("Diskon butuh internet karena batasnya diperiksa server.", "diskon-offline", colors)
@@ -152,6 +154,7 @@ private fun DiscountField(input: DiskonInput, enabled: Boolean, isError: Boolean
         label = if (input.isPercent) "Besar diskon dalam persen" else "Potongan harga dalam rupiah",
         testTag = "diskon-besar",
         colors = colors,
+        modifier = Modifier.withoutScannedCodes(input.text) { _, before -> onChange(input.copy(text = before)) },
         enabled = enabled,
         isError = isError,
         keyboardOptions = KeyboardOptions(

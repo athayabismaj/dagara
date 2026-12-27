@@ -1,5 +1,7 @@
 package id.dagara.app.ui.kasir.kalkulator
 
+import id.dagara.app.ui.common.readNumber
+import id.dagara.app.ui.common.typeNumber
 import java.io.Serializable
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -141,16 +143,11 @@ internal fun hitungBahan(input: KalkulatorInput): HasilKalkulator? {
 
 private fun bulatKeAtas(kebutuhan: BigDecimal, isi: BigDecimal = BigDecimal.ONE): BigDecimal = kebutuhan.divide(isi, 0, RoundingMode.CEILING)
 
-/** "4,5" dan "4.5" sama-sama empat setengah. */
-private fun angka(teks: String): BigDecimal = teks.trim().replace(',', '.').toBigDecimalOrNull() ?: BigDecimal.ZERO
+/** "4,5" dan "4.5" sama-sama empat setengah; "1.500" seribu lima ratus. */
+private fun angka(teks: String): BigDecimal = readNumber(teks) ?: BigDecimal.ZERO
 
-/** Hanya angka dan satu koma, paling panjang delapan karakter. Titik dari keyboard menjadi koma. */
-internal fun rapikanUkuran(teks: String): String {
-    val bersih = teks.replace('.', ',').filter { it in '0'..'9' || it == ',' }
-    val koma = bersih.indexOf(',')
-    val satuKoma = if (koma < 0) bersih else bersih.substring(0, koma + 1) + bersih.substring(koma + 1).replace(",", "")
-    return satuKoma.take(8)
-}
+/** Ketikan ukuran; yang tidak terbaca ditolak dan [sebelum] tetap. */
+internal fun ketikUkuran(sebelum: String, teks: String): String = typeNumber(sebelum, teks, maxDigits = 8, maxDecimals = 3).text
 
 /** Paling banyak dua angka di belakang koma, ribuan dengan titik: 2.100 atau 1,44. */
 internal fun BigDecimal.tampil(): String = DecimalFormat("#,##0.##", INDONESIAN_SYMBOLS).apply { roundingMode = RoundingMode.HALF_UP }.format(this)

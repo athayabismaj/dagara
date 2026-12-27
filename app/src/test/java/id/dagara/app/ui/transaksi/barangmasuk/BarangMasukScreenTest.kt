@@ -185,6 +185,61 @@ class BarangMasukScreenTest {
         assertEquals("10", state.form!!.items.single().quantity)
     }
 
+    /** Setelah ditarik, kolomnya dilepas, jadi pindaian berikutnya memilih produk. */
+    private fun assertScanIsDiscarded(field: String, code: String) {
+        val digits = mapOf('0' to Key.Zero, '1' to Key.One, '2' to Key.Two, '5' to Key.Five)
+        setScreen(formState())
+        val before = state.form!!.items.single()
+        node(field).performScrollTo().performClick()
+        node(field).performKeyInput { (code.map(digits::getValue) + Key.Enter).forEach { pressKey(it, pressDurationMillis = 5) } }
+        composeRule.waitForIdle()
+        assertEquals(before, state.form!!.items.single())
+        node("$field-ditolak").assertTextContains("Barcode $code tidak dibaca", substring = true)
+        node("screen").performKeyInput { listOf(Key.Eight, Key.Nine, Key.Nine, Key.Enter).forEach { pressKey(it) } }
+        assertEquals(listOf("kode:899"), events)
+    }
+
+    @Test
+    fun `barcode 1500 di kolom jumlah tidak menjadi jumlah`() =
+        assertScanIsDiscarded("1-jumlah", "1500")
+
+    @Test
+    fun `barcode 0012 di kolom jumlah tidak menjadi jumlah`() =
+        assertScanIsDiscarded("1-jumlah", "0012")
+
+    @Test
+    fun `barcode 1500 di kolom harga tidak menjadi harga`() =
+        assertScanIsDiscarded("1-harga", "1500")
+
+    @Test
+    fun `angka yang diketik tangan lalu Enter tetap menjadi jumlah`() {
+        setScreen(formState())
+        node("1-jumlah").performScrollTo().performTextReplacement("")
+        node("1-jumlah").performClick().performKeyInput {
+            listOf(Key.One, Key.Five, Key.Zero, Key.Zero, Key.Enter).forEach {
+                pressKey(it)
+                advanceEventTime(180)
+            }
+        }
+        assertEquals("1500", state.form!!.items.single().quantity)
+    }
+
+    @Test
+    fun `arti angka bertitik tampil dan sama dengan yang dihitung`() {
+        setScreen(formState())
+        node("1-jumlah").performScrollTo().performTextReplacement("*1.500* lembar")
+        node("1-jumlah").assertTextContains("1.500")
+        node("1-jumlah-arti").assertTextContains("Dibaca 1.500 (seribu lima ratus)", substring = true)
+        assertEquals(0, BigDecimal(1500).compareTo(state.form!!.items.single().amounts()!!.baseQuantity))
+        node("1-jumlah").performTextReplacement("1.5")
+        node("1-jumlah-arti").assertTextContains("Dibaca 1,5.")
+        node("1-jumlah").performTextReplacement("2 5")
+        node("1-jumlah").assertTextContains("1.5")
+        node("1-jumlah-ditolak").assertTextContains("satu angka", substring = true)
+        node("1-harga").performScrollTo().performTextReplacement("Rp 15.000,00")
+        assertEquals("15000", state.form!!.items.single().price)
+    }
+
     @Test
     fun `enter di catatan membuat baris baru dan tidak menyimpan`() {
         setScreen(formState())

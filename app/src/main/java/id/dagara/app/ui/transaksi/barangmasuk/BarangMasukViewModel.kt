@@ -14,6 +14,7 @@ import id.dagara.app.data.repository.InventoryRepository
 import id.dagara.app.data.repository.ProductCatalogRepository
 import id.dagara.app.data.repository.PurchasingRepository
 import id.dagara.app.data.repository.RepositoryResult
+import id.dagara.app.data.repository.judgedByKeyAge
 import id.dagara.app.ui.produk.shared.SendStatus
 import id.dagara.app.ui.produk.shared.sendStatus
 import id.dagara.app.ui.transaksi.purchaseWaitMessage
@@ -79,6 +80,9 @@ internal class BarangMasukViewModel(
     /** Kiriman terakhir; isi yang sama memakai kunci yang sama. */
     private var attempt: Attempt? = savedState.get<String>(KEY_ATTEMPT)?.let { decodeOrNull(it) }
     private var pending: PendingPurchase? = null
+
+    /** Saat [pending] pertama kali dikirim. */
+    private var pendingSince = 0L
     private var loadJob: Job? = null
 
     init {
@@ -133,10 +137,13 @@ internal class BarangMasukViewModel(
         val record = sources.pendingSubmissions.load(pendingScope) ?: return false
         val saved = record.payloadJson?.let { decodeOrNull<PendingPurchase>(it) }
         if (saved == null) {
+            // Isinya rusak, jadi tidak bisa diperiksa lagi; hanya riwayat yang bisa menjawabnya.
             sources.pendingSubmissions.clear(pendingScope)
+            _state.update { it.copy(notice = UNREADABLE_PENDING) }
             return false
         }
         pending = saved
+        pendingSince = record.createdAt
         remember(Attempt(saved.content, saved.key))
         show(saved.form, saved.source)
         lock(saved, null)
@@ -324,7 +331,8 @@ internal class BarangMasukViewModel(
     }
 
     private suspend fun send(save: PendingPurchase, isRecheck: Boolean) {
-        val result = sources.purchasing.createPurchase(save.content.toCommand(save.key))
+        val answer = sources.purchasing.createPurchase(save.content.toCommand(save.key))
+        val result = if (isRecheck) answer.judgedByKeyAge(pendingSince, clockMillis()) else answer
         when (result.sendStatus(isRecheck)) {
             SendStatus.UNKNOWN -> {
                 keep(save, PendingSubmissionStatus.AMBIGUOUS)
@@ -395,8 +403,9 @@ internal class BarangMasukViewModel(
     // ---------- catatan di perangkat ----------
 
     private suspend fun keep(save: PendingPurchase, status: PendingSubmissionStatus): Boolean {
-        pending = save
         val millis = clockMillis()
+        if (pending?.key != save.key) pendingSince = millis
+        pending = save
         return sources.pendingSubmissions.save(
             PendingSubmissionRecord(
                 scope = pendingScope,
@@ -404,7 +413,7 @@ internal class BarangMasukViewModel(
                 intentJson = JSON.encodeToString(save.content),
                 payloadJson = JSON.encodeToString(save),
                 status = status,
-                createdAt = millis,
+                createdAt = pendingSince,
                 updatedAt = millis,
             ),
         )
@@ -439,6 +448,11 @@ internal class BarangMasukViewModel(
         const val KEY_ATTEMPT = "kiriman"
         const val CLOCK_MARGIN_SECONDS = 60L
         const val NOON = 12
+        val UNREADABLE_PENDING = SaveNotice(
+            title = "Periksa riwayat dulu",
+            message = "Ada nota barang masuk yang belum pasti tersimpan dan isinya tidak bisa dibaca lagi. Cek riwayat pembelian sebelum mencatatnya lagi.",
+            opensHistory = true,
+        )
     }
 }
 

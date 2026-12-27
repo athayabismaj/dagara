@@ -17,7 +17,6 @@ import androidx.compose.ui.unit.sp
 import id.dagara.app.ui.keuangan.formatRupiahFull
 import id.dagara.app.ui.keuangan.shared.DatePickModal
 import id.dagara.app.ui.keuangan.shared.formatDateWithYear
-import id.dagara.app.ui.produk.harga.cleanMoney
 import id.dagara.app.ui.produk.harga.moneyStyle
 import id.dagara.app.ui.produk.produkTextStyle
 import id.dagara.app.ui.produk.shared.ProdukFieldNote
@@ -83,6 +82,7 @@ internal fun NoteSection(content: BarangMasukContent) = with(content) {
                 style = textStyle.copy(placeholder = "Contoh: INV-1203"),
                 enabled = enabled,
                 inputModifier = Modifier.catchEnter(onEnter),
+                onScanned = onEnter,
             )
             ProdukPickerField(
                 label = "Tanggal diterima",
@@ -187,13 +187,14 @@ private fun PaidField(content: BarangMasukContent, payment: PaymentSummary) = wi
     ProdukFormField(
         label = "Jumlah dibayar",
         value = form.paid ?: payment.total.takeIf { it > 0L }?.toString().orEmpty(),
-        onValueChange = { typed -> edit { it.copy(paid = cleanMoney(typed)) } },
+        onValueChange = { typed -> edit { it.copy(paid = typed) } },
         colors = colors,
         testTag = "barang-masuk-dibayar",
         style = moneyStyle.copy(placeholder = "0"),
         enabled = enabled,
         error = state.check.paid.shown,
         inputModifier = Modifier.catchEnter(onEnter),
+        onScanned = onEnter,
         linkLabel = "Bayar penuh".takeIf { form.paid != null },
         onLinkClick = { edit { it.copy(paid = null) } },
     )
@@ -204,13 +205,14 @@ private fun DownPaymentFields(content: BarangMasukContent, payment: PaymentSumma
     ProdukFormField(
         label = "Uang muka (DP), opsional",
         value = form.downPayment,
-        onValueChange = { typed -> edit { it.copy(downPayment = cleanMoney(typed)) } },
+        onValueChange = { typed -> edit { it.copy(downPayment = typed) } },
         colors = colors,
         testTag = "barang-masuk-dp",
         style = moneyStyle.copy(placeholder = "0"),
         enabled = enabled,
         error = state.check.paid.shown,
         inputModifier = Modifier.catchEnter(onEnter),
+        onScanned = onEnter,
     )
     if (payment.paid > 0L) {
         MethodChoice(

@@ -19,6 +19,9 @@ interface PendingSubmissionDao {
     suspend fun getByScopePrefix(ownerUserId: String, scopePrefix: String): List<PendingSubmissionEntity>
 
     @Query("SELECT * FROM pending_submissions")
+    fun observeAll(): Flow<List<PendingSubmissionEntity>>
+
+    @Query("SELECT * FROM pending_submissions")
     suspend fun getAll(): List<PendingSubmissionEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)

@@ -90,6 +90,14 @@ class BarangMasukScreenshotTest {
     @Test @Config(qualifiers = "w390dp-h2050dp-night-mdpi")
     fun terisiGelap() = capture("terisi_gelap", DarkDagaraColors, filled)
 
+    private val dotted = formState(filledForm("1.500", "46000"))
+
+    @Test @Config(qualifiers = "w390dp-h1050dp-mdpi")
+    fun artiAngka() = capture("arti_angka", LightDagaraColors, dotted)
+
+    @Test @Config(qualifiers = "w390dp-h1050dp-night-mdpi")
+    fun artiAngkaGelapHurufBesar() = capture("arti_angka_gelap_besar", DarkDagaraColors, dotted, fontScale = 1.3f)
+
     @Test @Config(qualifiers = "w390dp-h1500dp-mdpi")
     fun catatYangBenar() = capture("catat_benar", LightDagaraColors, again)
 

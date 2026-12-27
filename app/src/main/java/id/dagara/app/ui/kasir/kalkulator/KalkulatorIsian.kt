@@ -44,6 +44,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import id.dagara.app.ui.barcode.withoutScannedCodes
+import id.dagara.app.ui.common.numberMeaning
+import id.dagara.app.ui.kasir.shared.KasirFieldNote
 import id.dagara.app.ui.dashboard.owner.berandaTextStyle
 import id.dagara.app.ui.theme.DagaraColorTokens
 
@@ -148,6 +151,9 @@ private fun KartuUkuran(colors: DagaraColorTokens, vararg ukuran: Ukuran) {
             }
         }
     }
+    ukuran.forEach { item ->
+        numberMeaning(item.nilai)?.let { KasirFieldNote(if (ukuran.size > 1) "${item.label}: $it" else it, "kalkulator-arti-${item.label}", colors) }
+    }
 }
 
 @Composable
@@ -157,13 +163,14 @@ private fun KolomUkuran(item: Ukuran, isLast: Boolean, colors: DagaraColorTokens
     val style = berandaTextStyle(22.sp, 30.sp, FontWeight.Bold, colors.teks, tabularNumbers = true)
     BasicTextField(
         value = item.nilai,
-        onValueChange = { item.onChange(rapikanUkuran(it)) },
+        onValueChange = { item.onChange(ketikUkuran(item.nilai, it)) },
         singleLine = true,
         interactionSource = interaction,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = if (isLast) ImeAction.Done else ImeAction.Next),
         cursorBrush = SolidColor(colors.fokus),
         textStyle = style,
         modifier = modifier
+            .withoutScannedCodes(item.nilai) { _, sebelum -> item.onChange(sebelum) }
             .semantics { contentDescription = "${item.label} dalam ${if (item.satuan == "m") "meter" else "meter persegi"}" }
             .testTag("kalkulator-ukuran-${item.label}"),
         decorationBox = { inner ->

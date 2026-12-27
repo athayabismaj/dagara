@@ -5,6 +5,9 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteOpenHelper
+import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import id.dagara.app.data.local.dao.AppSettingDao
 import id.dagara.app.data.local.dao.CachedServerTransactionDao
 import id.dagara.app.data.local.dao.CashExpenseDao
@@ -90,26 +93,36 @@ abstract class TbTerminalDatabase : RoomDatabase() {
     abstract fun offlineExpenseReportDao(): OfflineExpenseReportDao
 
     companion object {
+        /** Versi 15 adalah awal: HP toko mulai dari sini. Menaikkannya wajib disertai [MIGRATIONS]; dijaga DatabaseVersionGuardTest. */
         const val DATABASE_VERSION = 15
         const val DATABASE_NAME = "dagara_local.db"
+
+        /** Pembaruan isi database, berurutan sejak versi 15. Data tidak pernah dikosongkan; lihat docs/PENYELAMATAN_DATA.md. */
+        val MIGRATIONS: List<Migration> = emptyList()
 
         @Volatile
         private var instance: TbTerminalDatabase? = null
 
+        /** Diisi [DatabaseGate] milik aplikasi. */
+        @Volatile
+        var onDamaged: () -> Unit = {}
+
         fun getInstance(context: Context): TbTerminalDatabase {
             return instance ?: synchronized(this) {
-                instance ?: Room.databaseBuilder(
-                    context.applicationContext,
-                    TbTerminalDatabase::class.java,
-                    DATABASE_NAME
-                )
-                    // Pra-produksi: skema era Go boleh destruktif (v12→v13→v14→v15, lihat CLAUDE.md).
-                    // v15 (Fase 11c-3a) menambah stockUpdatedAt untuk delta sync stok /inventory/stock.
-                    // SETELAH go-live wajib Migration eksplisit tanpa fallback destruktif.
-                    .fallbackToDestructiveMigration(dropAllTables = true)
-                    .build()
-                    .also { instance = it }
+                instance ?: open(context.applicationContext, onDamaged = { onDamaged() }).also { instance = it }
             }
         }
+
+        /** Pengaturan yang sama untuk aplikasi dan test pembaruan. */
+        internal fun open(
+            context: Context,
+            name: String = DATABASE_NAME,
+            migrations: List<Migration> = MIGRATIONS,
+            helper: SupportSQLiteOpenHelper.Factory = FrameworkSQLiteOpenHelperFactory(),
+            onDamaged: () -> Unit = {},
+        ): TbTerminalDatabase = Room.databaseBuilder(context, TbTerminalDatabase::class.java, name)
+            .addMigrations(*migrations.toTypedArray())
+            .openHelperFactory(KeepDataOpenHelperFactory(helper, onDamaged))
+            .build()
     }
 }

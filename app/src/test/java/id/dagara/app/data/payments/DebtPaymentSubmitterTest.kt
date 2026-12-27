@@ -20,12 +20,13 @@ class DebtPaymentSubmitterTest {
     private var answer: RepositoryResult<String> = RepositoryResult.Success("ok")
     private val sent = mutableListOf<Pair<DebtPayment, String>>()
     private var keys = 0
+    private var nowMillis = 10L
     private val submitter = DebtPaymentSubmitter(
         type = DebtPaymentType.RECEIVABLE,
         partyId = "c-1",
         store = store,
         newKey = { "k${++keys}" },
-        clockMillis = { 10L },
+        clockMillis = { nowMillis },
         post = { payment, key ->
             assertEquals("ditulis ke HP sebelum berangkat", key, store.records.getValue(SCOPE).idempotencyKey)
             sent += payment to key
@@ -97,6 +98,30 @@ class DebtPaymentSubmitterTest {
         answer = error(409, "IDEMPOTENCY_KEY_REUSED")
         val refused = submitter.checkAgain(uncertain) as DebtPaymentResult.Refused
         assertTrue("tidak boleh mengaku belum tersimpan", refused.message.startsWith("Pembayaran sebelumnya sudah ada di server."))
+    }
+
+    @Test
+    fun recheckAfterTheServerForgotTheKey_sendsTheUserToThePaymentHistory() = runTest {
+        val refusals = listOf(error(500, "INTERNAL_SERVER_ERROR"), error(409, "RECEIVABLE_ALREADY_PAID"))
+        for (item in refusals) {
+            store.records.clear()
+            nowMillis = 10L
+            val uncertain = leaveUncertain()
+            nowMillis += 31L * 24L * 3_600_000L
+            answer = item
+            val refused = submitter.checkAgain(uncertain) as DebtPaymentResult.Refused
+            assertTrue(refused.message, refused.message.contains("Lihat tab Pembayaran dulu"))
+            assertFalse("bisa saja sudah tersimpan", refused.message.contains("tidak tersimpan"))
+            assertNull(submitter.uncertain())
+        }
+        for (item in listOf(error(401, "UNAUTHORIZED"), error(503, "SERVICE_UNAVAILABLE"), RepositoryResult.Exception(IOException()))) {
+            store.records.clear()
+            nowMillis = 10L
+            val uncertain = leaveUncertain()
+            nowMillis += 31L * 24L * 3_600_000L
+            answer = item
+            assertTrue("$item", submitter.checkAgain(uncertain) is DebtPaymentResult.Uncertain)
+        }
     }
 
     @Test

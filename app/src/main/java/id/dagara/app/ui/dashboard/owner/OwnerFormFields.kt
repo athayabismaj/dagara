@@ -37,6 +37,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import id.dagara.app.ui.common.typeRupiah
 import id.dagara.app.ui.components.AppSheetModal
 import id.dagara.app.ui.theme.Brand
 import id.dagara.app.ui.theme.FieldErrorColor
@@ -168,7 +169,7 @@ internal fun MoneyField(
     FormField(
         label = label,
         value = digits,
-        onValueChange = { raw -> onDigitsChange(raw.filter(Char::isDigit)) },
+        onValueChange = { raw -> onDigitsChange(typeRupiah(digits, raw).text) },
         placeholder = placeholder,
         prefixText = "Rp",
         errorText = errorText,

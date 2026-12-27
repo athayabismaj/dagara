@@ -13,6 +13,8 @@ class SyncWorker(
 ) : CoroutineWorker(appContext, workerParams) {
     override suspend fun doWork(): Result {
         val app = applicationContext as? DagaraApplication ?: return Result.failure()
+        // Antreannya tidak hilang: dicoba lagi setelah database bisa dibuka.
+        if (!app.appContainer.databaseGate.open()) return Result.retry()
         val isSyncNow = inputData.getBoolean(KEY_IS_SYNC_NOW, false)
         val includeFailed = inputData.getBoolean(KEY_INCLUDE_FAILED, false)
         return executeSyncWork(

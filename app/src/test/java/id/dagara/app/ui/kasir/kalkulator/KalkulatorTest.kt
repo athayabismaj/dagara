@@ -81,9 +81,10 @@ class KalkulatorTest {
     fun `koma dan titik dibaca sama`() {
         assertEquals(keramik("4.5", "3.25"), keramik("4,5", "3,25"))
         assertEquals("14,63 m²", keramik("4,5", "3,25").rincian("Luas bersih"))
-        assertEquals("4,5", rapikanUkuran("4.5"))
-        assertEquals("4,55", rapikanUkuran("4,5,5 m"))
-        assertEquals("12345678", rapikanUkuran("1234567890"))
+        assertEquals("4.5", ketikUkuran("4.", "4.5"))
+        assertEquals("4", ketikUkuran("4", "4,5,5 m"))
+        assertEquals("12345678", ketikUkuran("12345678", "123456789"))
+        assertEquals("1.500 m²", cat("1.500", LapisanCat.SATU)!!.rincian("Total sapuan"))
     }
 
     @Test

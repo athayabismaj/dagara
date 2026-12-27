@@ -59,6 +59,7 @@ import androidx.compose.ui.window.Dialog
 import id.dagara.app.data.model.CashExpense
 import id.dagara.app.data.model.CashSession
 import id.dagara.app.data.model.isCashUncounted
+import id.dagara.app.ui.common.typeRupiah
 import id.dagara.app.ui.kasharian.ShiftStatusTone
 import id.dagara.app.ui.kasharian.differenceAmount
 import id.dagara.app.ui.kasharian.displayCashAmount
@@ -701,7 +702,7 @@ internal fun ForceCloseShiftDialog(
                 Spacer(modifier = Modifier.height(6.dp))
                 SingleFocusField(
                     value = cashDigits,
-                    onValueChange = { next -> cashDigits = next.filter { it.isDigit() } },
+                    onValueChange = { next -> cashDigits = typeRupiah(cashDigits, next).text },
                     placeholder = "0",
                     keyboardType = KeyboardType.Number,
                     colors = colors,

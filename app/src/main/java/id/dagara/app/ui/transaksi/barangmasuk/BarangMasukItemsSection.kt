@@ -35,10 +35,9 @@ import id.dagara.app.ui.keuangan.components.KeuanganIcons
 import id.dagara.app.ui.keuangan.formatRupiahFull
 import id.dagara.app.ui.produk.ProdukIcons
 import id.dagara.app.ui.produk.harga.FieldPair
-import id.dagara.app.ui.produk.harga.cleanDecimal
-import id.dagara.app.ui.produk.harga.cleanMoney
 import id.dagara.app.ui.produk.harga.decimal
 import id.dagara.app.ui.produk.harga.moneyStyle
+import id.dagara.app.ui.produk.harga.quantityStyle
 import id.dagara.app.ui.produk.produkTextStyle
 import id.dagara.app.ui.produk.shared.ProdukFieldNote
 import id.dagara.app.ui.produk.shared.ProdukFieldStyle
@@ -117,21 +116,22 @@ private fun ItemCard(content: BarangMasukContent, item: ItemInput) = with(conten
                 ProdukFormField(
                     label = "Jumlah masuk",
                     value = item.quantity,
-                    onValueChange = { typed -> actions.onEditItem(item.id) { it.copy(quantity = cleanDecimal(typed)) } },
+                    onValueChange = { typed -> actions.onEditItem(item.id) { it.copy(quantity = typed) } },
                     colors = colors,
                     testTag = "$tag-jumlah",
                     modifier = modifier,
-                    style = ProdukFieldStyle(suffix = unit, placeholder = "0", keyboardType = KeyboardType.Decimal),
+                    style = quantityStyle.copy(suffix = unit, placeholder = "0"),
                     enabled = enabled,
                     error = check.quantity.shown,
                     inputModifier = Modifier.catchEnter(onEnter),
+                    onScanned = onEnter,
                 )
             },
             second = { modifier ->
                 ProdukFormField(
                     label = "Harga per $unit",
                     value = item.price,
-                    onValueChange = { typed -> actions.onEditItem(item.id) { it.copy(price = cleanMoney(typed)) } },
+                    onValueChange = { typed -> actions.onEditItem(item.id) { it.copy(price = typed) } },
                     colors = colors,
                     testTag = "$tag-harga",
                     modifier = modifier,
@@ -139,6 +139,7 @@ private fun ItemCard(content: BarangMasukContent, item: ItemInput) = with(conten
                     enabled = enabled,
                     error = check.price.shown,
                     inputModifier = Modifier.catchEnter(onEnter),
+                    onScanned = onEnter,
                 )
             },
         )

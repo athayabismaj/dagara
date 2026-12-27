@@ -7,6 +7,8 @@ import id.dagara.app.data.model.SecondaryUnit
 import id.dagara.app.data.remote.v1.ProductWriteBody
 import id.dagara.app.data.validation.charCount
 import id.dagara.app.data.validation.limitChars
+import id.dagara.app.ui.common.UNREADABLE_NUMBER
+import id.dagara.app.ui.common.isUnreadableNumber
 import id.dagara.app.ui.produk.harga.DiscountKind
 import id.dagara.app.ui.produk.harga.PriceBase
 import id.dagara.app.ui.produk.harga.PriceForm
@@ -193,8 +195,11 @@ internal fun checkProdukForm(form: ProdukForm, base: ProdukBase?): ProdukFormChe
                 form.secondUnit == null -> put(FormField.SECOND_UNIT, "Pilih satuan kedua, atau matikan sakelarnya.")
                 form.secondUnit.id == form.unit?.id -> put(FormField.SECOND_UNIT, "Harus berbeda dari satuan dasar.")
             }
-            if (factor == null || factor <= BigDecimal.ONE) put(FormField.SECOND_FACTOR, "Isinya harus lebih dari 1.")
+            if (isUnreadableNumber(form.secondFactor)) put(FormField.SECOND_FACTOR, UNREADABLE_NUMBER)
+            else if (factor == null || factor <= BigDecimal.ONE) put(FormField.SECOND_FACTOR, "Isinya harus lebih dari 1.")
         }
+        if (isUnreadableNumber(form.openingStock)) put(FormField.OPENING_STOCK, UNREADABLE_NUMBER)
+        if (isUnreadableNumber(form.minStock)) put(FormField.MIN_STOCK, UNREADABLE_NUMBER)
     }
     val missing = buildList {
         if (form.name.isBlank()) add("nama")

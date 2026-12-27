@@ -65,6 +65,8 @@ class TenantRecoveryPinVerifier(
     private val clockMillis: () -> Long = { System.currentTimeMillis() },
     private val elapsedRealtimeMillis: () -> Long = { defaultElapsedRealtimeMillis() },
     private val bootCountProvider: () -> Long? = { 1L },
+    /** `false`: percobaan yang habis hanya memperpanjang tunggu, karena verifier yang dicabut membuka jalan tanpa PIN. */
+    private val revokesAtMaxAttempts: Boolean = true,
 ) {
     private val mutex = Mutex()
 
@@ -122,7 +124,7 @@ class TenantRecoveryPinVerifier(
                 val existingLockout = verifierStore.readRecoveryLockout(plan.lockoutKey)
                 val nextFailures = (existingLockout?.failedAttempts ?: 0) + 1
 
-                if (nextFailures >= DefaultPinUnlockService.OFFLINE_MAX_FAILED_ATTEMPTS) {
+                if (revokesAtMaxAttempts && nextFailures >= DefaultPinUnlockService.OFFLINE_MAX_FAILED_ATTEMPTS) {
                     verifierStore.clearTenantRecoveryVerifiers(oldTenantId)
                     return@withLock TenantRecoveryPinResult.RevokedMaxAttempts(
                         "Batas percobaan PIN terlampaui. Verifier PIN usaha lama telah dicabut."

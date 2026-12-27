@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.sp
 import id.dagara.app.data.repository.CashierSyncItemKind
 import id.dagara.app.data.repository.CashierSyncItemStatus
 import id.dagara.app.data.repository.CashierSyncItemUi
+import id.dagara.app.data.sync.OtherUserUncertain
 import id.dagara.app.ui.cashier.sync.CashierSyncUiState
 import id.dagara.app.ui.cashier.sync.SyncRawPayloadButton
 import id.dagara.app.ui.components.OfflineSessionAgeBanner
@@ -62,6 +63,7 @@ internal fun ColumnScope.SyncPageContent(
     state.clockWarning?.let { SettingsWarning(it.message, colors, Modifier.testTag("sync-clock-warning")) }
 
     SyncStatusCard(state, colors, onSendNow, onCheckConnection)
+    if (onOpenReviews != null) OtherUsersUncertainCard(state.otherUsersUncertain, colors)
 
     if (state.items.isEmpty()) {
         SettingsHint(
@@ -154,6 +156,23 @@ private fun SyncStatusCard(
     }
 }
 
+/** Untuk pemilik: siapa yang perlu masuk di HP ini, tanpa menyebut isi catatannya. */
+@Composable
+private fun OtherUsersUncertainCard(users: List<OtherUserUncertain>, colors: DagaraColorTokens) {
+    if (users.isEmpty()) return
+    SettingsCard(title = "Belum pasti di akun lain", colors = colors, modifier = Modifier.testTag("sync-other-uncertain")) {
+        users.forEach { SettingsWarning(it.explain(), colors) }
+    }
+}
+
+internal fun OtherUserUncertain.explain(): String {
+    val who = userName ?: "Akun lain"
+    val login = userName ?: "pemilik akunnya"
+    val age = if (count == 1) "sudah $oldestAgeDays hari" else "yang terlama sudah $oldestAgeDays hari"
+    return "$who punya $count catatan belum pasti di HP ini, $age. Minta $login masuk di HP ini, buka Sinkronisasi, " +
+        "lalu ikuti petunjuk Periksa lagi."
+}
+
 @Composable
 private fun SyncItemRow(
     item: CashierSyncItemUi,
@@ -176,6 +195,7 @@ private fun SyncItemRow(
         SettingsHint(
             text = listOfNotNull(
                 formatSyncTime(item.createdAtMillis),
+                "sudah ${item.ageDays} hari".takeIf { item.ageDays > 0 },
                 item.documentNumber?.takeIf { it.isNotBlank() && it !in item.summary },
                 item.errorCode?.takeIf(String::isNotBlank)?.let { "Kode masalah $it" },
             ).joinToString(" · "),

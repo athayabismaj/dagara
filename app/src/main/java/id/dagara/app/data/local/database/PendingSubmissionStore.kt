@@ -76,10 +76,10 @@ object PendingSubmissionScopes {
 
     fun isObsolete(scope: String): Boolean = OBSOLETE_PREFIXES.any(scope.trim()::startsWith)
 
-    /** Menghapusnya karena umur bisa membuat uang tercatat dua kali, atau hasilnya tidak pernah diketahui kasir. */
+    /** Menghapusnya karena umur bisa membuat uang atau stok tercatat dua kali, atau hasilnya tidak pernah diketahui pengguna. */
     fun neverExpires(scope: String): Boolean = isCheckout(scope) || isCashEntry(scope) || isShiftState(scope) ||
         isReceivableBatchPayment(scope) || isSupplierBatchPayment(scope) || isReversal(scope) || isReceivableCancel(scope) ||
-        isSupplierCancel(scope)
+        isSupplierCancel(scope) || isPurchaseCreate(scope) || isPurchaseVoid(scope) || isStockAdjust(scope) || isProductSave(scope)
 
     /** Penjualan yang belum pasti tidak pernah kedaluwarsa: menghapusnya bisa membuat pesanan terjual dua kali. */
     fun isCheckout(scope: String): Boolean =
@@ -91,6 +91,8 @@ object PendingSubmissionScopes {
 
     /** Simpan produk dan harganya. */
     private val PRODUCT_SAVE_PREFIXES = listOf(PRODUCT_PRICING_PREFIX, PRODUCT_CREATE_PREFIX, PRODUCT_EDIT_PREFIX)
+
+    fun isProductSave(scope: String): Boolean = PRODUCT_SAVE_PREFIXES.any(scope.trim()::startsWith)
 
     /** Terpisah per usaha dan per produk; pemilik barisnya (`ownerUserId`) memisahkan per pengguna. */
     fun productPricing(tenantId: String?, productId: String): String =
@@ -119,9 +121,11 @@ object PendingSubmissionScopes {
     fun purchaseVoid(tenantId: String?, purchaseId: String): String =
         "$PURCHASE_VOID_PREFIX${tenantId?.trim().orEmpty()}:${purchaseId.trim()}"
 
-    fun isPurchase(scope: String): Boolean = scope.trim().let {
-        it == PURCHASE || it.startsWith(PURCHASE_CREATE_PREFIX) || it.startsWith(PURCHASE_VOID_PREFIX)
-    }
+    fun isPurchaseCreate(scope: String): Boolean = scope.trim().startsWith(PURCHASE_CREATE_PREFIX)
+
+    fun isPurchaseVoid(scope: String): Boolean = scope.trim().startsWith(PURCHASE_VOID_PREFIX)
+
+    fun isPurchase(scope: String): Boolean = scope.trim() == PURCHASE || isPurchaseCreate(scope) || isPurchaseVoid(scope)
 
     /** Barang masuk dan penyesuaian stok usaha lain tidak pernah dihitung atau ditampilkan, walau penggunanya sama. */
     fun isOfOtherTenant(scope: String, tenantId: String?): Boolean {
@@ -315,7 +319,8 @@ class RoomPendingSubmissionStore(
                 payloadJson = record.payloadJson,
                 status = record.status.name,
                 schemaVersion = record.schemaVersion,
-                createdAt = record.createdAt,
+                // "Periksa lagi" menulis ulang catatannya; umurnya tetap dihitung dari kiriman pertama.
+                createdAt = minOf(record.createdAt, sameKeyExisting?.createdAt?.takeIf { it > 0L } ?: record.createdAt),
                 updatedAt = record.updatedAt,
                 createdAtElapsedMillis = resolvedElapsed,
                 bootCount = resolvedBootCount,

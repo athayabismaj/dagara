@@ -120,7 +120,7 @@ class KeranjangFlowTest {
             field().performTextReplacement("")
             typed.forEach { field().performTextInput(it.toString()) }
             assertEquals(typed, "2.5", quantity())
-            field().assertTextContains("2,5")
+            field().assertTextContains(typed)
         }
     }
 
@@ -170,6 +170,31 @@ class KeranjangFlowTest {
         assertEquals(listOf("12345"), scans)
         assertEquals("2", quantity())
         field().assertTextContains("2")
+    }
+
+    private fun assertScanKeepsQuantity(code: String, isEmptied: Boolean) {
+        open()
+        field().performClick()
+        if (isEmptied) field().performTextReplacement("")
+        rule.waitForIdle()
+        press("$code\n")
+        assertEquals("2", quantity())
+        assertEquals(listOf(code), scans)
+    }
+
+    @Test fun `barcode 1500 tidak menjadi jumlah`() = assertScanKeepsQuantity("1500", isEmptied = false)
+    @Test fun `barcode 0012 tidak menjadi jumlah`() = assertScanKeepsQuantity("0012", isEmptied = false)
+    @Test fun `barcode 1500 di kolom yang dikosongkan tidak menjadi jumlah`() = assertScanKeepsQuantity("1500", isEmptied = true)
+    @Test fun `barcode 0012 di kolom yang dikosongkan tidak menjadi jumlah`() = assertScanKeepsQuantity("0012", isEmptied = true)
+
+    @Test fun `arti angka bertitik tampil di bawah kolom jumlah`() {
+        open()
+        field().performTextReplacement("1.500")
+        assertEquals("1500", quantity())
+        rule.onNodeWithText("Dibaca 1.500 (seribu lima ratus). Kalau maksudnya 1,5, tulis dengan koma.").assertIsDisplayed()
+        field().performImeAction()
+        rule.waitForIdle()
+        rule.onNodeWithTag("keranjang-pesan-jumlah-id-A").assertDoesNotExist()
     }
 
     @Test fun `mengganti satuan menghitung ulang harga dan isinya`() {
@@ -282,6 +307,6 @@ class KeranjangFlowTest {
     }
 
     private companion object {
-        val KEYS = mapOf('1' to Key.One, '2' to Key.Two, '3' to Key.Three, '4' to Key.Four, '5' to Key.Five, '\n' to Key.Enter)
+        val KEYS = mapOf('0' to Key.Zero, '1' to Key.One, '2' to Key.Two, '3' to Key.Three, '4' to Key.Four, '5' to Key.Five, '\n' to Key.Enter)
     }
 }

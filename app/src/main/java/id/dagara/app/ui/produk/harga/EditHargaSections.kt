@@ -35,6 +35,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.dagara.app.data.costing.ProductMargin
+import id.dagara.app.ui.common.NumberRule
 import id.dagara.app.ui.dashboard.owner.ThousandSeparatorVisualTransformation
 import id.dagara.app.ui.keuangan.formatRupiahFull
 import id.dagara.app.ui.produk.ProdukIcons
@@ -50,7 +51,8 @@ import id.dagara.app.ui.produk.shared.marginText
 import id.dagara.app.ui.produk.shared.priceNotes
 import id.dagara.app.ui.theme.DagaraColorTokens
 
-internal val moneyStyle = ProdukFieldStyle(prefix = "Rp", visualTransformation = ThousandSeparatorVisualTransformation)
+internal val moneyStyle = ProdukFieldStyle(prefix = "Rp", visualTransformation = ThousandSeparatorVisualTransformation, number = NumberRule.RUPIAH)
+internal val quantityStyle = ProdukFieldStyle(keyboardType = KeyboardType.Decimal, number = NumberRule())
 
 /** Isian, hasil pemeriksaan, dan pratinjau yang dipakai kartu harga di Edit harga dan formulir produk. */
 internal class EditHargaContent(
@@ -123,7 +125,7 @@ internal fun CostFields(content: EditHargaContent) = with(content) {
         ProdukFormField(
             label = "Harga beli (HPP) per ${base.unit}",
             value = form.cost,
-            onValueChange = { typed -> onEdit { it.copy(cost = cleanMoney(typed)) } },
+            onValueChange = { typed -> onEdit { it.copy(cost = typed) } },
             colors = colors,
             testTag = "$tag-hpp",
             style = moneyStyle.copy(isLarge = true, placeholder = "Belum diisi"),
@@ -172,7 +174,7 @@ internal fun SellingFields(content: EditHargaContent) = with(content) {
             ProdukFormField(
                 label = "Harga retail",
                 value = form.retail,
-                onValueChange = { typed -> onEdit { it.copy(retail = cleanMoney(typed)) } },
+                onValueChange = { typed -> onEdit { it.copy(retail = typed) } },
                 colors = colors,
                 testTag = "$tag-retail",
                 modifier = modifier,
@@ -186,7 +188,7 @@ internal fun SellingFields(content: EditHargaContent) = with(content) {
             ProdukFormField(
                 label = "Harga kontraktor",
                 value = form.contractor,
-                onValueChange = { typed -> onEdit { it.copy(contractor = cleanMoney(typed)) } },
+                onValueChange = { typed -> onEdit { it.copy(contractor = typed) } },
                 colors = colors,
                 testTag = "$tag-kontraktor",
                 modifier = modifier,
@@ -232,13 +234,11 @@ private fun DiscountFields(content: EditHargaContent) = with(content) {
             ProdukFormField(
                 label = if (isPercent) "Besar diskon" else "Potongan per ${base.unit}",
                 value = form.discountValue,
-                onValueChange = { typed ->
-                    onEdit { it.copy(discountValue = if (isPercent) cleanDecimal(typed, maxDigits = 3) else cleanMoney(typed)) }
-                },
+                onValueChange = { typed -> onEdit { it.copy(discountValue = typed) } },
                 colors = colors,
                 testTag = "$tag-diskon",
                 modifier = Modifier.padding(top = 12.dp),
-                style = if (isPercent) ProdukFieldStyle(suffix = "%", keyboardType = KeyboardType.Decimal) else moneyStyle,
+                style = if (isPercent) quantityStyle.copy(suffix = "%", number = NumberRule(maxDigits = 3)) else moneyStyle,
                 enabled = enabled,
                 error = serverMessage ?: check.discount?.takeIf { !it.isMissing }?.message,
                 helper = {
@@ -392,11 +392,11 @@ private fun TierFields(content: EditHargaContent, index: Int, tier: TierInput) =
                 ProdukFormField(
                     label = "Mulai beli",
                     value = tier.minQty,
-                    onValueChange = { typed -> edit { it.copy(minQty = cleanDecimal(typed)) } },
+                    onValueChange = { typed -> edit { it.copy(minQty = typed) } },
                     colors = colors,
                     testTag = "$tag-jumlah-$number",
                     modifier = modifier,
-                    style = ProdukFieldStyle(suffix = base.unit, keyboardType = KeyboardType.Decimal),
+                    style = quantityStyle.copy(suffix = base.unit),
                     enabled = enabled,
                     error = fromServer(ServerIssueField.TIER_MIN_QTY) ?: issue.minQty?.takeIf { !it.isMissing }?.message,
                 )
@@ -405,7 +405,7 @@ private fun TierFields(content: EditHargaContent, index: Int, tier: TierInput) =
                 ProdukFormField(
                     label = "Harga per ${base.unit}",
                     value = tier.price,
-                    onValueChange = { typed -> edit { it.copy(price = cleanMoney(typed)) } },
+                    onValueChange = { typed -> edit { it.copy(price = typed) } },
                     colors = colors,
                     testTag = "$tag-grosir-$number",
                     modifier = modifier,

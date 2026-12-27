@@ -26,6 +26,7 @@ class CatalogSyncWorker(
     override suspend fun doWork(): Result {
         val app = applicationContext as? DagaraApplication ?: return Result.failure()
         val container = app.appContainer
+        if (!container.databaseGate.open()) return Result.success()
         val session = container.sessionManager
         val hasUser = session.readSessionUser() != null
         val requiresPin = session.pinUnlockRequiredFlow.value

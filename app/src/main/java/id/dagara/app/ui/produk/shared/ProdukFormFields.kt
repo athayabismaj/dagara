@@ -30,7 +30,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -57,6 +59,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.dagara.app.ui.keuangan.components.KeuanganIcons
 import id.dagara.app.ui.keuangan.shared.ListCard
+import id.dagara.app.ui.barcode.scannedCodeIgnored
+import id.dagara.app.ui.barcode.withoutScannedCodes
+import id.dagara.app.ui.common.NumberRule
 import id.dagara.app.ui.keuangan.shared.segmentPillStyle
 import id.dagara.app.ui.produk.produkTextStyle
 import id.dagara.app.ui.theme.DagaraColorTokens
@@ -85,6 +90,8 @@ internal data class ProdukFieldStyle(
     val singleLine: Boolean = true,
     val keyboardType: KeyboardType = KeyboardType.Number,
     val visualTransformation: VisualTransformation = VisualTransformation.None,
+    /** Diisi untuk kolom angka: ketikan dan tempelan dibaca dengan satu aturan yang sama. */
+    val number: NumberRule? = null,
 )
 
 /** Kolom isian berlabel; [error] merah menggantikan [helper] di bawahnya. */
@@ -103,17 +110,51 @@ internal fun ProdukFormField(
     inputModifier: Modifier = Modifier,
     /** Diisi bila tombol keyboard menyelesaikan isian, bukan pindah ke kolom berikutnya. */
     onDone: (() -> Unit)? = null,
+    /** Barcode terpindai ke kolom angka ini dan sudah ditarik lagi. */
+    onScanned: () -> Unit = {},
     /** Tautan di kanan label, mis. "Bayar penuh". */
     linkLabel: String? = null,
     onLinkClick: () -> Unit = {},
     helper: @Composable (() -> Unit)? = null,
 ) {
+    // Penjelasan untuk isi kolom tertentu; hilang sendiri begitu isinya berubah.
+    var refused by remember { mutableStateOf<Pair<String, String>?>(null) }
+    val number = style.number
+    val onType: (String) -> Unit = if (number == null) {
+        onValueChange
+    } else {
+        { typed ->
+            val read = number.type(value, typed)
+            val isRefused = read.message != null && read.text == value
+            refused = read.message?.let { read.text to it }
+            if (!isRefused) onValueChange(read.text)
+        }
+    }
+    val guarded = if (number == null) {
+        inputModifier
+    } else {
+        Modifier.withoutScannedCodes(value) { code, before ->
+            refused = before to scannedCodeIgnored(code)
+            onValueChange(before)
+            onScanned()
+        }.then(inputModifier)
+    }
     Column(modifier = modifier.fillMaxWidth()) {
         LabelRow(label, linkLabel, enabled, colors, testTag, onLinkClick)
-        FieldBox(label, value, onValueChange, colors, testTag, style, enabled, error, inputModifier, onDone)
-        FieldFooter(error, helper, colors, testTag)
+        FieldBox(label, value, onType, colors, testTag, style, enabled, error, guarded, onDone)
+        val reason = refused?.takeIf { it.first == value }?.second
+        val meaning = number?.meaning(value)
+        when {
+            reason != null -> NumberNote(reason, colors.teksPeringatan, "$testTag-ditolak")
+            error != null || meaning == null -> FieldFooter(error, helper, colors, testTag)
+        }
+        if (meaning != null) NumberNote(meaning, colors.teks, "$testTag-arti")
     }
 }
+
+@Composable
+private fun NumberNote(text: String, color: Color, testTag: String) =
+    ProdukFieldNote(text, color, Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag(testTag), FontWeight.Medium)
 
 @Composable
 private fun ProdukFieldLabel(label: String, colors: DagaraColorTokens, modifier: Modifier = Modifier) = Text(

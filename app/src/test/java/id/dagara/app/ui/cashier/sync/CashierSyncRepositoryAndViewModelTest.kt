@@ -36,10 +36,12 @@ import id.dagara.app.data.sync.BackendStatus
 import id.dagara.app.data.sync.CashSessionActiveBlockingMatcher
 import id.dagara.app.data.sync.NetworkConnectivity
 import id.dagara.app.data.sync.OfflineStatusRepository
+import id.dagara.app.data.sync.OtherUserUncertain
 import id.dagara.app.data.sync.SyncNowScheduleResult
 import id.dagara.app.data.sync.SyncRunOutcome
 import id.dagara.app.data.sync.SyncRunSummary
 import id.dagara.app.data.sync.TrustedOfflineClock
+import id.dagara.app.ui.sync.explain
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -192,6 +194,42 @@ class CashierSyncRepositoryAndViewModelTest {
             login("kasir-a", "KASIR", "usaha-1")
             assertTrue(repository.observeSnapshot().first().items.isEmpty())
             assertEquals(0, offlineStatusRepository.status.first().pendingSubmissionCount)
+        }
+    }
+
+    /** Pemilik melihat siapa yang masih punya catatan lama dan berapa, tanpa isinya. Yang baru atau milik usaha lain tidak ikut. */
+    @Test
+    fun oldUncertainRecordsOfOtherAccountsAreCountedByNameWithoutTheirContent() = runBlocking {
+        withTimeout(10_000L) {
+            val day = 86_400_000L
+            suspend fun leave(owner: String, scope: String, ageDays: Int, status: PendingSubmissionStatus = PendingSubmissionStatus.AMBIGUOUS) =
+                database.pendingSubmissionDao().upsert(
+                    PendingSubmissionEntity(
+                        ownerUserId = owner, scope = scope, idempotencyKey = "k-$scope",
+                        intentJson = "amount=987654|category=Rahasia|description=Rahasia", status = status.name,
+                        createdAt = fakeClockMillis - ageDays * day, updatedAt = fakeClockMillis,
+                    ),
+                )
+            settings.userNames.remember("kasir-b", "Andi")
+            leave("kasir-b", PendingSubmissionScopes.cashOut("s-1"), ageDays = 5)
+            leave("kasir-b", PendingSubmissionScopes.cashIn("s-2"), ageDays = 9)
+            leave("kasir-b", PendingSubmissionScopes.cashIn("s-3"), ageDays = 0)
+            leave("kasir-c", PendingSubmissionScopes.checkoutOrder("o-1"), ageDays = 2)
+            leave("kasir-d", PendingSubmissionScopes.purchaseCreate("usaha-2"), ageDays = 30)
+            leave("kasir-e", PendingSubmissionScopes.LAST_SALE, ageDays = 30)
+            leave("pemilik", PendingSubmissionScopes.cashOut("s-9"), ageDays = 4, status = PendingSubmissionStatus.IN_FLIGHT)
+            sessionManager.updateSessionUser(
+                SessionUser(name = "Bu Rina", role = "OWNER", isActive = true, userId = "pemilik", tenantId = "usaha-1"),
+            )
+
+            val snapshot = repository.observeSnapshot().first { it.items.isNotEmpty() && it.otherUsersUncertain.isNotEmpty() }
+
+            assertEquals(listOf(OtherUserUncertain("Andi", 2, 9), OtherUserUncertain(null, 1, 2)), snapshot.otherUsersUncertain)
+            val shown = snapshot.otherUsersUncertain.joinToString { it.explain() }
+            listOf("987", "Rahasia", "kasir-").forEach { assertFalse(shown, shown.contains(it)) }
+            val own = snapshot.items.single()
+            assertEquals(4, own.ageDays)
+            assertEquals("kiriman yang terputus empat hari lalu tidak sedang dikirim", CashierSyncItemStatus.NEEDS_CHECK, own.status)
         }
     }
 

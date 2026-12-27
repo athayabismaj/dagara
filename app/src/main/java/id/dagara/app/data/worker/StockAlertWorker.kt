@@ -18,7 +18,6 @@ import androidx.work.WorkerParameters
 import id.dagara.app.DagaraApplication
 import id.dagara.app.MainActivity
 import id.dagara.app.R
-import id.dagara.app.data.local.database.TbTerminalDatabase
 import id.dagara.app.data.local.entity.LocalProductEntity
 import id.dagara.app.data.session.SessionUser
 import java.math.BigDecimal
@@ -49,10 +48,11 @@ class StockAlertWorker(
 
     override suspend fun doWork(): Result {
         // Pekerjaan yang terjadwal dari versi lama masih bisa berjalan di HP kasir sebelum aplikasinya dibuka lagi.
-        val user = (context.applicationContext as? DagaraApplication)?.appContainer?.sessionManager?.readSessionUser()
-        if (!StockAlertScheduler.isFor(user)) return Result.success()
+        val container = (context.applicationContext as? DagaraApplication)?.appContainer ?: return Result.success()
+        if (!StockAlertScheduler.isFor(container.sessionManager.readSessionUser())) return Result.success()
+        if (!container.databaseGate.open()) return Result.success()
         return try {
-            val database = TbTerminalDatabase.getInstance(context)
+            val database = container.localDatabase
             val lowStockProducts = database.productDao().getLowStockProducts()
 
             if (lowStockProducts.isNotEmpty()) {

@@ -33,17 +33,33 @@ sealed interface TenantIsolationResult {
         val pendingSubmissionsCount: Int,
         val openCashSessionsCount: Int,
         val currentTenantCode: String? = null,
+        val parkedOrders: List<ParkedOrders> = emptyList(),
     ) : TenantIsolationResult {
         val totalBlockingSyncCount: Int
             get() = pendingSyncCount + failedSyncCount + inReviewSyncCount + pendingSubmissionsCount
+
+        /** Tidak ada yang bisa dikirim: hanya kasirnya yang bisa menyelesaikan pesanannya. */
+        val isOnlyParkedOrders: Boolean
+            get() = parkedOrders.isNotEmpty() && totalBlockingSyncCount == 0 && openCashSessionsCount == 0
 
         fun toIndonesianMessage(): String {
             val unfinished = listOfNotNull(
                 "$totalBlockingSyncCount data belum terkirim".takeIf { totalBlockingSyncCount > 0 },
                 "$openCashSessionsCount shift belum ditutup".takeIf { openCashSessionsCount > 0 },
+                parkedOrdersText(),
             ).joinToString(" dan ").ifBlank { "data yang belum terkirim" }
             val store = currentTenantName?.takeIf(String::isNotBlank)?.let { "Usaha $it" } ?: "Usaha sebelumnya"
-            return "$store masih punya $unfinished di HP ini. Selesaikan dulu supaya tidak ada transaksi yang hilang."
+            val nextStep = when {
+                parkedOrders.isEmpty() -> "Selesaikan dulu supaya tidak ada transaksi yang hilang."
+                else -> "Pesanan itu hanya ada di HP ini. Minta kasirnya masuk lagi ke usaha itu, lalu selesaikan atau hapus pesanannya."
+            }
+            return "$store masih punya $unfinished di HP ini. $nextStep"
+        }
+
+        private fun parkedOrdersText(): String? {
+            if (parkedOrders.isEmpty()) return null
+            val perCashier = parkedOrders.joinToString { "${it.cashierName ?: "akun lain"} ${it.count}" }
+            return "${parkedOrders.sumOf { it.count }} transaksi diparkir ($perCashier)"
         }
     }
 }
@@ -51,7 +67,7 @@ sealed interface TenantIsolationResult {
 /**
  * Enforces per-tenant local storage isolation:
  * - Same tenant, different user -> keep master data & sync queues intact.
- * - Different tenant with PENDING/FAILED/IN_REVIEW sync items, pending submissions, or OPEN cash sessions -> block.
+ * - Different tenant with PENDING/FAILED/IN_REVIEW sync items, pending submissions, OPEN cash sessions, or parked orders -> block.
  * - Different tenant & clean -> cancel sync WorkManager jobs, clear all business Room tables, image/temp caches,
  *   tenant-scoped settings (including terminal config), and offline PIN verifiers before switching tenant.
  */
@@ -155,6 +171,7 @@ class TenantLocalIsolationManager(
                     pendingSubmissionsCount = counts.pendingSubmissionsCount,
                     openCashSessionsCount = counts.openCashSessionsCount,
                     currentTenantCode = currentTenantCode,
+                    parkedOrders = counts.parkedOrders,
                 )
             }
 
@@ -181,7 +198,7 @@ class TenantLocalIsolationManager(
 
     /**
      * Pengingat sebelum keluar akun. Kiriman yang belum pasti hanya diingatkan ke pemiliknya ([ownerUserId]);
-     * pindah usaha tetap menghitung kiriman semua pengguna.
+     * pindah usaha tetap menghitung kiriman semua pengguna. Transaksi diparkir tidak disebut, karena tetap ada setelah keluar.
      */
     suspend fun readBlockingSummary(ownerUserId: String?): TenantBlockingSummary = withContext(ioDispatcher) {
         val owner = ownerUserId?.trim().orEmpty()
@@ -269,6 +286,7 @@ class TenantLocalIsolationManager(
             pendingSubmissionsCount = database.pendingSubmissionDao().getAll()
                 .count { !PendingSubmissionScopes.isScreenState(it.scope) && countsSubmission(it) },
             openCashSessionsCount = database.cashSessionDao().countOpenSessions(),
+            parkedOrders = readParkedOrders(database.checkoutDraftDao(), localAppSettingsDataSource.userNames),
         )
     }
 
@@ -278,12 +296,13 @@ class TenantLocalIsolationManager(
         val inReviewSyncCount: Int,
         val pendingSubmissionsCount: Int,
         val openCashSessionsCount: Int,
+        val parkedOrders: List<ParkedOrders>,
     ) {
         val totalBlockingSyncCount: Int
             get() = pendingSyncCount + failedSyncCount + inReviewSyncCount + pendingSubmissionsCount
 
         val hasAnyBlockingData: Boolean
-            get() = totalBlockingSyncCount > 0 || openCashSessionsCount > 0
+            get() = totalBlockingSyncCount > 0 || openCashSessionsCount > 0 || parkedOrders.isNotEmpty()
     }
 
     private suspend fun clearBusinessDatabaseTables() {

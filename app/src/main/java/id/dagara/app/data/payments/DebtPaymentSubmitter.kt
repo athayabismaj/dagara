@@ -8,6 +8,8 @@ import id.dagara.app.data.remote.ServerUnavailabilityClassifier
 import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.repository.hasCode
 import id.dagara.app.data.repository.isClearRefusal
+import id.dagara.app.data.repository.isKeyForgotten
+import id.dagara.app.data.repository.judgedByKeyAge
 import id.dagara.app.data.repository.settlesEarlierRequest
 import java.util.UUID
 
@@ -58,7 +60,7 @@ class DebtPaymentSubmitter<R>(
 
     /** Mengirim ulang isi dan kunci yang sama: server menjawab hasil yang lama, atau menyimpannya bila memang belum ada. */
     suspend fun checkAgain(sent: UncertainDebtPayment): DebtPaymentResult<R> =
-        settle(sent, post(sent.payment, sent.idempotencyKey), isFirstTry = false)
+        settle(sent, post(sent.payment, sent.idempotencyKey).judgedByKeyAge(sent.sentAt, clockMillis()), isFirstTry = false)
 
     private suspend fun settle(sent: UncertainDebtPayment, answer: RepositoryResult<R>, isFirstTry: Boolean): DebtPaymentResult<R> {
         val result = when {
@@ -67,6 +69,8 @@ class DebtPaymentSubmitter<R>(
                 DebtPaymentResult.Refused("Pembayaran belum terkirim. Periksa internet lalu coba lagi.")
             answer !is RepositoryResult.Error || !answer.isDecisive(isFirstTry) -> DebtPaymentResult.Uncertain(sent, answer.noteWhileUncertain())
             isFirstTry -> DebtPaymentResult.Refused(answer.message)
+            answer.hasCode(ApiErrorCodes.IDEMPOTENCY_KEY_REUSED) && isKeyForgotten(sent.sentAt, clockMillis()) ->
+                DebtPaymentResult.Refused("Pembayaran ini sudah lebih dari 30 hari, jadi server tidak bisa memastikannya lagi. Lihat tab Pembayaran dulu sebelum mencatat lagi.")
             answer.hasCode(ApiErrorCodes.IDEMPOTENCY_KEY_REUSED) ->
                 DebtPaymentResult.Refused("Pembayaran sebelumnya sudah ada di server. Lihat tab Pembayaran dulu sebelum mencatat lagi.")
             else -> DebtPaymentResult.Refused("Pembayaran sebelumnya tidak tersimpan. ${answer.message}")

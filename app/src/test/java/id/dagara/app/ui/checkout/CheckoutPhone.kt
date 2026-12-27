@@ -60,6 +60,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import org.junit.Assert.assertEquals
@@ -76,13 +77,13 @@ internal class CheckoutPhone(
     val zone: ZoneId = ZoneId.of("Asia/Jakarta"),
     /** Shift sungguhan dari repositori dan mesin sinkron; HP-nya mulai tanpa shift. */
     val shiftServer: FakeShiftServer? = null,
+    val crash: CrashPoint = CrashPoint(),
+    val database: TbTerminalDatabase = crashingDatabase(crash),
 ) {
-    val crash = CrashPoint()
     val server = FakeCheckoutServer(catalogPrice = 70_000L)
     val connectivity = SwitchableConnectivity()
     var crashAfter = 0
     var survived = false
-    val database: TbTerminalDatabase = crashingDatabase(crash)
     private val products = ProductLocalDataSource(database.productDao())
     private val customers = CustomerLocalDataSource(database.customerDao())
     val sessions = CashSessionLocalDataSource(
@@ -96,6 +97,9 @@ internal class CheckoutPhone(
     val shiftService = LocalCashSessionService(database, "device-test", { now }, roleProvider = { "KASIR" }, zone = { zone })
     val shiftSender: ShiftSender? = engine?.let { engine -> QueuedShiftSender(database, engine, { "kasir-1" }, { now }) }
     private lateinit var health: BackendHealthMonitor
+
+    /** Utas yang dipakai aplikasi untuk bertanya ke server. Harus utas test, supaya [settle] benar-benar menunggu sampai selesai. */
+    val healthCheckThreads: MutableSet<Thread> = java.util.concurrent.ConcurrentHashMap.newKeySet()
     private val cashEntries get() = shiftServer?.let { server -> V1CashEntryRepository({ server.cashApi }, { "device-test" }, health) }
     val cashEntryService = LocalCashExpenseService(database, "device-test", { now })
     val cashEntryRecorder: CashEntryRecorder? get() = cashEntries?.let { entries ->
@@ -148,11 +152,13 @@ internal class CheckoutPhone(
         health = BackendHealthMonitor(
             healthApi = object : HealthApi {
                 override suspend fun getReadiness(): Response<ApiEnvelope<ReadinessDataDto>> {
+                    healthCheckThreads += Thread.currentThread()
                     if (shiftServer?.isDown == true) throw java.net.ConnectException("refused")
                     return Response.success(ApiEnvelope(data = ReadinessDataDto(status = "ready", database = "up")))
                 }
             },
             networkMonitor = connectivity, throttleMillis = 0L, timeoutMillis = 1_000L, clockMillis = { now },
+            ioDispatcher = StandardTestDispatcher(test.testScheduler),
         )
         offlineStatus = OfflineStatusRepository(connectivity, health, settings, database.syncQueueDao())
         receipts = TerminalReceiptSequenceManager(

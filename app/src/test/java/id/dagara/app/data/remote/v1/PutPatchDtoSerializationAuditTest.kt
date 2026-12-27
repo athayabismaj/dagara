@@ -24,6 +24,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.mockwebserver.Dispatcher as MockServerDispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
@@ -205,59 +206,41 @@ class PutPatchDtoSerializationAuditTest {
                 ioDispatcher = dispatcher,
             )
 
-            // 1. GET /api/v1/outlets
-            server.enqueue(
-                MockResponse().setResponseCode(200).setBody(
-                    """
-                    {
-                      "data": [
-                        {"id": "out-1", "code": "01", "name": "Outlet Utama", "isActive": true},
-                        {"id": "out-2", "code": "02", "name": "Outlet Cabang", "isActive": true}
-                      ]
+            // Layar meminta peran, toko, dan pengguna bersamaan: jawabannya menurut alamat, bukan menurut siapa yang datang dulu.
+            fun member(name: String) = """
+                {
+                  "data": {
+                    "id": "mem-kasir-2",
+                    "userId": "user-kasir-2",
+                    "name": "$name",
+                    "username": "kasir1",
+                    "email": null,
+                    "role": "KASIR",
+                    "status": "ACTIVE",
+                    "outlet": {"id": "out-2", "code": "02", "name": "Outlet Cabang"},
+                    "userActive": true
+                  }
+                }
+            """.trimIndent()
+            val outlets = """
+                {
+                  "data": [
+                    {"id": "out-1", "code": "01", "name": "Outlet Utama", "isActive": true},
+                    {"id": "out-2", "code": "02", "name": "Outlet Cabang", "isActive": true}
+                  ]
+                }
+            """.trimIndent()
+            server.dispatcher = object : MockServerDispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse {
+                    val body = when ("${request.method} ${request.requestUrl?.encodedPath}") {
+                        "GET /api/v1/outlets" -> outlets
+                        "GET /api/v1/members/mem-kasir-2" -> member("Budi Lama")
+                        "PUT /api/v1/members/mem-kasir-2" -> member("Budi Baru")
+                        else -> return MockResponse().setResponseCode(404)
                     }
-                    """.trimIndent()
-                )
-            )
-            // 2. GET /api/v1/members/mem-kasir-2
-            server.enqueue(
-                MockResponse().setResponseCode(200).setBody(
-                    """
-                    {
-                      "data": {
-                        "id": "mem-kasir-2",
-                        "userId": "user-kasir-2",
-                        "name": "Budi Lama",
-                        "username": "kasir1",
-                        "email": null,
-                        "role": "KASIR",
-                        "status": "ACTIVE",
-                        "outlet": {"id": "out-2", "code": "02", "name": "Outlet Cabang"},
-                        "userActive": true
-                      }
-                    }
-                    """.trimIndent()
-                )
-            )
-            // 3. PUT /api/v1/members/mem-kasir-2
-            server.enqueue(
-                MockResponse().setResponseCode(200).setBody(
-                    """
-                    {
-                      "data": {
-                        "id": "mem-kasir-2",
-                        "userId": "user-kasir-2",
-                        "name": "Budi Baru",
-                        "username": "kasir1",
-                        "email": null,
-                        "role": "KASIR",
-                        "status": "ACTIVE",
-                        "outlet": {"id": "out-2", "code": "02", "name": "Outlet Cabang"},
-                        "userActive": true
-                      }
-                    }
-                    """.trimIndent()
-                )
-            )
+                    return MockResponse().setBody(body)
+                }
+            }
 
             val viewModel = EditUserViewModel(userRepository = memberRepo)
             viewModel.load("mem-kasir-2")

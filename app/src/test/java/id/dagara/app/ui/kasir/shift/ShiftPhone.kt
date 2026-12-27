@@ -13,6 +13,7 @@ import id.dagara.app.navigation.observeUncertainInstallmentCount
 import id.dagara.app.navigation.observeUncertainOrderCount
 import id.dagara.app.ui.checkout.submit.CheckoutConnection
 import kotlinx.coroutines.flow.MutableStateFlow
+import id.dagara.app.data.local.database.TbTerminalDatabase
 import id.dagara.app.data.local.model.SyncEntityType
 import id.dagara.app.ui.checkout.PaymentMethod
 import id.dagara.app.ui.checkout.CheckoutPhone
@@ -23,10 +24,14 @@ import kotlinx.coroutines.test.advanceUntilIdle
 
 /** Satu HP kasir dengan halaman Kas shift dan Kasir yang memakai penyimpanan serta server yang sama. */
 @OptIn(ExperimentalCoroutinesApi::class)
-internal class ShiftPhone(private val test: TestScope) {
+internal class ShiftPhone(private val test: TestScope, storage: TbTerminalDatabase? = null) {
     private var clock = 1_800_000_000_000L
     val server = FakeShiftServer { clock }
-    val kasir = CheckoutPhone(test, now = clock, shiftServer = server)
+    val kasir = if (storage == null) {
+        CheckoutPhone(test, now = clock, shiftServer = server)
+    } else {
+        CheckoutPhone(test, now = clock, shiftServer = server, database = storage)
+    }
     val database get() = kasir.database
     var drawerOpened = 0
     val printed = mutableListOf<CashSession>()
