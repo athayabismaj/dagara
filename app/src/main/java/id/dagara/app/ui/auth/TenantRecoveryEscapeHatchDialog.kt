@@ -197,7 +197,7 @@ internal fun TenantRecoveryContent(
                 )
             }
             TenantRecoveryStep.EXPORT_REQUIRED -> TenantDialogText(
-                "Langkah 2 dari 3. Simpan salinan semua data $storeLabel yang belum terkirim. Berkasnya memuat transaksi " +
+                "Langkah 2 dari 3. Simpan salinan semua data $storeLabel yang belum terkirim, termasuk transaksi diparkir. Berkasnya memuat transaksi " +
                     "dan pelanggan, jadi simpan di tempat yang aman. Data di HP ini belum dihapus.",
                 colors,
             )

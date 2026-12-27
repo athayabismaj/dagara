@@ -109,7 +109,9 @@ jawaban server lewat "Periksa lagi" yang menghapusnya. Umurnya dihitung dari kir
 ## Pindah usaha dan salinan darurat
 
 Pindah usaha di HP yang sama ditahan selama masih ada data yang belum selesai: menunggu, sedang dikirim, gagal,
-bentrok, atau menunggu tinjauan. Bila usaha lama tidak bisa dimasuki lagi, pemilik memakai "Simpan salinan lalu hapus":
+bentrok, menunggu tinjauan, catatan belum pasti, shift terbuka, atau transaksi diparkir. Transaksi diparkir hanya ada di
+HP itu, jadi pemberitahuannya menyebut jumlah dan nama kasirnya (tanpa isinya) supaya kasirnya masuk dan menyelesaikan atau
+menghapusnya. Keranjang yang sedang diisi dan belum diparkir tidak menahan. Bila usaha lama tidak bisa dimasuki lagi, pemilik memakai "Simpan salinan lalu hapus":
 
 1. Masukkan PIN pengguna usaha lama.
 2. Simpan salinan. Aplikasi membuka lagi berkasnya dan mencocokkan isinya.

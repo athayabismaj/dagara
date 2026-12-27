@@ -43,13 +43,15 @@ fun TenantIsolationBlockedDialog(
     onDismiss: () -> Unit,
 ) {
     val colors = rememberDagaraColors()
+    // Transaksi diparkir tidak punya kiriman, jadi "Kirim dulu" tidak akan menyelesaikannya.
+    val onSend = onSyncFirstClick.takeUnless { blocked.isOnlyParkedOrders }
     TenantDialog(
-        title = "Data usaha sebelumnya belum terkirim",
+        title = if (blocked.isOnlyParkedOrders) "Masih ada transaksi diparkir" else "Data usaha sebelumnya belum terkirim",
         colors = colors,
         onDismiss = onDismiss,
-        confirmLabel = if (onSyncFirstClick != null) "Kirim dulu" else "Mengerti",
-        onConfirm = onSyncFirstClick ?: onDismiss,
-        dismissLabel = "Batal".takeIf { onSyncFirstClick != null },
+        confirmLabel = if (onSend != null) "Kirim dulu" else "Mengerti",
+        onConfirm = onSend ?: onDismiss,
+        dismissLabel = "Batal".takeIf { onSend != null },
     ) {
         TenantDialogText(blocked.toIndonesianMessage(), colors)
         if (onExportAndClearClick != null) {
