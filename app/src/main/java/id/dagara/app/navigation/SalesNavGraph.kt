@@ -13,6 +13,7 @@ import id.dagara.app.data.session.SessionManager
 import id.dagara.app.ui.kasharian.KasHarianRoute
 import id.dagara.app.ui.kasharian.KasHarianTab
 import id.dagara.app.ui.kasir.detail.KasirDetailStrukRoute
+import id.dagara.app.ui.kasir.kalkulator.KalkulatorRoute
 import id.dagara.app.ui.kasir.notifikasi.KasirNotifikasiRoute
 import id.dagara.app.ui.kasir.notifikasi.KasirNotifikasiViewModel
 import id.dagara.app.ui.kasir.riwayat.KasirRiwayatRoute
@@ -57,6 +58,20 @@ internal fun NavGraphBuilder.salesGraph(navController: NavHostController, sessio
                 onBack = navController::navigateToCashierPosRoot,
                 onOpenProduct = { item ->
                     appContainer.posReorderBridge.requestSearch(item.name)
+                    navController.navigateToCashierPosRoot()
+                },
+                onLogout = { logout(sessionManager, navController) },
+            )
+        }
+
+        composable(AppRoute.CashierCalculator.route) {
+            val sessionUser = sessionManager.readSessionUser() ?: return@composable
+            KalkulatorRoute(
+                userName = sessionUser.name,
+                role = sessionUser.role,
+                onBack = navController::navigateToCashierPosRoot,
+                onSearch = { query ->
+                    appContainer.posReorderBridge.requestSearch(query)
                     navController.navigateToCashierPosRoot()
                 },
                 onLogout = { logout(sessionManager, navController) },

@@ -23,7 +23,6 @@ import id.dagara.app.ui.checkout.CheckoutEvent
 import id.dagara.app.ui.checkout.CheckoutUiState
 import id.dagara.app.ui.checkout.CheckoutViewModel
 import id.dagara.app.ui.checkout.CompletedSale
-import id.dagara.app.ui.checkout.components.MaterialEstimatorDialog
 import id.dagara.app.ui.common.UiText
 import id.dagara.app.ui.components.TopFloatingCapsule
 import id.dagara.app.ui.kasir.keranjang.KeranjangSheets
@@ -68,7 +67,6 @@ internal fun KasirJualRoute(
     val drawer = rememberKasirDrawerState()
     var message by remember { mutableStateOf<String?>(null) }
     var isSearchOpen by rememberSaveable { mutableStateOf(false) }
-    var isCalculatorOpen by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(requestedSearch) {
         val query = requestedSearch ?: return@LaunchedEffect
@@ -134,7 +132,7 @@ internal fun KasirJualRoute(
         onCloseScanner = viewModel::dismissCameraScanner,
         onOpenHeldCarts = viewModel::openHeldCartsSheet,
         onHoldCart = { requireShift(viewModel::openHoldCartDialog) },
-        onOpenCalculator = { isCalculatorOpen = true },
+        onOpenCalculator = { navigator?.invoke(KasirTujuan.KALKULATOR) },
         cart = keranjangActions(viewModel, onOpenShift = { navigator?.invoke(KasirTujuan.KAS_SHIFT) }),
         onCartClick = onCartClick,
         onPayClick = { requireShift(viewModel::continueToPayment) },
@@ -184,16 +182,6 @@ internal fun KasirJualRoute(
 
     val hasCartPane = isTabletWidth()
     KeranjangSheets(state, viewModel, managerApprovalRepository, onOpenCart = { if (!hasCartPane) onCartClick() })
-    if (isCalculatorOpen) {
-        MaterialEstimatorDialog(
-            onDismiss = { isCalculatorOpen = false },
-            onApplySearchQuery = { query ->
-                isCalculatorOpen = false
-                isSearchOpen = true
-                viewModel.onSearchChanged(query)
-            },
-        )
-    }
     // Lembarnya jendela tersendiri, jadi tidak ditampilkan di atas layar yang dikunci.
     state.completedSale?.takeIf { !LocalKasirTerkunci.current }?.let { completedSale(it) }
 }
