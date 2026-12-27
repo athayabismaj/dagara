@@ -44,6 +44,7 @@ import id.dagara.app.data.transactions.PhoneSaleState
 import id.dagara.app.ui.auth.AlertType
 import id.dagara.app.ui.auth.AppAlert
 import id.dagara.app.ui.components.RefreshableContent
+import id.dagara.app.ui.common.LocalBusinessZone
 import id.dagara.app.ui.components.notifications.isReduceMotionEnabled
 import id.dagara.app.ui.keuangan.keuanganTextStyle
 import id.dagara.app.ui.keuangan.shared.ActiveFilterChipsRow
@@ -52,8 +53,8 @@ import id.dagara.app.ui.keuangan.shared.EmptyStateBlock
 import id.dagara.app.ui.keuangan.shared.KeuanganPeriodPreset
 import id.dagara.app.ui.keuangan.shared.ListCard
 import id.dagara.app.ui.keuangan.shared.SkeletonCard
+import id.dagara.app.ui.keuangan.shared.dateIn
 import id.dagara.app.ui.keuangan.shared.formatDayHeading
-import id.dagara.app.ui.keuangan.shared.parseLocalDate
 import id.dagara.app.ui.offline.LocalPendingTransactionsCard
 import id.dagara.app.ui.theme.DagaraColorTokens
 import id.dagara.app.ui.theme.DagaraSystemBarAppearance
@@ -152,12 +153,13 @@ internal fun RiwayatPenjualanScreen(
 
     val activeChips = remember(state.filter) { state.filter.activeChips() }
     val groupByDay = state.filter.sort == SalesHistorySort.TERBARU
-    val groupedByDay = remember(state.items, groupByDay) {
+    val zone = LocalBusinessZone.current
+    val groupedByDay = remember(state.items, groupByDay, zone) {
         if (!groupByDay) emptyList()
         else {
             val result = mutableListOf<Pair<LocalDate?, MutableList<CashTransaction>>>()
             state.items.forEach { tx ->
-                val day = parseLocalDate(tx.createdAt)
+                val day = dateIn(zone, tx.createdAt)
                 val last = result.lastOrNull()
                 if (last != null && last.first == day) {
                     last.second.add(tx)

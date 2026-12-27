@@ -33,8 +33,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.dagara.app.data.model.CashTransaction
 import id.dagara.app.data.model.PurchaseSummary
+import id.dagara.app.ui.common.LocalBusinessZone
 import id.dagara.app.ui.keuangan.keuanganTextStyle
 import id.dagara.app.ui.keuangan.shared.KeuanganDateTile
+import id.dagara.app.ui.keuangan.shared.dateIn
 import id.dagara.app.ui.keuangan.shared.formatTimeDot
 import id.dagara.app.ui.keuangan.shared.parseLocalDate
 import id.dagara.app.ui.theme.DagaraColorTokens
@@ -66,9 +68,10 @@ internal fun TransaksiSaleRow(
     val walkIn = isWalkInCustomer(transaction.customerName)
     val title = saleRowTitle(transaction)
     val method = formatSaleMethodsLabel(transaction.paymentMethods)
-    val time = formatTimeDot(transaction.createdAt)
+    val zone = LocalBusinessZone.current
+    val time = formatTimeDot(transaction.createdAt, zone)
     val subtitle = if (walkIn) "$method · $time · Pelanggan umum" else "$method · $time"
-    val date = parseLocalDate(transaction.createdAt)
+    val date = dateIn(zone, transaction.createdAt)
 
     TransaksiBaseRow(
         title = title,

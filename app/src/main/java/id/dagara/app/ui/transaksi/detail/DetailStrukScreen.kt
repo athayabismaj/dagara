@@ -47,6 +47,8 @@ import id.dagara.app.data.model.CashTransactionDetail
 import id.dagara.app.data.model.oldReceiptNumber
 import id.dagara.app.data.model.receiptNumber
 import id.dagara.app.data.model.remainingAmount
+import id.dagara.app.ui.common.LocalBusinessZone
+import id.dagara.app.ui.common.today
 import id.dagara.app.ui.dashboard.owner.OwnerBerandaDimens
 import id.dagara.app.ui.components.notifications.isReduceMotionEnabled
 import id.dagara.app.ui.keuangan.components.KeuanganIcons
@@ -106,7 +108,8 @@ internal fun DetailStrukScreen(
     onReorderClick: (() -> Unit)?,
     onVoidClick: () -> Unit,
     onRefundClick: () -> Unit,
-    today: LocalDate = LocalDate.now(ZoneId.of("Asia/Jakarta")),
+    zone: ZoneId = LocalBusinessZone.current,
+    today: LocalDate = zone.today(),
     modifier: Modifier = Modifier,
     colors: DagaraColorTokens = rememberDagaraColors(),
 ) {
@@ -201,15 +204,8 @@ internal fun DetailStrukScreen(
                     else -> {
                         val walkIn = isWalkInCustomer(transaction.customerName)
                         val customerDisplay = if (walkIn) "Pelanggan umum" else transaction.customerName!!.trim()
-                        val remaining = transaction.remainingAmount()
-                        val heroFooter = when {
-                            transaction.status.equals("VOIDED", ignoreCase = true) -> "Transaksi ini sudah dibatalkan."
-                            transaction.status.equals("REFUNDED", ignoreCase = true) -> "Transaksi ini sudah direfund penuh."
-                            remaining > BigDecimal.ZERO -> "Dibayar ${formatRoundedRupiah(transaction.paidAmount)} · sisa ${formatRoundedRupiah(remaining)}"
-                            else -> "Dibayar ${formatSaleMethodsLabel(transaction.paymentMethods).lowercase()} ${formatRoundedRupiah(transaction.paidAmount)}"
-                        }
                         val (paymentRows, emphasized) = remember(transaction) { buildPaymentRows(transaction) }
-                        val infoRows = remember(transaction, today) { buildInfoRows(transaction, today) }
+                        val infoRows = remember(transaction, today, zone) { buildInfoRows(transaction, today, zone) }
                         val totalQty = remember(transaction.items) {
                             transaction.items.fold(BigDecimal.ZERO) { acc, it -> acc.add(it.quantity) }
                         }
@@ -246,7 +242,7 @@ internal fun DetailStrukScreen(
                                 label = "Total penjualan",
                                 amountText = formatRoundedRupiah(transaction.total),
                                 status = statusDisplay!!,
-                                footerText = heroFooter,
+                                footerText = transaction.heroFooter(),
                                 secondaryFooterText = if (isServerActionsDisabled) serverActionsDisabledMessage else null,
                                 secondaryFooterColor = colors.teksPeringatan,
                                 colors = colors,
@@ -428,5 +424,19 @@ internal fun DetailStrukScreen(
                 modifier = Modifier.align(Alignment.TopCenter),
             )
         }
+    }
+}
+
+/** Kalimat di bawah total. Untuk refund yang disebut uang yang kembali, karena nota tempo hanya mengembalikan yang sudah dibayar. */
+internal fun CashTransactionDetail.heroFooter(): String {
+    val remaining = remainingAmount()
+    val refunded = refundedAmount
+    return when {
+        status.equals("VOIDED", ignoreCase = true) -> "Transaksi ini sudah dibatalkan."
+        status.equals("REFUNDED", ignoreCase = true) && refunded == null -> "Transaksi ini sudah direfund penuh."
+        status.equals("REFUNDED", ignoreCase = true) && refunded != null ->
+            if (refunded > BigDecimal.ZERO) "${formatRoundedRupiah(refunded)} sudah dikembalikan ke pembeli." else "Transaksi ini sudah direfund. Tidak ada uang yang dikembalikan."
+        remaining > BigDecimal.ZERO -> "Dibayar ${formatRoundedRupiah(paidAmount)} · sisa ${formatRoundedRupiah(remaining)}"
+        else -> "Dibayar ${formatSaleMethodsLabel(paymentMethods).lowercase()} ${formatRoundedRupiah(paidAmount)}"
     }
 }
