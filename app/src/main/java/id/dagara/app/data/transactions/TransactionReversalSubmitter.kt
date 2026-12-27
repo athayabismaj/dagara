@@ -64,8 +64,6 @@ class TransactionReversalSubmitter(
     /** Mengirim ulang isi dan kunci yang sama: server menjawab hasil yang lama, atau menyimpannya bila memang belum ada. */
     suspend fun checkAgain(sent: UncertainReversal): ReversalResult = settle(sent, isFirstTry = false)
 
-    suspend fun forget(sent: UncertainReversal) = store.clear(sent.scope)
-
     private suspend fun settle(sent: UncertainReversal, isFirstTry: Boolean): ReversalResult {
         val answer = post(sent)
         val result = when {

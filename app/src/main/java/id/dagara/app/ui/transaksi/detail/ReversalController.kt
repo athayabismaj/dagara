@@ -96,10 +96,8 @@ internal class ReversalController(
         if (_state.value.isSending) return
         val uncertain = submitter.uncertain(loaded.id)
         _state.update { it.copy(uncertain = uncertain) }
-        if (uncertain != null && ReversalType.ofFinalStatus(loaded.status) != null) {
-            submitter.forget(uncertain)
-            _state.update { it.copy(uncertain = null) }
-        }
+        // Notanya sudah final, jadi kiriman ulang tidak mungkin mengubah apa pun dan pasti menjawab kiriman siapa yang berhasil.
+        if (uncertain != null && ReversalType.ofFinalStatus(loaded.status) != null) check(uncertain)
     }
 
     override fun open(type: ReversalType) {

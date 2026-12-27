@@ -89,6 +89,33 @@ class UncertainReversalTest {
         assertEquals(1, drawer)
     }
 
+    @Test
+    fun `R-6 a reversal that turns out saved is reported and opens the drawer once`() = bothTypes { type ->
+        server.loseNextAnswer = true
+        open("a", type).submit("Salah barang", approval = "ok-1")
+        assertEquals(0, drawer)
+
+        val reopened = open("a", type)
+        assertFalse(reopened.isUncertain)
+        assertTrue(reopened.message, reopened.message.contains("Rp 60.000 tunai") && reopened.message.contains("Rp 40.000 transfer"))
+        assertEquals(1, drawer)
+        open("a", type)
+        assertEquals(1, drawer)
+        assertTrue(phone.records.isEmpty())
+    }
+
+    @Test
+    fun `R-6 a reversal done by someone else does not open the drawer`() = bothTypes { type ->
+        server.dropNextRequest = true
+        open("a", type).submit("Salah barang", approval = "ok-1")
+        server.notes["a"] = server.notes.getValue("a").copy(status = if (type == VOID) "VOIDED" else "REFUNDED")
+
+        val reopened = open("a", type)
+        assertFalse(reopened.isUncertain)
+        assertTrue(reopened.message.isNotBlank())
+        assertEquals(0, drawer)
+    }
+
     private fun bothTypes(check: suspend TestScope.(ReversalType) -> Unit) = listOf(VOID, REFUND).forEach { type ->
         phone.records.clear()
         server.calls.clear()
