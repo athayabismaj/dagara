@@ -7,6 +7,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import id.dagara.app.data.local.database.PendingSubmissionStore
 import id.dagara.app.data.repository.PurchasingRepository
 import id.dagara.app.data.sync.OfflineStatusRepository
+import id.dagara.app.ui.common.LocalBusinessZone
+import id.dagara.app.ui.common.today
 import id.dagara.app.ui.keuangan.formatRupiahFull
 
 @Composable
@@ -19,6 +21,7 @@ internal fun HutangBayarRoute(
     onBack: () -> Unit,
     onPaymentSuccess: (String) -> Unit,
 ) {
+    val zone = LocalBusinessZone.current
     val viewModel: HutangBayarViewModel = viewModel(
         key = "hutang-bayar-$supplierId-${initialPayableId.orEmpty()}",
         factory = HutangBayarViewModel.factory(
@@ -27,6 +30,7 @@ internal fun HutangBayarRoute(
             purchasingRepository = purchasingRepository,
             offlineStatusRepository = offlineStatusRepository,
             pendingSubmissionStore = pendingSubmissionStore,
+            today = zone::today,
         ),
     )
     val state by viewModel.uiState.collectAsState()

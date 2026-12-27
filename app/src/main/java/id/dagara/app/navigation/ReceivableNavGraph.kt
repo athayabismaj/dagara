@@ -7,6 +7,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
+import id.dagara.app.data.di.businessToday
 import id.dagara.app.data.di.onServerCashMoved
 import id.dagara.app.data.di.AppContainer
 import id.dagara.app.data.session.SessionManager
@@ -57,6 +58,7 @@ internal fun NavGraphBuilder.receivableGraph(navController: NavHostController, s
                     reportsRepository = appContainer.reportsRepository,
                     userRepository = appContainer.userRepository,
                     initialTab = PiutangTab.fromKey(tabArg),
+                    today = appContainer::businessToday,
                     pendingSubmissionStore = appContainer.pendingSubmissionStore,
                     pendingFeedback = pendingFeedback,
                     onConsumeFeedback = {
@@ -140,6 +142,7 @@ internal fun NavGraphBuilder.receivableGraph(navController: NavHostController, s
                     receivableRepository = appContainer.receivableRepository,
                     customerRepository = appContainer.customerRepository,
                     offlineStatusRepository = appContainer.offlineStatusRepository,
+                    today = appContainer::businessToday,
                     pendingFeedback = pendingFeedback,
                     onConsumeFeedback = {
                         backStackEntry.savedStateHandle[PIUTANG_PAYMENT_FEEDBACK_KEY] = null
@@ -212,6 +215,7 @@ internal fun NavGraphBuilder.receivableGraph(navController: NavHostController, s
                     receivableRepository = appContainer.receivableRepository,
                     customerRepository = appContainer.customerRepository,
                     offlineStatusRepository = appContainer.offlineStatusRepository,
+                    today = appContainer::businessToday,
                     pendingSubmissionStore = appContainer.pendingSubmissionStore,
                     onBack = { navController.popBackStack() },
                     onPaymentSuccess = { feedback ->

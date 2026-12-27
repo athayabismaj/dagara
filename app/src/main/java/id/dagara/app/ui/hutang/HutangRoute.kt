@@ -11,6 +11,8 @@ import id.dagara.app.data.repository.PurchasingRepository
 import id.dagara.app.data.repository.UserRepository
 import id.dagara.app.data.repository.v1.ReportsRepository
 import id.dagara.app.data.session.SessionUser
+import id.dagara.app.ui.common.LocalBusinessZone
+import id.dagara.app.ui.common.today
 import id.dagara.app.ui.keuangan.shared.printTagihanPaymentReceipt
 import id.dagara.app.ui.produk.shared.OnScreenResumed
 import id.dagara.app.ui.statussinkron.OnSyncSucceeded
@@ -32,6 +34,7 @@ internal fun HutangRoute(
     onAdjustmentClick: () -> Unit,
 ) {
     val context = LocalContext.current
+    val zone = LocalBusinessZone.current
     val capabilities = HutangCapabilities.fromUser(sessionUser)
 
     val viewModel: HutangViewModel = viewModel(
@@ -43,6 +46,7 @@ internal fun HutangRoute(
             capabilities = capabilities,
             initialTab = initialTab,
             pendingSubmissionStore = pendingSubmissionStore,
+            today = zone::today,
         ),
     )
     val state by viewModel.uiState.collectAsState()
@@ -86,7 +90,7 @@ internal fun HutangRoute(
         onDismissCancelDialog = viewModel::dismissCancelDialog,
         onConfirmCancelPayment = viewModel::confirmCancelPayment,
         onPrintPaymentReceipt = { payment ->
-            printTagihanPaymentReceipt(context, payment.toPrintableReceipt())
+            printTagihanPaymentReceipt(context, payment.toPrintableReceipt(zone))
             viewModel.showFeedback("Mencetak bukti ${payment.paymentNumber}.")
         },
         onRecordBillClick = onRecordBillClick,

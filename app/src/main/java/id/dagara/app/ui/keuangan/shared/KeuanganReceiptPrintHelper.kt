@@ -14,6 +14,7 @@ import android.print.PrintManager
 import android.print.pdf.PrintedPdfDocument
 import id.dagara.app.ui.keuangan.formatRupiahFull
 import java.io.FileOutputStream
+import java.time.ZoneId
 
 internal data class TagihanPrintableReceipt(
     val title: String,
@@ -21,6 +22,8 @@ internal data class TagihanPrintableReceipt(
     val partyLabel: String,
     val partyName: String,
     val paidAt: String,
+    /** Zona waktu usaha. */
+    val zone: ZoneId,
     val methodLabel: String,
     val amount: Long,
     val statusLabel: String,
@@ -105,8 +108,8 @@ private class TagihanReceiptPrintAdapter(
             isFakeBoldText = true
             textSize = 16f
         }
-        val dateText = parseLocalDateTime(receipt.paidAt)?.let {
-            "${formatDateWithYear(it.toLocalDate())}, ${formatTimeDot(receipt.paidAt)}"
+        val dateText = parseLocalDateTime(receipt.paidAt, receipt.zone)?.let {
+            "${formatDateWithYear(it.toLocalDate())}, ${formatTimeDot(receipt.paidAt, receipt.zone)}"
         } ?: receipt.paidAt
         var y = 48f
         page.canvas.drawText(receipt.title, 36f, y, bold)

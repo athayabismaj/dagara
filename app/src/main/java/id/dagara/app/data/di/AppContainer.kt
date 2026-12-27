@@ -197,6 +197,9 @@ fun AppContainer.activeShiftFinder(user: SessionUser) = ActiveShiftFinder(
     cashierName = user.name,
 )
 
+/** Tanggal hari ini di zona waktu usaha. */
+fun AppContainer.businessToday(): java.time.LocalDate = java.time.LocalDate.now(businessZone())
+
 fun AppContainer.cashierShiftReader(user: SessionUser) =
     CashierShiftReader(activeShiftFinder(user), localCashSessionService, cashierId = user.userId ?: user.name)
 

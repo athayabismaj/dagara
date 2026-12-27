@@ -86,7 +86,7 @@ class PiutangDetailViewModel(
     private val customerRepository: CustomerRepository? = null,
     private val offlineStatusRepository: OfflineStatusRepository? = null,
     private val capabilities: PiutangCapabilities = PiutangCapabilities(),
-    private val todayProvider: () -> LocalDate = { LocalDate.now() },
+    private val todayProvider: () -> LocalDate,
     private val keyGenerator: () -> String = { UUID.randomUUID().toString() },
 ) : ViewModel() {
 
@@ -124,7 +124,7 @@ class PiutangDetailViewModel(
     fun load() {
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
-            _uiState.update { it.copy(loading = true, error = null) }
+            _uiState.update { it.copy(loading = true, error = null, today = todayProvider()) }
             try {
                 val notesResult = receivableRepository.getAllReceivables(customerId)
                 val paymentsResult = if (capabilities.canViewPaymentsTab) receivableRepository.getAllPaymentsOf(customerId) else null
@@ -361,6 +361,7 @@ class PiutangDetailViewModel(
             customerRepository: CustomerRepository?,
             offlineStatusRepository: OfflineStatusRepository?,
             capabilities: PiutangCapabilities,
+            today: () -> LocalDate,
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
@@ -370,6 +371,7 @@ class PiutangDetailViewModel(
                     customerRepository = customerRepository,
                     offlineStatusRepository = offlineStatusRepository,
                     capabilities = capabilities,
+                    todayProvider = today,
                 ) as T
         }
     }

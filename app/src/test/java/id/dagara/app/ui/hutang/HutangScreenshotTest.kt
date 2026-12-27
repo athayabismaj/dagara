@@ -8,6 +8,7 @@ import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.captureScreenRoboImage
 import id.dagara.app.data.payments.DebtPayment
 import id.dagara.app.data.payments.DebtPaymentType
 import id.dagara.app.data.payments.UncertainDebtPayment
@@ -190,4 +191,12 @@ class HutangScreenshotTest {
 
     @Test @Config(qualifiers = "w820dp-h1180dp-night-mdpi")
     fun daftarBelumPastiTabletGelap() = capture("hutang_daftar_belum_pasti_tablet_gelap") { Hutang(DarkDagaraColors, uncertainList) }
+
+    @Test @Config(qualifiers = "w390dp-h844dp-mdpi")
+    fun batalkanTunaiHpTerang() {
+        val payment = sampleHutangUiState(HutangTab.PEMBAYARAN).allPeriodPayments.first()
+        composeRule.setContent { Hutang(LightDagaraColors, sampleHutangUiState(HutangTab.PEMBAYARAN).copy(cancelTarget = payment)) }
+        composeRule.waitForIdle()
+        captureScreenRoboImage(file = output("hutang_batalkan_hp_terang"), roborazziOptions = options)
+    }
 }

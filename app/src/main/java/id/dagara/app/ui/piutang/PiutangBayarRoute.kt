@@ -13,6 +13,7 @@ import id.dagara.app.ui.dashboard.cashier.CashierDestination
 import id.dagara.app.ui.dashboard.cashier.CashierOwnerScreenHost
 import id.dagara.app.ui.dashboard.isOwnerPersona
 import id.dagara.app.ui.keuangan.formatRupiahFull
+import java.time.LocalDate
 
 @Composable
 internal fun PiutangBayarRoute(
@@ -23,6 +24,7 @@ internal fun PiutangBayarRoute(
     customerRepository: CustomerRepository?,
     offlineStatusRepository: OfflineStatusRepository?,
     pendingSubmissionStore: PendingSubmissionStore?,
+    today: () -> LocalDate,
     onBack: () -> Unit,
     onPaymentSuccess: (String) -> Unit,
     onCashReceived: () -> Unit,
@@ -41,6 +43,7 @@ internal fun PiutangBayarRoute(
             customerRepository = customerRepository,
             offlineStatusRepository = offlineStatusRepository,
             pendingSubmissionStore = pendingSubmissionStore,
+            today = today,
             // Tunai yang diterima pemilik dicatat server di luar laci kasir.
             onCashReceived = { if (sessionUser.role.equals("KASIR", ignoreCase = true)) onCashReceived() },
         ),

@@ -92,7 +92,7 @@ class PiutangBayarViewModel(
     private val customerRepository: CustomerRepository? = null,
     private val offlineStatusRepository: OfflineStatusRepository? = null,
     private val pendingSubmissionStore: PendingSubmissionStore? = null,
-    private val todayProvider: () -> LocalDate = { LocalDate.now() },
+    private val todayProvider: () -> LocalDate,
     private val keyGenerator: () -> String = { UUID.randomUUID().toString() },
     /** Cicilan tunai sudah tersimpan. */
     private val onCashReceived: () -> Unit = {},
@@ -161,7 +161,7 @@ class PiutangBayarViewModel(
 
     private fun loadInvoices(keepForm: Boolean) {
         viewModelScope.launch {
-            _uiState.update { it.copy(loading = true, loadError = null) }
+            _uiState.update { it.copy(loading = true, loadError = null, today = todayProvider()) }
             try {
                 val result = receivableRepository.getAllReceivables(customerId)
                 val collected = (result as? RepositoryResult.Success)?.data?.rows
@@ -374,6 +374,7 @@ class PiutangBayarViewModel(
             offlineStatusRepository: OfflineStatusRepository?,
             pendingSubmissionStore: PendingSubmissionStore?,
             onCashReceived: () -> Unit,
+            today: () -> LocalDate,
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
@@ -385,6 +386,7 @@ class PiutangBayarViewModel(
                     offlineStatusRepository = offlineStatusRepository,
                     pendingSubmissionStore = pendingSubmissionStore,
                     onCashReceived = onCashReceived,
+                    todayProvider = today,
                 ) as T
         }
     }

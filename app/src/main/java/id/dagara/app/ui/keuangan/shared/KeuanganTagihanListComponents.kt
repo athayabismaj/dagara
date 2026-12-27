@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import id.dagara.app.ui.common.LocalBusinessZone
 import id.dagara.app.ui.keuangan.components.KeuanganIcons
 import id.dagara.app.ui.keuangan.formatRupiahFull
 import id.dagara.app.ui.keuangan.keuanganTextStyle
@@ -155,10 +156,11 @@ internal fun TagihanPaymentRow(
     testTag: String,
     onClick: () -> Unit,
 ) {
-    val dt = parseLocalDateTime(model.paidAt)
+    val zone = LocalBusinessZone.current
+    val dt = parseLocalDateTime(model.paidAt, zone)
     val payDate = dt?.toLocalDate()
     val isToday = payDate == today
-    val timeText = formatTimeDot(model.paidAt)
+    val timeText = formatTimeDot(model.paidAt, zone)
     val primaryMeta = if (showPartyName) {
         buildString {
             append(model.methodLabel)

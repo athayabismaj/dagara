@@ -327,6 +327,7 @@ class HutangDetailViewModel(
             supplierId: String,
             purchasingRepository: PurchasingRepository,
             capabilities: HutangCapabilities,
+            today: () -> LocalDate,
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
@@ -334,6 +335,7 @@ class HutangDetailViewModel(
                     supplierId = supplierId,
                     purchasingRepository = purchasingRepository,
                     capabilities = capabilities,
+                    todayProvider = today,
                 ) as T
         }
     }

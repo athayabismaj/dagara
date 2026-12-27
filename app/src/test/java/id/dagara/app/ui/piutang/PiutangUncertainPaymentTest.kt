@@ -4,6 +4,7 @@ import id.dagara.app.data.local.database.PendingSubmissionRecord
 import id.dagara.app.data.local.database.PendingSubmissionStatus
 import id.dagara.app.ui.piutang.ReceivableTestServer.PaymentAnswer
 import id.dagara.app.ui.produk.form.FakeStore
+import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -42,6 +43,7 @@ class PiutangUncertainPaymentTest {
         initialReceivableId = noteId,
         receivableRepository = server.repository,
         pendingSubmissionStore = store,
+        todayProvider = { LocalDate.of(2026, 12, 27) },
         keyGenerator = { "kunci-${++keys}" },
         onCashReceived = { cashReceived++ },
     ).also { advanceUntilIdle() }

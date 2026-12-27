@@ -49,7 +49,7 @@ class PiutangViewModel(
     private val userRepository: UserRepository? = null,
     private val capabilities: PiutangCapabilities = PiutangCapabilities(),
     initialTab: PiutangTab? = null,
-    private val todayProvider: () -> LocalDate = { LocalDate.now() },
+    private val todayProvider: () -> LocalDate,
     private val keyGenerator: () -> String = { UUID.randomUUID().toString() },
     private val pendingSubmissionStore: PendingSubmissionStore? = null,
 ) : ViewModel() {
@@ -475,7 +475,7 @@ class PiutangViewModel(
     private fun loadCustomers() {
         tagihanJob?.cancel()
         tagihanJob = viewModelScope.launch {
-            _uiState.update { it.copy(tagihanLoading = true, tagihanError = null) }
+            _uiState.update { it.copy(tagihanLoading = true, tagihanError = null, today = todayProvider()) }
             try {
                 when (val result = receivableRepository.getAllCustomerSummaries()) {
                     is RepositoryResult.Success -> _uiState.update {
@@ -536,7 +536,7 @@ class PiutangViewModel(
     private fun loadPayments() {
         paymentsJob?.cancel()
         val filter = _uiState.value.paymentFilter
-        val (start, end) = resolvePeriodRange(filter.period, filter.startDate, filter.endDate, _uiState.value.today)
+        val (start, end) = resolvePeriodRange(filter.period, filter.startDate, filter.endDate, todayProvider())
         paymentsJob = viewModelScope.launch {
             _uiState.update { it.copy(paymentsLoading = true, paymentsError = null) }
             try {
@@ -628,6 +628,7 @@ class PiutangViewModel(
             capabilities: PiutangCapabilities,
             initialTab: PiutangTab?,
             pendingSubmissionStore: PendingSubmissionStore?,
+            today: () -> LocalDate,
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
@@ -638,6 +639,7 @@ class PiutangViewModel(
                     capabilities = capabilities,
                     initialTab = initialTab,
                     pendingSubmissionStore = pendingSubmissionStore,
+                    todayProvider = today,
                 ) as T
         }
     }

@@ -10,6 +10,7 @@ import id.dagara.app.ui.keuangan.shared.TagihanPrintableReceipt
 import id.dagara.app.ui.keuangan.shared.formatAmountInputWithDots as sharedFormatAmountInputWithDots
 import id.dagara.app.ui.keuangan.shared.printTagihanPaymentReceipt
 import java.net.URLEncoder
+import java.time.ZoneId
 
 internal fun formatAmountInputWithDots(digitsOnly: String): String =
     sharedFormatAmountInputWithDots(digitsOnly)
@@ -73,6 +74,7 @@ internal fun sendPiutangWhatsAppReminder(
 internal fun printPiutangPaymentReceipt(
     context: Context,
     payment: ReceivablePaymentHistory,
+    zone: ZoneId,
 ) {
     val statusText = when {
         payment.isReversed -> "Dibatalkan"
@@ -87,6 +89,7 @@ internal fun printPiutangPaymentReceipt(
             partyLabel = "Pelanggan",
             partyName = payment.customerName,
             paidAt = payment.paidAt,
+            zone = zone,
             methodLabel = paymentMethodDisplay(payment.method),
             amount = payment.amount.toLong(),
             statusLabel = statusText,

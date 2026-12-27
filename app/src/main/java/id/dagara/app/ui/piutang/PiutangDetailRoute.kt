@@ -10,10 +10,12 @@ import id.dagara.app.data.repository.CustomerRepository
 import id.dagara.app.data.repository.ReceivableRepository
 import id.dagara.app.data.session.SessionUser
 import id.dagara.app.data.sync.OfflineStatusRepository
+import id.dagara.app.ui.common.LocalBusinessZone
 import id.dagara.app.ui.dashboard.cashier.CashierDestination
 import id.dagara.app.ui.dashboard.cashier.CashierOwnerScreenHost
 import id.dagara.app.ui.dashboard.isOwnerPersona
 import id.dagara.app.ui.statussinkron.OnSyncSucceeded
+import java.time.LocalDate
 
 @Composable
 internal fun PiutangDetailRoute(
@@ -22,6 +24,7 @@ internal fun PiutangDetailRoute(
     receivableRepository: ReceivableRepository,
     customerRepository: CustomerRepository?,
     offlineStatusRepository: OfflineStatusRepository?,
+    today: () -> LocalDate,
     pendingFeedback: String? = null,
     onConsumeFeedback: () -> Unit = {},
     onBack: () -> Unit,
@@ -33,6 +36,7 @@ internal fun PiutangDetailRoute(
     onLogout: () -> Unit = {},
 ) {
     val context = LocalContext.current
+    val zone = LocalBusinessZone.current
     val capabilities = PiutangCapabilities.fromUser(sessionUser)
     val isCashier = !isOwnerPersona(sessionUser.role)
 
@@ -44,6 +48,7 @@ internal fun PiutangDetailRoute(
             customerRepository = customerRepository,
             offlineStatusRepository = offlineStatusRepository,
             capabilities = capabilities,
+            today = today,
         ),
     )
     val state by viewModel.uiState.collectAsState()
@@ -75,7 +80,7 @@ internal fun PiutangDetailRoute(
             onDismissCancelDialog = viewModel::dismissCancelDialog,
             onConfirmCancelPayment = viewModel::confirmCancelPayment,
             onPrintPaymentReceipt = { payment ->
-                printPiutangPaymentReceipt(context, payment)
+                printPiutangPaymentReceipt(context, payment, zone)
                 viewModel.showFeedback("Mencetak bukti ${payment.paymentNumber}.")
             },
             onShowFeedback = viewModel::showFeedback,

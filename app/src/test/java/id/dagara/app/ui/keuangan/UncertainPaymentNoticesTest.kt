@@ -27,6 +27,7 @@ import id.dagara.app.ui.piutang.ReceivableTestServer
 import id.dagara.app.ui.piutang.samplePiutangBayarUiState
 import id.dagara.app.ui.produk.form.FakeStore
 import id.dagara.app.ui.theme.LightDagaraColors
+import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -79,6 +80,7 @@ class UncertainPaymentNoticesTest {
                     receivableRepository = server.repository,
                     reportsRepository = null,
                     capabilities = PiutangCapabilities(canManageReceivables = isOwner),
+                    todayProvider = { LocalDate.of(2026, 12, 27) },
                     pendingSubmissionStore = store,
                 )
                 advanceUntilIdle()

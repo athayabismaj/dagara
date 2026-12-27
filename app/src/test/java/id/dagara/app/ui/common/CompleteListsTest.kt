@@ -29,6 +29,7 @@ import id.dagara.app.ui.receivables.ReceivableViewModel
 import id.dagara.app.ui.transaksi.riwayat.RiwayatPembelianViewModel
 import java.lang.reflect.Proxy
 import java.math.BigDecimal
+import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -84,7 +85,7 @@ class CompleteListsTest {
     @Test
     fun peopleFilters_offerEveryUser() = runTest(dispatcher) {
         val users = PagedUsers()
-        val piutang = PiutangViewModel(ReceivableTestServer(0).repository, null, users, PiutangCapabilities(canLoadMembers = true))
+        val piutang = PiutangViewModel(ReceivableTestServer(0).repository, null, users, PiutangCapabilities(canLoadMembers = true), todayProvider = { LocalDate.of(2026, 12, 27) })
         val hutang = HutangViewModel(PagedPurchasing(), null, users, HutangCapabilities(canManagePayables = true, canLoadMembers = true))
         val kas = KasHarianViewModel(failing<CashReconciliationRepository>(), users)
         val audit = AdminOperationalAuditViewModel(failing<AuditLogRepository>(), users)

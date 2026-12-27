@@ -11,11 +11,13 @@ import id.dagara.app.data.repository.ReceivableRepository
 import id.dagara.app.data.repository.UserRepository
 import id.dagara.app.data.repository.v1.ReportsRepository
 import id.dagara.app.data.session.SessionUser
+import id.dagara.app.ui.common.LocalBusinessZone
 import id.dagara.app.ui.dashboard.cashier.CashierDestination
 import id.dagara.app.ui.dashboard.cashier.CashierOwnerScreenHost
 import id.dagara.app.ui.dashboard.isOwnerPersona
 import id.dagara.app.ui.produk.shared.OnScreenResumed
 import id.dagara.app.ui.statussinkron.OnSyncSucceeded
+import java.time.LocalDate
 
 @Composable
 internal fun PiutangRoute(
@@ -24,6 +26,7 @@ internal fun PiutangRoute(
     reportsRepository: ReportsRepository?,
     userRepository: UserRepository?,
     initialTab: PiutangTab?,
+    today: () -> LocalDate,
     pendingSubmissionStore: PendingSubmissionStore? = null,
     pendingFeedback: String? = null,
     onConsumeFeedback: () -> Unit = {},
@@ -37,6 +40,7 @@ internal fun PiutangRoute(
     onLogout: () -> Unit = {},
 ) {
     val context = LocalContext.current
+    val zone = LocalBusinessZone.current
     val capabilities = PiutangCapabilities.fromUser(sessionUser)
     val isCashier = !isOwnerPersona(sessionUser.role)
 
@@ -49,6 +53,7 @@ internal fun PiutangRoute(
             capabilities = capabilities,
             initialTab = initialTab,
             pendingSubmissionStore = pendingSubmissionStore,
+            today = today,
         ),
     )
     val state by viewModel.uiState.collectAsState()
@@ -92,7 +97,7 @@ internal fun PiutangRoute(
             onDismissCancelDialog = viewModel::dismissCancelDialog,
             onConfirmCancelPayment = viewModel::confirmCancelPayment,
             onPrintPaymentReceipt = { payment ->
-                printPiutangPaymentReceipt(context, payment)
+                printPiutangPaymentReceipt(context, payment, zone)
                 viewModel.showFeedback("Mencetak bukti ${payment.paymentNumber}.")
             },
             onOpenQuickBill = viewModel::openQuickBill,

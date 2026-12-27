@@ -627,6 +627,7 @@ class CashierUnifiedOwnerScreensTest {
                     reportsRepository = null,
                     userRepository = null,
                     initialTab = PiutangTab.TAGIHAN,
+                    today = { java.time.LocalDate.of(2026, 12, 27) },
                     onBack = {},
                     onCustomerDetailClick = {},
                     onAddAdjustmentClick = {},

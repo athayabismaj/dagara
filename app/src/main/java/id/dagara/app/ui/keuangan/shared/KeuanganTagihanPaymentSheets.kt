@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import id.dagara.app.data.model.BatchReversalBlockerItem
+import id.dagara.app.ui.common.LocalBusinessZone
 import id.dagara.app.ui.keuangan.components.KeuanganIcons
 import id.dagara.app.ui.keuangan.formatRupiahFull
 import id.dagara.app.ui.keuangan.keuanganTextStyle
@@ -231,6 +232,7 @@ internal fun TagihanPaymentDetailSheet(
     onRequestCancel: () -> Unit,
     onPrintReceipt: () -> Unit,
 ) {
+    val zone = LocalBusinessZone.current
     val (statusLabel, showDot, statusColor) = when {
         model.isReversed -> Triple("Dibatalkan", false, colors.teksKedua)
         isPaidFull -> Triple("Lunas", false, colors.teksKedua)
@@ -296,7 +298,7 @@ internal fun TagihanPaymentDetailSheet(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = "${model.subtitlePrefix} · ${formatRelativeDateTime(model.paidAt, today)}",
+                        text = "${model.subtitlePrefix} · ${formatRelativeDateTime(model.paidAt, today, zone)}",
                         style = keuanganTextStyle(13.sp, 18.sp, color = colors.teksKedua),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -370,7 +372,7 @@ internal fun TagihanPaymentDetailSheet(
                 if (!model.notes.isNullOrBlank()) add("Catatan" to model.notes)
                 if (model.isReversed) {
                     val revBy = model.reversedByName?.takeIf(String::isNotBlank)
-                    val revTime = model.reversedAt?.let { formatRelativeDateTime(it, today) }
+                    val revTime = model.reversedAt?.let { formatRelativeDateTime(it, today, zone) }
                     val revLabel = listOfNotNull(revTime, revBy?.let { "oleh $it" }).joinToString(" ")
                     if (revLabel.isNotBlank()) add("Dibatalkan" to revLabel)
                     if (!model.reversalReason.isNullOrBlank()) add("Alasan" to model.reversalReason)

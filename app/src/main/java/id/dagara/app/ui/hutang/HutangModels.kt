@@ -38,6 +38,7 @@ import id.dagara.app.ui.keuangan.shared.paymentMethodDisplay
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import java.util.Locale
 
@@ -377,7 +378,7 @@ internal fun SupplierPaymentEntry.toPaymentDetailModel(): TagihanPaymentDetailMo
         cancelSentencePreposition = "ke",
     )
 
-internal fun SupplierPaymentEntry.toPrintableReceipt(): TagihanPrintableReceipt {
+internal fun SupplierPaymentEntry.toPrintableReceipt(zone: ZoneId): TagihanPrintableReceipt {
     val statusText = when {
         isReversed -> "Dibatalkan"
         supplierPaymentIsPaidFull(this) -> "Lunas"
@@ -387,6 +388,7 @@ internal fun SupplierPaymentEntry.toPrintableReceipt(): TagihanPrintableReceipt 
         title = "BUKTI PEMBAYARAN HUTANG",
         paymentNumber = paymentNumber,
         partyLabel = "Supplier",
+        zone = zone,
         partyName = supplierName,
         paidAt = paidAt,
         methodLabel = paymentMethodDisplay(method),
