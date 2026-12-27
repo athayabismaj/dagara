@@ -11,6 +11,8 @@ import id.dagara.app.data.model.Receivable
 import id.dagara.app.data.repository.CustomerRepository
 import id.dagara.app.data.repository.ReceivableRepository
 import id.dagara.app.data.repository.RepositoryResult
+import id.dagara.app.data.repository.getAllCustomerSummaries
+import id.dagara.app.data.repository.getAllReceivables
 import id.dagara.app.ui.common.sanitizeWholeRupiahInput
 import id.dagara.app.ui.common.toWholeRupiahInputText
 import id.dagara.app.ui.common.viewModelFactory
@@ -283,9 +285,9 @@ class ReceivableViewModel(
         }
         viewModelScope.launch {
             _uiState.update { it.copy(isLoadingCustomerInvoices = true) }
-            when (val result = receivableRepository.getReceivables(page = 1, limit = 50, customerId = cid)) {
+            when (val result = receivableRepository.getAllReceivables(cid)) {
                 is RepositoryResult.Success -> {
-                    val activeInvoices = result.data.data.filter { it.remainingAmount > BigDecimal.ZERO }
+                    val activeInvoices = result.data.rows.filter { it.remainingAmount > BigDecimal.ZERO }
                     _uiState.update { it.copy(customerActiveInvoices = activeInvoices, isLoadingCustomerInvoices = false) }
                 }
                 else -> {
@@ -573,12 +575,8 @@ class ReceivableViewModel(
     private fun loadCustomerSummaries() {
         viewModelScope.launch {
             val state = _uiState.value
-            when (val result = receivableRepository.getCustomerSummaries(
-                page = 1,
-                limit = 100,
-                dueFilter = state.dueFilter.apiValue
-            )) {
-                is RepositoryResult.Success -> _uiState.update { it.copy(customerSummaries = result.data.data) }
+            when (val result = receivableRepository.getAllCustomerSummaries(dueFilter = state.dueFilter.apiValue)) {
+                is RepositoryResult.Success -> _uiState.update { it.copy(customerSummaries = result.data.rows) }
                 else -> Unit
             }
         }

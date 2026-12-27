@@ -34,6 +34,7 @@ import id.dagara.app.ui.keuangan.shared.TagihanPaymentStatusFilter
 import id.dagara.app.ui.keuangan.shared.TagihanPersonOption
 import id.dagara.app.ui.keuangan.shared.TagihanSort
 import id.dagara.app.ui.keuangan.shared.TagihanStatusFilter
+import id.dagara.app.ui.keuangan.shared.UncertainPaymentNotice
 import id.dagara.app.ui.keuangan.shared.computeFifoAllocationPreview as sharedComputeFifoAllocationPreview
 import id.dagara.app.ui.keuangan.shared.daysOverdue as sharedDaysOverdue
 import id.dagara.app.ui.keuangan.shared.formatBlockingItemsMessage as sharedFormatBlockingItemsMessage
@@ -154,6 +155,31 @@ data class PiutangPaymentFilterState(
 }
 
 @Immutable
+data class PiutangServerTotal(val totalOutstanding: Long, val noteCount: Long)
+
+/** Pelanggan yang nomor notanya cocok menurut pencarian server untuk [query]. */
+@Immutable
+data class PiutangNoteMatches(val query: String = "", val customerIds: Set<String> = emptySet())
+
+/** Angka kartu "Total piutang" di atas daftar. */
+@Immutable
+internal data class PiutangTagihanSummary(val totalRemaining: Long, val noteCount: Long, val customerCount: Long)
+
+/**
+ * Tanpa filter dan pencarian, angkanya diambil dari server. Server belum menghitung total untuk hasil filter, jadi selain itu
+ * dijumlahkan dari [visible], yang berasal dari daftar lengkap.
+ */
+internal fun PiutangUiState.tagihanSummary(visible: List<CustomerReceivableSummary>): PiutangTagihanSummary {
+    val isWholeList = !tagihanFilter.hasActiveChips() && query.isBlank()
+    val total = serverTotal.takeIf { isWholeList }
+    return PiutangTagihanSummary(
+        totalRemaining = total?.totalOutstanding ?: visible.sumOf { it.totalRemaining.toLong().coerceAtLeast(0L) },
+        noteCount = total?.noteCount ?: visible.sumOf { it.unpaidCount },
+        customerCount = customerCount?.takeIf { isWholeList } ?: visible.size.toLong(),
+    )
+}
+
+@Immutable
 data class PiutangUiState(
     val activeTab: PiutangTab = PiutangTab.TAGIHAN,
     val capabilities: PiutangCapabilities = PiutangCapabilities(),
@@ -161,9 +187,17 @@ data class PiutangUiState(
     val query: String = "",
     val today: LocalDate = LocalDate.now(),
 
+    /** Terisi hanya bila ada pembayaran yang jawabannya belum pasti, yang tertua dulu. */
+    val uncertainPayments: List<UncertainPaymentNotice> = emptyList(),
+
     // Tab Tagihan
     val tagihanFilter: PiutangTagihanFilterState = PiutangTagihanFilterState(),
     val customers: List<CustomerReceivableSummary> = emptyList(),
+    /** Jumlah pelanggan menurut server; null bila belum dimuat. */
+    val customerCount: Long? = null,
+    /** Total piutang seluruh pelanggan dari server; null bila belum dimuat. */
+    val serverTotal: PiutangServerTotal? = null,
+    val noteMatches: PiutangNoteMatches = PiutangNoteMatches(),
     val tagihanLoading: Boolean = false,
     val tagihanError: String? = null,
     val agingBuckets: AgingCardBuckets = AgingCardBuckets(),
@@ -327,8 +361,10 @@ internal fun filterTagihanCustomers(
     filter: PiutangTagihanFilterState,
     query: String,
     today: LocalDate,
+    noteMatches: PiutangNoteMatches = PiutangNoteMatches(),
 ): List<CustomerReceivableSummary> {
     val q = query.trim().lowercase(Locale.ROOT)
+    val matchedByNote = noteMatches.customerIds.takeIf { noteMatches.query == query.trim() }.orEmpty()
     val filtered = customers.filter { item ->
         val statusOk = customerStatusMatches(item, filter.status)
         val dueOk = when (filter.due) {
@@ -340,7 +376,8 @@ internal fun filterTagihanCustomers(
         val queryOk = q.isEmpty() ||
             item.customerName.lowercase(Locale.ROOT).contains(q) ||
             item.customerCode.orEmpty().lowercase(Locale.ROOT).contains(q) ||
-            item.customerPhone.orEmpty().lowercase(Locale.ROOT).contains(q)
+            item.customerPhone.orEmpty().lowercase(Locale.ROOT).contains(q) ||
+            item.customerId in matchedByNote
         statusOk && dueOk && queryOk
     }
     return when (filter.sort) {

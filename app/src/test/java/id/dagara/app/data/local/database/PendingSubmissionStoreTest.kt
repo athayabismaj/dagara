@@ -271,4 +271,21 @@ class PendingSubmissionStoreTest {
         assertEquals("k-$order", store.load(order)?.idempotencyKey)
         assertNull(store.load(PendingSubmissionScopes.CASHIER_VOID))
     }
+
+    @Test
+    fun uncertainDebtPayment_survivesPastTheTtl_includingOnesLeftByTheReleasedVersion() = runTest {
+        val scopes = listOf("receivable-pay:cust-1:batch", "supplier-pay:supplier:sup-1:batch")
+        (scopes + "supplier-pay:p-1").forEach {
+            store.save(
+                PendingSubmissionRecord(
+                    scope = it, idempotencyKey = "k-$it", intentJson = """{"amount":400}""",
+                    status = PendingSubmissionStatus.IN_FLIGHT, createdAt = nowMillis, updatedAt = nowMillis,
+                )
+            )
+        }
+        nowMillis += 10 * RoomPendingSubmissionStore.DEFAULT_TTL_MILLIS
+        store.purgeExpired()
+        scopes.forEach { assertEquals("k-$it", store.load(it)?.idempotencyKey) }
+        assertNull(store.load("supplier-pay:p-1"))
+    }
 }

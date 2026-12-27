@@ -4,18 +4,24 @@ import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import id.dagara.app.data.local.database.PendingSubmissionScopes
 import id.dagara.app.data.local.database.PendingSubmissionStore
 import id.dagara.app.data.model.BatchSupplierPaymentReceipt
 import id.dagara.app.data.model.CreateBatchSupplierPaymentCommand
 import id.dagara.app.data.model.SupplierPayable
+import id.dagara.app.data.payments.DebtPayment
+import id.dagara.app.data.payments.DebtPaymentResult
+import id.dagara.app.data.payments.DebtPaymentSubmitter
+import id.dagara.app.data.payments.DebtPaymentType
+import id.dagara.app.data.payments.UncertainDebtPayment
 import id.dagara.app.data.repository.PurchasingRepository
 import id.dagara.app.data.repository.RepositoryResult
+import id.dagara.app.data.repository.getAllPayables
+import id.dagara.app.data.repository.loadFailureText
 import id.dagara.app.data.sync.OfflineStatusRepository
-import id.dagara.app.ui.common.SubmissionIdempotencyTracker
 import id.dagara.app.ui.keuangan.formatRupiahFull
 import id.dagara.app.ui.keuangan.shared.FifoAllocationPreview
 import id.dagara.app.ui.keuangan.shared.computeFifoAllocationPreview
+import id.dagara.app.ui.keuangan.shared.TagihanPaymentMethod
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.util.UUID
@@ -25,17 +31,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.serialization.Serializable
-
-@Serializable
-internal data class HutangBatchPaymentIntent(
-    val supplierId: String,
-    val amount: Long,
-    val method: String,
-    val reference: String,
-    val notes: String,
-    val payableIds: List<String>,
-)
 
 @Immutable
 data class HutangBayarUiState(
@@ -53,6 +48,8 @@ data class HutangBayarUiState(
     val loading: Boolean = true,
     val loadError: String? = null,
     val isSubmitting: Boolean = false,
+    /** Pembayaran yang tampil sudah dikirim dan hasilnya belum pasti, jadi isinya terkunci. */
+    val isUncertain: Boolean = false,
     val submitError: String? = null,
     val lastReceipt: BatchSupplierPaymentReceipt? = null,
     val today: LocalDate = LocalDate.now(),
@@ -70,6 +67,7 @@ data class HutangBayarUiState(
 
     val validationError: String?
         get() = when {
+            isUncertain -> null
             selectedIds.isEmpty() -> "Pilih minimal satu nota."
             enteredAmount <= 0L -> "Isi jumlah yang dibayar."
             enteredAmount > preview.totalSelectedRemaining ->
@@ -78,7 +76,10 @@ data class HutangBayarUiState(
         }
 
     val canSubmit: Boolean
-        get() = !loading && !isSubmitting && isOnline && validationError == null
+        get() = !isSubmitting && isOnline && (isUncertain || (!loading && validationError == null))
+
+    internal val isLocked: Boolean
+        get() = isUncertain || isSubmitting
 }
 
 /**
@@ -87,8 +88,8 @@ data class HutangBayarUiState(
  * - Memakai `POST /api/v1/purchasing/supplier-payments/batch` (FIFO di server).
  * - Pratinjau alokasi di klien hanya untuk tampilan; hasil akhir dari respons server.
  * - Wajib online; bila offline tombol Simpan nonaktif dan pesan jelas tampil.
- * - Idempotensi memakai `SubmissionIdempotencyTracker` + `PendingSubmissionStore`; guard `isSubmitting`
- *   mencegah request ganda saat tombol ditekan dua kali.
+ * - Hasil yang belum pasti mengunci isian sampai "Periksa lagi" memastikannya, juga setelah aplikasi dibuka ulang
+ *   ([DebtPaymentSubmitter]); guard `isSubmitting` mencegah request ganda saat tombol ditekan dua kali.
  */
 class HutangBayarViewModel(
     private val supplierId: String,
@@ -109,18 +110,24 @@ class HutangBayarViewModel(
     )
     val uiState: StateFlow<HutangBayarUiState> = _uiState.asStateFlow()
 
-    private val idempotencyTracker = SubmissionIdempotencyTracker(
-        prefix = "sup-batch",
-        keyGenerator = keyGenerator,
+    private val submitter = DebtPaymentSubmitter(
+        type = DebtPaymentType.SUPPLIER,
+        partyId = supplierId,
         store = pendingSubmissionStore,
-        scope = PendingSubmissionScopes.supplierBatchPayment(supplierId),
-        intentSerializer = HutangBatchPaymentIntent.serializer(),
+        newKey = keyGenerator,
+        post = ::post,
     )
+    private var uncertain: UncertainDebtPayment? = null
 
     init {
         observeConnectivity()
         viewModelScope.launch {
-            idempotencyTracker.restore()
+            if (submitter.dropUnreadable()) {
+                _uiState.update {
+                    it.copy(submitError = "Isi pembayaran sebelumnya tidak terbaca. Lihat tab Pembayaran dulu sebelum mencatat lagi.")
+                }
+            }
+            submitter.uncertain()?.let { lock(it, message = null) }
             loadInvoices()
         }
     }
@@ -134,41 +141,36 @@ class HutangBayarViewModel(
         }
     }
 
-    fun loadInvoices() {
+    /** Menampilkan isi yang sudah dikirim, bukan yang terakhir diketik. */
+    private fun lock(sent: UncertainDebtPayment, message: String?) {
+        val payment = sent.payment
+        uncertain = sent
+        _uiState.update {
+            it.copy(
+                isUncertain = true,
+                isSubmitting = false,
+                submitError = message,
+                selectedIds = payment.noteIds.toSet(),
+                amountDigits = payment.amount.toString(),
+                isFullAmountPinned = false,
+                method = TagihanPaymentMethod.entries.firstOrNull { method -> method.apiValue == payment.method } ?: it.method,
+                reference = payment.reference,
+                notes = payment.notes,
+            )
+        }
+    }
+
+    fun loadInvoices() = loadInvoices(keepForm = false)
+
+    private fun loadInvoices(keepForm: Boolean) {
         viewModelScope.launch {
             _uiState.update { it.copy(loading = true, loadError = null) }
             try {
-                val collected = mutableListOf<SupplierPayable>()
-                var page = 1
-                var totalPages = 1
-                var err: String? = null
-                while (page <= totalPages && page <= MAX_AUTO_PAGES) {
-                    when (
-                        val result = purchasingRepository.getPayables(
-                            page = page,
-                            limit = PAGE_LIMIT,
-                            supplierId = supplierId,
-                            status = null,
-                            dueFilter = null,
-                            number = null,
-                            search = null,
-                        )
-                    ) {
-                        is RepositoryResult.Success -> {
-                            collected.addAll(result.data.data)
-                            totalPages = result.data.totalPages.coerceAtLeast(1)
-                            if (result.data.data.isEmpty()) break
-                            page++
-                        }
-                        is RepositoryResult.Error -> {
-                            err = result.message
-                            break
-                        }
-                        is RepositoryResult.Exception -> {
-                            err = "Koneksi ke server gagal."
-                            break
-                        }
-                    }
+                val result = purchasingRepository.getAllPayables(supplierId)
+                val collected = (result as? RepositoryResult.Success)?.data?.rows
+                if (collected == null) {
+                    _uiState.update { it.copy(loading = false, loadError = result.loadFailureText()) }
+                    return@launch
                 }
                 val unpaid = sortPayablesFifo(collected)
                 var supName = unpaid.firstOrNull()?.supplierName
@@ -193,11 +195,19 @@ class HutangBayarViewModel(
                         supplierName = supName.ifBlank { "Supplier" },
                         totalSupplierRemaining = totalSupplier,
                         invoices = unpaid,
-                        selectedIds = initialSelected,
-                        amountDigits = if (totalSelected > 0L) totalSelected.toString() else "",
-                        isFullAmountPinned = true,
+                        selectedIds = when {
+                            it.isUncertain -> it.selectedIds
+                            keepForm -> it.selectedIds.intersect(unpaid.map { note -> note.id }.toSet())
+                            else -> initialSelected
+                        },
+                        amountDigits = when {
+                            it.isUncertain || keepForm -> it.amountDigits
+                            totalSelected > 0L -> totalSelected.toString()
+                            else -> ""
+                        },
+                        isFullAmountPinned = !it.isUncertain && !keepForm,
                         loading = false,
-                        loadError = if (unpaid.isEmpty()) err else null,
+                        loadError = null,
                     )
                 }
             } catch (cancelled: CancellationException) {
@@ -206,9 +216,14 @@ class HutangBayarViewModel(
         }
     }
 
+    /** Satu-satunya jalan mengubah isian, supaya kiriman yang belum pasti tidak bisa berubah. */
+    private fun edit(change: (HutangBayarUiState) -> HutangBayarUiState) {
+        _uiState.update { if (it.isLocked) it else change(it) }
+    }
+
     fun onAmountChanged(raw: String) {
         val digits = raw.filter { it.isDigit() }.trimStart('0')
-        _uiState.update {
+        edit {
             it.copy(
                 amountDigits = digits,
                 isFullAmountPinned = false,
@@ -218,9 +233,8 @@ class HutangBayarViewModel(
     }
 
     fun selectPresetFull() {
-        val current = _uiState.value
-        val total = current.preview.totalSelectedRemaining
-        _uiState.update {
+        val total = _uiState.value.preview.totalSelectedRemaining
+        edit {
             it.copy(
                 amountDigits = if (total > 0L) total.toString() else "",
                 isFullAmountPinned = true,
@@ -230,10 +244,9 @@ class HutangBayarViewModel(
     }
 
     fun selectPresetOverdue() {
-        val current = _uiState.value
-        val overdue = current.preview.overdueSelectedRemaining
+        val overdue = _uiState.value.preview.overdueSelectedRemaining
         if (overdue <= 0L) return
-        _uiState.update {
+        edit {
             it.copy(
                 amountDigits = overdue.toString(),
                 isFullAmountPinned = false,
@@ -243,19 +256,19 @@ class HutangBayarViewModel(
     }
 
     fun onMethodChanged(method: HutangPaymentMethod) {
-        _uiState.update { it.copy(method = method, submitError = null) }
+        edit { it.copy(method = method, submitError = null) }
     }
 
     fun onReferenceChanged(reference: String) {
-        _uiState.update { it.copy(reference = reference.take(80), submitError = null) }
+        edit { it.copy(reference = reference.take(80), submitError = null) }
     }
 
     fun onNotesChanged(notes: String) {
-        _uiState.update { it.copy(notes = notes.take(80), submitError = null) }
+        edit { it.copy(notes = notes.take(80), submitError = null) }
     }
 
     fun toggleInvoice(payableId: String) {
-        _uiState.update { current ->
+        edit { current ->
             val next = if (payableId in current.selectedIds) {
                 current.selectedIds - payableId
             } else {
@@ -273,7 +286,7 @@ class HutangBayarViewModel(
     }
 
     fun toggleSelectAll() {
-        _uiState.update { current ->
+        edit { current ->
             val allSelected = current.selectedIds.size == current.invoices.size && current.invoices.isNotEmpty()
             val next = if (allSelected) emptySet() else current.invoices.map { it.id }.toSet()
             val nextTotal = current.invoices.filter { it.id in next }
@@ -302,87 +315,57 @@ class HutangBayarViewModel(
             return
         }
 
-        val amount = current.enteredAmount
-        val methodApi = current.method.apiValue
-        val cleanRef = if (current.method == HutangPaymentMethod.TUNAI) "" else current.reference.trim()
-        val cleanNotes = current.notes.trim()
-        val sortedIds = current.invoices.filter { it.id in current.selectedIds }.map { it.id }.sorted()
-
-        val intent = HutangBatchPaymentIntent(
-            supplierId = supplierId,
-            amount = amount,
-            method = methodApi,
-            reference = cleanRef,
-            notes = cleanNotes,
-            payableIds = sortedIds,
-        )
-
+        val sent = uncertain.takeIf { current.isUncertain }
         _uiState.update { it.copy(isSubmitting = true, submitError = null) }
         viewModelScope.launch {
-            try {
-                val idempotencyKey = idempotencyTracker.resolveKeyForSubmission(intent)
-                if (idempotencyKey == null) {
+            when (val result = if (sent != null) submitter.checkAgain(sent) else submitter.send(current.toPayment())) {
+                is DebtPaymentResult.Saved -> {
                     _uiState.update {
-                        it.copy(
-                            isSubmitting = false,
-                            submitError = "Gagal menyiapkan permintaan pembayaran. Coba lagi.",
-                        )
+                        it.copy(isSubmitting = false, isUncertain = false, submitError = null, lastReceipt = result.receipt)
                     }
-                    return@launch
+                    onSuccess(result.receipt)
                 }
-                val result = purchasingRepository.createBatchSupplierPayment(
-                    CreateBatchSupplierPaymentCommand(
-                        supplierId = supplierId,
-                        amount = BigDecimal.valueOf(amount),
-                        method = methodApi,
-                        reference = cleanRef.takeIf(String::isNotBlank),
-                        notes = cleanNotes.takeIf(String::isNotBlank),
-                        payableIds = sortedIds,
-                        idempotencyKey = idempotencyKey,
-                    )
+                is DebtPaymentResult.Refused -> {
+                    _uiState.update { it.copy(isSubmitting = false, isUncertain = false, submitError = result.message) }
+                    // Sisa tagihan bisa sudah berubah sejak kiriman yang lama.
+                    if (sent != null) loadInvoices(keepForm = true)
+                }
+                is DebtPaymentResult.Uncertain -> lock(
+                    sent = result.sent,
+                    message = result.message ?: "Server belum memberi jawaban pasti. Coba lagi sebentar lagi.".takeIf { sent != null },
                 )
-                when (result) {
-                    is RepositoryResult.Success -> {
-                        idempotencyTracker.onSuccessAndPersist()
-                        _uiState.update {
-                            it.copy(
-                                isSubmitting = false,
-                                submitError = null,
-                                lastReceipt = result.data,
-                            )
-                        }
-                        onSuccess(result.data)
-                    }
-                    is RepositoryResult.Error -> {
-                        idempotencyTracker.onErrorAndPersist(result.code, result.message)
-                        _uiState.update {
-                            it.copy(isSubmitting = false, submitError = result.message)
-                        }
-                    }
-                    is RepositoryResult.Exception -> {
-                        idempotencyTracker.onExceptionAndPersist()
-                        _uiState.update {
-                            it.copy(
-                                isSubmitting = false,
-                                submitError = "Koneksi ke server gagal. Periksa jaringan lalu coba lagi.",
-                            )
-                        }
-                    }
-                }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
             }
         }
     }
+
+    private fun HutangBayarUiState.toPayment() = DebtPayment(
+        type = DebtPaymentType.SUPPLIER,
+        partyId = supplierId,
+        amount = enteredAmount,
+        method = method.apiValue,
+        reference = if (method == TagihanPaymentMethod.TUNAI) "" else reference.trim(),
+        notes = notes.trim(),
+        noteIds = invoices.filter { it.id in selectedIds }.map { it.id }.sorted(),
+    )
+
+    private suspend fun post(payment: DebtPayment, idempotencyKey: String): RepositoryResult<BatchSupplierPaymentReceipt> =
+        purchasingRepository.createBatchSupplierPayment(
+            CreateBatchSupplierPaymentCommand(
+                supplierId = payment.partyId,
+                amount = BigDecimal.valueOf(payment.amount),
+                method = payment.method,
+                reference = payment.reference.takeIf(String::isNotBlank),
+                notes = payment.notes.takeIf(String::isNotBlank),
+                payableIds = payment.noteIds,
+                idempotencyKey = idempotencyKey,
+            )
+        )
 
     fun setOnlineForTesting(online: Boolean) {
         _uiState.update { it.copy(isOnline = online) }
     }
 
     companion object {
-        private const val PAGE_LIMIT = 100
-        private const val MAX_AUTO_PAGES = 10
-
         fun factory(
             supplierId: String,
             initialPayableId: String?,

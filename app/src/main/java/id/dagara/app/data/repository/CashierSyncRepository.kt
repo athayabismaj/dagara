@@ -18,6 +18,8 @@ import id.dagara.app.data.local.model.ScaledDecimal2
 import id.dagara.app.data.local.model.SyncEntityType
 import id.dagara.app.data.local.model.SyncOperation
 import id.dagara.app.data.local.model.SyncStatus
+import id.dagara.app.data.payments.DebtPaymentType
+import id.dagara.app.data.payments.UncertainDebtPayment
 import id.dagara.app.data.remote.v1.CreateCustomerRequestDto
 import id.dagara.app.data.sync.BackendStatus
 import id.dagara.app.data.sync.OfflineSessionAgeAlert
@@ -583,6 +585,7 @@ class CashierSyncRepository(
         }
         val intentObj = parseJsonObjectOrNull(entity.intentJson)
         val payloadObj = entity.payloadJson?.let(::parseJsonObjectOrNull)
+        val debtPaymentType = DebtPaymentType.ofScope(entity.scope)
 
         val (kind, title, summary) = when {
             PendingSubmissionScopes.isCheckout(entity.scope) -> {
@@ -635,6 +638,19 @@ class CashierSyncRepository(
                 Triple(CashierSyncItemKind.STOCK_ADJUSTMENT, "Sesuaikan stok", productName ?: "Penyesuaian stok")
             }
 
+            debtPaymentType != null -> {
+                val payment = UncertainDebtPayment.from(entity.scope, entity.idempotencyKey, entity.intentJson, entity.createdAt)?.payment
+                val summaryText = payment?.let {
+                    "${it.amount.toBigDecimal().toRupiahText()} · ${it.method.uppercase()} · ${it.noteIds.size} nota"
+                }
+                when (debtPaymentType) {
+                    DebtPaymentType.RECEIVABLE ->
+                        Triple(CashierSyncItemKind.RECEIVABLE_PAYMENT, "Pembayaran piutang", summaryText ?: "Pembayaran piutang pelanggan")
+                    DebtPaymentType.SUPPLIER ->
+                        Triple(CashierSyncItemKind.SUPPLIER_PAYMENT, "Pembayaran hutang supplier", summaryText ?: "Pembayaran hutang supplier")
+                }
+            }
+
             entity.scope.startsWith(PendingSubmissionScopes.SUPPLIER_PAYMENT_PREFIX) -> {
                 val amount = intentObj?.stringField("normalizedAmount")?.toBigDecimalOrNull()?.toRupiahText()
                 val method = intentObj?.stringField("method")?.uppercase()?.takeIf(String::isNotBlank)
@@ -668,6 +684,9 @@ class CashierSyncRepository(
             "Belum pasti tersimpan karena koneksi sempat terputus. Buka Kasir, ketuk Transaksi diparkir atau Bayar, lalu ketuk Periksa lagi. Jangan jual ulang barangnya."
         } else if (PendingSubmissionScopes.isCashEntry(entity.scope)) {
             "Belum pasti tersimpan karena koneksi sempat terputus. Buka Kas shift, lalu ketuk Periksa lagi. Jangan catat ulang."
+        } else if (debtPaymentType != null) {
+            val page = if (debtPaymentType == DebtPaymentType.RECEIVABLE) "Piutang" else "Hutang supplier"
+            "Belum pasti tersimpan karena koneksi sempat terputus. Buka $page, ketuk Buka pembayaran, lalu ketuk Periksa lagi. Jangan catat ulang."
         } else if (status == CashierSyncItemStatus.NEEDS_CHECK) {
             if (isCashierScope) {
                 "Status di server belum pasti karena koneksi sempat terputus. Cek dulu di riwayat transaksi sebelum kirim ulang."

@@ -6,6 +6,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
+import id.dagara.app.data.local.database.PendingSubmissionStore
 import id.dagara.app.data.repository.ReceivableRepository
 import id.dagara.app.data.repository.UserRepository
 import id.dagara.app.data.repository.v1.ReportsRepository
@@ -13,6 +14,7 @@ import id.dagara.app.data.session.SessionUser
 import id.dagara.app.ui.dashboard.cashier.CashierDestination
 import id.dagara.app.ui.dashboard.cashier.CashierOwnerScreenHost
 import id.dagara.app.ui.dashboard.isOwnerPersona
+import id.dagara.app.ui.produk.shared.OnScreenResumed
 import id.dagara.app.ui.statussinkron.OnSyncSucceeded
 
 @Composable
@@ -22,6 +24,10 @@ internal fun PiutangRoute(
     reportsRepository: ReportsRepository?,
     userRepository: UserRepository?,
     initialTab: PiutangTab?,
+    pendingSubmissionStore: PendingSubmissionStore? = null,
+    pendingFeedback: String? = null,
+    onConsumeFeedback: () -> Unit = {},
+    onOpenPayment: (String) -> Unit = {},
     onBack: () -> Unit,
     onCustomerDetailClick: (String) -> Unit,
     onAddAdjustmentClick: () -> Unit,
@@ -42,6 +48,7 @@ internal fun PiutangRoute(
             userRepository = if (capabilities.canLoadMembers) userRepository else null,
             capabilities = capabilities,
             initialTab = initialTab,
+            pendingSubmissionStore = pendingSubmissionStore,
         ),
     )
     val state by viewModel.uiState.collectAsState()
@@ -52,7 +59,15 @@ internal fun PiutangRoute(
         }
     }
 
+    LaunchedEffect(pendingFeedback) {
+        if (!pendingFeedback.isNullOrBlank()) {
+            viewModel.showFeedback(pendingFeedback)
+            onConsumeFeedback()
+        }
+    }
+
     OnSyncSucceeded { viewModel.refresh() }
+    OnScreenResumed(viewModel::refreshOnResume)
 
     val content: @Composable () -> Unit = {
         PiutangScreen(
@@ -88,6 +103,7 @@ internal fun PiutangRoute(
             onShowFeedback = viewModel::showFeedback,
             onDismissFeedback = viewModel::dismissFeedback,
             onRefresh = viewModel::refresh,
+            onOpenPayment = onOpenPayment,
         )
     }
 

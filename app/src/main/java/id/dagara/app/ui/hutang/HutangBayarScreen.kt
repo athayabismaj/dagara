@@ -41,6 +41,7 @@ import id.dagara.app.ui.keuangan.shared.TagihanPartyHeader
 import id.dagara.app.ui.keuangan.shared.TagihanPayBottomBar
 import id.dagara.app.ui.keuangan.shared.TagihanPayFormCard
 import id.dagara.app.ui.keuangan.shared.TagihanPayOfflineBanner
+import id.dagara.app.ui.keuangan.shared.TagihanUncertainPaymentNotice
 import id.dagara.app.ui.theme.DagaraColorTokens
 import id.dagara.app.ui.theme.DagaraSystemBarAppearance
 import id.dagara.app.ui.theme.DarkDagaraColors
@@ -126,7 +127,7 @@ internal fun HutangBayarScreen(
                 }
             }
 
-            if (!state.loadError.isNullOrBlank() && state.invoices.isEmpty()) {
+            if (!state.loadError.isNullOrBlank() && state.invoices.isEmpty() && !state.isUncertain) {
                 Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                     EmptyStateBlock(
                         icon = KeuanganIcons.Alert,
@@ -151,13 +152,23 @@ internal fun HutangBayarScreen(
                     item(key = "pay-head") {
                         TagihanPartyHeader(
                             name = state.supplierName.ifBlank { "Supplier" },
-                            subtitle = "Sisa hutang ${formatRupiahFull(state.totalSupplierRemaining)}",
+                            subtitle = state.loadError?.takeIf { state.invoices.isEmpty() } ?: "Sisa hutang ${formatRupiahFull(state.totalSupplierRemaining)}",
                             colors = colors,
                             modifier = Modifier.padding(bottom = 16.dp),
                         )
                     }
 
-                    if (!state.isOnline) {
+                    if (state.isUncertain) {
+                        item(key = "pay-uncertain") {
+                            TagihanUncertainPaymentNotice(
+                                amount = state.enteredAmount,
+                                method = state.method,
+                                isOnline = state.isOnline,
+                                colors = colors,
+                                testTag = "hutang-bayar-belum-pasti",
+                            )
+                        }
+                    } else if (!state.isOnline) {
                         item(key = "pay-offline") {
                             TagihanPayOfflineBanner(
                                 message = "Pembayaran hutang memerlukan koneksi internet. Sambungkan jaringan lalu coba lagi.",
@@ -187,6 +198,7 @@ internal fun HutangBayarScreen(
                             isTablet = isTablet,
                             colors = colors,
                             testTagPrefix = "hutang-bayar",
+                            isLocked = state.isUncertain,
                             onAmountChanged = onAmountChanged,
                             onSelectPresetOverdue = onSelectPresetOverdue,
                             onSelectPresetFull = onSelectPresetFull,
@@ -196,26 +208,31 @@ internal fun HutangBayarScreen(
                         )
                     }
 
-                    item(key = "pay-notes-header") {
-                        Spacer(modifier = Modifier.height(20.dp))
-                        TagihanFifoNotesHeader(
-                            allSelected = state.selectedIds.size == state.invoices.size && state.invoices.isNotEmpty(),
-                            colors = colors,
-                            testTagPrefix = "hutang-bayar",
-                            onToggleSelectAll = onToggleSelectAll,
-                        )
-                    }
+                    // Nota yang dibayar bisa sudah lunas atau belum termuat.
+                    if (state.invoices.isNotEmpty() || !state.isUncertain) {
+                        item(key = "pay-notes-header") {
+                            Spacer(modifier = Modifier.height(20.dp))
+                            TagihanFifoNotesHeader(
+                                allSelected = state.selectedIds.size == state.invoices.size && state.invoices.isNotEmpty(),
+                                colors = colors,
+                                testTagPrefix = "hutang-bayar",
+                                isLocked = state.isUncertain,
+                                onToggleSelectAll = onToggleSelectAll,
+                            )
+                        }
 
-                    item(key = "pay-notes-card") {
-                        TagihanFifoNotesCard(
-                            notes = noteInputs,
-                            selectedIds = state.selectedIds,
-                            preview = preview,
-                            today = state.today,
-                            colors = colors,
-                            testTagPrefix = "hutang-bayar",
-                            onToggleNote = onToggleInvoice,
-                        )
+                        item(key = "pay-notes-card") {
+                            TagihanFifoNotesCard(
+                                notes = noteInputs,
+                                selectedIds = state.selectedIds,
+                                preview = preview,
+                                today = state.today,
+                                colors = colors,
+                                testTagPrefix = "hutang-bayar",
+                                isLocked = state.isUncertain,
+                                onToggleNote = onToggleInvoice,
+                            )
+                        }
                     }
                 }
             }
@@ -232,6 +249,7 @@ internal fun HutangBayarScreen(
                 gutter = gutter,
                 colors = colors,
                 testTagPrefix = "hutang-bayar",
+                isUncertain = state.isUncertain,
                 onSubmit = onSubmit,
             )
         }

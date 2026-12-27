@@ -227,6 +227,38 @@ class CashierSyncRepositoryAndViewModelTest {
         }
     }
 
+    /** Pembayaran piutang dan hutang yang belum pasti menyebut jumlahnya dan jalan memastikannya, juga setelah lebih dari 72 jam. */
+    @Test
+    fun uncertainDebtPaymentsSayTheAmountAndWhereToCheckThem() = runBlocking {
+        withTimeout(10_000L) {
+            val longAgo = fakeClockMillis - 100L * 3_600_000L
+            listOf(
+                "receivable-pay:cust-1:batch" to
+                    """{"customerId":"cust-1","amount":400000,"method":"tunai","reference":"","notes":"","receivableIds":["a","b"]}""",
+                "supplier-pay:supplier:sup-1:batch" to
+                    """{"supplierId":"sup-1","amount":750000,"method":"transfer","reference":"","notes":"","payableIds":["a"]}""",
+            ).forEach { (scope, content) ->
+                database.pendingSubmissionDao().upsert(
+                    PendingSubmissionEntity(
+                        ownerUserId = "pemilik", scope = scope, idempotencyKey = "k-$scope", intentJson = content,
+                        status = PendingSubmissionStatus.AMBIGUOUS.name, createdAt = longAgo, updatedAt = longAgo,
+                        createdAtElapsedMillis = longAgo, bootCount = 1L,
+                    ),
+                )
+            }
+            sessionManager.updateSessionUser(
+                SessionUser(name = "pemilik", role = "OWNER", isActive = true, userId = "pemilik", tenantId = "usaha-1"),
+            )
+            val items = repository.observeSnapshot().first { it.items.size == 2 }.items.associateBy { it.title }
+            val piutang = items.getValue("Pembayaran piutang")
+            assertTrue(piutang.summary, piutang.summary.contains("400.000") && piutang.summary.endsWith("TUNAI · 2 nota"))
+            assertTrue(piutang.failureReason!!.contains("Buka Piutang, ketuk Buka pembayaran"))
+            val hutang = items.getValue("Pembayaran hutang supplier")
+            assertTrue(hutang.summary, hutang.summary.contains("750.000") && hutang.summary.endsWith("TRANSFER · 1 nota"))
+            assertTrue(hutang.failureReason!!.contains("Buka Hutang supplier, ketuk Buka pembayaran"))
+        }
+    }
+
     @After
     fun tearDown() {
         Dispatchers.resetMain()

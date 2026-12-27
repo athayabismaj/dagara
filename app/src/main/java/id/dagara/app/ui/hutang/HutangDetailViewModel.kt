@@ -9,6 +9,9 @@ import id.dagara.app.data.model.SupplierPayable
 import id.dagara.app.data.model.SupplierPaymentEntry
 import id.dagara.app.data.repository.PurchasingRepository
 import id.dagara.app.data.repository.RepositoryResult
+import id.dagara.app.data.repository.getAllPayables
+import id.dagara.app.data.repository.getAllPaymentsTo
+import id.dagara.app.data.repository.loadFailureText
 import id.dagara.app.data.repository.v1.V1PurchasingRepository
 import id.dagara.app.ui.common.SubmissionIdempotencyTracker
 import id.dagara.app.ui.keuangan.shared.formatBlockingItemsMessage
@@ -103,60 +106,12 @@ class HutangDetailViewModel(
         loadJob = viewModelScope.launch {
             _uiState.update { it.copy(loading = true, error = null) }
             try {
-                val invoices = mutableListOf<SupplierPayable>()
-                var page = 1
-                var totalPages = 1
-                var invoiceError: String? = null
-                while (page <= totalPages && page <= MAX_AUTO_PAGES) {
-                    when (
-                        val result = purchasingRepository.getPayables(
-                            page = page,
-                            limit = PAGE_LIMIT,
-                            supplierId = supplierId,
-                            status = null,
-                            dueFilter = null,
-                            number = null,
-                            search = null,
-                        )
-                    ) {
-                        is RepositoryResult.Success -> {
-                            invoices.addAll(result.data.data)
-                            totalPages = result.data.totalPages.coerceAtLeast(1)
-                            if (result.data.data.isEmpty()) break
-                            page++
-                        }
-                        is RepositoryResult.Error -> {
-                            invoiceError = result.message
-                            break
-                        }
-                        is RepositoryResult.Exception -> {
-                            invoiceError = "Koneksi ke server gagal."
-                            break
-                        }
-                    }
-                }
-
-                val paymentsList = mutableListOf<SupplierPaymentEntry>()
-                var pPage = 1
-                var pTotalPages = 1
-                while (pPage <= pTotalPages && pPage <= MAX_AUTO_PAGES) {
-                    when (
-                        val pResult = purchasingRepository.getSupplierPaymentsFiltered(
-                            page = pPage,
-                            limit = PAGE_LIMIT,
-                            supplierId = supplierId,
-                            entryType = "PAYMENT",
-                        )
-                    ) {
-                        is RepositoryResult.Success -> {
-                            paymentsList.addAll(pResult.data.data)
-                            pTotalPages = pResult.data.totalPages.coerceAtLeast(1)
-                            if (pResult.data.data.isEmpty()) break
-                            pPage++
-                        }
-                        else -> break
-                    }
-                }
+                val notesResult = purchasingRepository.getAllPayables(supplierId)
+                val paymentsResult = purchasingRepository.getAllPaymentsTo(supplierId)
+                val previous = _uiState.value
+                val invoices = (notesResult as? RepositoryResult.Success)?.data?.rows ?: previous.payables
+                val paymentsList = (paymentsResult as? RepositoryResult.Success)?.data?.rows ?: previous.payments
+                val failure = notesResult.loadFailureText() ?: paymentsResult.loadFailureText()
 
                 var supName = invoices.firstOrNull()?.supplierName.orEmpty()
                     .ifBlank { paymentsList.firstOrNull()?.supplierName.orEmpty() }
@@ -170,10 +125,11 @@ class HutangDetailViewModel(
                 _uiState.update {
                     it.copy(
                         supplierName = supName.ifBlank { "Supplier" },
-                        payables = invoices.distinctBy { inv -> inv.id },
-                        payments = paymentsList.distinctBy { p -> p.id },
+                        payables = invoices,
+                        payments = paymentsList,
                         loading = false,
-                        error = if (invoices.isEmpty()) invoiceError else null,
+                        error = notesResult.loadFailureText().takeIf { invoices.isEmpty() },
+                        feedbackMessage = if (failure != null && invoices.isNotEmpty()) STALE_DATA else it.feedbackMessage,
                     )
                 }
             } catch (cancelled: CancellationException) {
@@ -365,8 +321,7 @@ class HutangDetailViewModel(
     }
 
     companion object {
-        private const val PAGE_LIMIT = 100
-        private const val MAX_AUTO_PAGES = 10
+        private const val STALE_DATA = "Sebagian data belum bisa diperbarui. Coba muat ulang."
 
         fun factory(
             supplierId: String,

@@ -23,6 +23,14 @@ interface ReceivableRepository {
         dueTo: String? = null,
     ): RepositoryResult<ReceivablePage>
 
+    /** Pencarian nota oleh server: nomor piutang, nomor struk, nomor nota lama, kode, atau nama pelanggan. */
+    suspend fun searchReceivables(
+        search: String,
+        status: String?,
+        page: Int,
+        limit: Int,
+    ): RepositoryResult<ReceivablePage> = RepositoryResult.Error("UNSUPPORTED", "Pencarian nota belum tersedia.")
+
     suspend fun createOpeningBalance(command: CreateOpeningReceivableCommand): RepositoryResult<Receivable>
 
     suspend fun createAdjustment(command: CreateReceivableAdjustmentCommand): RepositoryResult<Receivable>

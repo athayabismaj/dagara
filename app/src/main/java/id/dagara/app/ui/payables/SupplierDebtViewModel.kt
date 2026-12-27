@@ -12,6 +12,8 @@ import id.dagara.app.data.model.SupplierPayable
 import id.dagara.app.data.remote.UserFacingErrorMapper
 import id.dagara.app.data.repository.PurchasingRepository
 import id.dagara.app.data.repository.RepositoryResult
+import id.dagara.app.data.repository.getAllPayables
+import id.dagara.app.data.repository.getAllSuppliers
 import id.dagara.app.data.sync.runSuspendCatching
 import id.dagara.app.ui.common.parseWholeRupiahOrExactRemainingInput
 import id.dagara.app.ui.common.sanitizeWholeRupiahInput
@@ -220,9 +222,9 @@ class SupplierDebtViewModel(
 
     fun loadSuppliers() {
         viewModelScope.launch {
-            when (val result = purchasingRepository.getSuppliers(page = 1, limit = 50)) {
+            when (val result = purchasingRepository.getAllSuppliers()) {
                 is RepositoryResult.Success -> {
-                    _uiState.update { it.copy(suppliers = result.data.data.filter { s -> s.isActive }) }
+                    _uiState.update { it.copy(suppliers = result.data.rows.filter { s -> s.isActive }) }
                 }
                 else -> Unit
             }
@@ -598,9 +600,9 @@ class SupplierDebtViewModel(
         }
         viewModelScope.launch {
             _uiState.update { it.copy(isLoadingSupplierDebts = true) }
-            when (val result = purchasingRepository.getPayables(page = 1, limit = 50, supplierId = sid)) {
+            when (val result = purchasingRepository.getAllPayables(sid)) {
                 is RepositoryResult.Success -> {
-                    val activeDebts = result.data.data.filter { it.remainingAmount > BigDecimal.ZERO }
+                    val activeDebts = result.data.rows.filter { it.remainingAmount > BigDecimal.ZERO }
                     _uiState.update { it.copy(supplierActiveDebts = activeDebts, isLoadingSupplierDebts = false) }
                 }
                 else -> {
@@ -663,14 +665,9 @@ class SupplierDebtViewModel(
     private fun loadSingleSupplierIfNeeded(supplierId: String) {
         if (_uiState.value.suppliers.any { it.id == supplierId }) return
         viewModelScope.launch {
-            when (val result = purchasingRepository.getSuppliers(page = 1, limit = 50)) {
-                is RepositoryResult.Success -> {
-                    _uiState.update { state ->
-                        val found = result.data.data.find { it.id == supplierId }
-                        if (found != null && state.suppliers.none { it.id == found.id }) {
-                            state.copy(suppliers = state.suppliers + found)
-                        } else state
-                    }
+            when (val result = purchasingRepository.getSupplierById(supplierId)) {
+                is RepositoryResult.Success -> _uiState.update { state ->
+                    if (state.suppliers.any { it.id == supplierId }) state else state.copy(suppliers = state.suppliers + result.data)
                 }
                 else -> Unit
             }

@@ -5,12 +5,12 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import id.dagara.app.data.model.ManagedUser
 import id.dagara.app.data.model.UpdateUserCommand
-import id.dagara.app.data.model.UserPage
 import id.dagara.app.data.model.UserRole
 import id.dagara.app.data.remote.UserFacingErrorMapper
 import id.dagara.app.data.remote.dto.DeviceSessionDto
 import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.repository.UserRepository
+import id.dagara.app.data.repository.getAllUsers
 import id.dagara.app.data.validation.CredentialValidator
 import id.dagara.app.ui.common.viewModelFactory
 import java.time.Duration
@@ -65,8 +65,8 @@ class UserManagementViewModel(
                 state.copy(isLoading = true, errorMessage = null)
             }
 
-            when (val result = fetchAllUsersPages(userRepository)) {
-                is RepositoryResult.Success -> handleUsers(result.data)
+            when (val result = userRepository.getAllUsers()) {
+                is RepositoryResult.Success -> handleUsers(result.data.rows)
                 is RepositoryResult.Error -> setLoadError(mapLoadUsersError(result))
                 is RepositoryResult.Exception -> {
                     setLoadError("Gagal memuat daftar pengguna. Periksa koneksi jaringan lalu coba lagi.")
@@ -219,8 +219,8 @@ class UserManagementViewModel(
         }
     }
 
-    private fun handleUsers(page: UserPage) {
-        val employeeStaff = page.data
+    private fun handleUsers(users: List<ManagedUser>) {
+        val employeeStaff = users
             .filterNot { user -> user.roleName.equals(OWNER_ROLE_NAME, ignoreCase = true) }
             .map(ManagedUser::toStaffMember)
 
@@ -778,51 +778,3 @@ private const val HOUR_MINUTES = 60
 private const val DAY_HOURS = 24
 private const val OWNER_ROLE_NAME = "OWNER"
 private const val ADMIN_ROLE_NAME = "ADMIN"
-internal const val USERS_PAGE_LIMIT = 100
-internal const val MAX_USER_PAGES = 50
-
-internal suspend fun fetchAllUsersPages(
-    userRepository: UserRepository,
-    pageLimit: Int = USERS_PAGE_LIMIT,
-    maxPages: Int = MAX_USER_PAGES,
-): RepositoryResult<UserPage> {
-    val safeLimit = pageLimit.coerceIn(1, USERS_PAGE_LIMIT)
-    var currentPage = 1
-    var totalPages = 1
-    var totalReported = 0L
-    val collected = mutableListOf<ManagedUser>()
-
-    while (currentPage <= totalPages && currentPage <= maxPages) {
-        when (val result = userRepository.getUsers(page = currentPage, limit = safeLimit)) {
-            is RepositoryResult.Success -> {
-                val pageData = result.data
-                if (currentPage == 1) {
-                    totalReported = pageData.total
-                    totalPages = pageData.totalPages.coerceAtLeast(1)
-                }
-                if (pageData.data.isEmpty()) break
-                collected.addAll(pageData.data)
-                currentPage++
-            }
-            is RepositoryResult.Error -> {
-                if (collected.isEmpty()) return result
-                break
-            }
-            is RepositoryResult.Exception -> {
-                if (collected.isEmpty()) return result
-                break
-            }
-        }
-    }
-
-    val distinct = collected.distinctBy { it.id }
-    return RepositoryResult.Success(
-        UserPage(
-            data = distinct,
-            total = totalReported.coerceAtLeast(distinct.size.toLong()),
-            page = 1,
-            limit = safeLimit,
-            totalPages = 1,
-        )
-    )
-}

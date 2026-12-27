@@ -79,6 +79,7 @@ import id.dagara.app.ui.keuangan.shared.TagihanStatusFilter
 import id.dagara.app.ui.keuangan.shared.formatDateRangeLabel
 import id.dagara.app.ui.keuangan.shared.formatDateWithYear
 import id.dagara.app.ui.keuangan.shared.formatPeriodChipLabel
+import id.dagara.app.ui.keuangan.shared.uncertainPaymentNotices
 import id.dagara.app.ui.statussinkron.LocalSyncButtonController
 import id.dagara.app.ui.statussinkron.RegisterShellSyncLayer
 import id.dagara.app.ui.statussinkron.SyncButtonLayer
@@ -119,6 +120,7 @@ internal fun HutangScreen(
     onAdjustmentClick: () -> Unit,
     onDismissFeedback: () -> Unit,
     onRefresh: (() -> Unit)? = null,
+    onOpenPayment: (partyId: String) -> Unit = {},
     initialFabExpanded: Boolean = false,
     colors: DagaraColorTokens = rememberDagaraColors(),
     autoFocusSearch: Boolean = true,
@@ -213,6 +215,7 @@ internal fun HutangScreen(
                 val content: @Composable () -> Unit = {
                     if (state.activeTab == HutangTab.TAGIHAN) {
                         HutangTagihanContent(
+                            onOpenPayment = onOpenPayment,
                             state = state,
                             gutter = gutter,
                             isTablet = isTablet,
@@ -228,6 +231,7 @@ internal fun HutangScreen(
                         )
                     } else {
                         HutangPembayaranContent(
+                            onOpenPayment = onOpenPayment,
                             state = state,
                             gutter = gutter,
                             isTablet = isTablet,
@@ -237,6 +241,7 @@ internal fun HutangScreen(
                             reduceMotion = reduceMotion,
                             onRemoveChip = onRemovePaymentChip,
                             onResetFilter = onResetPaymentFilter,
+                            onRetry = onRefresh ?: onResetPaymentFilter,
                             onShowAllDates = onShowAllPaymentDates,
                             onPaymentClick = onPaymentClick,
                         )
@@ -588,6 +593,7 @@ private fun HutangTagihanContent(
     onRetryAging: () -> Unit,
     onRetryTagihan: () -> Unit,
     onSupplierClick: (SupplierPayableSummary) -> Unit,
+    onOpenPayment: (String) -> Unit,
 ) {
     val filter = state.tagihanFilter
     val rowsNoQuery = remember(state.suppliers, filter, state.today) {
@@ -610,6 +616,14 @@ private fun HutangTagihanContent(
         modifier = Modifier.fillMaxSize().navigationBarsPadding(),
         contentPadding = PaddingValues(top = if (isTablet) 24.dp else 16.dp, bottom = bottomInset),
     ) {
+        uncertainPaymentNotices(
+            notices = state.uncertainPayments,
+            unknownName = "Supplier",
+            gutter = gutter,
+            colors = colors,
+            testTagPrefix = "hutang",
+            onOpen = onOpenPayment,
+        )
         if (activeChips.isNotEmpty()) {
             item(key = "tagihan-chips") {
                 ActiveFilterChipsRow(
@@ -725,8 +739,10 @@ private fun HutangPembayaranContent(
     reduceMotion: Boolean,
     onRemoveChip: (String) -> Unit,
     onResetFilter: () -> Unit,
+    onRetry: () -> Unit,
     onShowAllDates: () -> Unit,
     onPaymentClick: (SupplierPaymentEntry) -> Unit,
+    onOpenPayment: (String) -> Unit,
 ) {
     val filter = state.paymentFilter
     val rowsNoQuery = remember(state.allPeriodPayments, filter) {
@@ -765,6 +781,14 @@ private fun HutangPembayaranContent(
         modifier = Modifier.fillMaxSize().navigationBarsPadding(),
         contentPadding = PaddingValues(top = if (isTablet) 24.dp else 16.dp, bottom = bottomInset),
     ) {
+        uncertainPaymentNotices(
+            notices = state.uncertainPayments,
+            unknownName = "Supplier",
+            gutter = gutter,
+            colors = colors,
+            testTagPrefix = "hutang",
+            onOpen = onOpenPayment,
+        )
         if (activeChips.isNotEmpty()) {
             item(key = "pay-chips") {
                 ActiveFilterChipsRow(
@@ -790,7 +814,7 @@ private fun HutangPembayaranContent(
                         title = "Pembayaran belum bisa dimuat",
                         message = state.paymentsError,
                         actionLabel = "Coba lagi",
-                        onAction = onResetFilter,
+                        onAction = onRetry,
                         colors = colors,
                         actionTestTag = "hutang-empty-action",
                     )

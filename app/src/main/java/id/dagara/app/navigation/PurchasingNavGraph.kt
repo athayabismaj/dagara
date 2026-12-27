@@ -53,12 +53,25 @@ internal fun NavGraphBuilder.purchasingGraph(navController: NavHostController, s
                 }
             } else {
                 val tabArg = backStackEntry.arguments?.getString(AppRoute.SupplierDebts.TAB_ARG)
+                val pendingFeedback by backStackEntry.savedStateHandle
+                    .getStateFlow<String?>(HUTANG_PAYMENT_FEEDBACK_KEY, null)
+                    .collectAsState()
                 HutangRoute(
                     sessionUser = sessionUser,
                     purchasingRepository = appContainer.purchasingRepository,
                     reportsRepository = appContainer.reportsRepository,
                     userRepository = appContainer.userRepository,
                     initialTab = HutangTab.fromKey(tabArg),
+                    pendingSubmissionStore = appContainer.pendingSubmissionStore,
+                    pendingFeedback = pendingFeedback,
+                    onConsumeFeedback = {
+                        backStackEntry.savedStateHandle[HUTANG_PAYMENT_FEEDBACK_KEY] = null
+                    },
+                    onOpenPayment = { partyId ->
+                        navController.navigate(AppRoute.SupplierDebtPaymentForm.createRoute(partyId)) {
+                            launchSingleTop = true
+                        }
+                    },
                     onBack = {
                         if (!navController.popBackStack()) {
                             navController.navigate(AppRoute.Dashboard.route) {
