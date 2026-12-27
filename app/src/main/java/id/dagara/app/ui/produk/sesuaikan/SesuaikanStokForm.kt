@@ -154,7 +154,6 @@ internal fun AdjustForm.result(stock: StockBasis): AdjustResult? {
             existingCogs = BigDecimal.valueOf(stock.cost ?: 0L),
             incomingQuantity = added,
             incomingPrice = BigDecimal.valueOf(incoming),
-            scale = 0,
         ).toLong()
     } else {
         null

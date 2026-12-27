@@ -33,6 +33,7 @@ import id.dagara.app.data.repository.ReceivableRepository
 import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.repository.SERVER_PAGE_LIMIT
 import id.dagara.app.data.repository.toRepositoryResult
+import id.dagara.app.data.validation.wholeRupiahOrNull
 import java.math.BigDecimal
 import java.util.Locale
 import kotlinx.serialization.json.JsonObject
@@ -120,7 +121,7 @@ class V1ReceivableRepository(
     override suspend fun createOpeningBalance(
         command: CreateOpeningReceivableCommand,
     ): RepositoryResult<Receivable> {
-        val amount = command.amount.toWholeRupiahOrNull()?.takeIf { it > 0 }
+        val amount = command.amount.wholeRupiahOrNull()?.takeIf { it > 0 }
             ?: return RepositoryResult.Error("VALIDATION_ERROR", "Nominal saldo awal piutang harus rupiah bulat lebih dari 0.")
         val request = CreateStandaloneReceivableV1RequestDto(
             customerId = command.customerId.trim(),
@@ -139,7 +140,7 @@ class V1ReceivableRepository(
     override suspend fun createAdjustment(
         command: CreateReceivableAdjustmentCommand,
     ): RepositoryResult<Receivable> {
-        val amount = command.amount.toWholeRupiahOrNull()?.takeIf { it > 0 }
+        val amount = command.amount.wholeRupiahOrNull()?.takeIf { it > 0 }
             ?: return RepositoryResult.Error("VALIDATION_ERROR", "Nominal penyesuaian piutang harus rupiah bulat lebih dari 0.")
         val request = CreateStandaloneReceivableV1RequestDto(
             customerId = command.customerId.trim(),
@@ -177,7 +178,7 @@ class V1ReceivableRepository(
     }
 
     override suspend fun createReceivablePayment(command: CreateReceivablePaymentCommand): RepositoryResult<ReceivablePaymentReceipt> {
-        val amount = command.amount.toWholeRupiahOrNull()?.takeIf { it > 0 }
+        val amount = command.amount.wholeRupiahOrNull()?.takeIf { it > 0 }
             ?: return RepositoryResult.Error("VALIDATION_ERROR", "Nominal pembayaran harus rupiah bulat lebih dari 0.")
         val request = CreateReceivablePaymentV1RequestDto(
             idempotencyKey = command.idempotencyKey,
@@ -196,7 +197,7 @@ class V1ReceivableRepository(
     override suspend fun createBatchReceivablePayment(
         command: CreateBatchReceivablePaymentCommand,
     ): RepositoryResult<ReceivablePaymentReceipt> {
-        val amount = command.amount.toWholeRupiahOrNull()?.takeIf { it > 0 }
+        val amount = command.amount.wholeRupiahOrNull()?.takeIf { it > 0 }
             ?: return RepositoryResult.Error("VALIDATION_ERROR", "Nominal pembayaran harus rupiah bulat lebih dari 0.")
         val request = CreateBatchReceivablePaymentV1RequestDto(
             idempotencyKey = command.idempotencyKey,

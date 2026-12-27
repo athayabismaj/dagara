@@ -27,7 +27,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import id.dagara.app.data.model.Supplier
 import id.dagara.app.data.model.SupplierPayable
-import id.dagara.app.ui.common.parseWholeRupiahOrExactRemainingInput
+import id.dagara.app.ui.common.parseWholeRupiahInput
 import id.dagara.app.ui.components.TopFloatingCapsule
 import id.dagara.app.ui.dashboard.LocalBackofficePageNavigation
 import id.dagara.app.ui.dashboard.admin.AdminDestination
@@ -113,7 +113,6 @@ internal fun OwnerPenyesuaianHutangRoute(
             activeDebts = uiState.supplierActiveDebts,
             isLoadingDebts = uiState.isLoadingSupplierDebts,
             amountDigits = uiState.adjustmentAmountInput,
-            prefilledRemaining = uiState.adjustmentPrefilledRemaining,
             referenceInput = uiState.adjustmentReferenceInput,
             reasonInput = uiState.adjustmentReasonInput,
             debtDate = uiState.adjustmentDebtDateInput,
@@ -155,7 +154,6 @@ internal fun OwnerPenyesuaianHutangScreen(
     activeDebts: List<SupplierPayable>,
     isLoadingDebts: Boolean,
     amountDigits: String,
-    prefilledRemaining: BigDecimal?,
     referenceInput: String,
     reasonInput: String,
     debtDate: String,
@@ -174,8 +172,8 @@ internal fun OwnerPenyesuaianHutangScreen(
     onNavSelect: (DashboardNavDestination) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val parsedAmount = remember(amountDigits, prefilledRemaining) {
-        parseWholeRupiahOrExactRemainingInput(amountDigits, prefilledRemaining) ?: BigDecimal.ZERO
+    val parsedAmount = remember(amountDigits) {
+        parseWholeRupiahInput(amountDigits) ?: BigDecimal.ZERO
     }
     val tenorDays = remember(debtDate, dueDate) { computeReceivableTenorDays(debtDate, dueDate) }
     val selectedDebt = remember(activeDebts, referenceInput) {

@@ -24,7 +24,7 @@ class AdjustmentSupplierDebtValidationTest {
     @Test
     fun inactiveSupplierAndInvalidAmountsAreRejected() {
         assertTrue(validate("inactive", "100000", "REF", "Alasan").isFailure)
-        listOf("0", "-1", "1.500,50", "1,001", "100.01", "abc").forEach { assertTrue(validate("active-supplier-1", it, "REF", "Alasan").isFailure) }
+        listOf("0", "-1", "1.500,50", "1,001", "100.01", "150000,5", "abc").forEach { assertTrue(validate("active-supplier-1", it, "REF", "Alasan").isFailure) }
     }
 
     @Test
@@ -33,29 +33,6 @@ class AdjustmentSupplierDebtValidationTest {
         assertTrue(validate("active-supplier-1", "100000", "REF", "").isFailure)
         assertTrue(validate("active-supplier-1", "100000", "REF", "Alasan", debt = "2026-08-21").isFailure)
         assertTrue(validate("active-supplier-1", "100000", "REF", "Alasan", due = "2026-08-18").isFailure)
-    }
-
-    @Test
-    fun prefilledCentRemainingAllowsExactMatchAndWholeRupiahOnly() {
-        val exactRemaining = BigDecimal("150000.50")
-        val prefilled = validateAdjustmentSupplierDebtInput(
-            "active-supplier-1", activeSuppliers, "150000,5", "2026-08-19", "2026-08-20",
-            "FAKTUR-CENT", "Koreksi sisa sen", today, exactRemainingAmount = exactRemaining
-        ).getOrThrow()
-        assertEquals(0, exactRemaining.compareTo(prefilled.amount))
-
-        val wholeTyped = validateAdjustmentSupplierDebtInput(
-            "active-supplier-1", activeSuppliers, "150000", "2026-08-19", "2026-08-20",
-            "FAKTUR-CENT", "Koreksi bulat", today, exactRemainingAmount = exactRemaining
-        ).getOrThrow()
-        assertEquals(0, BigDecimal("150000").compareTo(wholeTyped.amount))
-
-        assertTrue(
-            validateAdjustmentSupplierDebtInput(
-                "active-supplier-1", activeSuppliers, "150000,25", "2026-08-19", "2026-08-20",
-                "FAKTUR-CENT", "Koreksi sen lain", today, exactRemainingAmount = exactRemaining
-            ).isFailure
-        )
     }
 
     private fun validate(

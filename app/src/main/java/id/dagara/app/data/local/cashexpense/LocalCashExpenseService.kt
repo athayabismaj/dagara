@@ -4,7 +4,6 @@ import androidx.room.withTransaction
 import id.dagara.app.data.cash.CashEntryCategories
 import id.dagara.app.data.cash.ShiftCashReader
 import id.dagara.app.data.cash.UncertainCashEntry
-import id.dagara.app.data.local.checkout.exceedsMaxBaseQuantityScale
 import id.dagara.app.data.local.database.TbTerminalDatabase
 import id.dagara.app.data.local.entity.LocalCashExpenseEntity
 import id.dagara.app.data.local.entity.LocalCashSessionEntity
@@ -18,6 +17,7 @@ import id.dagara.app.data.sync.TrustedOfflineClock
 import id.dagara.app.data.sync.runSuspendCatching
 import id.dagara.app.data.sync.v1.SyncPayloads
 import id.dagara.app.data.model.expectedCash
+import id.dagara.app.data.validation.isWholeRupiah
 import id.dagara.app.ui.common.toRupiahText
 import java.math.BigDecimal
 
@@ -54,8 +54,8 @@ class LocalCashExpenseService(
         if (amount <= BigDecimal.ZERO) {
             return LocalCashExpenseResult.Failed("Nominal $actionLabel harus lebih besar dari nol.")
         }
-        if (exceedsMaxBaseQuantityScale(amount)) {
-            return LocalCashExpenseResult.Failed("Nominal $actionLabel maksimal 2 angka desimal.")
+        if (!amount.isWholeRupiah()) {
+            return LocalCashExpenseResult.Failed("Nominal $actionLabel harus rupiah bulat.")
         }
         if (normalizedDescription.isBlank()) {
             return LocalCashExpenseResult.Failed("Keterangan $actionLabel wajib diisi.")

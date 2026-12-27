@@ -45,8 +45,8 @@ import id.dagara.app.data.remote.v1.SupplierV1Request
 import id.dagara.app.data.repository.PurchasingRepository
 import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.repository.toRepositoryResult
+import id.dagara.app.data.validation.wholeRupiahOrNull
 import java.math.BigDecimal
-import java.math.RoundingMode
 import java.util.UUID
 import kotlinx.serialization.json.JsonObject
 
@@ -153,7 +153,10 @@ class V1PurchasingRepository(
     }
 
     override suspend fun createPurchase(command: CreatePurchaseCommand): RepositoryResult<PurchaseReceipt> {
-        val paidLong = command.amountPaid.setScale(0, RoundingMode.HALF_UP).toLong().coerceAtLeast(0L)
+        val paidLong = command.amountPaid.wholeRupiahOrNull()?.takeIf { it >= 0 } ?: return invalidAmount("Jumlah dibayar")
+        val unitCosts = command.items.map { item ->
+            item.price.wholeRupiahOrNull()?.takeIf { it >= 0 } ?: return invalidAmount("Harga beli")
+        }
         val v1PaymentMethod = if (paidLong > 0L) mapPaymentMethodToV1(command.paymentMethod) else null
         val request = CreatePurchaseV1Request(
             idempotencyKey = command.idempotencyKey?.takeIf(String::isNotBlank)
@@ -162,12 +165,12 @@ class V1PurchasingRepository(
             outletId = command.outletId?.takeIf(String::isNotBlank),
             invoiceNo = command.invoiceNo?.trim()?.takeIf(String::isNotBlank),
             occurredAt = command.occurredAt?.takeIf(String::isNotBlank),
-            items = command.items.map { item ->
+            items = command.items.mapIndexed { index, item ->
                 CreatePurchaseItemV1Request(
                     productId = item.productId,
                     unitId = item.unitId?.takeIf(String::isNotBlank),
                     qty = item.qty.stripTrailingZeros().toPlainString(),
-                    unitCost = item.price.setScale(0, RoundingMode.HALF_UP).toLong().coerceAtLeast(0L),
+                    unitCost = unitCosts[index],
                 )
             },
             amountPaid = paidLong,
@@ -345,11 +348,12 @@ class V1PurchasingRepository(
     override suspend fun createSupplierPayment(
         command: CreateSupplierPaymentCommand,
     ): RepositoryResult<SupplierPaymentReceipt> {
+        val amount = command.amount.positiveRupiahOrNull() ?: return invalidPositiveAmount("Nominal pembayaran")
         val request = CreateSupplierPaymentV1Request(
             idempotencyKey = command.idempotencyKey?.takeIf(String::isNotBlank)
                 ?: "suppay-${idempotencyKeyGenerator()}",
             payableId = command.payableId,
-            amount = command.amount.setScale(0, RoundingMode.HALF_UP).toLong().coerceAtLeast(0L),
+            amount = amount,
             method = mapPaymentMethodToV1(command.method),
             reference = command.reference?.trim()?.takeIf(String::isNotBlank),
             notes = command.notes?.trim()?.takeIf(String::isNotBlank),
@@ -378,10 +382,7 @@ class V1PurchasingRepository(
     override suspend fun createBatchSupplierPayment(
         command: CreateBatchSupplierPaymentCommand,
     ): RepositoryResult<BatchSupplierPaymentReceipt> {
-        val amountLong = command.amount.setScale(0, RoundingMode.HALF_UP).toLong()
-        if (amountLong <= 0L) {
-            return RepositoryResult.Error("VALIDATION_ERROR", "Nominal pembayaran harus rupiah bulat lebih dari 0.")
-        }
+        val amountLong = command.amount.positiveRupiahOrNull() ?: return invalidPositiveAmount("Nominal pembayaran")
         val request = CreateBatchSupplierPaymentV1Request(
             idempotencyKey = command.idempotencyKey?.takeIf(String::isNotBlank)
                 ?: "suppay-batch-${idempotencyKeyGenerator()}",
@@ -422,9 +423,10 @@ class V1PurchasingRepository(
     override suspend fun createOpeningBalance(
         command: CreateOpeningPayableCommand,
     ): RepositoryResult<SupplierPayable> {
+        val amount = command.amount.positiveRupiahOrNull() ?: return invalidPositiveAmount("Nominal saldo awal hutang")
         val request = CreateStandalonePayableV1Request(
             supplierId = command.supplierId,
-            amount = command.amount.setScale(0, RoundingMode.HALF_UP).toLong().coerceAtLeast(0L),
+            amount = amount,
             debtDate = command.debtDate.trim(),
             dueDate = command.dueDate.trim(),
             reference = command.legacyInvoiceNumber?.trim()?.takeIf(String::isNotBlank),
@@ -440,9 +442,10 @@ class V1PurchasingRepository(
     override suspend fun createAdjustment(
         command: CreatePayableAdjustmentCommand,
     ): RepositoryResult<SupplierPayable> {
+        val amount = command.amount.positiveRupiahOrNull() ?: return invalidPositiveAmount("Nominal penyesuaian hutang")
         val request = CreateStandalonePayableV1Request(
             supplierId = command.supplierId,
-            amount = command.amount.setScale(0, RoundingMode.HALF_UP).toLong().coerceAtLeast(0L),
+            amount = amount,
             debtDate = command.debtDate.trim(),
             dueDate = command.dueDate.trim(),
             reference = command.reference.trim(),
@@ -786,3 +789,9 @@ private fun mapPaymentMethodFromV1(raw: String): String {
         else -> "tunai"
     }
 }
+
+private fun BigDecimal.positiveRupiahOrNull(): Long? = wholeRupiahOrNull()?.takeIf { it > 0 }
+
+private fun invalidAmount(label: String) = RepositoryResult.Error("VALIDATION_ERROR", "$label harus rupiah bulat nol atau lebih.")
+
+private fun invalidPositiveAmount(label: String) = RepositoryResult.Error("VALIDATION_ERROR", "$label harus rupiah bulat lebih dari 0.")

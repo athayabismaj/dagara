@@ -1,6 +1,6 @@
 package id.dagara.app.ui.payables
 
-import id.dagara.app.ui.common.parseWholeRupiahOrExactRemainingInput
+import id.dagara.app.ui.common.parseWholeRupiahInput
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
@@ -21,16 +21,14 @@ internal fun validateAdjustmentSupplierDebtInput(
     dueDateInput: String,
     referenceInput: String,
     reasonInput: String,
-    today: LocalDate = LocalDate.now(),
-    exactRemainingAmount: BigDecimal? = null
+    today: LocalDate = LocalDate.now()
 ): Result<AdjustmentSupplierDebtInput> = runCatching {
     require(supplierId.isNotBlank() && (activeSupplierIds.isEmpty() || supplierId in activeSupplierIds)) {
         "Supplier aktif wajib dipilih."
     }
-    val amount = parseWholeRupiahOrExactRemainingInput(amountInput, exactRemainingAmount)
+    val amount = parseWholeRupiahInput(amountInput)
         ?: error("Nominal penyesuaian wajib diisi dengan angka valid.")
     require(amount > BigDecimal.ZERO) { "Nominal penyesuaian harus lebih dari nol." }
-    require(amount.scale() <= 2) { "Nominal penyesuaian maksimal dua angka desimal." }
     val debtDate = parseAdjustmentSupplierDebtDate(debtDateInput, "Tanggal penyesuaian")
     val dueDate = parseAdjustmentSupplierDebtDate(dueDateInput, "Jatuh tempo")
     require(debtDate <= today) { "Tanggal penyesuaian tidak boleh di masa depan." }

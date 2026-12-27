@@ -15,7 +15,7 @@ import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.repository.getAllPayables
 import id.dagara.app.data.repository.getAllSuppliers
 import id.dagara.app.data.sync.runSuspendCatching
-import id.dagara.app.ui.common.parseWholeRupiahOrExactRemainingInput
+import id.dagara.app.ui.common.parseWholeRupiahInput
 import id.dagara.app.ui.common.sanitizeWholeRupiahInput
 import id.dagara.app.ui.common.toNormalizedIdempotencyNumber
 import id.dagara.app.ui.common.toWholeRupiahInputText
@@ -350,7 +350,7 @@ class SupplierDebtViewModel(
     fun submitPayment() {
         val state = _uiState.value
         val payable = state.selectedPayable ?: return
-        val amount = parseWholeRupiahOrExactRemainingInput(state.paymentAmountInput, payable.remainingAmount)
+        val amount = parseWholeRupiahInput(state.paymentAmountInput)
             ?: return setActionError("Nominal pembayaran wajib diisi dengan angka valid.")
 
         if (amount <= BigDecimal.ZERO) return setActionError("Nominal pembayaran harus lebih dari nol.")
@@ -527,7 +527,6 @@ class SupplierDebtViewModel(
                 isAdjustmentOpen = true,
                 adjustmentSupplierId = "",
                 adjustmentAmountInput = "",
-                adjustmentPrefilledRemaining = null,
                 adjustmentDebtDateInput = today,
                 adjustmentDueDateInput = LocalDate.now().plusDays(30).toString(),
                 adjustmentReferenceInput = "",
@@ -549,7 +548,6 @@ class SupplierDebtViewModel(
                 isAdjustmentOpen = true,
                 adjustmentSupplierId = sid,
                 adjustmentAmountInput = "",
-                adjustmentPrefilledRemaining = null,
                 adjustmentDebtDateInput = LocalDate.now().toString(),
                 adjustmentDueDateInput = LocalDate.now().plusDays(30).toString(),
                 adjustmentReferenceInput = "",
@@ -568,14 +566,14 @@ class SupplierDebtViewModel(
     }
 
     fun onAdjustmentSupplierChanged(value: String) {
-        _uiState.update { it.copy(adjustmentSupplierId = value, adjustmentPrefilledRemaining = null) }
+        _uiState.update { it.copy(adjustmentSupplierId = value) }
         loadSupplierDebtsForAdjustment(value)
     }
 
     fun onAdjustmentSupplierSelected(supplier: Supplier) {
         _uiState.update { state ->
             val updated = if (state.suppliers.none { it.id == supplier.id }) state.suppliers + supplier else state.suppliers
-            state.copy(adjustmentSupplierId = supplier.id, suppliers = updated, adjustmentPrefilledRemaining = null)
+            state.copy(adjustmentSupplierId = supplier.id, suppliers = updated)
         }
         loadSupplierDebtsForAdjustment(supplier.id)
     }
@@ -586,7 +584,6 @@ class SupplierDebtViewModel(
             state.copy(
                 adjustmentReferenceInput = debtRef,
                 adjustmentAmountInput = debt.remainingAmount.toWholeRupiahInputText(),
-                adjustmentPrefilledRemaining = debt.remainingAmount,
                 adjustmentDueDateInput = debt.dueDate.take(10).ifBlank { state.adjustmentDueDateInput }
             )
         }
@@ -628,8 +625,7 @@ class SupplierDebtViewModel(
             debtDateInput = state.adjustmentDebtDateInput,
             dueDateInput = state.adjustmentDueDateInput,
             referenceInput = state.adjustmentReferenceInput,
-            reasonInput = state.adjustmentReasonInput,
-            exactRemainingAmount = state.adjustmentPrefilledRemaining
+            reasonInput = state.adjustmentReasonInput
         ).getOrElse {
             setAdjustmentError(it.message ?: "Data penyesuaian hutang belum valid.")
             return

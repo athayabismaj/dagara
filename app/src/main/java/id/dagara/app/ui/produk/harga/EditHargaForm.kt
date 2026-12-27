@@ -7,6 +7,7 @@ import id.dagara.app.data.model.ProductCatalogDetail
 import id.dagara.app.data.model.ProductCostChange
 import id.dagara.app.data.model.ProductPricing
 import id.dagara.app.data.model.ProductPricingUpdate
+import id.dagara.app.data.validation.isWholeRupiah
 import id.dagara.app.domain.pricing.PricingSettings
 import id.dagara.app.ui.keuangan.formatRupiahFull
 import id.dagara.app.ui.common.UNREADABLE_NUMBER
@@ -201,6 +202,7 @@ private fun discountIssue(form: PriceForm): FieldIssue? {
         return if (inRange) null else FieldIssue("Diskon harus 1% sampai 99%.")
     }
     if (value.signum() <= 0) return FieldIssue("Diskon harus lebih dari Rp 0.")
+    if (!value.isWholeRupiah()) return FieldIssue("Rupiah ditulis tanpa koma.")
     val (label, lowest) = lowestPrice(form) ?: return null
     return if (value >= BigDecimal.valueOf(lowest)) {
         FieldIssue("Diskon harus di bawah harga terendah, ${rp(lowest)} ($label).")

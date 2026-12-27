@@ -37,6 +37,7 @@ class V1CheckoutRepository(
 ) : CheckoutRepository {
 
     override suspend fun previewCheckout(command: CheckoutPreviewCommand): RepositoryResult<CheckoutPreview> {
+        fractionalDiscount(command.transactionDiscount, command.items.map { it.discountRequest })?.let { return it }
         val request = CheckoutPreviewRequestDto(
             quotationId = command.quotationId?.takeIf(String::isNotBlank),
             customerId = command.customerId,
@@ -68,6 +69,7 @@ class V1CheckoutRepository(
         ).getOrElse { error ->
             return RepositoryResult.Error("VALIDATION_ERROR", error.message ?: "Pembayaran tidak valid.")
         }
+        fractionalDiscount(command.transactionDiscount, command.items.map { it.discountRequest })?.let { return it }
         val request = CheckoutRequestDto(
             idempotencyKey = command.idempotencyKey,
             receiptNumber = receiptNumber,

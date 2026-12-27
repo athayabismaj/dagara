@@ -50,7 +50,6 @@ import id.dagara.app.data.model.remainingAmount
 import id.dagara.app.data.repository.ManagerApprovalRepository
 import id.dagara.app.data.transactions.ReversalType
 import id.dagara.app.data.validation.charCount
-import id.dagara.app.ui.common.parseWholeRupiahOrExactRemainingInput
 import id.dagara.app.ui.common.toWholeRupiahInputText
 import id.dagara.app.ui.components.AppSheetFooter
 import id.dagara.app.ui.components.AppSheetModal

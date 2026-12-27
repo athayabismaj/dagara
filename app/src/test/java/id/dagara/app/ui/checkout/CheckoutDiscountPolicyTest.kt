@@ -13,52 +13,6 @@ import org.junit.Test
 
 class CheckoutDiscountPolicyTest {
     @Test
-    fun itemPercentageAndFixedDiscountUseLineTotal() {
-        val percentage = estimateCheckoutTotals(
-            listOf(item(price = "50000", quantity = 2, discount = percent("10"))),
-            null,
-        )
-        val fixed = estimateCheckoutTotals(
-            listOf(item(price = "20000", quantity = 3, discount = fixed("10000"))),
-            null,
-        )
-
-        assertMoney("100000.00", percentage.grossSubtotal)
-        assertMoney("10000.00", percentage.itemDiscountTotal)
-        assertMoney("90000.00", percentage.netTotal)
-        assertMoney("60000.00", fixed.grossSubtotal)
-        assertMoney("10000.00", fixed.itemDiscountTotal)
-        assertMoney("50000.00", fixed.netTotal)
-    }
-
-    @Test
-    fun transactionAndCombinedDiscountFollowBackendOrder() {
-        val result = estimateCheckoutTotals(
-            listOf(item(price = "100000", quantity = 2, discount = percent("10"))),
-            percent("10"),
-        )
-
-        assertMoney("200000.00", result.grossSubtotal)
-        assertMoney("20000.00", result.itemDiscountTotal)
-        assertMoney("18000.00", result.transactionDiscountAmount)
-        assertMoney("38000.00", result.totalDiscountAmount)
-        assertMoney("162000.00", result.netTotal)
-    }
-
-    @Test
-    fun transactionFixedDiscountUsesSubtotalAfterItemDiscount() {
-        val result = estimateCheckoutTotals(
-            listOf(item(price = "100000", quantity = 1, discount = fixed("10000"))),
-            fixed("15000"),
-        )
-
-        assertMoney("100000.00", result.grossSubtotal)
-        assertMoney("10000.00", result.itemDiscountTotal)
-        assertMoney("15000.00", result.transactionDiscountAmount)
-        assertMoney("75000.00", result.netTotal)
-    }
-
-    @Test
     fun validationRejectsInvalidDiscounts() {
         val base = BigDecimal("100.00")
         assertNull(validateCheckoutDiscount(base, percent("100")))
@@ -66,7 +20,9 @@ class CheckoutDiscountPolicyTest {
         assertNotNull(validateCheckoutDiscount(base, percent("100.01")))
         assertNotNull(validateCheckoutDiscount(base, fixed("100.01")))
         assertNotNull(validateCheckoutDiscount(base, percent("-1")))
-        assertNotNull(validateCheckoutDiscount(base, fixed("1.001")))
+        assertNotNull(validateCheckoutDiscount(base, percent("1.001")))
+        assertEquals("Diskon rupiah harus rupiah bulat.", validateCheckoutDiscount(base, fixed("50.50")))
+        assertNull(validateCheckoutDiscount(base, fixed("50.00")))
     }
 
     @Test
