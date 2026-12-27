@@ -28,7 +28,7 @@ Temuan berikut diidentifikasi saat pengerjaan Fase B1b namun tidak diubah pada f
 Temuan berikut diidentifikasi saat pengerjaan Fase B1c namun tidak diubah pada fase ini agar ruang lingkup tetap terisolasi:
 
 - [SELESAI] (dibuktikan `DuaSatuanSatuNotaTest`, `feat/redesign-kasir-k5b`: 1 palet dan 3 sak barang yang sama terjual dalam satu nota, online dan offline; server hanya menolak pasangan produk dan satuan yang sama persis) Menggabungkan baris keranjang dengan `productId` sama (satuan dasar + satuan sekunder) menjadi satu baris satuan dasar pada checkout online — app/src/main/java/id/dagara/app/ui/checkout/OnlineCheckoutQuantityResolver.kt, app/src/main/java/id/dagara/app/ui/checkout/CheckoutViewModel.kt — Saat ini keranjang berisi produk sama dalam satuan dasar + sekunder diblokir sebelum preview/submit online agar sesuai validasi backend online (jalur sync offline `/api/sales/checkout/sync` sudah mendukung item duplikat `productId`) — Fase B2
-- [SEDANG] Kebijakan rupiah bulat end-to-end (harga, pajak, diskon, total) — fase backend tersendiri; putuskan aturan pembulatan memakai rounding settings toko.
+- [SELESAI di aplikasi] (`fix/rupiah-bulat`) Kebijakan rupiah bulat end-to-end. Aturannya di `CLAUDE.md`, sisa untuk server di bagian "Rupiah bulat".
 - [SELESAI] (layarnya sudah diganti Edit harga; "15.000" terbaca 15000, dijaga `EditHargaFormTest`) AdminPriceManagementScreen: input diskon harga katalog kemungkinan membaca '15.000' sebagai 15 — masuk fase rupiah bulat end-to-end.
 
 ## Selesai di Fase B2a
@@ -330,3 +330,26 @@ Aplikasi:
 - [RENDAH] Pemilik hanya melihat catatan belum pasti di HP yang sedang dipakainya. Yang ada di HP kasir tidak pernah sampai ke server.
 - [RENDAH] Nama akun di pemberitahuan baru tercatat setelah akun itu masuk memakai versi ini. Sebelumnya ditulis "akun lain".
 - [RENDAH] Kode mati: `openPayment` di `SupplierDebtViewModel` dan `SupplierDebtDetailViewModel`, beserta lingkup `supplier-pay:payable:`.
+
+## Rupiah bulat (`fix/rupiah-bulat`)
+
+Keputusan pemilik:
+
+- Total yang akan dibulatkan menjadi Rp 0 ditagih nilai aslinya.
+- HPP rata-rata tetap rupiah bulat.
+- [DITUNDA] "Selisih nota" pada barang masuk: total nota pemasok bisa berbeda beberapa rupiah dari jumlah kali harga satuan. Contoh:
+  110 × Rp 50.909 = Rp 5.599.990, sedangkan notanya Rp 5.600.000. Butuh isian total nota atau baris selisih di server (B-004).
+
+Backend, kontrak yang diusulkan. Bentuk permintaan dan jawaban tidak berubah:
+
+- [TINGGI, dirilis berdekatan dengan aplikasi] `ComputeCashRounding` (`internal/pricing/rounding.go`): bila `rounded == 0` dan
+  `totalBeforeRounding > 0`, jawab `roundingAmount = 0` dan `total = totalBeforeRounding`. Berlaku untuk preview, checkout, dan sync.
+  Selama salah satu sisi masih memakai rumus lama, nota tunai offline yang sangat kecil (misalnya Rp 200 dengan pembulatan 500) masuk
+  tinjauan pemilik dengan `OFFLINE_TAX_CONFLICT` (`clientRoundingAmount` berbeda dengan `serverRoundingAmount`). Nota online selalu
+  mengikuti jawaban server. Contoh hasilnya di `CashRoundingTest`, contoh keranjang acak di `app/src/test/resources/harga/`.
+- [SEDANG] Diskon `FIXED_AMOUNT` berpecahan ditolak `VALIDATION_ERROR`: diskon nota dan barang (`computeManualDiscount`) serta diskon
+  katalog (`NormalizeCatalogDiscount`). Sekarang 100,50 diterima dan memotong Rp 101. Aplikasi sudah tidak mengirimnya.
+- [SEDANG] Isi satuan kedua lebih dari 2 angka di belakang koma ditolak di `POST` dan `PUT /inventory/products`, dan impor CSV. Sekarang
+  sampai 4 angka diterima, padahal jumlah satuan dasarnya dibulatkan 2 angka. Pakai cara `CheckSecondaryUnitFactor`: produk lama tetap
+  bisa disimpan selama isinya tidak diubah. Aturan "lebih dari 1" sudah ada untuk tambah dan ubah produk, tetapi impor CSV belum
+  memeriksanya: sak Rp 52.000 dengan satuan kedua kg berisi 0,025 sak menagih Rp 1.560 per kg, seharusnya Rp 1.300.
