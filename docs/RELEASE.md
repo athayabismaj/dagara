@@ -40,7 +40,11 @@ keytool -genkeypair -v \
   -alias dagara-release
 ```
 
-Isi pertanyaan identitas sertifikat (CN, O, L, ST, C) dan masukkan **store password** serta **key password** yang kuat, lalu simpan di password manager.
+Isi pertanyaan identitas sertifikat (CN, O, L, ST, C) dan masukkan satu kata sandi yang kuat, lalu simpan di password manager.
+Keystore PKCS12 hanya punya **satu** kata sandi: `keytool` tidak menanyakan kata sandi kunci terpisah, jadi `storePassword`
+dan `keyPassword` di bawah diisi sama. `keytool` ikut terpasang bersama JDK 21 yang dipakai Gradle.
+
+Jangan mengetik kata sandi di baris perintah (`-storepass …`), karena tersimpan di riwayat terminal.
 
 ### Lokasi & Format `keystore.properties`
 
@@ -50,7 +54,7 @@ Buat file `~/.dagara-secrets/keystore.properties`:
 storeFile=/home/<USER>/.dagara-secrets/dagara-release.jks
 storePassword=<PASSWORD_KEYSTORE>
 keyAlias=dagara-release
-keyPassword=<PASSWORD_KEY>
+keyPassword=<PASSWORD_KEYSTORE>
 ```
 
 Kunci akses file pada Linux/macOS:
@@ -64,6 +68,28 @@ chmod 600 ~/.dagara-secrets/dagara-release.jks ~/.dagara-secrets/keystore.proper
 > Aplikasi Android ditandatangani secara kriptografis oleh keystore ini. **Jika file keystore (`.jks`) atau password-nya hilang, Anda TIDAK AKAN BISA merilis update aplikasi `id.dagara.app` ke perangkat yang sudah terpasang maupun ke Play Store.** Satu-satunya jalan jika hilang adalah merilis ulang dengan `applicationId` baru (pengguna harus uninstall dan install ulang, berisiko kehilangan data lokal).
 >
 > Wajib buat **minimal 2 salinan backup terenkripsi** (mis. brankas password manager + media penyimpanan offline terenkripsi yang terpisah lokasi) sebelum merilis APK pertama kali.
+
+### Mencadangkan kunci dan membuktikan cadangannya
+
+Kata sandi dan berkas kunci disimpan di tempat berbeda: siapa pun yang memegang keduanya bisa membuat pembaruan palsu.
+
+1. Buat salinan terenkripsi. `gpg` menanyakan kata sandi khusus cadangan; pakai yang berbeda dari kata sandi keystore:
+   ```bash
+   gpg --symmetric --cipher-algo AES256 \
+     -o ~/dagara-release.jks.gpg ~/.dagara-secrets/dagara-release.jks
+   ```
+2. Salin `dagara-release.jks.gpg` ke dua tempat terpisah, misalnya flashdisk yang disimpan di rumah dan lampiran di password
+   manager. Kata sandi keystore dan kata sandi cadangan masuk password manager, bukan di flashdisk yang sama.
+3. Uji cadangannya **sebelum** membagikan APK pertama. Buka dari flashdisk ke folder sementara, lalu bandingkan sidik jarinya
+   dengan kunci asli. Kedua baris `SHA256` harus sama persis:
+   ```bash
+   mkdir -m 700 ~/uji-kunci
+   gpg -o ~/uji-kunci/uji.jks -d /media/$USER/<FLASHDISK>/dagara-release.jks.gpg
+   keytool -list -v -keystore ~/uji-kunci/uji.jks -alias dagara-release | grep SHA256
+   keytool -list -v -keystore ~/.dagara-secrets/dagara-release.jks -alias dagara-release | grep SHA256
+   rm -r ~/uji-kunci
+   ```
+4. Catat sidik jari `SHA256` itu. Setiap APK yang dibagikan harus menunjukkan sidik jari yang sama di `apksigner verify`.
 
 ---
 
@@ -114,6 +140,21 @@ python3 scripts/periksa-apk-rilis.py app/build/outputs/apk/release/app-release-u
 
 Skrip berhenti dengan kode bukan 0 bila menemukan sisa alat pengembang atau alamat lokal. Jalankan juga terhadap
 `app-release.apk` yang sudah ditandatangani sebelum dibagikan.
+
+---
+
+### Urutan rilis ke toko
+
+1. Naikkan `VERSION_CODE` di `version.properties` pada **setiap** APK yang dibagikan, juga bila hanya perbaikan kecil. Android menolak
+   memasang angka yang lebih kecil. `VERSION_NAME` diubah sesuai isi perubahannya.
+2. Bila `TbTerminalDatabase.DATABASE_VERSION` naik, pastikan migrasi dan testnya ada (`docs/PENYELAMATAN_DATA.md`).
+3. Build, `apksigner verify`, dan `scripts/periksa-apk-rilis.py` seperti di atas.
+4. Pasang di HP sendiri dengan cara memperbarui aplikasi yang sudah terpasang (`adb install -r app-release.apk`), bukan menghapus lalu
+   memasang ulang. Buka, pastikan antrean dan transaksi diparkir masih ada, baru bagikan ke toko.
+5. Pertama kali beralih dari build debug ke rilis: kunci tanda tangan berganti, jadi identitas perangkat ikut berganti. Kirim semua
+   antrean dulu, pasang APK rilis, **baru** daftarkan HP sebagai perangkat kasir.
+6. Simpan setiap APK yang dibagikan beserta `app/build/outputs/mapping/release/mapping.txt`-nya. Tanpa berkas itu laporan galat dari
+   toko tidak bisa dibaca.
 
 ---
 

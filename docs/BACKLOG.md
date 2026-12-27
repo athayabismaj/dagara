@@ -69,7 +69,7 @@ Temuan berikut diidentifikasi saat pengerjaan Fase B1c namun tidak diubah pada f
 Temuan berikut diidentifikasi saat pengerjaan Fase B2c-min namun tidak diubah pada fase ini agar ruang lingkup tetap terisolasi:
 
 - [SEDANG] Idempotency key untuk aksi `void` dan `refund` di `CashierTransactionHistoryViewModel` (`voidIdempotencyKey`, `refundIdempotencyKey`) masih disimpan di memori dan belum dipersistenkan ke `pending_submissions` — app/src/main/java/id/dagara/app/ui/cashier/transactions/CashierTransactionHistoryViewModel.kt — Jika aplikasi ditutup/mati saat void/refund masih ambigu, retry setelah dibuka ulang akan membuat key baru — Fase B3 — **[SELESAI DI FASE B2c-min]**
-- [RENDAH] `LocalBackupRepository` mencadangkan/memulihkan seluruh berkas SQLite sehingga baris sementara `pending_submissions` dan `checkout_drafts` ikut terbawa dalam backup lokal — app/src/main/java/id/dagara/app/data/repository/LocalBackupRepository.kt — Aman berkat TTL 72 jam dan replay idempoten server, namun pertimbangkan pembersihan atau pengecualian tabel draft/pending saat restore lintas perangkat — Fase B3
+- [SELESAI] `LocalBackupRepository` sudah tidak ada; satu-satunya salinan lokal adalah salinan darurat dan salinan penyelamatan.
 - [RENDAH] Ekstraksi logika B2c-min sudah dipisahkan ke kelas helper teruji, namun `CheckoutViewModel` masih berukuran > 2.900 baris — app/src/main/java/id/dagara/app/ui/checkout/CheckoutViewModel.kt — Dekomposisi penuh tetap ditunda mengikuti item backlog B1/redesain UI
 
 ## Selesai di Fase B2e1 (Isolasi Sesi Kas, Urutan Sync Kronologis & Multi-User)
@@ -121,18 +121,10 @@ Temuan berikut diidentifikasi saat pengerjaan Fase B2c-min namun tidak diubah pa
 
 ## Catatan Reliabilitas Pengujian
 
-- [RENDAH] `BackendHealthMonitorTest` flaky (timing) — ganti ke clock palsu/deterministik (`BackendHealthMonitorTest.kt:62`).
-- [RENDAH] `PutPatchDtoSerializationAuditTest.editingOnlyMemberNameInEditUserViewModelPreservesRoleStatusUsernameAndOutletId` kadang gagal
-  dengan `NoSuchElementException` (tidak ada permintaan `PUT`). Terlihat sekali di suite penuh 2026-12-26, lalu lulus saat diulang.
-  Dugaan sebab: `EditUserViewModel.load` meminta daftar outlet dan data anggota **bersamaan**, sedangkan `MockWebServer` membagikan jawaban
-  menurut urutan datang. Saat komputer sibuk, permintaan anggota bisa tiba lebih dulu dan menerima jawaban outlet; form tidak terisi, sehingga
-  `submit()` berhenti di validasi dan `PUT` tidak pernah dikirim. Menukar urutan kedua jawaban di test menghasilkan galat yang sama persis.
-  Perbaikan: pakai `Dispatcher` MockWebServer yang menjawab menurut path, bukan antrean. Yang bermasalah test-nya, bukan aplikasinya.
-- [RENDAH] `CloseShiftOnceTest` ("penjualan yang belum terkirim masuk dulu…") dan `CashOutOnceTest` ("pasti belum tersimpan, isiannya bisa
-  diubah lagi") pernah gagal saat komputer sangat sibuk (2026-12-27): sekali saat dua Gradle berjalan bersamaan, dua kali saat diberi beban CPU
-  dan `ShiftPhone` sedang diubah sementara. Dengan `ShiftPhone` yang sekarang dan beban yang sama: lulus 10 dari 10 di
-  `feat/redesign-kasir-k5b` dan 13 dari 13 di `main`. Sebabnya **belum terbukti**. Dugaan: test tidak menunggu kabar perubahan dari Room.
-  Bila muncul lagi, periksa dulu apakah angka di halaman Kas shift memang terlambat sebelum menganggapnya masalah test saja.
+- [SELESAI] `BackendHealthMonitorTest` memakai jam test (`fix/wajib-sebelum-uji-coba`; 200 ulangan berbeban tanpa gagal).
+- [SELESAI] `PutPatchDtoSerializationAuditTest`: server tiruan menjawab menurut alamat, bukan urutan datang (`fix/wajib-sebelum-uji-coba`; 200 ulangan).
+- [SELESAI] `CloseShiftOnceTest` dan `CashOutOnceTest`: test yang rapuh, bukan celah di aplikasi. Sebagian kerja latar memakai jam sungguhan,
+  jadi test memeriksa sebelum kabar dari Room tiba. Semua kerja latar sekarang memakai jam test (`fix/wajib-sebelum-uji-coba`).
 
 
 ## Kontrak Backend & Android — Identitas & Pembayaran Toko Bagian B (Desain Terkunci)
@@ -273,8 +265,7 @@ Daftar lain yang masih berhenti sebelum data terakhir, dan sisa temuan saat memp
   memuat semua pelanggan dulu sebelum bisa mencari nama atau menghitung hasil filter.
 - [SEDANG] Cicilan tunai yang belum pasti lalu diperiksa saat shift lain sudah dibuka: bila kiriman pertama ternyata tidak sampai, uangnya
   tercatat di laci shift yang sekarang terbuka. Uangnya tidak ganda, tetapi laci shift lama akan kurang catat.
-- [RENDAH] Server menyimpan jawaban per kunci selama 30 hari. Setelah itu "Periksa lagi" bisa dijawab "sudah lunas" walau pembayaran itu
-  sendiri yang melunasinya. Kunci di tabel pembayaran tetap unik, jadi tidak tercatat dua kali.
+- [SELESAI] (`fix/wajib-sebelum-uji-coba`) Kiriman yang lebih tua dari ingatan server (30 hari) diputuskan lewat riwayat, tidak lagi dijawab "tidak tersimpan".
 - [RENDAH] Daftar Piutang dan Hutang digambar sebagai satu bagian `LazyColumn`, dan pemilih pelanggan di Tagih WhatsApp digambar sekaligus.
   Terasa berat bila pelanggannya ratusan.
 - [RENDAH] `DetailNotaPembelianViewModel` mencari hutang nota di 50 baris pertama, hanya untuk server lama yang tidak mengirim id hutangnya.
@@ -293,15 +284,9 @@ Daftar lain yang masih berhenti sebelum data terakhir, dan sisa temuan saat memp
 
 ## Branch kecil setelah K5: pembaruan database tidak pernah menghapus data
 
-WAJIB sebelum uji coba di toko. Sekarang `TbTerminalDatabase` memakai `fallbackToDestructiveMigration(dropAllTables = true)`, jadi setiap
-kenaikan versi mengosongkan penjualan yang belum terkirim dan keranjang di HP. Keputusan pemilik (27 Desember 2026):
-
-- [TINGGI] Penghapusan saat pembaruan dimatikan. Versi 15 menjadi awal; setiap versi berikutnya wajib punya `Migration` sendiri.
-- [TINGGI] Bila migrasi gagal, aplikasi berhenti dengan penjelasan dan jalan menyelamatkan data (misalnya menyimpan salinan berkas database
-  untuk dibagikan ke dukungan). Database tidak pernah dikosongkan, dan data yang belum terkirim tidak boleh hilang.
-- [TINGGI] Test pembaruan mulai dari versi database 15 (memakai `app/schemas`), termasuk antrean yang belum terkirim, keranjang, dan
-  kiriman yang belum pasti, serta test migrasi yang sengaja digagalkan: data lama masih utuh.
-- [SEDANG] Setelah selesai, perbarui aturan Room di `CLAUDE.md` ("perubahan skema era Go boleh destruktif").
+- [SELESAI] (`fix/wajib-sebelum-uji-coba`) Tidak ada jalur yang mengosongkan database. Versi 15 menjadi awal, setiap kenaikan wajib punya `Migration`. Bila
+  migrasi gagal, versinya turun, atau berkasnya rusak, aplikasi berhenti dan menawarkan salinan data. Isi salinan dan cara
+  memulihkannya di `docs/PENYELAMATAN_DATA.md`.
 
 ## Kunci layar, notifikasi, dan kalkulator kasir (`feat/redesign-kasir-k5`)
 
@@ -315,11 +300,33 @@ kenaikan versi mengosongkan penjualan yang belum terkirim dan keranjang di HP. K
 
 - [SEDANG] Backend: `POST /sales/quotations` belum menerima kunci pencegah ganda. Aplikasi mencegah ketuk dua kali dan tidak mengirim ulang
   sendiri; setelah jawaban hilang kasir diminta memeriksa daftar Penawaran dulu.
-- [SEDANG] Backend: jawaban `PATCH /customers/{id}` dan mengaktifkan pelanggan mengirim `outstandingAmount` 0 walau pelanggan punya piutang,
-  lalu tersimpan di HP pemilik sampai daftar dimuat ulang.
-- [SEDANG] Isian **jumlah** barang (barang masuk, sesuaikan stok, stok awal dan minimum, jumlah minimum grosir) membaca titik sebagai koma: "1.500"
-  menjadi "1,50". Terlihat langsung di kolomnya. Isian harga dan diskon tidak terkena (`cleanDecimal`, bukan `cleanMoney`).
+- [SELESAI di aplikasi] (`fix/wajib-sebelum-uji-coba`) Piutang 0 dari jawaban `PATCH /customers/{id}` dan mengaktifkan pelanggan tidak lagi disimpan. Backend-nya
+  tetap perlu diperbaiki, lihat bagian "Wajib sebelum uji coba".
+- [SELESAI] (`fix/wajib-sebelum-uji-coba`) Isian jumlah "1.500" dibaca 1.500 di seluruh aplikasi, dan artinya ditulis di bawah kolom (`NumberInput`).
 - [RENDAH] Backend: ringkasan penawaran tidak membawa jumlah barang, dan daftarnya tidak bisa diurutkan di server. Untuk "Terlama" dan
   "Nilai terbesar" aplikasi memuat semua halaman dulu.
 - [RENDAH] Backend: `VALIDATION_ERROR` pelanggan tidak membawa `details`, jadi pesan tidak bisa ditempel ke kolomnya.
 - [RENDAH] Penawaran pemilik masih menulis "Jadi Transaksi" dan "menu POS"; menyusul saat layar pemilik diredesain (A1-b).
+
+## Wajib sebelum uji coba (`fix/wajib-sebelum-uji-coba`)
+
+Backend, kontrak terkecil yang diusulkan:
+
+- [SEDANG] `PATCH /customers/{id}` dan `PATCH /customers/{id}/activate` mengirim `outstandingAmount` yang dihitung, sama dengan `GET /customers/{id}`.
+  Sekarang `mapCustomerRow` (`customer_repo.go`) selalu mengisi 0. Bentuk jawabannya tidak berubah.
+- [SEDANG] `POST /receivable-payments` dan `/receivable-payments/batch` menerima `cashSessionId` opsional (kasir, `method: CASH`): shift yang
+  menerima uangnya. Kunci kiriman tetap dicari lebih dulu. Shift itu masih terbuka: sama seperti sekarang. Sudah ditutup: cicilan menyusul ke
+  shift itu dan kas seharusnya dihitung ulang, sama dengan kas masuk susulan di `sync_cash_entry.go`. Bukan shift kasir itu atau tidak
+  ada: `409 CASH_SESSION_NOT_FOUND`. Tanpa isian ini perilakunya tidak berubah, dan sidik isi kiriman lama tidak boleh ikut berubah.
+  Setelah server siap, aplikasi menyimpan `cashSessionId` bersama kiriman pertama dan mengirimnya lagi saat "Periksa lagi".
+- [RENDAH] Kunci kiriman yang sudah dilupakan (lewat 30 hari) lalu bentrok dengan `*_tenant_idempotency_unique` dijawab 500. Sebaiknya
+  `409 IDEMPOTENCY_KEY_REUSED`, seperti kunci yang masih diingat.
+
+Aplikasi:
+
+- [RENDAH] Kolom rupiah yang hanya menerima angka (bayar piutang/hutang, kas harian, batas kredit, ongkos surat jalan) menolak tempelan yang
+  tidak terbaca tanpa menuliskan alasannya. Angkanya tidak pernah salah, isiannya hanya tidak berubah.
+- [RENDAH] Keranjang yang sedang diisi dan belum diparkir ikut terhapus saat pindah usaha.
+- [RENDAH] Pemilik hanya melihat catatan belum pasti di HP yang sedang dipakainya. Yang ada di HP kasir tidak pernah sampai ke server.
+- [RENDAH] Nama akun di pemberitahuan baru tercatat setelah akun itu masuk memakai versi ini. Sebelumnya ditulis "akun lain".
+- [RENDAH] Kode mati: `openPayment` di `SupplierDebtViewModel` dan `SupplierDebtDetailViewModel`, beserta lingkup `supplier-pay:payable:`.
