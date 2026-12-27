@@ -102,7 +102,7 @@ class TransactionReversalSubmitter(
     /** Kuncinya sudah dipakai dengan isi lain, jadi hanya status notanya yang bisa menjawab. */
     private suspend fun judgeByNote(sent: UncertainReversal, error: RepositoryResult.Error): ReversalResult {
         val note = repository.getTransactionById(sent.reversal.transactionId) as? RepositoryResult.Success
-            ?: return ReversalResult.Refused(error)
+            ?: return ReversalResult.Uncertain(sent)
         return when (val status = ReversalType.ofFinalStatus(note.data.status)) {
             null -> ReversalResult.Refused(error)
             sent.reversal.type -> ReversalResult.Saved(sent.reversal, refund = null, wasUncertain = true)

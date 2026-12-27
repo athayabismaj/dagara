@@ -71,6 +71,24 @@ class UncertainReversalTest {
         assertEquals(2, drawer)
     }
 
+    @Test
+    fun `R-5 a reused key stays until the note itself says what happened`() = bothTypes { type ->
+        server.loseNextAnswer = true
+        val page = open("a", type)
+        page.submit("Salah barang", approval = "ok-1")
+        server.refusals += refusal(409, "IDEMPOTENCY_KEY_REUSED")
+        server.detailAnswer = refusal(503, "HTTP_503")
+        page.checkAgain()
+        assertTrue(page.isUncertain)
+
+        server.refusals += refusal(409, "IDEMPOTENCY_KEY_REUSED")
+        server.detailAnswer = null
+        page.checkAgain()
+        assertFalse(page.isUncertain)
+        assertEquals(1, server.calls.toSet().size)
+        assertEquals(1, drawer)
+    }
+
     private fun bothTypes(check: suspend TestScope.(ReversalType) -> Unit) = listOf(VOID, REFUND).forEach { type ->
         phone.records.clear()
         server.calls.clear()
