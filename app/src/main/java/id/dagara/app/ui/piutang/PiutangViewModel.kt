@@ -92,16 +92,33 @@ class PiutangViewModel(
     private var uncertainJob: Job? = null
     private var noteSearchJob: Job? = null
     private var paymentsJob: Job? = null
+    private var receiversJob: Job? = null
+
+    private var tagihanLoaded = false
+    private var paymentsLoaded = false
+    private var receiversLoaded = false
+
+    private var tagihanGen = 0L
+    private var agingGen = 0L
+    private var paymentsGen = 0L
+    private var receiversGen = 0L
+    private var uncertainGen = 0L
 
     init {
         PiutangTabMemory.lastTab = effectiveInitialTab
-        loadCustomers()
         loadUncertainPayments()
-        loadAging()
-        if (capabilities.canViewPaymentsTab) {
-            loadPayments()
-            if (capabilities.canLoadMembers) {
-                loadReceivers()
+        when (effectiveInitialTab) {
+            PiutangTab.TAGIHAN -> {
+                loadCustomers()
+                loadAging()
+            }
+            PiutangTab.PEMBAYARAN -> {
+                if (capabilities.canViewPaymentsTab) {
+                    loadPayments()
+                    if (capabilities.canLoadMembers) {
+                        loadReceivers()
+                    }
+                }
             }
         }
     }
@@ -110,8 +127,23 @@ class PiutangViewModel(
         if (tab == PiutangTab.PEMBAYARAN && !capabilities.canViewPaymentsTab) return
         PiutangTabMemory.lastTab = tab
         _uiState.update { it.copy(activeTab = tab) }
-        if (tab == PiutangTab.PEMBAYARAN && _uiState.value.allPeriodPayments.isEmpty() && !_uiState.value.paymentsLoading) {
-            loadPayments()
+        when (tab) {
+            PiutangTab.TAGIHAN -> {
+                if (!tagihanLoaded && tagihanJob?.isActive != true) {
+                    loadCustomers()
+                }
+                if (reportsRepository != null && !_uiState.value.agingLoaded && agingJob?.isActive != true) {
+                    loadAging()
+                }
+            }
+            PiutangTab.PEMBAYARAN -> {
+                if (!paymentsLoaded && paymentsJob?.isActive != true) {
+                    loadPayments()
+                }
+                if (capabilities.canLoadMembers && !receiversLoaded && receiversJob?.isActive != true) {
+                    loadReceivers()
+                }
+            }
         }
     }
 
@@ -143,41 +175,73 @@ class PiutangViewModel(
     }
 
     fun refresh() {
-        loadCustomers()
         loadUncertainPayments()
-        loadAging()
-        if (capabilities.canViewPaymentsTab) {
-            loadPayments()
+        _uiState.update { it.copy(today = todayProvider()) }
+        when (_uiState.value.activeTab) {
+            PiutangTab.TAGIHAN -> {
+                invalidatePayments()
+                loadCustomers()
+                loadAging()
+            }
+            PiutangTab.PEMBAYARAN -> {
+                invalidateTagihan()
+                if (capabilities.canViewPaymentsTab) {
+                    loadPayments()
+                    if (capabilities.canLoadMembers && !receiversLoaded && receiversJob?.isActive != true) {
+                        loadReceivers()
+                    }
+                }
+            }
         }
     }
 
-    /** Kembali dari layar lain (misalnya setelah membayar): angka piutang ikut segar. */
+    /** Kembali dari layar lain (misalnya setelah membayar): tab aktif & catatan belum pasti ikut segar. */
     fun refreshOnResume() {
-        if (listOf(tagihanJob, agingJob, paymentsJob).any { it?.isActive == true }) return loadUncertainPayments()
         refresh()
+    }
+
+    private fun invalidateTagihan() {
+        tagihanJob?.cancel()
+        ++tagihanGen
+        tagihanLoaded = false
+        agingJob?.cancel()
+        ++agingGen
+        _uiState.update { it.copy(tagihanLoading = false, agingLoading = false, agingLoaded = false) }
+    }
+
+    private fun invalidatePayments() {
+        paymentsJob?.cancel()
+        ++paymentsGen
+        paymentsLoaded = false
+        _uiState.update { it.copy(paymentsLoading = false) }
     }
 
     /** Pembayaran yang belum pasti di HP ini. Namanya dari daftar; yang sudah lunas tidak ada di daftar, jadi ditanyakan ke server. */
     private fun loadUncertainPayments() {
         val store = pendingSubmissionStore ?: return
         uncertainJob?.cancel()
+        val gen = ++uncertainGen
         uncertainJob = viewModelScope.launch {
             val known = _uiState.value.uncertainPayments.associate { it.payment.payment.partyId to it.partyName }
             val payments = store.uncertainDebtPayments(DebtPaymentType.RECEIVABLE)
+            if (gen != uncertainGen) return@launch
             _uiState.update { state ->
                 state.copy(uncertainPayments = payments.map { UncertainPaymentNotice(it, known[it.payment.partyId]) })
             }
             if (capabilities.canManageReceivables) {
                 val cancellations = store.uncertainInstallmentCancellations(DebtPaymentType.RECEIVABLE)
+                if (gen != uncertainGen) return@launch
                 _uiState.update { it.copy(uncertainCancellations = cancellations) }
             }
             if (payments.isEmpty()) return@launch
             tagihanJob?.join()
+            if (gen != uncertainGen) return@launch
             for (notice in _uiState.value.uncertainPayments.filter { it.partyName == null }) {
                 val partyId = notice.payment.payment.partyId
                 val name = _uiState.value.customers.firstOrNull { it.customerId == partyId }?.customerName
                     ?: (receivableRepository.getReceivables(page = 1, limit = 1, customerId = partyId) as? RepositoryResult.Success)
                         ?.data?.data?.firstOrNull()?.customerName
+                if (gen != uncertainGen) return@launch
                 if (!name.isNullOrBlank()) _uiState.update { it.copy(uncertainPayments = it.uncertainPayments.withName(partyId, name)) }
             }
         }
@@ -347,6 +411,9 @@ class PiutangViewModel(
     fun openQuickBill() {
         // Lembarnya sendiri yang meminta rincian pelanggan yang tampil. Rincian lama dibuang karena bisa sudah dicicil.
         _uiState.update { it.copy(quickBillOpen = true, quickBillInvoicesByCustomer = emptyMap(), quickBillFailedCustomerId = null) }
+        if (!tagihanLoaded && tagihanJob?.isActive != true) {
+            loadCustomers()
+        }
     }
 
     fun closeQuickBill() {
@@ -389,18 +456,25 @@ class PiutangViewModel(
 
     private fun loadCustomers() {
         tagihanJob?.cancel()
+        val gen = ++tagihanGen
+        tagihanLoaded = false
         tagihanJob = viewModelScope.launch {
             _uiState.update { it.copy(tagihanLoading = true, tagihanError = null, today = todayProvider()) }
             try {
-                when (val result = receivableRepository.getAllCustomerSummaries()) {
-                    is RepositoryResult.Success -> _uiState.update {
-                        it.copy(
-                            customers = result.data.rows,
-                            customerCount = result.data.total,
-                            customersLoadedAt = System.currentTimeMillis(),
-                            tagihanLoading = false,
-                            tagihanError = null,
-                        )
+                val result = receivableRepository.getAllCustomerSummaries()
+                if (gen != tagihanGen) return@launch
+                when (result) {
+                    is RepositoryResult.Success -> {
+                        tagihanLoaded = true
+                        _uiState.update {
+                            it.copy(
+                                customers = result.data.rows,
+                                customerCount = result.data.total,
+                                customersLoadedAt = System.currentTimeMillis(),
+                                tagihanLoading = false,
+                                tagihanError = null,
+                            )
+                        }
                     }
                     is RepositoryResult.Error -> _uiState.update {
                         it.copy(tagihanLoading = false, tagihanError = result.message)
@@ -421,10 +495,13 @@ class PiutangViewModel(
             return
         }
         agingJob?.cancel()
+        val gen = ++agingGen
         agingJob = viewModelScope.launch {
-            _uiState.update { it.copy(agingLoading = true, agingError = null, serverTotal = null) }
+            _uiState.update { it.copy(agingLoading = true, agingError = null, agingLoaded = false, serverTotal = null) }
             try {
-                when (val result = repo.getReceivablesAgingReport()) {
+                val result = repo.getReceivablesAgingReport()
+                if (gen != agingGen) return@launch
+                when (result) {
                     is RepositoryResult.Success -> _uiState.update {
                         it.copy(
                             agingBuckets = result.data.toAgingCardBuckets(),
@@ -437,10 +514,10 @@ class PiutangViewModel(
                         )
                     }
                     is RepositoryResult.Error -> _uiState.update {
-                        it.copy(agingLoading = false, agingError = "Umur tagihan belum bisa dimuat.")
+                        it.copy(agingLoading = false, agingError = "Umur tagihan belum bisa dimuat.", agingLoaded = false)
                     }
                     is RepositoryResult.Exception -> _uiState.update {
-                        it.copy(agingLoading = false, agingError = "Umur tagihan belum bisa dimuat.")
+                        it.copy(agingLoading = false, agingError = "Umur tagihan belum bisa dimuat.", agingLoaded = false)
                     }
                 }
             } catch (cancelled: CancellationException) {
@@ -451,6 +528,8 @@ class PiutangViewModel(
 
     private fun loadPayments() {
         paymentsJob?.cancel()
+        val gen = ++paymentsGen
+        paymentsLoaded = false
         val filter = _uiState.value.paymentFilter
         val (start, end) = resolvePeriodRange(filter.period, filter.startDate, filter.endDate, todayProvider())
         paymentsJob = viewModelScope.launch {
@@ -461,15 +540,15 @@ class PiutangViewModel(
                 var totalPages = 1
                 var total = 0L
                 while (page <= totalPages && page <= MAX_AUTO_PAGES) {
-                    when (
-                        val result = receivableRepository.getReceivablePaymentsFiltered(
-                            page = page,
-                            limit = PAGE_LIMIT,
-                            entryType = "PAYMENT",
-                            dateFrom = start?.toString(),
-                            dateTo = end?.toString(),
-                        )
-                    ) {
+                    val result = receivableRepository.getReceivablePaymentsFiltered(
+                        page = page,
+                        limit = PAGE_LIMIT,
+                        entryType = "PAYMENT",
+                        dateFrom = start?.toString(),
+                        dateTo = end?.toString(),
+                    )
+                    if (gen != paymentsGen) return@launch
+                    when (result) {
                         is RepositoryResult.Success -> {
                             collected.addAll(result.data.data)
                             total = result.data.total
@@ -491,6 +570,7 @@ class PiutangViewModel(
                 }
                 val distinct = collected.distinctBy { it.id }
                 val fullyLoaded = distinct.size.toLong() >= total || (page - 1) >= totalPages
+                paymentsLoaded = true
                 _uiState.update {
                     it.copy(
                         allPeriodPayments = distinct,
@@ -500,25 +580,32 @@ class PiutangViewModel(
                         paymentsError = null,
                     )
                 }
-                loadOutsideDrawerIds(distinct, start)
+                loadOutsideDrawerIds(distinct, start, gen)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             }
         }
     }
 
-    private suspend fun loadOutsideDrawerIds(payments: List<ReceivablePaymentHistory>, start: LocalDate?) {
+    private suspend fun loadOutsideDrawerIds(payments: List<ReceivablePaymentHistory>, start: LocalDate?, gen: Long) {
         if (!capabilities.canManageReceivables || payments.none { it.isReversed && it.isCash }) return
         val result = receivableRepository.getIdsReturnedOutsideDrawer(customerId = null, dateFrom = start?.toString())
+        if (gen != paymentsGen) return
         if (result is RepositoryResult.Success) _uiState.update { it.copy(outsideDrawerIds = result.data) }
     }
 
     private fun loadReceivers() {
         val repo = userRepository ?: return
-        viewModelScope.launch {
+        receiversJob?.cancel()
+        val gen = ++receiversGen
+        receiversLoaded = false
+        receiversJob = viewModelScope.launch {
             try {
-                when (val result = repo.getAllUsers()) {
+                val result = repo.getAllUsers()
+                if (gen != receiversGen) return@launch
+                when (result) {
                     is RepositoryResult.Success -> {
+                        receiversLoaded = true
                         val list = result.data.rows
                             .map { user ->
                                 PiutangReceiverOption(
