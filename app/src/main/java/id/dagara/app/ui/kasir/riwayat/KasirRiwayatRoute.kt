@@ -2,8 +2,6 @@ package id.dagara.app.ui.kasir.riwayat
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import id.dagara.app.data.di.AppContainer
@@ -21,6 +19,7 @@ import id.dagara.app.ui.kasir.shell.KasirMenu
 import id.dagara.app.ui.kasir.shell.KasirShell
 import id.dagara.app.ui.kasir.shell.KasirTujuan
 import id.dagara.app.ui.kasir.shell.LocalKasirNavigator
+import id.dagara.app.ui.produk.shared.OnScreenReturned
 import id.dagara.app.ui.transaksi.riwayat.KasirRiwayatExtras
 import id.dagara.app.ui.transaksi.riwayat.RiwayatPenjualanScreen
 
@@ -34,13 +33,15 @@ internal fun KasirRiwayatRoute(
     onQuotationsClick: () -> Unit,
     onLogout: () -> Unit,
 ) {
+    val vmKey = "kasir-riwayat-${user.tenantId.orEmpty()}-${user.userId.orEmpty()}-$startWithThisShift"
     val viewModel: KasirRiwayatViewModel = viewModel(
+        key = vmKey,
         factory = viewModelFactory { KasirRiwayatViewModel(container.kasirRiwayatSources(user), startWithThisShift) },
     )
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val navigator = LocalKasirNavigator.current
     val uncertainOrders = LocalUncertainOrders.current
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onResume() }
+    OnScreenReturned(key = vmKey, onReturned = viewModel::onResume)
 
     KasirShell(userName = user.name, role = user.role, activeMenu = KasirMenu.LAPORAN, onLogout = onLogout) {
         RiwayatPenjualanScreen(

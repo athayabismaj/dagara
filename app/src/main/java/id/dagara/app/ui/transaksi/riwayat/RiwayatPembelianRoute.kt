@@ -6,16 +6,19 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import id.dagara.app.data.repository.PurchasingRepository
 import id.dagara.app.data.sync.OfflineStatusRepository
-import id.dagara.app.ui.produk.shared.OnScreenResumed
+import id.dagara.app.ui.produk.shared.OnScreenReturned
 
 @Composable
 internal fun RiwayatPembelianRoute(
     purchasingRepository: PurchasingRepository,
     offlineStatusRepository: OfflineStatusRepository? = null,
+    sessionKey: String = "",
     onBack: () -> Unit,
     onPurchaseClick: (String) -> Unit,
 ) {
+    val vmKey = "riwayat-pembelian-$sessionKey"
     val viewModel: RiwayatPembelianViewModel = viewModel(
+        key = vmKey,
         factory = RiwayatPembelianViewModel.factory(
             purchasingRepository = purchasingRepository,
             offlineStatusRepository = offlineStatusRepository,
@@ -23,7 +26,7 @@ internal fun RiwayatPembelianRoute(
     )
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
-    OnScreenResumed(viewModel::refreshOnResume)
+    OnScreenReturned(key = vmKey, onReturned = viewModel::refreshOnResume)
 
     RiwayatPembelianScreen(
         state = state,

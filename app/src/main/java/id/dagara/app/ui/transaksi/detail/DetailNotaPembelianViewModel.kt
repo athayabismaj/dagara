@@ -45,6 +45,7 @@ internal class DetailNotaPembelianViewModel(
     val uiState: StateFlow<DetailNotaPembelianUiState> = _uiState.asStateFlow()
 
     private var loadJob: Job? = null
+    private var loadGeneration = 0L
 
     init {
         loadDetail()
@@ -52,12 +53,13 @@ internal class DetailNotaPembelianViewModel(
 
     /** Kembali dari layar lain (bayar hutang, catat ulang): isi nota ikut segar. */
     fun refreshOnResume() {
-        if (!_uiState.value.isLoading) loadDetail()
+        loadDetail()
     }
 
     /** Jawaban pembatalan langsung ditampilkan tanpa menunggu muat ulang. */
     fun showVoided(voided: PurchaseDetail) {
         loadJob?.cancel()
+        ++loadGeneration
         _uiState.update {
             it.copy(
                 purchase = if (voided.items.isEmpty()) voided.copy(items = it.purchase?.items.orEmpty()) else voided,
@@ -74,9 +76,12 @@ internal class DetailNotaPembelianViewModel(
     fun loadDetail() {
         val today = todayProvider()
         loadJob?.cancel()
+        val gen = ++loadGeneration
         loadJob = viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null, today = today) }
-            when (val res = purchasingRepository.getPurchaseById(purchaseId)) {
+            val res = purchasingRepository.getPurchaseById(purchaseId)
+            if (gen != loadGeneration) return@launch
+            when (res) {
                 is RepositoryResult.Success -> {
                     val detail = res.data
                     var payableId = detail.payableId
@@ -91,6 +96,7 @@ internal class DetailNotaPembelianViewModel(
                             limit = 50,
                             supplierId = detail.supplierId,
                         )
+                        if (gen != loadGeneration) return@launch
                         if (payablesRes is RepositoryResult.Success) {
                             val match = payablesRes.data.data.firstOrNull {
                                 it.purchaseId == detail.id ||
@@ -107,6 +113,7 @@ internal class DetailNotaPembelianViewModel(
 
                     val safeTotal = detail.total.coerceAtLeast(BigDecimal.ZERO)
                     val resolvedRemaining = (remaining ?: BigDecimal.ZERO).coerceIn(BigDecimal.ZERO, safeTotal)
+                    if (gen != loadGeneration) return@launch
                     _uiState.update {
                         it.copy(
                             purchase = detail,
