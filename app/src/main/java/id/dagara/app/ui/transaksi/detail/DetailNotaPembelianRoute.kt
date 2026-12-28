@@ -158,6 +158,7 @@ internal fun DetailNotaPembelianRoute(
             onOpenDebt = { state.purchase?.let { onSupplierDebtDetailClick(it.supplierId) } },
             onAdjustStock = { productId -> correction.onAdjustStock(productId, state.purchase?.outletId) },
             onOpenHistory = correction.onOpenHistory,
+            onOpenNote = voidViewModel::openNote,
         ),
     )
 }

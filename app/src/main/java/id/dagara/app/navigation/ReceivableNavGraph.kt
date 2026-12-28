@@ -112,10 +112,15 @@ internal fun NavGraphBuilder.receivableGraph(navController: NavHostController, s
         }
 
         composable(
-            route = AppRoute.ReceivableCustomerDetail.route,
+            route = AppRoute.ReceivableCustomerDetail.routePattern,
             arguments = listOf(
                 navArgument(AppRoute.ReceivableCustomerDetail.CUSTOMER_ID_ARG) {
                     type = NavType.StringType
+                },
+                navArgument(AppRoute.ReceivableCustomerDetail.TAB_ARG) {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
                 }
             )
         ) { backStackEntry ->
@@ -138,6 +143,7 @@ internal fun NavGraphBuilder.receivableGraph(navController: NavHostController, s
                 PiutangDetailRoute(
                     sessionUser = sessionUser,
                     customerId = customerId,
+                    startsAtPayments = backStackEntry.arguments?.getString(AppRoute.ReceivableCustomerDetail.TAB_ARG) == AppRoute.ReceivableCustomerDetail.PAYMENTS_TAB,
                     receivableRepository = appContainer.receivableRepository,
                     customerRepository = appContainer.customerRepository,
                     offlineStatusRepository = appContainer.offlineStatusRepository,
@@ -230,6 +236,7 @@ internal fun NavGraphBuilder.receivableGraph(navController: NavHostController, s
                     readShift = { appContainer.cashierShiftReader(sessionUser).read() },
                     // Ditumpuk, supaya kembali dari Kas shift membuka isian yang sama.
                     onOpenShift = { navController.navigate(AppRoute.CashierCashSession.route) { launchSingleTop = true } },
+                    onOpenHistory = { navController.navigateOnTop(AppRoute.ReceivableCustomerDetail.paymentsRoute(customerId)) },
                     onDashboardClick = { navController.navigate(AppRoute.Dashboard.route) { launchSingleTop = true } },
                     onReceivablesClick = { navController.navigate(AppRoute.Receivables.tagihanRoute) { launchSingleTop = true } },
                     onLogout = {

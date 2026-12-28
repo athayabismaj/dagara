@@ -101,6 +101,20 @@ class DebtPaymentSubmitterTest {
     }
 
     @Test
+    fun aReusedKey_sendsTheUserToTheHistory_withoutClaimingItWasNotSaved() = runTest {
+        for (isRecheck in listOf(false, true)) {
+            val uncertain = if (isRecheck) leaveUncertain() else null
+            answer = error(409, "IDEMPOTENCY_KEY_REUSED")
+            val refused = (uncertain?.let { submitter.checkAgain(it) } ?: submitter.send(payment)) as DebtPaymentResult.Refused
+            assertTrue("periksa lagi=$isRecheck", refused.needsHistory)
+            assertFalse(refused.message, refused.message.contains("tidak tersimpan") || refused.message.contains("belum tersimpan"))
+            assertNull("tidak ada lagi yang dikirim ulang", submitter.uncertain())
+        }
+        answer = error(409, "SESSION_NOT_OPEN")
+        assertFalse((submitter.send(payment) as DebtPaymentResult.Refused).needsHistory)
+    }
+
+    @Test
     fun recheckAfterTheServerForgotTheKey_sendsTheUserToThePaymentHistory() = runTest {
         val refusals = listOf(error(500, "INTERNAL_SERVER_ERROR"), error(409, "RECEIVABLE_ALREADY_PAID"))
         for (item in refusals) {

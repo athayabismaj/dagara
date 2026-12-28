@@ -30,6 +30,13 @@ class HutangDetailViewModelTest {
     }
 
     @Test
+    fun openedFromTheHistoryButton_startsAtThePayments() = runTest {
+        val vm = HutangDetailViewModel("sup-1", FakeHutangPurchasingRepository(), startsAtPayments = true)
+        advanceUntilIdle()
+        assertEquals(HutangDetailSegment.PEMBAYARAN, vm.uiState.value.activeSegment)
+    }
+
+    @Test
     fun loadsInvoicesAndPaymentsAndHandlesReversalErrors() = runTest {
         val repo = FakeHutangPurchasingRepository()
         val vm = HutangDetailViewModel(

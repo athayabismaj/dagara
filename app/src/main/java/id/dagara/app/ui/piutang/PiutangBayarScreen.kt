@@ -37,6 +37,7 @@ import id.dagara.app.ui.keuangan.formatRupiahFull
 import id.dagara.app.ui.keuangan.keuanganTextStyle
 import id.dagara.app.ui.keuangan.shared.EmptyStateBlock
 import id.dagara.app.ui.keuangan.shared.HeaderIconButton
+import id.dagara.app.ui.keuangan.shared.TagihanCheckHistoryNotice
 import id.dagara.app.ui.keuangan.shared.TagihanFifoNotesCard
 import id.dagara.app.ui.keuangan.shared.TagihanFifoNotesHeader
 import id.dagara.app.ui.keuangan.shared.TagihanPartyHeader
@@ -71,13 +72,16 @@ internal fun PiutangBayarScreen(
     onOpenShift: () -> Unit = {},
     onCheckShift: () -> Unit = {},
     shiftChoice: ShiftChoiceActions = ShiftChoiceActions(),
+    onOpenHistory: () -> Unit = {},
     colors: DagaraColorTokens = rememberDagaraColors(),
     modifier: Modifier = Modifier,
 ) {
     val preview = state.preview
     val listState = rememberLazyListState()
-    // Pilihannya berada di atas isian, sedangkan tombol yang baru ditekan ada di bawah.
-    LaunchedEffect(state.needsShiftChoice) { if (state.needsShiftChoice) listState.animateScrollToItem(0) }
+    // Kabarnya berada di atas isian, sedangkan tombol yang baru ditekan ada di bawah.
+    LaunchedEffect(state.needsShiftChoice, state.historyNotice) {
+        if (state.needsShiftChoice || state.historyNotice != null) listState.animateScrollToItem(0)
+    }
     val noteInputs = remember(state.invoices) { state.invoices.map { it.toFifoNoteInput() } }
 
     DagaraSystemBarAppearance(
@@ -172,6 +176,10 @@ internal fun PiutangBayarScreen(
                                     colors = colors,
                                     modifier = Modifier.padding(bottom = 16.dp),
                                 )
+                            }
+
+                            state.historyNotice?.let { message ->
+                                item(key = "pay-check-history") { TagihanCheckHistoryNotice(message, onOpenHistory, colors, "piutang-bayar-periksa-riwayat") }
                             }
 
                             if (state.isUncertain && !state.needsShiftChoice) {

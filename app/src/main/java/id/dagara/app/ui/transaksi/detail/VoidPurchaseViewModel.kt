@@ -96,6 +96,9 @@ internal class VoidPurchaseViewModel(
 
     fun close() = _state.update { if (it.isBusy) it else it.copy(isOpen = false) }
 
+    /** Menutup lembar pembatalan dan memperlihatkan isi nota terbaru. */
+    fun openNote() = _state.update { if (it.isBusy) it else it.copy(isOpen = false, error = null, reloadCount = it.reloadCount + 1) }
+
     fun editReason(value: String) {
         if (_state.value.phase != VoidPhase.EDITING) return
         val reason = value.take(MAX_VOID_REASON)

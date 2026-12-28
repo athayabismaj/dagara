@@ -44,6 +44,7 @@ class ReversalControllerTest {
     private val server = ReversalTestServer(note("a", "cash" to 100_000))
     private val phone = PhoneStore()
     private var drawer = 0
+    private var reloads = 0
 
     @Test
     fun `the owner sends right away`() = runTest {
@@ -276,8 +277,42 @@ class ReversalControllerTest {
         PendingSubmissionRecord(scope, "k-$scope", intent, status = PendingSubmissionStatus.AMBIGUOUS, createdAt = 1L, updatedAt = 1L)
 
     /** Nota dimuat seperti sebelum statusnya berubah di server, supaya pemeriksaan otomatis tidak ikut campur. */
+    @Test
+    fun `a reused key on an unchanged note points to the note and claims nothing`() = runTest {
+        for (type in listOf(VOID, REFUND)) {
+            for (isRecheck in listOf(false, true)) {
+                server.calls.clear()
+                val page = open("OWNER")
+                page.open(type)
+                page.setReason("Salah memilih barang")
+                if (isRecheck) {
+                    server.dropNextRequest = true
+                    page.submit()
+                    advanceUntilIdle()
+                }
+                server.refusals += refusal(409, "IDEMPOTENCY_KEY_REUSED")
+                page.submit()
+                advanceUntilIdle()
+                val state = page.state.value
+                assertTrue("$type periksa lagi=$isRecheck", state.needsNoteCheck)
+                assertNull(state.error)
+                assertNull(state.uncertain)
+                assertEquals("Salah memilih barang", state.form?.reason)
+                assertEquals("tidak mengirim sendiri", if (isRecheck) 2 else 1, server.calls.size)
+                assertTrue(phone.records.isEmpty())
+
+                val reloadsBefore = reloads
+                page.openNote()
+                assertNull(page.state.value.form)
+                assertFalse(page.state.value.needsNoteCheck)
+                assertEquals(reloadsBefore + 1, reloads)
+            }
+        }
+        assertEquals(0, drawer)
+    }
+
     private fun TestScope.open(role: String, store: PendingSubmissionStore = phone, shift: CashierShift = CashierShift.Unknown): ReversalController {
-        val controller = ReversalController(this, TransactionReversalSubmitter(server, store), role, readShift = { shift }, onCashReturned = { drawer++ })
+        val controller = ReversalController(this, TransactionReversalSubmitter(server, store), role, readShift = { shift }, onCashReturned = { drawer++ }, onOutdated = { reloads++ })
         launch { controller.onNoteLoaded(server.notes.getValue("a").copy(status = "PAID")) }
         advanceUntilIdle()
         return controller

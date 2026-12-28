@@ -71,6 +71,7 @@ class HutangDetailViewModel(
     private val todayProvider: () -> LocalDate = { LocalDate.now() },
     private val keyGenerator: () -> String = { UUID.randomUUID().toString() },
     private val pendingSubmissionStore: PendingSubmissionStore? = null,
+    startsAtPayments: Boolean = false,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -78,6 +79,7 @@ class HutangDetailViewModel(
             supplierId = supplierId,
             today = todayProvider(),
             capabilities = capabilities,
+            activeSegment = if (startsAtPayments) HutangDetailSegment.PEMBAYARAN else HutangDetailSegment.NOTA,
         )
     )
     val uiState: StateFlow<HutangDetailUiState> = _uiState.asStateFlow()
@@ -247,6 +249,7 @@ class HutangDetailViewModel(
 
         fun factory(
             supplierId: String,
+            startsAtPayments: Boolean,
             purchasingRepository: PurchasingRepository,
             capabilities: HutangCapabilities,
             today: () -> LocalDate,
@@ -256,6 +259,7 @@ class HutangDetailViewModel(
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
                 HutangDetailViewModel(
                     supplierId = supplierId,
+                    startsAtPayments = startsAtPayments,
                     purchasingRepository = purchasingRepository,
                     capabilities = capabilities,
                     todayProvider = today,

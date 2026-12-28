@@ -99,10 +99,15 @@ internal fun NavGraphBuilder.purchasingGraph(navController: NavHostController, s
         }
 
         composable(
-            route = AppRoute.SupplierDebtDetail.route,
+            route = AppRoute.SupplierDebtDetail.routePattern,
             arguments = listOf(
                 navArgument(AppRoute.SupplierDebtDetail.SUPPLIER_ID_ARG) {
                     type = NavType.StringType
+                },
+                navArgument(AppRoute.SupplierDebtDetail.TAB_ARG) {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
                 }
             )
         ) { backStackEntry ->
@@ -121,7 +126,7 @@ internal fun NavGraphBuilder.purchasingGraph(navController: NavHostController, s
             } else if (!AppRouteAccessPolicy.isAllowed(AppRoute.SupplierDebtDetail.route, sessionUser)) {
                 LaunchedEffect(sessionUser.userId) {
                     navController.navigate(resolveLandingRoute(sessionUser)) {
-                        popUpTo(AppRoute.SupplierDebtDetail.route) { inclusive = true }
+                        popUpTo(AppRoute.SupplierDebtDetail.routePattern) { inclusive = true }
                         launchSingleTop = true
                     }
                 }
@@ -132,6 +137,7 @@ internal fun NavGraphBuilder.purchasingGraph(navController: NavHostController, s
                 HutangDetailRoute(
                     sessionUser = sessionUser,
                     supplierId = supplierId,
+                    startsAtPayments = backStackEntry.arguments?.getString(AppRoute.SupplierDebtDetail.TAB_ARG) == AppRoute.SupplierDebtDetail.PAYMENTS_TAB,
                     purchasingRepository = appContainer.purchasingRepository,
                     pendingSubmissionStore = appContainer.pendingSubmissionStore,
                     pendingFeedback = pendingFeedback,
@@ -199,6 +205,8 @@ internal fun NavGraphBuilder.purchasingGraph(navController: NavHostController, s
                     offlineStatusRepository = appContainer.offlineStatusRepository,
                     pendingSubmissionStore = appContainer.pendingSubmissionStore,
                     onBack = { navController.popBackStack() },
+                    // Ditumpuk, supaya kembali dari riwayat membuka isian yang sama.
+                    onOpenHistory = { navController.navigateOnTop(AppRoute.SupplierDebtDetail.paymentsRoute(supplierId)) },
                     onPaymentSuccess = { feedback ->
                         navController.previousBackStackEntry
                             ?.savedStateHandle

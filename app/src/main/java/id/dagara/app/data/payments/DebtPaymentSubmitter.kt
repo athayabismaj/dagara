@@ -16,8 +16,8 @@ import java.util.UUID
 sealed interface DebtPaymentResult<out R> {
     data class Saved<R>(val receipt: R, val payment: DebtPayment) : DebtPaymentResult<R>
 
-    /** Pasti belum tersimpan, atau tersimpan dengan isi lain yang harus dilihat dulu. */
-    data class Refused(val message: String) : DebtPaymentResult<Nothing>
+    /** Pasti belum tersimpan. Bila [needsHistory], itu tidak pasti dan riwayat pembayarannya harus dilihat dulu. */
+    data class Refused(val message: String, val needsHistory: Boolean = false) : DebtPaymentResult<Nothing>
 
     /** [message] terisi bila ada yang perlu diketahui pengguna selain jawabannya belum sampai. */
     data class Uncertain(val sent: UncertainDebtPayment, val message: String?) : DebtPaymentResult<Nothing>
@@ -94,11 +94,8 @@ class DebtPaymentSubmitter<R>(
             answer.hasCode(ApiErrorCodes.CASH_SESSION_CLOSED_TOO_LONG) && sent.payment.cashSessionId != null -> DebtPaymentResult.ShiftClosedTooLong(sent)
             // Kuncinya dicari lebih dulu, jadi jawaban ini juga memastikan kiriman sebelumnya tidak tersimpan.
             answer.hasCode(ApiErrorCodes.CASH_SESSION_NOT_FOUND) -> DebtPaymentResult.Refused(SHIFT_NOT_FOUND)
+            answer.hasCode(ApiErrorCodes.IDEMPOTENCY_KEY_REUSED) -> DebtPaymentResult.Refused(sent.reusedKeyMessage(isFirstTry), needsHistory = true)
             isFirstTry -> DebtPaymentResult.Refused(answer.message)
-            answer.hasCode(ApiErrorCodes.IDEMPOTENCY_KEY_REUSED) && isKeyForgotten(sent.sentAt, clockMillis()) ->
-                DebtPaymentResult.Refused("Pembayaran ini sudah lebih dari 30 hari, jadi server tidak bisa memastikannya lagi. Lihat tab Pembayaran dulu sebelum mencatat lagi.")
-            answer.hasCode(ApiErrorCodes.IDEMPOTENCY_KEY_REUSED) ->
-                DebtPaymentResult.Refused("Pembayaran sebelumnya sudah ada di server. Lihat tab Pembayaran dulu sebelum mencatat lagi.")
             else -> DebtPaymentResult.Refused("Pembayaran sebelumnya tidak tersimpan. ${answer.message}")
         }
         when (result) {
@@ -106,6 +103,13 @@ class DebtPaymentSubmitter<R>(
             else -> store.clear(scope)
         }
         return result
+    }
+
+    private fun UncertainDebtPayment.reusedKeyMessage(isFirstTry: Boolean): String = when {
+        isFirstTry -> "Pembayaran ini mungkin sudah tersimpan. Lihat pembayarannya dulu sebelum mencatat lagi."
+        isKeyForgotten(sentAt, clockMillis()) ->
+            "Pembayaran ini sudah lebih dari 30 hari, jadi server tidak bisa memastikannya lagi. Lihat tab Pembayaran dulu sebelum mencatat lagi."
+        else -> "Pembayaran sebelumnya sudah ada di server. Lihat tab Pembayaran dulu sebelum mencatat lagi."
     }
 
     private fun RepositoryResult.Error.isDecisive(isFirstTry: Boolean): Boolean = if (isFirstTry) isClearRefusal else settlesEarlierRequest()

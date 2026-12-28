@@ -60,6 +60,24 @@ class PiutangBayarKasirScreenTest {
         composeRule.onRoot().captureRoboImage(File("build/roborazzi/kasir_bayar_piutang_$name.png"), roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record))
     }
 
+    @Test fun `periksa riwayat dulu membuka pembayarannya langsung`() {
+        var histories = 0
+        composeRule.setContent {
+            PiutangBayarScreen(
+                state = cash.copy(historyNotice = "Pembayaran ini mungkin sudah tersimpan."),
+                onBack = {}, onAmountChanged = {}, onSelectPresetOverdue = {}, onSelectPresetFull = {},
+                onMethodChanged = {}, onReferenceChanged = {}, onNotesChanged = {},
+                onToggleInvoice = {}, onToggleSelectAll = {}, onSubmit = {}, onRetryLoad = {},
+                onOpenHistory = { histories++ },
+            )
+        }
+        composeRule.onRoot().captureRoboImage(File("build/roborazzi/kasir_bayar_piutang_periksa_riwayat.png"), roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record))
+        composeRule.onNodeWithText("Periksa riwayat dulu").assertIsDisplayed()
+        composeRule.onNodeWithText("Lihat pembayaran").performClick()
+        assertEquals(1, histories)
+        assertTrue(top("piutang-bayar-periksa-riwayat") < top("piutang-bayar-amount-input"))
+    }
+
     @Test fun `tunai yang ditahan menyebut sebabnya dan bisa dicoba lagi`() {
         var checked = 0
         composeRule.setContent {

@@ -210,6 +210,15 @@ private fun VoidErrorNotice(
             actionLabel = "Buka riwayat",
             onAction = actions.onOpenHistory,
         )
+        VoidError.CheckNote -> ProdukNoticeCard(
+            title = "Periksa nota ini dulu",
+            message = "Pembatalan ini mungkin sudah tersimpan. Lihat status notanya dulu sebelum membatalkan lagi.",
+            isWarning = true,
+            colors = colors,
+            testTag = tag,
+            actionLabel = "Lihat nota",
+            onAction = actions.onOpenNote,
+        )
     }
 }
 

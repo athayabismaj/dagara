@@ -53,8 +53,10 @@ import id.dagara.app.data.validation.charCount
 import id.dagara.app.ui.common.toWholeRupiahInputText
 import id.dagara.app.ui.components.AppSheetFooter
 import id.dagara.app.ui.components.AppSheetModal
+import id.dagara.app.ui.components.scrolledIntoView
 import id.dagara.app.ui.dashboard.owner.ownerTextStyle
 import id.dagara.app.ui.managerapproval.ManagerApprovalDialog
+import id.dagara.app.ui.produk.shared.ProdukNoticeCard
 import id.dagara.app.ui.theme.Brand
 import id.dagara.app.ui.theme.BrandTint
 import id.dagara.app.ui.theme.ChipBg
@@ -67,6 +69,9 @@ import id.dagara.app.ui.theme.OwnerAmberInk
 import id.dagara.app.ui.theme.OwnerBorder
 import id.dagara.app.ui.theme.OwnerDivider
 import id.dagara.app.ui.theme.SurfaceWhite
+import id.dagara.app.ui.theme.rememberDagaraColors
+import id.dagara.app.ui.transaksi.detail.CHECK_NOTE_MESSAGE
+import id.dagara.app.ui.transaksi.detail.CHECK_NOTE_TITLE
 import id.dagara.app.ui.transaksi.detail.ReversalActions
 import id.dagara.app.ui.transaksi.detail.ReversalUiState
 import id.dagara.app.ui.transaksi.detail.components.DrawerShortageNotice
@@ -95,7 +100,19 @@ internal fun TransactionActionDialogs(
     }
     val isUncertain = state.uncertain != null
     val error = state.error ?: UNCERTAIN_NOTE.takeIf { isUncertain }
-    val shortageNotice: @Composable () -> Unit = {
+    val notice: @Composable () -> Unit = {
+        if (state.needsNoteCheck) {
+            ProdukNoticeCard(
+                title = CHECK_NOTE_TITLE,
+                message = CHECK_NOTE_MESSAGE,
+                isWarning = true,
+                colors = rememberDagaraColors(),
+                testTag = "transaksi-periksa-nota",
+                modifier = Modifier.scrolledIntoView(),
+                actionLabel = "Lihat nota",
+                onAction = actions::openNote,
+            )
+        }
         state.drawerShortage?.takeUnless { isUncertain }?.let {
             DrawerShortageNotice(it, form.isCashReady, enabled = !state.isSending, onConfirm = actions::setCashReady)
         }
@@ -110,7 +127,7 @@ internal fun TransactionActionDialogs(
             onReasonChanged = actions::setReason,
             onDismiss = actions::close,
             onConfirm = actions::submit,
-            notice = shortageNotice,
+            notice = notice,
         )
         ReversalType.REFUND -> RefundTransactionBottomSheet(
             targetReceiptNumber = transaction.receiptNumber(),
@@ -123,7 +140,7 @@ internal fun TransactionActionDialogs(
             onReasonChanged = actions::setReason,
             onDismiss = actions::close,
             onConfirm = actions::submit,
-            notice = shortageNotice,
+            notice = notice,
         )
     }
 }

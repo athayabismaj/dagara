@@ -88,7 +88,7 @@ class PiutangBayarViewModel(
         viewModelScope.launch {
             if (submitter.dropUnreadable()) {
                 _uiState.update {
-                    it.copy(submitError = "Isi pembayaran sebelumnya tidak terbaca. Lihat tab Pembayaran dulu sebelum mencatat lagi.")
+                    it.copy(historyNotice = "Isi pembayaran sebelumnya tidak terbaca. Lihat pembayarannya dulu sebelum mencatat lagi.")
                 }
             }
             submitter.uncertain()?.let { lock(it, message = null) }
@@ -333,7 +333,7 @@ class PiutangBayarViewModel(
         if (current.isWaitingForShift) return
 
         val sent = uncertain.takeIf { current.isUncertain }
-        _uiState.update { it.copy(isSubmitting = true, submitError = null) }
+        _uiState.update { it.copy(isSubmitting = true, submitError = null, historyNotice = null) }
         viewModelScope.launch {
             val result = if (sent != null) {
                 submitter.checkAgain(sent)
@@ -363,7 +363,7 @@ class PiutangBayarViewModel(
                 }
                 onSuccess(result.receipt)
             }
-            is DebtPaymentResult.Refused -> release(result.message)
+            is DebtPaymentResult.Refused -> if (result.needsHistory) release(message = null, historyNotice = result.message) else release(result.message)
             is DebtPaymentResult.ShiftClosedTooLong -> {
                 lock(result.sent, result.message)
                 _uiState.update { it.copy(needsShiftChoice = true) }
@@ -377,10 +377,13 @@ class PiutangBayarViewModel(
     }
 
     /** Kirimannya sudah selesai tanpa tersimpan: isinya tetap di layar dan bisa diubah lagi. */
-    private fun release(message: String?) {
+    private fun release(message: String?, historyNotice: String? = null) {
         uncertain = null
         _uiState.update {
-            it.copy(isSubmitting = false, isUncertain = false, needsShiftChoice = false, isConfirmingNotToRecord = false, submitError = message)
+            it.copy(
+                isSubmitting = false, isUncertain = false, needsShiftChoice = false, isConfirmingNotToRecord = false,
+                submitError = message, historyNotice = historyNotice,
+            )
         }
         remember(_uiState.value)
         savedState[SELECTED] = ArrayList(_uiState.value.selectedIds)

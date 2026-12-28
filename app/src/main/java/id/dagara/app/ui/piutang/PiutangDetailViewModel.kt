@@ -96,6 +96,7 @@ class PiutangDetailViewModel(
     private val keyGenerator: () -> String = { UUID.randomUUID().toString() },
     private val pendingSubmissionStore: PendingSubmissionStore? = null,
     private val cashReconciliationRepository: CashReconciliationRepository? = null,
+    startsAtPayments: Boolean = false,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -104,6 +105,7 @@ class PiutangDetailViewModel(
             today = todayProvider(),
             capabilities = capabilities,
             isOnline = offlineStatusRepository?.isOnline() ?: true,
+            activeSegment = if (startsAtPayments && capabilities.canViewPaymentsTab) PiutangDetailSegment.PEMBAYARAN else PiutangDetailSegment.NOTA,
         )
     )
     val uiState: StateFlow<PiutangDetailUiState> = _uiState.asStateFlow()
@@ -297,6 +299,7 @@ class PiutangDetailViewModel(
 
         fun factory(
             customerId: String,
+            startsAtPayments: Boolean,
             receivableRepository: ReceivableRepository,
             customerRepository: CustomerRepository?,
             offlineStatusRepository: OfflineStatusRepository?,
@@ -309,6 +312,7 @@ class PiutangDetailViewModel(
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
                 PiutangDetailViewModel(
                     customerId = customerId,
+                    startsAtPayments = startsAtPayments,
                     receivableRepository = receivableRepository,
                     customerRepository = customerRepository,
                     offlineStatusRepository = offlineStatusRepository,

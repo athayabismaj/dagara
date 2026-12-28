@@ -39,6 +39,9 @@ internal sealed interface VoidError {
     data class StockShort(val items: List<VoidShortage>) : VoidError
     data class HasPayments(val paidAmount: BigDecimal?) : VoidError
     data object NotFound : VoidError
+
+    /** Kuncinya sudah terpakai, jadi hanya notanya yang bisa menjawab apakah sudah dibatalkan. */
+    data object CheckNote : VoidError
 }
 
 /** Stok dan HPP terbaru sesudah nota dibatalkan. */
@@ -75,8 +78,7 @@ internal fun parseVoidError(error: RepositoryResult.Error): VoidError = when (er
     ApiErrorCodes.PURCHASE_NOT_FOUND, ApiErrorCodes.NOT_FOUND -> VoidError.NotFound
     ApiErrorCodes.STOCK_VERSION_CONFLICT ->
         VoidError.General("Stok baru saja berubah, jadi nota belum dibatalkan. Coba batalkan lagi.")
-    ApiErrorCodes.IDEMPOTENCY_KEY_REUSED ->
-        VoidError.General("Nota belum dibatalkan. Periksa dulu status nota ini, lalu coba lagi.")
+    ApiErrorCodes.IDEMPOTENCY_KEY_REUSED -> VoidError.CheckNote
     else -> VoidError.General(purchaseRejectionMessage(error, "Nota belum dibatalkan. Coba lagi."))
 }
 

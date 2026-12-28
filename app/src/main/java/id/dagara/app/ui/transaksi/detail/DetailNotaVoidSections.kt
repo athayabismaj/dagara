@@ -58,6 +58,7 @@ internal data class VoidPurchaseActions(
     val onOpenDebt: () -> Unit = {},
     val onAdjustStock: (productId: String) -> Unit = {},
     val onOpenHistory: () -> Unit = {},
+    val onOpenNote: () -> Unit = {},
 )
 
 /** Pembatalan yang belum pasti, atau ajakan membatalkan nota yang gantinya sudah dicatat. */

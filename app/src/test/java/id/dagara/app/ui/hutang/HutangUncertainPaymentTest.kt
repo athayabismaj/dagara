@@ -78,6 +78,27 @@ class HutangUncertainPaymentTest {
     }
 
     @Test
+    fun aReusedKey_stopsSendingAndPointsToTheHistory() = runTest(dispatcher) {
+        for (isRecheck in listOf(false, true)) {
+            store = FakeStore()
+            repository = FakeHutangPurchasingRepository()
+            val vm = open()
+            vm.onAmountChanged("400")
+            if (isRecheck) {
+                repository.batchResultProvider = { RepositoryResult.Exception(IOException("terputus")) }
+                submit(vm)
+            }
+            repository.batchResultProvider = { RepositoryResult.Error("IDEMPOTENCY_KEY_REUSED", "x", httpStatus = 409) }
+            submit(vm)
+            assertTrue(vm.uiState.value.historyNotice.orEmpty().contains("dulu sebelum mencatat lagi"))
+            assertEquals(null, vm.uiState.value.submitError)
+            assertEquals(400L, vm.uiState.value.enteredAmount)
+            assertEquals("tidak mengirim sendiri", if (isRecheck) 2 else 1, repository.batchCommands.size)
+            assertTrue(store.records.isEmpty())
+        }
+    }
+
+    @Test
     fun paymentLeftByTheReleasedVersion_isStillSentWithItsOwnKeyAndContent() = runTest(dispatcher) {
         // Bentuk ini ditulis oleh versi 1a484e73 (main) dan tidak boleh berubah.
         store.records[RELEASED_SCOPE] = PendingSubmissionRecord(

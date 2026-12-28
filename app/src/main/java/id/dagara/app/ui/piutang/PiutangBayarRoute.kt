@@ -43,6 +43,8 @@ internal fun PiutangBayarRoute(
     onCashReceived: () -> Unit,
     readShift: suspend () -> CashierShift = { CashierShift.Unknown },
     onOpenShift: () -> Unit = {},
+    /** Riwayat pembayaran pelanggan ini. */
+    onOpenHistory: () -> Unit = {},
     /** Hanya kasir; pemilik mencetak bukti A5 dari riwayat pembayaran. */
     proofPrinter: PaymentProofPrinter? = null,
     onDashboardClick: () -> Unit = {},
@@ -87,6 +89,7 @@ internal fun PiutangBayarRoute(
             },
             onRetryLoad = viewModel::loadInvoices,
             onOpenShift = onOpenShift,
+            onOpenHistory = onOpenHistory,
             onCheckShift = viewModel::refreshShift,
             shiftChoice = ShiftChoiceActions(
                 onRecordInOpenShift = viewModel::recordInOpenShift,

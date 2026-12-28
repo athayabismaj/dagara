@@ -52,6 +52,8 @@ data class PiutangBayarUiState(
     val needsShiftChoice: Boolean = false,
     val isConfirmingNotToRecord: Boolean = false,
     val submitError: String? = null,
+    /** Pembayaran sebelumnya tidak bisa dipastikan dari sini, jadi riwayatnya harus dilihat sebelum mencatat lagi. */
+    val historyNotice: String? = null,
     val lastReceipt: ReceivablePaymentReceipt? = null,
     /** Pembayaran kasir yang sudah tersimpan; bertahan saat Android mematikan aplikasi, supaya tidak dicatat lagi. */
     val recordedPaymentId: String? = null,

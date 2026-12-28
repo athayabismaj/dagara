@@ -7,6 +7,8 @@ import id.dagara.app.data.model.ManagerApprovalGrant
 import id.dagara.app.data.model.RefundDisposition
 import id.dagara.app.data.model.TransactionRefundResult
 import id.dagara.app.data.model.receiptNumber
+import id.dagara.app.data.remote.ApiErrorCodes
+import id.dagara.app.data.repository.hasCode
 import id.dagara.app.data.transactions.ReturnedMoney
 import id.dagara.app.data.transactions.ReversalResult
 import id.dagara.app.data.transactions.ReversalType
@@ -61,6 +63,8 @@ internal data class ReversalUiState(
     val approvalId: String? = null,
     val isSending: Boolean = false,
     val error: String? = null,
+    /** Kunci kiriman terakhir sudah terpakai dan notanya belum berubah, jadi notanya harus dilihat sebelum mencoba lagi. */
+    val needsNoteCheck: Boolean = false,
     val done: ReversalDone? = null,
     val refund: TransactionRefundResult? = null,
     /** Uang yang kembali ke pembeli bila nota ini dibatalkan atau direfund. */
@@ -92,6 +96,9 @@ internal interface ReversalActions {
     fun onApprovalGranted(grant: ManagerApprovalGrant)
     fun cancelApproval()
     fun dismissDone()
+
+    /** Menutup lembarnya dan memuat ulang notanya. */
+    fun openNote()
 }
 
 /** Batalkan dan refund dari detail struk, untuk kasir dan pemilik. Aturan "belum pasti" ada di [TransactionReversalSubmitter]. */
@@ -139,7 +146,7 @@ internal class ReversalController(
         if (!isCashier && blockedMessage() != null) return
         val uncertain = _state.value.uncertain
         if (uncertain == null && !access(note).canDo(type)) return
-        _state.update { it.copy(form = uncertain?.reversal?.toForm() ?: ReversalForm(type), error = null, done = null) }
+        _state.update { it.copy(form = uncertain?.reversal?.toForm() ?: ReversalForm(type), error = null, needsNoteCheck = false, done = null) }
         refreshShift()
     }
 
@@ -149,7 +156,13 @@ internal class ReversalController(
 
     override fun close() {
         if (_state.value.isSending) return
-        _state.update { it.copy(form = null, isAwaitingApproval = false, approvalId = null, error = null) }
+        _state.update { it.copy(form = null, isAwaitingApproval = false, approvalId = null, error = null, needsNoteCheck = false) }
+    }
+
+    override fun openNote() {
+        if (_state.value.isSending) return
+        close()
+        onOutdated()
     }
 
     override fun setReason(value: String) {
@@ -188,7 +201,7 @@ internal class ReversalController(
             managerApprovalId = state.approvalId,
             receiptNumber = note.receiptNumber(),
         )
-        _state.update { it.copy(isSending = true, isAwaitingApproval = false, error = null) }
+        _state.update { it.copy(isSending = true, isAwaitingApproval = false, error = null, needsNoteCheck = false) }
         scope.launch { show(submitter.send(reversal), note) }
     }
 
@@ -206,7 +219,11 @@ internal class ReversalController(
                 finish(note, done, result.refund)
             }
             is ReversalResult.AlreadyFinal -> finish(note, ReversalDone(result.type, returned = emptyList(), isByOther = true), refund = null)
-            is ReversalResult.Refused -> {
+            is ReversalResult.Refused -> if (result.error.hasCode(ApiErrorCodes.IDEMPOTENCY_KEY_REUSED)) {
+                _state.update {
+                    it.copy(isSending = false, uncertain = null, form = it.uncertain?.reversal?.toForm() ?: it.form, error = null, needsNoteCheck = true)
+                }
+            } else {
                 val message = result.error.reversalMessage()
                 _state.update { if (result.needsNewApproval) it.copy(approvalId = null) else it }
                 _state.update {

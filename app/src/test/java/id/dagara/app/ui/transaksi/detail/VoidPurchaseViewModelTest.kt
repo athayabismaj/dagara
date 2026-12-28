@@ -246,9 +246,14 @@ class VoidPurchaseViewModelTest {
         advanceUntilIdle()
         assertEquals(1, calls.size)
         assertEquals(1, vm.state.value.reloadCount)
+        assertEquals(VoidError.CheckNote, vm.state.value.error)
         vm.submit()
         advanceUntilIdle()
         assertEquals("kunci-2", calls.last().second)
+
+        vm.openNote()
+        assertFalse(vm.state.value.isOpen)
+        assertEquals("nota dibaca ulang", 3, vm.state.value.reloadCount)
     }
 
     @Test fun `pengingat bertahan sampai ditutup sendiri`() = runTest {

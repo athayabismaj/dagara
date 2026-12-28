@@ -360,11 +360,17 @@ sealed interface AppRoute {
 
     data object SupplierDebtDetail : AppRoute {
         const val SUPPLIER_ID_ARG = "supplierId"
+        const val TAB_ARG = "tab"
+        const val PAYMENTS_TAB = "pembayaran"
         override val route = "admin/supplier-debts/supplier/{$SUPPLIER_ID_ARG}"
+        val routePattern = "$route?$TAB_ARG={$TAB_ARG}"
 
         fun createRoute(supplierId: String): String {
             return "admin/supplier-debts/supplier/$supplierId"
         }
+
+        /** Langsung ke riwayat pembayarannya. */
+        fun paymentsRoute(supplierId: String): String = "${createRoute(supplierId)}?$TAB_ARG=$PAYMENTS_TAB"
     }
 
     data object SupplierDebtPaymentForm : AppRoute {
@@ -465,11 +471,17 @@ sealed interface AppRoute {
 
     data object ReceivableCustomerDetail : AppRoute {
         const val CUSTOMER_ID_ARG = "customerId"
+        const val TAB_ARG = "tab"
+        const val PAYMENTS_TAB = "pembayaran"
         override val route = "admin/receivables/customer/{$CUSTOMER_ID_ARG}"
+        val routePattern = "$route?$TAB_ARG={$TAB_ARG}"
 
         fun createRoute(customerId: String): String {
             return "admin/receivables/customer/$customerId"
         }
+
+        /** Langsung ke riwayat pembayarannya. */
+        fun paymentsRoute(customerId: String): String = "${createRoute(customerId)}?$TAB_ARG=$PAYMENTS_TAB"
     }
 
     data object ReceivablePayments : AppRoute {
