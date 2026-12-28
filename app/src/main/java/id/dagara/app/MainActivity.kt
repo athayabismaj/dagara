@@ -30,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import id.dagara.app.data.session.canSeeStockValue
+import id.dagara.app.data.session.lockWhenOpened
 import id.dagara.app.data.worker.StockAlertWorker
 import id.dagara.app.data.remote.AppConfigCheckOutcome
 import id.dagara.app.navigation.shouldOpenPinPage
@@ -116,7 +117,11 @@ class MainActivity : FragmentActivity() {
     @Volatile
     private var isAuthRouteActive: Boolean = false
 
+    /** Notifikasi restok yang belum sempat dibuka, misalnya karena PIN belum dimasukkan. */
+    private val openRestock = mutableStateOf(false)
+
     private companion object {
+        const val STATE_OPEN_RESTOCK = "open_restock"
         const val CONNECTED_RECALIBRATION_INTERVAL_MILLIS = 5L * 60_000L
     }
 
@@ -139,6 +144,17 @@ class MainActivity : FragmentActivity() {
         }
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.consumeOpenRestock()) openRestock.value = true
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(STATE_OPEN_RESTOCK, openRestock.value)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         val splashHoldController = SplashHoldController()
         val splashScreen = installSplashScreen()
@@ -150,7 +166,8 @@ class MainActivity : FragmentActivity() {
         }
         enableEdgeToEdge()
         val appContainer = (application as DagaraApplication).appContainer
-        val openRestock = mutableStateOf(savedInstanceState == null && intent.consumeOpenRestock())
+        appContainer.sessionManager.lockWhenOpened(isRestored = savedInstanceState != null)
+        openRestock.value = savedInstanceState?.getBoolean(STATE_OPEN_RESTOCK) ?: intent.consumeOpenRestock()
         setContent {
             DagaraTheme {
                 val isDarkCapableRoute = remember { mutableStateOf(false) }

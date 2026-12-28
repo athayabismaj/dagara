@@ -45,6 +45,10 @@ interface TokenStore {
     /** Layar sedang terkunci. Hanya tandanya yang disimpan, tanpa PIN, dan ikut terhapus bersama sesinya. */
     fun isScreenLocked(): Boolean = false
     fun saveScreenLocked(locked: Boolean) {}
+
+    /** Penanda HP menyala dan versi aplikasi saat PIN terakhir diterima; ikut terhapus bersama sesinya. */
+    fun readOpenedMarker(): String? = null
+    fun saveOpenedMarker(marker: String) {}
 }
 
 data class SessionUser(
@@ -301,6 +305,7 @@ class SharedPreferencesTokenStore(
                 .remove(CAPABILITIES_KEY)
                 .remove(CACHED_OWNER_TENANTS_KEY)
                 .remove(SCREEN_LOCKED_KEY)
+                .remove(OPENED_MARKER_KEY)
                 .commit()
         }
     }
@@ -323,6 +328,12 @@ class SharedPreferencesTokenStore(
         val editor = preferences.edit()
         if (locked) editor.putBoolean(SCREEN_LOCKED_KEY, true) else editor.remove(SCREEN_LOCKED_KEY)
         editor.commit()
+    }
+
+    override fun readOpenedMarker(): String? = preferences.getString(OPENED_MARKER_KEY, null)
+
+    override fun saveOpenedMarker(marker: String) {
+        if (marker != readOpenedMarker()) preferences.edit().putString(OPENED_MARKER_KEY, marker).commit()
     }
 
     override fun readCachedOwnerTenants(): List<TenantOption> {
@@ -428,6 +439,7 @@ class SharedPreferencesTokenStore(
         const val LAST_CASHIER_TENANT_CODE_KEY = "last_cashier_tenant_code"
         const val CACHED_OWNER_TENANTS_KEY = "cached_owner_tenants"
         const val SCREEN_LOCKED_KEY = "screen_locked"
+        const val OPENED_MARKER_KEY = "opened_marker"
         const val ANDROID_KEY_STORE = "AndroidKeyStore"
         const val KEY_ALIAS = "dagara_session_key_v1"
         const val TRANSFORMATION = "AES/GCM/NoPadding"
@@ -451,8 +463,11 @@ sealed interface SessionEvent {
 }
 
 class SessionManager(
-    private val tokenStore: TokenStore
+    private val tokenStore: TokenStore,
+    readOpenedMarker: () -> String? = { null },
 ) {
+    private val currentOpenedMarker by lazy(readOpenedMarker)
+
     @Volatile
     private var remoteLogout: ((accessToken: String, refreshToken: String?) -> Unit)? = null
     private var requiresPinUnlock = hasAccessToken()
@@ -502,7 +517,8 @@ class SessionManager(
         tokenStore.saveAccessToken(token)
     }
 
-    fun saveAuthenticatedSession(token: String, refreshToken: String, user: SessionUser) {
+    /** Masuk dengan akun termasuk membuka aplikasi dari awal, jadi PIN tetap diminta kecuali [requirePin] dimatikan. */
+    fun saveAuthenticatedSession(token: String, refreshToken: String, user: SessionUser, requirePin: Boolean = true) {
         val previousIdentity = resolveSessionIdentity(tokenStore.readSessionUser())
         val nextIdentity = resolveSessionIdentity(user)
         if (previousIdentity != null && nextIdentity != null && previousIdentity != nextIdentity) {
@@ -511,13 +527,13 @@ class SessionManager(
         }
         tokenStore.saveTokens(token, refreshToken)
         tokenStore.saveSessionUser(user)
-        tokenStore.saveScreenLocked(false)
+        tokenStore.saveScreenLocked(requirePin)
         _activeSessionFlow.value = tokenStore.readSessionUser() ?: user
         _activeUserIdFlow.value = nextIdentity
         val previousPinLock = requiresPinUnlock
-        requiresPinUnlock = false
-        _pinUnlockRequiredFlow.value = false
-        logPinStateTransition(source = "login", previous = previousPinLock, next = false)
+        requiresPinUnlock = requirePin
+        _pinUnlockRequiredFlow.value = requirePin
+        logPinStateTransition(source = "login", previous = previousPinLock, next = requirePin)
     }
 
     fun updateTokens(accessToken: String, refreshToken: String) {
@@ -561,6 +577,12 @@ class SessionManager(
     /** Layar dikunci dan belum dibuka dengan PIN, termasuk sebelum aplikasi terakhir ditutup. */
     fun isScreenLockRemembered(): Boolean = hasAccessToken() && tokenStore.isScreenLocked()
 
+    /** PIN sudah diterima sejak HP terakhir menyala dan sejak aplikasi terakhir diperbarui. */
+    fun isOpenedSinceRestartOrUpdate(): Boolean {
+        val current = currentOpenedMarker ?: return true
+        return current == tokenStore.readOpenedMarker()
+    }
+
     /** Mengingat bahwa layar dikunci, supaya tetap terkunci bila aplikasi mati sebelum PIN dimasukkan. */
     fun rememberScreenLock() {
         if (hasAccessToken()) tokenStore.saveScreenLocked(true)
@@ -578,6 +600,7 @@ class SessionManager(
 
     fun markPinUnlocked() {
         if (hasAccessToken()) {
+            currentOpenedMarker?.let(tokenStore::saveOpenedMarker)
             tokenStore.saveScreenLocked(false)
             val previous = requiresPinUnlock
             requiresPinUnlock = false

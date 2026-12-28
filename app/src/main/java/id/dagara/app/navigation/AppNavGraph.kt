@@ -204,6 +204,8 @@ fun AppNavGraph(
         }
     }
 
+    OpenPinScreenWhenLocked(sessionManager, navController, currentRoute)
+
     LaunchedEffect(openRestock, currentRoute, sessionUser) {
         if (openRestock && !sessionManager.requiresPinUnlock() && isReadyForNotificationTarget(currentRoute, sessionUser)) {
             onRestockOpened()
@@ -553,9 +555,10 @@ private fun KasirLock(
     )
 }
 
-/** Tujuan notifikasi baru dibuka setelah layar awal pengguna tampil, bukan di atas login atau PIN. */
+/** Tujuan notifikasi dibuka di atas halaman yang sedang dipakai, tetapi tidak di atas halaman masuk atau PIN. */
 internal fun isReadyForNotificationTarget(currentRoute: String?, user: SessionUser?): Boolean =
-    user != null && !user.mustChangePassword && currentRoute == resolveLandingRoute(user)
+    user != null && !user.mustChangePassword && currentRoute != null &&
+        currentRoute !in PUBLIC_ROUTES && shouldNavigateToPin(requiresPinUnlock = true, currentRoute)
 
 internal fun AdminDestination.adminRouteOrNull(role: String?): String? {
     if (!AppAccessPolicy.isSupportedRole(role)) return null

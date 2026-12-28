@@ -32,6 +32,7 @@ import id.dagara.app.data.local.isolation.TenantLocalIsolationManager
 import id.dagara.app.ui.auth.TenantIsolationBlockedDialog
 import id.dagara.app.ui.auth.TenantRecoveryEscapeHatchDialog
 import id.dagara.app.ui.auth.TenantSelectionScreen
+import id.dagara.app.ui.auth.UnlockState
 import id.dagara.app.ui.auth.rememberOwnerBiometricPromptLauncher
 import id.dagara.app.ui.checkout.components.LocalUncertainOrders
 import kotlinx.coroutines.flow.flowOf
@@ -49,12 +50,7 @@ internal fun NavGraphBuilder.authGraph(
         LoginScreen(
             viewModel = authViewModel,
             onLoginSuccess = { _, _ ->
-                val user = sessionManager.readSessionUser()
-                val nextRoute = when {
-                    user?.mustChangePassword == true -> AppRoute.ForceChangePassword.route
-                    else -> resolveLandingRoute(user)
-                }
-                navController.navigate(nextRoute) {
+                navController.navigate(sessionManager.resolveStartDestination()) {
                     popUpTo(AppRoute.Login.route) { inclusive = true }
                 }
             },
@@ -80,13 +76,7 @@ internal fun NavGraphBuilder.authGraph(
 
         LaunchedEffect(authState) {
             if (authState is AuthState.Success) {
-                val user = sessionManager.readSessionUser()
-                val nextRoute = if (user?.mustChangePassword == true) {
-                    AppRoute.ForceChangePassword.route
-                } else {
-                    resolveLandingRoute(user)
-                }
-                navController.navigate(nextRoute) {
+                navController.navigate(sessionManager.resolveStartDestination()) {
                     popUpTo(AppRoute.Login.route) { inclusive = true }
                 }
                 authViewModel.resetState()
@@ -143,8 +133,7 @@ internal fun NavGraphBuilder.authGraph(
             viewModel = authViewModel,
             onPasswordUpdated = {
                 if (sessionManager.hasAccessToken()) {
-                    val user = sessionManager.readSessionUser()
-                    navController.navigate(resolveLandingRoute(user)) {
+                    navController.navigate(sessionManager.resolveStartDestination()) {
                         popUpTo(0)
                         launchSingleTop = true
                     }
@@ -289,6 +278,13 @@ internal fun NavGraphBuilder.authGraph(
             val forgotPinEntryState = activeForgotPinViewModel?.entryState?.collectAsState()?.value
                 ?: ForgotPinEntryState()
             val forgotPinUiState = activeForgotPinViewModel?.uiState?.collectAsState()?.value
+
+            // Server tidak memberi tahu apakah pemilik sudah punya PIN, jadi arahannya tampil selama belum pernah terbukti.
+            val unlockState by authViewModel.unlockState.collectAsState()
+            val isWrongPin = unlockState.let { it is UnlockState.WrongPin || (it is UnlockState.Error && it.isInvalidPinError) }
+            LaunchedEffect(appContainer, sessionUser.userId, isWrongPin) {
+                if (appContainer?.isCurrentUserPinConfirmed() == false) activeForgotPinViewModel?.suggestCreatingPin()
+            }
 
             LaunchedEffect(forgotPinUiState?.shouldNavigateToResetScreen) {
                 if (forgotPinUiState?.shouldNavigateToResetScreen == true) {

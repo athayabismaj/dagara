@@ -146,6 +146,14 @@ class ForgotPinViewModel(
         }
     }
 
+    /** Mengarahkan pemilik yang belum punya PIN; kode email di "Lupa PIN" juga dipakai untuk PIN pertama. */
+    fun suggestCreatingPin() {
+        _entryState.value = _entryState.value.copy(
+            noticeId = nextEntryNoticeId++,
+            noticeMessage = "Belum punya PIN? Ketuk Lupa PIN untuk membuatnya.",
+        )
+    }
+
     fun consumeEntryNotice() {
         _entryState.value = _entryState.value.copy(noticeMessage = null)
     }

@@ -4,7 +4,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -70,6 +72,16 @@ internal fun NavHostController.openPinScreen() {
     }
 }
 
+/** Pemilik yang terkunci selalu dibawa ke layar PIN, dari halaman mana pun dan apa pun sebabnya. */
+@Composable
+internal fun OpenPinScreenWhenLocked(sessionManager: SessionManager, navController: NavHostController, currentRoute: String?) {
+    val requiresPin by sessionManager.pinUnlockRequiredFlow.collectAsState()
+    LaunchedEffect(requiresPin, currentRoute) {
+        val route = navController.currentDestination?.route ?: return@LaunchedEffect
+        if (route !in PUBLIC_ROUTES && sessionManager.shouldOpenPinPage(route)) navController.openPinScreen()
+    }
+}
+
 /** Meninggalkan layar PIN setelah terbuka. Aman dipanggil dua kali: yang kedua tidak melakukan apa-apa. */
 internal fun NavHostController.leavePinPage(user: SessionUser?) {
     if (currentDestination?.route != AppRoute.Pin.route) return
@@ -79,7 +91,7 @@ internal fun NavHostController.leavePinPage(user: SessionUser?) {
     }
 }
 
-private val PUBLIC_ROUTES = setOf(AppRoute.Login.route, AppRoute.ForgotPassword.route, AppRoute.TenantSelection.route)
+internal val PUBLIC_ROUTES = setOf(AppRoute.Login.route, AppRoute.ForgotPassword.route, AppRoute.TenantSelection.route)
 
 @Composable
 internal fun LockCover(visible: Boolean) {

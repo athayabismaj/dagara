@@ -43,7 +43,7 @@ class SessionManagerTest {
         assertEquals("access", store.readAccessToken())
         assertEquals("refresh", store.readRefreshToken())
         assertEquals(user, manager.readSessionUser())
-        assertFalse(manager.requiresPinUnlock())
+        assertTrue(manager.requiresPinUnlock())
     }
 
     @Test

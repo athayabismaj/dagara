@@ -484,7 +484,8 @@ class RemoteAuthRepository private constructor(
             is NetworkResult.Success -> {
                 val auth = result.data.data
                     ?: return AuthLoginOutcome.Failure("SWITCH_TENANT_FAILED", "Respons pindah usaha tidak lengkap.")
-                applyAuthenticatedSession(auth)
+                // Orangnya sama dan sudah memasukkan PIN; yang sempat terkunci selagi berpindah tetap terkunci.
+                applyAuthenticatedSession(auth, requirePin = sessionManager.requiresPinUnlock())
             }
             is NetworkResult.Error -> AuthLoginOutcome.Failure(result.code, result.message, result.retryAfterSeconds)
             is NetworkResult.Exception -> AuthLoginOutcome.Failure(
@@ -1035,7 +1036,7 @@ class RemoteAuthRepository private constructor(
             }
         }
 
-    private suspend fun applyAuthenticatedSession(auth: AuthDataDto): AuthLoginOutcome {
+    private suspend fun applyAuthenticatedSession(auth: AuthDataDto, requirePin: Boolean = true): AuthLoginOutcome {
         if (!AppAccessPolicy.isSupportedRole(auth.membership.role)) {
             return AuthLoginOutcome.Failure(
                 code = "UNSUPPORTED_ROLE",
@@ -1063,6 +1064,7 @@ class RemoteAuthRepository private constructor(
                 token = auth.accessToken,
                 refreshToken = auth.refreshToken,
                 user = sessionUser,
+                requirePin = requirePin,
             )
             localAppSettingsDataSource?.setActiveTenant(
                 tenantId = auth.tenant.id,
