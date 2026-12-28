@@ -92,6 +92,8 @@ class DebtPaymentSubmitter<R>(
                 DebtPaymentResult.Refused("Pembayaran belum terkirim. Periksa internet lalu coba lagi.")
             answer !is RepositoryResult.Error || !answer.isDecisive(isFirstTry) -> DebtPaymentResult.Uncertain(sent, answer.noteWhileUncertain())
             answer.hasCode(ApiErrorCodes.CASH_SESSION_CLOSED_TOO_LONG) && sent.payment.cashSessionId != null -> DebtPaymentResult.ShiftClosedTooLong(sent)
+            // Kuncinya dicari lebih dulu, jadi jawaban ini juga memastikan kiriman sebelumnya tidak tersimpan.
+            answer.hasCode(ApiErrorCodes.CASH_SESSION_NOT_FOUND) -> DebtPaymentResult.Refused(SHIFT_NOT_FOUND)
             isFirstTry -> DebtPaymentResult.Refused(answer.message)
             answer.hasCode(ApiErrorCodes.IDEMPOTENCY_KEY_REUSED) && isKeyForgotten(sent.sentAt, clockMillis()) ->
                 DebtPaymentResult.Refused("Pembayaran ini sudah lebih dari 30 hari, jadi server tidak bisa memastikannya lagi. Lihat tab Pembayaran dulu sebelum mencatat lagi.")
@@ -109,4 +111,9 @@ class DebtPaymentSubmitter<R>(
     private fun RepositoryResult.Error.isDecisive(isFirstTry: Boolean): Boolean = if (isFirstTry) isClearRefusal else settlesEarlierRequest()
 
     private fun RepositoryResult<*>.noteWhileUncertain(): String? = (this as? RepositoryResult.Error)?.takeIf { it.isClearRefusal }?.message
+
+    private companion object {
+        const val SHIFT_NOT_FOUND = "Cicilan belum tersimpan, karena shift yang menerima uangnya tidak ditemukan di akunmu. Isianmu tetap ada. " +
+            "Periksa Kas shift, lalu simpan lagi."
+    }
 }

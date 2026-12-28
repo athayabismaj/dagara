@@ -321,6 +321,37 @@ class CicilanShiftTest {
         assertEquals(1, server.sentPayments.size)
     }
 
+    @Test fun `shift yang tidak ditemukan menyebut sebabnya dan isian tidak hilang`() = runTest(dispatcher) {
+        for (isRecheck in listOf(false, true)) {
+            store.records.clear()
+            server.sentPayments.clear()
+            server.payments.clear()
+            server.paymentAnswer = if (isRecheck) PaymentAnswer.lost(saves = false) else PaymentAnswer.error(409, "CASH_SESSION_NOT_FOUND")
+            val vm = open()
+            vm.onAmountChanged("50000")
+            vm.onNotesChanged("titip")
+            submit(vm)
+            if (isRecheck) {
+                server.paymentAnswer = PaymentAnswer.error(409, "CASH_SESSION_NOT_FOUND")
+                submit(vm)
+            }
+            assertEquals(
+                "Cicilan belum tersimpan, karena shift yang menerima uangnya tidak ditemukan di akunmu. Isianmu tetap ada. " +
+                    "Periksa Kas shift, lalu simpan lagi.",
+                vm.state.submitError,
+            )
+            assertEquals(50_000L to "titip", vm.state.enteredAmount to vm.state.notes)
+            assertTrue(store.records.isEmpty())
+            assertTrue(vm.state.canSubmit)
+
+            server.paymentAnswer = PaymentAnswer()
+            shift = { CashierShift.Open("shift-malam", null) }
+            submit(vm)
+            assertEquals("shift-malam", server.sentPayments.last().shiftId)
+            assertEquals(50_000L, server.paidTotal)
+        }
+    }
+
     private companion object {
         const val SCOPE = "receivable-pay:cust-1:batch"
     }
