@@ -203,7 +203,7 @@ class PinLockPolicySettingsAndOnDemandSetupTest {
     }
 
     @Test
-    fun firstLoginDoesNotForcePinSetup_andLandsOnDashboard() = runTest(testDispatcher) {
+    fun firstLoginAsksForPin_thenLandsOnDashboard() = runTest(testDispatcher) {
         val tokenStore = FakePolicyTokenStore()
         val sessionManager = SessionManager(tokenStore)
         val repository = RemoteAuthRepository(
@@ -214,7 +214,10 @@ class PinLockPolicySettingsAndOnDemandSetupTest {
 
         val loginResult = repository.login("owner01@demo.id", "secret123")
         assertTrue(loginResult is RepositoryResult.Success)
-        assertFalse(sessionManager.requiresPinUnlock())
+        assertTrue(sessionManager.requiresPinUnlock())
+        assertEquals(AppRoute.Pin.route, sessionManager.resolveStartDestination())
+
+        sessionManager.markPinUnlocked()
         assertEquals(AppRoute.Dashboard.route, sessionManager.resolveStartDestination())
     }
 }

@@ -352,3 +352,13 @@ Backend, kontrak yang diusulkan. Bentuk permintaan dan jawaban tidak berubah:
   katalog (`NormalizeCatalogDiscount`). Aplikasi sudah tidak mengirimnya.
 - [SELESAI di backend] Isi satuan kedua lebih dari 2 angka di belakang koma ditolak di `POST` dan `PUT /inventory/products`, dan impor CSV,
   begitu juga isi yang tidak lebih dari 1. Produk lama tetap bisa disimpan selama isinya tidak diubah.
+
+## PIN setiap aplikasi dibuka (`fix/pin-berulang`)
+
+- [SELESAI] PIN diminta setiap aplikasi dibuka dari awal (masuk akun, ditutup, HP menyala ulang, pembaruan) untuk pemilik dan kasir, juga
+  saat kunci otomatis "Mati". Yang dipulihkan Android setelah dimatikan di tengah WhatsApp, kamera, atau cetak mengikuti batas waktu.
+- [SEDANG] Backend Go: login dan `/auth/me` tidak memberi tahu apakah pemilik sudah punya PIN. Aplikasi hanya bisa bertanya "Belum punya
+  PIN?" selama PIN belum pernah diterima di HP itu. Usul: kolom `hasPin`.
+- [RENDAH] Sidik jari pemilik tidak bisa dinyalakan saat kunci otomatis "Mati", padahal PIN kini tetap diminta setiap aplikasi dibuka.
+- [RENDAH] Kunci otomatis "Mati": aplikasi yang lama di belakang lalu dimatikan Android sendiri tetap terbuka tanpa PIN, karena tidak ada
+  batas waktu yang bisa dipakai.

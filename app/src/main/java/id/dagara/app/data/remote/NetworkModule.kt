@@ -25,6 +25,7 @@ import id.dagara.app.data.remote.v1.TransactionV1Api
 import id.dagara.app.data.session.SessionManager
 import id.dagara.app.data.session.SharedPreferencesTokenStore
 import id.dagara.app.data.session.TokenStore
+import id.dagara.app.data.session.readOpenedMarker
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 import kotlinx.serialization.encodeToString
@@ -47,7 +48,10 @@ class NetworkModule(
     private val isDebugBuild: Boolean = BuildConfig.DEBUG,
 ) {
     val tokenStore: TokenStore = SharedPreferencesTokenStore(context.applicationContext)
-    val sessionManager: SessionManager = SessionManager(tokenStore)
+    val sessionManager: SessionManager = SessionManager(
+        tokenStore = tokenStore,
+        readOpenedMarker = { readOpenedMarker(context.applicationContext) },
+    )
 
     private val json: Json
         get() = NETWORK_JSON

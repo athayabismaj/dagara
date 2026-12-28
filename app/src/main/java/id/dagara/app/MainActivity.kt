@@ -1,6 +1,7 @@
 package id.dagara.app
 
 import android.annotation.SuppressLint
+import android.app.ActivityManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -29,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import id.dagara.app.data.session.canSeeStockValue
+import id.dagara.app.data.session.lockWhenOpened
 import id.dagara.app.data.worker.StockAlertWorker
 import id.dagara.app.data.remote.AppConfigCheckOutcome
 import id.dagara.app.navigation.shouldOpenPinPage
@@ -46,6 +48,7 @@ import androidx.navigation.compose.rememberNavController
 import id.dagara.app.data.local.database.DatabaseState
 import id.dagara.app.data.local.model.AppDataMode
 import id.dagara.app.data.session.SessionEvent
+import id.dagara.app.data.session.applyResumeLock
 import id.dagara.app.data.session.applyStartupLock
 import id.dagara.app.data.sync.BackendStatus
 import id.dagara.app.data.sync.observeAutoSyncTriggers
@@ -114,7 +117,11 @@ class MainActivity : FragmentActivity() {
     @Volatile
     private var isAuthRouteActive: Boolean = false
 
+    /** Notifikasi restok yang belum sempat dibuka, misalnya karena PIN belum dimasukkan. */
+    private val openRestock = mutableStateOf(false)
+
     private companion object {
+        const val STATE_OPEN_RESTOCK = "open_restock"
         const val CONNECTED_RECALIBRATION_INTERVAL_MILLIS = 5L * 60_000L
     }
 
@@ -137,14 +144,30 @@ class MainActivity : FragmentActivity() {
         }
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.consumeOpenRestock()) openRestock.value = true
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(STATE_OPEN_RESTOCK, openRestock.value)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         val splashHoldController = SplashHoldController()
         val splashScreen = installSplashScreen()
         splashScreen.setKeepOnScreenCondition { splashHoldController.shouldKeepOnScreen() }
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null && isSecondLauncherWindow()) {
+            finish()
+            return
+        }
         enableEdgeToEdge()
         val appContainer = (application as DagaraApplication).appContainer
-        val openRestock = mutableStateOf(savedInstanceState == null && intent.consumeOpenRestock())
+        appContainer.sessionManager.lockWhenOpened(isRestored = savedInstanceState != null)
+        openRestock.value = savedInstanceState?.getBoolean(STATE_OPEN_RESTOCK) ?: intent.consumeOpenRestock()
         setContent {
             DagaraTheme {
                 val isDarkCapableRoute = remember { mutableStateOf(false) }
@@ -222,40 +245,39 @@ class MainActivity : FragmentActivity() {
                     }
 
                     LaunchedEffect(navController) {
-                        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                            sessionManager.events.collect { event ->
-                                when (event) {
-                                    SessionEvent.PasswordChanged -> {
-                                        forgotPinViewModel.resetState()
-                                        authViewModel.notifyPasswordChanged()
-                                        navController.navigate(AppRoute.Login.route) {
-                                            popUpTo(0)
-                                            launchSingleTop = true
-                                        }
+                        // Tetap didengar selagi aplikasi di belakang: sesi yang berakhir saat itu harus sampai ke halaman Masuk beserta sebabnya.
+                        sessionManager.events.collect { event ->
+                            when (event) {
+                                SessionEvent.PasswordChanged -> {
+                                    forgotPinViewModel.resetState()
+                                    authViewModel.notifyPasswordChanged()
+                                    navController.navigate(AppRoute.Login.route) {
+                                        popUpTo(0)
+                                        launchSingleTop = true
                                     }
-                                    is SessionEvent.Unauthorized -> {
-                                        forgotPinViewModel.resetState()
-                                        authViewModel.notifySessionExpired(event.reason)
-                                        navController.navigate(AppRoute.Login.route) {
-                                            popUpTo(0)
-                                            launchSingleTop = true
-                                        }
+                                }
+                                is SessionEvent.Unauthorized -> {
+                                    forgotPinViewModel.resetState()
+                                    authViewModel.notifySessionExpired(event.reason)
+                                    navController.navigate(AppRoute.Login.route) {
+                                        popUpTo(0)
+                                        launchSingleTop = true
                                     }
-                                    is SessionEvent.AppUpdateRequired -> {
-                                        appUpdateRequiredState.value = event
+                                }
+                                is SessionEvent.AppUpdateRequired -> {
+                                    appUpdateRequiredState.value = event
+                                }
+                                is SessionEvent.AccountSuspended -> {
+                                    accountSuspendedState.value = event
+                                    navController.navigate(AppRoute.AccountSuspended.route) {
+                                        popUpTo(0)
+                                        launchSingleTop = true
                                     }
-                                    is SessionEvent.AccountSuspended -> {
-                                        accountSuspendedState.value = event
-                                        navController.navigate(AppRoute.AccountSuspended.route) {
-                                            popUpTo(0)
-                                            launchSingleTop = true
-                                        }
-                                    }
-                                    SessionEvent.PasswordChangeRequired -> {
-                                        navController.navigate(AppRoute.ForceChangePassword.route) {
-                                            popUpTo(0)
-                                            launchSingleTop = true
-                                        }
+                                }
+                                SessionEvent.PasswordChangeRequired -> {
+                                    navController.navigate(AppRoute.ForceChangePassword.route) {
+                                        popUpTo(0)
+                                        launchSingleTop = true
                                     }
                                 }
                             }
@@ -499,27 +521,12 @@ class MainActivity : FragmentActivity() {
                                     // Kunci langsung bila sudah pasti lewat waktu, sebelum isi halaman sempat digambar.
                                     if (appContainer.idleLockTracker.hasExpiredInMemory()) sessionManager.lockForResume()
                                     lifecycleScope.launch {
-                                        val shouldLock = try {
+                                        try {
                                             withContext(Dispatchers.IO) {
-                                                appContainer.idleLockTracker.evaluateStartupOrResumeLock(
-                                                    hasActiveSession = sessionManager.hasAccessToken(),
-                                                    role = sessionManager.readSessionUser()?.role,
-                                                    isCurrentlyLocked = sessionManager.requiresPinUnlock(),
-                                                )
+                                                sessionManager.applyResumeLock(appContainer.idleLockTracker)
                                             }
                                         } finally {
                                             resumeLockCheck.finish()
-                                        }
-                                        if (shouldLock && !sessionManager.requiresPinUnlock()) {
-                                            if (BuildConfig.DEBUG) {
-                                                runCatching {
-                                                    android.util.Log.i(
-                                                        "AutoSyncDiag",
-                                                        "Locking session on ON_START resume"
-                                                    )
-                                                }
-                                            }
-                                            sessionManager.lockForResume()
                                         }
                                         val currentRoute = navController.currentDestination?.route
                                         if (sessionManager.shouldOpenPinPage(currentRoute)) {
@@ -583,6 +590,20 @@ class MainActivity : FragmentActivity() {
                 }
             }
         }
+    }
+}
+
+/**
+ * Ikon aplikasi diketuk padahal aplikasi sudah terbuka di tugas yang sama. Sebagian HP membuat jendela baru di atasnya, dan jendela
+ * lama yang tertinggal di halaman PIN meminta PIN lagi saat tombol Kembali ditekan.
+ */
+private fun MainActivity.isSecondLauncherWindow(): Boolean {
+    if (isTaskRoot || intent.action != Intent.ACTION_MAIN || !intent.hasCategory(Intent.CATEGORY_LAUNCHER)) return false
+    val tasks = (getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager)?.appTasks.orEmpty()
+    return tasks.any { task ->
+        val info = runCatching { task.taskInfo }.getOrNull()
+        @Suppress("DEPRECATION")
+        info != null && info.id == taskId && info.baseActivity?.packageName == packageName
     }
 }
 

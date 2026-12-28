@@ -72,6 +72,8 @@ class ProductRouteTest {
         assertFalse(isReadyForNotificationTarget(AppRoute.Login.route, owner))
         assertFalse(isReadyForNotificationTarget(AppRoute.Pin.route, owner))
         assertFalse(isReadyForNotificationTarget(AppRoute.ForceChangePassword.route, owner.copy(mustChangePassword = true)))
+        assertFalse(isReadyForNotificationTarget(null, owner))
         assertTrue(isReadyForNotificationTarget(AppRoute.Dashboard.route, owner))
+        assertTrue(isReadyForNotificationTarget(AppRoute.AddProduct.route, owner))
     }
 }

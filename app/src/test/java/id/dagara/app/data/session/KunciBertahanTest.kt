@@ -40,6 +40,7 @@ class KunciBertahanTest {
     private val verifiers = InMemoryOfflinePinVerifierStore()
     private var elapsed = 1_000_000L
     private var boot = 7L
+    private var versi = 1
 
     @Before
     fun bersihkan() {
@@ -83,7 +84,7 @@ class KunciBertahanTest {
     }
 
     @Test
-    fun `aplikasi yang tidak terkunci dan belum lewat batas waktunya tidak meminta PIN`() = runBlocking {
+    fun `dimatikan Android di tengah WhatsApp atau kamera tidak meminta PIN selama belum lewat batas waktu`() = runBlocking {
         for (user in listOf(kasir, pemilik)) {
             masuk(user, autoLock = 0)
             elapsed += 60 * 60_000L
@@ -93,6 +94,52 @@ class KunciBertahanTest {
             elapsed += 14 * 60_000L
             assertFalse(nyalakanLagi().session.requiresPinUnlock())
         }
+    }
+
+    @Test
+    fun `dibuka dari awal selalu meminta PIN, dengan kunci otomatis mati maupun menyala`() = runBlocking {
+        for (user in listOf(kasir, pemilik)) {
+            for (autoLock in listOf(0, 1, 5, 15)) {
+                masuk(user, autoLock)
+
+                val dibuka = nyalakanLagi(dariAwal = true)
+
+                assertTrue("${user.role}, kunci otomatis $autoLock menit", dibuka.session.requiresPinUnlock())
+                assertEquals(PinUnlockResult.Unlocked, (dibuka.pin.unlock("271828") as RepositoryResult.Success).data)
+                assertFalse(dibuka.session.requiresPinUnlock())
+            }
+        }
+    }
+
+    @Test
+    fun `belum masuk akun tidak dianggap terkunci`() = runBlocking {
+        assertFalse(nyalakanLagi(dariAwal = true).session.requiresPinUnlock())
+    }
+
+    @Test
+    fun `HP menyala ulang atau aplikasi diperbarui meminta PIN walau dipulihkan Android dan kunci otomatis mati`() = runBlocking {
+        for (user in listOf(kasir, pemilik)) {
+            masuk(user, autoLock = 0)
+            boot += 1
+            assertTrue("${user.role}, menyala ulang", nyalakanLagi().session.requiresPinUnlock())
+
+            masuk(user, autoLock = 0)
+            versi += 1
+            val diperbarui = nyalakanLagi()
+            assertTrue("${user.role}, diperbarui", diperbarui.session.requiresPinUnlock())
+
+            diperbarui.pin.recordOnlineVerifiedPin("271828")
+            diperbarui.pin.unlock("271828")
+            assertFalse(nyalakanLagi().session.requiresPinUnlock())
+        }
+    }
+
+    @Test
+    fun `aplikasi versi lama yang belum mencatat pembukaan terakhir meminta PIN`() = runBlocking {
+        masuk(pemilik, autoLock = 0)
+        prefs().edit().remove("opened_marker").commit()
+
+        assertTrue(nyalakanLagi().session.requiresPinUnlock())
     }
 
     @Test
@@ -106,6 +153,22 @@ class KunciBertahanTest {
             assertFalse(terkunci.session.requiresPinUnlock())
             assertFalse(nyalakanLagi().session.requiresPinUnlock())
         }
+    }
+
+    @Test
+    fun `kembali ke aplikasi mengunci bila lewat waktu, dan tidak mengunci lagi yang dibuka selagi diperiksa`() = runBlocking {
+        val hp = masuk(pemilik, autoLock = 1)
+        elapsed += 2 * 60_000L
+        hp.session.applyResumeLock(hp.tracker)
+        assertTrue(hp.session.requiresPinUnlock())
+
+        // Pemeriksaan untuk layar yang masih terkunci tidak menyisakan jawaban yang bisa mengunci sesudah PIN diterima.
+        hp.session.applyResumeLock(hp.tracker)
+        hp.pin.unlock("271828")
+        hp.tracker.markSessionActiveNow()
+        hp.session.applyResumeLock(hp.tracker)
+
+        assertFalse(hp.session.requiresPinUnlock())
     }
 
     @Test
@@ -172,12 +235,15 @@ class KunciBertahanTest {
         }
     }
 
-    /** Proses baru: yang tersisa hanya yang tersimpan di HP. */
-    private suspend fun nyalakanLagi(): Aplikasi =
-        aplikasi(SharedPreferencesTokenStore(context)).also { it.session.applyStartupLock(it.tracker) }
+    /** Proses baru: yang tersisa hanya yang tersimpan di HP. Bawaannya dipulihkan Android, bukan dibuka dari awal. */
+    private suspend fun nyalakanLagi(dariAwal: Boolean = false): Aplikasi =
+        aplikasi(SharedPreferencesTokenStore(context)).also {
+            it.session.lockWhenOpened(isRestored = !dariAwal)
+            it.session.applyStartupLock(it.tracker)
+        }
 
     private fun aplikasi(store: TokenStore): Aplikasi {
-        val session = SessionManager(store)
+        val session = SessionManager(store, readOpenedMarker = { "$boot:$versi" })
         val lain = Proxy.newProxyInstance(javaClass.classLoader, arrayOf(AuthApi::class.java)) { _, _, _ -> error("unused") } as AuthApi
         val offline = object : AuthApi by lain {
             override suspend fun unlock(request: UnlockRequestDto): Response<ApiEnvelope<UnlockDataDto>> =

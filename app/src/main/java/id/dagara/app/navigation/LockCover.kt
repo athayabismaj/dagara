@@ -4,7 +4,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -13,6 +15,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.navigation.NavHostController
 import id.dagara.app.data.session.SessionManager
+import id.dagara.app.data.session.SessionUser
 import id.dagara.app.ui.theme.LocalDagaraColors
 
 /** Menandai bahwa aplikasi baru kembali ke depan dan batas waktu kuncinya belum selesai diperiksa. */
@@ -69,7 +72,26 @@ internal fun NavHostController.openPinScreen() {
     }
 }
 
-private val PUBLIC_ROUTES = setOf(AppRoute.Login.route, AppRoute.ForgotPassword.route, AppRoute.TenantSelection.route)
+/** Pemilik yang terkunci selalu dibawa ke layar PIN, dari halaman mana pun dan apa pun sebabnya. */
+@Composable
+internal fun OpenPinScreenWhenLocked(sessionManager: SessionManager, navController: NavHostController, currentRoute: String?) {
+    val requiresPin by sessionManager.pinUnlockRequiredFlow.collectAsState()
+    LaunchedEffect(requiresPin, currentRoute) {
+        val route = navController.currentDestination?.route ?: return@LaunchedEffect
+        if (route !in PUBLIC_ROUTES && sessionManager.shouldOpenPinPage(route)) navController.openPinScreen()
+    }
+}
+
+/** Meninggalkan layar PIN setelah terbuka. Aman dipanggil dua kali: yang kedua tidak melakukan apa-apa. */
+internal fun NavHostController.leavePinPage(user: SessionUser?) {
+    if (currentDestination?.route != AppRoute.Pin.route) return
+    navigate(resolveLandingRoute(user)) {
+        popUpTo(AppRoute.Pin.route) { inclusive = true }
+        launchSingleTop = true
+    }
+}
+
+internal val PUBLIC_ROUTES = setOf(AppRoute.Login.route, AppRoute.ForgotPassword.route, AppRoute.TenantSelection.route)
 
 @Composable
 internal fun LockCover(visible: Boolean) {
