@@ -79,7 +79,9 @@ data class CreateReceivablePaymentCommand(
     val method: String,
     val reference: String?,
     val notes: String?,
-    val idempotencyKey: String
+    val idempotencyKey: String,
+    /** Shift kasir yang menerima uangnya; hanya untuk tunai. */
+    val cashSessionId: String? = null,
 )
 
 data class CreateBatchReceivablePaymentCommand(
@@ -90,6 +92,8 @@ data class CreateBatchReceivablePaymentCommand(
     val notes: String?,
     val receivableIds: List<String> = emptyList(),
     val idempotencyKey: String,
+    /** Shift kasir yang menerima uangnya; hanya untuk tunai. */
+    val cashSessionId: String? = null,
 )
 
 data class ReceivablePaymentAllocation(

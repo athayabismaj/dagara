@@ -53,15 +53,15 @@ internal fun BayarPiutangNotices(state: PiutangBayarUiState, onOpenShift: () -> 
             )
             ReceivingShift.NOT_SENT -> KasirNoticeCard(
                 title = "Shift ini belum terkirim",
-                message = "Kirim dulu supaya tunainya masuk ke shift ini. Transfer dan QRIS tetap bisa.",
-                actionLabel = if (isChecking) "Mengirim…" else "Kirim sekarang",
+                message = "Cicilan tunai ditahan karena server belum menerima shift ini. Isianmu tetap ada. Transfer dan QRIS tetap bisa.",
+                actionLabel = if (isChecking) "Mengirim…" else "Coba lagi",
                 onAction = { if (!isChecking) onCheckShift() },
                 testTag = "piutang-bayar-shift-belum-terkirim",
                 colors = colors,
             )
             else -> KasirNoticeCard(
                 title = "Shift belum bisa diperiksa",
-                message = "Tunai hanya tersimpan bila shiftmu sudah terbuka.",
+                message = "Cicilan tunai ditahan karena belum diketahui shift mana yang menerima uangnya. Isianmu tetap ada. Transfer dan QRIS tetap bisa.",
                 actionLabel = if (isChecking) "Memeriksa…" else "Coba lagi",
                 onAction = { if (!isChecking) onCheckShift() },
                 testTag = "piutang-bayar-shift-tidak-diketahui",

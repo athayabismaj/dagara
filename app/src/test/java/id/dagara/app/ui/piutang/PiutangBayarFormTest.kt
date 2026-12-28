@@ -132,18 +132,18 @@ class PiutangBayarFormTest {
         assertEquals(1, drawerOpened)
     }
 
-    @Test fun `shift yang tidak bisa diperiksa menyerahkan keputusan ke server`() = runTest(dispatcher) {
+    @Test fun `shift yang tidak bisa diperiksa menahan tunai`() = runTest(dispatcher) {
         shift = { throw IOException("putus") }
         val vm = open()
         assertEquals(ReceivingShift.UNKNOWN, vm.state.shift)
-        assertTrue(vm.state.canSubmit)
+        assertFalse(vm.state.canSubmit)
     }
 
     @Test fun `shift ditutup di tempat lain, penolakan server membaca ulang shift dan isian tetap`() = runTest(dispatcher) {
         val vm = open()
         vm.onAmountChanged("50000")
         server.paymentAnswer = PaymentAnswer.error(409, "SESSION_NOT_OPEN")
-        shift = { CashierShift.None }
+        server.beforePayment = { shift = { CashierShift.None } }
         submit(vm)
         assertEquals(ReceivingShift.CLOSED, vm.state.shift)
         assertEquals(50_000L, vm.state.enteredAmount)

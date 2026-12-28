@@ -187,6 +187,7 @@ class V1ReceivableRepository(
             method = toApiPaymentMethod(command.method),
             reference = command.reference.blankToNull(),
             notes = command.notes.blankToNull(),
+            cashSessionId = command.cashSessionId.blankToNull(),
         )
         return safeApiCall { api.createPayment(request) }.toRepositoryResult { envelope ->
             val payment = envelope.data ?: return@toRepositoryResult RepositoryResult.Error("EMPTY_BODY", "Respons server kosong.")
@@ -207,6 +208,7 @@ class V1ReceivableRepository(
             reference = command.reference.blankToNull(),
             notes = command.notes.blankToNull(),
             receivableIds = command.receivableIds.map(String::trim).filter(String::isNotEmpty).takeIf { it.isNotEmpty() },
+            cashSessionId = command.cashSessionId.blankToNull(),
         )
         return safeApiCall { api.createBatchPayment(request) }.toRepositoryResult { envelope ->
             val payment = envelope.data ?: return@toRepositoryResult RepositoryResult.Error("EMPTY_BODY", "Respons server kosong.")

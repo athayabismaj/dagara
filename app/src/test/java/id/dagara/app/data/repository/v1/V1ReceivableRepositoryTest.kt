@@ -148,6 +148,8 @@ class V1ReceivableRepositoryTest {
         assertEquals(0, BigDecimal("200000").compareTo(receipt.receivableRemainingAmount))
         assertTrue(receipt.idempotentReplay)
         assertEquals(CreateReceivablePaymentV1RequestDto("idem-1", "r-1", 100_000, "CASH"), api.paymentRequests.single())
+        repo(api).createReceivablePayment(CreateReceivablePaymentCommand("r-1", BigDecimal("100000"), "tunai", null, null, "idem-1", cashSessionId = "s-1"))
+        assertEquals("s-1", api.paymentRequests.last().cashSessionId)
     }
 
     @Test

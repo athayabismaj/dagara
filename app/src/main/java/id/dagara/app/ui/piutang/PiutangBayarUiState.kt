@@ -75,7 +75,8 @@ data class PiutangBayarUiState(
 
     /** Tunai kasir harus masuk ke shift yang dikenal server; transfer dan QRIS tidak lewat laci. */
     internal val isWaitingForShift: Boolean
-        get() = !isUncertain && method == PiutangPaymentMethod.TUNAI && (shift == ReceivingShift.CLOSED || shift == ReceivingShift.NOT_SENT)
+        get() = !isUncertain && method == PiutangPaymentMethod.TUNAI &&
+            shift in setOf(ReceivingShift.CLOSED, ReceivingShift.NOT_SENT, ReceivingShift.UNKNOWN)
 
     val canSubmit: Boolean
         get() = !isSubmitting && isOnline && !isRecorded && (isUncertain || (!loading && validationError == null && !isWaitingForShift))

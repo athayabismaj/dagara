@@ -117,10 +117,13 @@ class PiutangBayarViewModel(
         shiftJob?.cancel()
         shiftJob = viewModelScope.launch {
             _uiState.update { it.copy(isCheckingShift = true) }
-            val shift = runSuspendCatching { read() }.getOrDefault(CashierShift.Unknown).toReceivingShift()
-            _uiState.update { it.copy(shift = shift, isCheckingShift = false) }
+            showShift(readSafely(read))
         }
     }
+
+    private suspend fun readSafely(read: suspend () -> CashierShift): CashierShift = runSuspendCatching { read() }.getOrDefault(CashierShift.Unknown)
+
+    private fun showShift(shift: CashierShift) = _uiState.update { it.copy(shift = shift.toReceivingShift(), isCheckingShift = false) }
 
     private fun PiutangBayarUiState.restored() = copy(
         selectedIds = savedState.get<ArrayList<String>>(SELECTED)?.toSet() ?: selectedIds,
@@ -331,7 +334,15 @@ class PiutangBayarViewModel(
         val sent = uncertain.takeIf { current.isUncertain }
         _uiState.update { it.copy(isSubmitting = true, submitError = null) }
         viewModelScope.launch {
-            when (val result = if (sent != null) submitter.checkAgain(sent) else submitter.send(current.toPayment())) {
+            val result = if (sent != null) {
+                submitter.checkAgain(sent)
+            } else {
+                val payment = current.toPayment().withReceivingShift()
+                // Sebabnya tertulis di kartu shift; tidak ada yang dikirim dan isian tetap ada.
+                    ?: return@launch _uiState.update { it.copy(isSubmitting = false) }
+                submitter.send(payment)
+            }
+            when (result) {
                 is DebtPaymentResult.Saved -> {
                     if (result.payment.method == PiutangPaymentMethod.TUNAI.apiValue) onCashReceived()
                     uncertain = null
@@ -360,6 +371,19 @@ class PiutangBayarViewModel(
         }
     }
 
+    /**
+     * Shift dibaca saat uangnya dicatat, bukan saat halaman dibuka; membacanya juga mengirim shift yang baru ada di HP. `null` bila
+     * shiftnya tidak bisa dipastikan: tanpa ID itu, tunainya bisa tercatat di shift lain.
+     */
+    private suspend fun DebtPayment.withReceivingShift(): DebtPayment? {
+        val read = readShift?.takeIf { method == PiutangPaymentMethod.TUNAI.apiValue } ?: return this
+        shiftJob?.cancel()
+        val shift = readSafely(read)
+        showShift(shift)
+        val serverId = (shift as? CashierShift.Open)?.serverId ?: return null
+        return copy(cashSessionId = serverId)
+    }
+
     private fun PiutangBayarUiState.toPayment() = DebtPayment(
         type = DebtPaymentType.RECEIVABLE,
         partyId = customerId,
@@ -380,6 +404,8 @@ class PiutangBayarViewModel(
                 notes = payment.notes.takeIf(String::isNotBlank),
                 receivableIds = payment.noteIds,
                 idempotencyKey = idempotencyKey,
+                // Server menolak shift dari pemilik sebelum mencari kuncinya, jadi nasib catatan kasir tidak akan terjawab.
+                cashSessionId = payment.cashSessionId.takeIf { readShift != null },
             )
         )
 

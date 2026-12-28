@@ -43,6 +43,8 @@ data class DebtPayment(
     val reference: String,
     val notes: String,
     val noteIds: List<String>,
+    /** Shift kasir yang menerima tunainya. `null` untuk selain itu dan untuk catatan versi lama. */
+    val cashSessionId: String? = null,
 ) {
     internal fun toJson(): String = buildJsonObject {
         put(type.partyField, partyId)
@@ -51,9 +53,12 @@ data class DebtPayment(
         put("reference", reference)
         put("notes", notes)
         putJsonArray(type.notesField) { noteIds.forEach { add(it) } }
+        cashSessionId?.let { put(CASH_SESSION, it) }
     }.toString()
 
     companion object {
+        private const val CASH_SESSION = "cashSessionId"
+
         fun fromJson(type: DebtPaymentType, json: String): DebtPayment? = runCatching {
             val fields = Json.parseToJsonElement(json).jsonObject
             fun text(name: String) = fields[name]?.jsonPrimitive?.content.orEmpty()
@@ -65,6 +70,7 @@ data class DebtPayment(
                 reference = text("reference"),
                 notes = text("notes"),
                 noteIds = fields.getValue(type.notesField).jsonArray.map { it.jsonPrimitive.content },
+                cashSessionId = text(CASH_SESSION).takeIf(String::isNotBlank),
             ).takeIf { it.partyId.isNotBlank() && it.method.isNotBlank() }
         }.getOrNull()
     }

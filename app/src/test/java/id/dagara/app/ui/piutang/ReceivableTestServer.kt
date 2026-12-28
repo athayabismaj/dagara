@@ -48,6 +48,9 @@ internal class ReceivableTestServer(customerCount: Int) {
     val sentPayments = mutableListOf<JsonObject>()
     var paymentAnswer = PaymentAnswer()
 
+    /** Dipanggil saat pembayaran sampai, sebelum dijawab. */
+    var beforePayment: () -> Unit = {}
+
     val paidTotal: Long get() = payments.values.sumOf { it.long("amount") }
 
     /**
@@ -82,17 +85,19 @@ internal class ReceivableTestServer(customerCount: Int) {
         if (url.encodedPath == "/api/v1/receivable-payments/batch") {
             val body = Json.parseToJsonElement(Buffer().also { chain.request().body!!.writeTo(it) }.readUtf8()).jsonObject
             sentPayments += body
+            beforePayment()
             val answer = paymentAnswer
             if (!answer.isNormal) {
                 if (answer.saves) payments[body.text("idempotencyKey")] = body
                 if (answer.status == null) throw IOException("terputus")
                 return reply(answer.status, """{"error":{"code":"${answer.code}","message":"x"}}""")
             }
+            // Shift tidak termasuk isi yang dibandingkan server.
             val saved = payments[body.text("idempotencyKey")]
             val outstanding = debtors.filter { it.id == body.text("customerId") }.sumOf { it.remaining * it.notes.size } -
                 payments.values.filter { it.text("customerId") == body.text("customerId") }.sumOf { it.long("amount") }
             when {
-                saved != null && saved != body -> return reply(409, """{"error":{"code":"IDEMPOTENCY_KEY_REUSED","message":"x"}}""")
+                saved != null && saved - "cashSessionId" != body - "cashSessionId" -> return reply(409, """{"error":{"code":"IDEMPOTENCY_KEY_REUSED","message":"x"}}""")
                 saved == null && outstanding <= 0 -> return reply(409, """{"error":{"code":"RECEIVABLE_ALREADY_PAID","message":"x"}}""")
                 saved == null && body.long("amount") > outstanding ->
                     return reply(409, """{"error":{"code":"RECEIVABLE_PAYMENT_EXCEEDS_BALANCE","message":"x"}}""")

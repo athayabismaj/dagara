@@ -274,6 +274,7 @@ internal fun PiutangBayarScreen(
                         waitingText = when {
                             !state.isWaitingForShift -> null
                             state.shift == ReceivingShift.CLOSED -> "Buka shift dulu untuk tunai"
+                            state.shift == ReceivingShift.UNKNOWN -> "Tunai ditahan, shift belum bisa diperiksa"
                             else -> "Kirim shift dulu untuk tunai"
                         },
                         onSubmit = onSubmit,

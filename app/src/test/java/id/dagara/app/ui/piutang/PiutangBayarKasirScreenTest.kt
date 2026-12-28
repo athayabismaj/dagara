@@ -56,6 +56,23 @@ class PiutangBayarKasirScreenTest {
         composeRule.onRoot().captureRoboImage(File("build/roborazzi/kasir_bayar_piutang_$name.png"), roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record))
     }
 
+    @Test fun `tunai yang ditahan menyebut sebabnya dan bisa dicoba lagi`() {
+        var checked = 0
+        composeRule.setContent {
+            PiutangBayarScreen(
+                state = cash.copy(shift = ReceivingShift.UNKNOWN),
+                onBack = {}, onAmountChanged = {}, onSelectPresetOverdue = {}, onSelectPresetFull = {},
+                onMethodChanged = {}, onReferenceChanged = {}, onNotesChanged = {},
+                onToggleInvoice = {}, onToggleSelectAll = {}, onSubmit = {}, onRetryLoad = {},
+                onCheckShift = { checked++ },
+            )
+        }
+        composeRule.onNodeWithTag("piutang-bayar-submit-btn").assertIsNotEnabled()
+        composeRule.onNodeWithText("Cicilan tunai ditahan karena belum diketahui shift mana yang menerima uangnya.", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("Coba lagi").assertIsDisplayed().performClick()
+        assertEquals(1, checked)
+    }
+
     private fun top(tag: String) = composeRule.onNodeWithTag(tag).fetchSemanticsNode().positionInRoot.y
 
     @Test fun `tanpa shift diberi tahu di atas isian dan tombolnya membuka shift`() {
