@@ -106,13 +106,14 @@ class PiutangViewModel(
 
     init {
         PiutangTabMemory.lastTab = effectiveInitialTab
-        loadUncertainPayments()
         when (effectiveInitialTab) {
             PiutangTab.TAGIHAN -> {
                 loadCustomers()
+                loadUncertainPayments()
                 loadAging()
             }
             PiutangTab.PEMBAYARAN -> {
+                loadUncertainPayments()
                 if (capabilities.canViewPaymentsTab) {
                     loadPayments()
                     if (capabilities.canLoadMembers) {
@@ -175,16 +176,17 @@ class PiutangViewModel(
     }
 
     fun refresh() {
-        loadUncertainPayments()
         _uiState.update { it.copy(today = todayProvider()) }
         when (_uiState.value.activeTab) {
             PiutangTab.TAGIHAN -> {
                 invalidatePayments()
                 loadCustomers()
+                loadUncertainPayments()
                 loadAging()
             }
             PiutangTab.PEMBAYARAN -> {
                 invalidateTagihan()
+                loadUncertainPayments()
                 if (capabilities.canViewPaymentsTab) {
                     loadPayments()
                     if (capabilities.canLoadMembers && !receiversLoaded && receiversJob?.isActive != true) {

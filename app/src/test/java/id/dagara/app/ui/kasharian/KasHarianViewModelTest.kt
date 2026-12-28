@@ -54,10 +54,12 @@ class KasHarianViewModelTest {
         advanceUntilIdle()
         assertEquals(KasHarianTab.PENGELUARAN, vm.uiState.value.activeTab)
         assertEquals(KasHarianTab.PENGELUARAN, KasHarianTabMemory.lastTab)
-        assertTrue(vm.uiState.value.shiftFullyLoaded)
+        assertFalse("Tab Shift belum dimuat sebelum dibuka", vm.uiState.value.shiftFullyLoaded)
 
         vm.selectTab(KasHarianTab.SHIFT)
+        advanceUntilIdle()
         assertEquals(KasHarianTab.SHIFT, KasHarianTabMemory.lastTab)
+        assertTrue(vm.uiState.value.shiftFullyLoaded)
     }
 
     @Test
