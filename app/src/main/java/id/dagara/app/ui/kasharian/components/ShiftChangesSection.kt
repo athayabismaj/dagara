@@ -109,6 +109,7 @@ internal fun shiftChangeTitle(change: CashSessionAdjustment): String = when (cha
     "checkout_sync" -> "Penjualan offline masuk"
     "expense_sync" -> "Pengeluaran offline masuk"
     "cash_in_sync" -> "Kas masuk offline masuk"
+    "receivable_payment" -> "Cicilan piutang menyusul"
     else -> "Kas seharusnya dihitung ulang"
 }
 

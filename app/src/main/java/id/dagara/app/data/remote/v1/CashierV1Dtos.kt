@@ -212,7 +212,7 @@ data class CashSessionDto(
     val updatedAt: String = "",
 )
 
-/** Perubahan kas seharusnya setelah shift ditutup; [trigger] `checkout_sync`, `expense_sync`, atau `cash_in_sync`. */
+/** Perubahan kas seharusnya setelah shift ditutup; [trigger] `checkout_sync`, `expense_sync`, `cash_in_sync`, atau `receivable_payment`. */
 @Serializable
 data class CashSessionAdjustmentDto(
     val changedAt: String = "",

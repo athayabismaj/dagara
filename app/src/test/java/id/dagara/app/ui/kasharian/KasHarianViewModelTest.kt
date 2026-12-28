@@ -172,8 +172,9 @@ class KasHarianViewModelTest {
     }
 
     @Test
-    fun changeTitle_namesCashIn_andFallsBackForUnknownTriggers() {
+    fun changeTitle_namesCashInAndLateInstallments_andFallsBackForUnknownTriggers() {
         val change = sampleShiftChanges().first()
+        assertEquals("Cicilan piutang menyusul", shiftChangeTitle(change.copy(trigger = "receivable_payment")))
         assertEquals("Kas masuk offline masuk", shiftChangeTitle(change.copy(trigger = "cash_in_sync")))
         assertEquals("Kas seharusnya dihitung ulang", shiftChangeTitle(change.copy(trigger = "nilai_baru")))
     }
