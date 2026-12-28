@@ -18,11 +18,15 @@ import id.dagara.app.data.repository.v1.AuditLogRepository
 import id.dagara.app.data.repository.v1.ReportsRepository
 import id.dagara.app.ui.audit.AdminOperationalAuditViewModel
 import id.dagara.app.ui.hutang.HutangCapabilities
+import id.dagara.app.ui.hutang.HutangTab
+import id.dagara.app.ui.hutang.HutangTabMemory
 import id.dagara.app.ui.hutang.HutangViewModel
 import id.dagara.app.ui.kasharian.KasHarianViewModel
 import id.dagara.app.ui.keuangan.KeuanganViewModel
 import id.dagara.app.ui.payables.SupplierDebtViewModel
 import id.dagara.app.ui.piutang.PiutangCapabilities
+import id.dagara.app.ui.piutang.PiutangTab
+import id.dagara.app.ui.piutang.PiutangTabMemory
 import id.dagara.app.ui.piutang.PiutangViewModel
 import id.dagara.app.ui.piutang.ReceivableTestServer
 import id.dagara.app.ui.receivables.ReceivableViewModel
@@ -84,16 +88,38 @@ class CompleteListsTest {
 
     @Test
     fun peopleFilters_offerEveryUser() = runTest(dispatcher) {
-        val users = PagedUsers()
-        val piutang = PiutangViewModel(ReceivableTestServer(0).repository, null, users, PiutangCapabilities(canLoadMembers = true), todayProvider = { LocalDate.of(2026, 12, 27) })
-        val hutang = HutangViewModel(PagedPurchasing(), null, users, HutangCapabilities(canManagePayables = true, canLoadMembers = true))
-        val kas = KasHarianViewModel(failing<CashReconciliationRepository>(), users)
-        val audit = AdminOperationalAuditViewModel(failing<AuditLogRepository>(), users)
-        advanceUntilIdle()
-        assertEquals(130, piutang.uiState.value.receivers.size)
-        assertEquals(130, hutang.uiState.value.actors.size)
-        assertEquals(130, kas.uiState.value.cashiers.size)
-        assertEquals(130, audit.uiState.value.availableUsers.size)
+        val prevPiutangTab = PiutangTabMemory.lastTab
+        val prevHutangTab = HutangTabMemory.lastTab
+        try {
+            val users = PagedUsers()
+            val piutang = PiutangViewModel(
+                ReceivableTestServer(0).repository,
+                null,
+                users,
+                PiutangCapabilities(canLoadMembers = true),
+                initialTab = PiutangTab.TAGIHAN,
+                todayProvider = { LocalDate.of(2026, 12, 27) },
+            )
+            val hutang = HutangViewModel(
+                PagedPurchasing(),
+                null,
+                users,
+                HutangCapabilities(canManagePayables = true, canLoadMembers = true),
+                initialTab = HutangTab.TAGIHAN,
+            )
+            val kas = KasHarianViewModel(failing<CashReconciliationRepository>(), users)
+            val audit = AdminOperationalAuditViewModel(failing<AuditLogRepository>(), users)
+            piutang.selectTab(PiutangTab.PEMBAYARAN)
+            hutang.selectTab(HutangTab.PEMBAYARAN)
+            advanceUntilIdle()
+            assertEquals(130, piutang.uiState.value.receivers.size)
+            assertEquals(130, hutang.uiState.value.actors.size)
+            assertEquals(130, kas.uiState.value.cashiers.size)
+            assertEquals(130, audit.uiState.value.availableUsers.size)
+        } finally {
+            PiutangTabMemory.lastTab = prevPiutangTab
+            HutangTabMemory.lastTab = prevHutangTab
+        }
     }
 
     @Test
