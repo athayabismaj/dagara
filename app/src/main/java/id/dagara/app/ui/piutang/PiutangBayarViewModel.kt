@@ -154,6 +154,7 @@ class PiutangBayarViewModel(
         _uiState.update {
             it.copy(
                 isUncertain = true,
+                needsShiftChoice = false,
                 isSubmitting = false,
                 submitError = message,
                 selectedIds = payment.noteIds.toSet(),
@@ -316,7 +317,7 @@ class PiutangBayarViewModel(
 
     fun submit(onSuccess: (ReceivablePaymentReceipt) -> Unit = {}) {
         val current = _uiState.value
-        if (current.isSubmitting || current.isRecorded) return
+        if (current.isSubmitting || current.isRecorded || current.needsShiftChoice) return
         if (!current.isOnline) {
             _uiState.update {
                 it.copy(submitError = "Pembayaran piutang memerlukan koneksi internet.")
@@ -342,32 +343,76 @@ class PiutangBayarViewModel(
                     ?: return@launch _uiState.update { it.copy(isSubmitting = false) }
                 submitter.send(payment)
             }
-            when (result) {
-                is DebtPaymentResult.Saved -> {
-                    if (result.payment.method == PiutangPaymentMethod.TUNAI.apiValue) onCashReceived()
-                    uncertain = null
-                    forgetForm()
-                    val recordedId = result.receipt.id.takeIf { readShift != null }
-                    savedState[RECORDED] = recordedId
-                    _uiState.update {
-                        it.copy(isSubmitting = false, isUncertain = false, submitError = null, lastReceipt = result.receipt, recordedPaymentId = recordedId)
-                    }
-                    onSuccess(result.receipt)
+            show(result, isRecheck = sent != null, onSuccess)
+        }
+    }
+
+    private fun show(result: DebtPaymentResult<ReceivablePaymentReceipt>, isRecheck: Boolean, onSuccess: (ReceivablePaymentReceipt) -> Unit = {}) {
+        when (result) {
+            is DebtPaymentResult.Saved -> {
+                if (result.payment.method == PiutangPaymentMethod.TUNAI.apiValue) onCashReceived()
+                uncertain = null
+                forgetForm()
+                val recordedId = result.receipt.id.takeIf { readShift != null }
+                savedState[RECORDED] = recordedId
+                _uiState.update {
+                    it.copy(
+                        isSubmitting = false, isUncertain = false, needsShiftChoice = false, submitError = null,
+                        lastReceipt = result.receipt, recordedPaymentId = recordedId,
+                    )
                 }
-                is DebtPaymentResult.Refused -> {
-                    uncertain = null
-                    _uiState.update { it.copy(isSubmitting = false, isUncertain = false, submitError = result.message) }
-                    remember(_uiState.value)
-                    savedState[SELECTED] = ArrayList(_uiState.value.selectedIds)
-                    // Sebabnya bisa sisa yang berubah atau shift yang sudah ditutup, jadi keduanya dibaca ulang.
-                    loadInvoices()
-                    refreshShift()
-                }
-                is DebtPaymentResult.Uncertain -> lock(
-                    sent = result.sent,
-                    message = result.message ?: "Server belum memberi jawaban pasti. Coba lagi sebentar lagi.".takeIf { sent != null },
-                )
+                onSuccess(result.receipt)
             }
+            is DebtPaymentResult.Refused -> release(result.message)
+            is DebtPaymentResult.ShiftClosedTooLong -> {
+                lock(result.sent, result.message)
+                _uiState.update { it.copy(needsShiftChoice = true) }
+                refreshShift()
+            }
+            is DebtPaymentResult.Uncertain -> lock(
+                sent = result.sent,
+                message = result.message ?: "Server belum memberi jawaban pasti. Coba lagi sebentar lagi.".takeIf { isRecheck },
+            )
+        }
+    }
+
+    /** Kirimannya sudah selesai tanpa tersimpan: isinya tetap di layar dan bisa diubah lagi. */
+    private fun release(message: String?) {
+        uncertain = null
+        _uiState.update {
+            it.copy(isSubmitting = false, isUncertain = false, needsShiftChoice = false, isConfirmingNotToRecord = false, submitError = message)
+        }
+        remember(_uiState.value)
+        savedState[SELECTED] = ArrayList(_uiState.value.selectedIds)
+        // Sebabnya bisa sisa yang berubah atau shift yang sudah ditutup, jadi keduanya dibaca ulang.
+        loadInvoices()
+        refreshShift()
+    }
+
+    /** Pilihan kasir untuk kiriman yang shiftnya sudah lama ditutup. Ditahan bila belum ada shift terbuka yang dikenal server. */
+    fun recordInOpenShift() {
+        val sent = uncertain ?: return
+        val read = readShift ?: return
+        if (!_uiState.value.canRecordInOpenShift) return
+        _uiState.update { it.copy(isSubmitting = true, isConfirmingNotToRecord = false, submitError = null) }
+        viewModelScope.launch {
+            if (openShiftId(read) == null) return@launch _uiState.update { it.copy(isSubmitting = false) }
+            show(submitter.sendToOpenShift(sent), isRecheck = true)
+        }
+    }
+
+    fun askNotToRecord() = _uiState.update { it.copy(isConfirmingNotToRecord = it.needsShiftChoice && !it.isSubmitting) }
+
+    fun keepChoosing() = _uiState.update { it.copy(isConfirmingNotToRecord = false) }
+
+    /** Tidak ada uang yang dicatat, jadi laci tidak dibuka. Isian tetap ada supaya bisa dicatat ulang. */
+    fun doNotRecord() {
+        val sent = uncertain ?: return
+        if (!_uiState.value.isConfirmingNotToRecord || _uiState.value.isSubmitting) return
+        _uiState.update { it.copy(isSubmitting = true) }
+        viewModelScope.launch {
+            submitter.discard(sent)
+            release(message = null)
         }
     }
 
@@ -377,11 +422,14 @@ class PiutangBayarViewModel(
      */
     private suspend fun DebtPayment.withReceivingShift(): DebtPayment? {
         val read = readShift?.takeIf { method == PiutangPaymentMethod.TUNAI.apiValue } ?: return this
+        return openShiftId(read)?.let { copy(cashSessionId = it) }
+    }
+
+    private suspend fun openShiftId(read: suspend () -> CashierShift): String? {
         shiftJob?.cancel()
         val shift = readSafely(read)
         showShift(shift)
-        val serverId = (shift as? CashierShift.Open)?.serverId ?: return null
-        return copy(cashSessionId = serverId)
+        return (shift as? CashierShift.Open)?.serverId
     }
 
     private fun PiutangBayarUiState.toPayment() = DebtPayment(

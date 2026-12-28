@@ -23,6 +23,7 @@ import id.dagara.app.ui.keuangan.formatRupiahFull
 import id.dagara.app.ui.piutang.bukti.BuktiBayarHost
 import id.dagara.app.ui.piutang.bukti.RecordedPayment
 import id.dagara.app.ui.piutang.bukti.buktiBayarViewModel
+import id.dagara.app.ui.piutang.components.ShiftChoiceActions
 import id.dagara.app.ui.produk.shared.OnScreenResumed
 import id.dagara.app.ui.statussinkron.OnSyncSucceeded
 import java.time.LocalDate
@@ -87,6 +88,12 @@ internal fun PiutangBayarRoute(
             onRetryLoad = viewModel::loadInvoices,
             onOpenShift = onOpenShift,
             onCheckShift = viewModel::refreshShift,
+            shiftChoice = ShiftChoiceActions(
+                onRecordInOpenShift = viewModel::recordInOpenShift,
+                onAskNotToRecord = viewModel::askNotToRecord,
+                onKeepChoosing = viewModel::keepChoosing,
+                onDoNotRecord = viewModel::doNotRecord,
+            ),
         )
     }
 

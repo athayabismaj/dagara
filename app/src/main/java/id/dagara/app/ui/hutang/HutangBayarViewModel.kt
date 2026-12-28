@@ -330,6 +330,8 @@ class HutangBayarViewModel(
                     // Sisa tagihan bisa sudah berubah sejak kiriman yang lama.
                     if (sent != null) loadInvoices(keepForm = true)
                 }
+                // Hanya untuk cicilan pelanggan; bayar hutang tidak membawa shift.
+                is DebtPaymentResult.ShiftClosedTooLong -> lock(result.sent, result.message)
                 is DebtPaymentResult.Uncertain -> lock(
                     sent = result.sent,
                     message = result.message ?: "Server belum memberi jawaban pasti. Coba lagi sebentar lagi.".takeIf { sent != null },

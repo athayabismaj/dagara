@@ -48,6 +48,9 @@ data class PiutangBayarUiState(
     val isSubmitting: Boolean = false,
     /** Pembayaran yang tampil sudah dikirim dan hasilnya belum pasti, jadi isinya terkunci. */
     val isUncertain: Boolean = false,
+    /** Server menolak kiriman ini karena shiftnya sudah lama ditutup: pasti belum tersimpan, dan kasir memilih kelanjutannya. */
+    val needsShiftChoice: Boolean = false,
+    val isConfirmingNotToRecord: Boolean = false,
     val submitError: String? = null,
     val lastReceipt: ReceivablePaymentReceipt? = null,
     /** Pembayaran kasir yang sudah tersimpan; bertahan saat Android mematikan aplikasi, supaya tidak dicatat lagi. */
@@ -75,11 +78,14 @@ data class PiutangBayarUiState(
 
     /** Tunai kasir harus masuk ke shift yang dikenal server; transfer dan QRIS tidak lewat laci. */
     internal val isWaitingForShift: Boolean
-        get() = !isUncertain && method == PiutangPaymentMethod.TUNAI &&
+        get() = (!isUncertain || needsShiftChoice) && method == PiutangPaymentMethod.TUNAI &&
             shift in setOf(ReceivingShift.CLOSED, ReceivingShift.NOT_SENT, ReceivingShift.UNKNOWN)
 
     val canSubmit: Boolean
-        get() = !isSubmitting && isOnline && !isRecorded && (isUncertain || (!loading && validationError == null && !isWaitingForShift))
+        get() = !isSubmitting && isOnline && !isRecorded && !needsShiftChoice && (isUncertain || (!loading && validationError == null && !isWaitingForShift))
+
+    internal val canRecordInOpenShift: Boolean
+        get() = needsShiftChoice && !isSubmitting && isOnline && !isWaitingForShift
 
     internal val isLocked: Boolean
         get() = isUncertain || isSubmitting || isRecorded

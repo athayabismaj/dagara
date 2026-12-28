@@ -48,6 +48,9 @@ internal class ReceivableTestServer(customerCount: Int) {
     val sentPayments = mutableListOf<JsonObject>()
     var paymentAnswer = PaymentAnswer()
 
+    /** Shift yang sudah terlalu lama ditutup untuk menerima cicilan susulan. */
+    var longClosedShifts = emptySet<String>()
+
     /** Dipanggil saat pembayaran sampai, sebelum dijawab. */
     var beforePayment: () -> Unit = {}
 
@@ -98,6 +101,8 @@ internal class ReceivableTestServer(customerCount: Int) {
                 payments.values.filter { it.text("customerId") == body.text("customerId") }.sumOf { it.long("amount") }
             when {
                 saved != null && saved - "cashSessionId" != body - "cashSessionId" -> return reply(409, """{"error":{"code":"IDEMPOTENCY_KEY_REUSED","message":"x"}}""")
+                saved == null && body["cashSessionId"]?.jsonPrimitive?.content in longClosedShifts ->
+                    return reply(409, """{"error":{"code":"CASH_SESSION_CLOSED_TOO_LONG","message":"x","details":{"closedAt":"2026-12-20T10:00:00Z","maxHoursAfterClose":48}}}""")
                 saved == null && outstanding <= 0 -> return reply(409, """{"error":{"code":"RECEIVABLE_ALREADY_PAID","message":"x"}}""")
                 saved == null && body.long("amount") > outstanding ->
                     return reply(409, """{"error":{"code":"RECEIVABLE_PAYMENT_EXCEEDS_BALANCE","message":"x"}}""")

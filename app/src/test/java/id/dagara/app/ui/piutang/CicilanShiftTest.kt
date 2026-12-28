@@ -194,6 +194,133 @@ class CicilanShiftTest {
         }
     }
 
+    /** Cicilan 50.000 yang jawabannya hilang, lalu diperiksa lagi setelah shiftnya terlalu lama ditutup. */
+    private fun TestScope.openAfterShiftClosedLongAgo(): PiutangBayarViewModel {
+        server.paymentAnswer = PaymentAnswer.lost(saves = false)
+        val first = open()
+        first.onAmountChanged("50000")
+        first.onNotesChanged("titip")
+        submit(first)
+        server.paymentAnswer = PaymentAnswer()
+        server.longClosedShifts = setOf("shift-pagi")
+        shift = { CashierShift.Open("shift-malam", null) }
+        return open().also { submit(it) }
+    }
+
+    @Test fun `shift yang sudah lama ditutup tidak dipindah sendiri, kasir yang memutuskan`() = runTest(dispatcher) {
+        val vm = openAfterShiftClosedLongAgo()
+        assertTrue(vm.state.needsShiftChoice)
+        assertEquals("shift-pagi", server.sentPayments.last().shiftId)
+        assertEquals(0L, server.paidTotal)
+        assertFalse("Isian terkunci selama belum dipilih", vm.state.canSubmit)
+        vm.submit()
+        settle(vm)
+        assertEquals("Tidak ada kiriman lain tanpa pilihan kasir", 2, server.sentPayments.size)
+        assertEquals("Kiriman bertahan bila aplikasi ditutup sebelum memilih", 1, store.records.size)
+    }
+
+    @Test fun `penolakan karena shift lama pada kiriman pertama juga menunggu pilihan`() = runTest(dispatcher) {
+        server.longClosedShifts = setOf("shift-pagi")
+        val vm = open()
+        vm.onAmountChanged("50000")
+        submit(vm)
+        assertTrue(vm.state.needsShiftChoice)
+        assertEquals(1, store.records.size)
+    }
+
+    @Test fun `catat di shift yang terbuka memakai kunci yang sama tanpa shift`() = runTest(dispatcher) {
+        val vm = openAfterShiftClosedLongAgo()
+        vm.recordInOpenShift()
+        settle(vm)
+        assertNull(server.sentPayments.last().shiftId)
+        assertEquals(1, server.sentPayments.map { it.key }.toSet().size)
+        assertEquals(50_000L, server.paidTotal)
+        assertFalse(vm.state.needsShiftChoice)
+        assertEquals(1, drawerOpened)
+        assertTrue(store.records.isEmpty())
+    }
+
+    @Test fun `jawaban yang hilang sesudah memilih tidak mencatat dua kali dan mengikuti pilihan terakhir`() = runTest(dispatcher) {
+        for (isSaved in listOf(true, false)) {
+            server.payments.clear()
+            server.sentPayments.clear()
+            store.records.clear()
+            shift = { CashierShift.Open("shift-pagi", null) }
+            server.longClosedShifts = emptySet()
+            val chosen = openAfterShiftClosedLongAgo()
+            server.paymentAnswer = PaymentAnswer.lost(saves = isSaved)
+            chosen.recordInOpenShift()
+            settle(chosen)
+            assertTrue(chosen.state.isUncertain)
+            assertFalse(chosen.state.needsShiftChoice)
+
+            server.paymentAnswer = PaymentAnswer()
+            val reopened = open()
+            submit(reopened)
+            assertEquals("tersimpan=$isSaved", listOf("shift-pagi", "shift-pagi", null, null), server.sentPayments.map { it.shiftId })
+            assertEquals(1, server.sentPayments.map { it.key }.toSet().size)
+            assertEquals(50_000L, server.paidTotal)
+            assertEquals(1, server.payments.size)
+        }
+    }
+
+    @Test fun `tanpa shift terbuka, pilihan ditahan dan kirimannya tidak hilang`() = runTest(dispatcher) {
+        for (answer in listOf(CashierShift.None, CashierShift.Unknown, CashierShift.Open(null, null))) {
+            store.records.clear()
+            server.sentPayments.clear()
+            server.longClosedShifts = emptySet()
+            shift = { CashierShift.Open("shift-pagi", null) }
+            val vm = openAfterShiftClosedLongAgo()
+            shift = { answer }
+            vm.recordInOpenShift()
+            settle(vm)
+            assertEquals("$answer", 2, server.sentPayments.size)
+            assertTrue(vm.state.needsShiftChoice)
+            assertFalse(vm.state.canRecordInOpenShift)
+            assertEquals(1, store.records.size)
+        }
+    }
+
+    @Test fun `jangan catat minta konfirmasi dulu, melepas kiriman, dan tidak membuka laci`() = runTest(dispatcher) {
+        val vm = openAfterShiftClosedLongAgo()
+        vm.askNotToRecord()
+        assertTrue(vm.state.isConfirmingNotToRecord)
+        assertEquals("Belum dilepas sebelum dikonfirmasi", 1, store.records.size)
+        vm.keepChoosing()
+        assertFalse(vm.state.isConfirmingNotToRecord)
+        assertTrue(vm.state.needsShiftChoice)
+
+        vm.askNotToRecord()
+        vm.doNotRecord()
+        settle(vm)
+        assertTrue(store.records.isEmpty())
+        assertEquals(2, server.sentPayments.size)
+        assertEquals(0L, server.paidTotal)
+        assertEquals(0, drawerOpened)
+        assertFalse(vm.state.isUncertain)
+        assertEquals("Isian tetap ada" to 50_000L, "Isian tetap ada" to vm.state.enteredAmount)
+        assertEquals("titip", vm.state.notes)
+
+        submit(vm)
+        assertEquals("Dicatat ulang dengan kunci baru di shift sekarang", "shift-malam", server.sentPayments.last().shiftId)
+        assertEquals(2, server.sentPayments.map { it.key }.toSet().size)
+        assertEquals(50_000L, server.paidTotal)
+    }
+
+    @Test fun `tanpa konfirmasi tidak ada yang dilepas`() = runTest(dispatcher) {
+        server.paymentAnswer = PaymentAnswer.lost(saves = true)
+        val vm = open()
+        vm.onAmountChanged("50000")
+        submit(vm)
+        vm.askNotToRecord()
+        vm.doNotRecord()
+        vm.recordInOpenShift()
+        settle(vm)
+        assertTrue("Yang belum pasti tidak boleh dilepas", vm.state.isUncertain)
+        assertEquals(1, store.records.size)
+        assertEquals(1, server.sentPayments.size)
+    }
+
     private companion object {
         const val SCOPE = "receivable-pay:cust-1:batch"
     }

@@ -16,6 +16,7 @@ import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
+import id.dagara.app.ui.piutang.components.ShiftChoiceActions
 import id.dagara.app.ui.theme.DagaraColorTokens
 import id.dagara.app.ui.theme.DarkDagaraColors
 import id.dagara.app.ui.theme.LightDagaraColors
@@ -37,7 +38,9 @@ class PiutangBayarKasirScreenTest {
     @get:Rule val composeRule = createComposeRule()
 
     private var opened = 0
+    private val choices = mutableListOf<String>()
     private val cash = samplePiutangBayarUiState(amountDigits = "200000").copy(method = PiutangPaymentMethod.TUNAI, reference = "", shift = ReceivingShift.OPEN)
+    private val closedLongAgo = cash.copy(isUncertain = true, needsShiftChoice = true)
     private val noShift = cash.copy(shift = ReceivingShift.CLOSED)
 
     @Composable
@@ -47,6 +50,7 @@ class PiutangBayarKasirScreenTest {
         onMethodChanged = {}, onReferenceChanged = {}, onNotesChanged = {},
         onToggleInvoice = {}, onToggleSelectAll = {}, onSubmit = {}, onRetryLoad = {},
         onOpenShift = { opened++ }, colors = colors,
+        shiftChoice = ShiftChoiceActions({ choices += "catat" }, { choices += "tanya" }, { choices += "kembali" }, { choices += "jangan" }),
     )
 
     private fun show(name: String, state: PiutangBayarUiState, colors: DagaraColorTokens = LightDagaraColors, fontScale: Float = 1f) {
@@ -72,6 +76,42 @@ class PiutangBayarKasirScreenTest {
         composeRule.onNodeWithText("Coba lagi").assertIsDisplayed().performClick()
         assertEquals(1, checked)
     }
+
+    @Test fun `shift lama ditutup menjelaskan sebabnya dan menawarkan dua pilihan`() {
+        show("shift_lama_hp_terang", closedLongAgo)
+        composeRule.onNodeWithText("Cicilan UD Sinar Abadi Rp 200.000 belum tersimpan.", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithTag("piutang-bayar-belum-pasti").assertDoesNotExist()
+        composeRule.onNodeWithTag("piutang-bayar-submit-btn").assertIsNotEnabled()
+        composeRule.onNodeWithTag("piutang-bayar-catat-di-shift-terbuka").performClick()
+        composeRule.onNodeWithTag("piutang-bayar-jangan-catat").performClick()
+        assertEquals(listOf("catat", "tanya"), choices)
+    }
+
+    @Test fun `shift lama tanpa shift terbuka meminta membuka shift dulu`() {
+        show("shift_lama_tanpa_shift_hp_terang", closedLongAgo.copy(shift = ReceivingShift.CLOSED))
+        composeRule.onNodeWithTag("piutang-bayar-catat-di-shift-terbuka").assertIsNotEnabled()
+        composeRule.onNodeWithText("Transfer dan QRIS", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithText("Buka shift").performClick()
+        assertEquals(1, opened)
+    }
+
+    @Test fun `konfirmasi jangan catat menyebut nama, jumlah, dan nasib uangnya`() {
+        show("jangan_catat_hp_terang", closedLongAgo.copy(isConfirmingNotToRecord = true))
+        composeRule.onNodeWithText("Cicilan UD Sinar Abadi Rp 200.000 tidak akan dicatat.").assertIsDisplayed()
+        composeRule.onNodeWithText("harus dikembalikan ke pelanggan, atau dicatat ulang", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithTag("piutang-bayar-jangan-catat-kembali").performClick()
+        composeRule.onNodeWithTag("piutang-bayar-jangan-catat-ya").performClick()
+        assertEquals(listOf("kembali", "jangan"), choices)
+    }
+
+    @Test @Config(qualifiers = "w390dp-h844dp-night-mdpi")
+    fun `shift lama hp gelap`() = show("shift_lama_hp_gelap", closedLongAgo, DarkDagaraColors)
+
+    @Test @Config(qualifiers = "w390dp-h1800dp-mdpi")
+    fun `shift lama huruf 200 persen`() = show("shift_lama_huruf_200", closedLongAgo, fontScale = 2f)
+
+    @Test @Config(qualifiers = "w1180dp-h820dp-mdpi")
+    fun `konfirmasi jangan catat tablet`() = show("jangan_catat_tablet", closedLongAgo.copy(isConfirmingNotToRecord = true))
 
     private fun top(tag: String) = composeRule.onNodeWithTag(tag).fetchSemanticsNode().positionInRoot.y
 
