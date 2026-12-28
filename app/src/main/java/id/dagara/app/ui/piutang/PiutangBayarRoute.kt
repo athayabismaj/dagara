@@ -23,6 +23,7 @@ import id.dagara.app.ui.keuangan.formatRupiahFull
 import id.dagara.app.ui.piutang.bukti.BuktiBayarHost
 import id.dagara.app.ui.piutang.bukti.RecordedPayment
 import id.dagara.app.ui.piutang.bukti.buktiBayarViewModel
+import id.dagara.app.ui.piutang.components.ShiftChoiceActions
 import id.dagara.app.ui.produk.shared.OnScreenResumed
 import id.dagara.app.ui.statussinkron.OnSyncSucceeded
 import java.time.LocalDate
@@ -42,6 +43,8 @@ internal fun PiutangBayarRoute(
     onCashReceived: () -> Unit,
     readShift: suspend () -> CashierShift = { CashierShift.Unknown },
     onOpenShift: () -> Unit = {},
+    /** Riwayat pembayaran pelanggan ini. */
+    onOpenHistory: () -> Unit = {},
     /** Hanya kasir; pemilik mencetak bukti A5 dari riwayat pembayaran. */
     proofPrinter: PaymentProofPrinter? = null,
     onDashboardClick: () -> Unit = {},
@@ -86,7 +89,14 @@ internal fun PiutangBayarRoute(
             },
             onRetryLoad = viewModel::loadInvoices,
             onOpenShift = onOpenShift,
+            onOpenHistory = onOpenHistory,
             onCheckShift = viewModel::refreshShift,
+            shiftChoice = ShiftChoiceActions(
+                onRecordInOpenShift = viewModel::recordInOpenShift,
+                onAskNotToRecord = viewModel::askNotToRecord,
+                onKeepChoosing = viewModel::keepChoosing,
+                onDoNotRecord = viewModel::doNotRecord,
+            ),
         )
     }
 

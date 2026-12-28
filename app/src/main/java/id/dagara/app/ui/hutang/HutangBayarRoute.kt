@@ -20,6 +20,8 @@ internal fun HutangBayarRoute(
     pendingSubmissionStore: PendingSubmissionStore?,
     onBack: () -> Unit,
     onPaymentSuccess: (String) -> Unit,
+    /** Riwayat pembayaran ke supplier ini. */
+    onOpenHistory: () -> Unit,
 ) {
     val zone = LocalBusinessZone.current
     val viewModel: HutangBayarViewModel = viewModel(
@@ -52,5 +54,6 @@ internal fun HutangBayarRoute(
             }
         },
         onRetryLoad = viewModel::loadInvoices,
+        onOpenHistory = onOpenHistory,
     )
 }

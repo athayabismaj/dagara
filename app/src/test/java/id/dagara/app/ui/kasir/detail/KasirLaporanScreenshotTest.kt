@@ -168,6 +168,8 @@ class KasirLaporanScreenshotTest {
     @Test fun lembarBatalkan() = sheet("batalkan", void)
     @Test @Config(qualifiers = GELAP) fun lembarLaciKurangGelap() = sheet("laci_kurang_gelap", void, short, scrollTo = "koreksi-uang-ada")
     @Test fun lembarBelumPasti() = sheet("belum_pasti", refund, ReversalUiState(uncertain = UncertainReversal(TransactionReversal(ReversalType.REFUND, "a", "Barang rusak"), "k", 0)))
+    @Test fun lembarPeriksaNota() = sheet("periksa_nota", void, ReversalUiState(needsNoteCheck = true))
+    @Test @Config(qualifiers = GELAP) fun lembarPeriksaNotaGelap() = sheet("periksa_nota_gelap", refund, ReversalUiState(needsNoteCheck = true))
     @Test fun lembarOffline() = sheet("offline", refund, isOffline = true)
     @Test @Config(qualifiers = TEGAK) fun lembarTegak() = sheet("tegak", refund, short)
     @Test @Config(qualifiers = MENDATAR) fun lembarMendatar() = sheet("mendatar", refund)

@@ -42,6 +42,11 @@ class ProdukFormTest {
         assertEquals("Isinya harus lebih dari 1.", same[FormField.SECOND_FACTOR])
         val other = form.copy(secondUnit = FormOption("u2", "palet"), secondFactor = "1,5")
         assertTrue(checkProdukForm(other, null).isValid)
+        assertTrue(checkProdukForm(other.copy(secondFactor = "5,85"), null).isValid)
+        assertEquals(
+            "Paling banyak 2 angka di belakang koma.",
+            checkProdukForm(other.copy(secondFactor = "5,855"), null).errors[FormField.SECOND_FACTOR],
+        )
         assertTrue("dimatikan = tidak diperiksa", checkProdukForm(form.copy(hasSecondUnit = false), null).isValid)
     }
 
@@ -91,6 +96,35 @@ class ProdukFormTest {
                 assertNull("tidak ada arti lain", numberMeaning(base.form.minStock))
             }
         }
+    }
+
+    @Test
+    fun `isi satuan kedua lama yang terlalu rinci dijelaskan tanpa menahan perubahan lain`() {
+        val base = oldProduct("5.8555", "10").toProdukBase()
+        val renamed = base.form.copy(name = "Kabel NYM")
+        assertTrue(checkProdukForm(renamed, base).isValid)
+        assertEquals(
+            "Kasir belum bisa menjual per rol, hanya per meter. Ganti isinya menjadi paling banyak 2 angka di belakang koma, misalnya 5,86.",
+            storedSecondUnitProblem(renamed.copy(unit = FormOption("meter", "meter")), base),
+        )
+        // Dikurangi satu angka masih terlalu rinci dan sekarang menahan simpan; dibetulkan menjadi 5,86 diterima.
+        val shorter = base.form.copy(secondFactor = "5,855")
+        assertNull(storedSecondUnitProblem(shorter, base))
+        assertEquals("Paling banyak 2 angka di belakang koma.", checkProdukForm(shorter, base).errors[FormField.SECOND_FACTOR])
+        val fixed = base.form.copy(secondFactor = "5,86")
+        assertTrue(checkProdukForm(fixed, base).isValid)
+        assertNull(storedSecondUnitProblem(fixed, base))
+        assertNull(storedSecondUnitProblem(base.form.copy(hasSecondUnit = false), base))
+    }
+
+    @Test
+    fun `isi satuan kedua lama yang tidak lebih dari satu juga dijelaskan`() {
+        val base = oldProduct("1", "10").toProdukBase()
+        assertTrue(storedSecondUnitProblem(base.form, base)!!.endsWith("Ganti isinya menjadi lebih dari 1, atau matikan satuan kedua."))
+        // 1,001 dibulatkan menjadi 1, jadi tidak ada contoh yang disarankan.
+        val tiny = oldProduct("1.001", "10").toProdukBase()
+        assertTrue(storedSecondUnitProblem(tiny.form, tiny)!!.endsWith("paling banyak 2 angka di belakang koma."))
+        assertNull(oldProduct("5.85", "10").toProdukBase().let { storedSecondUnitProblem(it.form, it) })
     }
 
     @Test

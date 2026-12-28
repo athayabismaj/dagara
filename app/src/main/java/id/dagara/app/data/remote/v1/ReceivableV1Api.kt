@@ -150,6 +150,7 @@ data class CreateReceivablePaymentV1RequestDto(
     val method: String,
     val reference: String? = null,
     val notes: String? = null,
+    val cashSessionId: String? = null,
 )
 
 @Serializable
@@ -161,6 +162,7 @@ data class CreateBatchReceivablePaymentV1RequestDto(
     val reference: String? = null,
     val notes: String? = null,
     val receivableIds: List<String>? = null,
+    val cashSessionId: String? = null,
 )
 
 @Serializable

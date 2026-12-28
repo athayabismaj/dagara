@@ -5,6 +5,8 @@ import id.dagara.app.data.model.DiscountType
 import id.dagara.app.data.validation.ServerTextLimit
 import id.dagara.app.data.validation.limitChars
 import id.dagara.app.ui.barcode.BarcodeFeedbackHelper
+import id.dagara.app.data.local.checkout.hasTooPreciseUnitFactor
+import id.dagara.app.data.local.checkout.secondUnitNotSellable
 import id.dagara.app.ui.checkout.CartItem
 import id.dagara.app.ui.checkout.CartPricing
 import id.dagara.app.ui.checkout.CartProductTracker
@@ -15,6 +17,7 @@ import id.dagara.app.ui.checkout.fitQuantityToStock
 import id.dagara.app.ui.checkout.hasValidBaseQuantity
 import id.dagara.app.ui.checkout.recalculateCheckoutState
 import id.dagara.app.ui.checkout.toQuantityText
+import id.dagara.app.ui.checkout.unitPriceFor
 import id.dagara.app.ui.checkout.withEmptyCart
 import id.dagara.app.ui.common.UiText
 import java.math.BigDecimal
@@ -79,11 +82,6 @@ internal class CartController(
                 item.cartItemId == targetCartItemId
             }
             val updatedItems = if (existingItem == null) {
-                val effectiveUnitPrice = if (isSecondary && product.secondaryUnitFactor != null) {
-                    product.unitPrice.multiply(product.secondaryUnitFactor)
-                } else {
-                    product.unitPrice
-                }
                 val effectiveUnitName = if (isSecondary) {
                     product.secondaryUnitName?.ifBlank { "Satuan 2" } ?: "Satuan 2"
                 } else {
@@ -92,7 +90,7 @@ internal class CartController(
                 state.cartItems + CartItem(
                     productId = product.productId,
                     productName = product.name,
-                    unitPrice = effectiveUnitPrice,
+                    unitPrice = product.unitPrice.unitPriceFor(factor),
                     quantity = BigDecimal.ONE,
                     sku = product.sku,
                     unitName = effectiveUnitName,
@@ -208,7 +206,12 @@ internal class CartController(
             }
         }
         if (!changed.quantity.hasValidBaseQuantity(changed.unitFactor)) {
-            setError(UiText.DynamicString("${changed.quantity.toQuantityText()} ${changed.unitName} tidak bisa dihitung. Ubah dulu jumlahnya."))
+            val reason = if (hasTooPreciseUnitFactor(changed.unitFactor)) {
+                secondUnitNotSellable(item.productName)
+            } else {
+                "${changed.quantity.toQuantityText()} ${changed.unitName} tidak bisa dihitung. Ubah dulu jumlahnya."
+            }
+            setError(UiText.DynamicString(reason))
             return
         }
         if (!allowChange()) return
@@ -257,7 +260,7 @@ private fun CartItem.inUnit(toSecondary: Boolean): CartItem {
         hasManualDiscountOverride = hasManualDiscountOverride && !isRupiahDiscount,
         notice = null,
     )
-    return changed.copy(unitPrice = baseUnitPrice.multiply(changed.unitFactor))
+    return changed.copy(unitPrice = baseUnitPrice.unitPriceFor(changed.unitFactor))
 }
 
 /** Dua baris yang satuannya menjadi sama. Server menolak produk dan satuan yang sama dua kali dalam satu transaksi. */

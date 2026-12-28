@@ -318,8 +318,16 @@ private fun ImportRowErrorCard(error: CsvImportRowError) {
             "Baris ${error.row}"
         }
         Text(text = header, style = ownerTextStyle(13.sp, 18.sp, FontWeight.SemiBold, FieldErrorColor))
-        Text(text = error.message, style = ownerTextStyle(13.sp, 18.sp, FontWeight.Normal, Ink))
+        Text(text = error.messageUnderRowHeader(), style = ownerTextStyle(13.sp, 18.sp, FontWeight.Normal, Ink))
     }
+}
+
+private val ROW_PREFIX = Regex("""^Baris (\d+)[,:]\s*""")
+
+/** Nomor baris sudah ada di kepala kartunya, jadi dibuang dari pesan bila barisnya memang sama. */
+private fun CsvImportRowError.messageUnderRowHeader(): String {
+    val prefix = ROW_PREFIX.find(message)?.takeIf { it.groupValues[1] == row.toString() } ?: return message
+    return message.substring(prefix.range.last + 1).replaceFirstChar(Char::uppercaseChar).ifBlank { message }
 }
 
 @Composable

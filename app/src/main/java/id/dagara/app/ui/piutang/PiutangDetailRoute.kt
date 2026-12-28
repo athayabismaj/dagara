@@ -26,6 +26,8 @@ import java.time.LocalDate
 internal fun PiutangDetailRoute(
     sessionUser: SessionUser,
     customerId: String,
+    /** Dibuka dari "Lihat pembayaran". */
+    startsAtPayments: Boolean = false,
     receivableRepository: ReceivableRepository,
     customerRepository: CustomerRepository?,
     offlineStatusRepository: OfflineStatusRepository?,
@@ -52,6 +54,7 @@ internal fun PiutangDetailRoute(
         key = "piutang-detail-$customerId",
         factory = PiutangDetailViewModel.factory(
             customerId = customerId,
+            startsAtPayments = startsAtPayments,
             receivableRepository = receivableRepository,
             customerRepository = customerRepository,
             offlineStatusRepository = offlineStatusRepository,

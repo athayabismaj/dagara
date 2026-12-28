@@ -9,8 +9,9 @@ import id.dagara.app.data.remote.ApiErrorCodes
 import id.dagara.app.data.remote.v1.CheckoutDiscountDto
 import id.dagara.app.data.remote.v1.CheckoutPaymentRequestDto
 import id.dagara.app.data.remote.v1.CheckoutPreviewDto
+import id.dagara.app.data.repository.RepositoryResult
+import id.dagara.app.data.validation.requireWholeRupiah
 import java.math.BigDecimal
-import java.math.RoundingMode
 import java.text.NumberFormat
 import java.util.Locale
 import kotlinx.serialization.json.JsonArray
@@ -92,16 +93,20 @@ object CheckoutV1PaymentMapper {
         V1PaymentPlan(type, lines.filter { it.amount > 0 })
     }
 
-    internal fun wholeRupiah(raw: String): Long {
-        val value = raw.trim().ifEmpty { "0" }.toBigDecimal()
-        return runCatching { value.setScale(0, RoundingMode.UNNECESSARY).longValueExact() }
-            .getOrElse { throw IllegalArgumentException("Nominal pembayaran harus rupiah bulat.") }
-    }
+    internal fun wholeRupiah(raw: String): Long =
+        raw.trim().ifEmpty { "0" }.toBigDecimal().requireWholeRupiah("Nominal pembayaran")
 }
 
+/** Potongan rupiah berpecahan ditolak dengan [IllegalArgumentException]; persen boleh dua angka di belakang koma. */
 fun CheckoutDiscount?.toV1Dto(): CheckoutDiscountDto? = this?.let {
+    if (it.type == DiscountType.FIXED_AMOUNT) it.value.requireWholeRupiah("Diskon rupiah")
     CheckoutDiscountDto(type = it.type.name, value = it.value.stripTrailingZeros())
 }
+
+/** Draf lama masih bisa menyimpan potongan berpecahan; ditolak sebelum terkirim, dengan pesan yang bisa dibetulkan kasir. */
+internal fun fractionalDiscount(transaction: CheckoutDiscount?, items: List<CheckoutDiscount?>): RepositoryResult.Error? =
+    runCatching { (items + transaction).forEach { it.toV1Dto() } }.exceptionOrNull()
+        ?.let { RepositoryResult.Error("VALIDATION_ERROR", it.message ?: "Diskon tidak valid.") }
 
 internal fun CheckoutPreviewDto.toCheckoutPreview(): CheckoutPreview {
     val netGoods = grossSubtotal - totalDiscount

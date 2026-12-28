@@ -2,6 +2,7 @@ package id.dagara.app.ui.keuangan.shared
 
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -48,3 +49,16 @@ internal fun LazyListScope.uncertainPaymentNotices(
         }
     }
 }
+
+/** Pembayaran sebelumnya hanya bisa dipastikan lewat riwayatnya, jadi riwayat itu dibuka langsung dari sini. */
+@Composable
+internal fun TagihanCheckHistoryNotice(message: String, onOpenHistory: () -> Unit, colors: DagaraColorTokens, testTag: String) = ProdukNoticeCard(
+    title = "Periksa riwayat dulu",
+    message = message,
+    isWarning = true,
+    colors = colors,
+    testTag = testTag,
+    modifier = Modifier.padding(bottom = 16.dp),
+    actionLabel = "Lihat pembayaran",
+    onAction = onOpenHistory,
+)

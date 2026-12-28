@@ -55,6 +55,20 @@ docs/UI_DESIGN_RULES.md   acuan wajib untuk layar baru dan refactor UI
 - Hanya role KASIR yang boleh membuka sesi kas (online maupun sync). OWNER/ADMIN tidak.
 - Kontrak API mengikuti backend Go (`/home/athayabj/Projek/dagara-be/docs/openapi/v1.yaml`). Catatan historis era Ktor diarsipkan di `docs/archive/SECURITY_HARDENING.md`.
 
+### Rupiah bulat
+- Uang selalu rupiah bulat: `Long`, atau `BigDecimal` bila dihitung bersama jumlah barang atau persen. `Double` dan
+  `Float` dilarang untuk uang; `MoneyTypeSourceTest` gagal bila ada yang baru. Pengecualian (persen, ukuran layar,
+  angka ringkas yang hanya ditampilkan) ditulis di daftar test itu beserta alasannya.
+- Yang boleh berpecahan hanya jumlah barang, isi satuan kedua (keduanya paling banyak 2 angka di belakang koma), dan persen.
+- Hasil kali dibulatkan sekali per baris, HALF_UP. HPP rata-rata juga rupiah bulat.
+- Nominal yang disimpan atau dikirim lewat `requireWholeRupiah`/`wholeRupiahOrNull` (`data/validation/WholeRupiah.kt`).
+  Pecahan ditolak dengan pesan, tidak dibulatkan diam-diam.
+- Pembulatan tunai mengikuti pengaturan toko. Bila hasilnya menjadi 0, total sebelum pembulatan yang ditagih.
+- `PricingEngine` harus menjawab sama persis dengan `internal/pricing` di server, dijaga 600 contoh dari server
+  (`PricingEngineServerExamplesTest`). Contohnya hanya dibuat ulang bila rumus server berubah.
+- Struk, WhatsApp, PDF, dan pratinjau memakai `receiptTotals()`. Subtotal dan diskon diambil dari yang tercatat; diskon
+  yang tidak tercatat tidak ditampilkan, bukan ditebak dari harga kali jumlah.
+
 ### Sesi & kredensial
 - Refresh token SEKALI PAKAI. Hanya `RefreshTokenAuthenticator` (yang di-synchronize) yang boleh
   memanggil `/api/auth/refresh`. Worker/WorkManager tidak boleh me-refresh sendiri.

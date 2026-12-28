@@ -6,7 +6,7 @@ import id.dagara.app.data.model.oldReceiptNumber
 import id.dagara.app.data.model.receiptNumber
 import id.dagara.app.data.printer.DELIVERY_FEE_LABEL
 import id.dagara.app.data.printer.DELIVERY_FEE_OUTSIDE_TOTAL_NOTE
-import id.dagara.app.data.printer.receiptAdjustments
+import id.dagara.app.data.printer.receiptTotals
 import id.dagara.app.ui.keuangan.formatRupiahFull
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -190,15 +190,9 @@ fun buildReceiptWhatsAppMessage(
     val taxSnapshot = resolveReceiptTaxSnapshot(tx)
     val total = tx.total.toLongExactSafe()
     val rounding = tx.roundingAmount.toLongExactSafe()
-    val adjustments = tx.receiptAdjustments()
-    val feeInTotal = adjustments.deliveryFeeInTotal.toLongExactSafe()
-    val feeOutsideTotal = adjustments.deliveryFeeOutsideTotal.toLongExactSafe()
-    val subtotal = if (tx.grossSubtotal > BigDecimal.ZERO) {
-        tx.grossSubtotal.subtract(tx.totalDiscountAmount).coerceAtLeast(BigDecimal.ZERO).toLongExactSafe()
-    } else {
-        (total - (taxSnapshot?.takeIf { !it.isInclude }?.taxAmount ?: 0L) - rounding - feeInTotal).coerceAtLeast(0L)
-    }
-
+    val totals = tx.receiptTotals()
+    val feeInTotal = totals.deliveryFeeInTotal.toLongExactSafe()
+    val feeOutsideTotal = totals.deliveryFeeOutsideTotal.toLongExactSafe()
     return buildString {
         if (storeName.isNotEmpty()) {
             appendLine("*$storeName*")
@@ -227,7 +221,13 @@ fun buildReceiptWhatsAppMessage(
             appendLine("*Total ${formatRupiahFull(total)}*")
             append("Status: *${docStatus.badgeLabel}*")
         } else {
-            appendLine("Subtotal ${formatRupiahFull(subtotal)}")
+            appendLine("Subtotal ${formatRupiahFull(totals.subtotal.toLongExactSafe())}")
+            if (totals.itemDiscount > BigDecimal.ZERO) {
+                appendLine("Diskon item −${formatRupiahFull(totals.itemDiscount.toLongExactSafe())}")
+            }
+            if (totals.noteDiscount > BigDecimal.ZERO) {
+                appendLine("Diskon nota −${formatRupiahFull(totals.noteDiscount.toLongExactSafe())}")
+            }
             if (taxSnapshot != null) {
                 val taxHeading = "${taxSnapshot.label} ${taxSnapshot.rateText}%".trim()
                 val suffix = if (taxSnapshot.isInclude) " (termasuk)" else ""

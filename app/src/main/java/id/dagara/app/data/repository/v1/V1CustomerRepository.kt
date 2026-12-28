@@ -15,8 +15,8 @@ import id.dagara.app.data.repository.CustomerRepository
 import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.repository.toRepositoryResult
 import id.dagara.app.data.sync.runSuspendCatching
+import id.dagara.app.data.validation.wholeRupiahOrNull
 import java.math.BigDecimal
-import java.math.RoundingMode
 import java.util.UUID
 
 /**
@@ -56,12 +56,13 @@ class V1CustomerRepository(
     }
 
     override suspend fun createCustomer(command: CustomerCommand): RepositoryResult<Customer> {
+        val creditLimit = command.creditLimit.wholeRupiahOrNull()?.takeIf { it >= 0 } ?: return invalidCreditLimit()
         val request = CreateCustomerRequestDto(
             name = command.name.trim(),
             phone = command.phone?.trim()?.takeIf(String::isNotEmpty),
             address = command.address?.trim()?.takeIf(String::isNotEmpty),
             isContractor = command.isContractor,
-            creditLimit = command.creditLimit.setScale(0, RoundingMode.DOWN).toLong().takeIf { it > 0 },
+            creditLimit = creditLimit.takeIf { it > 0 },
             paymentTermDays = command.paymentTermDays.takeIf { it > 0 },
             deviceId = deviceIdProvider(),
             clientGeneratedId = command.clientGeneratedId ?: UUID.randomUUID().toString(),
@@ -77,6 +78,8 @@ class V1CustomerRepository(
             }
     }
 
+    private fun invalidCreditLimit() = RepositoryResult.Error("VALIDATION_ERROR", "Batas kredit harus rupiah bulat nol atau lebih.")
+
     override suspend fun getCustomerById(id: String): RepositoryResult<Customer> =
         safeApiCall { catalogApiProvider().getCustomer(id) }.toRepositoryResult { envelope ->
             val dto = envelope.data ?: return@toRepositoryResult RepositoryResult.Error("CUSTOMER_NOT_FOUND", "Pelanggan tidak ditemukan.")
@@ -85,12 +88,13 @@ class V1CustomerRepository(
         }
 
     override suspend fun updateCustomer(id: String, command: CustomerCommand): RepositoryResult<Customer> {
+        val creditLimit = command.creditLimit.wholeRupiahOrNull()?.takeIf { it >= 0 } ?: return invalidCreditLimit()
         val request = UpdateCustomerV1RequestDto(
             name = command.name.trim(),
             phone = command.phone?.trim()?.takeIf(String::isNotEmpty),
             address = command.address?.trim()?.takeIf(String::isNotEmpty),
             isContractor = command.isContractor,
-            creditLimit = command.creditLimit.setScale(0, RoundingMode.DOWN).toLong().coerceAtLeast(0L),
+            creditLimit = creditLimit,
             paymentTermDays = command.paymentTermDays.coerceAtLeast(0),
         )
         return safeApiCall { catalogApiProvider().updateCustomer(id, request) }.toRepositoryResult { envelope ->

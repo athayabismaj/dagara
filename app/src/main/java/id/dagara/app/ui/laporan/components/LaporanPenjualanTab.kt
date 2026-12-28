@@ -42,7 +42,8 @@ import id.dagara.app.ui.laporan.formatLaporanPercent
 import id.dagara.app.ui.laporan.formatMinusRupiah
 import id.dagara.app.ui.laporan.resolveLaporanPreviousRange
 import id.dagara.app.ui.theme.DagaraColorTokens
-import kotlin.math.roundToLong
+import java.math.BigDecimal
+import java.math.RoundingMode
 
 @Composable
 internal fun LaporanPenjualanTab(
@@ -149,7 +150,7 @@ internal fun LaporanPenjualanTab(
 
         val safeSummary = summary!!
         val avgTicket = if (trxCount > 0L) {
-            (safeSummary.netSales.toDouble() / trxCount.toDouble()).roundToLong()
+            BigDecimal.valueOf(safeSummary.netSales).divide(BigDecimal.valueOf(trxCount), 0, RoundingMode.HALF_UP).toLong()
         } else {
             0L
         }

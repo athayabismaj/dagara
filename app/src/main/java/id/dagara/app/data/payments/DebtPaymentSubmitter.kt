@@ -16,11 +16,17 @@ import java.util.UUID
 sealed interface DebtPaymentResult<out R> {
     data class Saved<R>(val receipt: R, val payment: DebtPayment) : DebtPaymentResult<R>
 
-    /** Pasti belum tersimpan, atau tersimpan dengan isi lain yang harus dilihat dulu. */
-    data class Refused(val message: String) : DebtPaymentResult<Nothing>
+    /** Pasti belum tersimpan. Bila [needsHistory], itu tidak pasti dan riwayat pembayarannya harus dilihat dulu. */
+    data class Refused(val message: String, val needsHistory: Boolean = false) : DebtPaymentResult<Nothing>
 
     /** [message] terisi bila ada yang perlu diketahui pengguna selain jawabannya belum sampai. */
     data class Uncertain(val sent: UncertainDebtPayment, val message: String?) : DebtPaymentResult<Nothing>
+
+    /**
+     * Pasti belum tersimpan: shift penerimanya terlalu lama ditutup. Kirimannya tetap disimpan sampai kasir memilih
+     * [DebtPaymentSubmitter.sendToOpenShift] atau [DebtPaymentSubmitter.discard].
+     */
+    data class ShiftClosedTooLong(val sent: UncertainDebtPayment, val message: String? = null) : DebtPaymentResult<Nothing>
 }
 
 /**
@@ -62,27 +68,56 @@ class DebtPaymentSubmitter<R>(
     suspend fun checkAgain(sent: UncertainDebtPayment): DebtPaymentResult<R> =
         settle(sent, post(sent.payment, sent.idempotencyKey).judgedByKeyAge(sent.sentAt, clockMillis()), isFirstTry = false)
 
+    /**
+     * Mencatat kiriman yang ditolak [DebtPaymentResult.ShiftClosedTooLong] di shift yang sedang terbuka. Kuncinya sama, dan pilihan
+     * ini ditulis ke HP sebelum berangkat, jadi pemeriksaan sesudahnya tidak kembali ke shift lama.
+     */
+    suspend fun sendToOpenShift(sent: UncertainDebtPayment): DebtPaymentResult<R> {
+        val moved = sent.copy(payment = sent.payment.copy(cashSessionId = null))
+        if (!store.save(moved.record(PendingSubmissionStatus.IN_FLIGHT, clockMillis()))) {
+            return DebtPaymentResult.ShiftClosedTooLong(sent, "Pilihanmu belum bisa disimpan di HP ini. Coba lagi.")
+        }
+        return checkAgain(moved)
+    }
+
+    /** Melepas kiriman yang ditolak [DebtPaymentResult.ShiftClosedTooLong]. Tidak boleh dipakai untuk yang belum pasti. */
+    suspend fun discard(sent: UncertainDebtPayment) {
+        if (store.load(scope)?.idempotencyKey == sent.idempotencyKey) store.clear(scope)
+    }
+
     private suspend fun settle(sent: UncertainDebtPayment, answer: RepositoryResult<R>, isFirstTry: Boolean): DebtPaymentResult<R> {
         val result = when {
             answer is RepositoryResult.Success -> DebtPaymentResult.Saved(answer.data, sent.payment)
             isFirstTry && ServerUnavailabilityClassifier.neverLeftPhone(answer) ->
                 DebtPaymentResult.Refused("Pembayaran belum terkirim. Periksa internet lalu coba lagi.")
             answer !is RepositoryResult.Error || !answer.isDecisive(isFirstTry) -> DebtPaymentResult.Uncertain(sent, answer.noteWhileUncertain())
+            answer.hasCode(ApiErrorCodes.CASH_SESSION_CLOSED_TOO_LONG) && sent.payment.cashSessionId != null -> DebtPaymentResult.ShiftClosedTooLong(sent)
+            // Kuncinya dicari lebih dulu, jadi jawaban ini juga memastikan kiriman sebelumnya tidak tersimpan.
+            answer.hasCode(ApiErrorCodes.CASH_SESSION_NOT_FOUND) -> DebtPaymentResult.Refused(SHIFT_NOT_FOUND)
+            answer.hasCode(ApiErrorCodes.IDEMPOTENCY_KEY_REUSED) -> DebtPaymentResult.Refused(sent.reusedKeyMessage(isFirstTry), needsHistory = true)
             isFirstTry -> DebtPaymentResult.Refused(answer.message)
-            answer.hasCode(ApiErrorCodes.IDEMPOTENCY_KEY_REUSED) && isKeyForgotten(sent.sentAt, clockMillis()) ->
-                DebtPaymentResult.Refused("Pembayaran ini sudah lebih dari 30 hari, jadi server tidak bisa memastikannya lagi. Lihat tab Pembayaran dulu sebelum mencatat lagi.")
-            answer.hasCode(ApiErrorCodes.IDEMPOTENCY_KEY_REUSED) ->
-                DebtPaymentResult.Refused("Pembayaran sebelumnya sudah ada di server. Lihat tab Pembayaran dulu sebelum mencatat lagi.")
             else -> DebtPaymentResult.Refused("Pembayaran sebelumnya tidak tersimpan. ${answer.message}")
         }
         when (result) {
-            is DebtPaymentResult.Uncertain -> store.save(sent.record(PendingSubmissionStatus.AMBIGUOUS, clockMillis()))
+            is DebtPaymentResult.Uncertain, is DebtPaymentResult.ShiftClosedTooLong -> store.save(sent.record(PendingSubmissionStatus.AMBIGUOUS, clockMillis()))
             else -> store.clear(scope)
         }
         return result
     }
 
+    private fun UncertainDebtPayment.reusedKeyMessage(isFirstTry: Boolean): String = when {
+        isFirstTry -> "Pembayaran ini mungkin sudah tersimpan. Lihat pembayarannya dulu sebelum mencatat lagi."
+        isKeyForgotten(sentAt, clockMillis()) ->
+            "Pembayaran ini sudah lebih dari 30 hari, jadi server tidak bisa memastikannya lagi. Lihat tab Pembayaran dulu sebelum mencatat lagi."
+        else -> "Pembayaran sebelumnya sudah ada di server. Lihat tab Pembayaran dulu sebelum mencatat lagi."
+    }
+
     private fun RepositoryResult.Error.isDecisive(isFirstTry: Boolean): Boolean = if (isFirstTry) isClearRefusal else settlesEarlierRequest()
 
     private fun RepositoryResult<*>.noteWhileUncertain(): String? = (this as? RepositoryResult.Error)?.takeIf { it.isClearRefusal }?.message
+
+    private companion object {
+        const val SHIFT_NOT_FOUND = "Cicilan belum tersimpan, karena shift yang menerima uangnya tidak ditemukan di akunmu. Isianmu tetap ada. " +
+            "Periksa Kas shift, lalu simpan lagi."
+    }
 }

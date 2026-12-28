@@ -23,7 +23,9 @@ import id.dagara.app.data.repository.ApproverOption
 import id.dagara.app.data.transactions.ReturnedMoney
 import id.dagara.app.data.transactions.ReversalType
 import id.dagara.app.ui.common.toRupiahText
+import id.dagara.app.ui.components.scrolledIntoView
 import id.dagara.app.ui.dashboard.owner.berandaTextStyle
+import id.dagara.app.ui.kasir.jual.KasirNoticeCard
 import id.dagara.app.ui.kasir.keranjang.PersetujuanPemilikUiState
 import id.dagara.app.ui.kasir.shared.ApprovalNotice
 import id.dagara.app.ui.kasir.shared.KasirDangerButton
@@ -38,6 +40,8 @@ import id.dagara.app.ui.keuangan.shared.PrimarySheetButton
 import id.dagara.app.ui.theme.DagaraColorTokens
 import id.dagara.app.ui.theme.DagaraTheme
 import id.dagara.app.ui.theme.rememberDagaraColors
+import id.dagara.app.ui.transaksi.detail.CHECK_NOTE_MESSAGE
+import id.dagara.app.ui.transaksi.detail.CHECK_NOTE_TITLE
 import id.dagara.app.ui.transaksi.detail.ReversalForm
 import id.dagara.app.ui.transaksi.detail.ReversalUiState
 import id.dagara.app.ui.transaksi.detail.components.DrawerShortageNotice
@@ -58,6 +62,7 @@ internal class KoreksiSheetActions(
     val onRetryOwners: () -> Unit = {},
     val onSubmit: () -> Unit = {},
     val onDismiss: () -> Unit = {},
+    val onOpenNote: () -> Unit = {},
 )
 
 /** Batalkan atau refund satu nota. Semua akibatnya tampil sebelum tombol merah ditekan. */
@@ -124,6 +129,9 @@ internal fun KoreksiSheet(
                 colors,
             )
             else -> KoreksiFields(note, form, reversal, owner, isBusy, actions, colors)
+        }
+        if (reversal.needsNoteCheck && !isBusy) {
+            KasirNoticeCard(CHECK_NOTE_TITLE, CHECK_NOTE_MESSAGE, "Lihat nota", actions.onOpenNote, "koreksi-periksa-nota", colors, Modifier.scrolledIntoView())
         }
         reversal.error?.let { KasirFieldNote(it, "koreksi-galat", colors, isError = true, scrollsIntoView = true) }
     }

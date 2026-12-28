@@ -72,5 +72,7 @@ class CartQuantityTest {
         assertNull(typed.quantity)
         assertTrue(typed.message!!.contains("0,825 meter"))
         assertEquals(BigDecimal("0.4"), type("0,4", unitFactor = "2.5").quantity)
+        // Isi satuannya sendiri yang terlalu rinci: mengubah jumlah tidak menolong.
+        assertEquals("Isi satuan ini belum bisa dihitung. Pakai satuan meter.", type("3", unitFactor = "2.125").message)
     }
 }

@@ -19,6 +19,8 @@ import id.dagara.app.ui.statussinkron.OnSyncSucceeded
 internal fun HutangDetailRoute(
     sessionUser: SessionUser,
     supplierId: String,
+    /** Dibuka dari "Lihat pembayaran". */
+    startsAtPayments: Boolean = false,
     purchasingRepository: PurchasingRepository,
     pendingSubmissionStore: PendingSubmissionStore? = null,
     pendingFeedback: String? = null,
@@ -35,6 +37,7 @@ internal fun HutangDetailRoute(
         key = "hutang-detail-$supplierId",
         factory = HutangDetailViewModel.factory(
             supplierId = supplierId,
+            startsAtPayments = startsAtPayments,
             purchasingRepository = purchasingRepository,
             capabilities = capabilities,
             today = zone::today,

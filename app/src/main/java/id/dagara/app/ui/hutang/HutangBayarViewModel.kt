@@ -51,6 +51,8 @@ data class HutangBayarUiState(
     /** Pembayaran yang tampil sudah dikirim dan hasilnya belum pasti, jadi isinya terkunci. */
     val isUncertain: Boolean = false,
     val submitError: String? = null,
+    /** Pembayaran sebelumnya tidak bisa dipastikan dari sini, jadi riwayatnya harus dilihat sebelum mencatat lagi. */
+    val historyNotice: String? = null,
     val lastReceipt: BatchSupplierPaymentReceipt? = null,
     val today: LocalDate = LocalDate.now(),
 ) {
@@ -124,7 +126,7 @@ class HutangBayarViewModel(
         viewModelScope.launch {
             if (submitter.dropUnreadable()) {
                 _uiState.update {
-                    it.copy(submitError = "Isi pembayaran sebelumnya tidak terbaca. Lihat tab Pembayaran dulu sebelum mencatat lagi.")
+                    it.copy(historyNotice = "Isi pembayaran sebelumnya tidak terbaca. Lihat pembayarannya dulu sebelum mencatat lagi.")
                 }
             }
             submitter.uncertain()?.let { lock(it, message = null) }
@@ -316,7 +318,7 @@ class HutangBayarViewModel(
         }
 
         val sent = uncertain.takeIf { current.isUncertain }
-        _uiState.update { it.copy(isSubmitting = true, submitError = null) }
+        _uiState.update { it.copy(isSubmitting = true, submitError = null, historyNotice = null) }
         viewModelScope.launch {
             when (val result = if (sent != null) submitter.checkAgain(sent) else submitter.send(current.toPayment())) {
                 is DebtPaymentResult.Saved -> {
@@ -326,10 +328,19 @@ class HutangBayarViewModel(
                     onSuccess(result.receipt)
                 }
                 is DebtPaymentResult.Refused -> {
-                    _uiState.update { it.copy(isSubmitting = false, isUncertain = false, submitError = result.message) }
+                    _uiState.update {
+                        it.copy(
+                            isSubmitting = false,
+                            isUncertain = false,
+                            submitError = result.message.takeUnless { result.needsHistory },
+                            historyNotice = result.message.takeIf { result.needsHistory },
+                        )
+                    }
                     // Sisa tagihan bisa sudah berubah sejak kiriman yang lama.
-                    if (sent != null) loadInvoices(keepForm = true)
+                    if (sent != null || result.needsHistory) loadInvoices(keepForm = true)
                 }
+                // Hanya untuk cicilan pelanggan; bayar hutang tidak membawa shift.
+                is DebtPaymentResult.ShiftClosedTooLong -> lock(result.sent, result.message)
                 is DebtPaymentResult.Uncertain -> lock(
                     sent = result.sent,
                     message = result.message ?: "Server belum memberi jawaban pasti. Coba lagi sebentar lagi.".takeIf { sent != null },

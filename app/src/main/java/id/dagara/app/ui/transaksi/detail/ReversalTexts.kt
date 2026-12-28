@@ -29,6 +29,9 @@ internal fun ReversalDone.message(): String {
     return "$headline $money"
 }
 
+internal const val CHECK_NOTE_TITLE = "Periksa nota ini dulu"
+internal const val CHECK_NOTE_MESSAGE = "Kiriman ini tidak bisa dipastikan. Lihat status notanya dulu sebelum mencoba lagi."
+
 internal val ReversalType.title: String get() = if (this == ReversalType.VOID) "Batalkan transaksi" else "Refund"
 
 /** Isi "Barangnya" pada refund. */

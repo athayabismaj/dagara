@@ -90,7 +90,7 @@ class ReceiptDeliveryFeeTest {
     @Test fun `diskon asli tetap tampil dengan nilainya sendiri`() =
         documents(note(total = "305000", discount = "20000")).forEach { (name, lines) ->
             val discount = lines.filter { it.contains("diskon", ignoreCase = true) }
-            if (name != "WhatsApp dokumen") assertTrue("$name $discount", discount.single().contains("20.000"))
+            assertTrue("$name $discount", discount.single().contains("20.000"))
             assertEquals(name, 1, lines.count { it.contains(OUTSIDE) })
         }
 

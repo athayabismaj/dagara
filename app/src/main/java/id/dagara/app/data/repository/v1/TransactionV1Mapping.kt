@@ -95,6 +95,7 @@ internal fun CashierTransactionDto.toCashTransactionDetail(): CashTransactionDet
             quantity = item.quantity,
             priceAtTransaction = item.unitPrice.rp(),
             subtotal = item.subtotal.rp(),
+            discountAmount = item.discountAmount.rp(),
             note = item.note,
             unitCost = item.unitCost?.rp(),
             cogsSubtotal = item.cogsSubtotal?.rp(),

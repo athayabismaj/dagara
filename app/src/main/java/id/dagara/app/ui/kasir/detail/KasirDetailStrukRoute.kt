@@ -139,6 +139,7 @@ private fun KoreksiForm(note: CashTransactionDetail, form: ReversalForm, viewMod
             onRetryOwners = owners::loadOwners,
             onSubmit = { submitWithOwnerPin(viewModel, owners) },
             onDismiss = actions::close,
+            onOpenNote = actions::openNote,
         ),
     )
 }

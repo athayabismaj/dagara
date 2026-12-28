@@ -14,8 +14,8 @@ import id.dagara.app.data.remote.v1.SyncCheckoutRequestDto
 import id.dagara.app.data.remote.v1.SyncCloseCashSessionRequestDto
 import id.dagara.app.data.remote.v1.SyncEntityRefDto
 import id.dagara.app.data.remote.v1.SyncOpenCashSessionRequestDto
-import java.math.BigDecimal
-import java.math.RoundingMode
+import id.dagara.app.data.validation.requireWholeRupiah
+import id.dagara.app.data.validation.wholeRupiahOrNull
 import java.time.Instant
 import java.util.UUID
 import kotlinx.serialization.encodeToString
@@ -36,8 +36,6 @@ object SyncPayloads {
 
     fun isoInstant(epochMillis: Long): String = Instant.ofEpochMilli(epochMillis).toString()
 
-    fun rupiah(value: BigDecimal): Long = value.setScale(0, RoundingMode.HALF_UP).longValueExact()
-
     /** Sesi yang sudah punya id server dirujuk lewat serverId, sesi offline lewat clientGeneratedId. */
     fun sessionRef(session: LocalCashSessionEntity): SyncEntityRefDto =
         session.serverId?.takeIf(String::isNotBlank)?.let { SyncEntityRefDto(serverId = it) }
@@ -52,7 +50,7 @@ object SyncPayloads {
         SyncOpenCashSessionRequestDto(
             clientGeneratedId = session.clientGeneratedId,
             openedAt = isoInstant(session.openedAt),
-            openingCash = rupiah(session.startingCash.toBigDecimal()),
+            openingCash = session.startingCash.toBigDecimal().requireWholeRupiah("Modal awal"),
             note = session.openingNote?.takeIf(String::isNotBlank),
         )
     )
@@ -67,8 +65,9 @@ object SyncPayloads {
             clientGeneratedId = closeClientGeneratedId,
             sessionRef = sessionRef(session),
             closedAt = isoInstant(requireNotNull(session.closedAt) { "Sesi belum ditutup" }),
-            closingCash = rupiah(requireNotNull(session.actualCash) { "Kas akhir belum diisi" }.toBigDecimal()),
-            clientExpectedCash = session.expectedCash?.let { rupiah(it.toBigDecimal()) },
+            closingCash = requireNotNull(session.actualCash) { "Kas akhir belum diisi" }.toBigDecimal().requireWholeRupiah("Kas fisik akhir"),
+            // Hanya pembanding dari HP: bila tidak bulat karena catatan lama, dikosongkan dan server memakai hitungannya sendiri.
+            clientExpectedCash = session.expectedCash?.toBigDecimal()?.wholeRupiahOrNull(),
             note = session.closingNote?.takeIf(String::isNotBlank),
         )
 
@@ -83,7 +82,7 @@ object SyncPayloads {
                 clientGeneratedId = expense.clientGeneratedId,
                 sessionRef = sessionRef(session),
                 occurredAt = isoInstant(expense.occurredAt),
-                amount = rupiah(expense.amount.toBigDecimal()),
+                amount = expense.amount.toBigDecimal().requireWholeRupiah("Nominal kas"),
                 category = category,
                 description = description,
             )
@@ -107,7 +106,7 @@ object SyncPayloads {
                 phone = customer.phone?.takeIf(String::isNotBlank),
                 address = customer.address?.takeIf(String::isNotBlank),
                 isContractor = customer.isContractor,
-                creditLimit = rupiah(customer.creditLimit.toBigDecimal()).takeIf { it > 0 },
+                creditLimit = customer.creditLimit.toBigDecimal().requireWholeRupiah("Batas kredit").takeIf { it > 0 },
                 paymentTermDays = customer.paymentTermDays.takeIf { it > 0 },
                 deviceId = deviceId,
                 clientGeneratedId = customer.clientGeneratedId,

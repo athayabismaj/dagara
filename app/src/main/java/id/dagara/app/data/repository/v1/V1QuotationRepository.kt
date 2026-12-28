@@ -63,6 +63,7 @@ class V1QuotationRepository(
     }
 
     override suspend fun createQuotation(command: CreateQuotationCommand): RepositoryResult<QuotationDetail> {
+        fractionalDiscount(command.transactionDiscount, command.items.map { it.discountRequest })?.let { return it }
         val request = CreateQuotationV1RequestDto(
             customerId = command.customerId?.takeIf(String::isNotBlank),
             customerName = command.customerName?.trim()?.takeIf(String::isNotEmpty)?.take(150),

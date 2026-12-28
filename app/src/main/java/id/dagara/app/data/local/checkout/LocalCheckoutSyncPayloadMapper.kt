@@ -10,6 +10,8 @@ import id.dagara.app.data.remote.v1.SyncEntityRefDto
 import id.dagara.app.data.repository.v1.CheckoutV1PaymentMapper
 import id.dagara.app.data.sync.v1.SyncPayloads
 import id.dagara.app.data.sync.v1.SyncSettlementCalculator
+import id.dagara.app.data.validation.requireWholeRupiah
+import id.dagara.app.domain.pricing.PricingEngine
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.ZoneId
@@ -59,8 +61,8 @@ internal object LocalCheckoutSyncPayloadMapper {
      */
     fun fallbackData(command: LocalCheckoutCommand): OfflineCheckoutV1Data {
         val items = command.items.map { item ->
-            val gross = SyncPayloads.rupiah(item.priceAtTransaction.multiply(item.quantity))
-            val discount = SyncPayloads.rupiah(item.discount)
+            val gross = PricingEngine.roundRupiahHalfUp(item.priceAtTransaction.multiply(item.quantity))
+            val discount = item.discount.requireWholeRupiah()
             SyncCheckoutItemRequestDto(
                 productId = item.productServerId?.trim()?.takeIf(String::isNotEmpty)
                     ?: throw IllegalArgumentException("Produk ${item.productNameSnapshot} belum tersinkron dengan server."),
@@ -71,7 +73,7 @@ internal object LocalCheckoutSyncPayloadMapper {
                 discount = if (discount > 0) CheckoutDiscountDto("FIXED_AMOUNT", BigDecimal.valueOf(discount)) else null,
                 grossAmount = gross,
                 discountAmount = discount,
-                subtotal = SyncPayloads.rupiah(item.subtotal),
+                subtotal = item.subtotal.requireWholeRupiah(),
                 note = item.note?.trim()?.takeIf(String::isNotEmpty),
             )
         }
@@ -84,7 +86,7 @@ internal object LocalCheckoutSyncPayloadMapper {
                 lines.map { line ->
                     CheckoutPaymentRequestDto(
                         method = CheckoutV1PaymentMapper.method(line.method) ?: line.method.trim().uppercase(),
-                        amount = SyncPayloads.rupiah(line.amount),
+                        amount = line.amount.requireWholeRupiah(),
                         reference = line.reference?.trim()?.takeIf(String::isNotEmpty),
                     )
                 }
@@ -94,14 +96,14 @@ internal object LocalCheckoutSyncPayloadMapper {
                 } else {
                     CheckoutV1PaymentMapper.method(command.paymentMethod) ?: CheckoutV1PaymentMapper.CASH
                 }
-                listOf(CheckoutPaymentRequestDto(method = method, amount = SyncPayloads.rupiah(command.paidAmount)))
+                listOf(CheckoutPaymentRequestDto(method = method, amount = command.paidAmount.requireWholeRupiah()))
             } else {
                 emptyList()
             }
         }
         val grossSubtotal = items.sumOf { it.grossAmount }
         val itemDiscountTotal = items.sumOf { it.discountAmount }
-        val total = SyncPayloads.rupiah(command.total)
+        val total = command.total.requireWholeRupiah()
         val settlement = SyncSettlementCalculator.settle(paymentType, payments, total).getOrThrow()
         return OfflineCheckoutV1Data(
             items = items,
@@ -110,10 +112,10 @@ internal object LocalCheckoutSyncPayloadMapper {
             totals = SyncCheckoutTotalsDto(
                 grossSubtotal = grossSubtotal,
                 itemDiscountTotal = itemDiscountTotal,
-                transactionDiscountAmount = (SyncPayloads.rupiah(command.discount) - itemDiscountTotal).coerceAtLeast(0),
-                taxableBase = SyncPayloads.rupiah(command.taxableBase),
-                taxAmount = SyncPayloads.rupiah(command.taxAmount),
-                roundingAmount = SyncPayloads.rupiah(command.roundingAmount),
+                transactionDiscountAmount = (command.discount.requireWholeRupiah() - itemDiscountTotal).coerceAtLeast(0),
+                taxableBase = command.taxableBase.requireWholeRupiah(),
+                taxAmount = command.taxAmount.requireWholeRupiah(),
+                roundingAmount = command.roundingAmount.requireWholeRupiah(),
                 total = total,
                 paidAmount = settlement.paidAmount,
                 changeAmount = settlement.changeAmount,

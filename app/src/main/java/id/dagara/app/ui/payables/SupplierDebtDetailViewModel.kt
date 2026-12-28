@@ -10,7 +10,7 @@ import id.dagara.app.data.model.SupplierPaymentEntry
 import id.dagara.app.data.remote.UserFacingErrorMapper
 import id.dagara.app.data.repository.PurchasingRepository
 import id.dagara.app.data.repository.RepositoryResult
-import id.dagara.app.ui.common.parseWholeRupiahOrExactRemainingInput
+import id.dagara.app.ui.common.parseWholeRupiahInput
 import id.dagara.app.ui.common.sanitizeWholeRupiahInput
 import id.dagara.app.ui.common.toNormalizedIdempotencyNumber
 import id.dagara.app.ui.common.toWholeRupiahInputText
@@ -236,7 +236,7 @@ internal class SupplierDebtDetailViewModel(
     fun submitPayment() {
         val state = _uiState.value
         val payable = state.selectedPayable ?: return
-        val amount = parseWholeRupiahOrExactRemainingInput(state.paymentAmountInput, payable.remainingAmount)
+        val amount = parseWholeRupiahInput(state.paymentAmountInput)
             ?: return setActionError("Nominal pembayaran wajib diisi dengan angka valid.")
 
         if (amount <= BigDecimal.ZERO) return setActionError("Nominal pembayaran harus lebih dari nol.")

@@ -200,16 +200,11 @@ object ReceiptEscPosFormatter {
         builder.lineSeparator('-')
 
         // 4. Totals & Payment Summary
-        val grossSubtotal = transaction.items.fold(BigDecimal.ZERO) { acc, item ->
-            acc.add(item.priceAtTransaction.multiply(item.quantity))
-        }
-        val totalItemSubtotal = transaction.items.fold(BigDecimal.ZERO) { acc, item ->
-            acc.add(item.subtotal)
-        }
-        val itemDiscount = grossSubtotal.subtract(totalItemSubtotal).coerceAtLeast(BigDecimal.ZERO)
-        val adjustments = transaction.receiptAdjustments()
-        val diskonNota = adjustments.noteDiscount
-        val deliveryFee = adjustments.deliveryFeeInTotal
+        val totals = transaction.receiptTotals()
+        val grossSubtotal = totals.subtotal
+        val itemDiscount = totals.itemDiscount
+        val diskonNota = totals.noteDiscount
+        val deliveryFee = totals.deliveryFeeInTotal
         val hasTaxInfo = transaction.taxEnabled &&
             (transaction.taxAmount > BigDecimal.ZERO || transaction.taxableBase > BigDecimal.ZERO)
         val hasRounding = transaction.roundingAmount.compareTo(BigDecimal.ZERO) != 0
@@ -246,8 +241,8 @@ object ReceiptEscPosFormatter {
         builder.bold(true)
             .twoColumn("TOTAL", formatMoney(transaction.total))
             .bold(false)
-        if (adjustments.deliveryFeeOutsideTotal > BigDecimal.ZERO) {
-            val feeText = formatMoney(adjustments.deliveryFeeOutsideTotal)
+        if (totals.deliveryFeeOutsideTotal > BigDecimal.ZERO) {
+            val feeText = formatMoney(totals.deliveryFeeOutsideTotal)
             if (DELIVERY_FEE_OUTSIDE_TOTAL_LABEL.length + feeText.length < builder.maxCharsPerLine) {
                 builder.twoColumn(DELIVERY_FEE_OUTSIDE_TOTAL_LABEL, feeText)
             } else {

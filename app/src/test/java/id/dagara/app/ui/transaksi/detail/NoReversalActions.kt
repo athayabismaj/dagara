@@ -14,4 +14,5 @@ internal object NoReversalActions : ReversalActions {
     override fun onApprovalGranted(grant: ManagerApprovalGrant) = Unit
     override fun cancelApproval() = Unit
     override fun dismissDone() = Unit
+    override fun openNote() = Unit
 }

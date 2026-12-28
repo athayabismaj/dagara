@@ -8,7 +8,7 @@ import id.dagara.app.data.model.receiptNumber
 import id.dagara.app.data.model.remainingAmount
 import id.dagara.app.data.printer.DELIVERY_FEE_LABEL
 import id.dagara.app.data.printer.DELIVERY_FEE_OUTSIDE_TOTAL_NOTE
-import id.dagara.app.data.printer.receiptAdjustments
+import id.dagara.app.data.printer.receiptTotals
 import id.dagara.app.data.remote.dto.ReceiptBankAccountDto
 import id.dagara.app.ui.common.toDisplayDateTime
 import id.dagara.app.ui.common.toRupiahText
@@ -61,16 +61,11 @@ object WhatsAppReceiptHelper {
             }
         }
         sb.appendLine("--------------------------------")
-        val grossSubtotal = transaction.items.fold(BigDecimal.ZERO) { acc, item ->
-            acc.add(item.priceAtTransaction.multiply(item.quantity))
-        }
-        val totalItemSubtotal = transaction.items.fold(BigDecimal.ZERO) { acc, item ->
-            acc.add(item.subtotal)
-        }
-        val itemDiscount = grossSubtotal.subtract(totalItemSubtotal).coerceAtLeast(BigDecimal.ZERO)
-        val adjustments = transaction.receiptAdjustments()
-        val diskonNota = adjustments.noteDiscount
-        val deliveryFee = adjustments.deliveryFeeInTotal
+        val totals = transaction.receiptTotals()
+        val grossSubtotal = totals.subtotal
+        val itemDiscount = totals.itemDiscount
+        val diskonNota = totals.noteDiscount
+        val deliveryFee = totals.deliveryFeeInTotal
         val hasTaxInfo = transaction.taxEnabled &&
             (transaction.taxAmount > BigDecimal.ZERO || transaction.taxableBase > BigDecimal.ZERO)
         val hasRounding = transaction.roundingAmount.compareTo(BigDecimal.ZERO) != 0
@@ -104,8 +99,8 @@ object WhatsAppReceiptHelper {
             }
         }
         sb.appendLine("*TOTAL BELANJA : ${transaction.total.toRupiahText()}*")
-        if (adjustments.deliveryFeeOutsideTotal > BigDecimal.ZERO) {
-            sb.appendLine("$DELIVERY_FEE_LABEL  : ${adjustments.deliveryFeeOutsideTotal.toRupiahText()} $DELIVERY_FEE_OUTSIDE_TOTAL_NOTE")
+        if (totals.deliveryFeeOutsideTotal > BigDecimal.ZERO) {
+            sb.appendLine("$DELIVERY_FEE_LABEL  : ${totals.deliveryFeeOutsideTotal.toRupiahText()} $DELIVERY_FEE_OUTSIDE_TOTAL_NOTE")
         }
 
         val checkoutPayments = transaction.payments.filter {

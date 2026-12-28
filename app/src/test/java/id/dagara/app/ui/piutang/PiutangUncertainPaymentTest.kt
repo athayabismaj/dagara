@@ -37,6 +37,32 @@ class PiutangUncertainPaymentTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
+    @Test
+    fun aReusedKey_stopsSendingAndPointsToTheHistory() = runTest(dispatcher) {
+        server.paymentAnswer = PaymentAnswer.error(409, "IDEMPOTENCY_KEY_REUSED")
+        val vm = open()
+        vm.onAmountChanged("400")
+        submit(vm)
+        assertEquals("Pembayaran ini mungkin sudah tersimpan. Lihat pembayarannya dulu sebelum mencatat lagi.", vm.uiState.value.historyNotice)
+        assertEquals("tidak ditulis dua kali", null, vm.uiState.value.submitError)
+        assertEquals(false, vm.uiState.value.isUncertain)
+        assertEquals(400L, vm.uiState.value.enteredAmount)
+        assertEquals("tidak mengirim sendiri", 1, server.sentPayments.size)
+        assertTrue(store.records.isEmpty())
+
+        server.paymentAnswer = PaymentAnswer()
+        submit(vm)
+        assertEquals(null, vm.uiState.value.historyNotice)
+        assertEquals(2, server.sentPayments.map { it.getValue("idempotencyKey") }.toSet().size)
+    }
+
+    @Test
+    fun anUnreadableRecord_pointsToTheHistory() = runTest(dispatcher) {
+        val scope = "receivable-pay:cust-1:batch"
+        store.records[scope] = PendingSubmissionRecord(scope, "k", "rusak", status = PendingSubmissionStatus.IN_FLIGHT, createdAt = 1L, updatedAt = 1L)
+        assertEquals("Isi pembayaran sebelumnya tidak terbaca. Lihat pembayarannya dulu sebelum mencatat lagi.", open().uiState.value.historyNotice)
+    }
+
     /** Membuka halaman bayar; memanggilnya lagi sama dengan membuka ulang aplikasi. */
     private fun TestScope.open(noteId: String? = null): PiutangBayarViewModel = PiutangBayarViewModel(
         customerId = "cust-1",

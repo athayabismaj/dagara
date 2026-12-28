@@ -10,7 +10,8 @@ import java.util.Locale
  * Port 1:1 dari `dagara-be/internal/pricing` (pricing.go, discount.go, rounding.go).
  *
  * Urutan langkah, aturan pembulatan (HALF_UP menjauhi nol), dan pesan validasi
- * sengaja disamakan dengan backend; paritas dijaga oleh `PricingEngineGoldenTest`
+ * sengaja disamakan dengan backend; paritas dijaga oleh `PricingEngineServerExamplesTest` (600 keranjang acak yang
+ * dijawab server) dan `PricingEngineGoldenTest`
  * (salinan 30 golden case + 7 validasi + fingerprint dari `pricing_test.go`).
  *
  * Fungsi murni tanpa dependensi Android. Melempar [PricingException] untuk input tidak sah.
@@ -410,7 +411,8 @@ object PricingEngine {
 
     /**
      * Pembulatan tunai hanya bila `PAID` + ada pembayaran tunai + total > 0 + unit 100/500/1000.
-     * Mengembalikan (roundingAmount, finalTotal).
+     * Bila hasil pembulatan menjadi 0, total sebelum pembulatan yang ditagih: belanja kecil tidak pernah
+     * menjadi gratis. Mengembalikan (roundingAmount, finalTotal).
      */
     fun computeCashRounding(
         totalBeforeRounding: Long,
@@ -431,6 +433,7 @@ object PricingEngine {
             CashRoundingRule.UP -> base + unit
             CashRoundingRule.NEAREST -> if (rem * 2 >= unit) base + unit else base
         }
+        if (rounded == 0L) return 0L to totalBeforeRounding
         return (rounded - totalBeforeRounding) to rounded
     }
 

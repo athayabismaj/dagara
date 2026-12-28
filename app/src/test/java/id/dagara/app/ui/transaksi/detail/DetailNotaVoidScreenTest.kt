@@ -129,6 +129,16 @@ class DetailNotaVoidScreenTest {
         assertEquals(1, opened)
     }
 
+    @Test fun `kunci terpakai menautkan ke notanya tanpa mengaku belum dibatalkan`() {
+        var opened = 0
+        show(active, VoidPurchaseUiState(isOpen = true, reason = "Salah jumlah", error = VoidError.CheckNote), VoidPurchaseActions(onOpenNote = { opened++ }))
+        capture("periksa_nota_hp_terang", isDialogShown = true)
+        composeRule.onNodeWithText("Periksa nota ini dulu").assertIsDisplayed()
+        composeRule.onNodeWithText("Belum dibatalkan").assertDoesNotExist()
+        composeRule.onNodeWithText("Lihat nota").performClick()
+        assertEquals(1, opened)
+    }
+
     @Test fun `belum pasti hanya bisa periksa lagi`() {
         var checked = 0
         val unknown = VoidPurchaseUiState(isOpen = true, reason = "Salah jumlah", phase = VoidPhase.UNCONFIRMED)

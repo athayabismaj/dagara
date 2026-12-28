@@ -273,6 +273,8 @@ data class CashTransactionItem(
     val quantity: BigDecimal,
     val priceAtTransaction: BigDecimal,
     val subtotal: BigDecimal,
+    /** Diskon baris ini yang tercatat; `null` pada nota lama yang tidak menyimpannya, dan jangan ditebak dari harga. */
+    val discountAmount: BigDecimal? = null,
     val note: String? = null,
     val unitCost: BigDecimal? = null,
     val cogsSubtotal: BigDecimal? = null,

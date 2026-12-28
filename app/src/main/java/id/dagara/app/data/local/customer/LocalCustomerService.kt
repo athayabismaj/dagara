@@ -12,6 +12,7 @@ import id.dagara.app.data.model.Customer
 import id.dagara.app.data.model.CustomerCommand
 import id.dagara.app.data.repository.v1.toOfflineCustomer
 import id.dagara.app.data.sync.v1.SyncPayloads
+import id.dagara.app.data.validation.requireWholeRupiah
 
 /**
  * Pelanggan baru saat offline: disimpan lokal dan diantrekan `POST /customers`
@@ -38,7 +39,7 @@ class LocalCustomerService(
             address = command.address?.trim()?.takeIf(String::isNotEmpty),
             isContractor = command.isContractor,
             creditAllowed = command.creditLimit.signum() > 0,
-            creditLimit = ScaledDecimal2.ofExact(command.creditLimit.setScale(2)),
+            creditLimit = ScaledDecimal2.ofWhole(command.creditLimit.requireWholeRupiah("Batas kredit")),
             paymentTermDays = command.paymentTermDays,
             isActive = true,
             syncStatus = SyncStatus.PENDING,

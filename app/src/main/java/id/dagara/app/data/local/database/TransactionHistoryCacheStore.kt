@@ -52,6 +52,7 @@ internal data class CachedTransactionItemPayload(
     @Serializable(with = BigDecimalStringSerializer::class) val quantity: BigDecimal,
     @Serializable(with = BigDecimalStringSerializer::class) val priceAtTransaction: BigDecimal,
     @Serializable(with = BigDecimalStringSerializer::class) val subtotal: BigDecimal,
+    @Serializable(with = BigDecimalStringSerializer::class) val discountAmount: BigDecimal? = null,
     val note: String? = null,
 )
 
@@ -270,6 +271,7 @@ class RoomTransactionHistoryCacheStore(
                                 quantity = item.quantity,
                                 priceAtTransaction = item.priceAtTransaction,
                                 subtotal = item.subtotal,
+                                discountAmount = item.discountAmount,
                                 note = item.note,
                             )
                         },
@@ -614,6 +616,7 @@ internal fun CachedServerTransactionEntity.toCashTransactionDetail(): CashTransa
                 quantity = item.quantity,
                 priceAtTransaction = item.priceAtTransaction,
                 subtotal = item.subtotal,
+                discountAmount = item.discountAmount,
                 note = item.note,
             )
         },

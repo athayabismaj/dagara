@@ -188,4 +188,19 @@ class CheckoutReorderPlannerTest {
         assertEquals("palet", plan.items.first().unitName)
         assertEquals(1, plan.adjustedItems.size)
     }
+
+    @Test
+    fun `harga satuan kedua yang dibulatkan server tidak dianggap berubah`() {
+        val roll = sampleProduct("p1", "Kabel", price = "12349", stock = "100").let {
+            it.copy(product = it.product.copy(secondaryUnitId = "u2", secondaryUnitName = "roll", secondaryUnitFactor = BigDecimal("5.85")))
+        }
+        fun plan(soldAt: String) = buildCheckoutReorderPlan(
+            transactionItems = listOf(sampleTxItem("p1", "Kabel", "2", priceAtTransaction = soldAt).copy(unitId = "u2")),
+            resolvedProducts = mapOf("p1" to roll),
+        )
+        // 12.349 x 5,85 = 72.241,65; server menyimpannya sebagai 72.242.
+        assertEquals(emptyList<String>(), plan("72242").priceUpdatedItems)
+        assertEquals("72242", plan("72242").items.single().unitPrice.toPlainString())
+        assertEquals(listOf("Kabel"), plan("72000").priceUpdatedItems)
+    }
 }

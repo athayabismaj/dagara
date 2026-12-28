@@ -30,8 +30,14 @@ import id.dagara.app.ui.theme.rememberDagaraColors
 
 /** Yang harus diketahui kasir sebelum mengisi: shiftnya, dan sisa piutang yang berubah. */
 @Composable
-internal fun BayarPiutangNotices(state: PiutangBayarUiState, onOpenShift: () -> Unit, onCheckShift: () -> Unit, colors: DagaraColorTokens) {
-    if (state.isUncertain || state.isRecorded) return
+internal fun BayarPiutangNotices(
+    state: PiutangBayarUiState,
+    onOpenShift: () -> Unit,
+    onCheckShift: () -> Unit,
+    colors: DagaraColorTokens,
+    shiftChoice: ShiftChoiceActions = ShiftChoiceActions(),
+) {
+    if ((state.isUncertain && !state.needsShiftChoice) || state.isRecorded) return
     Column(modifier = Modifier.padding(bottom = if (state.hasNotices) 16.dp else 0.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         state.remainingChange?.let { change ->
             Text(
@@ -40,12 +46,15 @@ internal fun BayarPiutangNotices(state: PiutangBayarUiState, onOpenShift: () -> 
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("piutang-bayar-sisa-berubah"),
             )
         }
+        if (state.needsShiftChoice) PilihanShiftLamaCard(state, shiftChoice, colors)
         if (!state.needsShiftNotice) return@Column
         val isChecking = state.isCheckingShift
+        // Metode kiriman yang menunggu pilihan sudah terkunci.
+        val otherMethods = if (state.needsShiftChoice) "" else " Transfer dan QRIS tetap bisa."
         when (state.shift) {
             ReceivingShift.CLOSED -> KasirNoticeCard(
                 title = "Buka shift dulu untuk menerima tunai",
-                message = "Uangnya dicatat di shift yang sedang terbuka. Transfer dan QRIS tetap bisa tanpa shift.",
+                message = "Uangnya dicatat di shift yang sedang terbuka.$otherMethods",
                 actionLabel = "Buka shift",
                 onAction = onOpenShift,
                 testTag = "piutang-bayar-tanpa-shift",
@@ -53,15 +62,15 @@ internal fun BayarPiutangNotices(state: PiutangBayarUiState, onOpenShift: () -> 
             )
             ReceivingShift.NOT_SENT -> KasirNoticeCard(
                 title = "Shift ini belum terkirim",
-                message = "Kirim dulu supaya tunainya masuk ke shift ini. Transfer dan QRIS tetap bisa.",
-                actionLabel = if (isChecking) "Mengirim…" else "Kirim sekarang",
+                message = "Cicilan tunai ditahan karena server belum menerima shift ini. Isianmu tetap ada.$otherMethods",
+                actionLabel = if (isChecking) "Mengirim…" else "Coba lagi",
                 onAction = { if (!isChecking) onCheckShift() },
                 testTag = "piutang-bayar-shift-belum-terkirim",
                 colors = colors,
             )
             else -> KasirNoticeCard(
                 title = "Shift belum bisa diperiksa",
-                message = "Tunai hanya tersimpan bila shiftmu sudah terbuka.",
+                message = "Cicilan tunai ditahan karena belum diketahui shift mana yang menerima uangnya. Isianmu tetap ada.$otherMethods",
                 actionLabel = if (isChecking) "Memeriksa…" else "Coba lagi",
                 onAction = { if (!isChecking) onCheckShift() },
                 testTag = "piutang-bayar-shift-tidak-diketahui",
@@ -74,7 +83,7 @@ internal fun BayarPiutangNotices(state: PiutangBayarUiState, onOpenShift: () -> 
 private val PiutangBayarUiState.needsShiftNotice: Boolean
     get() = isOnline && method == PiutangPaymentMethod.TUNAI && shift in setOf(ReceivingShift.CLOSED, ReceivingShift.NOT_SENT, ReceivingShift.UNKNOWN)
 
-private val PiutangBayarUiState.hasNotices: Boolean get() = remainingChange != null || needsShiftNotice
+private val PiutangBayarUiState.hasNotices: Boolean get() = remainingChange != null || needsShiftChoice || needsShiftNotice
 
 /** Akibat pembayaran ini, tepat di bawah isiannya. */
 @Composable

@@ -14,10 +14,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,6 +37,7 @@ import id.dagara.app.ui.keuangan.formatRupiahFull
 import id.dagara.app.ui.keuangan.keuanganTextStyle
 import id.dagara.app.ui.keuangan.shared.EmptyStateBlock
 import id.dagara.app.ui.keuangan.shared.HeaderIconButton
+import id.dagara.app.ui.keuangan.shared.TagihanCheckHistoryNotice
 import id.dagara.app.ui.keuangan.shared.TagihanFifoNotesCard
 import id.dagara.app.ui.keuangan.shared.TagihanFifoNotesHeader
 import id.dagara.app.ui.keuangan.shared.TagihanPartyHeader
@@ -44,6 +47,8 @@ import id.dagara.app.ui.keuangan.shared.TagihanPayOfflineBanner
 import id.dagara.app.ui.keuangan.shared.TagihanUncertainPaymentNotice
 import id.dagara.app.ui.piutang.components.BayarPiutangNotices
 import id.dagara.app.ui.piutang.components.BayarPiutangOutcome
+import id.dagara.app.ui.piutang.components.JanganCatatSheet
+import id.dagara.app.ui.piutang.components.ShiftChoiceActions
 import id.dagara.app.ui.theme.DagaraColorTokens
 import id.dagara.app.ui.theme.DagaraSystemBarAppearance
 import id.dagara.app.ui.theme.DarkDagaraColors
@@ -66,10 +71,17 @@ internal fun PiutangBayarScreen(
     onRetryLoad: () -> Unit,
     onOpenShift: () -> Unit = {},
     onCheckShift: () -> Unit = {},
+    shiftChoice: ShiftChoiceActions = ShiftChoiceActions(),
+    onOpenHistory: () -> Unit = {},
     colors: DagaraColorTokens = rememberDagaraColors(),
     modifier: Modifier = Modifier,
 ) {
     val preview = state.preview
+    val listState = rememberLazyListState()
+    // Kabarnya berada di atas isian, sedangkan tombol yang baru ditekan ada di bawah.
+    LaunchedEffect(state.needsShiftChoice, state.historyNotice) {
+        if (state.needsShiftChoice || state.historyNotice != null) listState.animateScrollToItem(0)
+    }
     val noteInputs = remember(state.invoices) { state.invoices.map { it.toFifoNoteInput() } }
 
     DagaraSystemBarAppearance(
@@ -148,6 +160,7 @@ internal fun PiutangBayarScreen(
                         }
                     } else {
                         LazyColumn(
+                            state = listState,
                             modifier = Modifier.weight(1f).fillMaxWidth(),
                             contentPadding = PaddingValues(
                                 start = gutter,
@@ -165,7 +178,11 @@ internal fun PiutangBayarScreen(
                                 )
                             }
 
-                            if (state.isUncertain) {
+                            state.historyNotice?.let { message ->
+                                item(key = "pay-check-history") { TagihanCheckHistoryNotice(message, onOpenHistory, colors, "piutang-bayar-periksa-riwayat") }
+                            }
+
+                            if (state.isUncertain && !state.needsShiftChoice) {
                                 item(key = "pay-uncertain") {
                                     TagihanUncertainPaymentNotice(
                                         amount = state.enteredAmount,
@@ -191,7 +208,7 @@ internal fun PiutangBayarScreen(
 
                             if (state.isForCashier) {
                                 item(key = "pay-cashier-notices") {
-                                    BayarPiutangNotices(state, onOpenShift, onCheckShift, colors)
+                                    BayarPiutangNotices(state, onOpenShift, onCheckShift, colors, shiftChoice)
                                 }
                             }
 
@@ -270,10 +287,12 @@ internal fun PiutangBayarScreen(
                         gutter = gutter,
                         colors = colors,
                         testTagPrefix = "piutang-bayar",
-                        isUncertain = state.isUncertain,
+                        isUncertain = state.isUncertain && !state.needsShiftChoice,
                         waitingText = when {
+                            state.needsShiftChoice -> "Belum tersimpan. Pilih dulu di atas."
                             !state.isWaitingForShift -> null
                             state.shift == ReceivingShift.CLOSED -> "Buka shift dulu untuk tunai"
+                            state.shift == ReceivingShift.UNKNOWN -> "Tunai ditahan, shift belum bisa diperiksa"
                             else -> "Kirim shift dulu untuk tunai"
                         },
                         onSubmit = onSubmit,
@@ -281,6 +300,7 @@ internal fun PiutangBayarScreen(
                 }
             }
         }
+        if (state.isConfirmingNotToRecord) JanganCatatSheet(state, shiftChoice, colors)
     }
 }
 

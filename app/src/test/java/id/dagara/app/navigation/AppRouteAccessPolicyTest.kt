@@ -261,6 +261,8 @@ class AppRouteAccessPolicyTest {
             AppRoute.SupplierDebts.tagihanRoute,
             AppRoute.SupplierDebts.pembayaranRoute,
             AppRoute.SupplierDebtDetail.createRoute("sup-1"),
+            AppRoute.SupplierDebtDetail.paymentsRoute("sup-1"),
+            AppRoute.SupplierDebtDetail.routePattern,
             AppRoute.SupplierDebtPaymentForm.createRoute("sup-1"),
             AppRoute.SupplierDebtPaymentForm.createRoute("sup-1", "pay-1"),
             AppRoute.OpeningSupplierDebtForm.createRoute(),

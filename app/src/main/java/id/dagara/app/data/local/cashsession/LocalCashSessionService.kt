@@ -3,7 +3,6 @@ package id.dagara.app.data.local.cashsession
 import androidx.room.withTransaction
 import id.dagara.app.data.cash.PhoneShift
 import id.dagara.app.data.cash.ShiftCashReader
-import id.dagara.app.data.local.checkout.exceedsMaxBaseQuantityScale
 import id.dagara.app.data.local.database.TbTerminalDatabase
 import id.dagara.app.data.local.entity.LocalCashSessionEntity
 import id.dagara.app.data.local.entity.SyncQueueEntity
@@ -13,6 +12,7 @@ import id.dagara.app.data.local.model.SyncOperation
 import id.dagara.app.data.local.model.SyncStatus
 import id.dagara.app.data.sync.TrustedOfflineClock
 import id.dagara.app.data.sync.v1.SyncPayloads
+import id.dagara.app.data.validation.isWholeRupiah
 import id.dagara.app.navigation.AppAccessPolicy
 import java.math.BigDecimal
 import java.time.ZoneId
@@ -107,8 +107,8 @@ class LocalCashSessionService(
         if (closingCash < BigDecimal.ZERO) {
             return LocalCashSessionResult.Failed("Kas fisik akhir tidak boleh kurang dari nol.")
         }
-        if (exceedsMaxBaseQuantityScale(closingCash)) {
-            return LocalCashSessionResult.Failed("Kas fisik akhir maksimal 2 angka desimal.")
+        if (!closingCash.isWholeRupiah()) {
+            return LocalCashSessionResult.Failed("Kas fisik akhir harus rupiah bulat.")
         }
 
         return runCatching {
@@ -191,7 +191,7 @@ class LocalCashSessionService(
     private fun validateOpenInput(cashierUserId: String, startingCash: BigDecimal): String? {
         if (cashierUserId.isBlank()) return "Kasir sesi lokal belum valid."
         if (startingCash < BigDecimal.ZERO) return "Modal awal tidak boleh kurang dari nol."
-        if (exceedsMaxBaseQuantityScale(startingCash)) return "Modal awal maksimal 2 angka desimal."
+        if (!startingCash.isWholeRupiah()) return "Modal awal harus rupiah bulat."
         return null
     }
 

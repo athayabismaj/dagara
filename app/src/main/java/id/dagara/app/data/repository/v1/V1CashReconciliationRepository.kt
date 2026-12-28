@@ -39,8 +39,8 @@ import id.dagara.app.data.repository.CashReconciliationRepository
 import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.repository.toRepositoryResult
 import id.dagara.app.data.sync.BackendHealthMonitor
+import id.dagara.app.data.validation.wholeRupiahOrNull
 import java.math.BigDecimal
-import java.math.RoundingMode
 import java.time.ZoneId
 import java.util.Locale
 import kotlinx.coroutines.async
@@ -141,7 +141,7 @@ class V1CashReconciliationRepository(
         endingCashPhysical: BigDecimal,
         notes: String?,
     ): RepositoryResult<CashSession> {
-        val closingCash = endingCashPhysical.toWholeRupiahOrNull()
+        val closingCash = endingCashPhysical.wholeRupiahOrNull()?.takeIf { it >= 0 }
             ?: return validationError("Kas fisik harus rupiah bulat dan tidak negatif.")
         val note = notes?.trim()?.takeIf(String::isNotEmpty)
         return safeApiCall {
@@ -495,11 +495,6 @@ internal fun TransactionRefundV1Dto.toRefundResult(
     createdAt = createdAt,
     idempotentReplay = replay,
 )
-
-internal fun BigDecimal.toWholeRupiahOrNull(): Long? {
-    if (signum() < 0) return null
-    return runCatching { setScale(0, RoundingMode.UNNECESSARY).longValueExact() }.getOrNull()
-}
 
 internal fun CashSessionDto.toCashSession(zone: ZoneId): CashSession = CashSession(
     id = id,

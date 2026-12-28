@@ -28,7 +28,7 @@ Temuan berikut diidentifikasi saat pengerjaan Fase B1b namun tidak diubah pada f
 Temuan berikut diidentifikasi saat pengerjaan Fase B1c namun tidak diubah pada fase ini agar ruang lingkup tetap terisolasi:
 
 - [SELESAI] (dibuktikan `DuaSatuanSatuNotaTest`, `feat/redesign-kasir-k5b`: 1 palet dan 3 sak barang yang sama terjual dalam satu nota, online dan offline; server hanya menolak pasangan produk dan satuan yang sama persis) Menggabungkan baris keranjang dengan `productId` sama (satuan dasar + satuan sekunder) menjadi satu baris satuan dasar pada checkout online — app/src/main/java/id/dagara/app/ui/checkout/OnlineCheckoutQuantityResolver.kt, app/src/main/java/id/dagara/app/ui/checkout/CheckoutViewModel.kt — Saat ini keranjang berisi produk sama dalam satuan dasar + sekunder diblokir sebelum preview/submit online agar sesuai validasi backend online (jalur sync offline `/api/sales/checkout/sync` sudah mendukung item duplikat `productId`) — Fase B2
-- [SEDANG] Kebijakan rupiah bulat end-to-end (harga, pajak, diskon, total) — fase backend tersendiri; putuskan aturan pembulatan memakai rounding settings toko.
+- [SELESAI di aplikasi] (`fix/rupiah-bulat`) Kebijakan rupiah bulat end-to-end. Aturannya di `CLAUDE.md`, sisa untuk server di bagian "Rupiah bulat".
 - [SELESAI] (layarnya sudah diganti Edit harga; "15.000" terbaca 15000, dijaga `EditHargaFormTest`) AdminPriceManagementScreen: input diskon harga katalog kemungkinan membaca '15.000' sebagai 15 — masuk fase rupiah bulat end-to-end.
 
 ## Selesai di Fase B2a
@@ -263,8 +263,8 @@ Daftar lain yang masih berhenti sebelum data terakhir, dan sisa temuan saat memp
   tetapi totalnya hanya dari baris yang termuat. Perlu total per filter dari server.
 - [SEDANG] Backend: `GET /receivables/summary/customers` tidak punya `search`, `sort`, maupun total menurut filter. Akibatnya aplikasi harus
   memuat semua pelanggan dulu sebelum bisa mencari nama atau menghitung hasil filter.
-- [SEDANG] Cicilan tunai yang belum pasti lalu diperiksa saat shift lain sudah dibuka: bila kiriman pertama ternyata tidak sampai, uangnya
-  tercatat di laci shift yang sekarang terbuka. Uangnya tidak ganda, tetapi laci shift lama akan kurang catat.
+- [SELESAI] (`fix/rupiah-bulat`) Cicilan tunai yang belum pasti lalu diperiksa saat shift lain sudah dibuka tetap dicatat di shift yang
+  menerima uangnya. Bila shift itu sudah ditutup lebih dari 48 jam, kasir memilih mencatatnya di shift terbuka atau tidak mencatatnya.
 - [SELESAI] (`fix/wajib-sebelum-uji-coba`) Kiriman yang lebih tua dari ingatan server (30 hari) diputuskan lewat riwayat, tidak lagi dijawab "tidak tersimpan".
 - [RENDAH] Daftar Piutang dan Hutang digambar sebagai satu bagian `LazyColumn`, dan pemilih pelanggan di Tagih WhatsApp digambar sekaligus.
   Terasa berat bila pelanggannya ratusan.
@@ -301,7 +301,7 @@ Daftar lain yang masih berhenti sebelum data terakhir, dan sisa temuan saat memp
 - [SEDANG] Backend: `POST /sales/quotations` belum menerima kunci pencegah ganda. Aplikasi mencegah ketuk dua kali dan tidak mengirim ulang
   sendiri; setelah jawaban hilang kasir diminta memeriksa daftar Penawaran dulu.
 - [SELESAI di aplikasi] (`fix/wajib-sebelum-uji-coba`) Piutang 0 dari jawaban `PATCH /customers/{id}` dan mengaktifkan pelanggan tidak lagi disimpan. Backend-nya
-  tetap perlu diperbaiki, lihat bagian "Wajib sebelum uji coba".
+  sudah diperbaiki juga.
 - [SELESAI] (`fix/wajib-sebelum-uji-coba`) Isian jumlah "1.500" dibaca 1.500 di seluruh aplikasi, dan artinya ditulis di bawah kolom (`NumberInput`).
 - [RENDAH] Backend: ringkasan penawaran tidak membawa jumlah barang, dan daftarnya tidak bisa diurutkan di server. Untuk "Terlama" dan
   "Nilai terbesar" aplikasi memuat semua halaman dulu.
@@ -312,15 +312,16 @@ Daftar lain yang masih berhenti sebelum data terakhir, dan sisa temuan saat memp
 
 Backend, kontrak terkecil yang diusulkan:
 
-- [SEDANG] `PATCH /customers/{id}` dan `PATCH /customers/{id}/activate` mengirim `outstandingAmount` yang dihitung, sama dengan `GET /customers/{id}`.
-  Sekarang `mapCustomerRow` (`customer_repo.go`) selalu mengisi 0. Bentuk jawabannya tidak berubah.
-- [SEDANG] `POST /receivable-payments` dan `/receivable-payments/batch` menerima `cashSessionId` opsional (kasir, `method: CASH`): shift yang
+- [SELESAI di backend] `PATCH /customers/{id}` dan `PATCH /customers/{id}/activate` mengirim `outstandingAmount` yang dihitung, sama dengan `GET /customers/{id}`.
+  Bentuk jawabannya tidak berubah.
+- [SELESAI di backend dan aplikasi] `POST /receivable-payments` dan `/receivable-payments/batch` menerima `cashSessionId` opsional (kasir, `method: CASH`): shift yang
   menerima uangnya. Kunci kiriman tetap dicari lebih dulu. Shift itu masih terbuka: sama seperti sekarang. Sudah ditutup: cicilan menyusul ke
   shift itu dan kas seharusnya dihitung ulang, sama dengan kas masuk susulan di `sync_cash_entry.go`. Bukan shift kasir itu atau tidak
   ada: `409 CASH_SESSION_NOT_FOUND`. Tanpa isian ini perilakunya tidak berubah, dan sidik isi kiriman lama tidak boleh ikut berubah.
-  Setelah server siap, aplikasi menyimpan `cashSessionId` bersama kiriman pertama dan mengirimnya lagi saat "Periksa lagi".
-- [RENDAH] Kunci kiriman yang sudah dilupakan (lewat 30 hari) lalu bentrok dengan `*_tenant_idempotency_unique` dijawab 500. Sebaiknya
-  `409 IDEMPOTENCY_KEY_REUSED`, seperti kunci yang masih diingat.
+  Aplikasi menyimpan `cashSessionId` bersama kiriman pertama dan mengirimnya lagi saat "Periksa lagi". Lewat 48 jam setelah ditutup,
+  server menjawab `409 CASH_SESSION_CLOSED_TOO_LONG`.
+- [SELESAI di backend dan aplikasi] Kunci kiriman yang sudah dilupakan (lewat 30 hari) lalu bentrok dengan `*_tenant_idempotency_unique`
+  dijawab `409 IDEMPOTENCY_KEY_REUSED`. Aplikasi berhenti mengirim dan memberi tombol ke riwayatnya.
 
 Aplikasi:
 
@@ -330,3 +331,24 @@ Aplikasi:
 - [RENDAH] Pemilik hanya melihat catatan belum pasti di HP yang sedang dipakainya. Yang ada di HP kasir tidak pernah sampai ke server.
 - [RENDAH] Nama akun di pemberitahuan baru tercatat setelah akun itu masuk memakai versi ini. Sebelumnya ditulis "akun lain".
 - [RENDAH] Kode mati: `openPayment` di `SupplierDebtViewModel` dan `SupplierDebtDetailViewModel`, beserta lingkup `supplier-pay:payable:`.
+
+## Rupiah bulat (`fix/rupiah-bulat`)
+
+Keputusan pemilik:
+
+- Total yang akan dibulatkan menjadi Rp 0 ditagih nilai aslinya.
+- HPP rata-rata tetap rupiah bulat.
+- [DITUNDA] "Selisih nota" pada barang masuk: total nota pemasok bisa berbeda beberapa rupiah dari jumlah kali harga satuan. Contoh:
+  110 × Rp 50.909 = Rp 5.599.990, sedangkan notanya Rp 5.600.000. Butuh isian total nota atau baris selisih di server (B-004).
+
+Backend, kontrak yang diusulkan. Bentuk permintaan dan jawaban tidak berubah:
+
+- [SELESAI di backend, dirilis berdekatan dengan aplikasi] `ComputeCashRounding` (`internal/pricing/rounding.go`): bila `rounded == 0` dan
+  `totalBeforeRounding > 0`, jawab `roundingAmount = 0` dan `total = totalBeforeRounding`. Berlaku untuk preview, checkout, dan sync.
+  Selama salah satu sisi masih memakai rumus lama, nota tunai offline yang sangat kecil (misalnya Rp 200 dengan pembulatan 500) masuk
+  tinjauan pemilik dengan `OFFLINE_TAX_CONFLICT` (`clientRoundingAmount` berbeda dengan `serverRoundingAmount`). Nota online selalu
+  mengikuti jawaban server. Contoh hasilnya di `CashRoundingTest`, contoh keranjang acak di `app/src/test/resources/harga/`.
+- [SELESAI di backend] Diskon `FIXED_AMOUNT` berpecahan ditolak `VALIDATION_ERROR`: diskon nota dan barang (`computeManualDiscount`) serta diskon
+  katalog (`NormalizeCatalogDiscount`). Aplikasi sudah tidak mengirimnya.
+- [SELESAI di backend] Isi satuan kedua lebih dari 2 angka di belakang koma ditolak di `POST` dan `PUT /inventory/products`, dan impor CSV,
+  begitu juga isi yang tidak lebih dari 1. Produk lama tetap bisa disimpan selama isinya tidak diubah.

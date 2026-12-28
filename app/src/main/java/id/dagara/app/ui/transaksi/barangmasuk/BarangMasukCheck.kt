@@ -153,7 +153,6 @@ internal fun BarangMasukForm.estimates(): Map<Int, ItemEstimate> {
                     existingCogs = BigDecimal.valueOf(cost),
                     incomingQuantity = amounts.baseQuantity,
                     incomingPrice = BigDecimal.valueOf(amounts.baseCost),
-                    scale = 0,
                 ).toLong(),
             )
             positions[product.id] = estimate.stockAfter to estimate.costAfter

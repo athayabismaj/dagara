@@ -1,5 +1,7 @@
 package id.dagara.app.ui.produk.form
 
+import id.dagara.app.data.local.checkout.MAX_UNIT_FACTOR_DECIMALS
+import id.dagara.app.data.local.checkout.hasTooPreciseUnitFactor
 import id.dagara.app.data.model.ProductCatalogDetail
 import id.dagara.app.data.model.ProductContent
 import id.dagara.app.data.model.ProductCostChange
@@ -22,6 +24,7 @@ import id.dagara.app.ui.produk.harga.sameDiscount
 import id.dagara.app.ui.produk.harga.toInput
 import id.dagara.app.ui.produk.harga.toPriceBase
 import java.math.BigDecimal
+import java.math.RoundingMode
 import java.util.Locale
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
@@ -197,6 +200,9 @@ internal fun checkProdukForm(form: ProdukForm, base: ProdukBase?): ProdukFormChe
             }
             if (isUnreadableNumber(form.secondFactor)) put(FormField.SECOND_FACTOR, UNREADABLE_NUMBER)
             else if (factor == null || factor <= BigDecimal.ONE) put(FormField.SECOND_FACTOR, "Isinya harus lebih dari 1.")
+            else if (hasTooPreciseUnitFactor(factor)) {
+                put(FormField.SECOND_FACTOR, "Paling banyak $MAX_UNIT_FACTOR_DECIMALS angka di belakang koma.")
+            }
         }
         if (isUnreadableNumber(form.openingStock)) put(FormField.OPENING_STOCK, UNREADABLE_NUMBER)
         if (isUnreadableNumber(form.minStock)) put(FormField.MIN_STOCK, UNREADABLE_NUMBER)
@@ -221,6 +227,22 @@ internal fun checkProdukForm(form: ProdukForm, base: ProdukBase?): ProdukFormChe
             else -> price.firstBlocker
         },
     )
+}
+
+/**
+ * Isi satuan kedua yang tersimpan sejak dulu tetapi tidak bisa dipakai kasir, beserta cara membetulkannya. Tidak menahan
+ * penyimpanan, supaya nama atau harga tetap bisa diubah; `null` bila isinya baik atau sudah diganti.
+ */
+internal fun storedSecondUnitProblem(form: ProdukForm, base: ProdukBase?): String? {
+    if (base == null || !form.hasSecondUnit || form.secondUnitValue() != base.form.secondUnitValue()) return null
+    val factor = form.secondFactor.decimal() ?: return null
+    val unit = form.secondUnit?.name?.trim()?.ifEmpty { null } ?: "satuan kedua"
+    val problem = "Kasir belum bisa menjual per $unit, hanya per ${form.unitName}."
+    if (factor <= BigDecimal.ONE) return "$problem Ganti isinya menjadi lebih dari 1, atau matikan satuan kedua."
+    if (!hasTooPreciseUnitFactor(factor)) return null
+    val example = factor.setScale(MAX_UNIT_FACTOR_DECIMALS, RoundingMode.HALF_UP).takeIf { it > BigDecimal.ONE }
+    val suggestion = example?.let { ", misalnya ${it.toInput()}" }.orEmpty()
+    return "$problem Ganti isinya menjadi paling banyak $MAX_UNIT_FACTOR_DECIMALS angka di belakang koma$suggestion."
 }
 
 /**

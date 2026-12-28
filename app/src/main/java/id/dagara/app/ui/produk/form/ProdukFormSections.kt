@@ -22,6 +22,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import id.dagara.app.data.local.checkout.MAX_UNIT_FACTOR_DECIMALS
 import id.dagara.app.ui.common.NumberRule
 import id.dagara.app.ui.keuangan.shared.ListCard
 import id.dagara.app.ui.produk.harga.CostFields
@@ -198,12 +199,15 @@ private fun SecondUnitFields(content: ProdukFormContent) = with(content) {
                 colors = colors,
                 testTag = "produk-form-isi",
                 modifier = modifier,
-                style = quantityStyle.copy(suffix = form.unitName, placeholder = "0", number = NumberRule(maxDigits = 6, maxDecimals = 4)),
+                style = quantityStyle.copy(suffix = form.unitName, placeholder = "0", number = NumberRule(maxDigits = 6, maxDecimals = MAX_UNIT_FACTOR_DECIMALS)),
                 enabled = enabled,
                 error = errorOf(FormField.SECOND_FACTOR, local = form.secondFactor.isNotEmpty()),
             )
         },
     )
+    storedSecondUnitProblem(form, state.base)?.let { problem ->
+        ProdukFieldNote(problem, colors.teksPeringatan, Modifier.testTag("produk-form-isi-lama"))
+    }
 }
 
 @Composable

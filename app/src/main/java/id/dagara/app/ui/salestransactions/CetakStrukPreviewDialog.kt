@@ -100,7 +100,7 @@ import id.dagara.app.data.model.TransactionRefundResult
 import id.dagara.app.data.model.oldReceiptNumber
 import id.dagara.app.data.model.receiptNumber
 import id.dagara.app.data.model.remainingAmount
-import id.dagara.app.data.printer.receiptAdjustments
+import id.dagara.app.data.printer.receiptTotals
 import id.dagara.app.data.repository.CashReconciliationRepository
 import id.dagara.app.data.repository.ManagerApprovalRepository
 import id.dagara.app.ui.cashier.transactions.transactionActionAccess
@@ -234,16 +234,11 @@ internal fun ReceiptSummaryCard(
     val totalQtyText = formatTransactionQty(totalQty)
     val summaryUnit = resolveSummaryTotalUnitLabel(transaction.items)
 
-    val grossSubtotal = transaction.items.fold(BigDecimal.ZERO) { acc, item ->
-        acc.add(item.priceAtTransaction.multiply(item.quantity))
-    }
-    val totalItemSubtotal = transaction.items.fold(BigDecimal.ZERO) { acc, item ->
-        acc.add(item.subtotal)
-    }
-    val itemDiscount = grossSubtotal.subtract(totalItemSubtotal).coerceAtLeast(BigDecimal.ZERO)
-    val adjustments = transaction.receiptAdjustments()
-    val diskonNota = adjustments.noteDiscount
-    val deliveryFee = adjustments.deliveryFeeInTotal
+    val totals = transaction.receiptTotals()
+    val grossSubtotal = totals.subtotal
+    val itemDiscount = totals.itemDiscount
+    val diskonNota = totals.noteDiscount
+    val deliveryFee = totals.deliveryFeeInTotal
     val hasTax = transaction.hasVisibleTax()
     val hasRounding = transaction.roundingAmount.compareTo(BigDecimal.ZERO) != 0
 
@@ -561,8 +556,7 @@ internal fun ReceiptSummaryCard(
                     transaction.items.forEachIndexed { index, item ->
                         val qtyUnitText = formatTransactionQtyWithOptionalUnit(item.quantity, item.unitName)
 
-                        val lineGross = item.priceAtTransaction.multiply(item.quantity)
-                        val lineDiscount = lineGross.subtract(item.subtotal).coerceAtLeast(BigDecimal.ZERO)
+                        val lineDiscount = item.discountAmount ?: BigDecimal.ZERO
 
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
@@ -794,8 +788,8 @@ internal fun ReceiptSummaryCard(
                         letterSpacing = (-0.5).sp
                     )
                 }
-                if (adjustments.deliveryFeeOutsideTotal > BigDecimal.ZERO) {
-                    DeliveryFeeOutsideTotalRow(adjustments.deliveryFeeOutsideTotal.formatReceiptMoney())
+                if (totals.deliveryFeeOutsideTotal > BigDecimal.ZERO) {
+                    DeliveryFeeOutsideTotalRow(totals.deliveryFeeOutsideTotal.formatReceiptMoney())
                 }
 
                 DashedDivider(color = Color(0xFFBFC9C2).copy(alpha = 0.4f))

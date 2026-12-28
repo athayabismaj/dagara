@@ -22,6 +22,7 @@ import id.dagara.app.data.sync.OfflineSessionAgePolicy
 import id.dagara.app.data.sync.TrustedOfflineClock
 import id.dagara.app.data.sync.runSuspendCatching
 import id.dagara.app.data.sync.v1.SyncPayloads
+import id.dagara.app.data.validation.isWholeRupiah
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
@@ -227,19 +228,19 @@ class LocalCheckoutService(
         if (command.subtotal < BigDecimal.ZERO) return "Subtotal transaksi tidak boleh negatif"
         if (command.discount < BigDecimal.ZERO) return "Diskon tidak boleh negatif"
         if (command.paidAmount < BigDecimal.ZERO) return "Nominal bayar tidak boleh negatif"
-        if (exceedsMaxBaseQuantityScale(command.subtotal) ||
-            exceedsMaxBaseQuantityScale(command.discount) ||
+        if (!command.subtotal.isWholeRupiah() ||
+            !command.discount.isWholeRupiah() ||
             exceedsMaxBaseQuantityScale(command.taxRate) ||
-            exceedsMaxBaseQuantityScale(command.taxableBase) ||
-            exceedsMaxBaseQuantityScale(command.taxAmount) ||
-            exceedsMaxBaseQuantityScale(command.roundingAmount) ||
-            exceedsMaxBaseQuantityScale(command.total) ||
-            exceedsMaxBaseQuantityScale(command.paidAmount) ||
-            command.remainingAmount?.let(::exceedsMaxBaseQuantityScale) == true
+            !command.taxableBase.isWholeRupiah() ||
+            !command.taxAmount.isWholeRupiah() ||
+            !command.roundingAmount.isWholeRupiah() ||
+            !command.total.isWholeRupiah() ||
+            !command.paidAmount.isWholeRupiah() ||
+            command.remainingAmount?.isWholeRupiah() == false
         ) {
-            return "Nominal transaksi lokal melebihi 2 angka desimal"
+            return "Nominal transaksi harus rupiah bulat"
         }
-        if (command.payments?.any { it.amount < BigDecimal.ZERO || exceedsMaxBaseQuantityScale(it.amount) } == true) {
+        if (command.payments?.any { it.amount < BigDecimal.ZERO || !it.amount.isWholeRupiah() } == true) {
             return "Nominal baris pembayaran tidak valid"
         }
         if (command.items.isEmpty()) return "Item transaksi wajib diisi"
@@ -264,12 +265,12 @@ class LocalCheckoutService(
             if (item.cogsAtTransaction < BigDecimal.ZERO) return "HPP item tidak boleh negatif"
             if (item.discount < BigDecimal.ZERO) return "Diskon item tidak boleh negatif"
             if (item.subtotal < BigDecimal.ZERO) return "Subtotal item tidak boleh negatif"
-            if (exceedsMaxBaseQuantityScale(item.priceAtTransaction) ||
+            if (!item.priceAtTransaction.isWholeRupiah() ||
                 exceedsMaxBaseQuantityScale(item.cogsAtTransaction) ||
-                exceedsMaxBaseQuantityScale(item.discount) ||
-                exceedsMaxBaseQuantityScale(item.subtotal)
+                !item.discount.isWholeRupiah() ||
+                !item.subtotal.isWholeRupiah()
             ) {
-                return "Nominal item ${item.productNameSnapshot} melebihi 2 angka desimal"
+                return "Nominal item ${item.productNameSnapshot} harus rupiah bulat"
             }
         }
 
