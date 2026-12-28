@@ -263,8 +263,8 @@ Daftar lain yang masih berhenti sebelum data terakhir, dan sisa temuan saat memp
   tetapi totalnya hanya dari baris yang termuat. Perlu total per filter dari server.
 - [SEDANG] Backend: `GET /receivables/summary/customers` tidak punya `search`, `sort`, maupun total menurut filter. Akibatnya aplikasi harus
   memuat semua pelanggan dulu sebelum bisa mencari nama atau menghitung hasil filter.
-- [SEDANG] Cicilan tunai yang belum pasti lalu diperiksa saat shift lain sudah dibuka: bila kiriman pertama ternyata tidak sampai, uangnya
-  tercatat di laci shift yang sekarang terbuka. Uangnya tidak ganda, tetapi laci shift lama akan kurang catat.
+- [SELESAI] (`fix/rupiah-bulat`) Cicilan tunai yang belum pasti lalu diperiksa saat shift lain sudah dibuka tetap dicatat di shift yang
+  menerima uangnya. Bila shift itu sudah ditutup lebih dari 48 jam, kasir memilih mencatatnya di shift terbuka atau tidak mencatatnya.
 - [SELESAI] (`fix/wajib-sebelum-uji-coba`) Kiriman yang lebih tua dari ingatan server (30 hari) diputuskan lewat riwayat, tidak lagi dijawab "tidak tersimpan".
 - [RENDAH] Daftar Piutang dan Hutang digambar sebagai satu bagian `LazyColumn`, dan pemilih pelanggan di Tagih WhatsApp digambar sekaligus.
   Terasa berat bila pelanggannya ratusan.
@@ -301,7 +301,7 @@ Daftar lain yang masih berhenti sebelum data terakhir, dan sisa temuan saat memp
 - [SEDANG] Backend: `POST /sales/quotations` belum menerima kunci pencegah ganda. Aplikasi mencegah ketuk dua kali dan tidak mengirim ulang
   sendiri; setelah jawaban hilang kasir diminta memeriksa daftar Penawaran dulu.
 - [SELESAI di aplikasi] (`fix/wajib-sebelum-uji-coba`) Piutang 0 dari jawaban `PATCH /customers/{id}` dan mengaktifkan pelanggan tidak lagi disimpan. Backend-nya
-  tetap perlu diperbaiki, lihat bagian "Wajib sebelum uji coba".
+  sudah diperbaiki juga.
 - [SELESAI] (`fix/wajib-sebelum-uji-coba`) Isian jumlah "1.500" dibaca 1.500 di seluruh aplikasi, dan artinya ditulis di bawah kolom (`NumberInput`).
 - [RENDAH] Backend: ringkasan penawaran tidak membawa jumlah barang, dan daftarnya tidak bisa diurutkan di server. Untuk "Terlama" dan
   "Nilai terbesar" aplikasi memuat semua halaman dulu.
@@ -312,15 +312,16 @@ Daftar lain yang masih berhenti sebelum data terakhir, dan sisa temuan saat memp
 
 Backend, kontrak terkecil yang diusulkan:
 
-- [SEDANG] `PATCH /customers/{id}` dan `PATCH /customers/{id}/activate` mengirim `outstandingAmount` yang dihitung, sama dengan `GET /customers/{id}`.
-  Sekarang `mapCustomerRow` (`customer_repo.go`) selalu mengisi 0. Bentuk jawabannya tidak berubah.
-- [SEDANG] `POST /receivable-payments` dan `/receivable-payments/batch` menerima `cashSessionId` opsional (kasir, `method: CASH`): shift yang
+- [SELESAI di backend] `PATCH /customers/{id}` dan `PATCH /customers/{id}/activate` mengirim `outstandingAmount` yang dihitung, sama dengan `GET /customers/{id}`.
+  Bentuk jawabannya tidak berubah.
+- [SELESAI di backend dan aplikasi] `POST /receivable-payments` dan `/receivable-payments/batch` menerima `cashSessionId` opsional (kasir, `method: CASH`): shift yang
   menerima uangnya. Kunci kiriman tetap dicari lebih dulu. Shift itu masih terbuka: sama seperti sekarang. Sudah ditutup: cicilan menyusul ke
   shift itu dan kas seharusnya dihitung ulang, sama dengan kas masuk susulan di `sync_cash_entry.go`. Bukan shift kasir itu atau tidak
   ada: `409 CASH_SESSION_NOT_FOUND`. Tanpa isian ini perilakunya tidak berubah, dan sidik isi kiriman lama tidak boleh ikut berubah.
-  Setelah server siap, aplikasi menyimpan `cashSessionId` bersama kiriman pertama dan mengirimnya lagi saat "Periksa lagi".
-- [RENDAH] Kunci kiriman yang sudah dilupakan (lewat 30 hari) lalu bentrok dengan `*_tenant_idempotency_unique` dijawab 500. Sebaiknya
-  `409 IDEMPOTENCY_KEY_REUSED`, seperti kunci yang masih diingat.
+  Aplikasi menyimpan `cashSessionId` bersama kiriman pertama dan mengirimnya lagi saat "Periksa lagi". Lewat 48 jam setelah ditutup,
+  server menjawab `409 CASH_SESSION_CLOSED_TOO_LONG`.
+- [SELESAI di backend dan aplikasi] Kunci kiriman yang sudah dilupakan (lewat 30 hari) lalu bentrok dengan `*_tenant_idempotency_unique`
+  dijawab `409 IDEMPOTENCY_KEY_REUSED`. Aplikasi berhenti mengirim dan memberi tombol ke riwayatnya.
 
 Aplikasi:
 
@@ -342,14 +343,12 @@ Keputusan pemilik:
 
 Backend, kontrak yang diusulkan. Bentuk permintaan dan jawaban tidak berubah:
 
-- [TINGGI, dirilis berdekatan dengan aplikasi] `ComputeCashRounding` (`internal/pricing/rounding.go`): bila `rounded == 0` dan
+- [SELESAI di backend, dirilis berdekatan dengan aplikasi] `ComputeCashRounding` (`internal/pricing/rounding.go`): bila `rounded == 0` dan
   `totalBeforeRounding > 0`, jawab `roundingAmount = 0` dan `total = totalBeforeRounding`. Berlaku untuk preview, checkout, dan sync.
   Selama salah satu sisi masih memakai rumus lama, nota tunai offline yang sangat kecil (misalnya Rp 200 dengan pembulatan 500) masuk
   tinjauan pemilik dengan `OFFLINE_TAX_CONFLICT` (`clientRoundingAmount` berbeda dengan `serverRoundingAmount`). Nota online selalu
   mengikuti jawaban server. Contoh hasilnya di `CashRoundingTest`, contoh keranjang acak di `app/src/test/resources/harga/`.
-- [SEDANG] Diskon `FIXED_AMOUNT` berpecahan ditolak `VALIDATION_ERROR`: diskon nota dan barang (`computeManualDiscount`) serta diskon
-  katalog (`NormalizeCatalogDiscount`). Sekarang 100,50 diterima dan memotong Rp 101. Aplikasi sudah tidak mengirimnya.
-- [SEDANG] Isi satuan kedua lebih dari 2 angka di belakang koma ditolak di `POST` dan `PUT /inventory/products`, dan impor CSV. Sekarang
-  sampai 4 angka diterima, padahal jumlah satuan dasarnya dibulatkan 2 angka. Pakai cara `CheckSecondaryUnitFactor`: produk lama tetap
-  bisa disimpan selama isinya tidak diubah. Aturan "lebih dari 1" sudah ada untuk tambah dan ubah produk, tetapi impor CSV belum
-  memeriksanya: sak Rp 52.000 dengan satuan kedua kg berisi 0,025 sak menagih Rp 1.560 per kg, seharusnya Rp 1.300.
+- [SELESAI di backend] Diskon `FIXED_AMOUNT` berpecahan ditolak `VALIDATION_ERROR`: diskon nota dan barang (`computeManualDiscount`) serta diskon
+  katalog (`NormalizeCatalogDiscount`). Aplikasi sudah tidak mengirimnya.
+- [SELESAI di backend] Isi satuan kedua lebih dari 2 angka di belakang koma ditolak di `POST` dan `PUT /inventory/products`, dan impor CSV,
+  begitu juga isi yang tidak lebih dari 1. Produk lama tetap bisa disimpan selama isinya tidak diubah.
