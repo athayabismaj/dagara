@@ -13,3 +13,17 @@ internal suspend fun SessionManager.applyStartupLock(idleLockTracker: IdleLockTr
     setPinUnlockRequired(shouldLock)
     return shouldLock
 }
+
+/**
+ * Memeriksa batas waktu saat aplikasi kembali ke depan. Yang sudah terkunci tidak diperiksa lagi: PIN atau sidik jari bisa
+ * diterima selagi pemeriksaan berjalan, dan jawaban lama tidak boleh menguncinya kembali.
+ */
+internal suspend fun SessionManager.applyResumeLock(idleLockTracker: IdleLockTracker) {
+    if (!hasAccessToken() || requiresPinUnlock()) return
+    val hasExpired = idleLockTracker.evaluateStartupOrResumeLock(
+        hasActiveSession = true,
+        role = readSessionUser()?.role,
+        isCurrentlyLocked = false,
+    )
+    if (hasExpired) lockForResume()
+}

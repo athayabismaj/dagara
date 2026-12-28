@@ -206,6 +206,12 @@ internal fun NavGraphBuilder.authGraph(
     // Tanpa transisi: halaman sebelumnya tidak boleh terlihat memudar di balik layar PIN.
     composable(AppRoute.Pin.route, enterTransition = { EnterTransition.None }) {
         val sessionUser = sessionManager.readSessionUser()
+        val isPinRequired by sessionManager.pinUnlockRequiredFlow.collectAsState()
+
+        // PIN bisa juga diterima di jendela lain; halaman ini tidak boleh memintanya sekali lagi.
+        LaunchedEffect(isPinRequired) {
+            if (!isPinRequired && sessionManager.hasAccessToken()) navController.leavePinPage(sessionUser)
+        }
 
         if (sessionUser == null) {
             LaunchedEffect(Unit) {
@@ -303,10 +309,7 @@ internal fun NavGraphBuilder.authGraph(
                 onConsumeForgotPinNotice = { activeForgotPinViewModel?.consumeEntryNotice() },
                 onUnlockSuccess = {
                     activeForgotPinViewModel?.resetState()
-                    navController.navigate(resolveLandingRoute(sessionUser)) {
-                        popUpTo(AppRoute.Pin.route) { inclusive = true }
-                        launchSingleTop = true
-                    }
+                    navController.leavePinPage(sessionUser)
                 },
                 onBackToLogin = {
                     activeForgotPinViewModel?.resetState()

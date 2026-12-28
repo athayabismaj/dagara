@@ -13,6 +13,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.navigation.NavHostController
 import id.dagara.app.data.session.SessionManager
+import id.dagara.app.data.session.SessionUser
 import id.dagara.app.ui.theme.LocalDagaraColors
 
 /** Menandai bahwa aplikasi baru kembali ke depan dan batas waktu kuncinya belum selesai diperiksa. */
@@ -65,6 +66,15 @@ internal fun NavHostController.openPinScreen() {
     val graphId = runCatching { graph.id }.getOrNull()
     navigate(AppRoute.Pin.route) {
         if (graphId != null) popUpTo(graphId) { inclusive = true } else popUpTo(0)
+        launchSingleTop = true
+    }
+}
+
+/** Meninggalkan layar PIN setelah terbuka. Aman dipanggil dua kali: yang kedua tidak melakukan apa-apa. */
+internal fun NavHostController.leavePinPage(user: SessionUser?) {
+    if (currentDestination?.route != AppRoute.Pin.route) return
+    navigate(resolveLandingRoute(user)) {
+        popUpTo(AppRoute.Pin.route) { inclusive = true }
         launchSingleTop = true
     }
 }

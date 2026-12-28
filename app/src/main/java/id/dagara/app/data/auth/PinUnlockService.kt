@@ -15,6 +15,7 @@ import id.dagara.app.data.session.SessionManager
 import id.dagara.app.data.session.SessionUser
 import id.dagara.app.data.sync.TrustedOfflineClock
 import id.dagara.app.data.sync.isSameBootSession
+import id.dagara.app.data.sync.runSuspendCatching
 import id.dagara.app.data.validation.CredentialValidator
 import java.io.IOException
 import java.net.ProtocolException
@@ -74,6 +75,11 @@ class DefaultPinUnlockService(
             )
         }
 
+        // Kegagalan tak terduga menjadi pesan di layar PIN, bukan menutup aplikasi yang lalu meminta PIN dari awal.
+        return runSuspendCatching { verifyAndUnlock(pin) }.getOrElse { RepositoryResult.Exception(it) }
+    }
+
+    private suspend fun verifyAndUnlock(pin: String): RepositoryResult<PinUnlockResult> {
         return withContext(ioDispatcher) {
             val unlockStartElapsed = resolvedElapsedRealtimeMillis()
             val apiStartElapsed = unlockStartElapsed
@@ -114,13 +120,22 @@ class DefaultPinUnlockService(
         )
     }
 
+    /**
+     * Menyimpan PIN yang sudah diterima server untuk dipakai tanpa internet. Penyimpanan aman di sebagian HP bisa gagal; itu tidak
+     * boleh menahan PIN yang benar. PIN offline lama dibuang supaya tidak tetap berlaku.
+     */
     override suspend fun recordOnlineVerifiedPin(pin: String) {
         if (!CredentialValidator.isValidPin(pin)) return
-        val startElapsed = resolvedElapsedRealtimeMillis()
-        val sessionUser = withContext(ioDispatcher) {
-            sessionManager.readSessionUser()
-        }
+        val sessionUser = withContext(ioDispatcher) { sessionManager.readSessionUser() }
         val userKey = resolvePinVerifierUserId(sessionUser) ?: return
+        runSuspendCatching { saveVerifiedPin(pin, sessionUser, userKey) }.onFailure {
+            withContext(ioDispatcher) { runCatching { verifierStore.clearVerifierOnly() } }
+        }
+        runSuspendCatching { onPinConfirmed?.invoke(userKey) }
+    }
+
+    private suspend fun saveVerifiedPin(pin: String, sessionUser: SessionUser?, userKey: String) {
+        val startElapsed = resolvedElapsedRealtimeMillis()
         offlineMutex.withLock {
             val verifiedAtMillis = clockMillis()
             val verifiedAtElapsedMillis = resolvedElapsedRealtimeMillis()
@@ -169,7 +184,6 @@ class DefaultPinUnlockService(
         }
         val elapsedMs = (resolvedElapsedRealtimeMillis() - startElapsed).coerceAtLeast(0L)
         logPinTiming("recordOnlineVerifiedPin pbkdf2AndSaveMs=$elapsedMs")
-        onPinConfirmed?.invoke(userKey)
     }
 
     private suspend fun clearOfflineLockoutForCurrentUser() {
@@ -214,7 +228,7 @@ class DefaultPinUnlockService(
                 val recordStartElapsed = resolvedElapsedRealtimeMillis()
                 recordOnlineVerifiedPin(submittedPin)
                 val recordVerifierMs = (resolvedElapsedRealtimeMillis() - recordStartElapsed).coerceAtLeast(0L)
-                onBeforeSessionUnlocked?.invoke()
+                runSuspendCatching { onBeforeSessionUnlocked?.invoke() }
                 sessionManager.markPinUnlocked()
                 val totalMs = (resolvedElapsedRealtimeMillis() - unlockStartElapsed).coerceAtLeast(0L)
                 logPinTiming("path=online outcome=unlocked apiMs=$onlineApiMs recordVerifierMs=$recordVerifierMs totalMs=$totalMs")
@@ -349,7 +363,7 @@ class DefaultPinUnlockService(
             } else {
                 clearOfflineLockoutForCurrentUser()
             }
-            onBeforeSessionUnlocked?.invoke()
+            runSuspendCatching { onBeforeSessionUnlocked?.invoke() }
             sessionManager.markPinUnlocked()
             return RepositoryResult.Success(PinUnlockResult.Unlocked)
         }
@@ -542,7 +556,7 @@ class DefaultPinUnlockService(
                 if (verified) {
                     verifierStore.clearLockout(userKey)
                     if (markSessionUnlocked) {
-                        onBeforeSessionUnlocked?.invoke()
+                        runSuspendCatching { onBeforeSessionUnlocked?.invoke() }
                         sessionManager.markPinUnlocked()
                     }
                     return@withContext RepositoryResult.Success(PinUnlockResult.Unlocked)

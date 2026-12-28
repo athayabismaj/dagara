@@ -109,6 +109,22 @@ class KunciBertahanTest {
     }
 
     @Test
+    fun `kembali ke aplikasi mengunci bila lewat waktu, dan tidak mengunci lagi yang dibuka selagi diperiksa`() = runBlocking {
+        val hp = masuk(pemilik, autoLock = 1)
+        elapsed += 2 * 60_000L
+        hp.session.applyResumeLock(hp.tracker)
+        assertTrue(hp.session.requiresPinUnlock())
+
+        // Pemeriksaan untuk layar yang masih terkunci tidak menyisakan jawaban yang bisa mengunci sesudah PIN diterima.
+        hp.session.applyResumeLock(hp.tracker)
+        hp.pin.unlock("271828")
+        hp.tracker.markSessionActiveNow()
+        hp.session.applyResumeLock(hp.tracker)
+
+        assertFalse(hp.session.requiresPinUnlock())
+    }
+
+    @Test
     fun `salah PIN lalu ditutup paksa tidak mengulang hitungan dan tidak membuka kunci`() = runBlocking {
         masuk(kasir, autoLock = 0).kunci()
         repeat(4) { nyalakanLagi().pin.unlock("111112") }
