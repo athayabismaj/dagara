@@ -16,10 +16,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -132,15 +129,13 @@ class KasirLockHostTest {
         composeRule.onNodeWithTag("uang-fisik").performTextInput("150000")
         kunci()
 
-        ketik("1234")
-        composeRule.onNodeWithTag("kunci-buka").performClick()
-        composeRule.waitForIdle()
+        ketik("123456")
         composeRule.onNodeWithText("PIN salah", substring = true).assertIsDisplayed()
 
         harness.isOnline = false
         repeat(5) { ketik("000000") }
         composeRule.onNodeWithText("00:30", substring = true).assertIsDisplayed()
-        composeRule.onNodeWithTag("kunci-angka-1").assertIsNotEnabled()
+        composeRule.onNodeWithTag("pin-key-1").assertIsNotEnabled()
         ketik("654321")
         composeRule.onNodeWithTag("kunci-layar").assertIsDisplayed()
 
@@ -184,14 +179,15 @@ class KasirLockHostTest {
         tampilkan(harness) { HalamanKasir() }
         kunci()
         repeat(5) { ketik("000000") }
-        composeRule.onNodeWithTag("kunci-lupa-pin").performClick()
+        tap("pin-forgot-link")
         assertEquals(1, lupaPin)
-        composeRule.onNodeWithTag("kunci-keluar").performClick()
-        composeRule.waitForIdle()
-        assertEquals("Bertanya dulu", 0, keluar)
-        composeRule.onAllNodes(hasText("Keluar") and hasClickAction()).onLast().performClick()
-        composeRule.waitForIdle()
-        assertEquals(1, keluar)
+        listOf("pin-switch-account-option", "pin-logout-option").forEachIndexed { urutan, pilihan ->
+            tap("pin-user-button")
+            tap(pilihan)
+            assertEquals("Bertanya dulu", urutan, keluar)
+            tap("account-confirm-logout")
+            assertEquals(urutan + 1, keluar)
+        }
     }
 
     @Test
@@ -201,13 +197,13 @@ class KasirLockHostTest {
         tampilkan(harness) { HalamanKasir() }
         kunci()
         repeat(5) { ketik("000000") }
-        composeRule.onNodeWithTag("kunci-angka-1").assertIsNotEnabled()
+        composeRule.onNodeWithTag("pin-key-1").assertIsNotEnabled()
 
         sedangGantiPin = true
         composeRule.waitForIdle()
         sedangGantiPin = false
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("kunci-angka-1").assertIsNotEnabled()
+        composeRule.onNodeWithTag("pin-key-1").assertIsNotEnabled()
 
         sedangGantiPin = true
         composeRule.waitForIdle()
@@ -219,23 +215,38 @@ class KasirLockHostTest {
     }
 
     @Test
+    fun `gagal koneksi tanpa PIN offline bukan PIN salah, dan pesan salah kasir sama dengan pemilik`() {
+        val harness = PinTestHarness(testDispatcher)
+        tampilkan(harness) { HalamanKasir() }
+        kunci()
+        ketik("000000")
+        composeRule.onNodeWithText("PIN salah.").assertIsDisplayed()
+        harness.isOnline = false
+        repeat(6) { ketik("000000") }
+        composeRule.onNodeWithText("PIN salah", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithText(DefaultPinUnlockService.OFFLINE_VERIFIER_REQUIRED_MESSAGE).assertIsDisplayed()
+        composeRule.onNodeWithTag("pin-key-1").assertIsEnabled()
+        assertTrue(harness.sessionManager.requiresPinUnlock())
+    }
+
+    @Test
     fun `kasir berikutnya memakai hitungan kuncinya sendiri dari penyimpanan`() {
         val harness = createPinHarness()
         harness.isOnline = false
         tampilkan(harness) { HalamanKasir() }
         kunci()
         repeat(5) { ketik("000000") }
-        composeRule.onNodeWithTag("kunci-angka-1").assertIsNotEnabled()
+        composeRule.onNodeWithTag("pin-key-1").assertIsNotEnabled()
 
         harness.masukSebagai("kasir-dua", detikTerkunci = null)
         kasir = "kasir-dua"
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("kunci-angka-1").assertIsEnabled()
+        composeRule.onNodeWithTag("pin-key-1").assertIsEnabled()
 
         harness.masukSebagai("kasir-tiga", detikTerkunci = 45L)
         kasir = "kasir-tiga"
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("kunci-angka-1").assertIsNotEnabled()
+        composeRule.onNodeWithTag("pin-key-1").assertIsNotEnabled()
         composeRule.onNodeWithText("00:45", substring = true).assertIsDisplayed()
     }
 
@@ -246,8 +257,13 @@ class KasirLockHostTest {
         composeRule.onNodeWithTag("kunci-layar").assertIsDisplayed()
     }
 
+    private fun tap(tag: String) {
+        composeRule.onNodeWithTag(tag).performClick()
+        composeRule.waitForIdle()
+    }
+
     private fun ketik(pin: String) {
-        pin.forEach { composeRule.onNodeWithTag("kunci-angka-$it").performClick() }
+        pin.forEach { composeRule.onNodeWithTag("pin-key-$it").performClick() }
         composeRule.waitForIdle()
     }
 

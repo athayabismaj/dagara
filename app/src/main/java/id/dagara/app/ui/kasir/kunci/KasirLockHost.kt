@@ -1,11 +1,10 @@
 package id.dagara.app.ui.kasir.kunci
 
 import androidx.activity.compose.LocalActivity
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -37,6 +36,8 @@ import id.dagara.app.ui.auth.ForgotPinEntryState
 import id.dagara.app.ui.auth.LocalQuickPinLockClockConfig
 import id.dagara.app.ui.auth.LogoutConfirmation
 import id.dagara.app.ui.auth.QuickPinLockViewModel
+import id.dagara.app.ui.auth.pin.PinPageActions
+import id.dagara.app.ui.checkout.components.LocalUncertainOrders
 import id.dagara.app.ui.components.TopFloatingCapsule
 import id.dagara.app.ui.theme.rememberDagaraColors
 import kotlinx.coroutines.delay
@@ -92,44 +93,52 @@ internal fun KasirLockHost(
             onDismissRequest = { activity?.moveTaskToBack(true) },
             properties = DialogProperties(dismissOnClickOutside = false, usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
         ) {
-            PlainWindow(isDark = colors.isDark)
             StayOnTop(isPaused = isLoggingOut, onCovered = { windowNumber++ })
-            Box(modifier = Modifier.fillMaxSize()) {
-                KasirLockScreen(
-                    userName = userName,
-                    lock = lock,
+            KasirLockScreen(
+                userName = userName,
+                lock = lock,
+                actions = PinPageActions(
                     onDigit = viewModel::appendDigit,
-                    onBackspace = viewModel::deleteDigit,
-                    onUnlock = viewModel::unlockScreen,
+                    onDelete = viewModel::deleteDigit,
+                    onClear = { viewModel.updatePinInput("") },
                     onForgotPin = onForgotPin,
+                    onSwitchAccount = { isLoggingOut = true },
                     onLogout = { isLoggingOut = true },
-                    forgotPin = forgotPin,
-                    colors = colors,
-                )
-                TopFloatingCapsule(
-                    message = notice?.message,
-                    isError = notice?.isError == true,
-                    onDismiss = { notice?.onShown?.invoke() },
-                    preferLocalRender = true,
-                    modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp),
-                )
+                ),
+                forgotPin = forgotPin,
+                colors = colors,
+                systemBars = { hasDarkStatusIcons -> PlainWindow(hasDarkStatusIcons, hasDarkNavigationIcons = !colors.isDark) },
+                notice = {
+                    TopFloatingCapsule(
+                        message = notice?.message,
+                        isError = notice?.isError == true,
+                        onDismiss = { notice?.onShown?.invoke() },
+                        preferLocalRender = true,
+                        modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp),
+                    )
+                },
+            )
+            if (isLoggingOut) {
+                // Pesanan yang belum pasti hanya bisa diperiksa setelah PIN dimasukkan, jadi di sini cukup diingatkan.
+                CompositionLocalProvider(LocalUncertainOrders provides LocalUncertainOrders.current.copy(canCheck = false)) {
+                    LogoutConfirmation(onDismiss = { isLoggingOut = false }, onLogout = onLogout, colors = colors)
+                }
             }
-            if (isLoggingOut) LogoutConfirmation(onDismiss = { isLoggingOut = false }, onLogout = onLogout, colors = colors)
         }
     }
 }
 
 /** Tanpa animasi dan peredup, jadi isi halaman tidak terlihat memudar di balik layar kunci. */
 @Composable
-private fun PlainWindow(isDark: Boolean) {
+private fun PlainWindow(hasDarkStatusIcons: Boolean, hasDarkNavigationIcons: Boolean) {
     val view = LocalView.current
     SideEffect {
         val window = (view.parent as? DialogWindowProvider)?.window ?: return@SideEffect
         window.setDimAmount(0f)
         window.setWindowAnimations(0)
         WindowCompat.getInsetsController(window, view).run {
-            isAppearanceLightStatusBars = !isDark
-            isAppearanceLightNavigationBars = !isDark
+            isAppearanceLightStatusBars = hasDarkStatusIcons
+            isAppearanceLightNavigationBars = hasDarkNavigationIcons
         }
     }
 }

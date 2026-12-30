@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import id.dagara.app.data.auth.PinUnlockService
+import id.dagara.app.data.remote.ApiErrorCodes
 import id.dagara.app.data.repository.PinUnlockResult
 import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.sync.defaultElapsedRealtimeMillis
@@ -24,11 +25,23 @@ data class QuickPinLockUiState(
     val isScreenLocked: Boolean = false,
     val pinInput: String = "",
     val errorMessage: String? = null,
+    val errorCode: String? = null,
+    val attemptsLeft: Int? = null,
     val isUnlocking: Boolean = false,
     val lockedUntilEpochMillis: Long? = null,
     val remainingLockSeconds: Long = 0L,
 ) {
     val isLockedOut: Boolean get() = remainingLockSeconds > 0L
+
+    /** PIN gagal diperiksa: isian dibuang dan layar tetap terkunci. [attemptsLeft] hanya diisi bila PIN-nya yang salah. */
+    internal fun withError(message: String, code: String? = null, attemptsLeft: Int? = null): QuickPinLockUiState = copy(
+        isScreenLocked = true,
+        isUnlocking = false,
+        pinInput = "",
+        errorMessage = message,
+        errorCode = code,
+        attemptsLeft = attemptsLeft,
+    )
 }
 
 internal data class QuickPinLockClockConfig(
@@ -193,6 +206,7 @@ internal class QuickPinLockController(
         if (!CredentialValidator.isValidPin(input)) {
             updateState {
                 it.copy(
+                    errorCode = null,
                     errorMessage = "PIN harus terdiri dari ${CredentialValidator.PIN_MIN_LENGTH} sampai ${CredentialValidator.PIN_MAX_LENGTH} digit angka.",
                 )
             }
@@ -200,13 +214,7 @@ internal class QuickPinLockController(
         }
         val verifierService = pinUnlockService
         if (verifierService == null) {
-            updateState {
-                it.copy(
-                    isScreenLocked = true,
-                    pinInput = "",
-                    errorMessage = "Layanan verifikasi PIN tidak tersedia.",
-                )
-            }
+            updateState { it.withError("Layanan verifikasi PIN tidak tersedia.") }
             return
         }
         countdownJob?.cancel()
@@ -216,25 +224,9 @@ internal class QuickPinLockController(
             try {
                 when (val result = verifierService.unlock(input)) {
                     is RepositoryResult.Success -> handleUnlockResult(result.data)
-                    is RepositoryResult.Error -> {
-                        updateState {
-                            it.copy(
-                                isScreenLocked = true,
-                                isUnlocking = false,
-                                pinInput = "",
-                                errorMessage = result.message,
-                            )
-                        }
-                    }
-                    is RepositoryResult.Exception -> {
-                        updateState {
-                            it.copy(
-                                isScreenLocked = true,
-                                isUnlocking = false,
-                                pinInput = "",
-                                errorMessage = "Terjadi kesalahan saat memverifikasi PIN. Coba lagi.",
-                            )
-                        }
+                    is RepositoryResult.Error -> updateState { it.withError(result.message, code = result.code) }
+                    is RepositoryResult.Exception -> updateState {
+                        it.withError("Terjadi kesalahan saat memverifikasi PIN. Coba lagi.")
                     }
                 }
             } finally {
@@ -276,14 +268,7 @@ internal class QuickPinLockController(
 
             is PinUnlockResult.ForceLogout -> {
                 countdownJob?.cancel()
-                updateState {
-                    it.copy(
-                        isScreenLocked = true,
-                        pinInput = "",
-                        errorMessage = result.message,
-                        isUnlocking = false,
-                    )
-                }
+                updateState { it.withError(result.message) }
             }
 
             is PinUnlockResult.Failed -> {
@@ -305,14 +290,7 @@ internal class QuickPinLockController(
                         result.attemptsLeft > 0 -> "PIN salah. Sisa percobaan: ${result.attemptsLeft}."
                         else -> "PIN salah. Coba lagi."
                     }
-                    updateState {
-                        it.copy(
-                            isScreenLocked = true,
-                            pinInput = "",
-                            errorMessage = errorText,
-                            isUnlocking = false,
-                        )
-                    }
+                    updateState { it.withError(errorText, code = ApiErrorCodes.INVALID_PIN, attemptsLeft = result.attemptsLeft) }
                 }
             }
         }

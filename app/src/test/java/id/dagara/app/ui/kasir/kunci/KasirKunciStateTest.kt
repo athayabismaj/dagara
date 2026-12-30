@@ -19,6 +19,7 @@ import id.dagara.app.data.remote.v1.AuthApi
 import id.dagara.app.data.remote.dto.UnlockDataDto
 import id.dagara.app.data.remote.dto.UnlockRequestDto
 import id.dagara.app.ui.auth.QuickPinLockUiState
+import id.dagara.app.ui.auth.pin.PinPageActions
 import id.dagara.app.ui.auth.QuickPinLockViewModel
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -279,43 +280,41 @@ class KasirKunciStateTest {
     @Test
     fun keypadIsDisabled_whileVerifyingOrLockedOut() {
         var clicks = 0
-        var lock by mutableStateOf(QuickPinLockUiState(isScreenLocked = true, pinInput = "12345", isUnlocking = true))
-        composeRule.setContent {
-            DagaraTheme { KasirLockScreen("Budi", lock, onDigit = { clicks++ }, onBackspace = { clicks++ }, onUnlock = { clicks++ }, onForgotPin = {}, onLogout = {}) }
-        }
-        composeRule.onNodeWithText("Memeriksa PIN…").assertIsDisplayed()
-        listOf("kunci-angka-1", "kunci-buka", "kunci-hapus").forEach { composeRule.onNodeWithTag(it).assertIsNotEnabled().performClick() }
+        var lock by mutableStateOf(QuickPinLockUiState(isScreenLocked = true, pinInput = "123456", isUnlocking = true))
+        val actions = PinPageActions(onDigit = { clicks++ }, onDelete = { clicks++ }, onClear = { clicks++ })
+        composeRule.setContent { DagaraTheme { KasirLockScreen("Budi", lock, actions) } }
+        val keys = listOf("pin-key-1", "pin-key-clear", "pin-key-backspace")
+        composeRule.onNodeWithTag("pin-verifying-message").assertIsDisplayed()
+        keys.forEach { composeRule.onNodeWithTag(it).assertIsNotEnabled().performClick() }
 
         lock = QuickPinLockUiState(isScreenLocked = true, errorMessage = "PIN terkunci hingga 10:00:30 · 00:30", remainingLockSeconds = 30L)
-        composeRule.onNodeWithText("00:30", substring = true).assertIsDisplayed()
-        composeRule.onNodeWithTag("kunci-angka-1").assertIsNotEnabled().performClick()
-        composeRule.onNodeWithTag("kunci-buka").assertDoesNotExist()
+        composeRule.onNodeWithText("00:30").assertIsDisplayed()
+        keys.forEach { composeRule.onNodeWithTag(it).assertIsNotEnabled().performClick() }
         assertEquals(0, clicks)
     }
 
     @Test
-    fun sixDigitsAreCheckedAtOnce_olderShortPinNeedsTheOpenButton() {
-        val service = FakePinUnlockService { RepositoryResult.Success(PinUnlockResult.Failed(message = "PIN salah", attemptsLeft = 4)) }
+    fun sixDigitsAreCheckedAtOnce_shorterInputIsNeverSent() {
+        val service = FakePinUnlockService { RepositoryResult.Success(PinUnlockResult.Failed(message = "PIN salah", attemptsLeft = 2)) }
         val vm = buildViewModel(service)
         vm.lockScreen()
         testDispatcher.scheduler.runCurrent()
         composeRule.setContent {
             val lock by vm.uiState.collectAsState()
-            DagaraTheme { KasirLockScreen("Budi", lock, vm::appendDigit, vm::deleteDigit, vm::unlockScreen, onForgotPin = {}, onLogout = {}) }
+            DagaraTheme { KasirLockScreen("Budi", lock, PinPageActions(onDigit = vm::appendDigit, onDelete = vm::deleteDigit)) }
         }
         fun tap(tag: String) = composeRule.onNodeWithTag(tag).performClick()
-        "123".forEach { tap("kunci-angka-$it") }
-        composeRule.onNodeWithTag("kunci-buka").assertDoesNotExist()
-        tap("kunci-angka-4")
-        tap("kunci-hapus")
+        "1234".forEach { tap("pin-key-$it") }
+        tap("pin-key-backspace")
         assertEquals("123", vm.uiState.value.pinInput)
-        tap("kunci-angka-4")
-        tap("kunci-buka")
+        tap("pin-key-4")
+        tap("pin-key-5")
         testDispatcher.scheduler.runCurrent()
-        assertEquals(listOf("1234"), service.submittedPins)
-        "123456".forEach { tap("kunci-angka-$it") }
+        assertEquals(emptyList<String>(), service.submittedPins)
+        tap("pin-key-6")
         testDispatcher.scheduler.runCurrent()
-        assertEquals(listOf("1234", "123456"), service.submittedPins)
+        assertEquals(listOf("123456"), service.submittedPins)
+        composeRule.onNodeWithText("PIN salah. Sisa 2 percobaan.").assertIsDisplayed()
     }
 
     @Test
