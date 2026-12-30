@@ -26,6 +26,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -81,6 +82,14 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 
+/** Bentuk kotak kode. Bawaannya dipakai Lupa kata sandi; Lupa PIN memakai sudut dan garis fokus sendiri. */
+@Immutable
+data class CodeBoxStyle(
+    val radius: Dp = 10.dp,
+    val focusedBorder: Dp = 1.dp,
+    val labelWeight: FontWeight = FontWeight.Medium,
+)
+
 @Composable
 fun OtpCodeBoxes(
     digits: List<String>,
@@ -94,6 +103,7 @@ fun OtpCodeBoxes(
     bringIntoViewBottomExtra: Dp = 88.dp,
     modifier: Modifier = Modifier,
     testTagPrefix: String = "forgot-password-otp",
+    style: CodeBoxStyle = CodeBoxStyle(),
 ) {
     DigitCodeBoxes(
         label = "Kode 6 angka",
@@ -112,6 +122,7 @@ fun OtpCodeBoxes(
         enableSmsOtpAutofill = true,
         digitAccessibilityPrefix = "Angka",
         testTagPrefix = testTagPrefix,
+        style = style,
         modifier = modifier,
     )
 }
@@ -137,6 +148,7 @@ fun PinCodeBoxes(
     digitAccessibilityPrefix: String = "PIN angka",
     testTagPrefix: String = "forgot-pin-box",
     modifier: Modifier = Modifier,
+    style: CodeBoxStyle = CodeBoxStyle(),
 ) {
     DigitCodeBoxes(
         label = label,
@@ -159,6 +171,7 @@ fun PinCodeBoxes(
         onTrailingActionClick = onTrailingActionClick,
         trailingActionToggleState = trailingActionToggleState,
         trailingActionTestTag = trailingActionTestTag,
+        style = style,
         modifier = modifier,
     )
 }
@@ -181,6 +194,7 @@ private fun DigitCodeBoxes(
     enableSmsOtpAutofill: Boolean,
     digitAccessibilityPrefix: String,
     testTagPrefix: String,
+    style: CodeBoxStyle,
     trailingActionLabel: String? = null,
     onTrailingActionClick: (() -> Unit)? = null,
     trailingActionToggleState: Boolean? = null,
@@ -246,7 +260,7 @@ private fun DigitCodeBoxes(
                 style = loginTextStyle(
                     fontSize = 14.sp,
                     lineHeight = 20.sp,
-                    fontWeight = FontWeight.Medium,
+                    fontWeight = style.labelWeight,
                     color = colors.teks,
                 ),
             )
@@ -282,7 +296,7 @@ private fun DigitCodeBoxes(
                         style = loginTextStyle(
                             fontSize = 14.sp,
                             lineHeight = 20.sp,
-                            fontWeight = FontWeight.Medium,
+                            fontWeight = style.labelWeight,
                             color = colors.tautan,
                         ),
                     )
@@ -314,6 +328,7 @@ private fun DigitCodeBoxes(
                     enableSmsOtpAutofill = enableSmsOtpAutofill,
                     digitAccessibilityPrefix = digitAccessibilityPrefix,
                     testTagPrefix = testTagPrefix,
+                    style = style,
                     onFocusChanged = { focused ->
                         if (focused) anyBoxFocused = true
                     },
@@ -373,6 +388,7 @@ private fun OtpDigitBox(
     enableSmsOtpAutofill: Boolean,
     digitAccessibilityPrefix: String,
     testTagPrefix: String,
+    style: CodeBoxStyle,
     onFocusChanged: (Boolean) -> Unit,
     onValueInput: (String) -> Unit,
     onBackspaceKey: () -> Unit,
@@ -400,12 +416,12 @@ private fun OtpDigitBox(
         modifier = modifier
             .height(56.dp)
             .alpha(if (enabled) 1f else 0.6f)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(style.radius))
             .background(colors.permukaan)
             .border(
-                width = 1.dp,
+                width = if (isFocused) style.focusedBorder else 1.dp,
                 color = borderColor,
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(style.radius),
             )
             .hoverable(interactionSource = interactionSource, enabled = enabled),
         contentAlignment = Alignment.Center,

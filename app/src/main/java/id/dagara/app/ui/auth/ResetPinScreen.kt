@@ -5,11 +5,9 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -32,21 +30,23 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import id.dagara.app.ui.auth.components.ForgotPasswordStepIndicator
+import id.dagara.app.ui.auth.components.CodeBoxStyle
 import id.dagara.app.ui.auth.components.OtpCodeBoxes
 import id.dagara.app.ui.auth.components.OtpCodeLogic
 import id.dagara.app.ui.auth.components.PinCodeBoxes
+import id.dagara.app.ui.auth.pin.PinRecoveryLayout
+import id.dagara.app.ui.theme.DagaraColorTokens
 import id.dagara.app.ui.theme.DagaraTheme
 import id.dagara.app.ui.theme.rememberDagaraColors
-
-private const val FORGOT_PIN_BRAND_HEADLINE = "Tenang, akunmu tetap aman."
 
 @Composable
 fun ResetPinScreen(
@@ -82,7 +82,6 @@ fun ResetPinScreen(
                 onBackToPin()
             }
         },
-        onDismissToast = viewModel::dismissStepToast,
     )
 }
 
@@ -96,7 +95,6 @@ internal fun ForgotPinContent(
     onConfirmPinDigitsChanged: (List<String>) -> Unit,
     onSubmitNewPin: () -> Unit,
     onBackToPin: () -> Unit,
-    onDismissToast: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val colors = rememberDagaraColors()
@@ -110,14 +108,6 @@ internal fun ForgotPinContent(
     val confirmPinFocusRequesters = remember { List(OtpCodeLogic.CODE_LENGTH) { FocusRequester() } }
 
     val isBusy = state.isLoading || state.isResending
-    val activeToast = state.stepToastMessage?.takeIf(String::isNotBlank)?.let { msg ->
-        LoginToastMessage(
-            id = state.stepToastId,
-            message = msg,
-            tone = LoginToastTone.SUCCESS,
-        )
-    }
-
     var previousStep by remember { mutableStateOf(state.step) }
     var previousCodeError by remember { mutableStateOf(state.codeError) }
     var previousNewPinError by remember { mutableStateOf(state.newPinError) }
@@ -161,317 +151,180 @@ internal fun ForgotPinContent(
         }
     }
 
-    val stepNumber = when (state.step) {
-        ForgotPinStep.CODE -> 1
-        ForgotPinStep.NEW_PIN -> 2
-    }
-
-    AuthAdaptiveBrandLayout(
-        brandHeadline = FORGOT_PIN_BRAND_HEADLINE,
+    val isCodeStep = state.step == ForgotPinStep.CODE
+    PinRecoveryLayout(
+        step = if (isCodeStep) 1 else 2,
+        title = if (isCodeStep) "Masukkan kode" else "Buat PIN baru",
+        subtitle = if (isCodeStep) codeSubtitle(state, colors) else AnnotatedString("6 angka yang mudah kamu ingat."),
         colors = colors,
-        toast = activeToast,
-        onDismissToast = onDismissToast,
         reduceMotion = reduceMotion,
         modifier = modifier.testTag("forgot-pin-screen"),
-    ) { isTablet ->
-        ForgotPasswordStepIndicator(
-            currentStep = stepNumber,
-            totalSteps = 2,
-            colors = colors,
-        )
-        Spacer(modifier = Modifier.height(16.dp))
-
-        when (state.step) {
-            ForgotPinStep.CODE -> {
-                val showFailureRow = !state.failureMessage.isNullOrBlank()
-                val isOwnerRecipient = state.recipient.trim().equals("OWNER", ignoreCase = true)
-                val emailText = state.maskedEmail.ifBlank { "email akunmu" }
-
-                AuthPageHeader(
-                    title = "Masukkan kode",
-                    isTablet = isTablet,
-                    colors = colors,
-                    subtitleContent = {
-                        Text(
-                            text = buildAnnotatedString {
-                                if (isOwnerRecipient) {
-                                    append("Dikirim ke email pemilik, ")
-                                    withStyle(
-                                        SpanStyle(
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = colors.teks,
-                                        )
-                                    ) {
-                                        append(emailText)
-                                    }
-                                    append(". Minta kodenya ke pemilik.")
-                                } else {
-                                    append("Dikirim ke ")
-                                    withStyle(
-                                        SpanStyle(
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = colors.teks,
-                                        )
-                                    ) {
-                                        append(emailText)
-                                    }
-                                    append(".")
-                                }
-                            },
-                            style = loginTextStyle(
-                                fontSize = 14.sp,
-                                lineHeight = 20.sp,
-                                fontWeight = FontWeight.Normal,
-                                color = colors.teksKedua,
-                            ),
-                            modifier = Modifier.testTag("forgot-pin-code-subtitle"),
-                        )
-                    },
-                )
-
-                Spacer(modifier = Modifier.height(24.dp))
-
-                OtpCodeBoxes(
-                    digits = state.codeDigits,
-                    onDigitsChanged = onCodeDigitsChanged,
-                    onCodeComplete = {
-                        focusManager.clearFocus()
-                        onSubmitCode()
-                    },
-                    errorMessage = state.codeError,
-                    enabled = !isBusy,
-                    focusRequesters = otpFocusRequesters,
-                    colors = colors,
-                    reduceMotion = reduceMotion,
-                    bringIntoViewBottomExtra = if (showFailureRow) 140.dp else 110.dp,
-                    testTagPrefix = "forgot-pin-otp",
-                )
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                if (state.resendRemainingSeconds > 0) {
-                    val countdown = ForgotPasswordValidatorAndErrorMapper.formatCountdown(
-                        state.resendRemainingSeconds
-                    )
-                    Text(
-                        text = "Kirim ulang kode dalam $countdown",
-                        style = loginTextStyle(
-                            fontSize = 14.sp,
-                            lineHeight = 20.sp,
-                            fontWeight = FontWeight.Normal,
-                            color = colors.teksKedua,
-                        ),
-                        modifier = Modifier.testTag("forgot-pin-resend-countdown"),
-                    )
-                } else {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.testTag("forgot-pin-resend-row"),
-                    ) {
-                        Text(
-                            text = "Belum dapat kode?",
-                            style = loginTextStyle(
-                                fontSize = 14.sp,
-                                lineHeight = 20.sp,
-                                fontWeight = FontWeight.Normal,
-                                color = colors.teksKedua,
-                            ),
-                        )
-                        Box(
-                            modifier = Modifier
-                                .heightIn(min = 44.dp)
-                                .clip(RoundedCornerShape(6.dp))
-                                .clickable(
-                                    enabled = !isBusy,
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = null,
-                                    role = Role.Button,
-                                    onClick = onResendCode,
-                                )
-                                .padding(horizontal = 6.dp)
-                                .testTag("forgot-pin-resend-button"),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = if (state.isResending) "Mengirim…" else "Kirim ulang",
-                                style = loginTextStyle(
-                                    fontSize = 14.sp,
-                                    lineHeight = 20.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = colors.tautan,
-                                ),
-                            )
-                        }
-                    }
-                }
-
-                if (showFailureRow) {
-                    Spacer(modifier = Modifier.height(16.dp))
-                    AnimatedVisibility(
-                        visible = true,
-                        enter = fadeIn(tween(durationMillis = if (reduceMotion) 0 else 150)),
-                    ) {
-                        LoginMessageRow(
-                            message = state.failureMessage.orEmpty(),
-                            color = colors.salah,
-                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                            testTag = "forgot-pin-error",
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(16.dp))
-                } else {
-                    Spacer(modifier = Modifier.height(24.dp))
-                }
-
-                LoginPrimaryButton(
-                    text = "Lanjut",
-                    isLoading = state.isLoading,
-                    loadingText = "Memeriksa…",
-                    isSuccess = false,
-                    successText = "",
-                    colors = colors,
-                    reduceMotion = reduceMotion,
-                    onClick = {
-                        focusManager.clearFocus()
-                        onSubmitCode()
-                    },
-                    testTag = "forgot-pin-code-submit",
-                )
+    ) {
+        val hasFailure = !state.failureMessage.isNullOrBlank()
+        if (isCodeStep) {
+            OtpCodeBoxes(
+                digits = state.codeDigits,
+                onDigitsChanged = onCodeDigitsChanged,
+                onCodeComplete = {
+                    focusManager.clearFocus()
+                    onSubmitCode()
+                },
+                errorMessage = state.codeError,
+                enabled = !isBusy,
+                focusRequesters = otpFocusRequesters,
+                colors = colors,
+                reduceMotion = reduceMotion,
+                bringIntoViewBottomExtra = if (hasFailure) 164.dp else 134.dp,
+                testTagPrefix = "forgot-pin-otp",
+                style = RecoveryBoxStyle,
+            )
+            ResendRow(state, isEnabled = !isBusy, colors = colors, onResendCode = onResendCode)
+            FailureOrGap(state.failureMessage, gap = 10.dp, failureTop = 2.dp, colors = colors, reduceMotion = reduceMotion)
+            RecoveryButton("Lanjut", "Memeriksa…", state.isLoading, colors, reduceMotion, "forgot-pin-code-submit") {
+                focusManager.clearFocus()
+                onSubmitCode()
             }
-
-            ForgotPinStep.NEW_PIN -> {
-                val showFailureRow = !state.failureMessage.isNullOrBlank()
-
-                AuthPageHeader(
-                    title = "Buat PIN baru",
-                    isTablet = isTablet,
-                    colors = colors,
-                    subtitleContent = {
-                        Text(
-                            text = "6 angka yang mudah kamu ingat.",
-                            style = loginTextStyle(
-                                fontSize = 14.sp,
-                                lineHeight = 20.sp,
-                                fontWeight = FontWeight.Normal,
-                                color = colors.teksKedua,
-                            ),
-                        )
-                    },
-                )
-
-                Spacer(modifier = Modifier.height(24.dp))
-
-                PinCodeBoxes(
-                    label = "PIN baru",
-                    digits = state.newPinDigits,
-                    onDigitsChanged = onNewPinDigitsChanged,
-                    errorMessage = state.newPinError,
-                    enabled = !isBusy,
-                    isVisible = showPin,
-                    focusRequesters = newPinFocusRequesters,
-                    colors = colors,
-                    reduceMotion = reduceMotion,
-                    onComplete = {
-                        confirmPinFocusRequesters.firstOrNull()?.requestFocus()
-                    },
-                    trailingActionLabel = if (showPin) "Sembunyikan" else "Tampilkan",
-                    onTrailingActionClick = { showPin = !showPin },
-                    trailingActionToggleState = showPin,
-                    trailingActionTestTag = "forgot-pin-toggle-visibility",
-                    digitAccessibilityPrefix = "PIN baru angka",
-                    testTagPrefix = "forgot-pin-new",
-                )
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                PinCodeBoxes(
-                    label = "Ulangi PIN baru",
-                    digits = state.confirmPinDigits,
-                    onDigitsChanged = onConfirmPinDigitsChanged,
-                    errorMessage = state.confirmPinError,
-                    enabled = !isBusy,
-                    isVisible = showPin,
-                    focusRequesters = confirmPinFocusRequesters,
-                    colors = colors,
-                    reduceMotion = reduceMotion,
-                    onComplete = null,
-                    onImeDone = {
-                        focusManager.clearFocus()
-                        onSubmitNewPin()
-                    },
-                    bringIntoViewBottomExtra = if (showFailureRow) 120.dp else 88.dp,
-                    digitAccessibilityPrefix = "Ulangi PIN angka",
-                    testTagPrefix = "forgot-pin-confirm",
-                )
-
-                if (showFailureRow) {
-                    Spacer(modifier = Modifier.height(16.dp))
-                    AnimatedVisibility(
-                        visible = true,
-                        enter = fadeIn(tween(durationMillis = if (reduceMotion) 0 else 150)),
-                    ) {
-                        LoginMessageRow(
-                            message = state.failureMessage.orEmpty(),
-                            color = colors.salah,
-                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                            testTag = "forgot-pin-error",
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(16.dp))
-                } else {
-                    Spacer(modifier = Modifier.height(24.dp))
-                }
-
-                LoginPrimaryButton(
-                    text = "Simpan PIN",
-                    isLoading = state.isLoading,
-                    loadingText = "Menyimpan…",
-                    isSuccess = false,
-                    successText = "",
-                    colors = colors,
-                    reduceMotion = reduceMotion,
-                    onClick = {
-                        focusManager.clearFocus()
-                        onSubmitNewPin()
-                    },
-                    testTag = "forgot-pin-submit",
-                )
+        } else {
+            PinCodeBoxes(
+                label = "PIN baru",
+                digits = state.newPinDigits,
+                onDigitsChanged = onNewPinDigitsChanged,
+                errorMessage = state.newPinError,
+                enabled = !isBusy,
+                isVisible = showPin,
+                focusRequesters = newPinFocusRequesters,
+                colors = colors,
+                reduceMotion = reduceMotion,
+                onComplete = { confirmPinFocusRequesters.firstOrNull()?.requestFocus() },
+                trailingActionLabel = if (showPin) "Sembunyikan" else "Tampilkan",
+                onTrailingActionClick = { showPin = !showPin },
+                trailingActionToggleState = showPin,
+                trailingActionTestTag = "forgot-pin-toggle-visibility",
+                digitAccessibilityPrefix = "PIN baru angka",
+                testTagPrefix = "forgot-pin-new",
+                style = RecoveryBoxStyle,
+            )
+            Spacer(modifier = Modifier.height(20.dp))
+            PinCodeBoxes(
+                label = "Ulangi PIN baru",
+                digits = state.confirmPinDigits,
+                onDigitsChanged = onConfirmPinDigitsChanged,
+                errorMessage = state.confirmPinError,
+                enabled = !isBusy,
+                isVisible = showPin,
+                focusRequesters = confirmPinFocusRequesters,
+                colors = colors,
+                reduceMotion = reduceMotion,
+                onImeDone = {
+                    focusManager.clearFocus()
+                    onSubmitNewPin()
+                },
+                bringIntoViewBottomExtra = if (hasFailure) 124.dp else 92.dp,
+                digitAccessibilityPrefix = "Ulangi PIN angka",
+                testTagPrefix = "forgot-pin-confirm",
+                style = RecoveryBoxStyle,
+            )
+            FailureOrGap(state.failureMessage, gap = 24.dp, failureTop = 16.dp, colors = colors, reduceMotion = reduceMotion)
+            RecoveryButton("Simpan PIN", "Menyimpan…", state.isLoading, colors, reduceMotion, "forgot-pin-submit") {
+                focusManager.clearFocus()
+                onSubmitNewPin()
             }
         }
+        RecoveryLink(
+            label = if (state.fromProfile) "Kembali ke profil" else "Kembali ke PIN",
+            isEnabled = !isBusy,
+            colors = colors,
+            testTag = "forgot-pin-back",
+            onClick = onBackToPin,
+            modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 2.dp),
+        )
+    }
+}
 
-        Spacer(modifier = Modifier.height(16.dp))
-        Box(
-            modifier = Modifier.fillMaxWidth(),
-            contentAlignment = Alignment.Center,
-        ) {
-            Box(
-                modifier = Modifier
-                    .heightIn(min = 44.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable(
-                        enabled = !isBusy,
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        role = Role.Button,
-                        onClick = onBackToPin,
-                    )
-                    .padding(horizontal = 12.dp)
-                    .testTag("forgot-pin-back"),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = if (state.fromProfile) "Kembali ke profil" else "Kembali ke PIN",
-                    style = loginTextStyle(
-                        fontSize = 14.sp,
-                        lineHeight = 20.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = colors.tautan,
-                    ),
-                )
-            }
+private fun codeSubtitle(state: ForgotPinUiState, colors: DagaraColorTokens): AnnotatedString = buildAnnotatedString {
+    append(if (state.isSentToOwner) "Dikirim ke email pemilik, " else "Dikirim ke ")
+    withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = colors.teks)) { append(state.maskedEmail.ifBlank { "email akunmu" }) }
+    append(if (state.isSentToOwner) ". Minta kodenya ke pemilik." else ".")
+}
+
+/** Tingginya tetap, jadi tombol di bawahnya tidak bergeser saat hitung mundurnya habis. */
+@Composable
+private fun ResendRow(state: ForgotPinUiState, isEnabled: Boolean, colors: DagaraColorTokens, onResendCode: () -> Unit) {
+    val textStyle = loginTextStyle(14.sp, 20.sp, color = colors.teksKedua, tabularNumbers = true)
+    Row(modifier = Modifier.heightIn(min = 48.dp).testTag("forgot-pin-resend-row"), verticalAlignment = Alignment.CenterVertically) {
+        if (state.resendRemainingSeconds > 0) {
+            val countdown = ForgotPasswordValidatorAndErrorMapper.formatCountdown(state.resendRemainingSeconds)
+            Text("Kirim ulang kode dalam $countdown", style = textStyle, modifier = Modifier.testTag("forgot-pin-resend-countdown"))
+        } else {
+            Text("Belum dapat kode?", style = textStyle)
+            RecoveryLink(if (state.isResending) "Mengirim…" else "Kirim ulang", isEnabled, colors, "forgot-pin-resend-button", onResendCode, horizontalPadding = 6.dp)
         }
     }
 }
+
+/** Jarak ke tombol, atau baris gagal dengan 16 di atas dan di bawahnya. */
+@Composable
+private fun FailureOrGap(message: String?, gap: Dp, failureTop: Dp, colors: DagaraColorTokens, reduceMotion: Boolean) {
+    if (message.isNullOrBlank()) {
+        Spacer(modifier = Modifier.height(gap))
+        return
+    }
+    AnimatedVisibility(visible = true, enter = fadeIn(tween(durationMillis = if (reduceMotion) 0 else 150))) {
+        LoginMessageRow(
+            message = message,
+            color = colors.salah,
+            modifier = Modifier.padding(top = failureTop, bottom = 16.dp).semantics { liveRegion = LiveRegionMode.Polite },
+            testTag = "forgot-pin-error",
+        )
+    }
+}
+
+@Composable
+private fun RecoveryButton(
+    label: String,
+    loadingLabel: String,
+    isLoading: Boolean,
+    colors: DagaraColorTokens,
+    reduceMotion: Boolean,
+    testTag: String,
+    onClick: () -> Unit,
+) = LoginPrimaryButton(
+    text = label,
+    isLoading = isLoading,
+    loadingText = loadingLabel,
+    isSuccess = false,
+    successText = "",
+    colors = colors,
+    reduceMotion = reduceMotion,
+    onClick = onClick,
+    testTag = testTag,
+    style = PrimaryButtonStyle(colors.tombolHijau, colors.tombolHijauTekan, colors.teksTombolHijau, height = 52.dp, radius = 12.dp, fontWeight = FontWeight.Bold),
+)
+
+@Composable
+private fun RecoveryLink(
+    label: String,
+    isEnabled: Boolean,
+    colors: DagaraColorTokens,
+    testTag: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    horizontalPadding: Dp = 12.dp,
+) {
+    Box(
+        modifier = modifier
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(enabled = isEnabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = horizontalPadding)
+            .testTag(testTag),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(label, style = loginTextStyle(14.sp, 20.sp, FontWeight.SemiBold, colors.tautan))
+    }
+}
+
+private val RecoveryBoxStyle = CodeBoxStyle(radius = 12.dp, focusedBorder = 2.dp, labelWeight = FontWeight.SemiBold)
 
 @Preview(name = "Lupa PIN 1 - HP (390x844)", widthDp = 390, heightDp = 844, showBackground = true)
 @Composable

@@ -841,6 +841,17 @@ internal fun LoginMessageRow(
     }
 }
 
+/** Bentuk tombol utama. Bawaannya dipakai halaman masuk dan Lupa kata sandi. */
+@Immutable
+internal data class PrimaryButtonStyle(
+    val background: Color,
+    val pressed: Color,
+    val content: Color,
+    val height: Dp = LoginDimens.tinggiTombol,
+    val radius: Dp = LoginDimens.sudutTombol,
+    val fontWeight: FontWeight = FontWeight.SemiBold,
+)
+
 @Composable
 internal fun LoginPrimaryButton(
     text: String,
@@ -853,11 +864,12 @@ internal fun LoginPrimaryButton(
     onClick: () -> Unit,
     testTag: String,
     modifier: Modifier = Modifier,
+    style: PrimaryButtonStyle = PrimaryButtonStyle(colors.tombol, colors.tombolTekan, colors.teksTombol),
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val buttonColor by animateColorAsState(
-        targetValue = if (isPressed && !isLoading) colors.tombolTekan else colors.tombol,
+        targetValue = if (isPressed && !isLoading) style.pressed else style.background,
         animationSpec = tween(durationMillis = if (reduceMotion) 0 else 150),
         label = "login_primary_btn_bg",
     )
@@ -871,9 +883,9 @@ internal fun LoginPrimaryButton(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(LoginDimens.tinggiTombol)
+            .height(style.height)
             .alpha(if (isLoading) 0.92f else 1f)
-            .clip(RoundedCornerShape(LoginDimens.sudutTombol))
+            .clip(RoundedCornerShape(style.radius))
             .background(buttonColor)
             .clickable(
                 enabled = !isLoading && !isSuccess,
@@ -892,12 +904,12 @@ internal fun LoginPrimaryButton(
             if (isLoading) {
                 CircularProgressIndicator(
                     modifier = Modifier.size(18.dp),
-                    color = colors.teksTombol,
+                    color = style.content,
                     strokeWidth = 2.5.dp,
                 )
             } else if (isSuccess) {
                 CheckStrokeIcon(
-                    color = colors.teksTombol,
+                    color = style.content,
                     size = 20.dp,
                     strokeWidth = 2.4f,
                 )
@@ -907,8 +919,8 @@ internal fun LoginPrimaryButton(
                 style = loginTextStyle(
                     fontSize = 16.sp,
                     lineHeight = 24.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = colors.teksTombol,
+                    fontWeight = style.fontWeight,
+                    color = style.content,
                 ),
             )
         }

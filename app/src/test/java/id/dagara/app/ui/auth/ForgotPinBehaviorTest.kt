@@ -168,7 +168,7 @@ class ForgotPinBehaviorTest {
         repo.verifyResult = RepositoryResult.Error(ApiErrorCodes.PIN_RESET_CODE_INVALID, "invalid")
         composeRule.onNodeWithTag("forgot-pin-otp-0").performTextInput("111222")
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Kode salah. Periksa lagi emailmu.").assertIsDisplayed()
+        composeRule.onNodeWithText("Kode salah. Cek lagi ke pemilik.").assertIsDisplayed()
 
         // PIN_RESET_CODE_EXPIRED
         repo.verifyResult = RepositoryResult.Error(ApiErrorCodes.PIN_RESET_CODE_EXPIRED, "expired")
