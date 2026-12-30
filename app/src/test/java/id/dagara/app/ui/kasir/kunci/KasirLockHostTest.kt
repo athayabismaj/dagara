@@ -95,7 +95,7 @@ class KasirLockHostTest {
             val terkunci by harness.sessionManager.pinUnlockRequiredFlow.collectAsState()
             CompositionLocalProvider(
                 LocalQuickPinLockClockConfig provides harness.clockConfig,
-                LocalKasirLock provides harness.sessionManager::lockForResume,
+                LocalKasirLock provides { harness.sessionManager.lockForResume() },
                 LocalKasirTerkunci provides terkunci,
             ) {
                 DagaraTheme {

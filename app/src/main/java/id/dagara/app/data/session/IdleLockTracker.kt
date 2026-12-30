@@ -1,11 +1,10 @@
 package id.dagara.app.data.session
 
-import android.util.Log
-import id.dagara.app.BuildConfig
 import id.dagara.app.data.local.database.IdleActivitySnapshot
 import id.dagara.app.data.local.database.LocalAppSettingsDataSource
 import id.dagara.app.data.sync.defaultElapsedRealtimeMillis
 import id.dagara.app.data.sync.isSameBootSession
+import id.dagara.app.data.sync.runSuspendCatching
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -73,27 +72,18 @@ class IdleLockTracker(
         }
     }
 
+    /** Hitungan diam mulai dari nol, misalnya setelah PIN diterima. Berlaku dari memori, juga bila gagal disimpan. */
     suspend fun markSessionActiveNow() {
         val nowElapsed = elapsedRealtimeMillis()
-        val bootNow = withContext(ioDispatcher) {
-            val resolvedBoot = bootCountProvider()
+        withContext(ioDispatcher) {
+            val bootNow = bootCountProvider()
             synchronized(stateLock) {
                 lastActivityElapsedMillis = nowElapsed
-                lastActivityBootCount = resolvedBoot
+                lastActivityBootCount = bootNow
                 lastPersistAttemptElapsedMillis = nowElapsed
-                lastPersistedElapsedMillis = nowElapsed
             }
-            persistMutex.withLock {
-                localAppSettingsDataSource.setIdleActivitySnapshot(
-                    IdleActivitySnapshot(
-                        elapsedMillis = nowElapsed,
-                        bootCount = resolvedBoot,
-                    )
-                )
-            }
-            resolvedBoot
+            persistMutex.withLock { writeSnapshot(nowElapsed, bootNow) }
         }
-        lastActivityBootCount = bootNow
         _activityVersionFlow.value = activitySeq.incrementAndGet()
     }
 
@@ -146,52 +136,39 @@ class IdleLockTracker(
         _activityVersionFlow.update { activitySeq.incrementAndGet() }
     }
 
-    suspend fun evaluateStartupOrResumeLock(
-        hasActiveSession: Boolean,
-        role: String?,
-        isCurrentlyLocked: Boolean,
-    ): Boolean {
-        if (!hasActiveSession) return false
-        if (isCurrentlyLocked) return true
-        return withContext(ioDispatcher) {
-            val timeoutMinutes = localAppSettingsDataSource.getEffectiveAutoLockMinutes(role)
-            lastTimeoutMinutes = timeoutMinutes
-            if (timeoutMinutes <= 0) return@withContext false
-
-            val nowElapsed = elapsedRealtimeMillis()
-            val currentBoot = bootCountProvider()
-            val snapshot = resolveBestSnapshotLocked(currentBoot)
-            val reason = evaluateLockReason(
-                timeoutMinutes = timeoutMinutes,
-                hasActiveSession = true,
-                isAlreadyLocked = false,
-                snapshot = snapshot,
-                nowElapsedMillis = nowElapsed,
-                currentBootCount = currentBoot,
-            )
-            val shouldLock = reason != IdleLockReason.NONE
-            if (shouldLock) {
-                if (BuildConfig.DEBUG) {
-                    val idleElapsedSec = snapshot?.let { ((nowElapsed - it.elapsedMillis) / 1000L).coerceAtLeast(0L) }
-                    runCatching {
-                        Log.i(
-                            "IdleLockTracker",
-                            "Lock required reason=$reason timeoutMin=$timeoutMinutes idleElapsedSec=${idleElapsedSec ?: -1L}"
-                        )
-                    }
+    /** Sebab sesi yang terbuka harus dikunci, atau `null` bila belum melewati batas diamnya. */
+    suspend fun findLockReason(role: String?): LockReason? = withContext(ioDispatcher) {
+        val timeoutMinutes = localAppSettingsDataSource.getEffectiveAutoLockMinutes(role)
+        lastTimeoutMinutes = timeoutMinutes
+        val currentBoot = bootCountProvider()
+        val snapshot = resolveSnapshot(currentBoot)
+        val reason = evaluateLockReason(
+            timeoutMinutes = timeoutMinutes,
+            hasActiveSession = true,
+            isAlreadyLocked = false,
+            snapshot = snapshot,
+            nowElapsedMillis = elapsedRealtimeMillis(),
+            currentBootCount = currentBoot,
+        )
+        if (reason == IdleLockReason.NONE && timeoutMinutes > 0 && snapshot != null) {
+            synchronized(stateLock) {
+                if (lastActivityElapsedMillis == null) {
+                    lastActivityElapsedMillis = snapshot.elapsedMillis
+                    lastActivityBootCount = snapshot.bootCount
                 }
             }
-            if (!shouldLock && snapshot != null) {
-                synchronized(stateLock) {
-                    if (lastActivityElapsedMillis == null) {
-                        lastActivityElapsedMillis = snapshot.elapsedMillis
-                        lastActivityBootCount = snapshot.bootCount
-                    }
-                }
-            }
-            shouldLock
+        }
+        when (reason) {
+            IdleLockReason.NONE -> null
+            IdleLockReason.NO_SNAPSHOT -> LockReason.NO_ACTIVITY_RECORD
+            IdleLockReason.BOOT_CHANGED, IdleLockReason.CLOCK_RESET -> LockReason.OLD_ACTIVITY_RECORD
+            else -> LockReason.IDLE
         }
     }
+
+    /** Sebab untuk log saat hitungan diam habis selagi aplikasi terbuka. */
+    fun expiredReason(): LockReason =
+        if (lastActivityElapsedMillis == null) LockReason.NO_ACTIVITY_RECORD else LockReason.IDLE
 
     /** Batas waktu yang sedang berlaku; 0 = kunci otomatis mati. */
     fun onTimeoutChanged(timeoutMinutes: Int) {
@@ -203,7 +180,7 @@ class IdleLockTracker(
         return withContext(ioDispatcher) {
             val nowElapsed = elapsedRealtimeMillis()
             val currentBoot = bootCountProvider()
-            val snapshot = resolveBestSnapshotLocked(currentBoot)
+            val snapshot = resolveSnapshot(currentBoot)
             remainingMillisBeforeLock(
                 timeoutMinutes = timeoutMinutes,
                 snapshot = snapshot,
@@ -213,49 +190,39 @@ class IdleLockTracker(
         }
     }
 
-    private suspend fun resolveBestSnapshotLocked(currentBoot: Long?): IdleActivitySnapshot? {
-        val persisted = localAppSettingsDataSource.getIdleActivitySnapshot()
-        val memElapsed: Long?
-        val memBoot: Long?
+    /**
+     * Selama aplikasi hidup, waktu di memori yang berlaku: aplikasi baru selalu meminta PIN, dan PIN yang diterima memulainya lagi.
+     * Catatan tersimpan hanya untuk aplikasi yang dipulihkan Android. Yang tidak ada atau tidak terbaca berarti terkunci.
+     */
+    private suspend fun resolveSnapshot(currentBoot: Long?): IdleActivitySnapshot? {
         synchronized(stateLock) {
-            memElapsed = lastActivityElapsedMillis
-            memBoot = lastActivityBootCount
+            lastActivityElapsedMillis?.let { return IdleActivitySnapshot(it, bootCount = lastActivityBootCount ?: currentBoot) }
         }
-        if (memElapsed == null) return persisted
-        val memSnapshot = IdleActivitySnapshot(
-            elapsedMillis = memElapsed,
-            bootCount = memBoot ?: currentBoot,
-        )
-        if (persisted == null) return memSnapshot
-        if (isSameBootSession(persisted.bootCount, currentBoot) &&
-            isSameBootSession(memSnapshot.bootCount, currentBoot)
-        ) {
-            return if (memSnapshot.elapsedMillis >= persisted.elapsedMillis) memSnapshot else persisted
+        return runSuspendCatching { localAppSettingsDataSource.getIdleActivitySnapshot() }.getOrElse {
+            LockLog.failure("Membaca catatan aktivitas", it)
+            null
         }
-        return persisted
     }
 
     private suspend fun persistSnapshot(elapsedMillis: Long) {
         persistMutex.withLock {
             val bootNow = bootCountProvider()
-            val shouldWrite: Boolean
-            synchronized(stateLock) {
-                shouldWrite = elapsedMillis > lastPersistedElapsedMillis ||
-                    lastActivityBootCount != bootNow
-                if (shouldWrite) {
-                    lastPersistedElapsedMillis = elapsedMillis
-                    lastActivityBootCount = bootNow
-                }
+            val shouldWrite = synchronized(stateLock) {
+                val isNew = elapsedMillis > lastPersistedElapsedMillis || lastActivityBootCount != bootNow
+                if (isNew) lastActivityBootCount = bootNow
+                isNew
             }
-            if (shouldWrite) {
-                localAppSettingsDataSource.setIdleActivitySnapshot(
-                    IdleActivitySnapshot(
-                        elapsedMillis = elapsedMillis,
-                        bootCount = bootNow,
-                    )
-                )
-            }
+            if (shouldWrite) writeSnapshot(elapsedMillis, bootNow)
         }
+    }
+
+    /** Gagal menyimpan hanya dicatat: aplikasi yang masih hidup memakai memori, dan yang dipulihkan akan meminta PIN. */
+    private suspend fun writeSnapshot(elapsedMillis: Long, bootCount: Long?) {
+        runSuspendCatching {
+            localAppSettingsDataSource.setIdleActivitySnapshot(IdleActivitySnapshot(elapsedMillis, bootCount))
+        }.onSuccess {
+            synchronized(stateLock) { lastPersistedElapsedMillis = elapsedMillis }
+        }.onFailure { LockLog.failure("Menyimpan catatan aktivitas", it) }
     }
 
     companion object {

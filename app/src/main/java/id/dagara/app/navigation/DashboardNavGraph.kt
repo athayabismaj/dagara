@@ -16,6 +16,7 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import id.dagara.app.data.di.AppContainer
+import id.dagara.app.data.session.LockReason
 import id.dagara.app.data.session.SessionManager
 import id.dagara.app.ui.auth.AuthViewModel
 import id.dagara.app.ui.auth.ForgotPinViewModel
@@ -382,7 +383,7 @@ internal fun NavGraphBuilder.dashboardGraph(
                         },
                         onEditProfileClick = null,
                         onLogout = onLogout,
-                        onPinLocked = sessionManager::lockForResume,
+                        onPinLocked = { sessionManager.lockForResume(LockReason.TOO_MANY_ATTEMPTS) },
                         onNavigateToResetPin = {
                             navController.navigate(AppRoute.ResetPin.route) {
                                 launchSingleTop = true
@@ -482,7 +483,7 @@ internal fun NavGraphBuilder.dashboardGraph(
                         }
                     },
                     onPinLocked = {
-                        sessionManager.lockForResume()
+                        sessionManager.lockForResume(LockReason.TOO_MANY_ATTEMPTS)
                         navController.navigate(AppRoute.Pin.route) {
                             popUpTo(0)
                             launchSingleTop = true

@@ -45,11 +45,7 @@ class IdleLockTrackerTest {
             // Short app switch (4m 59s < 5m) -> must stay unlocked
             nowElapsed += (5L * 60_000L) - 1_000L
             assertFalse(
-                tracker.evaluateStartupOrResumeLock(
-                    hasActiveSession = true,
-                    role = "KASIR",
-                    isCurrentlyLocked = false,
-                )
+                tracker.findLockReason(role = "KASIR") != null
             )
             assertEquals(1_000L, tracker.remainingMillisBeforeLock(5))
 
@@ -57,11 +53,7 @@ class IdleLockTrackerTest {
             nowElapsed += 1_000L
             assertEquals(0L, tracker.remainingMillisBeforeLock(5))
             assertTrue(
-                tracker.evaluateStartupOrResumeLock(
-                    hasActiveSession = true,
-                    role = "KASIR",
-                    isCurrentlyLocked = false,
-                )
+                tracker.findLockReason(role = "KASIR") != null
             )
         } finally {
             ioDispatcher.close()
@@ -247,19 +239,11 @@ class IdleLockTrackerTest {
         )
         // Owner with no stored setting defaults to Mati (0), so missing snapshot does not lock
         assertFalse(
-            tracker.evaluateStartupOrResumeLock(
-                hasActiveSession = true,
-                role = "OWNER",
-                isCurrentlyLocked = false,
-            )
+            tracker.findLockReason(role = "OWNER") != null
         )
         // Cashier with no stored setting defaults to 5 minutes, so missing snapshot fails closed
         assertTrue(
-            tracker.evaluateStartupOrResumeLock(
-                hasActiveSession = true,
-                role = "KASIR",
-                isCurrentlyLocked = false,
-            )
+            tracker.findLockReason(role = "KASIR") != null
         )
     }
 }
