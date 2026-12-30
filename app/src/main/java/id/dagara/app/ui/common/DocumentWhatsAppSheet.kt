@@ -128,10 +128,6 @@ fun toIndonesianPhoneInputValue(rawInput: String): String {
     }
 }
 
-/** Format pesan setelah membuka WhatsApp (aplikasi hanya membuka WhatsApp, bukan mengirim). */
-fun formatWhatsAppOpenedToast(displayPhone: String): String =
-    "WhatsApp dibuka untuk $displayPhone"
-
 internal fun whatsAppOpenedNotif(displayPhone: String): Notif =
     Notif(NotifKind.INFO, "WhatsApp dibuka", displayPhone.takeIf(String::isNotBlank)?.let { "Untuk $it" })
 

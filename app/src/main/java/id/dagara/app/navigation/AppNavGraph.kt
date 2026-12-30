@@ -2,7 +2,6 @@ package id.dagara.app.navigation
 
 import id.dagara.app.ui.kasir.berhasil.UnprintedReceiptsHandle
 import id.dagara.app.ui.kasir.berhasil.LocalUnprintedReceipts
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -14,12 +13,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.zIndex
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -37,7 +33,6 @@ import id.dagara.app.data.session.LockReason
 import id.dagara.app.data.session.SessionEvent
 import id.dagara.app.data.session.SessionManager
 import id.dagara.app.data.session.SessionUser
-import id.dagara.app.data.sync.BackendStatus
 import id.dagara.app.data.sync.OfflineStatus
 import id.dagara.app.data.sync.catalog.CatalogSyncRepository
 import id.dagara.app.data.sync.observeAnySyncRunning
@@ -59,15 +54,11 @@ import id.dagara.app.ui.common.LocalStoreIdentity
 import id.dagara.app.ui.common.LocalTerminalIdentity
 import id.dagara.app.ui.common.ReceiptIdentityUi
 import id.dagara.app.ui.common.toProductTaxSettings
-import id.dagara.app.ui.components.notifications.AppNotifier
-import id.dagara.app.ui.components.notifications.LocalAppNotifier
 import id.dagara.app.ui.components.notifications.LocalNotifAnchor
 import id.dagara.app.ui.components.notifications.LocalNotifCenter
 import id.dagara.app.ui.components.notifications.LocalOfflineStatus
-import id.dagara.app.ui.components.notifications.LocalStatusDetailNavigator
 import id.dagara.app.ui.components.notifications.NotifAnchor
 import id.dagara.app.ui.components.notifications.NotifHost
-import id.dagara.app.ui.components.notifications.ToastHost
 import id.dagara.app.ui.dashboard.BackofficePageNavigation
 import id.dagara.app.ui.dashboard.LocalBackofficePageNavigation
 import id.dagara.app.ui.dashboard.LocalBackofficeSidebarState
@@ -185,7 +176,6 @@ fun AppNavGraph(
     }
     val backofficeSidebarState = rememberBackofficeSidebarState()
     val productTaxSettings = remember(storeIdentity) { storeIdentity.toProductTaxSettings() }
-    val appNotifier = remember { AppNotifier() }
 
     LaunchedEffect(activeTenantId, sessionRole, sessionUser?.mustChangePassword) {
         if (!sessionRole.isNullOrBlank() && sessionUser?.mustChangePassword != true) {
@@ -296,14 +286,6 @@ fun AppNavGraph(
         ).collect { syncButtonController.updateState(it) }
     }
 
-    LaunchedEffect(offlineStatus) {
-        // Status koneksi & sinkron tampil lewat strip Offline dan tombol bundar sinkron (tanpa toast).
-        // Penanda ini tetap dipakai untuk meredam toast pasif "data lokal" selama offline.
-        appNotifier.isServerUnavailable = false
-        appNotifier.isConnectionOfflineOrUnreachable = !offlineStatus.isInternetOnline ||
-            offlineStatus.backendStatus == BackendStatus.UNREACHABLE
-    }
-
     val uncertainOrders = rememberUncertainOrders(appContainer, sessionUser?.userId) {
         appContainer.posReorderBridge.requestUncertainOrders()
         navController.navigateToCashierPosRoot()
@@ -330,7 +312,6 @@ fun AppNavGraph(
         UnprintedReceiptsHandle(appContainer.unprintedReceipts) { appContainer.salePrinter.printAgain(it.sale) }
     }
     CompositionLocalProvider(
-        LocalAppNotifier provides appNotifier,
         LocalNotifCenter provides notifCenter,
         LocalNotifAnchor provides notifAnchor,
         LocalUnprintedReceipts provides unprintedReceipts,
@@ -345,7 +326,6 @@ fun AppNavGraph(
         LocalUncertainOrders provides uncertainOrders,
         LocalOfflineStatus provides offlineStatus,
         LocalSyncButtonController provides syncButtonController,
-        LocalStatusDetailNavigator provides onStatusDetailClick,
         LocalBackofficeSidebarState provides backofficeSidebarState,
         LocalProductTaxSettings provides productTaxSettings,
         LocalCashierSyncNavigator provides cashierSyncNavigator,
@@ -420,22 +400,13 @@ fun AppNavGraph(
     ) {
         PrinterNotices(appContainer)
         NotifHost(notifCenter, notifAnchor)
-        val isTablet = LocalConfiguration.current.screenWidthDp >= 840
         OfflineStatusStripFrame(
             phase = offlineStripPhase,
             enabled = !isAuthRoute && currentRoute != null,
-            overlay = { stripOffset ->
+            overlay = {
                 if (syncButtonController.shellLayerCount == 0) {
                     SyncButtonLayer(controller = syncButtonController)
                 }
-                ToastHost(
-                    notifier = appNotifier,
-                    activeBannerCount = 0,
-                    modifier = Modifier
-                        .align(if (isTablet) Alignment.TopEnd else Alignment.TopCenter)
-                        .padding(top = stripOffset)
-                        .zIndex(1000f),
-                )
             },
         ) {
             NavHost(

@@ -70,6 +70,7 @@ import id.dagara.app.navigation.AppCapability
 import id.dagara.app.ui.auth.LogoutConfirmation
 import id.dagara.app.ui.common.LocalStoreIdentity
 import id.dagara.app.ui.common.displayStoreName
+import id.dagara.app.ui.components.notifications.notifContentArea
 import id.dagara.app.ui.dashboard.admin.AdminDestination
 import id.dagara.app.ui.dashboard.admin.LocalAdminDestinationNavigator
 
@@ -286,6 +287,7 @@ fun BackofficeAdaptiveShell(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
+                        .notifContentArea()
                         .then(if (showPageHeader) Modifier else Modifier.statusBarsPadding())
                 ) {
                     if (showPageHeader) {

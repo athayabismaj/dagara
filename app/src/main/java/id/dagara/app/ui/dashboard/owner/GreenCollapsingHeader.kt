@@ -113,6 +113,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import id.dagara.app.ui.auth.DotsPattern
 import id.dagara.app.ui.auth.RingsPattern
+import id.dagara.app.ui.components.notifications.notifContentArea
 import id.dagara.app.ui.theme.OnBrand
 import id.dagara.app.ui.theme.OwnerHeaderGlass
 import id.dagara.app.ui.theme.OwnerHeaderGlassBorder
@@ -123,9 +124,9 @@ import id.dagara.app.ui.theme.OwnerOnGreenStatLabel
 import id.dagara.app.ui.theme.OwnerOnlineDot
 import id.dagara.app.ui.theme.OwnerPageBg
 import id.dagara.app.ui.theme.OwnerTabletSheetBg
-import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 @Immutable
 internal data class GreenHeaderStatSpec(
@@ -1667,6 +1668,7 @@ internal fun GreenTabletSplitScaffold(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight()
+                .notifContentArea()
         )
     }
 }

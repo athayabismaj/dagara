@@ -25,6 +25,7 @@ import id.dagara.app.ui.auth.LocalOwnerSwitchTenant
 import id.dagara.app.ui.auth.LogoutConfirmation
 import id.dagara.app.ui.common.LocalStoreIdentity
 import id.dagara.app.ui.common.displayStoreName
+import id.dagara.app.ui.components.notifications.notifContentArea
 import id.dagara.app.ui.dashboard.admin.AdminDestination
 import id.dagara.app.ui.dashboard.admin.LocalAdminDestinationNavigator
 import id.dagara.app.ui.dashboard.owner.DashboardNavDestination
@@ -111,7 +112,7 @@ internal fun ProdukPageShell(
                 )
                 Box(modifier = Modifier.width(1.dp).fillMaxHeight().background(colors.garis))
             }
-            Box(modifier = Modifier.weight(1f).fillMaxHeight()) { content(isTablet) }
+            Box(modifier = Modifier.weight(1f).fillMaxHeight().notifContentArea()) { content(isTablet) }
         }
     }
 }

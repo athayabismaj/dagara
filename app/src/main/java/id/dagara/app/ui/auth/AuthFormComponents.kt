@@ -110,6 +110,7 @@ import androidx.compose.ui.unit.sp
 import id.dagara.app.R
 import id.dagara.app.ui.common.AppBranding
 import id.dagara.app.ui.components.notifications.isReduceMotionEnabled
+import id.dagara.app.ui.components.notifications.notifContentArea
 import id.dagara.app.ui.theme.DagaraColorTokens
 import id.dagara.app.ui.theme.DagaraSystemBarAppearance
 import kotlinx.coroutines.CancellationException
@@ -180,6 +181,7 @@ internal fun AuthAdaptiveBrandLayout(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
+                            .notifContentArea()
                             .statusBarsPadding()
                             .navigationBarsPadding()
                             .imePadding(),

@@ -106,25 +106,6 @@ fun NotificationAlertCircleIcon(
 }
 
 @Composable
-fun NotificationRefreshCwIcon(
-    tint: Color,
-    modifier: Modifier = Modifier,
-    contentDescription: String? = null,
-) {
-    NotificationLucideIcon(
-        paths = listOf(
-            "M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8",
-            "M21 3v5h-5",
-            "M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16",
-            "M8 16H3v5",
-        ),
-        tint = tint,
-        contentDescription = contentDescription,
-        modifier = modifier,
-    )
-}
-
-@Composable
 fun NotificationInfoIcon(
     tint: Color,
     modifier: Modifier = Modifier,
@@ -136,37 +117,6 @@ fun NotificationInfoIcon(
             "M12 8h.01",
         ),
         circleCenterRadius = Offset(12f, 12f) to 10f,
-        tint = tint,
-        contentDescription = contentDescription,
-        modifier = modifier,
-    )
-}
-
-@Composable
-fun NotificationChevronRightIcon(
-    tint: Color,
-    modifier: Modifier = Modifier,
-    contentDescription: String? = null,
-) {
-    NotificationLucideIcon(
-        paths = listOf("M9 18l6-6-6-6"),
-        tint = tint,
-        contentDescription = contentDescription,
-        modifier = modifier,
-    )
-}
-
-@Composable
-fun NotificationCloseIcon(
-    tint: Color,
-    modifier: Modifier = Modifier,
-    contentDescription: String? = "Tutup",
-) {
-    NotificationLucideIcon(
-        paths = listOf(
-            "M18 6L6 18",
-            "M6 6l12 12",
-        ),
         tint = tint,
         contentDescription = contentDescription,
         modifier = modifier,

@@ -75,10 +75,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import id.dagara.app.ui.components.window.Dialog
 import androidx.compose.ui.zIndex
 import id.dagara.app.ui.auth.LogoutConfirmation
 import id.dagara.app.ui.components.notifications.isReduceMotionEnabled
+import id.dagara.app.ui.components.notifications.notifContentArea
+import id.dagara.app.ui.components.window.Dialog
 import id.dagara.app.ui.dashboard.admin.LocalAdminDestinationNavigator
 import id.dagara.app.ui.statussinkron.LocalSyncButtonController
 import id.dagara.app.ui.statussinkron.RegisterShellSyncLayer
@@ -255,7 +256,8 @@ internal fun OwnerBerandaShell(
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .fillMaxHeight(),
+                    .fillMaxHeight()
+                    .notifContentArea(),
             ) {
                 Column(modifier = Modifier.fillMaxSize()) {
                     Box(modifier = Modifier.syncButtonObstacle(SyncObstacleKind.HEADER)) {

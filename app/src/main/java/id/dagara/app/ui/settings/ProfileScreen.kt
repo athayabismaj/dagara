@@ -76,6 +76,7 @@ import id.dagara.app.ui.components.notifications.Notif
 import id.dagara.app.ui.components.notifications.NotifKind
 import id.dagara.app.ui.components.notifications.NotifOnce
 import id.dagara.app.ui.components.notifications.PIN_SAVED
+import id.dagara.app.ui.components.notifications.notifContentArea
 import id.dagara.app.ui.dashboard.admin.AdminDestination
 import id.dagara.app.ui.dashboard.admin.LocalAdminDestinationNavigator
 import id.dagara.app.ui.dashboard.owner.DashboardNavDestination
@@ -478,7 +479,8 @@ internal fun ProfileScreen(
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .fillMaxHeight(),
+                    .fillMaxHeight()
+                    .notifContentArea(isShortHeader = true),
             ) {
                 ProfileTopHeader(
                     title = "Profil",

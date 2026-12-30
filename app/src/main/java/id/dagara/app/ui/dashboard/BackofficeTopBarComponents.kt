@@ -39,7 +39,6 @@ import androidx.compose.ui.unit.sp
 import id.dagara.app.data.sync.BackendStatus
 import id.dagara.app.data.sync.OfflineConnectionStatus
 import id.dagara.app.data.sync.OfflineStatus
-import id.dagara.app.ui.components.notifications.StatusBannerHost
 import id.dagara.app.ui.theme.TbBackground
 import id.dagara.app.ui.theme.TbGreenDark
 import id.dagara.app.ui.theme.TbGreenLight
@@ -121,25 +120,6 @@ fun CompactBackofficeTopBar(
             )
         }
     }
-}
-
-/**
- * Legacy compatibility alias delegating to the unified [StatusBannerHost].
- */
-@Composable
-fun BackofficeGlobalStatusBanner(
-    offlineStatus: OfflineStatus,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    isLoginScreen: Boolean = false,
-) {
-    StatusBannerHost(
-        offlineStatus = offlineStatus,
-        isLoginScreen = isLoginScreen,
-        onBannerClick = onClick,
-        applyStatusBarsPadding = false,
-        modifier = modifier,
-    )
 }
 
 internal data class RoleStatusBadgeSpec(
@@ -256,35 +236,6 @@ private fun CompactBackofficeTopBarPreview() {
                     )
                 }
             }
-        )
-    }
-}
-
-@Preview(name = "Global Status Banner - Offline", showBackground = true)
-@Composable
-private fun BackofficeGlobalStatusBannerOfflinePreview() {
-    DagaraTheme {
-        BackofficeGlobalStatusBanner(
-            offlineStatus = OfflineStatus(
-                isInternetOnline = false,
-                backendStatus = BackendStatus.UNREACHABLE
-            ),
-            onClick = {}
-        )
-    }
-}
-
-@Preview(name = "Global Status Banner - Pending Queue", showBackground = true)
-@Composable
-private fun BackofficeGlobalStatusBannerPendingPreview() {
-    DagaraTheme {
-        BackofficeGlobalStatusBanner(
-            offlineStatus = OfflineStatus(
-                isInternetOnline = true,
-                backendStatus = BackendStatus.CONNECTED,
-                pendingSyncCount = 5
-            ),
-            onClick = {}
         )
     }
 }
