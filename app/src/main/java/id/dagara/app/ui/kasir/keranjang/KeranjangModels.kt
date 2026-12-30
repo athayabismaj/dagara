@@ -10,6 +10,7 @@ import id.dagara.app.ui.checkout.CartPricing
 import id.dagara.app.ui.checkout.CartProduct
 import id.dagara.app.ui.checkout.CheckoutUiState
 import id.dagara.app.ui.checkout.DiscountTarget
+import id.dagara.app.ui.checkout.StockLimit
 import id.dagara.app.ui.checkout.discountOf
 import id.dagara.app.ui.checkout.hasManualDiscount
 import id.dagara.app.ui.checkout.label
@@ -19,11 +20,8 @@ import id.dagara.app.ui.checkout.shownUnitPrice
 import id.dagara.app.ui.checkout.toQuantityText
 import id.dagara.app.ui.checkout.validApproval
 import id.dagara.app.ui.common.toRupiahText
-import id.dagara.app.ui.kasir.jual.shortTimeText
 import java.math.BigDecimal
 import java.math.RoundingMode
-import java.time.Instant
-import java.time.ZoneId
 import java.util.Locale
 
 /** Hal yang perlu dilihat di satu barang. Yang [isBlocking] merah dan menahan Lanjut bayar; sisanya kuning. */
@@ -62,11 +60,10 @@ internal enum class RincianKind { SUBTOTAL, NOTA_DISCOUNT, TAX, ROUNDING, DELIVE
 @Immutable
 internal data class RincianRow(val kind: RincianKind, val label: String, val value: String?, val needsApproval: Boolean = false)
 
-internal fun CheckoutUiState.keranjangRows(nowMillis: Long, zone: ZoneId = ZoneId.systemDefault()): List<KeranjangRow> {
+internal fun CheckoutUiState.keranjangRows(nowMillis: Long): List<KeranjangRow> {
     val approval = approvalMark(nowMillis)
     val needed = cartItems.groupBy { it.productId }
         .mapValues { (_, rows) -> rows.fold(BigDecimal.ZERO) { total, row -> total + row.equivalentBaseQuantityBigDecimal } }
-    val stockTime = catalog.syncedAt?.shortTimeText(Instant.ofEpochMilli(nowMillis), zone)
     return cartItems.mapIndexed { index, item ->
         val priced = localPricing?.items?.getOrNull(index)?.takeIf { it.productId == item.productId }
         val unit = item.unitName.lowerUnit()
@@ -95,7 +92,7 @@ internal fun CheckoutUiState.keranjangRows(nowMillis: Long, zone: ZoneId = ZoneI
             alerts = if (hasAmbiguousCheckout) {
                 emptyList()
             } else {
-                listOfNotNull(item.stockAlert(cartProducts[item.productId], needed.getValue(item.productId), isOfflineMode, stockTime)) + item.noticeAlerts()
+                listOfNotNull(item.stockAlert(cartProducts[item.productId], needed.getValue(item.productId))) + item.noticeAlerts()
             },
         )
     }
@@ -168,15 +165,13 @@ private fun CartItem.storeDiscountText(): String =
         "diskon toko"
     }
 
-private fun CartItem.stockAlert(known: CartProduct?, needed: BigDecimal, isOffline: Boolean, stockTime: String?): KeranjangAlert? {
+private fun CartItem.stockAlert(known: CartProduct?, needed: BigDecimal): KeranjangAlert? {
     if (known == null) return null
     if (!known.isActive) return KeranjangAlert("Sudah tidak dijual. Hapus dari keranjang.", isBlocking = true)
     val stock = known.product.stockQty
-    if (!known.isStockKnown || needed <= stock) return null
+    if (!StockLimit.isExceeded(known.product, needed)) return null
     val left = if (stock.signum() <= 0) null else stockLeftText(stock)
-    if (!isOffline) return KeranjangAlert(left?.let { "Stok kurang, tinggal $it" } ?: "Stok habis. Hapus dari keranjang.", isBlocking = true)
-    val source = stockTime?.let { "Stok per $it" } ?: "Stok terakhir"
-    return KeranjangAlert(left?.let { "$source tinggal $it" } ?: "$source habis")
+    return KeranjangAlert(left?.let { "Stok kurang, tinggal $it" } ?: "Stok habis. Hapus dari keranjang.", isBlocking = true)
 }
 
 /** Sisa stok dalam satuan yang dipilih; bila tidak pas, isi sebenarnya ikut ditulis: "1 palet (79 sak)". */

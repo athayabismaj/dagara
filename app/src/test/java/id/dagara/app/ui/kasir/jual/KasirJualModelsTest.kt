@@ -63,8 +63,9 @@ class KasirJualModelsTest {
     }
 
     @Test
-    fun `stok kurang tidak menghalangi saat offline, produk nonaktif tetap menghalangi`() {
-        assertTrue(state(line("5"), stock = "0", offline = true).cartProblems().isEmpty())
+    fun `stok kurang dan produk nonaktif menghalangi, juga saat offline`() {
+        assertEquals("Stok Semen habis. Hapus dari keranjang.", state(line("5"), stock = "0", offline = true).cartProblems().summary())
+        assertEquals("Stok Semen tinggal 3 sak. Kurangi jumlahnya.", state(line("5"), stock = "3", offline = true).cartProblems().summary())
         assertEquals("Stok Semen habis. Hapus dari keranjang.", state(line("5"), stock = "0").cartProblems().summary())
         assertEquals(
             "Semen sudah tidak dijual. Hapus dari keranjang.",
@@ -135,12 +136,16 @@ class KasirJualModelsTest {
     }
 
     @Test
-    fun `stok menipis mengikuti stok minimum, habis hanya saat online`() {
+    fun `stok menipis mengikuti stok minimum, habis juga saat offline`() {
         fun product(stock: String, min: String) = Product("p", "P", BigDecimal.TEN, stockQty = BigDecimal(stock), minStock = BigDecimal(min))
         assertEquals(StockLevel.LOW, product("9", "10").stockLevel())
         assertEquals(StockLevel.AVAILABLE, product("9", "0").stockLevel())
         assertEquals("Habis", product("0", "10").stockText(isOffline = false))
-        assertEquals("Stok 0", product("0", "10").stockText(isOffline = true))
+        assertEquals("Habis", product("0", "10").stockText(isOffline = true))
+        // Belum pernah dicatat: tetap bisa dijual saat offline, dan angkanya tidak pernah tampil minus.
+        val unrecorded = product("-3", "0").copy(isStockKnown = false)
+        assertEquals("Stok 0", unrecorded.stockText(isOffline = true))
+        assertEquals("Habis", unrecorded.stockText(isOffline = false))
     }
 
     @Test

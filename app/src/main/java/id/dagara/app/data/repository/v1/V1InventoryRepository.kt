@@ -117,7 +117,7 @@ class V1InventoryRepository(
                 val local = runSuspendCatching { productDao.getByServerId(dto.productId) }.getOrNull()
                 if (!isDeviceStock) return@map dto.toProductStock(local)
                 val quantity = unsent.stockFor(dto.productId, dto.quantity, local)
-                if (local != null) storeStockBestEffort(local, quantity, dto.avgCost, now)
+                if (local != null) storeStockBestEffort(local, quantity, dto.avgCost, dto.updatedAt, now)
                 dto.toProductStock(local).copy(quantity = quantity)
             }
             RepositoryResult.Success(
@@ -380,13 +380,16 @@ class V1InventoryRepository(
         local: LocalProductEntity,
         quantity: BigDecimal,
         avgCost: Long?,
+        recordedAt: String?,
         now: Long,
     ) {
         val scaledQty = runCatching { ScaledDecimal2.ofExact(quantity.setScale(2, RoundingMode.HALF_UP)) }.getOrNull() ?: return
         val nextPriceBuy = avgCost?.let { ScaledDecimal2.ofWhole(it) } ?: local.priceBuy
-        if (scaledQty == local.stock && nextPriceBuy == local.priceBuy) return
+        // Tanpa waktu ini, stok yang habis terjual sulit dibedakan dari stok yang belum pernah diterima.
+        val stockUpdatedAt = local.stockUpdatedAt ?: recordedAt?.takeIf(String::isNotBlank)
+        if (scaledQty == local.stock && nextPriceBuy == local.priceBuy && stockUpdatedAt == local.stockUpdatedAt) return
         runSuspendCatching {
-            productDao.upsert(local.copy(stock = scaledQty, priceBuy = nextPriceBuy, updatedAt = now))
+            productDao.upsert(local.copy(stock = scaledQty, stockUpdatedAt = stockUpdatedAt, priceBuy = nextPriceBuy, updatedAt = now))
         }
     }
 

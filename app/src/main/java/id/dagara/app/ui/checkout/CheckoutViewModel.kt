@@ -237,6 +237,9 @@ class CheckoutViewModel(
         onActiveOrderClosed = ::forgetActiveOrder,
         onSold = { sale -> onSaleCompleted(sale, true) },
         requestSync = ::triggerAutoSyncAfterLocalSave,
+        stockShortage = {
+            cartProductTracker.findShortage()?.let { CheckoutNotices.stockLimited(it, _uiState.value.isOfflineMode || connection.isOffline()) }
+        },
     )
     private val onlineSubmitter: OnlineCheckoutSubmitter = OnlineCheckoutSubmitter(
         uiState = _uiState,
@@ -776,7 +779,9 @@ class CheckoutViewModel(
 
     fun dismissHeldCartsSheet() = heldCarts.dismissHeldCartsSheet()
 
-    fun resumeHeldCart(heldCartId: String) = heldCarts.resumeHeldCart(heldCartId)
+    fun resumeHeldCart(heldCartId: String) {
+        heldCarts.resumeHeldCart(heldCartId)
+    }
 
     fun deleteHeldCart(heldCartId: String) = heldCarts.deleteHeldCart(heldCartId)
 

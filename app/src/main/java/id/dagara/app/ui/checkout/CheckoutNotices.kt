@@ -2,9 +2,14 @@ package id.dagara.app.ui.checkout
 
 import id.dagara.app.ui.components.notifications.Notif
 import id.dagara.app.ui.components.notifications.NotifKind
+import java.math.BigDecimal
+import java.util.Locale
+
+private val IndonesianLocale: Locale = Locale.forLanguageTag("id-ID")
 
 /** Pop up notif alur kasir. Jenisnya ditentukan di sini; kegagalan yang harus tetap terbaca memakai [CheckoutUiState.failure]. */
 internal object CheckoutNotices {
+    const val REFRESH_STOCK = "Sambungkan internet untuk memperbarui stok"
     val EMPTY_CART = held("Keranjang masih kosong")
     val NOTHING_TO_PARK = held("Keranjang masih kosong", "Belum ada yang bisa diparkir")
     val UNCERTAIN_LOCKED = held("Pesanan belum pasti", "Periksa lagi dulu sebelum diubah")
@@ -17,11 +22,15 @@ internal object CheckoutNotices {
     val QUOTATION_UNCERTAIN = held("Belum pasti tersimpan", "Periksa penawaran ini dulu")
     val NOTHING_TO_COPY = held("Tidak ada barang untuk disalin")
 
-    fun stockEmpty(name: String) = held("Stok habis", name)
-
-    fun stockShort(left: String, unit: String, name: String) = held("Stok tinggal $left $unit", name)
-
-    fun unitTooLarge(unit: String, name: String) = held("Stok tidak cukup untuk 1 $unit", name)
+    /** Yang ditulis seluruh stoknya, juga bila sebagian sudah di keranjang. */
+    fun stockLimited(product: Product, isOffline: Boolean): Notif {
+        val stock = product.stockQty.coerceAtLeast(BigDecimal.ZERO)
+        val unit = product.unitName.trim().lowercase(IndonesianLocale)
+        return held(
+            title = if (stock.signum() == 0) "Stok habis" else "Stok tinggal ${stock.toQuantityText()} $unit".trim(),
+            detail = if (isOffline) REFRESH_STOCK else product.name,
+        )
+    }
 
     fun unitNotSellable(name: String) = held("Satuan ini belum bisa dipakai", name)
 

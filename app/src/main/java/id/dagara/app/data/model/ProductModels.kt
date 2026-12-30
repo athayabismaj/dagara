@@ -89,6 +89,8 @@ data class ProductStock(
     val outletId: String? = null,
     val version: Long = 0L,
     val lowStock: Boolean = false,
+    /** `false` bila data di HP ini belum pernah menerima stoknya. */
+    val isStockKnown: Boolean = true,
 ) {
     /** Nilai HPP efektif untuk Owner (`avgCost` v1 atau `priceBuy > 0`), `null` bila tidak boleh/belum ada HPP. */
     val effectiveAvgCost: BigDecimal?

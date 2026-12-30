@@ -405,3 +405,11 @@ Ditunda ke fase terpisah karena menyangkut kas, versi stok, dan hasil pembayaran
   SKU atau pengenal, dan teks dari server, tanpa kode. Aplikasi terpaksa menampilkan teks itu apa adanya. Usul: `code` per baris (dan
   `field` bila ada), supaya aplikasi memilih kalimatnya sendiri. **Wajib sebelum toko mengimpor barang.**
 - [INFO] "PIN terkunci" cukup pesan di layar kunci, tanpa pop up (keputusan pemilik, 30 Desember 2026).
+
+## Batas stok saat offline (`fix/stok-offline`)
+
+- [TINGGI] Pengaturan "Jual saat stok habis" untuk pemilik: dilarang, ditanya dulu, atau boleh. **Sebelum rilis Play Store.** Sekarang
+  selalu dilarang. Aturan di HP sudah di satu tempat (`ui/checkout/StockLimit.kt`), tetapi server juga perlu menerima pilihannya karena
+  penjualan online yang melebihi stok ditolak server.
+- [INFO] Backend tidak punya tanda "stok barang ini tidak dicatat". Barang tanpa baris stok dijawab 0 dan ditolak saat dijual online,
+  sedangkan saat offline HP membolehkannya dan server memasukkannya ke "Perlu ditinjau".

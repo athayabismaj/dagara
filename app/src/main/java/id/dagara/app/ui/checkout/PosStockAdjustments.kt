@@ -9,9 +9,13 @@ internal fun soldBaseQuantities(items: List<CartItem>): Map<String, BigDecimal> 
     }
 
 /**
- * Kurangi stok tampilan POS segera setelah checkout. Boleh negatif saat offline (server yang
- * memutuskan konflik stok lewat IN_REVIEW); tampilan menahan di 0 dengan tanda peringatan.
+ * Daftar produk setelah [items] terjual. Katalog di HP dipotong bersama penyimpanan notanya dan menyiarkan angka barunya
+ * sendiri, jadi daftar yang dibaca dari sana tidak dipotong lagi di sini.
  */
+internal fun CheckoutUiState.productsAfterSaleOf(items: List<CartItem>): List<Product> =
+    if (catalog.isLocal) products else products.withSoldStockDeducted(soldBaseQuantities(items))
+
+/** Kurangi stok tampilan POS segera setelah checkout. Bisa minus bila server masih punya stok yang belum sampai ke HP. */
 internal fun List<Product>.withSoldStockDeducted(sold: Map<String, BigDecimal>): List<Product> {
     if (sold.isEmpty()) return this
     return map { product ->

@@ -1,6 +1,7 @@
 package id.dagara.app.data.repository.v1
 
 import id.dagara.app.data.local.entity.LocalProductEntity
+import id.dagara.app.data.local.entity.isStockKnown
 import id.dagara.app.data.local.mapper.decodePriceTiers
 import id.dagara.app.data.model.Product
 import id.dagara.app.data.model.ProductCategory
@@ -119,6 +120,7 @@ internal fun LocalProductEntity.toProductStock(): ProductStock {
         catalogDiscountType = catalogDiscountType,
         catalogDiscountValue = catalogDiscountValue,
         avgCost = null,
+        isStockKnown = isStockKnown,
     )
 }
 

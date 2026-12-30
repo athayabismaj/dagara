@@ -51,6 +51,9 @@ docs/UI_DESIGN_RULES.md   acuan wajib untuk layar baru dan refactor UI
   `PRICE`/`ROUNDING`/`TAX_CONFLICT`, `OCCURRED_AT`/`OPENED_AT`/`CLOSED_AT_INVALID`). `SyncOutcomeClassifier`
   memutuskan tindakan dari status HTTP + `error.code`/`details.retryable` (bukan teks pesan). Jangan
   "memperbaiki" angka di klien agar lolos validasi.
+- Menjual melebihi stok dilarang saat online maupun offline. Batas di HP hanya ditentukan `ui/checkout/StockLimit.kt` (stok terakhir di
+  HP dikurangi penjualan yang belum terkirim); jangan menulis aturan stok di tempat lain. "Perlu ditinjau" tetap menangani dua HP offline
+  yang menjual barang yang sama. Rincian di `docs/SINKRON_OFFLINE.md`.
 - Sesi offline yang tersambung lebih lama dari `OFFLINE_MAX_SESSION_AGE_HOURS` (default 72 jam) ditolak server.
 - Hanya role KASIR yang boleh membuka sesi kas (online maupun sync). OWNER/ADMIN tidak.
 - Kontrak API mengikuti backend Go (`/home/athayabj/Projek/dagara-be/docs/openapi/v1.yaml`). Catatan historis era Ktor diarsipkan di `docs/archive/SECURITY_HARDENING.md`.

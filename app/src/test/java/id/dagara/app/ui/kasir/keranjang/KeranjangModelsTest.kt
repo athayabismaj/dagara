@@ -17,7 +17,6 @@ import id.dagara.app.ui.kasir.jual.KasirPayBar
 import id.dagara.app.ui.kasir.jual.payBar
 import java.math.BigDecimal
 import java.time.Instant
-import java.time.ZoneId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -27,7 +26,6 @@ import org.junit.Test
 /** Tulisan di Keranjang: satuan, harga, sisa stok, diskon, dan rincian. */
 class KeranjangModelsTest {
     private val now = Instant.parse("2026-12-26T03:30:00Z").toEpochMilli()
-    private val zone = ZoneId.of("Asia/Jakarta")
 
     private fun sak(quantity: String = "2") =
         CartItem("semen", "Semen", BigDecimal("64000"), BigDecimal(quantity), unitName = "Sak", secondaryUnitName = "Palet", secondaryUnitFactor = BigDecimal("40"))
@@ -43,7 +41,7 @@ class KeranjangModelsTest {
         cartProducts = stock?.let { mapOf("semen" to CartProduct(Product("semen", "Semen", BigDecimal("64000"), stockQty = BigDecimal(it)), true)) }.orEmpty(),
     ).recalculateCheckoutState(items.toList(), discount)
 
-    private fun CheckoutUiState.rows() = keranjangRows(now, zone)
+    private fun CheckoutUiState.rows() = keranjangRows(now)
     private fun CheckoutUiState.alerts() = rows().map { row -> row.alerts.map { it.text to it.isBlocking } }
     private fun percent(value: String) = CheckoutDiscount(DiscountType.PERCENTAGE, BigDecimal(value))
 
@@ -70,10 +68,10 @@ class KeranjangModelsTest {
         assertEquals(listOf("Stok kurang, tinggal 2 palet" to true), both.alerts()[1])
     }
 
-    @Test fun `offline stok lama hanya peringatan dan menyebut jamnya`() {
+    @Test fun `offline stok kurang juga menahan pembayaran`() {
         val offline = cart(sak("5"), stock = "3").copy(isOfflineMode = true)
-        assertEquals(listOf(listOf("Stok per 09.32 tinggal 3 sak" to false)), offline.alerts())
-        assertTrue((offline.payBar() as KasirPayBar.Pay).isPayEnabled)
+        assertEquals(listOf(listOf("Stok kurang, tinggal 3 sak" to true)), offline.alerts())
+        assertFalse((offline.payBar() as KasirPayBar.Pay).isPayEnabled)
     }
 
     @Test fun `harga dan jumlah yang berubah menyebut yang lama dan yang baru`() {

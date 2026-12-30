@@ -7,7 +7,7 @@ package id.dagara.app.ui.checkout
  * hilang di sini tidak akan dipulihkan sampai koneksi benar-benar berubah.
  */
 internal fun CheckoutUiState.resetAfterSuccessfulCheckout(): CheckoutUiState = CheckoutUiState(
-    products = products.withSoldStockDeducted(soldBaseQuantities(cartItems)),
+    products = productsAfterSaleOf(cartItems),
     catalog = catalog,
     productPage = productPage,
     productLimit = productLimit,

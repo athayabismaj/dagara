@@ -13,6 +13,7 @@ import id.dagara.app.ui.checkout.CheckoutNotices
 import id.dagara.app.ui.checkout.CheckoutUiState
 import id.dagara.app.ui.components.notifications.Notif
 import id.dagara.app.ui.checkout.Product
+import id.dagara.app.ui.checkout.StockLimit
 import id.dagara.app.ui.checkout.asCartQuantity
 import id.dagara.app.ui.checkout.fitQuantityToStock
 import id.dagara.app.ui.checkout.hasValidBaseQuantity
@@ -42,20 +43,8 @@ internal class CartController(
         }
     }
 
-    /**
-     * Stok lokal hanya membatasi saat online. Saat offline penjualan tetap jalan meski stok tampilan
-     * habis/minus; konflik stok diputuskan server saat sync (IN_REVIEW).
-     */
-    private fun enforcesLocalStock(): Boolean = !uiState.value.isOfflineMode
-
     /** `false` bila aturan stok atau checkout yang belum pasti menolaknya; alasannya sudah ditampilkan. */
     fun tryAddProduct(product: Product, isSecondary: Boolean = false): Boolean {
-        if (enforcesLocalStock() && product.stockQty <= BigDecimal.ZERO) {
-            BarcodeFeedbackHelper.playErrorBeep()
-            notify(CheckoutNotices.stockEmpty(product.name))
-            return false
-        }
-
         val factor = if (isSecondary && product.secondaryUnitFactor != null) product.secondaryUnitFactor else BigDecimal.ONE
         val targetCartItemId = if (isSecondary) "${product.productId}__sec" else product.productId
 
@@ -63,11 +52,10 @@ internal class CartController(
             .filter { it.productId == product.productId }
             .fold(BigDecimal.ZERO) { acc, item -> acc.add(item.equivalentBaseQuantityBigDecimal) }
 
-        val neededBaseQty = currentConsumedBaseQty.add(factor)
-        if (enforcesLocalStock() && neededBaseQty > product.stockQty) {
-            val sisa = product.stockQty.subtract(currentConsumedBaseQty).coerceAtLeast(BigDecimal.ZERO)
+        val limit = StockLimit.toAdd(product, uiState.value.isOfflineMode)
+        if (limit != null && currentConsumedBaseQty.add(factor) > limit) {
             BarcodeFeedbackHelper.playErrorBeep()
-            notify(CheckoutNotices.stockShort(sisa.stripTrailingZeros().toPlainString(), product.unitName, product.name))
+            notifyStockLimited(product)
             return false
         }
 
@@ -123,13 +111,9 @@ internal class CartController(
     fun updateQuantity(cartItemId: String, quantity: BigDecimal) {
         val item = itemOf(cartItemId) ?: return
         val product = productTracker.find(item.productId)
-        if (quantity > item.quantity && product != null && enforcesLocalStock()) {
-            val available = availableFor(item, product)
-            if (quantity.multiply(item.unitFactor) > available) {
-                val left = available.coerceAtLeast(BigDecimal.ZERO).toQuantityText()
-                notify(CheckoutNotices.stockShort(left, product.unitName, product.name))
-                return
-            }
+        if (quantity > item.quantity && product != null && !item.copy(quantity = quantity).fitsStockOf(product)) {
+            notifyStockLimited(product)
+            return
         }
         if (!allowChange()) return
         putQuantity(cartItemId, quantity)
@@ -155,19 +139,27 @@ internal class CartController(
     fun finishTypingQuantity(cartItemId: String) {
         val item = itemOf(cartItemId) ?: return
         val product = productTracker.find(item.productId)
-        if (product == null || !enforcesLocalStock() || uiState.value.hasAmbiguousCheckout) return
-        val fitting = fitQuantityToStock(item.quantity, availableFor(item, product), item.unitFactor)
-        if (fitting.signum() <= 0 || fitting >= item.quantity || !allowChange()) return
-        putQuantity(cartItemId, fitting)
-        notify(CheckoutNotices.stockShort(fitting.toQuantityText(), item.unitName, item.productName))
+        if (product == null || uiState.value.hasAmbiguousCheckout) return
+        val fitting = fitQuantityToStock(item.quantity, availableFor(item, product) ?: return, item.unitFactor)
+        if (fitting >= item.quantity || !allowChange()) return
+        if (fitting.signum() > 0) putQuantity(cartItemId, fitting)
+        notifyStockLimited(product)
     }
 
     private fun itemOf(cartItemId: String): CartItem? = uiState.value.cartItems.firstOrNull { it.cartItemId == cartItemId }
 
-    /** Sisa stok dalam satuan dasar setelah baris lain dari produk yang sama. */
-    private fun availableFor(item: CartItem, product: Product): BigDecimal = uiState.value.cartItems
-        .filter { it.productId == item.productId && it.cartItemId != item.cartItemId }
-        .fold(product.stockQty) { left, other -> left.subtract(other.equivalentBaseQuantityBigDecimal) }
+    /** Sisa stok dalam satuan dasar setelah baris lain dari produk yang sama; `null` = tidak dibatasi. */
+    private fun availableFor(item: CartItem, product: Product): BigDecimal? {
+        val limit = StockLimit.toAdd(product, uiState.value.isOfflineMode) ?: return null
+        return uiState.value.cartItems
+            .filter { it.productId == item.productId && it.cartItemId != item.cartItemId }
+            .fold(limit) { left, other -> left.subtract(other.equivalentBaseQuantityBigDecimal) }
+    }
+
+    private fun CartItem.fitsStockOf(product: Product): Boolean =
+        availableFor(this, product)?.let { equivalentBaseQuantityBigDecimal <= it } ?: true
+
+    private fun notifyStockLimited(product: Product) = notify(CheckoutNotices.stockLimited(product, uiState.value.isOfflineMode))
 
     private fun putQuantity(cartItemId: String, quantity: BigDecimal) = uiState.update { state ->
         state.withCart(
@@ -185,19 +177,10 @@ internal class CartController(
         if (item.isSecondaryUnit == toSecondary || (toSecondary && !item.hasSecondaryUnit)) return
         val changed = item.inUnit(toSecondary)
         val product = productTracker.find(item.productId)
-        if (enforcesLocalStock() && product != null) {
-            val available = availableFor(item, product)
-            if (changed.equivalentBaseQuantityBigDecimal > available) {
-                val fitting = fitQuantityToStock(changed.quantity, available, changed.unitFactor)
-                notify(
-                    if (fitting.signum() > 0) {
-                        CheckoutNotices.stockShort(fitting.toQuantityText(), changed.unitName, item.productName)
-                    } else {
-                        CheckoutNotices.unitTooLarge(changed.unitName, item.productName)
-                    },
-                )
-                return
-            }
+        // Baris yang diganti satuannya memakai identitas lama di sini, supaya tidak ikut dihitung sebagai baris lain.
+        if (product != null && !changed.copy(cartItemId = cartItemId).fitsStockOf(product)) {
+            notifyStockLimited(product)
+            return
         }
         if (!changed.quantity.hasValidBaseQuantity(changed.unitFactor)) {
             notify(

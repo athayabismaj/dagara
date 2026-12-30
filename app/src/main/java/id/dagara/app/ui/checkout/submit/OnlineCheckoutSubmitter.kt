@@ -190,7 +190,7 @@ internal class OnlineCheckoutSubmitter(
                     return resendWithNewReceiptNumber(order, isRecheck, receiptConflictAttempt)
                 }
                 if (ServerUnavailabilityClassifier.isServerUnavailable(result)) connection.markServerUnreachable()
-                if (!isRecheck && result.isPreDispatchOfflineFallback() && savedOffline(order)) return
+                if (!isRecheck && result.isPreDispatchOfflineFallback() && settledOffline(order)) return
                 when (checkoutOutcome(result.code, isRecheck, result.httpStatus)) {
                     CheckoutOutcome.NOT_SAVED -> release(order, result)
                     CheckoutOutcome.CHECK_RECEIPT -> checkReceipt(order, result)
@@ -201,15 +201,23 @@ internal class OnlineCheckoutSubmitter(
                 if (ServerUnavailabilityClassifier.isServerUnavailable(result)) connection.markServerUnreachable()
                 if (!isRecheck && isPreDispatchOfflineFallbackThrowable(result.throwable)) {
                     connection.markServerUnreachable()
-                    if (savedOffline(order)) return
+                    if (settledOffline(order)) return
                 }
                 keepUncertain(order.orderId, isRecheck)
             }
         }
     }
 
-    /** Kiriman pertama yang belum pernah berangkat boleh disimpan sebagai penjualan offline dengan nota yang sama. */
-    private suspend fun savedOffline(order: UncertainOrder): Boolean = offline.saveInstead(order.command).also { if (it) forgetAttempt() }
+    /**
+     * Kiriman pertama yang belum pernah berangkat boleh disimpan sebagai penjualan offline dengan nota yang sama. Bila melebihi
+     * stok di HP, pesanannya kembali biasa. `true` berarti sudah tuntas.
+     */
+    private suspend fun settledOffline(order: UncertainOrder): Boolean {
+        val shortage = offline.stockShortage() ?: return offline.saveInstead(order.command).also { if (it) forgetAttempt() }
+        release(order, RepositoryResult.Error(CheckoutV1Errors.STOCK_INSUFFICIENT, ""))
+        uiState.update { it.copy(failure = null, notice = shortage) }
+        return true
+    }
 
     private suspend fun checkReceipt(order: UncertainOrder, refusal: RepositoryResult.Error) {
         when (val found = cashReconciliationRepository.findSavedReceipt(order, refusal.code, clockMillis(), cashierUserId())) {

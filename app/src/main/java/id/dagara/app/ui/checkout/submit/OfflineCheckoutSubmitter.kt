@@ -16,6 +16,7 @@ import id.dagara.app.ui.checkout.UncertainOrder
 import id.dagara.app.ui.checkout.hasManualDiscount
 import id.dagara.app.ui.checkout.soldOrder
 import id.dagara.app.ui.checkout.toCompletedSale
+import id.dagara.app.ui.components.notifications.Notif
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /** Menyimpan pesanan di keranjang sebagai penjualan offline yang dikirim belakangan. */
@@ -28,6 +29,8 @@ internal class OfflineCheckoutSubmitter(
     private val onActiveOrderClosed: () -> Unit,
     private val onSold: (CompletedSale) -> Unit,
     private val requestSync: suspend () -> Unit,
+    /** Pemberitahuan bila keranjang melebihi stok di HP saat ini. Pesanan yang sudah tersimpan tidak pernah diperiksa. */
+    val stockShortage: suspend () -> Notif? = { null },
 ) {
     /** Sebabnya bila tidak tersimpan; `null` berarti tersimpan. */
     suspend fun submit(): String? = when (val built = commandBuilder.build(uiState.value)) {

@@ -1,6 +1,7 @@
 package id.dagara.app.ui.checkout.controller
 
 import id.dagara.app.ui.checkout.CheckoutUiState
+import id.dagara.app.ui.checkout.firstStockShortage
 import id.dagara.app.ui.checkout.withActiveOrderParked
 import id.dagara.app.ui.checkout.withParkedOrderResumed
 import id.dagara.app.ui.checkout.withQuantitiesFittedToStock
@@ -59,11 +60,16 @@ internal class HeldCartController(
         uiState.update { it.copy(isHeldCartsSheetOpen = false) }
     }
 
-    fun resumeHeldCart(heldCartId: String) {
-        if (!canSwitchOrder() || !allowParkedOrderChange(heldCartId)) return
+    /** `true` bila ada barang yang stoknya kurang dan kasir sudah diberi tahu. */
+    fun resumeHeldCart(heldCartId: String): Boolean {
+        if (!canSwitchOrder() || !allowParkedOrderChange(heldCartId)) return false
         onCartReplaced()
-        uiState.update { it.withParkedOrderResumed(heldCartId).withQuantitiesFittedToStock() }
+        uiState.update { it.withParkedOrderResumed(heldCartId) }
+        val short = uiState.value.firstStockShortage()
+        uiState.update { it.withQuantitiesFittedToStock() }
         saveDraft()
+        short?.let { notify(CheckoutNotices.stockLimited(it, uiState.value.isOfflineMode)) }
+        return short != null
     }
 
     fun deleteHeldCart(heldCartId: String) {

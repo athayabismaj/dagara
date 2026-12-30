@@ -109,7 +109,7 @@ class CheckoutCartBehaviorTest {
             repeat(2) { vm.addProduct(semen.copy(stockQty = BigDecimal(stock))) }
             vm.toggleCartItemUnit("id-SMN", toSecondary = true)
             assertEquals("stok $stock", expected, vm.rows())
-            assertEquals(stock == "79", vm.message().startsWith("Stok tinggal 1 palet"))
+            assertEquals(stock == "79", vm.message().startsWith("Stok tinggal 79 sak"))
         }
     }
 

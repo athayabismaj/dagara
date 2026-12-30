@@ -60,3 +60,6 @@ data class LocalProductEntity(
     /** Timestamp `updatedAt` terakhir dari `/api/v1/inventory/stock` untuk delta sync stok. */
     val stockUpdatedAt: String? = null,
 )
+
+/** Barang tanpa catatan stok yang terjual saat offline menjadi minus; itu tetap belum tercatat, bukan habis. */
+internal val LocalProductEntity.isStockKnown: Boolean get() = stockUpdatedAt != null || stock.toBigDecimal().signum() > 0

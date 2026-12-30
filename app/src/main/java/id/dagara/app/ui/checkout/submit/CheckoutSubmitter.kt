@@ -144,6 +144,9 @@ internal class CheckoutSubmitter(
     private suspend fun saveOffline() {
         terminalProblem(isOffline = true)?.let { return fail(UiText.DynamicString(it)) }
         if (uiState.value.hasManualDiscount()) return fail(UiText.DynamicString(DISCOUNT_NEEDS_SERVER_MESSAGE))
+        offline.stockShortage()?.let { notice ->
+            return uiState.update { it.copy(isLoading = false, isPreviewLoading = false, notice = notice) }
+        }
         uiState.update { it.copy(isPreviewLoading = false) }
         offline.submit()?.let { reason -> fail(UiText.DynamicString(reason)) }
     }

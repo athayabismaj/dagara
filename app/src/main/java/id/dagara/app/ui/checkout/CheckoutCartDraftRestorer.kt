@@ -75,7 +75,7 @@ internal class CheckoutCartDraftRestorer(
         val remote = runSuspendCatching { inventoryRepository.getProductDetail(productId) }.getOrNull()
         val detail = (remote as? RepositoryResult.Success)?.data?.takeIf { it.product.isActive } ?: return null
         // Detail dari server langsung disimpan ke HP; bila gagal tersimpan, jawabannya dipakai apa adanya.
-        return cachedProduct(productId) ?: CartProduct(detail.toCheckoutProduct(), isActive = true, isStockKnown = detail.stock != null)
+        return cachedProduct(productId) ?: CartProduct(detail.toCheckoutProduct(), isActive = true)
     }
 
     private suspend fun cachedProduct(productId: String): CartProduct? = productLocalDataSource
@@ -99,6 +99,7 @@ internal class CheckoutCartDraftRestorer(
         baseUnitId = product.baseUnitId,
         catalogDiscountType = product.catalogDiscountType,
         catalogDiscountValue = product.catalogDiscountValue,
+        isStockKnown = stock?.isStockKnown == true,
     )
 
     private fun LocalCustomerEntity.toDomainCustomer(): Customer {
