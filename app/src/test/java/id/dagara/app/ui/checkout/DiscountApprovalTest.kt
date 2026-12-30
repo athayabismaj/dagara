@@ -185,7 +185,7 @@ class DiscountApprovalTest {
         vm.approveDiscount(request, grantFor(request))
         assertNull(vm.state.discountApproval)
         assertEquals(20_000L, vm.state.finalTotal.toLong())
-        assertTrue(vm.state.errorEvent.toString().contains("berubah"))
+        assertTrue(vm.state.noticeText.orEmpty().contains("berubah"))
     }
 
     @Test fun `lanjut bayar meminta persetujuan dulu lalu membuka pembayaran`() = runTest(dispatcher) {

@@ -63,9 +63,9 @@ class LocalCheckoutService(
                 val cashSessionLocalId = command.cashSessionLocalId
                 val now = if (cashSessionLocalId != null) {
                     val session = database.cashSessionDao().getByLocalId(cashSessionLocalId)
-                        ?: return@withTransaction LocalCheckoutResult.Failed("Sesi kas lokal tidak ditemukan.")
+                        ?: return@withTransaction LocalCheckoutResult.Failed("Shift belum terbuka di HP ini. Buka shift dulu.")
                     if (!session.status.equals(CASH_SESSION_OPEN, ignoreCase = true)) {
-                        return@withTransaction LocalCheckoutResult.Failed("Sesi kas lokal sudah ditutup.")
+                        return@withTransaction LocalCheckoutResult.Failed("Shift sudah ditutup. Buka shift dulu.")
                     }
                     if (session.serverId.isNullOrBlank()) {
                         val ageAlert = OfflineSessionAgePolicy.evaluateOpenedAt(
@@ -217,7 +217,7 @@ class LocalCheckoutService(
                 )
             }
         }.getOrElse { error ->
-            LocalCheckoutResult.Failed(error.message ?: "Gagal menyimpan checkout lokal")
+            LocalCheckoutResult.Failed("Penjualan belum tersimpan di HP ini. Coba lagi.")
         }
     }
 
@@ -241,28 +241,28 @@ class LocalCheckoutService(
             return "Nominal transaksi harus rupiah bulat"
         }
         if (command.payments?.any { it.amount < BigDecimal.ZERO || !it.amount.isWholeRupiah() } == true) {
-            return "Nominal baris pembayaran tidak valid"
+            return "Jumlah uang di pembayaran belum benar"
         }
         if (command.items.isEmpty()) return "Item transaksi wajib diisi"
 
         command.items.forEach { item ->
             if (item.productNameSnapshot.isBlank()) return "Nama produk wajib diisi"
-            if (item.quantity <= BigDecimal.ZERO) return "Qty item harus lebih dari 0"
+            if (item.quantity <= BigDecimal.ZERO) return "Jumlah barang harus lebih dari 0"
             if (exceedsMaxBaseQuantityScale(item.quantity)) {
-                return "Qty item ${item.productNameSnapshot} melebihi 2 angka desimal"
+                return "Jumlah ${item.productNameSnapshot} paling banyak 2 angka di belakang koma"
             }
-            if (item.resolvedBaseQuantity <= BigDecimal.ZERO) return "Qty satuan dasar harus lebih dari 0"
-            if (item.resolvedConversionFactor <= BigDecimal.ZERO) return "Faktor konversi satuan harus lebih dari 0"
+            if (item.resolvedBaseQuantity <= BigDecimal.ZERO) return "Jumlah barang harus lebih dari 0"
+            if (item.resolvedConversionFactor <= BigDecimal.ZERO) return "Isi satuan harus lebih dari 0"
             if (item.resolvedConversionFactor.compareTo(BigDecimal.ONE) != 0 &&
                 exceedsMaxBaseQuantityScale(item.resolvedBaseQuantity)
             ) {
-                return "Jumlah satuan dasar ${item.productNameSnapshot} melebihi 2 angka desimal"
+                return "Jumlah ${item.productNameSnapshot} paling banyak 2 angka di belakang koma"
             }
             if (exceedsMaxBaseQuantityScale(item.resolvedBaseQuantity)) {
-                return "Jumlah satuan dasar ${item.productNameSnapshot} melebihi 2 angka desimal"
+                return "Jumlah ${item.productNameSnapshot} paling banyak 2 angka di belakang koma"
             }
             if (item.priceAtTransaction < BigDecimal.ZERO) return "Harga item tidak boleh negatif"
-            if (item.cogsAtTransaction < BigDecimal.ZERO) return "HPP item tidak boleh negatif"
+            if (item.cogsAtTransaction < BigDecimal.ZERO) return "Harga modal tidak boleh negatif"
             if (item.discount < BigDecimal.ZERO) return "Diskon item tidak boleh negatif"
             if (item.subtotal < BigDecimal.ZERO) return "Subtotal item tidak boleh negatif"
             if (!item.priceAtTransaction.isWholeRupiah() ||
@@ -354,7 +354,7 @@ class LocalCheckoutService(
         val session = cashSessionLocalId?.let { database.cashSessionDao().getByLocalId(it) }
         val sessionRef = session?.let(SyncPayloads::sessionRef)
             ?: cashSessionServerId?.takeIf(String::isNotBlank)?.let { SyncEntityRefDto(serverId = it) }
-            ?: throw IllegalStateException("Checkout offline wajib berada dalam sesi kas.")
+            ?: throw IllegalStateException("Penjualan tanpa internet harus di dalam shift.")
         val customerRef = customerLocalId?.let { database.customerDao().getByLocalId(it) }?.let(SyncPayloads::customerRef)
             ?: customerServerId?.takeIf(String::isNotBlank)?.let { SyncEntityRefDto(serverId = it) }
         return SyncPayloads.checkout(

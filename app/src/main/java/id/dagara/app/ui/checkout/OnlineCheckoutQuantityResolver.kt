@@ -28,21 +28,21 @@ internal fun resolveOnlineCheckoutItems(cartItems: List<CartItem>): OnlineChecko
         val secondary = item.isSecondaryUnit
         if (!seenProductUnits.add(item.productId.trim().lowercase() to secondary)) {
             return OnlineCheckoutItemsResult.Error(
-                "Produk dengan satuan yang sama tidak boleh muncul lebih dari sekali dalam keranjang"
+                "Satu barang dengan satuan yang sama tidak boleh dua baris di keranjang."
             )
         }
         val unitId = if (secondary) {
             val factor = item.secondaryUnitFactor?.takeIf { it > BigDecimal.ZERO }
             item.secondaryUnitId?.trim()?.takeIf { it.isNotEmpty() && factor != null }
                 ?: return OnlineCheckoutItemsResult.Error(
-                    "Satuan sekunder ${item.productName} belum tersedia. Muat ulang katalog."
+                    "Satuan kedua ${item.productName} belum ada. Muat ulang daftar produk."
                 )
         } else {
             null
         }
         val qty = normalizeExactDecimal(item.quantity)
         if (qty <= BigDecimal.ZERO) {
-            return OnlineCheckoutItemsResult.Error("Qty ${item.productName} belum valid.")
+            return OnlineCheckoutItemsResult.Error("Jumlah ${item.productName} belum benar.")
         }
         if (qty.scale() > CART_QUANTITY_SCALE) {
             return OnlineCheckoutItemsResult.Error("Jumlah ${item.productName} maksimal 2 angka di belakang koma.")
@@ -53,7 +53,7 @@ internal fun resolveOnlineCheckoutItems(cartItems: List<CartItem>): OnlineChecko
                 return OnlineCheckoutItemsResult.Error(secondUnitNotSellable(item.productName))
             }
             return OnlineCheckoutItemsResult.Error(
-                "Jumlah satuan dasar ${item.productName} melebihi 2 angka desimal"
+                "Jumlah ${item.productName} paling banyak 2 angka di belakang koma. Ubah jumlahnya."
             )
         }
 

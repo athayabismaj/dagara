@@ -8,6 +8,7 @@ import id.dagara.app.data.local.entity.LocalReceiptCounterEntity
 import id.dagara.app.data.model.PosTerminalDto
 import id.dagara.app.data.model.ReassignTerminalRequestDto
 import id.dagara.app.data.model.ReassignTerminalResponseDto
+import id.dagara.app.data.remote.UserFacingErrorMapper
 import id.dagara.app.data.remote.ApiErrorCodes
 import id.dagara.app.data.remote.NetworkResult
 import id.dagara.app.data.remote.dto.TerminalV1Dto
@@ -101,7 +102,7 @@ class TerminalReceiptSequenceManager(
         val nextSeq = (existing?.lastSequence ?: 0) + 1
         if (nextSeq > MAX_DAILY_SEQUENCE) {
             return ReceiptAllocationResult.Failed(
-                "Batas nomor nota harian (999999) pada terminal $validCode sudah tercapai."
+                "Nomor nota hari ini sudah habis untuk kasir $validCode. Hubungi pemilik."
             )
         }
         counterDao.upsert(
@@ -206,10 +207,10 @@ class TerminalReceiptSequenceManager(
     /** `GET /terminals/me`; bila terdaftar & aktif simpan konfigurasi lalu pulihkan counter. */
     suspend fun syncFromServer(): TerminalSyncResult {
         val api = terminalApiProvider?.invoke()
-            ?: return TerminalSyncResult.Failed("API_UNAVAILABLE", "Layanan sinkronisasi terminal belum tersedia.")
+            ?: return TerminalSyncResult.Failed("API_UNAVAILABLE", "HP kasir belum bisa diperiksa. Coba lagi.")
         val deviceId = getDeviceId()
         if (deviceId.isBlank()) {
-            return TerminalSyncResult.Failed("DEVICE_ID_REQUIRED", "Device ID perangkat tidak tersedia.")
+            return TerminalSyncResult.Failed("DEVICE_ID_REQUIRED", "HP ini belum bisa dikenali. Tutup aplikasi, buka lagi, lalu coba lagi.")
         }
         return when (val result = safeApiCall { api.getMyTerminal(deviceId = deviceId, deviceIdQuery = deviceId) }) {
             is NetworkResult.Success -> {
@@ -246,7 +247,7 @@ class TerminalReceiptSequenceManager(
             }
             is NetworkResult.Exception -> TerminalSyncResult.Failed(
                 code = "NETWORK_UNAVAILABLE",
-                message = result.e.message ?: "Koneksi ke server bermasalah.",
+                message = UserFacingErrorMapper.message(code = "NETWORK_UNAVAILABLE"),
             )
         }
     }
@@ -262,7 +263,7 @@ class TerminalReceiptSequenceManager(
         minimumDateWib: String? = null,
     ): TerminalSyncResult {
         val api = checkoutApiProvider?.invoke()
-            ?: return TerminalSyncResult.Failed("API_UNAVAILABLE", "Layanan sinkronisasi nomor nota belum tersedia.")
+            ?: return TerminalSyncResult.Failed("API_UNAVAILABLE", "Nomor nota belum bisa diperiksa. Coba lagi.")
         val deviceId = getDeviceId()
         val zone = zone()
         val requestedDate = minimumDateWib
@@ -274,7 +275,7 @@ class TerminalReceiptSequenceManager(
         return when (result) {
             is NetworkResult.Success -> {
                 val dto = result.data.data
-                    ?: return TerminalSyncResult.Failed("SEQUENCE_SYNC_FAILED", "Gagal mengambil urutan nota dari server.")
+                    ?: return TerminalSyncResult.Failed("SEQUENCE_SYNC_FAILED", "Nomor nota belum bisa diperiksa. Coba lagi.")
                 dto.serverTime?.takeIf(String::isNotBlank)?.let {
                     trustedOfflineClock?.recordServerSample(it, reqElapsed, resElapsed)
                 }
@@ -318,7 +319,7 @@ class TerminalReceiptSequenceManager(
             }
             is NetworkResult.Exception -> TerminalSyncResult.Failed(
                 code = "NETWORK_UNAVAILABLE",
-                message = result.e.message ?: "Koneksi ke server bermasalah.",
+                message = UserFacingErrorMapper.message(code = "NETWORK_UNAVAILABLE"),
             )
         }
     }
@@ -332,7 +333,7 @@ class TerminalReceiptSequenceManager(
             is NetworkResult.Error -> TerminalActionResult.Error(result.code, result.message)
             is NetworkResult.Exception -> TerminalActionResult.Error(
                 code = "NETWORK_UNAVAILABLE",
-                message = result.e.message ?: "Koneksi bermasalah saat memuat daftar terminal.",
+                message = UserFacingErrorMapper.message(code = "NETWORK_UNAVAILABLE"),
             )
         }
     }
@@ -376,7 +377,7 @@ class TerminalReceiptSequenceManager(
             is NetworkResult.Error -> TerminalActionResult.Error(result.code, terminalErrorMessage(result.code, result.message))
             is NetworkResult.Exception -> TerminalActionResult.Error(
                 code = "NETWORK_UNAVAILABLE",
-                message = result.e.message ?: "Koneksi bermasalah saat mendaftarkan terminal.",
+                message = UserFacingErrorMapper.message(code = "NETWORK_UNAVAILABLE"),
             )
         }
     }
@@ -420,7 +421,7 @@ class TerminalReceiptSequenceManager(
             is NetworkResult.Error -> TerminalActionResult.Error(result.code, terminalErrorMessage(result.code, result.message))
             is NetworkResult.Exception -> TerminalActionResult.Error(
                 code = "NETWORK_UNAVAILABLE",
-                message = result.e.message ?: "Koneksi bermasalah saat memindahkan kode terminal.",
+                message = UserFacingErrorMapper.message(code = "NETWORK_UNAVAILABLE"),
             )
         }
     }
@@ -428,7 +429,7 @@ class TerminalReceiptSequenceManager(
     companion object {
         const val MAX_DAILY_SEQUENCE = 999_999
         const val TERMINAL_NOT_REGISTERED_MESSAGE =
-            "HP ini belum terdaftar sebagai perangkat kasir. Minta pemilik mendaftarkannya di Pengaturan, Perangkat kasir."
+            "HP ini belum terdaftar sebagai HP kasir. Minta pemilik mendaftarkannya di Pengaturan, Perangkat kasir."
         const val TERMINAL_INACTIVE_MESSAGE =
             "HP ini dinonaktifkan oleh pemilik. Hubungi pemilik toko."
 

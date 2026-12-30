@@ -81,7 +81,7 @@ class PelangganViewModelTest {
     @Test fun `gagal memuat menawarkan coba lagi`() = runTest(dispatcher) {
         server.failure = RepositoryResult.Exception(IOException("putus"))
         val vm = open()
-        assertTrue(vm.state.value.list.error!!.contains("Tidak tersambung"))
+        assertTrue(vm.state.value.list.error!!.startsWith("Tidak ada internet"))
         server.failure = null
         vm.retry()
         advanceUntilIdle()
@@ -137,7 +137,7 @@ class PelangganViewModelTest {
         assertEquals(BigDecimal.ZERO, sent.creditLimit)
         assertEquals("Dewi", vm.names.first())
         assertFalse(vm.state.value.isAdding)
-        assertEquals("Pelanggan \"Dewi\" disimpan.", vm.state.value.message)
+        assertNull(vm.state.value.notice)
     }
 
     @Test fun `akun tanpa izin melihat sebabnya dan isiannya tetap terbuka`() = runTest(dispatcher) {

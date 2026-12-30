@@ -238,7 +238,7 @@ class OfflineExactMoneyAndParityTest {
                 ),
             )
         )
-        assertEquals(LocalCheckoutResult.Failed("Sesi kas lokal sudah ditutup."), closedCheckout)
+        assertEquals(LocalCheckoutResult.Failed("Shift sudah ditutup. Buka shift dulu."), closedCheckout)
 
         val closedExpense = expenseService.addLocalCashMovement(
             cashSessionLocalId = openSessionId,

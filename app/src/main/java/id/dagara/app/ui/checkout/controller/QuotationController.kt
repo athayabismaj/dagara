@@ -6,7 +6,9 @@ import id.dagara.app.data.model.QuotationDetail
 import id.dagara.app.data.model.QuotationStatus
 import id.dagara.app.data.model.receiptNumber
 import id.dagara.app.ui.checkout.CartProductTracker
+import id.dagara.app.ui.checkout.CheckoutNotices
 import id.dagara.app.ui.checkout.CheckoutUiState
+import id.dagara.app.ui.components.notifications.Notif
 import id.dagara.app.ui.checkout.LoadedOrderNotice
 import id.dagara.app.ui.checkout.PendingReorderConflict
 import id.dagara.app.ui.checkout.QuotationCartSource
@@ -14,7 +16,6 @@ import id.dagara.app.ui.checkout.mergeReorderItemsIntoCart
 import id.dagara.app.ui.checkout.recalculateCheckoutState
 import id.dagara.app.ui.checkout.withActiveOrderParked
 import id.dagara.app.ui.checkout.withEmptyCart
-import id.dagara.app.ui.common.UiText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
@@ -35,17 +36,19 @@ internal class QuotationController(
     private val saveDraft: () -> Unit,
     /** Menunggu keranjang selesai dibaca dari HP; sebelum itu keranjang tampak kosong. */
     private val awaitRestored: suspend () -> Unit,
-    private val setError: (UiText) -> Unit,
+    private val notify: (Notif) -> Unit,
+    /** Gagal memuat: ditulis menetap di halaman Kasir. */
+    private val fail: (String) -> Unit,
 ) {
     fun reorderFromTransaction(transaction: CashTransactionDetail) {
         if (transaction.items.isEmpty()) {
-            setError(UiText.DynamicString("Transaksi ini tidak memiliki item untuk disalin."))
+            notify(CheckoutNotices.NOTHING_TO_COPY)
             return
         }
         load {
             val order = loader.load(transaction.items, transaction.customerId, transaction.customerName)
             when {
-                order == null -> setError(UiText.DynamicString("Barangnya belum bisa dimuat. Periksa koneksi, lalu coba lagi."))
+                order == null -> fail("Barangnya belum bisa dimuat. Periksa internet, lalu coba lagi.")
                 order.plan.items.isEmpty() -> showNothingLoaded("Tidak ada barang yang bisa disalin", order)
                 uiState.value.cartItems.isEmpty() -> put(order, order.receiptTitle())
                 else -> uiState.update {
@@ -57,13 +60,13 @@ internal class QuotationController(
 
     fun reorderFromQuotation(quotation: QuotationDetail) {
         val refusal = when {
-            quotation.items.isEmpty() -> "Penawaran ini tidak memiliki barang."
-            quotation.status == QuotationStatus.CONVERTED -> "Penawaran ini sudah jadi penjualan."
-            quotation.status == QuotationStatus.CANCELLED -> "Penawaran ini sudah dibatalkan."
+            quotation.items.isEmpty() -> "Tidak ada barangnya"
+            quotation.status == QuotationStatus.CONVERTED -> "Sudah jadi penjualan"
+            quotation.status == QuotationStatus.CANCELLED -> "Sudah dibatalkan"
             else -> null
         }
         if (refusal != null) {
-            setError(UiText.DynamicString(refusal))
+            notify(CheckoutNotices.quotationRefused(refusal))
             return
         }
         load {
@@ -71,9 +74,7 @@ internal class QuotationController(
             val source = QuotationCartSource(quotation, clockMillis())
             val order = loader.load(source.items, quotation.customerId, quotation.customerName, source.prices)
             when {
-                order == null -> setError(
-                    UiText.DynamicString("Penawaran belum bisa dimuat. Periksa koneksi, lalu coba lagi. Keranjangmu tidak berubah."),
-                )
+                order == null -> fail("Penawaran belum bisa dimuat. Periksa internet, lalu coba lagi. Keranjangmu tidak berubah.")
                 order.plan.items.isEmpty() -> showNothingLoaded("Penawaran tidak bisa dimuat", order)
                 else -> put(
                     order = order,
@@ -103,16 +104,16 @@ internal class QuotationController(
     private fun openExisting(quotation: QuotationDetail): Boolean {
         val state = uiState.value
         if (state.activeQuotationId == quotation.id && state.cartItems.isNotEmpty()) {
-            uiState.update { it.copy(quickFeedbackMessage = "Penawaran ${quotation.quotationNumber} sudah ada di keranjang.") }
+            notify(CheckoutNotices.quotationAlreadyInCart(quotation.quotationNumber))
             return true
         }
         val parked = state.heldCarts.firstOrNull { it.quotationId == quotation.id } ?: return false
         if (parked.id in state.uncertainOrderIds) {
             heldCarts.openHeldCartsSheet()
-            setError(UiText.DynamicString("Penawaran ini sudah dikirim untuk dibayar dan belum pasti tersimpan. Periksa lagi dulu."))
+            notify(CheckoutNotices.QUOTATION_UNCERTAIN)
         } else {
             heldCarts.resumeHeldCart(parked.id)
-            uiState.update { it.copy(quickFeedbackMessage = "Penawaran ${quotation.quotationNumber} dibuka lagi dari Transaksi diparkir.") }
+            notify(CheckoutNotices.quotationReopened(quotation.quotationNumber))
         }
         return true
     }
@@ -134,7 +135,6 @@ internal class QuotationController(
             state.copy(
                 selectedCustomer = customer,
                 customerSearchQuery = customer?.name ?: state.customerSearchQuery,
-                quickFeedbackMessage = "${order.plan.items.size} barang dari ${conflict.receiptNumber} ditambahkan ke keranjang.",
                 loadedOrderNotice = LoadedOrderNotice(
                     title = "Barang ditambahkan",
                     problems = order.plan.problems + merged.cappedItems.map { "$it: dibatasi stok yang tersedia" },
@@ -157,7 +157,7 @@ internal class QuotationController(
 
     /** Server menolak penawarannya saat dibayar, misalnya karena sudah jadi penjualan. Kasir memilih kelanjutannya. */
     fun onRefusedAtPayment() = uiState.update {
-        if (it.activeQuotationId == null) it else it.copy(isQuotationRefused = true, errorEvent = null)
+        if (it.activeQuotationId == null) it else it.copy(isQuotationRefused = true, failure = null)
     }
 
     fun dismissRefusal() = uiState.update { it.copy(isQuotationRefused = false) }
@@ -205,6 +205,15 @@ internal class QuotationController(
                 note = extraNote,
                 parkedNote = parkedNote,
             )
+            // Bila satu-satunya kabar adalah keranjang lama yang diparkir, cukup pop up.
+            val isOnlyParked = notice.problems.isEmpty() && notice.note == null
+            val popup = when {
+                !isOnlyParked -> null
+                parkedNote != null -> CheckoutNotices.swapped(quotation?.quotationNumber ?: "nota lama")
+                quotation != null -> CheckoutNotices.quotationLoaded(quotation.quotationNumber)
+                order.plan.priceUpdatedItems.isNotEmpty() -> CheckoutNotices.pricesUpdated(order.plan.items.size)
+                else -> null
+            }
             parked.withEmptyCart().copy(
                 activeQuotationId = quotation?.id,
                 activeQuotationNumber = quotation?.quotationNumber,
@@ -213,8 +222,8 @@ internal class QuotationController(
                 customerError = null,
                 deliveryAddress = order.customer?.address.orEmpty().trim(),
                 deliveryRecipientPhone = order.customer?.phone.orEmpty().trim(),
-                loadedOrderNotice = notice.takeIf { it.isWorthReading },
-                quickFeedbackMessage = "$title.".takeUnless { notice.isWorthReading },
+                loadedOrderNotice = notice.takeUnless { isOnlyParked },
+                notice = popup,
             ).recalculateCheckoutState(items = order.plan.items, discount = transactionDiscount)
         }
         saveDraft()

@@ -232,9 +232,9 @@ class CheckoutLocalCatalogTest {
         assertEquals(listOf("A-10"), vm.uiState.value.cartItems.map { it.sku })
 
         vm.onScanBarcode("A-1"); advanceUntilIdle()
-        assertTrue(vm.uiState.value.errorEvent.toString().contains("nonaktif"))
+        assertTrue(vm.uiState.value.noticeText.orEmpty().contains("nonaktif"))
         vm.onScanBarcode("A"); advanceUntilIdle()
-        assertTrue(vm.uiState.value.errorEvent.toString().contains("belum bisa dicari"))
+        assertTrue(vm.uiState.value.noticeText.orEmpty().contains("belum bisa dicari"))
         assertEquals(1, vm.uiState.value.cartItems.size)
     }
 

@@ -17,13 +17,12 @@ internal class DeliveryController(
     fun toggleDelivery(enabled: Boolean, fleetOptions: List<String> = emptyList()) {
         if (!allowChange()) return
         uiState.update { state ->
-            if (!enabled) return@update state.copy(isDeliveryEnabled = false, errorEvent = null)
+            if (!enabled) return@update state.copy(isDeliveryEnabled = false)
             state.copy(
                 isDeliveryEnabled = true,
                 deliveryFleet = state.deliveryFleet.ifBlank { fleetOptions.firstOrNull().orEmpty() },
                 deliveryAddress = state.deliveryAddress.ifBlank { state.selectedCustomer?.address.orEmpty() },
                 deliveryRecipientPhone = state.deliveryRecipientPhone.ifBlank { state.selectedCustomer?.phone.orEmpty() },
-                errorEvent = null,
             )
         }
     }
@@ -33,7 +32,7 @@ internal class DeliveryController(
         val sanitized = sanitizeWholeRupiahInput(feeInput)
         val feeAmount = parseWholeRupiahInput(sanitized) ?: BigDecimal.ZERO
         uiState.update { state ->
-            state.copy(deliveryFeeInput = sanitized, deliveryFee = feeAmount, errorEvent = null)
+            state.copy(deliveryFeeInput = sanitized, deliveryFee = feeAmount)
         }
     }
 

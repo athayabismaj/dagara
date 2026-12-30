@@ -1,5 +1,6 @@
 package id.dagara.app.data.di
 
+import id.dagara.app.ui.kasir.berhasil.UnprintedReceipts
 import android.content.Context
 import android.os.SystemClock
 import id.dagara.app.data.auth.DefaultPinUnlockService
@@ -98,6 +99,7 @@ interface AppContainer {
     val localTenantEmergencyExporter: id.dagara.app.data.local.isolation.LocalTenantEmergencyExporter
     val sessionManager: SessionManager
     val notifCenter: NotifCenter
+    val unprintedReceipts: UnprintedReceipts
     val idleLockTracker: IdleLockTracker
     val localDatabase: TbTerminalDatabase
     val databaseGate: DatabaseGate
@@ -245,6 +247,8 @@ class DefaultAppContainer(
     private val containerIoScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     /** Antrean pop up notif; hidup selama aplikasi supaya tidak hilang saat pindah halaman atau HP diputar. */
+    override val unprintedReceipts by lazy { UnprintedReceipts() }
+
     override val notifCenter by lazy { NotifCenter(CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)) }
 
     private val offlinePinVerifierStore: OfflinePinVerifierStore by lazy {

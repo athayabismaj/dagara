@@ -51,25 +51,25 @@ fun resolveOfflineCheckoutItemUnit(
     cachedSecondaryUnitFactor: BigDecimal?
 ): OfflineItemUnitResolution {
     if (quantity.signum() <= 0) {
-        return OfflineItemUnitResolution.Error("Qty $productName belum valid.")
+        return OfflineItemUnitResolution.Error("Jumlah $productName belum benar.")
     }
 
     if (isSecondaryUnit) {
         val factor = cartSecondaryUnitFactor?.takeIf { it > BigDecimal.ZERO }
             ?: cachedSecondaryUnitFactor?.takeIf { it > BigDecimal.ZERO }
             ?: return OfflineItemUnitResolution.Error(
-                "Faktor konversi satuan sekunder $productName belum tersedia."
+                "Isi satuan kedua $productName belum ada. Muat ulang daftar produk saat ada internet."
             )
         val unitId = cartSecondaryUnitId?.trim()?.takeIf(String::isNotBlank)
             ?: cachedSecondaryUnitId?.trim()?.takeIf(String::isNotBlank)
             ?: return OfflineItemUnitResolution.Error(
-                "Data satuan sekunder $productName belum lengkap. Segarkan produk saat online."
+                "Data satuan kedua $productName belum lengkap. Muat ulang daftar produk saat ada internet."
             )
         val baseQuantity = normalizeExactDecimal(quantity.multiply(factor))
         if (exceedsMaxBaseQuantityScale(baseQuantity)) {
             if (hasTooPreciseUnitFactor(factor)) return OfflineItemUnitResolution.Error(secondUnitNotSellable(productName))
             return OfflineItemUnitResolution.Error(
-                "Jumlah satuan dasar $productName (${baseQuantity.toPlainString()}) melebihi 2 angka desimal dan tidak didukung untuk transaksi offline."
+                "Jumlah $productName (${baseQuantity.toPlainString()}) paling banyak 2 angka di belakang koma. Ubah jumlahnya."
             )
         }
         return OfflineItemUnitResolution.Success(

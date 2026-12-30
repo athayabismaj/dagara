@@ -30,7 +30,6 @@ import id.dagara.app.ui.checkout.OnlineCheckoutItemsResult
 import id.dagara.app.ui.checkout.OrderClosing
 import id.dagara.app.ui.checkout.RECEIPT_CONFLICT
 import id.dagara.app.ui.checkout.ReceiptLookup
-import id.dagara.app.ui.checkout.UNCERTAIN_ORDER_MESSAGE
 import id.dagara.app.ui.checkout.UncertainOrder
 import id.dagara.app.ui.checkout.amountTendered
 import id.dagara.app.ui.checkout.apiValue
@@ -218,7 +217,7 @@ internal class OnlineCheckoutSubmitter(
             ReceiptLookup.NotSaved -> release(order, refusal)
             is ReceiptLookup.KnownToServer -> {
                 finish(order, transactionId = null)
-                uiState.update { it.copy(errorEvent = UiText.DynamicString(knownToServerMessage(found.receiptNumber))) }
+                uiState.update { it.copy(failure = UiText.DynamicString(knownToServerMessage(found.receiptNumber))) }
             }
             is ReceiptLookup.Unknown -> keepUncertain(order.orderId, isRecheck = true, found.isTooEarly)
         }
@@ -251,7 +250,7 @@ internal class OnlineCheckoutSubmitter(
         if (attempt?.key == order.command.idempotencyKey) forgetAttempt()
         uiState.update { state ->
             val released = state.copy(uncertainOrderIds = state.uncertainOrderIds - order.orderId)
-            if (order.orderId != state.activeOrderId) return@update released.copy(errorEvent = parkedOrderUnsavedMessage(reason))
+            if (order.orderId != state.activeOrderId) return@update released.copy(failure = parkedOrderUnsavedMessage(reason))
             val refreshRequired = requiresFreshDiscountPreview(refusal.code)
             released.copy(
                 isLoading = false,
@@ -259,7 +258,7 @@ internal class OnlineCheckoutSubmitter(
                 checkoutPreview = if (refreshRequired) null else state.checkoutPreview,
                 discountApproval = if (refreshRequired) null else state.discountApproval,
                 priceChangeNotice = CheckoutV1Errors.priceChange(refusal.code, refusal.details),
-                errorEvent = reason,
+                failure = reason,
             )
         }
         aftermath.onRefused(refusal.code, order.orderId == uiState.value.activeOrderId)
@@ -267,8 +266,9 @@ internal class OnlineCheckoutSubmitter(
 
     private suspend fun keepUncertain(orderId: String, isRecheck: Boolean, isTooEarly: Boolean = false) {
         uncertainOrders.markUncertain(orderId)
-        val message = if (isRecheck) stillUncertainMessage(isTooEarly) else UNCERTAIN_ORDER_MESSAGE
-        uiState.update { it.withOrderUncertain(orderId, UiText.DynamicString(message)) }
+        // Kiriman pertama sudah dijelaskan kartunya; hasil "Periksa lagi" perlu jalan keluar sendiri.
+        val message = if (isRecheck) UiText.DynamicString(stillUncertainMessage(isTooEarly)) else null
+        uiState.update { it.withOrderUncertain(orderId, message) }
     }
 
     private suspend fun resendWithNewReceiptNumber(order: UncertainOrder, isRecheck: Boolean, conflicts: Int) {
@@ -285,7 +285,7 @@ internal class OnlineCheckoutSubmitter(
     }
 
     private fun fail(message: String) =
-        uiState.update { it.copy(isLoading = false, isPreviewLoading = false, errorEvent = UiText.DynamicString(message)) }
+        uiState.update { it.copy(isLoading = false, isPreviewLoading = false, failure = UiText.DynamicString(message)) }
 
     private data class Attempt(val key: String, val fingerprint: String)
 }

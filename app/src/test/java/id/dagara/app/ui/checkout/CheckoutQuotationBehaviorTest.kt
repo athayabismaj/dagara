@@ -156,7 +156,7 @@ class CheckoutQuotationBehaviorTest {
         vm.quotationSaving.submit()
         advanceUntilIdle()
         assertFalse(vm.uiState.value.isQuotationSaveUncertain)
-        assertEquals("Belum tersimpan. Simpan penawaran butuh internet.", vm.uiState.value.quotationError)
+        assertEquals("Belum tersimpan. Menyimpan penawaran butuh internet.", vm.uiState.value.quotationError)
     }
 
     @Test fun `penawaran memakai nama yang diketik, dan nama saja untuk pelanggan yang belum terkirim`() = runTest(dispatcher) {

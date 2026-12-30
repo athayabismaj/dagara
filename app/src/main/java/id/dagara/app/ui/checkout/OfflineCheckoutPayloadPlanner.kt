@@ -25,10 +25,10 @@ internal sealed interface OfflineCheckoutPlan {
  */
 internal object OfflineCheckoutPayloadPlanner {
     const val QUOTATION_OFFLINE_MESSAGE =
-        "Penawaran hanya bisa dijual saat online supaya harganya berlaku. Sambungkan internet atau lepas penawarannya."
+        "Penawaran hanya bisa dijual saat ada internet supaya harganya berlaku. Nyalakan internet atau lepas penawarannya."
 
     const val MANUAL_DISCOUNT_OFFLINE_MESSAGE =
-        "Diskon manual tidak tersedia saat offline. Hapus diskon manual atau tunggu koneksi kembali."
+        "Diskon tidak bisa dipakai tanpa internet. Hapus diskonnya atau tunggu internet menyala."
 
     fun hasManualDiscount(state: CheckoutUiState): Boolean =
         state.transactionDiscount != null || state.cartItems.any { CartPricing.manualDiscountOf(it) != null }
@@ -51,23 +51,23 @@ internal object OfflineCheckoutPayloadPlanner {
 
         val paymentType = CartPricing.paymentTypeOf(state)
         val firstPass = price(state, paymentType, state.hasCashPaymentFor(paymentType))
-            ?: return OfflineCheckoutPlan.Rejected("Harga lokal keranjang belum bisa dihitung.")
+            ?: return OfflineCheckoutPlan.Rejected("Harga di keranjang belum bisa dihitung. Muat ulang daftar produk.")
         var plan = paymentPlan(state, firstPass.total).getOrElse {
-            return OfflineCheckoutPlan.Rejected(it.message ?: "Pembayaran tidak valid.")
+            return OfflineCheckoutPlan.Rejected(it.message ?: "Pembayarannya belum benar. Periksa lagi isiannya.")
         }
         // Pembulatan tunai bergantung pada ada/tidaknya baris CASH yang benar-benar dikirim.
         val pricing = if (plan.hasCashPayment == state.hasCashPaymentFor(paymentType)) {
             firstPass
         } else {
             val repriced = price(state, paymentType, plan.hasCashPayment)
-                ?: return OfflineCheckoutPlan.Rejected("Harga lokal keranjang belum bisa dihitung.")
+                ?: return OfflineCheckoutPlan.Rejected("Harga di keranjang belum bisa dihitung. Muat ulang daftar produk.")
             plan = paymentPlan(state, repriced.total).getOrElse {
-                return OfflineCheckoutPlan.Rejected(it.message ?: "Pembayaran tidak valid.")
+                return OfflineCheckoutPlan.Rejected(it.message ?: "Pembayarannya belum benar. Periksa lagi isiannya.")
             }
             repriced
         }
         val settlement = SyncSettlementCalculator.settle(plan.paymentType, plan.payments, pricing.total).getOrElse {
-            return OfflineCheckoutPlan.Rejected(it.message ?: "Pembayaran tidak valid.")
+            return OfflineCheckoutPlan.Rejected(it.message ?: "Pembayarannya belum benar. Periksa lagi isiannya.")
         }
 
         val items = state.cartItems.mapIndexed { index, cartItem ->

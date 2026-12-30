@@ -73,7 +73,7 @@ class CheckoutStockLimitTest {
         repeat(5) { vm.updateCartQuantity("id-A", vm.uiState.value.cartItems.single().quantity + BigDecimal.ONE) }
 
         assertEquals("3", vm.quantityOf("A"))
-        assertTrue(vm.uiState.value.errorEvent.toString().contains("tidak cukup"))
+        assertTrue(vm.uiState.value.noticeText.orEmpty().startsWith("Stok tinggal"))
     }
 
     @Test fun `batas stok tetap berlaku untuk keranjang yang dipulihkan`() = runTest(dispatcher) {

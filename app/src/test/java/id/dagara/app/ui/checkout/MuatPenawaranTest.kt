@@ -226,7 +226,7 @@ class MuatPenawaranTest {
         assertEquals(rows, vm.rows())
         assertNull(vm.uiState.value.activeQuotationId)
         assertTrue(vm.uiState.value.heldCarts.isEmpty())
-        assertTrue(vm.uiState.value.errorEvent != null)
+        assertTrue(vm.uiState.value.failure != null)
     }
 
     private fun detailOf(sku: String, active: Boolean) = RepositoryResult.Success(
@@ -283,10 +283,19 @@ class MuatPenawaranTest {
         assertEquals("Masa berlakunya sudah habis. Harga dan diskon mengikuti hari ini.", vm.uiState.value.loadedOrderNotice?.note)
     }
 
-    @Test fun `pemberitahuan menyebut pesanan yang ditahan dan membuka daftarnya`() = runTest(dispatcher) {
+    @Test fun `keranjang lama yang diparkir tanpa masalah lain cukup dikabarkan pop up`() = runTest(dispatcher) {
         val vm = openApp()
         fillCart(vm)
         load(vm)
+        assertNull(vm.uiState.value.loadedOrderNotice)
+        assertEquals("Keranjang tadi diparkir", vm.uiState.value.notice?.title)
+    }
+
+    @Test fun `pemberitahuan menyebut pesanan yang ditahan dan membuka daftarnya`() = runTest(dispatcher) {
+        val vm = openApp()
+        fillCart(vm)
+        stock.details["id-Z"] = detailOf("Z", active = false)
+        load(vm, rab(lines = arrayOf(line("A"), line("Z"))))
         assertEquals("Pesanan Pak Budi", vm.uiState.value.loadedOrderNotice?.parkedNote)
         vm.quotations.openParkedFromNotice()
         assertTrue(vm.uiState.value.isHeldCartsSheetOpen)

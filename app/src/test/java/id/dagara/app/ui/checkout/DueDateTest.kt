@@ -99,7 +99,7 @@ class DueDateTest {
             phone.fillCart(PaymentMethod.HUTANG, customer)
             phone.app.chooseDueDate(phone.app.uiState.value.businessToday!!)
             phone.press()
-            assertEquals(UiText.DynamicString(DUE_DATE_IN_PAST_MESSAGE), phone.app.uiState.value.errorEvent)
+            assertEquals(CheckoutNotices.cannotPay(DUE_DATE_IN_PAST_MESSAGE), phone.app.uiState.value.notice)
             assertEquals(0, phone.localSales() + phone.server.attempts.size)
             assertEquals(1, phone.app.uiState.value.cartItems.size)
             phone.close()

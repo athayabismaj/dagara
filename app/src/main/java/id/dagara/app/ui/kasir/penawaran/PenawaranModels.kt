@@ -63,6 +63,8 @@ internal data class PenawaranDetail(
     val quotation: QuotationDetail? = null,
     val isLoading: Boolean = true,
     val error: String? = null,
+    /** Ubah status atau berbagi yang gagal; tetap tertulis walau detailnya dimuat ulang. */
+    val actionError: String? = null,
     /** Status sedang dikirim ke server. */
     val isChanging: Boolean = false,
     val isConfirmingCancel: Boolean = false,
@@ -74,8 +76,6 @@ internal data class PenawaranUiState(
     val filter: PenawaranFilter = PenawaranFilter(),
     val list: PagedState<QuotationSummary> = PagedState(),
     val detail: PenawaranDetail? = null,
-    val message: PenawaranMessage? = null,
+    /** Kegagalan di daftar, mis. penawarannya sudah tidak ada; menetap sampai ditutup. */
+    val failure: String? = null,
 )
-
-@Immutable
-internal data class PenawaranMessage(val text: String, val isError: Boolean = false)

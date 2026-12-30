@@ -22,4 +22,8 @@ internal data class KeranjangActions(
     val onOpenParked: () -> Unit = {},
     val onSaveQuotation: () -> Unit = {},
     val onClear: () -> Unit = {},
+    /** Menutup kotak merah, atau mencoba lagi memeriksa shift. */
+    val onCloseFailure: () -> Unit = {},
+    val onRetryShift: () -> Unit = {},
+    val onCloseUnreadable: () -> Unit = {},
 )

@@ -1,5 +1,6 @@
 package id.dagara.app.ui.kasir.shift
 
+import id.dagara.app.ui.components.notifications.NotifOnce
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -66,6 +67,7 @@ internal fun KasShiftRoute(user: SessionUser, container: AppContainer, onBack: (
         },
     )
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    NotifOnce(state.notice, { viewModel.onAction(KasShiftAction.DismissNotice) }) { it }
     val navigator = LocalKasirNavigator.current
     val uncertainOrders = LocalUncertainOrders.current
     var isWhatsAppOpen by rememberSaveable { mutableStateOf(false) }

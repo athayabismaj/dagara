@@ -206,7 +206,7 @@ class OnlineCheckoutQuantityResolverTest {
         val submitCmd = fakeRepo.submitCommands.single()
         assertEquals("3", submitCmd.items.single().quantity.toPlainString())
         assertEquals("unit-kaleng", submitCmd.items.single().unitId)
-        assertNull(vm.uiState.value.errorEvent)
+        assertNull(vm.uiState.value.failure)
     }
 
     @Test
@@ -270,7 +270,7 @@ class OnlineCheckoutQuantityResolverTest {
 
         assertTrue(fakeRepo.previewCommands.isEmpty())
         assertTrue(fakeRepo.submitCommands.isEmpty())
-        val errorMsg = (vm.uiState.value.errorEvent as? id.dagara.app.ui.common.UiText.DynamicString)?.value
+        val errorMsg = vm.uiState.value.failureText
         assertEquals(secondUnitNotSellable("Kawat"), errorMsg)
     }
 
@@ -310,7 +310,7 @@ class OnlineCheckoutQuantityResolverTest {
         val before = vm.uiState.value.cartItems
         vm.toggleCartItemUnit(before.single().cartItemId, toSecondary = true)
         assertEquals(before, vm.uiState.value.cartItems)
-        assertEquals(secondUnitNotSellable("Kawat"), (vm.uiState.value.errorEvent as? id.dagara.app.ui.common.UiText.DynamicString)?.value)
+        assertEquals("Satuan ini belum bisa dipakai · Kawat", vm.uiState.value.noticeText)
     }
 
     @Test

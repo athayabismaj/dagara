@@ -85,7 +85,7 @@ class CheckoutCustomerSelectionTest {
             assertEquals("citra", selectedCustomer?.id)
             assertEquals(1, cartItems.size)
             assertEquals(0, BigDecimal("8000").compareTo(finalTotal))
-            assertEquals("Pelanggan \"Citra\" dipakai di keranjang.", quickFeedbackMessage)
+            assertNull(notice)
         }
     }
 
@@ -224,7 +224,7 @@ class CheckoutCustomerSelectionTest {
 
         vm.useCustomer(customers.all.first())
         advanceUntilIdle()
-        assertTrue(vm.uiState.value.errorEvent != null)
+        assertEquals(CheckoutNotices.UNCERTAIN_LOCKED, vm.uiState.value.notice)
         vm.selectCustomer(customers.all.first())
         vm.onCustomerSearchChanged("Citra")
         vm.openQuickAddCustomer()

@@ -60,7 +60,7 @@ internal class PrinterGate(
                 throw error
             } catch (error: Exception) {
                 PrinterOpenResult.Failed(
-                    PrinterResult.Error("Printer tidak bisa dibuka: ${error.localizedMessage}", PrinterErrorReason.CONNECT_FAILED),
+                    PrinterResult.Error("Printer tidak bisa dibuka. Pastikan printer menyala dan dekat.", PrinterErrorReason.CONNECT_FAILED),
                 )
             }
             if (result !is PrinterOpenResult.Opened) return result
@@ -91,7 +91,7 @@ internal class PrinterGate(
         /** Kiriman yang sudah dimulai diselesaikan walau layarnya ditinggalkan, supaya kertas tidak terpotong. */
         override suspend fun write(data: ByteArray): PrinterResult = withContext(NonCancellable) {
             val result = answered(limits.writeOf(data.size)) { connection.write(data) }.getOrElse { error ->
-                PrinterResult.Error("Kesalahan saat mencetak: ${error.localizedMessage}", PrinterErrorReason.WRITE_FAILED)
+                PrinterResult.Error("Sambungan ke printer terputus.", PrinterErrorReason.WRITE_FAILED)
             } ?: PrinterResult.Error("Printer tidak menjawab saat mencetak.", PrinterErrorReason.WRITE_FAILED)
             if (result is PrinterResult.Error) {
                 PrinterRecovery.markInterrupted(data)

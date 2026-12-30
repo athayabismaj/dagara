@@ -33,7 +33,7 @@ class NewCustomerBeforePaymentTest {
     @Before fun setUp() = Dispatchers.setMain(dispatcher)
     @After fun tearDown() = Dispatchers.resetMain()
 
-    private fun CheckoutPhone.error() = app.uiState.value.errorEvent.toString()
+    private fun CheckoutPhone.error() = app.uiState.value.failure.toString()
 
     @Test fun `online dikirim dulu, lalu notanya memakai id server`() = runTest(dispatcher) {
         val phone = CheckoutPhone(this).also { it.open() }
@@ -96,7 +96,7 @@ class NewCustomerBeforePaymentTest {
         phone.sell(PaymentMethod.HUTANG, customer)
         assertTrue(phone.server.sales.isEmpty())
         assertEquals(customer.id, phone.queuedSales().single().customerRef?.clientGeneratedId)
-        assertNull(phone.app.uiState.value.errorEvent)
+        assertNull(phone.app.uiState.value.failure)
         phone.close()
     }
 

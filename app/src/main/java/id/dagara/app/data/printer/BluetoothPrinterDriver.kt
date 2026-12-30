@@ -125,11 +125,11 @@ object BluetoothPrinterDriver {
 
     private fun errorOf(error: Exception, macAddress: String, reason: PrinterErrorReason): PrinterResult.Error = when (error) {
         is SecurityException ->
-            PrinterResult.Error("Izin akses Bluetooth ditolak sistem: ${error.localizedMessage}", PrinterErrorReason.PERMISSION)
+            PrinterResult.Error("Izinkan aplikasi memakai printer lewat Pengaturan.", PrinterErrorReason.PERMISSION)
         is IOException -> PrinterResult.Error(
-            "Gagal terhubung ke printer Bluetooth ($macAddress). Pastikan printer menyala dan dalam jangkauan.",
+            "Printer tidak tersambung. Pastikan printer menyala dan dekat.",
             reason,
         )
-        else -> PrinterResult.Error("Kesalahan saat mencetak ke Bluetooth: ${error.localizedMessage ?: "Unknown error"}", reason)
+        else -> PrinterResult.Error("Printer bermasalah. Periksa printer lalu coba lagi.", reason)
     }
 }

@@ -1,5 +1,6 @@
 package id.dagara.app.ui.kasharian
 
+import id.dagara.app.ui.kasir.shared.printProblemText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -92,7 +93,7 @@ internal fun KasHarianRoute(
                 viewModel.setPrintingShift(false)
                 when (result) {
                     is PrinterResult.Success -> viewModel.showFeedback("Laporan shift dicetak.")
-                    is PrinterResult.Error -> viewModel.showFeedback(result.message)
+                    is PrinterResult.Error -> viewModel.showFeedback(printProblemText(result.reason))
                 }
             }
         },

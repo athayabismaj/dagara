@@ -13,7 +13,6 @@ import id.dagara.app.data.remote.v1.InventoryV1Api
 import id.dagara.app.data.repository.InventoryRepository
 import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.repository.v1.V1InventoryRepository
-import id.dagara.app.ui.common.UiText
 import java.lang.reflect.Proxy
 import java.math.BigDecimal
 import java.net.ConnectException
@@ -55,7 +54,6 @@ class CheckoutBarcodeTest {
         vm.scan("0012")
         assertCart(vm)
         assertEquals("Barcode \"0012\" tidak ditemukan.", vm.error())
-        assertNull(vm.uiState.value.scanNotification)
     }
 
     @Test
@@ -69,7 +67,9 @@ class CheckoutBarcodeTest {
     fun exactSku_isAddedOnceAndConfirmed() = scanTest(stockOf("SMN-0012"), stockOf("0012", name = "Paku")) { vm ->
         vm.scan("0012")
         assertCart(vm, "0012" to 1)
-        assertEquals("Ditambahkan: Paku (+1)", vm.uiState.value.scanNotification)
+        // Barang yang masuk terlihat di lembar pindai dan keranjang, tanpa pop up.
+        assertEquals("Paku", vm.uiState.value.lastScan?.product?.name)
+        assertNull(vm.uiState.value.notice)
         assertNull(vm.error())
     }
 
@@ -92,7 +92,7 @@ class CheckoutBarcodeTest {
         server.failure = RepositoryResult.Error("INTERNAL_ERROR", "rusak", httpStatus = 500)
         vm.scan("SMN-0012")
         assertCart(vm)
-        assertEquals("Barcode \"SMN-0012\" belum bisa dicari. Periksa koneksi, lalu pindai lagi.", vm.error())
+        assertEquals("Barcode \"SMN-0012\" belum bisa dicari. Periksa internet, lalu pindai lagi.", vm.error())
     }
 
     // ---------- 3: offline dan mode pemilik ----------
@@ -119,7 +119,7 @@ class CheckoutBarcodeTest {
             assertCart(vm)
             assertEquals("Barcode \"0012\" tidak ditemukan.", vm.error())
 
-            vm.clearErrorEvent()
+            vm.clearNotice()
             vm.scan("PKU-7")
             assertCart(vm, "PKU-7" to 1)
 
@@ -169,7 +169,7 @@ class CheckoutBarcodeTest {
     fun bothFormsOwnedByDifferentProducts_addsNothing() =
         scanTest(stockOf(UPC, name = "Lem kecil"), stockOf(EAN, name = "Lem besar")) { vm ->
             listOf(UPC, EAN).forEach { code ->
-                vm.clearErrorEvent()
+                vm.clearNotice()
                 vm.scan(code)
                 assertCart(vm)
                 assertEquals("Barcode \"$code\" cocok dengan Lem besar dan Lem kecil. Cari namanya, lalu pilih sendiri.", vm.error())
@@ -233,7 +233,7 @@ class CheckoutBarcodeTest {
         vm.onScanBarcode("B-2")
         advanceUntilIdle()
         assertCart(vm, "B-2" to 1)
-        assertEquals("Barcode \"X-9\" tidak ditemukan.", vm.error())
+        assertEquals("Barcode tidak ditemukan · X-9", vm.uiState.value.noticeText)
     }
 
     @Test
@@ -248,7 +248,7 @@ class CheckoutBarcodeTest {
         assertCart(vm)
         assertEquals("Barcode \"A-1\" belum masuk keranjang karena keranjangnya sudah berganti. Pindai lagi.", vm.error())
 
-        vm.clearErrorEvent()
+        vm.clearNotice()
         vm.scan("A-1")
         assertCart(vm, "A-1" to 1)
     }
@@ -284,18 +284,15 @@ class CheckoutBarcodeTest {
     fun outOfStock_isExplained() = scanTest(stockOf("SMN-0012", name = "Semen", quantity = "0")) { vm ->
         vm.scan("SMN-0012")
         assertCart(vm)
-        assertEquals("Stok Semen kosong.", vm.error())
-        assertNull(vm.uiState.value.scanNotification)
+        assertEquals("Stok habis · Semen", vm.error())
     }
 
     @Test
     fun scanningPastTheStock_doesNotClaimItWasAdded() = scanTest(stockOf("SMN-0012", name = "Semen", quantity = "1")) { vm ->
         vm.scan("SMN-0012")
-        vm.clearScanNotification()
         vm.scan("SMN-0012")
         assertCart(vm, "SMN-0012" to 1)
-        assertEquals("Stok Semen tidak cukup (tersedia 0 pcs).", vm.error())
-        assertNull(vm.uiState.value.scanNotification)
+        assertEquals("Stok tinggal 0 pcs · Semen", vm.error())
     }
 
     // ---------- 7: mengetik di kolom cari ----------
@@ -369,7 +366,8 @@ class CheckoutBarcodeTest {
         dispatcher.scheduler.advanceUntilIdle()
     }
 
-    private fun CheckoutViewModel.error() = (uiState.value.errorEvent as? UiText.DynamicString)?.value
+    /** Sebab yang tertulis di lembar pindai; yang ditolak keranjang sama dengan isi pop up. */
+    private fun CheckoutViewModel.error() = uiState.value.lastScan?.problem?.takeIf { uiState.value.notice != null }
 
     private fun assertCart(vm: CheckoutViewModel, vararg expected: Pair<String, Int>) =
         assertEquals(expected.toMap(), vm.uiState.value.cartItems.associate { it.sku to it.quantity.toInt() })

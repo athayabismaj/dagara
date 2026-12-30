@@ -129,7 +129,7 @@ internal class PenawaranViewModel(
     }
 
     private fun onGone() {
-        own.update { it.copy(detail = null, message = PenawaranMessage("Penawaran ini sudah tidak ada.", isError = true)) }
+        own.update { it.copy(detail = null, failure = "Penawaran ini sudah tidak ada.") }
         loader.refresh()
     }
 
@@ -149,26 +149,20 @@ internal class PenawaranViewModel(
 
     private fun changeStatus(quotation: QuotationDetail, target: QuotationStatus) {
         if (own.value.detail?.isChanging != false) return
-        changeDetail(quotation.id) { it.copy(isChanging = true, error = null) }
+        changeDetail(quotation.id) { it.copy(isChanging = true, error = null, actionError = null) }
         viewModelScope.launch {
             val result = repository.updateQuotationStatus(quotation.id, target)
             when {
-                result is RepositoryResult.Success -> {
-                    show(result.data)
-                    if (target == QuotationStatus.CANCELLED) say("Penawaran ${quotation.quotationNumber} dibatalkan.")
-                }
+                result is RepositoryResult.Success -> show(result.data)
                 result.codeOrNull() == NOT_FOUND -> onGone()
                 else -> {
-                    changeDetail(quotation.id) { it.copy(isChanging = false) }
                     val isOutdated = result.codeOrNull() in CHANGED_CODES
-                    say(
-                        when {
-                            isOutdated -> "Penawaran ini sudah berubah. Yang terbaru sudah dimuat."
-                            target == QuotationStatus.SENT -> "Tanda Terkirim belum tersimpan. ${result.failureText()}"
-                            else -> result.failureText()
-                        },
-                        isError = true,
-                    )
+                    val problem = when {
+                        isOutdated -> "Penawaran ini sudah berubah. Yang terbaru sudah dimuat."
+                        target == QuotationStatus.SENT -> "Tanda Terkirim belum tersimpan. ${result.failureText()}"
+                        else -> result.failureText()
+                    }
+                    changeDetail(quotation.id) { it.copy(isChanging = false, actionError = problem) }
                     // Jawaban yang hilang bisa berarti sudah tersimpan; server yang tahu keadaannya.
                     if (own.value.detail?.id == quotation.id) loadDetail(quotation.id)
                 }
@@ -176,9 +170,12 @@ internal class PenawaranViewModel(
         }
     }
 
-    fun say(text: String, isError: Boolean = false) = own.update { it.copy(message = PenawaranMessage(text, isError)) }
+    fun onShareFailed() {
+        val id = own.value.detail?.id ?: return
+        changeDetail(id) { it.copy(actionError = "Tidak ada aplikasi untuk membagikan penawaran.") }
+    }
 
-    fun clearMessage() = own.update { it.copy(message = null) }
+    fun clearFailure() = own.update { it.copy(failure = null) }
 
     private fun changeDetail(id: String, change: (PenawaranDetail) -> PenawaranDetail) = own.update { state ->
         state.copy(detail = state.detail?.let { if (it.id == id) change(it) else it })

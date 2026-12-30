@@ -1,8 +1,6 @@
 package id.dagara.app.ui.kasir.jual
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -10,21 +8,18 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import id.dagara.app.data.remote.UserFacingErrorMapper
 import id.dagara.app.data.repository.ManagerApprovalRepository
 import id.dagara.app.navigation.effectiveCapabilitiesFor
 import id.dagara.app.ui.checkout.CheckoutEvent
 import id.dagara.app.ui.checkout.CheckoutUiState
 import id.dagara.app.ui.checkout.CheckoutViewModel
 import id.dagara.app.ui.checkout.CompletedSale
-import id.dagara.app.ui.common.UiText
-import id.dagara.app.ui.components.TopFloatingCapsule
+import id.dagara.app.ui.components.notifications.LocalNotifCenter
+import id.dagara.app.ui.components.notifications.Notif
+import id.dagara.app.ui.components.notifications.NotifKind
+import id.dagara.app.ui.components.notifications.NotifOnce
 import id.dagara.app.ui.kasir.keranjang.KeranjangSheets
 import id.dagara.app.ui.kasir.keranjang.keranjangActions
 import id.dagara.app.ui.kasir.kunci.LocalKasirTerkunci
@@ -39,10 +34,9 @@ import id.dagara.app.ui.kasir.shell.hasAnyMark
 import id.dagara.app.ui.kasir.shell.rememberKasirDrawerState
 import id.dagara.app.ui.produk.shared.OnScreenResumed
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.filterNotNull
 
-internal const val SHIFT_REQUIRED_MESSAGE = "Buka shift dulu untuk mulai berjualan."
-internal const val EXIT_MESSAGE = "Tekan sekali lagi untuk keluar. Keranjang tetap tersimpan."
+internal val SHIFT_REQUIRED_NOTIF = Notif(NotifKind.TERTAHAN, "Shift belum dibuka", "Buka shift dulu untuk mulai berjualan")
+internal val EXIT_NOTIF = Notif(NotifKind.INFO, "Tekan sekali lagi untuk keluar", "Keranjang tetap tersimpan")
 
 @Composable
 internal fun KasirJualRoute(
@@ -65,7 +59,7 @@ internal fun KasirJualRoute(
     val sidebarSignals = LocalKasirSidebarSignals.current
     val capabilities = effectiveCapabilitiesFor(role)
     val drawer = rememberKasirDrawerState()
-    var message by remember { mutableStateOf<String?>(null) }
+    val notifCenter = LocalNotifCenter.current
     var isSearchOpen by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(requestedSearch) {
@@ -79,14 +73,9 @@ internal fun KasirJualRoute(
         viewModel.refreshProductsIfDue()
     }
     LaunchedEffect(state.isOfflineMode) { if (!state.isOfflineMode) viewModel.refreshProductsIfDue() }
-    LaunchedEffect(viewModel) {
-        viewModel.errorEvent.filterNotNull().collect { error ->
-            val text = (error as UiText.DynamicString).value
-            val current = viewModel.uiState.value
-            // Kegagalan pindaian sudah tampil di lembar pindai.
-            if (!current.isCameraScannerOpen || current.lastScan?.problem != text) message = text
-            viewModel.clearErrorEvent()
-        }
+    NotifOnce(state.notice, viewModel::clearNotice) { notice ->
+        // Kegagalan pindaian sudah tampil di lembar pindai.
+        notice.takeUnless { state.isCameraScannerOpen && state.lastScan?.problem != null }
     }
     LaunchedEffect(viewModel) {
         viewModel.checkoutEvents.collect { event ->
@@ -95,20 +84,17 @@ internal fun KasirJualRoute(
             }
         }
     }
-    LaunchedEffect(state.isCameraScannerOpen, state.scanNotification) {
-        if (state.isCameraScannerOpen && state.scanNotification != null) viewModel.clearScanNotification()
-    }
-
     fun closeSearch() {
         isSearchOpen = false
         if (viewModel.uiState.value.searchQuery.isNotEmpty()) viewModel.onSearchChanged("")
     }
 
     fun requireShift(action: () -> Unit) {
-        if (state.hasActiveCashSession) action() else message = shiftRequiredMessage(state)
+        if (state.hasActiveCashSession) action() else notifCenter?.show(shiftRequiredNotif(state))
     }
 
     val isExitArmed = rememberExitGuard(state.cartItems.isNotEmpty())
+    LaunchedEffect(isExitArmed) { if (isExitArmed) notifCenter?.show(EXIT_NOTIF) }
     // Didaftarkan setelah penjaga keluar, jadi pencarian ditutup lebih dulu.
     BackHandler(enabled = isSearchOpen || state.searchQuery.isNotEmpty(), onBack = ::closeSearch)
 
@@ -126,7 +112,7 @@ internal fun KasirJualRoute(
         onRefresh = viewModel::refreshProducts,
         onLoadMore = viewModel::loadMoreProducts,
         onProductClick = viewModel::addProduct,
-        onShiftRequired = { message = shiftRequiredMessage(state) },
+        onShiftRequired = { notifCenter?.show(shiftRequiredNotif(state)) },
         onScan = { code -> viewModel.onScanBarcode(code, context) },
         onOpenScanner = { requireShift(viewModel::openCameraScanner) },
         onCloseScanner = viewModel::dismissCameraScanner,
@@ -160,24 +146,6 @@ internal fun KasirJualRoute(
             isSearchOpen = isSearchOpen,
             actions = actions,
         )
-        val shownError = message
-        val canRetry = shownError != null && UserFacingErrorMapper.isNetworkOrServerMessage(shownError)
-        TopFloatingCapsule(
-            message = shownError ?: state.quickFeedbackMessage ?: EXIT_MESSAGE.takeIf { isExitArmed } ?: state.scanNotification,
-            isError = shownError != null,
-            actionLabel = if (canRetry) "Coba lagi" else null,
-            onAction = if (canRetry) viewModel::refreshProducts else null,
-            onDismiss = {
-                message = null
-                viewModel.clearQuickFeedback()
-                viewModel.clearScanNotification()
-            },
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .statusBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 12.dp)
-                .zIndex(99f),
-        )
     }
 
     val hasCartPane = isTabletWidth()
@@ -186,11 +154,12 @@ internal fun KasirJualRoute(
     state.completedSale?.takeIf { !LocalKasirTerkunci.current }?.let { completedSale(it) }
 }
 
-private fun shiftRequiredMessage(state: CheckoutUiState): String = when {
-    state.isCashSessionLoading -> "Shift masih diperiksa. Coba lagi sebentar."
-    state.shiftClosedText != null && state.canOpenCashSession -> "${state.shiftClosedText} Buka shift baru untuk berjualan lagi."
-    state.canOpenCashSession -> SHIFT_REQUIRED_MESSAGE
-    else -> "Shift belum dibuka. Hanya kasir yang bisa membuka shift."
+internal fun shiftRequiredNotif(state: CheckoutUiState): Notif = when {
+    state.isCashSessionLoading -> Notif(NotifKind.TERTAHAN, "Shift masih diperiksa", "Coba lagi sebentar")
+    state.shiftClosedText != null && state.canOpenCashSession ->
+        Notif(NotifKind.TERTAHAN, "Shift sudah ditutup", "Buka shift baru untuk berjualan lagi")
+    state.canOpenCashSession -> SHIFT_REQUIRED_NOTIF
+    else -> Notif(NotifKind.TERTAHAN, "Shift belum dibuka", "Hanya kasir yang bisa membuka shift")
 }
 
 /** Saat keranjang berisi, tombol kembali pertama hanya memberi tahu; yang kedua dalam dua detik baru keluar. */

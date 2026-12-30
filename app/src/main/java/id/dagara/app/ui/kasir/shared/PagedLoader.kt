@@ -120,5 +120,5 @@ internal class PagedLoader<T>(
     }
 }
 
-internal const val NO_CONNECTION_MESSAGE = "Tidak tersambung ke internet. Periksa koneksi, lalu coba lagi."
+internal const val NO_CONNECTION_MESSAGE = "Tidak ada internet. Nyalakan Wi-Fi atau data, lalu coba lagi."
 internal const val SEARCH_DELAY_MILLIS = 350L

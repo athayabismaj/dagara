@@ -58,7 +58,7 @@ class PosScannerScreenTest {
         showPos()
         press("12")
         // Jawaban pindaian sebelumnya mengubah layar di tengah pindaian ini.
-        state = state.copy(scanNotification = "Ditambahkan: Paku (+1)")
+        state = state.copy(notice = CheckoutNotices.EMPTY_CART)
         rule.waitForIdle()
         press("3\n")
         press("45\n")

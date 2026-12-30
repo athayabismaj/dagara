@@ -1,5 +1,11 @@
 package id.dagara.app.ui.kasir.jual
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import id.dagara.app.ui.kasir.berhasil.problemText
+import id.dagara.app.ui.kasir.berhasil.PrintStatus
+import id.dagara.app.ui.kasir.berhasil.SalePrintNotice
+import id.dagara.app.ui.kasir.berhasil.UnprintedReceiptsHandle
+import id.dagara.app.ui.kasir.berhasil.LocalUnprintedReceipts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -38,6 +44,8 @@ import id.dagara.app.ui.checkout.components.UncertainOrdersReminder
 import id.dagara.app.ui.common.UiText
 import id.dagara.app.ui.components.RefreshableContent
 import id.dagara.app.ui.dashboard.owner.OwnerBerandaDimens
+import id.dagara.app.ui.kasir.shared.CheckoutFailureBoxes
+import id.dagara.app.ui.kasir.shared.LastScanLine
 import id.dagara.app.ui.kasir.keranjang.KeranjangPane
 import id.dagara.app.ui.kasir.keranjang.components.QuantityTypingGuard
 import id.dagara.app.ui.kasir.kunci.LocalKasirTerkunci
@@ -160,6 +168,8 @@ internal fun KasirJualScreen(
                     modifier = Modifier.weight(1f).fillMaxWidth(),
                 )
                 if (!hasCartPane) {
+                    LastScanLine(state, colors)
+                    CheckoutFailureBoxes(state, guarded.cart, colors)
                     KasirPhonePayBar(payBar, guarded, colors, Modifier.syncButtonObstacle(SyncObstacleKind.BOTTOM_BAR))
                 }
             }
@@ -220,9 +230,14 @@ private fun KasirCatalog(
     LaunchedEffect(isBusy) { if (!isBusy) isPulled = false }
     val uncertainParked = state.heldCarts.count { it.id in state.uncertainOrderIds }
     val shiftDate = state.unclosedShiftDate(now, zone)
+    val unprinted = LocalUnprintedReceipts.current
+    val unprintedNotices = unprinted?.receipts?.items?.collectAsStateWithLifecycle()?.value.orEmpty()
     val freshness = state.catalog.freshnessText(state.isOfflineMode, now, zone)
 
     val notices: List<Pair<String, @Composable () -> Unit>> = buildList {
+        unprintedNotices.forEach { notice ->
+            add("struk-${notice.sale.orderId}" to { UnprintedReceiptCard(notice, unprinted!!, colors) })
+        }
         if (uncertainParked > 0) {
             add("belum-pasti" to {
                 CompositionLocalProvider(LocalUncertainOrders provides UncertainOrders(uncertainParked, onCheck = actions.onOpenHeldCarts)) {
@@ -352,4 +367,29 @@ private fun KasirJualScreenPreview() {
             actions = KasirJualActions(),
         )
     }
+}
+
+@Composable
+private fun UnprintedReceiptCard(notice: SalePrintNotice, handle: UnprintedReceiptsHandle, colors: DagaraColorTokens) {
+    val problem = notice.print.problemText() ?: return
+    // Tanpa printer, mencoba lagi pasti gagal; jalan keluarnya ada di Pengaturan.
+    val canPrintAgain = notice.print.status != PrintStatus.NotConfigured
+    val isFailed = notice.print.status is PrintStatus.Failed
+    val number = notice.sale.receiptNumber
+    KasirNoticeCard(
+        title = if (isFailed) "Struk $number gagal dicetak" else "Struk $number belum dicetak",
+        message = if (canPrintAgain) problem.message else "Printer belum diatur. ${problem.message}",
+        actionLabel = when {
+            !canPrintAgain -> null
+            isFailed -> "Cetak ulang"
+            else -> "Cetak struk"
+        },
+        onAction = {
+            handle.receipts.remove(notice.sale.orderId)
+            handle.printAgain(notice)
+        },
+        testTag = "kasir-struk-belum-dicetak",
+        colors = colors,
+        onClose = { handle.receipts.remove(notice.sale.orderId) },
+    )
 }

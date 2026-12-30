@@ -552,7 +552,7 @@ class ReceiptTerminalSequenceTest {
         advanceUntilIdle()
         assertEquals(0, checkoutRepo.previewCalls)
         assertEquals(0, checkoutRepo.submittedCommands.size)
-        val onlineErr = (vm.uiState.value.errorEvent as UiText.DynamicString).value
+        val onlineErr = (vm.uiState.value.failure as UiText.DynamicString).value
         assertTrue(onlineErr.contains("belum terdaftar"))
 
         // Offline blocked without creating local tx
@@ -560,7 +560,7 @@ class ReceiptTerminalSequenceTest {
         vm.prepareCheckout()
         advanceUntilIdle()
         assertEquals(0, database.transactionDao().getNonDeletedForCashier("kasir-A").size)
-        val offlineErr = (vm.uiState.value.errorEvent as UiText.DynamicString).value
+        val offlineErr = (vm.uiState.value.failure as UiText.DynamicString).value
         assertTrue(offlineErr.contains("belum terdaftar"))
     }
 

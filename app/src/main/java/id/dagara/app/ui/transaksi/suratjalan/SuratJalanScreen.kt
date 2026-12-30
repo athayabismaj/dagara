@@ -1,5 +1,9 @@
 package id.dagara.app.ui.transaksi.suratjalan
 
+import id.dagara.app.ui.kasir.shared.printProblemText
+import id.dagara.app.ui.common.whatsAppOpenedNotif
+import id.dagara.app.ui.components.notifications.LocalNotifCenter
+import id.dagara.app.ui.components.notifications.FailureBox
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -79,16 +83,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.zIndex
 import id.dagara.app.DagaraApplication
 import id.dagara.app.data.model.CashTransactionDetail
 import id.dagara.app.data.model.DocumentBusinessProfile
 import id.dagara.app.data.printer.PrinterResult
 import id.dagara.app.data.printer.ThermalPrinterManager
 import id.dagara.app.ui.common.DocumentWhatsAppSheet
-import id.dagara.app.ui.common.formatWhatsAppOpenedToast
 import id.dagara.app.ui.common.typeRupiah
-import id.dagara.app.ui.components.TopFloatingCapsule
 import id.dagara.app.ui.keuangan.components.KeuanganIcons
 import id.dagara.app.ui.keuangan.keuanganTextStyle
 import id.dagara.app.ui.keuangan.shared.HeaderIconButton
@@ -166,16 +167,11 @@ internal fun SuratJalanScreen(
 
     var isPrintingThermal by remember { mutableStateOf(false) }
     var showWhatsAppSheet by rememberSaveable(transaction.id) { mutableStateOf(false) }
-    var feedback by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
+    var failure by remember { mutableStateOf<String?>(null) }
+    var isAddressAsked by remember { mutableStateOf(false) }
+    val notifCenter = LocalNotifCenter.current
     var pendingAddressFocus by remember { mutableStateOf(false) }
     val addressFocusRequester = remember { FocusRequester() }
-
-    LaunchedEffect(feedback) {
-        if (feedback != null) {
-            delay(2800L)
-            feedback = null
-        }
-    }
 
     LaunchedEffect(activeTab, pendingAddressFocus, data.isSelfPickup) {
         if (pendingAddressFocus && activeTab == TAB_FORM && !data.isSelfPickup) {
@@ -186,18 +182,22 @@ internal fun SuratJalanScreen(
     }
 
     fun ensureReadyForPrint(): Boolean {
+        failure = null
         if (data.isBlocked) {
-            feedback = (data.blockedReason ?: SURAT_JALAN_VOIDED_REASON) to true
+            failure = data.blockedReason ?: SURAT_JALAN_VOIDED_REASON
             return false
         }
         if (!data.hasAddressForPrint) {
             activeTab = TAB_FORM
             pendingAddressFocus = true
-            feedback = SURAT_JALAN_MISSING_ADDRESS_MESSAGE to true
+            isAddressAsked = true
             return false
         }
         return true
     }
+
+    // Ditulis di bawah kolomnya sampai diisi atau dipilih Ambil sendiri.
+    val addressError = SURAT_JALAN_MISSING_ADDRESS_MESSAGE.takeIf { isAddressAsked && !data.hasAddressForPrint }
 
     fun handlePrintPdf() {
         if (!ensureReadyForPrint()) return
@@ -207,7 +207,7 @@ internal fun SuratJalanScreen(
         }
         val started = printSuratJalanPdf(context, data)
         if (!started) {
-            feedback = (data.blockedReason ?: SURAT_JALAN_MISSING_ADDRESS_MESSAGE) to true
+            failure = data.blockedReason ?: SURAT_JALAN_MISSING_ADDRESS_MESSAGE
         }
     }
 
@@ -222,7 +222,7 @@ internal fun SuratJalanScreen(
             val manager = thermalPrinterManager
                 ?: (context.applicationContext as? DagaraApplication)?.appContainer?.thermalPrinterManager
             if (manager == null) {
-                feedback = "Layanan printer belum siap." to true
+                failure = "Printer belum siap. Coba lagi."
                 isPrintingThermal = false
                 return@launch
             }
@@ -230,16 +230,13 @@ internal fun SuratJalanScreen(
             val bytes = buildSuratJalanThermalBytes(data, paperSize = paperSize)
             val result = manager.printCustomBytes(context, bytes)
             isPrintingThermal = false
-            feedback = when (result) {
-                is PrinterResult.Success -> "Surat jalan berhasil dicetak ke printer ($paperSize)." to false
-                is PrinterResult.Error -> "Gagal mencetak: ${result.message}" to true
-            }
+            if (result is PrinterResult.Error) failure = "Surat jalan belum tercetak. ${printProblemText(result.reason)}"
         }
     }
 
     fun handleOpenWhatsApp() {
         if (data.isBlocked) {
-            feedback = (data.blockedReason ?: SURAT_JALAN_VOIDED_REASON) to true
+            failure = data.blockedReason ?: SURAT_JALAN_VOIDED_REASON
             return
         }
         showWhatsAppSheet = true
@@ -336,6 +333,7 @@ internal fun SuratJalanScreen(
                             addressFocusRequester = addressFocusRequester,
                             onDraftChange = ::updateDraft,
                             colors = colors,
+                            addressError = addressError,
                         )
                     }
                     Box(
@@ -394,6 +392,7 @@ internal fun SuratJalanScreen(
                             addressFocusRequester = addressFocusRequester,
                             onDraftChange = ::updateDraft,
                             colors = colors,
+                            addressError = addressError,
                         )
                     } else {
                         SuratJalanPreviewCard(
@@ -412,6 +411,16 @@ internal fun SuratJalanScreen(
                 }
             }
 
+            failure?.let {
+                FailureBox(
+                    it,
+                    colors,
+                    Modifier.padding(horizontal = gutter, vertical = 8.dp),
+                    testTag = "surat-jalan-failure",
+                    onClose = { failure = null },
+                )
+            }
+
             // Bilah bawah: Cetak PDF utama (52), lalu baris Cetak thermal dan WhatsApp (48, sama lebar).
             SuratJalanBottomBar(
                 isBlocked = data.isBlocked,
@@ -423,17 +432,6 @@ internal fun SuratJalanScreen(
                 colors = colors,
             )
         }
-
-        TopFloatingCapsule(
-            message = feedback?.takeIf { !it.second }?.first,
-            error = feedback?.takeIf { it.second }?.first,
-            onDismiss = { feedback = null },
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .statusBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 8.dp)
-                .zIndex(99f),
-        )
     }
 
     if (showWhatsAppSheet && !data.isBlocked) {
@@ -453,8 +451,7 @@ internal fun SuratJalanScreen(
             initialPhone = draft.recipientPhone.takeIf(String::isNotBlank),
             sourceHelperText = helperText,
             isTablet = isWaTablet,
-            onCopied = { feedback = "Pesan surat jalan disalin" to false },
-            onOpened = { displayPhone -> feedback = formatWhatsAppOpenedToast(displayPhone) to false },
+            onOpened = { displayPhone -> notifCenter?.show(whatsAppOpenedNotif(displayPhone)) },
             onDismiss = { showWhatsAppSheet = false },
             colors = colors,
         )
@@ -567,6 +564,7 @@ private fun SuratJalanFormContent(
     addressFocusRequester: FocusRequester,
     onDraftChange: (SuratJalanDraft) -> Unit,
     colors: DagaraColorTokens,
+    addressError: String? = null,
 ) {
     val isSelfPickup = draft.isSelfPickup
 
@@ -602,6 +600,7 @@ private fun SuratJalanFormContent(
                     colors = colors,
                     modifier = Modifier.focusRequester(addressFocusRequester),
                     testTag = "sj-field-address",
+                    errorText = addressError,
                 )
             }
         }
@@ -904,6 +903,7 @@ private fun SjTextArea(
     colors: DagaraColorTokens,
     modifier: Modifier = Modifier,
     testTag: String? = null,
+    errorText: String? = null,
 ) {
     var focused by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -919,7 +919,11 @@ private fun SjTextArea(
                 .background(colors.disentuh)
                 .border(
                     width = if (focused) 1.5.dp else 1.dp,
-                    color = if (focused) colors.tautan else colors.garisKolom,
+                    color = when {
+                        errorText != null -> colors.merah
+                        focused -> colors.tautan
+                        else -> colors.garisKolom
+                    },
                     shape = RoundedCornerShape(10.dp),
                 )
                 .padding(horizontal = 14.dp, vertical = 12.dp),
@@ -944,6 +948,7 @@ private fun SjTextArea(
                     .let { if (testTag != null) it.testTag(testTag) else it },
             )
         }
+        errorText?.let { Text(it, style = keuanganTextStyle(13.sp, 18.sp, FontWeight.Medium, colors.merah)) }
     }
 }
 

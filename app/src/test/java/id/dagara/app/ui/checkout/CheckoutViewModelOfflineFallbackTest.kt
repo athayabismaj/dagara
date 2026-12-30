@@ -211,8 +211,7 @@ class CheckoutViewModelOfflineFallbackTest {
 
         assertEquals(BackendStatus.UNREACHABLE, backendHealthMonitor.status.value)
         assertEquals(0, database.transactionDao().getPendingLocalIdsForAutoSync(SyncStatus.PENDING, 100).size)
-        val err = vm.uiState.value.errorEvent as? UiText.DynamicString
-        assertEquals("Diskon memerlukan koneksi ke server dan tidak tersedia saat offline.", err?.value)
+        assertEquals("Diskon perlu internet. Nyalakan internet, atau hapus diskonnya.", vm.uiState.value.failureText)
     }
 
     @Test
@@ -490,7 +489,7 @@ class CheckoutViewModelOfflineFallbackTest {
         assertEquals(0, checkoutRepo.submittedCommands.size)
         assertFalse(vm.uiState.value.hasAmbiguousCheckout)
         assertFalse(vm.uiState.value.isLoading)
-        assertNotNull(vm.uiState.value.errorEvent)
+        assertNotNull(vm.uiState.value.failure)
     }
 
     @Test
@@ -512,7 +511,7 @@ class CheckoutViewModelOfflineFallbackTest {
 
         assertEquals(BackendStatus.CONNECTED, backendHealthMonitor.status.value)
         assertEquals(0, database.transactionDao().getPendingLocalIdsForAutoSync(SyncStatus.PENDING, 100).size)
-        assertNotNull(vm.uiState.value.errorEvent)
+        assertNotNull(vm.uiState.value.failure)
 
         // Kegagalan apa pun setelah kirim, termasuk gagal membaca jawaban, tidak membuktikan notanya tidak tersimpan.
         checkoutRepo.previewResult = null
@@ -635,14 +634,12 @@ class CheckoutViewModelOfflineFallbackTest {
         val vm = buildVm()
         advanceUntilIdle()
         assertTrue(vm.uiState.value.isOfflineMode)
-        vm.clearErrorEvent() // Pemberitahuan sesi lokal saat dibuka; layar menghapusnya setelah ditampilkan.
-
         vm.replaceProducts(listOf(sampleProduct().copy(sku = "SMN-0012", stockQty = BigDecimal.ZERO)))
         vm.onScanBarcode("SMN-0012")
         advanceUntilIdle()
 
         assertEquals("1", vm.uiState.value.cartItems.single().quantity.toPlainString())
-        assertNull(vm.uiState.value.errorEvent)
+        assertNull(vm.uiState.value.notice)
     }
 
     private suspend fun seedProductAndOpenSession(serverSessionId: String) {

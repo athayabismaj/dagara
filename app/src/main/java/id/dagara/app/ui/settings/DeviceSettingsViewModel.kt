@@ -1,5 +1,6 @@
 package id.dagara.app.ui.settings
 
+import id.dagara.app.ui.kasir.shared.printProblemText
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -253,7 +254,7 @@ internal class DeviceSettingsViewModel(
             _uiState.update {
                 when (result) {
                     is PrinterResult.Success -> it.copy(isTesting = false, message = success)
-                    is PrinterResult.Error -> it.copy(isTesting = false, error = result.message)
+                    is PrinterResult.Error -> it.copy(isTesting = false, error = printProblemText(result.reason))
                     null -> it.copy(isTesting = false, error = failure)
                 }
             }

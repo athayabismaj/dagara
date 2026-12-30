@@ -44,7 +44,7 @@ class CheckoutCartBehaviorTest {
     private val CheckoutViewModel.state get() = uiState.value
     private fun CheckoutViewModel.rows() = state.cartItems.map { "${it.quantity} ${it.unitName}" }
     private fun CheckoutViewModel.total() = state.finalTotal.toLong()
-    private fun CheckoutViewModel.message() = state.errorEvent.toString()
+    private fun CheckoutViewModel.message() = state.noticeText.orEmpty()
 
     @Test fun `mengetuk produk yang sama menambah satu, satuan kedua menjadi baris sendiri`() = runTest(dispatcher) {
         val vm = openApp()
@@ -59,7 +59,7 @@ class CheckoutCartBehaviorTest {
         repeat(2) { vm.addProduct(semen, isSecondary = true) }
         repeat(21) { vm.addProduct(semen) }
         assertEquals(listOf("2 palet", "20 sak"), vm.rows())
-        assertTrue(vm.message().contains("tidak cukup"))
+        assertTrue(vm.message().startsWith("Stok tinggal"))
         vm.updateCartQuantity("id-SMN__sec", 3)
         assertEquals(listOf("2 palet", "20 sak"), vm.rows())
     }
@@ -81,7 +81,7 @@ class CheckoutCartBehaviorTest {
         val vm = openApp()
         vm.addProduct(semen.copy(stockQty = BigDecimal.ZERO))
         assertTrue(vm.state.cartItems.isEmpty())
-        assertTrue(vm.message().contains("kosong"))
+        assertTrue(vm.message().startsWith("Stok habis"))
     }
 
     @Test fun `ganti satuan memakai harga satuan itu dan kembali seperti semula`() = runTest(dispatcher) {
@@ -109,7 +109,7 @@ class CheckoutCartBehaviorTest {
             repeat(2) { vm.addProduct(semen.copy(stockQty = BigDecimal(stock))) }
             vm.toggleCartItemUnit("id-SMN", toSecondary = true)
             assertEquals("stok $stock", expected, vm.rows())
-            assertEquals(stock == "79", vm.message().contains("Stok hanya cukup untuk 1 palet"))
+            assertEquals(stock == "79", vm.message().startsWith("Stok tinggal 1 palet"))
         }
     }
 
@@ -137,7 +137,7 @@ class CheckoutCartBehaviorTest {
         advanceUntilIdle()
         vm.toggleCartItemUnit("id-SMN__sec", toSecondary = false)
         assertEquals(2_000L, vm.total())
-        assertTrue(vm.message().contains("dihapus karena satuannya diganti"))
+        assertTrue(vm.message().startsWith("Diskon dihapus"))
     }
 
     @Test fun `diskon katalog tetap dihitung mesin setelah ganti satuan`() = runTest(dispatcher) {
@@ -146,7 +146,7 @@ class CheckoutCartBehaviorTest {
         assertEquals(900L, vm.total())
         vm.toggleCartItemUnit("id-SMN", toSecondary = true)
         assertEquals(36_000L, vm.total())
-        assertFalse(vm.message().contains("dihapus"))
+        assertFalse(vm.message().startsWith("Diskon dihapus"))
     }
 
     @Test fun `baris yang menyatu menyimpan kedua catatannya`() = runTest(dispatcher) {

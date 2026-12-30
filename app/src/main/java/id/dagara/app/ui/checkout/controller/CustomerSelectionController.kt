@@ -63,7 +63,7 @@ internal class CustomerSelectionController(
         scope.launch {
             awaitRestored()
             if (!allowChange()) return@launch
-            uiState.update { it.withCustomer(customer).copy(quickFeedbackMessage = "Pelanggan \"${customer.name}\" dipakai di keranjang.") }
+            uiState.update { it.withCustomer(customer) }
         }
     }
 
@@ -101,7 +101,6 @@ internal class CustomerSelectionController(
                     state.copy(
                         isQuickAddCustomerOpen = false,
                         isQuickCustomerSubmitting = false,
-                        quickFeedbackMessage = "Pelanggan \"${created.name}\" disimpan dan dipilih.",
                     ).withCustomer(created)
                 }
             } else {

@@ -1,5 +1,6 @@
 package id.dagara.app.ui.checkout
 
+import id.dagara.app.ui.components.notifications.Notif
 import id.dagara.app.data.model.ProductStock
 import id.dagara.app.data.model.ProductStockPage
 import id.dagara.app.data.printer.label.LabelBarcode
@@ -91,7 +92,16 @@ internal fun BarcodeMatch.problemMessage(code: String): String? = when (this) {
     is BarcodeMatch.Inactive -> "$name nonaktif, jadi tidak bisa dijual."
     is BarcodeMatch.Ambiguous -> "Barcode \"$code\" cocok dengan ${names.joinToString(" dan ")}. Cari namanya, lalu pilih sendiri."
     BarcodeMatch.NotFound -> "Barcode \"$code\" tidak ditemukan."
-    BarcodeMatch.Failed -> "Barcode \"$code\" belum bisa dicari. Periksa koneksi, lalu pindai lagi."
+    BarcodeMatch.Failed -> "Barcode \"$code\" belum bisa dicari. Periksa internet, lalu pindai lagi."
+}
+
+/** Sebab yang sama dengan [problemMessage], sependek judul dan satu keterangan notif. */
+internal fun BarcodeMatch.problemNotice(code: String): Notif? = when (this) {
+    is BarcodeMatch.Found -> null
+    is BarcodeMatch.Inactive -> CheckoutNotices.scanProblem("Barang nonaktif", name)
+    is BarcodeMatch.Ambiguous -> CheckoutNotices.scanProblem("Barcode cocok dua barang", "Cari namanya, lalu pilih")
+    BarcodeMatch.NotFound -> CheckoutNotices.scanProblem("Barcode tidak ditemukan", code)
+    BarcodeMatch.Failed -> CheckoutNotices.scanProblem("Barcode belum bisa dicari", "Periksa internet, pindai lagi")
 }
 
 internal fun ProductStock.toCheckoutProduct(): Product = Product(

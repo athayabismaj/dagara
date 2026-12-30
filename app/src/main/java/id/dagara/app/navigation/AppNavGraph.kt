@@ -1,5 +1,7 @@
 package id.dagara.app.navigation
 
+import id.dagara.app.ui.kasir.berhasil.UnprintedReceiptsHandle
+import id.dagara.app.ui.kasir.berhasil.LocalUnprintedReceipts
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -324,10 +326,14 @@ fun AppNavGraph(
     val notifAnchor = remember { NotifAnchor() }
     SideEffect { notifCenter.setBlocked(isNotifBlocked(requiresPin, currentRoute)) }
 
+    val unprintedReceipts = remember(appContainer) {
+        UnprintedReceiptsHandle(appContainer.unprintedReceipts) { appContainer.salePrinter.printAgain(it.sale) }
+    }
     CompositionLocalProvider(
         LocalAppNotifier provides appNotifier,
         LocalNotifCenter provides notifCenter,
         LocalNotifAnchor provides notifAnchor,
+        LocalUnprintedReceipts provides unprintedReceipts,
         LocalKasirLock provides {
             sessionManager.lockForResume(LockReason.LOCK_BUTTON)
             if (!isLockedOverPage(sessionRole)) navController.openPinScreen()
@@ -412,7 +418,7 @@ fun AppNavGraph(
             }
         }
     ) {
-        PrinterNotices(appContainer, appNotifier)
+        PrinterNotices(appContainer)
         NotifHost(notifCenter, notifAnchor)
         val isTablet = LocalConfiguration.current.screenWidthDp >= 840
         OfflineStatusStripFrame(

@@ -86,7 +86,7 @@ internal class KasirNotifikasiViewModel(
     private suspend fun showCached() {
         val cached = repository.cachedRestock()
         _state.value = if (cached == null) {
-            KasirNotifikasiUiState(isLoading = false, error = "Tidak tersambung ke internet. Periksa koneksi, lalu coba lagi.")
+            KasirNotifikasiUiState(isLoading = false, error = "Tidak ada internet. Nyalakan Wi-Fi atau data, lalu coba lagi.")
         } else {
             KasirNotifikasiUiState(
                 items = cached.data.mapNotNull(ProductCatalogItem::toStokMenipis),

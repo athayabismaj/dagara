@@ -48,7 +48,7 @@ internal class ShiftPhone(private val test: TestScope, storage: TbTerminalDataba
 
     /** Kabar buruk yang sedang dibaca kasir. */
     val problem
-        get() = state.error ?: state.message?.takeIf { it.isError }?.text
+        get() = state.error ?: state.failure
             ?: (state.sheet as? KasShiftSheet.Entry)?.form?.problem(state.running?.drawerLimit, isHidden = false)?.takeIf(String::isNotEmpty)
 
     suspend fun open() {
