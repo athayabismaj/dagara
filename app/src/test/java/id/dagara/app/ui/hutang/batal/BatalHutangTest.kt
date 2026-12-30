@@ -170,7 +170,7 @@ class BatalHutangTest {
         vm.checkCancelAgain()
         advanceUntilIdle()
         assertTrue(vm.uiState.value.uncertainCancellations.isEmpty())
-        assertEquals("Pembayaran dibatalkan.", vm.uiState.value.feedbackMessage)
+        assertEquals("Pembayaran dibatalkan", vm.uiState.value.notice?.title)
     }
 
     @Test fun `ketuk dua kali hanya mengirim sekali`() = runTest {

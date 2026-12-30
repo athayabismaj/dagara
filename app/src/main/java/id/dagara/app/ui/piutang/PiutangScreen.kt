@@ -22,7 +22,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -46,6 +45,8 @@ import androidx.compose.ui.unit.sp
 import id.dagara.app.data.model.CustomerReceivableSummary
 import id.dagara.app.data.model.ReceivablePaymentHistory
 import id.dagara.app.ui.components.RefreshableContent
+import id.dagara.app.ui.components.notifications.NotifOnce
+import id.dagara.app.ui.components.notifications.WarningBox
 import id.dagara.app.ui.components.notifications.isReduceMotionEnabled
 import id.dagara.app.ui.dashboard.owner.OwnerBerandaDimens
 import id.dagara.app.ui.keuangan.components.KeuanganIcons
@@ -57,7 +58,6 @@ import id.dagara.app.ui.keuangan.shared.HeaderIconButton
 import id.dagara.app.ui.keuangan.shared.KeuanganPeriodPreset
 import id.dagara.app.ui.keuangan.shared.KeuanganSearchRow
 import id.dagara.app.ui.keuangan.shared.KeuanganTabBar
-import id.dagara.app.ui.keuangan.shared.KeuanganToast
 import id.dagara.app.ui.keuangan.shared.ListCard
 import id.dagara.app.ui.keuangan.shared.SkeletonCard
 import id.dagara.app.ui.keuangan.shared.SummaryOneRow
@@ -89,7 +89,6 @@ import id.dagara.app.ui.theme.DarkDagaraColors
 import id.dagara.app.ui.theme.LightDagaraColors
 import id.dagara.app.ui.theme.rememberDagaraColors
 import java.math.BigDecimal
-import kotlinx.coroutines.delay
 
 @Composable
 internal fun PiutangScreen(
@@ -124,8 +123,8 @@ internal fun PiutangScreen(
     onLoadQuickBillCustomer: (String) -> Unit,
     onAddAdjustment: () -> Unit,
     onAddOpeningBalance: () -> Unit,
-    onShowFeedback: (String) -> Unit,
     onDismissFeedback: () -> Unit,
+    onCloseCashNote: () -> Unit = {},
     onRefresh: (() -> Unit)? = null,
     onOpenPayment: (partyId: String) -> Unit = {},
     colors: DagaraColorTokens = rememberDagaraColors(),
@@ -151,12 +150,7 @@ internal fun PiutangScreen(
         lightNavigationBars = !colors.isDark,
     )
 
-    LaunchedEffect(state.feedbackMessage) {
-        if (!state.feedbackMessage.isNullOrBlank()) {
-            delay(2600L)
-            onDismissFeedback()
-        }
-    }
+    NotifOnce(state.notice, onDismissFeedback) { it }
 
     val visibleTabs = remember(state.capabilities.canViewPaymentsTab) {
         if (state.capabilities.canViewPaymentsTab) PiutangTab.entries else listOf(PiutangTab.TAGIHAN)
@@ -228,6 +222,9 @@ internal fun PiutangScreen(
                             } else Modifier
                         )
 
+                    state.cashNote?.let {
+                        WarningBox(it, colors, onCloseCashNote, Modifier.padding(start = gutter, end = gutter, top = 12.dp), "piutang-cash-note")
+                    }
                     val loadedAt = state.customersLoadedAt
                     if (state.capabilities.isCashier && state.tagihanError != null && loadedAt != null) {
                         PiutangStaleNotice(loadedAt, colors, Modifier.fillMaxWidth().padding(start = gutter, end = gutter, top = 12.dp))
@@ -310,17 +307,6 @@ internal fun PiutangScreen(
                             fabExpanded = false
                             onAddOpeningBalance()
                         },
-                    )
-                }
-
-                // Toast feedback
-                if (!state.feedbackMessage.isNullOrBlank()) {
-                    KeuanganToast(
-                        message = state.feedbackMessage,
-                        isTablet = isTablet,
-                        colors = colors,
-                        testTag = "piutang-toast",
-                        modifier = Modifier.align(Alignment.TopCenter),
                     )
                 }
 
@@ -419,12 +405,6 @@ internal fun PiutangScreen(
                 phoneHint = MISSING_PHONE_HINT.takeIf { state.capabilities.isCashier },
                 colors = colors,
                 onSelectCustomer = onLoadQuickBillCustomer,
-                onCopied = { onShowFeedback("Pesan disalin.") },
-                onSent = { phone ->
-                    onShowFeedback(
-                        if (phone.isNotBlank()) "Membuka WhatsApp ke $phone." else "Membuka WhatsApp."
-                    )
-                },
                 onDismiss = onCloseQuickBill,
             )
         }
@@ -909,7 +889,7 @@ internal fun PiutangTagihanPhoneLightPreview() {
         onRetryAging = {}, onCustomerClick = {}, onPaymentClick = {}, onClosePaymentDetail = {},
         onRequestCancelPayment = {}, onDismissCancelDialog = {}, onConfirmCancelPayment = {},
         onPrintPaymentReceipt = {}, onOpenQuickBill = {}, onCloseQuickBill = {}, onLoadQuickBillCustomer = {},
-        onAddAdjustment = {}, onAddOpeningBalance = {}, onShowFeedback = {}, onDismissFeedback = {},
+        onAddAdjustment = {}, onAddOpeningBalance = {}, onDismissFeedback = {},
         colors = LightDagaraColors,
     )
 }
@@ -925,7 +905,7 @@ internal fun PiutangPembayaranPhoneDarkPreview() {
         onRetryAging = {}, onCustomerClick = {}, onPaymentClick = {}, onClosePaymentDetail = {},
         onRequestCancelPayment = {}, onDismissCancelDialog = {}, onConfirmCancelPayment = {},
         onPrintPaymentReceipt = {}, onOpenQuickBill = {}, onCloseQuickBill = {}, onLoadQuickBillCustomer = {},
-        onAddAdjustment = {}, onAddOpeningBalance = {}, onShowFeedback = {}, onDismissFeedback = {},
+        onAddAdjustment = {}, onAddOpeningBalance = {}, onDismissFeedback = {},
         colors = DarkDagaraColors,
     )
 }

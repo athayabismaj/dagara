@@ -7,16 +7,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import id.dagara.app.data.local.database.PendingSubmissionStore
+import id.dagara.app.data.printer.PaymentProofPrinter
 import id.dagara.app.data.repository.CashReconciliationRepository
 import id.dagara.app.data.repository.CustomerRepository
-import id.dagara.app.data.printer.PaymentProofPrinter
 import id.dagara.app.data.repository.ReceivableRepository
 import id.dagara.app.data.session.SessionUser
 import id.dagara.app.data.sync.OfflineStatusRepository
 import id.dagara.app.ui.common.LocalBusinessZone
+import id.dagara.app.ui.dashboard.isOwnerPersona
 import id.dagara.app.ui.kasir.shell.KasirMenu
 import id.dagara.app.ui.kasir.shell.KasirShell
-import id.dagara.app.ui.dashboard.isOwnerPersona
+import id.dagara.app.ui.keuangan.shared.paymentRecordedNotif
 import id.dagara.app.ui.piutang.bukti.BuktiBayarHost
 import id.dagara.app.ui.piutang.bukti.buktiBayarViewModel
 import id.dagara.app.ui.statussinkron.OnSyncSucceeded
@@ -68,7 +69,7 @@ internal fun PiutangDetailRoute(
 
     LaunchedEffect(pendingFeedback) {
         if (!pendingFeedback.isNullOrBlank()) {
-            viewModel.showFeedback(pendingFeedback)
+            viewModel.notify(paymentRecordedNotif(pendingFeedback))
             viewModel.load()
             onConsumeFeedback()
         }
@@ -103,11 +104,11 @@ internal fun PiutangDetailRoute(
                     bukti.show(payment.id, printsNow = true)
                 } else {
                     printPiutangPaymentReceipt(context, payment, zone)
-                    viewModel.showFeedback("Mencetak bukti ${payment.paymentNumber}.")
                 }
             },
-            onShowFeedback = viewModel::showFeedback,
             onDismissFeedback = viewModel::dismissFeedback,
+            onCloseCashNote = viewModel::dismissCashNote,
+            onCloseStaleData = viewModel::dismissStaleData,
             onRetry = viewModel::load,
         )
     }

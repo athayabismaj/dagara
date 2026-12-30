@@ -122,7 +122,7 @@ class HutangViewModelTest {
         advanceUntilIdle()
         assertNull(vm.uiState.value.cancel)
         assertEquals("sp-batch-1", vm.uiState.value.selectedPayment?.id)
-        assertTrue(vm.uiState.value.feedbackMessage!!.contains("SPY-19122026-003"))
+        assertTrue(vm.uiState.value.notice!!.detail!!.contains("SPY-19122026-003"))
 
         // 3. Sukses
         vm.openCancelDialog(target)
@@ -130,6 +130,6 @@ class HutangViewModelTest {
         vm.confirmCancelPayment("Salah input nominal")
         advanceUntilIdle()
         assertNull(vm.uiState.value.selectedPayment)
-        assertEquals("Pembayaran dibatalkan.", vm.uiState.value.feedbackMessage)
+        assertEquals("Pembayaran dibatalkan", vm.uiState.value.notice?.title)
     }
 }

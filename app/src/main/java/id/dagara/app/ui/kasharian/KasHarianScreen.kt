@@ -48,7 +48,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -91,10 +90,12 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import id.dagara.app.data.model.validTotal
 import id.dagara.app.data.model.CashExpense
 import id.dagara.app.data.model.CashSession
+import id.dagara.app.data.model.validTotal
 import id.dagara.app.ui.components.RefreshableContent
+import id.dagara.app.ui.components.notifications.FailureBox
+import id.dagara.app.ui.components.notifications.NotifOnce
 import id.dagara.app.ui.components.notifications.isReduceMotionEnabled
 import id.dagara.app.ui.dashboard.owner.OwnerBerandaDimens
 import id.dagara.app.ui.kasharian.components.ExpenseDetailSheet
@@ -111,7 +112,6 @@ import id.dagara.app.ui.keuangan.shared.EmptyStateBlock
 import id.dagara.app.ui.keuangan.shared.HeaderIconButton
 import id.dagara.app.ui.keuangan.shared.KeuanganSearchRow
 import id.dagara.app.ui.keuangan.shared.KeuanganTabBar
-import id.dagara.app.ui.keuangan.shared.KeuanganToast
 import id.dagara.app.ui.keuangan.shared.ListCard
 import id.dagara.app.ui.keuangan.shared.SkeletonCard
 import id.dagara.app.ui.keuangan.shared.SummaryOneRow
@@ -126,7 +126,6 @@ import id.dagara.app.ui.theme.DarkDagaraColors
 import id.dagara.app.ui.theme.LightDagaraColors
 import id.dagara.app.ui.theme.rememberDagaraColors
 import java.math.BigDecimal
-import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
@@ -153,6 +152,7 @@ internal fun KasHarianScreen(
     onConfirmForceClose: (BigDecimal, String?) -> Unit,
     onPrintShiftReport: (CashSession) -> Unit,
     onDismissFeedback: () -> Unit,
+    onCloseFailure: () -> Unit = {},
     onRefresh: (() -> Unit)? = null,
     colors: DagaraColorTokens = rememberDagaraColors(),
     modifier: Modifier = Modifier,
@@ -173,12 +173,7 @@ internal fun KasHarianScreen(
         lightNavigationBars = !colors.isDark,
     )
 
-    LaunchedEffect(state.feedbackMessage) {
-        if (!state.feedbackMessage.isNullOrBlank()) {
-            delay(2600L)
-            onDismissFeedback()
-        }
-    }
+    NotifOnce(state.notice, onDismissFeedback) { it }
 
     BoxWithConstraints(
         modifier = modifier
@@ -206,6 +201,13 @@ internal fun KasHarianScreen(
                     onOpenFilter = { filterOpen = true },
                     onSelectTab = onSelectTab,
                 )
+            }
+
+            // Bila lembar shift terbuka, kegagalannya ditampilkan di lembar itu.
+            if (state.selectedShift == null) {
+                state.failure?.let {
+                    FailureBox(it, colors, Modifier.padding(start = gutter, end = gutter, top = 12.dp), "kas-harian-failure", onClose = onCloseFailure)
+                }
             }
 
             // Area isi dengan gesture geser kiri/kanan di HP untuk ganti tab.
@@ -279,17 +281,6 @@ internal fun KasHarianScreen(
             }
         }
 
-        // Toast feedback
-        if (!state.feedbackMessage.isNullOrBlank()) {
-            KeuanganToast(
-                message = state.feedbackMessage,
-                isTablet = isTablet,
-                colors = colors,
-                testTag = "kas-harian-toast",
-                modifier = Modifier.align(Alignment.TopCenter),
-            )
-        }
-
         LocalSyncButtonController.current?.let { syncController ->
             RegisterShellSyncLayer(syncController)
             SyncButtonLayer(controller = syncController, colors = colors, reduceMotion = reduceMotion)
@@ -331,6 +322,8 @@ internal fun KasHarianScreen(
                 onDismiss = onCloseDetailSheets,
                 onOpenExpensesForShift = onOpenExpensesForShift,
                 onPrintReport = onPrintShiftReport,
+                failure = state.failure,
+                onCloseFailure = onCloseFailure,
                 onRequestForceClose = onRequestForceClose,
             )
         }

@@ -51,7 +51,7 @@ class PiutangKasirScreenTest {
         onRetryAging = {}, onCustomerClick = {}, onPaymentClick = {}, onClosePaymentDetail = {},
         onRequestCancelPayment = {}, onDismissCancelDialog = {}, onConfirmCancelPayment = {},
         onPrintPaymentReceipt = {}, onOpenQuickBill = {}, onCloseQuickBill = {}, onLoadQuickBillCustomer = {},
-        onAddAdjustment = {}, onAddOpeningBalance = {}, onShowFeedback = {}, onDismissFeedback = {},
+        onAddAdjustment = {}, onAddOpeningBalance = {}, onDismissFeedback = {},
         colors = colors,
     )
 
@@ -69,7 +69,7 @@ class PiutangKasirScreenTest {
                 onOpenWhatsApp = {}, onCloseWhatsApp = {}, onNoteClick = {}, onCloseNoteDetail = {},
                 onPaymentClick = {}, onClosePaymentDetail = {}, onRequestCancelPayment = {},
                 onDismissCancelDialog = {}, onConfirmCancelPayment = {}, onPrintPaymentReceipt = {},
-                onShowFeedback = {}, onDismissFeedback = {}, onRetry = {}, colors = DarkDagaraColors,
+                onDismissFeedback = {}, onRetry = {}, colors = DarkDagaraColors,
             )
         }
         composeRule.onNodeWithTag("piutang-data-lama").assertIsDisplayed()

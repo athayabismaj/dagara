@@ -6,6 +6,8 @@ import id.dagara.app.data.transactions.ReturnedMoney
 import id.dagara.app.data.transactions.ReversalType
 import id.dagara.app.ui.cashier.transactions.transactionActionErrorMessage
 import id.dagara.app.ui.common.toRupiahText
+import id.dagara.app.ui.components.notifications.Notif
+import id.dagara.app.ui.components.notifications.NotifKind
 import id.dagara.app.ui.transaksi.formatPaymentMethodId
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -20,6 +22,12 @@ private val ReturnedMoney.methodInSentence: String
     get() = formatPaymentMethodId(method).let { if (it == "QRIS") it else it.lowercase() }
 
 /** "Pembatalan sebelumnya ternyata berhasil. Kembalikan Rp 60.000 tunai ke pembeli." */
+/** Pop up sesudah pembatalan; kalimat lengkapnya (uang yang dikembalikan) menetap di halaman. */
+internal fun ReversalDone.notif(): Notif {
+    val verb = if (type == ReversalType.VOID) "dibatalkan" else "direfund"
+    return if (isByOther) Notif(NotifKind.INFO, "Transaksi sudah $verb") else Notif(NotifKind.BERHASIL, "Transaksi $verb")
+}
+
 internal fun ReversalDone.message(): String {
     val noun = if (type == ReversalType.VOID) "Pembatalan" else "Refund"
     val verb = if (type == ReversalType.VOID) "dibatalkan" else "direfund"

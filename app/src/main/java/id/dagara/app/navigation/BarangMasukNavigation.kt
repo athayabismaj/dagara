@@ -92,23 +92,22 @@ internal fun NavHostController.returnCreatedProduct(productId: String) {
     returnToCaller(AppRoute.IncomingGoodsForm.createRoute(productId))
 }
 
-/** Setelah disimpan: kembali ke nota yang salah, ke layar asal yang bisa menampilkan pesan, atau buka nota barunya. */
+/** Setelah disimpan: kembali ke nota yang salah atau ke layar asal, atau buka nota barunya. Pop up-nya dikirim form. */
 internal fun NavHostController.finishBarangMasuk(saved: SavedPurchase) {
     val previous = previousBackStackEntry
     val wrongPurchaseId = saved.source?.takeIf { it.mode == RecordMode.CORRECT }?.purchaseId
-    val showsMessage = when {
+    val returns = when {
         wrongPurchaseId != null -> previous.isDetailOf(wrongPurchaseId)
         saved.source != null -> false
         else -> previous?.destination?.route in setOf(AppRoute.BackofficeTransactions.route, AppRoute.ProductDetail.route)
     }
-    if (showsMessage) {
-        returnWithProductMessage(saved.message)
+    if (returns) {
+        returnToCaller(AppRoute.Products.route)
         return
     }
     navigate(AppRoute.PurchaseDetail.createRoute(wrongPurchaseId ?: saved.id)) {
         popUpTo(AppRoute.IncomingGoodsForm.route) { inclusive = true }
     }
-    currentBackStackEntry?.showProductMessage(saved.message)
 }
 
 private fun NavBackStackEntry?.isDetailOf(purchaseId: String): Boolean =

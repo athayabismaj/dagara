@@ -40,7 +40,6 @@ import id.dagara.app.ui.keuangan.components.KeuanganIcons
 import id.dagara.app.ui.keuangan.keuanganTextStyle
 import id.dagara.app.ui.keuangan.shared.EmptyStateBlock
 import id.dagara.app.ui.keuangan.shared.HeaderIconButton
-import id.dagara.app.ui.keuangan.shared.KeuanganToast
 import id.dagara.app.ui.keuangan.shared.ListCard
 import id.dagara.app.ui.keuangan.shared.SkeletonCard
 import id.dagara.app.ui.keuangan.shared.formatDateWithYear
@@ -64,7 +63,6 @@ import java.math.BigDecimal
 internal fun DetailNotaPembelianScreen(
     state: DetailNotaPembelianUiState,
     canManagePayables: Boolean,
-    toastMessage: String?,
     onBack: () -> Unit,
     onRetry: () -> Unit,
     onCopyInvoice: (String) -> Unit,
@@ -150,7 +148,7 @@ internal fun DetailNotaPembelianScreen(
                     purchase == null -> EmptyStateBlock(
                         icon = Icons.Outlined.LocalShipping,
                         title = "Detail nota gagal dimuat",
-                        message = state.errorMessage ?: "Periksa koneksi lalu coba lagi.",
+                        message = state.errorMessage ?: "Periksa internet, lalu coba lagi.",
                         actionLabel = "Coba lagi",
                         onAction = onRetry,
                         colors = colors,
@@ -331,14 +329,5 @@ internal fun DetailNotaPembelianScreen(
             )
         }
 
-        if (!toastMessage.isNullOrBlank()) {
-            KeuanganToast(
-                message = toastMessage,
-                isTablet = isTablet,
-                colors = colors,
-                testTag = "detail-nota-toast",
-                modifier = Modifier.align(Alignment.TopCenter),
-            )
-        }
     }
 }

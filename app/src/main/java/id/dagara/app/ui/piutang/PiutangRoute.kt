@@ -14,12 +14,13 @@ import id.dagara.app.data.repository.UserRepository
 import id.dagara.app.data.repository.v1.ReportsRepository
 import id.dagara.app.data.session.SessionUser
 import id.dagara.app.ui.common.LocalBusinessZone
+import id.dagara.app.ui.dashboard.isOwnerPersona
 import id.dagara.app.ui.kasir.shell.KasirMenu
 import id.dagara.app.ui.kasir.shell.KasirShell
-import id.dagara.app.ui.dashboard.isOwnerPersona
-import id.dagara.app.ui.produk.shared.OnScreenReturned
+import id.dagara.app.ui.keuangan.shared.paymentRecordedNotif
 import id.dagara.app.ui.piutang.bukti.BuktiBayarHost
 import id.dagara.app.ui.piutang.bukti.buktiBayarViewModel
+import id.dagara.app.ui.produk.shared.OnScreenReturned
 import id.dagara.app.ui.statussinkron.OnSyncSucceeded
 import java.time.LocalDate
 
@@ -74,7 +75,7 @@ internal fun PiutangRoute(
 
     LaunchedEffect(pendingFeedback) {
         if (!pendingFeedback.isNullOrBlank()) {
-            viewModel.showFeedback(pendingFeedback)
+            viewModel.notify(paymentRecordedNotif(pendingFeedback))
             onConsumeFeedback()
         }
     }
@@ -116,7 +117,6 @@ internal fun PiutangRoute(
                     bukti.show(payment.id, printsNow = true)
                 } else {
                     printPiutangPaymentReceipt(context, payment, zone)
-                    viewModel.showFeedback("Mencetak bukti ${payment.paymentNumber}.")
                 }
             },
             onOpenQuickBill = viewModel::openQuickBill,
@@ -124,8 +124,8 @@ internal fun PiutangRoute(
             onLoadQuickBillCustomer = viewModel::loadQuickBillInvoices,
             onAddAdjustment = onAddAdjustmentClick,
             onAddOpeningBalance = onAddOpeningBalanceClick,
-            onShowFeedback = viewModel::showFeedback,
             onDismissFeedback = viewModel::dismissFeedback,
+            onCloseCashNote = viewModel::dismissCashNote,
             onRefresh = viewModel::refresh,
             onOpenPayment = onOpenPayment,
         )

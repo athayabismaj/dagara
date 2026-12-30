@@ -4,9 +4,9 @@ import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import id.dagara.app.data.model.SupplierPayable
 import id.dagara.app.data.local.database.PendingSubmissionStore
 import id.dagara.app.data.model.PaymentPartOfBatchInfo
+import id.dagara.app.data.model.SupplierPayable
 import id.dagara.app.data.model.SupplierPaymentEntry
 import id.dagara.app.data.payments.supplierCancelSubmitter
 import id.dagara.app.data.repository.PurchasingRepository
@@ -14,10 +14,13 @@ import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.repository.getAllPayables
 import id.dagara.app.data.repository.getAllPaymentsTo
 import id.dagara.app.data.repository.loadFailureText
+import id.dagara.app.ui.components.notifications.Notif
 import id.dagara.app.ui.hutang.batal.SupplierCancelController
 import id.dagara.app.ui.hutang.batal.SupplierCancelState
-import java.time.LocalDate
-import java.util.UUID
+import id.dagara.app.ui.keuangan.shared.CANNOT_OPEN_NOW
+import id.dagara.app.ui.keuangan.shared.CANNOT_OPEN_OFFLINE
+import id.dagara.app.ui.keuangan.shared.CancelledPayment
+import id.dagara.app.ui.keuangan.shared.openingBatchNotif
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,6 +28,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.util.UUID
 
 @Immutable
 data class HutangDetailUiState(
@@ -43,7 +48,10 @@ data class HutangDetailUiState(
     val selectedPayment: SupplierPaymentEntry? = null,
     val detailLoading: Boolean = false,
     val cancel: SupplierCancelState? = null,
-    val feedbackMessage: String? = null,
+    /** Pop up notif yang belum dikirim. */
+    val notice: Notif? = null,
+    /** Sebagian data masih yang lama karena muat ulang gagal. */
+    val staleData: Boolean = false,
 ) {
     val activeInvoices: List<SupplierPayable>
         get() = sortPayablesFifo(payables)
@@ -133,7 +141,7 @@ class HutangDetailViewModel(
                         payments = paymentsList,
                         loading = false,
                         error = notesResult.loadFailureText().takeIf { invoices.isEmpty() },
-                        feedbackMessage = if (failure != null && invoices.isNotEmpty()) STALE_DATA else it.feedbackMessage,
+                        staleData = failure != null && invoices.isNotEmpty(),
                     )
                 }
             } catch (cancelled: CancellationException) {
@@ -178,12 +186,12 @@ class HutangDetailViewModel(
         }
     }
 
-    private fun openPaymentDetailById(paymentId: String, toastMessage: String? = null) {
+    private fun openPaymentDetailById(paymentId: String, opening: Notif? = null) {
         _uiState.update {
             it.copy(
                 detailLoading = true,
                 cancel = null,
-                feedbackMessage = toastMessage ?: it.feedbackMessage,
+                notice = opening ?: it.notice,
             )
         }
         viewModelScope.launch {
@@ -193,10 +201,10 @@ class HutangDetailViewModel(
                         it.copy(selectedPayment = result.data, detailLoading = false)
                     }
                     is RepositoryResult.Error -> _uiState.update {
-                        it.copy(detailLoading = false, feedbackMessage = result.message)
+                        it.copy(detailLoading = false, notice = CANNOT_OPEN_NOW)
                     }
                     is RepositoryResult.Exception -> _uiState.update {
-                        it.copy(detailLoading = false, feedbackMessage = "Gagal memuat pembayaran induk.")
+                        it.copy(detailLoading = false, notice = CANNOT_OPEN_OFFLINE)
                     }
                 }
             } catch (cancelled: CancellationException) {
@@ -226,26 +234,28 @@ class HutangDetailViewModel(
 
     fun checkCancelAgain() = cancelController.checkAgain()
 
-    private fun onPaymentCancelled(message: String) {
-        _uiState.update { it.copy(selectedPayment = null, feedbackMessage = message) }
+    private fun onPaymentCancelled(outcome: CancelledPayment) {
+        _uiState.update { it.copy(selectedPayment = null, notice = outcome.notif) }
         load()
     }
 
     private fun openBatchOf(batch: PaymentPartOfBatchInfo) {
-        val label = batch.paymentNumber.ifBlank { "induk" }
-        openPaymentDetailById(batch.batchId, "Pembayaran ini bagian dari pembayaran gabungan $label. Membuka pembayaran induknya.")
+        openPaymentDetailById(batch.batchId, openingBatchNotif(batch.paymentNumber))
     }
 
-    fun showFeedback(message: String) {
-        _uiState.update { it.copy(feedbackMessage = message) }
+    fun notify(notif: Notif) {
+        _uiState.update { it.copy(notice = notif) }
     }
 
     fun dismissFeedback() {
-        _uiState.update { it.copy(feedbackMessage = null) }
+        _uiState.update { it.copy(notice = null) }
+    }
+
+    fun dismissStaleData() {
+        _uiState.update { it.copy(staleData = false) }
     }
 
     companion object {
-        private const val STALE_DATA = "Sebagian data belum bisa diperbarui. Coba muat ulang."
 
         fun factory(
             supplierId: String,

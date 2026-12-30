@@ -12,10 +12,11 @@ import id.dagara.app.data.remote.ApiErrorCodes
 import id.dagara.app.data.repository.ProductCatalogRepository
 import id.dagara.app.data.repository.PurchasingRepository
 import id.dagara.app.data.repository.RepositoryResult
+import id.dagara.app.ui.components.notifications.Notif
+import id.dagara.app.ui.components.notifications.NotifKind
 import id.dagara.app.ui.produk.shared.SendStatus
 import id.dagara.app.ui.produk.shared.sendStatus
 import id.dagara.app.ui.transaksi.purchaseWaitMessage
-import java.util.UUID
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,6 +29,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
+import java.util.UUID
 
 /**
  * Membatalkan satu nota pembelian. Alasan dan kuncinya dicatat di perangkat sebelum dikirim, sehingga jawaban yang
@@ -106,7 +108,7 @@ internal class VoidPurchaseViewModel(
         _state.update { it.copy(reason = reason) }
     }
 
-    fun messageShown() = _state.update { it.copy(message = null) }
+    fun noticeShown() = _state.update { it.copy(notice = null) }
 
     fun submit() {
         val current = _state.value
@@ -120,7 +122,7 @@ internal class VoidPurchaseViewModel(
             if (keep(next, PendingSubmissionStatus.IN_FLIGHT)) {
                 send(next, isRecheck = false)
             } else {
-                unlock(VoidError.General("Nota belum dibatalkan karena penyimpanan perangkat bermasalah. Coba lagi."))
+                unlock(VoidError.General("Nota belum dibatalkan karena HP ini gagal menyimpan. Coba lagi."))
             }
         }
     }
@@ -143,7 +145,7 @@ internal class VoidPurchaseViewModel(
             }
             SendStatus.NOT_SENT -> {
                 forgetPending()
-                unlock(VoidError.General("Belum terkirim, nota ini belum dibatalkan. Periksa koneksi, lalu coba lagi."))
+                unlock(VoidError.General("Belum terkirim, nota ini belum dibatalkan. Periksa internet, lalu coba lagi."))
             }
             SendStatus.ANSWERED -> {
                 forgetPending()
@@ -167,7 +169,7 @@ internal class VoidPurchaseViewModel(
                 isJustVoided = true,
                 result = purchase,
                 replacementNumber = null,
-                message = if (number == null) "Nota dibatalkan" else "Nota dibatalkan ($number)",
+                notice = Notif(NotifKind.BERHASIL, "Nota dibatalkan", number),
             )
         }
         onVoided()
@@ -194,7 +196,7 @@ internal class VoidPurchaseViewModel(
                 reason = "",
                 phase = VoidPhase.EDITING,
                 error = null,
-                message = "Nota ini sudah dibatalkan sebelumnya" + number?.let { value -> " ($value)" }.orEmpty(),
+                notice = Notif(NotifKind.INFO, "Nota sudah dibatalkan", number),
                 reloadCount = it.reloadCount + 1,
             )
         }

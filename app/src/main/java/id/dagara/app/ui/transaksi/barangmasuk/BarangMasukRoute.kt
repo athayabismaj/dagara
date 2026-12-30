@@ -14,6 +14,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import id.dagara.app.data.local.database.PendingSubmissionScopes
 import id.dagara.app.data.session.SessionUser
 import id.dagara.app.ui.common.resolveBusinessZoneId
+import id.dagara.app.ui.components.notifications.LocalNotifCenter
 import id.dagara.app.ui.produk.shared.OnScreenResumed
 import id.dagara.app.ui.produk.shared.ProdukSidebarHost
 import id.dagara.app.ui.suppliers.CreatedSupplierBridge
@@ -77,7 +78,13 @@ internal fun BarangMasukRoute(
     // Supplier yang dibuat dari layar lain tidak ikut masuk ke nota ini.
     var awaitsSupplier by rememberSaveable { mutableStateOf(false) }
 
-    LaunchedEffect(state.saved) { state.saved?.let(navigation.onSaved) }
+    val notifCenter = LocalNotifCenter.current
+    LaunchedEffect(state.saved) {
+        state.saved?.let {
+            notifCenter?.show(it.notif)
+            navigation.onSaved(it)
+        }
+    }
     LaunchedEffect(picker.scanned) {
         picker.scanned?.let { product ->
             viewModel.addScanned(product)
@@ -119,7 +126,7 @@ internal fun BarangMasukRoute(
                 onAnswerUnchanged = viewModel::answerUnchanged,
                 onCheckAgain = viewModel::checkAgain,
                 onOpenHistory = navigation.onOpenHistory,
-                onMessageShown = viewModel::messageShown,
+                onPopupShown = viewModel::popupShown,
                 picker = PurchasePickerActions(
                     onOpen = pickerViewModel::open,
                     onClose = pickerViewModel::close,

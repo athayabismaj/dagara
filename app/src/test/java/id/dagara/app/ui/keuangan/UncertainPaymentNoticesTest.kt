@@ -138,7 +138,7 @@ class UncertainPaymentNoticesTest {
                 onRetryAging = {}, onCustomerClick = {}, onPaymentClick = {}, onClosePaymentDetail = {},
                 onRequestCancelPayment = {}, onDismissCancelDialog = {}, onConfirmCancelPayment = {},
                 onPrintPaymentReceipt = {}, onOpenQuickBill = {}, onCloseQuickBill = {}, onLoadQuickBillCustomer = {},
-                onAddAdjustment = {}, onAddOpeningBalance = {}, onShowFeedback = {}, onDismissFeedback = {},
+                onAddAdjustment = {}, onAddOpeningBalance = {}, onDismissFeedback = {},
                 onOpenPayment = { opened += it },
                 colors = LightDagaraColors,
             )

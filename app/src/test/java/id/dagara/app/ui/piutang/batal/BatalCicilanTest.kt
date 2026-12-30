@@ -68,7 +68,8 @@ class BatalCicilanTest {
         assertEquals("s-sari", server.sent.single().cashSessionId)
         assertEquals(100_000L, server.drawers.getValue("s-sari").expected)
         assertNull(vm.cancel)
-        assertEquals("Pembayaran dibatalkan. Kas shift Sari berkurang Rp 200.000.", vm.uiState.value.feedbackMessage)
+        assertEquals("Pembayaran dibatalkan", vm.uiState.value.notice?.title)
+        assertEquals("Kas shift Sari berkurang Rp 200.000.", vm.uiState.value.cashNote)
         assertTrue(phone.records.isEmpty())
     }
 
@@ -104,7 +105,7 @@ class BatalCicilanTest {
         advanceUntilIdle()
         assertNull(server.sent.single().cashSessionId)
         assertEquals(300_000L, server.drawers.getValue("s-sari").expected)
-        assertEquals("Pembayaran dibatalkan. Uangnya bukan dari laci, jadi kas shift tidak berkurang.", vm.uiState.value.feedbackMessage)
+        assertEquals("Uangnya bukan dari laci, jadi kas shift tidak berkurang.", vm.uiState.value.cashNote)
         assertEquals(setOf("p-1"), vm.uiState.value.outsideDrawerIds)
 
         val detail = PiutangDetailViewModel("cust-1", server.receivables, capabilities = owner, todayProvider = { today })
@@ -133,7 +134,8 @@ class BatalCicilanTest {
         vm.confirmCancelPayment("Salah nominal")
         advanceUntilIdle()
         assertNull(server.sent.single().cashSessionId)
-        assertEquals("Pembayaran dibatalkan.", vm.uiState.value.feedbackMessage)
+        assertEquals("Pembayaran dibatalkan", vm.uiState.value.notice?.title)
+        assertNull(vm.uiState.value.cashNote)
     }
 
     @Test fun `ketuk dua kali hanya mengirim sekali`() = runTest {

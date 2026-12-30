@@ -69,7 +69,7 @@ class PiutangBehaviorTest {
                 onLoadQuickBillCustomer = {},
                 onAddAdjustment = {},
                 onAddOpeningBalance = {},
-                onShowFeedback = {},
+
                 onDismissFeedback = {},
                 colors = LightDagaraColors,
             )
@@ -127,7 +127,7 @@ class PiutangBehaviorTest {
                 onCloseQuickBill = {}, onLoadQuickBillCustomer = {},
                 onAddAdjustment = { adjustmentClicks++ },
                 onAddOpeningBalance = { openingClicks++ },
-                onShowFeedback = {}, onDismissFeedback = {},
+                onDismissFeedback = {},
                 colors = LightDagaraColors,
             )
         }
@@ -179,7 +179,7 @@ class PiutangBehaviorTest {
                 onOpenQuickBill = { quickBillClicks++ },
                 onCloseQuickBill = {}, onLoadQuickBillCustomer = {},
                 onAddAdjustment = {}, onAddOpeningBalance = {},
-                onShowFeedback = {}, onDismissFeedback = {},
+                onDismissFeedback = {},
                 colors = LightDagaraColors,
             )
         }

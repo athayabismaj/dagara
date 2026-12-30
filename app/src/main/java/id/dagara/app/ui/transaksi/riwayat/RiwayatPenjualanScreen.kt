@@ -235,6 +235,7 @@ internal fun RiwayatPenjualanScreen(
                                     LocalPendingTransactionsCard(
                                         transactions = state.localPendingTransactions,
                                         message = state.localSyncMessage,
+                                        messageIsSuccess = state.localSyncSucceeded,
                                         bulkProgressMessage = state.bulkSyncProgressMessage,
                                         isBulkSyncing = state.isBulkSyncing,
                                         onSyncClick = onSyncLocalClick,

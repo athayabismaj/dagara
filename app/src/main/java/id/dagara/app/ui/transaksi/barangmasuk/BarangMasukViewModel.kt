@@ -15,14 +15,11 @@ import id.dagara.app.data.repository.ProductCatalogRepository
 import id.dagara.app.data.repository.PurchasingRepository
 import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.repository.judgedByKeyAge
+import id.dagara.app.ui.components.notifications.Notif
+import id.dagara.app.ui.components.notifications.NotifKind
 import id.dagara.app.ui.produk.shared.SendStatus
 import id.dagara.app.ui.produk.shared.sendStatus
 import id.dagara.app.ui.transaksi.purchaseWaitMessage
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
-import java.time.temporal.ChronoUnit
-import java.util.UUID
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
@@ -35,6 +32,11 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.temporal.ChronoUnit
+import java.util.UUID
 
 /** Yang membuka form: kosong, dari Detail produk, atau mengganti nota lama. */
 internal data class BarangMasukEntry(
@@ -129,7 +131,7 @@ internal class BarangMasukViewModel(
         val isConnection = error == null || ServerUnavailabilityClassifier.isServerUnavailable(error)
         it.copy(
             isLoading = false,
-            loadError = if (isConnection) "$what belum bisa dimuat. Periksa koneksi, lalu coba lagi." else error!!.message,
+            loadError = if (isConnection) "$what belum bisa dimuat. Periksa internet, lalu coba lagi." else error!!.message,
         )
     }
 
@@ -215,8 +217,8 @@ internal class BarangMasukViewModel(
     fun addProduct(product: FormProduct) {
         val form = _state.value.form ?: return
         if (!_state.value.isEditable) return
-        if (form.items.size >= MAX_PURCHASE_ITEMS) return showMessage("Satu nota paling banyak $MAX_PURCHASE_ITEMS barang.")
-        val added = form.withProduct(product) ?: return showMessage("${product.name} sudah ada di nota.")
+        if (form.items.size >= MAX_PURCHASE_ITEMS) return notify(Notif(NotifKind.TERTAHAN, "Satu nota paling banyak $MAX_PURCHASE_ITEMS barang"))
+        val added = form.withProduct(product) ?: return notify(Notif(NotifKind.TERTAHAN, "Sudah ada di nota", product.name))
         edit { added }
         loadHistory(product.id)
         viewModelScope.launch { refreshProducts(listOf(product.id)) }
@@ -225,7 +227,7 @@ internal class BarangMasukViewModel(
     /** Memindai barang yang sama dua kali tidak menambah baris dengan satuan lain. */
     fun addScanned(product: FormProduct) {
         val isAdded = _state.value.form?.items.orEmpty().any { it.product.id == product.id }
-        if (isAdded) showMessage("${product.name} sudah ada di nota. Ubah jumlahnya di kartunya.") else addProduct(product)
+        if (isAdded) notify(Notif(NotifKind.TERTAHAN, "Sudah ada di nota", "Ubah jumlah ${product.name} di kartunya")) else addProduct(product)
     }
 
     /** Produk yang baru dibuat dari form ini. */
@@ -234,7 +236,7 @@ internal class BarangMasukViewModel(
             loadJob?.join()
             when (val result = sources.catalog.getDetail(productId)) {
                 is RepositoryResult.Success -> addProduct(result.data.toFormProduct())
-                else -> showMessage("Produk baru sudah tersimpan. Cari namanya untuk menambahkannya ke nota.")
+                else -> notify(Notif(NotifKind.INFO, "Produk baru tersimpan", "Cari namanya untuk menambahkannya"))
             }
         }
     }
@@ -248,9 +250,9 @@ internal class BarangMasukViewModel(
         }
     }
 
-    fun showMessage(text: String) = _state.update { it.copy(message = text) }
+    private fun notify(notif: Notif) = _state.update { it.copy(popup = notif) }
 
-    fun messageShown() = _state.update { it.copy(message = null) }
+    fun popupShown() = _state.update { it.copy(popup = null) }
 
     private suspend fun refreshProducts(ids: List<String>) {
         ids.distinct().forEach { id ->
@@ -340,7 +342,7 @@ internal class BarangMasukViewModel(
             }
             SendStatus.NOT_SENT -> {
                 forgetPending()
-                unlock(SaveNotice("Belum tersimpan", "Tidak ada koneksi, jadi nota belum terkirim. Isian tetap ada. Coba lagi saat online."))
+                unlock(SaveNotice("Belum tersimpan", "Tidak ada internet, jadi nota belum terkirim. Isian tetap ada. Coba lagi saat ada internet."))
             }
             SendStatus.ANSWERED ->
                 if (result is RepositoryResult.Success) finish(save, result.data) else reject(save, result as RepositoryResult.Error)
@@ -361,7 +363,7 @@ internal class BarangMasukViewModel(
             it.copy(
                 phase = SavePhase.EDITING,
                 notice = null,
-                saved = SavedPurchase(receipt.id, receipt.purchaseNumber, save.source),
+                saved = SavedPurchase(receipt.id, receipt.purchaseNumber, save.source, save.form.savedDetail()),
             )
         }
     }
@@ -391,7 +393,7 @@ internal class BarangMasukViewModel(
             phase = SavePhase.UNCONFIRMED,
             notice = SaveNotice(
                 title = "Belum dipastikan tersimpan",
-                message = waitMessage ?: "Koneksi terputus sebelum server menjawab. Isian dikunci supaya nota tidak tercatat dua kali. " +
+                message = waitMessage ?: "Internet terputus sebelum ada jawaban. Isian dikunci supaya nota tidak tercatat dua kali. " +
                     "Ketuk Periksa lagi untuk memastikannya.",
                 isWarning = true,
             ),
@@ -464,6 +466,13 @@ internal data class PendingPurchase(
     val content: PurchaseContent,
     val key: String,
 )
+
+/** "12 lembar Asbes" untuk satu barang, "3 barang" untuk lebih. */
+private fun BarangMasukForm.savedDetail(): String {
+    val item = items.singleOrNull() ?: return "${items.size} barang"
+    val unit = if (item.unit == BuyUnit.BASE) item.product.baseUnit else item.product.secondUnit.orEmpty()
+    return listOf(item.quantity, unit, item.product.name).filter(String::isNotBlank).joinToString(" ")
+}
 
 private val JSON = Json { ignoreUnknownKeys = true }
 

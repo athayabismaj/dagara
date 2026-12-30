@@ -11,6 +11,7 @@ import id.dagara.app.data.repository.PurchasingRepository
 import id.dagara.app.data.session.SessionUser
 import id.dagara.app.ui.common.LocalBusinessZone
 import id.dagara.app.ui.common.today
+import id.dagara.app.ui.keuangan.shared.paymentRecordedNotif
 import id.dagara.app.ui.keuangan.shared.printTagihanPaymentReceipt
 import id.dagara.app.ui.produk.shared.OnScreenResumed
 import id.dagara.app.ui.statussinkron.OnSyncSucceeded
@@ -48,7 +49,7 @@ internal fun HutangDetailRoute(
 
     LaunchedEffect(pendingFeedback) {
         if (!pendingFeedback.isNullOrBlank()) {
-            viewModel.showFeedback(pendingFeedback)
+            viewModel.notify(paymentRecordedNotif(pendingFeedback))
             viewModel.load()
             onConsumeFeedback()
         }
@@ -72,9 +73,9 @@ internal fun HutangDetailRoute(
         onConfirmCancelPayment = viewModel::confirmCancelPayment,
         onPrintPaymentReceipt = { payment ->
             printTagihanPaymentReceipt(context, payment.toPrintableReceipt(zone))
-            viewModel.showFeedback("Mencetak bukti ${payment.paymentNumber}.")
         },
         onDismissFeedback = viewModel::dismissFeedback,
+        onCloseStaleData = viewModel::dismissStaleData,
         onRetry = viewModel::load,
         onCheckCancelAgain = viewModel::checkCancelAgain,
     )

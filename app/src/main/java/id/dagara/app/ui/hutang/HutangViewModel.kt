@@ -6,8 +6,8 @@ import androidx.lifecycle.viewModelScope
 import id.dagara.app.data.local.database.PendingSubmissionStore
 import id.dagara.app.data.model.PaymentPartOfBatchInfo
 import id.dagara.app.data.model.SupplierPaymentEntry
-import id.dagara.app.data.payments.supplierCancelSubmitter
 import id.dagara.app.data.payments.DebtPaymentType
+import id.dagara.app.data.payments.supplierCancelSubmitter
 import id.dagara.app.data.payments.uncertainDebtPayments
 import id.dagara.app.data.payments.uncertainInstallmentCancellations
 import id.dagara.app.data.repository.PurchasingRepository
@@ -15,19 +15,22 @@ import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.repository.UserRepository
 import id.dagara.app.data.repository.getAllUsers
 import id.dagara.app.data.repository.v1.ReportsRepository
+import id.dagara.app.ui.components.notifications.Notif
 import id.dagara.app.ui.hutang.batal.SupplierCancelController
+import id.dagara.app.ui.keuangan.shared.CANNOT_OPEN_NOW
+import id.dagara.app.ui.keuangan.shared.CANNOT_OPEN_OFFLINE
+import id.dagara.app.ui.keuangan.shared.CancelledPayment
 import id.dagara.app.ui.keuangan.shared.KeuanganPeriodPreset
+import id.dagara.app.ui.keuangan.shared.TagihanDueFilter
 import id.dagara.app.ui.keuangan.shared.TagihanPaymentMethodFilter
 import id.dagara.app.ui.keuangan.shared.TagihanPaymentStatusFilter
 import id.dagara.app.ui.keuangan.shared.TagihanPersonOption
 import id.dagara.app.ui.keuangan.shared.TagihanStatusFilter
-import id.dagara.app.ui.keuangan.shared.TagihanDueFilter
 import id.dagara.app.ui.keuangan.shared.UncertainPaymentNotice
+import id.dagara.app.ui.keuangan.shared.openingBatchNotif
 import id.dagara.app.ui.keuangan.shared.resolvePeriodRange
 import id.dagara.app.ui.keuangan.shared.toAgingCardBuckets
 import id.dagara.app.ui.keuangan.shared.withName
-import java.time.LocalDate
-import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,6 +38,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.util.UUID
 
 /**
  * ViewModel halaman Hutang supplier bertab Tagihan | Pembayaran.
@@ -322,12 +327,12 @@ class HutangViewModel(
         }
     }
 
-    private fun openPaymentDetailById(paymentId: String, toastMessage: String? = null) {
+    private fun openPaymentDetailById(paymentId: String, opening: Notif? = null) {
         _uiState.update {
             it.copy(
                 detailLoading = true,
                 cancel = null,
-                feedbackMessage = toastMessage ?: it.feedbackMessage,
+                notice = opening ?: it.notice,
             )
         }
         viewModelScope.launch {
@@ -337,10 +342,10 @@ class HutangViewModel(
                         it.copy(selectedPayment = result.data, detailLoading = false)
                     }
                     is RepositoryResult.Error -> _uiState.update {
-                        it.copy(detailLoading = false, feedbackMessage = result.message)
+                        it.copy(detailLoading = false, notice = CANNOT_OPEN_NOW)
                     }
                     is RepositoryResult.Exception -> _uiState.update {
-                        it.copy(detailLoading = false, feedbackMessage = "Gagal memuat pembayaran induk.")
+                        it.copy(detailLoading = false, notice = CANNOT_OPEN_OFFLINE)
                     }
                 }
             } catch (cancelled: CancellationException) {
@@ -369,7 +374,7 @@ class HutangViewModel(
         viewModelScope.launch {
             when (val result = purchasingRepository.getSupplierPaymentDetail(paymentId)) {
                 is RepositoryResult.Success -> cancelController.open(result.data)
-                else -> showFeedback("Belum bisa dibuka. Butuh internet.")
+                else -> notify(CANNOT_OPEN_OFFLINE)
             }
         }
     }
@@ -383,22 +388,21 @@ class HutangViewModel(
 
     fun checkCancelAgain() = cancelController.checkAgain()
 
-    private fun onPaymentCancelled(message: String) {
-        _uiState.update { it.copy(selectedPayment = null, feedbackMessage = message) }
+    private fun onPaymentCancelled(outcome: CancelledPayment) {
+        _uiState.update { it.copy(selectedPayment = null, notice = outcome.notif) }
         refresh()
     }
 
     private fun openBatchOf(batch: PaymentPartOfBatchInfo) {
-        val label = batch.paymentNumber.ifBlank { "induk" }
-        openPaymentDetailById(batch.batchId, "Pembayaran ini bagian dari pembayaran gabungan $label. Membuka pembayaran induknya.")
+        openPaymentDetailById(batch.batchId, openingBatchNotif(batch.paymentNumber))
     }
 
-    fun showFeedback(message: String) {
-        _uiState.update { it.copy(feedbackMessage = message) }
+    fun notify(notif: Notif) {
+        _uiState.update { it.copy(notice = notif) }
     }
 
     fun dismissFeedback() {
-        _uiState.update { it.copy(feedbackMessage = null) }
+        _uiState.update { it.copy(notice = null) }
     }
 
     private fun loadSuppliers() {

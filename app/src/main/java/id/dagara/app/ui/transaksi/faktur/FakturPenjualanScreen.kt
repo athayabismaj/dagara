@@ -1,7 +1,6 @@
 package id.dagara.app.ui.transaksi.faktur
 
 import android.graphics.Bitmap
-import android.graphics.Canvas as AndroidCanvas
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -57,6 +56,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import id.dagara.app.ui.components.notifications.FailureBox
 import id.dagara.app.ui.keuangan.components.KeuanganIcons
 import id.dagara.app.ui.keuangan.keuanganTextStyle
 import id.dagara.app.ui.keuangan.shared.HeaderIconButton
@@ -64,6 +64,7 @@ import id.dagara.app.ui.theme.DagaraColorTokens
 import id.dagara.app.ui.theme.DagaraSystemBarAppearance
 import id.dagara.app.ui.theme.rememberDagaraColors
 import kotlin.math.roundToInt
+import android.graphics.Canvas as AndroidCanvas
 
 /**
  * Halaman Faktur penjualan A5 sesuai SPESIFIKASI.md poin 18.
@@ -79,6 +80,8 @@ internal fun FakturPenjualanScreen(
     modifier: Modifier = Modifier,
     colors: DagaraColorTokens = rememberDagaraColors(),
     fontsOverride: InvoiceA5Fonts? = null,
+    failure: String? = null,
+    onCloseFailure: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val fonts = remember(context, fontsOverride) { fontsOverride ?: InvoiceA5Fonts.loadFrom(context) }
@@ -139,6 +142,10 @@ internal fun FakturPenjualanScreen(
                     }
                     HorizontalDivider(thickness = 1.dp, color = colors.garisHeader)
                 }
+            }
+
+            failure?.let {
+                FailureBox(it, colors, Modifier.padding(start = gutter, end = gutter, top = 12.dp), "faktur-a5-failure", onClose = onCloseFailure)
             }
 
             // Baris info ukuran kertas A5 & jumlah halaman + tombol Perbesar/Kecilkan di HP

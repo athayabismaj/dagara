@@ -11,8 +11,11 @@ import id.dagara.app.data.payments.InstallmentCancellation
 import id.dagara.app.data.payments.UncertainInstallmentCancellation
 import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.repository.v1.V1PurchasingRepository
+import id.dagara.app.ui.keuangan.shared.ALREADY_CANCELLED
+import id.dagara.app.ui.keuangan.shared.CancelledPayment
 import id.dagara.app.ui.keuangan.shared.PembatalanBelumPasti
 import id.dagara.app.ui.keuangan.shared.TagihanCancelPaymentDialog
+import id.dagara.app.ui.keuangan.shared.cancelledPayment
 import id.dagara.app.ui.keuangan.shared.formatBlockingItemsMessage
 import id.dagara.app.ui.theme.DagaraColorTokens
 import kotlinx.coroutines.CoroutineScope
@@ -35,7 +38,7 @@ internal class SupplierCancelController(
     private val submitter: InstallmentCancelSubmitter<SupplierPaymentEntry>,
     private val onChange: (SupplierCancelState?) -> Unit,
     /** Pembayaran itu sudah batal; daftar perlu dimuat ulang. */
-    private val onCancelled: (message: String) -> Unit,
+    private val onCancelled: (CancelledPayment) -> Unit,
     private val onOpenBatch: (PaymentPartOfBatchInfo) -> Unit,
 ) {
     private var state: SupplierCancelState? = null
@@ -71,7 +74,7 @@ internal class SupplierCancelController(
         update { it.copy(isSubmitting = true, error = null, blockers = emptyList()) }
         scope.launch {
             when (val result = send()) {
-                is CancelInstallmentResult.Saved -> finish("Pembayaran dibatalkan.")
+                is CancelInstallmentResult.Saved -> finish(cancelledPayment(result.cancellation.amount, result.cancellation.partyName))
                 is CancelInstallmentResult.NotSent -> update { it.copy(isSubmitting = false, error = result.message) }
                 is CancelInstallmentResult.Uncertain -> update { it.copy(isSubmitting = false, uncertain = result.sent) }
                 is CancelInstallmentResult.Refused -> refuse(result.error, wasUncertain)
@@ -97,9 +100,9 @@ internal class SupplierCancelController(
         update { it.copy(isSubmitting = false, uncertain = null, error = prefix + error.message) }
     }
 
-    private fun finish(message: String) {
+    private fun finish(outcome: CancelledPayment) {
         close()
-        onCancelled(message)
+        onCancelled(outcome)
     }
 
     private fun update(change: (SupplierCancelState) -> SupplierCancelState) {
@@ -113,7 +116,6 @@ internal class SupplierCancelController(
 
     private companion object {
         const val MIN_REASON = 5
-        const val ALREADY_CANCELLED = "Pembayaran ini sudah dibatalkan."
     }
 }
 

@@ -184,7 +184,6 @@ class KasirRiwayatLayoutTest {
                         canPayReceivable = false,
                         canOpenCustomer = false,
                         canReorder = true,
-                        toastMessage = null,
                         onBack = {},
                         onRetry = {},
                         onCopyReceiptNo = {},

@@ -19,7 +19,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -38,18 +37,20 @@ import androidx.compose.ui.unit.sp
 import id.dagara.app.data.model.SupplierPayable
 import id.dagara.app.data.model.SupplierPaymentEntry
 import id.dagara.app.ui.components.RefreshableContent
+import id.dagara.app.ui.components.notifications.FailureBox
+import id.dagara.app.ui.components.notifications.NotifOnce
 import id.dagara.app.ui.components.notifications.isReduceMotionEnabled
 import id.dagara.app.ui.dashboard.owner.OwnerBerandaDimens
+import id.dagara.app.ui.hutang.batal.HutangCancelPaymentDialog
 import id.dagara.app.ui.keuangan.components.KeuanganIcons
 import id.dagara.app.ui.keuangan.keuanganTextStyle
 import id.dagara.app.ui.keuangan.shared.EmptyStateBlock
 import id.dagara.app.ui.keuangan.shared.HeaderIconButton
-import id.dagara.app.ui.keuangan.shared.KeuanganToast
 import id.dagara.app.ui.keuangan.shared.ListCard
 import id.dagara.app.ui.keuangan.shared.PrimarySheetButton
+import id.dagara.app.ui.keuangan.shared.STALE_DATA_MESSAGE
 import id.dagara.app.ui.keuangan.shared.SkeletonCard
 import id.dagara.app.ui.keuangan.shared.TagihanBalanceHeroCard
-import id.dagara.app.ui.hutang.batal.HutangCancelPaymentDialog
 import id.dagara.app.ui.keuangan.shared.TagihanDetailNotaSheet
 import id.dagara.app.ui.keuangan.shared.TagihanDetailSegmentBar
 import id.dagara.app.ui.keuangan.shared.TagihanInvoiceRow
@@ -67,7 +68,6 @@ import id.dagara.app.ui.theme.DarkDagaraColors
 import id.dagara.app.ui.theme.LightDagaraColors
 import id.dagara.app.ui.theme.rememberDagaraColors
 import java.math.BigDecimal
-import kotlinx.coroutines.delay
 
 @Composable
 internal fun HutangDetailScreen(
@@ -85,6 +85,7 @@ internal fun HutangDetailScreen(
     onConfirmCancelPayment: (String) -> Unit,
     onPrintPaymentReceipt: (SupplierPaymentEntry) -> Unit,
     onDismissFeedback: () -> Unit,
+    onCloseStaleData: () -> Unit = {},
     onRetry: () -> Unit,
     onCheckCancelAgain: () -> Unit = {},
     colors: DagaraColorTokens = rememberDagaraColors(),
@@ -102,12 +103,7 @@ internal fun HutangDetailScreen(
         lightNavigationBars = !colors.isDark,
     )
 
-    LaunchedEffect(state.feedbackMessage) {
-        if (!state.feedbackMessage.isNullOrBlank()) {
-            delay(2600L)
-            onDismissFeedback()
-        }
-    }
+    NotifOnce(state.notice, onDismissFeedback) { it }
 
     BoxWithConstraints(
         modifier = modifier
@@ -166,6 +162,16 @@ internal fun HutangDetailScreen(
                 }
             }
 
+            if (state.staleData) {
+                FailureBox(
+                    STALE_DATA_MESSAGE,
+                    colors,
+                    Modifier.padding(start = gutter, end = gutter, top = 12.dp),
+                    "hutang-detail-stale",
+                    onRetry = onRetry,
+                    onClose = onCloseStaleData,
+                )
+            }
             RefreshableContent(
                 isRefreshing = state.loading && state.payables.isNotEmpty(),
                 onRefresh = onRetry,
@@ -309,16 +315,6 @@ internal fun HutangDetailScreen(
                     }
                 }
             }
-        }
-
-        if (!state.feedbackMessage.isNullOrBlank()) {
-            KeuanganToast(
-                message = state.feedbackMessage,
-                isTablet = isTablet,
-                colors = colors,
-                testTag = "hutang-detail-toast",
-                modifier = Modifier.align(Alignment.TopCenter),
-            )
         }
 
         LocalSyncButtonController.current?.let { syncController ->

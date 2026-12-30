@@ -64,6 +64,8 @@ internal data class RiwayatPenjualanUiState(
     val filter: SalesHistoryFilterDraft = SalesHistoryFilterDraft(),
     val previewState: FilterPreviewState = FilterPreviewState.Idle,
     val localSyncMessage: String? = null,
+    /** Menentukan warna pesan di atas; tidak ditebak dari teksnya. */
+    val localSyncSucceeded: Boolean = false,
     val isBulkSyncing: Boolean = false,
     val bulkSyncProgressMessage: String? = null,
 )
@@ -395,7 +397,7 @@ internal class RiwayatPenjualanViewModel(
                             it.copy(
                                 isLoading = false,
                                 isRefreshing = false,
-                                error = "Riwayat penjualan gagal dimuat karena koneksi bermasalah.",
+                                error = "Riwayat penjualan belum bisa dimuat. Periksa internet, lalu coba lagi.",
                             )
                         }
                     }
@@ -468,12 +470,12 @@ internal class RiwayatPenjualanViewModel(
         viewModelScope.launch {
             val result = actions.syncEntity(SyncEntityType.TRANSACTION, localId)
             val msg = when (result) {
-                OfflineItemSyncResult.Synced -> "Transaksi berhasil dikirim ke server."
-                OfflineItemSyncResult.InReview -> "Transaksi perlu ditinjau pemilik."
+                OfflineItemSyncResult.Synced -> "Transaksi terkirim."
+                OfflineItemSyncResult.InReview -> "Transaksi menunggu keputusan pemilik."
                 is OfflineItemSyncResult.Pending -> result.message
                 is OfflineItemSyncResult.Failed -> result.message
             }
-            _uiState.update { it.copy(localSyncMessage = msg) }
+            _uiState.update { it.copy(localSyncMessage = msg, localSyncSucceeded = result is OfflineItemSyncResult.Synced) }
             if (result is OfflineItemSyncResult.Synced) reloadFromStart(isRefresh = true)
         }
     }
@@ -487,10 +489,11 @@ internal class RiwayatPenjualanViewModel(
                 it.copy(
                     isBulkSyncing = false,
                     bulkSyncProgressMessage = null,
+                    localSyncSucceeded = result.successCount == result.total,
                     localSyncMessage = if (result.total == 0) {
                         "Tidak ada transaksi yang menunggu dikirim."
                     } else {
-                        "${result.successCount} dari ${result.total} transaksi berhasil dikirim."
+                        "${result.successCount} dari ${result.total} transaksi terkirim."
                     },
                 )
             }

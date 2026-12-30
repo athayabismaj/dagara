@@ -72,10 +72,11 @@ class BarangMasukNavigationTest {
         composeRule.waitForIdle()
     }
 
-    private val message = "Barang masuk tersimpan (PO-2)"
+    // Pop up "Barang masuk tersimpan" dikirim form; navigasi tidak menitipkan pesan lagi.
+    private val message = "-"
 
     @Test
-    fun `dari Transaksi kembali dengan pesan`() {
+    fun `dari Transaksi kembali`() {
         setHost()
         go(AppRoute.BackofficeTransactions.route, AppRoute.IncomingGoodsForm.createRoute())
         finish()

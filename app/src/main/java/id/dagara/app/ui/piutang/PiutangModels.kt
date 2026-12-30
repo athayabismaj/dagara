@@ -6,16 +6,16 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import id.dagara.app.data.model.BatchReversalBlockerItem
-import id.dagara.app.data.payments.UncertainInstallmentCancellation
-import id.dagara.app.ui.piutang.batal.InstallmentCancelState
 import id.dagara.app.data.model.CustomerReceivableSummary
 import id.dagara.app.data.model.Receivable
 import id.dagara.app.data.model.ReceivablePaymentHistory
+import id.dagara.app.data.payments.UncertainInstallmentCancellation
 import id.dagara.app.data.remote.dto.ReceiptBankAccountDto
 import id.dagara.app.data.repository.v1.AgingReport
 import id.dagara.app.data.session.SessionUser
 import id.dagara.app.navigation.AppAccessPolicy
 import id.dagara.app.navigation.AppCapability
+import id.dagara.app.ui.components.notifications.Notif
 import id.dagara.app.ui.dashboard.isOwnerPersona
 import id.dagara.app.ui.keuangan.formatRupiahFull
 import id.dagara.app.ui.keuangan.shared.AgingCardBuckets
@@ -38,21 +38,22 @@ import id.dagara.app.ui.keuangan.shared.TagihanPersonOption
 import id.dagara.app.ui.keuangan.shared.TagihanSort
 import id.dagara.app.ui.keuangan.shared.TagihanStatusFilter
 import id.dagara.app.ui.keuangan.shared.UncertainPaymentNotice
-import id.dagara.app.ui.keuangan.shared.computeFifoAllocationPreview as sharedComputeFifoAllocationPreview
-import id.dagara.app.ui.keuangan.shared.daysOverdue as sharedDaysOverdue
-import id.dagara.app.ui.keuangan.shared.formatBlockingItemsMessage as sharedFormatBlockingItemsMessage
 import id.dagara.app.ui.keuangan.shared.formatDateWithYear
-import id.dagara.app.ui.keuangan.shared.invoiceDueBadge as sharedInvoiceDueBadge
 import id.dagara.app.ui.keuangan.shared.parseLocalDate
 import id.dagara.app.ui.keuangan.shared.parseLocalDateTime
-import id.dagara.app.ui.keuangan.shared.partyDueBadge as sharedPartyDueBadge
-import id.dagara.app.ui.keuangan.shared.paymentMethodDisplay as sharedPaymentMethodDisplay
-import id.dagara.app.ui.keuangan.shared.toAgingCardBuckets as sharedToAgingCardBuckets
+import id.dagara.app.ui.piutang.batal.InstallmentCancelState
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
 import java.util.Locale
+import id.dagara.app.ui.keuangan.shared.computeFifoAllocationPreview as sharedComputeFifoAllocationPreview
+import id.dagara.app.ui.keuangan.shared.daysOverdue as sharedDaysOverdue
+import id.dagara.app.ui.keuangan.shared.formatBlockingItemsMessage as sharedFormatBlockingItemsMessage
+import id.dagara.app.ui.keuangan.shared.invoiceDueBadge as sharedInvoiceDueBadge
+import id.dagara.app.ui.keuangan.shared.partyDueBadge as sharedPartyDueBadge
+import id.dagara.app.ui.keuangan.shared.paymentMethodDisplay as sharedPaymentMethodDisplay
+import id.dagara.app.ui.keuangan.shared.toAgingCardBuckets as sharedToAgingCardBuckets
 
 enum class PiutangTab(val key: String, val label: String) {
     TAGIHAN("tagihan", "Tagihan"),
@@ -237,7 +238,10 @@ data class PiutangUiState(
     val quickBillLoadingCustomerId: String? = null,
     val quickBillFailedCustomerId: String? = null,
 
-    val feedbackMessage: String? = null,
+    /** Pop up notif yang belum dikirim. */
+    val notice: Notif? = null,
+    /** Akibat pembatalan pada kas, menetap sampai ditutup. */
+    val cashNote: String? = null,
 ) {
     val activeHasFilterDot: Boolean
         get() = when (activeTab) {

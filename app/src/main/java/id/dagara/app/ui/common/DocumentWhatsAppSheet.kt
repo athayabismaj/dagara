@@ -132,7 +132,10 @@ fun toIndonesianPhoneInputValue(rawInput: String): String {
 fun formatWhatsAppOpenedToast(displayPhone: String): String =
     "WhatsApp dibuka untuk $displayPhone"
 
-internal fun whatsAppOpenedNotif(displayPhone: String): Notif = Notif(NotifKind.INFO, "WhatsApp dibuka", "Untuk $displayPhone")
+internal fun whatsAppOpenedNotif(displayPhone: String): Notif =
+    Notif(NotifKind.INFO, "WhatsApp dibuka", displayPhone.takeIf(String::isNotBlank)?.let { "Untuk $it" })
+
+internal val WHATSAPP_NOT_OPENED = Notif(NotifKind.TERTAHAN, "WhatsApp tidak bisa dibuka")
 
 fun copyDocumentTextToClipboard(context: Context, label: String, text: String) {
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager

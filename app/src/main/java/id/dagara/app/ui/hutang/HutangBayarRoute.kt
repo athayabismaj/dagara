@@ -9,7 +9,7 @@ import id.dagara.app.data.repository.PurchasingRepository
 import id.dagara.app.data.sync.OfflineStatusRepository
 import id.dagara.app.ui.common.LocalBusinessZone
 import id.dagara.app.ui.common.today
-import id.dagara.app.ui.keuangan.formatRupiahFull
+import id.dagara.app.ui.keuangan.shared.paymentDetailLine
 
 @Composable
 internal fun HutangBayarRoute(
@@ -50,7 +50,7 @@ internal fun HutangBayarRoute(
         onToggleSelectAll = viewModel::toggleSelectAll,
         onSubmit = {
             viewModel.submit { receipt ->
-                onPaymentSuccess("Pembayaran ${formatRupiahFull(receipt.amount.toLong())} dicatat.")
+                onPaymentSuccess(paymentDetailLine(receipt.amount.toLong(), receipt.supplierName))
             }
         },
         onRetryLoad = viewModel::loadInvoices,

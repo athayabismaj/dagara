@@ -247,8 +247,6 @@ internal fun NavGraphBuilder.dashboardGraph(
                             onNewPurchaseClick = {
                                 navController.navigate(AppRoute.IncomingGoodsForm.createRoute()) { launchSingleTop = true }
                             },
-                            savedMessage = entry.savedProductMessage().value,
-                            onSavedMessageShown = entry::clearProductMessage,
                             onSelectPrimaryTab = { dest ->
                                 when (dest) {
                                     DashboardNavDestination.BERANDA ->
@@ -653,8 +651,6 @@ internal fun NavGraphBuilder.dashboardGraph(
                         navController.navigate(AppRoute.SupplierDebtPaymentForm.createRoute(supplierId, payableId)) { launchSingleTop = true }
                     },
                     correction = navController.detailNotaCorrection(purchaseId),
-                    savedMessage = backStackEntry.savedProductMessage().value,
-                    onSavedMessageShown = backStackEntry::clearProductMessage,
                 )
             }
         }

@@ -2,17 +2,22 @@ package id.dagara.app.ui.kasharian
 
 import androidx.compose.runtime.Immutable
 import id.dagara.app.data.cash.CashEntryCategories
-import id.dagara.app.data.model.validTotal
 import id.dagara.app.data.model.CashExpense
 import id.dagara.app.data.model.CashSession
 import id.dagara.app.data.model.expectedCash
 import id.dagara.app.data.model.isCashUncounted
+import id.dagara.app.data.model.validTotal
+import id.dagara.app.ui.components.notifications.Notif
 import id.dagara.app.ui.keuangan.formatRupiahFull
 import id.dagara.app.ui.keuangan.shared.KeuanganPeriodPreset
-import id.dagara.app.ui.keuangan.shared.formatDayHeading as sharedFormatDayHeading
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.util.Locale
+import kotlin.math.abs
 import id.dagara.app.ui.keuangan.shared.formatDateRangeLabel as sharedFormatDateRangeLabel
 import id.dagara.app.ui.keuangan.shared.formatDateShort as sharedFormatDateShort
 import id.dagara.app.ui.keuangan.shared.formatDateWithYear as sharedFormatDateWithYear
+import id.dagara.app.ui.keuangan.shared.formatDayHeading as sharedFormatDayHeading
 import id.dagara.app.ui.keuangan.shared.formatDurationId as sharedFormatDurationId
 import id.dagara.app.ui.keuangan.shared.formatPeriodChipLabel as sharedFormatPeriodChipLabel
 import id.dagara.app.ui.keuangan.shared.formatRelativeDateTime as sharedFormatRelativeDateTime
@@ -20,10 +25,6 @@ import id.dagara.app.ui.keuangan.shared.formatTimeDot as sharedFormatTimeDot
 import id.dagara.app.ui.keuangan.shared.nameInitials as sharedNameInitials
 import id.dagara.app.ui.keuangan.shared.parseLocalDateTime as sharedParseLocalDateTime
 import id.dagara.app.ui.keuangan.shared.resolvePeriodRange as sharedResolvePeriodRange
-import java.time.LocalDate
-import java.time.LocalDateTime
-import java.util.Locale
-import kotlin.math.abs
 
 enum class KasHarianTab(val key: String, val label: String) {
     SHIFT("shift", "Shift"),
@@ -176,7 +177,10 @@ data class KasHarianUiState(
     val isForceClosing: Boolean = false,
     val forceCloseError: String? = null,
     val isPrintingShift: Boolean = false,
-    val feedbackMessage: String? = null,
+    /** Pop up notif yang belum dikirim. */
+    val notice: Notif? = null,
+    /** Kegagalan yang menetap di halaman atau di lembar shift sampai ditutup. */
+    val failure: String? = null,
 ) {
     val activeHasFilterDot: Boolean
         get() = when (activeTab) {

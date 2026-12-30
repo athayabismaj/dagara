@@ -306,7 +306,6 @@ class OfflineTransactionHistoryViewModelAndUiTest {
                     canPayReceivable = true,
                     canOpenCustomer = false,
                     canReorder = false,
-                    toastMessage = null,
                     onBack = {},
                     onRetry = {},
                     onCopyReceiptNo = {},

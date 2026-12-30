@@ -50,13 +50,14 @@ import id.dagara.app.data.model.receiptNumber
 import id.dagara.app.data.model.remainingAmount
 import id.dagara.app.ui.common.LocalBusinessZone
 import id.dagara.app.ui.common.today
+import id.dagara.app.ui.components.notifications.FailureBox
+import id.dagara.app.ui.components.notifications.WarningBox
 import id.dagara.app.ui.components.notifications.isReduceMotionEnabled
 import id.dagara.app.ui.dashboard.owner.OwnerBerandaDimens
 import id.dagara.app.ui.keuangan.components.KeuanganIcons
 import id.dagara.app.ui.keuangan.keuanganTextStyle
 import id.dagara.app.ui.keuangan.shared.EmptyStateBlock
 import id.dagara.app.ui.keuangan.shared.HeaderIconButton
-import id.dagara.app.ui.keuangan.shared.KeuanganToast
 import id.dagara.app.ui.keuangan.shared.PrimarySheetButton
 import id.dagara.app.ui.keuangan.shared.SkeletonCard
 import id.dagara.app.ui.theme.DagaraColorTokens
@@ -104,7 +105,10 @@ internal fun DetailStrukScreen(
     canPayReceivable: Boolean,
     canOpenCustomer: Boolean,
     canReorder: Boolean,
-    toastMessage: String?,
+    failure: String? = null,
+    note: String? = null,
+    onCloseFailure: () -> Unit = {},
+    onCloseNote: () -> Unit = {},
     onBack: () -> Unit,
     onRetry: () -> Unit,
     onCopyReceiptNo: (String) -> Unit,
@@ -192,6 +196,13 @@ internal fun DetailStrukScreen(
                 }
             }
 
+            failure?.let {
+                FailureBox(it, colors, Modifier.padding(start = gutter, end = gutter, top = 12.dp), "detail-struk-failure", onClose = onCloseFailure)
+            }
+            note?.let {
+                WarningBox(it, colors, onCloseNote, Modifier.padding(start = gutter, end = gutter, top = 12.dp), "detail-struk-note")
+            }
+
             Box(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 contentAlignment = Alignment.TopCenter,
@@ -206,7 +217,7 @@ internal fun DetailStrukScreen(
                     transaction == null -> EmptyStateBlock(
                         icon = Icons.AutoMirrored.Outlined.ReceiptLong,
                         title = "Detail struk gagal dimuat",
-                        message = errorMessage ?: "Periksa koneksi lalu coba lagi.",
+                        message = errorMessage ?: "Periksa internet, lalu coba lagi.",
                         actionLabel = "Coba lagi",
                         onAction = onRetry,
                         colors = colors,
@@ -428,15 +439,6 @@ internal fun DetailStrukScreen(
             }
         }
 
-        if (!toastMessage.isNullOrBlank()) {
-            KeuanganToast(
-                message = toastMessage,
-                isTablet = isTablet,
-                colors = colors,
-                testTag = "detail-struk-toast",
-                modifier = Modifier.align(Alignment.TopCenter),
-            )
-        }
     }
 }
 

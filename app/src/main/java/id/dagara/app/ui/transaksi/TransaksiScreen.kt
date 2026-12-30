@@ -62,7 +62,6 @@ import id.dagara.app.ui.keuangan.keuanganTextStyle
 import id.dagara.app.ui.keuangan.shared.EmptyStateBlock
 import id.dagara.app.ui.keuangan.shared.KeuanganPeriodPreset
 import id.dagara.app.ui.keuangan.shared.KeuanganTabBar
-import id.dagara.app.ui.keuangan.shared.KeuanganToast
 import id.dagara.app.ui.keuangan.shared.ListCard
 import id.dagara.app.ui.keuangan.shared.SkeletonCard
 import id.dagara.app.ui.keuangan.shared.SummaryOneRow
@@ -86,7 +85,6 @@ internal fun TransaksiScreen(
     onRefresh: (() -> Unit)? = null,
     onRetryError: () -> Unit = {},
     onDismissError: () -> Unit = {},
-    toastMessage: String? = null,
     isLandscapeSidebarCollapsed: Boolean = false,
     onToggleLandscapeSidebarCollapsed: () -> Unit = {},
     onSwitchTenant: (() -> Unit)? = null,
@@ -178,15 +176,6 @@ internal fun TransaksiScreen(
             )
         },
         overlayContent = { layoutMode ->
-            if (!toastMessage.isNullOrBlank()) {
-                KeuanganToast(
-                    message = toastMessage,
-                    isTablet = layoutMode != OwnerBerandaLayoutMode.PHONE,
-                    colors = colors,
-                    testTag = "transaksi-toast",
-                    modifier = Modifier.align(Alignment.TopCenter),
-                )
-            }
             AppAlert(
                 type = AlertType.Error,
                 title = "Gagal memuat transaksi",

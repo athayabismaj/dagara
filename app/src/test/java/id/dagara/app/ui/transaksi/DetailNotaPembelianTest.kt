@@ -93,7 +93,6 @@ class DetailNotaPembelianTest {
             DetailNotaPembelianScreen(
                 state = state,
                 canManagePayables = true,
-                toastMessage = null,
                 onBack = {},
                 onRetry = {},
                 onCopyInvoice = {},
@@ -133,7 +132,6 @@ class DetailNotaPembelianTest {
             DetailNotaPembelianScreen(
                 state = vm.uiState.value,
                 canManagePayables = true,
-                toastMessage = null,
                 onBack = {},
                 onRetry = {},
                 onCopyInvoice = {},
@@ -200,7 +198,6 @@ class DetailNotaPembelianTest {
                     today = today,
                 ),
                 canManagePayables = true,
-                toastMessage = null,
                 onBack = {},
                 onRetry = { retried = true },
                 onCopyInvoice = {},
@@ -241,7 +238,6 @@ class DetailNotaPembelianTest {
                 DetailNotaPembelianScreen(
                     state = base.copy(purchase = detail, remainingAmount = BigDecimal("3000000"), dueDate = "2026-12-10"),
                     canManagePayables = true,
-                    toastMessage = null,
                     onBack = {},
                     onRetry = {},
                     onCopyInvoice = {},

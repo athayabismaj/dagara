@@ -51,7 +51,7 @@ class PiutangBusinessZoneTest {
                 onOpenWhatsApp = {}, onCloseWhatsApp = {}, onNoteClick = {}, onCloseNoteDetail = {},
                 onPaymentClick = {}, onClosePaymentDetail = {}, onRequestCancelPayment = {},
                 onDismissCancelDialog = {}, onConfirmCancelPayment = {}, onPrintPaymentReceipt = {},
-                onShowFeedback = {}, onDismissFeedback = {}, onRetry = {}, colors = LightDagaraColors,
+                onDismissFeedback = {}, onRetry = {}, colors = LightDagaraColors,
             )
         }
     }

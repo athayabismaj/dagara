@@ -129,7 +129,7 @@ class KasirLaporanScreenshotTest {
     private fun detail(name: String, koreksi: Koreksi, status: String = "PAID") = capture("detail_$name", scrollTo = "koreksi".takeIf { koreksi != Koreksi.Hidden }) {
         DetailStrukScreen(
             transaction = note.copy(status = status, refundedAmount = note.total.takeIf { status == "REFUNDED" }), isLoading = false, errorMessage = null, offlineDataLabel = null, isServerActionsDisabled = false, serverActionsDisabledMessage = null,
-            canViewMargin = false, canVoid = false, canRefund = false, canPayReceivable = false, canOpenCustomer = false, canReorder = true, toastMessage = null, onBack = {}, onRetry = {},
+            canViewMargin = false, canVoid = false, canRefund = false, canPayReceivable = false, canOpenCustomer = false, canReorder = true, onBack = {}, onRetry = {},
             onCopyReceiptNo = {}, onWhatsAppClick = {}, onPdfClick = {}, onDeliveryOrderClick = {}, onShareClick = {}, onPrintClick = {}, onPayReceivableClick = {}, onCustomerClick = null,
             onReorderClick = {}, onVoidClick = {}, onRefundClick = {}, today = sampleToday,
             kasir = KasirDetailExtras(correction = { KoreksiSection(koreksi, KoreksiActions(onOpenReceivable = {})) }),
