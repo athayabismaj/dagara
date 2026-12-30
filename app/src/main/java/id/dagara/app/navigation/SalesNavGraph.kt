@@ -233,6 +233,7 @@ internal fun NavGraphBuilder.salesGraph(navController: NavHostController, sessio
                         cashReconciliationRepository = appContainer.cashReconciliationRepository,
                         userRepository = appContainer.userRepository,
                         initialTab = initialTab,
+                        sessionKey = "${sessionUser.tenantId.orEmpty()}-${sessionUser.userId.orEmpty()}",
                         onBack = {
                             if (!navController.popBackStack()) {
                                 navController.navigate(AppRoute.BackofficeFinance.route) { launchSingleTop = true }

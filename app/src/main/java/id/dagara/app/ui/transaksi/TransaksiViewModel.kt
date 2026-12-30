@@ -14,6 +14,7 @@ import id.dagara.app.data.sync.OfflineStatusRepository
 import id.dagara.app.ui.common.viewModelFactory
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -63,9 +64,16 @@ internal class TransaksiViewModel(
     )
     val uiState: StateFlow<TransaksiUiState> = _uiState.asStateFlow()
 
+    private var salesJob: Job? = null
+    private var purchasesJob: Job? = null
+    private var salesGen = 0L
+    private var purchasesGen = 0L
+    private var salesLoadedSuccessfully = false
+    private var purchasesLoadedSuccessfully = false
+
     init {
         observeOffline()
-        loadAll()
+        loadSales()
     }
 
     private fun observeOffline() {
@@ -81,8 +89,17 @@ internal class TransaksiViewModel(
     fun selectTab(tab: TransaksiTab) {
         if (tab == TransaksiTab.PEMBELIAN && !canViewPurchases) return
         _uiState.update { it.copy(selectedTab = tab) }
-        if (tab == TransaksiTab.PEMBELIAN && !_uiState.value.purchasesLoaded && !_uiState.value.purchasesLoading) {
-            loadPurchases()
+        when (tab) {
+            TransaksiTab.PENJUALAN -> {
+                if (!salesLoadedSuccessfully && salesJob?.isActive != true) {
+                    loadSales()
+                }
+            }
+            TransaksiTab.PEMBELIAN -> {
+                if (canViewPurchases && !purchasesLoadedSuccessfully && purchasesJob?.isActive != true) {
+                    loadPurchases()
+                }
+            }
         }
     }
 
@@ -101,15 +118,38 @@ internal class TransaksiViewModel(
 
     fun refresh() {
         when (_uiState.value.selectedTab) {
-            TransaksiTab.PENJUALAN -> loadSales()
-            TransaksiTab.PEMBELIAN -> if (canViewPurchases) loadPurchases()
+            TransaksiTab.PENJUALAN -> {
+                invalidatePurchases()
+                loadSales()
+            }
+            TransaksiTab.PEMBELIAN -> {
+                invalidateSales()
+                if (canViewPurchases) loadPurchases()
+            }
         }
+    }
+
+    fun refreshOnResume() {
+        refresh()
+    }
+
+    private fun invalidateSales() {
+        salesJob?.cancel()
+        ++salesGen
+        salesLoadedSuccessfully = false
+        _uiState.update { it.copy(salesLoading = false) }
+    }
+
+    private fun invalidatePurchases() {
+        purchasesJob?.cancel()
+        ++purchasesGen
+        purchasesLoadedSuccessfully = false
+        _uiState.update { it.copy(purchasesLoading = false) }
     }
 
     /** Kembali dari catat atau batal nota: daftar pembelian ikut segar tanpa mengosongkan layar. */
     fun refreshPurchasesOnResume() {
-        val state = _uiState.value
-        if (canViewPurchases && state.purchasesLoaded && !state.purchasesLoading) loadPurchases()
+        if (canViewPurchases && purchasesLoadedSuccessfully && purchasesJob?.isActive != true) loadPurchases()
     }
 
     fun loadAll() {
@@ -122,8 +162,12 @@ internal class TransaksiViewModel(
     private fun loadSales() {
         val today = todayProvider()
         val todayIso = today.toString()
-        viewModelScope.launch {
+        salesJob?.cancel()
+        val gen = ++salesGen
+        salesLoadedSuccessfully = false
+        salesJob = viewModelScope.launch {
             val isOffline = offlineStatusRepository?.isEffectivelyOffline() == true
+            if (gen != salesGen) return@launch
             _uiState.update { it.copy(salesLoading = true, salesError = null, today = today, isOffline = isOffline) }
             coroutineScope {
                 val summaryDeferred = async {
@@ -149,6 +193,7 @@ internal class TransaksiViewModel(
 
                 val summaryRes = summaryDeferred.await()
                 val recentRes = recentDeferred.await()
+                if (gen != salesGen) return@coroutineScope
 
                 val summary = if (summaryRes is RepositoryResult.Success && !isOffline) {
                     summaryRes.data.summary
@@ -158,13 +203,14 @@ internal class TransaksiViewModel(
                 val countFallback = if (summaryRes is RepositoryResult.Success) summaryRes.data.total else null
                 val recent = if (recentRes is RepositoryResult.Success) recentRes.data.data.take(RECENT_LIMIT) else _uiState.value.recentSales
                 val error = extractError(summaryRes, recentRes, "Data penjualan gagal dimuat. Coba lagi.")
+                salesLoadedSuccessfully = error == null
 
                 _uiState.update {
                     it.copy(
                         salesSummary = summary,
                         salesCountFallback = countFallback,
                         recentSales = recent,
-                        salesLoaded = true,
+                        salesLoaded = it.salesLoaded || error == null,
                         salesLoading = false,
                         salesError = error,
                     )
@@ -178,8 +224,12 @@ internal class TransaksiViewModel(
         val today = todayProvider()
         val monthStartIso = today.withDayOfMonth(1).toString()
         val todayIso = today.toString()
-        viewModelScope.launch {
+        purchasesJob?.cancel()
+        val gen = ++purchasesGen
+        purchasesLoadedSuccessfully = false
+        purchasesJob = viewModelScope.launch {
             val isOffline = offlineStatusRepository?.isEffectivelyOffline() == true
+            if (gen != purchasesGen) return@launch
             _uiState.update { it.copy(purchasesLoading = true, purchasesError = null, today = today, isOffline = isOffline) }
             coroutineScope {
                 val summaryDeferred = async {
@@ -205,6 +255,7 @@ internal class TransaksiViewModel(
 
                 val summaryRes = summaryDeferred.await()
                 val recentRes = recentDeferred.await()
+                if (gen != purchasesGen) return@coroutineScope
 
                 val summary = if (summaryRes is RepositoryResult.Success && !isOffline) {
                     summaryRes.data.summary
@@ -213,12 +264,13 @@ internal class TransaksiViewModel(
                 }
                 val recent = if (recentRes is RepositoryResult.Success) recentRes.data.data.take(RECENT_LIMIT) else _uiState.value.recentPurchases
                 val error = extractError(summaryRes, recentRes, "Data pembelian gagal dimuat. Coba lagi.")
+                purchasesLoadedSuccessfully = error == null
 
                 _uiState.update {
                     it.copy(
                         purchasesSummary = summary,
                         recentPurchases = recent,
-                        purchasesLoaded = true,
+                        purchasesLoaded = it.purchasesLoaded || error == null,
                         purchasesLoading = false,
                         purchasesError = error,
                     )

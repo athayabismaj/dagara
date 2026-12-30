@@ -609,6 +609,7 @@ internal fun NavGraphBuilder.dashboardGraph(
                 RiwayatPembelianRoute(
                     purchasingRepository = appContainer.purchasingRepository,
                     offlineStatusRepository = appContainer.offlineStatusRepository,
+                    sessionKey = "${sessionUser.tenantId.orEmpty()}-${sessionUser.userId.orEmpty()}",
                     onBack = {
                         if (!navController.popBackStack()) {
                             navController.navigate(AppRoute.BackofficeTransactions.route) { launchSingleTop = true }

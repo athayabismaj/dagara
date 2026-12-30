@@ -24,6 +24,7 @@ import id.dagara.app.data.session.SessionUser
 import id.dagara.app.navigation.AppAccessPolicy
 import id.dagara.app.navigation.AppCapability
 import id.dagara.app.ui.produk.shared.OnScreenResumed
+import id.dagara.app.ui.produk.shared.OnScreenReturned
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 
@@ -63,8 +64,10 @@ internal fun DetailNotaPembelianRoute(
     val canManagePayables = remember(sessionUser) {
         AppAccessPolicy.can(sessionUser, AppCapability.PAYABLES)
     }
+    val sessionKey = "${sessionUser.tenantId.orEmpty()}-${sessionUser.userId.orEmpty()}"
+    val vmKey = "detail-nota-$sessionKey-$purchaseId"
     val viewModel: DetailNotaPembelianViewModel = viewModel(
-        key = "detail-nota-$purchaseId",
+        key = vmKey,
         factory = DetailNotaPembelianViewModel.factory(
             purchasingRepository = dependencies.purchasing,
             purchaseId = purchaseId,
@@ -73,7 +76,7 @@ internal fun DetailNotaPembelianRoute(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val canVoid = remember(sessionUser) { AppAccessPolicy.can(sessionUser, AppCapability.PURCHASES) }
     val voidViewModel: VoidPurchaseViewModel = viewModel(
-        key = "void-nota-$purchaseId",
+        key = "void-nota-$sessionKey-$purchaseId",
         factory = viewModelFactory {
             initializer {
                 VoidPurchaseViewModel(
@@ -93,9 +96,9 @@ internal fun DetailNotaPembelianRoute(
     val void by voidViewModel.state.collectAsStateWithLifecycle()
 
     OnScreenResumed {
-        viewModel.refreshOnResume()
         voidViewModel.refreshReminder()
     }
+    OnScreenReturned(key = vmKey, onReturned = viewModel::refreshOnResume)
     LaunchedEffect(void.result) { void.result?.let(viewModel::showVoided) }
     LaunchedEffect(void.reloadCount) { if (void.reloadCount > 0) viewModel.loadDetail() }
     LaunchedEffect(state.purchase) { state.purchase?.let(voidViewModel::onPurchaseLoaded) }

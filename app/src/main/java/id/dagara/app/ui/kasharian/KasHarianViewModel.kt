@@ -54,18 +54,32 @@ class KasHarianViewModel(
 
     private var shiftJob: Job? = null
     private var expenseJob: Job? = null
+    private var cashiersJob: Job? = null
     private var shiftDetailJob: Job? = null
+
+    private var shiftsLoaded = false
+    private var expensesLoaded = false
+
+    private var shiftGen = 0L
+    private var expenseGen = 0L
+    private var cashiersGen = 0L
 
     init {
         KasHarianTabMemory.lastTab = startTab
-        loadShifts()
-        loadExpenses()
+        when (startTab) {
+            KasHarianTab.SHIFT -> loadShifts()
+            KasHarianTab.PENGELUARAN -> loadExpenses()
+        }
         loadCashiers()
     }
 
     fun selectTab(tab: KasHarianTab) {
         KasHarianTabMemory.lastTab = tab
         _uiState.update { it.copy(activeTab = tab) }
+        when (tab) {
+            KasHarianTab.SHIFT -> if (!shiftsLoaded && shiftJob?.isActive != true) loadShifts()
+            KasHarianTab.PENGELUARAN -> if (!expensesLoaded && expenseJob?.isActive != true) loadExpenses()
+        }
     }
 
     fun openSearch() {
@@ -81,12 +95,31 @@ class KasHarianViewModel(
     }
 
     fun refresh() {
-        if (_uiState.value.activeTab == KasHarianTab.SHIFT) {
-            loadShifts()
-        } else {
-            loadExpenses()
+        when (_uiState.value.activeTab) {
+            KasHarianTab.SHIFT -> {
+                invalidateExpenses()
+                loadShifts()
+            }
+            KasHarianTab.PENGELUARAN -> {
+                invalidateShifts()
+                loadExpenses()
+            }
         }
         loadCashiers()
+    }
+
+    private fun invalidateShifts() {
+        shiftJob?.cancel()
+        ++shiftGen
+        shiftsLoaded = false
+        _uiState.update { it.copy(shiftLoading = false) }
+    }
+
+    private fun invalidateExpenses() {
+        expenseJob?.cancel()
+        ++expenseGen
+        expensesLoaded = false
+        _uiState.update { it.copy(expenseLoading = false) }
     }
 
     fun applyShiftFilter(newFilter: ShiftFilterState) {
@@ -95,7 +128,7 @@ class KasHarianViewModel(
             old.startDate != newFilter.startDate ||
             old.endDate != newFilter.endDate
         _uiState.update { it.copy(shiftFilter = newFilter) }
-        if (periodChanged) {
+        if (periodChanged || !shiftsLoaded) {
             loadShifts()
         }
     }
@@ -107,7 +140,7 @@ class KasHarianViewModel(
             old.endDate != newFilter.endDate ||
             old.sessionId != newFilter.sessionId
         _uiState.update { it.copy(expenseFilter = newFilter) }
-        if (periodChanged) {
+        if (periodChanged || !expensesLoaded) {
             loadExpenses()
         }
     }
@@ -310,25 +343,27 @@ class KasHarianViewModel(
 
     private fun loadShifts() {
         shiftJob?.cancel()
+        val gen = ++shiftGen
+        shiftsLoaded = false
         shiftJob = viewModelScope.launch {
             val f = _uiState.value.shiftFilter
             val today = todayProvider()
             val (start, end) = resolvePeriodRange(f.period, f.startDate, f.endDate, today)
-            _uiState.update { it.copy(shiftLoading = true, shiftError = null) }
+            _uiState.update { it.copy(shiftLoading = true, shiftError = null, today = today) }
             try {
                 val collected = mutableListOf<CashSession>()
                 var page = 1
                 var totalPages = 1
                 var total = 0L
                 while (page <= totalPages && page <= MAX_AUTO_PAGES) {
-                    when (
-                        val result = cashReconciliationRepository.getSessions(
-                            page = page,
-                            limit = PAGE_LIMIT,
-                            startDate = start?.toString(),
-                            endDate = end?.toString(),
-                        )
-                    ) {
+                    val result = cashReconciliationRepository.getSessions(
+                        page = page,
+                        limit = PAGE_LIMIT,
+                        startDate = start?.toString(),
+                        endDate = end?.toString(),
+                    )
+                    if (gen != shiftGen) return@launch
+                    when (result) {
                         is RepositoryResult.Success -> {
                             collected.addAll(result.data.data)
                             totalPages = result.data.totalPages.coerceAtLeast(1)
@@ -352,6 +387,7 @@ class KasHarianViewModel(
                 }
                 val distinct = collected.distinctBy { it.id }
                 val fullyLoaded = distinct.size.toLong() >= total || (page - 1) >= totalPages
+                shiftsLoaded = true
                 _uiState.update {
                     it.copy(
                         allPeriodShifts = distinct,
@@ -371,27 +407,29 @@ class KasHarianViewModel(
 
     private fun loadExpenses() {
         expenseJob?.cancel()
+        val gen = ++expenseGen
+        expensesLoaded = false
         expenseJob = viewModelScope.launch {
             val f = _uiState.value.expenseFilter
             val today = todayProvider()
             val (start, end) = resolvePeriodRange(f.period, f.startDate, f.endDate, today)
-            _uiState.update { it.copy(expenseLoading = true, expenseError = null) }
+            _uiState.update { it.copy(expenseLoading = true, expenseError = null, today = today) }
             try {
                 val collected = mutableListOf<CashExpense>()
                 var page = 1
                 var totalPages = 1
                 var total = 0L
                 while (page <= totalPages && page <= MAX_AUTO_PAGES) {
-                    when (
-                        val result = cashReconciliationRepository.getExpenseHistory(
-                            page = page,
-                            limit = PAGE_LIMIT,
-                            sessionId = f.sessionId,
-                            startDate = start?.toString(),
-                            endDate = end?.toString(),
-                            includeVoided = true,
-                        )
-                    ) {
+                    val result = cashReconciliationRepository.getExpenseHistory(
+                        page = page,
+                        limit = PAGE_LIMIT,
+                        sessionId = f.sessionId,
+                        startDate = start?.toString(),
+                        endDate = end?.toString(),
+                        includeVoided = true,
+                    )
+                    if (gen != expenseGen) return@launch
+                    when (result) {
                         is RepositoryResult.Success -> {
                             collected.addAll(result.data.data)
                             totalPages = result.data.totalPages.coerceAtLeast(1)
@@ -415,6 +453,7 @@ class KasHarianViewModel(
                 }
                 val distinct = collected.distinctBy { it.id }
                 val fullyLoaded = distinct.size.toLong() >= total || (page - 1) >= totalPages
+                expensesLoaded = true
                 _uiState.update {
                     it.copy(
                         allPeriodExpenses = distinct,
@@ -434,9 +473,13 @@ class KasHarianViewModel(
 
     private fun loadCashiers() {
         val repo = userRepository ?: return
-        viewModelScope.launch {
+        cashiersJob?.cancel()
+        val gen = ++cashiersGen
+        cashiersJob = viewModelScope.launch {
             try {
-                when (val result = repo.getAllUsers()) {
+                val result = repo.getAllUsers()
+                if (gen != cashiersGen) return@launch
+                when (result) {
                     is RepositoryResult.Success -> {
                         val list = result.data.rows
                             .filter { it.roleName.equals("KASIR", ignoreCase = true) }

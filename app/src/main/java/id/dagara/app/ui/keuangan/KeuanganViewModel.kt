@@ -11,6 +11,7 @@ import id.dagara.app.data.repository.v1.ReportsRepository
 import java.math.BigDecimal
 import java.time.Instant
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -39,6 +40,9 @@ class KeuanganViewModel(
     )
     val uiState: StateFlow<KeuanganUiState> = _uiState.asStateFlow()
 
+    private var loadJob: Job? = null
+    private var loadGeneration = 0L
+
     init {
         load()
     }
@@ -50,7 +54,9 @@ class KeuanganViewModel(
     }
 
     fun load() {
-        viewModelScope.launch {
+        loadJob?.cancel()
+        val gen = ++loadGeneration
+        loadJob = viewModelScope.launch {
             _uiState.update { it.copy(loading = true, error = null) }
             try {
                 coroutineScope {
@@ -64,6 +70,7 @@ class KeuanganViewModel(
 
                     val dashboardRes = dashboardDeferred?.await()
                     val openSessionsRes = openSessionsDeferred?.await()
+                    if (gen != loadGeneration) return@coroutineScope
 
                     var openShiftCount = 0
                     var openCashTotal = 0L
@@ -85,13 +92,13 @@ class KeuanganViewModel(
                                 }.toLong()
 
                                 if (openShiftCount == 0) {
-                                    when (
-                                        val closedRes = cashReconciliationRepository.getSessions(
-                                            page = 1,
-                                            limit = 100,
-                                            status = "CLOSED",
-                                        )
-                                    ) {
+                                    val closedRes = cashReconciliationRepository.getSessions(
+                                        page = 1,
+                                        limit = 100,
+                                        status = "CLOSED",
+                                    )
+                                    if (gen != loadGeneration) return@coroutineScope
+                                    when (closedRes) {
                                         is RepositoryResult.Success -> {
                                             val latestClosed = closedRes.data.data
                                                 .filter { it.status.equals("CLOSED", ignoreCase = true) }
@@ -136,6 +143,7 @@ class KeuanganViewModel(
                         }
                     }
 
+                    if (gen != loadGeneration) return@coroutineScope
                     _uiState.update { current ->
                         current.copy(
                             openShiftCount = if (hasLoadedCash) openShiftCount else current.openShiftCount,

@@ -25,7 +25,7 @@ import id.dagara.app.ui.dashboard.owner.LocalOwnerLockScreen
 import id.dagara.app.ui.auth.LocalOwnerSwitchTenant
 import id.dagara.app.ui.dashboard.owner.normalizeOwnerDisplayName
 import id.dagara.app.ui.dashboard.owner.rememberOwnerAccountContextState
-import id.dagara.app.ui.produk.shared.OnScreenResumed
+import id.dagara.app.ui.produk.shared.OnScreenReturned
 import id.dagara.app.ui.statussinkron.OnSyncSucceeded
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -64,8 +64,9 @@ internal fun TransaksiRoute(
     val canViewPurchases = remember(sessionUser) {
         AppAccessPolicy.can(sessionUser, AppCapability.PURCHASES)
     }
+    val vmKey = "transaksi-${sessionUser.tenantId.orEmpty()}-${sessionUser.userId ?: sessionUser.role}-$canViewPurchases"
     val viewModel: TransaksiViewModel = viewModel(
-        key = "transaksi-${sessionUser.userId ?: sessionUser.role}-$canViewPurchases",
+        key = vmKey,
         factory = TransaksiViewModel.factory(
             cashReconciliationRepository = cashReconciliationRepository,
             purchasingRepository = purchasingRepository,
@@ -78,8 +79,8 @@ internal fun TransaksiRoute(
     val displayName = remember(sessionUser.name) { normalizeOwnerDisplayName(sessionUser.name) }
     var toastMessage by remember { mutableStateOf<String?>(null) }
 
-    OnSyncSucceeded { viewModel.loadAll() }
-    OnScreenResumed { viewModel.refreshPurchasesOnResume() }
+    OnSyncSucceeded { viewModel.refresh() }
+    OnScreenReturned(key = vmKey) { viewModel.refreshOnResume() }
 
     LaunchedEffect(savedMessage) {
         savedMessage?.let {

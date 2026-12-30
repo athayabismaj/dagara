@@ -21,6 +21,7 @@ import id.dagara.app.ui.dashboard.owner.DashboardNavDestination
 import id.dagara.app.ui.dashboard.owner.LocalOwnerLockScreen
 import id.dagara.app.ui.dashboard.owner.normalizeOwnerDisplayName
 import id.dagara.app.ui.dashboard.owner.rememberOwnerAccountContextState
+import id.dagara.app.ui.produk.shared.OnScreenReturned
 import id.dagara.app.ui.statussinkron.OnSyncSucceeded
 import kotlinx.coroutines.launch
 
@@ -70,8 +71,9 @@ internal fun KeuanganRoute(
         )
     }
 
+    val vmKey = "keuangan-${sessionUser?.tenantId.orEmpty()}-${sessionUser?.userId ?: role}-${capabilities.hashCode()}"
     val viewModel: KeuanganViewModel = viewModel(
-        key = "keuangan-${sessionUser?.userId ?: role}-${capabilities.hashCode()}",
+        key = vmKey,
         factory = KeuanganViewModel.factory(
             reportsRepository = reportsRepository,
             cashReconciliationRepository = cashReconciliationRepository,
@@ -81,6 +83,7 @@ internal fun KeuanganRoute(
     val vmState by viewModel.uiState.collectAsState()
 
     OnSyncSucceeded { viewModel.refresh() }
+    OnScreenReturned(key = vmKey, onReturned = viewModel::refresh)
 
     val state = vmState.copy(
         userName = normalizeOwnerDisplayName(name),

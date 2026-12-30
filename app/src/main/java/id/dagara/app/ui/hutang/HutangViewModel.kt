@@ -82,16 +82,34 @@ class HutangViewModel(
     private var agingJob: Job? = null
     private var uncertainJob: Job? = null
     private var paymentsJob: Job? = null
+    private var actorsJob: Job? = null
+
+    private var tagihanLoaded = false
+    private var paymentsLoaded = false
+    private var actorsLoaded = false
+
+    private var tagihanGen = 0L
+    private var agingGen = 0L
+    private var paymentsGen = 0L
+    private var actorsGen = 0L
+    private var uncertainGen = 0L
 
     init {
         HutangTabMemory.lastTab = effectiveInitialTab
         if (capabilities.canManagePayables) {
-            loadSuppliers()
-            loadUncertainPayments()
-            loadAging()
-            loadPayments()
-            if (capabilities.canLoadMembers) {
-                loadActors()
+            when (effectiveInitialTab) {
+                HutangTab.TAGIHAN -> {
+                    loadSuppliers()
+                    loadUncertainPayments()
+                    loadAging()
+                }
+                HutangTab.PEMBAYARAN -> {
+                    loadUncertainPayments()
+                    loadPayments()
+                    if (capabilities.canLoadMembers) {
+                        loadActors()
+                    }
+                }
             }
         }
     }
@@ -99,8 +117,24 @@ class HutangViewModel(
     fun selectTab(tab: HutangTab) {
         HutangTabMemory.lastTab = tab
         _uiState.update { it.copy(activeTab = tab) }
-        if (tab == HutangTab.PEMBAYARAN && _uiState.value.allPeriodPayments.isEmpty() && !_uiState.value.paymentsLoading) {
-            loadPayments()
+        if (!capabilities.canManagePayables) return
+        when (tab) {
+            HutangTab.TAGIHAN -> {
+                if (!tagihanLoaded && tagihanJob?.isActive != true) {
+                    loadSuppliers()
+                }
+                if (reportsRepository != null && !_uiState.value.agingLoaded && agingJob?.isActive != true) {
+                    loadAging()
+                }
+            }
+            HutangTab.PEMBAYARAN -> {
+                if (!paymentsLoaded && paymentsJob?.isActive != true) {
+                    loadPayments()
+                }
+                if (capabilities.canLoadMembers && !actorsLoaded && actorsJob?.isActive != true) {
+                    loadActors()
+                }
+            }
         }
     }
 
@@ -125,36 +159,69 @@ class HutangViewModel(
 
     fun refresh() {
         if (!capabilities.canManagePayables) return
-        loadSuppliers()
-        loadUncertainPayments()
-        loadAging()
-        loadPayments()
+        _uiState.update { it.copy(today = todayProvider()) }
+        when (_uiState.value.activeTab) {
+            HutangTab.TAGIHAN -> {
+                invalidatePayments()
+                loadSuppliers()
+                loadUncertainPayments()
+                loadAging()
+            }
+            HutangTab.PEMBAYARAN -> {
+                invalidateTagihan()
+                loadUncertainPayments()
+                loadPayments()
+                if (capabilities.canLoadMembers && !actorsLoaded && actorsJob?.isActive != true) {
+                    loadActors()
+                }
+            }
+        }
     }
 
-    /** Kembali dari layar lain (misalnya setelah nota pembelian dibatalkan): angka hutang ikut segar. */
+    /** Kembali dari layar lain (misalnya setelah nota pembelian dibatalkan): tab aktif & catatan belum pasti ikut segar. */
     fun refreshOnResume() {
-        if (listOf(tagihanJob, agingJob, paymentsJob).any { it?.isActive == true }) return loadUncertainPayments()
         refresh()
+    }
+
+    private fun invalidateTagihan() {
+        tagihanJob?.cancel()
+        ++tagihanGen
+        tagihanLoaded = false
+        agingJob?.cancel()
+        ++agingGen
+        _uiState.update { it.copy(tagihanLoading = false, agingLoading = false, agingLoaded = false) }
+    }
+
+    private fun invalidatePayments() {
+        paymentsJob?.cancel()
+        ++paymentsGen
+        paymentsLoaded = false
+        _uiState.update { it.copy(paymentsLoading = false) }
     }
 
     /** Pembayaran yang belum pasti di HP ini. Namanya dari daftar; yang sudah lunas tidak ada di daftar, jadi ditanyakan ke server. */
     private fun loadUncertainPayments() {
         val store = pendingSubmissionStore ?: return
         uncertainJob?.cancel()
+        val gen = ++uncertainGen
         uncertainJob = viewModelScope.launch {
             val known = _uiState.value.uncertainPayments.associate { it.payment.payment.partyId to it.partyName }
             val payments = store.uncertainDebtPayments(DebtPaymentType.SUPPLIER)
+            if (gen != uncertainGen) return@launch
             _uiState.update { state ->
                 state.copy(uncertainPayments = payments.map { UncertainPaymentNotice(it, known[it.payment.partyId]) })
             }
             val cancellations = store.uncertainInstallmentCancellations(DebtPaymentType.SUPPLIER)
+            if (gen != uncertainGen) return@launch
             _uiState.update { it.copy(uncertainCancellations = cancellations) }
             if (payments.isEmpty()) return@launch
             tagihanJob?.join()
+            if (gen != uncertainGen) return@launch
             for (notice in _uiState.value.uncertainPayments.filter { it.partyName == null }) {
                 val partyId = notice.payment.payment.partyId
                 val name = _uiState.value.suppliers.firstOrNull { it.supplierId == partyId }?.supplierName
                     ?: (purchasingRepository.getSupplierById(partyId) as? RepositoryResult.Success)?.data?.name
+                if (gen != uncertainGen) return@launch
                 if (!name.isNullOrBlank()) _uiState.update { it.copy(uncertainPayments = it.uncertainPayments.withName(partyId, name)) }
             }
         }
@@ -194,7 +261,7 @@ class HutangViewModel(
             old.actorUserId != filter.actorUserId ||
             old.method != filter.method
         _uiState.update { it.copy(paymentFilter = filter) }
-        if (shouldReload) {
+        if (shouldReload || !paymentsLoaded) {
             loadPayments()
         }
     }
@@ -336,12 +403,19 @@ class HutangViewModel(
 
     private fun loadSuppliers() {
         tagihanJob?.cancel()
+        val gen = ++tagihanGen
+        tagihanLoaded = false
         tagihanJob = viewModelScope.launch {
-            _uiState.update { it.copy(tagihanLoading = true, tagihanError = null) }
+            _uiState.update { it.copy(tagihanLoading = true, tagihanError = null, today = todayProvider()) }
             try {
-                when (val result = purchasingRepository.getPayableSupplierSummaries()) {
-                    is RepositoryResult.Success -> _uiState.update {
-                        it.copy(suppliers = result.data, tagihanLoading = false, tagihanError = null)
+                val result = purchasingRepository.getPayableSupplierSummaries()
+                if (gen != tagihanGen) return@launch
+                when (result) {
+                    is RepositoryResult.Success -> {
+                        tagihanLoaded = true
+                        _uiState.update {
+                            it.copy(suppliers = result.data, tagihanLoading = false, tagihanError = null)
+                        }
                     }
                     is RepositoryResult.Error -> _uiState.update {
                         it.copy(tagihanLoading = false, tagihanError = result.message)
@@ -362,10 +436,13 @@ class HutangViewModel(
             return
         }
         agingJob?.cancel()
+        val gen = ++agingGen
         agingJob = viewModelScope.launch {
-            _uiState.update { it.copy(agingLoading = true, agingError = null) }
+            _uiState.update { it.copy(agingLoading = true, agingError = null, agingLoaded = false) }
             try {
-                when (val result = repo.getPayablesAgingReport()) {
+                val result = repo.getPayablesAgingReport()
+                if (gen != agingGen) return@launch
+                when (result) {
                     is RepositoryResult.Success -> _uiState.update {
                         it.copy(
                             agingBuckets = result.data.toAgingCardBuckets(),
@@ -375,10 +452,10 @@ class HutangViewModel(
                         )
                     }
                     is RepositoryResult.Error -> _uiState.update {
-                        it.copy(agingLoading = false, agingError = "Umur tagihan belum bisa dimuat.")
+                        it.copy(agingLoading = false, agingError = "Umur tagihan belum bisa dimuat.", agingLoaded = false)
                     }
                     is RepositoryResult.Exception -> _uiState.update {
-                        it.copy(agingLoading = false, agingError = "Umur tagihan belum bisa dimuat.")
+                        it.copy(agingLoading = false, agingError = "Umur tagihan belum bisa dimuat.", agingLoaded = false)
                     }
                 }
             } catch (cancelled: CancellationException) {
@@ -389,6 +466,8 @@ class HutangViewModel(
 
     private fun loadPayments() {
         paymentsJob?.cancel()
+        val gen = ++paymentsGen
+        paymentsLoaded = false
         val filter = _uiState.value.paymentFilter
         val (start, end) = resolvePeriodRange(filter.period, filter.startDate, filter.endDate, _uiState.value.today)
         val serverSearch = _uiState.value.query.trim().takeIf(String::isNotBlank)
@@ -400,18 +479,18 @@ class HutangViewModel(
                 var totalPages = 1
                 var total = 0L
                 while (page <= totalPages && page <= MAX_AUTO_PAGES) {
-                    when (
-                        val result = purchasingRepository.getSupplierPaymentsFiltered(
-                            page = page,
-                            limit = PAGE_LIMIT,
-                            method = filter.method.apiValue,
-                            createdByUserId = filter.actorUserId,
-                            entryType = "PAYMENT",
-                            search = serverSearch,
-                            startDate = start?.toString(),
-                            endDate = end?.toString(),
-                        )
-                    ) {
+                    val result = purchasingRepository.getSupplierPaymentsFiltered(
+                        page = page,
+                        limit = PAGE_LIMIT,
+                        method = filter.method.apiValue,
+                        createdByUserId = filter.actorUserId,
+                        entryType = "PAYMENT",
+                        search = serverSearch,
+                        startDate = start?.toString(),
+                        endDate = end?.toString(),
+                    )
+                    if (gen != paymentsGen) return@launch
+                    when (result) {
                         is RepositoryResult.Success -> {
                             collected.addAll(result.data.data)
                             total = result.data.total
@@ -436,6 +515,7 @@ class HutangViewModel(
                     filter.method == TagihanPaymentMethodFilter.SEMUA &&
                     filter.actorUserId == null &&
                     serverSearch == null
+                paymentsLoaded = true
                 _uiState.update {
                     it.copy(
                         allPeriodPayments = distinct,
@@ -453,10 +533,16 @@ class HutangViewModel(
 
     private fun loadActors() {
         val repo = userRepository ?: return
-        viewModelScope.launch {
+        actorsJob?.cancel()
+        val gen = ++actorsGen
+        actorsLoaded = false
+        actorsJob = viewModelScope.launch {
             try {
-                when (val result = repo.getAllUsers()) {
+                val result = repo.getAllUsers()
+                if (gen != actorsGen) return@launch
+                when (result) {
                     is RepositoryResult.Success -> {
+                        actorsLoaded = true
                         val list = result.data.rows
                             .map { user ->
                                 TagihanPersonOption(

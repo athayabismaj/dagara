@@ -362,3 +362,12 @@ Backend, kontrak yang diusulkan. Bentuk permintaan dan jawaban tidak berubah:
 - [RENDAH] Sidik jari pemilik tidak bisa dinyalakan saat kunci otomatis "Mati", padahal PIN kini tetap diminta setiap aplikasi dibuka.
 - [RENDAH] Kunci otomatis "Mati": aplikasi yang lama di belakang lalu dimatikan Android sendiri tetap terbuka tanpa PIN, karena tidak ada
   batas waktu yang bisa dipakai.
+
+## Muat ganda saat membuka halaman (`fix/muat-ganda`)
+
+Ditunda ke fase terpisah karena menyangkut kas, versi stok, dan hasil pembayaran:
+
+- [SEDANG] `KasShiftRoute` (`app/src/main/java/id/dagara/app/ui/kasir/shift/KasShiftRoute.kt`): `KasShiftViewModel.init` dan `LifecycleEventEffect(ON_RESUME)` dapat memuat ulang shift aktif dan catatan aktivitas kas dua kali saat dibuka. Ditunda karena menyangkut kas/shift kasir.
+- [SEDANG] `SesuaikanStokRoute` (`app/src/main/java/id/dagara/app/ui/produk/sesuaikan/SesuaikanStokRoute.kt`): `SesuaikanStokViewModel.init` dan `OnScreenResumed(viewModel::refresh)` dapat memuat posisi stok dua kali saat dibuka dengan `productId`. Ditunda karena menyangkut versi stok dan deteksi perubahan stok saat mengisi.
+- [SEDANG] `HutangDetailRoute` (`app/src/main/java/id/dagara/app/ui/hutang/HutangDetailRoute.kt`): `HutangDetailViewModel.init`, `OnScreenResumed(viewModel::refreshOnResume)`, dan `viewModel.load()` di `LaunchedEffect(pendingFeedback)` dapat memicu pemuatan ganda saat dibuka maupun saat kembali setelah bayar. Ditunda karena menyangkut hasil pembayaran.
+- [RENDAH] `KasirJualRoute` & `KeranjangRoute` (`CheckoutViewModel.refreshCashSessionOnResume`): pengecekan shift aktif dan sinkronisasi terminal dapat terpanggil lagi pada `ON_RESUME` pertama. Tidak disentuh karena berbagi `CheckoutViewModel` dengan alur pembayaran dan sinkronisasi offline.

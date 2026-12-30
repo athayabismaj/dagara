@@ -17,7 +17,7 @@ import id.dagara.app.ui.common.LocalBusinessZone
 import id.dagara.app.ui.kasir.shell.KasirMenu
 import id.dagara.app.ui.kasir.shell.KasirShell
 import id.dagara.app.ui.dashboard.isOwnerPersona
-import id.dagara.app.ui.produk.shared.OnScreenResumed
+import id.dagara.app.ui.produk.shared.OnScreenReturned
 import id.dagara.app.ui.piutang.bukti.BuktiBayarHost
 import id.dagara.app.ui.piutang.bukti.buktiBayarViewModel
 import id.dagara.app.ui.statussinkron.OnSyncSucceeded
@@ -50,8 +50,9 @@ internal fun PiutangRoute(
     val capabilities = PiutangCapabilities.fromUser(sessionUser)
     val isCashier = !isOwnerPersona(sessionUser.role)
 
+    val vmKey = "piutang-${sessionUser.tenantId.orEmpty()}-${sessionUser.userId.orEmpty()}"
     val viewModel: PiutangViewModel = viewModel(
-        key = "piutang-${sessionUser.userId}",
+        key = vmKey,
         factory = PiutangViewModel.factory(
             receivableRepository = receivableRepository,
             reportsRepository = reportsRepository,
@@ -66,7 +67,7 @@ internal fun PiutangRoute(
     val state by viewModel.uiState.collectAsState()
 
     LaunchedEffect(initialTab) {
-        if (initialTab != null) {
+        if (initialTab != null && initialTab != state.activeTab) {
             viewModel.selectTab(initialTab)
         }
     }
@@ -79,7 +80,7 @@ internal fun PiutangRoute(
     }
 
     OnSyncSucceeded { viewModel.refresh() }
-    OnScreenResumed(viewModel::refreshOnResume)
+    OnScreenReturned(key = vmKey, onReturned = viewModel::refreshOnResume)
 
     val bukti = proofPrinter?.takeIf { isCashier }?.let { buktiBayarViewModel(receivableRepository, it) }
 

@@ -14,6 +14,7 @@ import id.dagara.app.data.repository.CashReconciliationRepository
 import id.dagara.app.data.repository.UserRepository
 import id.dagara.app.ui.common.LocalStoreIdentity
 import id.dagara.app.ui.common.displayStoreName
+import id.dagara.app.ui.produk.shared.OnScreenReturned
 import id.dagara.app.ui.statussinkron.OnSyncSucceeded
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -24,6 +25,7 @@ internal fun KasHarianRoute(
     cashReconciliationRepository: CashReconciliationRepository,
     userRepository: UserRepository?,
     initialTab: KasHarianTab?,
+    sessionKey: String = "",
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -32,8 +34,9 @@ internal fun KasHarianRoute(
     val storeName = LocalStoreIdentity.current.displayStoreName()
     val scope = rememberCoroutineScope()
 
+    val vmKey = "kas-harian-$sessionKey"
     val viewModel: KasHarianViewModel = viewModel(
-        key = "kas-harian",
+        key = vmKey,
         factory = KasHarianViewModel.factory(
             cashReconciliationRepository = cashReconciliationRepository,
             userRepository = userRepository,
@@ -44,12 +47,13 @@ internal fun KasHarianRoute(
 
     // Bila dibuka lewat route dengan ?tab= eksplisit (mis. kartu Kas di laci -> Shift, redirect CashExpenses -> Pengeluaran)
     LaunchedEffect(initialTab) {
-        if (initialTab != null) {
+        if (initialTab != null && initialTab != state.activeTab) {
             viewModel.selectTab(initialTab)
         }
     }
 
     OnSyncSucceeded { viewModel.refresh() }
+    OnScreenReturned(key = vmKey, onReturned = viewModel::refresh)
 
     KasHarianScreen(
         state = state,

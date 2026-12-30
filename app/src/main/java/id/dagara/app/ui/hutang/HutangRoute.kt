@@ -14,7 +14,7 @@ import id.dagara.app.data.session.SessionUser
 import id.dagara.app.ui.common.LocalBusinessZone
 import id.dagara.app.ui.common.today
 import id.dagara.app.ui.keuangan.shared.printTagihanPaymentReceipt
-import id.dagara.app.ui.produk.shared.OnScreenResumed
+import id.dagara.app.ui.produk.shared.OnScreenReturned
 import id.dagara.app.ui.statussinkron.OnSyncSucceeded
 
 @Composable
@@ -37,8 +37,9 @@ internal fun HutangRoute(
     val zone = LocalBusinessZone.current
     val capabilities = HutangCapabilities.fromUser(sessionUser)
 
+    val vmKey = "hutang-${sessionUser.tenantId.orEmpty()}-${sessionUser.userId.orEmpty()}"
     val viewModel: HutangViewModel = viewModel(
-        key = "hutang-${sessionUser.userId}",
+        key = vmKey,
         factory = HutangViewModel.factory(
             purchasingRepository = purchasingRepository,
             reportsRepository = reportsRepository,
@@ -52,7 +53,7 @@ internal fun HutangRoute(
     val state by viewModel.uiState.collectAsState()
 
     LaunchedEffect(initialTab) {
-        if (initialTab != null) {
+        if (initialTab != null && initialTab != state.activeTab) {
             viewModel.selectTab(initialTab)
         }
     }
@@ -65,7 +66,7 @@ internal fun HutangRoute(
     }
 
     OnSyncSucceeded { viewModel.refresh() }
-    OnScreenResumed(viewModel::refreshOnResume)
+    OnScreenReturned(key = vmKey, onReturned = viewModel::refreshOnResume)
 
     HutangScreen(
         state = state,

@@ -103,6 +103,10 @@ class TransaksiViewModelTest {
         assertEquals("2026-12-22", summarySaleCall.startDate)
         assertEquals("2026-12-22", summarySaleCall.endDate)
         assertEquals(1, summarySaleCall.limit)
+        assertEquals("Tab Pembelian belum dimuat sebelum dibuka", 0, purchaseCalls.size)
+
+        vm.selectTab(TransaksiTab.PEMBELIAN)
+        advanceUntilIdle()
 
         val summaryPurchaseCall = purchaseCalls.first { it.includeSummary }
         assertEquals("2026-12-01", summaryPurchaseCall.startDate)
@@ -118,7 +122,7 @@ class TransaksiViewModelTest {
         assertTrue(purchaseCalls.all { it.includeVoided })
 
         val callsBefore = purchaseCalls.size
-        vm.refreshPurchasesOnResume()
+        vm.refreshOnResume()
         advanceUntilIdle()
         assertEquals(callsBefore + 2, purchaseCalls.size)
         assertEquals(2, salesCalls.size)
@@ -157,6 +161,8 @@ class TransaksiViewModelTest {
             canViewPurchases = true,
             todayProvider = { today },
         )
+        advanceUntilIdle()
+        vm.selectTab(TransaksiTab.PEMBELIAN)
         advanceUntilIdle()
 
         assertNull(vm.uiState.value.salesSummary)

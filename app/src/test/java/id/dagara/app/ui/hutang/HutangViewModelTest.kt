@@ -47,10 +47,12 @@ class HutangViewModelTest {
         val s = vm.uiState.value
         assertEquals(3, s.suppliers.size)
         assertEquals(5_500_000L, s.agingBuckets.over60) // 3jt + 2.5jt
-        assertEquals(3, s.allPeriodPayments.size)
+        assertTrue("Tab Pembayaran belum dimuat sebelum dibuka", s.allPeriodPayments.isEmpty())
 
         vm.selectTab(HutangTab.PEMBAYARAN)
+        advanceUntilIdle()
         assertEquals(HutangTab.PEMBAYARAN, HutangTabMemory.lastTab)
+        assertEquals(3, vm.uiState.value.allPeriodPayments.size)
 
         vm.applyPaymentFilter(s.paymentFilter.copy(actorUserId = "usr-1", method = TagihanPaymentMethodFilter.TRANSFER))
         advanceUntilIdle()

@@ -65,6 +65,7 @@ internal class KasirRiwayatViewModel(private val sources: KasirRiwayatSources, s
     val uiState: StateFlow<KasirRiwayatUiState> = _uiState.asStateFlow()
 
     private var loadJob: Job? = null
+    private var loadGeneration = 0L
     private var searchJob: Job? = null
     private var previewJob: Job? = null
 
@@ -95,7 +96,7 @@ internal class KasirRiwayatViewModel(private val sources: KasirRiwayatSources, s
     }
 
     fun onResume() {
-        if (loadJob?.isActive != true) reload(isQuiet = true)
+        reload(isQuiet = true)
     }
 
     fun refresh() = reload(isQuiet = true, isPulled = true)
@@ -140,9 +141,12 @@ internal class KasirRiwayatViewModel(private val sources: KasirRiwayatSources, s
         val list = _uiState.value.list
         val pager = pager ?: return
         if (loadJob?.isActive == true || !list.hasMore || list.isOfflineData) return
+        val gen = loadGeneration
         updateList { copy(isLoadingMore = true, loadMoreError = null) }
         loadJob = viewModelScope.launch {
-            when (val result = pager.next()) {
+            val result = pager.next()
+            if (gen != loadGeneration) return@launch
+            when (result) {
                 is ServerSalesResult.Loaded -> show(result.sales)
                 is ServerSalesResult.Failed -> updateList { copy(isLoadingMore = false, loadMoreError = messageOf(result.failure)) }
                 ServerSalesResult.KeepsChanging -> updateList { copy(isLoadingMore = false, loadMoreError = KEEPS_CHANGING) }
@@ -174,6 +178,7 @@ internal class KasirRiwayatViewModel(private val sources: KasirRiwayatSources, s
     /** [isQuiet]: daftar yang sudah tampil tetap di layar, sebanyak yang sudah dimuat. */
     private fun reload(isQuiet: Boolean = false, isPulled: Boolean = false) {
         loadJob?.cancel()
+        val gen = ++loadGeneration
         val settled = justSent.keys.toSet()
         val current = pager.takeIf { isQuiet }
         if (!isQuiet) {
@@ -186,13 +191,21 @@ internal class KasirRiwayatViewModel(private val sources: KasirRiwayatSources, s
         }
         loadJob = viewModelScope.launch {
             val reversals = sources.uncertainReversals()
+            if (gen != loadGeneration) return@launch
             _uiState.update { it.copy(uncertainReversals = reversals) }
             val list = _uiState.value.list
-            if (list.filter.isThisShiftOnly) readShift()
-            if (sources.isOffline()) return@launch showPhoneOnly(list)
+            if (list.filter.isThisShiftOnly) {
+                readShift()
+                if (gen != loadGeneration) return@launch
+            }
+            val offline = sources.isOffline()
+            if (gen != loadGeneration) return@launch
+            if (offline) return@launch showPhoneOnly(list)
             if (list.filter.isThisShiftOnly && shiftServerId(shift) == null) return@launch showWithoutServer()
             val pager = current ?: ServerSalesPager { page, limit -> fetch(list, page, limit, includeSummary = true) }
-            when (val result = if (current == null) pager.first() else pager.refresh()) {
+            val result = if (current == null) pager.first() else pager.refresh()
+            if (gen != loadGeneration) return@launch
+            when (result) {
                 is ServerSalesResult.Loaded -> {
                     this@KasirRiwayatViewModel.pager = pager
                     settled.forEach(justSent::remove)
