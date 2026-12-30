@@ -424,11 +424,11 @@ private val MIN_BOTTOM_INSET = 24.dp
 @Preview(name = "Tablet mendatar", widthDp = 1180, heightDp = 820)
 @Composable
 private fun PinPagePreview() {
-    DagaraTheme { PinPage(PinPageState("Budi Santoso", "Kasir", filled = 3), PinPageActions()) }
+    DagaraTheme { PinPage(PinPageState("Kasir Pagi", "Kasir", filled = 3), PinPageActions()) }
 }
 
 @Preview(name = "Terkunci, gelap", widthDp = 390, heightDp = 844)
 @Composable
 private fun PinPageLockedPreview() {
-    DagaraTheme(darkTheme = true) { PinPage(PinPageState("Budi Santoso", "Kasir", lockedSeconds = 58), PinPageActions()) }
+    DagaraTheme(darkTheme = true) { PinPage(PinPageState("Kasir Pagi", "Kasir", lockedSeconds = 58), PinPageActions()) }
 }

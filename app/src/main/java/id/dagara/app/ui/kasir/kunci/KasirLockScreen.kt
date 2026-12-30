@@ -61,6 +61,6 @@ private fun QuickPinLockUiState.pageMessage(): PinPageMessage? {
 @Composable
 private fun KasirLockScreenPreview() {
     DagaraTheme {
-        KasirLockScreen("Budi Santoso", QuickPinLockUiState(isScreenLocked = true, pinInput = "123"), PinPageActions())
+        KasirLockScreen("Kasir Pagi", QuickPinLockUiState(isScreenLocked = true, pinInput = "123"), PinPageActions())
     }
 }
