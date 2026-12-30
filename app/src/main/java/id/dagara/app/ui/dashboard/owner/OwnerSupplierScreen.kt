@@ -14,9 +14,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -48,10 +48,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import id.dagara.app.data.model.Supplier
-import id.dagara.app.ui.auth.AlertType
-import id.dagara.app.ui.auth.AppAlert
 import id.dagara.app.ui.components.RefreshableContent
-import id.dagara.app.ui.components.TopFloatingCapsule
+import id.dagara.app.ui.components.notifications.FailureBox
 import id.dagara.app.ui.dashboard.LocalBackofficePageNavigation
 import id.dagara.app.ui.dashboard.admin.AdminDestination
 import id.dagara.app.ui.dashboard.admin.LocalAdminDestinationNavigator
@@ -59,6 +57,7 @@ import id.dagara.app.ui.suppliers.SupplierSortOrder
 import id.dagara.app.ui.suppliers.SupplierStatusFilter
 import id.dagara.app.ui.suppliers.SupplierUiState
 import id.dagara.app.ui.theme.Brand
+import id.dagara.app.ui.theme.DagaraTheme
 import id.dagara.app.ui.theme.FieldErrorColor
 import id.dagara.app.ui.theme.Muted
 import id.dagara.app.ui.theme.OnBrand
@@ -69,7 +68,7 @@ import id.dagara.app.ui.theme.OwnerTabletSheetBg
 import id.dagara.app.ui.theme.OwnerTextMuted
 import id.dagara.app.ui.theme.OwnerTextPrimary
 import id.dagara.app.ui.theme.SurfaceWhite
-import id.dagara.app.ui.theme.DagaraTheme
+import id.dagara.app.ui.theme.rememberDagaraColors
 
 private val OWNER_SUPPLIER_DATA_TABLET_BREAKPOINT = OWNER_SECONDARY_TABLET_BREAKPOINT
 
@@ -228,13 +227,6 @@ internal fun OwnerSupplierRoute(
         isFiltered = isFiltered
     )
 
-    var pendingToastMessage by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(Unit) {
-        OwnerSupplierToastBridge.consumePendingSuccess()?.let {
-            pendingToastMessage = it
-        }
-    }
-
     Box(modifier = Modifier.fillMaxSize()) {
         RefreshableContent(
             isRefreshing = uiState.isLoading && accumulatedSuppliers.isNotEmpty(),
@@ -334,28 +326,19 @@ internal fun OwnerSupplierRoute(
             }
         }
 
-        TopFloatingCapsule(
-            message = if (!hasError) uiState.message else null,
-            error = if (hasError && !isInitialError && accumulatedSuppliers.isEmpty()) uiState.message else null,
-            onDismiss = onDismissMessage,
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .statusBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 20.dp)
-                .zIndex(99f)
-        )
-
-        AppAlert(
-            type = AlertType.Success,
-            title = pendingToastMessage.orEmpty(),
-            message = "",
-            visible = !pendingToastMessage.isNullOrBlank(),
-            onDismiss = { pendingToastMessage = null },
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(horizontal = 16.dp, vertical = 24.dp)
-                .zIndex(99f)
-        )
+        val listError = uiState.message.takeIf { hasError && !isInitialError && accumulatedSuppliers.isEmpty() }
+        if (listError != null) {
+            FailureBox(
+                message = listError,
+                colors = rememberDagaraColors(),
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .statusBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 20.dp)
+                    .zIndex(99f),
+                onClose = onDismissMessage,
+            )
+        }
     }
 }
 

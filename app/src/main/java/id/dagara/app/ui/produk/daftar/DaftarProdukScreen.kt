@@ -42,7 +42,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.dagara.app.data.model.CatalogPriceCondition
 import id.dagara.app.data.model.ProductCatalogSummary
-import id.dagara.app.ui.auth.AlertType
 import id.dagara.app.ui.auth.AppAlert
 import id.dagara.app.ui.components.RefreshableContent
 import id.dagara.app.ui.components.notifications.isReduceMotionEnabled
@@ -182,7 +181,6 @@ internal fun DaftarProdukScreen(
             )
         }
         AppAlert(
-            type = AlertType.Error,
             title = "Gagal memuat produk",
             message = state.error.orEmpty(),
             actionLabel = "Coba lagi",

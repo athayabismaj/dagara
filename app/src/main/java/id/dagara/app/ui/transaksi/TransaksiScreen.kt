@@ -49,7 +49,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import id.dagara.app.ui.auth.AlertType
 import id.dagara.app.ui.auth.AppAlert
 import id.dagara.app.ui.components.RefreshableContent
 import id.dagara.app.ui.dashboard.owner.DashboardNavDestination
@@ -177,7 +176,6 @@ internal fun TransaksiScreen(
         },
         overlayContent = { layoutMode ->
             AppAlert(
-                type = AlertType.Error,
                 title = "Gagal memuat transaksi",
                 message = activeError.orEmpty(),
                 actionLabel = "Coba lagi",

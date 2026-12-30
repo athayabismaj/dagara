@@ -104,12 +104,7 @@ class CsvImportViewModel(
             _uiState.update { it.copy(isDownloadingTemplate = true, errorMessage = null, successMessage = null) }
             when (val res = importRepository.downloadTemplate(type)) {
                 is RepositoryResult.Success -> {
-                    _uiState.update {
-                        it.copy(
-                            isDownloadingTemplate = false,
-                            successMessage = "Template siap disimpan.",
-                        )
-                    }
+                    _uiState.update { it.copy(isDownloadingTemplate = false) }
                     onTemplateReady(res.data, type.defaultTemplateFilename)
                 }
                 is RepositoryResult.Error -> _uiState.update {
@@ -118,7 +113,7 @@ class CsvImportViewModel(
                 is RepositoryResult.Exception -> _uiState.update {
                     it.copy(
                         isDownloadingTemplate = false,
-                        errorMessage = "Template CSV gagal diunduh karena koneksi bermasalah.",
+                        errorMessage = "Contoh berkas gagal diunduh karena internet bermasalah.",
                     )
                 }
             }
@@ -196,7 +191,7 @@ class CsvImportViewModel(
                 is RepositoryResult.Exception -> _uiState.update {
                     it.copy(
                         isCommitting = false,
-                        errorMessage = "Impor CSV gagal karena koneksi bermasalah.",
+                        errorMessage = "Impor gagal karena internet bermasalah.",
                     )
                 }
             }
@@ -223,7 +218,7 @@ class CsvImportViewModel(
                     it.copy(
                         isPreviewing = false,
                         preview = null,
-                        errorMessage = "Pratinjau CSV gagal karena koneksi bermasalah.",
+                        errorMessage = "Pratinjau berkas gagal karena internet bermasalah.",
                     )
                 }
             }
@@ -233,11 +228,11 @@ class CsvImportViewModel(
     private fun buildCommitSummary(type: CsvImportType, result: CsvImportCommitResult): String {
         return when (type) {
             CsvImportType.PRODUCTS ->
-                "${result.importedCount} produk, ${result.restoredCount} dipulihkan, ${result.openingBalancesCount} saldo awal berhasil diimpor."
-            CsvImportType.CUSTOMERS -> "${result.importedCount} pelanggan berhasil diimpor."
-            CsvImportType.SUPPLIERS -> "${result.importedCount} supplier berhasil diimpor."
-            CsvImportType.RECEIVABLES_OPENING -> "${result.importedCount} saldo awal piutang berhasil diimpor."
-            CsvImportType.PAYABLES_OPENING -> "${result.importedCount} saldo awal hutang berhasil diimpor."
+                "${result.importedCount} produk · ${result.restoredCount} dipulihkan · ${result.openingBalancesCount} saldo awal"
+            CsvImportType.CUSTOMERS -> "${result.importedCount} pelanggan"
+            CsvImportType.SUPPLIERS -> "${result.importedCount} supplier"
+            CsvImportType.RECEIVABLES_OPENING -> "${result.importedCount} saldo awal piutang"
+            CsvImportType.PAYABLES_OPENING -> "${result.importedCount} saldo awal hutang"
         }
     }
 

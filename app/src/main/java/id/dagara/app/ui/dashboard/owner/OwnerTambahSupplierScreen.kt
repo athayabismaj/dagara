@@ -54,7 +54,6 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import id.dagara.app.data.remote.UserFacingErrorMapper
-import id.dagara.app.ui.auth.AlertType
 import id.dagara.app.ui.auth.AppAlert
 import id.dagara.app.ui.auth.RingsPattern
 import id.dagara.app.ui.dashboard.admin.AdminDestination
@@ -145,9 +144,6 @@ internal fun OwnerTambahSupplierRoute(
 
     LaunchedEffect(uiState.isSaved) {
         if (uiState.isSaved) {
-            OwnerSupplierToastBridge.setPendingSuccess(
-                if (isEditMode) "Perubahan supplier disimpan" else "Supplier ditambahkan"
-            )
             onSavedReset()
             onCancel()
         }
@@ -281,7 +277,6 @@ internal fun OwnerTambahSupplierRoute(
         val showGenericToast = serverTarget == TambahSupplierServerTarget.GENERIC_TOAST && !dismissedToast
         if (showNetworkToast || showGenericToast) {
             AppAlert(
-                type = AlertType.Error,
                 title = if (showNetworkToast) "Tidak dapat terhubung" else "Gagal menyimpan supplier",
                 message = uiState.message.orEmpty(),
                 actionLabel = if (showNetworkToast) "Coba lagi" else null,

@@ -36,7 +36,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 import id.dagara.app.data.media.ImageSize
-import id.dagara.app.ui.auth.AlertType
 import id.dagara.app.ui.auth.AppAlert
 import id.dagara.app.ui.components.RefreshableContent
 import id.dagara.app.ui.components.notifications.FailureBox
@@ -147,7 +146,6 @@ internal fun DetailProdukScreen(
             if (state.detail != null && state.access.canManage) EditBar(isTablet, colors, actions.onEdit)
         }
         AppAlert(
-            type = AlertType.Error,
             title = "Gagal memuat produk",
             message = state.error.orEmpty(),
             actionLabel = "Coba lagi",

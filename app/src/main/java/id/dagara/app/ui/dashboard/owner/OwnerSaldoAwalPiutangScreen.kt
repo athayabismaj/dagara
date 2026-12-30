@@ -7,8 +7,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -24,15 +24,16 @@ import androidx.compose.ui.zIndex
 import id.dagara.app.data.model.Customer
 import id.dagara.app.data.model.CustomerReceivableSummary
 import id.dagara.app.ui.common.parseWholeRupiahInput
-import id.dagara.app.ui.components.TopFloatingCapsule
+import id.dagara.app.ui.components.notifications.FailureBox
 import id.dagara.app.ui.dashboard.LocalBackofficePageNavigation
 import id.dagara.app.ui.dashboard.admin.AdminDestination
 import id.dagara.app.ui.dashboard.admin.LocalAdminDestinationNavigator
 import id.dagara.app.ui.receivables.ReceivableUiState
 import id.dagara.app.ui.theme.Brand
+import id.dagara.app.ui.theme.DagaraTheme
 import id.dagara.app.ui.theme.Ink
 import id.dagara.app.ui.theme.Muted
-import id.dagara.app.ui.theme.DagaraTheme
+import id.dagara.app.ui.theme.rememberDagaraColors
 import java.math.BigDecimal
 
 /**
@@ -103,16 +104,16 @@ internal fun OwnerSaldoAwalPiutangRoute(
         )
 
         if (uiState.errorMessage != null) {
-            TopFloatingCapsule(
-                message = null,
-                error = uiState.errorMessage,
-                onDismiss = onDismissError,
+            FailureBox(
+                message = uiState.errorMessage.orEmpty(),
+                colors = rememberDagaraColors(),
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .statusBarsPadding()
                     .padding(start = 16.dp, end = 16.dp, bottom = 88.dp)
-                    .zIndex(99f)
-                    .testTag("opening-receivable-error-toast")
+                    .zIndex(99f),
+                testTag = "opening-receivable-error-toast",
+                onClose = onDismissError,
             )
         }
     }

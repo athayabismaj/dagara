@@ -54,20 +54,6 @@ import id.dagara.app.ui.theme.DagaraTheme
 import id.dagara.app.ui.users.StaffStatus
 import id.dagara.app.ui.users.UserManagementUiState
 
-internal object OwnerUserToastBridge {
-    private var pendingMessage: String? = null
-
-    fun setPendingSuccess(message: String) {
-        pendingMessage = message
-    }
-
-    fun consumePendingSuccess(): String? {
-        val value = pendingMessage
-        pendingMessage = null
-        return value
-    }
-}
-
 @Immutable
 internal data class UserEmptySummaryUiState(
     val totalUsers: Long = 0L,

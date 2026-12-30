@@ -16,9 +16,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListState
@@ -57,13 +57,14 @@ import id.dagara.app.ui.audit.AdminOperationalAuditUiState
 import id.dagara.app.ui.audit.operationalModule
 import id.dagara.app.ui.audit.operationalTitle
 import id.dagara.app.ui.components.RefreshableContent
-import id.dagara.app.ui.components.TopFloatingCapsule
+import id.dagara.app.ui.components.notifications.FailureBox
 import id.dagara.app.ui.dashboard.LocalBackofficePageNavigation
 import id.dagara.app.ui.dashboard.admin.AdminDestination
 import id.dagara.app.ui.dashboard.admin.LocalAdminDestinationNavigator
 import id.dagara.app.ui.theme.Brand
 import id.dagara.app.ui.theme.BrandTint
 import id.dagara.app.ui.theme.ChipBg
+import id.dagara.app.ui.theme.DagaraTheme
 import id.dagara.app.ui.theme.FieldErrorColor
 import id.dagara.app.ui.theme.Ink
 import id.dagara.app.ui.theme.Muted
@@ -73,7 +74,7 @@ import id.dagara.app.ui.theme.OwnerDivider
 import id.dagara.app.ui.theme.OwnerQuickActionSurface
 import id.dagara.app.ui.theme.OwnerTextMuted
 import id.dagara.app.ui.theme.SurfaceWhite
-import id.dagara.app.ui.theme.DagaraTheme
+import id.dagara.app.ui.theme.rememberDagaraColors
 
 private val AUDIT_DETAIL_SHEET_BREAKPOINT = 840.dp
 private val AuditErrorSoftBg = Color(0xFFFDF0F3)
@@ -254,15 +255,15 @@ internal fun OwnerRiwayatAktivitasRoute(
         }
 
         if (transientError != null) {
-            TopFloatingCapsule(
-                message = null,
-                error = transientError,
-                onDismiss = onDismissError,
+            FailureBox(
+                message = transientError.orEmpty(),
+                colors = rememberDagaraColors(),
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .statusBarsPadding()
                     .padding(horizontal = 16.dp, vertical = 20.dp)
-                    .zIndex(99f)
+                    .zIndex(99f),
+                onClose = onDismissError,
             )
         }
     }

@@ -57,7 +57,6 @@ import id.dagara.app.data.repository.OfflineDashboardRepository
 import id.dagara.app.data.repository.v1.OnboardingRepository
 import id.dagara.app.data.repository.v1.OwnerSyncReviewRepository
 import id.dagara.app.data.repository.v1.ReportsRepository
-import id.dagara.app.ui.auth.AlertType
 import id.dagara.app.ui.auth.AppAlert
 import id.dagara.app.ui.auth.LocalOwnerSwitchTenant
 import id.dagara.app.ui.common.LocalStoreIdentity
@@ -637,7 +636,6 @@ internal fun DashboardScreenContent(
         }
 
         AppAlert(
-            type = AlertType.Error,
             title = "Gagal memuat data",
             message = state.error.orEmpty(),
             actionLabel = "Coba lagi",

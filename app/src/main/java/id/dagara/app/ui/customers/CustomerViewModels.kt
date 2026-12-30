@@ -115,7 +115,6 @@ class CustomerListViewModel(
                     _uiState.update {
                         it.copy(
                             isMutating = false,
-                            message = "Pelanggan ${customer.name} berhasil dinonaktifkan."
                         )
                     }
                     loadCustomers()

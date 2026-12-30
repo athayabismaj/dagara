@@ -241,7 +241,6 @@ class QuotationsViewModel(
                         it.copy(
                             isMutating = false,
                             selectedDetail = if (it.selectedDetail?.id == id) updated else it.selectedDetail,
-                            actionMessage = "Penawaran ${updated.quotationNumber} ditandai ${updated.status.displayLabel}.",
                         )
                     }
                     loadQuotations(_uiState.value.page)

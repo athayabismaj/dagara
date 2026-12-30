@@ -31,7 +31,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.dagara.app.data.model.OutletSummary
-import id.dagara.app.ui.auth.AlertType
 import id.dagara.app.ui.auth.AppAlert
 import id.dagara.app.ui.components.RefreshableContent
 import id.dagara.app.ui.components.notifications.isReduceMotionEnabled
@@ -112,7 +111,6 @@ internal fun MutasiStokScreen(
             if (state.card != null) AdjustBar(isTablet, colors, actions.onAdjustStock)
         }
         AppAlert(
-            type = AlertType.Error,
             title = "Gagal memuat mutasi",
             message = state.error.orEmpty(),
             actionLabel = "Coba lagi",

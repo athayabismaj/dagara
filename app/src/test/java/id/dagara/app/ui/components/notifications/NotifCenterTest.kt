@@ -46,6 +46,24 @@ class NotifCenterTest {
     }
 
     @Test
+    fun `notif yang ditarik hilang dari layar maupun antrean`() = runTest {
+        val center = center()
+        val pertama = berhasil("Pertama")
+        val kedua = berhasil("Kedua")
+        center.show(pertama)
+        center.show(kedua)
+        center.show(berhasil("Ketiga"))
+
+        center.retract(kedua)
+        assertEquals("Pertama", center.title())
+        center.retract(pertama)
+
+        assertEquals("Ketiga", center.title())
+        passes(3_000)
+        assertNull(center.current.value)
+    }
+
+    @Test
     fun `satu per satu dan tidak ada yang dibuang`() = runTest {
         val center = center()
         val seen = mutableListOf<String>()

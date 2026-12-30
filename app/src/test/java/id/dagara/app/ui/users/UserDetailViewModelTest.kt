@@ -119,7 +119,7 @@ class UserDetailViewModelTest {
 
         viewModel.changePassword("barokah25", "barokah25")
         advanceUntilIdle()
-        assertEquals("Kata sandi berhasil diperbarui", viewModel.uiState.value.credentialSuccessMessage)
+        assertEquals("Kata sandi diganti", viewModel.uiState.value.credentialSuccessMessage)
         assertEquals("barokah25", repo.lastResetPassword)
 
         viewModel.clearCredentialMessages()
@@ -143,7 +143,7 @@ class UserDetailViewModelTest {
         viewModel.clearCredentialMessages()
         viewModel.changePin("357924", "357924")
         advanceUntilIdle()
-        assertEquals("PIN transaksi berhasil diperbarui", viewModel.uiState.value.credentialSuccessMessage)
+        assertEquals("PIN diganti", viewModel.uiState.value.credentialSuccessMessage)
         assertEquals("357924", repo.lastResetPin)
     }
 

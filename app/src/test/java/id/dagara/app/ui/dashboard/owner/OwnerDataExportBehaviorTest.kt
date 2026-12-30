@@ -1,6 +1,7 @@
 package id.dagara.app.ui.dashboard.owner
 
 import android.app.Application
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
@@ -12,9 +13,13 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.dp
 import id.dagara.app.data.model.CsvDelimiterOption
 import id.dagara.app.data.model.ExportCsvType
+import id.dagara.app.ui.components.notifications.LocalNotifCenter
+import id.dagara.app.ui.components.notifications.NotifCenter
 import id.dagara.app.ui.export.DataExportUiState
 import id.dagara.app.ui.theme.DagaraTheme
 import java.time.LocalDate
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -31,6 +36,8 @@ class OwnerDataExportBehaviorTest {
 
     @get:Rule
     val composeRule = createComposeRule()
+
+    private val center = NotifCenter(CoroutineScope(Dispatchers.Unconfined))
 
     @Test
     @Config(qualifiers = "w390dp-h844dp")
@@ -102,14 +109,14 @@ class OwnerDataExportBehaviorTest {
     fun exportingStateShowsProgressBlocksOtherClicksAndDisplaysFeedback() {
         val exportedTypes = mutableListOf<ExportCsvType>()
 
-        composeRule.setContent {
+        composeRule.setContent { CompositionLocalProvider(LocalNotifCenter provides center) {
             DagaraTheme {
                 OwnerDataExportScreen(
                     uiState = DataExportUiState(
                         startDate = "2026-11-05",
                         endDate = "2026-12-04",
                         exportingType = ExportCsvType.PAYMENTS,
-                        exportMessage = "Ekspor Pembayaran berhasil disimpan",
+                        exportMessage = "Pembayaran (titik koma)",
                         isError = false,
                     ),
                     onDateRangeChanged = { _, _ -> },
@@ -119,10 +126,12 @@ class OwnerDataExportBehaviorTest {
                     onNavSelect = {},
                 )
             }
-        }
+        } }
 
-        composeRule.onNodeWithTag("data-export-feedback").assertIsDisplayed()
-        composeRule.onNodeWithText("Ekspor Pembayaran berhasil disimpan").assertIsDisplayed()
+        composeRule.waitForIdle()
+        assertEquals("Berkas tersimpan", center.current.value?.notif?.title)
+        assertEquals("Pembayaran (titik koma)", center.current.value?.notif?.detail)
+        composeRule.onNodeWithTag("data-export-feedback").assertDoesNotExist()
 
         composeRule.onNodeWithTag("data-export-lazy-list")
             .performScrollToNode(hasTestTag("data-export-item-payments"))

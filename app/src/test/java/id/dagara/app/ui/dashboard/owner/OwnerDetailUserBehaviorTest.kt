@@ -1,6 +1,8 @@
 package id.dagara.app.ui.dashboard.owner
 
 import android.app.Application
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -14,15 +16,20 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
+import id.dagara.app.ui.components.notifications.LocalNotifCenter
+import id.dagara.app.ui.components.notifications.NotifCenter
 import id.dagara.app.ui.theme.DagaraTheme
 import id.dagara.app.ui.users.StaffStatus
 import id.dagara.app.ui.users.UserDetailUiState
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -40,11 +47,14 @@ class OwnerDetailUserBehaviorTest {
     @get:Rule
     val composeRule = createComposeRule()
 
+    private val center = NotifCenter(CoroutineScope(Dispatchers.Unconfined))
+
+    private fun setContentWithNotif(content: @Composable () -> Unit) =
+        composeRule.setContent { CompositionLocalProvider(LocalNotifCenter provides center, content = content) }
+
     @Test
     @Config(qualifiers = "w390dp-h880dp-mdpi")
     fun phoneDetailShowsUserInfoCopyUsernameActionsAndDeactivateFlow() {
-        OwnerUserToastBridge.consumePendingSuccess()
-
         var state by mutableStateOf(
             UserDetailUiState(
                 staff = sampleDetailUser(isActive = true),
@@ -57,7 +67,7 @@ class OwnerDetailUserBehaviorTest {
         var submittedPin: Pair<String, String>? = null
         var deactivateCount = 0
 
-        composeRule.setContent {
+        setContentWithNotif {
             DagaraTheme {
                 OwnerDetailUserRoute(
                     uiState = state,
@@ -66,11 +76,11 @@ class OwnerDetailUserBehaviorTest {
                     onEditUserClick = { editedId = it },
                     onChangePassword = { newPass, confirmPass ->
                         submittedPassword = newPass to confirmPass
-                        state = state.copy(credentialSuccessMessage = "Kata sandi berhasil diperbarui")
+                        state = state.copy(credentialSuccessMessage = "Kata sandi diganti")
                     },
                     onChangePin = { newPin, confirmPin ->
                         submittedPin = newPin to confirmPin
-                        state = state.copy(credentialSuccessMessage = "PIN transaksi berhasil diperbarui")
+                        state = state.copy(credentialSuccessMessage = "PIN diganti")
                     },
                     onClearCredentialMessages = {
                         state = state.copy(credentialErrorMessage = null, credentialSuccessMessage = null)
@@ -118,9 +128,9 @@ class OwnerDetailUserBehaviorTest {
         composeRule.onNodeWithTag("detail-user-last-login").assertTextEquals("15 menit lalu")
         composeRule.onNodeWithTag("detail-user-status").assertTextEquals("Aktif")
 
-        // Copy username toast
+        // Menyalin: tombolnya yang berubah
         composeRule.onNodeWithTag("detail-user-copy-username-btn").performClick()
-        composeRule.onNodeWithTag("detail-user-copy-toast").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Disalin").assertExists()
 
         // Edit button
         composeRule.onNodeWithTag("detail-user-edit-btn").performClick()
@@ -137,7 +147,7 @@ class OwnerDetailUserBehaviorTest {
         composeRule.onNodeWithTag("credential-save").assertIsEnabled().performClick()
         composeRule.waitForIdle()
         assertEquals("barokah25" to "barokah25", submittedPassword)
-        composeRule.onNodeWithText("Kata sandi berhasil diperbarui").assertIsDisplayed()
+        assertEquals("Kata sandi diganti", center.current.value?.notif?.title)
 
         // Ubah PIN transaksi modal (2 steps: Buat PIN baru -> Ulangi PIN baru)
         composeRule.onNodeWithTag("detail-user-pin-btn").performScrollTo().performClick()
@@ -156,7 +166,8 @@ class OwnerDetailUserBehaviorTest {
         }
         composeRule.waitForIdle()
         assertEquals("357924" to "357924", submittedPin)
-        composeRule.onNodeWithText("PIN transaksi berhasil diperbarui").assertIsDisplayed()
+        composeRule.runOnIdle { center.current.value?.takeIf { it.notif.title == "Kata sandi diganti" }?.let { center.dismiss(it.id) } }
+        assertEquals("PIN diganti", center.current.value?.notif?.title)
 
         // Deactivate flow
         composeRule.onNodeWithTag("detail-user-deactivate-btn").performScrollTo().performClick()
@@ -171,14 +182,11 @@ class OwnerDetailUserBehaviorTest {
 
         assertEquals(1, deactivateCount)
         assertEquals(1, backCount)
-        assertEquals("Pengguna dinonaktifkan", OwnerUserToastBridge.consumePendingSuccess())
     }
 
     @Test
     @Config(qualifiers = "w1024dp-h768dp-mdpi")
     fun tabletLayoutReactivatesInactiveUserAndSupportsUndo() {
-        OwnerUserToastBridge.consumePendingSuccess()
-
         var state by mutableStateOf(
             UserDetailUiState(
                 staff = sampleDetailUser(isActive = false).copy(
@@ -191,7 +199,7 @@ class OwnerDetailUserBehaviorTest {
         var activateCount = 0
         var undoCount = 0
 
-        composeRule.setContent {
+        setContentWithNotif {
             DagaraTheme {
                 OwnerDetailUserRoute(
                     uiState = state,
@@ -237,9 +245,9 @@ class OwnerDetailUserBehaviorTest {
 
         assertEquals(1, activateCount)
         composeRule.onNodeWithTag("detail-user-status").assertTextEquals("Aktif")
-        composeRule.onNodeWithTag("detail-user-reactivated-toast").assertIsDisplayed()
+        assertEquals("Pengguna diaktifkan", center.current.value?.notif?.title)
 
-        composeRule.onNodeWithText("Batalkan").performClick()
+        composeRule.runOnIdle { center.current.value!!.notif.action!!.run() }
         composeRule.waitForIdle()
         assertEquals(1, undoCount)
         composeRule.onNodeWithTag("detail-user-status").assertTextEquals("Nonaktif")
@@ -256,7 +264,7 @@ class OwnerDetailUserBehaviorTest {
         )
         var retryCount = 0
 
-        composeRule.setContent {
+        setContentWithNotif {
             DagaraTheme {
                 OwnerDetailUserRoute(
                     uiState = state,

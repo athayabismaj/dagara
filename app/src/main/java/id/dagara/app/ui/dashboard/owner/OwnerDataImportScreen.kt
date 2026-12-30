@@ -35,7 +35,10 @@ import id.dagara.app.data.model.OutletSummary
 import id.dagara.app.data.repository.v1.CsvImportPreviewData
 import id.dagara.app.data.repository.v1.CsvImportRowError
 import id.dagara.app.data.repository.v1.CsvImportType
-import id.dagara.app.ui.components.TopFloatingCapsule
+import id.dagara.app.ui.components.notifications.FailureBox
+import id.dagara.app.ui.components.notifications.Notif
+import id.dagara.app.ui.components.notifications.NotifKind
+import id.dagara.app.ui.components.notifications.NotifOnce
 import id.dagara.app.ui.csvimport.CsvImportUiState
 import id.dagara.app.ui.theme.Brand
 import id.dagara.app.ui.theme.BrandTint
@@ -46,6 +49,7 @@ import id.dagara.app.ui.theme.OnBrand
 import id.dagara.app.ui.theme.OwnerBorder
 import id.dagara.app.ui.theme.OwnerOnGreenMuted
 import id.dagara.app.ui.theme.SurfaceWhite
+import id.dagara.app.ui.theme.rememberDagaraColors
 
 @Composable
 internal fun OwnerDataImportScreen(
@@ -205,18 +209,18 @@ internal fun OwnerDataImportScreen(
             }
         }
 
-        val bannerMessage = uiState.successMessage
-        val bannerError = uiState.errorMessage
-        if (!bannerMessage.isNullOrBlank() || !bannerError.isNullOrBlank()) {
-            TopFloatingCapsule(
-                message = bannerMessage,
-                error = bannerError,
-                onDismiss = onDismissMessage,
+        NotifOnce(uiState.successMessage, onDismissMessage) { Notif(NotifKind.BERHASIL, "Impor selesai", it) }
+        val importError = uiState.errorMessage
+        if (!importError.isNullOrBlank()) {
+            FailureBox(
+                message = importError,
+                colors = rememberDagaraColors(),
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .statusBarsPadding()
                     .padding(horizontal = 16.dp, vertical = 20.dp)
                     .zIndex(99f),
+                onClose = onDismissMessage,
             )
         }
     }

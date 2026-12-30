@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -37,6 +39,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import id.dagara.app.ui.components.notifications.rememberCopiedFlag
 import id.dagara.app.ui.theme.Ink
 import id.dagara.app.ui.theme.Muted
 import id.dagara.app.ui.theme.OnBrand
@@ -268,6 +271,7 @@ internal fun InfoRow(
     copyTestTag: String = "info-row-copy-btn",
     valueTestTag: String? = null
 ) {
+    val copied = rememberCopiedFlag()
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -318,14 +322,17 @@ internal fun InfoRow(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
                             role = Role.Button,
-                            onClick = onCopyClick
+                            onClick = {
+                                onCopyClick()
+                                copied.mark()
+                            }
                         )
-                        .semantics { contentDescription = copyContentDescription }
+                        .semantics { contentDescription = if (copied.isCopied) "Disalin" else copyContentDescription }
                         .testTag(copyTestTag),
                     contentAlignment = Alignment.Center
                 ) {
                     OwnerVectorIcon(
-                        imageVector = OwnerIcons.Copy,
+                        imageVector = if (copied.isCopied) Icons.Outlined.Check else OwnerIcons.Copy,
                         tint = Muted,
                         size = 18.dp
                     )

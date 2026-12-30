@@ -1,6 +1,8 @@
 package id.dagara.app.ui.dashboard.owner
 
 import android.app.Application
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -12,13 +14,18 @@ import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
+import id.dagara.app.ui.components.notifications.LocalNotifCenter
+import id.dagara.app.ui.components.notifications.NotifCenter
 import id.dagara.app.ui.suppliers.SupplierDetailUiState
 import id.dagara.app.ui.theme.DagaraTheme
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -36,11 +43,14 @@ class OwnerDetailSupplierBehaviorTest {
     @get:Rule
     val composeRule = createComposeRule()
 
+    private val center = NotifCenter(CoroutineScope(Dispatchers.Unconfined))
+
+    private fun setContentWithNotif(content: @Composable () -> Unit) =
+        composeRule.setContent { CompositionLocalProvider(LocalNotifCenter provides center, content = content) }
+
     @Test
     @Config(qualifiers = "w390dp-h880dp-mdpi")
     fun phoneDetailShowsSupplierInfoCopyPhoneEditAndDeactivateFlow() {
-        OwnerSupplierToastBridge.consumePendingSuccess()
-
         var state by mutableStateOf(
             SupplierDetailUiState(
                 supplier = sampleDetailSupplier(isActive = true),
@@ -51,7 +61,7 @@ class OwnerDetailSupplierBehaviorTest {
         var editedId: String? = null
         var deactivateConfirmCount = 0
 
-        composeRule.setContent {
+        setContentWithNotif {
             DagaraTheme {
                 OwnerDetailSupplierRoute(
                     uiState = state,
@@ -106,9 +116,9 @@ class OwnerDetailSupplierBehaviorTest {
         composeRule.onNodeWithTag("detail-supplier-status-dot").assertIsDisplayed()
         composeRule.onNodeWithTag("detail-supplier-status").assertTextEquals("Aktif")
 
-        // Copy phone shows toast
+        // Menyalin: tombolnya yang berubah
         composeRule.onNodeWithTag("detail-supplier-copy-phone-btn").performClick()
-        composeRule.onNodeWithTag("detail-supplier-copy-toast").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Disalin").assertExists()
 
         // Edit button routes with supplier ID
         composeRule.onNodeWithTag("detail-supplier-edit-btn").performClick()
@@ -129,14 +139,11 @@ class OwnerDetailSupplierBehaviorTest {
         composeRule.waitForIdle()
         assertEquals(1, deactivateConfirmCount)
         assertEquals(1, backCount)
-        assertEquals("Supplier dinonaktifkan", OwnerSupplierToastBridge.consumePendingSuccess())
     }
 
     @Test
     @Config(qualifiers = "w1024dp-h768dp-mdpi")
     fun tabletLayoutShowsNavRailAndReactivatesInactiveSupplierWithUndo() {
-        OwnerSupplierToastBridge.consumePendingSuccess()
-
         var state by mutableStateOf(
             SupplierDetailUiState(
                 supplier = sampleDetailSupplier(isActive = false).copy(
@@ -150,7 +157,7 @@ class OwnerDetailSupplierBehaviorTest {
         var activateCount = 0
         var undoCount = 0
 
-        composeRule.setContent {
+        setContentWithNotif {
             DagaraTheme {
                 OwnerDetailSupplierRoute(
                     uiState = state,
@@ -201,9 +208,9 @@ class OwnerDetailSupplierBehaviorTest {
         composeRule.waitForIdle()
         assertEquals(1, activateCount)
         composeRule.onNodeWithTag("detail-supplier-status").assertTextEquals("Aktif")
-        composeRule.onNodeWithTag("detail-supplier-reactivated-toast").assertIsDisplayed()
+        assertEquals("Supplier diaktifkan", center.current.value?.notif?.title)
 
-        composeRule.onNodeWithText("Batalkan").performClick()
+        composeRule.runOnIdle { center.current.value!!.notif.action!!.run() }
         composeRule.waitForIdle()
         assertEquals(1, undoCount)
         composeRule.onNodeWithTag("detail-supplier-status").assertTextEquals("Nonaktif")
@@ -215,7 +222,7 @@ class OwnerDetailSupplierBehaviorTest {
         var canManage by mutableStateOf(true)
         var online by mutableStateOf(false)
 
-        composeRule.setContent {
+        setContentWithNotif {
             DagaraTheme {
                 OwnerDetailSupplierRoute(
                     uiState = SupplierDetailUiState(
@@ -253,7 +260,7 @@ class OwnerDetailSupplierBehaviorTest {
         var state by mutableStateOf(SupplierDetailUiState(supplier = null, isLoading = true))
         var retryCount = 0
 
-        composeRule.setContent {
+        setContentWithNotif {
             DagaraTheme {
                 OwnerDetailSupplierRoute(
                     uiState = state,

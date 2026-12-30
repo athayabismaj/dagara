@@ -39,7 +39,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.dagara.app.data.model.OutletSummary
 import id.dagara.app.data.model.StockListItem
-import id.dagara.app.ui.auth.AlertType
 import id.dagara.app.ui.auth.AppAlert
 import id.dagara.app.ui.components.RefreshableContent
 import id.dagara.app.ui.components.notifications.isReduceMotionEnabled
@@ -194,7 +193,6 @@ internal fun StokScreen(
             )
         }
         AppAlert(
-            type = AlertType.Error,
             title = "Gagal memuat stok",
             message = state.error.orEmpty(),
             actionLabel = "Coba lagi",

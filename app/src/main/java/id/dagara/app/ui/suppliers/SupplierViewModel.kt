@@ -129,7 +129,7 @@ class SupplierViewModel(
             _uiState.update { it.copy(isSaving = true, message = null) }
             when (val result = purchasingRepository.deleteSupplier(supplier.id)) {
                 is RepositoryResult.Success -> {
-                    _uiState.update { it.copy(isSaving = false, message = "Supplier berhasil dinonaktifkan.") }
+                    _uiState.update { it.copy(isSaving = false) }
                     loadSuppliers(page = 1)
                 }
                 is RepositoryResult.Error -> setMessage(result.message)
@@ -169,7 +169,7 @@ class SupplierViewModel(
     private fun handleSavedResult(result: RepositoryResult<Supplier>) {
         when (result) {
             is RepositoryResult.Success -> {
-                _uiState.update { it.clearedForm(message = "Supplier berhasil disimpan.").copy(isSaved = true) }
+                _uiState.update { it.clearedForm().copy(isSaved = true) }
                 loadSuppliers()
             }
             is RepositoryResult.Error -> setMessage(result.message)
@@ -185,7 +185,7 @@ class SupplierViewModel(
         _uiState.update { it.copy(isSaving = false, isLoading = loading, message = message) }
     }
 
-    private fun SupplierUiState.clearedForm(message: String?): SupplierUiState {
+    private fun SupplierUiState.clearedForm(message: String? = null): SupplierUiState {
         return copy(
             editingSupplier = null,
             nameInput = "",

@@ -56,17 +56,16 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import id.dagara.app.ui.components.window.Dialog
 import id.dagara.app.DagaraApplication
 import id.dagara.app.data.model.Customer
 import id.dagara.app.data.remote.UserFacingErrorMapper
 import id.dagara.app.data.sync.BackendStatus
 import id.dagara.app.data.sync.OfflineStatus
-import id.dagara.app.ui.auth.AlertType
 import id.dagara.app.ui.auth.AppAlert
 import id.dagara.app.ui.auth.DotsPattern
 import id.dagara.app.ui.auth.RingsPattern
 import id.dagara.app.ui.components.SkeletonBox
+import id.dagara.app.ui.components.window.Dialog
 import id.dagara.app.ui.customers.CUSTOMER_REACTIVATE_ENABLED
 import id.dagara.app.ui.customers.CustomerDetailUiState
 import id.dagara.app.ui.dashboard.admin.AdminDestination
@@ -74,6 +73,7 @@ import id.dagara.app.ui.dashboard.admin.LocalAdminDestinationNavigator
 import id.dagara.app.ui.settings.formatProfileInitials
 import id.dagara.app.ui.theme.Brand
 import id.dagara.app.ui.theme.ChipBg
+import id.dagara.app.ui.theme.DagaraTheme
 import id.dagara.app.ui.theme.Ink
 import id.dagara.app.ui.theme.Muted
 import id.dagara.app.ui.theme.OnBrand
@@ -82,7 +82,6 @@ import id.dagara.app.ui.theme.OwnerDivider
 import id.dagara.app.ui.theme.OwnerHeroGreen
 import id.dagara.app.ui.theme.OwnerOnGreenMuted
 import id.dagara.app.ui.theme.SurfaceWhite
-import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
 
 private val CustomerDangerColor = Color(0xFFB3123F)
@@ -126,8 +125,6 @@ internal fun OwnerDetailPelangganRoute(
         )
 
     var showDeactivateConfirm by remember { mutableStateOf(false) }
-    var copiedPhoneValue by remember { mutableStateOf<String?>(null) }
-    var reactivatedToastName by remember { mutableStateOf<String?>(null) }
     var lastAction by remember { mutableStateOf<DetailCustomerMutationAction?>(null) }
 
     BackHandler(enabled = !uiState.isMutating, onBack = onBack)
@@ -135,18 +132,22 @@ internal fun OwnerDetailPelangganRoute(
     LaunchedEffect(uiState.isDeactivated) {
         if (uiState.isDeactivated) {
             showDeactivateConfirm = false
-            OwnerCustomerToastBridge.setPendingSuccess("Pelanggan dinonaktifkan")
             onDeactivatedReset()
             onBack()
         }
     }
 
-    LaunchedEffect(uiState.isReactivated) {
-        if (uiState.isReactivated) {
-            reactivatedToastName = uiState.customer?.name ?: "Pelanggan"
-            onReactivatedReset()
-        }
-    }
+    ReactivatedNotif(
+        isReactivated = uiState.isReactivated,
+        title = "Pelanggan diaktifkan",
+        name = uiState.customer?.name,
+        canUndo = canManage && isOnline,
+        onUndo = {
+            lastAction = DetailCustomerMutationAction.UNDO_ACTIVATE
+            onUndoActivateClick()
+        },
+        onShown = onReactivatedReset,
+    )
 
     LaunchedEffect(uiState.actionErrorMessage) {
         if (uiState.actionErrorMessage != null) {
@@ -157,7 +158,6 @@ internal fun OwnerDetailPelangganRoute(
     fun handleCopyPhone(rawPhone: String) {
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
         clipboard?.setPrimaryClip(ClipData.newPlainText("Nomor HP", rawPhone))
-        copiedPhoneValue = rawPhone
     }
 
     fun handleNavSelect(destination: DashboardNavDestination) {
@@ -186,45 +186,14 @@ internal fun OwnerDetailPelangganRoute(
             onCopyPhone = ::handleCopyPhone,
             onDeactivateClick = { showDeactivateConfirm = true },
             onActivateClick = {
-                reactivatedToastName = null
                 lastAction = DetailCustomerMutationAction.ACTIVATE
                 onActivateClick()
             },
             onNavSelect = ::handleNavSelect
         )
 
-        AppAlert(
-            type = AlertType.Success,
-            title = "Nomor HP disalin",
-            message = copiedPhoneValue.orEmpty(),
-            visible = copiedPhoneValue != null,
-            onDismiss = { copiedPhoneValue = null },
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(horizontal = 16.dp, vertical = 24.dp)
-                .testTag("detail-pelanggan-copy-toast")
-        )
-
-        AppAlert(
-            type = AlertType.Success,
-            title = "Pelanggan diaktifkan kembali",
-            message = reactivatedToastName?.let { "$it kini berstatus aktif." }.orEmpty(),
-            actionLabel = if (canManage && isOnline) "Batalkan" else null,
-            onAction = {
-                reactivatedToastName = null
-                lastAction = DetailCustomerMutationAction.UNDO_ACTIVATE
-                onUndoActivateClick()
-            },
-            visible = copiedPhoneValue == null && uiState.actionErrorMessage == null && reactivatedToastName != null,
-            onDismiss = { reactivatedToastName = null },
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(horizontal = 16.dp, vertical = 24.dp)
-                .testTag("detail-pelanggan-reactivated-toast")
-        )
-
         val actionError = uiState.actionErrorMessage
-        if (copiedPhoneValue == null && actionError != null) {
+        if (actionError != null) {
             val isNetwork = UserFacingErrorMapper.isNetworkOrServerMessage(actionError)
             val errorTitle = when {
                 uiState.isNotFoundError -> "Pelanggan tidak ditemukan"
@@ -232,15 +201,15 @@ internal fun OwnerDetailPelangganRoute(
                 lastAction == DetailCustomerMutationAction.ACTIVATE -> "Gagal mengaktifkan"
                 else -> "Gagal menonaktifkan"
             }
+            val actionLabel = when {
+                uiState.isNotFoundError -> "Kembali"
+                isNetwork -> "Coba lagi"
+                else -> null
+            }
             AppAlert(
-                type = AlertType.Error,
                 title = errorTitle,
                 message = actionError,
-                actionLabel = when {
-                    uiState.isNotFoundError -> "Kembali"
-                    isNetwork -> "Coba lagi"
-                    else -> null
-                },
+                actionLabel = actionLabel,
                 onAction = {
                     onClearActionError()
                     if (uiState.isNotFoundError) {

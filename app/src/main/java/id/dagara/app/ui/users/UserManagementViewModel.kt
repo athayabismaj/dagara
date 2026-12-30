@@ -29,8 +29,7 @@ data class UserManagementUiState(
     val isLoadingRoles: Boolean = false,
     val isMutating: Boolean = false,
     val errorMessage: String? = null,
-    val actionErrorMessage: String? = null,
-    val actionSuccessMessage: String? = null
+    val actionErrorMessage: String? = null
 ) {
     val activeStaff: Int
         get() = staffMembers.count { staff -> staff.status == StaffStatus.Active }
@@ -150,7 +149,6 @@ class UserManagementViewModel(
                 state.copy(
                     isMutating = true,
                     actionErrorMessage = null,
-                    actionSuccessMessage = null
                 )
             }
 
@@ -166,7 +164,7 @@ class UserManagementViewModel(
 
     fun clearActionMessages() {
         _uiState.update { state ->
-            state.copy(actionErrorMessage = null, actionSuccessMessage = null)
+            state.copy(actionErrorMessage = null)
         }
     }
 
@@ -179,7 +177,6 @@ class UserManagementViewModel(
                 state.copy(
                     isMutating = true,
                     actionErrorMessage = null,
-                    actionSuccessMessage = null
                 )
             }
 
@@ -243,7 +240,6 @@ class UserManagementViewModel(
                 },
                 isMutating = false,
                 actionErrorMessage = null,
-                actionSuccessMessage = "User berhasil diperbarui."
             )
         }
     }
@@ -260,7 +256,6 @@ class UserManagementViewModel(
                 },
                 isMutating = false,
                 actionErrorMessage = null,
-                actionSuccessMessage = "User berhasil dinonaktifkan."
             )
         }
     }
@@ -298,7 +293,6 @@ class UserManagementViewModel(
             state.copy(
                 isMutating = false,
                 actionErrorMessage = message,
-                actionSuccessMessage = null
             )
         }
     }
@@ -421,7 +415,7 @@ class UserDetailViewModel(
                     _uiState.update {
                         it.copy(
                             isLoadingSessions = false,
-                            sessionsErrorMessage = "Sesi aktif gagal dimuat karena koneksi bermasalah.",
+                            sessionsErrorMessage = "Sesi aktif gagal dimuat karena internet bermasalah.",
                         )
                     }
                 }
@@ -441,7 +435,6 @@ class UserDetailViewModel(
                         current.copy(
                             revokingFamilyId = null,
                             memberSessions = current.memberSessions.filterNot { it.familyId == familyId },
-                            credentialSuccessMessage = "Sesi perangkat berhasil dicabut",
                         )
                     }
                 }
@@ -457,7 +450,7 @@ class UserDetailViewModel(
                     _uiState.update {
                         it.copy(
                             revokingFamilyId = null,
-                            actionErrorMessage = "Sesi gagal dicabut karena koneksi bermasalah.",
+                            actionErrorMessage = "Sesi gagal dicabut karena internet bermasalah.",
                         )
                     }
                 }
@@ -514,7 +507,7 @@ class UserDetailViewModel(
                     _uiState.update {
                         it.copy(
                             isMutating = false,
-                            actionErrorMessage = "Pengguna gagal diaktifkan karena koneksi bermasalah.",
+                            actionErrorMessage = "Pengguna gagal diaktifkan karena internet bermasalah.",
                             isNotFoundError = false
                         )
                     }
@@ -563,9 +556,9 @@ class UserDetailViewModel(
                 }
                 is RepositoryResult.Exception -> {
                     val msg = if (stayOnDetail) {
-                        "Pengguna gagal dinonaktifkan kembali karena koneksi bermasalah."
+                        "Pengguna gagal dinonaktifkan kembali karena internet bermasalah."
                     } else {
-                        "Pengguna gagal dinonaktifkan karena koneksi bermasalah."
+                        "Pengguna gagal dinonaktifkan karena internet bermasalah."
                     }
                     _uiState.update {
                         it.copy(
@@ -624,7 +617,7 @@ class UserDetailViewModel(
                         it.copy(
                             isMutating = false,
                             credentialErrorMessage = null,
-                            credentialSuccessMessage = "Kata sandi berhasil diperbarui"
+                            credentialSuccessMessage = "Kata sandi diganti"
                         )
                     }
                 }
@@ -641,7 +634,7 @@ class UserDetailViewModel(
                     _uiState.update {
                         it.copy(
                             isMutating = false,
-                            credentialErrorMessage = "Kata sandi gagal diperbarui karena koneksi bermasalah."
+                            credentialErrorMessage = "Kata sandi gagal diperbarui karena internet bermasalah."
                         )
                     }
                 }
@@ -677,7 +670,7 @@ class UserDetailViewModel(
                         it.copy(
                             isMutating = false,
                             credentialErrorMessage = null,
-                            credentialSuccessMessage = "PIN transaksi berhasil diperbarui"
+                            credentialSuccessMessage = "PIN diganti"
                         )
                     }
                 }
@@ -694,7 +687,7 @@ class UserDetailViewModel(
                     _uiState.update {
                         it.copy(
                             isMutating = false,
-                            credentialErrorMessage = "PIN gagal diperbarui karena koneksi bermasalah."
+                            credentialErrorMessage = "PIN gagal diperbarui karena internet bermasalah."
                         )
                     }
                 }

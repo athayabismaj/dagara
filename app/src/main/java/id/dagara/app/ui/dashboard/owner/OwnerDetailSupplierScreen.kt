@@ -55,23 +55,23 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import id.dagara.app.ui.components.window.Dialog
 import id.dagara.app.DagaraApplication
 import id.dagara.app.data.model.Supplier
 import id.dagara.app.data.remote.UserFacingErrorMapper
 import id.dagara.app.data.sync.BackendStatus
 import id.dagara.app.data.sync.OfflineStatus
-import id.dagara.app.ui.auth.AlertType
 import id.dagara.app.ui.auth.AppAlert
 import id.dagara.app.ui.auth.DotsPattern
 import id.dagara.app.ui.auth.RingsPattern
 import id.dagara.app.ui.components.SkeletonBox
+import id.dagara.app.ui.components.window.Dialog
 import id.dagara.app.ui.dashboard.admin.AdminDestination
 import id.dagara.app.ui.dashboard.admin.LocalAdminDestinationNavigator
-import id.dagara.app.ui.suppliers.SupplierDetailUiState
 import id.dagara.app.ui.settings.formatProfileInitials
+import id.dagara.app.ui.suppliers.SupplierDetailUiState
 import id.dagara.app.ui.theme.Brand
 import id.dagara.app.ui.theme.ChipBg
+import id.dagara.app.ui.theme.DagaraTheme
 import id.dagara.app.ui.theme.Ink
 import id.dagara.app.ui.theme.Muted
 import id.dagara.app.ui.theme.OnBrand
@@ -80,27 +80,12 @@ import id.dagara.app.ui.theme.OwnerDivider
 import id.dagara.app.ui.theme.OwnerHeroGreen
 import id.dagara.app.ui.theme.OwnerOnGreenMuted
 import id.dagara.app.ui.theme.SurfaceWhite
-import id.dagara.app.ui.theme.DagaraTheme
 
 private val SupplierDangerColor = Color(0xFFB3123F)
 private val SupplierDangerBorderColor = Color(0xFFF5C6D3)
 private val SupplierActiveDotColor = Color(0xFF1F9D63)
 
 internal const val SUPPLIER_REACTIVATE_ENABLED: Boolean = true
-
-internal object OwnerSupplierToastBridge {
-    private var pendingMessage: String? = null
-
-    fun setPendingSuccess(message: String) {
-        pendingMessage = message
-    }
-
-    fun consumePendingSuccess(): String? {
-        val value = pendingMessage
-        pendingMessage = null
-        return value
-    }
-}
 
 private enum class DetailSupplierMutationAction {
     DEACTIVATE,
@@ -139,36 +124,29 @@ internal fun OwnerDetailSupplierRoute(
         )
 
     var showDeactivateConfirm by remember { mutableStateOf(false) }
-    var copiedPhoneValue by remember { mutableStateOf<String?>(null) }
-    var reactivatedToastName by remember { mutableStateOf<String?>(null) }
-    var savedToastMessage by remember { mutableStateOf<String?>(null) }
     var lastAction by remember { mutableStateOf<DetailSupplierMutationAction?>(null) }
 
     BackHandler(enabled = !uiState.isMutating, onBack = onBack)
 
-    LaunchedEffect(uiState.supplier?.updatedAt, uiState.isLoading) {
-        if (!uiState.isLoading && uiState.supplier != null) {
-            OwnerSupplierToastBridge.consumePendingSuccess()?.let {
-                savedToastMessage = it
-            }
-        }
-    }
-
     LaunchedEffect(uiState.isDeactivated) {
         if (uiState.isDeactivated) {
             showDeactivateConfirm = false
-            OwnerSupplierToastBridge.setPendingSuccess("Supplier dinonaktifkan")
             onDeactivatedReset()
             onBack()
         }
     }
 
-    LaunchedEffect(uiState.isReactivated) {
-        if (uiState.isReactivated) {
-            reactivatedToastName = uiState.supplier?.name ?: "Supplier"
-            onReactivatedReset()
-        }
-    }
+    ReactivatedNotif(
+        isReactivated = uiState.isReactivated,
+        title = "Supplier diaktifkan",
+        name = uiState.supplier?.name,
+        canUndo = canManage && isOnline,
+        onUndo = {
+            lastAction = DetailSupplierMutationAction.UNDO_ACTIVATE
+            onUndoActivateClick()
+        },
+        onShown = onReactivatedReset,
+    )
 
     LaunchedEffect(uiState.actionErrorMessage) {
         if (uiState.actionErrorMessage != null) {
@@ -179,7 +157,6 @@ internal fun OwnerDetailSupplierRoute(
     fun handleCopyPhone(rawPhone: String) {
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
         clipboard?.setPrimaryClip(ClipData.newPlainText("Nomor HP", rawPhone))
-        copiedPhoneValue = rawPhone
     }
 
     fun handleNavSelect(destination: DashboardNavDestination) {
@@ -208,60 +185,14 @@ internal fun OwnerDetailSupplierRoute(
             onCopyPhone = ::handleCopyPhone,
             onDeactivateClick = { showDeactivateConfirm = true },
             onActivateClick = {
-                reactivatedToastName = null
                 lastAction = DetailSupplierMutationAction.ACTIVATE
                 onActivateClick()
             },
             onNavSelect = ::handleNavSelect
         )
 
-        AppAlert(
-            type = AlertType.Success,
-            title = "Nomor HP disalin",
-            message = copiedPhoneValue.orEmpty(),
-            visible = copiedPhoneValue != null,
-            onDismiss = { copiedPhoneValue = null },
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(horizontal = 16.dp, vertical = 24.dp)
-                .testTag("detail-supplier-copy-toast")
-        )
-
-        AppAlert(
-            type = AlertType.Success,
-            title = "Supplier diaktifkan kembali",
-            message = reactivatedToastName?.let { "$it kini berstatus aktif." }.orEmpty(),
-            actionLabel = if (canManage && isOnline) "Batalkan" else null,
-            onAction = {
-                reactivatedToastName = null
-                lastAction = DetailSupplierMutationAction.UNDO_ACTIVATE
-                onUndoActivateClick()
-            },
-            visible = copiedPhoneValue == null && uiState.actionErrorMessage == null && reactivatedToastName != null,
-            onDismiss = { reactivatedToastName = null },
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(horizontal = 16.dp, vertical = 24.dp)
-                .testTag("detail-supplier-reactivated-toast")
-        )
-
-        AppAlert(
-            type = AlertType.Success,
-            title = savedToastMessage.orEmpty(),
-            message = "",
-            visible = copiedPhoneValue == null &&
-                uiState.actionErrorMessage == null &&
-                reactivatedToastName == null &&
-                !savedToastMessage.isNullOrBlank(),
-            onDismiss = { savedToastMessage = null },
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(horizontal = 16.dp, vertical = 24.dp)
-                .testTag("detail-supplier-saved-toast")
-        )
-
         val actionError = uiState.actionErrorMessage
-        if (copiedPhoneValue == null && actionError != null) {
+        if (actionError != null) {
             val isNetwork = UserFacingErrorMapper.isNetworkOrServerMessage(actionError)
             val errorTitle = when {
                 uiState.isNotFoundError -> "Supplier tidak ditemukan"
@@ -269,15 +200,15 @@ internal fun OwnerDetailSupplierRoute(
                 lastAction == DetailSupplierMutationAction.ACTIVATE -> "Gagal mengaktifkan"
                 else -> "Gagal menonaktifkan"
             }
+            val actionLabel = when {
+                uiState.isNotFoundError -> "Kembali"
+                isNetwork -> "Coba lagi"
+                else -> null
+            }
             AppAlert(
-                type = AlertType.Error,
                 title = errorTitle,
                 message = actionError,
-                actionLabel = when {
-                    uiState.isNotFoundError -> "Kembali"
-                    isNetwork -> "Coba lagi"
-                    else -> null
-                },
+                actionLabel = actionLabel,
                 onAction = {
                     onClearActionError()
                     if (uiState.isNotFoundError) {

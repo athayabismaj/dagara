@@ -35,7 +35,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import id.dagara.app.data.model.PurchaseSummary
-import id.dagara.app.ui.auth.AlertType
 import id.dagara.app.ui.auth.AppAlert
 import id.dagara.app.ui.components.RefreshableContent
 import id.dagara.app.ui.components.notifications.isReduceMotionEnabled
@@ -337,7 +336,6 @@ internal fun RiwayatPembelianScreen(
         }
 
         AppAlert(
-            type = AlertType.Error,
             title = "Gagal memuat riwayat",
             message = state.error.orEmpty(),
             actionLabel = "Coba lagi",

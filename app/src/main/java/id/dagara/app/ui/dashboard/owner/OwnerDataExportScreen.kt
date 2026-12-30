@@ -51,12 +51,15 @@ import androidx.compose.ui.zIndex
 import id.dagara.app.data.model.CsvDelimiterOption
 import id.dagara.app.data.model.DataExportJob
 import id.dagara.app.data.model.ExportCsvType
-import id.dagara.app.ui.auth.AlertType
-import id.dagara.app.ui.auth.AppAlert
+import id.dagara.app.ui.components.notifications.FailureBox
+import id.dagara.app.ui.components.notifications.Notif
+import id.dagara.app.ui.components.notifications.NotifKind
+import id.dagara.app.ui.components.notifications.NotifOnce
 import id.dagara.app.ui.export.DataExportUiState
 import id.dagara.app.ui.theme.Brand
 import id.dagara.app.ui.theme.BrandTint
 import id.dagara.app.ui.theme.ChipBg
+import id.dagara.app.ui.theme.DagaraTheme
 import id.dagara.app.ui.theme.Ink
 import id.dagara.app.ui.theme.Muted
 import id.dagara.app.ui.theme.OnBrand
@@ -64,7 +67,7 @@ import id.dagara.app.ui.theme.OwnerBorder
 import id.dagara.app.ui.theme.OwnerDivider
 import id.dagara.app.ui.theme.OwnerOnGreenMuted
 import id.dagara.app.ui.theme.SurfaceWhite
-import id.dagara.app.ui.theme.DagaraTheme
+import id.dagara.app.ui.theme.rememberDagaraColors
 import java.time.LocalDate
 
 @Composable
@@ -229,19 +232,22 @@ internal fun OwnerDataExportScreen(
             }
         }
 
-        val feedbackMessage = uiState.exportMessage
-        AppAlert(
-            type = if (uiState.isError) AlertType.Error else AlertType.Success,
-            title = feedbackMessage.orEmpty(),
-            message = "",
-            onDismiss = onDismissFeedback,
-            visible = !feedbackMessage.isNullOrBlank(),
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .padding(top = 16.dp, start = 20.dp, end = 20.dp)
-                .zIndex(99f)
-                .testTag("data-export-feedback"),
-        )
+        NotifOnce(uiState.exportMessage.takeUnless { uiState.isError }, onDismissFeedback) {
+            Notif(NotifKind.BERHASIL, "Berkas tersimpan", it)
+        }
+        val exportError = uiState.exportMessage?.takeIf { uiState.isError && it.isNotBlank() }
+        if (exportError != null) {
+            FailureBox(
+                message = exportError,
+                colors = rememberDagaraColors(),
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 16.dp, start = 20.dp, end = 20.dp)
+                    .zIndex(99f),
+                testTag = "data-export-feedback",
+                onClose = onDismissFeedback,
+            )
+        }
 
         if (showFilterModal) {
             OwnerLaporanFilterModal(

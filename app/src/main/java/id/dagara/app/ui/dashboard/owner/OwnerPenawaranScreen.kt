@@ -16,9 +16,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListState
@@ -62,7 +62,7 @@ import id.dagara.app.data.model.QuotationItemDetail
 import id.dagara.app.data.model.QuotationStatus
 import id.dagara.app.data.model.QuotationSummary
 import id.dagara.app.ui.components.RefreshableContent
-import id.dagara.app.ui.components.TopFloatingCapsule
+import id.dagara.app.ui.components.notifications.FailureBox
 import id.dagara.app.ui.dashboard.LocalBackofficePageNavigation
 import id.dagara.app.ui.dashboard.admin.AdminDestination
 import id.dagara.app.ui.dashboard.admin.LocalAdminDestinationNavigator
@@ -72,6 +72,7 @@ import id.dagara.app.ui.quotations.formatQuotationDate
 import id.dagara.app.ui.quotations.printQuotationPdf
 import id.dagara.app.ui.quotations.shareQuotationText
 import id.dagara.app.ui.theme.Brand
+import id.dagara.app.ui.theme.DagaraTheme
 import id.dagara.app.ui.theme.FieldErrorColor
 import id.dagara.app.ui.theme.Ink
 import id.dagara.app.ui.theme.Muted
@@ -81,7 +82,7 @@ import id.dagara.app.ui.theme.OwnerDivider
 import id.dagara.app.ui.theme.OwnerQuickActionSurface
 import id.dagara.app.ui.theme.OwnerTextMuted
 import id.dagara.app.ui.theme.SurfaceWhite
-import id.dagara.app.ui.theme.DagaraTheme
+import id.dagara.app.ui.theme.rememberDagaraColors
 import java.math.BigDecimal
 import java.time.LocalDate
 
@@ -265,15 +266,15 @@ internal fun OwnerPenawaranRoute(
         }
 
         if (uiState.actionMessage != null || transientError != null) {
-            TopFloatingCapsule(
-                message = uiState.actionMessage,
-                error = transientError,
-                onDismiss = onDismissMessage,
+            FailureBox(
+                message = (uiState.actionMessage ?: transientError).orEmpty(),
+                colors = rememberDagaraColors(),
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .statusBarsPadding()
                     .padding(horizontal = 16.dp, vertical = 20.dp)
-                    .zIndex(99f)
+                    .zIndex(99f),
+                onClose = onDismissMessage,
             )
         }
     }

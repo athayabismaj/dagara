@@ -49,6 +49,12 @@ class NotifCenter(private val scope: CoroutineScope) {
         advance()
     }
 
+    /** Menarik notif yang sudah tidak berlaku, mis. tombolnya milik halaman yang sudah ditutup. */
+    fun retract(notif: Notif) {
+        waiting.removeAll { it === notif }
+        if (_current.value?.notif === notif) advance()
+    }
+
     /**
      * Selama diblokir (halaman PIN atau layar terkunci) tidak ada notif sama sekali. Yang sedang tampil dan yang menunggu
      * dibuang, karena isinya bisa memuat nama pelanggan dan jumlah uang, dan tidak muncul lagi setelah PIN dimasukkan.
