@@ -163,7 +163,7 @@ internal class EditHargaViewModel(
         val next = attempt?.takeIf { it.content == content } ?: Attempt(content, newKey())
         remember(next)
         if (!persist(next, base, form)) {
-            unlock(PriceNotice("Harga belum tersimpan", "Penyimpanan perangkat bermasalah. Coba lagi."))
+            unlock(PriceNotice("Harga belum tersimpan", "HP ini gagal menyimpan. Coba lagi."))
             return
         }
         settle(classifySave(pricingRepository.savePricing(productId, content, next.key), isRecheck = false), mayRetryWithNewVersion)
@@ -178,7 +178,7 @@ internal class EditHargaViewModel(
             SaveOutcome.CostChanged -> resolveConflict(costOnly = true, mayRetryWithNewVersion)
             SaveOutcome.NotSent -> {
                 forgetPending()
-                unlock(PriceNotice("Harga belum tersimpan", "Tidak tersambung ke internet. Isian tetap ada, coba lagi setelah tersambung."))
+                unlock(PriceNotice("Harga belum tersimpan", "Tidak ada internet. Isian tetap ada, coba lagi saat ada internet."))
             }
             is SaveOutcome.RuleInvalid -> {
                 forgetPending()
@@ -198,7 +198,7 @@ internal class EditHargaViewModel(
         savedState.remove<String>(KEY_DRAFT)
         remember(null)
         _state.update {
-            it.copy(phase = SavePhase.IDLE, notice = null, savedMessage = "Harga ${it.base?.name.orEmpty()} tersimpan.")
+            it.copy(phase = SavePhase.IDLE, notice = null, isSaved = true)
         }
     }
 
@@ -236,7 +236,7 @@ internal class EditHargaViewModel(
                 forgetPending()
                 remember(null)
                 if (latest.updatedAt == base.updatedAt && latest.cost == base.cost) {
-                    unlock(PriceNotice("Harga belum tersimpan", "Sudah diperiksa: harga di server belum berubah. Simpan lagi."))
+                    unlock(PriceNotice("Harga belum tersimpan", "Sudah diperiksa: harganya belum berubah. Simpan lagi."))
                 } else {
                     showConflict(base, form, latest, costOnly = false)
                 }

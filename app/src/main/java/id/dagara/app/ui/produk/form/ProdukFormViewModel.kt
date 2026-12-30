@@ -201,7 +201,7 @@ internal class ProdukFormViewModel(
             ),
         )
         if (!keep(save, PendingSubmissionStatus.IN_FLIGHT)) {
-            unlock(FormNotice("Belum tersimpan", "Penyimpanan perangkat bermasalah. Coba lagi."))
+            unlock(FormNotice("Belum tersimpan", "HP ini gagal menyimpan. Coba lagi."))
             return
         }
         runSteps(save, isRecheck = false, mayRetry = mayRetry)
@@ -308,19 +308,13 @@ internal class ProdukFormViewModel(
         pending = null
         remember(null)
         savedState.remove<String>(KEY_DRAFT)
-        val name = save.form.name.trim()
-        val message = when {
-            productId != null -> "Perubahan $name tersimpan."
-            save.plan.sku.isEmpty() -> "Produk $name tersimpan."
-            else -> "Produk $name tersimpan dengan SKU ${save.plan.sku}."
-        }
         viewModelScope.launch {
             withContext(NonCancellable) {
                 pendingStore.clear(pendingScope)
                 save.form.photo.newPath?.let { photoFiles.delete(it) }
             }
             _state.update {
-                it.copy(phase = FormPhase.EDITING, notice = null, remaining = emptyList(), finished = FinishedSave(id, message))
+                it.copy(phase = FormPhase.EDITING, notice = null, remaining = emptyList(), finished = FinishedSave(id))
             }
         }
     }

@@ -35,7 +35,7 @@ internal class ProdukFormRepositories(
 internal class ProdukFormNavigation(
     val onBack: () -> Unit,
     /** Menerima id produk dan pesan untuk ditampilkan di layar tujuannya. */
-    val onSaved: (productId: String, message: String) -> Unit,
+    val onSaved: (productId: String) -> Unit,
     val onOpenProduct: (productId: String) -> Unit,
     val onEditPrice: (productId: String) -> Unit,
     val onAdjustStock: (productId: String) -> Unit,
@@ -89,7 +89,7 @@ internal fun ProdukFormRoute(
     val photo = rememberPhotoLaunchers(onPicked = viewModel::pickPhoto, onError = viewModel::showPhotoError)
     val colors = rememberDagaraColors()
 
-    LaunchedEffect(state.finished) { state.finished?.let { navigation.onSaved(it.productId, it.message) } }
+    LaunchedEffect(state.finished) { state.finished?.let { navigation.onSaved(it.productId) } }
     LaunchedEffect(options.created) {
         options.created?.let { (kind, option) ->
             viewModel.edit { it.with(kind, option) }

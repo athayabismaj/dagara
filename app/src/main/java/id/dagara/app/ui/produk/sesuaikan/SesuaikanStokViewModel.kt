@@ -16,13 +16,11 @@ import id.dagara.app.data.repository.UnsentSales
 import id.dagara.app.data.repository.UnsentSalesRepository
 import id.dagara.app.data.sync.SyncResult
 import id.dagara.app.data.validation.limitChars
+import id.dagara.app.ui.components.notifications.Notif
+import id.dagara.app.ui.components.notifications.NotifKind
 import id.dagara.app.ui.produk.shared.SendStatus
+import id.dagara.app.ui.produk.shared.formatProdukQtyUnit
 import id.dagara.app.ui.produk.shared.sendStatus
-import java.time.Instant
-import java.time.LocalDate
-import java.time.LocalDateTime
-import java.time.ZoneId
-import java.util.UUID
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
@@ -36,6 +34,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.util.UUID
 
 internal class SesuaikanStokSources(
     val adjustments: StockAdjustmentRepository,
@@ -115,7 +118,7 @@ internal class SesuaikanStokViewModel(
         when {
             current.asksUnsent || current.saved != null -> Unit
             current.target?.productId == target.productId && target.outletId.isSameOutletAs(current) ->
-                if (current.stock != null) showMessage("${current.stock.name} sudah terbuka.") else retryLoad()
+                if (current.stock != null) notify(Notif(NotifKind.TERTAHAN, "Sudah terbuka", current.stock.name)) else retryLoad()
             current.hasUnsavedInput -> _state.update { it.copy(pendingTarget = target) }
             else -> open(target)
         }
@@ -351,9 +354,9 @@ internal class SesuaikanStokViewModel(
         keepDraft()
     }
 
-    fun showMessage(text: String) = _state.update { it.copy(message = text) }
+    private fun notify(notif: Notif) = _state.update { it.copy(popup = notif) }
 
-    fun messageShown() = _state.update { it.copy(message = null) }
+    fun popupShown() = _state.update { it.copy(popup = null) }
 
     // ---------- pemindai ----------
 
@@ -372,9 +375,9 @@ internal class SesuaikanStokViewModel(
                 is RepositoryResult.Success -> {
                     val found = result.data.items.singleOrNull { it.sku.equals(sku, ignoreCase = true) }
                     if (found != null) requestOpen(AdjustTarget(found.productId, found.outletId))
-                    else showMessage("Kode $sku tidak ditemukan di produk aktif.")
+                    else notify(Notif(NotifKind.TERTAHAN, "Kode tidak ditemukan", sku))
                 }
-                else -> showMessage("Kode $sku belum bisa dicari. Periksa koneksi, lalu pindai lagi.")
+                else -> notify(Notif(NotifKind.TERTAHAN, "Belum bisa dicari", "Periksa internet, lalu pindai lagi"))
             }
         }
     }
@@ -396,8 +399,8 @@ internal class SesuaikanStokViewModel(
     private fun syncNotice(unsent: UnsentSales, result: SyncResult): AdjustNotice? {
         if (unsent.isEmpty) return null
         val message = unsentGuide(unsent) ?: when (result) {
-            is SyncResult.Success -> "Ada penjualan yang ditolak server. Buka Sinkronisasi untuk melihat sebabnya."
-            else -> "Server belum tersambung. Coba lagi sebentar lagi."
+            is SyncResult.Success -> "Ada penjualan yang ditolak. Buka Sinkronisasi untuk melihat sebabnya."
+            else -> "Belum terkirim. Coba lagi sebentar lagi."
         }
         return AdjustNotice("Penjualannya belum terkirim", message, isWarning = true)
     }
@@ -436,8 +439,7 @@ internal class SesuaikanStokViewModel(
         viewModelScope.launch {
             if (!sources.pending.keep(pending, isSending = true)) {
                 statuses.remove(pending.id)
-                showMessage("${stock.name}: belum tersimpan, penyimpanan perangkat bermasalah.")
-                unlock(pending, null)
+                unlock(pending, AdjustNotice("Belum tersimpan", "HP ini gagal menyimpan penyesuaian ${stock.name}. Coba lagi."))
                 return@launch
             }
             send(pending, continuesNext, isResend = false)
@@ -566,9 +568,9 @@ internal class SesuaikanStokViewModel(
             if (continuesNext) {
                 outletId = pending.content.outletId
                 session++
-                blank { it.copy(message = "${pending.stock.name}: ${savedMessage(number).replaceFirstChar(Char::lowercase)}") }
+                blank { it.copy(popup = adjustedNotif(pending)) }
             } else {
-                _state.update { it.copy(phase = AdjustPhase.EDITING, notice = null, change = null, saved = savedMessage(number)) }
+                _state.update { it.copy(phase = AdjustPhase.EDITING, notice = null, change = null, saved = adjustedNotif(pending)) }
             }
         } else {
             settled += pending.toOther(OtherStatus.SAVED, number)
@@ -664,7 +666,7 @@ internal class SesuaikanStokViewModel(
         )
         val NOT_RECORDED_NOTICE = AdjustNotice(
             title = "Belum tersimpan",
-            message = "Server belum mencatat penyesuaian ini. Kirim lagi aman, tidak akan tercatat dua kali.",
+            message = "Penyesuaian ini belum tercatat. Kirim lagi aman, tidak akan tercatat dua kali.",
             isWarning = true,
         )
     }
@@ -672,7 +674,7 @@ internal class SesuaikanStokViewModel(
 
 internal fun unconfirmedNotice(waitMessage: String?) = AdjustNotice(
     title = "Belum pasti tersimpan",
-    message = waitMessage ?: "Koneksi terputus sebelum server menjawab. Isian dikunci supaya stok tidak disesuaikan dua kali. " +
+    message = waitMessage ?: "Internet terputus sebelum ada jawaban. Isian dikunci supaya stok tidak disesuaikan dua kali. " +
         "Ketuk Periksa lagi, atau hitung barang lain dulu.",
     isWarning = true,
 )
@@ -682,3 +684,8 @@ private fun openingNotice(isTaken: Boolean) = AdjustNotice(
     message = if (isTaken) "Saldo awal sudah pernah diisi. Pakai Opname." else "Barang ini sudah punya mutasi. Pakai Opname.",
     offersOpname = true,
 )
+
+private fun adjustedNotif(pending: PendingAdjustment): Notif {
+    val quantity = formatProdukQtyUnit(pending.content.quantity.toBigDecimal(), pending.stock.unit)
+    return Notif(NotifKind.BERHASIL, "Stok disesuaikan", "${pending.stock.name}, sekarang $quantity")
+}

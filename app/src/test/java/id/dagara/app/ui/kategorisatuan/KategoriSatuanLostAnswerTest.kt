@@ -59,7 +59,7 @@ class KategoriSatuanLostAnswerTest {
         vm.add("  Kaca ")
         advanceUntilIdle()
         assertNull(vm.state.form)
-        assertEquals("Kategori ditambahkan.", vm.state.toast?.message)
+        assertNull("berhasil: daftarnya sudah berubah", vm.state.notice)
         assertEquals("c-9", vm.state.highlight?.id)
         assertEquals(7L, vm.state.categories.total)
         assertEquals(7, vm.state.categories.items.size)
@@ -106,7 +106,7 @@ class KategoriSatuanLostAnswerTest {
         advanceUntilIdle()
         assertNull(vm.state.form)
         assertEquals("Periksa lagi tidak mengirim ulang", 1, repo.created.size)
-        assertEquals("Kategori ditambahkan.", vm.state.toast?.message)
+        assertNull("berhasil: daftarnya sudah berubah", vm.state.notice)
     }
 
     @Test
@@ -176,7 +176,7 @@ class KategoriSatuanLostAnswerTest {
         vm.submit()
         advanceUntilIdle()
         assertNull(vm.state.form)
-        assertEquals("Perubahan tersimpan.", vm.state.toast?.message)
+        assertNull("berhasil: daftarnya sudah berubah", vm.state.notice)
         assertEquals(5L, vm.state.units.total)
     }
 
@@ -190,7 +190,7 @@ class KategoriSatuanLostAnswerTest {
         vm.submit()
         advanceUntilIdle()
         assertNull(vm.state.form)
-        assertEquals("Kategori ini sudah dihapus.", vm.state.toast?.message)
+        assertEquals("Kategori ini sudah dihapus", vm.state.notice?.title)
         assertEquals(5L, vm.state.categories.total)
     }
 
@@ -205,7 +205,7 @@ class KategoriSatuanLostAnswerTest {
         advanceUntilIdle()
         assertNull(vm.state.deleteDialog)
         assertNull(vm.state.form)
-        assertEquals("Kategori dihapus.", vm.state.toast?.message)
+        assertNull("berhasil: daftarnya sudah berubah", vm.state.notice)
         assertEquals(5L, vm.state.categories.total)
     }
 

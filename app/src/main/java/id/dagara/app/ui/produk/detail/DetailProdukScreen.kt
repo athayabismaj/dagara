@@ -34,13 +34,14 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import id.dagara.app.ui.components.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import id.dagara.app.data.media.ImageSize
 import id.dagara.app.ui.auth.AlertType
 import id.dagara.app.ui.auth.AppAlert
 import id.dagara.app.ui.components.RefreshableContent
+import id.dagara.app.ui.components.notifications.FailureBox
 import id.dagara.app.ui.components.notifications.isReduceMotionEnabled
+import id.dagara.app.ui.components.window.Dialog
 import id.dagara.app.ui.keuangan.components.KeuanganIcons
 import id.dagara.app.ui.keuangan.shared.EmptyStateBlock
 import id.dagara.app.ui.keuangan.shared.PrimarySheetButton
@@ -53,7 +54,6 @@ import id.dagara.app.ui.produk.shared.ProdukBackHeader
 import id.dagara.app.ui.produk.shared.ProdukHeaderIconButton
 import id.dagara.app.ui.produk.shared.ProdukPageShell
 import id.dagara.app.ui.produk.shared.ProdukSidebarModel
-import id.dagara.app.ui.produk.shared.ProdukToast
 import id.dagara.app.ui.statussinkron.SyncObstacleKind
 import id.dagara.app.ui.statussinkron.syncButtonObstacle
 import id.dagara.app.ui.theme.DagaraColorTokens
@@ -75,7 +75,7 @@ internal data class DetailProdukActions(
     val onRefresh: () -> Unit = {},
     val onRetry: () -> Unit = {},
     val onDismissError: () -> Unit = {},
-    val onConsumeToast: () -> Unit = {},
+    val onCloseToggleFailure: () -> Unit = {},
 )
 
 @Composable
@@ -100,6 +100,10 @@ internal fun DetailProdukScreen(
     ProdukPageShell(sidebar = sidebar, colors = colors, modifier = modifier.testTag("detail-produk-screen")) { isTablet ->
         Column(modifier = Modifier.fillMaxSize()) {
             ProdukBackHeader("Detail produk", isTablet, isScrolled, colors, actions.onBack)
+            state.toggleFailure?.let {
+                val gutter = if (isTablet) ProdukDimens.tepiTablet else ProdukDimens.tepiHP
+                FailureBox(it, colors, Modifier.padding(start = gutter, end = gutter, top = 12.dp), "detail-produk-gagal", onClose = actions.onCloseToggleFailure)
+            }
             RefreshableContent(
                 isRefreshing = state.isRefreshing,
                 onRefresh = actions.onRefresh,
@@ -156,7 +160,6 @@ internal fun DetailProdukScreen(
                 .navigationBarsPadding()
                 .padding(start = 16.dp, end = 16.dp, bottom = 96.dp),
         )
-        ProdukToast(state.toast, isTablet, reduceMotion, colors, "detail-produk-pesan", actions.onConsumeToast)
         state.detail?.product?.let { product ->
             val head = RiwayatHargaProduct(product.productName, product.sku, product.unitName, product.photoUrl)
             RiwayatHargaSheet(history, head, historyActions, isTablet, reduceMotion, colors)

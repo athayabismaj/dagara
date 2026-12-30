@@ -9,7 +9,6 @@ import id.dagara.app.ui.produk.shared.FakeProductCatalogRepository
 import id.dagara.app.ui.produk.shared.offline
 import id.dagara.app.ui.produk.shared.testProduct
 import id.dagara.app.ui.produk.shared.testStock
-import id.dagara.app.ui.settings.ProfileToastTone
 import java.lang.reflect.Proxy
 import java.math.BigDecimal
 import java.time.LocalDateTime
@@ -133,13 +132,13 @@ class DetailProdukViewModelTest {
         val state = viewModel.state.value
         assertFalse(state.isActive)
         assertNull(state.pendingActive)
-        assertEquals(DEACTIVATED_MESSAGE, state.toast?.message)
+        assertNull("berhasil: sakelarnya sudah terlihat", state.toggleFailure)
         assertEquals(2, catalog.detailCalls.size)
 
         viewModel.setActive(true)
         advanceUntilIdle()
         assertTrue(viewModel.state.value.isActive)
-        assertEquals(ACTIVATED_MESSAGE, viewModel.state.value.toast?.message)
+        assertNull(viewModel.state.value.toggleFailure)
     }
 
     @Test
@@ -152,7 +151,7 @@ class DetailProdukViewModelTest {
         advanceUntilIdle()
 
         assertTrue(viewModel.state.value.isActive)
-        assertEquals("Tidak diizinkan.", viewModel.state.value.toast?.message)
+        assertEquals("Tidak diizinkan.", viewModel.state.value.toggleFailure)
     }
 
     @Test
@@ -167,13 +166,13 @@ class DetailProdukViewModelTest {
         viewModel.setActive(false)
         advanceUntilIdle()
         assertFalse(viewModel.state.value.isActive)
-        assertEquals(ProfileToastTone.SUCCESS, viewModel.state.value.toast?.tone)
+        assertNull(viewModel.state.value.toggleFailure)
 
         inventory.onChange = { offline() }
         viewModel.setActive(true)
         advanceUntilIdle()
         assertFalse(viewModel.state.value.isActive)
-        assertEquals(ProfileToastTone.INFO, viewModel.state.value.toast?.tone)
+        assertTrue(viewModel.state.value.toggleFailure.orEmpty().contains("belum berubah"))
     }
 
     @Test
@@ -189,7 +188,7 @@ class DetailProdukViewModelTest {
         val state = viewModel.state.value
         assertTrue(state.isActive)
         assertTrue(state.isOffline)
-        assertTrue(state.toast?.message.orEmpty().contains("belum pasti"))
+        assertTrue(state.toggleFailure.orEmpty().contains("belum pasti"))
         viewModel.setActive(false)
         advanceUntilIdle()
         assertEquals(1, inventory.changes.size)

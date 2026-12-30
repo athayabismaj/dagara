@@ -2,7 +2,6 @@ package id.dagara.app.navigation
 
 import android.app.Application
 import androidx.compose.material3.Text
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -41,9 +40,8 @@ class BarangMasukNavigationTest {
                 val shown = listOf(AppRoute.Dashboard.route, AppRoute.BackofficeTransactions.route, AppRoute.ProductDetail.route, AppRoute.PurchaseDetail.route)
                 shown.forEach { route ->
                     composable(route) { entry ->
-                        val message by entry.savedProductMessage()
                         val id = entry.arguments?.let { it.getString("purchaseId") ?: it.getString("productId") }
-                        Text("${route.substringBefore("/{")}:$id:${message ?: "-"}")
+                        Text("${route.substringBefore("/{")}:$id")
                     }
                 }
                 composable(
@@ -72,15 +70,12 @@ class BarangMasukNavigationTest {
         composeRule.waitForIdle()
     }
 
-    // Pop up "Barang masuk tersimpan" dikirim form; navigasi tidak menitipkan pesan lagi.
-    private val message = "-"
-
     @Test
-    fun `dari Transaksi kembali`() {
+    fun `dari Transaksi kembali ke Transaksi`() {
         setHost()
         go(AppRoute.BackofficeTransactions.route, AppRoute.IncomingGoodsForm.createRoute())
         finish()
-        composeRule.onNodeWithText("${AppRoute.BackofficeTransactions.route}:null:$message").assertIsDisplayed()
+        composeRule.onNodeWithText("${AppRoute.BackofficeTransactions.route}:null").assertIsDisplayed()
     }
 
     @Test
@@ -89,7 +84,7 @@ class BarangMasukNavigationTest {
         go(AppRoute.ProductDetail.createRoute("p-77"), AppRoute.IncomingGoodsForm.createRoute("p-77"))
         assertEquals(BarangMasukEntry(productId = "p-77"), nav.currentBackStackEntry!!.barangMasukEntry())
         finish()
-        composeRule.onNodeWithText("admin/products/detail:p-77:$message").assertIsDisplayed()
+        composeRule.onNodeWithText("admin/products/detail:p-77").assertIsDisplayed()
     }
 
     @Test
@@ -97,7 +92,7 @@ class BarangMasukNavigationTest {
         setHost()
         go(AppRoute.IncomingGoodsForm.createRoute())
         finish()
-        composeRule.onNodeWithText("admin/purchases/detail:baru:$message").assertIsDisplayed()
+        composeRule.onNodeWithText("admin/purchases/detail:baru").assertIsDisplayed()
         composeRule.runOnIdle { nav.popBackStack() }
         composeRule.runOnIdle { assertEquals(AppRoute.Dashboard.route, nav.currentDestination?.route) }
     }
@@ -114,7 +109,7 @@ class BarangMasukNavigationTest {
             )
         }
         finish(RecordMode.CORRECT)
-        composeRule.onNodeWithText("admin/purchases/detail:lama:$message").assertIsDisplayed()
+        composeRule.onNodeWithText("admin/purchases/detail:lama").assertIsDisplayed()
     }
 
     @Test
@@ -122,7 +117,7 @@ class BarangMasukNavigationTest {
         setHost()
         go(AppRoute.BackofficeTransactions.route, AppRoute.IncomingGoodsForm.createRoute())
         finish(RecordMode.CORRECT)
-        composeRule.onNodeWithText("admin/purchases/detail:lama:$message").assertIsDisplayed()
+        composeRule.onNodeWithText("admin/purchases/detail:lama").assertIsDisplayed()
     }
 
     @Test
@@ -131,7 +126,7 @@ class BarangMasukNavigationTest {
         go(AppRoute.PurchaseDetail.createRoute("lama"))
         composeRule.runOnIdle { nav.detailNotaCorrection("lama").onRecordAgain() }
         finish(RecordMode.AGAIN)
-        composeRule.onNodeWithText("admin/purchases/detail:baru:$message").assertIsDisplayed()
+        composeRule.onNodeWithText("admin/purchases/detail:baru").assertIsDisplayed()
     }
 
     @Test

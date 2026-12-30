@@ -21,8 +21,6 @@ import id.dagara.app.data.model.CatalogPriceField
 import id.dagara.app.data.model.CatalogStockStatus
 import id.dagara.app.data.model.ProductPriceTier
 import id.dagara.app.ui.produk.shared.ProdukSidebarModel
-import id.dagara.app.ui.settings.ProfileToastState
-import id.dagara.app.ui.settings.ProfileToastTone
 import id.dagara.app.ui.theme.DagaraColorTokens
 import id.dagara.app.ui.theme.DarkDagaraColors
 import id.dagara.app.ui.theme.LightDagaraColors
@@ -137,7 +135,7 @@ class DetailProdukScreenshotTest {
     fun hpPesan() = capture(
         "hp_pesan",
         LightDagaraColors,
-        sample.copy(pendingActive = false, toast = ProfileToastState(1, DEACTIVATED_MESSAGE, ProfileToastTone.SUCCESS)),
+        sample.copy(pendingActive = false, toggleFailure = "Status produk belum berubah. Coba lagi."),
         scrollToEnd = true,
     )
 

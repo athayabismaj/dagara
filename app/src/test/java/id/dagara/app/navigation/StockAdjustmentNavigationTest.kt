@@ -2,6 +2,7 @@ package id.dagara.app.navigation
 
 import android.app.Application
 import androidx.compose.material3.Text
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -38,10 +39,11 @@ class StockAdjustmentNavigationTest {
                     AppRoute.StockOpname.route, AppRoute.StockReport.routePattern, AppRoute.ProductStockCard.route,
                     AppRoute.ProductDetail.route, AppRoute.Products.routePattern, AppRoute.PurchaseDetail.route,
                 ).forEach { route ->
-                    composable(route) { entry ->
-                        val message by entry.savedProductMessage()
-                        Text("pesan:${message ?: "-"}")
-                    }
+                    composable(route) { Text("asal") }
+                }
+                composable(AppRoute.OwnerSyncReviews.route) { entry ->
+                    val adjusted by entry.savedStateHandle.getStateFlow(STOCK_ADJUSTED_KEY, false).collectAsState()
+                    Text("disesuaikan:$adjusted")
                 }
                 composable(
                     AppRoute.StockOpnameForm.route,
@@ -63,13 +65,13 @@ class StockAdjustmentNavigationTest {
     }
 
     private fun finish() {
-        composeRule.runOnIdle { nav.finishStockAdjustment("Penyesuaian tersimpan (ADJ-1)") }
+        composeRule.runOnIdle { nav.finishStockAdjustment() }
         composeRule.waitForIdle()
     }
 
-    /** Detail, Mutasi, tab Opname, dan hasil batal pembelian: produk dan outletnya terbawa, pesannya kembali ke sana. */
+    /** Detail, Mutasi, tab Opname, dan hasil batal pembelian: produk dan outletnya terbawa, lalu kembali ke sana. */
     @Test
-    fun savedMessageReturnsToEveryCaller() {
+    fun savingReturnsToEveryCaller() {
         setHost()
         listOf(
             AppRoute.StockOpname.route to AppRoute.StockOpname.route,
@@ -84,12 +86,11 @@ class StockAdjustmentNavigationTest {
             composeRule.onNodeWithText("form:p1@o2").assertIsDisplayed()
             finish()
             assertEquals(pattern, nav.currentDestination?.route)
-            composeRule.onNodeWithText("pesan:Penyesuaian tersimpan (ADJ-1)").assertIsDisplayed()
-            composeRule.runOnIdle { nav.currentBackStackEntry!!.clearProductMessage() }
+            composeRule.onNodeWithText("asal").assertIsDisplayed()
         }
     }
 
-    /** Tombol + di Beranda: Beranda tidak menampilkan pesan, jadi hasilnya ditunjukkan di daftar Opname. */
+    /** Tombol + di Beranda: hasilnya ditunjukkan di daftar Opname. */
     @Test
     fun dashboardEntryEndsOnTheOpnameList() {
         setHost()
@@ -97,9 +98,19 @@ class StockAdjustmentNavigationTest {
         composeRule.onNodeWithText("form:null@null").assertIsDisplayed()
         finish()
         assertEquals(AppRoute.StockOpname.route, nav.currentDestination?.route)
-        composeRule.onNodeWithText("pesan:Penyesuaian tersimpan (ADJ-1)").assertIsDisplayed()
+        composeRule.onNodeWithText("asal").assertIsDisplayed()
         composeRule.runOnIdle { nav.popBackStack() }
         composeRule.onNodeWithText("beranda").assertIsDisplayed()
+    }
+
+    @Test
+    fun syncReviewIsToldTheStockWasAdjusted() {
+        setHost()
+        go(AppRoute.OwnerSyncReviews.route)
+        composeRule.onNodeWithText("disesuaikan:false").assertIsDisplayed()
+        go(AppRoute.StockOpnameForm.createRoute("p1", "o2"))
+        finish()
+        composeRule.onNodeWithText("disesuaikan:true").assertIsDisplayed()
     }
 
     @Test

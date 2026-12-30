@@ -47,8 +47,6 @@ import id.dagara.app.ui.produk.shared.PagedListEffects
 import id.dagara.app.ui.produk.shared.ProdukBackHeader
 import id.dagara.app.ui.produk.shared.ProdukPageShell
 import id.dagara.app.ui.produk.shared.ProdukSidebarModel
-import id.dagara.app.ui.produk.shared.ProdukToast
-import id.dagara.app.ui.settings.ProfileToastState
 import id.dagara.app.ui.statussinkron.SyncObstacleKind
 import id.dagara.app.ui.statussinkron.syncButtonObstacle
 import id.dagara.app.ui.theme.DagaraColorTokens
@@ -79,8 +77,6 @@ internal fun MutasiStokScreen(
     modifier: Modifier = Modifier,
     outlets: List<OutletSummary> = emptyList(),
     sidebar: ProdukSidebarModel? = null,
-    toast: ProfileToastState? = null,
-    onConsumeToast: () -> Unit = {},
     listState: LazyListState = rememberLazyListState(),
     colors: DagaraColorTokens = rememberDagaraColors(),
 ) {
@@ -129,7 +125,6 @@ internal fun MutasiStokScreen(
                 .navigationBarsPadding()
                 .padding(start = 16.dp, end = 16.dp, bottom = 96.dp),
         )
-        ProdukToast(toast, isTablet, reduceMotion, colors, "mutasi-stok-pesan", onConsumeToast)
         if (picksPeriod) {
             TransaksiPeriodeSheet(
                 isTablet = isTablet,

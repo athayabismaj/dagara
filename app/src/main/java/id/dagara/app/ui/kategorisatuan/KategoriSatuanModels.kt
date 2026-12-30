@@ -4,7 +4,7 @@ import androidx.compose.runtime.Immutable
 import id.dagara.app.data.model.ProductCategory
 import id.dagara.app.data.model.ProductUnit
 import id.dagara.app.data.validation.charCount
-import id.dagara.app.ui.settings.ProfileToastState
+import id.dagara.app.ui.components.notifications.Notif
 import java.text.Collator
 import java.util.Locale
 
@@ -142,7 +142,8 @@ internal data class KategoriSatuanUiState(
     val query: String = "",
     val form: KategoriSatuanFormState? = null,
     val deleteDialog: KategoriSatuanDeleteDialog? = null,
-    val toast: ProfileToastState? = null,
+    /** Pop up notif yang belum dikirim; simpan dan hapus yang berhasil terlihat di daftarnya. */
+    val notice: Notif? = null,
     val highlight: KategoriSatuanRowHighlight? = null,
 ) {
     fun data(tab: KategoriSatuanTab): KategoriSatuanTabData =

@@ -91,7 +91,7 @@ internal data class PendingProdukSave(
 )
 
 @Immutable
-internal data class FinishedSave(val productId: String, val message: String)
+internal data class FinishedSave(val productId: String)
 
 @Immutable
 internal data class ProdukFormUiState(

@@ -61,8 +61,6 @@ import id.dagara.app.ui.produk.shared.ProdukShortcutRow
 import id.dagara.app.ui.produk.shared.ProdukSidebarModel
 import id.dagara.app.ui.produk.shared.ProdukTabBar
 import id.dagara.app.ui.produk.shared.ProdukTabItem
-import id.dagara.app.ui.produk.shared.ProdukToast
-import id.dagara.app.ui.settings.ProfileToastState
 import id.dagara.app.ui.statussinkron.SyncObstacleKind
 import id.dagara.app.ui.statussinkron.syncButtonObstacle
 import id.dagara.app.ui.theme.DagaraColorTokens
@@ -100,8 +98,6 @@ internal fun DaftarProdukScreen(
     /** Kosong = tanpa tab (pengguna tidak berhak mengatur harga). */
     tabs: List<DaftarProdukTab> = emptyList(),
     onSelectTab: (DaftarProdukTab) -> Unit = {},
-    toast: ProfileToastState? = null,
-    onConsumeToast: () -> Unit = {},
     listState: LazyListState = rememberLazyListState(),
     colors: DagaraColorTokens = rememberDagaraColors(),
 ) {
@@ -199,7 +195,6 @@ internal fun DaftarProdukScreen(
                 .navigationBarsPadding()
                 .padding(start = 16.dp, end = 16.dp, bottom = if (isTablet) 24.dp else 88.dp),
         )
-        ProdukToast(toast, isTablet, reduceMotion, colors, "daftar-produk-pesan", onConsumeToast)
         if (showFilter) {
             DaftarProdukFilterSheet(
                 tab = state.tab,

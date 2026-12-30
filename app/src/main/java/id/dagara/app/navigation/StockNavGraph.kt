@@ -1,7 +1,6 @@
 package id.dagara.app.navigation
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
@@ -53,7 +52,6 @@ internal fun NavGraphBuilder.stockGraph(
         AppRoute.ProductStockCard.route,
         optionalArguments = listOf(AppRoute.ProductStockCard.OUTLET_ID_ARG),
     ) { entry, user, productId ->
-        val savedMessage by entry.savedProductMessage()
         MutasiStokRoute(
             productId = productId,
             outletId = entry.arguments?.getString(AppRoute.ProductStockCard.OUTLET_ID_ARG),
@@ -69,8 +67,6 @@ internal fun NavGraphBuilder.stockGraph(
                 onProfile = { navController.navigateOnTop(AppRoute.AdminProfile.route) },
                 onLogout = { navController.logout(sessionManager) },
             ),
-            savedMessage = savedMessage,
-            onSavedMessageShown = entry::clearProductMessage,
         )
     }
 
@@ -97,7 +93,7 @@ internal fun NavGraphBuilder.stockGraph(
     }
 }
 
-private val showsSavedAdjustment = setOf(
+private val adjustmentCallers = setOf(
     AppRoute.StockReport.routePattern,
     AppRoute.StockOpname.route,
     AppRoute.ProductStockCard.route,
@@ -107,11 +103,16 @@ private val showsSavedAdjustment = setOf(
     AppRoute.OwnerSyncReviews.route,
 )
 
-/** Kembali ke layar asal yang bisa menampilkan pesannya; dari layar lain, mis. Beranda, menuju daftar Opname. */
-internal fun NavHostController.finishStockAdjustment(message: String) {
-    if (previousBackStackEntry?.destination?.route in showsSavedAdjustment) return returnWithProductMessage(message)
+/** Penanda untuk Perlu ditinjau bahwa stok yang dibuka dari sana sudah disesuaikan. */
+internal const val STOCK_ADJUSTED_KEY = "stock_adjusted"
+
+/** Kembali ke layar asal; dari layar lain, mis. Beranda, menuju daftar Opname. Pop up-nya dikirim form. */
+internal fun NavHostController.finishStockAdjustment() {
+    if (previousBackStackEntry?.destination?.route == AppRoute.OwnerSyncReviews.route) {
+        previousBackStackEntry?.savedStateHandle?.set(STOCK_ADJUSTED_KEY, true)
+    }
+    if (previousBackStackEntry?.destination?.route in adjustmentCallers) return returnToCaller(AppRoute.Products.route)
     navigate(AppRoute.StockOpname.route) { popUpTo(AppRoute.StockOpnameForm.route) { inclusive = true } }
-    currentBackStackEntry?.showProductMessage(message)
 }
 
 private fun AppContainer.pendingAdjustments(user: SessionUser) = PendingAdjustments(pendingSubmissionStore, user.tenantId)
@@ -140,7 +141,6 @@ private fun StokDestination(
     startTab: StokTab,
     restockOnly: Boolean,
 ) = SignedInRoute(navController, sessionManager) { user ->
-    val savedMessage by entry.savedProductMessage()
     StokRoute(
         user = user,
         stockRepository = appContainer.stockCatalogRepository,
@@ -159,7 +159,5 @@ private fun StokDestination(
             onProfile = { navController.navigateOnTop(AppRoute.AdminProfile.route) },
             onLogout = { navController.logout(sessionManager) },
         ),
-        savedMessage = savedMessage,
-        onSavedMessageShown = entry::clearProductMessage,
     )
 }

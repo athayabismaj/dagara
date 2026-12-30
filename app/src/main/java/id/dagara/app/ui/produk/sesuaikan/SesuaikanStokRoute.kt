@@ -11,6 +11,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import id.dagara.app.data.session.SessionUser
 import id.dagara.app.data.session.canSeeStockValue
 import id.dagara.app.ui.common.resolveBusinessZoneId
+import id.dagara.app.ui.components.notifications.LocalNotifCenter
 import id.dagara.app.ui.produk.shared.OnScreenResumed
 import id.dagara.app.ui.produk.shared.ProdukSidebarHost
 import id.dagara.app.ui.statussinkron.OnSyncSucceeded
@@ -27,7 +28,7 @@ internal class SesuaikanStokDependencies(
 internal class SesuaikanStokNavigation(
     val onBack: () -> Unit,
     /** Kembali ke layar asal dengan pesan tersimpan. */
-    val onSaved: (message: String) -> Unit,
+    val onSaved: () -> Unit,
     val onProfile: () -> Unit,
     val onLogout: () -> Unit,
 )
@@ -70,7 +71,13 @@ internal fun SesuaikanStokRoute(
     val picker by pickerViewModel.state.collectAsStateWithLifecycle()
     val colors = rememberDagaraColors()
 
-    LaunchedEffect(state.saved) { state.saved?.let(navigation.onSaved) }
+    val notifCenter = LocalNotifCenter.current
+    LaunchedEffect(state.saved) {
+        state.saved?.let {
+            notifCenter?.show(it)
+            navigation.onSaved()
+        }
+    }
     OnScreenResumed(viewModel::refresh)
     OnSyncSucceeded(viewModel::refresh)
 
@@ -96,7 +103,7 @@ internal fun SesuaikanStokRoute(
                 onCheckOther = viewModel::checkOther,
                 onOpenOther = viewModel::openOther,
                 onDismissOther = viewModel::dismissOther,
-                onMessageShown = viewModel::messageShown,
+                onPopupShown = viewModel::popupShown,
                 picker = StockPickerActions(
                     onOpen = { pickerViewModel.open(state.outletId) },
                     onClose = pickerViewModel::close,

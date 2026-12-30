@@ -8,6 +8,7 @@ import id.dagara.app.data.remote.ApiErrorCodes
 import id.dagara.app.data.remote.ServerUnavailabilityClassifier
 import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.repository.UnsentSales
+import id.dagara.app.ui.components.notifications.Notif
 import id.dagara.app.ui.keuangan.formatRupiahFull
 import id.dagara.app.ui.keuangan.shared.formatDateWithYear
 import id.dagara.app.ui.produk.mutasi.mutationChangeText
@@ -15,11 +16,11 @@ import id.dagara.app.ui.produk.mutasi.mutationLabel
 import id.dagara.app.ui.produk.mutasi.mutationTime
 import id.dagara.app.ui.produk.shared.formatProdukQty
 import id.dagara.app.ui.produk.shared.formatProdukQtyUnit
+import kotlinx.serialization.Serializable
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
-import kotlinx.serialization.Serializable
 
 /** Barang yang disesuaikan. [outletId] kosong = outlet bawaan. */
 @Serializable
@@ -115,8 +116,9 @@ internal data class SesuaikanStokUiState(
     val outlets: List<OutletSummary> = emptyList(),
     val isFinding: Boolean = false,
     val isOnline: Boolean = true,
-    val message: String? = null,
-    val saved: String? = null,
+    /** Pop up notif yang belum dikirim. */
+    val popup: Notif? = null,
+    val saved: Notif? = null,
     /** Naik setiap barang baru dibuka, supaya kolom jumlahnya langsung aktif. */
     val openCount: Int = 0,
 ) {
@@ -220,7 +222,7 @@ internal fun savedMessage(number: String): String =
 
 internal fun loadErrorText(result: RepositoryResult<*>): String = when {
     ServerUnavailabilityClassifier.isServerUnavailable(result) ->
-        "Stok butuh internet supaya angkanya pasti. Periksa koneksi, lalu coba lagi."
+        "Stok butuh internet supaya angkanya pasti. Periksa internet, lalu coba lagi."
     result is RepositoryResult.Error -> when (result.code) {
         ApiErrorCodes.PRODUCT_NOT_FOUND, ApiErrorCodes.OUTLET_NOT_FOUND, ApiErrorCodes.NOT_FOUND ->
             "Produk atau outlet tidak ditemukan. Kembali ke Stok, lalu pilih lagi."
@@ -245,8 +247,7 @@ internal fun rejectionNotice(error: RepositoryResult.Error): AdjustNotice = Adju
             "Produk atau outlet tidak ditemukan. Kembali ke Stok, lalu pilih lagi."
         ApiErrorCodes.FORBIDDEN -> "Kamu tidak punya akses untuk menyesuaikan stok."
         ApiErrorCodes.VALIDATION_ERROR, ApiErrorCodes.INVALID_REQUEST ->
-            "Server menolak isiannya. Periksa jumlah, harga beli, tanggal, dan catatan." +
-                error.message.takeIf(String::isNotBlank)?.let { " Keterangan server: $it." }.orEmpty()
+            "Isiannya belum diterima. Periksa jumlah, harga beli, tanggal, dan catatan."
         else -> waitText(error) ?: error.message.ifBlank { "Coba lagi." }
     },
 )

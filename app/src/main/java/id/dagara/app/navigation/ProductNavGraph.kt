@@ -2,10 +2,7 @@ package id.dagara.app.navigation
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.State
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NamedNavArgument
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
@@ -66,7 +63,6 @@ internal fun NavGraphBuilder.productGraph(
     }
 
     productIdRoute(navController, sessionManager, AppRoute.ProductDetail.route) { entry, user, productId ->
-        val savedMessage by entry.savedProductMessage()
         DetailProdukRoute(
             productId = productId,
             name = user.name,
@@ -86,30 +82,28 @@ internal fun NavGraphBuilder.productGraph(
                 onProfile = { navController.navigateOnTop(AppRoute.AdminProfile.route) },
                 onLogout = { navController.logout(sessionManager) },
             ),
-            savedMessage = savedMessage,
-            onSavedMessageShown = entry::clearProductMessage,
         )
     }
 
     composable(AppRoute.AddProduct.route) {
         SignedInRoute(navController, sessionManager) { user ->
-            ProdukFormDestination(null, user, navController, sessionManager, appContainer) { productId, message ->
-                navController.showNewProduct(productId, message)
+            ProdukFormDestination(null, user, navController, sessionManager, appContainer) { productId ->
+                navController.showNewProduct(productId)
             }
         }
     }
 
     composable(AppRoute.AddProductForPurchase.route) {
         SignedInRoute(navController, sessionManager) { user ->
-            ProdukFormDestination(null, user, navController, sessionManager, appContainer, asksOpeningStock = false) { productId, _ ->
+            ProdukFormDestination(null, user, navController, sessionManager, appContainer, asksOpeningStock = false) { productId ->
                 navController.returnCreatedProduct(productId)
             }
         }
     }
 
     productIdRoute(navController, sessionManager, AppRoute.EditProduct.route) { _, user, productId ->
-        ProdukFormDestination(productId, user, navController, sessionManager, appContainer) { _, message ->
-            navController.returnWithProductMessage(message)
+        ProdukFormDestination(productId, user, navController, sessionManager, appContainer) { _ ->
+            navController.returnToCaller(AppRoute.Products.route)
         }
     }
 
@@ -123,7 +117,7 @@ internal fun NavGraphBuilder.productGraph(
             pendingSubmissionStore = appContainer.pendingSubmissionStore,
             online = online,
             onBack = { navController.returnToCaller(AppRoute.Products.route) },
-            onSaved = navController::returnWithProductMessage,
+            onSaved = { navController.returnToCaller(AppRoute.Products.route) },
             onProfileClick = { navController.navigateOnTop(AppRoute.AdminProfile.route) },
             onLogout = { navController.logout(sessionManager) },
         )
@@ -138,7 +132,7 @@ private fun ProdukFormDestination(
     sessionManager: SessionManager,
     appContainer: AppContainer,
     asksOpeningStock: Boolean = true,
-    onSaved: (productId: String, message: String) -> Unit,
+    onSaved: (productId: String) -> Unit,
 ) {
     val online = remember(appContainer) { appContainer.offlineStatusRepository.status.map { it.isOnline } }
     ProdukFormRoute(
@@ -173,7 +167,6 @@ private fun DaftarProdukDestination(
     appContainer: AppContainer,
     openPriceTab: Boolean,
 ) = SignedInRoute(navController, sessionManager) { user ->
-    val savedMessage by entry.savedProductMessage()
     DaftarProdukRoute(
         catalogRepository = appContainer.productCatalogRepository,
         name = user.name,
@@ -181,8 +174,6 @@ private fun DaftarProdukDestination(
         restockOnly = entry.arguments?.getString(AppRoute.Products.STOCK_ARG) == AppRoute.Products.STOCK_RESTOCK,
         canManagePrices = AppRouteAccessPolicy.isAllowed(AppRoute.ProductPriceEdit.route, user),
         openPriceTab = openPriceTab,
-        savedMessage = savedMessage,
-        onSavedMessageShown = entry::clearProductMessage,
         onEditPriceClick = { id -> navController.navigateOnTop(AppRoute.ProductPriceEdit.createRoute(id)) },
         onBack = { navController.returnToCaller(AppRoute.BackofficeStock.route) },
         onProductClick = { id -> navController.navigateOnTop(AppRoute.ProductDetail.createRoute(id)) },
@@ -194,33 +185,11 @@ private fun DaftarProdukDestination(
     )
 }
 
-/** Pesan hasil simpan yang dititipkan layar berikutnya, mis. "Harga tersimpan"; tampil sekali. */
-private const val PRODUCT_MESSAGE_KEY = "product_message"
-
-@Composable
-internal fun NavBackStackEntry.savedProductMessage(): State<String?> =
-    savedStateHandle.getStateFlow<String?>(PRODUCT_MESSAGE_KEY, null).collectAsStateWithLifecycle()
-
-internal fun NavBackStackEntry.showProductMessage(message: String) {
-    savedStateHandle[PRODUCT_MESSAGE_KEY] = message
-}
-
-internal fun NavBackStackEntry.clearProductMessage() {
-    savedStateHandle[PRODUCT_MESSAGE_KEY] = null
-}
-
-/** Tutup layar simpan dan tampilkan [message] di layar yang membukanya (Daftar atau Detail produk). */
-internal fun NavHostController.returnWithProductMessage(message: String) {
-    previousBackStackEntry?.savedStateHandle?.set(PRODUCT_MESSAGE_KEY, message)
-    returnToCaller(AppRoute.Products.route)
-}
-
 /** Ganti layar Tambah dengan Detail produk yang baru dibuat; kembali dari sana menuju layar sebelum Tambah. */
-internal fun NavHostController.showNewProduct(productId: String, message: String) {
+internal fun NavHostController.showNewProduct(productId: String) {
     navigate(AppRoute.ProductDetail.createRoute(productId)) {
         popUpTo(AppRoute.AddProduct.route) { inclusive = true }
     }
-    currentBackStackEntry?.savedStateHandle?.set(PRODUCT_MESSAGE_KEY, message)
 }
 
 /** Aksi Detail produk memakai izin yang sama dengan penjaga halaman tujuannya; harga beli hanya untuk pemilik. */
