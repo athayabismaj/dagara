@@ -55,7 +55,10 @@ import id.dagara.app.data.validation.CredentialValidator
 import id.dagara.app.ui.auth.PIN_ERROR_DOTS_DURATION_MS
 import id.dagara.app.ui.auth.PinCircleCheckIcon
 import id.dagara.app.ui.auth.WarningStrokeIcon
+import id.dagara.app.data.remote.ApiErrorCodes
+import id.dagara.app.data.remote.UserFacingErrorMapper
 import id.dagara.app.ui.auth.formatPinLockoutCountdown
+import id.dagara.app.ui.auth.formatWrongPinPolicyMessage
 import id.dagara.app.ui.auth.loginTextStyle
 import id.dagara.app.ui.theme.DagaraColorTokens
 import kotlin.math.ceil
@@ -64,6 +67,20 @@ import kotlinx.coroutines.delay
 /** Pesan di bawah titik. Hanya PIN salah yang memerahkan titik; gagal koneksi tidak dianggap salah. */
 @Immutable
 internal data class PinPageMessage(val text: String, val isWrongPin: Boolean = false)
+
+internal fun wrongPinMessage(attemptsLeft: Int?): PinPageMessage =
+    PinPageMessage(formatWrongPinPolicyMessage(attemptsLeft), isWrongPin = true)
+
+/** Pesan untuk PIN yang gagal diperiksa. Gagal koneksi dan server yang bermasalah tidak dianggap PIN salah. */
+internal fun pinErrorMessage(code: String?, message: String): PinPageMessage = when {
+    code == ApiErrorCodes.INVALID_PIN || code == ApiErrorCodes.VALIDATION_ERROR -> wrongPinMessage(null)
+    code in SERVER_DOWN_CODES -> PinPageMessage("Server sedang bermasalah. Coba lagi.")
+    code?.startsWith("OFFLINE_VERIFIER_") == true -> PinPageMessage(message)
+    UserFacingErrorMapper.isNetworkErrorCode(code) -> PinPageMessage("Tidak ada internet. Coba lagi.")
+    else -> PinPageMessage(message)
+}
+
+private val SERVER_DOWN_CODES = setOf("HTTP_502", "HTTP_503", "HTTP_504", ApiErrorCodes.SERVICE_UNAVAILABLE)
 
 /** Isi halaman PIN. Yang dikirim ke tampilan hanya banyaknya angka, bukan PIN-nya. */
 @Immutable

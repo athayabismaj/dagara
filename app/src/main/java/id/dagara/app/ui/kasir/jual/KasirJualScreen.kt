@@ -225,7 +225,7 @@ private fun KasirCatalog(
     val notices: List<Pair<String, @Composable () -> Unit>> = buildList {
         if (uncertainParked > 0) {
             add("belum-pasti" to {
-                CompositionLocalProvider(LocalUncertainOrders provides UncertainOrders(uncertainParked, actions.onOpenHeldCarts)) {
+                CompositionLocalProvider(LocalUncertainOrders provides UncertainOrders(uncertainParked, onCheck = actions.onOpenHeldCarts)) {
                     UncertainOrdersReminder(onLeave = {})
                 }
             })

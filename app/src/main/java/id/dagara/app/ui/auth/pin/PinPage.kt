@@ -75,7 +75,6 @@ internal data class PinPageActions(
     val onForgotPin: () -> Unit = {},
     val onSwitchAccount: () -> Unit = {},
     val onLogout: () -> Unit = {},
-    val onMenuOpened: () -> Unit = {},
     val onBiometric: (() -> Unit)? = null,
 )
 
@@ -111,7 +110,6 @@ internal fun PinPage(
         val layout = rememberPinPageLayout(maxWidth, maxHeight)
         systemBars(!colors.isDark && layout.kind != PinPageKind.TABLET_PORTRAIT)
         val parts = PinPageParts(state, actions, layout, colors, reduceMotion, isMenuOpen) {
-            if (!isMenuOpen) actions.onMenuOpened()
             isMenuOpen = !isMenuOpen
         }
         Box(modifier = if (isMenuOpen) Modifier.fillMaxSize().clearAndSetSemantics {} else Modifier.fillMaxSize()) {

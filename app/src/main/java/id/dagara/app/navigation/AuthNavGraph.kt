@@ -4,7 +4,6 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -24,17 +23,15 @@ import id.dagara.app.ui.auth.ForgotPasswordScreen
 import id.dagara.app.ui.auth.ForgotPinEntryState
 import id.dagara.app.ui.auth.ForgotPinViewModel
 import id.dagara.app.ui.auth.LoginScreen
-import id.dagara.app.ui.auth.PinLogoutGuardInfo
 import id.dagara.app.ui.auth.PinScreen
 import id.dagara.app.ui.auth.ResetPinScreen
 import id.dagara.app.data.local.isolation.TenantIsolationResult
-import id.dagara.app.data.local.isolation.TenantLocalIsolationManager
 import id.dagara.app.ui.auth.TenantIsolationBlockedDialog
 import id.dagara.app.ui.auth.TenantRecoveryEscapeHatchDialog
 import id.dagara.app.ui.auth.TenantSelectionScreen
 import id.dagara.app.ui.auth.UnlockState
 import id.dagara.app.ui.auth.rememberOwnerBiometricPromptLauncher
-import id.dagara.app.ui.checkout.components.LocalUncertainOrders
+import id.dagara.app.ui.settings.formatProfileRoleLabel
 import kotlinx.coroutines.flow.flowOf
 
 internal fun NavGraphBuilder.authGraph(
@@ -222,35 +219,6 @@ internal fun NavGraphBuilder.authGraph(
             val ownerBiometricEnabled by remember(appContainer) {
                 appContainer?.localAppSettingsDataSource?.observeOwnerBiometricUnlock() ?: flowOf(false)
             }.collectAsState(initial = false)
-            val offlineStatus by remember(appContainer) {
-                appContainer?.offlineStatusRepository?.status ?: flowOf(null)
-            }.collectAsState(initial = null)
-            var guardRefreshSeq by remember { mutableIntStateOf(0) }
-            var blockingSummary by remember {
-                mutableStateOf(TenantLocalIsolationManager.TenantBlockingSummary())
-            }
-
-            LaunchedEffect(appContainer, sessionUser.userId, guardRefreshSeq) {
-                if (appContainer != null) {
-                    blockingSummary = runCatching {
-                        appContainer.tenantLocalIsolationManager.readBlockingSummary(sessionManager.resolveOwnerUserId())
-                    }.getOrDefault(
-                        TenantLocalIsolationManager.TenantBlockingSummary(),
-                    )
-                }
-            }
-
-            val openCashSessions = blockingSummary.openCashSessionsCount
-            val offlineUnsynced = offlineStatus?.let {
-                it.totalSyncBadgeCount + it.otherUsersPendingSyncCount
-            } ?: 0
-            val unsyncedData = maxOf(blockingSummary.unsyncedDataCount, offlineUnsynced)
-            val logoutGuardInfo = PinLogoutGuardInfo(
-                openCashSessionsCount = openCashSessions,
-                unsyncedDataCount = unsyncedData,
-                uncertainOrdersCount = LocalUncertainOrders.current.count,
-                hasTenantIsolationData = openCashSessions > 0 || unsyncedData > 0,
-            )
 
             val (biometricMode, launchBiometric) = rememberOwnerBiometricPromptLauncher(
                 onSuccess = {
@@ -298,9 +266,7 @@ internal fun NavGraphBuilder.authGraph(
             PinScreen(
                 viewModel = authViewModel,
                 userName = sessionUser.name,
-                showBackButton = false,
-                logoutGuardInfo = logoutGuardInfo,
-                onRefreshLogoutGuard = { guardRefreshSeq += 1 },
+                roleLabel = formatProfileRoleLabel(sessionUser.role),
                 forgotPinEntryState = forgotPinEntryState,
                 onConsumeForgotPinNotice = { activeForgotPinViewModel?.consumeEntryNotice() },
                 onUnlockSuccess = {

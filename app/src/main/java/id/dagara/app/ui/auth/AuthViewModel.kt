@@ -117,6 +117,7 @@ sealed interface UnlockState {
         val isNetworkError: Boolean = false,
         val isOfflineVerifierRequired: Boolean = false,
         val isInvalidPinError: Boolean = false,
+        val code: String? = null,
     ) : UnlockState
 }
 
@@ -1186,6 +1187,7 @@ class AuthViewModel(
                                 result.code == "OFFLINE_VERIFIER_EXPIRED",
                             isInvalidPinError = result.code == ApiErrorCodes.INVALID_PIN ||
                                 result.code == ApiErrorCodes.VALIDATION_ERROR,
+                            code = result.code,
                         )
                     }
 
