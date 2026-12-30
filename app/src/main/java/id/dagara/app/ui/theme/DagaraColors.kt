@@ -85,6 +85,12 @@ data class DagaraColorTokens(
     val ikonTombolPeringatan: Color,
     val garisTombolPeringatan: Color,
     val teksLencanaPeringatan: Color,
+    /** Garis titik PIN yang belum terisi di layar PIN (desain PIN `titikKosong`). */
+    val titikPinKosong: Color,
+    /** Tombol angka layar PIN saat ditekan. */
+    val tombolAngkaTekan: Color,
+    /** Angka papan saat PIN terkunci. */
+    val angkaTerkunci: Color,
     val isDark: Boolean,
 ) {
     val salah: Color get() = merah
@@ -173,6 +179,9 @@ val LightDagaraColors = DagaraColorTokens(
     ikonTombolPeringatan = Color(0xFF7A4D05),
     garisTombolPeringatan = Color(0xFFEBD3A0),
     teksLencanaPeringatan = Color(0xFFFFFFFF),
+    titikPinKosong = Color(0xFF958E7E),
+    tombolAngkaTekan = Color(0xFFEDE8DD),
+    angkaTerkunci = Color(0xFFB9B3A5),
     isDark = false,
 )
 
@@ -239,6 +248,9 @@ val DarkDagaraColors = DagaraColorTokens(
     ikonTombolPeringatan = Color(0xFFF2C37A),
     garisTombolPeringatan = Color(0xFF5A4626),
     teksLencanaPeringatan = Color(0xFF121212),
+    titikPinKosong = Color(0xFF6E6E6E),
+    tombolAngkaTekan = Color(0xFF303030),
+    angkaTerkunci = Color(0xFF4A4A4A),
     isDark = true,
 )
 
