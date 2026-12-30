@@ -468,17 +468,6 @@ internal object OwnerIcons {
         )
     }
 
-    val BackspaceKey: ImageVector by lazy {
-        strokeIcon(
-            name = "OwnerBackspaceKey",
-            paths = listOf(
-                "M9 5h11a1 1 0 0 1 1 1v12a1 1 0 0 1 -1 1H9l-6 -7z",
-                "M12.5 9.5l5 5",
-                "M17.5 9.5l-5 5"
-            )
-        )
-    }
-
     val Search: ImageVector by lazy {
         strokeIcon(
             name = "OwnerSearch",

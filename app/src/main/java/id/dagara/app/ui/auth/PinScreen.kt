@@ -4,7 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -31,45 +30,6 @@ import java.time.format.DateTimeFormatter
 internal const val MaxPinLength = 6
 internal const val PIN_LONG_PRESS_CLEAR_MS = 500L
 internal const val PIN_ERROR_DOTS_DURATION_MS = 600L
-
-internal fun canSubmitPin(pin: String, isVerifying: Boolean): Boolean =
-    pin.length == MaxPinLength && pin.all(Char::isDigit) && !isVerifying
-
-internal fun buildPinUserInitials(userName: String): String {
-    val parts = userName.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
-    val computed = when {
-        parts.size >= 2 -> "${parts[0].first()}${parts[1].first()}"
-        parts.size == 1 && parts[0].length >= 2 -> parts[0].take(2)
-        parts.size == 1 -> parts[0].take(1)
-        else -> "PT"
-    }
-    return computed.uppercase()
-}
-
-@Immutable
-data class PinLogoutGuardInfo(
-    val openCashSessionsCount: Int = 0,
-    val unsyncedDataCount: Int = 0,
-    val uncertainOrdersCount: Int = 0,
-    val hasTenantIsolationData: Boolean = openCashSessionsCount > 0 || unsyncedDataCount > 0,
-)
-
-@Immutable
-data class PinUiState(
-    val userName: String = "Pemilik Toko",
-    val initials: String = "PT",
-    val pin: String = "",
-    val error: String? = null,
-    val isLockedOut: Boolean = false,
-    val lockoutSecondsRemaining: Long = 0L,
-    val lockoutTotalSeconds: Long? = null,
-    val isLoading: Boolean = false,
-    val isSuccess: Boolean = false,
-    val isSendingForgotPin: Boolean = false,
-    val forgotPinCooldownSeconds: Long = 0L,
-    val alert: LoginAlertState? = null,
-    val logoutGuardInfo: PinLogoutGuardInfo = PinLogoutGuardInfo(),
-)
 
 /** Halaman PIN pemilik. Menu pengguna membuka konfirmasi keluar yang sama dengan menu lain di aplikasi. */
 @Composable
@@ -221,15 +181,4 @@ internal fun formatPinLockoutCountdown(seconds: Long): String {
     val mins = safeSeconds / 60L
     val secs = safeSeconds % 60L
     return String.format(java.util.Locale.US, "%02d:%02d", mins, secs)
-}
-
-private val LockoutProgressTiersSeconds = longArrayOf(30L, 60L, 300L, 900L, 1800L)
-
-internal fun resolveLockoutProgressTotalSeconds(
-    remainingSeconds: Long,
-    maxObservedSeconds: Long,
-): Long {
-    val safeRemaining = remainingSeconds.coerceAtLeast(1L)
-    val baseMax = maxOf(safeRemaining, maxObservedSeconds)
-    return LockoutProgressTiersSeconds.firstOrNull { it >= baseMax } ?: baseMax
 }
