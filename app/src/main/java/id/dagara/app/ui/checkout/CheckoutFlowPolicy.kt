@@ -80,5 +80,5 @@ internal fun CheckoutUiState.withAuthoritativePreview(preview: CheckoutPreview):
     checkoutPreview = preview,
     amountPaidInput = amountInputFor(preview.payableTotal),
     isPreviewLoading = false,
-    errorEvent = null,
+    failure = null,
 )

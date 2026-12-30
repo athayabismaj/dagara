@@ -10,8 +10,6 @@ import id.dagara.app.data.repository.ProductCatalogRepository
 import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.ui.common.viewModelFactory
 import id.dagara.app.ui.produk.shared.formatDataAsOf
-import id.dagara.app.ui.settings.ProfileToastState
-import id.dagara.app.ui.settings.ProfileToastTone
 import java.time.LocalDateTime
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,7 +30,6 @@ internal class DetailProdukViewModel(
 
     private var loadJob: Job? = null
     private var loadedAt: LocalDateTime? = null
-    private var toastId = 0L
 
     /** Layar tampil lagi: pertama kali memuat, berikutnya menyegarkan diam-diam (kembali dari Edit, Opname, …). */
     fun onScreenResumed() = load(showIndicator = false)
@@ -43,7 +40,7 @@ internal class DetailProdukViewModel(
 
     fun retry() = load(showIndicator = false)
 
-    fun consumeToast() = _state.update { it.copy(toast = null) }
+    fun dismissToggleFailure() = _state.update { it.copy(toggleFailure = null) }
 
     fun dismissError() = _state.update { it.copy(error = null) }
 
@@ -110,7 +107,7 @@ internal class DetailProdukViewModel(
             return
         }
         val message = when {
-            offline -> "Detail produk butuh internet. Periksa koneksi, lalu coba lagi."
+            offline -> "Detail produk butuh internet. Periksa internet, lalu coba lagi."
             result is RepositoryResult.Error -> result.message
             else -> "Detail produk gagal dimuat. Coba lagi."
         }
@@ -127,20 +124,19 @@ internal class DetailProdukViewModel(
         if (current.isOffline || current.pendingActive != null || !current.access.canManage) return
         if (product.isActive == active) return
         loadJob?.cancel()
-        _state.update { it.copy(pendingActive = active, isRefreshing = false, isLoading = false) }
+        _state.update { it.copy(pendingActive = active, isRefreshing = false, isLoading = false, toggleFailure = null) }
         viewModelScope.launch {
             val result: RepositoryResult<*> =
                 if (active) inventoryRepository.activateProduct(productId) else inventoryRepository.deleteProduct(productId)
             when {
                 result is RepositoryResult.Success -> {
-                    finishToggle(active, successMessage(active), ProfileToastTone.SUCCESS)
+                    finishToggle(active)
                     load(showIndicator = false)
                 }
                 ServerUnavailabilityClassifier.isServerUnavailable(result) -> confirmAfterLostReply(active)
                 else -> finishToggle(
                     active = !active,
-                    message = (result as? RepositoryResult.Error)?.message ?: "Status produk gagal diubah. Coba lagi.",
-                    tone = ProfileToastTone.INFO,
+                    failure = (result as? RepositoryResult.Error)?.message ?: "Status produk belum berubah. Coba lagi.",
                 )
             }
         }
@@ -154,33 +150,28 @@ internal class DetailProdukViewModel(
                 showFresh(check.data)
                 finishToggle(
                     active = check.data.product.isActive,
-                    message = if (saved) successMessage(active) else "Status belum berubah karena koneksi terputus. Coba lagi.",
-                    tone = if (saved) ProfileToastTone.SUCCESS else ProfileToastTone.INFO,
+                    failure = "Status belum berubah karena internet terputus. Coba lagi.".takeUnless { saved },
                 )
             }
             else -> {
                 finishToggle(
                     active = !active,
-                    message = "Koneksi terputus. Status produk belum pasti, periksa lagi setelah tersambung.",
-                    tone = ProfileToastTone.INFO,
+                    failure = "Internet terputus. Status produk belum pasti, periksa lagi setelah ada internet.",
                 )
                 showFailure(check)
             }
         }
     }
 
-    private fun finishToggle(active: Boolean, message: String, tone: ProfileToastTone) {
-        toastId += 1
+    private fun finishToggle(active: Boolean, failure: String? = null) {
         _state.update {
             it.copy(
                 detail = it.detail?.let { detail -> detail.copy(product = detail.product.copy(isActive = active)) },
                 pendingActive = null,
-                toast = ProfileToastState(toastId, message, tone),
+                toggleFailure = failure,
             )
         }
     }
-
-    private fun successMessage(active: Boolean) = if (active) ACTIVATED_MESSAGE else DEACTIVATED_MESSAGE
 
     companion object {
         fun factory(

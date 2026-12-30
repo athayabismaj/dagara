@@ -34,7 +34,7 @@ object CredentialValidator {
     fun validateNewPin(
         pin: String,
         requiredMessage: String = "PIN baru wajib diisi.",
-        formatMessage: String = "PIN baru harus terdiri dari $PIN_EXACT_LENGTH digit angka.",
+        formatMessage: String = "PIN baru harus $PIN_EXACT_LENGTH angka.",
         weakMessage: String = WEAK_PIN_MESSAGE,
     ): String? = when {
         pin.isBlank() -> requiredMessage
@@ -47,9 +47,9 @@ object CredentialValidator {
 
     fun validatePassword(
         password: String,
-        requiredMessage: String = "Password wajib diisi.",
-        minMessage: String = "Password minimal $PASSWORD_MIN_LENGTH karakter.",
-        maxMessage: String = "Password maksimal $PASSWORD_MAX_LENGTH karakter."
+        requiredMessage: String = "Kata sandi wajib diisi.",
+        minMessage: String = "Kata sandi minimal $PASSWORD_MIN_LENGTH karakter.",
+        maxMessage: String = "Kata sandi maksimal $PASSWORD_MAX_LENGTH karakter."
     ): String? = when {
         password.isBlank() -> requiredMessage
         password.length < PASSWORD_MIN_LENGTH -> minMessage
@@ -60,8 +60,8 @@ object CredentialValidator {
     fun validatePin(
         pin: String,
         requiredMessage: String = "PIN wajib diisi.",
-        nonDigitMessage: String = "PIN harus terdiri dari $PIN_MIN_LENGTH sampai $PIN_MAX_LENGTH digit angka.",
-        lengthMessage: String = "PIN harus terdiri dari $PIN_MIN_LENGTH sampai $PIN_MAX_LENGTH digit angka."
+        nonDigitMessage: String = "PIN harus $PIN_MIN_LENGTH–$PIN_MAX_LENGTH angka.",
+        lengthMessage: String = "PIN harus $PIN_MIN_LENGTH–$PIN_MAX_LENGTH angka."
     ): String? = when {
         pin.isBlank() -> requiredMessage
         !pin.all(Char::isDigit) -> nonDigitMessage

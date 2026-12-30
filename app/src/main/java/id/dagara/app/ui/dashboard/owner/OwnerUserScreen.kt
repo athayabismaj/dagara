@@ -14,9 +14,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -41,13 +41,12 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
-import id.dagara.app.ui.auth.AlertType
-import id.dagara.app.ui.auth.AppAlert
 import id.dagara.app.ui.components.RefreshableContent
-import id.dagara.app.ui.components.TopFloatingCapsule
+import id.dagara.app.ui.components.notifications.FailureBox
 import id.dagara.app.ui.dashboard.LocalBackofficePageNavigation
 import id.dagara.app.ui.dashboard.admin.AdminDestination
 import id.dagara.app.ui.dashboard.admin.LocalAdminDestinationNavigator
+import id.dagara.app.ui.theme.DagaraTheme
 import id.dagara.app.ui.theme.FieldErrorColor
 import id.dagara.app.ui.theme.OwnerLine
 import id.dagara.app.ui.theme.OwnerPageBg
@@ -56,7 +55,7 @@ import id.dagara.app.ui.theme.OwnerTabletSheetBg
 import id.dagara.app.ui.theme.OwnerTextMuted
 import id.dagara.app.ui.theme.OwnerTextPrimary
 import id.dagara.app.ui.theme.SurfaceWhite
-import id.dagara.app.ui.theme.DagaraTheme
+import id.dagara.app.ui.theme.rememberDagaraColors
 import id.dagara.app.ui.users.StaffMember
 import id.dagara.app.ui.users.StaffRole
 import id.dagara.app.ui.users.StaffStatus
@@ -193,13 +192,6 @@ internal fun OwnerUserRoute(
         isFiltered = isFiltered
     )
 
-    var pendingToastMessage by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(Unit) {
-        OwnerUserToastBridge.consumePendingSuccess()?.let {
-            pendingToastMessage = it
-        }
-    }
-
     Box(modifier = Modifier.fillMaxSize()) {
         RefreshableContent(
             isRefreshing = uiState.isLoading && uiState.staffMembers.isNotEmpty(),
@@ -266,28 +258,19 @@ internal fun OwnerUserRoute(
             }
         }
 
-        TopFloatingCapsule(
-            message = uiState.actionSuccessMessage,
-            error = uiState.actionErrorMessage,
-            onDismiss = onDismissActionMessage,
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .statusBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 20.dp)
-                .zIndex(99f)
-        )
-
-        AppAlert(
-            type = AlertType.Success,
-            title = pendingToastMessage.orEmpty(),
-            message = "",
-            visible = !pendingToastMessage.isNullOrBlank(),
-            onDismiss = { pendingToastMessage = null },
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(horizontal = 16.dp, vertical = 24.dp)
-                .zIndex(99f)
-        )
+        val actionError = uiState.actionErrorMessage
+        if (actionError != null) {
+            FailureBox(
+                message = actionError,
+                colors = rememberDagaraColors(),
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .statusBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 20.dp)
+                    .zIndex(99f),
+                onClose = onDismissActionMessage,
+            )
+        }
     }
 }
 

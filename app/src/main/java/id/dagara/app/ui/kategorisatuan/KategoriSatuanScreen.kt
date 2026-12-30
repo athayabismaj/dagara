@@ -32,6 +32,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import id.dagara.app.ui.components.notifications.NotifOnce
 import id.dagara.app.ui.components.notifications.isReduceMotionEnabled
 import id.dagara.app.ui.kategorisatuan.components.KategoriSatuanDeleteDialogView
 import id.dagara.app.ui.kategorisatuan.components.KategoriSatuanEmptyState
@@ -47,7 +48,6 @@ import id.dagara.app.ui.kategorisatuan.components.KategoriSatuanTableHeader
 import id.dagara.app.ui.produk.ProdukAddProductFab
 import id.dagara.app.ui.produk.shared.ProdukPageShell
 import id.dagara.app.ui.produk.shared.ProdukSidebarModel
-import id.dagara.app.ui.settings.ProfileToastBanner
 import id.dagara.app.ui.statussinkron.SyncObstacleKind
 import id.dagara.app.ui.statussinkron.syncButtonObstacle
 import id.dagara.app.ui.theme.DagaraColorTokens
@@ -74,7 +74,7 @@ internal data class KategoriSatuanActions(
     val onRequestDelete: () -> Unit = {},
     val onConfirmDelete: () -> Unit = {},
     val onDismissDeleteDialog: () -> Unit = {},
-    val onConsumeToast: () -> Unit = {},
+    val onNoticeShown: () -> Unit = {},
     val onConsumeHighlight: () -> Unit = {},
 )
 
@@ -207,17 +207,7 @@ private fun KategoriSatuanMainArea(
                     .syncButtonObstacle(SyncObstacleKind.FAB),
             )
         }
-        ProfileToastBanner(
-            toast = state.toast,
-            onDismiss = actions.onConsumeToast,
-            colors = colors,
-            reduceMotion = reduceMotion,
-            testTag = "kategori-satuan-toast",
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .statusBarsPadding()
-                .padding(top = if (isTablet) 16.dp else 8.dp, start = 16.dp, end = 16.dp),
-        )
+        NotifOnce(state.notice, actions.onNoticeShown) { it }
     }
 }
 

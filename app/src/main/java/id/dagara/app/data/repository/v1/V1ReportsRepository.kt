@@ -110,7 +110,7 @@ class V1ReportsRepository(
             )
         }.toRepositoryResult { envelope ->
             val dto = envelope.data
-                ?: return@toRepositoryResult RepositoryResult.Error(ApiErrorCodes.EMPTY_BODY, "Laporan sesi kas kosong.")
+                ?: return@toRepositoryResult RepositoryResult.Error(ApiErrorCodes.EMPTY_BODY, "Laporan shift masih kosong.")
             RepositoryResult.Success(dto.toDomain())
         }
     }

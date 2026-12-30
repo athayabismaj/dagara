@@ -65,7 +65,7 @@ internal object LocalCheckoutSyncPayloadMapper {
             val discount = item.discount.requireWholeRupiah()
             SyncCheckoutItemRequestDto(
                 productId = item.productServerId?.trim()?.takeIf(String::isNotEmpty)
-                    ?: throw IllegalArgumentException("Produk ${item.productNameSnapshot} belum tersinkron dengan server."),
+                    ?: throw IllegalArgumentException("Data ${item.productNameSnapshot} belum lengkap di HP ini. Nyalakan internet, lalu muat ulang daftar produk."),
                 productName = SyncPayloads.productName(item.productNameSnapshot),
                 unitId = item.unitServerId?.trim()?.takeIf(String::isNotEmpty),
                 qty = item.quantity.stripTrailingZeros(),

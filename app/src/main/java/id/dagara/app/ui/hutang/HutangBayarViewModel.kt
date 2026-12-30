@@ -305,12 +305,8 @@ class HutangBayarViewModel(
     fun submit(onSuccess: (BatchSupplierPaymentReceipt) -> Unit = {}) {
         val current = _uiState.value
         if (current.isSubmitting) return
-        if (!current.isOnline) {
-            _uiState.update {
-                it.copy(submitError = "Pembayaran hutang memerlukan koneksi internet.")
-            }
-            return
-        }
+        // Tombolnya sudah mati dan sebabnya tertulis di layar.
+        if (!current.isOnline) return
         val err = current.validationError
         if (err != null) {
             _uiState.update { it.copy(submitError = err) }
@@ -343,7 +339,7 @@ class HutangBayarViewModel(
                 is DebtPaymentResult.ShiftClosedTooLong -> lock(result.sent, result.message)
                 is DebtPaymentResult.Uncertain -> lock(
                     sent = result.sent,
-                    message = result.message ?: "Server belum memberi jawaban pasti. Coba lagi sebentar lagi.".takeIf { sent != null },
+                    message = result.message ?: "Belum pasti tercatat. Periksa lagi sebentar lagi.".takeIf { sent != null },
                 )
             }
         }

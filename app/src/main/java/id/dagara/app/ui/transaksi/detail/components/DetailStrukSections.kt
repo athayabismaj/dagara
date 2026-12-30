@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Chat
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.automirrored.outlined.Undo
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.LocalShipping
@@ -60,6 +61,7 @@ import id.dagara.app.data.printer.DELIVERY_FEE_OUTSIDE_TOTAL_LABEL
 import id.dagara.app.data.printer.receiptTotals
 import id.dagara.app.data.transactions.ReversalType
 import id.dagara.app.data.transactions.moneyToReturn
+import id.dagara.app.ui.components.notifications.rememberCopiedFlag
 import id.dagara.app.ui.keuangan.components.KeuanganIcons
 import id.dagara.app.ui.keuangan.keuanganTextStyle
 import id.dagara.app.ui.keuangan.shared.ListCard
@@ -90,6 +92,7 @@ internal fun DetailEntityHeader(
     testTag: String,
     oldNumber: String? = null,
 ) {
+    val copied = rememberCopiedFlag()
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -126,7 +129,10 @@ internal fun DetailEntityHeader(
             Row(
                 modifier = Modifier
                     .clip(RoundedCornerShape(6.dp))
-                    .clickable(role = Role.Button, onClick = onCopyNumber)
+                    .clickable(role = Role.Button) {
+                        onCopyNumber()
+                        copied.mark()
+                    }
                     .padding(end = 4.dp, top = 1.dp, bottom = 1.dp)
                     .testTag(testTag),
                 verticalAlignment = Alignment.CenterVertically,
@@ -139,8 +145,8 @@ internal fun DetailEntityHeader(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Icon(
-                    imageVector = Icons.Outlined.ContentCopy,
-                    contentDescription = "Salin nomor",
+                    imageVector = if (copied.isCopied) Icons.Outlined.Check else Icons.Outlined.ContentCopy,
+                    contentDescription = if (copied.isCopied) "Disalin" else "Salin nomor",
                     tint = colors.teksKedua,
                     modifier = Modifier.size(13.dp),
                 )

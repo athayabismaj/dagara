@@ -1,13 +1,11 @@
 package id.dagara.app.ui.transaksi
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -27,7 +25,6 @@ import id.dagara.app.ui.dashboard.owner.normalizeOwnerDisplayName
 import id.dagara.app.ui.dashboard.owner.rememberOwnerAccountContextState
 import id.dagara.app.ui.produk.shared.OnScreenReturned
 import id.dagara.app.ui.statussinkron.OnSyncSucceeded
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
@@ -41,9 +38,6 @@ internal fun TransaksiRoute(
     onSaleItemClick: (String) -> Unit,
     onPurchaseItemClick: (String) -> Unit,
     onNewPurchaseClick: () -> Unit,
-    /** Mis. "Barang masuk tersimpan (PO-…)" dari form yang baru ditutup. */
-    savedMessage: String? = null,
-    onSavedMessageShown: () -> Unit = {},
     onSelectPrimaryTab: (DashboardNavDestination) -> Unit,
     onSettingsClick: () -> Unit = {},
     onProfileClick: () -> Unit = {},
@@ -77,24 +71,9 @@ internal fun TransaksiRoute(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val storeIdentity = LocalStoreIdentity.current
     val displayName = remember(sessionUser.name) { normalizeOwnerDisplayName(sessionUser.name) }
-    var toastMessage by remember { mutableStateOf<String?>(null) }
 
     OnSyncSucceeded { viewModel.refresh() }
     OnScreenReturned(key = vmKey) { viewModel.refreshOnResume() }
-
-    LaunchedEffect(savedMessage) {
-        savedMessage?.let {
-            toastMessage = it
-            onSavedMessageShown()
-        }
-    }
-
-    LaunchedEffect(toastMessage) {
-        if (toastMessage != null) {
-            delay(2600L)
-            toastMessage = null
-        }
-    }
 
     TransaksiScreen(
         state = state.copy(
@@ -113,7 +92,6 @@ internal fun TransaksiRoute(
         onRefresh = viewModel::refresh,
         onRetryError = viewModel::refresh,
         onDismissError = viewModel::dismissError,
-        toastMessage = toastMessage,
         isLandscapeSidebarCollapsed = sidebarCollapsed,
         onToggleLandscapeSidebarCollapsed = {
             scope.launch { settingsDataSource?.setOwnerSidebarCollapsed(!sidebarCollapsed) }

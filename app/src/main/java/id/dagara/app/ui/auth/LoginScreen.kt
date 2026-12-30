@@ -23,7 +23,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -47,19 +46,17 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.dagara.app.data.local.isolation.TenantIsolationResult
+import id.dagara.app.ui.components.notifications.LocalNotifCenter
+import id.dagara.app.ui.components.notifications.Notif
+import id.dagara.app.ui.components.notifications.NotifKind
+import id.dagara.app.ui.components.notifications.NotifOnce
 import id.dagara.app.ui.theme.DagaraTheme
 import id.dagara.app.ui.theme.rememberDagaraColors
 
 private const val LOGIN_BRAND_HEADLINE = "Catatan dagang tokomu, rapi setiap hari."
-internal const val CASHIER_FORGOT_PASSWORD_MESSAGE = "Minta pemilik mengatur ulang sandi"
 
-@Immutable
-data class LoginAlertState(
-    val type: AlertType,
-    val title: String,
-    val message: String,
-    val actionLabel: String? = null,
-)
+internal val PASSWORD_CHANGED_NOTIF = Notif(NotifKind.BERHASIL, "Kata sandi diganti", "Masuk dengan kata sandi barumu")
+internal val ASK_OWNER_NOTIF = Notif(NotifKind.INFO, "Hubungi pemilik", "Pemilik bisa mengatur ulang sandimu")
 
 @Immutable
 data class LoginUiState(
@@ -77,7 +74,6 @@ data class LoginUiState(
     val isUsernameError: Boolean = !usernameError.isNullOrBlank(),
     val isPasswordError: Boolean = !passwordError.isNullOrBlank(),
     val isTenantCodeError: Boolean = !tenantCodeError.isNullOrBlank(),
-    val alert: LoginAlertState? = null,
 )
 
 @Composable
@@ -99,27 +95,14 @@ fun LoginScreen(
     var lastSubmittedTenantCode by rememberSaveable { mutableStateOf("") }
     var lastSubmittedUsername by rememberSaveable { mutableStateOf("") }
     var lastSubmittedPassword by rememberSaveable { mutableStateOf("") }
-    var toastState by remember { mutableStateOf<LoginToastMessage?>(null) }
-    var nextToastId by remember { mutableLongStateOf(1L) }
-
-    fun showToast(message: String, tone: LoginToastTone) {
-        toastState = LoginToastMessage(
-            id = nextToastId++,
-            message = message,
-            tone = tone,
-        )
-    }
+    val notifCenter = LocalNotifCenter.current
 
     LaunchedEffect(Unit) {
         viewModel.loadRememberedLoginPreferences()
     }
 
-    LaunchedEffect(loginNotice) {
-        val notice = loginNotice
-        if (!notice.isNullOrBlank()) {
-            showToast(notice, LoginToastTone.SUCCESS)
-        }
-    }
+    // Kabar untuk halaman masuk hanya soal kata sandi yang baru diganti.
+    NotifOnce(loginNotice, viewModel::clearLoginNotice) { PASSWORD_CHANGED_NOTIF }
 
     LaunchedEffect(authState) {
         when (val st = authState) {
@@ -175,7 +158,7 @@ fun LoginScreen(
             if (loginMode == LoginMode.OWNER) {
                 onNavigateToForgotPassword(lastSubmittedUsername.trim())
             } else {
-                showToast(CASHIER_FORGOT_PASSWORD_MESSAGE, LoginToastTone.INFO)
+                notifCenter?.show(ASK_OWNER_NOTIF)
             }
         },
         onRetry = {
@@ -196,13 +179,6 @@ fun LoginScreen(
         onPasswordChanged = { viewModel.onLoginInputChanged(isUsername = false) },
         developerFooter = developerFooter,
         onRegisterClick = onNavigateToRegister,
-        externalToast = toastState,
-        onDismissExternalToast = {
-            toastState = null
-            if (!loginNotice.isNullOrBlank()) {
-                viewModel.clearLoginNotice()
-            }
-        },
     )
 
     val blockedState = (authState as? AuthState.IsolationBlocked)?.blocked
@@ -236,7 +212,6 @@ fun LoginScreen(
     onForgot: () -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
-    onAlertDismiss: () -> Unit = {},
     onUsernameChanged: (String) -> Unit = {},
     onPasswordChanged: (String) -> Unit = {},
     onTenantCodeChanged: (String) -> Unit = {},
@@ -250,7 +225,6 @@ fun LoginScreen(
         onLogin = onLogin,
         onForgot = onForgot,
         onRetry = onRetry,
-        onAlertDismiss = onAlertDismiss,
         modifier = modifier,
         onUsernameChanged = onUsernameChanged,
         onPasswordChanged = onPasswordChanged,
@@ -268,7 +242,6 @@ internal fun LoginContent(
     onLogin: (username: String, password: String) -> Unit,
     onForgot: () -> Unit,
     onRetry: () -> Unit = {},
-    onAlertDismiss: () -> Unit = {},
     modifier: Modifier = Modifier,
     onUsernameChanged: (String) -> Unit = {},
     onPasswordChanged: (String) -> Unit = {},
@@ -277,8 +250,6 @@ internal fun LoginContent(
     onSubmitWithMode: ((LoginMode, String, String, String) -> Unit)? = null,
     developerFooter: (@Composable () -> Unit)? = null,
     onRegisterClick: (() -> Unit)? = null,
-    externalToast: LoginToastMessage? = null,
-    onDismissExternalToast: () -> Unit = {},
     initialCapsLockOn: Boolean = false,
 ) {
     val colors = rememberDagaraColors()
@@ -349,31 +320,11 @@ internal fun LoginContent(
         }
     }
 
-    val alertToast = remember(state.alert) {
-        state.alert?.let {
-            LoginToastMessage(
-                id = it.title.hashCode().toLong() + it.message.hashCode().toLong(),
-                message = it.message.ifBlank { it.title },
-                tone = if (it.type == AlertType.Success) LoginToastTone.SUCCESS else LoginToastTone.INFO,
-            )
-        }
-    }
-    val activeToast = externalToast ?: alertToast
-    val dismissToast = {
-        if (externalToast != null) {
-            onDismissExternalToast()
-        } else {
-            onAlertDismiss()
-        }
-    }
-
     val effectiveFailure = state.failureMessage
 
     AuthAdaptiveBrandLayout(
         brandHeadline = LOGIN_BRAND_HEADLINE,
         colors = colors,
-        toast = activeToast,
-        onDismissToast = dismissToast,
         reduceMotion = reduceMotion,
         modifier = modifier,
         footerContent = developerFooter,

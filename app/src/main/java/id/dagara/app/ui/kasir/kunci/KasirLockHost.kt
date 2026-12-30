@@ -1,8 +1,6 @@
 package id.dagara.app.ui.kasir.kunci
 
 import androidx.activity.compose.LocalActivity
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -21,7 +19,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
@@ -38,7 +35,7 @@ import id.dagara.app.ui.auth.LogoutConfirmation
 import id.dagara.app.ui.auth.QuickPinLockViewModel
 import id.dagara.app.ui.auth.pin.PinPageActions
 import id.dagara.app.ui.checkout.components.LocalUncertainOrders
-import id.dagara.app.ui.components.TopFloatingCapsule
+import id.dagara.app.ui.components.notifications.PinSavedNotif
 import id.dagara.app.ui.theme.rememberDagaraColors
 import kotlinx.coroutines.delay
 
@@ -47,9 +44,6 @@ internal val LocalKasirLock = staticCompositionLocalOf<(() -> Unit)?> { null }
 
 /** Layar kasir sedang terkunci: pemindai berhenti dan pop up tidak ditampilkan. */
 internal val LocalKasirTerkunci = compositionLocalOf { false }
-
-/** Pesan sesaat di layar kunci, misalnya setelah PIN baru tersimpan atau kode gagal dikirim. */
-internal data class KasirLockNotice(val message: String, val isError: Boolean, val onShown: () -> Unit)
 
 /**
  * Satu layar kunci untuk semua halaman kasir. Halaman di bawahnya tidak ditutup, jadi keranjang, isian, dan pesanan
@@ -64,7 +58,9 @@ internal fun KasirLockHost(
     onForgotPin: () -> Unit,
     onLogout: () -> Unit,
     forgotPin: ForgotPinEntryState = ForgotPinEntryState(),
-    notice: KasirLockNotice? = null,
+    savedPinMessage: String? = null,
+    onSavedPinShown: () -> Unit = {},
+    onForgotPinNoticeRead: () -> Unit = {},
 ) {
     val clock = LocalQuickPinLockClockConfig.current
     val viewModel = viewModel<QuickPinLockViewModel>(
@@ -98,7 +94,10 @@ internal fun KasirLockHost(
                 userName = userName,
                 lock = lock,
                 actions = PinPageActions(
-                    onDigit = viewModel::appendDigit,
+                    onDigit = { digit ->
+                        onForgotPinNoticeRead()
+                        viewModel.appendDigit(digit)
+                    },
                     onDelete = viewModel::deleteDigit,
                     onClear = { viewModel.updatePinInput("") },
                     onForgotPin = onForgotPin,
@@ -108,14 +107,8 @@ internal fun KasirLockHost(
                 forgotPin = forgotPin,
                 colors = colors,
                 systemBars = { hasDarkStatusIcons -> PlainWindow(hasDarkStatusIcons, hasDarkNavigationIcons = !colors.isDark) },
-                notice = {
-                    TopFloatingCapsule(
-                        message = notice?.message,
-                        isError = notice?.isError == true,
-                        onDismiss = { notice?.onShown?.invoke() },
-                        preferLocalRender = true,
-                        modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp),
-                    )
+                notice = { isTablet ->
+                    PinSavedNotif(savedPinMessage, onSavedPinShown, isTablet, colors, Modifier.align(Alignment.TopCenter))
                 },
             )
             if (isLoggingOut) {

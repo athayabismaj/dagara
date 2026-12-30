@@ -9,8 +9,8 @@ import id.dagara.app.data.repository.CashReconciliationRepository
 import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.repository.UserRepository
 import id.dagara.app.data.repository.getAllUsers
-import java.math.BigDecimal
-import java.time.LocalDate
+import id.dagara.app.ui.components.notifications.Notif
+import id.dagara.app.ui.components.notifications.NotifKind
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,6 +18,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.math.BigDecimal
+import java.time.LocalDate
 
 /**
  * ViewModel halaman Kas harian bertab Shift | Pengeluaran.
@@ -199,7 +201,7 @@ class KasHarianViewModel(
     }
 
     fun openShiftDetail(session: CashSession) {
-        _uiState.update { it.copy(selectedShift = session, selectedExpense = null, shiftChangesFailed = false) }
+        _uiState.update { it.copy(selectedShift = session, selectedExpense = null, shiftChangesFailed = false, failure = null) }
         loadShiftDetail(session.id)
     }
 
@@ -232,10 +234,10 @@ class KasHarianViewModel(
                         )
                     }
                     is RepositoryResult.Error -> _uiState.update {
-                        it.copy(feedbackMessage = result.message)
+                        it.copy(failure = result.message)
                     }
                     is RepositoryResult.Exception -> _uiState.update {
-                        it.copy(feedbackMessage = "Gagal memuat detail shift.")
+                        it.copy(failure = "Rincian shift belum bisa dimuat. Coba lagi.")
                     }
                 }
             } catch (cancelled: CancellationException) {
@@ -276,6 +278,7 @@ class KasHarianViewModel(
                 selectedExpense = null,
                 forceCloseTarget = null,
                 forceCloseError = null,
+                failure = null,
             )
         }
     }
@@ -312,7 +315,7 @@ class KasHarianViewModel(
                                 forceCloseTarget = null,
                                 isForceClosing = false,
                                 forceCloseError = null,
-                                feedbackMessage = "Shift berhasil ditutup.",
+                                notice = Notif(NotifKind.BERHASIL, "Shift ditutup"),
                             )
                         }
                     }
@@ -333,12 +336,16 @@ class KasHarianViewModel(
         _uiState.update { it.copy(isPrintingShift = printing) }
     }
 
-    fun showFeedback(message: String) {
-        _uiState.update { it.copy(feedbackMessage = message) }
+    fun showFailure(message: String) {
+        _uiState.update { it.copy(failure = message) }
+    }
+
+    fun dismissFailure() {
+        _uiState.update { it.copy(failure = null) }
     }
 
     fun dismissFeedback() {
-        _uiState.update { it.copy(feedbackMessage = null) }
+        _uiState.update { it.copy(notice = null) }
     }
 
     private fun loadShifts() {
@@ -379,7 +386,7 @@ class KasHarianViewModel(
                         }
                         is RepositoryResult.Exception -> {
                             _uiState.update {
-                                it.copy(shiftLoading = false, shiftError = "Koneksi ke server gagal.")
+                                it.copy(shiftLoading = false, shiftError = "Belum berhasil dimuat. Coba lagi.")
                             }
                             return@launch
                         }
@@ -445,7 +452,7 @@ class KasHarianViewModel(
                         }
                         is RepositoryResult.Exception -> {
                             _uiState.update {
-                                it.copy(expenseLoading = false, expenseError = "Koneksi ke server gagal.")
+                                it.copy(expenseLoading = false, expenseError = "Belum berhasil dimuat. Coba lagi.")
                             }
                             return@launch
                         }

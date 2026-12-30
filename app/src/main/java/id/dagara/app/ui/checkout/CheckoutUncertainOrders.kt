@@ -216,13 +216,13 @@ internal fun CheckoutUiState.withUncertainOrders(orders: List<UncertainOrder>): 
     }
 
 /** Pesanan [orderId] tetap terkunci; keranjang aktif lain tidak ikut berhenti memuat. */
-internal fun CheckoutUiState.withOrderUncertain(orderId: String, message: UiText): CheckoutUiState {
+internal fun CheckoutUiState.withOrderUncertain(orderId: String, message: UiText?): CheckoutUiState {
     val isActive = orderId == activeOrderId
     return copy(
         isLoading = isLoading && !isActive,
         isPreviewLoading = isPreviewLoading && !isActive,
         uncertainOrderIds = uncertainOrderIds + orderId,
-        errorEvent = message,
+        failure = message,
     )
 }
 

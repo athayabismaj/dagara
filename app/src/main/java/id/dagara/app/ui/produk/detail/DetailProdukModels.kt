@@ -12,7 +12,6 @@ import id.dagara.app.ui.produk.shared.formatProdukQty
 import id.dagara.app.ui.produk.shared.formatProdukQtyUnit
 import id.dagara.app.ui.produk.shared.marginText
 import id.dagara.app.ui.produk.shared.priceNotes
-import id.dagara.app.ui.settings.ProfileToastState
 import java.math.BigDecimal
 import java.math.RoundingMode
 
@@ -37,7 +36,8 @@ internal data class DetailProdukUiState(
     val error: String? = null,
     /** Posisi sakelar yang sedang disimpan; `null` bila tidak ada perubahan berjalan. */
     val pendingActive: Boolean? = null,
-    val toast: ProfileToastState? = null,
+    /** Gagal atau belum pasti mengubah "Tampil di kasir"; menetap sampai ditutup. */
+    val toggleFailure: String? = null,
 ) {
     val isActive: Boolean get() = pendingActive ?: (detail?.product?.isActive == true)
     val costDisplay: CostDisplay
@@ -210,6 +210,3 @@ internal fun detailStockRows(detail: ProductCatalogDetail, cost: CostDisplay, is
 internal const val ACTIVE_HINT = "Matikan supaya produk tidak muncul di kasir. Stok dan riwayatnya tetap ada."
 internal const val INACTIVE_HINT =
     "Produk nonaktif, jadi kasir tidak bisa menjualnya. Stok dan riwayatnya tetap ada. Nyalakan untuk menjual lagi."
-internal const val ACTIVATED_MESSAGE = "Produk aktif lagi dan tampil di kasir."
-internal const val DEACTIVATED_MESSAGE =
-    "Produk dinonaktifkan dan tidak tampil di kasir. Stok dan riwayatnya tetap ada."

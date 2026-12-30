@@ -119,7 +119,7 @@ class EditHargaViewModelTest {
         assertFalse(vm.now.canSave)
         vm.setRetail("9800")
         vm.saveNow()
-        assertEquals("Harga Bata Ringan tersimpan.", vm.now.savedMessage)
+        assertTrue(vm.now.isSaved)
         assertTrue(store.records.isEmpty())
         assertFalse(vm.now.asksBeforeLeaving)
         assertEquals("v1", pricing.calls.single().first.value("expectedUpdatedAt"))
@@ -151,7 +151,7 @@ class EditHargaViewModelTest {
         assertEquals("9800", vm.now.form!!.retail)
         gate.complete(Unit)
         advanceUntilIdle()
-        assertTrue(vm.now.savedMessage != null)
+        assertTrue(vm.now.isSaved)
     }
 
     @Test
@@ -178,7 +178,7 @@ class EditHargaViewModelTest {
         }
         pricing.onSave = { RepositoryResult.Success(server) }
         vm.checkNow()
-        assertEquals("Harga Bata Ringan tersimpan.", vm.now.savedMessage)
+        assertTrue(vm.now.isSaved)
         assertEquals(1, pricing.calls.toSet().size)
     }
 
@@ -237,7 +237,7 @@ class EditHargaViewModelTest {
             else RepositoryResult.Success(server)
         }
         vm.saveNow()
-        assertTrue(vm.now.savedMessage != null)
+        assertTrue(vm.now.isSaved)
         assertEquals(listOf("v1", "v2"), pricing.calls.map { it.first.value("expectedUpdatedAt") })
         assertNotEquals(pricing.calls[0].second, pricing.calls[1].second)
     }
@@ -324,7 +324,7 @@ class EditHargaViewModelTest {
         assertNotEquals(pricing.calls.first().second, pricing.calls.last().second)
         server = detail(updatedAt = "v2", retail = "9800")
         unsaved.checkNow()
-        assertTrue(unsaved.now.savedMessage != null)
+        assertTrue(unsaved.now.isSaved)
     }
 
     @Test

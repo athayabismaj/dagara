@@ -80,11 +80,12 @@ class GoApiEnvelopeAndErrorParserTest {
         val planMessage = UserFacingErrorMapper.message(
             httpStatus = 409,
             code = planLimit.code,
-            backendMessage = planLimit.message,
             parsedError = planLimit,
         )
-        assertTrue(planMessage.contains("outlets"))
-        assertTrue(planMessage.contains("3/3"))
+        assertEquals(
+            "Paket langgananmu hanya untuk 3 toko (sudah 3). Naikkan paket untuk menambah.",
+            planMessage,
+        )
 
         val tenantSel = ApiErrorParser.parse(
             httpStatus = 409,

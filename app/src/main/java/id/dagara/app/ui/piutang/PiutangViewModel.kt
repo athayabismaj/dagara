@@ -6,8 +6,8 @@ import androidx.lifecycle.viewModelScope
 import id.dagara.app.data.local.database.PendingSubmissionStore
 import id.dagara.app.data.model.PaymentPartOfBatchInfo
 import id.dagara.app.data.model.ReceivablePaymentHistory
-import id.dagara.app.data.payments.receivableCancelSubmitter
 import id.dagara.app.data.payments.DebtPaymentType
+import id.dagara.app.data.payments.receivableCancelSubmitter
 import id.dagara.app.data.payments.uncertainDebtPayments
 import id.dagara.app.data.payments.uncertainInstallmentCancellations
 import id.dagara.app.data.repository.CashReconciliationRepository
@@ -15,20 +15,23 @@ import id.dagara.app.data.repository.ReceivableRepository
 import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.repository.UserRepository
 import id.dagara.app.data.repository.findCustomersWithUnpaidNote
-import id.dagara.app.data.repository.getIdsReturnedOutsideDrawer
 import id.dagara.app.data.repository.getAllCustomerSummaries
 import id.dagara.app.data.repository.getAllReceivables
 import id.dagara.app.data.repository.getAllUsers
+import id.dagara.app.data.repository.getIdsReturnedOutsideDrawer
 import id.dagara.app.data.repository.v1.ReportsRepository
+import id.dagara.app.ui.components.notifications.Notif
+import id.dagara.app.ui.keuangan.shared.CANNOT_OPEN_NOW
+import id.dagara.app.ui.keuangan.shared.CANNOT_OPEN_OFFLINE
+import id.dagara.app.ui.keuangan.shared.CancelledPayment
 import id.dagara.app.ui.keuangan.shared.KeuanganPeriodPreset
 import id.dagara.app.ui.keuangan.shared.UncertainPaymentNotice
+import id.dagara.app.ui.keuangan.shared.openingBatchNotif
 import id.dagara.app.ui.keuangan.shared.resolvePeriodRange
 import id.dagara.app.ui.keuangan.shared.withName
 import id.dagara.app.ui.piutang.batal.CashSource
 import id.dagara.app.ui.piutang.batal.InstallmentCancelController
 import id.dagara.app.ui.piutang.batal.isCash
-import java.time.LocalDate
-import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -37,6 +40,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.util.UUID
 
 /**
  * ViewModel halaman Piutang pelanggan bertab Tagihan | Pembayaran.
@@ -338,12 +343,12 @@ class PiutangViewModel(
         }
     }
 
-    private fun openPaymentDetailById(paymentId: String, toastMessage: String? = null) {
+    private fun openPaymentDetailById(paymentId: String, opening: Notif? = null) {
         _uiState.update {
             it.copy(
                 detailLoading = true,
                 cancel = null,
-                feedbackMessage = toastMessage ?: it.feedbackMessage,
+                notice = opening ?: it.notice,
             )
         }
         viewModelScope.launch {
@@ -356,10 +361,10 @@ class PiutangViewModel(
                         )
                     }
                     is RepositoryResult.Error -> _uiState.update {
-                        it.copy(detailLoading = false, feedbackMessage = result.message)
+                        it.copy(detailLoading = false, notice = CANNOT_OPEN_NOW)
                     }
                     is RepositoryResult.Exception -> _uiState.update {
-                        it.copy(detailLoading = false, feedbackMessage = "Gagal memuat pembayaran induk.")
+                        it.copy(detailLoading = false, notice = CANNOT_OPEN_OFFLINE)
                     }
                 }
             } catch (cancelled: CancellationException) {
@@ -382,7 +387,7 @@ class PiutangViewModel(
         viewModelScope.launch {
             when (val result = receivableRepository.getReceivablePaymentDetail(paymentId)) {
                 is RepositoryResult.Success -> cancelController.open(result.data)
-                else -> showFeedback("Belum bisa dibuka. Butuh internet.")
+                else -> notify(CANNOT_OPEN_OFFLINE)
             }
         }
     }
@@ -400,14 +405,14 @@ class PiutangViewModel(
 
     fun checkCancelAgain() = cancelController.checkAgain()
 
-    private fun onPaymentCancelled(message: String) {
-        _uiState.update { it.copy(selectedPayment = null, feedbackMessage = message) }
+    private fun onPaymentCancelled(outcome: CancelledPayment) {
+        _uiState.update { it.copy(selectedPayment = null, notice = outcome.notif, cashNote = outcome.cashNote) }
         refresh()
     }
 
     private fun openBatchOf(batch: PaymentPartOfBatchInfo) = openPaymentDetailById(
         paymentId = batch.batchId,
-        toastMessage = "Pembayaran ini bagian dari pembayaran gabungan ${batch.paymentNumber.ifBlank { "induk" }}. Membuka pembayaran induknya.",
+        opening = openingBatchNotif(batch.paymentNumber),
     )
 
     fun openQuickBill() {
@@ -448,12 +453,16 @@ class PiutangViewModel(
         }
     }
 
-    fun showFeedback(message: String) {
-        _uiState.update { it.copy(feedbackMessage = message) }
+    fun notify(notif: Notif) {
+        _uiState.update { it.copy(notice = notif) }
     }
 
     fun dismissFeedback() {
-        _uiState.update { it.copy(feedbackMessage = null) }
+        _uiState.update { it.copy(notice = null) }
+    }
+
+    fun dismissCashNote() {
+        _uiState.update { it.copy(cashNote = null) }
     }
 
     private fun loadCustomers() {
@@ -482,7 +491,7 @@ class PiutangViewModel(
                         it.copy(tagihanLoading = false, tagihanError = result.message)
                     }
                     is RepositoryResult.Exception -> _uiState.update {
-                        it.copy(tagihanLoading = false, tagihanError = "Koneksi ke server gagal.")
+                        it.copy(tagihanLoading = false, tagihanError = "Belum berhasil dimuat. Coba lagi.")
                     }
                 }
             } catch (cancelled: CancellationException) {
@@ -564,7 +573,7 @@ class PiutangViewModel(
                         }
                         is RepositoryResult.Exception -> {
                             _uiState.update {
-                                it.copy(paymentsLoading = false, paymentsError = "Koneksi ke server gagal.")
+                                it.copy(paymentsLoading = false, paymentsError = "Belum berhasil dimuat. Coba lagi.")
                             }
                             return@launch
                         }

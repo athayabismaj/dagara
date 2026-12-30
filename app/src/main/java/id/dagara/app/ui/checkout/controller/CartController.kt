@@ -6,11 +6,12 @@ import id.dagara.app.data.validation.ServerTextLimit
 import id.dagara.app.data.validation.limitChars
 import id.dagara.app.ui.barcode.BarcodeFeedbackHelper
 import id.dagara.app.data.local.checkout.hasTooPreciseUnitFactor
-import id.dagara.app.data.local.checkout.secondUnitNotSellable
 import id.dagara.app.ui.checkout.CartItem
 import id.dagara.app.ui.checkout.CartPricing
 import id.dagara.app.ui.checkout.CartProductTracker
+import id.dagara.app.ui.checkout.CheckoutNotices
 import id.dagara.app.ui.checkout.CheckoutUiState
+import id.dagara.app.ui.components.notifications.Notif
 import id.dagara.app.ui.checkout.Product
 import id.dagara.app.ui.checkout.asCartQuantity
 import id.dagara.app.ui.checkout.fitQuantityToStock
@@ -19,7 +20,6 @@ import id.dagara.app.ui.checkout.recalculateCheckoutState
 import id.dagara.app.ui.checkout.toQuantityText
 import id.dagara.app.ui.checkout.unitPriceFor
 import id.dagara.app.ui.checkout.withEmptyCart
-import id.dagara.app.ui.common.UiText
 import java.math.BigDecimal
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
@@ -32,7 +32,7 @@ internal class CartController(
     private val onCartReplaced: () -> Unit,
     /** `false` bila pesanan di keranjang terkunci; alasannya sudah ditampilkan. */
     private val allowChange: () -> Boolean,
-    private val setError: (UiText) -> Unit,
+    private val notify: (Notif) -> Unit,
 ) {
     fun replaceCart(items: List<CartItem>) {
         if (!allowChange()) return
@@ -52,7 +52,7 @@ internal class CartController(
     fun tryAddProduct(product: Product, isSecondary: Boolean = false): Boolean {
         if (enforcesLocalStock() && product.stockQty <= BigDecimal.ZERO) {
             BarcodeFeedbackHelper.playErrorBeep()
-            setError(UiText.DynamicString("Stok ${product.name} kosong."))
+            notify(CheckoutNotices.stockEmpty(product.name))
             return false
         }
 
@@ -67,11 +67,7 @@ internal class CartController(
         if (enforcesLocalStock() && neededBaseQty > product.stockQty) {
             val sisa = product.stockQty.subtract(currentConsumedBaseQty).coerceAtLeast(BigDecimal.ZERO)
             BarcodeFeedbackHelper.playErrorBeep()
-            setError(
-                UiText.DynamicString(
-                    "Stok ${product.name} tidak cukup (tersedia ${sisa.stripTrailingZeros().toPlainString()} ${product.unitName})."
-                )
-            )
+            notify(CheckoutNotices.stockShort(sisa.stripTrailingZeros().toPlainString(), product.unitName, product.name))
             return false
         }
 
@@ -130,8 +126,8 @@ internal class CartController(
         if (quantity > item.quantity && product != null && enforcesLocalStock()) {
             val available = availableFor(item, product)
             if (quantity.multiply(item.unitFactor) > available) {
-                val left = "${available.coerceAtLeast(BigDecimal.ZERO).toQuantityText()} ${product.unitName}"
-                setError(UiText.DynamicString("Stok ${product.name} tidak cukup (tersedia $left)."))
+                val left = available.coerceAtLeast(BigDecimal.ZERO).toQuantityText()
+                notify(CheckoutNotices.stockShort(left, product.unitName, product.name))
                 return
             }
         }
@@ -163,7 +159,7 @@ internal class CartController(
         val fitting = fitQuantityToStock(item.quantity, availableFor(item, product), item.unitFactor)
         if (fitting.signum() <= 0 || fitting >= item.quantity || !allowChange()) return
         putQuantity(cartItemId, fitting)
-        setError(UiText.DynamicString("Stok ${item.productName} hanya cukup untuk ${fitting.toQuantityText()} ${item.unitName}."))
+        notify(CheckoutNotices.stockShort(fitting.toQuantityText(), item.unitName, item.productName))
     }
 
     private fun itemOf(cartItemId: String): CartItem? = uiState.value.cartItems.firstOrNull { it.cartItemId == cartItemId }
@@ -193,25 +189,24 @@ internal class CartController(
             val available = availableFor(item, product)
             if (changed.equivalentBaseQuantityBigDecimal > available) {
                 val fitting = fitQuantityToStock(changed.quantity, available, changed.unitFactor)
-                setError(
-                    UiText.DynamicString(
-                        if (fitting.signum() > 0) {
-                            "Stok hanya cukup untuk ${fitting.toQuantityText()} ${changed.unitName}."
-                        } else {
-                            "Stok tidak cukup untuk 1 ${changed.unitName}."
-                        },
-                    ),
+                notify(
+                    if (fitting.signum() > 0) {
+                        CheckoutNotices.stockShort(fitting.toQuantityText(), changed.unitName, item.productName)
+                    } else {
+                        CheckoutNotices.unitTooLarge(changed.unitName, item.productName)
+                    },
                 )
                 return
             }
         }
         if (!changed.quantity.hasValidBaseQuantity(changed.unitFactor)) {
-            val reason = if (hasTooPreciseUnitFactor(changed.unitFactor)) {
-                secondUnitNotSellable(item.productName)
-            } else {
-                "${changed.quantity.toQuantityText()} ${changed.unitName} tidak bisa dihitung. Ubah dulu jumlahnya."
-            }
-            setError(UiText.DynamicString(reason))
+            notify(
+                if (hasTooPreciseUnitFactor(changed.unitFactor)) {
+                    CheckoutNotices.unitNotSellable(item.productName)
+                } else {
+                    CheckoutNotices.quantityNotCountable(changed.quantity.toQuantityText(), changed.unitName)
+                },
+            )
             return
         }
         if (!allowChange()) return
@@ -227,7 +222,7 @@ internal class CartController(
             )
         }
         val lostDiscount = CartPricing.manualDiscountOf(item) != null && (hasTarget || CartPricing.manualDiscountOf(changed) == null)
-        if (lostDiscount) setError(UiText.DynamicString("Diskon ${item.productName} dihapus karena satuannya diganti."))
+        if (lostDiscount) notify(CheckoutNotices.discountRemoved(item.productName))
     }
 
     fun setItemNote(cartItemId: String, note: String?) {

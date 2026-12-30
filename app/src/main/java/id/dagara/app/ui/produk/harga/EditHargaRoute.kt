@@ -27,7 +27,7 @@ internal fun EditHargaRoute(
     pendingSubmissionStore: PendingSubmissionStore,
     online: Flow<Boolean>,
     onBack: () -> Unit,
-    onSaved: (String) -> Unit,
+    onSaved: () -> Unit,
     onProfileClick: () -> Unit,
     onLogout: () -> Unit,
 ) {
@@ -48,7 +48,7 @@ internal fun EditHargaRoute(
     val history by historyViewModel.state.collectAsStateWithLifecycle()
     val colors = rememberDagaraColors()
 
-    LaunchedEffect(state.savedMessage) { state.savedMessage?.let(onSaved) }
+    LaunchedEffect(state.isSaved) { if (state.isSaved) onSaved() }
 
     ProdukSidebarHost(
         name = user.name,

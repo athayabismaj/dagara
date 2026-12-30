@@ -53,7 +53,7 @@ object OfflineSessionAgePolicy {
                 "Shift hampir melewati batas $maxAgeHours jam"
             }
             val message = if (isExpired) {
-                "Shift ini sudah $ageHours jam belum terkirim dan bisa ditolak server. Segera sambungkan internet supaya transaksinya terkirim."
+                "Shift ini sudah $ageHours jam belum terkirim dan bisa ditolak. Segera sambungkan internet supaya transaksinya terkirim."
             } else {
                 "Shift ini sudah $ageHours jam belum terkirim (tersisa sekitar $remainingHours jam). Segera sambungkan internet supaya transaksinya terkirim."
             }

@@ -1,5 +1,6 @@
 package id.dagara.app.data.sync
 
+import id.dagara.app.data.remote.UserFacingErrorMapper
 import id.dagara.app.data.local.database.TbTerminalDatabase
 import id.dagara.app.data.local.entity.SyncQueueEntity
 import id.dagara.app.data.local.database.LocalAppSettingsDataSource
@@ -100,12 +101,12 @@ class SyncManager(
         val activeUserId = sessionManager.resolveOwnerUserId()
             ?: return skipped(null, includeFailed, SyncRunOutcome.AUTH_REQUIRED, LOGIN_AGAIN) { SyncResult.AuthRequired(it) }
         if (!networkMonitor.isOnline()) {
-            return skipped(activeUserId, includeFailed, SyncRunOutcome.RETRY, "Perangkat sedang offline.") { SyncResult.Retry(it) }
+            return skipped(activeUserId, includeFailed, SyncRunOutcome.RETRY, UserFacingErrorMapper.NO_INTERNET) { SyncResult.Retry(it) }
         }
         val needsClockCalibration = trustedOfflineClock != null && !trustedOfflineClock.hasValidAnchor()
         val forceHealthRefresh = backendHealthMonitor.status.value == BackendStatus.UNREACHABLE || needsClockCalibration
         if (backendHealthMonitor.refresh(force = forceHealthRefresh) != BackendStatus.CONNECTED) {
-            return skipped(activeUserId, includeFailed, SyncRunOutcome.RETRY, "Server belum tersambung.") { SyncResult.Retry(it) }
+            return skipped(activeUserId, includeFailed, SyncRunOutcome.RETRY, UserFacingErrorMapper.TROUBLE) { SyncResult.Retry(it) }
         }
 
         return runSuspendCatching {
@@ -114,7 +115,7 @@ class SyncManager(
             val run = engine.runOnce(activeUserId, includeFailed)
             toSyncResult(activeUserId, includeFailed, run)
         }.getOrElse { error ->
-            recordSummary(activeUserId, includeFailed, 0, 0, SyncRunOutcome.FAILED, error.message) { SyncResult.Failed(error) }
+            recordSummary(activeUserId, includeFailed, 0, 0, SyncRunOutcome.FAILED, FAILED_REASON) { SyncResult.Failed(error) }
         }
     }
 
@@ -133,7 +134,7 @@ class SyncManager(
                 }
             run.transient != null -> {
                 if (run.transient.code == NETWORK_UNAVAILABLE) backendHealthMonitor.markUnreachable()
-                val reason = "Koneksi belum stabil. Data akan dikirim lagi otomatis."
+                val reason = "Internet belum stabil. Data akan dikirim lagi otomatis."
                 recordSummary(activeUserId, includeFailed, run.synced, run.failed, SyncRunOutcome.RETRY, reason) {
                     SyncResult.Retry(
                         reason = reason,
@@ -193,6 +194,7 @@ class SyncManager(
     }
 
     private companion object {
+        const val FAILED_REASON = "Coba lagi sebentar lagi."
         const val LOGIN_AGAIN = "Masuk lagi supaya data bisa dikirim."
         const val SESSION_INVALID = "Masuk lagi supaya data bisa dikirim."
         const val NETWORK_UNAVAILABLE = "NETWORK_UNAVAILABLE"

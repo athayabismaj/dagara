@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
@@ -651,43 +650,5 @@ internal fun SingleFocusField(
                 inner()
             },
         )
-    }
-}
-
-@Composable
-internal fun KeuanganToast(
-    message: String,
-    isTablet: Boolean,
-    colors: DagaraColorTokens,
-    testTag: String,
-    modifier: Modifier = Modifier,
-) {
-    Surface(
-        color = colors.toast,
-        shape = RoundedCornerShape(10.dp),
-        shadowElevation = 8.dp,
-        modifier = modifier
-            .statusBarsPadding()
-            .padding(top = if (isTablet) 40.dp else 56.dp, start = 16.dp, end = 16.dp)
-            .testTag(testTag),
-    ) {
-        Row(
-            modifier = Modifier.padding(start = 12.dp, end = 14.dp, top = 10.dp, bottom = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Icon(
-                imageVector = KeuanganIcons.Check,
-                contentDescription = null,
-                tint = colors.toastIkonSukses,
-                modifier = Modifier.size(16.dp),
-            )
-            Text(
-                text = message,
-                style = keuanganTextStyle(14.sp, 20.sp, FontWeight.Medium, colors.teksToast),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
     }
 }

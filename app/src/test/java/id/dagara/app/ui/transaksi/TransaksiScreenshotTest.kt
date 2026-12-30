@@ -121,7 +121,6 @@ class TransaksiScreenshotTest {
             canPayReceivable = true,
             canOpenCustomer = true,
             canReorder = true,
-            toastMessage = null,
             onBack = {},
             onRetry = {},
             onCopyReceiptNo = {},
@@ -145,7 +144,6 @@ class TransaksiScreenshotTest {
         DetailNotaPembelianScreen(
             state = samplePurchaseDetailState(isUnpaid = true),
             canManagePayables = true,
-            toastMessage = null,
             onBack = {},
             onRetry = {},
             onCopyInvoice = {},

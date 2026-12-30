@@ -1057,17 +1057,3 @@ internal data class PelangganEmptySpec(
     val description: String,
     val isSearchNotFound: Boolean
 )
-
-internal object OwnerCustomerToastBridge {
-    private var pendingMessage: String? = null
-
-    fun setPendingSuccess(message: String) {
-        pendingMessage = message
-    }
-
-    fun consumePendingSuccess(): String? {
-        val value = pendingMessage
-        pendingMessage = null
-        return value
-    }
-}

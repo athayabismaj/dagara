@@ -201,7 +201,7 @@ private fun PickerContent(state: StockPickerState, selectedId: String?, actions:
             CircularProgressIndicator(color = colors.teksKedua, strokeWidth = 2.dp, modifier = Modifier.size(24.dp))
         }
         state.isFailed && state.items.isEmpty() -> {
-            PickerMessage("Daftar produk belum bisa dimuat. Periksa koneksi, lalu coba lagi.", colors)
+            PickerMessage("Daftar produk belum bisa dimuat. Periksa internet, lalu coba lagi.", colors)
             PrimarySheetButton("Coba lagi", enabled = true, colors, actions.onRetry, testTag = "sesuaikan-pilihan-coba-lagi")
         }
         state.items.isEmpty() -> PickerMessage(
@@ -226,7 +226,7 @@ private fun PickerContent(state: StockPickerState, selectedId: String?, actions:
         }
     }
     if (state.items.isEmpty()) return
-    if (state.isFailed) PickerMessage("Lanjutannya gagal dimuat. Periksa koneksi, lalu coba lagi.", colors)
+    if (state.isFailed) PickerMessage("Lanjutannya gagal dimuat. Periksa internet, lalu coba lagi.", colors)
     if (state.hasMore) {
         TextButton(
             onClick = actions.onLoadMore,

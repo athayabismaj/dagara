@@ -84,7 +84,7 @@ internal class RiwayatHargaViewModel(
 
     private fun messageOf(result: RepositoryResult<*>): String = when {
         ServerUnavailabilityClassifier.isServerUnavailable(result) ->
-            "Riwayat harga butuh internet. Periksa koneksi, lalu coba lagi."
+            "Riwayat harga butuh internet. Periksa internet, lalu coba lagi."
         result is RepositoryResult.Error -> result.message
         else -> "Riwayat harga gagal dimuat. Coba lagi."
     }

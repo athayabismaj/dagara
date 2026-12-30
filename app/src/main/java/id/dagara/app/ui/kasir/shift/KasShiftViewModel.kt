@@ -1,5 +1,9 @@
 package id.dagara.app.ui.kasir.shift
 
+import java.math.BigDecimal
+import id.dagara.app.ui.common.toRupiahText
+import id.dagara.app.ui.components.notifications.NotifKind
+import id.dagara.app.ui.components.notifications.Notif
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import id.dagara.app.data.cash.CashEntryResult
@@ -100,7 +104,8 @@ internal class KasShiftViewModel(
             KasShiftAction.Answer -> answer()
             KasShiftAction.DismissQuestion -> state.update { it.copy(question = null) }
             KasShiftAction.DismissSheet -> if (!state.value.isBusy) state.update { it.copy(sheet = null, error = null) }
-            KasShiftAction.DismissMessage -> state.update { it.copy(message = null) }
+            KasShiftAction.DismissNotice -> state.update { it.copy(notice = null) }
+            KasShiftAction.DismissFailure -> state.update { it.copy(failure = null) }
             // Dikerjakan halamannya.
             KasShiftAction.Back, KasShiftAction.CheckFirst, KasShiftAction.SendWhatsApp, KasShiftAction.SetUpPrinter, KasShiftAction.ShowHistory -> Unit
         }
@@ -155,18 +160,18 @@ internal class KasShiftViewModel(
 
     private fun openShift(cash: Long) = work {
         when (val result = sources.opener.open(sources.cashierId, cash.toBigDecimal(), isOffline = sources.connection.isOfflineBeforeSending())) {
-            is OpenShiftResult.OnServer -> afterOpening("Shift dibuka.")
+            is OpenShiftResult.OnServer -> afterOpening(detail = null)
             is OpenShiftResult.OnPhone -> {
                 if (result.isUnreachable) sources.connection.markServerUnreachable()
                 onQueued()
-                afterOpening("Shift dibuka dan sudah bisa berjualan. $SENT_LATER")
+                afterOpening(SENT_LATER)
             }
             is OpenShiftResult.Refused -> state.update { it.copy(error = result.message) }
         }
     }
 
-    private suspend fun afterOpening(message: String) {
-        state.update { it.copy(openingCash = "", error = null, sheet = null, message = KasShiftMessage(message)) }
+    private suspend fun afterOpening(detail: String?) {
+        state.update { it.copy(openingCash = "", error = null, sheet = null, notice = done("Shift dibuka", detail)) }
         loadNow(isQuiet = false)
     }
 
@@ -175,7 +180,7 @@ internal class KasShiftViewModel(
     // region Kas masuk, kas keluar, batalkan catatan
 
     private fun showEntry() {
-        if (state.value.uncertain != null) return say("Periksa dulu catatan yang belum pasti.", isError = true)
+        if (state.value.uncertain != null) return fail("Periksa dulu catatan yang belum pasti.")
         show(KasShiftSheet.Entry())
     }
 
@@ -188,7 +193,10 @@ internal class KasShiftViewModel(
         if (form.problem(shift.drawerLimit, current.areAmountsHidden) != null) return
         work {
             val isOffline = sources.connection.isOfflineBeforeSending()
-            showEntryResult(sources.recorder.record(shift.localId, form.type, form.value, form.category, form.note.trim(), isOffline), "${form.type.label} dicatat.")
+            val amount = BigDecimal.valueOf(form.value ?: return@work).toRupiahText()
+            val result = sources.recorder.record(shift.localId, form.type, form.value, form.category, form.note.trim(), isOffline)
+            val detail = listOf(amount, form.note.trim()).filter(String::isNotEmpty).joinToString(" · ")
+            showEntryResult(result, done("${form.type.label} dicatat", detail))
         }
     }
 
@@ -198,20 +206,23 @@ internal class KasShiftViewModel(
         val activity = current.activity(sheet.key) ?: return
         val shiftId = current.running?.session?.id ?: return
         if (!sheet.reason.isCancelReason || activity.cancelProblem(current.isOffline, current.uncertain != null) != null) return
-        work { showEntryResult(sources.recorder.cancel(shiftId, activity.entry, sheet.reason), "Catatan dibatalkan.", movesCash = false) }
+        work {
+            val result = sources.recorder.cancel(shiftId, activity.entry, sheet.reason)
+            showEntryResult(result, done("Catatan dibatalkan", sheet.reason.trim()), movesCash = false)
+        }
     }
 
     private fun checkUncertain() {
         val entry = state.value.uncertain ?: return
         work {
             val isCancel = entry.cancels != null
-            val done = if (isCancel) "Catatan dibatalkan." else "${entry.title} sudah tersimpan."
+            val done = if (isCancel) done("Catatan dibatalkan", entry.title) else done("Catatan sudah tersimpan", entry.title)
             showEntryResult(sources.recorder.checkAgain(entry), done, movesCash = !isCancel, checked = entry)
         }
     }
 
     /** Laci dibuka tepat sekali: saat catatannya pasti tersimpan, di server atau di HP. */
-    private suspend fun showEntryResult(result: CashEntryResult, done: String, movesCash: Boolean = true, checked: UncertainCashEntry? = null) {
+    private suspend fun showEntryResult(result: CashEntryResult, done: Notif, movesCash: Boolean = true, checked: UncertainCashEntry? = null) {
         when (result) {
             CashEntryResult.OnServer, is CashEntryResult.OnPhone -> {
                 if (movesCash) onCashMoved()
@@ -220,16 +231,17 @@ internal class KasShiftViewModel(
                     if ((result as CashEntryResult.OnPhone).isUnreachable) sources.connection.markServerUnreachable()
                     onQueued()
                 }
-                state.update { it.copy(sheet = null, error = null, message = KasShiftMessage(if (isOnPhone) "$done $SENT_LATER" else done)) }
+                val notice = if (isOnPhone) done.copy(detail = listOfNotNull(done.detail, SENT_LATER).joinToString(" · ")) else done
+                state.update { it.copy(sheet = null, error = null, notice = notice) }
             }
             is CashEntryResult.Uncertain -> {
                 state.update { it.copy(sheet = null, error = null, uncertain = result.entry) }
-                say(result.message ?: "Jawaban server belum sampai. Periksa lagi sebelum mencatat ulang.", isError = true)
+                fail(result.message ?: "Belum ada jawaban dari Dagara. Periksa lagi sebelum mencatat ulang.")
             }
             is CashEntryResult.Refused -> {
                 val isDrawerShort = result.code == ApiErrorCodes.CASH_DRAWER_INSUFFICIENT
                 val reason = if (isDrawerShort && state.value.areAmountsHidden) "Kas di laci tidak cukup." else result.message
-                if (checked != null) say("${checked.title} tidak tersimpan. $reason", isError = true) else state.update { it.copy(error = reason) }
+                if (checked != null) fail("${checked.title} tidak tersimpan. $reason") else state.update { it.copy(error = reason) }
             }
         }
         loadNow(isQuiet = true)
@@ -292,7 +304,7 @@ internal class KasShiftViewModel(
         it.copy(
             sheet = notice?.let(KasShiftSheet::ClosedByOther),
             error = null,
-            message = if (notice == null) KasShiftMessage("Shift ini sudah ditutup. Buka shift baru untuk berjualan lagi.") else it.message,
+            notice = if (notice == null) Notif(NotifKind.TERTAHAN, "Shift sudah ditutup", "Buka shift baru untuk berjualan lagi") else it.notice,
         )
     }
 
@@ -302,16 +314,12 @@ internal class KasShiftViewModel(
         val current = state.value
         val session = (current.sheet as? KasShiftSheet.Result)?.session ?: current.running?.session ?: return
         if (current.isPrinting) return
-        state.update { it.copy(isPrinting = true) }
+        state.update { it.copy(isPrinting = true, failure = null) }
         viewModelScope.launch {
             val result = printSlip(session)
             val reason = (result as? PrinterResult.Error)?.reason
             state.update { it.copy(isPrinting = false, question = if (reason == PrinterErrorReason.NOT_CONFIGURED) KasShiftQuestion.PRINTER_NOT_SET else it.question) }
-            when (reason) {
-                null -> say("Slip dikirim ke printer.")
-                PrinterErrorReason.NOT_CONFIGURED -> Unit
-                else -> say(printProblemText(reason), isError = true)
-            }
+            if (reason != null && reason != PrinterErrorReason.NOT_CONFIGURED) fail(printProblemText(reason))
         }
     }
 
@@ -328,7 +336,7 @@ internal class KasShiftViewModel(
     /** Ditandai sebelum dijalankan, jadi dua ketukan beruntun hanya bekerja sekali. */
     private fun work(block: suspend () -> Unit) {
         if (state.value.isBusy) return
-        state.update { it.copy(isBusy = true, error = null) }
+        state.update { it.copy(isBusy = true, error = null, failure = null) }
         loadJob?.cancel()
         viewModelScope.launch {
             try {
@@ -346,10 +354,12 @@ internal class KasShiftViewModel(
         if (sheet == null || current.isBusy) current else current.copy(sheet = sheet.edit(), error = null)
     }
 
-    private fun say(text: String, isError: Boolean = false) = state.update { it.copy(message = KasShiftMessage(text, isError)) }
+    private fun fail(text: String) = state.update { it.copy(failure = text) }
+
+    private fun done(title: String, detail: String?) = Notif(NotifKind.BERHASIL, title, detail)
 
     private companion object {
-        const val SENT_LATER = "Belum terkirim, dikirim sendiri saat tersambung."
+        const val SENT_LATER = "Akan dikirim saat ada internet"
     }
 }
 

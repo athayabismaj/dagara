@@ -69,7 +69,7 @@ class PaymentAndReceiptMediaViewModelTest {
         with(viewModel.uiState.value) {
             assertEquals(listOf("BCA", "BRI"), accounts.map(BankAccount::bankName))
             assertTrue(accounts.first().showOnReceipt)
-            assertEquals("Rekening bank gagal diperbarui karena koneksi bermasalah.", error)
+            assertEquals("Rekening bank gagal diperbarui karena internet bermasalah.", error)
             assertFalse(isSaving)
         }
     }
@@ -118,7 +118,6 @@ class PaymentAndReceiptMediaViewModelTest {
         with(viewModel.uiState.value) {
             assertFalse(isQrisBusy)
             assertTrue(isQrUnreadable)
-            assertNull(message)
             assertEquals("https://contoh.id/qris.png", qrisUrl)
         }
     }

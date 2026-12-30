@@ -163,7 +163,7 @@ internal class EditHargaViewModel(
         val next = attempt?.takeIf { it.content == content } ?: Attempt(content, newKey())
         remember(next)
         if (!persist(next, base, form)) {
-            unlock(PriceNotice("Harga belum tersimpan", "Penyimpanan perangkat bermasalah. Coba lagi."))
+            unlock(PriceNotice("Harga belum tersimpan", "HP ini gagal menyimpan. Coba lagi."))
             return
         }
         settle(classifySave(pricingRepository.savePricing(productId, content, next.key), isRecheck = false), mayRetryWithNewVersion)
@@ -178,7 +178,7 @@ internal class EditHargaViewModel(
             SaveOutcome.CostChanged -> resolveConflict(costOnly = true, mayRetryWithNewVersion)
             SaveOutcome.NotSent -> {
                 forgetPending()
-                unlock(PriceNotice("Harga belum tersimpan", "Tidak tersambung ke internet. Isian tetap ada, coba lagi setelah tersambung."))
+                unlock(PriceNotice("Harga belum tersimpan", "Tidak ada internet. Isian tetap ada, coba lagi saat ada internet."))
             }
             is SaveOutcome.RuleInvalid -> {
                 forgetPending()
@@ -198,7 +198,7 @@ internal class EditHargaViewModel(
         savedState.remove<String>(KEY_DRAFT)
         remember(null)
         _state.update {
-            it.copy(phase = SavePhase.IDLE, notice = null, savedMessage = "Harga ${it.base?.name.orEmpty()} tersimpan.")
+            it.copy(phase = SavePhase.IDLE, notice = null, isSaved = true)
         }
     }
 
@@ -213,7 +213,7 @@ internal class EditHargaViewModel(
                 serverIssue = null,
                 notice = PriceNotice(
                     title = "Belum dipastikan tersimpan",
-                    message = "Koneksi terputus sebelum server menjawab. Isian dikunci supaya harga tidak tersimpan dua kali. " +
+                    message = "Internet putus, jadi belum pasti tersimpan. Isian dikunci supaya harga tidak tersimpan dua kali. " +
                         "Ketuk Periksa lagi untuk memastikannya.",
                 ),
             )
@@ -236,7 +236,7 @@ internal class EditHargaViewModel(
                 forgetPending()
                 remember(null)
                 if (latest.updatedAt == base.updatedAt && latest.cost == base.cost) {
-                    unlock(PriceNotice("Harga belum tersimpan", "Sudah diperiksa: harga di server belum berubah. Simpan lagi."))
+                    unlock(PriceNotice("Harga belum tersimpan", "Sudah diperiksa: harganya belum berubah. Simpan lagi."))
                 } else {
                     showConflict(base, form, latest, costOnly = false)
                 }
@@ -359,7 +359,7 @@ internal class EditHargaViewModel(
 
 private fun RepositoryResult<*>.loadMessage(): String = when {
     ServerUnavailabilityClassifier.isServerUnavailable(this) ->
-        "Edit harga butuh internet supaya harganya yang terbaru. Periksa koneksi, lalu coba lagi."
+        "Edit harga butuh internet supaya harganya yang terbaru. Periksa internet, lalu coba lagi."
     this is RepositoryResult.Error -> message
     else -> "Harga gagal dimuat. Coba lagi."
 }

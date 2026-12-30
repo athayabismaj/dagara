@@ -48,8 +48,12 @@ import androidx.compose.ui.unit.sp
 import id.dagara.app.data.model.Receivable
 import id.dagara.app.ui.common.LocalReceiptIdentity
 import id.dagara.app.ui.common.LocalStoreIdentity
+import id.dagara.app.ui.common.WHATSAPP_NOT_OPENED
 import id.dagara.app.ui.common.displayStoreName
 import id.dagara.app.ui.common.openWhatsApp
+import id.dagara.app.ui.common.whatsAppOpenedNotif
+import id.dagara.app.ui.components.notifications.LocalNotifCenter
+import id.dagara.app.ui.components.notifications.rememberCopiedFlag
 import id.dagara.app.ui.kasir.shared.KasirOutlineButton
 import id.dagara.app.ui.keuangan.components.KeuanganIcons
 import id.dagara.app.ui.keuangan.formatRupiahFull
@@ -94,11 +98,11 @@ internal fun PiutangWhatsAppSheet(
     phoneHint: String? = null,
     colors: DagaraColorTokens,
     onSelectCustomer: (String) -> Unit = {},
-    onCopied: () -> Unit = {},
-    onSent: (String) -> Unit = {},
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
+    val notifCenter = LocalNotifCenter.current
+    val copied = rememberCopiedFlag()
     val storeName = LocalStoreIdentity.current.displayStoreName()
     val bankAccounts = LocalReceiptIdentity.current.bankAccounts
 
@@ -343,7 +347,7 @@ internal fun PiutangWhatsAppSheet(
                         .clip(RoundedCornerShape(6.dp))
                         .clickable(enabled = !areDetailsMissing, role = Role.Button) {
                             copyTextToClipboard(context, "Pesan tagihan", messageText)
-                            onCopied()
+                            copied.mark()
                         }
                         .padding(horizontal = 6.dp, vertical = 4.dp)
                         .testTag("piutang-wa-copy"),
@@ -351,13 +355,13 @@ internal fun PiutangWhatsAppSheet(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Icon(
-                        imageVector = KeuanganIcons.Copy,
+                        imageVector = if (copied.isCopied) KeuanganIcons.Check else KeuanganIcons.Copy,
                         contentDescription = null,
                         tint = colors.teks,
                         modifier = Modifier.size(16.dp),
                     )
                     Text(
-                        text = "Salin",
+                        text = if (copied.isCopied) "Disalin" else "Salin",
                         style = keuanganTextStyle(13.sp, 18.sp, FontWeight.SemiBold, colors.teks),
                     )
                 }
@@ -408,8 +412,8 @@ internal fun PiutangWhatsAppSheet(
                 colors = colors,
                 icon = KeuanganIcons.Chat,
                 onClick = {
-                    openWhatsApp(context, whatsAppDigits(selected.customerPhone), messageText)
-                    onSent(selected.customerPhone.orEmpty())
+                    val opened = openWhatsApp(context, whatsAppDigits(selected.customerPhone), messageText)
+                    notifCenter?.show(if (opened) whatsAppOpenedNotif(selected.customerPhone.orEmpty()) else WHATSAPP_NOT_OPENED)
                     onDismiss()
                 },
                 testTag = "piutang-wa-send",

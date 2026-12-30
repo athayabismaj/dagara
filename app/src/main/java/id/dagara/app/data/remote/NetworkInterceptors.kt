@@ -290,7 +290,6 @@ class GlobalPolicyInterceptor(
                 val message = UserFacingErrorMapper.message(
                     httpStatus = response.code,
                     code = parsed?.code ?: ApiErrorCodes.APP_UPDATE_REQUIRED,
-                    backendMessage = parsed?.message,
                     parsedError = parsed,
                 )
                 val (minVersion, latestVersion) = extractUpgradeVersionInfo(parsed)
@@ -308,7 +307,6 @@ class GlobalPolicyInterceptor(
                         val message = UserFacingErrorMapper.message(
                             httpStatus = response.code,
                             code = parsed.code,
-                            backendMessage = parsed.message,
                             parsedError = parsed,
                         )
                         sessionManager.handleAccountSuspended(parsed.code, message)
@@ -442,7 +440,6 @@ class RefreshTokenAuthenticator(
                             message = UserFacingErrorMapper.message(
                                 httpStatus = refreshResponse.code(),
                                 code = parsed.code,
-                                backendMessage = parsed.message,
                                 parsedError = parsed,
                             ),
                             minVersion = minVersion,
@@ -457,7 +454,6 @@ class RefreshTokenAuthenticator(
                             message = UserFacingErrorMapper.message(
                                 httpStatus = refreshResponse.code(),
                                 code = parsed.code,
-                                backendMessage = parsed.message,
                                 parsedError = parsed,
                             ),
                         )

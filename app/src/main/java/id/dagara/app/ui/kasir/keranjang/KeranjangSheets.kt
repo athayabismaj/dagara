@@ -128,4 +128,7 @@ internal fun keranjangActions(viewModel: CheckoutViewModel, onOpenShift: () -> U
     onOpenParked = viewModel::openHeldCartsSheet,
     onSaveQuotation = viewModel.quotationSaving::open,
     onClear = { viewModel.replaceCart(emptyList()) },
+    onCloseFailure = viewModel::dismissFailure,
+    onRetryShift = viewModel::loadCashSession,
+    onCloseUnreadable = viewModel::dismissUnreadableOrder,
 )

@@ -16,10 +16,10 @@ import id.dagara.app.data.repository.CustomerRepository
 import id.dagara.app.data.repository.ReceivableRepository
 import id.dagara.app.data.session.SessionUser
 import id.dagara.app.data.sync.OfflineStatusRepository
+import id.dagara.app.ui.dashboard.isOwnerPersona
 import id.dagara.app.ui.kasir.shell.KasirMenu
 import id.dagara.app.ui.kasir.shell.KasirShell
-import id.dagara.app.ui.dashboard.isOwnerPersona
-import id.dagara.app.ui.keuangan.formatRupiahFull
+import id.dagara.app.ui.keuangan.shared.paymentDetailLine
 import id.dagara.app.ui.piutang.bukti.BuktiBayarHost
 import id.dagara.app.ui.piutang.bukti.RecordedPayment
 import id.dagara.app.ui.piutang.bukti.buktiBayarViewModel
@@ -85,7 +85,7 @@ internal fun PiutangBayarRoute(
             onToggleInvoice = viewModel::toggleInvoice,
             onToggleSelectAll = viewModel::toggleSelectAll,
             onSubmit = {
-                viewModel.submit { receipt -> if (!isCashier) onPaymentSuccess(recordedText(receipt.amount.toLong())) }
+                viewModel.submit { receipt -> if (!isCashier) onPaymentSuccess(paymentDetailLine(receipt.amount.toLong(), receipt.customerName)) }
             },
             onRetryLoad = viewModel::loadInvoices,
             onOpenShift = onOpenShift,
@@ -121,7 +121,7 @@ internal fun PiutangBayarRoute(
                     if (!hasLeft) {
                         hasLeft = true
                         val amount = state.lastReceipt?.amount ?: bukti.uiState.value.proof?.payment?.amount
-                        onPaymentSuccess(recordedText(amount?.toLong()))
+                        onPaymentSuccess(paymentDetailLine(amount?.toLong(), state.lastReceipt?.customerName))
                     }
                 },
             )
@@ -130,5 +130,3 @@ internal fun PiutangBayarRoute(
         content()
     }
 }
-
-private fun recordedText(amount: Long?): String = if (amount == null) "Pembayaran dicatat." else "Pembayaran ${formatRupiahFull(amount)} dicatat."

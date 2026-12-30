@@ -39,6 +39,7 @@ internal fun KasirLockScreen(
                 roleLabel = "Kasir",
                 filled = lock.pinInput.length,
                 message = lock.pageMessage(),
+                notice = forgotPin.noticeMessage,
                 lockedSeconds = lock.remainingLockSeconds,
                 isChecking = lock.isUnlocking,
                 isSendingCode = forgotPin.isRequestingCode,

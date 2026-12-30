@@ -2,7 +2,6 @@ package id.dagara.app.ui.kategorisatuan
 
 import id.dagara.app.data.model.ProductCategory
 import id.dagara.app.data.repository.RepositoryResult
-import id.dagara.app.ui.settings.ProfileToastTone
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -150,7 +149,7 @@ class KategoriSatuanViewModelTest {
     }
 
     @Test
-    fun tambah_kategori_berhasil_menyala_toast_dan_urut() = runTest(dispatcher) {
+    fun tambah_kategori_berhasil_menyala_dan_urut() = runTest(dispatcher) {
         val repo = FakeKategoriSatuanRepository()
         val vm = viewModel(repo)
         vm.openAdd()
@@ -160,8 +159,7 @@ class KategoriSatuanViewModelTest {
         advanceUntilIdle()
         assertEquals(listOf("Atap & Seng" to null), repo.created)
         assertNull(vm.state.form)
-        assertEquals("Kategori ditambahkan.", vm.state.toast?.message)
-        assertEquals(ProfileToastTone.SUCCESS, vm.state.toast?.tone)
+        assertNull("berhasil: daftarnya sudah berubah", vm.state.notice)
         assertEquals(7L, vm.state.categories.total)
         assertEquals("Atap & Seng", vm.state.categories.items[1].name)
         assertEquals(vm.state.categories.items[1].id, vm.state.highlight?.id)
@@ -219,7 +217,7 @@ class KategoriSatuanViewModelTest {
         vm.submit()
         advanceUntilIdle()
         assertEquals(Triple(sak.id, "Sak", "sk"), repo.updated.single())
-        assertEquals("Perubahan tersimpan.", vm.state.toast?.message)
+        assertNull("berhasil: daftarnya sudah berubah", vm.state.notice)
         assertEquals("sk", vm.state.units.items.first { it.id == sak.id }.symbol)
         assertEquals(5L, vm.state.units.total)
     }
@@ -255,7 +253,7 @@ class KategoriSatuanViewModelTest {
         vm.submit()
         advanceUntilIdle()
         assertNull(vm.state.form)
-        assertEquals("Kategori ini sudah dihapus.", vm.state.toast?.message)
+        assertEquals("Kategori ini sudah dihapus", vm.state.notice?.title)
         assertFalse(vm.state.categories.items.any { it.id == item.id })
     }
 
@@ -272,7 +270,7 @@ class KategoriSatuanViewModelTest {
         assertEquals(listOf(item.id), repo.deleted)
         assertNull(vm.state.deleteDialog)
         assertNull(vm.state.form)
-        assertEquals("Kategori dihapus.", vm.state.toast?.message)
+        assertNull("berhasil: daftarnya sudah berubah", vm.state.notice)
         assertEquals(5L, vm.state.categories.total)
     }
 
@@ -391,7 +389,7 @@ class KategoriSatuanViewModelTest {
         advanceUntilIdle()
         assertEquals(listOf(item.id), repo.deleted)
         assertFalse(vm.state.categories.items.any { it.id == item.id })
-        assertEquals("Kategori dihapus.", vm.state.toast?.message)
+        assertNull("berhasil: daftarnya sudah berubah", vm.state.notice)
     }
 
     @Test

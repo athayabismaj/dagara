@@ -445,7 +445,7 @@ class CashierSyncRepositoryAndViewModelTest {
         assertEquals(CashierSyncItemKind.TRANSACTION, failedItem.kind)
         assertTrue(failedItem.summary.contains("TRX-A-01"))
         assertNotNull(failedItem.failureReason)
-        assertTrue(failedItem.failureReason!!.contains("Harga produk di server berubah"))
+        assertTrue(failedItem.failureReason!!.contains("Harga produk sudah berubah"))
 
         val refundItem = snapshot.items.first { it.isPendingSubmission }
         assertEquals(CashierSyncItemKind.REFUND_TRANSACTION, refundItem.kind)
@@ -501,7 +501,7 @@ class CashierSyncRepositoryAndViewModelTest {
                 viewModel.uiState.first { !it.isServerOnline }
 
                 viewModel.onSyncNowClick()
-                val offlineState = viewModel.uiState.first { it.feedbackMessage?.contains("Server sedang offline") == true }
+                val offlineState = viewModel.uiState.first { it.feedbackMessage == "Belum terkirim." }
                 assertEquals(0, runner.triggerCalls)
                 assertFalse(offlineState.isSyncing)
 
@@ -847,7 +847,7 @@ class CashierSyncRepositoryAndViewModelTest {
             val item = skewedSnapshot.items.first { it.id == "queue-$qId" }
             assertTrue(item.isDeferredByClock)
             assertEquals(
-                "Jam data lebih maju dari jam server. Akan dikirim otomatis setelah $expectedHhmm.",
+                "Jam di catatan ini terlalu maju. Akan dikirim otomatis setelah $expectedHhmm.",
                 item.failureReason,
             )
 
@@ -1288,7 +1288,7 @@ class CashierSyncRepositoryAndViewModelTest {
             healthMonitor.markConnected()
             val onlineSnapshot = repo.observeSnapshot().first { it.isServerOnline }
             assertEquals(CashierClockWarningKind.NOT_CALIBRATED_ONLINE, onlineSnapshot.clockWarning?.kind)
-            assertEquals("Jam HP ini belum dicocokkan dengan server.", onlineSnapshot.clockWarning?.message)
+            assertEquals("Jam HP ini belum dicocokkan. Sambungkan internet.", onlineSnapshot.clockWarning?.message)
             assertEquals("Selisih jam HP vs server: belum terkalibrasi", onlineSnapshot.debugClockInfo)
 
             healthMonitor.markUnreachable()

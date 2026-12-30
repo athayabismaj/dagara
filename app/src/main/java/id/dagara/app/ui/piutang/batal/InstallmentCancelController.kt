@@ -13,6 +13,9 @@ import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.repository.getAllSessions
 import id.dagara.app.data.repository.v1.V1ReceivableRepository
 import id.dagara.app.ui.keuangan.formatRupiahFull
+import id.dagara.app.ui.keuangan.shared.ALREADY_CANCELLED
+import id.dagara.app.ui.keuangan.shared.CancelledPayment
+import id.dagara.app.ui.keuangan.shared.cancelledPayment
 import id.dagara.app.ui.piutang.formatBlockingItemsMessage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -28,7 +31,7 @@ internal class InstallmentCancelController(
     private val shifts: CashReconciliationRepository?,
     private val onChange: (InstallmentCancelState?) -> Unit,
     /** Pembayaran itu sudah batal; daftar perlu dimuat ulang. */
-    private val onCancelled: (message: String) -> Unit,
+    private val onCancelled: (CancelledPayment) -> Unit,
     private val onOpenBatch: (PaymentPartOfBatchInfo) -> Unit,
 ) {
     private var state: InstallmentCancelState? = null
@@ -42,7 +45,7 @@ internal class InstallmentCancelController(
             val uncertain = submitter.uncertain(payment.id)
             when {
                 uncertain != null -> if (payment.isReversed || state?.target?.id == payment.id) show(InstallmentCancelState(payment, cash, uncertain = uncertain))
-                payment.isReversed -> onCancelled("Pembayaran ini sudah dibatalkan.")
+                payment.isReversed -> onCancelled(ALREADY_CANCELLED)
                 cash != null -> loadShifts(useDefault = true)
             }
         }
@@ -93,7 +96,7 @@ internal class InstallmentCancelController(
             when (val result = send()) {
                 is CancelInstallmentResult.Saved -> {
                     close()
-                    onCancelled(result.cancellation.savedMessage(result.receipt))
+                    onCancelled(result.cancellation.outcome(result.receipt))
                 }
                 is CancelInstallmentResult.NotSent -> update { it.copy(isSubmitting = false, error = result.message) }
                 is CancelInstallmentResult.Uncertain -> update { it.copy(isSubmitting = false, uncertain = result.sent) }
@@ -107,7 +110,7 @@ internal class InstallmentCancelController(
         when (error.code.trim().uppercase()) {
             "RECEIVABLE_PAYMENT_ALREADY_REVERSED" -> {
                 close()
-                return onCancelled("Pembayaran ini sudah dibatalkan.")
+                return onCancelled(ALREADY_CANCELLED)
             }
             "RECEIVABLE_PAYMENT_PART_OF_BATCH" -> if (batch != null) {
                 close()
@@ -171,14 +174,18 @@ internal const val OUTSIDE_DRAWER_LABEL = "Bukan dari laci"
 internal val ReceivablePaymentHistory.isCash: Boolean
     get() = V1ReceivableRepository.toApiPaymentMethod(method) == "CASH"
 
-/** Dibaca dari jawaban server, bukan dari pilihan pemilik. */
-private fun InstallmentCancellation.savedMessage(receipt: ReceivablePaymentReceipt): String = when {
-    !isCash -> "Pembayaran dibatalkan."
-    receipt.cashLocation == CashLocation.OUTSIDE_DRAWER -> "Pembayaran dibatalkan. Uangnya bukan dari laci, jadi kas shift tidak berkurang."
-    receipt.cashLocation == CashLocation.DRAWER && cashierName != null ->
-        "Pembayaran dibatalkan. Kas shift $cashierName berkurang ${formatRupiahFull(amount)}."
-    else -> "Pembayaran dibatalkan."
-}
+/** Akibat pada kas dibaca dari jawaban server, bukan dari pilihan pemilik. */
+private fun InstallmentCancellation.outcome(receipt: ReceivablePaymentReceipt): CancelledPayment = cancelledPayment(
+    amount = amount,
+    partyName = partyName,
+    cashNote = when {
+        !isCash -> null
+        receipt.cashLocation == CashLocation.OUTSIDE_DRAWER -> "Uangnya bukan dari laci, jadi kas shift tidak berkurang."
+        receipt.cashLocation == CashLocation.DRAWER && cashierName != null ->
+            "Kas shift $cashierName berkurang ${formatRupiahFull(amount)}."
+        else -> null
+    },
+)
 
 private val RepositoryResult.Error.isAboutDrawer: Boolean
     get() = code.trim().uppercase() in setOf("SESSION_NOT_OPEN", "CASH_SESSION_NOT_FOUND", "CASH_DRAWER_INSUFFICIENT")

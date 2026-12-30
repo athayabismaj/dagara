@@ -137,5 +137,5 @@ internal class DashboardPeriodLoader(
 private fun RepositoryResult<*>.errorMessage(): String? = when (this) {
     is RepositoryResult.Success -> null
     is RepositoryResult.Error -> message
-    is RepositoryResult.Exception -> throwable.message ?: "Gagal terhubung ke server."
+    is RepositoryResult.Exception -> "Belum berhasil dimuat. Coba lagi."
 }

@@ -1,5 +1,7 @@
 package id.dagara.app.ui.piutang
 
+import id.dagara.app.ui.keuangan.shared.PIUTANG_NEEDS_INTERNET
+import id.dagara.app.ui.keuangan.shared.NEEDS_INTERNET_TITLE
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -150,8 +152,8 @@ internal fun PiutangBayarScreen(
                         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                             EmptyStateBlock(
                                 icon = KeuanganIcons.Alert,
-                                title = "Nota belum bisa dimuat",
-                                message = state.loadError,
+                                title = if (state.isOnline) "Nota belum bisa dimuat" else NEEDS_INTERNET_TITLE,
+                                message = if (state.isOnline) state.loadError else PIUTANG_NEEDS_INTERNET,
                                 actionLabel = "Coba lagi",
                                 onAction = onRetryLoad,
                                 colors = colors,
@@ -172,7 +174,8 @@ internal fun PiutangBayarScreen(
                             item(key = "pay-head") {
                                 TagihanPartyHeader(
                                     name = state.customerName.ifBlank { "Pelanggan" },
-                                    subtitle = state.loadError?.takeIf { state.invoices.isEmpty() } ?: "Sisa piutang ${formatRupiahFull(state.totalCustomerRemaining)}",
+                                    subtitle = state.loadError?.takeIf { state.invoices.isEmpty() }?.let { if (state.isOnline) it else "Nota belum bisa dimuat" }
+                                        ?: "Sisa piutang ${formatRupiahFull(state.totalCustomerRemaining)}",
                                     colors = colors,
                                     modifier = Modifier.padding(bottom = 16.dp),
                                 )
@@ -195,11 +198,7 @@ internal fun PiutangBayarScreen(
                             } else if (!state.isOnline) {
                                 item(key = "pay-offline") {
                                     TagihanPayOfflineBanner(
-                                        message = if (state.isForCashier) {
-                                            "Bayar piutang butuh internet. Isian ini tetap ada sampai tersambung lagi."
-                                        } else {
-                                            "Pembayaran piutang memerlukan koneksi internet. Sambungkan jaringan lalu coba lagi."
-                                        },
+                                        message = PIUTANG_NEEDS_INTERNET,
                                         colors = colors,
                                         testTag = "piutang-bayar-offline-banner",
                                     )
@@ -277,6 +276,7 @@ internal fun PiutangBayarScreen(
 
                     TagihanPayBottomBar(
                         isOnline = state.isOnline,
+                        hasNotes = state.invoices.isNotEmpty(),
                         isSubmitting = state.isSubmitting,
                         canSubmit = state.canSubmit,
                         enteredAmount = state.enteredAmount,

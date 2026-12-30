@@ -1,5 +1,6 @@
 package id.dagara.app.ui.kasharian
 
+import id.dagara.app.ui.kasir.shared.printProblemText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -81,22 +82,21 @@ internal fun KasHarianRoute(
         onConfirmForceClose = viewModel::confirmForceClose,
         onPrintShiftReport = { session ->
             if (printerManager == null) {
-                viewModel.showFeedback("Layanan printer belum siap.")
+                viewModel.showFailure("Printer belum siap. Periksa printer, lalu coba lagi.")
                 return@KasHarianScreen
             }
             scope.launch {
+                viewModel.dismissFailure()
                 viewModel.setPrintingShift(true)
                 val paperSize = withContext(Dispatchers.IO) { printerManager.getPaperSize() }
                 val bytes = ShiftSlipFormatter.slipBytes(session, storeName, paperSize, appContainer.businessZone())
                 val result = printerManager.printCustomBytes(context, bytes)
                 viewModel.setPrintingShift(false)
-                when (result) {
-                    is PrinterResult.Success -> viewModel.showFeedback("Laporan shift dicetak.")
-                    is PrinterResult.Error -> viewModel.showFeedback(result.message)
-                }
+                if (result is PrinterResult.Error) viewModel.showFailure(printProblemText(result.reason))
             }
         },
         onDismissFeedback = viewModel::dismissFeedback,
+        onCloseFailure = viewModel::dismissFailure,
         onRefresh = viewModel::refresh,
     )
 }

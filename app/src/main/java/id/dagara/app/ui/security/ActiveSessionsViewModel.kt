@@ -18,7 +18,6 @@ data class ActiveSessionsUiState(
     val revokingFamilyId: String? = null,
     val sessions: List<DeviceSessionDto> = emptyList(),
     val errorMessage: String? = null,
-    val actionMessage: String? = null,
 )
 
 class ActiveSessionsViewModel(
@@ -52,7 +51,7 @@ class ActiveSessionsViewModel(
                     _uiState.update {
                         it.copy(
                             isLoading = false,
-                            errorMessage = "Sesi aktif gagal dimuat karena koneksi bermasalah.",
+                            errorMessage = "Daftar HP belum bisa dimuat karena internet bermasalah.",
                         )
                     }
                 }
@@ -63,14 +62,13 @@ class ActiveSessionsViewModel(
     fun revokeSession(familyId: String) {
         if (_uiState.value.revokingFamilyId != null) return
         viewModelScope.launch {
-            _uiState.update { it.copy(revokingFamilyId = familyId, errorMessage = null, actionMessage = null) }
+            _uiState.update { it.copy(revokingFamilyId = familyId, errorMessage = null) }
             when (val res = authRepository.revokeSession(familyId)) {
                 is RepositoryResult.Success -> {
                     _uiState.update { current ->
                         current.copy(
                             revokingFamilyId = null,
                             sessions = current.sessions.filterNot { it.familyId == familyId },
-                            actionMessage = "HP itu sudah dikeluarkan.",
                         )
                     }
                 }
@@ -81,16 +79,12 @@ class ActiveSessionsViewModel(
                     _uiState.update {
                         it.copy(
                             revokingFamilyId = null,
-                            errorMessage = "HP itu belum bisa dikeluarkan karena koneksi bermasalah.",
+                            errorMessage = "HP itu belum bisa dikeluarkan karena internet bermasalah.",
                         )
                     }
                 }
             }
         }
-    }
-
-    fun clearMessages() {
-        _uiState.update { it.copy(errorMessage = null, actionMessage = null) }
     }
 
     companion object {

@@ -66,7 +66,7 @@ internal class PaymentController(
         if (allowChange()) change(block)
     }
 
-    private inline fun change(crossinline block: CheckoutUiState.() -> CheckoutUiState) = uiState.update { it.block().copy(errorEvent = null) }
+    private inline fun change(crossinline block: CheckoutUiState.() -> CheckoutUiState) = uiState.update { it.block() }
 
     private fun String.asRupiahInput(): String = sanitizeWholeRupiahInput(this, MAX_CASH_INPUT_LENGTH)
 

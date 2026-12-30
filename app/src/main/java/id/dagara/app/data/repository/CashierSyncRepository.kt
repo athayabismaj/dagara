@@ -373,7 +373,7 @@ class CashierSyncRepository(
                 val direction = if (skewMillis >= 0L) "lebih cepat" else "lebih lambat"
                 CashierClockWarning(
                     kind = CashierClockWarningKind.DEVICE_CLOCK_SKEWED,
-                    message = "Jam HP $direction $diffMinutes menit dari jam server. Data offline tetap memakai jam server. Sesuaikan jam HP ini.",
+                    message = "Jam HP ini $direction $diffMinutes menit. Yang dicatat tanpa internet tetap memakai jam yang benar. Betulkan jam HP ini.",
                 )
             }
             TrustedClockStatus.UNCALIBRATED_AFTER_REBOOT -> CashierClockWarning(
@@ -384,7 +384,7 @@ class CashierSyncRepository(
                 if (isServerOnline) {
                     CashierClockWarning(
                         kind = CashierClockWarningKind.NOT_CALIBRATED_ONLINE,
-                        message = "Jam HP ini belum dicocokkan dengan server.",
+                        message = "Jam HP ini belum dicocokkan. Sambungkan internet.",
                     )
                 } else {
                     null
@@ -693,7 +693,7 @@ class CashierSyncRepository(
             }
 
             else -> {
-                Triple(CashierSyncItemKind.OTHER_SUBMISSION, "Data lain", "Data menunggu konfirmasi server")
+                Triple(CashierSyncItemKind.OTHER_SUBMISSION, "Data lain", "Data menunggu dipastikan")
             }
         }
 
@@ -701,26 +701,26 @@ class CashierSyncRepository(
         val reasonText = if (PendingSubmissionScopes.isPurchase(entity.scope)) {
             purchaseCheckHint(entity.scope)
         } else if (PendingSubmissionScopes.isStockAdjust(entity.scope)) {
-            "Belum pasti tersimpan karena koneksi sempat terputus. Buka Produk, ketuk Stok, lalu ketuk Buka di pemberitahuan atas untuk memastikannya."
+            "Belum pasti tersimpan karena internet sempat terputus. Buka Produk, ketuk Stok, lalu ketuk Buka di pemberitahuan atas untuk memastikannya."
         } else if (PendingSubmissionScopes.isCheckout(entity.scope)) {
-            "Belum pasti tersimpan karena koneksi sempat terputus. Buka Kasir, ketuk Transaksi diparkir atau Bayar, lalu ketuk Periksa lagi. Jangan jual ulang barangnya."
+            "Belum pasti tersimpan karena internet sempat terputus. Buka Kasir, ketuk Transaksi diparkir atau Bayar, lalu ketuk Periksa lagi. Jangan jual ulang barangnya."
         } else if (PendingSubmissionScopes.isCashEntry(entity.scope)) {
-            "Belum pasti tersimpan karena koneksi sempat terputus. Buka Kas shift, lalu ketuk Periksa lagi. Jangan catat ulang."
+            "Belum pasti tersimpan karena internet sempat terputus. Buka Kas shift, lalu ketuk Periksa lagi. Jangan catat ulang."
         } else if (debtPaymentType != null) {
             val page = if (debtPaymentType == DebtPaymentType.RECEIVABLE) "Piutang" else "Hutang supplier"
-            "Belum pasti tersimpan karena koneksi sempat terputus. Buka $page, ketuk Buka pembayaran, lalu ketuk Periksa lagi. Jangan catat ulang."
+            "Belum pasti tersimpan karena internet sempat terputus. Buka $page, ketuk Buka pembayaran, lalu ketuk Periksa lagi. Jangan catat ulang."
         } else if (PendingSubmissionScopes.isReceivableCancel(entity.scope)) {
-            "Belum pasti tersimpan karena koneksi sempat terputus. Buka Piutang, ketuk Buka pembatalan, lalu ketuk Periksa lagi."
+            "Belum pasti tersimpan karena internet sempat terputus. Buka Piutang, ketuk Buka pembatalan, lalu ketuk Periksa lagi."
         } else if (PendingSubmissionScopes.isSupplierCancel(entity.scope)) {
-            "Belum pasti tersimpan karena koneksi sempat terputus. Buka Hutang supplier, ketuk Buka pembatalan, lalu ketuk Periksa lagi."
+            "Belum pasti tersimpan karena internet sempat terputus. Buka Hutang supplier, ketuk Buka pembatalan, lalu ketuk Periksa lagi."
         } else if (reversalType != null) {
             val note = reversal?.receiptNumber?.let { "nota $it" } ?: "notanya"
-            "Belum pasti tersimpan karena koneksi sempat terputus. Buka $note di Riwayat penjualan, lalu ketuk Periksa lagi."
+            "Belum pasti tersimpan karena internet sempat terputus. Buka $note di Riwayat penjualan, lalu ketuk Periksa lagi."
         } else if (status == CashierSyncItemStatus.NEEDS_CHECK) {
             if (isCashierScope) {
-                "Status di server belum pasti karena koneksi sempat terputus. Cek dulu di riwayat transaksi sebelum kirim ulang."
+                "Belum pasti tersimpan karena internet sempat terputus. Cek dulu di riwayat transaksi sebelum kirim ulang."
             } else {
-                "Status di server belum pasti karena koneksi sempat terputus. Cek dulu di riwayat terkait sebelum kirim ulang."
+                "Belum pasti tersimpan karena internet sempat terputus. Cek dulu di riwayat terkait sebelum kirim ulang."
             }
         } else {
             "Pengiriman sebelumnya sempat terputus. Cek dulu hasilnya sebelum kirim ulang."
@@ -747,7 +747,7 @@ class CashierSyncRepository(
                 "Buka nota pembeliannya di Riwayat pembelian, lalu ketuk Periksa lagi."
             else -> "Cek Riwayat pembelian dulu sebelum mencatatnya lagi."
         }
-        return "Belum pasti tersimpan karena koneksi sempat terputus. $nextStep"
+        return "Belum pasti tersimpan karena internet sempat terputus. $nextStep"
     }
 
     private fun parseJsonObjectOrNull(raw: String): JsonObject? {

@@ -164,4 +164,4 @@ private fun BigDecimal.toScaled(): ScaledDecimal2 = ScaledDecimal2.ofExact(setSc
 /** Jawaban berhasil tanpa isi tidak dianggap tersimpan. */
 private fun <T : Any> T?.orInvalid(): RepositoryResult<T> =
     if (this != null) RepositoryResult.Success(this)
-    else RepositoryResult.Error(ApiErrorCodes.INVALID_RESPONSE, "Jawaban server tidak lengkap.")
+    else RepositoryResult.Error(ApiErrorCodes.INVALID_RESPONSE, "Belum berhasil. Coba lagi.")

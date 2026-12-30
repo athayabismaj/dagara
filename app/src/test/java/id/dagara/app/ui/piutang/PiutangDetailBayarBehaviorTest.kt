@@ -48,7 +48,7 @@ class PiutangDetailBayarBehaviorTest {
                 onDismissCancelDialog = {},
                 onConfirmCancelPayment = {},
                 onPrintPaymentReceipt = {},
-                onShowFeedback = {},
+
                 onDismissFeedback = {},
                 onRetry = {},
                 colors = LightDagaraColors,

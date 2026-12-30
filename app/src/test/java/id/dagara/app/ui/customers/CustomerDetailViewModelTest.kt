@@ -110,7 +110,7 @@ class CustomerDetailViewModelTest {
 
         assertFalse(viewModel.uiState.value.isNotFoundError)
         assertEquals(
-            "Pelanggan gagal diaktifkan karena koneksi bermasalah.",
+            "Pelanggan belum berhasil diaktifkan. Coba lagi.",
             viewModel.uiState.value.actionErrorMessage
         )
     }

@@ -400,7 +400,7 @@ class V1StoreSettingsRepository(
             ApiErrorCodes.PAYLOAD_TOO_LARGE ->
                 "Ukuran ${kind.displayLabel.lowercase()} melebihi batas maksimal (${kind.maxSizeLabel})."
             ApiErrorCodes.FEATURE_DISABLED ->
-                "Fitur penyimpanan gambar belum diaktifkan di server."
+                "Toko ini belum bisa menyimpan gambar. Hubungi bantuan Dagara."
             ApiErrorCodes.OUTLET_NOT_FOUND ->
                 "Outlet aktif tidak ditemukan."
             else -> result.message

@@ -95,7 +95,8 @@ class BarangMasukViewModelTest {
         assertEquals("Satu menit di belakang jam server", "2026-12-24T02:59:00Z", command.occurredAt)
         assertEquals(null, command.dueDays)
         assertEquals("nota-baru", vm.now.saved?.id)
-        assertEquals("Barang masuk tersimpan (PO-20261224-0007)", vm.now.saved?.message)
+        assertEquals("Barang masuk tersimpan", vm.now.saved?.notif?.title)
+        assertEquals("10 sak Produk p-1", vm.now.saved?.notif?.detail)
         assertEquals(1, savedCount)
         assertTrue(store.records.isEmpty())
         assertTrue(reminders.values.isEmpty())
@@ -377,7 +378,7 @@ class BarangMasukViewModelTest {
     @Test fun `nota lama gagal dimuat bisa dicoba lagi`() = runTest {
         val vm = viewModel(BarangMasukEntry(sourcePurchaseId = "nota-lama"))
         advanceUntilIdle()
-        assertTrue(vm.now.loadError!!.contains("Periksa koneksi"))
+        assertTrue(vm.now.loadError!!.contains("Periksa internet"))
         purchasing.purchase = RepositoryResult.Success(oldPurchase())
         vm.load()
         advanceUntilIdle()
@@ -445,7 +446,7 @@ class BarangMasukViewModelTest {
         assertEquals("10", vm.now.form!!.items[0].quantity)
         assertEquals("CV Baru", vm.now.form!!.supplier?.name)
         vm.addProduct(formProduct())
-        assertTrue(vm.now.message!!.contains("sudah ada di nota"))
+        assertEquals("Sudah ada di nota", vm.now.popup?.title)
     }
 
     private companion object {

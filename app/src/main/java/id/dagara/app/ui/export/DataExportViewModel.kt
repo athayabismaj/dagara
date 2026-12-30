@@ -124,7 +124,7 @@ class DataExportViewModel(
                         it.copy(
                             exportingType = null,
                             lastExportedType = type,
-                            exportMessage = "Ekspor ${type.label} (${state.delimiter.shortLabel}) berhasil disimpan",
+                            exportMessage = "${type.label} (${state.delimiter.shortLabel})",
                             isError = false,
                         )
                     }
@@ -142,7 +142,7 @@ class DataExportViewModel(
                     _uiState.update {
                         it.copy(
                             exportingType = null,
-                            exportMessage = result.throwable.message ?: "Ekspor gagal",
+                            exportMessage = "Ekspor belum berhasil. Coba lagi.",
                             isError = true,
                         )
                     }
@@ -203,7 +203,6 @@ class DataExportViewModel(
                         state.copy(
                             isRequestingFullExport = false,
                             dataExports = merged,
-                            exportMessage = "Permintaan ekspor data lengkap dibuat",
                             isError = false,
                         )
                     }
@@ -247,7 +246,7 @@ class DataExportViewModel(
                     _uiState.update {
                         it.copy(
                             isRequestingFullExport = false,
-                            exportMessage = res.throwable.message ?: "Gagal meminta ekspor data lengkap",
+                            exportMessage = "Data lengkap belum bisa diminta. Coba lagi.",
                             isError = true,
                         )
                     }
@@ -279,7 +278,7 @@ class DataExportViewModel(
                 is RepositoryResult.Exception -> {
                     _uiState.update {
                         it.copy(
-                            exportMessage = res.throwable.message ?: "Gagal memeriksa status ekspor",
+                            exportMessage = "Status ekspor belum bisa diperiksa. Coba lagi.",
                             isError = true,
                         )
                     }
@@ -306,7 +305,7 @@ class DataExportViewModel(
                     _uiState.update {
                         it.copy(
                             downloadingExportId = null,
-                            exportMessage = "Arsip ZIP data lengkap berhasil disimpan",
+                            exportMessage = "Arsip data lengkap",
                             isError = false,
                         )
                     }
@@ -359,7 +358,7 @@ class DataExportViewModel(
                     _uiState.update {
                         it.copy(
                             downloadingExportId = null,
-                            exportMessage = res.throwable.message ?: "Gagal mengunduh arsip ekspor",
+                            exportMessage = "Arsip belum bisa diunduh. Coba lagi.",
                             isError = true,
                         )
                     }

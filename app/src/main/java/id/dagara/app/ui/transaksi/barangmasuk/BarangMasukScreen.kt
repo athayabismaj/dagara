@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.dagara.app.ui.components.AppConfirmDialog
 import id.dagara.app.ui.components.AppConfirmationSpec
+import id.dagara.app.ui.components.notifications.NotifOnce
 import id.dagara.app.ui.components.notifications.isReduceMotionEnabled
 import id.dagara.app.ui.dashboard.owner.OwnerSidebarActiveItem
 import id.dagara.app.ui.keuangan.components.KeuanganIcons
@@ -59,9 +60,7 @@ import id.dagara.app.ui.produk.shared.ProdukNoticeCard
 import id.dagara.app.ui.produk.shared.ProdukPageShell
 import id.dagara.app.ui.produk.shared.ProdukSearchState
 import id.dagara.app.ui.produk.shared.ProdukSidebarModel
-import id.dagara.app.ui.produk.shared.ProdukToast
 import id.dagara.app.ui.produk.shared.guardedBy
-import id.dagara.app.ui.settings.ProfileToastState
 import id.dagara.app.ui.statussinkron.SyncObstacleKind
 import id.dagara.app.ui.statussinkron.syncButtonObstacle
 import id.dagara.app.ui.theme.DagaraColorTokens
@@ -82,7 +81,7 @@ internal data class BarangMasukActions(
     val onAnswerUnchanged: (saveAnyway: Boolean) -> Unit = {},
     val onCheckAgain: () -> Unit = {},
     val onOpenHistory: () -> Unit = {},
-    val onMessageShown: () -> Unit = {},
+    val onPopupShown: () -> Unit = {},
     val picker: PurchasePickerActions = PurchasePickerActions(),
 )
 
@@ -194,14 +193,7 @@ internal fun BarangMasukScreen(
                 colors = colors,
             )
         }
-        ProdukToast(
-            toast = state.message?.let { ProfileToastState(it.hashCode().toLong(), it) },
-            isTablet = isTablet,
-            reduceMotion = reduceMotion,
-            colors = colors,
-            testTag = "barang-masuk-pesan",
-            onConsume = actions.onMessageShown,
-        )
+        NotifOnce(state.popup, actions.onPopupShown) { it }
     }
 
     pendingLeave?.let { action ->

@@ -1,11 +1,16 @@
 package id.dagara.app.ui.kasir.berhasil
 
+import id.dagara.app.ui.theme.rememberDagaraColors
+import androidx.compose.foundation.layout.navigationBarsPadding
+import id.dagara.app.ui.common.whatsAppOpenedNotif
+import id.dagara.app.ui.components.notifications.Notif
+import id.dagara.app.ui.components.notifications.LocalNotifCenter
+import id.dagara.app.ui.components.notifications.FailureBox
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -27,9 +32,7 @@ import id.dagara.app.ui.common.LocalDocumentProfile
 import id.dagara.app.ui.common.LocalReceiptIdentity
 import id.dagara.app.ui.common.LocalStoreIdentity
 import id.dagara.app.ui.common.displayStoreName
-import id.dagara.app.ui.common.formatWhatsAppOpenedToast
 import id.dagara.app.ui.common.viewModelFactory
-import id.dagara.app.ui.components.TopFloatingCapsule
 import id.dagara.app.ui.kasir.shared.isTabletWidth
 import id.dagara.app.ui.kasir.shell.LocalKasirSidebarSignals
 import id.dagara.app.ui.keuangan.components.KeuanganIcons
@@ -61,7 +64,8 @@ internal fun PembayaranBerhasilRoute(
     val unsentCount = LocalKasirSidebarSignals.current.unsentCount
     var openDocument by rememberSaveable(sale.orderId) { mutableStateOf<SaleDocument?>(null) }
     var isWhatsAppOpen by rememberSaveable(sale.orderId) { mutableStateOf(false) }
-    var toast by remember { mutableStateOf<String?>(null) }
+    var shareFailure by remember { mutableStateOf<String?>(null) }
+    val notifCenter = LocalNotifCenter.current
 
     // Jumlah yang belum terkirim berubah saat penjualan ini terkirim.
     LaunchedEffect(sale.orderId, unsentCount) { viewModel.show(sale) }
@@ -77,7 +81,7 @@ internal fun PembayaranBerhasilRoute(
     if (document != null && receipt != null) {
         Box(modifier = Modifier.fillMaxSize()) {
             when (document) {
-                SaleDocument.INVOICE -> InvoicePage(receipt, profile, onBack = { openDocument = null }, onMessage = { toast = it })
+                SaleDocument.INVOICE -> InvoicePage(receipt, profile, onBack = { openDocument = null }, onMessage = { shareFailure = it })
                 SaleDocument.DELIVERY_NOTE -> SuratJalanScreen(
                     transaction = receipt.detail,
                     profile = profile,
@@ -86,7 +90,7 @@ internal fun PembayaranBerhasilRoute(
                     onBack = { openDocument = null },
                 )
             }
-            Toast(toast) { toast = null }
+            FailureToClose(shareFailure) { shareFailure = null }
         }
         return
     }
@@ -106,9 +110,8 @@ internal fun PembayaranBerhasilRoute(
         ),
     )
     if (isWhatsAppOpen && receipt != null) {
-        WhatsAppSheet(receipt, sale, profile, onMessage = { toast = it }, onDismiss = { isWhatsAppOpen = false })
+        WhatsAppSheet(receipt, sale, profile, onOpened = { notifCenter?.show(it) }, onDismiss = { isWhatsAppOpen = false })
     }
-    Box(modifier = Modifier.fillMaxSize()) { Toast(toast) { toast = null } }
 }
 
 @Composable
@@ -131,7 +134,7 @@ private fun WhatsAppSheet(
     receipt: SaleReceipt,
     sale: CompletedSale,
     profile: DocumentBusinessProfile,
-    onMessage: (String) -> Unit,
+    onOpened: (Notif) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val message = remember(receipt, profile) {
@@ -150,19 +153,19 @@ private fun WhatsAppSheet(
             else -> "Nomor ${sale.customerName} dari data pelanggan."
         },
         isTablet = isTabletWidth(),
-        onCopied = { onMessage("Pesan struk disalin") },
-        onOpened = { phone -> onMessage(formatWhatsAppOpenedToast(phone)) },
+        onOpened = { phone -> onOpened(whatsAppOpenedNotif(phone)) },
         onDismiss = onDismiss,
     )
 }
 
 @Composable
-private fun BoxScope.Toast(message: String?, onDismiss: () -> Unit) {
-    TopFloatingCapsule(
-        message = message,
-        isError = false,
-        onDismiss = onDismiss,
-        modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp),
+private fun BoxScope.FailureToClose(failure: String?, onClose: () -> Unit) {
+    if (failure == null) return
+    FailureBox(
+        failure,
+        rememberDagaraColors(),
+        Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(16.dp),
+        onClose = onClose,
     )
 }
 

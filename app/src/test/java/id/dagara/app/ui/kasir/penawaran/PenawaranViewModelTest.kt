@@ -62,7 +62,7 @@ class PenawaranViewModelTest {
         vm.loadMore()
         advanceUntilIdle()
         assertEquals(50, vm.ids.size)
-        assertTrue(vm.state.value.list.error!!.startsWith("Tidak tersambung"))
+        assertTrue(vm.state.value.list.error!!.startsWith("Dagara sedang gangguan"))
         val asked = server.requests.size
         vm.loadMore()
         advanceUntilIdle()
@@ -144,7 +144,7 @@ class PenawaranViewModelTest {
         vm.cancel()
         advanceUntilIdle()
         assertEquals(PenawaranStatus.CANCELLED, vm.state.value.detail?.quotation?.effectiveStatus)
-        assertEquals("Penawaran RAB-1 dibatalkan.", vm.state.value.message?.text)
+        assertNull(vm.state.value.detail?.actionError)
     }
 
     @Test fun `status yang sudah berubah di tempat lain memuat yang terbaru`() = runTest(dispatcher) {
@@ -157,7 +157,7 @@ class PenawaranViewModelTest {
         vm.cancel()
         advanceUntilIdle()
         assertEquals(PenawaranStatus.CONVERTED, vm.state.value.detail?.quotation?.effectiveStatus)
-        assertTrue(vm.state.value.message!!.text.startsWith("Penawaran ini sudah berubah"))
+        assertTrue(vm.state.value.detail!!.actionError!!.startsWith("Penawaran ini sudah berubah"))
     }
 
     @Test fun `jawaban pembatalan yang hilang diperiksa ke server, tidak dikirim ulang`() = runTest(dispatcher) {
@@ -181,7 +181,7 @@ class PenawaranViewModelTest {
         advanceUntilIdle()
         assertNull(vm.state.value.detail)
         assertTrue(vm.ids.isEmpty())
-        assertEquals("Penawaran ini sudah tidak ada.", vm.state.value.message?.text)
+        assertEquals("Penawaran ini sudah tidak ada.", vm.state.value.failure)
     }
 
     @Test fun `menyegarkan mempertahankan semua halaman yang sudah dibuka`() = runTest(dispatcher) {

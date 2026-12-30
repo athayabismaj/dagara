@@ -738,7 +738,7 @@ class SessionManager(
     ) {
         _events.tryEmit(
             SessionEvent.AppUpdateRequired(
-                message = message.ifBlank { "Versi aplikasi sudah tidak didukung. Silakan perbarui aplikasi." },
+                message = message.ifBlank { "Aplikasi ini perlu diperbarui dulu." },
                 minVersion = minVersion,
                 latestVersion = latestVersion,
             )

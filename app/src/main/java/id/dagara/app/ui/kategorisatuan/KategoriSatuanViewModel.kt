@@ -7,8 +7,8 @@ import id.dagara.app.data.repository.InventoryRepository
 import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.validation.limitChars
 import id.dagara.app.ui.common.viewModelFactory
-import id.dagara.app.ui.settings.ProfileToastState
-import id.dagara.app.ui.settings.ProfileToastTone
+import id.dagara.app.ui.components.notifications.Notif
+import id.dagara.app.ui.components.notifications.NotifKind
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -264,11 +264,6 @@ internal class KategoriSatuanViewModel(
                 deleteDialog = null,
                 query = if (stillMatches) state.query else "",
                 highlight = KategoriSatuanRowHighlight(form.tab, saved.id, nextId()),
-                toast = ProfileToastState(
-                    id = nextId(),
-                    message = if (isNew) "${form.tab.cap} ditambahkan." else "Perubahan tersimpan.",
-                    tone = ProfileToastTone.SUCCESS,
-                ),
             )
         }
     }
@@ -291,7 +286,7 @@ internal class KategoriSatuanViewModel(
     /** Data yang sedang diubah sudah dihapus dari perangkat lain. */
     private fun onEditedGone(form: KategoriSatuanFormState, message: String) = _uiState.update { state ->
         state.without(form.tab, form.editing?.id)
-            .copy(form = null, toast = ProfileToastState(nextId(), message, ProfileToastTone.INFO))
+            .copy(form = null, notice = goneNotif(message))
     }
 
     // ---------- hapus ----------
@@ -337,7 +332,7 @@ internal class KategoriSatuanViewModel(
                 KategoriSatuanTab.SATUAN -> inventoryRepository.deleteUnit(dialog.item.id)
             }
             if (result is RepositoryResult.Success) {
-                removeAfterDelete(dialog, "${dialog.tab.cap} dihapus.", ProfileToastTone.SUCCESS)
+                removeAfterDelete(dialog)
                 return@launch
             }
             if (kategoriSatuanOutcomeUnknown(result)) {
@@ -353,7 +348,7 @@ internal class KategoriSatuanViewModel(
                     load(dialog.tab, silent = true)
                 }
                 is KategoriSatuanDeleteFailure.NotFound -> {
-                    removeAfterDelete(dialog, failure.toast, ProfileToastTone.INFO)
+                    removeAfterDelete(dialog, goneNotif(failure.toast))
                     load(dialog.tab, silent = true)
                 }
                 is KategoriSatuanDeleteFailure.Message -> _uiState.update {
@@ -380,7 +375,7 @@ internal class KategoriSatuanViewModel(
             }
             showLoaded(dialog.tab, loaded.data)
             if (loaded.data.first.none { it.id == dialog.item.id }) {
-                removeAfterDelete(dialog, "${dialog.tab.cap} dihapus.", ProfileToastTone.SUCCESS)
+                removeAfterDelete(dialog)
             } else {
                 _uiState.update {
                     it.copy(
@@ -393,20 +388,20 @@ internal class KategoriSatuanViewModel(
         }
     }
 
-    private fun removeAfterDelete(dialog: KategoriSatuanDeleteDialog, message: String, tone: ProfileToastTone) {
+    private fun removeAfterDelete(dialog: KategoriSatuanDeleteDialog, notice: Notif? = null) {
         _uiState.update { state ->
             state.without(dialog.tab, dialog.item.id).copy(
                 form = null,
                 deleteDialog = null,
-                toast = ProfileToastState(id = nextId(), message = message, tone = tone),
+                notice = notice,
             )
         }
     }
 
     // ---------- lain-lain ----------
 
-    fun consumeToast() {
-        _uiState.update { it.copy(toast = null) }
+    fun noticeShown() {
+        _uiState.update { it.copy(notice = null) }
     }
 
     fun consumeHighlight() {
@@ -450,3 +445,5 @@ internal class KategoriSatuanViewModel(
         }
     }
 }
+
+private fun goneNotif(message: String) = Notif(NotifKind.TERTAHAN, message.trimEnd('.'))

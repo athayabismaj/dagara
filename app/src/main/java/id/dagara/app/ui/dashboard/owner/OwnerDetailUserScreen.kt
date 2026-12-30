@@ -56,23 +56,26 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import id.dagara.app.ui.components.window.Dialog
 import id.dagara.app.DagaraApplication
 import id.dagara.app.data.remote.UserFacingErrorMapper
 import id.dagara.app.data.sync.BackendStatus
 import id.dagara.app.data.sync.OfflineStatus
-import id.dagara.app.ui.auth.AlertType
 import id.dagara.app.ui.auth.AppAlert
 import id.dagara.app.ui.auth.DotsPattern
 import id.dagara.app.ui.auth.RingsPattern
 import id.dagara.app.ui.components.SkeletonBox
+import id.dagara.app.ui.components.notifications.LocalNotifCenter
+import id.dagara.app.ui.components.notifications.Notif
+import id.dagara.app.ui.components.notifications.NotifKind
+import id.dagara.app.ui.components.window.Dialog
 import id.dagara.app.ui.dashboard.admin.AdminDestination
 import id.dagara.app.ui.dashboard.admin.LocalAdminDestinationNavigator
 import id.dagara.app.ui.settings.CredentialChangeDialog
-import id.dagara.app.ui.settings.formatProfileInitials
 import id.dagara.app.ui.settings.CredentialDialog
+import id.dagara.app.ui.settings.formatProfileInitials
 import id.dagara.app.ui.theme.Brand
 import id.dagara.app.ui.theme.ChipBg
+import id.dagara.app.ui.theme.DagaraTheme
 import id.dagara.app.ui.theme.Ink
 import id.dagara.app.ui.theme.Muted
 import id.dagara.app.ui.theme.OnBrand
@@ -81,7 +84,6 @@ import id.dagara.app.ui.theme.OwnerDivider
 import id.dagara.app.ui.theme.OwnerHeroGreen
 import id.dagara.app.ui.theme.OwnerOnGreenMuted
 import id.dagara.app.ui.theme.SurfaceWhite
-import id.dagara.app.ui.theme.DagaraTheme
 import id.dagara.app.ui.users.StaffMember
 import id.dagara.app.ui.users.StaffRole
 import id.dagara.app.ui.users.StaffStatus
@@ -143,28 +145,16 @@ internal fun OwnerDetailUserRoute(
 
     var showDeactivateConfirm by remember { mutableStateOf(false) }
     var credentialDialog by remember { mutableStateOf<CredentialDialog?>(null) }
-    var copiedUsernameValue by remember { mutableStateOf<String?>(null) }
-    var reactivatedToastName by remember { mutableStateOf<String?>(null) }
-    var savedToastMessage by remember { mutableStateOf<String?>(null) }
     var lastAction by remember { mutableStateOf<DetailUserMutationAction?>(null) }
 
     BackHandler(enabled = !uiState.isMutating, onBack = onBack)
 
-    LaunchedEffect(uiState.staff, uiState.isLoading) {
-        if (!uiState.isLoading && uiState.staff != null) {
-            OwnerUserToastBridge.consumePendingSuccess()?.let {
-                savedToastMessage = it
-            }
-        }
-    }
-
+    val notifCenter = LocalNotifCenter.current
     LaunchedEffect(uiState.credentialSuccessMessage) {
         val successMessage = uiState.credentialSuccessMessage
         if (successMessage != null) {
             credentialDialog = null
-            copiedUsernameValue = null
-            reactivatedToastName = null
-            savedToastMessage = successMessage
+            notifCenter?.show(Notif(NotifKind.BERHASIL, successMessage, uiState.staff?.name))
             onClearCredentialMessages()
         }
     }
@@ -172,18 +162,22 @@ internal fun OwnerDetailUserRoute(
     LaunchedEffect(uiState.isDeactivated) {
         if (uiState.isDeactivated) {
             showDeactivateConfirm = false
-            OwnerUserToastBridge.setPendingSuccess("Pengguna dinonaktifkan")
             onDeactivatedReset()
             onBack()
         }
     }
 
-    LaunchedEffect(uiState.isReactivated) {
-        if (uiState.isReactivated) {
-            reactivatedToastName = uiState.staff?.name ?: "Pengguna"
-            onReactivatedReset()
-        }
-    }
+    ReactivatedNotif(
+        isReactivated = uiState.isReactivated,
+        title = "Pengguna diaktifkan",
+        name = uiState.staff?.name,
+        canUndo = isOnline,
+        onUndo = {
+            lastAction = DetailUserMutationAction.UNDO_ACTIVATE
+            onUndoActivateClick()
+        },
+        onShown = onReactivatedReset,
+    )
 
     LaunchedEffect(uiState.actionErrorMessage) {
         if (uiState.actionErrorMessage != null) {
@@ -194,7 +188,6 @@ internal fun OwnerDetailUserRoute(
     fun handleCopyUsername(rawUsername: String) {
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
         clipboard?.setPrimaryClip(ClipData.newPlainText("Username", rawUsername))
-        copiedUsernameValue = "@$rawUsername"
     }
 
     fun handleNavSelect(destination: DashboardNavDestination) {
@@ -220,24 +213,18 @@ internal fun OwnerDetailUserRoute(
             onRetry = onRetry,
             onEditClick = { uiState.staff?.let { onEditUserClick(it.id) } },
             onChangePasswordClick = {
-                copiedUsernameValue = null
-                savedToastMessage = null
                 onClearCredentialMessages()
                 credentialDialog = CredentialDialog.PASSWORD
             },
             onChangePinClick = {
-                copiedUsernameValue = null
-                savedToastMessage = null
                 onClearCredentialMessages()
                 credentialDialog = CredentialDialog.PIN
             },
             onCopyUsername = ::handleCopyUsername,
             onDeactivateClick = {
-                copiedUsernameValue = null
                 showDeactivateConfirm = true
             },
             onActivateClick = {
-                reactivatedToastName = null
                 lastAction = DetailUserMutationAction.ACTIVATE
                 onActivateClick()
             },
@@ -246,53 +233,8 @@ internal fun OwnerDetailUserRoute(
             onNavSelect = ::handleNavSelect
         )
 
-        AppAlert(
-            type = AlertType.Success,
-            title = "Username disalin",
-            message = copiedUsernameValue.orEmpty(),
-            visible = copiedUsernameValue != null,
-            onDismiss = { copiedUsernameValue = null },
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(horizontal = 16.dp, vertical = 24.dp)
-                .testTag("detail-user-copy-toast")
-        )
-
-        AppAlert(
-            type = AlertType.Success,
-            title = "Pengguna diaktifkan kembali",
-            message = reactivatedToastName?.let { "$it kini berstatus aktif." }.orEmpty(),
-            actionLabel = if (isOnline) "Batalkan" else null,
-            onAction = {
-                reactivatedToastName = null
-                lastAction = DetailUserMutationAction.UNDO_ACTIVATE
-                onUndoActivateClick()
-            },
-            visible = copiedUsernameValue == null && uiState.actionErrorMessage == null && reactivatedToastName != null,
-            onDismiss = { reactivatedToastName = null },
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(horizontal = 16.dp, vertical = 24.dp)
-                .testTag("detail-user-reactivated-toast")
-        )
-
-        AppAlert(
-            type = AlertType.Success,
-            title = savedToastMessage.orEmpty(),
-            message = "",
-            visible = copiedUsernameValue == null &&
-                uiState.actionErrorMessage == null &&
-                reactivatedToastName == null &&
-                !savedToastMessage.isNullOrBlank(),
-            onDismiss = { savedToastMessage = null },
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(horizontal = 16.dp, vertical = 24.dp)
-                .testTag("detail-user-saved-toast")
-        )
-
         val actionError = uiState.actionErrorMessage
-        if (copiedUsernameValue == null && actionError != null) {
+        if (actionError != null) {
             val isNetwork = UserFacingErrorMapper.isNetworkOrServerMessage(actionError)
             val errorTitle = when {
                 uiState.isNotFoundError -> "Pengguna tidak ditemukan"
@@ -300,15 +242,15 @@ internal fun OwnerDetailUserRoute(
                 lastAction == DetailUserMutationAction.ACTIVATE -> "Gagal mengaktifkan"
                 else -> "Gagal menonaktifkan"
             }
+            val actionLabel = when {
+                uiState.isNotFoundError -> "Kembali"
+                isNetwork -> "Coba lagi"
+                else -> null
+            }
             AppAlert(
-                type = AlertType.Error,
                 title = errorTitle,
                 message = actionError,
-                actionLabel = when {
-                    uiState.isNotFoundError -> "Kembali"
-                    isNetwork -> "Coba lagi"
-                    else -> null
-                },
+                actionLabel = actionLabel,
                 onAction = {
                     onClearActionError()
                     if (uiState.isNotFoundError) {
@@ -847,7 +789,7 @@ private fun InactiveUserBanner(
     onActivateClick: () -> Unit
 ) {
     val message = when {
-        reactivateEnabled && !isOnline -> "Butuh koneksi internet untuk mengaktifkan pengguna."
+        reactivateEnabled && !isOnline -> "Butuh internet untuk mengaktifkan pengguna."
         reactivateEnabled -> "Pengguna nonaktif dan tidak dapat login ke aplikasi."
         else -> "Pengguna ini berstatus nonaktif dan tidak dapat digunakan untuk login."
     }

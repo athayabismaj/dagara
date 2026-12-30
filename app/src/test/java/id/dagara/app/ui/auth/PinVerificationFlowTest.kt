@@ -84,7 +84,7 @@ class PinVerificationFlowTest {
         advanceUntilIdle()
 
         val state = viewModel.unlockState.value as UnlockState.WrongPin
-        assertEquals("PIN salah. Sisa 4 percobaan.", state.message)
+        assertEquals("PIN salah. Sisa 4 kali coba.", state.message)
         assertEquals(4, state.attemptsLeft)
         assertTrue(sessionManager.hasAccessToken())
         assertTrue(sessionManager.requiresPinUnlock())
@@ -107,7 +107,7 @@ class PinVerificationFlowTest {
         advanceUntilIdle()
 
         val state = viewModel.unlockState.value as UnlockState.Error
-        assertEquals("PIN salah. Silakan coba lagi.", state.message)
+        assertEquals("PIN salah. Coba lagi.", state.message)
     }
 
     @Test
@@ -127,7 +127,7 @@ class PinVerificationFlowTest {
         advanceUntilIdle()
 
         val state = viewModel.unlockState.value as UnlockState.Error
-        assertEquals("Format request tidak valid", state.message)
+        assertEquals("Belum berhasil. Periksa isianmu, lalu coba lagi.", state.message)
     }
 
     @Test
@@ -391,7 +391,7 @@ class PinVerificationFlowTest {
         assertTrue(viewModel.unlockState.value is UnlockState.ForceLogout)
         assertFalse(sessionManager.hasAccessToken())
         assertEquals(
-            listOf(SessionEvent.Unauthorized("Terlalu banyak percobaan PIN salah. Silakan login ulang.")),
+            listOf(SessionEvent.Unauthorized("PIN salah terlalu sering. Masuk lagi dengan kata sandi.")),
             events
         )
     }

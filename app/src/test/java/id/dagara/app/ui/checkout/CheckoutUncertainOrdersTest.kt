@@ -476,7 +476,7 @@ class CheckoutUncertainOrdersTest {
         server.nextAnswer = refusedAsTooOld
         pay(vm)
         assertTrue(vm.uiState.value.hasAmbiguousCheckout)
-        assertEquals(UiText.DynamicString(stillUncertainMessage(isTooEarly = true)), vm.uiState.value.errorEvent)
+        assertEquals(UiText.DynamicString(stillUncertainMessage(isTooEarly = true)), vm.uiState.value.failure)
         now += 5 * 60_000
         server.nextAnswer = refusedAsTooOld
         pay(vm)
@@ -491,6 +491,6 @@ class CheckoutUncertainOrdersTest {
         pay(vm)
         assertTrue("tidak boleh terjual dua kali", vm.uiState.value.cartItems.isEmpty())
         assertTrue(storedCheckouts().isEmpty())
-        assertEquals(UiText.DynamicString(knownToServerMessage(legacyNote)), vm.uiState.value.errorEvent)
+        assertEquals(UiText.DynamicString(knownToServerMessage(legacyNote)), vm.uiState.value.failure)
     }
 }

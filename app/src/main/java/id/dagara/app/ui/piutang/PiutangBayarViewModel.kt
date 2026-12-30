@@ -318,12 +318,8 @@ class PiutangBayarViewModel(
     fun submit(onSuccess: (ReceivablePaymentReceipt) -> Unit = {}) {
         val current = _uiState.value
         if (current.isSubmitting || current.isRecorded || current.needsShiftChoice) return
-        if (!current.isOnline) {
-            _uiState.update {
-                it.copy(submitError = "Pembayaran piutang memerlukan koneksi internet.")
-            }
-            return
-        }
+        // Tombolnya sudah mati dan sebabnya tertulis di layar.
+        if (!current.isOnline) return
         val err = current.validationError
         if (err != null) {
             _uiState.update { it.copy(submitError = err) }
@@ -371,7 +367,7 @@ class PiutangBayarViewModel(
             }
             is DebtPaymentResult.Uncertain -> lock(
                 sent = result.sent,
-                message = result.message ?: "Server belum memberi jawaban pasti. Coba lagi sebentar lagi.".takeIf { isRecheck },
+                message = result.message ?: "Belum pasti tercatat. Periksa lagi sebentar lagi.".takeIf { isRecheck },
             )
         }
     }

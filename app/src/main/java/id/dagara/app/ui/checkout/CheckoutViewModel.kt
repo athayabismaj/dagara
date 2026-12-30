@@ -62,6 +62,7 @@ import id.dagara.app.ui.checkout.submit.CheckoutSubmitter
 import id.dagara.app.ui.checkout.submit.OfflineCheckoutSubmitter
 import id.dagara.app.ui.checkout.submit.OnlineCheckoutSubmitter
 import id.dagara.app.ui.common.UiText
+import id.dagara.app.ui.components.notifications.Notif
 import id.dagara.app.ui.common.viewModelFactory
 import id.dagara.app.ui.kasir.shift.closedText
 import java.math.BigDecimal
@@ -145,9 +146,6 @@ class CheckoutViewModel(
         onBufferOverflow = BufferOverflow.DROP_OLDEST
     )
     val checkoutEvents: SharedFlow<CheckoutEvent> = _checkoutEvents.asSharedFlow()
-    val errorEvent: Flow<UiText?> = uiState
-        .map { state -> state.errorEvent }
-        .distinctUntilChanged()
     private val catalog =
         CatalogController(_uiState, viewModelScope, inventoryRepository, posCatalog, elapsedRealtimeMillis, ::fitRestoredCartToStock)
     private val barcodeLookup = BarcodeProductLookup(findLocal = { code, twin -> posCatalog?.findBySku(code, twin) }) { page, limit, search ->
@@ -190,19 +188,19 @@ class CheckoutViewModel(
         uiState = _uiState,
         scope = viewModelScope,
         isUncertain = { it in uncertainOrders },
-        onCartReplaced = { cartGeneration++ },
+        onCartReplaced = ::onCartReplaced,
         saveDraft = ::saveDraftNow,
         awaitRestored = { pendingSubmissionRestoreJob?.join() },
-        setError = ::setError,
+        notify = ::notify,
     )
     private val delivery = DeliveryController(_uiState, ::allowCheckoutIntentMutation)
     private val payment = PaymentController(_uiState, ::allowCheckoutIntentMutation, ::businessToday, customerCredit::refresh)
     private val cart = CartController(
         uiState = _uiState,
         productTracker = cartProductTracker,
-        onCartReplaced = { cartGeneration++ },
+        onCartReplaced = ::onCartReplaced,
         allowChange = ::allowCheckoutIntentMutation,
-        setError = ::setError,
+        notify = ::notify,
     )
     internal val quotations = QuotationController(
         uiState = _uiState,
@@ -211,13 +209,14 @@ class CheckoutViewModel(
         heldCarts = heldCarts,
         productTracker = cartProductTracker,
         clockMillis = clockMillis,
-        onCartReplaced = { cartGeneration++ },
+        onCartReplaced = ::onCartReplaced,
         allowChange = ::allowCheckoutIntentMutation,
         saveDraft = ::saveDraftNow,
         awaitRestored = { pendingSubmissionRestoreJob?.join() },
-        setError = ::setError,
+        notify = ::notify,
+        fail = ::showFailure,
     )
-    internal val quotationSaving = SaveQuotationController(_uiState, viewModelScope, quotationRepository, ::setError)
+    internal val quotationSaving = SaveQuotationController(_uiState, viewModelScope, quotationRepository, ::notify)
     private val approvals = DiscountApprovalController(
         uiState = _uiState,
         scope = viewModelScope,
@@ -227,7 +226,7 @@ class CheckoutViewModel(
         allowChange = ::allowCheckoutIntentMutation,
         openPayment = { _checkoutEvents.tryEmit(CheckoutEvent.OpenPayment) },
         setItemNote = cart::setItemNote,
-        setError = ::setError,
+        notify = ::notify,
     )
     private val offlineSubmitter: OfflineCheckoutSubmitter = OfflineCheckoutSubmitter(
         uiState = _uiState,
@@ -385,7 +384,7 @@ class CheckoutViewModel(
     /** Keranjang beridentitas disimpan dulu, baru catatan bentuk lama dipindah, supaya keduanya selalu bisa dicocokkan. */
     private suspend fun restoreUncertainOrders() {
         val restored = uncertainOrders.load().map { it.copy(orderId = it.orderIdIn(_uiState.value)) }
-        if (uncertainOrders.unreadableCount > 0) setError(UiText.DynamicString(UNREADABLE_ORDER_MESSAGE))
+        if (uncertainOrders.unreadableCount > 0) _uiState.update { it.copy(hasUnreadableOrder = true) }
         if (restored.isEmpty()) return
         _uiState.update { it.withUncertainOrders(restored) }
         cartDraftCoordinator?.flushNow { _uiState.value }
@@ -502,7 +501,7 @@ class CheckoutViewModel(
                         val serverUnavailable = ServerUnavailabilityClassifier.isServerUnavailable(found.failure)
                         if (serverUnavailable) connection.markServerUnreachable()
                         if (!serverUnavailable || !restoreLocalOpenCashSessionIfAvailable()) {
-                            val message = (found.failure as? RepositoryResult.Error)?.message ?: "Shift belum bisa diperiksa."
+                            val message = (found.failure as? RepositoryResult.Error)?.message ?: "Periksa internet, lalu coba lagi."
                             showShift(null, UiText.DynamicString(message))
                         }
                     }
@@ -687,42 +686,37 @@ class CheckoutViewModel(
         val match = runSuspendCatching {
             barcodeLookup.find(code, _uiState.value.products, acceptsTwin = !isTyped)
         }.getOrDefault(BarcodeMatch.Failed)
-        val problem = when {
-            match !is BarcodeMatch.Found -> match.problemMessage(code)
-                ?.takeUnless { isTyped && (match is BarcodeMatch.NotFound || match is BarcodeMatch.Failed) }
+        val (problem, notice) = when {
+            match !is BarcodeMatch.Found -> {
+                if (isTyped && (match is BarcodeMatch.NotFound || match is BarcodeMatch.Failed)) return
+                (match.problemMessage(code) ?: return) to (match.problemNotice(code) ?: return)
+            }
             generation != cartGeneration ->
-                "Barcode \"$code\" belum masuk keranjang karena keranjangnya sudah berganti. Pindai lagi."
+                "Barcode \"$code\" belum masuk keranjang karena keranjangnya sudah berganti. Pindai lagi." to
+                    CheckoutNotices.scanProblem("Keranjang sudah berganti", "Pindai lagi")
             _uiState.value.isLoading ->
-                "Barcode \"$code\" belum masuk keranjang karena pembayaran sedang diproses. Pindai lagi."
+                "Barcode \"$code\" belum masuk keranjang karena pembayaran sedang diproses. Pindai lagi." to
+                    CheckoutNotices.scanProblem("Pembayaran sedang diproses", "Pindai lagi")
             else -> return addScanned(match.product, code, scanNumber, context)
-        } ?: return
+        }
         id.dagara.app.ui.barcode.BarcodeFeedbackHelper.playErrorBeep()
-        _uiState.update { it.copy(lastScan = ScanOutcome(code, problem = problem)) }
-        setError(UiText.DynamicString(problem))
+        _uiState.update { it.copy(lastScan = ScanOutcome(code, problem = problem), notice = notice) }
     }
 
     private fun addScanned(product: Product, code: String, scanNumber: Int, context: android.content.Context?) {
-        // Menghitung ulang keranjang menghapus errorEvent; kegagalan pindaian sebelumnya belum tentu sempat tampil.
-        val unseenError = _uiState.value.errorEvent
+        // Pop up pindaian gagal sebelumnya belum tentu sempat tampil, jadi tidak dikosongkan di sini.
+        val earlier = _uiState.value.notice
         if (!cart.tryAddProduct(product)) {
-            val reason = (_uiState.value.errorEvent as? UiText.DynamicString)?.value
+            val reason = _uiState.value.notice?.takeIf { it !== earlier }?.singleLine
             _uiState.update { it.copy(lastScan = ScanOutcome(code, product, problem = reason ?: "${product.name} belum masuk keranjang.")) }
             return
         }
         id.dagara.app.ui.barcode.BarcodeFeedbackHelper.playSuccessBeep()
         context?.let { id.dagara.app.ui.barcode.BarcodeFeedbackHelper.vibrate(it) }
-        _uiState.update { it.copy(
-                scanNotification = "Ditambahkan: ${product.name} (+1)",
-                // Jawaban lambat dari pindaian lama tidak menimpa hasil pindaian yang lebih baru di lembar pindai.
-                lastScan = if (scanNumber == scanCount) ScanOutcome(code, product) else it.lastScan,
-                errorEvent = unseenError,
-            ) }
+        // Jawaban lambat dari pindaian lama tidak menimpa hasil pindaian yang lebih baru di lembar pindai.
+        if (scanNumber == scanCount) _uiState.update { it.copy(lastScan = ScanOutcome(code, product)) }
         // Kolom cari dikosongkan supaya pindaian berikutnya tidak menyambung kode ini.
         if (_uiState.value.searchQuery.trim().equals(code, ignoreCase = true)) onSearchChanged("")
-    }
-
-    fun clearScanNotification() {
-        _uiState.update { it.copy(scanNotification = null) }
     }
 
     fun updateCartQuantity(cartItemId: String, quantity: BigDecimal) = cart.updateQuantity(cartItemId, quantity)
@@ -758,10 +752,16 @@ class CheckoutViewModel(
 
     fun setItemNote(cartItemId: String, note: String?) = cart.setItemNote(cartItemId, note)
 
-    fun clearErrorEvent() {
-        _uiState.update { state ->
-            state.copy(errorEvent = null)
-        }
+    fun clearNotice() {
+        _uiState.update { it.copy(notice = null) }
+    }
+
+    fun dismissFailure() {
+        _uiState.update { it.copy(failure = null, cashSessionError = null) }
+    }
+
+    fun dismissUnreadableOrder() {
+        _uiState.update { it.copy(hasUnreadableOrder = false) }
     }
 
     fun openHoldCartDialog() = heldCarts.openHoldCartDialog()
@@ -808,10 +808,6 @@ class CheckoutViewModel(
         beforeSessionClearedListener = null
         cartDraftCoordinator?.stop()
         super.onCleared()
-    }
-
-    fun clearQuickFeedback() {
-        _uiState.update { it.copy(quickFeedbackMessage = null) }
     }
 
     fun onStoreQrisChanged(status: StoreQrisStatus) {
@@ -863,7 +859,7 @@ class CheckoutViewModel(
 
     /** Menutup layar "Pembayaran berhasil"; pesanan lamanya sudah dilepas saat tersimpan. */
     fun startNewSale() {
-        _uiState.update { it.copy(completedSale = null, errorEvent = null) }
+        _uiState.update { it.copy(completedSale = null, failure = null) }
         viewModelScope.launch { completedSales.clear() }
     }
 
@@ -896,22 +892,31 @@ class CheckoutViewModel(
         }
     }
 
-    private fun setError(error: UiText) {
-        _uiState.update { state ->
-            state.copy(errorEvent = error)
-        }
+    private fun notify(notice: Notif) {
+        _uiState.update { it.copy(notice = notice) }
+    }
+
+    private fun showFailure(message: String) {
+        _uiState.update { it.copy(failure = UiText.DynamicString(message)) }
+    }
+
+    /** Keranjang diganti seluruhnya: kegagalan pesanan sebelumnya tidak berlaku lagi untuk yang ini. */
+    private fun onCartReplaced() {
+        cartGeneration++
+        _uiState.update { it.copy(failure = null) }
     }
 
     private fun allowCheckoutIntentMutation(): Boolean {
         if (_uiState.value.activeOrderId in uncertainOrders) {
-            setError(UiText.DynamicString(UNCERTAIN_ORDER_LOCKED_MESSAGE))
+            notify(CheckoutNotices.UNCERTAIN_LOCKED)
             return false
         }
         if (_uiState.value.isLoading) {
-            setError(UiText.DynamicString("Sedang menyimpan, tunggu sebentar."))
+            notify(CheckoutNotices.SAVING)
             return false
         }
         onlineSubmitter.forgetAttempt()
+        _uiState.update { it.copy(failure = null) }
         return true
     }
 
@@ -925,9 +930,6 @@ class CheckoutViewModel(
                 hasActiveCashSession = true,
                 isCashSessionLoading = false,
                 cashSessionError = null,
-                errorEvent = UiText.DynamicString(
-                    "Shift aktif. Server tidak tersambung, jadi transaksi disimpan di HP ini dulu."
-                )
             )
         }
         return true

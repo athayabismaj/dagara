@@ -23,7 +23,6 @@ class DocumentWhatsAppTest {
         assertTrue(fromZero is IndonesianPhoneValidation.Valid)
         assertEquals("81234567890", (fromZero as IndonesianPhoneValidation.Valid).localDigits)
         assertEquals("+62 81234567890", fromZero.displayFormatted)
-        assertEquals("WhatsApp dibuka untuk +62 81234567890", formatWhatsAppOpenedToast(fromZero.displayFormatted))
 
         val from62 = parseIndonesianPhone("+62 812 3456 7890")
         assertTrue(from62 is IndonesianPhoneValidation.Valid)

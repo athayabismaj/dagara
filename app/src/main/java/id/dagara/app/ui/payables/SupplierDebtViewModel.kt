@@ -209,7 +209,7 @@ class SupplierDebtViewModel(
                 }
 
                 is RepositoryResult.Exception -> {
-                    val err = "Koneksi bermasalah. Utang supplier gagal dimuat."
+                    val err = "Hutang supplier belum bisa dimuat. Coba lagi."
                     if (append) {
                         _uiState.update { it.copy(isLoadingMore = false, loadMoreError = err) }
                     } else {
@@ -351,7 +351,7 @@ class SupplierDebtViewModel(
         val state = _uiState.value
         val payable = state.selectedPayable ?: return
         val amount = parseWholeRupiahInput(state.paymentAmountInput)
-            ?: return setActionError("Nominal pembayaran wajib diisi dengan angka valid.")
+            ?: return setActionError("Isi jumlah pembayaran dengan angka.")
 
         if (amount <= BigDecimal.ZERO) return setActionError("Nominal pembayaran harus lebih dari nol.")
         if (amount > payable.remainingAmount) return setActionError("Pembayaran tidak boleh melebihi sisa utang.")
@@ -412,7 +412,7 @@ class SupplierDebtViewModel(
 
                 is RepositoryResult.Exception -> {
                     paymentCoordinator.onException(payable.id, draft, draftJson)
-                    setActionError("Pembayaran gagal dicatat karena koneksi bermasalah.")
+                    setActionError("Pembayaran belum pasti tercatat. Cek dulu riwayat pembayaran sebelum mencoba lagi.")
                 }
             }
         }
@@ -488,7 +488,7 @@ class SupplierDebtViewModel(
             debtDateInput = state.openingDebtDateInput,
             dueDateInput = state.openingDueDateInput
         ).getOrElse { error ->
-            setOpeningError(error.message ?: "Data saldo awal hutang belum valid.")
+            setOpeningError(error.message ?: "Isian saldo awal hutang belum benar. Periksa lagi.")
             return
         }
         viewModelScope.launch {
@@ -514,7 +514,7 @@ class SupplierDebtViewModel(
                     loadPayables(page = 1)
                 }
                 is RepositoryResult.Error -> setOpeningError(result.message)
-                is RepositoryResult.Exception -> setOpeningError("Saldo awal hutang gagal dicatat karena koneksi bermasalah.")
+                is RepositoryResult.Exception -> setOpeningError("Saldo awal hutang belum pasti tercatat. Cek dulu sebelum mencatat lagi.")
             }
         }
     }
@@ -627,7 +627,7 @@ class SupplierDebtViewModel(
             referenceInput = state.adjustmentReferenceInput,
             reasonInput = state.adjustmentReasonInput
         ).getOrElse {
-            setAdjustmentError(it.message ?: "Data penyesuaian hutang belum valid.")
+            setAdjustmentError(it.message ?: "Isian penyesuaian hutang belum benar. Periksa lagi.")
             return
         }
         viewModelScope.launch {
@@ -653,7 +653,7 @@ class SupplierDebtViewModel(
                     loadPayables(page = 1)
                 }
                 is RepositoryResult.Error -> setAdjustmentError(result.message)
-                is RepositoryResult.Exception -> setAdjustmentError("Penyesuaian hutang gagal dicatat karena koneksi bermasalah.")
+                is RepositoryResult.Exception -> setAdjustmentError("Penyesuaian hutang belum pasti tercatat. Cek dulu sebelum mencatat lagi.")
             }
         }
     }

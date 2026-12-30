@@ -255,7 +255,7 @@ internal class CatalogController(
                     uiState.update { state ->
                         state.copy(
                             isProductLoading = false,
-                            productError = UiText.DynamicString("Koneksi bermasalah. Produk gagal dimuat.")
+                            productError = UiText.DynamicString("Periksa internet, lalu coba lagi.")
                         )
                     }
                 }

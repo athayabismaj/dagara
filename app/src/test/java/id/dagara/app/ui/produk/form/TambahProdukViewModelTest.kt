@@ -111,7 +111,7 @@ class TambahProdukViewModelTest {
         assertEquals("2026-12-24", stock.date)
         assertEquals(52_000L, stock.unitCost)
         assertEquals("Stok awal", stock.note)
-        assertEquals(FinishedSave("p-baru", "Produk Semen Tiga Roda 50kg tersimpan dengan SKU PRD-00001."), vm.now.finished)
+        assertEquals(FinishedSave("p-baru"), vm.now.finished)
         assertTrue(store.records.isEmpty())
         assertTrue("berkas sementara dihapus", photos.files.isEmpty() && "kamera.jpg" in photos.deleted)
         assertFalse(vm.now.asksBeforeLeaving)
@@ -316,7 +316,7 @@ class TambahProdukViewModelTest {
         assertEquals(FormPhase.UNCONFIRMED, vm.now.phase)
         vm.checkNow()
         assertEquals(FormPhase.EDITING, vm.now.phase)
-        assertEquals("Sudah diperiksa: belum tersimpan di server. Simpan lagi.", vm.now.notice!!.message)
+        assertEquals("Sudah diperiksa: belum tersimpan. Simpan lagi.", vm.now.notice!!.message)
         assertTrue(vm.now.canSave)
     }
 

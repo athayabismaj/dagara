@@ -1,6 +1,7 @@
 package id.dagara.app.ui.auth
 
 import android.app.Application
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -23,7 +24,12 @@ import id.dagara.app.data.remote.ApiErrorCodes
 import id.dagara.app.data.repository.AuthRepository
 import id.dagara.app.data.repository.PinUnlockResult
 import id.dagara.app.data.repository.RepositoryResult
+import id.dagara.app.ui.components.notifications.LocalNotifCenter
+import id.dagara.app.ui.components.notifications.NotifCenter
 import id.dagara.app.ui.theme.DagaraTheme
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -32,7 +38,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class, qualifiers = "w390dp-h844dp-mdpi")
@@ -104,7 +109,7 @@ class ForgotPasswordBehaviorTest {
     }
 
     @Test
-    fun resendCooldownAllowsResendAfterTimerClearsBoxesShowsToastAndRestartsCountdown() {
+    fun resendCooldownAllowsResendAfterTimerClearsBoxesAndRestartsCountdown() {
         var fakeElapsedMillis = 1_000L
         val repo = ProgrammableBehaviorAuthRepository()
         val viewModel = AuthViewModel(
@@ -145,7 +150,6 @@ class ForgotPasswordBehaviorTest {
 
         assertEquals(2, repo.forgotCalls.size)
         assertEquals(listOf("", "", "", "", "", ""), viewModel.forgotPasswordState.value.codeDigits)
-        composeRule.onNodeWithText("Kode baru dikirim").assertIsDisplayed()
         composeRule.onNodeWithTag("forgot-password-resend-countdown").assertIsDisplayed()
         composeRule.onNodeWithText("Kirim ulang kode dalam 0:59").assertIsDisplayed()
     }
@@ -188,13 +192,15 @@ class ForgotPasswordBehaviorTest {
     }
 
     @Test
-    fun completingPasswordResetNavigatesToLoginScreenAndDisplaysSuccessToast() {
+    fun completingPasswordResetReturnsToLoginAndPostsNotif() {
         val repo = ProgrammableBehaviorAuthRepository()
         val viewModel = AuthViewModel(repo)
         viewModel.startForgotPasswordFlow("owner@usaha.id")
 
+        val center = NotifCenter(CoroutineScope(Dispatchers.Unconfined))
+
         composeRule.setContent {
-            DagaraTheme {
+            CompositionLocalProvider(LocalNotifCenter provides center) { DagaraTheme {
                 var showForgot by remember { mutableStateOf(true) }
                 if (showForgot) {
                     ForgotPasswordScreen(
@@ -211,7 +217,7 @@ class ForgotPasswordBehaviorTest {
                         onNavigateToForgotPassword = {},
                     )
                 }
-            }
+            } }
         }
 
         composeRule.onNodeWithTag("forgot-password-request-otp").performClick()
@@ -226,8 +232,7 @@ class ForgotPasswordBehaviorTest {
         composeRule.waitForIdle()
 
         composeRule.onNodeWithTag("login-submit-button").assertIsDisplayed()
-        composeRule.onNodeWithTag("login-toast").assertIsDisplayed()
-        composeRule.onNodeWithText(AuthViewModel.FORGOT_PASSWORD_RESET_SUCCESS_MESSAGE).assertIsDisplayed()
+        assertEquals(PASSWORD_CHANGED_NOTIF, center.current.value?.notif)
     }
 }
 

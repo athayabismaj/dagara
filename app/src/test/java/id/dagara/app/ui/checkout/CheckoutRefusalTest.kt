@@ -59,7 +59,7 @@ class CheckoutRefusalTest {
         advanceUntilIdle()
         val state = phone.app.uiState.value
         assertFalse(state.hasActiveCashSession)
-        assertEquals("Shift sudah ditutup. Buka shift dulu.", (state.errorEvent as UiText.DynamicString).value)
+        assertEquals("Shift sudah ditutup. Buka shift dulu.", state.failureText)
         assertNull(state.completedSale)
         assertEquals(listOf("prod-1"), state.cartItems.map { it.productId })
         assertEquals(0 to 0, phone.localSales() to phone.server.sales.size)

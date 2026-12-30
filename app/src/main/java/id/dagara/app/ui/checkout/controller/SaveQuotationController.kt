@@ -6,9 +6,10 @@ import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.repository.isClearRefusal
 import id.dagara.app.data.validation.ServerTextLimit
 import id.dagara.app.data.validation.limitChars
+import id.dagara.app.ui.checkout.CheckoutNotices
 import id.dagara.app.ui.checkout.CheckoutUiState
+import id.dagara.app.ui.components.notifications.Notif
 import id.dagara.app.ui.checkout.buildCreateQuotationCommand
-import id.dagara.app.ui.common.UiText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
@@ -22,11 +23,11 @@ internal class SaveQuotationController(
     private val uiState: MutableStateFlow<CheckoutUiState>,
     private val scope: CoroutineScope,
     private val repository: QuotationRepository?,
-    private val setError: (UiText) -> Unit,
+    private val notify: (Notif) -> Unit,
 ) {
     fun open() {
         if (uiState.value.cartItems.isEmpty()) {
-            setError(UiText.DynamicString("Keranjang belanja masih kosong."))
+            notify(CheckoutNotices.EMPTY_CART)
             return
         }
         uiState.update {
@@ -51,13 +52,13 @@ internal class SaveQuotationController(
     fun onNotesChanged(value: String) = uiState.update { it.copy(quotationNotesInput = value.limitChars(ServerTextLimit.ITEM_NOTE)) }
 
     fun submit() {
-        val repo = repository ?: return setError(UiText.DynamicString("Fitur penawaran belum siap."))
+        val repo = repository ?: return notify(CheckoutNotices.QUOTATION_NOT_READY)
         val state = uiState.value
         if (state.isSavingQuotation) return
-        if (state.cartItems.isEmpty()) return setError(UiText.DynamicString("Keranjang belanja kosong."))
+        if (state.cartItems.isEmpty()) return notify(CheckoutNotices.EMPTY_CART)
         val validDays = state.quotationValidDaysInput.toIntOrNull()?.coerceIn(1, 365) ?: 14
         val command = state.buildCreateQuotationCommand(validDays).getOrElse { error ->
-            uiState.update { it.copy(quotationError = error.message ?: "Keranjang belum valid.") }
+            uiState.update { it.copy(quotationError = error.message ?: "Keranjangmu belum lengkap.") }
             return
         }
         // Sebelum launch, supaya ketukan kedua pada saat yang sama sudah tertolak.
@@ -71,10 +72,10 @@ internal class SaveQuotationController(
                         isSaveQuotationDialogOpen = false,
                         isQuotationSaveUncertain = false,
                         quotationNotesInput = "",
-                        quickFeedbackMessage = "Penawaran ${result.data.quotationNumber} berhasil disimpan.",
+                        notice = CheckoutNotices.quotationSaved(result.data.quotationNumber),
                     )
                     ServerUnavailabilityClassifier.neverLeftPhone(result) ->
-                        done.copy(quotationError = "Belum tersimpan. Simpan penawaran butuh internet.")
+                        done.copy(quotationError = "Belum tersimpan. Menyimpan penawaran butuh internet.")
                     result is RepositoryResult.Error && result.isClearRefusal -> done.copy(quotationError = result.message)
                     else -> done.copy(isQuotationSaveUncertain = true)
                 }

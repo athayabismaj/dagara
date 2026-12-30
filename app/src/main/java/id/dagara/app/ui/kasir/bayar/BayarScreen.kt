@@ -75,6 +75,7 @@ import id.dagara.app.ui.kasir.keranjang.KeranjangPaneHeader
 import id.dagara.app.ui.kasir.keranjang.KeranjangReadOnly
 import id.dagara.app.ui.kasir.keranjang.components.KeranjangSectionLabel
 import id.dagara.app.ui.kasir.keranjang.withUnbrokenRupiah
+import id.dagara.app.ui.kasir.shared.CheckoutFailureBoxes
 import id.dagara.app.ui.kasir.shared.KasirOutlineButton
 import id.dagara.app.ui.kasir.shell.LocalKasirHasRail
 import id.dagara.app.ui.keuangan.components.KeuanganIcons
@@ -127,6 +128,7 @@ internal fun BayarScreen(
                         modifier = Modifier.weight(1f).then(if (isPhone) Modifier else Modifier.navigationBarsPadding().imePadding()),
                     )
                     if (isPhone) {
+                        CheckoutFailureBoxes(state, actions.cart, colors, showFailure = state.priceChangeNotice == null)
                         BayarBottomBar(
                             bar,
                             actions,
@@ -148,6 +150,7 @@ internal fun BayarScreen(
                         HorizontalDivider(thickness = 1.dp, color = colors.garisHeader)
                     }
                     KeranjangReadOnly(state, actions.onToKasir, colors, Modifier.weight(1f), actions.cart, now.toEpochMilli())
+                    CheckoutFailureBoxes(state, actions.cart, colors, showFailure = state.priceChangeNotice == null)
                     BayarBottomBar(bar, actions, colors, Modifier.background(colors.headerSidebarBilahBawah).navigationBarsPadding().imePadding())
                 }
             }
@@ -251,7 +254,7 @@ private fun PaymentNotice(state: CheckoutUiState, onEditCart: () -> Unit, colors
     when {
         state.hasAmbiguousCheckout -> InfoCard(
             title = "Pembayaran belum pasti",
-            message = "Jawaban server tidak sampai, jadi belum tentu tersimpan. Jangan terima pembayaran lagi. Periksa dulu, atau tahan " +
+            message = "Belum ada jawaban dari Dagara, jadi belum tentu tersimpan. Jangan terima pembayaran lagi. Periksa dulu, atau tahan " +
                 "pesanan ini supaya bisa melayani pembeli lain.",
             testTag = "bayar-belum-pasti",
             colors = colors,

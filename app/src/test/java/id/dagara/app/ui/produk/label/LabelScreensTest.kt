@@ -240,7 +240,7 @@ class LabelScreensTest {
         showMassal()
         composeRule.onNodeWithText("Memuat 400 dari 612 produk").assertIsDisplayed()
         composeRule.onNodeWithTag("label-massal-lanjut").assertDoesNotExist()
-        massal = LabelMassalState(isLoading = false, error = "Tidak tersambung ke server. Periksa koneksi, lalu coba lagi.")
+        massal = LabelMassalState(isLoading = false, error = "Dagara sedang gangguan. Coba lagi sebentar lagi.")
         composeRule.onNodeWithTag("label-massal-coba-lagi").assertIsDisplayed()
         massal = LabelMassalState(isLoading = false)
         composeRule.onNodeWithText("Belum ada produk aktif").assertIsDisplayed()

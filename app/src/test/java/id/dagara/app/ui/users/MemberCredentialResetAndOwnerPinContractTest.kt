@@ -250,7 +250,7 @@ class MemberCredentialResetAndOwnerPinContractTest {
                 assertEquals("POST", pinReq.method)
                 assertEquals("/api/v1/members/mbr-kasir-1/reset-pin", pinReq.path)
                 assertEquals("""{"newPin":"258147"}""", pinReq.body.readUtf8())
-                assertEquals("PIN transaksi berhasil diperbarui", vm.uiState.value.credentialSuccessMessage)
+                assertEquals("PIN diganti", vm.uiState.value.credentialSuccessMessage)
 
                 vm.clearCredentialMessages()
                 vm.changePassword("KasirBaru#1", "KasirBaru#1")
@@ -261,7 +261,7 @@ class MemberCredentialResetAndOwnerPinContractTest {
                 assertEquals("POST", pwdReq.method)
                 assertEquals("/api/v1/members/mbr-kasir-1/reset-password", pwdReq.path)
                 assertEquals("""{"newPassword":"KasirBaru#1"}""", pwdReq.body.readUtf8())
-                assertEquals("Kata sandi berhasil diperbarui", vm.uiState.value.credentialSuccessMessage)
+                assertEquals("Kata sandi diganti", vm.uiState.value.credentialSuccessMessage)
             }
         } finally {
             server.shutdown()

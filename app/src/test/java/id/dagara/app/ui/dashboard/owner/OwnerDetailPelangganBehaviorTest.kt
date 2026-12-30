@@ -1,6 +1,8 @@
 package id.dagara.app.ui.dashboard.owner
 
 import android.app.Application
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -12,14 +14,19 @@ import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
+import id.dagara.app.ui.components.notifications.LocalNotifCenter
+import id.dagara.app.ui.components.notifications.NotifCenter
 import id.dagara.app.ui.customers.CustomerDetailUiState
 import id.dagara.app.ui.theme.DagaraTheme
 import java.math.BigDecimal
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -37,11 +44,14 @@ class OwnerDetailPelangganBehaviorTest {
     @get:Rule
     val composeRule = createComposeRule()
 
+    private val center = NotifCenter(CoroutineScope(Dispatchers.Unconfined))
+
+    private fun setContentWithNotif(content: @Composable () -> Unit) =
+        composeRule.setContent { CompositionLocalProvider(LocalNotifCenter provides center, content = content) }
+
     @Test
     @Config(qualifiers = "w390dp-h880dp-mdpi")
     fun phoneDetailShowsCustomerInfoCopyPhoneEditAndDeactivateFlow() {
-        OwnerCustomerToastBridge.consumePendingSuccess()
-
         var state by mutableStateOf(
             CustomerDetailUiState(
                 customer = sampleDetailPelangganCustomer(isActive = true),
@@ -52,7 +62,7 @@ class OwnerDetailPelangganBehaviorTest {
         var editedId: String? = null
         var deactivateConfirmCount = 0
 
-        composeRule.setContent {
+        setContentWithNotif {
             DagaraTheme {
                 OwnerDetailPelangganRoute(
                     uiState = state,
@@ -108,9 +118,9 @@ class OwnerDetailPelangganBehaviorTest {
         composeRule.onNodeWithTag("detail-pelanggan-status-dot").assertIsDisplayed()
         composeRule.onNodeWithTag("detail-pelanggan-status").assertTextEquals("Aktif")
 
-        // Copy phone shows toast
+        // Menyalin: tombolnya yang berubah
         composeRule.onNodeWithTag("detail-pelanggan-copy-phone-btn").performClick()
-        composeRule.onNodeWithTag("detail-pelanggan-copy-toast").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Disalin").assertExists()
 
         // Edit button routes with customer ID
         composeRule.onNodeWithTag("detail-pelanggan-edit-btn").performClick()
@@ -131,7 +141,6 @@ class OwnerDetailPelangganBehaviorTest {
         composeRule.waitForIdle()
         assertEquals(1, deactivateConfirmCount)
         assertEquals(1, backCount)
-        assertEquals("Pelanggan dinonaktifkan", OwnerCustomerToastBridge.consumePendingSuccess())
     }
 
     @Test
@@ -150,7 +159,7 @@ class OwnerDetailPelangganBehaviorTest {
         )
         var canManage by mutableStateOf(true)
 
-        composeRule.setContent {
+        setContentWithNotif {
             DagaraTheme {
                 OwnerDetailPelangganRoute(
                     uiState = state,
@@ -198,7 +207,7 @@ class OwnerDetailPelangganBehaviorTest {
         var state by mutableStateOf(CustomerDetailUiState(isLoading = true))
         var retryCount = 0
 
-        composeRule.setContent {
+        setContentWithNotif {
             DagaraTheme {
                 OwnerDetailPelangganRoute(
                     uiState = state,
@@ -220,7 +229,7 @@ class OwnerDetailPelangganBehaviorTest {
 
         state = CustomerDetailUiState(
             isLoading = false,
-            errorMessage = "Koneksi bermasalah. Detail pelanggan gagal dimuat."
+            errorMessage = "Detail pelanggan belum bisa dimuat. Coba lagi."
         )
         composeRule.waitForIdle()
 
@@ -239,7 +248,7 @@ class OwnerDetailPelangganBehaviorTest {
         composeRule.waitForIdle()
 
         composeRule.onNodeWithTag("detail-pelanggan-action-error-toast").assertIsDisplayed()
-        composeRule.onNodeWithText("Pelanggan masih memiliki piutang aktif.").assertIsDisplayed()
+        composeRule.onNodeWithText("Pelanggan masih memiliki piutang aktif.", substring = true).assertIsDisplayed()
     }
 
     @Test
@@ -256,7 +265,7 @@ class OwnerDetailPelangganBehaviorTest {
         var activateCount = 0
         var undoCount = 0
 
-        composeRule.setContent {
+        setContentWithNotif {
             DagaraTheme {
                 OwnerDetailPelangganRoute(
                     uiState = state,
@@ -291,7 +300,7 @@ class OwnerDetailPelangganBehaviorTest {
 
         // Offline: banner tells user internet is needed and button is disabled
         composeRule.onNodeWithTag("detail-pelanggan-inactive-banner").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Butuh koneksi internet untuk mengaktifkan pelanggan.").assertIsDisplayed()
+        composeRule.onNodeWithText("Butuh internet untuk mengaktifkan pelanggan.").assertIsDisplayed()
         composeRule.onNodeWithTag("detail-pelanggan-activate-btn").assertIsNotEnabled()
 
         // Online: tap Aktifkan immediately activates without confirmation dialog & stays on Detail
@@ -306,11 +315,10 @@ class OwnerDetailPelangganBehaviorTest {
         composeRule.onNodeWithTag("detail-pelanggan-status-badge").assertDoesNotExist()
         composeRule.onNodeWithTag("detail-pelanggan-status").assertTextEquals("Aktif")
         composeRule.onNodeWithTag("detail-pelanggan-deactivate-btn").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("detail-pelanggan-reactivated-toast").assertIsDisplayed()
-        composeRule.onNodeWithText("Pelanggan diaktifkan kembali").assertIsDisplayed()
+        assertEquals("Pelanggan diaktifkan", center.current.value?.notif?.title)
 
         // Tap Batalkan on toast reverts customer back to Nonaktif while staying on Detail
-        composeRule.onNodeWithTag("app-alert-action").performClick()
+        composeRule.runOnIdle { center.current.value!!.notif.action!!.run() }
         composeRule.waitForIdle()
 
         assertEquals(1, undoCount)
@@ -331,7 +339,7 @@ class OwnerDetailPelangganBehaviorTest {
         var canManage by mutableStateOf(false)
         var backCount = 0
 
-        composeRule.setContent {
+        setContentWithNotif {
             DagaraTheme {
                 OwnerDetailPelangganRoute(
                     uiState = state,

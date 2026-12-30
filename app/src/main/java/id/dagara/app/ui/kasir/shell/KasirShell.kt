@@ -1,5 +1,6 @@
 package id.dagara.app.ui.kasir.shell
 
+import id.dagara.app.ui.components.notifications.notifContentArea
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
@@ -186,7 +187,7 @@ internal fun KasirShell(
                 )
             }
             CompositionLocalProvider(LocalKasirHasRail provides !isPhone) {
-                Box(modifier = Modifier.weight(1f).fillMaxHeight(), content = content)
+                Box(modifier = Modifier.weight(1f).fillMaxHeight().notifContentArea(), content = content)
             }
         }
 

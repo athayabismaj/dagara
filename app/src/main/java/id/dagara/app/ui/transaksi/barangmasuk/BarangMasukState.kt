@@ -4,6 +4,8 @@ import androidx.compose.runtime.Immutable
 import id.dagara.app.data.model.OutletSummary
 import id.dagara.app.data.remote.ApiErrorCodes
 import id.dagara.app.data.repository.RepositoryResult
+import id.dagara.app.ui.components.notifications.Notif
+import id.dagara.app.ui.components.notifications.NotifKind
 import id.dagara.app.ui.transaksi.purchaseRejectionMessage
 import java.math.BigDecimal
 import java.time.LocalDate
@@ -27,8 +29,8 @@ internal data class SaveNotice(
 
 /** Nota yang baru tersimpan. */
 @Immutable
-internal data class SavedPurchase(val id: String, val number: String, val source: FormSource?) {
-    val message: String get() = if (number.isBlank()) "Barang masuk tersimpan" else "Barang masuk tersimpan ($number)"
+internal data class SavedPurchase(val id: String, val number: String, val source: FormSource?, val detail: String = "") {
+    val notif: Notif get() = Notif(NotifKind.BERHASIL, "Barang masuk tersimpan", detail.ifBlank { null })
 }
 
 @Immutable
@@ -49,7 +51,8 @@ internal data class BarangMasukUiState(
     /** Isinya masih sama dengan nota lama dan menunggu konfirmasi. */
     val asksUnchanged: Boolean = false,
     val isOnline: Boolean = true,
-    val message: String? = null,
+    /** Pop up notif yang belum dikirim; [notice] adalah kartu status simpan yang menetap. */
+    val popup: Notif? = null,
     val saved: SavedPurchase? = null,
 ) {
     /** Dengan satu outlet, tujuannya tidak perlu dipilih. */
@@ -103,9 +106,8 @@ private fun validationMessage(error: RepositoryResult.Error): String {
     val fields = error.details?.keys.orEmpty()
     return when {
         "amountPaid" in fields -> "Jumlah dibayar melebihi total nota. Periksa jumlah dibayar."
-        "dueDays" in fields -> "Jatuh tempo ditolak server. Pilih tanggal lain."
-        else -> "Server menolak isiannya. Periksa tanggal diterima, tanggal dan jam di HP ini, jumlah, serta harga." +
-            error.message.takeIf(String::isNotBlank)?.let { " Keterangan server: $it." }.orEmpty()
+        "dueDays" in fields -> "Jatuh tempo itu tidak bisa dipakai. Pilih tanggal lain."
+        else -> "Isiannya belum diterima. Periksa tanggal diterima, tanggal dan jam di HP ini, jumlah, serta harga."
     }
 }
 

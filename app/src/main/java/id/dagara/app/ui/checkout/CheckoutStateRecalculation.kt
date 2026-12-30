@@ -40,6 +40,5 @@ internal fun CheckoutUiState.recalculateCheckoutState(
         checkoutPreview = null,
         isPreviewLoading = false,
         amountPaidInput = amountInputFor(finalTotal),
-        errorEvent = null,
     )
 }

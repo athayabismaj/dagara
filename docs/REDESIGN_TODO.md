@@ -167,6 +167,9 @@ kas harian, cocokkan kas, pengeluaran kas, barang masuk, penawaran.
 - [x] P1 · B4 — Pemilik tidak melihat status offline di tab; hanya toast saat berubah dan badge di Pengaturan.
   *Selesai di `feat/status-offline-sinkron`:* strip Offline/Online di status bar semua halaman (pemilik & kasir)
   menggantikan toast koneksi, titik status header hijau, chip jaringan kasir, dan indikator offline lama.
+- [x] P1 · Pop up notif — satu pemberitahuan untuk seluruh aplikasi, pemilik dan kasir.
+  *Selesai di `feat/popup-notif`:* toast, snackbar, banner status, dan notifikasi akar lama dihapus; berhasil/tertahan/info
+  lewat pop up, kegagalan menetap di halaman, dan semua pesan memakai bahasa sehari-hari.
 - [ ] P1 · A6 — Sisa tab Menu: `DashboardNavDestination.MENU`, `AdminDestination.MoreHub` → `null` untuk pemilik
   (handler tidak melakukan apa-apa), route `backoffice/more` hanya redirect.
   Path: `ui/dashboard/owner/OwnerDashboardModels.kt:32-38`, `navigation/AppNavGraph.kt:456`,

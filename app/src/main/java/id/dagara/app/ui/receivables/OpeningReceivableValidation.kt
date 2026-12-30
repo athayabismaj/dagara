@@ -20,7 +20,7 @@ internal fun validateOpeningReceivableInput(
 ): Result<OpeningReceivableInput> = runCatching {
     require(customerId.isNotBlank()) { "Pelanggan aktif wajib dipilih." }
     val amount = parseWholeRupiahInput(amountInput)
-        ?: error("Nominal piutang wajib diisi dengan angka valid.")
+        ?: error("Isi jumlah piutang dengan angka.")
     require(amount > BigDecimal.ZERO) { "Nominal piutang harus lebih dari nol." }
     require(amount.scale() <= 2) { "Nominal piutang maksimal dua angka desimal." }
     val debtDate = parseOpeningDate(debtDateInput, "Tanggal piutang")

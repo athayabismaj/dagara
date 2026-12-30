@@ -105,7 +105,7 @@ class V1BankAccountRepository(
     ): RepositoryResult<BankAccount> = withContext(ioDispatcher) {
         val cleanId = id.trim()
         if (cleanId.isEmpty()) {
-            return@withContext RepositoryResult.Error(ApiErrorCodes.VALIDATION_ERROR, "ID rekening bank tidak valid.")
+            return@withContext RepositoryResult.Error(ApiErrorCodes.VALIDATION_ERROR, "Rekening tidak ditemukan. Muat ulang.")
         }
         val validationError = validateCommand(command)
         if (validationError != null) {
@@ -129,7 +129,7 @@ class V1BankAccountRepository(
         withContext(ioDispatcher) {
             val cleanId = id.trim()
             if (cleanId.isEmpty()) {
-                return@withContext RepositoryResult.Error(ApiErrorCodes.VALIDATION_ERROR, "ID rekening bank tidak valid.")
+                return@withContext RepositoryResult.Error(ApiErrorCodes.VALIDATION_ERROR, "Rekening tidak ditemukan. Muat ulang.")
             }
             val result = safeApiCall { api.deleteBankAccount(cleanId) }.toRepositoryResult { envelope ->
                 val deleted = envelope.data?.deleted ?: true
@@ -272,7 +272,7 @@ class V1BankAccountRepository(
         if (this !is RepositoryResult.Error) return this
         val friendly = when (code.trim().uppercase()) {
             ApiErrorCodes.BANK_ACCOUNT_NOT_FOUND -> "Rekening bank tidak ditemukan."
-            ApiErrorCodes.OUTLET_NOT_FOUND -> "Outlet yang dipilih tidak ditemukan."
+            ApiErrorCodes.OUTLET_NOT_FOUND -> "Toko yang dipilih tidak ditemukan."
             else -> message
         }
         return copy(message = friendly)

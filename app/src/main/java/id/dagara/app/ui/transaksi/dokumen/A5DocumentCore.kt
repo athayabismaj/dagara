@@ -389,7 +389,7 @@ private class A5PdfPrintAdapter(
             }
             callback.onWriteFinished(arrayOf(PageRange.ALL_PAGES))
         } catch (error: Exception) {
-            callback.onWriteFailed(error.message ?: failMessage)
+            callback.onWriteFailed(failMessage)
         }
     }
 }

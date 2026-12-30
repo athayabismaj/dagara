@@ -110,24 +110,13 @@ import androidx.compose.ui.unit.sp
 import id.dagara.app.R
 import id.dagara.app.ui.common.AppBranding
 import id.dagara.app.ui.components.notifications.isReduceMotionEnabled
+import id.dagara.app.ui.components.notifications.notifContentArea
 import id.dagara.app.ui.theme.DagaraColorTokens
 import id.dagara.app.ui.theme.DagaraSystemBarAppearance
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
-
-internal enum class LoginToastTone {
-    SUCCESS,
-    INFO,
-}
-
-internal data class LoginToastMessage(
-    val id: Long,
-    val message: String,
-    val tone: LoginToastTone = LoginToastTone.INFO,
-)
 
 @Composable
 internal fun rememberAuthReduceMotion(): Boolean {
@@ -156,8 +145,6 @@ internal val LocalAuthScrollViewportInfo = compositionLocalOf { AuthScrollViewpo
 internal fun AuthAdaptiveBrandLayout(
     brandHeadline: String,
     colors: DagaraColorTokens,
-    toast: LoginToastMessage?,
-    onDismissToast: () -> Unit,
     reduceMotion: Boolean,
     modifier: Modifier = Modifier,
     footerContent: (@Composable () -> Unit)? = null,
@@ -194,6 +181,7 @@ internal fun AuthAdaptiveBrandLayout(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
+                            .notifContentArea()
                             .statusBarsPadding()
                             .navigationBarsPadding()
                             .imePadding(),
@@ -257,15 +245,6 @@ internal fun AuthAdaptiveBrandLayout(
                 }
             }
         }
-
-        LoginFloatingToast(
-            toast = toast,
-            isTablet = isTablet,
-            colors = colors,
-            reduceMotion = reduceMotion,
-            onDismiss = onDismissToast,
-            modifier = Modifier.align(Alignment.TopCenter),
-        )
     }
 }
 
@@ -928,72 +907,6 @@ internal fun LoginPrimaryButton(
 }
 
 @Composable
-internal fun LoginFloatingToast(
-    toast: LoginToastMessage?,
-    isTablet: Boolean,
-    colors: DagaraColorTokens,
-    reduceMotion: Boolean,
-    onDismiss: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    LaunchedEffect(toast?.id) {
-        if (toast != null) {
-            delay(2_400L)
-            onDismiss()
-        }
-    }
-
-    AnimatedVisibility(
-        visible = toast != null,
-        enter = fadeIn(tween(durationMillis = if (reduceMotion) 0 else 150)),
-        exit = fadeOut(tween(durationMillis = if (reduceMotion) 0 else 150)),
-        modifier = modifier
-            .statusBarsPadding()
-            .padding(
-                top = if (isTablet) 24.dp else 56.dp,
-                start = 16.dp,
-                end = 16.dp,
-            ),
-    ) {
-        val current = toast ?: return@AnimatedVisibility
-        val iconColor = when {
-            current.tone == LoginToastTone.SUCCESS -> colors.toastIkonSukses
-            else -> colors.teksToast.copy(alpha = 0.7f)
-        }
-        Row(
-            modifier = Modifier
-                .shadow(
-                    elevation = 10.dp,
-                    shape = RoundedCornerShape(LoginDimens.sudutToast),
-                    clip = false,
-                )
-                .clip(RoundedCornerShape(LoginDimens.sudutToast))
-                .background(colors.toast)
-                .padding(horizontal = 14.dp, vertical = 10.dp)
-                .semantics { liveRegion = LiveRegionMode.Polite }
-                .testTag("login-toast"),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (current.tone == LoginToastTone.SUCCESS) {
-                CheckStrokeIcon(color = iconColor, size = 16.dp, strokeWidth = 2f)
-            } else {
-                InfoStrokeIcon(color = iconColor, size = 16.dp)
-            }
-            Text(
-                text = current.message,
-                style = loginTextStyle(
-                    fontSize = 14.sp,
-                    lineHeight = 20.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = colors.teksToast,
-                ),
-            )
-        }
-    }
-}
-
-@Composable
 internal fun WarningStrokeIcon(
     color: Color,
     modifier: Modifier = Modifier,
@@ -1072,31 +985,6 @@ internal fun CheckStrokeIcon(
         )
         withTransform({ scale(scale, scale, Offset.Zero) }) {
             drawPath(path = path, color = color, style = stroke)
-        }
-    }
-}
-
-@Composable
-private fun InfoStrokeIcon(
-    color: Color,
-    size: Dp = 16.dp,
-    modifier: Modifier = Modifier,
-) {
-    Canvas(modifier = modifier.size(size)) {
-        val scale = this.size.width / 24f
-        withTransform({ scale(scale, scale, Offset.Zero) }) {
-            drawLine(
-                color = color,
-                start = Offset(12f, 11f),
-                end = Offset(12f, 17f),
-                strokeWidth = 2f,
-                cap = StrokeCap.Round,
-            )
-            drawCircle(
-                color = color,
-                radius = 1.2f,
-                center = Offset(12f, 7.5f),
-            )
         }
     }
 }

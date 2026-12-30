@@ -1,5 +1,6 @@
 package id.dagara.app.ui.produk.daftar
 
+import id.dagara.app.data.remote.UserFacingErrorMapper
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -270,7 +271,7 @@ internal class DaftarProdukViewModel(
             _state.update {
                 it.copy(
                     isOffline = true,
-                    error = "Tidak tersambung ke internet, dan produk belum pernah dimuat di perangkat ini.",
+                    error = "${UserFacingErrorMapper.unreachableMessage()} Produk belum pernah dimuat di HP ini.",
                 ).idle()
             }
             return
@@ -352,6 +353,6 @@ internal class DaftarProdukViewModel(
 
 private fun RepositoryResult<*>.userMessage(): String = when {
     this is RepositoryResult.Error -> message
-    ServerUnavailabilityClassifier.isServerUnavailable(this) -> "Tidak tersambung ke internet. Coba lagi."
+    ServerUnavailabilityClassifier.isServerUnavailable(this) -> UserFacingErrorMapper.unreachableMessage()
     else -> "Produk gagal dimuat. Coba lagi."
 }

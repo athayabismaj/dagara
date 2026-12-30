@@ -81,6 +81,6 @@ internal fun KategoriSatuanViewModel.toActions(onBack: () -> Unit): KategoriSatu
         onRequestDelete = ::requestDelete,
         onConfirmDelete = ::confirmDelete,
         onDismissDeleteDialog = ::dismissDeleteDialog,
-        onConsumeToast = ::consumeToast,
+        onNoticeShown = ::noticeShown,
         onConsumeHighlight = ::consumeHighlight,
     )

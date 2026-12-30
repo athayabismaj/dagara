@@ -81,7 +81,7 @@ class KasirPiutangScreensTest {
                         onOpenQuickBill = { quickBillClicks++ },
                         onCloseQuickBill = {}, onLoadQuickBillCustomer = {},
                         onAddAdjustment = {}, onAddOpeningBalance = {},
-                        onShowFeedback = {}, onDismissFeedback = {},
+                        onDismissFeedback = {},
                     )
                 }
             }
@@ -128,7 +128,7 @@ class KasirPiutangScreensTest {
                     onOpenQuickBill = { quickBillClicks++ },
                     onCloseQuickBill = {}, onLoadQuickBillCustomer = {},
                     onAddAdjustment = {}, onAddOpeningBalance = {},
-                    onShowFeedback = {}, onDismissFeedback = {},
+                    onDismissFeedback = {},
                 )
             }
         }
@@ -163,7 +163,7 @@ class KasirPiutangScreensTest {
                     onRetryAging = {}, onCustomerClick = {}, onPaymentClick = {}, onClosePaymentDetail = {},
                     onRequestCancelPayment = {}, onDismissCancelDialog = {}, onConfirmCancelPayment = {},
                     onPrintPaymentReceipt = {}, onOpenQuickBill = {}, onCloseQuickBill = {}, onLoadQuickBillCustomer = {},
-                    onAddAdjustment = {}, onAddOpeningBalance = {}, onShowFeedback = {}, onDismissFeedback = {},
+                    onAddAdjustment = {}, onAddOpeningBalance = {}, onDismissFeedback = {},
                 )
             }
         }
@@ -191,7 +191,7 @@ class KasirPiutangScreensTest {
                     onRetryAging = {}, onCustomerClick = {}, onPaymentClick = {}, onClosePaymentDetail = {},
                     onRequestCancelPayment = {}, onDismissCancelDialog = {}, onConfirmCancelPayment = {},
                     onPrintPaymentReceipt = {}, onOpenQuickBill = {}, onCloseQuickBill = {}, onLoadQuickBillCustomer = {},
-                    onAddAdjustment = {}, onAddOpeningBalance = {}, onShowFeedback = {}, onDismissFeedback = {},
+                    onAddAdjustment = {}, onAddOpeningBalance = {}, onDismissFeedback = {},
                 )
             }
         }
@@ -222,7 +222,7 @@ class KasirPiutangScreensTest {
                     onOpenWhatsApp = {}, onCloseWhatsApp = {}, onNoteClick = {}, onCloseNoteDetail = {},
                     onPaymentClick = {}, onClosePaymentDetail = {}, onRequestCancelPayment = {},
                     onDismissCancelDialog = {}, onConfirmCancelPayment = {}, onPrintPaymentReceipt = {},
-                    onShowFeedback = {}, onDismissFeedback = {}, onRetry = {},
+                    onDismissFeedback = {}, onRetry = {},
                 )
             }
         }
@@ -257,7 +257,7 @@ class KasirPiutangScreensTest {
                     onRetryAging = {}, onCustomerClick = {}, onPaymentClick = {}, onClosePaymentDetail = {},
                     onRequestCancelPayment = {}, onDismissCancelDialog = {}, onConfirmCancelPayment = {},
                     onPrintPaymentReceipt = {}, onOpenQuickBill = {}, onCloseQuickBill = {}, onLoadQuickBillCustomer = {},
-                    onAddAdjustment = {}, onAddOpeningBalance = {}, onShowFeedback = {}, onDismissFeedback = {},
+                    onAddAdjustment = {}, onAddOpeningBalance = {}, onDismissFeedback = {},
                 )
             }
         }

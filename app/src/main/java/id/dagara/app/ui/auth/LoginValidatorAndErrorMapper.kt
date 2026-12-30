@@ -118,31 +118,31 @@ internal object LoginValidatorAndErrorMapper {
                 val wait = retryAfterSeconds?.takeIf { it > 0L }
                     ?.let(UserFacingErrorMapper::formatRetryWaitDuration)
                 val msg = if (wait != null) {
-                    "Terlalu banyak percobaan. Coba lagi dalam $wait."
+                    "Terlalu sering mencoba. Coba lagi dalam $wait."
                 } else {
-                    "Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi."
+                    "Terlalu sering mencoba. Tunggu sebentar, lalu coba lagi."
                 }
                 MappedLoginFailure(message = msg)
             }
 
             ApiErrorCodes.NETWORK_UNAVAILABLE -> MappedLoginFailure(
-                message = "Tidak ada koneksi internet. Periksa Wi-Fi atau data seluler.",
+                message = UserFacingErrorMapper.message(code = ApiErrorCodes.NETWORK_UNAVAILABLE),
                 isNetworkError = true,
             )
 
             ApiErrorCodes.NETWORK_TIMEOUT -> MappedLoginFailure(
-                message = "Permintaan terlalu lama. Periksa koneksi lalu coba lagi.",
+                message = "Internetnya lambat. Coba lagi.",
                 isNetworkError = true,
             )
 
             ApiErrorCodes.CONNECT_TIMEOUT,
             ApiErrorCodes.CONNECTION_FAILED -> MappedLoginFailure(
-                message = "Server tidak merespons. Periksa koneksi atau coba lagi nanti.",
+                message = UserFacingErrorMapper.message(code = ApiErrorCodes.CONNECTION_FAILED),
                 isNetworkError = true,
             )
 
             ApiErrorCodes.CONNECTION_INTERRUPTED -> MappedLoginFailure(
-                message = "Koneksi bermasalah. Periksa jaringan dan status server.",
+                message = "Internetnya putus. Periksa internet, lalu coba lagi.",
                 isNetworkError = true,
             )
 
@@ -150,55 +150,55 @@ internal object LoginValidatorAndErrorMapper {
             "HTTP_502",
             "HTTP_503",
             "HTTP_504" -> MappedLoginFailure(
-                message = "Layanan sedang tidak tersedia. Coba beberapa saat lagi.",
+                message = "Dagara sedang gangguan. Coba lagi sebentar lagi.",
                 isNetworkError = true,
             )
 
             ApiErrorCodes.TENANT_SUSPENDED -> MappedLoginFailure(
-                message = "Usaha sedang dinonaktifkan sementara. Hubungi administrator.",
+                message = "Usaha ini sedang dinonaktifkan sementara. Hubungi tim Dagara.",
             )
 
             ApiErrorCodes.MEMBERSHIP_DISABLED -> MappedLoginFailure(
-                message = "Keanggotaan kamu pada usaha ini dinonaktifkan. Hubungi pemilik usaha.",
+                message = "Akunmu di usaha ini dinonaktifkan. Hubungi pemilik.",
             )
 
             ApiErrorCodes.APP_UPDATE_REQUIRED,
             "HTTP_426" -> MappedLoginFailure(
-                message = "Versi aplikasi sudah tidak didukung. Perbarui aplikasi untuk melanjutkan.",
+                message = "Aplikasi ini perlu diperbarui dulu.",
             )
 
             ApiErrorCodes.DEFAULT_CREDENTIAL_FORBIDDEN -> MappedLoginFailure(
-                message = "Kata sandi bawaan tidak diizinkan pada server produksi.",
+                message = "Kata sandi bawaan tidak bisa dipakai. Minta pemilik menggantinya.",
             )
 
             ApiErrorCodes.FORBIDDEN -> MappedLoginFailure(
-                message = "Akses ditolak. Hubungi pemilik usaha atau administrator.",
+                message = "Akun ini belum boleh masuk. Hubungi pemilik.",
             )
 
             ApiErrorCodes.DEVICE_ID_REQUIRED -> MappedLoginFailure(
-                message = "ID perangkat tidak valid. Muat ulang aplikasi dan coba lagi.",
+                message = "HP ini belum dikenali. Tutup aplikasi, lalu buka lagi.",
             )
 
             ApiErrorCodes.VALIDATION_ERROR,
             ApiErrorCodes.INVALID_REQUEST -> MappedLoginFailure(
-                message = "Permintaan tidak valid. Periksa kembali isian kamu.",
+                message = "Belum bisa masuk. Periksa isianmu, lalu coba lagi.",
             )
 
             ApiErrorCodes.PAYLOAD_TOO_LARGE,
             "HTTP_413" -> MappedLoginFailure(
-                message = "Ukuran data terlalu besar untuk dikirim ke server.",
+                message = "Isiannya terlalu panjang. Pendekkan, lalu coba lagi.",
             )
 
             ApiErrorCodes.CONFLICT -> MappedLoginFailure(
-                message = "Terjadi konflik data. Silakan coba lagi.",
+                message = "Belum berhasil. Coba lagi.",
             )
 
             "UNSUPPORTED_ROLE" -> MappedLoginFailure(
-                message = "Role akun tidak didukung. Hubungi pemilik usaha.",
+                message = "Akun ini belum bisa dipakai di aplikasi. Hubungi pemilik.",
             )
 
             else -> MappedLoginFailure(
-                message = "Terjadi kesalahan pada server. Silakan coba lagi.",
+                message = "Belum berhasil. Coba lagi.",
             )
         }
     }

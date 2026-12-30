@@ -13,7 +13,9 @@ import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.sync.runSuspendCatching
 import id.dagara.app.data.sync.v1.QueuedSendResult
 import id.dagara.app.ui.checkout.CheckoutPreviewDecision
+import id.dagara.app.ui.checkout.CheckoutNotices
 import id.dagara.app.ui.checkout.CheckoutUiState
+import id.dagara.app.ui.components.notifications.Notif
 import id.dagara.app.ui.checkout.CheckoutUncertainOrders
 import id.dagara.app.ui.checkout.OnlineCheckoutItemsResult
 import id.dagara.app.ui.checkout.OnlineCustomerCheck
@@ -35,8 +37,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-private const val DISCOUNT_NEEDS_SERVER_MESSAGE = "Diskon memerlukan koneksi ke server dan tidak tersedia saat offline."
-private val CUSTOMER_UNREACHABLE = UiText.DynamicString("Pelanggan baru belum bisa dikirim karena koneksi bermasalah. Coba lagi.")
+private const val DISCOUNT_NEEDS_SERVER_MESSAGE = "Diskon perlu internet. Nyalakan internet, atau hapus diskonnya."
+private val CUSTOMER_UNREACHABLE = UiText.DynamicString("Pelanggan baru belum bisa dikirim karena internet putus. Coba lagi.")
 
 /** Tombol bayar: menghitung total resmi, meminta persetujuan bila perlu, lalu mengirim atau menyimpan di HP. */
 internal class CheckoutSubmitter(
@@ -63,17 +65,17 @@ internal class CheckoutSubmitter(
     fun pay() {
         val initialState = uiState.value
         if (initialState.hasAmbiguousCheckout) return recheck(initialState.activeOrderId)
-        if (initialState.cartItems.isEmpty()) return setError("Keranjang masih kosong.")
+        if (initialState.cartItems.isEmpty()) return notify(CheckoutNotices.EMPTY_CART)
         if (initialState.checkingOrderId != null) {
-            return setError("Tunggu pemeriksaan transaksi diparkir selesai, lalu bayar lagi.")
+            return notify(CheckoutNotices.CHECKING_PARKED)
         }
         if (!initialState.canStartCheckout()) return
         if (!initialState.hasActiveCashSession) {
-            return setError("Buka shift dulu sebelum menerima pembayaran.")
+            return notify(CheckoutNotices.NO_SHIFT_TO_PAY)
         }
-        initialState.paymentProblem()?.let { return setError(it) }
+        initialState.paymentProblem()?.let { return notify(CheckoutNotices.cannotPay(it)) }
         // Ditandai sebelum dijalankan, jadi dua ketukan beruntun tidak bisa memulai dua kiriman.
-        uiState.update { it.copy(isLoading = true, isPreviewLoading = true, errorEvent = null, priceChangeNotice = null) }
+        uiState.update { it.copy(isLoading = true, isPreviewLoading = true, failure = null, priceChangeNotice = null) }
         scope.launch {
             awaitRestored()
             val uncertain = uncertainOrders[uiState.value.activeOrderId]
@@ -107,7 +109,7 @@ internal class CheckoutSubmitter(
                 }
             is RepositoryResult.Exception ->
                 if (ServerUnavailabilityClassifier.isServerUnavailable(result)) {
-                    saveOfflineInstead(UiText.DynamicString("Total belum bisa diperiksa karena koneksi bermasalah. Coba lagi."))
+                    saveOfflineInstead(UiText.DynamicString("Total belum bisa diperiksa karena internet putus. Coba lagi."))
                 } else {
                     refuse(UiText.DynamicString(UserFacingErrorMapper.message()))
                 }
@@ -150,8 +152,8 @@ internal class CheckoutSubmitter(
     fun recheck(orderId: String) {
         val state = uiState.value
         if (orderId !in state.uncertainOrderIds || state.checkingOrderId == orderId) return
-        if (!state.canStartCheckout()) return setError("Tunggu sebentar, kiriman lain masih diproses.")
-        uiState.update { it.copy(checkingOrderId = orderId, isLoading = orderId == it.activeOrderId, errorEvent = null) }
+        if (!state.canStartCheckout()) return notify(CheckoutNotices.OTHER_SENDING)
+        uiState.update { it.copy(checkingOrderId = orderId, isLoading = orderId == it.activeOrderId, failure = null) }
         scope.launch {
             awaitRestored()
             uncertainOrders[orderId]?.let { online.recheck(it) }
@@ -233,7 +235,7 @@ internal class CheckoutSubmitter(
         fail(reason)
     }
 
-    private fun fail(reason: UiText) = uiState.update { it.copy(isLoading = false, isPreviewLoading = false, errorEvent = reason) }
+    private fun fail(reason: UiText) = uiState.update { it.copy(isLoading = false, isPreviewLoading = false, failure = reason) }
 
-    private fun setError(message: String) = uiState.update { it.copy(errorEvent = UiText.DynamicString(message)) }
+    private fun notify(notice: Notif) = uiState.update { it.copy(notice = notice) }
 }

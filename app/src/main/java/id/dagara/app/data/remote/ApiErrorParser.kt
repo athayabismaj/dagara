@@ -141,6 +141,7 @@ object ApiErrorParser {
             ?: details?.get("limitType")?.jsonPrimitive?.contentOrNull?.trim()?.takeIf(String::isNotBlank)
         val planLimitCurrent = details?.get("current")?.jsonPrimitive?.longOrNull
             ?: details?.get("used")?.jsonPrimitive?.longOrNull
+            ?: details?.get("activeCount")?.jsonPrimitive?.longOrNull
         val planLimitMax = details?.get("limit")?.jsonPrimitive?.longOrNull
             ?: details?.get("max")?.jsonPrimitive?.longOrNull
 
@@ -243,19 +244,17 @@ fun formatValidationReasonIndonesian(
     reason: String?,
     index: Int? = null,
 ): String {
-    val target = if (index != null && index >= 0) "$fieldLabel butir ${index + 1}" else fieldLabel
+    val target = if (index != null && index >= 0) "$fieldLabel baris ${index + 1}" else fieldLabel
     val desc = when (reason?.trim()?.lowercase(Locale.ROOT)) {
-        "required", "blank", "empty", "missing" -> "tidak boleh kosong."
+        "required", "blank", "empty", "missing" -> "belum diisi."
         "too_long", "max_length", "exceeds_max_length", "length" -> "terlalu panjang."
         "too_short", "min_length" -> "terlalu pendek."
-        "too_many", "max_items", "exceeds_max_items" -> "melebihi jumlah maksimal butir."
-        "duplicate", "duplicated", "not_unique" -> "tidak boleh ganda."
+        "too_many", "max_items", "exceeds_max_items" -> "terlalu banyak."
+        "duplicate", "duplicated", "not_unique" -> "tidak boleh sama."
         "control_char", "control_character", "control_chars", "newline", "forbidden_char", "invalid_char", "invalid_characters" ->
-            "tidak boleh berisi baris baru atau karakter kontrol."
-        "out_of_range", "range", "min", "max" -> "di luar batas yang diizinkan."
-        "invalid_format", "format" -> "format tidak valid."
-        "invalid" -> "tidak valid."
-        else -> "tidak valid."
+            "tidak boleh berisi baris baru atau tanda khusus."
+        "out_of_range", "range", "min", "max" -> "terlalu besar atau terlalu kecil."
+        else -> "belum benar."
     }
     return "$target $desc"
 }

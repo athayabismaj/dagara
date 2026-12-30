@@ -43,7 +43,7 @@ class RetryAfterLoadFailureTest {
                 onRetryAging = {}, onCustomerClick = {}, onPaymentClick = {}, onClosePaymentDetail = {},
                 onRequestCancelPayment = {}, onDismissCancelDialog = {}, onConfirmCancelPayment = {}, onPrintPaymentReceipt = {},
                 onOpenQuickBill = {}, onCloseQuickBill = {}, onLoadQuickBillCustomer = {},
-                onAddAdjustment = {}, onAddOpeningBalance = {}, onShowFeedback = {}, onDismissFeedback = {},
+                onAddAdjustment = {}, onAddOpeningBalance = {}, onDismissFeedback = {},
                 onRefresh = { reloads++ },
                 colors = LightDagaraColors,
             )

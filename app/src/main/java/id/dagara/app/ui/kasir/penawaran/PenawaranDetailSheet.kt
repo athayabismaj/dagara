@@ -78,6 +78,7 @@ internal fun PenawaranDetailSheet(detail: PenawaranDetail, actions: PenawaranDet
                 SkeletonBox(modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp).testTag("penawaran-detail-memuat"), shape = RoundedCornerShape(12.dp))
             }
         }
+        detail.actionError?.let { KasirFieldNote(it, "penawaran-aksi-gagal", colors, isError = true) }
         detail.error?.let {
             KasirFieldNote(it, "penawaran-detail-gagal", colors, isError = true)
             KasirOutlineButton("Coba lagi", actions.onRetry, "penawaran-detail-coba-lagi", colors)

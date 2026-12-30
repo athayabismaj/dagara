@@ -146,37 +146,37 @@ class LoginValidatorAndErrorMapperTest {
             ApiErrorCodes.RATE_LIMITED,
             retryAfterSeconds = 45L,
         )
-        assertEquals("Terlalu banyak percobaan. Coba lagi dalam 45 detik.", lockedWithSeconds.message)
+        assertEquals("Terlalu sering mencoba. Coba lagi dalam 45 detik.", lockedWithSeconds.message)
 
         val lockedWithMinutes = LoginValidatorAndErrorMapper.mapFailure(
             LoginMode.CASHIER,
             ApiErrorCodes.RATE_LIMITED,
             retryAfterSeconds = 125L,
         )
-        assertEquals("Terlalu banyak percobaan. Coba lagi dalam 2 menit 5 detik.", lockedWithMinutes.message)
+        assertEquals("Terlalu sering mencoba. Coba lagi dalam 2 menit 5 detik.", lockedWithMinutes.message)
 
         val lockedNoDuration = LoginValidatorAndErrorMapper.mapFailure(
             LoginMode.OWNER,
             ApiErrorCodes.RATE_LIMITED,
             retryAfterSeconds = null,
         )
-        assertEquals("Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi.", lockedNoDuration.message)
+        assertEquals("Terlalu sering mencoba. Tunggu sebentar, lalu coba lagi.", lockedNoDuration.message)
 
         val offline = LoginValidatorAndErrorMapper.mapFailure(LoginMode.OWNER, ApiErrorCodes.NETWORK_UNAVAILABLE)
         assertTrue(offline.isNetworkError)
-        assertEquals("Tidak ada koneksi internet. Periksa Wi-Fi atau data seluler.", offline.message)
+        assertEquals("Tidak ada internet. Nyalakan internet, lalu coba lagi.", offline.message)
 
         val suspended = LoginValidatorAndErrorMapper.mapFailure(LoginMode.OWNER, ApiErrorCodes.TENANT_SUSPENDED)
-        assertEquals("Usaha sedang dinonaktifkan sementara. Hubungi administrator.", suspended.message)
+        assertEquals("Usaha ini sedang dinonaktifkan sementara. Hubungi tim Dagara.", suspended.message)
 
         val membershipDisabled = LoginValidatorAndErrorMapper.mapFailure(LoginMode.CASHIER, ApiErrorCodes.MEMBERSHIP_DISABLED)
-        assertEquals("Keanggotaan kamu pada usaha ini dinonaktifkan. Hubungi pemilik usaha.", membershipDisabled.message)
+        assertEquals("Akunmu di usaha ini dinonaktifkan. Hubungi pemilik.", membershipDisabled.message)
 
         val updateRequired = LoginValidatorAndErrorMapper.mapFailure(LoginMode.OWNER, ApiErrorCodes.APP_UPDATE_REQUIRED)
-        assertEquals("Versi aplikasi sudah tidak didukung. Perbarui aplikasi untuk melanjutkan.", updateRequired.message)
+        assertEquals("Aplikasi ini perlu diperbarui dulu.", updateRequired.message)
 
         val unknown = LoginValidatorAndErrorMapper.mapFailure(LoginMode.OWNER, "UNKNOWN_FUTURE_CODE")
-        assertEquals("Terjadi kesalahan pada server. Silakan coba lagi.", unknown.message)
+        assertEquals("Belum berhasil. Coba lagi.", unknown.message)
     }
 
     @Test

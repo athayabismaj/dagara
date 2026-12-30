@@ -81,7 +81,7 @@ class ManagerApprovalViewModelTest {
         dispatcher.scheduler.advanceUntilIdle()
 
         assertEquals(ManagerApprovalUiPhase.ERROR, viewModel.uiState.value.phase)
-        assertEquals("PIN atau akun pemilik tidak valid.", viewModel.uiState.value.errorMessage)
+        assertEquals("PIN atau akun pemilik salah.", viewModel.uiState.value.errorMessage)
         assertEquals("", viewModel.uiState.value.approverPin)
     }
 
@@ -104,7 +104,7 @@ class ManagerApprovalViewModelTest {
     @Test
     fun networkAndRateLimitErrorsAreMapped() {
         assertEquals(
-            "Persetujuan gagal karena koneksi bermasalah.",
+            "Persetujuan belum berhasil. Periksa internet, lalu coba lagi.",
             managerApprovalErrorMessage("NETWORK_TIMEOUT", "timeout"),
         )
         assertEquals(

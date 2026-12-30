@@ -33,7 +33,7 @@ class NewCustomerBeforePaymentTest {
     @Before fun setUp() = Dispatchers.setMain(dispatcher)
     @After fun tearDown() = Dispatchers.resetMain()
 
-    private fun CheckoutPhone.error() = app.uiState.value.errorEvent.toString()
+    private fun CheckoutPhone.error() = app.uiState.value.failure.toString()
 
     @Test fun `online dikirim dulu, lalu notanya memakai id server`() = runTest(dispatcher) {
         val phone = CheckoutPhone(this).also { it.open() }
@@ -73,7 +73,7 @@ class NewCustomerBeforePaymentTest {
         phone.fillCart(PaymentMethod.DP, customer, amount = "20000")
         val before = phone.app.uiState.value
         phone.press()
-        assertTrue(phone.error(), "Pelanggan baru belum terkirim. Terlalu banyak percobaan. Tunggu 40 detik" in phone.error())
+        assertTrue(phone.error(), "Pelanggan baru belum terkirim. Terlalu sering mencoba. Coba lagi dalam 40 detik" in phone.error())
         val after = phone.app.uiState.value
         assertEquals(before.cartItems, after.cartItems)
         assertEquals(customer.id, after.selectedCustomer?.id)
@@ -96,7 +96,7 @@ class NewCustomerBeforePaymentTest {
         phone.sell(PaymentMethod.HUTANG, customer)
         assertTrue(phone.server.sales.isEmpty())
         assertEquals(customer.id, phone.queuedSales().single().customerRef?.clientGeneratedId)
-        assertNull(phone.app.uiState.value.errorEvent)
+        assertNull(phone.app.uiState.value.failure)
         phone.close()
     }
 
@@ -130,6 +130,6 @@ class NewCustomerBeforePaymentTest {
             QueuedSendResult.Refused("INTERNAL_ERROR", 500, null), QueuedSendResult.Refused("CUSTOMER_PHONE_EXISTS", 409, null, isFinal = true),
         ).map { it.problemText() }
         assertEquals(texts.size, texts.toSet().size)
-        assertTrue(texts.last(), texts.last().startsWith("Pelanggan baru ditolak server.") && texts.last().endsWith("Pilih pelanggan lain."))
+        assertTrue(texts.last(), texts.last().startsWith("Pelanggan baru tidak bisa disimpan.") && texts.last().endsWith("Pilih pelanggan lain."))
     }
 }

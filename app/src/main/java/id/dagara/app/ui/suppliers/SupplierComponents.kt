@@ -76,49 +76,6 @@ import id.dagara.app.ui.theme.Muted
 import id.dagara.app.ui.theme.OnBrand
 
 @Composable
-internal fun SupplierMessage(message: String, onDismiss: () -> Unit) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        color = SupplierEmerald50,
-        border = BorderStroke(1.dp, SupplierEmerald100),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Row(
-                modifier = Modifier.weight(1f).padding(end = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.CheckCircle,
-                    contentDescription = null,
-                    tint = SupplierEmerald600,
-                    modifier = Modifier.size(18.dp),
-                )
-                Text(
-                    text = message,
-                    color = SupplierEmerald700,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
-                )
-            }
-            IconButton(onClick = onDismiss, modifier = Modifier.size(24.dp)) {
-                Icon(
-                    imageVector = Icons.Outlined.Close,
-                    contentDescription = "Tutup",
-                    tint = SupplierEmerald700,
-                    modifier = Modifier.size(16.dp),
-                )
-            }
-        }
-    }
-}
-
-@Composable
 internal fun SupplierLoadingState() {
     Surface(
         modifier = Modifier.fillMaxWidth(),

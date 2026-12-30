@@ -190,7 +190,7 @@ class V1ReceivableRepository(
             cashSessionId = command.cashSessionId.blankToNull(),
         )
         return safeApiCall { api.createPayment(request) }.toRepositoryResult { envelope ->
-            val payment = envelope.data ?: return@toRepositoryResult RepositoryResult.Error("EMPTY_BODY", "Respons server kosong.")
+            val payment = envelope.data ?: return@toRepositoryResult RepositoryResult.Error("EMPTY_BODY", "Dagara sedang gangguan. Coba lagi sebentar lagi.")
             RepositoryResult.Success(payment.toReceipt(replay = envelope.isIdempotentReplay()))
         }.withReceivablePaymentMessage()
     }
@@ -211,14 +211,14 @@ class V1ReceivableRepository(
             cashSessionId = command.cashSessionId.blankToNull(),
         )
         return safeApiCall { api.createBatchPayment(request) }.toRepositoryResult { envelope ->
-            val payment = envelope.data ?: return@toRepositoryResult RepositoryResult.Error("EMPTY_BODY", "Respons server kosong.")
+            val payment = envelope.data ?: return@toRepositoryResult RepositoryResult.Error("EMPTY_BODY", "Dagara sedang gangguan. Coba lagi sebentar lagi.")
             RepositoryResult.Success(payment.toReceipt(replay = envelope.isIdempotentReplay()))
         }.withReceivablePaymentMessage()
     }
 
     override suspend fun getReceivablePaymentDetail(paymentId: String): RepositoryResult<ReceivablePaymentHistory> =
         safeApiCall { api.paymentDetail(paymentId) }.toRepositoryResult { envelope ->
-            val payment = envelope.data ?: return@toRepositoryResult RepositoryResult.Error("EMPTY_BODY", "Respons server kosong.")
+            val payment = envelope.data ?: return@toRepositoryResult RepositoryResult.Error("EMPTY_BODY", "Dagara sedang gangguan. Coba lagi sebentar lagi.")
             RepositoryResult.Success(payment.toHistory())
         }.withReceivablePaymentMessage()
 
@@ -304,7 +304,7 @@ class V1ReceivableRepository(
     /** Kuitansi `RCP-…`: data struk pembayaran piutang dari server. */
     override suspend fun getReceivablePaymentReceipt(paymentId: String): RepositoryResult<ReceivablePaymentProof> =
         safeApiCall { api.paymentReceipt(paymentId) }.toRepositoryResult { envelope ->
-            val receipt = envelope.data ?: return@toRepositoryResult RepositoryResult.Error("EMPTY_BODY", "Respons server kosong.")
+            val receipt = envelope.data ?: return@toRepositoryResult RepositoryResult.Error("EMPTY_BODY", "Dagara sedang gangguan. Coba lagi sebentar lagi.")
             val history = receipt.payment.toHistory()
             RepositoryResult.Success(
                 ReceivablePaymentProof(

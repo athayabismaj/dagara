@@ -10,10 +10,10 @@ import java.net.UnknownHostException
 /** Pemetaan error checkout berbasis `error.code` (bukan teks pesan). */
 internal fun RepositoryResult.Error.toCheckoutUiText(): UiText {
     val message = when (code) {
-        "INVALID_DISCOUNT" -> "Diskon tidak valid. Periksa jenis dan nilainya."
-        "DISCOUNT_EXCEEDS_AMOUNT" -> "Diskon melebihi nilai barang atau transaksi."
+        "INVALID_DISCOUNT" -> "Diskonnya belum benar. Periksa jenis dan nilainya."
+        "DISCOUNT_EXCEEDS_AMOUNT" -> "Diskonnya lebih besar dari harganya. Kecilkan diskonnya."
         "DISCOUNT_OVERRIDE_REQUIRED", "MANAGER_APPROVAL_REQUIRED", "DISCOUNT_APPROVAL_REQUIRED" -> {
-            "Diskon ini memerlukan persetujuan pemilik."
+            "Diskon ini perlu persetujuan pemilik."
         }
         "DISCOUNT_APPROVAL_SCOPE_MISMATCH", "MANAGER_APPROVAL_SCOPE_MISMATCH", "DISCOUNT_ATTEMPT_MISMATCH",
         "MANAGER_APPROVAL_RESOURCE_MISMATCH", "MANAGER_APPROVAL_RESOURCE_TYPE_MISMATCH", "MANAGER_APPROVAL_ACTION_MISMATCH",
@@ -22,33 +22,43 @@ internal fun RepositoryResult.Error.toCheckoutUiText(): UiText {
             "Persetujuan pemilik sudah kedaluwarsa. Minta lagi."
         "MANAGER_APPROVAL_ALREADY_USED", "DISCOUNT_ATTEMPT_ALREADY_USED" -> "Persetujuan pemilik sudah terpakai. Minta lagi."
         "FINANCIAL_CONSTRAINT_VIOLATION" -> {
-            "Pembayaran ditolak server karena hitungannya tidak cocok. Periksa lagi keranjangnya."
+            "Pembayaran belum diterima karena hitungannya tidak cocok. Periksa lagi keranjangnya."
         }
         "TERMINAL_NOT_REGISTERED" -> {
-            "HP ini belum terdaftar sebagai perangkat kasir. Minta pemilik mendaftarkannya di Pengaturan, Perangkat kasir."
+            "HP ini belum terdaftar sebagai HP kasir. Minta pemilik mendaftarkannya di Pengaturan, Perangkat kasir."
         }
         "TERMINAL_INACTIVE" -> {
             "HP ini dinonaktifkan oleh pemilik. Hubungi pemilik toko."
         }
         "TERMINAL_DEVICE_MISMATCH" -> {
-            "Kode perangkat di HP ini tidak cocok dengan data server. Minta pemilik memeriksanya di Pengaturan, Perangkat kasir."
+            "Kode kasir di HP ini tidak cocok. Minta pemilik memeriksanya di Pengaturan, Perangkat kasir."
         }
         "RECEIPT_DATE_MISMATCH" -> {
-            "Tanggal nomor nota tidak cocok dengan jam server. Periksa sinkronisasi waktu perangkat lalu coba lagi."
+            "Tanggal di nota tidak cocok. Periksa jam dan tanggal HP, lalu coba lagi."
         }
         "RECEIPT_NUMBER_CONFLICT" -> {
             "Nomor nota sudah terpakai dan sudah diganti. Tekan sekali lagi."
         }
-        "INVALID_RECEIPT_NUMBER_FORMAT" -> "Format nomor nota tidak valid."
-        "INVALID_TERMINAL_CODE" -> "Kode perangkat tidak valid. Gunakan angka 01 sampai 99."
-        "DEVICE_ID_REQUIRED" -> "ID perangkat tidak terbaca. Muat ulang aplikasi lalu coba lagi."
+        "INVALID_RECEIPT_NUMBER_FORMAT" -> "Nomor notanya belum benar. Minta pemilik memeriksanya di Pengaturan, Perangkat kasir."
+        "INVALID_TERMINAL_CODE" -> "Kode kasir belum benar. Pakai angka 01 sampai 99."
+        "DEVICE_ID_REQUIRED" -> "HP ini belum bisa dikenali. Tutup aplikasi, buka lagi, lalu coba lagi."
         "RECEIPT_ISSUED_AT_REQUIRED", "INVALID_RECEIPT_ISSUED_AT" -> {
-            "Waktu nota tidak diterima server. Periksa jam HP, lalu coba lagi."
+            "Jam di nota belum benar. Periksa jam HP, lalu coba lagi."
         }
         else -> message
     }
 
     return UiText.DynamicString(message)
+}
+
+/** Sebab diskon tidak jadi dipasang, sependek satu baris notif. */
+internal fun discountRefusalShort(code: String): String = when (code) {
+    "INVALID_DISCOUNT" -> "Nilainya belum benar"
+    "DISCOUNT_EXCEEDS_AMOUNT" -> "Lebih besar dari harganya"
+    "DISCOUNT_OVERRIDE_REQUIRED", "MANAGER_APPROVAL_REQUIRED", "DISCOUNT_APPROVAL_REQUIRED" -> "Perlu persetujuan pemilik"
+    "MANAGER_APPROVAL_EXPIRED", "DISCOUNT_ATTEMPT_EXPIRED" -> "Persetujuan sudah kedaluwarsa"
+    "MANAGER_APPROVAL_ALREADY_USED", "DISCOUNT_ATTEMPT_ALREADY_USED" -> "Persetujuan sudah terpakai"
+    else -> "Coba lagi sebentar"
 }
 
 /** Kasir tanpa izin melihat pelanggan: daftarnya kosong, bukan gagal. */
@@ -92,22 +102,17 @@ internal fun isPreDispatchOfflineFallbackThrowable(throwable: Throwable?): Boole
 internal const val UNREADABLE_ORDER_MESSAGE =
     "Ada pembayaran lama yang belum pasti dan catatannya tidak terbaca. Cek Riwayat dulu sebelum menjual pesanan yang sama lagi."
 
-internal const val UNCERTAIN_ORDER_MESSAGE =
-    "Pesanan ini belum pasti tersimpan. Tekan Periksa lagi, atau tahan dulu untuk melayani pembeli lain."
-private const val SAFE_TO_RECHECK = "Aman ditekan berkali-kali, karena server mengenali kiriman yang sama."
+private const val SAFE_TO_RECHECK = "Aman ditekan berkali-kali, tidak akan tercatat dua kali."
 
 /** Jalan keluar setelah "Periksa lagi" belum bisa memastikan; keadaannya selalu sementara. */
 internal fun stillUncertainMessage(isTooEarly: Boolean): String = if (isTooEarly) {
-    "Server belum menemukan nota pesanan ini. Tunggu 5 menit, lalu tekan Periksa lagi. $SAFE_TO_RECHECK"
+    "Nota pesanan ini belum ketemu. Tunggu 5 menit, lalu tekan Periksa lagi. $SAFE_TO_RECHECK"
 } else {
-    "Pesanan ini belum bisa dipastikan. Sambungkan internet, lalu tekan Periksa lagi. $SAFE_TO_RECHECK"
+    "Pesanan ini belum bisa dipastikan. Nyalakan internet, lalu tekan Periksa lagi. $SAFE_TO_RECHECK"
 }
 
 internal fun knownToServerMessage(receiptNumber: String): String =
-    "Pesanan ini sudah tersimpan di server, jadi jangan dijual ulang. Cari nota $receiptNumber di Riwayat."
-
-internal const val UNCERTAIN_ORDER_LOCKED_MESSAGE =
-    "Pesanan ini belum pasti tersimpan, jadi belum bisa diubah atau dihapus. Tekan Periksa lagi dulu."
+    "Pesanan ini sudah tersimpan, jadi jangan dijual ulang. Cari nota $receiptNumber di Riwayat."
 
 internal fun parkedOrderUnsavedMessage(reason: UiText): UiText {
     val detail = (reason as? UiText.DynamicString)?.value.orEmpty()
@@ -117,5 +122,5 @@ internal fun parkedOrderUnsavedMessage(reason: UiText): UiText {
 /** Nomor notanya milik transaksi lain dan nomor baru gagal diterbitkan; kiriman ini pasti tidak tersimpan. */
 internal val RECEIPT_CONFLICT = RepositoryResult.Error(
     code = "RECEIPT_NUMBER_CONFLICT",
-    message = "Nomor nota sudah terpakai di server.",
+    message = "Nomor nota sudah terpakai.",
 )

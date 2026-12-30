@@ -131,7 +131,7 @@ class BatalCicilanScreenTest {
                 onRetryAging = {}, onCustomerClick = {}, onPaymentClick = {}, onClosePaymentDetail = {},
                 onRequestCancelPayment = {}, onDismissCancelDialog = {}, onConfirmCancelPayment = {},
                 onPrintPaymentReceipt = {}, onOpenQuickBill = {}, onCloseQuickBill = {}, onLoadQuickBillCustomer = {},
-                onAddAdjustment = {}, onAddOpeningBalance = {}, onShowFeedback = {}, onDismissFeedback = {},
+                onAddAdjustment = {}, onAddOpeningBalance = {}, onDismissFeedback = {},
                 onOpenUncertainCancellation = { opened += it }, colors = LightDagaraColors,
             )
         }

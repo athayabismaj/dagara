@@ -1,8 +1,9 @@
 package id.dagara.app.ui.kasir.penawaran
 
+import androidx.compose.foundation.layout.navigationBarsPadding
+import id.dagara.app.ui.components.notifications.FailureBox
 import android.content.ActivityNotFoundException
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -13,7 +14,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.zIndex
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -22,7 +22,6 @@ import id.dagara.app.data.model.QuotationStatus
 import id.dagara.app.data.model.QuotationSummary
 import id.dagara.app.ui.common.LocalStoreIdentity
 import id.dagara.app.ui.common.displayStoreName
-import id.dagara.app.ui.components.TopFloatingCapsule
 import id.dagara.app.ui.dashboard.owner.OwnerIcons
 import id.dagara.app.ui.kasir.kunci.LocalKasirTerkunci
 import id.dagara.app.ui.kasir.shared.EmptyText
@@ -70,18 +69,17 @@ internal fun PenawaranRoute(
             onRetry = viewModel::retry,
             onLoadMore = viewModel::loadMore,
         )
-        TopFloatingCapsule(
-            message = state.message?.text,
-            isError = state.message?.isError == true,
-            onDismiss = viewModel::clearMessage,
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .statusBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 12.dp)
-                .zIndex(99f),
-        )
+        state.failure?.let { failure ->
+            FailureBox(
+                failure,
+                rememberDagaraColors(),
+                Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(16.dp),
+                testTag = "penawaran-failure",
+                onClose = viewModel::clearFailure,
+            )
+        }
     }
-    // Pop up berada di jendela sendiri, jadi akan tetap tampil di atas kunci layar.
+    // Lembar berada di jendela sendiri, jadi akan tetap tampil di atas kunci layar.
     if (LocalKasirTerkunci.current) return
     if (isFilterOpen) {
         PenawaranFilterSheet(
@@ -104,7 +102,7 @@ internal fun PenawaranRoute(
                         shareQuotationText(context, quotation, storeName)
                         viewModel.onShared()
                     } catch (_: ActivityNotFoundException) {
-                        viewModel.say("Tidak ada aplikasi untuk membagikan penawaran.", isError = true)
+                        viewModel.onShareFailed()
                     }
                 },
                 onPrint = { printQuotationPdf(context, it, storeName) },

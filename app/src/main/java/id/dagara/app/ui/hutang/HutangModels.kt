@@ -8,6 +8,7 @@ import id.dagara.app.data.payments.UncertainInstallmentCancellation
 import id.dagara.app.data.session.SessionUser
 import id.dagara.app.navigation.AppAccessPolicy
 import id.dagara.app.navigation.AppCapability
+import id.dagara.app.ui.components.notifications.Notif
 import id.dagara.app.ui.hutang.batal.SupplierCancelState
 import id.dagara.app.ui.keuangan.shared.AgingCardBuckets
 import id.dagara.app.ui.keuangan.shared.FifoNoteInput
@@ -161,7 +162,8 @@ data class HutangUiState(
     val detailLoading: Boolean = false,
     val cancel: SupplierCancelState? = null,
 
-    val feedbackMessage: String? = null,
+    /** Pop up notif yang belum dikirim. */
+    val notice: Notif? = null,
 ) {
     val activeHasFilterDot: Boolean
         get() = when (activeTab) {

@@ -201,7 +201,7 @@ internal class ProdukFormViewModel(
             ),
         )
         if (!keep(save, PendingSubmissionStatus.IN_FLIGHT)) {
-            unlock(FormNotice("Belum tersimpan", "Penyimpanan perangkat bermasalah. Coba lagi."))
+            unlock(FormNotice("Belum tersimpan", "HP ini gagal menyimpan. Coba lagi."))
             return
         }
         runSteps(save, isRecheck = false, mayRetry = mayRetry)
@@ -308,19 +308,13 @@ internal class ProdukFormViewModel(
         pending = null
         remember(null)
         savedState.remove<String>(KEY_DRAFT)
-        val name = save.form.name.trim()
-        val message = when {
-            productId != null -> "Perubahan $name tersimpan."
-            save.plan.sku.isEmpty() -> "Produk $name tersimpan."
-            else -> "Produk $name tersimpan dengan SKU ${save.plan.sku}."
-        }
         viewModelScope.launch {
             withContext(NonCancellable) {
                 pendingStore.clear(pendingScope)
                 save.form.photo.newPath?.let { photoFiles.delete(it) }
             }
             _state.update {
-                it.copy(phase = FormPhase.EDITING, notice = null, remaining = emptyList(), finished = FinishedSave(id, message))
+                it.copy(phase = FormPhase.EDITING, notice = null, remaining = emptyList(), finished = FinishedSave(id))
             }
         }
     }
@@ -331,13 +325,13 @@ internal class ProdukFormViewModel(
         val notice = when {
             step == SaveStep.PRODUCT -> FormNotice(
                 title = "Belum dipastikan tersimpan",
-                message = "Koneksi terputus sebelum server menjawab. Isian dikunci supaya tidak tersimpan dua kali. " +
+                message = "Internet putus, jadi belum pasti tersimpan. Isian dikunci supaya tidak tersimpan dua kali. " +
                     "Ketuk Periksa lagi untuk memastikannya.",
                 isWarning = true,
             )
             else -> FormNotice(
                 title = if (save.savedSomething) "$SAVED_TITLE. ${step.label} belum dipastikan." else "${step.label} belum dipastikan",
-                message = "Koneksi terputus sebelum server menjawab. Ketuk Periksa lagi untuk memastikannya.",
+                message = "Internet putus, jadi belum pasti tersimpan. Ketuk Periksa lagi untuk memastikannya.",
                 isWarning = true,
             )
         }
@@ -544,7 +538,7 @@ private inline fun <reified T> decodeOrNull(text: String): T? = runCatching { JS
 
 private fun RepositoryResult<*>.loadMessage(): String = when {
     ServerUnavailabilityClassifier.isServerUnavailable(this) ->
-        "Edit produk butuh internet supaya datanya yang terbaru. Periksa koneksi, lalu coba lagi."
+        "Edit produk butuh internet supaya datanya yang terbaru. Periksa internet, lalu coba lagi."
     this is RepositoryResult.Error -> message
     else -> "Produk gagal dimuat. Coba lagi."
 }

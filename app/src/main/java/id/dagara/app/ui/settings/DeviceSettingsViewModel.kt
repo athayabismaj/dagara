@@ -1,5 +1,6 @@
 package id.dagara.app.ui.settings
 
+import id.dagara.app.ui.kasir.shared.printProblemText
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -66,7 +67,7 @@ internal data class DeviceSettingsUiState(
     /** Terisi saat kunci layar dinyalakan tetapi PIN akun belum dipastikan. */
     val pinSetup: ScreenLockPinUiState? = null,
     val error: String? = null,
-    val message: String? = null,
+    val isSaved: Boolean = false,
 ) {
     val hasChanges: Boolean get() = form != saved
 }
@@ -118,14 +119,14 @@ internal class DeviceSettingsViewModel(
         val state = _uiState.value
         if (!state.isLoaded || state.isSaving) return
         if (state.form.autoLockMinutes !in AutoLockPolicy.ALLOWED_MINUTES) {
-            _uiState.update { it.copy(error = "Pilih durasi kunci otomatis: Mati, 1, 5, atau 15 menit.", message = null) }
+            _uiState.update { it.copy(error = "Pilih durasi kunci otomatis: Mati, 1, 5, atau 15 menit.") }
             return
         }
         val turnsLockOn = state.form.autoLockMinutes > 0 && state.saved.autoLockMinutes == 0
         viewModelScope.launch {
             val isPinConfirmed = pinLock.isPinConfirmedProvider
             if (turnsLockOn && isPinConfirmed != null && !runSuspendCatching { isPinConfirmed() }.getOrDefault(true)) {
-                _uiState.update { it.copy(pinSetup = ScreenLockPinUiState(), error = null, message = null) }
+                _uiState.update { it.copy(pinSetup = ScreenLockPinUiState(), error = null) }
                 return@launch
             }
             persist()
@@ -157,7 +158,7 @@ internal class DeviceSettingsViewModel(
             else -> submitPin {
                 when (val result = authRepository.resetPinWithPassword(currentPassword, newPin)) {
                     is RepositoryResult.Success -> null
-                    else -> result.settingsError("Gagal menyimpan PIN. Periksa koneksi.")
+                    else -> result.settingsError("Gagal menyimpan PIN. Periksa internet.")
                 }
             }
         }
@@ -177,7 +178,7 @@ internal class DeviceSettingsViewModel(
                         is PinUnlockResult.Failed -> outcome.message
                         is PinUnlockResult.ForceLogout -> outcome.message
                     }
-                    else -> result.settingsError("Verifikasi PIN gagal karena koneksi bermasalah.")
+                    else -> result.settingsError("Verifikasi PIN gagal karena internet bermasalah.")
                 }
             }
         }
@@ -186,7 +187,7 @@ internal class DeviceSettingsViewModel(
     fun scanPrinters(context: Context) {
         if (_uiState.value.isScanningPrinters) return
         viewModelScope.launch {
-            _uiState.update { it.copy(isScanningPrinters = true, error = null, message = null) }
+            _uiState.update { it.copy(isScanningPrinters = true, error = null) }
             val devices = runSuspendCatching {
                 printerManager.getAvailablePrinters(context, _uiState.value.form.connectionType)
             }.getOrNull()
@@ -199,7 +200,7 @@ internal class DeviceSettingsViewModel(
                     devices.isEmpty() -> it.copy(
                         isScanningPrinters = false,
                         availablePrinters = devices,
-                        message = "Printer tidak ditemukan. Pastikan printer menyala dan sudah dipasangkan.",
+                        error = "Printer tidak ditemukan. Pastikan printer menyala dan sudah dipasangkan.",
                     )
                     else -> it.copy(isScanningPrinters = false, availablePrinters = devices)
                 }
@@ -208,7 +209,6 @@ internal class DeviceSettingsViewModel(
     }
 
     fun testPrint(context: Context) = testPrinter(
-        success = "Struk uji coba dikirim ke printer.",
         failure = "Struk uji coba gagal dicetak. Periksa printer lalu coba lagi.",
     ) {
         val store = localSettings.getCachedStoreConfig()
@@ -234,26 +234,25 @@ internal class DeviceSettingsViewModel(
     }
 
     fun testCashDrawer(context: Context) = testPrinter(
-        success = "Perintah buka laci dikirim ke printer.",
         failure = "Laci gagal dibuka. Periksa printer lalu coba lagi.",
     ) { printerManager.testOpenCashDrawer(context) }
 
-    fun clearMessage() = _uiState.update { it.copy(message = null, error = null) }
+    fun consumeSaved() = _uiState.update { it.copy(isSaved = false) }
 
-    private fun testPrinter(success: String, failure: String, action: suspend () -> PrinterResult) {
+    private fun testPrinter(failure: String, action: suspend () -> PrinterResult) {
         val state = _uiState.value
         if (state.isTesting || !state.isLoaded) return
         if (!state.form.samePrinterAs(state.saved)) {
-            _uiState.update { it.copy(error = "Simpan dulu pilihan printer, lalu coba lagi.", message = null) }
+            _uiState.update { it.copy(error = "Simpan dulu pilihan printer, lalu coba lagi.") }
             return
         }
         viewModelScope.launch {
-            _uiState.update { it.copy(isTesting = true, error = null, message = null) }
+            _uiState.update { it.copy(isTesting = true, error = null) }
             val result = runSuspendCatching { action() }.getOrNull()
             _uiState.update {
                 when (result) {
-                    is PrinterResult.Success -> it.copy(isTesting = false, message = success)
-                    is PrinterResult.Error -> it.copy(isTesting = false, error = result.message)
+                    is PrinterResult.Success -> it.copy(isTesting = false)
+                    is PrinterResult.Error -> it.copy(isTesting = false, error = printProblemText(result.reason))
                     null -> it.copy(isTesting = false, error = failure)
                 }
             }
@@ -280,7 +279,7 @@ internal class DeviceSettingsViewModel(
     }
 
     private suspend fun persist() {
-        _uiState.update { it.copy(isSaving = true, error = null, message = null) }
+        _uiState.update { it.copy(isSaving = true, error = null) }
         val form = _uiState.value.form
         val saved = runSuspendCatching {
             val preferences = form.applyTo(localSettings.getDevicePreferences(role = userRole))
@@ -296,7 +295,7 @@ internal class DeviceSettingsViewModel(
         }
         applyScannerFeedback(saved)
         _uiState.update {
-            it.copy(isSaving = false, pinSetup = null, saved = form, message = "Pengaturan HP ini disimpan.")
+            it.copy(isSaving = false, pinSetup = null, saved = form, isSaved = true)
         }
     }
 

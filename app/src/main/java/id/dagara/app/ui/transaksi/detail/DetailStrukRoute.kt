@@ -36,8 +36,10 @@ import id.dagara.app.ui.common.LocalDocumentProfile
 import id.dagara.app.ui.common.LocalReceiptIdentity
 import id.dagara.app.ui.common.LocalStoreIdentity
 import id.dagara.app.ui.common.displayStoreName
-import id.dagara.app.ui.common.formatWhatsAppOpenedToast
 import id.dagara.app.ui.common.viewModelFactory
+import id.dagara.app.ui.common.whatsAppOpenedNotif
+import id.dagara.app.ui.components.notifications.LocalNotifCenter
+import id.dagara.app.ui.components.notifications.NotifOnce
 import id.dagara.app.ui.keuangan.components.KeuanganIcons
 import id.dagara.app.ui.keuangan.formatRupiahFull
 import id.dagara.app.ui.salestransactions.CetakStrukPreviewDialog
@@ -49,7 +51,6 @@ import id.dagara.app.ui.transaksi.faktur.shareInvoiceA5Pdf
 import id.dagara.app.ui.transaksi.suratjalan.SuratJalanScreen
 import java.math.BigDecimal
 import java.math.RoundingMode
-import kotlinx.coroutines.delay
 
 @Composable
 internal fun detailStrukViewModel(container: AppContainer, user: SessionUser): DetailStrukViewModel = viewModel(
@@ -95,7 +96,10 @@ internal fun DetailStrukRoute(
     var showWhatsAppDialog by remember { mutableStateOf(false) }
     var showInvoiceA5Page by rememberSaveable { mutableStateOf(false) }
     var showDeliveryOrderPage by rememberSaveable { mutableStateOf(false) }
-    var toastMessage by remember { mutableStateOf<String?>(null) }
+    val notifCenter = LocalNotifCenter.current
+    var pdfFailure by remember { mutableStateOf<String?>(null) }
+    // Uang yang harus dikembalikan sesudah pembatalan: menetap, juga setelah HP diputar.
+    var reversalNote by rememberSaveable { mutableStateOf<String?>(null) }
     var customerPhone by remember(uiState.transaction?.customerId) { mutableStateOf<String?>(null) }
 
     val tx = uiState.transaction
@@ -112,22 +116,12 @@ internal fun DetailStrukRoute(
         }
     }
 
-    LaunchedEffect(uiState.message) {
-        uiState.message?.let {
-            toastMessage = it
-            viewModel.clearMessage()
-        }
-    }
+    NotifOnce(uiState.notice, viewModel::clearNotice) { it }
     LaunchedEffect(reversal.done) {
         if (kasir == null) reversal.done?.let {
-            toastMessage = it.message()
+            notifCenter?.show(it.notif())
+            reversalNote = it.message().takeIf { _ -> it.wasUncertain || it.returned.isNotEmpty() }
             reversalActions.dismissDone()
-        }
-    }
-    LaunchedEffect(toastMessage) {
-        if (toastMessage != null) {
-            delay(2400L)
-            toastMessage = null
         }
     }
 
@@ -160,9 +154,12 @@ internal fun DetailStrukRoute(
             data = invoiceData,
             onBack = { showInvoiceA5Page = false },
             onSharePdf = {
-                shareInvoiceA5Pdf(context, invoiceData) { msg -> toastMessage = msg }
+                pdfFailure = null
+                shareInvoiceA5Pdf(context, invoiceData) { msg -> pdfFailure = msg }
             },
             onPrintPdf = { printInvoiceA5Pdf(context, invoiceData) },
+            failure = pdfFailure,
+            onCloseFailure = { pdfFailure = null },
         )
         return
     }
@@ -229,13 +226,15 @@ internal fun DetailStrukRoute(
         canPayReceivable = canPayReceivable,
         canOpenCustomer = canOpenCustomer,
         canReorder = canReorder,
-        toastMessage = toastMessage,
+        failure = uiState.failure,
+        note = reversalNote,
+        onCloseFailure = viewModel::dismissFailure,
+        onCloseNote = { reversalNote = null },
         onBack = onBack,
         onRetry = viewModel::reload,
         onCopyReceiptNo = { receiptNo ->
             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
             clipboard?.setPrimaryClip(ClipData.newPlainText("Nomor struk", receiptNo))
-            toastMessage = "Nomor struk disalin"
         },
         // Tetap gunakan alur lama WA / Faktur PDF / Surat jalan / Bagikan / Cetak sampai T3.
         onWhatsAppClick = { showWhatsAppDialog = true },
@@ -305,8 +304,7 @@ internal fun DetailStrukRoute(
             initialPhone = customerPhone,
             sourceHelperText = sourceHelper,
             isTablet = isTablet,
-            onCopied = { toastMessage = "Pesan struk disalin" },
-            onOpened = { displayPhone -> toastMessage = formatWhatsAppOpenedToast(displayPhone) },
+            onOpened = { displayPhone -> notifCenter?.show(whatsAppOpenedNotif(displayPhone)) },
             onDismiss = { showWhatsAppDialog = false },
         )
     }

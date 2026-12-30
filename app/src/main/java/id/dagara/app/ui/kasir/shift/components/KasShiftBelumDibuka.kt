@@ -47,7 +47,7 @@ internal fun ShiftOpening(state: KasShiftUiState, last: LastShift?, colors: Daga
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         ShiftWarnings(state, colors, onAction)
         last?.closedByOther?.let {
-            ShiftNotice(KeuanganIcons.Alert, "Shift Anda sudah ditutup", "${it.text(state.now, state.zone)} Buka shift baru untuk berjualan lagi.", "kas-shift-ditutup-orang-lain", colors)
+            ShiftNotice(KeuanganIcons.Alert, "Shift kamu sudah ditutup", "${it.text(state.now, state.zone)} Buka shift baru untuk berjualan lagi.", "kas-shift-ditutup-orang-lain", colors)
         }
         ShiftCard(colors) {
             Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {

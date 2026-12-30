@@ -112,7 +112,7 @@ internal fun PersetujuanPemilikSheet(
         KasirSummaryCard(request.title, request.subject, "−${request.amount.toRupiahText()}", colors)
         when {
             isRejected -> ApprovalNotice("Pemilik menolak diskon ini", "Diskonnya tidak dipasang.", colors)
-            state.isUnreachable -> ApprovalNotice("Butuh internet", "PIN pemilik diperiksa oleh server. Diskonnya belum dipasang.", colors)
+            state.isUnreachable -> ApprovalNotice("Butuh internet", "PIN pemilik hanya bisa diperiksa saat ada internet. Diskonnya belum dipasang.", colors)
             hasNoOwner -> ApprovalNotice("Belum ada pemilik aktif", "Tidak ada yang bisa menyetujui diskon ini.", colors)
             else -> {
                 KasirFieldNote(

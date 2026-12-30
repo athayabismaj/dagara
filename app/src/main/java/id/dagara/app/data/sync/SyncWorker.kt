@@ -153,7 +153,7 @@ class SyncWorker(
                                 failedCount = 0,
                                 includedFailed = includeFailed,
                                 hasMorePending = false,
-                                reason = result.error.message,
+                                reason = "Coba lagi sebentar lagi.",
                             )
                         )
                     } else if (runAttemptCount >= MAX_RETRY_ATTEMPTS) {

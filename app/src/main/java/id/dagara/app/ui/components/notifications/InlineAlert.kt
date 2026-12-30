@@ -3,7 +3,6 @@ package id.dagara.app.ui.components.notifications
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -132,31 +131,4 @@ fun InlineAlert(
             testTag = actionTestTag,
         )
     }
-}
-
-/**
- * Bottom-docked alert reserved strictly for Owner screens where a full-screen load fails
- * while previously loaded data remains visible.
- */
-@Composable
-fun BoxScope.OwnerDockedInlineAlert(
-    title: String = "Gagal memuat data",
-    description: String? = null,
-    isTablet: Boolean = false,
-    isRetrying: Boolean = false,
-    onRetry: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    InlineAlert(
-        title = title,
-        description = description,
-        tone = NotificationTone.ERROR,
-        actionLabel = "Coba lagi",
-        isRetrying = isRetrying,
-        onRetry = onRetry,
-        elevated = true,
-        modifier = modifier
-            .align(Alignment.BottomCenter)
-            .padding(start = 16.dp, end = 16.dp, bottom = if (isTablet) 24.dp else 96.dp),
-    )
 }

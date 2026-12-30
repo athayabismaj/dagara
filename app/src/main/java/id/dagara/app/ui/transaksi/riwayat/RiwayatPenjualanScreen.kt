@@ -41,7 +41,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.dagara.app.data.model.CashTransaction
 import id.dagara.app.data.transactions.PhoneSaleState
-import id.dagara.app.ui.auth.AlertType
 import id.dagara.app.ui.auth.AppAlert
 import id.dagara.app.ui.components.RefreshableContent
 import id.dagara.app.ui.common.LocalBusinessZone
@@ -235,6 +234,7 @@ internal fun RiwayatPenjualanScreen(
                                     LocalPendingTransactionsCard(
                                         transactions = state.localPendingTransactions,
                                         message = state.localSyncMessage,
+                                        messageIsSuccess = state.localSyncSucceeded,
                                         bulkProgressMessage = state.bulkSyncProgressMessage,
                                         isBulkSyncing = state.isBulkSyncing,
                                         onSyncClick = onSyncLocalClick,
@@ -416,7 +416,6 @@ internal fun RiwayatPenjualanScreen(
         }
 
         AppAlert(
-            type = AlertType.Error,
             title = "Gagal memuat riwayat",
             message = state.error.orEmpty(),
             actionLabel = "Coba lagi",

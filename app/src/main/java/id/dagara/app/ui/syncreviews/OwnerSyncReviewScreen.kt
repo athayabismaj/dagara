@@ -42,6 +42,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.dagara.app.data.repository.v1.OwnerSyncReviewItem
 import id.dagara.app.ui.components.RefreshableContent
+import id.dagara.app.ui.components.notifications.Notif
+import id.dagara.app.ui.components.notifications.NotifKind
+import id.dagara.app.ui.components.notifications.NotifOnce
 import id.dagara.app.ui.components.notifications.isReduceMotionEnabled
 import id.dagara.app.ui.dashboard.owner.OwnerBerandaDimens
 import id.dagara.app.ui.keuangan.components.KeuanganIcons
@@ -50,7 +53,6 @@ import id.dagara.app.ui.keuangan.shared.ActiveFilterChipsRow
 import id.dagara.app.ui.keuangan.shared.EmptyStateBlock
 import id.dagara.app.ui.keuangan.shared.HeaderIconButton
 import id.dagara.app.ui.keuangan.shared.KeuanganTabBar
-import id.dagara.app.ui.keuangan.shared.KeuanganToast
 import id.dagara.app.ui.keuangan.shared.ListCard
 import id.dagara.app.ui.keuangan.shared.SkeletonCard
 import id.dagara.app.ui.keuangan.shared.formatDateWithYear
@@ -68,7 +70,6 @@ import id.dagara.app.ui.theme.DarkDagaraColors
 import id.dagara.app.ui.theme.LightDagaraColors
 import id.dagara.app.ui.theme.rememberDagaraColors
 import java.time.LocalDate
-import kotlinx.coroutines.delay
 
 internal enum class SyncReviewTab(val status: String, val label: String) {
     PENDING("PENDING", "Menunggu"),
@@ -105,12 +106,7 @@ internal fun OwnerSyncReviewScreen(
 
     BackHandler(onBack = actions.onBack)
     DagaraSystemBarAppearance(lightStatusBars = !colors.isDark, lightNavigationBars = !colors.isDark)
-    LaunchedEffect(state.message) {
-        if (state.message != null) {
-            delay(TOAST_MILLIS)
-            actions.onMessageShown()
-        }
-    }
+    NotifOnce(state.message, actions.onMessageShown) { Notif(NotifKind.TERTAHAN, "Data sudah tidak ada", "Daftarnya diperbarui") }
 
     BoxWithConstraints(modifier.fillMaxSize().background(colors.latar).testTag("owner-sync-review-screen")) {
         val isTablet = maxWidth >= OwnerBerandaDimens.hpBreakpoint
@@ -130,9 +126,6 @@ internal fun OwnerSyncReviewScreen(
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) { reviewList(state, today, isTablet, gutter, reduceMotion, colors, actions) }
             }
-        }
-        state.message?.let {
-            KeuanganToast(it, isTablet, colors, "sync-review-toast", Modifier.align(Alignment.TopCenter))
         }
         if (filterOpen) {
             SyncReviewFilterSheet(

@@ -1,5 +1,7 @@
 package id.dagara.app.ui.hutang
 
+import id.dagara.app.ui.keuangan.shared.NEEDS_INTERNET_TITLE
+import id.dagara.app.ui.keuangan.shared.HUTANG_NEEDS_INTERNET
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -138,8 +140,8 @@ internal fun HutangBayarScreen(
                 Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                     EmptyStateBlock(
                         icon = KeuanganIcons.Alert,
-                        title = "Nota belum bisa dimuat",
-                        message = state.loadError,
+                        title = if (state.isOnline) "Nota belum bisa dimuat" else NEEDS_INTERNET_TITLE,
+                        message = if (state.isOnline) state.loadError else HUTANG_NEEDS_INTERNET,
                         actionLabel = "Coba lagi",
                         onAction = onRetryLoad,
                         colors = colors,
@@ -160,7 +162,8 @@ internal fun HutangBayarScreen(
                     item(key = "pay-head") {
                         TagihanPartyHeader(
                             name = state.supplierName.ifBlank { "Supplier" },
-                            subtitle = state.loadError?.takeIf { state.invoices.isEmpty() } ?: "Sisa hutang ${formatRupiahFull(state.totalSupplierRemaining)}",
+                            subtitle = state.loadError?.takeIf { state.invoices.isEmpty() }?.let { if (state.isOnline) it else "Nota belum bisa dimuat" }
+                                ?: "Sisa hutang ${formatRupiahFull(state.totalSupplierRemaining)}",
                             colors = colors,
                             modifier = Modifier.padding(bottom = 16.dp),
                         )
@@ -183,7 +186,7 @@ internal fun HutangBayarScreen(
                     } else if (!state.isOnline) {
                         item(key = "pay-offline") {
                             TagihanPayOfflineBanner(
-                                message = "Pembayaran hutang memerlukan koneksi internet. Sambungkan jaringan lalu coba lagi.",
+                                message = HUTANG_NEEDS_INTERNET,
                                 colors = colors,
                                 testTag = "hutang-bayar-offline-banner",
                             )
@@ -251,6 +254,7 @@ internal fun HutangBayarScreen(
 
             TagihanPayBottomBar(
                 isOnline = state.isOnline,
+                hasNotes = state.invoices.isNotEmpty(),
                 isSubmitting = state.isSubmitting,
                 canSubmit = state.canSubmit,
                 enteredAmount = state.enteredAmount,

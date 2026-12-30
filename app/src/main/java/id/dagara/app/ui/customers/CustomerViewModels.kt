@@ -62,7 +62,7 @@ class CustomerListViewModel(
                     }
                 }
                 is RepositoryResult.Error -> setLoadError(result.message)
-                is RepositoryResult.Exception -> setLoadError("Koneksi bermasalah. Pelanggan gagal dimuat.")
+                is RepositoryResult.Exception -> setLoadError("Daftar pelanggan belum bisa dimuat. Coba lagi.")
             }
         }
     }
@@ -115,13 +115,12 @@ class CustomerListViewModel(
                     _uiState.update {
                         it.copy(
                             isMutating = false,
-                            message = "Pelanggan ${customer.name} berhasil dinonaktifkan."
                         )
                     }
                     loadCustomers()
                 }
                 is RepositoryResult.Error -> setActionError(result.message)
-                is RepositoryResult.Exception -> setActionError("Pelanggan gagal dinonaktifkan karena koneksi bermasalah.")
+                is RepositoryResult.Exception -> setActionError("Pelanggan belum berhasil dinonaktifkan. Coba lagi.")
             }
         }
     }
@@ -187,7 +186,7 @@ class CustomerFormViewModel(
                     _uiState.update { it.copy(isSaving = false, isSaved = true) }
                 }
                 is RepositoryResult.Error -> setSaveError(result.message)
-                is RepositoryResult.Exception -> setSaveError("Koneksi bermasalah. Pelanggan gagal disimpan.")
+                is RepositoryResult.Exception -> setSaveError("Pelanggan belum berhasil disimpan. Coba lagi.")
             }
         }
     }
@@ -210,7 +209,7 @@ class CustomerFormViewModel(
                     }
                 }
                 is RepositoryResult.Error -> setLoadError(result.message)
-                is RepositoryResult.Exception -> setLoadError("Koneksi bermasalah. Detail pelanggan gagal dimuat.")
+                is RepositoryResult.Exception -> setLoadError("Detail pelanggan belum bisa dimuat. Coba lagi.")
             }
         }
     }
@@ -252,7 +251,7 @@ class CustomerDetailViewModel(
                     _uiState.update { it.copy(customer = result.data, isLoading = false) }
                 }
                 is RepositoryResult.Error -> setLoadError(result.message)
-                is RepositoryResult.Exception -> setLoadError("Koneksi bermasalah. Detail pelanggan gagal dimuat.")
+                is RepositoryResult.Exception -> setLoadError("Detail pelanggan belum bisa dimuat. Coba lagi.")
             }
         }
     }
@@ -297,7 +296,7 @@ class CustomerDetailViewModel(
                     _uiState.update {
                         it.copy(
                             isMutating = false,
-                            actionErrorMessage = "Pelanggan gagal diaktifkan karena koneksi bermasalah.",
+                            actionErrorMessage = "Pelanggan belum berhasil diaktifkan. Coba lagi.",
                             isNotFoundError = false
                         )
                     }
@@ -340,9 +339,9 @@ class CustomerDetailViewModel(
                 }
                 is RepositoryResult.Exception -> {
                     val msg = if (stayOnDetail) {
-                        "Pelanggan gagal dinonaktifkan kembali karena koneksi bermasalah."
+                        "Pelanggan belum berhasil dinonaktifkan lagi. Coba lagi."
                     } else {
-                        "Pelanggan gagal dinonaktifkan karena koneksi bermasalah."
+                        "Pelanggan belum berhasil dinonaktifkan. Coba lagi."
                     }
                     _uiState.update {
                         it.copy(

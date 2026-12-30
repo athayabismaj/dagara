@@ -39,7 +39,7 @@ class V1DocumentSettingsRepository(
             safeApiCall { settingsApi.getDocumentSettings() }.toRepositoryResult { envelope ->
                 val dto = envelope.data ?: return@toRepositoryResult RepositoryResult.Error(
                     code = "DOCUMENT_SETTINGS_EMPTY",
-                    message = "Pengaturan dokumen tidak ditemukan di server.",
+                    message = "Pengaturan dokumen belum ada. Coba lagi.",
                 )
                 val mapped = dto.toDomain()
                 persistLocally(tenantId, mapped)

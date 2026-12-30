@@ -107,7 +107,7 @@ class BarangMasukScreenshotTest {
         DarkDagaraColors,
         formState().copy(
             phase = SavePhase.UNCONFIRMED,
-            notice = SaveNotice("Belum dipastikan tersimpan", "Koneksi terputus sebelum server menjawab. Isian dikunci.", isWarning = true),
+            notice = SaveNotice("Belum dipastikan tersimpan", "Internet putus, jadi belum pasti tersimpan. Isian dikunci.", isWarning = true),
         ),
     )
 

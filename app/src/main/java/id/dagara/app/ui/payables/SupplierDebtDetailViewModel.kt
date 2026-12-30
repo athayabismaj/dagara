@@ -237,7 +237,7 @@ internal class SupplierDebtDetailViewModel(
         val state = _uiState.value
         val payable = state.selectedPayable ?: return
         val amount = parseWholeRupiahInput(state.paymentAmountInput)
-            ?: return setActionError("Nominal pembayaran wajib diisi dengan angka valid.")
+            ?: return setActionError("Isi jumlah pembayaran dengan angka.")
 
         if (amount <= BigDecimal.ZERO) return setActionError("Nominal pembayaran harus lebih dari nol.")
         if (amount > payable.remainingAmount) return setActionError("Pembayaran tidak boleh melebihi sisa utang.")
@@ -298,7 +298,7 @@ internal class SupplierDebtDetailViewModel(
 
                 is RepositoryResult.Exception -> {
                     paymentCoordinator.onException(payable.id, draft, draftJson)
-                    setActionError("Pembayaran gagal dicatat karena koneksi bermasalah.")
+                    setActionError("Pembayaran belum pasti tercatat. Cek dulu riwayat pembayaran sebelum mencoba lagi.")
                 }
             }
         }
@@ -360,7 +360,7 @@ internal class SupplierDebtDetailViewModel(
                 is RepositoryResult.Exception -> _uiState.update {
                     it.copy(
                         isReversingPayment = false,
-                        reverseErrorMessage = "Pembatalan pembayaran gagal karena koneksi bermasalah.",
+                        reverseErrorMessage = "Pembayaran belum pasti dibatalkan. Cek dulu riwayat pembayaran sebelum mencoba lagi.",
                     )
                 }
             }

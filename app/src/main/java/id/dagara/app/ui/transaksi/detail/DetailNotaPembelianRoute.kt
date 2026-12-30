@@ -6,9 +6,7 @@ import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
@@ -23,9 +21,9 @@ import id.dagara.app.data.repository.PurchasingRepository
 import id.dagara.app.data.session.SessionUser
 import id.dagara.app.navigation.AppAccessPolicy
 import id.dagara.app.navigation.AppCapability
+import id.dagara.app.ui.components.notifications.NotifOnce
 import id.dagara.app.ui.produk.shared.OnScreenResumed
 import id.dagara.app.ui.produk.shared.OnScreenReturned
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 
 internal class DetailNotaPembelianDependencies(
@@ -56,9 +54,6 @@ internal fun DetailNotaPembelianRoute(
     onSupplierProfileClick: (String) -> Unit,
     onPayDebtClick: (supplierId: String, payableId: String?) -> Unit,
     correction: DetailNotaCorrectionNavigation,
-    /** Mis. "Barang masuk tersimpan (PO-…)" dari form yang baru ditutup. */
-    savedMessage: String? = null,
-    onSavedMessageShown: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val canManagePayables = remember(sessionUser) {
@@ -102,39 +97,16 @@ internal fun DetailNotaPembelianRoute(
     LaunchedEffect(void.result) { void.result?.let(viewModel::showVoided) }
     LaunchedEffect(void.reloadCount) { if (void.reloadCount > 0) viewModel.loadDetail() }
     LaunchedEffect(state.purchase) { state.purchase?.let(voidViewModel::onPurchaseLoaded) }
-    var toastMessage by remember { mutableStateOf<String?>(null) }
-
-    LaunchedEffect(void.message) {
-        void.message?.let {
-            toastMessage = it
-            voidViewModel.messageShown()
-        }
-    }
-
-    LaunchedEffect(savedMessage) {
-        savedMessage?.let {
-            toastMessage = it
-            onSavedMessageShown()
-        }
-    }
-
-    LaunchedEffect(toastMessage) {
-        if (toastMessage != null) {
-            delay(2400L)
-            toastMessage = null
-        }
-    }
+    NotifOnce(void.notice, voidViewModel::noticeShown) { it }
 
     DetailNotaPembelianScreen(
         state = state,
         canManagePayables = canManagePayables,
-        toastMessage = toastMessage,
         onBack = onBack,
         onRetry = viewModel::loadDetail,
         onCopyInvoice = { no ->
             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
             clipboard?.setPrimaryClip(ClipData.newPlainText("Nomor nota", no))
-            toastMessage = "Nomor nota disalin"
         },
         onSupplierClick = { supplierId, isUnpaid ->
             if (isUnpaid && canManagePayables) {

@@ -193,6 +193,7 @@ internal fun ShiftDitutupSheet(session: CashSession, state: KasShiftUiState, onA
         if (session.isEstimate) {
             KasirFieldNote("Belum semuanya masuk server, jadi selisihnya masih bisa berubah. Datanya terkirim sendiri saat tersambung.", "kas-hasil-perkiraan", colors)
         }
+        state.failure?.let { KasirFieldNote(it, "kas-hasil-gagal", colors, isError = true) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             KasirOutlineButton(
                 if (state.isPrinting) "Mencetak…" else "Cetak slip", { onAction(KasShiftAction.PrintSlip) }, "kas-hasil-cetak", colors, Modifier.weight(1f),

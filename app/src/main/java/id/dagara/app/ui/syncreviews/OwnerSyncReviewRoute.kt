@@ -13,7 +13,7 @@ import id.dagara.app.data.repository.v1.OwnerSyncReviewRepository
 import id.dagara.app.ui.receivables.CustomerSelectionDialog
 import id.dagara.app.ui.syncreviews.components.SyncReviewSheetActions
 
-/** [stockSavedMessage] terisi sekali setelah Sesuaikan stok yang dibuka dari sini tersimpan. */
+/** [stockAdjusted] benar sekali setelah Sesuaikan stok yang dibuka dari sini tersimpan. */
 @Composable
 fun OwnerSyncReviewRoute(
     repository: OwnerSyncReviewRepository,
@@ -21,17 +21,17 @@ fun OwnerSyncReviewRoute(
     customerRepository: CustomerRepository,
     onBack: () -> Unit,
     onAdjustStock: (productId: String, outletId: String?) -> Unit,
-    stockSavedMessage: String?,
-    onStockSavedMessageShown: () -> Unit,
+    stockAdjusted: Boolean,
+    onStockAdjustedHandled: () -> Unit,
     viewModel: OwnerSyncReviewViewModel = viewModel(factory = OwnerSyncReviewViewModel.factory(repository, stockChecker)),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var pickingCustomer by rememberSaveable { mutableStateOf(false) }
 
-    LaunchedEffect(stockSavedMessage) {
-        if (stockSavedMessage != null) {
+    LaunchedEffect(stockAdjusted) {
+        if (stockAdjusted) {
             viewModel.onStockAdjusted()
-            onStockSavedMessageShown()
+            onStockAdjustedHandled()
         }
     }
 

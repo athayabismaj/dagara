@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -42,7 +41,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -62,17 +60,23 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.dagara.app.BuildConfig
 import id.dagara.app.DagaraApplication
 import id.dagara.app.data.sync.OfflineStatus
+import id.dagara.app.ui.auth.ASK_OWNER_NOTIF
 import id.dagara.app.ui.auth.ForgotPinEntryState
 import id.dagara.app.ui.auth.ForgotPinViewModel
 import id.dagara.app.ui.auth.LocalOwnerSwitchTenant
 import id.dagara.app.ui.auth.LogoutConfirmation
 import id.dagara.app.ui.common.LocalStoreIdentity
 import id.dagara.app.ui.common.displayStoreName
+import id.dagara.app.ui.components.notifications.LocalNotifCenter
+import id.dagara.app.ui.components.notifications.Notif
+import id.dagara.app.ui.components.notifications.NotifKind
+import id.dagara.app.ui.components.notifications.NotifOnce
+import id.dagara.app.ui.components.notifications.PIN_SAVED
+import id.dagara.app.ui.components.notifications.notifContentArea
 import id.dagara.app.ui.dashboard.admin.AdminDestination
 import id.dagara.app.ui.dashboard.admin.LocalAdminDestinationNavigator
 import id.dagara.app.ui.dashboard.owner.DashboardNavDestination
@@ -107,8 +111,8 @@ internal fun ProfileRoute(
     onNavigateToForgotPassword: (String) -> Unit = {},
     onNavigateToResetPin: () -> Unit = {},
     forgotPinViewModel: ForgotPinViewModel? = null,
-    externalToastMessage: String? = null,
-    onConsumeExternalToast: () -> Unit = {},
+    pinWasReset: Boolean = false,
+    onPinResetShown: () -> Unit = {},
     isOnlineOverride: Boolean? = null,
 ) {
     val uiState by profileViewModel.uiState.collectAsStateWithLifecycle()
@@ -155,23 +159,10 @@ internal fun ProfileRoute(
     var showLogoutConfirm by remember { mutableStateOf(false) }
     var isCopiedIconActive by remember { mutableStateOf(false) }
     var copySequence by remember { mutableIntStateOf(0) }
-    var toastState by remember { mutableStateOf<ProfileToastState?>(null) }
-    var nextToastId by remember { mutableLongStateOf(1L) }
+    val notifCenter = LocalNotifCenter.current
+    var forgotPinFailure by remember { mutableStateOf<String?>(null) }
 
-    fun showToast(message: String, tone: ProfileToastTone = ProfileToastTone.INFO) {
-        toastState = ProfileToastState(
-            id = nextToastId++,
-            message = message,
-            tone = tone,
-        )
-    }
-
-    LaunchedEffect(externalToastMessage) {
-        if (!externalToastMessage.isNullOrBlank()) {
-            showToast(externalToastMessage, ProfileToastTone.SUCCESS)
-            onConsumeExternalToast()
-        }
-    }
+    NotifOnce(Unit.takeIf { pinWasReset }, onPinResetShown) { PIN_SAVED }
 
     LaunchedEffect(copySequence) {
         if (copySequence > 0) {
@@ -186,7 +177,7 @@ internal fun ProfileRoute(
             profileViewModel.consumePasswordChanged()
             profileViewModel.clearMessage()
             activeSheet = null
-            showToast("Kata sandi diganti.", ProfileToastTone.SUCCESS)
+            notifCenter?.show(PASSWORD_CHANGED)
         }
     }
 
@@ -195,7 +186,7 @@ internal fun ProfileRoute(
             profileViewModel.consumePinChanged()
             profileViewModel.clearMessage()
             activeSheet = null
-            showToast("PIN baru tersimpan.", ProfileToastTone.SUCCESS)
+            notifCenter?.show(PIN_SAVED)
         }
     }
 
@@ -207,7 +198,11 @@ internal fun ProfileRoute(
     LaunchedEffect(forgotPinEntryState.noticeId, forgotPinEntryState.noticeMessage) {
         val notice = forgotPinEntryState.noticeMessage
         if (!notice.isNullOrBlank()) {
-            showToast(notice, ProfileToastTone.INFO)
+            if (activeSheet == ProfileCredentialSheet.PIN) {
+                forgotPinFailure = notice
+            } else {
+                notifCenter?.show(Notif(NotifKind.INFO, "Lupa PIN", notice))
+            }
             forgotPinViewModel?.consumeEntryNotice()
         }
     }
@@ -215,6 +210,7 @@ internal fun ProfileRoute(
     LaunchedEffect(forgotPinUiState?.shouldNavigateToResetScreen) {
         if (forgotPinUiState?.shouldNavigateToResetScreen == true) {
             forgotPinViewModel.consumeNavigationToResetScreen()
+            activeSheet = null
             onNavigateToResetPin()
         }
     }
@@ -245,12 +241,11 @@ internal fun ProfileRoute(
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
         clipboard?.setPrimaryClip(ClipData.newPlainText("ID pengguna", model.userId))
         copySequence++
-        showToast("ID pengguna disalin.", ProfileToastTone.SUCCESS)
     }
 
     fun handleOpenPasswordSheet() {
         if (!isOnline) {
-            showToast("Butuh koneksi internet.")
+            notifCenter?.show(NEEDS_INTERNET)
             return
         }
         profileViewModel.clearMessage()
@@ -259,15 +254,15 @@ internal fun ProfileRoute(
 
     fun handleOpenPinSheet() {
         if (!isOnline) {
-            showToast("Butuh koneksi internet.")
+            notifCenter?.show(NEEDS_INTERNET)
             return
         }
         profileViewModel.clearMessage()
+        forgotPinFailure = null
         activeSheet = ProfileCredentialSheet.PIN
     }
 
     val colors = rememberDagaraColors()
-    val reduceMotion = rememberProfileReduceMotion()
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val isTablet = maxWidth >= ProfileDimens.hpBreakpoint
@@ -305,18 +300,6 @@ internal fun ProfileRoute(
             colors = colors,
         )
 
-        ProfileToastBanner(
-            toast = toastState,
-            onDismiss = { toastState = null },
-            colors = colors,
-            reduceMotion = reduceMotion,
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .statusBarsPadding()
-                .padding(top = 12.dp, start = 16.dp, end = 16.dp)
-                .zIndex(20f),
-        )
-
         if (showLogoutConfirm) {
             LogoutConfirmation(
                 onDismiss = { showLogoutConfirm = false },
@@ -343,9 +326,9 @@ internal fun ProfileRoute(
                     },
                     onForgotPasswordClick = {
                         if (!model.isOwner) {
-                            showToast("Minta pemilik mengatur ulang sandi")
+                            notifCenter?.show(ASK_OWNER_NOTIF)
                         } else if (!isOnline) {
-                            showToast("Butuh koneksi internet.")
+                            notifCenter?.show(NEEDS_INTERNET)
                         } else {
                             activeSheet = null
                             profileViewModel.clearMessage()
@@ -361,12 +344,15 @@ internal fun ProfileRoute(
                 ProfileChangePinSheet(
                     isTablet = isTablet,
                     isSaving = uiState.isSaving,
-                    serverErrorMessage = uiState.error,
+                    serverErrorMessage = forgotPinFailure ?: uiState.error,
                     pinRejectedAtStep1 = uiState.pinRejectedAtStep1,
                     pinLockedTriggered = uiState.pinLockedTriggered,
                     forceLogoutTriggered = uiState.forceLogoutTriggered,
                     colors = colors,
-                    onInputChanged = profileViewModel::clearMessage,
+                    onInputChanged = {
+                        forgotPinFailure = null
+                        profileViewModel.clearMessage()
+                    },
                     onConsumeOutcomes = profileViewModel::consumePinSheetOutcomes,
                     onDismiss = {
                         if (!uiState.isSaving) {
@@ -380,16 +366,18 @@ internal fun ProfileRoute(
                     },
                     onForgotPinClick = {
                         if (!isOnline) {
-                            showToast("Butuh koneksi internet.")
+                            notifCenter?.show(NEEDS_INTERNET)
                         } else {
-                            activeSheet = null
+                            forgotPinFailure = null
                             profileViewModel.clearMessage()
                             if (forgotPinViewModel != null) {
+                                // Lembar tetap terbuka sampai kodenya terkirim, supaya gagalnya terbaca di situ.
                                 forgotPinViewModel.requestStartForgotPin(
                                     isOnline = isOnline,
                                     fromProfile = true,
                                 )
                             } else {
+                                activeSheet = null
                                 onNavigateToResetPin()
                             }
                         }
@@ -491,7 +479,8 @@ internal fun ProfileScreen(
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .fillMaxHeight(),
+                    .fillMaxHeight()
+                    .notifContentArea(isShortHeader = true),
             ) {
                 ProfileTopHeader(
                     title = "Profil",

@@ -55,11 +55,12 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import id.dagara.app.ui.components.window.Dialog
 import id.dagara.app.data.model.CashExpense
 import id.dagara.app.data.model.CashSession
 import id.dagara.app.data.model.isCashUncounted
 import id.dagara.app.ui.common.typeRupiah
+import id.dagara.app.ui.components.notifications.FailureBox
+import id.dagara.app.ui.components.window.Dialog
 import id.dagara.app.ui.kasharian.ShiftStatusTone
 import id.dagara.app.ui.kasharian.differenceAmount
 import id.dagara.app.ui.kasharian.displayCashAmount
@@ -98,6 +99,8 @@ internal fun ShiftDetailSheet(
     onPrintReport: (CashSession) -> Unit,
     onRequestForceClose: (CashSession) -> Unit,
     hasChangesFailed: Boolean = false,
+    failure: String? = null,
+    onCloseFailure: () -> Unit = {},
 ) {
     val isUncounted = session.isCashUncounted
     val isOpen = session.isOpenShift()
@@ -443,6 +446,10 @@ internal fun ShiftDetailSheet(
                     )
                 }
             }
+        }
+
+        failure?.let {
+            FailureBox(it, colors, Modifier.padding(horizontal = 24.dp, vertical = 8.dp), "detail-shift-failure", onClose = onCloseFailure)
         }
 
         if (!isOpen) {

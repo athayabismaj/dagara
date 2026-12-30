@@ -552,7 +552,7 @@ class ReceiptTerminalSequenceTest {
         advanceUntilIdle()
         assertEquals(0, checkoutRepo.previewCalls)
         assertEquals(0, checkoutRepo.submittedCommands.size)
-        val onlineErr = (vm.uiState.value.errorEvent as UiText.DynamicString).value
+        val onlineErr = (vm.uiState.value.failure as UiText.DynamicString).value
         assertTrue(onlineErr.contains("belum terdaftar"))
 
         // Offline blocked without creating local tx
@@ -560,7 +560,7 @@ class ReceiptTerminalSequenceTest {
         vm.prepareCheckout()
         advanceUntilIdle()
         assertEquals(0, database.transactionDao().getNonDeletedForCashier("kasir-A").size)
-        val offlineErr = (vm.uiState.value.errorEvent as UiText.DynamicString).value
+        val offlineErr = (vm.uiState.value.failure as UiText.DynamicString).value
         assertTrue(offlineErr.contains("belum terdaftar"))
     }
 
@@ -587,7 +587,7 @@ class ReceiptTerminalSequenceTest {
     }
 
     @Test
-    fun cashierDeviceViewModel_suggestsNextCodeAndShowsServerWarningAfterMove() = runTest(dispatcher) {
+    fun cashierDeviceViewModel_suggestsNextCodeAndWarnsAboutOldPhoneAfterMove() = runTest(dispatcher) {
         fakeTerminalState.myTerminal = null
         fakeTerminalState.allTerminals = listOf(
             PosTerminalDto("t1", "01", "dev-1", "Kasir 1", isActive = true),
@@ -614,11 +614,34 @@ class ReceiptTerminalSequenceTest {
         vm.moveToThisDevice("01", "HP Pengganti")
         advanceUntilIdle()
         assertEquals("01", vm.uiState.value.ownCode)
-        assertTrue(vm.uiState.value.moveWarning?.contains("dev-1") == true)
+        assertEquals(
+            "Kode 01 sekarang dipakai HP ini. Transaksi yang belum terkirim di HP lama akan ditolak.",
+            vm.uiState.value.moveWarning,
+        )
 
         vm.setActive("02", false)
         advanceUntilIdle()
         assertEquals(false, vm.uiState.value.devices?.first { it.terminalCode == "02" }?.isActive)
+    }
+
+    @Test
+    fun cashierDeviceViewModel_checkingAnUnregisteredPhoneReportsAProblem() = runTest(dispatcher) {
+        fakeTerminalState.myTerminal = null
+        val manager = buildSequenceManager()
+        val terminalApi = FakeSeqTerminalV1Api(fakeTerminalState)
+        val vm = CashierDeviceViewModel(
+            sequenceManager = manager,
+            terminalRepository = V1TerminalRepository({ terminalApi }, manager::getDeviceId, dispatcher),
+            canManageDevices = false,
+        )
+        advanceUntilIdle()
+        assertNull(vm.uiState.value.error)
+
+        vm.refresh()
+        advanceUntilIdle()
+
+        assertEquals(TerminalReceiptSequenceManager.TERMINAL_NOT_REGISTERED_MESSAGE, vm.uiState.value.error)
+        assertFalse(vm.uiState.value.isRefreshed)
     }
 
     @Test

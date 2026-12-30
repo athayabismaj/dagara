@@ -34,7 +34,7 @@ class V1StockAdjustmentRepository(
         val card = envelope.data
         // Stok dan outlet tidak boleh ditebak: angka ini menjadi dasar stok akhir yang dikirim.
         if (total == null || card == null || card.outletId.isBlank()) {
-            invalid("Stok dari server tidak lengkap. Coba lagi.")
+            invalid("Stok belum termuat lengkap. Coba lagi.")
         } else {
             RepositoryResult.Success(card.toPosition(total))
         }
@@ -79,7 +79,7 @@ class V1StockAdjustmentRepository(
         val total = envelope.stockListMeta()?.total
         val rows = envelope.data
         if (total == null || rows == null) {
-            invalid("Riwayat penyesuaian dari server tidak lengkap. Coba lagi.")
+            invalid("Riwayat penyesuaian belum termuat lengkap. Coba lagi.")
         } else {
             RepositoryResult.Success(StockAdjustmentRecordPage(rows.map { it.toRecord() }, hasMore = page.toLong() * PAGE_SIZE < total))
         }

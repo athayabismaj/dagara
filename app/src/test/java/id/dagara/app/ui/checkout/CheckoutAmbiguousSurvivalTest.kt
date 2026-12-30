@@ -205,7 +205,7 @@ class CheckoutAmbiguousSurvivalTest {
         assertFalse(vm.uiState.value.hasAmbiguousCheckout)
         assertTrue(vm.uiState.value.cartItems.isEmpty())
         assertNotNull(database.pendingSubmissionDao().get("kasir-1", PendingSubmissionScopes.CHECKOUT))
-        assertEquals(UiText.DynamicString(UNREADABLE_ORDER_MESSAGE), vm.uiState.value.errorEvent)
+        assertTrue(vm.uiState.value.hasUnreadableOrder)
 
         nowMillis += 73L * 60L * 60L * 1000L
         buildVm(FakeAmbiguousCheckoutRepository())

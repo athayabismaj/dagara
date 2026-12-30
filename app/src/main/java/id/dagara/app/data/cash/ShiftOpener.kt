@@ -51,7 +51,7 @@ class ShiftOpener(
             ShiftSendResult.Sent -> confirmed(cashierId, saved)
             ShiftSendResult.OtherShiftOpen -> if (withdraw(saved)) takenElsewhere(cashierId) else OpenShiftResult.OnPhone(saved, false)
             is ShiftSendResult.NotSaved ->
-                if (withdraw(saved)) OpenShiftResult.Refused(refusalText(sent)) else OpenShiftResult.OnPhone(saved, false)
+                if (withdraw(saved)) OpenShiftResult.Refused(UserFacingErrorMapper.message(code = sent.code)) else OpenShiftResult.OnPhone(saved, false)
             ShiftSendResult.Settled -> OpenShiftResult.OnPhone(saved, isUnreachable = false)
             ShiftSendResult.Unknown -> OpenShiftResult.OnPhone(saved, isUnreachable = true)
         }
@@ -81,22 +81,19 @@ class ShiftOpener(
     private suspend fun takenElsewhere(cashierId: String): OpenShiftResult = when (val found = finder.find(cashierId)) {
         is ActiveShift.OnServer -> continued(found.session)
         is ActiveShift.OnPhone -> OpenShiftResult.OnPhone(found.session, isUnreachable = false)
-        else -> OpenShiftResult.Refused("Shift Anda masih terbuka di perangkat lain. Tutup dulu di sana.")
+        else -> OpenShiftResult.Refused("Shift kamu masih terbuka di HP lain. Tutup dulu di sana.")
     }
 
     private suspend fun withdraw(shift: LocalCashSessionEntity): Boolean = shifts?.withdrawUnsentOpening(shift.localId) == true
 
     private fun ActiveShift.Unknown.isUnreachable() = ServerUnavailabilityClassifier.isServerUnavailable(failure)
 
-    private fun refusalText(sent: ShiftSendResult.NotSaved): String =
-        UserFacingErrorMapper.message(code = sent.code, backendMessage = sent.message)
-
     private fun RepositoryResult<*>.messageText(): String =
         (this as? RepositoryResult.Error)?.message ?: UserFacingErrorMapper.message()
 }
 
 fun shiftOnOtherTerminalMessage(session: CashSession): String {
-    val number = session.sessionNumber?.takeIf(String::isNotBlank)?.let { "Shift $it" } ?: "Shift Anda"
+    val number = session.sessionNumber?.takeIf(String::isNotBlank)?.let { "Shift $it" } ?: "Shift kamu"
     val terminal = session.terminalCode?.trim()?.takeIf(String::isNotEmpty)?.let { "perangkat $it" } ?: "perangkat lain"
     return "$number masih terbuka di $terminal. Tutup dulu di sana."
 }

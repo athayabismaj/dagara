@@ -215,7 +215,7 @@ class KategoriSatuanBehaviorTest {
     // ---- Tambah / ubah ----
 
     @Test
-    fun addValidatesThenSavesWithToastAndNewRow() {
+    fun addValidatesThenSavesAndShowsNewRow() {
         val repo = FakeKategoriSatuanRepository()
         setScreen(repo = repo)
         openAdd()
@@ -231,13 +231,10 @@ class KategoriSatuanBehaviorTest {
         assertTrue(repo.created.isEmpty())
 
         composeRule.onNodeWithTag("kategori-satuan-name-input").performTextReplacement("Keramik & Lantai")
-        // Nyala baris baru 2,4 detik; jam dihentikan supaya toast belum hilang saat diperiksa.
-        composeRule.mainClock.autoAdvance = false
         composeRule.onNodeWithTag("kategori-satuan-submit").performClick()
-        composeRule.mainClock.advanceTimeBy(500)
+        composeRule.waitForIdle()
         assertEquals(listOf("Keramik & Lantai" to null), repo.created)
         composeRule.onNodeWithTag("kategori-satuan-form").assertDoesNotExist()
-        composeRule.onNodeWithText("Kategori ditambahkan.").assertExists()
         row("c-new-1").assertExists()
     }
 
@@ -307,7 +304,7 @@ class KategoriSatuanBehaviorTest {
     }
 
     @Test
-    fun deleteConfirmRemovesRowWithToast() {
+    fun deleteConfirmRemovesRow() {
         val repo = FakeKategoriSatuanRepository()
         setScreen(repo = repo)
         openDeleteDialogFor("c-3") // Cat & Pelapis
@@ -315,13 +312,11 @@ class KategoriSatuanBehaviorTest {
         composeRule.onNodeWithText("Hapus kategori?").assertExists()
         composeRule.onNode(hasText("Ini tidak bisa dibatalkan.", substring = true)).assertExists()
 
-        composeRule.mainClock.autoAdvance = false
         composeRule.onNodeWithTag("kategori-satuan-delete-confirm").performClick()
-        composeRule.mainClock.advanceTimeBy(500)
+        composeRule.waitForIdle()
         assertEquals(listOf("c-3"), repo.deleted)
         composeRule.onNodeWithTag("kategori-satuan-delete-dialog").assertDoesNotExist()
         composeRule.onNodeWithTag("kategori-satuan-form").assertDoesNotExist()
-        composeRule.onNodeWithText("Kategori dihapus.").assertExists()
         row("c-3").assertDoesNotExist()
     }
 

@@ -147,7 +147,7 @@ fun SupplierSelectionDialog(
                 isLoading = false
             }
             is RepositoryResult.Exception -> {
-                loadError = "Koneksi bermasalah. Gagal memuat supplier."
+                loadError = "Daftar supplier belum bisa dimuat. Coba lagi."
                 isLoading = false
             }
         }
@@ -408,7 +408,7 @@ fun SupplierSelectionDialog(
                                                     isLoading = false
                                                 }
                                                 is RepositoryResult.Exception -> {
-                                                    loadError = "Koneksi bermasalah. Gagal memuat supplier."
+                                                    loadError = "Daftar supplier belum bisa dimuat. Coba lagi."
                                                     isLoading = false
                                                 }
                                             }
@@ -725,7 +725,7 @@ private fun QuickAddSupplierDialog(
                             }
                             is RepositoryResult.Exception -> {
                                 isSaving = false
-                                errorMessage = "Gagal menyimpan supplier. Periksa koneksi."
+                                errorMessage = "Supplier belum berhasil disimpan. Coba lagi."
                             }
                         }
                     }

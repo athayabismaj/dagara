@@ -62,7 +62,7 @@ internal fun syncReviewIssue(error: RepositoryResult.Error, review: OwnerSyncRev
         "SYNC_REVIEW_INPUT_REQUIRED" -> if ("customerId" in details.texts("requiredInput")) {
             SyncReviewIssue(SyncReviewIssueKind.NEEDS_CUSTOMER, "Pilih pelanggan untuk mencatat sisa tagihannya.")
         } else {
-            tryAgain("Server meminta data tambahan. Perbarui aplikasi, lalu coba lagi.")
+            tryAgain("Aplikasinya perlu diperbarui. Perbarui dulu, lalu coba lagi.")
         }
         "CUSTOMER_NOT_FOUND" ->
             SyncReviewIssue(SyncReviewIssueKind.NEEDS_CUSTOMER, "Pelanggan itu tidak ditemukan. Pilih pelanggan lain.")
@@ -90,7 +90,7 @@ internal fun syncReviewIssue(error: RepositoryResult.Error, review: OwnerSyncRev
         )
         "RECEIPT_NUMBER_CONFLICT", "CONFLICT" -> tryAgain("Ada data lain yang baru berubah. $NOT_DECIDED Coba terima lagi.")
         "VALIDATION_ERROR", "INVALID_REQUEST" ->
-            SyncReviewIssue(SyncReviewIssueKind.INVALID_NOTE, "Server menolak isian ini. Periksa catatannya, lalu coba lagi.")
+            SyncReviewIssue(SyncReviewIssueKind.INVALID_NOTE, "Isian ini belum diterima. Periksa catatannya, lalu coba lagi.")
         else -> tryAgain(if (status == 429) purchaseWaitMessage(error) else error.message)
     }
 }

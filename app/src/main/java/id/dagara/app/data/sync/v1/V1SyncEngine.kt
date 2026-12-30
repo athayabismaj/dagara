@@ -10,6 +10,7 @@ import id.dagara.app.data.local.stock.StockRecheck
 import id.dagara.app.data.remote.ApiEnvelope
 import id.dagara.app.data.remote.ApiErrorParser
 import id.dagara.app.data.remote.ServerUnavailabilityClassifier
+import id.dagara.app.data.remote.UserFacingErrorMapper
 import id.dagara.app.data.remote.v1.CashierSyncReviewDto
 import id.dagara.app.data.remote.v1.SyncResponseDataDto
 import id.dagara.app.data.remote.v1.SyncV1Api
@@ -138,7 +139,7 @@ class V1SyncEngine(
             SyncHttpResult.Unreadable(e.message.orEmpty())
         } catch (e: Exception) {
             SyncHttpResult.Network(
-                e.message ?: "Koneksi ke server gagal.",
+                "Internet bermasalah. Akan dicoba lagi otomatis.",
                 neverLeftPhone = ServerUnavailabilityClassifier.neverLeftPhone(RepositoryResult.Exception(e)),
             )
         }
@@ -357,7 +358,13 @@ class V1SyncEngine(
         return SyncHttpResult.Error(
             httpStatus = code(),
             code = parsed.code,
-            message = parsed.message,
+            // Pesan server tidak disimpan: teksnya tampil di layar kirim, jadi dipilih dari error.code.
+            message = UserFacingErrorMapper.message(
+                httpStatus = code(),
+                code = parsed.code,
+                retryAfterSeconds = parsed.retryAfterSeconds,
+                parsedError = parsed,
+            ),
             details = parsed.details,
             retryAfterSeconds = parsed.retryAfterSeconds,
         )

@@ -46,7 +46,7 @@ class EditHargaScreenshotTest {
         phase = SavePhase.UNCONFIRMED,
         notice = PriceNotice(
             "Belum dipastikan tersimpan",
-            "Koneksi terputus sebelum server menjawab. Isian dikunci supaya harga tidak tersimpan dua kali. " +
+            "Internet putus, jadi belum pasti tersimpan. Isian dikunci supaya harga tidak tersimpan dua kali. " +
                 "Ketuk Periksa lagi untuk memastikannya.",
         ),
     )
@@ -102,7 +102,7 @@ class EditHargaScreenshotTest {
     fun hpOffline() = capture(
         "hp_offline_gelap",
         DarkDagaraColors,
-        EditHargaUiState(isLoading = false, loadError = "Edit harga butuh internet supaya harganya yang terbaru. Periksa koneksi, lalu coba lagi."),
+        EditHargaUiState(isLoading = false, loadError = "Edit harga butuh internet supaya harganya yang terbaru. Periksa internet, lalu coba lagi."),
     )
 
     @Test @Config(qualifiers = "w820dp-h1180dp-mdpi")

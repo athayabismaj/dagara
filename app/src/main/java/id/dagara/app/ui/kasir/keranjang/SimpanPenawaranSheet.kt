@@ -96,7 +96,7 @@ internal fun SimpanPenawaranSheet(
         state.quotationError?.let { KasirFieldNote(it, "penawaran-galat", colors, isError = true) }
         if (state.isQuotationSaveUncertain && !isSaving) {
             KasirFieldNote(
-                "Jawaban server tidak sampai, jadi penawaran ini belum pasti tersimpan. Aplikasi tidak mengirimnya ulang. " +
+                "Belum ada jawaban dari Dagara, jadi penawaran ini belum pasti tersimpan. Aplikasi tidak mengirimnya ulang. " +
                     "Periksa daftar penawaran dulu; simpan lagi hanya bila belum ada di sana.",
                 "penawaran-belum-pasti",
                 colors,

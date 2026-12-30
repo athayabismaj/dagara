@@ -1,5 +1,6 @@
 package id.dagara.app.ui.kasir.shift
 
+import id.dagara.app.ui.components.notifications.Notif
 import androidx.compose.runtime.Immutable
 import id.dagara.app.data.cash.CashEntryCategories
 import id.dagara.app.data.cash.LastShift
@@ -102,9 +103,6 @@ internal sealed interface KasShiftSheet {
 internal enum class KasShiftQuestion { OPEN_WITHOUT_CASH, COUNTED_ZERO, PRINTER_NOT_SET }
 
 @Immutable
-internal data class KasShiftMessage(val text: String, val isError: Boolean = false)
-
-@Immutable
 internal data class KasShiftUiState(
     val page: KasShiftPage = KasShiftPage.Loading,
     val canOpenShift: Boolean = true,
@@ -122,7 +120,10 @@ internal data class KasShiftUiState(
     val question: KasShiftQuestion? = null,
     /** Galat isian di lembar yang terbuka, atau di Buka shift bila tidak ada lembar. */
     val error: String? = null,
-    val message: KasShiftMessage? = null,
+    /** Pop up notif yang belum dikirim ke layar. */
+    val notice: Notif? = null,
+    /** Kegagalan yang menetap di halaman sampai ditutup atau dicoba lagi. */
+    val failure: String? = null,
     val now: Instant = Instant.EPOCH,
     val zone: ZoneId = ZoneId.of("Asia/Jakarta"),
 ) {
@@ -158,7 +159,8 @@ internal sealed interface KasShiftAction {
     data object Answer : KasShiftAction
     data object DismissQuestion : KasShiftAction
     data object DismissSheet : KasShiftAction
-    data object DismissMessage : KasShiftAction
+    data object DismissNotice : KasShiftAction
+    data object DismissFailure : KasShiftAction
 }
 
 /** "Rp 1.506.000", atau "Rp •••••" selama ikon mata tertutup. */

@@ -13,7 +13,6 @@ import id.dagara.app.ui.common.resolveBusinessZoneId
 import id.dagara.app.ui.produk.shared.OnScreenResumed
 import id.dagara.app.ui.produk.shared.OutletChoiceViewModel
 import id.dagara.app.ui.produk.shared.ProdukSidebarHost
-import id.dagara.app.ui.produk.shared.rememberSavedToast
 import id.dagara.app.ui.statussinkron.OnSyncSucceeded
 import id.dagara.app.ui.theme.rememberDagaraColors
 
@@ -35,8 +34,6 @@ internal fun MutasiStokRoute(
     catalogRepository: ProductCatalogRepository,
     inventoryRepository: InventoryRepository,
     navigation: MutasiStokNavigation,
-    savedMessage: String?,
-    onSavedMessageShown: () -> Unit,
 ) {
     val viewModel: MutasiStokViewModel = viewModel(
         factory = MutasiStokViewModel.factory(
@@ -77,8 +74,6 @@ internal fun MutasiStokRoute(
             ),
             outlets = outlets,
             sidebar = sidebar,
-            toast = rememberSavedToast(savedMessage),
-            onConsumeToast = onSavedMessageShown,
             colors = colors,
         )
     }

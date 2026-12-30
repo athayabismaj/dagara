@@ -261,7 +261,7 @@ class AdminOperationalAuditViewModel(
                     }
                 }
                 is RepositoryResult.Exception -> {
-                    val message = result.throwable.message ?: "Terjadi kesalahan saat memuat log audit"
+                    val message = "Riwayat aktivitas belum bisa dimuat. Coba lagi."
                     _uiState.update {
                         if (append) {
                             it.copy(isLoadingMore = false, loadMoreError = message)

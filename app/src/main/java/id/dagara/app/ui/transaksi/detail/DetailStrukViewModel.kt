@@ -23,13 +23,15 @@ import id.dagara.app.data.sync.v1.OfflineSyncActions
 import id.dagara.app.data.transactions.PhoneSaleState
 import id.dagara.app.data.transactions.PhoneSalesReader
 import id.dagara.app.data.transactions.TransactionReversalSubmitter
-import java.util.UUID
+import id.dagara.app.ui.components.notifications.Notif
+import id.dagara.app.ui.components.notifications.NotifKind
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.UUID
 
 @Immutable
 internal data class DetailStrukUiState(
@@ -47,7 +49,10 @@ internal data class DetailStrukUiState(
     val isLocalUnsyncedReceipt: Boolean = false,
     val phoneState: PhoneSaleState? = null,
     val isSyncing: Boolean = false,
-    val message: String? = null,
+    /** Pop up notif yang belum dikirim. */
+    val notice: Notif? = null,
+    /** Kegagalan mengirim nota ini; menetap sampai ditutup. */
+    val failure: String? = null,
 ) {
     val isServerActionsDisabled: Boolean get() = isNetworkOffline || isOfflineData || isLocalUnsyncedReceipt
 
@@ -159,19 +164,24 @@ internal class DetailStrukViewModel(
         val localId = transactionId?.let(LocalTransactionRouteId::parseLocalIdOrNull) ?: return
         val actions = syncActions ?: return
         if (_uiState.value.isSyncing) return
-        _uiState.update { it.copy(isSyncing = true, message = null) }
+        _uiState.update { it.copy(isSyncing = true, failure = null) }
         viewModelScope.launch {
-            val message = when (val result = actions.syncEntity(SyncEntityType.TRANSACTION, localId)) {
-                OfflineItemSyncResult.Synced -> "Transaksi terkirim."
-                OfflineItemSyncResult.InReview -> "Transaksi menunggu keputusan pemilik."
-                is OfflineItemSyncResult.Pending -> result.message
-                is OfflineItemSyncResult.Failed -> result.message
+            val result = actions.syncEntity(SyncEntityType.TRANSACTION, localId)
+            _uiState.update {
+                when (result) {
+                    OfflineItemSyncResult.Synced -> it.copy(isSyncing = false, notice = Notif(NotifKind.BERHASIL, "Transaksi terkirim"))
+                    OfflineItemSyncResult.InReview ->
+                        it.copy(isSyncing = false, notice = Notif(NotifKind.INFO, "Menunggu keputusan pemilik"))
+                    is OfflineItemSyncResult.Pending -> it.copy(isSyncing = false, failure = result.message)
+                    is OfflineItemSyncResult.Failed -> it.copy(isSyncing = false, failure = result.message)
+                }
             }
-            _uiState.update { it.copy(isSyncing = false, message = message) }
         }
     }
 
-    fun clearMessage() = _uiState.update { it.copy(message = null) }
+    fun clearNotice() = _uiState.update { it.copy(notice = null) }
+
+    fun dismissFailure() = _uiState.update { it.copy(failure = null) }
 
     private suspend fun isOffline() = _uiState.value.isNetworkOffline || offlineStatusRepository?.isEffectivelyOffline() == true
 
@@ -214,7 +224,7 @@ internal class DetailStrukViewModel(
     private fun showError(result: RepositoryResult<*>) {
         val error = result as? RepositoryResult.Error
         val message = when {
-            error == null -> "Koneksi bermasalah. Struk gagal dimuat."
+            error == null -> "Struk belum bisa dimuat. Periksa internet, lalu coba lagi."
             // Server hanya memberi kasir detail transaksinya sendiri.
             error.code == "FORBIDDEN" && actorRole.trim().equals("KASIR", ignoreCase = true) -> OTHER_CASHIER_NOTE
             else -> error.message

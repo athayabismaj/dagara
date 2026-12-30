@@ -24,7 +24,6 @@ import id.dagara.app.ui.produk.shared.OnScreenResumed
 import id.dagara.app.ui.produk.shared.OutletChoiceViewModel
 import id.dagara.app.ui.produk.shared.ProdukSidebarHost
 import id.dagara.app.ui.produk.shared.rememberProdukSearchState
-import id.dagara.app.ui.produk.shared.rememberSavedToast
 import id.dagara.app.ui.statussinkron.OnSyncSucceeded
 import id.dagara.app.ui.theme.rememberDagaraColors
 import java.time.LocalDate
@@ -49,8 +48,6 @@ internal fun StokRoute(
     startTab: StokTab,
     restockOnly: Boolean,
     navigation: StokNavigation,
-    savedMessage: String?,
-    onSavedMessageShown: () -> Unit,
 ) {
     val canSeeValue = user.canSeeStockValue()
     val stock: StokViewModel = viewModel(
@@ -143,8 +140,6 @@ internal fun StokRoute(
             outlets = outlets,
             sidebar = sidebar,
             pending = pending,
-            toast = rememberSavedToast(savedMessage),
-            onConsumeToast = onSavedMessageShown,
             listState = if (tab == StokTab.OPNAME) opnameList else stockList,
             colors = colors,
         )

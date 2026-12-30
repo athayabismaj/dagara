@@ -446,7 +446,7 @@ class KasShiftViewModelTest {
         start()
         act(KasShiftAction.PrintSlip)
         assertEquals(running!!.id, printed.single().id)
-        assertFalse(state.message!!.isError)
+        assertNull(state.failure)
         printResult = PrinterResult.Error("", PrinterErrorReason.NOT_CONFIGURED)
         act(KasShiftAction.PrintSlip)
         assertEquals(KasShiftQuestion.PRINTER_NOT_SET, state.question)

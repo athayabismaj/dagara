@@ -57,7 +57,6 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import id.dagara.app.data.remote.UserFacingErrorMapper
-import id.dagara.app.ui.auth.AlertType
 import id.dagara.app.ui.auth.AppAlert
 import id.dagara.app.ui.common.typeRupiah
 import id.dagara.app.ui.customers.CUSTOMER_FIELD_ADDRESS
@@ -206,9 +205,6 @@ internal fun OwnerTambahPelangganRoute(
 
     LaunchedEffect(uiState.isSaved) {
         if (uiState.isSaved) {
-            OwnerCustomerToastBridge.setPendingSuccess(
-                if (isEditMode) "Perubahan pelanggan disimpan" else "Pelanggan ditambahkan"
-            )
             onSavedReset()
             onBack()
         }
@@ -392,7 +388,6 @@ internal fun OwnerTambahPelangganRoute(
         val showGenericToast = serverTarget == TambahPelangganServerTarget.GENERIC_TOAST && !dismissedToast
         if (showNetworkToast || showGenericToast) {
             AppAlert(
-                type = AlertType.Error,
                 title = if (showNetworkToast) "Tidak dapat terhubung" else "Gagal menyimpan pelanggan",
                 message = uiState.errorMessage.orEmpty(),
                 actionLabel = if (showNetworkToast) "Coba lagi" else null,
@@ -874,7 +869,7 @@ internal fun OwnerTambahPelangganPhoneErrorPreview() {
             creditLimitDigits = "1500000",
             paymentTermDigits = "14",
             address = "Jl. Merdeka No. 12",
-            phoneError = "Nomor HP tidak valid.",
+            phoneError = "Nomor HP belum benar. Isi 10 sampai 13 angka, diawali 08 atau 62.",
             onContractorChange = {},
             onNameChange = {},
             onPhoneChange = {},

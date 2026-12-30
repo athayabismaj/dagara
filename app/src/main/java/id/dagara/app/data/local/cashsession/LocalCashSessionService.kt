@@ -37,7 +37,7 @@ class LocalCashSessionService(
         openingNote: String? = null,
     ): LocalCashSessionResult {
         if (!AppAccessPolicy.canOpenCashSession(roleProvider())) {
-            return LocalCashSessionResult.Failed("Hanya kasir yang dapat membuka sesi kas.")
+            return LocalCashSessionResult.Failed("Hanya kasir yang bisa membuka shift.")
         }
         val validationError = validateOpenInput(cashierUserId, startingCash)
             ?: validateSingleOpenSession(cashierUserId)
@@ -91,7 +91,7 @@ class LocalCashSessionService(
                 LocalCashSessionResult.Success(session)
             }
         }.getOrElse { error ->
-            LocalCashSessionResult.Failed(error.message ?: "Sesi kas lokal gagal dibuka.")
+            LocalCashSessionResult.Failed(error.message.takeIf { error is IllegalArgumentException || error is IllegalStateException } ?: "Shift belum berhasil dibuka. Coba lagi.")
         }
     }
 
@@ -103,7 +103,7 @@ class LocalCashSessionService(
         closingCash: BigDecimal,
         closingNote: String? = null
     ): LocalCashSessionResult {
-        if (localId <= 0L) return LocalCashSessionResult.Failed("Sesi kas lokal belum valid.")
+        if (localId <= 0L) return LocalCashSessionResult.Failed("Shift belum siap. Buka ulang halaman, lalu coba lagi.")
         if (closingCash < BigDecimal.ZERO) {
             return LocalCashSessionResult.Failed("Kas fisik akhir tidak boleh kurang dari nol.")
         }
@@ -114,9 +114,9 @@ class LocalCashSessionService(
         return runCatching {
             database.withTransaction {
                 val session = database.cashSessionDao().getByLocalId(localId)
-                    ?: return@withTransaction LocalCashSessionResult.Failed("Sesi kas lokal tidak ditemukan.")
+                    ?: return@withTransaction LocalCashSessionResult.Failed("Shift tidak ditemukan. Buka ulang halaman.")
                 if (!session.status.equals(CASH_SESSION_OPEN, ignoreCase = true)) {
-                    return@withTransaction LocalCashSessionResult.Failed("Sesi kas lokal sudah ditutup.")
+                    return@withTransaction LocalCashSessionResult.Failed("Shift sudah ditutup.")
                 }
 
                 val maxTx = database.transactionDao().getMaxOccurredAtByCashSession(localId) ?: 0L
@@ -159,13 +159,13 @@ class LocalCashSessionService(
                 LocalCashSessionResult.Success(closedSession)
             }
         }.getOrElse { error ->
-            LocalCashSessionResult.Failed(error.message ?: "Sesi kas lokal gagal ditutup.")
+            LocalCashSessionResult.Failed(error.message.takeIf { error is IllegalArgumentException || error is IllegalStateException } ?: "Shift belum berhasil ditutup. Coba lagi.")
         }
     }
 
     suspend fun validateSingleOpenSession(cashierUserId: String): String? {
-        if (cashierUserId.isBlank()) return "Kasir sesi lokal belum valid."
-        return if (openShiftOf(cashierUserId) != null) "Masih ada sesi kas lokal yang terbuka." else null
+        if (cashierUserId.isBlank()) return "Akun kasir belum terbaca. Masuk lagi, lalu coba lagi."
+        return if (openShiftOf(cashierUserId) != null) "Masih ada shift yang terbuka. Tutup dulu." else null
     }
 
     suspend fun find(localId: Long): LocalCashSessionEntity? = database.cashSessionDao().getByLocalId(localId)
@@ -189,7 +189,7 @@ class LocalCashSessionService(
     }
 
     private fun validateOpenInput(cashierUserId: String, startingCash: BigDecimal): String? {
-        if (cashierUserId.isBlank()) return "Kasir sesi lokal belum valid."
+        if (cashierUserId.isBlank()) return "Akun kasir belum terbaca. Masuk lagi, lalu coba lagi."
         if (startingCash < BigDecimal.ZERO) return "Modal awal tidak boleh kurang dari nol."
         if (!startingCash.isWholeRupiah()) return "Modal awal harus rupiah bulat."
         return null

@@ -61,7 +61,7 @@ internal fun transactionActionErrorMessage(code: String, fallback: String): Stri
     "SESSION_NOT_OPEN" -> "Buka shift dulu untuk refund."
     "STOCK_INSUFFICIENT" -> "Stok tidak mencukupi untuk memproses tindakan ini."
     "STOCK_VERSION_CONFLICT" -> "Stok sedang diperbarui. Coba lagi."
-    "TRANSACTION_NOT_FOUND" -> "Transaksi tidak ditemukan di server."
+    "TRANSACTION_NOT_FOUND" -> "Transaksi tidak ditemukan. Muat ulang riwayat."
     else -> fallback
 }
 

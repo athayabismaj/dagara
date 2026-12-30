@@ -247,8 +247,6 @@ internal fun NavGraphBuilder.dashboardGraph(
                             onNewPurchaseClick = {
                                 navController.navigate(AppRoute.IncomingGoodsForm.createRoute()) { launchSingleTop = true }
                             },
-                            savedMessage = entry.savedProductMessage().value,
-                            onSavedMessageShown = entry::clearProductMessage,
                             onSelectPrimaryTab = { dest ->
                                 when (dest) {
                                     DashboardNavDestination.BERANDA ->
@@ -368,7 +366,6 @@ internal fun NavGraphBuilder.dashboardGraph(
                 val pinResetSuccess by backStackEntry.savedStateHandle
                     .getStateFlow("profile_pin_reset_success", false)
                     .collectAsState()
-                val externalToast = if (pinResetSuccess) "PIN baru tersimpan." else null
 
                 val onLogout = { signOut(authViewModel, sessionManager, navController) }
                 KasirSettingsShell(KasirSettingsUser(sessionUser.name, sessionUser.role, onLogout), rememberDagaraColors()) {
@@ -390,8 +387,8 @@ internal fun NavGraphBuilder.dashboardGraph(
                             }
                         },
                         forgotPinViewModel = forgotPinViewModel,
-                        externalToastMessage = externalToast,
-                        onConsumeExternalToast = {
+                        pinWasReset = pinResetSuccess,
+                        onPinResetShown = {
                             backStackEntry.savedStateHandle["profile_pin_reset_success"] = false
                         },
                     )
@@ -447,14 +444,10 @@ internal fun NavGraphBuilder.dashboardGraph(
                 val pinResetSuccess by backStackEntry.savedStateHandle
                     .getStateFlow("profile_pin_reset_success", false)
                     .collectAsState()
-                val externalToast = when {
-                    editSaved -> "Profil tersimpan."
-                    pinResetSuccess -> "PIN baru tersimpan."
-                    else -> null
-                }
                 LaunchedEffect(editSaved) {
                     if (editSaved) {
                         profileViewModel.loadProfile()
+                        backStackEntry.savedStateHandle["profile_edit_saved"] = false
                     }
                 }
 
@@ -504,9 +497,8 @@ internal fun NavGraphBuilder.dashboardGraph(
                         }
                     },
                     forgotPinViewModel = forgotPinViewModel,
-                    externalToastMessage = externalToast,
-                    onConsumeExternalToast = {
-                        backStackEntry.savedStateHandle["profile_edit_saved"] = false
+                    pinWasReset = pinResetSuccess,
+                    onPinResetShown = {
                         backStackEntry.savedStateHandle["profile_pin_reset_success"] = false
                     },
                 )
@@ -653,8 +645,6 @@ internal fun NavGraphBuilder.dashboardGraph(
                         navController.navigate(AppRoute.SupplierDebtPaymentForm.createRoute(supplierId, payableId)) { launchSingleTop = true }
                     },
                     correction = navController.detailNotaCorrection(purchaseId),
-                    savedMessage = backStackEntry.savedProductMessage().value,
-                    onSavedMessageShown = backStackEntry::clearProductMessage,
                 )
             }
         }

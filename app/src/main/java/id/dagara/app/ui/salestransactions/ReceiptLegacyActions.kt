@@ -1,5 +1,6 @@
 package id.dagara.app.ui.salestransactions
 
+import id.dagara.app.ui.kasir.shared.printProblemText
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -34,8 +35,6 @@ import id.dagara.app.data.remote.dto.ReceiptBankAccountDto
 import id.dagara.app.ui.common.displayContactLine
 import id.dagara.app.ui.common.displayReceiptSubtitle
 import id.dagara.app.ui.common.displayReceiptTitle
-import id.dagara.app.ui.components.notifications.AppNotifier
-import id.dagara.app.ui.kasir.berhasil.WAITING_FOR_LABELS_TEXT
 import id.dagara.app.ui.dashboard.owner.formatIndonesianDateShort
 import java.io.FileOutputStream
 import java.math.BigDecimal
@@ -63,12 +62,10 @@ internal fun BigDecimal?.formatReceiptMoney(): String {
 internal fun copyReceiptNumberToClipboard(
     context: Context,
     receiptNumber: String,
-    notifier: AppNotifier? = null,
 ) {
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
     val clip = ClipData.newPlainText("Nomor Struk", receiptNumber)
     clipboard?.setPrimaryClip(clip)
-    notifier?.success("Nomor struk disalin: $receiptNumber", key = "copy_receipt")
 }
 
 internal fun shareReceiptText(
@@ -241,8 +238,9 @@ internal fun printTransactionReceipt(
     transaction: CashTransactionDetail,
     coroutineScope: CoroutineScope? = null,
     storeConfig: CachedStoreConfig = CachedStoreConfig(),
-    notifier: AppNotifier? = null,
-    onFeedback: ((String, Boolean) -> Unit)? = null,
+    onWaitingForLabels: () -> Unit = {},
+    /** Sebabnya untuk ditulis menetap; keberhasilan tidak dikabarkan karena kertasnya keluar. */
+    onFailure: (String) -> Unit = {},
 ) {
     val app = context.applicationContext as? id.dagara.app.DagaraApplication
     val printer = app?.appContainer?.receiptPrinter
@@ -254,30 +252,13 @@ internal fun printTransactionReceipt(
 
     val scope = coroutineScope ?: CoroutineScope(Dispatchers.Main)
     scope.launch {
-        if (printer.isWaitingForLabels) {
-            onFeedback?.invoke(WAITING_FOR_LABELS_TEXT, false) ?: notifier?.info(WAITING_FOR_LABELS_TEXT, key = "print_receipt")
-        }
+        if (printer.isWaitingForLabels) onWaitingForLabels()
         val result = printer.print(transaction)
-        when (result) {
-            is PrinterResult.Success -> {
-                if (onFeedback != null) {
-                    onFeedback("Struk berhasil dicetak ke printer.", false)
-                } else {
-                    notifier?.success("Struk berhasil dicetak ke printer.", key = "print_receipt")
-                }
-            }
-            is PrinterResult.Error -> {
-                if (result.reason == PrinterErrorReason.SYSTEM_ONLY) {
-                    printTransactionReceiptPdf(context, transaction, storeConfig, isReprint = printer.isReprint(transaction))
-                } else if (onFeedback != null) {
-                    onFeedback(result.message, true)
-                } else {
-                    notifier?.error(
-                        title = result.message,
-                        key = "print_receipt_error",
-                        bypassServerDownSuppression = true,
-                    )
-                }
+        if (result is PrinterResult.Error) {
+            if (result.reason == PrinterErrorReason.SYSTEM_ONLY) {
+                printTransactionReceiptPdf(context, transaction, storeConfig, isReprint = printer.isReprint(transaction))
+            } else {
+                onFailure(printProblemText(result.reason))
             }
         }
     }
@@ -341,7 +322,7 @@ internal class TransactionReceiptPrintAdapter(
             FileOutputStream(destination.fileDescriptor).use(document::writeTo)
             callback.onWriteFinished(arrayOf(PageRange.ALL_PAGES))
         } catch (error: Exception) {
-            callback.onWriteFailed(error.message ?: "Faktur gagal dicetak")
+            callback.onWriteFailed("Faktur belum bisa dicetak. Coba lagi.")
         } finally {
             document.close()
         }

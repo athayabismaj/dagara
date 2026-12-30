@@ -48,7 +48,7 @@ internal data class EditHargaUiState(
     /** Data terbaru belum berhasil dimuat setelah bentrok; menyimpan pasti ditolak lagi. */
     val needsReload: Boolean = false,
     /** Terisi sekali setelah server memastikan harga tersimpan. */
-    val savedMessage: String? = null,
+    val isSaved: Boolean = false,
 ) {
     val check: PriceFormCheck
         get() = if (base != null && form != null) checkPriceForm(form, base) else PriceFormCheck()
@@ -64,7 +64,7 @@ internal data class EditHargaUiState(
 
     /** Status yang belum pasti tersimpan di perangkat, jadi layar boleh ditinggalkan. */
     val asksBeforeLeaving: Boolean
-        get() = phase == SavePhase.IDLE && savedMessage == null && base != null && form != null && hasUnsavedInput(form, base)
+        get() = phase == SavePhase.IDLE && !isSaved && base != null && form != null && hasUnsavedInput(form, base)
 }
 
 /** Disimpan di perangkat sebelum permintaan dikirim, supaya layar terkunci lagi walau aplikasi ditutup. */

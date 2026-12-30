@@ -20,7 +20,7 @@ internal fun validateOpeningSupplierDebtInput(
 ): Result<OpeningSupplierDebtInput> = runCatching {
     require(supplierId.isNotBlank()) { "Supplier aktif wajib dipilih." }
     val amount = parseWholeRupiahInput(amountInput)
-        ?: error("Nominal hutang wajib diisi dengan angka valid.")
+        ?: error("Isi jumlah hutang dengan angka.")
     require(amount > BigDecimal.ZERO) { "Nominal hutang harus lebih dari nol." }
     require(amount.scale() <= 2) { "Nominal hutang maksimal dua angka desimal." }
     val debtDate = parseOpeningSupplierDebtDate(debtDateInput, "Tanggal hutang")

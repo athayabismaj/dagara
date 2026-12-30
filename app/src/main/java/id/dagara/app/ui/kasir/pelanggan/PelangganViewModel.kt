@@ -1,5 +1,7 @@
 package id.dagara.app.ui.kasir.pelanggan
 
+import id.dagara.app.ui.components.notifications.NotifKind
+import id.dagara.app.ui.components.notifications.Notif
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -34,7 +36,8 @@ internal data class PelangganUiState(
     val isAdding: Boolean = false,
     val isSaving: Boolean = false,
     val saveError: String? = null,
-    val message: String? = null,
+    /** Pop up notif yang belum dikirim ke layar. */
+    val notice: Notif? = null,
 )
 
 @Immutable
@@ -135,14 +138,16 @@ internal class PelangganViewModel(
             if (result is RepositoryResult.Success) {
                 setAdding(false)
                 loader.add(result.data)
-                val name = result.data.name
-                val text = if (result.data.isUnsent) "Pelanggan \"$name\" disimpan di HP dan dikirim saat tersambung." else "Pelanggan \"$name\" disimpan."
-                own.update { it.copy(message = text) }
+                // Baris barunya sudah terlihat; yang perlu dikabarkan hanya bahwa belum terkirim.
+                if (result.data.isUnsent) {
+                    val notice = Notif(NotifKind.INFO, "Pelanggan disimpan di HP", "Dikirim saat ada internet")
+                    own.update { it.copy(notice = notice) }
+                }
             }
         }
     }
 
-    fun clearMessage() = own.update { it.copy(message = null) }
+    fun clearNotice() = own.update { it.copy(notice = null) }
 
     companion object {
         private const val SALES_SHOWN = 3

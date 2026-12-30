@@ -47,7 +47,7 @@ internal class CheckoutLocalCommandAssembler(
         }
 
         val lookupService = lookupService
-            ?: return LocalCheckoutCommandBuildResult.Failed("Lookup data lokal belum tersedia.")
+            ?: return LocalCheckoutCommandBuildResult.Failed("Data di HP ini belum siap. Nyalakan internet, lalu coba lagi.")
 
         val activeSession = state.activeCashSession
             ?: return LocalCheckoutCommandBuildResult.Failed("Shift belum terbuka di HP ini. Buka shift dulu.")
@@ -58,7 +58,7 @@ internal class CheckoutLocalCommandAssembler(
 
         val cashSessionLocalId = activeSession.localId
             ?: lookupService.findCashSessionByServerId(activeSession.serverId)?.localId
-            ?: return LocalCheckoutCommandBuildResult.Failed("Shift belum tersimpan di HP ini. Sambungkan internet lalu coba lagi.")
+            ?: return LocalCheckoutCommandBuildResult.Failed("Shift belum tersimpan di HP ini. Nyalakan internet, lalu coba lagi.")
 
         val selectedCustomer = state.selectedCustomer
         if (OfflineCheckoutPayloadPlanner.hasManualDiscount(state)) {
@@ -70,19 +70,19 @@ internal class CheckoutLocalCommandAssembler(
 
         val customerLookup = selectedCustomer?.let { customer -> lookupService.findCustomer(customer.id) }
         if (selectedCustomer != null && customerLookup == null) {
-            return LocalCheckoutCommandBuildResult.Failed("Data lokal pelanggan ${selectedCustomer.name} belum tersedia.")
+            return LocalCheckoutCommandBuildResult.Failed("Data pelanggan ${selectedCustomer.name} belum ada di HP ini. Nyalakan internet, lalu coba lagi.")
         }
         val typedCustomerName = state.customerSearchQuery.trim()
         val resolvedUnits = mutableListOf<Pair<LocalCheckoutProductLookupAndUnit, CartItem>>()
 
         for (cartItem in state.cartItems) {
             if (cartItem.quantity.signum() <= 0) {
-                return LocalCheckoutCommandBuildResult.Failed("Qty ${cartItem.productName} belum valid.")
+                return LocalCheckoutCommandBuildResult.Failed("Jumlah ${cartItem.productName} belum benar.")
             }
 
             val productLookup = lookupService.findProductByServerId(cartItem.productId)
                 ?: return LocalCheckoutCommandBuildResult.Failed(
-                    "Data lokal produk ${cartItem.productName} belum tersedia."
+                    "Data ${cartItem.productName} belum ada di HP ini. Nyalakan internet, lalu muat ulang daftar produk."
                 )
             val unitResolution = resolveOfflineCheckoutItemUnit(
                 productName = cartItem.productName,

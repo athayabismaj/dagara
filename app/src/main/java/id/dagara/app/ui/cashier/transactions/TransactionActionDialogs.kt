@@ -146,7 +146,7 @@ internal fun TransactionActionDialogs(
 }
 
 private const val UNCERTAIN_NOTE =
-    "Belum pasti tersimpan karena koneksi sempat terputus. Isiannya terkunci sampai Periksa lagi memastikannya."
+    "Belum pasti tersimpan karena internet sempat terputus. Isiannya terkunci sampai Periksa lagi memastikannya."
 
 @Composable
 private fun VoidTransactionBottomSheet(

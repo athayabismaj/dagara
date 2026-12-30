@@ -56,6 +56,6 @@ class CheckoutExtractedHelpersTest {
         val noLookup = CheckoutLocalCommandAssembler(lookupService = null).build(
             CheckoutUiState(cartItems = listOf(CartItem("p1", "Semen", BigDecimal("50000"), 1))),
         )
-        assertEquals("Lookup data lokal belum tersedia.", (noLookup as LocalCheckoutCommandBuildResult.Failed).reason)
+        assertEquals("Data di HP ini belum siap. Nyalakan internet, lalu coba lagi.", (noLookup as LocalCheckoutCommandBuildResult.Failed).reason)
     }
 }

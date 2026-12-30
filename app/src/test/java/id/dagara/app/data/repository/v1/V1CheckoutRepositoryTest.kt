@@ -153,7 +153,7 @@ class V1CheckoutRepositoryTest {
         val result = V1CheckoutRepository({ api }, { "x" }).submitCheckout(command()) as RepositoryResult.Error
         assertEquals("PRICE_CHANGED", result.code)
         assertEquals(PriceChangeNotice(187_500, 195_000), CheckoutV1Errors.priceChange(result.code, result.details))
-        assertEquals("Harga berubah di server. Total baru Rp 195.000 (sebelumnya Rp 187.500).", result.message)
+        assertEquals("Harga sudah berubah. Total baru Rp 195.000 (sebelumnya Rp 187.500).", result.message)
     }
 
     @Test

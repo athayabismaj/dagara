@@ -1,21 +1,16 @@
 package id.dagara.app.ui.kasir.pelanggan
 
+import id.dagara.app.ui.components.notifications.NotifOnce
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.zIndex
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.dagara.app.data.model.CashTransaction
 import id.dagara.app.data.model.Customer
-import id.dagara.app.ui.components.TopFloatingCapsule
 import id.dagara.app.ui.kasir.keranjang.components.CustomerAvatar
 import id.dagara.app.ui.kasir.keranjang.components.summaryText
 import id.dagara.app.ui.kasir.kunci.LocalKasirTerkunci
@@ -47,6 +42,7 @@ internal fun PelangganRoute(
     onLogout: () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    NotifOnce(state.notice, viewModel::clearNotice) { it }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onResume() }
 
     KasirShell(userName = userName, role = role, activeMenu = KasirMenu.PENGATURAN, onLogout = onLogout) {
@@ -59,18 +55,8 @@ internal fun PelangganRoute(
             onRetry = viewModel::retry,
             onLoadMore = viewModel::loadMore,
         )
-        TopFloatingCapsule(
-            message = state.message,
-            isError = false,
-            onDismiss = viewModel::clearMessage,
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .statusBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 12.dp)
-                .zIndex(99f),
-        )
     }
-    // Pop up berada di jendela sendiri, jadi akan tetap tampil di atas kunci layar.
+    // Lembar berada di jendela sendiri, jadi akan tetap tampil di atas kunci layar.
     if (LocalKasirTerkunci.current) return
     if (state.isAdding) {
         TambahPelangganSheet(

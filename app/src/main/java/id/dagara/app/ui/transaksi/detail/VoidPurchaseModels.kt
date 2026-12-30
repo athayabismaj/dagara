@@ -5,14 +5,15 @@ import id.dagara.app.data.model.PurchaseDetail
 import id.dagara.app.data.model.PurchaseItemDetail
 import id.dagara.app.data.remote.ApiErrorCodes
 import id.dagara.app.data.repository.RepositoryResult
+import id.dagara.app.ui.components.notifications.Notif
 import id.dagara.app.ui.transaksi.purchaseRejectionMessage
-import java.math.BigDecimal
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
+import java.math.BigDecimal
 
 internal const val MIN_VOID_REASON = 5
 internal const val MAX_VOID_REASON = 500
@@ -63,7 +64,8 @@ internal data class VoidPurchaseUiState(
     val stockAfter: Map<String, StockAfterVoid> = emptyMap(),
     /** Nomor nota pengganti yang sudah tersimpan; nota ini tinggal dibatalkan. */
     val replacementNumber: String? = null,
-    val message: String? = null,
+    /** Pop up notif yang belum dikirim. */
+    val notice: Notif? = null,
     /** Bertambah setiap kali isi nota perlu dimuat ulang. */
     val reloadCount: Int = 0,
 ) {

@@ -161,7 +161,7 @@ private fun VoidErrorNotice(
         val wait = (state.error as? VoidError.General)?.message
         ProdukNoticeCard(
             title = "Pembatalan belum dipastikan",
-            message = wait ?: "Koneksi terputus sebelum server menjawab. Alasan dikunci supaya tidak dibatalkan dua kali. " +
+            message = wait ?: "Internet terputus sebelum ada jawaban. Alasan dikunci supaya tidak dibatalkan dua kali. " +
                 "Ketuk Periksa lagi untuk memastikannya.",
             isWarning = true,
             colors = colors,

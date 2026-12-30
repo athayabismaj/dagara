@@ -1,5 +1,6 @@
 package id.dagara.app.ui.kasir.jual
 
+import androidx.compose.material3.IconButton
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -54,11 +55,13 @@ import id.dagara.app.ui.theme.DagaraColorTokens
 internal fun KasirNoticeCard(
     title: String,
     message: String,
-    actionLabel: String,
+    /** `null` bila tidak ada yang bisa dilakukan dari kartu ini. */
+    actionLabel: String?,
     onAction: () -> Unit,
     testTag: String,
     colors: DagaraColorTokens,
     modifier: Modifier = Modifier,
+    onClose: (() -> Unit)? = null,
 ) {
     Surface(
         shape = RoundedCornerShape(14.dp),
@@ -80,15 +83,22 @@ internal fun KasirNoticeCard(
                 Text(title, style = berandaTextStyle(fontSize = 15.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold, color = colors.teks))
                 Text(message, style = berandaTextStyle(fontSize = 13.sp, lineHeight = 18.sp, color = colors.teksKedua))
             }
-            TextButton(
-                onClick = onAction,
-                colors = ButtonDefaults.textButtonColors(contentColor = colors.tautan),
-                modifier = Modifier.align(Alignment.CenterVertically).heightIn(min = 48.dp).testTag("$testTag-action"),
-            ) {
-                Text(
-                    actionLabel,
-                    style = berandaTextStyle(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold, color = colors.tautan),
-                )
+            if (actionLabel != null) {
+                TextButton(
+                    onClick = onAction,
+                    colors = ButtonDefaults.textButtonColors(contentColor = colors.tautan),
+                    modifier = Modifier.align(Alignment.CenterVertically).heightIn(min = 48.dp).testTag("$testTag-action"),
+                ) {
+                    Text(
+                        actionLabel,
+                        style = berandaTextStyle(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold, color = colors.tautan),
+                    )
+                }
+            }
+            if (onClose != null) {
+                IconButton(onClick = onClose, modifier = Modifier.align(Alignment.Top).size(48.dp).testTag("$testTag-close")) {
+                    Icon(KeuanganIcons.Close, contentDescription = "Tutup", tint = colors.teksKedua, modifier = Modifier.size(18.dp))
+                }
             }
         }
     }

@@ -5,7 +5,10 @@ import id.dagara.app.data.model.CheckoutPreview
 import id.dagara.app.data.model.ManagerApprovalGrant
 import id.dagara.app.data.remote.ServerUnavailabilityClassifier
 import id.dagara.app.data.repository.RepositoryResult
+import id.dagara.app.ui.checkout.CheckoutNotices
 import id.dagara.app.ui.checkout.CheckoutUiState
+import id.dagara.app.ui.checkout.discountRefusalShort
+import id.dagara.app.ui.components.notifications.Notif
 import id.dagara.app.ui.checkout.DiscountApproval
 import id.dagara.app.ui.checkout.DiscountApprovalRequest
 import id.dagara.app.ui.checkout.DiscountChange
@@ -44,7 +47,7 @@ internal class DiscountApprovalController(
     private val allowChange: () -> Boolean,
     private val openPayment: () -> Unit,
     private val setItemNote: (cartItemId: String, note: String?) -> Unit,
-    private val setError: (UiText) -> Unit,
+    private val notify: (Notif) -> Unit,
 ) {
     private var requestJob: Job? = null
 
@@ -80,8 +83,8 @@ internal class DiscountApprovalController(
 
     fun apply(change: DiscountChange) {
         val state = uiState.value
-        if (change.discount != null && state.isOfflineMode) return fail(OfflineCheckoutPayloadPlanner.MANUAL_DISCOUNT_OFFLINE_MESSAGE)
-        validateCheckoutDiscount(state.discountBase(change.target).toBigDecimal(), change.discount)?.let { return fail(it) }
+        if (change.discount != null && state.isOfflineMode) return fail(OfflineCheckoutPayloadPlanner.MANUAL_DISCOUNT_OFFLINE_MESSAGE, "Diskon perlu internet")
+        validateCheckoutDiscount(state.discountBase(change.target).toBigDecimal(), change.discount)?.let { return fail(it, it.removeSuffix(".")) }
         if (!allowChange()) return
         val changed = state.withDiscountChange(change)
         if (change.discount != null && changed.needsApproval(clockMillis())) {
@@ -95,7 +98,7 @@ internal class DiscountApprovalController(
     fun continueToPayment() {
         val state = uiState.value
         if (state.hasAmbiguousCheckout) return openPayment()
-        if (state.isOfflineMode && state.hasManualDiscount()) return fail(OfflineCheckoutPayloadPlanner.MANUAL_DISCOUNT_OFFLINE_MESSAGE)
+        if (state.isOfflineMode && state.hasManualDiscount()) return fail(OfflineCheckoutPayloadPlanner.MANUAL_DISCOUNT_OFFLINE_MESSAGE, "Diskon perlu internet")
         if (state.needsApproval(clockMillis())) request(change = null, opensPayment = true) else openPayment()
     }
 
@@ -120,7 +123,7 @@ internal class DiscountApprovalController(
             )
         }
         when {
-            !isApproved -> fail(CART_CHANGED_MESSAGE)
+            !isApproved -> fail(CART_CHANGED_MESSAGE, "Keranjang berubah. Minta lagi")
             request.opensPayment -> openPayment()
         }
     }
@@ -132,7 +135,7 @@ internal class DiscountApprovalController(
         uiState.update { it.copy(isApprovalLoading = true) }
         requestJob = scope.launch {
             try {
-                if (adoptSyncedCustomer(::report) { fail(NEEDS_INTERNET_MESSAGE) }) askServer(change, opensPayment)
+                if (adoptSyncedCustomer({ report(it, "Pelanggan baru belum terkirim") }) { fail(NEEDS_INTERNET_MESSAGE, "Persetujuan butuh internet") }) askServer(change, opensPayment)
             } finally {
                 uiState.update { it.copy(isApprovalLoading = false) }
             }
@@ -143,7 +146,7 @@ internal class DiscountApprovalController(
         val asked = uiState.value.changedBy(change)
         val answer = preview(asked)
         currentCoroutineContext().ensureActive()
-        if (uiState.value.changedBy(change).discountFingerprint != asked.discountFingerprint) return fail(CART_CHANGED_MESSAGE)
+        if (uiState.value.changedBy(change).discountFingerprint != asked.discountFingerprint) return fail(CART_CHANGED_MESSAGE, "Keranjang berubah. Minta lagi")
         when (answer) {
             is RepositoryResult.Success -> when {
                 answer.data.approvalRequired ->
@@ -152,8 +155,12 @@ internal class DiscountApprovalController(
                 else -> uiState.update { it.changedBy(change).copy(discountSheet = null) }
             }
             is RepositoryResult.Error ->
-                if (ServerUnavailabilityClassifier.isServerUnavailable(answer)) fail(NEEDS_INTERNET_MESSAGE) else report(answer.toCheckoutUiText())
-            is RepositoryResult.Exception -> fail(NEEDS_INTERNET_MESSAGE)
+                if (ServerUnavailabilityClassifier.isServerUnavailable(answer)) {
+                    fail(NEEDS_INTERNET_MESSAGE, "Persetujuan butuh internet")
+                } else {
+                    report(answer.toCheckoutUiText(), discountRefusalShort(answer.code))
+                }
+            is RepositoryResult.Exception -> fail(NEEDS_INTERNET_MESSAGE, "Persetujuan butuh internet")
         }
     }
 
@@ -174,11 +181,11 @@ internal class DiscountApprovalController(
         )
     }
 
-    private fun fail(message: String) = report(UiText.DynamicString(message))
+    private fun fail(message: String, short: String) = report(UiText.DynamicString(message), short)
 
     /** Selama lembar diskon terbuka, pesannya ditulis di sana; di belakangnya tidak akan terbaca. */
-    private fun report(error: UiText) {
-        if (uiState.value.discountSheet == null) return setError(error)
+    private fun report(error: UiText, short: String) {
+        if (uiState.value.discountSheet == null) return notify(CheckoutNotices.discountNotApplied(short))
         uiState.update { it.copy(discountSheet = it.discountSheet?.copy(error = (error as? UiText.DynamicString)?.value)) }
     }
 

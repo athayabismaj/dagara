@@ -91,7 +91,6 @@ class ForgotPasswordViewModelTest {
         val afterResend = vm.forgotPasswordState.value
         assertEquals(listOf("", "", "", "", "", ""), afterResend.codeDigits)
         assertEquals(AuthViewModel.DEFAULT_RESEND_COOLDOWN_SECONDS, afterResend.resendRemainingSeconds)
-        assertEquals("Kode baru dikirim", afterResend.stepToastMessage)
 
         // Habiskan cooldown lagi lalu simulasikan 429 RATE_LIMITED dengan Retry-After = 180s
         advanceTimeBy(59_000L)
@@ -242,7 +241,7 @@ class ForgotPasswordViewModelTest {
 
         assertEquals(ForgotPasswordStep.EMAIL, vm.forgotPasswordState.value.step)
         assertEquals(0, vm.forgotPasswordState.value.resendRemainingSeconds)
-        assertTrue(vm.forgotPasswordState.value.failureMessage?.contains("Terlalu banyak percobaan") == true)
+        assertTrue(vm.forgotPasswordState.value.failureMessage?.contains("Terlalu sering mencoba") == true)
 
         repo.forgotResult = RepositoryResult.Success("ok")
         vm.submitForgotEmailStep()

@@ -147,7 +147,7 @@ class PiutangViewModelTest {
         advanceUntilIdle()
         assertNull(vm.uiState.value.cancel)
         assertEquals("batch-parent-1", vm.uiState.value.selectedPayment?.id)
-        assertTrue(vm.uiState.value.feedbackMessage.orEmpty().contains("RCP-PARENT-01"))
+        assertTrue(vm.uiState.value.notice?.detail.orEmpty().contains("RCP-PARENT-01"))
 
         // 3. Sukses
         reverseResult = RepositoryResult.Success(
@@ -164,7 +164,7 @@ class PiutangViewModelTest {
         vm.confirmCancelPayment("Salah nominal input")
         advanceUntilIdle()
         assertNull(vm.uiState.value.selectedPayment)
-        assertEquals("Pembayaran dibatalkan.", vm.uiState.value.feedbackMessage)
+        assertEquals("Pembayaran dibatalkan", vm.uiState.value.notice?.title)
 
         // 4. Tanpa izin RECEIVABLES_MANAGE dialog tidak terbuka
         val kasirVm = PiutangViewModel(

@@ -4,28 +4,30 @@ import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import id.dagara.app.data.model.Receivable
 import id.dagara.app.data.local.database.PendingSubmissionStore
 import id.dagara.app.data.model.PaymentPartOfBatchInfo
+import id.dagara.app.data.model.Receivable
 import id.dagara.app.data.model.ReceivablePaymentHistory
 import id.dagara.app.data.payments.receivableCancelSubmitter
-import id.dagara.app.data.repository.CustomerRepository
 import id.dagara.app.data.repository.CashReconciliationRepository
+import id.dagara.app.data.repository.CustomerRepository
 import id.dagara.app.data.repository.ReceivableRepository
 import id.dagara.app.data.repository.RepositoryResult
-import id.dagara.app.data.repository.getIdsReturnedOutsideDrawer
 import id.dagara.app.data.repository.getAllPaymentsOf
 import id.dagara.app.data.repository.getAllReceivables
+import id.dagara.app.data.repository.getIdsReturnedOutsideDrawer
 import id.dagara.app.data.repository.loadFailureText
 import id.dagara.app.data.sync.OfflineStatusRepository
+import id.dagara.app.ui.components.notifications.Notif
+import id.dagara.app.ui.keuangan.shared.CANNOT_OPEN_NOW
+import id.dagara.app.ui.keuangan.shared.CANNOT_OPEN_OFFLINE
+import id.dagara.app.ui.keuangan.shared.CancelledPayment
 import id.dagara.app.ui.keuangan.shared.TagihanDetailSegment
+import id.dagara.app.ui.keuangan.shared.openingBatchNotif
 import id.dagara.app.ui.piutang.batal.CashSource
 import id.dagara.app.ui.piutang.batal.InstallmentCancelController
 import id.dagara.app.ui.piutang.batal.InstallmentCancelState
 import id.dagara.app.ui.piutang.batal.isCash
-import java.math.BigDecimal
-import java.time.LocalDate
-import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,6 +35,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.math.BigDecimal
+import java.time.LocalDate
+import java.util.UUID
 
 typealias PiutangDetailSegment = TagihanDetailSegment
 
@@ -62,7 +67,12 @@ data class PiutangDetailUiState(
     /** Pembayaran batal yang uangnya dikembalikan bukan dari laci. */
     val outsideDrawerIds: Set<String> = emptySet(),
     val whatsAppOpen: Boolean = false,
-    val feedbackMessage: String? = null,
+    /** Pop up notif yang belum dikirim. */
+    val notice: Notif? = null,
+    /** Akibat pembatalan pada kas, menetap sampai ditutup. */
+    val cashNote: String? = null,
+    /** Sebagian data masih yang lama karena muat ulang gagal. */
+    val staleData: Boolean = false,
 ) {
     val activeInvoices: List<Receivable>
         get() = sortReceivablesFifo(receivables)
@@ -172,7 +182,7 @@ class PiutangDetailViewModel(
                         loading = false,
                         isStale = failure != null && invoices.isNotEmpty(),
                         error = notesResult.loadFailureText().takeIf { invoices.isEmpty() },
-                        feedbackMessage = if (failure != null && invoices.isNotEmpty()) STALE_DATA else it.feedbackMessage,
+                        staleData = failure != null && invoices.isNotEmpty(),
                         cachedAtMillis = if (failure == null) System.currentTimeMillis() else it.cachedAtMillis,
                     )
                 }
@@ -230,12 +240,12 @@ class PiutangDetailViewModel(
         }
     }
 
-    private fun openPaymentDetailById(paymentId: String, toastMessage: String? = null) {
+    private fun openPaymentDetailById(paymentId: String, opening: Notif? = null) {
         _uiState.update {
             it.copy(
                 detailLoading = true,
                 cancel = null,
-                feedbackMessage = toastMessage ?: it.feedbackMessage,
+                notice = opening ?: it.notice,
             )
         }
         viewModelScope.launch {
@@ -245,10 +255,10 @@ class PiutangDetailViewModel(
                         it.copy(selectedPayment = result.data, detailLoading = false)
                     }
                     is RepositoryResult.Error -> _uiState.update {
-                        it.copy(detailLoading = false, feedbackMessage = result.message)
+                        it.copy(detailLoading = false, notice = CANNOT_OPEN_NOW)
                     }
                     is RepositoryResult.Exception -> _uiState.update {
-                        it.copy(detailLoading = false, feedbackMessage = "Gagal memuat pembayaran induk.")
+                        it.copy(detailLoading = false, notice = CANNOT_OPEN_OFFLINE)
                     }
                 }
             } catch (cancelled: CancellationException) {
@@ -276,26 +286,33 @@ class PiutangDetailViewModel(
 
     fun checkCancelAgain() = cancelController.checkAgain()
 
-    private fun onPaymentCancelled(message: String) {
-        _uiState.update { it.copy(selectedPayment = null, feedbackMessage = message) }
+    private fun onPaymentCancelled(outcome: CancelledPayment) {
+        _uiState.update { it.copy(selectedPayment = null, notice = outcome.notif, cashNote = outcome.cashNote) }
         load()
     }
 
     private fun openBatchOf(batch: PaymentPartOfBatchInfo) = openPaymentDetailById(
         paymentId = batch.batchId,
-        toastMessage = "Pembayaran ini bagian dari pembayaran gabungan ${batch.paymentNumber.ifBlank { "induk" }}. Membuka pembayaran induknya.",
+        opening = openingBatchNotif(batch.paymentNumber),
     )
 
-    fun showFeedback(message: String) {
-        _uiState.update { it.copy(feedbackMessage = message) }
+    fun notify(notif: Notif) {
+        _uiState.update { it.copy(notice = notif) }
     }
 
     fun dismissFeedback() {
-        _uiState.update { it.copy(feedbackMessage = null) }
+        _uiState.update { it.copy(notice = null) }
+    }
+
+    fun dismissCashNote() {
+        _uiState.update { it.copy(cashNote = null) }
+    }
+
+    fun dismissStaleData() {
+        _uiState.update { it.copy(staleData = false) }
     }
 
     companion object {
-        private const val STALE_DATA = "Sebagian data belum bisa diperbarui. Coba muat ulang."
 
         fun factory(
             customerId: String,

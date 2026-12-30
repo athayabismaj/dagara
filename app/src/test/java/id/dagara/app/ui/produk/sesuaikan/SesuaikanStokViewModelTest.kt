@@ -129,7 +129,7 @@ class SesuaikanStokViewModelTest {
         vm.save(continuesNext = false)
         advanceUntilIdle()
         assertEquals("17" to 5L, server.commands.single().sent)
-        assertEquals("Penyesuaian tersimpan (ADJ-a-6)", vm.now.saved)
+        assertEquals("Stok disesuaikan", vm.now.saved?.title)
         assertEquals(1, changedCount)
         assertTrue(store.records.isEmpty())
     }
@@ -182,7 +182,7 @@ class SesuaikanStokViewModelTest {
         advanceUntilIdle()
         assertTrue(server.commands.isEmpty())
         assertTrue(vm.now.canSave)
-        assertNotNull(vm.now.message)
+        assertEquals("Belum tersimpan", vm.now.notice?.title)
     }
 
     @Test fun `penolakan biasa membuka isian dan menjelaskan dari kode`() = runTest {
@@ -287,7 +287,7 @@ class SesuaikanStokViewModelTest {
         assertFalse(vm.now.isEditable)
         vm.checkAgain()
         advanceUntilIdle()
-        assertEquals("Penyesuaian tersimpan (ADJ-a-6)", vm.now.saved)
+        assertEquals("Stok disesuaikan", vm.now.saved?.title)
         assertEquals(1, server.commands.size)
     }
 
@@ -401,7 +401,7 @@ class SesuaikanStokViewModelTest {
         assertEquals("8", vm.now.form.quantity)
         assertNull(vm.now.saved)
         assertNull(vm.now.notice)
-        assertNull(vm.now.message)
+        assertNull(vm.now.popup)
         val other = vm.now.others.single()
         assertEquals("Produk a" to OtherStatus.SAVED, other.name to other.status)
         assertEquals("ADJ-a-6", other.number)
@@ -479,7 +479,8 @@ class SesuaikanStokViewModelTest {
         vm.save(continuesNext = true)
         advanceUntilIdle()
         assertEquals("b", server.commands.last().productId)
-        assertEquals("Produk b: penyesuaian tersimpan (ADJ-b-6)", vm.now.message)
+        assertEquals("Stok disesuaikan", vm.now.popup?.title)
+        assertTrue(vm.now.popup?.detail.orEmpty().startsWith("Produk b, sekarang "))
         val waiting = vm.now.others.single()
         assertEquals("Produk a" to OtherStatus.UNCONFIRMED, waiting.name to waiting.status)
 
@@ -556,10 +557,12 @@ class SesuaikanStokViewModelTest {
         vm.fill("17")
         vm.scan("8999")
         advanceUntilIdle()
-        assertEquals("Kode 8999 tidak ditemukan di produk aktif.", vm.now.message)
+        assertEquals("Kode tidak ditemukan", vm.now.popup?.title)
+        assertEquals("8999", vm.now.popup?.detail)
         vm.scan("SKU-a")
         advanceUntilIdle()
-        assertEquals("Produk a sudah terbuka.", vm.now.message)
+        assertEquals("Sudah terbuka", vm.now.popup?.title)
+        assertEquals("Produk a", vm.now.popup?.detail)
         assertEquals("17", vm.now.form.quantity)
     }
 

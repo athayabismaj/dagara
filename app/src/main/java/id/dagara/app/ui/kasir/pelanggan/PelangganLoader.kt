@@ -91,5 +91,5 @@ internal fun newCustomerCommand(name: String, phone: String, address: String) = 
 internal fun RepositoryResult<Customer>.newCustomerFailure(): String? = when (this) {
     is RepositoryResult.Success -> null
     is RepositoryResult.Error -> if (httpStatus == 403) "Akun ini tidak punya izin menambah pelanggan." else message
-    is RepositoryResult.Exception -> "Pelanggan belum tersimpan. Periksa koneksi, lalu coba lagi."
+    is RepositoryResult.Exception -> "Pelanggan belum tersimpan. Periksa internet, lalu coba lagi."
 }

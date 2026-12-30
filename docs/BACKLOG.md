@@ -125,6 +125,10 @@ Temuan berikut diidentifikasi saat pengerjaan Fase B2c-min namun tidak diubah pa
 - [SELESAI] `PutPatchDtoSerializationAuditTest`: server tiruan menjawab menurut alamat, bukan urutan datang (`fix/wajib-sebelum-uji-coba`; 200 ulangan).
 - [SELESAI] `CloseShiftOnceTest` dan `CashOutOnceTest`: test yang rapuh, bukan celah di aplikasi. Sebagian kerja latar memakai jam sungguhan,
   jadi test memeriksa sebelum kabar dari Room tiba. Semua kerja latar sekarang memakai jam test (`fix/wajib-sebelum-uji-coba`).
+- [SELESAI] `FrameAfterReturnTest` gagal 6 di jalan penuh, juga di `main` `3bbdc377` (`feat/popup-notif`). Bergantung urutan: `Choreographer`
+  Robolectric dibuat sekali per ruang dan membawa tiruan milik test yang lebih dulu jalan. Gradle menjalankan kelas yang baru gagal lebih
+  dulu, jadi jalan berikutnya lulus dan menutupi masalahnya. Test ini sekarang punya ruang sendiri. Test lain yang memasang tiruan
+  (`shadows = [...]`) untuk kelas Android yang hidup terus juga perlu begitu.
 
 
 ## Kontrak Backend & Android — Identitas & Pembayaran Toko Bagian B (Desain Terkunci)
@@ -394,3 +398,10 @@ Ditunda ke fase terpisah karena menyangkut kas, versi stok, dan hasil pembayaran
 - [RENDAH] Keluar akun menghapus hitungan salah yang tersimpan di HP. Hitungan di server tetap berjalan.
 - [RENDAH] `AuthViewModel` menyimpan hitung mundur pemilik di memori tanpa membedakan akun.
 - [RENDAH] PIN lama 4–5 angka tidak bisa lagi dimasukkan di layar kunci kasir karena tombol "Buka" dihapus. Kasirnya memakai Lupa PIN.
+
+## Pop up notif dan bahasa mudah (`feat/popup-notif`)
+
+- [TINGGI] Backend Go: kesalahan per baris impor CSV (`/api/v1/inventory/imports/products/*` dan `/api/v1/imports/*`) hanya berisi nomor baris,
+  SKU atau pengenal, dan teks dari server, tanpa kode. Aplikasi terpaksa menampilkan teks itu apa adanya. Usul: `code` per baris (dan
+  `field` bila ada), supaya aplikasi memilih kalimatnya sendiri. **Wajib sebelum toko mengimpor barang.**
+- [INFO] "PIN terkunci" cukup pesan di layar kunci, tanpa pop up (keputusan pemilik, 30 Desember 2026).

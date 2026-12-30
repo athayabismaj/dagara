@@ -177,7 +177,7 @@ class LaporanViewModel(
                 is RepositoryResult.Exception -> _uiState.update {
                     it.copy(
                         isLoadingSales = false,
-                        salesError = activeResult.throwable.message ?: "Laporan penjualan gagal dimuat.",
+                        salesError = "Laporan penjualan belum bisa dimuat. Coba lagi.",
                     )
                 }
             }
@@ -206,7 +206,7 @@ class LaporanViewModel(
                 is RepositoryResult.Exception -> _uiState.update {
                     it.copy(
                         isLoadingShift = false,
-                        shiftError = result.throwable.message ?: "Laporan shift gagal dimuat.",
+                        shiftError = "Laporan shift belum bisa dimuat. Coba lagi.",
                     )
                 }
             }
@@ -229,7 +229,7 @@ class LaporanViewModel(
                 is RepositoryResult.Exception -> _uiState.update {
                     it.copy(
                         isLoadingStock = false,
-                        stockError = result.throwable.message ?: "Nilai stok gagal dimuat.",
+                        stockError = "Nilai stok belum bisa dimuat. Coba lagi.",
                     )
                 }
             }

@@ -1,11 +1,11 @@
 package id.dagara.app.ui.checkout.controller
 
 import id.dagara.app.ui.checkout.CheckoutUiState
-import id.dagara.app.ui.checkout.UNCERTAIN_ORDER_LOCKED_MESSAGE
 import id.dagara.app.ui.checkout.withActiveOrderParked
 import id.dagara.app.ui.checkout.withParkedOrderResumed
 import id.dagara.app.ui.checkout.withQuantitiesFittedToStock
-import id.dagara.app.ui.common.UiText
+import id.dagara.app.ui.checkout.CheckoutNotices
+import id.dagara.app.ui.components.notifications.Notif
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
@@ -21,11 +21,11 @@ internal class HeldCartController(
     private val saveDraft: () -> Unit,
     /** Menunggu keranjang dan pesanan belum pasti selesai dibaca dari HP. */
     private val awaitRestored: suspend () -> Unit,
-    private val setError: (UiText) -> Unit,
+    private val notify: (Notif) -> Unit,
 ) {
     fun openHoldCartDialog() {
         if (uiState.value.cartItems.isEmpty()) {
-            setError(UiText.DynamicString("Keranjang kosong, tidak ada transaksi untuk ditahan."))
+            notify(CheckoutNotices.NOTHING_TO_PARK)
             return
         }
         uiState.update { it.copy(isHoldCartDialogOpen = true) }
@@ -70,8 +70,7 @@ internal class HeldCartController(
         if (!allowParkedOrderChange(heldCartId)) return
         uiState.update { current ->
             current.copy(
-                heldCarts = current.heldCarts.filterNot { it.id == heldCartId },
-                quickFeedbackMessage = "Transaksi diparkir dihapus."
+                heldCarts = current.heldCarts.filterNot { it.id == heldCartId }
             )
         }
         saveDraft()
@@ -79,14 +78,14 @@ internal class HeldCartController(
 
     private fun allowParkedOrderChange(heldCartId: String): Boolean {
         if (!isUncertain(heldCartId)) return true
-        setError(UiText.DynamicString(UNCERTAIN_ORDER_LOCKED_MESSAGE))
+        notify(CheckoutNotices.UNCERTAIN_LOCKED)
         return false
     }
 
     /** Selama kiriman berjalan, pesanan di keranjang tidak boleh ditukar. */
     fun canSwitchOrder(): Boolean {
         if (!uiState.value.isLoading) return true
-        setError(UiText.DynamicString("Tunggu sebentar, pesanan ini sedang dikirim."))
+        notify(CheckoutNotices.SENDING)
         return false
     }
 }

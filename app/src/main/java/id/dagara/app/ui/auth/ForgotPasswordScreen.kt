@@ -89,7 +89,6 @@ fun ForgotPasswordScreen(
         onConfirmPasswordChanged = viewModel::onForgotConfirmPasswordChanged,
         onSubmitNewPassword = viewModel::submitForgotNewPasswordStep,
         onBackToLogin = onBackToLogin,
-        onDismissToast = viewModel::dismissForgotStepToast,
     )
 }
 
@@ -107,7 +106,6 @@ internal fun ForgotPasswordContent(
     onConfirmPasswordChanged: (String) -> Unit,
     onSubmitNewPassword: () -> Unit,
     onBackToLogin: () -> Unit,
-    onDismissToast: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val colors = rememberDagaraColors()
@@ -123,14 +121,6 @@ internal fun ForgotPasswordContent(
     val confirmPasswordFocus = remember { FocusRequester() }
 
     val isBusy = state.isLoading || state.isResending
-    val activeToast = state.stepToastMessage?.takeIf(String::isNotBlank)?.let { msg ->
-        LoginToastMessage(
-            id = state.stepToastId,
-            message = msg,
-            tone = LoginToastTone.SUCCESS,
-        )
-    }
-
     var previousStep by remember { mutableStateOf(state.step) }
     var previousEmailError by remember { mutableStateOf(state.emailError) }
     var previousCodeError by remember { mutableStateOf(state.codeError) }
@@ -187,8 +177,6 @@ internal fun ForgotPasswordContent(
     AuthAdaptiveBrandLayout(
         brandHeadline = FORGOT_BRAND_HEADLINE,
         colors = colors,
-        toast = activeToast,
-        onDismissToast = onDismissToast,
         reduceMotion = reduceMotion,
         modifier = modifier,
     ) { isTablet ->

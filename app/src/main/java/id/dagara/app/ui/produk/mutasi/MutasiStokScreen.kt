@@ -31,7 +31,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.dagara.app.data.model.OutletSummary
-import id.dagara.app.ui.auth.AlertType
 import id.dagara.app.ui.auth.AppAlert
 import id.dagara.app.ui.components.RefreshableContent
 import id.dagara.app.ui.components.notifications.isReduceMotionEnabled
@@ -47,8 +46,6 @@ import id.dagara.app.ui.produk.shared.PagedListEffects
 import id.dagara.app.ui.produk.shared.ProdukBackHeader
 import id.dagara.app.ui.produk.shared.ProdukPageShell
 import id.dagara.app.ui.produk.shared.ProdukSidebarModel
-import id.dagara.app.ui.produk.shared.ProdukToast
-import id.dagara.app.ui.settings.ProfileToastState
 import id.dagara.app.ui.statussinkron.SyncObstacleKind
 import id.dagara.app.ui.statussinkron.syncButtonObstacle
 import id.dagara.app.ui.theme.DagaraColorTokens
@@ -79,8 +76,6 @@ internal fun MutasiStokScreen(
     modifier: Modifier = Modifier,
     outlets: List<OutletSummary> = emptyList(),
     sidebar: ProdukSidebarModel? = null,
-    toast: ProfileToastState? = null,
-    onConsumeToast: () -> Unit = {},
     listState: LazyListState = rememberLazyListState(),
     colors: DagaraColorTokens = rememberDagaraColors(),
 ) {
@@ -116,7 +111,6 @@ internal fun MutasiStokScreen(
             if (state.card != null) AdjustBar(isTablet, colors, actions.onAdjustStock)
         }
         AppAlert(
-            type = AlertType.Error,
             title = "Gagal memuat mutasi",
             message = state.error.orEmpty(),
             actionLabel = "Coba lagi",
@@ -129,7 +123,6 @@ internal fun MutasiStokScreen(
                 .navigationBarsPadding()
                 .padding(start = 16.dp, end = 16.dp, bottom = 96.dp),
         )
-        ProdukToast(toast, isTablet, reduceMotion, colors, "mutasi-stok-pesan", onConsumeToast)
         if (picksPeriod) {
             TransaksiPeriodeSheet(
                 isTablet = isTablet,

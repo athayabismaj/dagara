@@ -350,7 +350,7 @@ internal class RiwayatPembelianViewModel(
                         isLoading = false,
                         isRefreshing = false,
                         isOffline = true,
-                        error = "Riwayat pembelian gagal dimuat karena koneksi bermasalah.",
+                        error = "Riwayat pembelian belum bisa dimuat. Periksa internet, lalu coba lagi.",
                     )
                 }
             }

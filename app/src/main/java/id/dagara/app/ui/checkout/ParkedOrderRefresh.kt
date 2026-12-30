@@ -82,7 +82,7 @@ internal fun CheckoutUiState.withStoreSettingsApplied(): CheckoutUiState {
 }
 
 private fun CheckoutUiState.withStoreChange(items: List<CartItem>): CheckoutUiState =
-    recalculateCheckoutState(items, transactionDiscount).copy(errorEvent = errorEvent)
+    recalculateCheckoutState(items, transactionDiscount)
 
 private fun CheckoutUiState.repriced(
     items: List<CartItem>,

@@ -117,7 +117,7 @@ class ManagerApprovalViewModel internal constructor(
                             retryAfterSeconds = result.retryAfterSeconds,
                         )
                     )
-                    is NetworkResult.Exception -> setError("Persetujuan gagal karena koneksi bermasalah.")
+                    is NetworkResult.Exception -> setError("Persetujuan belum berhasil. Periksa internet, lalu coba lagi.")
                 }
             } finally {
                 submissionGuard.finish()
@@ -182,7 +182,7 @@ internal fun ApiResponse<ManagerApprovalGrant>.grantProblem(context: ManagerAppr
         grant.action == context.action &&
         grant.resourceType == context.resourceType &&
         grant.resourceId == context.resourceId
-    if (!isValid) return message ?: error ?: "Respons persetujuan pemilik tidak valid."
+    if (!isValid) return message ?: error ?: "Persetujuan pemilik belum berhasil. Coba lagi."
     val role = grant?.approverRole?.trim()
     return "Persetujuan hanya dapat diberikan oleh akun pemilik.".takeIf { !role.isNullOrEmpty() && !role.equals("OWNER", ignoreCase = true) }
 }
@@ -213,7 +213,7 @@ internal fun managerApprovalErrorMessage(
     return when {
         isPinNotSetApprovalError(normalized, fallback) ->
             "Akun pemilik belum memiliki PIN. Buat PIN terlebih dahulu sebelum menyetujui."
-        normalized == "MANAGER_APPROVAL_INVALID" -> "PIN atau akun pemilik tidak valid."
+        normalized == "MANAGER_APPROVAL_INVALID" -> "PIN atau akun pemilik salah."
         normalized == "MANAGER_APPROVER_FORBIDDEN" -> "Akun tersebut tidak dapat memberikan persetujuan. Hanya pemilik yang diizinkan."
         normalized == "MANAGER_APPROVAL_SELF_APPROVAL_FORBIDDEN" -> "Kamu tidak dapat menyetujui permintaan sendiri."
         normalized == "MANAGER_APPROVAL_EXPIRED" -> "Persetujuan pemilik sudah kedaluwarsa. Silakan minta persetujuan baru."
@@ -240,7 +240,7 @@ internal fun managerApprovalErrorMessage(
             }
         }
         normalized.startsWith("NETWORK_") || normalized.startsWith("CONNECTION_") ->
-            "Persetujuan gagal karena koneksi bermasalah."
+            "Persetujuan belum berhasil. Periksa internet, lalu coba lagi."
         else -> fallback.ifBlank { "Persetujuan pemilik gagal diproses." }
     }
 }

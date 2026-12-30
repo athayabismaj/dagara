@@ -106,7 +106,7 @@ fun AdminCustomerListScreen(
         },
         errorContent = {
             CustomerCenteredError(
-                message = uiState.errorMessage ?: "Pelanggan gagal dimuat. Silakan periksa koneksi atau coba lagi.",
+                message = uiState.errorMessage ?: "Daftar pelanggan belum bisa dimuat. Periksa internet, lalu coba lagi.",
                 onRetry = viewModel::refresh
             )
         }

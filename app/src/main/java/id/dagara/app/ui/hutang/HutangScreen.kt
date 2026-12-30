@@ -22,7 +22,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -46,8 +45,10 @@ import androidx.compose.ui.unit.sp
 import id.dagara.app.data.model.SupplierPayableSummary
 import id.dagara.app.data.model.SupplierPaymentEntry
 import id.dagara.app.ui.components.RefreshableContent
+import id.dagara.app.ui.components.notifications.NotifOnce
 import id.dagara.app.ui.components.notifications.isReduceMotionEnabled
 import id.dagara.app.ui.dashboard.owner.OwnerBerandaDimens
+import id.dagara.app.ui.hutang.batal.HutangCancelPaymentDialog
 import id.dagara.app.ui.keuangan.components.KeuanganIcons
 import id.dagara.app.ui.keuangan.formatRupiahFull
 import id.dagara.app.ui.keuangan.keuanganTextStyle
@@ -61,11 +62,9 @@ import id.dagara.app.ui.keuangan.shared.KeuanganSpeedDialOption
 import id.dagara.app.ui.keuangan.shared.KeuanganTabBar
 import id.dagara.app.ui.keuangan.shared.KeuanganTabletHeaderActions
 import id.dagara.app.ui.keuangan.shared.KeuanganTabletMoreItem
-import id.dagara.app.ui.keuangan.shared.KeuanganToast
 import id.dagara.app.ui.keuangan.shared.ListCard
 import id.dagara.app.ui.keuangan.shared.SkeletonCard
 import id.dagara.app.ui.keuangan.shared.SummaryOneRow
-import id.dagara.app.ui.hutang.batal.HutangCancelPaymentDialog
 import id.dagara.app.ui.keuangan.shared.TagihanDueFilter
 import id.dagara.app.ui.keuangan.shared.TagihanFilterSheet
 import id.dagara.app.ui.keuangan.shared.TagihanPartyRow
@@ -91,7 +90,6 @@ import id.dagara.app.ui.theme.DagaraSystemBarAppearance
 import id.dagara.app.ui.theme.DarkDagaraColors
 import id.dagara.app.ui.theme.LightDagaraColors
 import id.dagara.app.ui.theme.rememberDagaraColors
-import kotlinx.coroutines.delay
 
 @Composable
 internal fun HutangScreen(
@@ -148,12 +146,7 @@ internal fun HutangScreen(
         lightNavigationBars = !colors.isDark,
     )
 
-    LaunchedEffect(state.feedbackMessage) {
-        if (!state.feedbackMessage.isNullOrBlank()) {
-            delay(2600L)
-            onDismissFeedback()
-        }
-    }
+    NotifOnce(state.notice, onDismissFeedback) { it }
 
     BoxWithConstraints(
         modifier = modifier
@@ -303,16 +296,6 @@ internal fun HutangScreen(
                 scrimTestTag = "hutang-fab-scrim",
                 onToggle = { fabExpanded = !fabExpanded },
                 onSingleAction = onRecordBillClick,
-            )
-        }
-
-        if (!state.feedbackMessage.isNullOrBlank()) {
-            KeuanganToast(
-                message = state.feedbackMessage,
-                isTablet = isTablet,
-                colors = colors,
-                testTag = "hutang-toast",
-                modifier = Modifier.align(Alignment.TopCenter),
             )
         }
 

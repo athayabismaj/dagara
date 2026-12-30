@@ -51,7 +51,7 @@ internal fun CheckoutUiState.withActiveOrderParked(note: String): CheckoutUiStat
     return copy(
         heldCarts = heldCarts + withTotalOfDefaultPayment().toHeldCart(resolvedNote),
         isHoldCartDialogOpen = false,
-        quickFeedbackMessage = "\"$resolvedNote\" ditahan. Buka lagi di Transaksi diparkir.",
+        notice = CheckoutNotices.parked(resolvedNote),
     ).withEmptyCart()
 }
 
@@ -113,7 +113,7 @@ internal fun CheckoutUiState.withParkedOrderResumed(heldCartId: String): Checkou
         activeQuotationId = target.quotationId,
         activeQuotationNumber = target.quotationNumber,
         discountApproval = target.discountApproval,
-        quickFeedbackMessage = "Pesanan \"${target.note}\" dimuat ke keranjang.",
+        notice = CheckoutNotices.swapped(target.note).takeIf { cartItems.isNotEmpty() },
     ).recalculateCheckoutState(items = target.items, discount = target.transactionDiscount)
 }
 
@@ -150,12 +150,12 @@ internal fun CheckoutUiState.withOrderSold(orderId: String, sale: CompletedSale?
         return resetAfterSuccessfulCheckout().copy(uncertainOrderIds = remainingUncertain, completedSale = sale)
     }
     val note = heldCarts.firstOrNull { it.id == orderId }?.note
-    val receipt = sale?.receiptNumber?.takeIf(String::isNotEmpty)?.let { ", $it" }.orEmpty()
+    val receipt = sale?.receiptNumber?.takeIf(String::isNotEmpty)
     return copy(
         products = products.withSoldStockDeducted(soldBaseQuantities(itemsOfOrder(orderId))),
         heldCarts = heldCarts.filterNot { it.id == orderId },
         uncertainOrderIds = remainingUncertain,
         isHeldCartsSheetOpen = false,
-        quickFeedbackMessage = note?.let { "Pesanan \"$it\" sudah tersimpan$receipt." } ?: quickFeedbackMessage,
+        notice = note?.let { CheckoutNotices.parkedOrderSaved(receipt ?: it) } ?: notice,
     )
 }

@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -30,7 +29,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -52,7 +50,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.dagara.app.DagaraApplication
 import id.dagara.app.data.sync.OfflineStatus
@@ -60,6 +57,7 @@ import id.dagara.app.ui.auth.LocalOwnerSwitchTenant
 import id.dagara.app.ui.auth.LogoutConfirmation
 import id.dagara.app.ui.common.LocalStoreIdentity
 import id.dagara.app.ui.common.displayStoreName
+import id.dagara.app.ui.components.notifications.LocalNotifCenter
 import id.dagara.app.ui.dashboard.admin.AdminDestination
 import id.dagara.app.ui.dashboard.admin.LocalAdminDestinationNavigator
 import id.dagara.app.ui.dashboard.owner.DashboardNavDestination
@@ -133,8 +131,7 @@ internal fun EditProfileRoute(
     var nameFieldError by remember { mutableStateOf<String?>(null) }
     var showDiscardDialog by remember { mutableStateOf(false) }
     var showLogoutDialog by remember { mutableStateOf(false) }
-    var toastState by remember { mutableStateOf<ProfileToastState?>(null) }
-    var nextToastId by remember { mutableLongStateOf(1L) }
+    val notifCenter = LocalNotifCenter.current
 
     val hasChanges = nameInput.trim() != initialName
 
@@ -172,11 +169,7 @@ internal fun EditProfileRoute(
             return
         }
         if (!isOnline) {
-            toastState = ProfileToastState(
-                id = nextToastId++,
-                message = "Butuh koneksi internet.",
-                tone = ProfileToastTone.INFO,
-            )
+            notifCenter?.show(NEEDS_INTERNET)
             return
         }
         nameFieldError = null
@@ -184,7 +177,6 @@ internal fun EditProfileRoute(
     }
 
     val colors = rememberDagaraColors()
-    val reduceMotion = rememberProfileReduceMotion()
 
     Box(modifier = Modifier.fillMaxSize()) {
         EditProfileScreen(
@@ -222,18 +214,6 @@ internal fun EditProfileRoute(
             onLockScreenClick = lockScreenClick,
             onLogoutClick = { showLogoutDialog = true },
             colors = colors,
-        )
-
-        ProfileToastBanner(
-            toast = toastState,
-            onDismiss = { toastState = null },
-            colors = colors,
-            reduceMotion = reduceMotion,
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .statusBarsPadding()
-                .padding(top = 12.dp, start = 16.dp, end = 16.dp)
-                .zIndex(20f),
         )
     }
 

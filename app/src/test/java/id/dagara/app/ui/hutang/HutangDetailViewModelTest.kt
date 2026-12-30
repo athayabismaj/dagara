@@ -91,6 +91,6 @@ class HutangDetailViewModelTest {
         repo.reverseResultProvider = null
         vm.confirmCancelPayment("Alasan pembatalan valid")
         advanceUntilIdle()
-        assertEquals("Pembayaran dibatalkan.", vm.uiState.value.feedbackMessage)
+        assertEquals("Pembayaran dibatalkan", vm.uiState.value.notice?.title)
     }
 }

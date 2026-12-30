@@ -97,7 +97,7 @@ class QuickPinLockViewModelTest {
 
         assertTrue(vm.uiState.value.isScreenLocked)
         assertEquals("", vm.uiState.value.pinInput)
-        assertEquals("Layanan verifikasi PIN tidak tersedia.", vm.uiState.value.errorMessage)
+        assertEquals("PIN belum bisa diperiksa. Tutup aplikasi, lalu buka lagi.", vm.uiState.value.errorMessage)
         assertFalse(vm.uiState.value.isUnlocking)
     }
 
@@ -286,7 +286,7 @@ class QuickPinLockViewModelTest {
         vm.unlockScreen()
         advanceUntilIdle()
         assertTrue(vm.uiState.value.isScreenLocked)
-        assertEquals("Terjadi kesalahan saat memverifikasi PIN. Coba lagi.", vm.uiState.value.errorMessage)
+        assertEquals("PIN belum bisa diperiksa. Coba lagi.", vm.uiState.value.errorMessage)
         assertEquals("", vm.uiState.value.pinInput)
     }
 }

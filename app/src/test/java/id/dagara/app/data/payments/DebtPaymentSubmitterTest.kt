@@ -97,7 +97,7 @@ class DebtPaymentSubmitterTest {
         val uncertain = leaveUncertain()
         answer = error(409, "IDEMPOTENCY_KEY_REUSED")
         val refused = submitter.checkAgain(uncertain) as DebtPaymentResult.Refused
-        assertTrue("tidak boleh mengaku belum tersimpan", refused.message.startsWith("Pembayaran sebelumnya sudah ada di server."))
+        assertTrue("tidak boleh mengaku belum tersimpan", refused.message.startsWith("Pembayaran sebelumnya sudah tercatat."))
     }
 
     @Test

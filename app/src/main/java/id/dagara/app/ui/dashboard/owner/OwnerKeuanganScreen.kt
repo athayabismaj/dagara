@@ -30,7 +30,6 @@ import id.dagara.app.data.repository.ReceivableRepository
 import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.repository.v1.CashSessionReportFilter
 import id.dagara.app.data.repository.v1.ReportsRepository
-import id.dagara.app.ui.auth.AlertType
 import id.dagara.app.ui.auth.AppAlert
 import id.dagara.app.ui.components.RefreshableContent
 import id.dagara.app.ui.dashboard.AccountSheet
@@ -310,7 +309,6 @@ internal fun KeuanganScreenContent(
         }
 
         AppAlert(
-            type = AlertType.Error,
             title = "Gagal memuat keuangan",
             message = state.error.orEmpty(),
             actionLabel = "Coba lagi",

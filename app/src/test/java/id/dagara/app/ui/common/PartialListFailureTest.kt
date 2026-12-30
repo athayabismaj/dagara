@@ -63,7 +63,7 @@ class PartialListFailureTest {
         vm.load()
         advanceUntilIdle()
         assertEquals("data lama tetap utuh", 130_000L, vm.uiState.value.totalRemaining)
-        assertNotNull(vm.uiState.value.feedbackMessage)
+        assertTrue(vm.uiState.value.staleData)
     }
 
     @Test

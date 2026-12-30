@@ -27,6 +27,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.dagara.app.data.local.model.SyncStatus
+import id.dagara.app.ui.cashier.sync.CashierSyncErrorFormatter
 import id.dagara.app.ui.dashboard.DashboardBrandGreenDark
 import id.dagara.app.ui.dashboard.DashboardSurface
 import id.dagara.app.ui.dashboard.DashboardTextPrimary
@@ -47,6 +48,7 @@ private val OfflineDanger = Color(0xFFDC2626)
 fun LocalPendingTransactionsCard(
     transactions: List<LocalPendingTransactionUi>,
     message: String? = null,
+    messageIsSuccess: Boolean = false,
     bulkProgressMessage: String? = null,
     isBulkSyncing: Boolean = false,
     onSyncClick: ((Long) -> Unit)? = null,
@@ -126,7 +128,7 @@ fun LocalPendingTransactionsCard(
             if (!message.isNullOrBlank()) {
                 Text(
                     text = message,
-                    color = if (message.contains("berhasil", ignoreCase = true)) DashboardBrandGreenDark else OfflineDanger,
+                    color = if (messageIsSuccess) DashboardBrandGreenDark else OfflineDanger,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)
@@ -217,7 +219,7 @@ private fun LocalPendingRow(
             ) {
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = transaction.lastError,
+                    text = CashierSyncErrorFormatter.formatReason(transaction.syncStatus, transaction.lastError, null).orEmpty(),
                     color = OfflineDanger,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,

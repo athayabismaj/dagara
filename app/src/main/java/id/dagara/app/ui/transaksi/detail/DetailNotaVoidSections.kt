@@ -72,9 +72,9 @@ internal fun DetailNotaVoidNotices(
         ProdukNoticeCard(
             title = "Pembatalan belum dipastikan",
             message = if (void.isOnline) {
-                "Koneksi terputus sebelum server menjawab. Ketuk Periksa lagi untuk memastikannya."
+                "Internet terputus sebelum ada jawaban. Ketuk Periksa lagi untuk memastikannya."
             } else {
-                "Koneksi terputus sebelum server menjawab. Sambungkan internet, lalu ketuk Periksa lagi."
+                "Internet terputus sebelum ada jawaban. Sambungkan internet, lalu ketuk Periksa lagi."
             },
             isWarning = true,
             colors = colors,

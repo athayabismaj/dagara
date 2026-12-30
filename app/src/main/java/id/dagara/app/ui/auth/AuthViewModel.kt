@@ -84,8 +84,6 @@ data class ForgotPasswordUiState(
     val confirmPasswordError: String? = null,
     val failureMessage: String? = null,
     val resendRemainingSeconds: Int = 0,
-    val stepToastId: Long = 0L,
-    val stepToastMessage: String? = null,
     val isCompleted: Boolean = false,
     val fromProfile: Boolean = false,
 )
@@ -166,7 +164,6 @@ class AuthViewModel(
     private var resendCountdownJob: Job? = null
     private var resendDeadlineElapsedMillis: Long = 0L
     private var lastSubmittedForgotEmail: String? = null
-    private var nextForgotToastId: Long = 1L
     private var lockoutDeadlineElapsedMillis: Long = 0L
     private var lockoutMessage: String = ""
     private var lockoutDisplayUntilEpochMillis: Long = 0L
@@ -245,7 +242,7 @@ class AuthViewModel(
                 }
 
                 is RepositoryResult.Exception -> {
-                    _authState.value = AuthState.Error("Terjadi kesalahan tak terduga. Silakan coba lagi.")
+                    _authState.value = AuthState.Error("Belum berhasil. Coba lagi.")
                 }
             }
         }
@@ -518,7 +515,7 @@ class AuthViewModel(
                 is RepositoryResult.Success -> _forcePasswordState.value = ForcePasswordState.Success
                 is RepositoryResult.Error -> _forcePasswordState.value = ForcePasswordState.Error(result.message)
                 is RepositoryResult.Exception -> _forcePasswordState.value =
-                    ForcePasswordState.Error("Terjadi kesalahan tak terduga. Silakan coba lagi.")
+                    ForcePasswordState.Error("Belum berhasil. Coba lagi.")
             }
         }
     }
@@ -676,8 +673,6 @@ class AuthViewModel(
                         isResending = false,
                         codeError = null,
                         failureMessage = null,
-                        stepToastId = nextForgotToastId++,
-                        stepToastMessage = "Kode baru dikirim",
                     )
                     startResendCountdown(DEFAULT_RESEND_COOLDOWN_SECONDS)
                 }
@@ -704,10 +699,6 @@ class AuthViewModel(
                 }
             }
         }
-    }
-
-    fun dismissForgotStepToast() {
-        _forgotPasswordState.value = _forgotPasswordState.value.copy(stepToastMessage = null)
     }
 
     fun onForgotNewPasswordChanged(password: String) {
@@ -855,7 +846,7 @@ class AuthViewModel(
                     _switchTenantState.value = SwitchTenantState.Error(result.message)
                 }
                 is RepositoryResult.Exception -> {
-                    _switchTenantState.value = SwitchTenantState.Error("Gagal memuat daftar usaha.")
+                    _switchTenantState.value = SwitchTenantState.Error("Daftar usaha belum bisa dimuat. Coba lagi.")
                 }
             }
         }
@@ -922,7 +913,7 @@ class AuthViewModel(
                     onDone()
                 }
                 is RepositoryResult.Error -> onError(result.message)
-                is RepositoryResult.Exception -> onError("Gagal keluar dari semua perangkat. Periksa koneksi Anda.")
+                is RepositoryResult.Exception -> onError("Belum keluar dari semua perangkat. Periksa internet, lalu coba lagi.")
             }
         }
     }
@@ -1068,7 +1059,7 @@ class AuthViewModel(
             if (!CredentialValidator.isValidPin(pin)) {
                 _pinInput.value = ""
                 _unlockState.value = UnlockState.Error(
-                    "PIN harus terdiri dari ${CredentialValidator.PIN_MIN_LENGTH} sampai ${CredentialValidator.PIN_MAX_LENGTH} digit angka"
+                    "PIN harus ${CredentialValidator.PIN_MIN_LENGTH}–${CredentialValidator.PIN_MAX_LENGTH} angka"
                 )
                 return@synchronized null
             }
@@ -1116,7 +1107,7 @@ class AuthViewModel(
                         }
                         is RepositoryResult.Exception -> {
                             _pinInput.value = ""
-                            _unlockState.value = UnlockState.Error("Terjadi kesalahan tak terduga. Silakan coba lagi.")
+                            _unlockState.value = UnlockState.Error("Belum berhasil. Coba lagi.")
                         }
                     }
                 } finally {
@@ -1175,7 +1166,7 @@ class AuthViewModel(
 
                     is RepositoryResult.Exception -> {
                         _pinInput.value = ""
-                        _unlockState.value = UnlockState.Error("Terjadi kesalahan tak terduga. Silakan coba lagi.")
+                        _unlockState.value = UnlockState.Error("Belum berhasil. Coba lagi.")
                     }
                 }
             } finally {
@@ -1392,7 +1383,7 @@ class AuthViewModel(
         _loginNotice.value = null
         _unlockState.value = UnlockState.Idle
         _authState.value = AuthState.Error(
-            message = reason?.takeIf(String::isNotBlank) ?: "Sesi telah berakhir. Silakan login kembali.",
+            message = reason?.takeIf(String::isNotBlank) ?: "Masuk lagi untuk melanjutkan.",
             isFailureBanner = true,
         )
     }
@@ -1415,7 +1406,7 @@ class AuthViewModel(
     }
 
     companion object {
-        const val PASSWORD_CHANGED_LOGIN_MESSAGE = "Password diubah, silakan login kembali"
+        const val PASSWORD_CHANGED_LOGIN_MESSAGE = "Kata sandi diganti. Masuk lagi untuk melanjutkan."
         const val FORGOT_PASSWORD_RESET_SUCCESS_MESSAGE = "Kata sandi diganti. Silakan masuk."
         const val PIN_RESET_SUCCESS_MESSAGE = "PIN baru tersimpan."
         const val DEFAULT_RESEND_COOLDOWN_SECONDS = 59

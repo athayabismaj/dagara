@@ -10,20 +10,20 @@ class CashierSyncErrorFormatterTest {
     @Test
     fun knownCodeDecidesMessageRegardlessOfServerText() {
         assertEquals(
-            "Waktu data lebih maju dari jam server. Periksa jam HP ini lalu hubungi pemilik.",
+            "Jam di catatan ini terlalu maju. Periksa jam HP ini, lalu hubungi pemilik.",
             CashierSyncErrorFormatter.formatReason(SyncStatus.FAILED, "anything about stok habis", "offline_time_in_future"),
         )
         assertEquals(
-            "Stok di server tidak mencukupi. Menunggu keputusan pemilik.",
+            "Stok tercatat tidak cukup. Menunggu keputusan pemilik.",
             CashierSyncErrorFormatter.formatReason(SyncStatus.IN_REVIEW, null, "OFFLINE_STOCK_INSUFFICIENT"),
         )
     }
 
     @Test
-    fun unknownCodeShowsServerTextWithoutGuessingFromIt() {
+    fun unknownCodeNeverShowsStoredTextAndDoesNotGuessFromIt() {
         // Teks pesan mirip konflik harga, tapi kode tak dikenal: tidak boleh diterjemahkan jadi pesan harga.
         assertEquals(
-            "Harga berubah",
+            "Belum terkirim. Coba kirim lagi.",
             CashierSyncErrorFormatter.formatReason(SyncStatus.FAILED, "Harga berubah", "SOME_NEW_CODE"),
         )
         assertEquals(

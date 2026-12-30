@@ -66,7 +66,6 @@ import id.dagara.app.data.model.OutletOption
 import id.dagara.app.data.model.UserRole
 import id.dagara.app.data.remote.UserFacingErrorMapper
 import id.dagara.app.data.validation.CredentialValidator
-import id.dagara.app.ui.auth.AlertType
 import id.dagara.app.ui.auth.AppAlert
 import id.dagara.app.ui.dashboard.admin.AdminDestination
 import id.dagara.app.ui.dashboard.admin.LocalAdminDestinationNavigator
@@ -125,15 +124,15 @@ internal fun validateOwnerUsername(raw: String): String? {
 internal fun validateOwnerUserEmail(raw: String): String? {
     val trimmed = raw.trim()
     if (trimmed.isEmpty()) return null
-    return if (!EMAIL_PATTERN.matches(trimmed)) "Format email tidak valid" else null
+    return if (!EMAIL_PATTERN.matches(trimmed)) "Alamat email belum benar. Contoh: nama@toko.com." else null
 }
 
 internal fun validateOwnerUserPassword(raw: String): String? {
     return CredentialValidator.validatePassword(
         password = raw,
-        requiredMessage = "Password wajib diisi",
-        minMessage = "Password minimal ${CredentialValidator.PASSWORD_MIN_LENGTH} karakter",
-        maxMessage = "Password maksimal ${CredentialValidator.PASSWORD_MAX_LENGTH} karakter"
+        requiredMessage = "Kata sandi wajib diisi",
+        minMessage = "Kata sandi minimal ${CredentialValidator.PASSWORD_MIN_LENGTH} karakter",
+        maxMessage = "Kata sandi maksimal ${CredentialValidator.PASSWORD_MAX_LENGTH} karakter"
     )
 }
 
@@ -355,7 +354,6 @@ internal fun OwnerTambahUserRoute(
         val showGenericToast = serverTarget == TambahUserServerTarget.GENERIC_TOAST && !dismissedToast
         if (showNetworkToast || showGenericToast) {
             AppAlert(
-                type = AlertType.Error,
                 title = if (showNetworkToast) "Tidak dapat terhubung" else "Gagal menyimpan pengguna",
                 message = uiState.errorMessage.orEmpty(),
                 actionLabel = if (showNetworkToast) "Coba lagi" else null,
@@ -577,7 +575,6 @@ internal fun OwnerEditUserRoute(
         val showGenericToast = serverTarget == TambahUserServerTarget.GENERIC_TOAST && !dismissedToast
         if (showNetworkToast || showGenericToast) {
             AppAlert(
-                type = AlertType.Error,
                 title = if (showNetworkToast) "Tidak dapat terhubung" else "Gagal menyimpan perubahan",
                 message = uiState.errorMessage.orEmpty(),
                 actionLabel = if (showNetworkToast) "Coba lagi" else null,

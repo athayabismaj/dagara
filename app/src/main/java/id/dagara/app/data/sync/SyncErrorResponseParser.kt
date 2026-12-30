@@ -40,7 +40,7 @@ internal object SyncErrorResponseParser {
             parsedMessage != null -> parsedMessage
             response.code() == 401 -> "Masuk lagi supaya data bisa dikirim."
             response.code() == 403 -> "Akun ini tidak boleh mengirim data ini."
-            response.code() == 429 -> "Server sedang sibuk. Akan dicoba lagi otomatis."
+            response.code() == 429 -> "Dagara sedang sibuk. Akan dicoba lagi otomatis."
             jsonObj == null && rawBody.isNotBlank() && !rawBody.trimStart().startsWith("{") -> rawBody.trim()
             else -> defaultMessage
         }

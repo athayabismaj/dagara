@@ -50,9 +50,9 @@ internal object ForgotPasswordValidatorAndErrorMapper {
     const val ERROR_PASSWORD_MAX = "Maksimal ${CredentialValidator.PASSWORD_MAX_LENGTH} karakter."
     const val ERROR_PASSWORD_MISMATCH = "Kata sandi tidak sama."
     const val ERROR_DEFAULT_PASSWORD_FORBIDDEN =
-        "Kata sandi bawaan tidak diizinkan. Gunakan kata sandi lain."
+        "Kata sandi bawaan tidak bisa dipakai. Pakai kata sandi lain."
 
-    const val FAILURE_SEND_CODE = "Kode belum terkirim. Periksa koneksi, lalu coba lagi."
+    const val FAILURE_SEND_CODE = "Kode belum terkirim. Periksa internet, lalu coba lagi."
     const val FAILURE_SAVE_PASSWORD = "Kata sandi belum tersimpan. Coba lagi."
 
     fun validateEmail(email: String): String? {
@@ -133,9 +133,9 @@ internal object ForgotPasswordValidatorAndErrorMapper {
                 val safeRetry = retryAfterSeconds?.takeIf { it > 0L }
                 val msg = if (safeRetry != null) {
                     val wait = UserFacingErrorMapper.formatRetryWaitDuration(safeRetry)
-                    "Terlalu banyak percobaan. Coba lagi dalam $wait."
+                    "Terlalu sering mencoba. Coba lagi dalam $wait."
                 } else {
-                    "Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi."
+                    "Terlalu sering mencoba. Tunggu sebentar, lalu coba lagi."
                 }
                 ForgotPasswordRequestFailure(
                     message = msg,
@@ -145,17 +145,17 @@ internal object ForgotPasswordValidatorAndErrorMapper {
 
             ApiErrorCodes.APP_UPDATE_REQUIRED,
             "HTTP_426" -> ForgotPasswordRequestFailure(
-                message = "Versi aplikasi sudah tidak didukung. Perbarui aplikasi untuk melanjutkan."
+                message = "Aplikasi ini perlu diperbarui dulu."
             )
 
             ApiErrorCodes.PAYLOAD_TOO_LARGE,
             "HTTP_413" -> ForgotPasswordRequestFailure(
-                message = "Ukuran data terlalu besar untuk dikirim ke server."
+                message = "Belum berhasil. Coba lagi."
             )
 
             ApiErrorCodes.INVALID_REQUEST,
             ApiErrorCodes.VALIDATION_ERROR -> ForgotPasswordRequestFailure(
-                message = "Permintaan tidak valid. Periksa kembali email kamu."
+                message = "Belum terkirim. Periksa lagi emailmu."
             )
 
             else -> ForgotPasswordRequestFailure(message = FAILURE_SEND_CODE)
@@ -184,25 +184,25 @@ internal object ForgotPasswordValidatorAndErrorMapper {
                 val wait = retryAfterSeconds?.takeIf { it > 0L }
                     ?.let(UserFacingErrorMapper::formatRetryWaitDuration)
                 val msg = if (wait != null) {
-                    "Terlalu banyak percobaan. Coba lagi dalam $wait."
+                    "Terlalu sering mencoba. Coba lagi dalam $wait."
                 } else {
-                    "Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi."
+                    "Terlalu sering mencoba. Tunggu sebentar, lalu coba lagi."
                 }
                 ForgotPasswordResetFailure.FailureBanner(msg)
             }
 
             ApiErrorCodes.APP_UPDATE_REQUIRED,
             "HTTP_426" -> ForgotPasswordResetFailure.FailureBanner(
-                "Versi aplikasi sudah tidak didukung. Perbarui aplikasi untuk melanjutkan."
+                "Aplikasi ini perlu diperbarui dulu."
             )
 
             ApiErrorCodes.VALIDATION_ERROR,
             ApiErrorCodes.INVALID_REQUEST -> ForgotPasswordResetFailure.FailureBanner(
-                "Permintaan tidak valid. Periksa kembali isian kamu."
+                "Belum tersimpan. Periksa isianmu, lalu coba lagi."
             )
 
             ApiErrorCodes.FORBIDDEN -> ForgotPasswordResetFailure.FailureBanner(
-                "Akses ditolak. Silakan coba lagi."
+                "Belum berhasil. Coba lagi."
             )
 
             else -> ForgotPasswordResetFailure.FailureBanner(FAILURE_SAVE_PASSWORD)

@@ -1,5 +1,12 @@
 package id.dagara.app.ui.salestransactions
 
+import androidx.compose.material.icons.outlined.Check
+import id.dagara.app.ui.kasir.berhasil.WAITING_FOR_LABELS_TEXT
+import id.dagara.app.ui.components.notifications.rememberCopiedFlag
+import id.dagara.app.ui.components.notifications.NotifKind
+import id.dagara.app.ui.components.notifications.Notif
+import id.dagara.app.ui.components.notifications.LocalNotifCenter
+import id.dagara.app.ui.components.notifications.FailureBox
 import id.dagara.app.data.model.PaymentReference
 import id.dagara.app.ui.components.SkeletonBox
 import android.content.ClipData
@@ -109,9 +116,6 @@ import id.dagara.app.ui.common.LocalStoreIdentity
 import id.dagara.app.ui.common.displayContactLine
 import id.dagara.app.ui.common.displayReceiptSubtitle
 import id.dagara.app.ui.common.displayReceiptTitle
-import id.dagara.app.ui.components.TopFloatingCapsule
-import id.dagara.app.ui.components.notifications.AppNotifier
-import id.dagara.app.ui.components.notifications.LocalAppNotifier
 import id.dagara.app.ui.theme.LightDagaraColors
 import java.io.FileOutputStream
 import java.math.BigDecimal
@@ -406,9 +410,12 @@ internal fun ReceiptSummaryCard(
                             }
                         }
 
-                        val appNotifier = LocalAppNotifier.current
+                        val copied = rememberCopiedFlag()
                         Surface(
-                            onClick = { copyReceiptNumberToClipboard(context, transaction.receiptNumber(), notifier = appNotifier) },
+                            onClick = {
+                                copyReceiptNumberToClipboard(context, transaction.receiptNumber())
+                                copied.mark()
+                            },
                             shape = RoundedCornerShape(8.dp),
                             color = Color.White,
                             border = BorderStroke(1.dp, Color(0xFFBFC9C2).copy(alpha = 0.35f)),
@@ -416,8 +423,8 @@ internal fun ReceiptSummaryCard(
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
-                                    imageVector = Icons.Outlined.ContentCopy,
-                                    contentDescription = "Salin nomor transaksi",
+                                    imageVector = if (copied.isCopied) Icons.Outlined.Check else Icons.Outlined.ContentCopy,
+                                    contentDescription = if (copied.isCopied) "Disalin" else "Salin nomor transaksi",
                                     tint = Color(0xFF404944),
                                     modifier = Modifier.size(18.dp)
                                 )
@@ -1058,8 +1065,8 @@ fun CetakStrukPreviewDialog(
     refundResult: TransactionRefundResult? = null
 ) {
     val context = LocalContext.current
-    val appNotifier = LocalAppNotifier.current
-    var printNotice by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
+    val notifCenter = LocalNotifCenter.current
+    var printFailure by remember { mutableStateOf<String?>(null) }
     ReceiptAdaptiveModalContainer(
         onDismiss = onDismiss,
         containerColor = id.dagara.app.ui.theme.SurfaceWhite,
@@ -1078,13 +1085,9 @@ fun CetakStrukPreviewDialog(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            TopFloatingCapsule(
-                message = printNotice?.takeIf { !it.second }?.first,
-                error = printNotice?.takeIf { it.second }?.first,
-                onDismiss = { printNotice = null },
-                preferLocalRender = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
+            printFailure?.let {
+                FailureBox(it, LightDagaraColors, testTag = "cetak-struk-failure", onClose = { printFailure = null })
+            }
             // Header Modal
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1136,12 +1139,13 @@ fun CetakStrukPreviewDialog(
                 // Tombol 1: Cetak ke Printer Thermal
                 Button(
                     onClick = {
+                        printFailure = null
                         printTransactionReceipt(
                             context = context,
                             transaction = transaction,
                             storeConfig = storeIdentity,
-                            notifier = appNotifier,
-                            onFeedback = { text, isError -> printNotice = text to isError },
+                            onWaitingForLabels = { notifCenter?.show(Notif(NotifKind.INFO, WAITING_FOR_LABELS_TEXT)) },
+                            onFailure = { printFailure = it },
                         )
                     },
                     modifier = Modifier

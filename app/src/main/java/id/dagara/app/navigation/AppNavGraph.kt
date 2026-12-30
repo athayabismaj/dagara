@@ -1,96 +1,93 @@
 package id.dagara.app.navigation
 
-import androidx.compose.foundation.layout.padding
-import id.dagara.app.ui.checkout.components.LocalUncertainOrders
-import id.dagara.app.ui.common.LocalBusinessZone
-import id.dagara.app.ui.kasir.kunci.KasirLockHost
-import id.dagara.app.ui.kasir.kunci.KasirLockNotice
-import id.dagara.app.ui.kasir.kunci.LocalKasirLock
-import id.dagara.app.ui.kasir.kunci.LocalKasirTerkunci
-import id.dagara.app.ui.kasir.shell.KasirTujuan
-import id.dagara.app.ui.kasir.shell.LocalKasirNavigator
-import id.dagara.app.ui.kasir.shell.LocalKasirSidebarSignals
-import kotlinx.coroutines.flow.map
+import id.dagara.app.ui.kasir.berhasil.UnprintedReceiptsHandle
+import id.dagara.app.ui.kasir.berhasil.LocalUnprintedReceipts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.zIndex
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.work.WorkManager
 import id.dagara.app.data.auth.resolvePinVerifierUserId
 import id.dagara.app.data.di.AppContainer
 import id.dagara.app.data.local.database.CachedStoreConfig
 import id.dagara.app.data.local.database.CachedTerminalConfig
 import id.dagara.app.data.local.database.ReceiptIdentityExtras
+import id.dagara.app.data.local.model.AppDataMode
 import id.dagara.app.data.media.ReceiptMediaKind
 import id.dagara.app.data.model.DocumentBusinessProfile
 import id.dagara.app.data.model.DocumentSettings
-import id.dagara.app.data.sync.catalog.CatalogSyncRepository
-import id.dagara.app.data.session.SessionUser
-import id.dagara.app.data.session.SessionEvent
 import id.dagara.app.data.session.LockReason
+import id.dagara.app.data.session.SessionEvent
 import id.dagara.app.data.session.SessionManager
-import id.dagara.app.data.sync.BackendStatus
+import id.dagara.app.data.session.SessionUser
 import id.dagara.app.data.sync.OfflineStatus
-import id.dagara.app.ui.common.LocalProductTaxSettings
-import id.dagara.app.ui.common.toProductTaxSettings
+import id.dagara.app.data.sync.catalog.CatalogSyncRepository
+import id.dagara.app.data.sync.observeAnySyncRunning
 import id.dagara.app.ui.auth.AuthViewModel
 import id.dagara.app.ui.auth.ForgotPinViewModel
-import id.dagara.app.ui.auth.LocalTenantRecoveryDependencies
-import id.dagara.app.ui.auth.TenantRecoveryDependencies
 import id.dagara.app.ui.auth.LocalLogoutAllDevices
-import id.dagara.app.ui.auth.LocalSignOut
-import id.dagara.app.ui.auth.logoutAllDevicesMessage
 import id.dagara.app.ui.auth.LocalOwnerSwitchTenant
+import id.dagara.app.ui.auth.LocalSignOut
+import id.dagara.app.ui.auth.LocalTenantRecoveryDependencies
 import id.dagara.app.ui.auth.SwitchTenantModalDialog
-import id.dagara.app.ui.managerapproval.LocalOwnerPinSetupBridge
-import id.dagara.app.ui.managerapproval.OwnerPinSetupBridge
+import id.dagara.app.ui.auth.TenantRecoveryDependencies
+import id.dagara.app.ui.auth.logoutAllDevicesMessage
+import id.dagara.app.ui.checkout.components.LocalUncertainOrders
+import id.dagara.app.ui.common.LocalBusinessZone
 import id.dagara.app.ui.common.LocalDocumentProfile
+import id.dagara.app.ui.common.LocalProductTaxSettings
 import id.dagara.app.ui.common.LocalReceiptIdentity
 import id.dagara.app.ui.common.LocalStoreIdentity
 import id.dagara.app.ui.common.LocalTerminalIdentity
 import id.dagara.app.ui.common.ReceiptIdentityUi
-import id.dagara.app.ui.components.notifications.AppNotifier
-import id.dagara.app.ui.components.notifications.LocalAppNotifier
+import id.dagara.app.ui.common.toProductTaxSettings
+import id.dagara.app.ui.components.notifications.LocalNotifAnchor
+import id.dagara.app.ui.components.notifications.LocalNotifCenter
 import id.dagara.app.ui.components.notifications.LocalOfflineStatus
-import id.dagara.app.ui.statussinkron.LocalSyncButtonController
-import id.dagara.app.ui.statussinkron.OfflineStatusStripFrame
-import id.dagara.app.ui.statussinkron.SharedPrefsSyncButtonPositionStore
-import id.dagara.app.ui.statussinkron.SyncButtonController
-import id.dagara.app.ui.statussinkron.SyncButtonLayer
-import id.dagara.app.ui.statussinkron.syncIndicatorStates
-import id.dagara.app.ui.statussinkron.toSyncQueueSignal
-import id.dagara.app.data.sync.observeAnySyncRunning
-import id.dagara.app.data.local.model.AppDataMode
-import androidx.work.WorkManager
-import androidx.compose.ui.platform.LocalContext
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.launch
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.rememberCoroutineScope
-import id.dagara.app.ui.statussinkron.OfflineStripPhase
-import id.dagara.app.ui.statussinkron.isOfflineForStrip
-import id.dagara.app.ui.statussinkron.offlineStripPhases
-import id.dagara.app.ui.components.notifications.LocalStatusDetailNavigator
-import id.dagara.app.ui.components.notifications.ToastHost
+import id.dagara.app.ui.components.notifications.NotifAnchor
+import id.dagara.app.ui.components.notifications.NotifHost
+import id.dagara.app.ui.dashboard.BackofficePageNavigation
+import id.dagara.app.ui.dashboard.LocalBackofficePageNavigation
+import id.dagara.app.ui.dashboard.LocalBackofficeSidebarState
 import id.dagara.app.ui.dashboard.admin.AdminDestination
 import id.dagara.app.ui.dashboard.admin.LocalAdminDestinationNavigator
-import id.dagara.app.ui.dashboard.BackofficePageNavigation
-import id.dagara.app.ui.dashboard.LocalBackofficeSidebarState
-import id.dagara.app.ui.dashboard.LocalBackofficePageNavigation
 import id.dagara.app.ui.dashboard.isOwnerPersona
 import id.dagara.app.ui.dashboard.owner.LocalOwnerLockScreen
 import id.dagara.app.ui.dashboard.rememberBackofficeSidebarState
+import id.dagara.app.ui.kasir.kunci.KasirLockHost
+import id.dagara.app.ui.kasir.kunci.LocalKasirLock
+import id.dagara.app.ui.kasir.kunci.LocalKasirTerkunci
+import id.dagara.app.ui.kasir.shell.KasirTujuan
+import id.dagara.app.ui.kasir.shell.LocalKasirNavigator
+import id.dagara.app.ui.kasir.shell.LocalKasirSidebarSignals
+import id.dagara.app.ui.managerapproval.LocalOwnerPinSetupBridge
+import id.dagara.app.ui.managerapproval.OwnerPinSetupBridge
+import id.dagara.app.ui.statussinkron.LocalSyncButtonController
+import id.dagara.app.ui.statussinkron.OfflineStatusStripFrame
+import id.dagara.app.ui.statussinkron.OfflineStripPhase
+import id.dagara.app.ui.statussinkron.SharedPrefsSyncButtonPositionStore
+import id.dagara.app.ui.statussinkron.SyncButtonController
+import id.dagara.app.ui.statussinkron.SyncButtonLayer
+import id.dagara.app.ui.statussinkron.isOfflineForStrip
+import id.dagara.app.ui.statussinkron.offlineStripPhases
+import id.dagara.app.ui.statussinkron.syncIndicatorStates
+import id.dagara.app.ui.statussinkron.toSyncQueueSignal
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 internal val LocalCashierSyncNavigator = staticCompositionLocalOf<(() -> Unit)?> { null }
 
@@ -179,7 +176,6 @@ fun AppNavGraph(
     }
     val backofficeSidebarState = rememberBackofficeSidebarState()
     val productTaxSettings = remember(storeIdentity) { storeIdentity.toProductTaxSettings() }
-    val appNotifier = remember { AppNotifier() }
 
     LaunchedEffect(activeTenantId, sessionRole, sessionUser?.mustChangePassword) {
         if (!sessionRole.isNullOrBlank() && sessionUser?.mustChangePassword != true) {
@@ -290,14 +286,6 @@ fun AppNavGraph(
         ).collect { syncButtonController.updateState(it) }
     }
 
-    LaunchedEffect(offlineStatus) {
-        // Status koneksi & sinkron tampil lewat strip Offline dan tombol bundar sinkron (tanpa toast).
-        // Penanda ini tetap dipakai untuk meredam toast pasif "data lokal" selama offline.
-        appNotifier.isServerUnavailable = false
-        appNotifier.isConnectionOfflineOrUnreachable = !offlineStatus.isInternetOnline ||
-            offlineStatus.backendStatus == BackendStatus.UNREACHABLE
-    }
-
     val uncertainOrders = rememberUncertainOrders(appContainer, sessionUser?.userId) {
         appContainer.posReorderBridge.requestUncertainOrders()
         navController.navigateToCashierPosRoot()
@@ -316,8 +304,17 @@ fun AppNavGraph(
     val requiresPin by sessionManager.pinUnlockRequiredFlow.collectAsState()
     val isKasirLocked = requiresPin && isLockedOverPage(sessionRole)
 
+    val notifCenter = appContainer.notifCenter
+    val notifAnchor = remember { NotifAnchor() }
+    SideEffect { notifCenter.setBlocked(isNotifBlocked(requiresPin, currentRoute)) }
+
+    val unprintedReceipts = remember(appContainer) {
+        UnprintedReceiptsHandle(appContainer.unprintedReceipts) { appContainer.salePrinter.printAgain(it.sale) }
+    }
     CompositionLocalProvider(
-        LocalAppNotifier provides appNotifier,
+        LocalNotifCenter provides notifCenter,
+        LocalNotifAnchor provides notifAnchor,
+        LocalUnprintedReceipts provides unprintedReceipts,
         LocalKasirLock provides {
             sessionManager.lockForResume(LockReason.LOCK_BUTTON)
             if (!isLockedOverPage(sessionRole)) navController.openPinScreen()
@@ -329,7 +326,6 @@ fun AppNavGraph(
         LocalUncertainOrders provides uncertainOrders,
         LocalOfflineStatus provides offlineStatus,
         LocalSyncButtonController provides syncButtonController,
-        LocalStatusDetailNavigator provides onStatusDetailClick,
         LocalBackofficeSidebarState provides backofficeSidebarState,
         LocalProductTaxSettings provides productTaxSettings,
         LocalCashierSyncNavigator provides cashierSyncNavigator,
@@ -402,23 +398,15 @@ fun AppNavGraph(
             }
         }
     ) {
-        PrinterNotices(appContainer, appNotifier)
-        val isTablet = LocalConfiguration.current.screenWidthDp >= 840
+        PrinterNotices(appContainer)
+        NotifHost(notifCenter, notifAnchor)
         OfflineStatusStripFrame(
             phase = offlineStripPhase,
             enabled = !isAuthRoute && currentRoute != null,
-            overlay = { stripOffset ->
+            overlay = {
                 if (syncButtonController.shellLayerCount == 0) {
                     SyncButtonLayer(controller = syncButtonController)
                 }
-                ToastHost(
-                    notifier = appNotifier,
-                    activeBannerCount = 0,
-                    modifier = Modifier
-                        .align(if (isTablet) Alignment.TopEnd else Alignment.TopCenter)
-                        .padding(top = stripOffset)
-                        .zIndex(1000f),
-                )
             },
         ) {
             NavHost(
@@ -555,8 +543,9 @@ private fun KasirLock(
         onForgotPin = { forgotPinViewModel.requestStartForgotPin(isOnline = appContainer.networkMonitor.isOnline()) },
         onLogout = onLogout,
         forgotPin = forgotPin,
-        notice = savedPinMessage?.let { KasirLockNotice(it, isError = false, onShown = authViewModel::clearPinNotice) }
-            ?: forgotPin.noticeMessage?.let { KasirLockNotice(it, isError = true, onShown = forgotPinViewModel::consumeEntryNotice) },
+        savedPinMessage = savedPinMessage,
+        onSavedPinShown = authViewModel::clearPinNotice,
+        onForgotPinNoticeRead = forgotPinViewModel::consumeEntryNotice,
     )
 }
 

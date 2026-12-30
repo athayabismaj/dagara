@@ -142,18 +142,6 @@ internal object ProfileDimens {
     val pinKeyHorizontalGap = 28.dp
 }
 
-internal enum class ProfileToastTone {
-    SUCCESS,
-    INFO,
-}
-
-@Immutable
-internal data class ProfileToastState(
-    val id: Long,
-    val message: String,
-    val tone: ProfileToastTone = ProfileToastTone.INFO,
-)
-
 @Immutable
 internal data class ProfileScreenUiModel(
     val userName: String = "Pemilik Toko",
@@ -358,82 +346,6 @@ internal fun ProfileAvatarCircle(
             ),
             maxLines = 1,
         )
-    }
-}
-
-@Composable
-internal fun ProfileToastBanner(
-    toast: ProfileToastState?,
-    onDismiss: () -> Unit,
-    colors: DagaraColorTokens,
-    reduceMotion: Boolean,
-    modifier: Modifier = Modifier,
-    testTag: String = "profile-toast",
-) {
-    LaunchedEffect(toast?.id) {
-        if (toast != null) {
-            delay(2_400L)
-            onDismiss()
-        }
-    }
-
-    AnimatedVisibility(
-        visible = toast != null,
-        enter = if (reduceMotion) {
-            fadeIn(tween(0))
-        } else {
-            fadeIn(tween(150)) + slideInVertically(tween(150)) { -it / 2 }
-        },
-        exit = if (reduceMotion) {
-            fadeOut(tween(0))
-        } else {
-            fadeOut(tween(150)) + slideOutVertically(tween(150)) { -it / 2 }
-        },
-        modifier = modifier,
-    ) {
-        val current = toast ?: return@AnimatedVisibility
-        val iconTint = if (current.tone == ProfileToastTone.SUCCESS) {
-            colors.toastIkonSukses
-        } else {
-            colors.teksToast.copy(alpha = 0.7f)
-        }
-        Surface(
-            color = colors.toast,
-            shape = RoundedCornerShape(10.dp),
-            shadowElevation = 6.dp,
-            modifier = Modifier
-                .widthIn(max = 380.dp)
-                .semantics { liveRegion = LiveRegionMode.Polite }
-                .testTag(testTag),
-        ) {
-            Row(
-                modifier = Modifier.padding(start = 12.dp, top = 10.dp, end = 14.dp, bottom = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Icon(
-                    imageVector = if (current.tone == ProfileToastTone.SUCCESS) {
-                        Icons.Outlined.Check
-                    } else {
-                        Icons.Outlined.Info
-                    },
-                    contentDescription = null,
-                    tint = iconTint,
-                    modifier = Modifier.size(16.dp),
-                )
-                Text(
-                    text = current.message,
-                    style = profileTextStyle(
-                        fontSize = 14.sp,
-                        lineHeight = 20.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = colors.teksToast,
-                    ),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
     }
 }
 

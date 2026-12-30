@@ -52,7 +52,7 @@ internal fun QueuedSendResult.problemText(): String = when (this) {
         "Pelanggan ini dibuat kasir lain di HP ini dan belum terkirim. Pilih pelanggan lain, atau minta kasir itu masuk dan mengirimnya."
     QueuedSendResult.SignInRequired -> "Pelanggan baru belum terkirim. Masuk lagi supaya bisa dikirim."
     is QueuedSendResult.Refused -> {
-        val reason = UserFacingErrorMapper.message(httpStatus, code, message, retryAfterSeconds)
-        if (isFinal) "Pelanggan baru ditolak server. $reason Pilih pelanggan lain." else "Pelanggan baru belum terkirim. $reason"
+        val reason = UserFacingErrorMapper.message(httpStatus, code, retryAfterSeconds)
+        if (isFinal) "Pelanggan baru tidak bisa disimpan. $reason Pilih pelanggan lain." else "Pelanggan baru belum terkirim. $reason"
     }
 }

@@ -55,7 +55,7 @@ class PiutangScreenshotTest {
             onRetryAging = {}, onCustomerClick = {}, onPaymentClick = {}, onClosePaymentDetail = {},
             onRequestCancelPayment = {}, onDismissCancelDialog = {}, onConfirmCancelPayment = {},
             onPrintPaymentReceipt = {}, onOpenQuickBill = {}, onCloseQuickBill = {}, onLoadQuickBillCustomer = {},
-            onAddAdjustment = {}, onAddOpeningBalance = {}, onShowFeedback = {}, onDismissFeedback = {},
+            onAddAdjustment = {}, onAddOpeningBalance = {}, onDismissFeedback = {},
             colors = colors,
         )
     }
@@ -68,7 +68,7 @@ class PiutangScreenshotTest {
             onOpenWhatsApp = {}, onCloseWhatsApp = {}, onNoteClick = {}, onCloseNoteDetail = {},
             onPaymentClick = {}, onClosePaymentDetail = {}, onRequestCancelPayment = {},
             onDismissCancelDialog = {}, onConfirmCancelPayment = {}, onPrintPaymentReceipt = {},
-            onShowFeedback = {}, onDismissFeedback = {}, onRetry = {}, colors = colors,
+            onDismissFeedback = {}, onRetry = {}, colors = colors,
         )
     }
 

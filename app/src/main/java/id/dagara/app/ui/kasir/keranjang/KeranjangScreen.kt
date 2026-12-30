@@ -35,6 +35,8 @@ import id.dagara.app.ui.kasir.jual.payBar
 import id.dagara.app.ui.kasir.keranjang.components.KeranjangMenu
 import id.dagara.app.ui.kasir.keranjang.components.QuantityTypingGuard
 import id.dagara.app.ui.kasir.kunci.LocalKasirTerkunci
+import id.dagara.app.ui.kasir.shared.CheckoutFailureBoxes
+import id.dagara.app.ui.kasir.shared.LastScanLine
 import id.dagara.app.ui.keuangan.components.KeuanganIcons
 import id.dagara.app.ui.statussinkron.SyncObstacleKind
 import id.dagara.app.ui.statussinkron.syncButtonObstacle
@@ -82,6 +84,8 @@ internal fun KeranjangScreen(
             HorizontalDivider(thickness = 1.dp, color = colors.garisHeader)
         }
         KeranjangContent(state, actions, guard, "Ketuk produk di halaman Kasir untuk menambahkan.", colors, Modifier.weight(1f))
+        LastScanLine(state, colors)
+        CheckoutFailureBoxes(state, actions, colors)
         KeranjangFooter(
             bar = state.payBar(),
             actions = actions,
@@ -108,6 +112,7 @@ internal fun KeranjangPane(
     Column(modifier = modifier.background(colors.latar).testTag("keranjang-panel")) {
         KeranjangPaneHeader(colors) { KeranjangMenuFor(state, actions, colors) }
         KeranjangContent(state, actions, guard, "Ketuk produk di kiri untuk menambahkan.", colors, Modifier.weight(1f))
+        CheckoutFailureBoxes(state, actions, colors)
         Box(modifier = Modifier.background(colors.headerSidebarBilahBawah).navigationBarsPadding().imePadding()) {
             KeranjangFooter(bar, actions, colors)
         }

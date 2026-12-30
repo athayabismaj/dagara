@@ -37,7 +37,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.dagara.app.ui.components.RefreshableContent
 import id.dagara.app.ui.components.SkeletonBox
-import id.dagara.app.ui.components.TopFloatingCapsule
 import id.dagara.app.ui.dashboard.LocalBackofficePageNavigation
 import id.dagara.app.ui.dashboard.admin.AdminDestination
 import id.dagara.app.ui.dashboard.admin.LocalAdminDestinationNavigator
@@ -53,20 +52,6 @@ import id.dagara.app.ui.theme.SurfaceWhite
 import id.dagara.app.ui.theme.DagaraTheme
 import id.dagara.app.ui.users.StaffStatus
 import id.dagara.app.ui.users.UserManagementUiState
-
-internal object OwnerUserToastBridge {
-    private var pendingMessage: String? = null
-
-    fun setPendingSuccess(message: String) {
-        pendingMessage = message
-    }
-
-    fun consumePendingSuccess(): String? {
-        val value = pendingMessage
-        pendingMessage = null
-        return value
-    }
-}
 
 @Immutable
 internal data class UserEmptySummaryUiState(

@@ -89,7 +89,7 @@ class CashSessionRoleGuardTest {
 
             assertTrue("Expected failure for $forbiddenRole", result is LocalCashSessionResult.Failed)
             assertEquals(
-                "Hanya kasir yang dapat membuka sesi kas.",
+                "Hanya kasir yang bisa membuka shift.",
                 (result as LocalCashSessionResult.Failed).message,
             )
             assertEquals(0, database.cashSessionDao().countByStatus("OPEN"))

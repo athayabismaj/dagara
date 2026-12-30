@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
@@ -312,7 +313,7 @@ private fun OwnerSyncReviewsNavRoute(
         return
     }
 
-    val stockSavedMessage by entry.savedProductMessage()
+    val stockAdjusted by entry.savedStateHandle.getStateFlow(STOCK_ADJUSTED_KEY, false).collectAsStateWithLifecycle()
     OwnerSyncReviewRoute(
         repository = appContainer.ownerSyncReviewRepository,
         stockChecker = remember(appContainer) { appContainer.syncReviewStockChecker() },
@@ -321,8 +322,8 @@ private fun OwnerSyncReviewsNavRoute(
         onAdjustStock = { productId, outletId ->
             navController.navigate(AppRoute.StockOpnameForm.createRoute(productId, outletId)) { launchSingleTop = true }
         },
-        stockSavedMessage = stockSavedMessage,
-        onStockSavedMessageShown = entry::clearProductMessage,
+        stockAdjusted = stockAdjusted,
+        onStockAdjustedHandled = { entry.savedStateHandle[STOCK_ADJUSTED_KEY] = false },
     )
 }
 

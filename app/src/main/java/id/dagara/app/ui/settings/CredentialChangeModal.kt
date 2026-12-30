@@ -404,7 +404,7 @@ internal fun PasswordModalContent(
         checklist.hasMin8Chars && checklist.withinMax72Chars && checklist.hasLetterAndDigit
     }
     val maxLengthError = if (!checklist.withinMax72Chars) {
-        "Password maksimal ${CredentialValidator.PASSWORD_MAX_LENGTH} karakter"
+        "Kata sandi maksimal ${CredentialValidator.PASSWORD_MAX_LENGTH} karakter"
     } else null
     val isReady = (!requireCurrentCredential || currentValue.isNotBlank()) &&
         isChecklistSatisfied &&

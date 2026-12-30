@@ -1,5 +1,6 @@
 package id.dagara.app.ui.sync
 
+import id.dagara.app.data.remote.UserFacingErrorMapper
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -115,9 +116,9 @@ private fun SyncStatusCard(
         if (!state.isServerOnline) {
             SettingsWarning(
                 text = if (state.isInternetOnline) {
-                    "Server belum bisa dihubungi. Data tersimpan aman di HP ini dan terkirim sendiri setelah tersambung."
+                    "${UserFacingErrorMapper.TROUBLE} Data tersimpan aman di HP ini dan terkirim sendiri."
                 } else {
-                    "HP ini sedang offline. Data tersimpan aman di HP ini dan terkirim sendiri setelah tersambung."
+                    "${UserFacingErrorMapper.NO_INTERNET} Data tersimpan aman di HP ini dan terkirim sendiri."
                 },
                 colors = colors,
             )
@@ -289,7 +290,7 @@ internal val previewSyncState = CashierSyncUiState(
             summary = "TRX-261128-01-0007 · Rp 125.000 (Lunas)",
             createdAtMillis = 1_795_000_000_000L,
             status = CashierSyncItemStatus.FAILED,
-            failureReason = "Server tidak bisa menerima isi data ini. Datanya aman di HP ini. Jangan hapus aplikasi, lalu buka Bantuan.",
+            failureReason = "Data ini belum bisa diterima. Datanya aman di HP ini. Jangan hapus aplikasi, lalu buka Bantuan.",
             queueId = 1L,
             errorCode = "VALIDATION_ERROR",
         ),
@@ -300,7 +301,7 @@ internal val previewSyncState = CashierSyncUiState(
             summary = "TRX-261128-01-0008 · Rp 1.250.000 (Tempo)",
             createdAtMillis = 1_795_000_600_000L,
             status = CashierSyncItemStatus.WAITING_OWNER,
-            failureReason = "Harga produk di server berubah. Minta pemilik meninjau transaksi ini.",
+            failureReason = "Harga produk sudah berubah. Minta pemilik meninjau transaksi ini.",
             queueId = 2L,
             errorCode = "OFFLINE_PRICE_CONFLICT",
         ),

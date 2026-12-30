@@ -7,7 +7,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import id.dagara.app.data.repository.UserRepository
 import id.dagara.app.ui.dashboard.owner.OwnerTambahUserRoute
-import id.dagara.app.ui.dashboard.owner.OwnerUserToastBridge
 
 @Composable
 fun OwnerAddUserScreen(
@@ -36,7 +35,6 @@ fun OwnerAddUserScreen(
         viewModel.events.collect { event ->
             when (event) {
                 is AddUserEvent.UserCreated -> {
-                    OwnerUserToastBridge.setPendingSuccess("Pengguna ditambahkan")
                     onUserManagementClick()
                 }
             }

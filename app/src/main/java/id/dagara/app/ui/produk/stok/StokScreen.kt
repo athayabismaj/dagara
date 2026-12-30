@@ -39,7 +39,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.dagara.app.data.model.OutletSummary
 import id.dagara.app.data.model.StockListItem
-import id.dagara.app.ui.auth.AlertType
 import id.dagara.app.ui.auth.AppAlert
 import id.dagara.app.ui.components.RefreshableContent
 import id.dagara.app.ui.components.notifications.isReduceMotionEnabled
@@ -66,9 +65,7 @@ import id.dagara.app.ui.produk.shared.ProdukSidebarModel
 import id.dagara.app.ui.produk.shared.ProdukSummaryRow
 import id.dagara.app.ui.produk.shared.ProdukTabBar
 import id.dagara.app.ui.produk.shared.ProdukTabItem
-import id.dagara.app.ui.produk.shared.ProdukToast
 import id.dagara.app.ui.produk.shared.formatProdukQtyUnit
-import id.dagara.app.ui.settings.ProfileToastState
 import id.dagara.app.ui.statussinkron.SyncObstacleKind
 import id.dagara.app.ui.statussinkron.syncButtonObstacle
 import id.dagara.app.ui.theme.DagaraColorTokens
@@ -110,8 +107,6 @@ internal fun StokScreen(
     outlets: List<OutletSummary> = emptyList(),
     sidebar: ProdukSidebarModel? = null,
     pending: List<OtherAdjustment> = emptyList(),
-    toast: ProfileToastState? = null,
-    onConsumeToast: () -> Unit = {},
     listState: LazyListState = rememberLazyListState(),
     colors: DagaraColorTokens = rememberDagaraColors(),
 ) {
@@ -198,7 +193,6 @@ internal fun StokScreen(
             )
         }
         AppAlert(
-            type = AlertType.Error,
             title = "Gagal memuat stok",
             message = state.error.orEmpty(),
             actionLabel = "Coba lagi",
@@ -211,7 +205,6 @@ internal fun StokScreen(
                 .navigationBarsPadding()
                 .padding(start = 16.dp, end = 16.dp, bottom = if (isTablet) 24.dp else 88.dp),
         )
-        ProdukToast(toast, isTablet, reduceMotion, colors, "stok-pesan", onConsumeToast)
         if (showFilter) {
             StokFilterSheet(
                 state = state,

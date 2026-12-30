@@ -1,5 +1,6 @@
 package id.dagara.app.ui.hutang
 
+import org.junit.Assert.assertNull
 import id.dagara.app.data.repository.RepositoryResult
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -88,7 +89,7 @@ class HutangBayarViewModelTest {
         vm.submit()
         advanceUntilIdle()
         assertEquals(0, repo.batchCallCount)
-        assertTrue(vm.uiState.value.submitError!!.contains("internet"))
+        assertNull(vm.uiState.value.submitError)
     }
 
     @Test

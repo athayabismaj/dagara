@@ -60,6 +60,10 @@ import id.dagara.app.ui.produk.shared.ProdukNoticeCard
 import id.dagara.app.ui.theme.DagaraColorTokens
 import java.time.LocalDate
 
+internal const val NEEDS_INTERNET_TITLE = "Butuh internet"
+internal const val PIUTANG_NEEDS_INTERNET = "Bayar piutang hanya bisa saat ada internet. Nyalakan internet, lalu coba lagi."
+internal const val HUTANG_NEEDS_INTERNET = "Bayar hutang hanya bisa saat ada internet. Nyalakan internet, lalu coba lagi."
+
 @Composable
 internal fun TagihanPayOfflineBanner(
     message: String,
@@ -83,10 +87,16 @@ internal fun TagihanPayOfflineBanner(
             tint = colors.merah,
             modifier = Modifier.padding(top = 1.dp).size(18.dp),
         )
-        Text(
-            text = message,
-            style = keuanganTextStyle(13.sp, 18.sp, FontWeight.Medium, colors.merah),
-        )
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = NEEDS_INTERNET_TITLE,
+                style = keuanganTextStyle(13.sp, 18.sp, FontWeight.Bold, colors.merah),
+            )
+            Text(
+                text = message,
+                style = keuanganTextStyle(13.sp, 18.sp, FontWeight.Medium, colors.merah),
+            )
+        }
     }
 }
 
@@ -419,6 +429,8 @@ internal fun TagihanFifoNotesCard(
 @Composable
 internal fun TagihanPayBottomBar(
     isOnline: Boolean,
+    /** Sebelum notanya termuat, belum ada yang bisa dinilai di atas tombol. */
+    hasNotes: Boolean,
     isSubmitting: Boolean,
     canSubmit: Boolean,
     enteredAmount: Long,
@@ -463,10 +475,7 @@ internal fun TagihanPayBottomBar(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     when {
-                        !isOnline -> Text(
-                            text = "Koneksi internet terputus",
-                            style = keuanganTextStyle(13.sp, 18.sp, FontWeight.Medium, colors.merah),
-                        )
+                        !hasNotes && !isUncertain -> Unit
                         isUncertain -> Text(
                             text = "Belum pasti tersimpan",
                             style = keuanganTextStyle(13.sp, 18.sp, FontWeight.Medium, colors.teksPeringatan),

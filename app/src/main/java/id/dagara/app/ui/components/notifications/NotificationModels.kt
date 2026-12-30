@@ -11,40 +11,6 @@ enum class NotificationTone {
     INFO,
 }
 
-enum class StatusBannerKind {
-    SYNC_FAILED,
-    OFFLINE_INTERNET,
-    SERVER_DISCONNECTED,
-    LOCAL_CASH_MODE,
-    SYNC_PENDING,
-    OTHER_USERS_PENDING,
-}
-
-@Immutable
-data class StatusBannerItem(
-    val id: String,
-    val kind: StatusBannerKind,
-    val tone: NotificationTone,
-    val message: String,
-    val priority: Int,
-)
-
-@Immutable
-data class ToastItem(
-    val id: String,
-    val key: String,
-    val tone: NotificationTone,
-    val title: String,
-    val description: String? = null,
-    val actionLabel: String? = null,
-    val onAction: (suspend () -> Boolean)? = null,
-    val onDismiss: () -> Unit = {},
-    val durationMillis: Long = 3500L,
-    val showCloseButton: Boolean = false,
-    val persistent: Boolean = false,
-    val revision: Int = 0,
-)
-
 private val LEADING_APOLOGY_REGEX = Regex(
     pattern = "^(mohon\\s+maaf|maaf)[,:\\s-]+",
     options = setOf(RegexOption.IGNORE_CASE),

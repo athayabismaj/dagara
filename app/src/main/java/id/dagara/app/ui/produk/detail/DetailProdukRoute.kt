@@ -13,7 +13,6 @@ import id.dagara.app.ui.produk.label.CetakLabelHost
 import id.dagara.app.ui.produk.label.LabelDependencies
 import id.dagara.app.ui.produk.shared.OnScreenResumed
 import id.dagara.app.ui.produk.shared.ProdukSidebarHost
-import id.dagara.app.ui.produk.shared.rememberSavedToast
 import id.dagara.app.ui.statussinkron.OnSyncSucceeded
 import id.dagara.app.ui.theme.rememberDagaraColors
 
@@ -40,8 +39,6 @@ internal fun DetailProdukRoute(
     inventoryRepository: InventoryRepository,
     label: LabelDependencies,
     navigation: DetailProdukNavigation,
-    savedMessage: String? = null,
-    onSavedMessageShown: () -> Unit = {},
 ) {
     val viewModel: DetailProdukViewModel = viewModel(
         factory = DetailProdukViewModel.factory(productId, access, catalogRepository, inventoryRepository),
@@ -51,7 +48,6 @@ internal fun DetailProdukRoute(
     )
     val state by viewModel.state.collectAsStateWithLifecycle()
     val history by historyViewModel.state.collectAsStateWithLifecycle()
-    val savedToast = rememberSavedToast(savedMessage)
     val colors = rememberDagaraColors()
     var showLabel by rememberSaveable { mutableStateOf(false) }
 
@@ -67,7 +63,7 @@ internal fun DetailProdukRoute(
         colors = colors,
     ) { sidebar ->
         DetailProdukScreen(
-            state = if (savedToast != null) state.copy(toast = savedToast) else state,
+            state = state,
             actions = DetailProdukActions(
                 onBack = navigation.onBack,
                 onEdit = navigation.onEdit,
@@ -81,7 +77,7 @@ internal fun DetailProdukRoute(
                 onRefresh = viewModel::refresh,
                 onRetry = viewModel::retry,
                 onDismissError = viewModel::dismissError,
-                onConsumeToast = if (savedToast != null) onSavedMessageShown else viewModel::consumeToast,
+                onCloseToggleFailure = viewModel::dismissToggleFailure,
             ),
             history = history,
             historyActions = RiwayatHargaActions(

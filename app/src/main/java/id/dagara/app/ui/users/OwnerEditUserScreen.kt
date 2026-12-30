@@ -7,7 +7,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import id.dagara.app.data.repository.UserRepository
 import id.dagara.app.ui.dashboard.owner.OwnerEditUserRoute
-import id.dagara.app.ui.dashboard.owner.OwnerUserToastBridge
 
 @Composable
 fun OwnerEditUserScreen(
@@ -41,7 +40,6 @@ fun OwnerEditUserScreen(
         viewModel.events.collect { event ->
             when (event) {
                 is EditUserEvent.UserUpdated -> {
-                    OwnerUserToastBridge.setPendingSuccess("Perubahan pengguna disimpan")
                     onUserManagementClick()
                 }
             }

@@ -98,7 +98,7 @@ internal fun PurchasePickerSheet(
                 CircularProgressIndicator(color = colors.teksKedua, strokeWidth = 2.dp, modifier = Modifier.size(24.dp))
             }
             state.isFailed && state.isEmpty -> {
-                Message("Daftar $what belum bisa dimuat. Periksa koneksi, lalu coba lagi.", colors)
+                Message("Daftar $what belum bisa dimuat. Periksa internet, lalu coba lagi.", colors)
                 PrimarySheetButton("Coba lagi", enabled = true, colors, actions.onRetry, testTag = "barang-masuk-pilihan-coba-lagi")
             }
             state.isEmpty -> Message(emptyMessage(state, what), colors)
@@ -133,7 +133,7 @@ private fun supplierNote(supplier: FormSupplier) = if (supplier.termDays > 0) "T
 
 @Composable
 private fun MoreRow(state: PurchasePickerState, actions: PurchasePickerActions, colors: DagaraColorTokens) {
-    if (state.isFailed) Message("Lanjutannya gagal dimuat. Periksa koneksi, lalu coba lagi.", colors)
+    if (state.isFailed) Message("Lanjutannya gagal dimuat. Periksa internet, lalu coba lagi.", colors)
     if (!state.hasMore) return
     TextButton(
         onClick = actions.onLoadMore,

@@ -19,6 +19,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
+import id.dagara.app.data.remote.UserFacingErrorMapper
 import id.dagara.app.ui.customers.CustomerFormInput
 import id.dagara.app.ui.customers.CustomerFormUiState
 import id.dagara.app.ui.theme.DagaraTheme
@@ -95,15 +96,15 @@ class OwnerTambahPelangganBehaviorTest {
 
         // Invalid phone should NOT show error while typing
         composeRule.onNodeWithTag("tambah-pelanggan-phone").performTextReplacement("07123")
-        composeRule.onNodeWithText("Nomor HP tidak valid.").assertDoesNotExist()
+        composeRule.onNodeWithText("Nomor HP belum benar. Isi 10 sampai 13 angka, diawali 08 atau 62.").assertDoesNotExist()
 
         // Moving focus to credit limit blurs phone -> error appears
         composeRule.onNodeWithTag("tambah-pelanggan-credit-limit").performClick()
-        composeRule.onNodeWithText("Nomor HP tidak valid.").assertIsDisplayed()
+        composeRule.onNodeWithText("Nomor HP belum benar. Isi 10 sampai 13 angka, diawali 08 atau 62.").assertIsDisplayed()
 
         // Fix phone & enter 1.500.000 credit limit & select Kontraktor
         composeRule.onNodeWithTag("tambah-pelanggan-phone").performTextReplacement("081234567890")
-        composeRule.onNodeWithText("Nomor HP tidak valid.").assertDoesNotExist()
+        composeRule.onNodeWithText("Nomor HP belum benar. Isi 10 sampai 13 angka, diawali 08 atau 62.").assertDoesNotExist()
         composeRule.onNodeWithTag("tambah-pelanggan-credit-limit").performTextReplacement("1500000")
         composeRule.onNodeWithTag("tambah-pelanggan-credit-limit").assertTextContains("1.500.000")
         composeRule.onNodeWithTag("tambah-pelanggan-payment-term").performTextReplacement("14")
@@ -177,7 +178,7 @@ class OwnerTambahPelangganBehaviorTest {
         composeRule.onNodeWithText("Nomor HP sudah terdaftar").assertIsDisplayed()
 
         // Network error shows retry toast
-        uiState = uiState.copy(errorMessage = "Koneksi bermasalah. Pelanggan gagal disimpan.")
+        uiState = uiState.copy(errorMessage = UserFacingErrorMapper.message(code = "CONNECTION_INTERRUPTED"))
         composeRule.onNodeWithText("Tidak dapat terhubung").assertIsDisplayed()
         composeRule.onNodeWithText("Coba lagi").performClick()
         assertEquals(1, saveCount)
@@ -272,10 +273,10 @@ class OwnerTambahPelangganBehaviorTest {
         assertNull(validateOwnerCustomerPhone(""))
         assertNull(validateOwnerCustomerPhone("081234567890"))
         assertNull(validateOwnerCustomerPhone("628123456789"))
-        assertEquals("Nomor HP tidak valid.", validateOwnerCustomerPhone("0712345678"))
-        assertEquals("Nomor HP tidak valid.", validateOwnerCustomerPhone("08123"))
-        assertEquals("Nomor HP tidak valid.", validateOwnerCustomerPhone("08123456789012"))
-        assertEquals("Nomor HP tidak valid.", validateOwnerCustomerPhone("0812abc67890"))
+        assertEquals("Nomor HP belum benar. Isi 10 sampai 13 angka, diawali 08 atau 62.", validateOwnerCustomerPhone("0712345678"))
+        assertEquals("Nomor HP belum benar. Isi 10 sampai 13 angka, diawali 08 atau 62.", validateOwnerCustomerPhone("08123"))
+        assertEquals("Nomor HP belum benar. Isi 10 sampai 13 angka, diawali 08 atau 62.", validateOwnerCustomerPhone("08123456789012"))
+        assertEquals("Nomor HP belum benar. Isi 10 sampai 13 angka, diawali 08 atau 62.", validateOwnerCustomerPhone("0812abc67890"))
         assertEquals("1.500.000", formatThousandsDots("1500000"))
         assertFalse(validateOwnerCustomerName("CV").orEmpty().isNotEmpty())
     }

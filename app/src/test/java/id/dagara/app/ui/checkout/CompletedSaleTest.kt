@@ -87,7 +87,7 @@ class CompletedSaleTest {
         assertNull("layar berhasil pesanan lain tidak boleh muncul", state.completedSale)
         assertEquals(1, state.cartItems.size)
         val receipt = phone.server.sales.single().command.receiptNumber
-        assertEquals("Pesanan \"Pak Joko\" sudah tersimpan, $receipt.", state.quickFeedbackMessage)
+        assertEquals("Transaksi tersimpan · $receipt", state.noticeText)
         phone.close()
     }
 

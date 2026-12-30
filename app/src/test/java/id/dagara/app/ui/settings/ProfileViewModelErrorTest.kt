@@ -47,7 +47,7 @@ class ProfileViewModelErrorTest {
         vm429.changePassword("oldpass88", "newpass88", "newpass88")
         advanceUntilIdle()
 
-        assertEquals("Terlalu banyak percobaan gagal. Coba lagi dalam 2 menit.", vm429.uiState.value.error)
+        assertEquals("Terlalu sering salah. Coba lagi dalam 2 menit.", vm429.uiState.value.error)
         assertFalse(vm429.uiState.value.isNetworkError)
 
         val repo401 = FakePasswordErrorAuthRepository(
@@ -102,7 +102,7 @@ class ProfileViewModelErrorTest {
         advanceUntilIdle()
         assertTrue(outcome429 is PinVerifyOutcome.Error)
         assertEquals(
-            "Terlalu banyak percobaan gagal. Coba lagi dalam 45 detik.",
+            "Terlalu sering salah. Coba lagi dalam 45 detik.",
             (outcome429 as PinVerifyOutcome.Error).message,
         )
         assertFalse((outcome429 as PinVerifyOutcome.Error).isNetworkError)
@@ -136,7 +136,7 @@ class ProfileViewModelErrorTest {
         vm.changePin("1357", "246802", "246802")
         advanceUntilIdle()
         assertEquals(1, repo.changePinCalls.size)
-        assertEquals("PIN terkunci sementara. Coba lagi dalam 1 menit.", vm.uiState.value.error)
+        assertEquals("PIN dikunci sementara. Coba lagi dalam 1 menit.", vm.uiState.value.error)
         assertFalse(vm.uiState.value.isNetworkError)
 
         var resetSuccess = false
@@ -165,7 +165,7 @@ class ProfileViewModelErrorTest {
         vm.resetPinWithPassword("pass1234", "246810", "246810") { resetSuccess = true }
         advanceUntilIdle()
         assertFalse(resetSuccess)
-        assertEquals("Terlalu banyak percobaan gagal. Coba lagi dalam 2 menit.", vm.uiState.value.error)
+        assertEquals("Terlalu sering salah. Coba lagi dalam 2 menit.", vm.uiState.value.error)
 
         repo.resetPinResult = RepositoryResult.Success(Unit)
         vm.resetPinWithPassword("pass1234", "246810", "246810") { resetSuccess = true }

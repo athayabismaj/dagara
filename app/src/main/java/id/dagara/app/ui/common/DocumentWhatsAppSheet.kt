@@ -1,5 +1,8 @@
 package id.dagara.app.ui.common
 
+import id.dagara.app.ui.components.notifications.rememberCopiedFlag
+import id.dagara.app.ui.components.notifications.NotifKind
+import id.dagara.app.ui.components.notifications.Notif
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -125,9 +128,10 @@ fun toIndonesianPhoneInputValue(rawInput: String): String {
     }
 }
 
-/** Format pesan setelah membuka WhatsApp (aplikasi hanya membuka WhatsApp, bukan mengirim). */
-fun formatWhatsAppOpenedToast(displayPhone: String): String =
-    "WhatsApp dibuka untuk $displayPhone"
+internal fun whatsAppOpenedNotif(displayPhone: String): Notif =
+    Notif(NotifKind.INFO, "WhatsApp dibuka", displayPhone.takeIf(String::isNotBlank)?.let { "Untuk $it" })
+
+internal val WHATSAPP_NOT_OPENED = Notif(NotifKind.TERTAHAN, "WhatsApp tidak bisa dibuka")
 
 fun copyDocumentTextToClipboard(context: Context, label: String, text: String) {
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
@@ -348,6 +352,7 @@ internal fun DocumentWhatsAppSheet(
             }
 
             // Pratinjau pesan + Salin
+            val copied = rememberCopiedFlag()
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -363,6 +368,7 @@ internal fun DocumentWhatsAppSheet(
                             .clip(RoundedCornerShape(6.dp))
                             .clickable(role = Role.Button) {
                                 copyDocumentTextToClipboard(context, title, messageText)
+                                copied.mark()
                                 onCopied()
                             }
                             .padding(horizontal = 6.dp, vertical = 4.dp)
@@ -371,13 +377,13 @@ internal fun DocumentWhatsAppSheet(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Icon(
-                            imageVector = KeuanganIcons.Copy,
+                            imageVector = if (copied.isCopied) KeuanganIcons.Check else KeuanganIcons.Copy,
                             contentDescription = null,
                             tint = colors.teks,
                             modifier = Modifier.size(16.dp),
                         )
                         Text(
-                            text = "Salin",
+                            text = if (copied.isCopied) "Disalin" else "Salin",
                             style = keuanganTextStyle(13.sp, 18.sp, FontWeight.SemiBold, colors.teks),
                         )
                     }

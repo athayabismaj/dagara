@@ -8,6 +8,7 @@ import id.dagara.app.data.model.ProductPriceTier
 import id.dagara.app.data.repository.PosCatalogSort
 import id.dagara.app.ui.checkout.controller.LoadedOrder
 import id.dagara.app.ui.common.UiText
+import id.dagara.app.ui.components.notifications.Notif
 import id.dagara.app.ui.kasir.shared.PagedState
 import java.math.BigDecimal
 import java.time.Instant
@@ -119,10 +120,14 @@ data class CheckoutUiState(
     val completedSale: CompletedSale? = null,
     val productError: UiText? = null,
     val customerError: UiText? = null,
-    val errorEvent: UiText? = null,
+    /** Pop up notif yang belum dikirim ke layar; sekali pakai. */
+    val notice: Notif? = null,
+    /** Pembayaran atau pemuatan yang gagal: tetap tertulis di atas tombol bayar sampai ditutup atau dicoba lagi. */
+    val failure: UiText? = null,
+    /** Ada catatan pembayaran lama yang tidak terbaca; tetap tertulis sampai ditutup. */
+    val hasUnreadableOrder: Boolean = false,
     /** Total berubah sejak tombol bayar ditekan; kasir melihat keduanya lalu menekan lagi. */
     val priceChangeNotice: id.dagara.app.data.repository.v1.PriceChangeNotice? = null,
-    val scanNotification: String? = null,
     val lastScan: ScanOutcome? = null,
     val heldCarts: List<HeldCart> = emptyList(),
     val isHoldCartDialogOpen: Boolean = false,
@@ -144,7 +149,6 @@ data class CheckoutUiState(
     val storeQris: StoreQrisStatus = StoreQrisStatus.NOT_DOWNLOADED,
     val isQrisImageDownloading: Boolean = false,
     val isCameraScannerOpen: Boolean = false,
-    val quickFeedbackMessage: String? = null,
     val isReordering: Boolean = false,
     val pendingReorderConflict: PendingReorderConflict? = null,
     val loadedOrderNotice: LoadedOrderNotice? = null,

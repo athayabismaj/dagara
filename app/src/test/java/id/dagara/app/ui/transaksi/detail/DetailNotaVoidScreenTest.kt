@@ -73,7 +73,6 @@ class DetailNotaVoidScreenTest {
         DetailNotaPembelianScreen(
             state = state,
             canManagePayables = true,
-            toastMessage = null,
             onBack = {},
             onRetry = {},
             onCopyInvoice = {},

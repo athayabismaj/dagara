@@ -158,7 +158,7 @@ class QuotationsViewModel(
                     }
                 }
                 is RepositoryResult.Exception -> {
-                    val message = "Koneksi bermasalah. Penawaran gagal dimuat."
+                    val message = "Daftar penawaran belum bisa dimuat. Coba lagi."
                     _uiState.update {
                         if (append) {
                             it.copy(isLoadingMore = false, loadMoreError = message)
@@ -241,7 +241,6 @@ class QuotationsViewModel(
                         it.copy(
                             isMutating = false,
                             selectedDetail = if (it.selectedDetail?.id == id) updated else it.selectedDetail,
-                            actionMessage = "Penawaran ${updated.quotationNumber} ditandai ${updated.status.displayLabel}.",
                         )
                     }
                     loadQuotations(_uiState.value.page)

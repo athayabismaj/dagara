@@ -1,5 +1,6 @@
 package id.dagara.app.ui.kasir.shift
 
+import id.dagara.app.ui.components.notifications.FailureBox
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -24,7 +24,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import id.dagara.app.ui.components.TopFloatingCapsule
 import id.dagara.app.ui.dashboard.owner.OwnerBerandaDimens
 import id.dagara.app.ui.dashboard.owner.OwnerConfirmActionDialog
 import id.dagara.app.ui.dashboard.owner.OwnerIcons
@@ -79,16 +78,19 @@ internal fun KasShiftScreen(state: KasShiftUiState, onAction: (KasShiftAction) -
                     }
                 }
             }
+            state.failure?.let { failure ->
+                FailureBox(
+                    failure,
+                    colors,
+                    Modifier.padding(horizontal = gutter, vertical = 8.dp),
+                    testTag = "kas-shift-failure",
+                    onClose = { onAction(KasShiftAction.DismissFailure) },
+                )
+            }
             BottomBar(state, gutter, colors, onAction)
         }
         Sheets(state, isTablet, colors, onAction)
         Question(state.question, colors, onAction)
-        TopFloatingCapsule(
-            message = state.message?.text,
-            isError = state.message?.isError == true,
-            onDismiss = { onAction(KasShiftAction.DismissMessage) },
-            modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp),
-        )
     }
 }
 
