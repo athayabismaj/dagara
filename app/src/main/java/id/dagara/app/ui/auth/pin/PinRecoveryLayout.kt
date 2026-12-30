@@ -65,8 +65,6 @@ internal fun PinRecoveryLayout(
             AuthAdaptiveBrandLayout(
                 brandHeadline = "Tenang, akunmu tetap aman.",
                 colors = colors,
-                toast = null,
-                onDismissToast = {},
                 reduceMotion = reduceMotion,
             ) {
                 ForgotPasswordStepIndicator(currentStep = step, totalSteps = RECOVERY_STEPS, colors = colors)

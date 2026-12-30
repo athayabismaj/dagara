@@ -174,7 +174,7 @@ interface AuthRepository {
 private fun RepositoryResult<AuthenticatedSession>.toLoginOutcome(): AuthLoginOutcome = when (this) {
     is RepositoryResult.Success -> AuthLoginOutcome.Success(data, mustChangePassword = false)
     is RepositoryResult.Error -> AuthLoginOutcome.Failure(code, message, retryAfterSeconds)
-    is RepositoryResult.Exception -> AuthLoginOutcome.Failure("EXCEPTION", throwable.message ?: "Terjadi kesalahan.")
+    is RepositoryResult.Exception -> AuthLoginOutcome.Failure("EXCEPTION", "Belum berhasil. Coba lagi.")
 }
 
 class RemoteAuthRepository private constructor(
@@ -247,7 +247,7 @@ class RemoteAuthRepository private constructor(
         } else {
             val savedTenant = readLastCashierTenantCode().orEmpty()
             if (savedTenant.isBlank()) {
-                return RepositoryResult.Error("VALIDATION_ERROR", "Kode usaha dan username wajib diisi")
+                return RepositoryResult.Error("VALIDATION_ERROR", "Isi kode usaha dan nama pengguna")
             }
             loginCashier(tenantCode = savedTenant, username = trimmed, password = password)
         }
@@ -272,7 +272,7 @@ class RemoteAuthRepository private constructor(
     ): AuthLoginOutcome {
         val trimmedEmail = email.trim()
         if (trimmedEmail.isBlank() || password.isBlank()) {
-            return AuthLoginOutcome.Failure("VALIDATION_ERROR", "Email dan kata sandi wajib diisi")
+            return AuthLoginOutcome.Failure("VALIDATION_ERROR", "Isi email dan kata sandi")
         }
         val normalizedTenant = tenantCode?.trim()?.takeIf(String::isNotBlank)
         val result = safeApiCall {
@@ -289,7 +289,7 @@ class RemoteAuthRepository private constructor(
         return when (result) {
             is NetworkResult.Success -> {
                 val auth = result.data.data
-                    ?: return AuthLoginOutcome.Failure("LOGIN_FAILED", "Respons login dari server tidak lengkap.")
+                    ?: return AuthLoginOutcome.Failure("LOGIN_FAILED", "Belum bisa masuk. Coba lagi.")
                 val outcome = applyAuthenticatedSession(auth)
                 if (outcome is AuthLoginOutcome.Success) {
                     withContext(ioDispatcher) {
@@ -326,7 +326,7 @@ class RemoteAuthRepository private constructor(
             }
             is NetworkResult.Exception -> AuthLoginOutcome.Failure(
                 code = "EXCEPTION",
-                message = result.e.message ?: "Terjadi kesalahan saat login.",
+                message = "Belum berhasil. Coba lagi.",
             )
         }
     }
@@ -342,7 +342,7 @@ class RemoteAuthRepository private constructor(
             return AuthLoginOutcome.Failure("VALIDATION_ERROR", "Kode usaha wajib diisi")
         }
         if (trimmedUsername.isBlank() || password.isBlank()) {
-            return AuthLoginOutcome.Failure("VALIDATION_ERROR", "Username dan kata sandi wajib diisi")
+            return AuthLoginOutcome.Failure("VALIDATION_ERROR", "Isi nama pengguna dan kata sandi")
         }
         val result = safeApiCall {
             authApi.cashierLogin(
@@ -358,7 +358,7 @@ class RemoteAuthRepository private constructor(
         return when (result) {
             is NetworkResult.Success -> {
                 val auth = result.data.data
-                    ?: return AuthLoginOutcome.Failure("LOGIN_FAILED", "Respons login dari server tidak lengkap.")
+                    ?: return AuthLoginOutcome.Failure("LOGIN_FAILED", "Belum bisa masuk. Coba lagi.")
                 val outcome = applyAuthenticatedSession(auth)
                 if (outcome is AuthLoginOutcome.Success) {
                     val resolvedCode = auth.tenant.code.ifBlank { trimmedCode }
@@ -373,7 +373,7 @@ class RemoteAuthRepository private constructor(
             is NetworkResult.Error -> AuthLoginOutcome.Failure(result.code, result.message, result.retryAfterSeconds)
             is NetworkResult.Exception -> AuthLoginOutcome.Failure(
                 code = "EXCEPTION",
-                message = result.e.message ?: "Terjadi kesalahan saat login.",
+                message = "Belum berhasil. Coba lagi.",
             )
         }
     }
@@ -399,13 +399,13 @@ class RemoteAuthRepository private constructor(
 
     override suspend fun refreshMe(): RepositoryResult<SessionUser> {
         if (!sessionManager.hasAccessToken()) {
-            return RepositoryResult.Error("AUTH_REQUIRED", "Sesi login tidak tersedia")
+            return RepositoryResult.Error("AUTH_REQUIRED", "Masuk lagi untuk melanjutkan.")
         }
         return safeApiCall { authApi.getMe() }
             .toRepositoryResult { envelope ->
                 val me = envelope.data
                 if (me == null) {
-                    RepositoryResult.Error("INVALID_PROFILE", "Profil sesi tidak valid")
+                    RepositoryResult.Error("INVALID_PROFILE", "Profil belum bisa dimuat. Coba lagi.")
                 } else {
                     val existing = sessionManager.readSessionUser()
                     val sessionUser = me.toSessionUser(existing)
@@ -420,7 +420,7 @@ class RemoteAuthRepository private constructor(
 
     override suspend fun getOwnerTenants(): RepositoryResult<List<TenantOption>> {
         if (!sessionManager.hasAccessToken()) {
-            return RepositoryResult.Error("AUTH_REQUIRED", "Sesi login tidak tersedia")
+            return RepositoryResult.Error("AUTH_REQUIRED", "Masuk lagi untuk melanjutkan.")
         }
         val cached = withContext(ioDispatcher) { sessionManager.readCachedOwnerTenants() }
         val result = safeApiCall { authApi.getOwnerTenants() }
@@ -466,10 +466,10 @@ class RemoteAuthRepository private constructor(
     override suspend fun switchTenant(tenantCode: String): AuthLoginOutcome {
         val trimmedCode = tenantCode.trim()
         if (trimmedCode.isBlank()) {
-            return AuthLoginOutcome.Failure("VALIDATION_ERROR", "Kode usaha tidak valid")
+            return AuthLoginOutcome.Failure("VALIDATION_ERROR", "Kode usaha belum benar.")
         }
         if (!sessionManager.hasAccessToken()) {
-            return AuthLoginOutcome.Failure("AUTH_REQUIRED", "Sesi login tidak tersedia")
+            return AuthLoginOutcome.Failure("AUTH_REQUIRED", "Masuk lagi untuk melanjutkan.")
         }
         val result = safeApiCall {
             authApi.switchTenant(
@@ -483,14 +483,14 @@ class RemoteAuthRepository private constructor(
         return when (result) {
             is NetworkResult.Success -> {
                 val auth = result.data.data
-                    ?: return AuthLoginOutcome.Failure("SWITCH_TENANT_FAILED", "Respons pindah usaha tidak lengkap.")
+                    ?: return AuthLoginOutcome.Failure("SWITCH_TENANT_FAILED", "Belum pindah usaha. Coba lagi.")
                 // Orangnya sama dan sudah memasukkan PIN; yang sempat terkunci selagi berpindah tetap terkunci.
                 applyAuthenticatedSession(auth, requirePin = sessionManager.requiresPinUnlock())
             }
             is NetworkResult.Error -> AuthLoginOutcome.Failure(result.code, result.message, result.retryAfterSeconds)
             is NetworkResult.Exception -> AuthLoginOutcome.Failure(
                 code = "EXCEPTION",
-                message = result.e.message ?: "Gagal berpindah usaha.",
+                message = "Belum berhasil. Coba lagi.",
             )
         }
     }
@@ -498,7 +498,7 @@ class RemoteAuthRepository private constructor(
     override suspend fun forgotPassword(email: String): RepositoryResult<String> {
         val trimmed = email.trim()
         if (trimmed.isBlank() || !EMAIL_PATTERN.matches(trimmed)) {
-            return RepositoryResult.Error("VALIDATION_ERROR", "Masukkan alamat email yang valid.")
+            return RepositoryResult.Error("VALIDATION_ERROR", "Masukkan alamat email yang benar.")
         }
         return safeApiCall { authApi.forgotPassword(ForgotPasswordRequestDto(email = trimmed)) }
             .toRepositoryResult { envelope ->
@@ -516,16 +516,16 @@ class RemoteAuthRepository private constructor(
         val trimmedEmail = email.trim()
         val trimmedCode = code.trim()
         if (trimmedEmail.isBlank() || !EMAIL_PATTERN.matches(trimmedEmail)) {
-            return RepositoryResult.Error("VALIDATION_ERROR", "Alamat email tidak valid.")
+            return RepositoryResult.Error("VALIDATION_ERROR", "Alamat email belum benar.")
         }
         if (!OTP_CODE_PATTERN.matches(trimmedCode)) {
-            return RepositoryResult.Error("VALIDATION_ERROR", "Kode OTP harus terdiri dari 6 digit angka.")
+            return RepositoryResult.Error("VALIDATION_ERROR", "Masukkan 6 angka.")
         }
         CredentialValidator.validatePassword(
             password = newPassword,
-            requiredMessage = "Password baru wajib diisi",
-            minMessage = "Password baru minimal ${CredentialValidator.PASSWORD_MIN_LENGTH} karakter",
-            maxMessage = "Password baru maksimal ${CredentialValidator.PASSWORD_MAX_LENGTH} karakter",
+            requiredMessage = "Kata sandi baru wajib diisi",
+            minMessage = "Kata sandi baru minimal ${CredentialValidator.PASSWORD_MIN_LENGTH} karakter",
+            maxMessage = "Kata sandi baru maksimal ${CredentialValidator.PASSWORD_MAX_LENGTH} karakter",
         )?.let { msg ->
             return RepositoryResult.Error("VALIDATION_ERROR", msg)
         }
@@ -569,7 +569,7 @@ class RemoteAuthRepository private constructor(
     override suspend fun unlockWithOwnerBiometric(): RepositoryResult<PinUnlockResult> =
         withContext(ioDispatcher) {
             if (!sessionManager.hasAccessToken()) {
-                return@withContext RepositoryResult.Error("AUTH_REQUIRED", "Sesi login tidak tersedia")
+                return@withContext RepositoryResult.Error("AUTH_REQUIRED", "Masuk lagi untuk melanjutkan.")
             }
             val sessionUser = sessionManager.readSessionUser()
             if (!sessionUser?.role?.trim().equals("OWNER", ignoreCase = true)) {
@@ -596,7 +596,7 @@ class RemoteAuthRepository private constructor(
     override suspend fun resetPinWithPassword(currentPassword: String, newPin: String): RepositoryResult<Unit> {
         val sessionUser = sessionManager.readSessionUser()
         if (sessionUser != null && !sessionUser.role.trim().equals("OWNER", ignoreCase = true)) {
-            return RepositoryResult.Error("FORBIDDEN", "Minta pemilik toko untuk mereset PIN akun Anda.")
+            return RepositoryResult.Error("FORBIDDEN", "Minta pemilik toko mengatur ulang PIN-mu.")
         }
         if (currentPassword.isBlank()) {
             return RepositoryResult.Error("VALIDATION_ERROR", "Kata sandi wajib diisi")
@@ -604,7 +604,7 @@ class RemoteAuthRepository private constructor(
         CredentialValidator.validateNewPin(
             pin = newPin,
             requiredMessage = "PIN baru wajib diisi.",
-            formatMessage = "PIN baru harus terdiri dari ${CredentialValidator.PIN_EXACT_LENGTH} digit angka",
+            formatMessage = "PIN baru harus ${CredentialValidator.PIN_EXACT_LENGTH} angka",
         )?.let { msg ->
             val errCode = if (msg == CredentialValidator.WEAK_PIN_MESSAGE) ApiErrorCodes.PIN_TOO_WEAK else "VALIDATION_ERROR"
             return RepositoryResult.Error(errCode, msg)
@@ -632,14 +632,14 @@ class RemoteAuthRepository private constructor(
 
     override suspend fun requestForgotPinCode(): RepositoryResult<ForgotPinChallenge> {
         if (!sessionManager.hasAccessToken()) {
-            val message = "Sesi Anda telah habis. Silakan login kembali."
+            val message = "Masuk lagi untuk melanjutkan."
             withContext(ioDispatcher) { sessionManager.handleUnauthorized(message) }
             return RepositoryResult.Error(ApiErrorCodes.UNAUTHORIZED, message, httpStatus = 401)
         }
         val result = safeApiCall { authApi.forgotPin() }.toRepositoryResult { envelope ->
             val data = envelope.data
             if (data == null || data.maskedEmail.isBlank()) {
-                RepositoryResult.Error(ApiErrorCodes.INVALID_RESPONSE, "Respons permintaan kode tidak lengkap.")
+                RepositoryResult.Error(ApiErrorCodes.INVALID_RESPONSE, "Kode belum terkirim. Coba lagi.")
             } else {
                 RepositoryResult.Success(
                     ForgotPinChallenge(
@@ -661,7 +661,7 @@ class RemoteAuthRepository private constructor(
             return RepositoryResult.Error(ApiErrorCodes.VALIDATION_ERROR, "Masukkan 6 angka.")
         }
         if (!sessionManager.hasAccessToken()) {
-            val message = "Sesi Anda telah habis. Silakan login kembali."
+            val message = "Masuk lagi untuk melanjutkan."
             withContext(ioDispatcher) { sessionManager.handleUnauthorized(message) }
             return RepositoryResult.Error(ApiErrorCodes.UNAUTHORIZED, message, httpStatus = 401)
         }
@@ -670,7 +670,7 @@ class RemoteAuthRepository private constructor(
         }.toRepositoryResult { envelope ->
             val data = envelope.data
             if (data == null || data.resetToken.isBlank()) {
-                RepositoryResult.Error(ApiErrorCodes.INVALID_RESPONSE, "Respons verifikasi kode tidak lengkap.")
+                RepositoryResult.Error(ApiErrorCodes.INVALID_RESPONSE, "Kode belum bisa diperiksa. Coba lagi.")
             } else {
                 RepositoryResult.Success(
                     PinResetVerification(
@@ -689,7 +689,7 @@ class RemoteAuthRepository private constructor(
         if (trimmedToken.isEmpty()) {
             return RepositoryResult.Error(
                 ApiErrorCodes.PIN_RESET_TOKEN_INVALID,
-                "Sesi kode sudah kedaluwarsa. Minta kode baru.",
+                "Kode sudah tidak berlaku. Minta kode baru.",
             )
         }
         CredentialValidator.validateNewPin(
@@ -705,7 +705,7 @@ class RemoteAuthRepository private constructor(
             return RepositoryResult.Error(errCode, msg)
         }
         if (!sessionManager.hasAccessToken()) {
-            val message = "Sesi Anda telah habis. Silakan login kembali."
+            val message = "Masuk lagi untuk melanjutkan."
             withContext(ioDispatcher) { sessionManager.handleUnauthorized(message) }
             return RepositoryResult.Error(ApiErrorCodes.UNAUTHORIZED, message, httpStatus = 401)
         }
@@ -734,12 +734,12 @@ class RemoteAuthRepository private constructor(
 
     override suspend fun getProfile(): RepositoryResult<UserProfile> {
         val existing = sessionManager.readSessionUser()
-            ?: return RepositoryResult.Error("AUTH_REQUIRED", "Sesi login tidak tersedia")
+            ?: return RepositoryResult.Error("AUTH_REQUIRED", "Masuk lagi untuk melanjutkan.")
         return safeApiCall { authApi.getMe() }
             .toRepositoryResult { envelope ->
                 val me = envelope.data
                 if (me == null) {
-                    RepositoryResult.Error("INVALID_PROFILE", "Profil pengguna tidak valid")
+                    RepositoryResult.Error("INVALID_PROFILE", "Profil belum bisa dimuat. Coba lagi.")
                 } else {
                     val updatedSession = me.toSessionUser(existing)
                     withContext(ioDispatcher) {
@@ -771,7 +771,7 @@ class RemoteAuthRepository private constructor(
         val normalizedEmail = email?.trim()?.takeIf { it.isNotBlank() }
 
         val sessionUser = sessionManager.readSessionUser()
-            ?: return RepositoryResult.Error("AUTH_REQUIRED", "Sesi login tidak tersedia")
+            ?: return RepositoryResult.Error("AUTH_REQUIRED", "Masuk lagi untuk melanjutkan.")
         val isOwnerWithoutUsername = sessionUser.role.trim().equals("OWNER", ignoreCase = true) &&
             sessionUser.username.isNullOrBlank() &&
             (trimmedUsername.isEmpty() ||
@@ -788,7 +788,7 @@ class RemoteAuthRepository private constructor(
             )
         }
         if (normalizedEmail != null && (normalizedEmail.length > 150 || !normalizedEmail.matches(EMAIL_PATTERN))) {
-            return RepositoryResult.Error("VALIDATION_ERROR", "Format email tidak valid.")
+            return RepositoryResult.Error("VALIDATION_ERROR", "Alamat email belum benar.")
         }
 
         val api = membersV1Api
@@ -822,7 +822,7 @@ class RemoteAuthRepository private constructor(
                     if (list == null) {
                         RepositoryResult.Error(
                             "MEMBERS_FAILED",
-                            "Profil pengguna gagal dimuat dari server.",
+                            "Profil belum bisa dimuat. Coba lagi.",
                         )
                     } else {
                         RepositoryResult.Success(list to (response.paginationMeta()?.totalPages?.coerceAtLeast(1) ?: 1))
@@ -880,7 +880,7 @@ class RemoteAuthRepository private constructor(
             if (updated == null) {
                 RepositoryResult.Error(
                     "UPDATE_PROFILE_FAILED",
-                    "Profil gagal diperbarui.",
+                    "Profil belum tersimpan. Coba lagi.",
                 )
             } else {
                 RepositoryResult.Success(updated)
@@ -953,18 +953,18 @@ class RemoteAuthRepository private constructor(
         newPassword: String,
     ): RepositoryResult<Unit> {
         if (oldPassword.isBlank()) {
-            return RepositoryResult.Error("VALIDATION_ERROR", "Password lama wajib diisi")
+            return RepositoryResult.Error("VALIDATION_ERROR", "Kata sandi lama wajib diisi")
         }
         CredentialValidator.validatePassword(
             password = newPassword,
-            requiredMessage = "Password baru wajib diisi",
-            minMessage = "Password baru minimal ${CredentialValidator.PASSWORD_MIN_LENGTH} karakter",
-            maxMessage = "Password baru maksimal ${CredentialValidator.PASSWORD_MAX_LENGTH} karakter",
+            requiredMessage = "Kata sandi baru wajib diisi",
+            minMessage = "Kata sandi baru minimal ${CredentialValidator.PASSWORD_MIN_LENGTH} karakter",
+            maxMessage = "Kata sandi baru maksimal ${CredentialValidator.PASSWORD_MAX_LENGTH} karakter",
         )?.let { message ->
             return RepositoryResult.Error("VALIDATION_ERROR", message)
         }
         if (oldPassword == newPassword) {
-            return RepositoryResult.Error("VALIDATION_ERROR", "Password baru harus berbeda dari password lama")
+            return RepositoryResult.Error("VALIDATION_ERROR", "Kata sandi baru harus berbeda dari yang lama")
         }
         val netResult = safeApiCall {
             authApi.changeMyPassword(ChangePasswordRequestDto(oldPassword, newPassword))
@@ -999,13 +999,13 @@ class RemoteAuthRepository private constructor(
         if (!CredentialValidator.isValidPin(oldPin)) {
             return RepositoryResult.Error(
                 "VALIDATION_ERROR",
-                "PIN lama harus terdiri dari ${CredentialValidator.PIN_MIN_LENGTH} sampai ${CredentialValidator.PIN_MAX_LENGTH} digit angka",
+                "PIN lama harus ${CredentialValidator.PIN_MIN_LENGTH}–${CredentialValidator.PIN_MAX_LENGTH} angka",
             )
         }
         CredentialValidator.validateNewPin(
             pin = newPin,
             requiredMessage = "PIN baru wajib diisi.",
-            formatMessage = "PIN baru harus terdiri dari ${CredentialValidator.PIN_EXACT_LENGTH} digit angka",
+            formatMessage = "PIN baru harus ${CredentialValidator.PIN_EXACT_LENGTH} angka",
         )?.let { msg ->
             val errCode = if (msg == CredentialValidator.WEAK_PIN_MESSAGE) ApiErrorCodes.PIN_TOO_WEAK else "VALIDATION_ERROR"
             return RepositoryResult.Error(errCode, msg)
@@ -1151,7 +1151,7 @@ class RemoteAuthRepository private constructor(
         val normalizedCode = result.code.trim().uppercase(Locale.ROOT)
         if (normalizedCode == ApiErrorCodes.PIN_MAX_ATTEMPTS_EXCEEDED) {
             val reason = result.message.ifBlank {
-                "Batas percobaan terlampaui. Silakan login kembali."
+                "Terlalu sering salah. Masuk lagi untuk melanjutkan."
             }
             withContext(ioDispatcher) {
                 resolvedPinUnlockService.clearOfflineState()
@@ -1165,7 +1165,7 @@ class RemoteAuthRepository private constructor(
         val normalizedCode = result.code.trim().uppercase(Locale.ROOT)
         if (result.httpStatus == 401 || normalizedCode == ApiErrorCodes.UNAUTHORIZED) {
             val reason = result.message.ifBlank {
-                "Sesi Anda telah habis. Silakan login kembali."
+                "Masuk lagi untuk melanjutkan."
             }
             withContext(ioDispatcher) {
                 sessionManager.handleUnauthorized(reason)

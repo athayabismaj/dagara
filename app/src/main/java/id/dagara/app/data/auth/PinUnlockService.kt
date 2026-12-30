@@ -71,7 +71,7 @@ class DefaultPinUnlockService(
         if (!CredentialValidator.isValidPin(pin)) {
             return RepositoryResult.Error(
                 "VALIDATION_ERROR",
-                "PIN harus terdiri dari ${CredentialValidator.PIN_MIN_LENGTH} sampai ${CredentialValidator.PIN_MAX_LENGTH} digit angka",
+                "PIN harus ${CredentialValidator.PIN_MIN_LENGTH}–${CredentialValidator.PIN_MAX_LENGTH} angka",
             )
         }
 
@@ -110,7 +110,7 @@ class DefaultPinUnlockService(
         if (!CredentialValidator.isValidPin(pin)) {
             return RepositoryResult.Error(
                 "VALIDATION_ERROR",
-                "PIN harus terdiri dari ${CredentialValidator.PIN_MIN_LENGTH} sampai ${CredentialValidator.PIN_MAX_LENGTH} digit angka",
+                "PIN harus ${CredentialValidator.PIN_MIN_LENGTH}–${CredentialValidator.PIN_MAX_LENGTH} angka",
             )
         }
         return unlockOffline(
@@ -746,7 +746,7 @@ class DefaultPinUnlockService(
     )
 
     companion object {
-        const val OFFLINE_VERIFIER_REQUIRED_MESSAGE = "Butuh koneksi untuk membuka kunci"
+        const val OFFLINE_VERIFIER_REQUIRED_MESSAGE = "Nyalakan internet untuk membuka kunci"
         const val OFFLINE_MAX_FAILED_ATTEMPTS = 10
         const val CLOCK_BACKWARD_TOLERANCE_MILLIS = 5L * 60L * 1000L
         private const val MIN_LOCKOUT_MILLIS = 1_000L

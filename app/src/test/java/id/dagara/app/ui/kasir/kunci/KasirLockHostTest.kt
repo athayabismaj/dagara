@@ -168,7 +168,7 @@ class KasirLockHostTest {
         tampilkan(harness, layanan = null) { HalamanKasir() }
         kunci()
         ketik("654321")
-        composeRule.onNodeWithText("Layanan verifikasi PIN tidak tersedia.").assertIsDisplayed()
+        composeRule.onNodeWithText("PIN belum bisa diperiksa. Tutup aplikasi, lalu buka lagi.").assertIsDisplayed()
         assertTrue(harness.sessionManager.requiresPinUnlock())
     }
 

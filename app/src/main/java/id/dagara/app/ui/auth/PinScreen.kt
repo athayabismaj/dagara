@@ -1,13 +1,11 @@
 package id.dagara.app.ui.auth
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -20,7 +18,7 @@ import id.dagara.app.ui.auth.pin.PinPageState
 import id.dagara.app.ui.auth.pin.pinErrorMessage
 import id.dagara.app.ui.auth.pin.wrongPinMessage
 import id.dagara.app.ui.checkout.components.LocalUncertainOrders
-import id.dagara.app.ui.theme.DagaraColorTokens
+import id.dagara.app.ui.components.notifications.PinSavedNotif
 import id.dagara.app.ui.theme.DagaraSystemBarAppearance
 import id.dagara.app.ui.theme.rememberDagaraColors
 import java.time.Instant
@@ -75,6 +73,7 @@ fun PinScreen(
             roleLabel = roleLabel,
             filled = pin.length,
             message = unlockState.pageMessage(),
+            notice = forgotPinEntryState.noticeMessage,
             lockedSeconds = (unlockState as? UnlockState.LockedOut)?.remainingSeconds ?: 0L,
             isChecking = unlockState is UnlockState.Loading,
             isUnlocked = unlockState is UnlockState.Success,
@@ -82,7 +81,10 @@ fun PinScreen(
             codeCooldownSeconds = forgotPinEntryState.cooldownRemainingSeconds,
         ),
         actions = PinPageActions(
-            onDigit = { viewModel.onDigit(it.toString()) },
+            onDigit = {
+                onConsumeForgotPinNotice()
+                viewModel.onDigit(it.toString())
+            },
             onDelete = viewModel::onBackspace,
             onClear = viewModel::clearPinInput,
             onForgotPin = onForgotPin,
@@ -96,15 +98,7 @@ fun PinScreen(
             DagaraSystemBarAppearance(lightStatusBars = hasDarkStatusIcons, lightNavigationBars = !colors.isDark)
         },
         notice = { isTablet ->
-            PinNoticeToast(
-                savedPinMessage = pinNotice,
-                forgotPin = forgotPinEntryState,
-                isTablet = isTablet,
-                colors = colors,
-                reduceMotion = reduceMotion,
-                onSavedPinShown = viewModel::clearPinNotice,
-                onForgotPinShown = onConsumeForgotPinNotice,
-            )
+            PinSavedNotif(pinNotice, viewModel::clearPinNotice, isTablet, colors, Modifier.align(Alignment.TopCenter))
         },
     )
     if (isLoggingOut) {
@@ -122,35 +116,6 @@ private fun UnlockState.pageMessage(): PinPageMessage? = when (this) {
     is UnlockState.WrongPin -> wrongPinMessage(attemptsLeft)
     is UnlockState.Error -> pinErrorMessage(code, message)
     else -> null
-}
-
-/** Pemberitahuan yang sudah ada: PIN baru tersimpan, atau kode Lupa PIN gagal dikirim. */
-@Composable
-private fun BoxScope.PinNoticeToast(
-    savedPinMessage: String?,
-    forgotPin: ForgotPinEntryState,
-    isTablet: Boolean,
-    colors: DagaraColorTokens,
-    reduceMotion: Boolean,
-    onSavedPinShown: () -> Unit,
-    onForgotPinShown: () -> Unit,
-) {
-    var toast by remember { mutableStateOf<LoginToastMessage?>(null) }
-    var shownCount by remember { mutableLongStateOf(0L) }
-    LaunchedEffect(savedPinMessage, forgotPin.noticeId, forgotPin.noticeMessage) {
-        val message = (savedPinMessage ?: forgotPin.noticeMessage)?.takeIf(String::isNotBlank) ?: return@LaunchedEffect
-        shownCount += 1L
-        toast = LoginToastMessage(shownCount, message, if (savedPinMessage != null) LoginToastTone.SUCCESS else LoginToastTone.INFO)
-        if (savedPinMessage != null) onSavedPinShown() else onForgotPinShown()
-    }
-    LoginFloatingToast(
-        toast = toast,
-        isTablet = isTablet,
-        colors = colors,
-        reduceMotion = reduceMotion,
-        onDismiss = { toast = null },
-        modifier = Modifier.align(Alignment.TopCenter),
-    )
 }
 
 internal fun formatWrongPinPolicyMessage(attemptsLeft: Int?): String =

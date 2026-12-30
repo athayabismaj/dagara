@@ -96,7 +96,7 @@ fun AccountSuspendedScreen(
 
             Text(
                 text = message.ifBlank {
-                    "Akses usaha atau keanggotaan Anda saat ini tidak aktif."
+                    "Akunmu di usaha ini sedang tidak aktif."
                 },
                 fontFamily = KawanSans,
                 fontSize = 14.sp,

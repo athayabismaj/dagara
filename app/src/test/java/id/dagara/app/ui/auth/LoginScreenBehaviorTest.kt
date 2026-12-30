@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.provider.Settings
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -46,6 +47,8 @@ import id.dagara.app.data.repository.AuthLoginOutcome
 import id.dagara.app.data.repository.AuthRepository
 import id.dagara.app.data.repository.PinUnlockResult
 import id.dagara.app.data.repository.RepositoryResult
+import id.dagara.app.ui.components.notifications.LocalNotifCenter
+import id.dagara.app.ui.components.notifications.NotifCenter
 import id.dagara.app.ui.dev.loginDeveloperFooter
 import id.dagara.app.ui.theme.DagaraColorTokens
 import id.dagara.app.ui.theme.DagaraTheme
@@ -53,8 +56,11 @@ import id.dagara.app.ui.theme.DarkDagaraColors
 import id.dagara.app.ui.theme.LightDagaraColors
 import id.dagara.app.ui.theme.TbBackground
 import id.dagara.app.ui.theme.rememberDagaraColors
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -267,19 +273,21 @@ class LoginScreenBehaviorTest {
 
     @Test
     @Config(qualifiers = "w390dp-h844dp-mdpi")
-    fun cashierForgotPasswordShowsSpecToastWithoutCallingServer() {
+    fun cashierForgotPasswordPostsAskOwnerNotifWithoutCallingServer() {
         val repo = FakeLoginAuthRepository()
         val viewModel = AuthViewModel(repo)
         var navigatedForgot = false
 
+        val center = NotifCenter(CoroutineScope(Dispatchers.Unconfined))
+
         composeRule.setContent {
-            DagaraTheme {
+            CompositionLocalProvider(LocalNotifCenter provides center) { DagaraTheme {
                 LoginScreen(
                     viewModel = viewModel,
                     onLoginSuccess = { _, _ -> },
                     onNavigateToForgotPassword = { navigatedForgot = true },
                 )
-            }
+            } }
         }
 
         composeRule.onNodeWithTag("login-mode-cashier").performClick()
@@ -288,26 +296,23 @@ class LoginScreenBehaviorTest {
 
         assertFalse(navigatedForgot)
         assertFalse(repo.forgotPasswordCalled)
-        composeRule.onNodeWithTag("login-toast").assertIsDisplayed()
-        composeRule.onNodeWithText(CASHIER_FORGOT_PASSWORD_MESSAGE).assertIsDisplayed()
-
-        composeRule.mainClock.advanceTimeBy(2_500L)
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("login-toast").assertDoesNotExist()
+        assertEquals(ASK_OWNER_NOTIF, center.current.value?.notif)
     }
 
     @Test
     @Config(qualifiers = "w390dp-h844dp-mdpi")
-    fun passwordChangedNoticeDisplaysToastAndAutoDismisses() {
+    fun passwordChangedNoticeIsPostedOnce() {
         val viewModel = AuthViewModel(FakeLoginAuthRepository())
 
+        val center = NotifCenter(CoroutineScope(Dispatchers.Unconfined))
+
         composeRule.setContent {
-            DagaraTheme {
+            CompositionLocalProvider(LocalNotifCenter provides center) { DagaraTheme {
                 LoginScreen(
                     viewModel = viewModel,
                     onLoginSuccess = { _, _ -> },
                 )
-            }
+            } }
         }
 
         composeRule.runOnIdle {
@@ -315,8 +320,8 @@ class LoginScreenBehaviorTest {
         }
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithTag("login-toast").assertIsDisplayed()
-        composeRule.onNodeWithText(AuthViewModel.PASSWORD_CHANGED_LOGIN_MESSAGE).assertIsDisplayed()
+        assertEquals(PASSWORD_CHANGED_NOTIF, center.current.value?.notif)
+        assertNull(viewModel.loginNotice.value)
     }
 
     @Test

@@ -171,7 +171,7 @@ class PinUnlockServiceTest {
             val api = StubUnlockAuthApi { throw ex }
             val service = DefaultPinUnlockService({ api }, session, { "android-dev" }, verifierStore, testDispatcher) { nowMillis }
             val res = service.unlock("123456") as RepositoryResult.Error
-            assertEquals("Butuh koneksi untuk membuka kunci", res.message)
+            assertEquals("Nyalakan internet untuk membuka kunci", res.message)
             assertTrue(session.requiresPinUnlock())
         }
 
@@ -183,7 +183,7 @@ class PinUnlockServiceTest {
         val offlineApi = StubUnlockAuthApi { throw UnknownHostException("offline") }
         val otherService = DefaultPinUnlockService({ offlineApi }, otherSession, { "android-dev" }, verifierStore, testDispatcher) { nowMillis }
         val otherRes = otherService.unlock("123456") as RepositoryResult.Error
-        assertEquals("Butuh koneksi untuk membuka kunci", otherRes.message)
+        assertEquals("Nyalakan internet untuk membuka kunci", otherRes.message)
 
         // Exactly at 72h boundary -> still valid
         nowMillis += OfflinePinVerifierStore.VERIFIER_TTL_MILLIS
@@ -197,7 +197,7 @@ class PinUnlockServiceTest {
         val expiredSession = seededSessionManager(userId = "usr-1", role = "KASIR")
         val expiredService = DefaultPinUnlockService({ offlineApi }, expiredSession, { "android-dev" }, verifierStore, testDispatcher) { nowMillis }
         val expiredRes = expiredService.unlock("123456") as RepositoryResult.Error
-        assertEquals("Butuh koneksi untuk membuka kunci", expiredRes.message)
+        assertEquals("Nyalakan internet untuk membuka kunci", expiredRes.message)
         assertTrue(expiredSession.requiresPinUnlock())
     }
 
@@ -250,12 +250,12 @@ class PinUnlockServiceTest {
         // 10th failure deletes verifier and requires online connection
         val finalSession = seededSessionManager(userId = "kasir-1", role = "KASIR")
         val tenthRes = newServiceAfterRestart(finalSession).unlock("000000") as RepositoryResult.Error
-        assertEquals("Butuh koneksi untuk membuka kunci", tenthRes.message)
+        assertEquals("Nyalakan internet untuk membuka kunci", tenthRes.message)
         assertNull(EncryptedOfflinePinVerifierStore(kvStore, crypto, 1_000).readVerifier("kasir-1"))
 
         // Even correct PIN offline is now rejected until verified online again
         val afterWipeRes = newServiceAfterRestart(finalSession).unlock("654321") as RepositoryResult.Error
-        assertEquals("Butuh koneksi untuk membuka kunci", afterWipeRes.message)
+        assertEquals("Nyalakan internet untuk membuka kunci", afterWipeRes.message)
     }
 
     @Test
@@ -301,7 +301,7 @@ class PinUnlockServiceTest {
 
             // Failure 10 -> deletes verifier
             val tenth = newService().unlock("999999") as RepositoryResult.Error
-            assertEquals("Butuh koneksi untuk membuka kunci", tenth.message)
+            assertEquals("Nyalakan internet untuk membuka kunci", tenth.message)
             assertNull(EncryptedOfflinePinVerifierStore(kvStore, crypto, 1_000).readVerifier(userId))
         }
     }
@@ -409,7 +409,7 @@ class PinUnlockServiceTest {
             }
             val service = DefaultPinUnlockService({ api }, session, { "android-dev" }, verifierStore, testDispatcher) { nowMillis }
             val res = service.unlock("123456") as RepositoryResult.Error
-            assertEquals("Butuh koneksi untuk membuka kunci", res.message)
+            assertEquals("Nyalakan internet untuk membuka kunci", res.message)
             assertTrue(session.requiresPinUnlock())
         }
 
@@ -468,7 +468,7 @@ class PinUnlockServiceTest {
             testDispatcher,
         ) { nowMillis }
         val expiredRes = expiredService.unlock("123456") as RepositoryResult.Error
-        assertEquals("Butuh koneksi untuk membuka kunci", expiredRes.message)
+        assertEquals("Nyalakan internet untuk membuka kunci", expiredRes.message)
         assertTrue(expiredSession.requiresPinUnlock())
     }
 

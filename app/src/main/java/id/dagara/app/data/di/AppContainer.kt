@@ -8,19 +8,26 @@ import id.dagara.app.data.auth.OfflinePinVerifierStore
 import id.dagara.app.data.auth.PinUnlockService
 import id.dagara.app.data.auth.resolvePinVerifierUserId
 import id.dagara.app.data.cash.ActiveShiftFinder
+import id.dagara.app.data.cash.CashEntryRecorder
+import id.dagara.app.data.cash.CashEntrySubmitter
 import id.dagara.app.data.cash.CashierShiftReader
-import id.dagara.app.data.session.SessionUser
+import id.dagara.app.data.cash.LastShiftReader
+import id.dagara.app.data.cash.QueuedShiftSender
+import id.dagara.app.data.cash.ShiftActivityReader
+import id.dagara.app.data.cash.ShiftMatcher
+import id.dagara.app.data.cash.ShiftSender
 import id.dagara.app.data.local.cashexpense.LocalCashExpenseService
 import id.dagara.app.data.local.cashsession.LocalCashSessionService
 import id.dagara.app.data.local.checkout.LocalCheckoutLookupService
 import id.dagara.app.data.local.checkout.LocalCheckoutService
-import id.dagara.app.data.local.database.DatabaseFiles
-import id.dagara.app.data.local.database.DatabaseGate
-import id.dagara.app.data.local.database.DatabaseRescueCopy
+import id.dagara.app.data.local.customer.LocalCustomerService
 import id.dagara.app.data.local.database.CashSessionLocalDataSource
 import id.dagara.app.data.local.database.CategoryLocalDataSource
 import id.dagara.app.data.local.database.CheckoutDraftStore
 import id.dagara.app.data.local.database.CustomerLocalDataSource
+import id.dagara.app.data.local.database.DatabaseFiles
+import id.dagara.app.data.local.database.DatabaseGate
+import id.dagara.app.data.local.database.DatabaseRescueCopy
 import id.dagara.app.data.local.database.LocalAppSettingsDataSource
 import id.dagara.app.data.local.database.OfflineTransactionHistoryLoader
 import id.dagara.app.data.local.database.PendingSubmissionScopes
@@ -33,14 +40,16 @@ import id.dagara.app.data.local.database.RoomTransactionHistoryCacheStore
 import id.dagara.app.data.local.database.TbTerminalDatabase
 import id.dagara.app.data.local.database.TransactionHistoryCacheStore
 import id.dagara.app.data.local.database.UnitLocalDataSource
-import id.dagara.app.data.local.model.AppDataMode
 import id.dagara.app.data.local.id.DeviceIdProvider
+import id.dagara.app.data.local.model.AppDataMode
 import id.dagara.app.data.local.receipt.TerminalReceiptSequenceManager
 import id.dagara.app.data.local.retention.LocalDataRetentionManager
 import id.dagara.app.data.local.retention.LocalTempFileCleaner
+import id.dagara.app.data.printer.label.labelOwner
 import id.dagara.app.data.remote.NetworkModule
 import id.dagara.app.data.repository.AuthRepository
 import id.dagara.app.data.repository.CashReconciliationRepository
+import id.dagara.app.data.repository.CashierSyncRepository
 import id.dagara.app.data.repository.CheckoutRepository
 import id.dagara.app.data.repository.CustomerRepository
 import id.dagara.app.data.repository.InventoryRepository
@@ -48,37 +57,29 @@ import id.dagara.app.data.repository.ManagerApprovalRepository
 import id.dagara.app.data.repository.OfflineDashboardRepository
 import id.dagara.app.data.repository.OfflineReportRepository
 import id.dagara.app.data.repository.PosCatalogRepository
-import id.dagara.app.data.repository.RemoteAuthRepository
-import id.dagara.app.data.repository.SyncMonitoringRepository
 import id.dagara.app.data.repository.PurchasingRepository
 import id.dagara.app.data.repository.ReceivableRepository
+import id.dagara.app.data.repository.RemoteAuthRepository
+import id.dagara.app.data.repository.SyncMonitoringRepository
 import id.dagara.app.data.repository.UserRepository
 import id.dagara.app.data.repository.v1.V1MemberRepository
-import id.dagara.app.data.repository.CashierSyncRepository
 import id.dagara.app.data.session.IdleLockTracker
 import id.dagara.app.data.session.SessionManager
+import id.dagara.app.data.session.SessionUser
 import id.dagara.app.data.session.canSeeStockValue
 import id.dagara.app.data.sync.BackendHealthMonitor
 import id.dagara.app.data.sync.BackendStatus
 import id.dagara.app.data.sync.NetworkMonitor
-import id.dagara.app.data.local.customer.LocalCustomerService
-import id.dagara.app.data.printer.label.labelOwner
-import id.dagara.app.data.cash.CashEntryRecorder
-import id.dagara.app.data.cash.CashEntrySubmitter
-import id.dagara.app.data.cash.LastShiftReader
-import id.dagara.app.data.cash.ShiftActivityReader
-import id.dagara.app.data.cash.QueuedShiftSender
-import id.dagara.app.data.cash.ShiftMatcher
-import id.dagara.app.data.cash.ShiftSender
-import id.dagara.app.data.sync.v1.NewCustomerSender
-import id.dagara.app.data.sync.v1.OfflineSyncActions
-import id.dagara.app.data.sync.v1.V1SyncEngine
-import id.dagara.app.data.sync.OfflineSyncScheduler
 import id.dagara.app.data.sync.OfflineStatusRepository
+import id.dagara.app.data.sync.OfflineSyncScheduler
 import id.dagara.app.data.sync.SyncManager
 import id.dagara.app.data.sync.TransactionHistoryDetailPrefetcher
 import id.dagara.app.data.sync.TrustedOfflineClock
 import id.dagara.app.data.sync.readDeviceBootCount
+import id.dagara.app.data.sync.v1.NewCustomerSender
+import id.dagara.app.data.sync.v1.OfflineSyncActions
+import id.dagara.app.data.sync.v1.V1SyncEngine
+import id.dagara.app.ui.components.notifications.NotifCenter
 import id.dagara.app.ui.kasir.berhasil.loadSaleReceipt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -96,6 +97,7 @@ interface AppContainer {
     val tenantRecoveryPinVerifier: id.dagara.app.data.local.isolation.TenantRecoveryPinVerifier
     val localTenantEmergencyExporter: id.dagara.app.data.local.isolation.LocalTenantEmergencyExporter
     val sessionManager: SessionManager
+    val notifCenter: NotifCenter
     val idleLockTracker: IdleLockTracker
     val localDatabase: TbTerminalDatabase
     val databaseGate: DatabaseGate
@@ -241,6 +243,9 @@ class DefaultAppContainer(
     }
 
     private val containerIoScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /** Antrean pop up notif; hidup selama aplikasi supaya tidak hilang saat pindah halaman atau HP diputar. */
+    override val notifCenter by lazy { NotifCenter(CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)) }
 
     private val offlinePinVerifierStore: OfflinePinVerifierStore by lazy {
         EncryptedOfflinePinVerifierStore(appContext)

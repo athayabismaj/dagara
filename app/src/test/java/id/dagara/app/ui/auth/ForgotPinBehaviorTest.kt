@@ -128,7 +128,7 @@ class ForgotPinBehaviorTest {
         composeRule.onNodeWithText("PIN tidak sama.").assertIsDisplayed()
         assertEquals(0, repo.resetCalls)
 
-        // Matching strong PIN saves and returns to PinScreen with toast "PIN baru tersimpan."
+        // Matching strong PIN saves and returns to PinScreen with toast "PIN baru tersimpan"
         composeRule.onNodeWithTag("forgot-pin-confirm-0").performTextInput("246810")
         composeRule.onNodeWithTag("forgot-pin-submit").performClick()
         composeRule.waitForIdle()
@@ -136,7 +136,7 @@ class ForgotPinBehaviorTest {
         assertEquals("246810", repo.lastNewPin)
         assertFalse(onResetScreen)
         composeRule.onNodeWithText("Masukkan PIN").assertIsDisplayed()
-        composeRule.onNodeWithText("PIN baru tersimpan.").assertIsDisplayed()
+        composeRule.onNodeWithText("PIN baru tersimpan").assertIsDisplayed()
     }
 
     @Test

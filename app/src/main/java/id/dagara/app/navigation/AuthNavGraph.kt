@@ -177,7 +177,7 @@ internal fun NavGraphBuilder.authGraph(
         AccountSuspendedScreen(
             code = accountSuspendedEvent?.code.orEmpty(),
             message = accountSuspendedEvent?.message
-                ?: "Akses usaha atau keanggotaan Anda dinonaktifkan. Hubungi pemilik atau administrator.",
+                ?: "Akunmu di usaha ini sedang dinonaktifkan. Hubungi pemilik.",
             onBackToLogin = {
                 onClearAccountSuspended()
                 sessionManager.clearSession()

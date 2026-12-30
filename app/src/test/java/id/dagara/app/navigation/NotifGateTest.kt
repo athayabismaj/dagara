@@ -24,4 +24,10 @@ class NotifGateTest {
         assertFalse(isNotifBlocked(requiresPinUnlock = true, AppRoute.Login.route))
         assertFalse(isNotifBlocked(requiresPinUnlock = false, AppRoute.CashierPos.route))
     }
+
+    @Test
+    fun `wajib ganti kata sandi dan akun ditangguhkan juga diblokir`() {
+        assertTrue(isNotifBlocked(requiresPinUnlock = false, AppRoute.ForceChangePassword.route))
+        assertTrue(isNotifBlocked(requiresPinUnlock = false, AppRoute.AccountSuspended.route))
+    }
 }

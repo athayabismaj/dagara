@@ -74,7 +74,7 @@ internal fun wrongPinMessage(attemptsLeft: Int?): PinPageMessage =
 /** Pesan untuk PIN yang gagal diperiksa. Gagal koneksi dan server yang bermasalah tidak dianggap PIN salah. */
 internal fun pinErrorMessage(code: String?, message: String): PinPageMessage = when {
     code == ApiErrorCodes.INVALID_PIN || code == ApiErrorCodes.VALIDATION_ERROR -> wrongPinMessage(null)
-    code in SERVER_DOWN_CODES -> PinPageMessage("Server sedang bermasalah. Coba lagi.")
+    code in SERVER_DOWN_CODES -> PinPageMessage("Dagara sedang gangguan. Coba lagi sebentar lagi.")
     code?.startsWith("OFFLINE_VERIFIER_") == true -> PinPageMessage(message)
     UserFacingErrorMapper.isNetworkErrorCode(code) -> PinPageMessage("Tidak ada internet. Coba lagi.")
     else -> PinPageMessage(message)
@@ -89,6 +89,8 @@ internal data class PinPageState(
     val roleLabel: String,
     val filled: Int = 0,
     val message: PinPageMessage? = null,
+    /** Kabar Lupa PIN. Tampil juga saat terkunci, menggantikan pesan PIN, dan tinggal sampai PIN diketik lagi. */
+    val notice: String? = null,
     val lockedSeconds: Long = 0L,
     val isChecking: Boolean = false,
     val isUnlocked: Boolean = false,
@@ -145,6 +147,7 @@ internal fun PinStatus(
         ) {
             if (state.isLocked) {
                 PinCountdown(state.lockedSeconds, colors)
+                if (state.notice != null) PinMessage(state, colors, Modifier.padding(top = DOTS_TO_MESSAGE))
             } else {
                 PinPageDots(state, colors, reduceMotion, Modifier.padding(top = TITLE_TO_DOTS))
                 PinMessage(state, colors, Modifier.padding(top = DOTS_TO_MESSAGE))
@@ -212,6 +215,9 @@ private fun PinMessage(state: PinPageState, colors: DagaraColorTokens, modifier:
     val lineHeight = with(LocalDensity.current) { lineHeight(MESSAGE_SIZE, MESSAGE_LINE) }
     Box(modifier = modifier.heightIn(min = lineHeight), contentAlignment = Alignment.TopCenter) {
         when {
+            state.notice != null -> MessageRow(state.notice, colors.merah, "pin-notice-text", LiveRegionMode.Assertive) {
+                WarningStrokeIcon(colors.merah)
+            }
             state.isChecking -> MessageRow("Memeriksa…", colors.teksKedua, "pin-verifying-message") {
                 CircularProgressIndicator(color = colors.teksKedua, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
             }

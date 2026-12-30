@@ -51,15 +51,15 @@ internal object ForgotPinValidatorAndErrorMapper {
     const val ERROR_CODE_INVALID_CASHIER = "Kode salah. Cek lagi ke pemilik."
     const val ERROR_CODE_EXPIRED = "Kode sudah kedaluwarsa. Kirim ulang kode."
     const val ERROR_CODE_EXHAUSTED = "Kode sudah terlalu sering salah. Kirim ulang kode."
-    const val ERROR_TOKEN_INVALID = "Sesi kode sudah kedaluwarsa. Minta kode baru."
+    const val ERROR_TOKEN_INVALID = "Kode sudah tidak berlaku. Minta kode baru."
     const val ERROR_PIN_WEAK = CredentialValidator.WEAK_PIN_MESSAGE
     const val ERROR_PIN_MISMATCH = "PIN tidak sama."
 
-    const val FAILURE_OFFLINE = "Butuh koneksi internet untuk mengatur ulang PIN."
-    const val FAILURE_SEND_CODE = "Kode belum terkirim. Periksa koneksi, lalu coba lagi."
-    const val FAILURE_VERIFY_CODE = "Kode belum dapat diperiksa. Periksa koneksi, lalu coba lagi."
+    const val FAILURE_OFFLINE = "Nyalakan internet untuk mengatur ulang PIN."
+    const val FAILURE_SEND_CODE = "Kode belum terkirim. Periksa internet, lalu coba lagi."
+    const val FAILURE_VERIFY_CODE = "Kode belum bisa diperiksa. Periksa internet, lalu coba lagi."
     const val FAILURE_SAVE_PIN = "PIN belum tersimpan. Coba lagi."
-    const val FAILURE_SESSION_EXPIRED = "Sesi Anda telah habis. Silakan login kembali."
+    const val FAILURE_SESSION_EXPIRED = "Masuk lagi untuk melanjutkan."
 
     fun validateCode(code: String): String? {
         val trimmed = code.trim()
@@ -115,7 +115,7 @@ internal object ForgotPinValidatorAndErrorMapper {
             }
 
             normalized == ApiErrorCodes.APP_UPDATE_REQUIRED || httpStatus == 426 || normalized == "HTTP_426" ->
-                ForgotPinRequestFailure("Versi aplikasi sudah tidak didukung. Perbarui aplikasi untuk melanjutkan.")
+                ForgotPinRequestFailure("Aplikasi ini perlu diperbarui dulu.")
 
             else -> ForgotPinRequestFailure(message = FAILURE_SEND_CODE)
         }
@@ -190,7 +190,7 @@ internal object ForgotPinValidatorAndErrorMapper {
                 ForgotPinResetFailure.NewPinFieldError(ERROR_PIN_WEAK)
 
             normalized == ApiErrorCodes.VALIDATION_ERROR || normalized == ApiErrorCodes.INVALID_REQUEST ->
-                ForgotPinResetFailure.FailureBanner("Permintaan tidak valid. Periksa kembali isian kamu.")
+                ForgotPinResetFailure.FailureBanner("Belum tersimpan. Periksa isianmu, lalu coba lagi.")
 
             normalized == ApiErrorCodes.RATE_LIMITED ||
                 normalized == "TOO_MANY_REQUESTS" ||
@@ -212,9 +212,9 @@ internal object ForgotPinValidatorAndErrorMapper {
         val safeRetry = retryAfterSeconds?.takeIf { it > 0L }
         return if (safeRetry != null) {
             val wait = UserFacingErrorMapper.formatRetryWaitDuration(safeRetry)
-            "Terlalu banyak percobaan. Coba lagi dalam $wait."
+            "Terlalu sering mencoba. Coba lagi dalam $wait."
         } else {
-            "Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi."
+            "Terlalu sering mencoba. Tunggu sebentar, lalu coba lagi."
         }
     }
 }

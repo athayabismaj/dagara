@@ -274,7 +274,7 @@ class KasirKunciStateTest {
         advanceUntilIdle()
 
         assertTrue(vm.uiState.value.isScreenLocked)
-        assertEquals("Layanan verifikasi PIN tidak tersedia.", vm.uiState.value.errorMessage)
+        assertEquals("PIN belum bisa diperiksa. Tutup aplikasi, lalu buka lagi.", vm.uiState.value.errorMessage)
     }
 
     @Test

@@ -308,7 +308,7 @@ class PinPageTest {
         assertEquals(PinPageMessage("PIN salah.", isWrongPin = true), pinErrorMessage("INVALID_PIN", "x"))
         assertEquals(PinPageMessage("PIN salah. Sisa 1 percobaan.", isWrongPin = true), wrongPinMessage(1))
         assertEquals(PinPageMessage("Tidak ada internet. Coba lagi."), pinErrorMessage("NETWORK_UNAVAILABLE", "x"))
-        assertEquals(PinPageMessage("Server sedang bermasalah. Coba lagi."), pinErrorMessage("HTTP_503", "x"))
+        assertEquals(PinPageMessage("Dagara sedang gangguan. Coba lagi sebentar lagi."), pinErrorMessage("HTTP_503", "x"))
         assertEquals(PinPageMessage("Butuh koneksi"), pinErrorMessage("OFFLINE_VERIFIER_EXPIRED", "Butuh koneksi"))
         assertEquals(PinPageMessage("Tunggu 30 detik."), pinErrorMessage("RATE_LIMITED", "Tunggu 30 detik."))
         assertEquals(PinPageMessage("Terjadi kesalahan."), pinErrorMessage(null, "Terjadi kesalahan."))

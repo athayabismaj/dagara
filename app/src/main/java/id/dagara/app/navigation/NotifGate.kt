@@ -7,4 +7,6 @@ package id.dagara.app.navigation
 internal fun isNotifBlocked(requiresPinUnlock: Boolean, currentRoute: String?): Boolean =
     currentRoute == AppRoute.Pin.route ||
         currentRoute == AppRoute.ResetPin.route ||
+        currentRoute == AppRoute.ForceChangePassword.route ||
+        currentRoute == AppRoute.AccountSuspended.route ||
         (requiresPinUnlock && (currentRoute == null || shouldCoverContent(requiresPinUnlock = true, isCheckingResume = false, currentRoute)))

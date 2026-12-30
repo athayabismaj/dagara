@@ -207,14 +207,14 @@ internal class QuickPinLockController(
             updateState {
                 it.copy(
                     errorCode = null,
-                    errorMessage = "PIN harus terdiri dari ${CredentialValidator.PIN_MIN_LENGTH} sampai ${CredentialValidator.PIN_MAX_LENGTH} digit angka.",
+                    errorMessage = "PIN harus ${CredentialValidator.PIN_MIN_LENGTH}–${CredentialValidator.PIN_MAX_LENGTH} angka.",
                 )
             }
             return
         }
         val verifierService = pinUnlockService
         if (verifierService == null) {
-            updateState { it.withError("Layanan verifikasi PIN tidak tersedia.") }
+            updateState { it.withError("PIN belum bisa diperiksa. Tutup aplikasi, lalu buka lagi.") }
             return
         }
         countdownJob?.cancel()
@@ -226,7 +226,7 @@ internal class QuickPinLockController(
                     is RepositoryResult.Success -> handleUnlockResult(result.data)
                     is RepositoryResult.Error -> updateState { it.withError(result.message, code = result.code) }
                     is RepositoryResult.Exception -> updateState {
-                        it.withError("Terjadi kesalahan saat memverifikasi PIN. Coba lagi.")
+                        it.withError("PIN belum bisa diperiksa. Coba lagi.")
                     }
                 }
             } finally {
