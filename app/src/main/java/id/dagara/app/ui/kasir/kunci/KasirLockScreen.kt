@@ -58,7 +58,8 @@ import id.dagara.app.ui.theme.rememberDagaraColors
 internal fun KasirLockScreen(
     userName: String,
     lock: QuickPinLockUiState,
-    onPinChange: (String) -> Unit,
+    onDigit: (Char) -> Unit,
+    onBackspace: () -> Unit,
     onUnlock: () -> Unit,
     onForgotPin: () -> Unit,
     onLogout: () -> Unit,
@@ -102,10 +103,8 @@ internal fun KasirLockScreen(
                 pin = lock.pinInput,
                 isEnabled = isEnabled,
                 rowHeight = keyStep,
-                onPinChange = { pin ->
-                    onPinChange(pin)
-                    if (pin.length == maxLength) onUnlock()
-                },
+                onDigit = onDigit,
+                onBackspace = onBackspace,
                 onUnlock = onUnlock,
                 colors = colors,
             )
@@ -162,14 +161,15 @@ private fun LockKeypad(
     pin: String,
     isEnabled: Boolean,
     rowHeight: Dp,
-    onPinChange: (String) -> Unit,
+    onDigit: (Char) -> Unit,
+    onBackspace: () -> Unit,
     onUnlock: () -> Unit,
     colors: DagaraColorTokens,
 ) {
     val canOpenOldPin = pin.length in CredentialValidator.PIN_MIN_LENGTH until CredentialValidator.PIN_MAX_LENGTH
     Column(modifier = Modifier.alpha(if (isEnabled) 1f else DISABLED_ALPHA)) {
         listOf("123", "456", "789").forEach { row ->
-            Row { row.forEach { digit -> DigitKey(digit, pin, isEnabled, rowHeight, onPinChange, colors) } }
+            Row { row.forEach { digit -> DigitKey(digit, isEnabled, rowHeight, onDigit, colors) } }
         }
         Row {
             if (canOpenOldPin) {
@@ -179,8 +179,8 @@ private fun LockKeypad(
             } else {
                 Spacer(modifier = Modifier.size(KEY_WIDTH, rowHeight))
             }
-            DigitKey('0', pin, isEnabled, rowHeight, onPinChange, colors)
-            LockKey("Hapus", "kunci-hapus", isEnabled && pin.isNotEmpty(), rowHeight, { onPinChange(pin.dropLast(1)) }) {
+            DigitKey('0', isEnabled, rowHeight, onDigit, colors)
+            LockKey("Hapus", "kunci-hapus", isEnabled && pin.isNotEmpty(), rowHeight, onBackspace) {
                 Icon(OwnerIcons.BackspaceKey, contentDescription = null, tint = colors.teks, modifier = Modifier.size(24.dp))
             }
         }
@@ -188,9 +188,8 @@ private fun LockKeypad(
 }
 
 @Composable
-private fun DigitKey(digit: Char, pin: String, isEnabled: Boolean, rowHeight: Dp, onPinChange: (String) -> Unit, colors: DagaraColorTokens) {
-    val onClick = { if (pin.length < CredentialValidator.PIN_MAX_LENGTH) onPinChange(pin + digit) }
-    LockKey(digit.toString(), "kunci-angka-$digit", isEnabled, rowHeight, onClick) {
+private fun DigitKey(digit: Char, isEnabled: Boolean, rowHeight: Dp, onDigit: (Char) -> Unit, colors: DagaraColorTokens) {
+    LockKey(digit.toString(), "kunci-angka-$digit", isEnabled, rowHeight, { onDigit(digit) }) {
         Text(digit.toString(), style = berandaTextStyle(28.sp, 34.sp, FontWeight.Medium, colors.teks))
     }
 }
@@ -244,6 +243,6 @@ private const val DISABLED_ALPHA = 0.45f
 @Composable
 private fun KasirLockScreenPreview() {
     DagaraTheme {
-        KasirLockScreen("Kasir", QuickPinLockUiState(isScreenLocked = true, pinInput = "123"), {}, {}, {}, {})
+        KasirLockScreen("Kasir", QuickPinLockUiState(isScreenLocked = true, pinInput = "123"), {}, {}, {}, {}, {})
     }
 }

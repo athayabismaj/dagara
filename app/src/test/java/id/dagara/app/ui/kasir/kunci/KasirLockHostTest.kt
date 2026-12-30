@@ -14,6 +14,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -25,6 +26,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import id.dagara.app.data.auth.DefaultPinUnlockService
 import id.dagara.app.data.auth.InMemoryOfflinePinVerifierStore
+import id.dagara.app.data.auth.OfflinePinLockoutRecord
 import id.dagara.app.data.auth.PinUnlockService
 import id.dagara.app.data.session.SessionUser
 import id.dagara.app.data.remote.ApiEnvelope
@@ -87,6 +89,8 @@ class KasirLockHostTest {
     private var uangFisik by mutableStateOf("")
     private var keluar = 0
     private var lupaPin = 0
+    private var kasir by mutableStateOf("kasir-shell-test")
+    private var sedangGantiPin by mutableStateOf(false)
 
     /** Susunannya sama dengan aplikasi: halaman tetap ada, layar kunci tampil di atasnya selama sesi terkunci. */
     private fun tampilkan(harness: PinTestHarness, layanan: PinUnlockService? = harness.service, halaman: @Composable () -> Unit) =
@@ -100,7 +104,7 @@ class KasirLockHostTest {
                 DagaraTheme {
                     Box {
                         halaman()
-                        if (terkunci) KasirLockHost("Budi Santoso", layanan, onForgotPin = { lupaPin++ }, onLogout = { keluar++ })
+                        if (terkunci && !sedangGantiPin) KasirLockHost("Budi Santoso", kasir, layanan, onForgotPin = { lupaPin++ }, onLogout = { keluar++ })
                     }
                 }
             }
@@ -190,6 +194,51 @@ class KasirLockHostTest {
         assertEquals(1, keluar)
     }
 
+    @Test
+    fun `PIN yang sudah diganti langsung bisa dipakai walau tadi terkunci`() {
+        val harness = createPinHarness()
+        harness.isOnline = false
+        tampilkan(harness) { HalamanKasir() }
+        kunci()
+        repeat(5) { ketik("000000") }
+        composeRule.onNodeWithTag("kunci-angka-1").assertIsNotEnabled()
+
+        sedangGantiPin = true
+        composeRule.waitForIdle()
+        sedangGantiPin = false
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("kunci-angka-1").assertIsNotEnabled()
+
+        sedangGantiPin = true
+        composeRule.waitForIdle()
+        runBlocking { harness.service.recordOnlineVerifiedPin("112233") }
+        sedangGantiPin = false
+        composeRule.waitForIdle()
+        ketik("112233")
+        composeRule.onNodeWithTag("kunci-layar").assertDoesNotExist()
+    }
+
+    @Test
+    fun `kasir berikutnya memakai hitungan kuncinya sendiri dari penyimpanan`() {
+        val harness = createPinHarness()
+        harness.isOnline = false
+        tampilkan(harness) { HalamanKasir() }
+        kunci()
+        repeat(5) { ketik("000000") }
+        composeRule.onNodeWithTag("kunci-angka-1").assertIsNotEnabled()
+
+        harness.masukSebagai("kasir-dua", detikTerkunci = null)
+        kasir = "kasir-dua"
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("kunci-angka-1").assertIsEnabled()
+
+        harness.masukSebagai("kasir-tiga", detikTerkunci = 45L)
+        kasir = "kasir-tiga"
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("kunci-angka-1").assertIsNotEnabled()
+        composeRule.onNodeWithText("00:45", substring = true).assertIsDisplayed()
+    }
+
     private fun kunci() {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("kasir-sidebar-KUNCI_LAYAR").performClick()
@@ -217,18 +266,27 @@ class KasirLockHostTest {
         var elapsedMillis = 20_000L
         var isOnline = true
 
-        val sessionManager = SessionManager(
-            FakeShellTokenStore(
-                SessionUser(
-                    name = "Kasir",
-                    role = "KASIR",
-                    isActive = true,
-                    joinedAt = "2026-01-01",
-                    lastLoginAt = null,
-                    userId = "kasir-shell-test",
-                )
+        val sessionManager = SessionManager(FakeShellTokenStore(kasir("kasir-shell-test")))
+
+        private fun kasir(userId: String) =
+            SessionUser(name = "Kasir", role = "KASIR", isActive = true, joinedAt = "2026-01-01", lastLoginAt = null, userId = userId)
+
+        fun masukSebagai(userId: String, detikTerkunci: Long?) {
+            sessionManager.updateSessionUser(kasir(userId))
+            if (detikTerkunci == null) return
+            val durasi = detikTerkunci * 1_000L
+            verifierStore.saveLockout(
+                OfflinePinLockoutRecord(
+                    userId = userId,
+                    failedAttempts = 5,
+                    lockedUntilEpochMillis = wallMillis + durasi,
+                    lockedUntilElapsedMillis = elapsedMillis + durasi,
+                    lockDurationMillis = durasi,
+                    lockBootCount = 1L,
+                ),
             )
-        )
+        }
+
         private val verifierStore = InMemoryOfflinePinVerifierStore(pbkdf2Iterations = 100)
         private val api = object : AuthApi {
             override suspend fun ownerLogin(request: id.dagara.app.data.remote.dto.OwnerLoginRequestDto): Response<ApiEnvelope<id.dagara.app.data.remote.dto.AuthDataDto>> = error("unused")

@@ -1,6 +1,7 @@
 package id.dagara.app.ui.kasir.kunci
 
 import android.app.Application
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -280,7 +281,7 @@ class KasirKunciStateTest {
         var clicks = 0
         var lock by mutableStateOf(QuickPinLockUiState(isScreenLocked = true, pinInput = "12345", isUnlocking = true))
         composeRule.setContent {
-            DagaraTheme { KasirLockScreen("Budi", lock, onPinChange = { clicks++ }, onUnlock = { clicks++ }, onForgotPin = {}, onLogout = {}) }
+            DagaraTheme { KasirLockScreen("Budi", lock, onDigit = { clicks++ }, onBackspace = { clicks++ }, onUnlock = { clicks++ }, onForgotPin = {}, onLogout = {}) }
         }
         composeRule.onNodeWithText("Memeriksa PIN…").assertIsDisplayed()
         listOf("kunci-angka-1", "kunci-buka", "kunci-hapus").forEach { composeRule.onNodeWithTag(it).assertIsNotEnabled().performClick() }
@@ -294,22 +295,102 @@ class KasirKunciStateTest {
 
     @Test
     fun sixDigitsAreCheckedAtOnce_olderShortPinNeedsTheOpenButton() {
-        var lock by mutableStateOf(QuickPinLockUiState(isScreenLocked = true))
-        var unlocks = 0
+        val service = FakePinUnlockService { RepositoryResult.Success(PinUnlockResult.Failed(message = "PIN salah", attemptsLeft = 4)) }
+        val vm = buildViewModel(service)
+        vm.lockScreen()
+        testDispatcher.scheduler.runCurrent()
         composeRule.setContent {
-            DagaraTheme { KasirLockScreen("Budi", lock, { lock = lock.copy(pinInput = it) }, { unlocks++ }, onForgotPin = {}, onLogout = {}) }
+            val lock by vm.uiState.collectAsState()
+            DagaraTheme { KasirLockScreen("Budi", lock, vm::appendDigit, vm::deleteDigit, vm::unlockScreen, onForgotPin = {}, onLogout = {}) }
         }
         fun tap(tag: String) = composeRule.onNodeWithTag(tag).performClick()
         "123".forEach { tap("kunci-angka-$it") }
         composeRule.onNodeWithTag("kunci-buka").assertDoesNotExist()
         tap("kunci-angka-4")
-        tap("kunci-buka")
-        assertEquals(1, unlocks)
         tap("kunci-hapus")
-        assertEquals("123", lock.pinInput)
-        "456".forEach { tap("kunci-angka-$it") }
-        assertEquals("123456", lock.pinInput)
-        assertEquals(2, unlocks)
+        assertEquals("123", vm.uiState.value.pinInput)
+        tap("kunci-angka-4")
+        tap("kunci-buka")
+        testDispatcher.scheduler.runCurrent()
+        assertEquals(listOf("1234"), service.submittedPins)
+        "123456".forEach { tap("kunci-angka-$it") }
+        testDispatcher.scheduler.runCurrent()
+        assertEquals(listOf("1234", "123456"), service.submittedPins)
+    }
+
+    @Test
+    fun `ketukan cepat tidak hilang dan satu PIN hanya diperiksa sekali`() = runTest(testDispatcher) {
+        val gate = CompletableDeferred<RepositoryResult<PinUnlockResult>>()
+        val service = FakePinUnlockService { gate.await() }
+        val vm = buildViewModel(service)
+        vm.lockScreen()
+        testDispatcher.scheduler.runCurrent()
+
+        "6543219870".forEach(vm::appendDigit)
+        testDispatcher.scheduler.runCurrent()
+
+        assertEquals(listOf("654321"), service.submittedPins)
+        gate.complete(RepositoryResult.Success(PinUnlockResult.Unlocked))
+        advanceUntilIdle()
+        assertFalse(vm.uiState.value.isScreenLocked)
+    }
+
+    @Test
+    fun `layar yang diputar meneruskan isian dan pemeriksaan, layar yang ditutup membuangnya`() = runTest(testDispatcher) {
+        val gate = CompletableDeferred<RepositoryResult<PinUnlockResult>>()
+        val service = FakePinUnlockService { gate.await() }
+        val vm = buildViewModel(service)
+        vm.lockScreen()
+        "123".forEach(vm::appendDigit)
+
+        vm.lockScreen()
+        assertEquals("123", vm.uiState.value.pinInput)
+
+        vm.onScreenClosed()
+        assertEquals("", vm.uiState.value.pinInput)
+        vm.lockScreen()
+        "123456".forEach(vm::appendDigit)
+        testDispatcher.scheduler.runCurrent()
+        vm.lockScreen()
+        assertTrue(vm.uiState.value.isUnlocking)
+        assertTrue(vm.uiState.value.isScreenLocked)
+        assertEquals(listOf("123456"), service.submittedPins)
+        gate.complete(RepositoryResult.Success(PinUnlockResult.Unlocked))
+        advanceUntilIdle()
+        assertFalse(vm.uiState.value.isScreenLocked)
+    }
+
+    @Test
+    fun `hitung mundur dilepas hanya bila kuncinya sudah tidak tercatat`() = runTest(testDispatcher) {
+        val locked = PinUnlockResult.Failed("PIN terkunci", attemptsLeft = 0, isLocked = true, remainingLockMillis = 30_000L)
+        var stored: () -> PinUnlockResult.Failed? = { locked }
+        val service = FakePinUnlockService(readLockout = { stored() }) { RepositoryResult.Success(locked) }
+        val vm = buildViewModel(service, clockMillis = { 1_800_000_000_000L }, elapsedRealtimeMillis = { 20_000L })
+        fun reopen() {
+            vm.onScreenClosed()
+            vm.lockScreen()
+            testDispatcher.scheduler.runCurrent()
+        }
+        vm.lockScreen()
+        testDispatcher.scheduler.runCurrent()
+        assertEquals(30L, vm.uiState.value.remainingLockSeconds)
+
+        reopen()
+        assertTrue("Masih tercatat", vm.uiState.value.isLockedOut)
+
+        stored = { error("penyimpanan rusak") }
+        reopen()
+        assertTrue("Gagal dibaca tidak melepas kunci", vm.uiState.value.isLockedOut)
+
+        stored = { null }
+        vm.refreshLockout()
+        testDispatcher.scheduler.runCurrent()
+        assertFalse("PIN sudah diganti", vm.uiState.value.isLockedOut)
+        assertTrue(vm.uiState.value.isScreenLocked)
+        assertNull(vm.uiState.value.errorMessage)
+        "12".forEach(vm::appendDigit)
+        assertEquals("12", vm.uiState.value.pinInput)
+        vm.onScreenClosed()
     }
 
     @Test
@@ -497,6 +578,7 @@ class KasirKunciStateTest {
 }
 
 private class FakePinUnlockService(
+    private val readLockout: () -> PinUnlockResult.Failed? = { null },
     private val responder: suspend (String) -> RepositoryResult<PinUnlockResult>,
 ) : PinUnlockService {
     val submittedPins = mutableListOf<String>()
@@ -506,6 +588,7 @@ private class FakePinUnlockService(
         return responder(pin)
     }
 
+    override suspend fun readActiveLockout(): PinUnlockResult.Failed? = readLockout()
     override suspend fun recordOnlineVerifiedPin(pin: String) = Unit
     override fun clearOfflineState() = Unit
 }

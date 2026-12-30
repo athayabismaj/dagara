@@ -27,6 +27,7 @@ import androidx.compose.ui.zIndex
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.currentBackStackEntryAsState
+import id.dagara.app.data.auth.resolvePinVerifierUserId
 import id.dagara.app.data.di.AppContainer
 import id.dagara.app.data.local.database.CachedStoreConfig
 import id.dagara.app.data.local.database.CachedTerminalConfig
@@ -453,6 +454,7 @@ fun AppNavGraph(
             if (isKasirLocked && currentRoute != null && shouldCoverContent(requiresPin, isCheckingResume = false, currentRoute)) {
                 KasirLock(
                     userName = sessionUser?.name.orEmpty(),
+                    userKey = resolvePinVerifierUserId(sessionUser).orEmpty(),
                     appContainer = appContainer,
                     authViewModel = authViewModel,
                     forgotPinViewModel = resolvedForgotPinViewModel,
@@ -529,6 +531,7 @@ fun AppNavGraph(
 @Composable
 private fun KasirLock(
     userName: String,
+    userKey: String,
     appContainer: AppContainer,
     authViewModel: AuthViewModel,
     forgotPinViewModel: ForgotPinViewModel,
@@ -546,6 +549,7 @@ private fun KasirLock(
     }
     KasirLockHost(
         userName = userName,
+        userKey = userKey,
         pinUnlockService = appContainer.pinUnlockService,
         onForgotPin = { forgotPinViewModel.requestStartForgotPin(isOnline = appContainer.networkMonitor.isOnline()) },
         onLogout = onLogout,

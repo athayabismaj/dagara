@@ -8,6 +8,7 @@ import id.dagara.app.data.auth.PinUnlockService
 import id.dagara.app.data.repository.PinUnlockResult
 import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.sync.defaultElapsedRealtimeMillis
+import id.dagara.app.data.sync.runSuspendCatching
 import id.dagara.app.data.validation.CredentialValidator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -57,14 +58,22 @@ internal class QuickPinLockController(
     private var countdownJob: Job? = null
     private var restoreLockoutJob: Job? = null
     private var lockScreenDeadlineElapsedMillis: Long = 0L
+    private var isShown = false
+    private var mustMatchStoredLockout = false
 
     private fun updateState(transform: (QuickPinLockUiState) -> QuickPinLockUiState) {
         _uiState.update(transform)
         onStateChanged(_uiState.value)
     }
 
+    /** Dipanggil saat layar kunci tampil. Layar yang sama yang dibuat ulang, misalnya HP diputar, meneruskan isiannya. */
     fun lockScreen() {
         pinUnlockService?.onScreenLocked()
+        if (isShown) {
+            refreshLockout()
+            return
+        }
+        isShown = true
         val nowElapsed = elapsedRealtimeMillis()
         if (lockScreenDeadlineElapsedMillis > nowElapsed) {
             val remaining = remainingLockSecondsUntilElapsed(lockScreenDeadlineElapsedMillis)
@@ -78,6 +87,8 @@ internal class QuickPinLockController(
                         errorMessage = formatPinLockoutMessage(it.lockedUntilEpochMillis ?: 0L, remaining),
                     )
                 }
+                mustMatchStoredLockout = true
+                refreshLockout()
                 return
             }
         }
@@ -95,11 +106,29 @@ internal class QuickPinLockController(
         refreshLockout()
     }
 
+    /** Layar kunci ditutup, misalnya untuk mengganti PIN. Angka yang sempat diketik dibuang. */
+    fun onScreenClosed() {
+        isShown = false
+        if (!_uiState.value.isUnlocking) updateState { it.copy(pinInput = "") }
+    }
+
+    /**
+     * Mencocokkan hitung mundur dengan yang tersimpan. Penyimpanan yang gagal dibaca tidak pernah melepas hitung mundur, dan
+     * layanan PIN tetap menolak PIN apa pun selama kuncinya masih tercatat.
+     */
     fun refreshLockout() {
         val verifierService = pinUnlockService ?: return
         restoreLockoutJob?.cancel()
         restoreLockoutJob = scope.launch {
-            val persisted = runCatching { verifierService.readActiveLockout() }.getOrNull() ?: return@launch
+            val stored = runSuspendCatching { verifierService.readActiveLockout() }
+            if (stored.isFailure) return@launch
+            val persisted = stored.getOrNull()
+            if (persisted == null) {
+                if (mustMatchStoredLockout && _uiState.value.isLockedOut) releaseLockout()
+                mustMatchStoredLockout = false
+                return@launch
+            }
+            mustMatchStoredLockout = false
             val currentState = _uiState.value
             if (!persisted.isLocked || !currentState.isScreenLocked || currentState.isUnlocking) {
                 return@launch
@@ -115,6 +144,26 @@ internal class QuickPinLockController(
                 )
             }
         }
+    }
+
+    /** PIN yang sudah diganti menghapus kuncinya di penyimpanan, jadi hitung mundur lama tidak diteruskan. */
+    private fun releaseLockout() {
+        countdownJob?.cancel()
+        lockScreenDeadlineElapsedMillis = 0L
+        updateState { it.copy(errorMessage = null, lockedUntilEpochMillis = null, remainingLockSeconds = 0L) }
+    }
+
+    /** Menambah satu angka ke isian terbaru, jadi ketukan cepat tidak saling menimpa. Angka terakhir langsung memeriksa PIN. */
+    fun appendDigit(digit: Char) {
+        val before = _uiState.value.pinInput
+        if (!digit.isDigit() || before.length >= CredentialValidator.PIN_MAX_LENGTH) return
+        updatePinInput(before + digit)
+        val after = _uiState.value.pinInput
+        if (after != before && after.length == CredentialValidator.PIN_MAX_LENGTH) unlockScreen()
+    }
+
+    fun deleteDigit() {
+        updatePinInput(_uiState.value.pinInput.dropLast(1))
     }
 
     fun updatePinInput(pin: String) {
@@ -209,6 +258,7 @@ internal class QuickPinLockController(
     private fun handleUnlockResult(result: PinUnlockResult) {
         when (result) {
             PinUnlockResult.Unlocked -> {
+                isShown = false
                 lockScreenDeadlineElapsedMillis = 0L
                 restoreLockoutJob?.cancel()
                 countdownJob?.cancel()
@@ -354,8 +404,20 @@ class QuickPinLockViewModel(
         controller.lockScreen()
     }
 
+    fun onScreenClosed() {
+        controller.onScreenClosed()
+    }
+
     fun refreshLockout() {
         controller.refreshLockout()
+    }
+
+    fun appendDigit(digit: Char) {
+        controller.appendDigit(digit)
+    }
+
+    fun deleteDigit() {
+        controller.deleteDigit()
     }
 
     fun updatePinInput(pin: String) {

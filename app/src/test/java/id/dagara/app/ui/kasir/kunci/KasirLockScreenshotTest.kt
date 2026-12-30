@@ -33,7 +33,7 @@ class KasirLockScreenshotTest(private val nama: String, private val layar: Strin
 
     private fun potret(gambar: String, ukuran: String, qualifiers: String, lock: QuickPinLockUiState) =
         rule.potretKasir(gambar, ukuran, qualifiers, gelap) { colors ->
-            KasirLockScreen("Budi Santoso", lock, {}, {}, {}, {}, colors = colors)
+            KasirLockScreen("Budi Santoso", lock, {}, {}, {}, {}, {}, colors = colors)
         }
 
     companion object {

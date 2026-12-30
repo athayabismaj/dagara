@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.compositionLocalOf
@@ -52,10 +53,12 @@ internal data class KasirLockNotice(val message: String, val isError: Boolean, v
 /**
  * Satu layar kunci untuk semua halaman kasir. Halaman di bawahnya tidak ditutup, jadi keranjang, isian, dan pesanan
  * yang belum pasti tetap ada setelah PIN dimasukkan. Tampil di jendela sendiri supaya menutup lembar yang masih terbuka.
+ * [userKey] memisahkan hitungan kunci tiap kasir di HP yang dipakai bergantian.
  */
 @Composable
 internal fun KasirLockHost(
     userName: String,
+    userKey: String,
     pinUnlockService: PinUnlockService?,
     onForgotPin: () -> Unit,
     onLogout: () -> Unit,
@@ -64,7 +67,7 @@ internal fun KasirLockHost(
 ) {
     val clock = LocalQuickPinLockClockConfig.current
     val viewModel = viewModel<QuickPinLockViewModel>(
-        key = "kasir_kunci",
+        key = "kasir_kunci:$userKey",
         factory = QuickPinLockViewModel.factory(
             pinUnlockService = pinUnlockService,
             clockMillis = clock.clockMillis,
@@ -79,6 +82,9 @@ internal fun KasirLockHost(
     var windowNumber by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(viewModel) { viewModel.lockScreen() }
+    DisposableEffect(viewModel) {
+        onDispose { if (activity?.isChangingConfigurations != true) viewModel.onScreenClosed() }
+    }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refreshLockout() }
 
     key(windowNumber) {
@@ -92,7 +98,8 @@ internal fun KasirLockHost(
                 KasirLockScreen(
                     userName = userName,
                     lock = lock,
-                    onPinChange = viewModel::updatePinInput,
+                    onDigit = viewModel::appendDigit,
+                    onBackspace = viewModel::deleteDigit,
                     onUnlock = viewModel::unlockScreen,
                     onForgotPin = onForgotPin,
                     onLogout = { isLoggingOut = true },
