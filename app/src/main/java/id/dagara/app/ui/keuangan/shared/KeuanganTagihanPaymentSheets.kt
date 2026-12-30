@@ -48,7 +48,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
+import id.dagara.app.ui.components.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import id.dagara.app.data.model.BatchReversalBlockerItem
 import id.dagara.app.ui.common.LocalBusinessZone

@@ -75,7 +75,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
+import id.dagara.app.ui.components.window.Dialog
 import androidx.compose.ui.zIndex
 import id.dagara.app.ui.auth.LogoutConfirmation
 import id.dagara.app.ui.components.notifications.isReduceMotionEnabled

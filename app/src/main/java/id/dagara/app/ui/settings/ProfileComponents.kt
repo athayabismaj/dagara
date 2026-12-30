@@ -49,7 +49,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ModalBottomSheet
+import id.dagara.app.ui.components.window.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -86,7 +86,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
+import id.dagara.app.ui.components.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import id.dagara.app.ui.checkout.components.LocalUncertainOrders
 import id.dagara.app.ui.checkout.components.UncertainOrdersReminder

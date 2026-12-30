@@ -32,7 +32,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
+import id.dagara.app.ui.components.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import id.dagara.app.data.model.PurchaseDetail
 import id.dagara.app.ui.keuangan.keuanganTextStyle

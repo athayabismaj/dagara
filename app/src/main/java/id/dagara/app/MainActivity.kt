@@ -13,7 +13,6 @@ import android.view.MotionEvent
 import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.fragment.app.FragmentActivity
-import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -65,6 +64,7 @@ import id.dagara.app.navigation.shouldCoverContent
 import id.dagara.app.navigation.resolveStartDestination
 import id.dagara.app.ui.auth.AuthViewModel
 import id.dagara.app.ui.dashboard.isOwnerPersona
+import id.dagara.app.ui.components.window.setContentCountingActivity
 import id.dagara.app.ui.datastop.DataStopRoute
 import id.dagara.app.ui.theme.DagaraTheme
 import id.dagara.app.ui.theme.LocalDagaraColors
@@ -175,7 +175,7 @@ class MainActivity : FragmentActivity() {
             wasLocked = savedInstanceState?.getBoolean(STATE_LOCKED) == true,
         )
         openRestock.value = savedInstanceState?.getBoolean(STATE_OPEN_RESTOCK) ?: intent.consumeOpenRestock()
-        setContent {
+        setContentCountingActivity(::recordUserActivityIfUnlocked) {
             DagaraTheme {
                 val isDarkCapableRoute = remember { mutableStateOf(false) }
                 val dagaraColors = LocalDagaraColors.current
