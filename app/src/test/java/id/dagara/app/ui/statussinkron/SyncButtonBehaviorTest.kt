@@ -116,14 +116,14 @@ class SyncButtonBehaviorTest {
         composeRule.onNodeWithTag(SYNC_BUTTON_TAG).assert(
             SemanticsMatcher.expectValue(
                 SemanticsProperties.ContentDescription,
-                listOf("Gagal sinkron, 2 perubahan belum terkirim"),
+                listOf("Belum terkirim, 2 perubahan akan dikirim lagi"),
             ),
         )
         composeRule.onNodeWithTag(SYNC_BUTTON_BADGE_TAG, useUnmergedTree = true).assertExists()
         composeRule.onNodeWithTag(SYNC_ANNOUNCER_TAG).assert(
             SemanticsMatcher.expectValue(
                 SemanticsProperties.ContentDescription,
-                listOf("Gagal sinkron. 2 perubahan belum terkirim"),
+                listOf("Belum terkirim. 2 perubahan akan dikirim lagi."),
             ),
         )
     }
@@ -132,7 +132,7 @@ class SyncButtonBehaviorTest {
     fun tapOpensFailedBoxAndRetryCallsTheExistingScheduler() {
         setPhone(failed)
         composeRule.onNodeWithTag(SYNC_BUTTON_TAG).performClick()
-        composeRule.onNodeWithText("Gagal sinkron").assertExists()
+        composeRule.onNodeWithText("Belum terkirim").assertExists()
         composeRule.onNodeWithText("2 perubahan belum terkirim.").assertExists()
         composeRule.onNodeWithText("Dicoba lagi otomatis secara berkala.").assertExists()
         composeRule.onNodeWithTag(SYNC_BOX_OPEN_PAGE_TAG).assertDoesNotExist()

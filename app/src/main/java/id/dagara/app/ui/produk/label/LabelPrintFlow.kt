@@ -237,7 +237,7 @@ internal class LabelPrintFlow(
 
     private fun start(queue: LabelQueue) {
         when {
-            owner == null -> tell("Sesi kamu perlu diperbarui. Keluar, lalu masuk lagi.")
+            owner == null -> tell("Keluar, lalu masuk lagi untuk melanjutkan.")
             !job.start(owner, queue) -> tell("Masih ada label yang sedang dicetak. Tunggu sampai selesai.")
         }
     }

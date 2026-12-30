@@ -104,7 +104,7 @@ class CheckoutV1MappingTest {
         assertEquals(PriceChangeNotice(650_000, 700_000), CheckoutV1Errors.priceChange("PRICE_CHANGED", price))
         assertNull(CheckoutV1Errors.priceChange("STOCK_INSUFFICIENT", price))
         assertEquals(
-            "Harga berubah di server. Total baru Rp 700.000 (sebelumnya Rp 650.000).",
+            "Harga sudah berubah. Total baru Rp 700.000 (sebelumnya Rp 650.000).",
             CheckoutV1Errors.message("PRICE_CHANGED", price, "x"),
         )
 

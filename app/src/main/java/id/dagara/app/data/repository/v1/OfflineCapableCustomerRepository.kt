@@ -73,7 +73,7 @@ class OfflineCapableCustomerRepository(
         return runSuspendCatching { localCustomerService.createOffline(keyed, ownerUserIdProvider()) }
             .fold(
                 onSuccess = { RepositoryResult.Success(it) },
-                onFailure = { RepositoryResult.Error("VALIDATION_ERROR", it.message ?: "Pelanggan gagal disimpan.") },
+                onFailure = { RepositoryResult.Error("VALIDATION_ERROR", it.message.takeIf { _ -> it is IllegalArgumentException || it is IllegalStateException } ?: "Pelanggan belum tersimpan. Coba lagi.") },
             )
     }
 

@@ -92,7 +92,7 @@ internal fun validateOwnerSupplierPhone(rawPhone: String): String? {
     val trimmed = rawPhone.trim()
     if (trimmed.isEmpty()) return null
     val digits = trimmed.filter(Char::isDigit)
-    return if (digits.length in 7..15) null else "Nomor telepon tidak valid."
+    return if (digits.length in 7..15) null else "Nomor telepon belum benar. Isi 7 sampai 15 angka."
 }
 
 internal fun classifySupplierSaveError(message: String?): TambahSupplierServerTarget {

@@ -106,7 +106,7 @@ fun CheckoutDiscount?.toV1Dto(): CheckoutDiscountDto? = this?.let {
 /** Draf lama masih bisa menyimpan potongan berpecahan; ditolak sebelum terkirim, dengan pesan yang bisa dibetulkan kasir. */
 internal fun fractionalDiscount(transaction: CheckoutDiscount?, items: List<CheckoutDiscount?>): RepositoryResult.Error? =
     runCatching { (items + transaction).forEach { it.toV1Dto() } }.exceptionOrNull()
-        ?.let { RepositoryResult.Error("VALIDATION_ERROR", it.message ?: "Diskon tidak valid.") }
+        ?.let { RepositoryResult.Error("VALIDATION_ERROR", it.message ?: "Diskon tidak bisa dipakai. Periksa angkanya.") }
 
 internal fun CheckoutPreviewDto.toCheckoutPreview(): CheckoutPreview {
     val netGoods = grossSubtotal - totalDiscount
@@ -183,10 +183,10 @@ object CheckoutV1Errors {
         PRICE_CHANGED -> {
             val notice = priceChange(code, details)
             if (notice?.actualTotal != null) {
-                "Harga berubah di server. Total baru ${rupiah(notice.actualTotal)}" +
+                "Harga sudah berubah. Total baru ${rupiah(notice.actualTotal)}" +
                     (notice.expectedTotal?.let { " (sebelumnya ${rupiah(it)})" } ?: "") + "."
             } else {
-                "Harga berubah di server. Periksa total baru sebelum melanjutkan."
+                "Harga sudah berubah. Periksa total baru sebelum melanjutkan."
             }
         }
         STOCK_INSUFFICIENT -> stockMessage(details, productName)

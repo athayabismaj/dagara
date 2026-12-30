@@ -102,7 +102,7 @@ class V1QuotationRepository(
 
     private fun NetworkResult<ApiEnvelope<QuotationV1Dto>>.toDetail(): RepositoryResult<QuotationDetail> = toRepositoryResult { envelope ->
         envelope.data?.let { RepositoryResult.Success(it.toDetail()) }
-            ?: RepositoryResult.Error("EMPTY_BODY", "Respons server kosong.")
+            ?: RepositoryResult.Error("EMPTY_BODY", "Dagara sedang gangguan. Coba lagi sebentar lagi.")
     }.let { result ->
         if (result is RepositoryResult.Error) result.copy(message = quotationMessage(result.code, result.message)) else result
     }

@@ -247,7 +247,7 @@ class OfflineExactMoneyAndParityTest {
             description = "Beli lakban",
         )
         assertEquals(
-            LocalCashExpenseResult.Failed("Mutasi kas hanya bisa dicatat pada sesi kas lokal terbuka."),
+            LocalCashExpenseResult.Failed("Uang keluar atau masuk hanya bisa dicatat saat shift terbuka."),
             closedExpense,
         )
     }

@@ -113,13 +113,13 @@ class DeltaSyncRunner(
                 is NetworkResult.Exception -> return DeltaSyncOutcome.Failed(
                     resource,
                     "NETWORK_UNAVAILABLE",
-                    result.e.message ?: "Koneksi ke server bermasalah.",
+                    "Internet bermasalah.",
                 )
             }
         }
         val deduped = DeltaSyncPolicy.dedupeLatest(collected, idOf, updatedAtOf)
         val applied = runCatching { apply(deduped) }.getOrElse { error ->
-            return DeltaSyncOutcome.Failed(resource, "LOCAL_APPLY_FAILED", error.message ?: "Gagal menyimpan katalog lokal.")
+            return DeltaSyncOutcome.Failed(resource, "LOCAL_APPLY_FAILED", "Daftar barang belum tersimpan di HP. Coba lagi.")
         }
         serverTime?.takeIf(String::isNotBlank)?.let { cursorStore.set(resource, it) }
         return DeltaSyncOutcome.Synced(

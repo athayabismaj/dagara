@@ -325,13 +325,13 @@ internal class ProdukFormViewModel(
         val notice = when {
             step == SaveStep.PRODUCT -> FormNotice(
                 title = "Belum dipastikan tersimpan",
-                message = "Koneksi terputus sebelum server menjawab. Isian dikunci supaya tidak tersimpan dua kali. " +
+                message = "Internet putus, jadi belum pasti tersimpan. Isian dikunci supaya tidak tersimpan dua kali. " +
                     "Ketuk Periksa lagi untuk memastikannya.",
                 isWarning = true,
             )
             else -> FormNotice(
                 title = if (save.savedSomething) "$SAVED_TITLE. ${step.label} belum dipastikan." else "${step.label} belum dipastikan",
-                message = "Koneksi terputus sebelum server menjawab. Ketuk Periksa lagi untuk memastikannya.",
+                message = "Internet putus, jadi belum pasti tersimpan. Ketuk Periksa lagi untuk memastikannya.",
                 isWarning = true,
             )
         }
@@ -538,7 +538,7 @@ private inline fun <reified T> decodeOrNull(text: String): T? = runCatching { JS
 
 private fun RepositoryResult<*>.loadMessage(): String = when {
     ServerUnavailabilityClassifier.isServerUnavailable(this) ->
-        "Edit produk butuh internet supaya datanya yang terbaru. Periksa koneksi, lalu coba lagi."
+        "Edit produk butuh internet supaya datanya yang terbaru. Periksa internet, lalu coba lagi."
     this is RepositoryResult.Error -> message
     else -> "Produk gagal dimuat. Coba lagi."
 }

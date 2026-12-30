@@ -111,7 +111,7 @@ class ReceivableViewModel(
                 }
 
                 is RepositoryResult.Exception -> {
-                    val err = "Koneksi bermasalah. Piutang pelanggan gagal dimuat."
+                    val err = "Piutang pelanggan belum bisa dimuat. Coba lagi."
                     if (append) {
                         _uiState.update { it.copy(isLoadingMore = false, loadMoreError = err) }
                     } else {
@@ -200,7 +200,7 @@ class ReceivableViewModel(
     }
 
     fun openAdjustment() {
-        if (!canAdjust) return setActionError("Hanya owner yang dapat membuat adjustment piutang.")
+        if (!canAdjust) return setActionError("Hanya pemilik yang bisa membuat penyesuaian piutang.")
         val today = java.time.LocalDate.now().toString()
         _uiState.update {
             it.copy(
@@ -271,7 +271,7 @@ class ReceivableViewModel(
     fun onAdjustmentReasonChanged(value: String) = _uiState.update { it.copy(adjustmentReasonInput = value.take(1000)) }
 
     fun submitAdjustment() {
-        if (!canAdjust) return setActionError("Hanya owner yang dapat membuat adjustment piutang.")
+        if (!canAdjust) return setActionError("Hanya pemilik yang bisa membuat penyesuaian piutang.")
         val state = _uiState.value
         if (state.isSubmittingAdjustment) return
         val validated = validateAdjustmentReceivableInput(
@@ -283,7 +283,7 @@ class ReceivableViewModel(
             referenceInput = state.adjustmentReferenceInput,
             reasonInput = state.adjustmentReasonInput
         ).getOrElse {
-            setAdjustmentError(it.message ?: "Data adjustment belum valid.")
+            setAdjustmentError(it.message ?: "Isian penyesuaian belum benar. Periksa lagi.")
             return
         }
         viewModelScope.launch {
@@ -313,7 +313,7 @@ class ReceivableViewModel(
                     refreshReceivableDetail(result.data.id)
                 }
                 is RepositoryResult.Error -> setAdjustmentError(result.message)
-                is RepositoryResult.Exception -> setAdjustmentError("Adjustment gagal dicatat karena koneksi bermasalah.")
+                is RepositoryResult.Exception -> setAdjustmentError("Penyesuaian belum pasti tercatat. Cek dulu sebelum mencatat lagi.")
             }
         }
     }
@@ -339,7 +339,7 @@ class ReceivableViewModel(
             state.openingDebtDateInput,
             state.openingDueDateInput
         ).getOrElse { error ->
-            setActionError(error.message ?: "Data saldo awal piutang belum valid.")
+            setActionError(error.message ?: "Isian saldo awal piutang belum benar. Periksa lagi.")
             return
         }
         viewModelScope.launch {
@@ -368,7 +368,7 @@ class ReceivableViewModel(
                     loadCustomerSummaries()
                 }
                 is RepositoryResult.Error -> setOpeningError(result.message)
-                is RepositoryResult.Exception -> setOpeningError("Saldo awal gagal dicatat karena koneksi bermasalah.")
+                is RepositoryResult.Exception -> setOpeningError("Saldo awal belum pasti tercatat. Cek dulu sebelum mencatat lagi.")
             }
         }
     }

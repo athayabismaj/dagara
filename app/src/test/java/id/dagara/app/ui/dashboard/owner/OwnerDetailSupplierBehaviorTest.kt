@@ -243,7 +243,7 @@ class OwnerDetailSupplierBehaviorTest {
         }
 
         composeRule.onNodeWithTag("detail-supplier-activate-btn").assertIsNotEnabled()
-        composeRule.onNodeWithText("Butuh koneksi internet untuk mengaktifkan supplier.").assertIsDisplayed()
+        composeRule.onNodeWithText("Butuh internet untuk mengaktifkan supplier.").assertIsDisplayed()
 
         canManage = false
         online = true

@@ -316,7 +316,7 @@ class TambahProdukViewModelTest {
         assertEquals(FormPhase.UNCONFIRMED, vm.now.phase)
         vm.checkNow()
         assertEquals(FormPhase.EDITING, vm.now.phase)
-        assertEquals("Sudah diperiksa: belum tersimpan di server. Simpan lagi.", vm.now.notice!!.message)
+        assertEquals("Sudah diperiksa: belum tersimpan. Simpan lagi.", vm.now.notice!!.message)
         assertTrue(vm.now.canSave)
     }
 

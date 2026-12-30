@@ -213,7 +213,7 @@ internal class EditHargaViewModel(
                 serverIssue = null,
                 notice = PriceNotice(
                     title = "Belum dipastikan tersimpan",
-                    message = "Koneksi terputus sebelum server menjawab. Isian dikunci supaya harga tidak tersimpan dua kali. " +
+                    message = "Internet putus, jadi belum pasti tersimpan. Isian dikunci supaya harga tidak tersimpan dua kali. " +
                         "Ketuk Periksa lagi untuk memastikannya.",
                 ),
             )
@@ -359,7 +359,7 @@ internal class EditHargaViewModel(
 
 private fun RepositoryResult<*>.loadMessage(): String = when {
     ServerUnavailabilityClassifier.isServerUnavailable(this) ->
-        "Edit harga butuh internet supaya harganya yang terbaru. Periksa koneksi, lalu coba lagi."
+        "Edit harga butuh internet supaya harganya yang terbaru. Periksa internet, lalu coba lagi."
     this is RepositoryResult.Error -> message
     else -> "Harga gagal dimuat. Coba lagi."
 }

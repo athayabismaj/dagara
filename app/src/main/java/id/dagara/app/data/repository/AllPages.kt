@@ -150,7 +150,7 @@ suspend fun CashReconciliationRepository.getAllSessions(status: String): Reposit
 internal fun RepositoryResult<*>.loadFailureText(): String? = when (this) {
     is RepositoryResult.Success -> null
     is RepositoryResult.Error -> message
-    is RepositoryResult.Exception -> "Koneksi ke server gagal."
+    is RepositoryResult.Exception -> "Belum berhasil dimuat. Coba lagi."
 }
 
 internal inline fun <P, T> RepositoryResult<P>.toPageRows(rowsOf: (P) -> PageRows<T>): RepositoryResult<PageRows<T>> =

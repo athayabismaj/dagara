@@ -105,7 +105,7 @@ class SyncManager(
         val needsClockCalibration = trustedOfflineClock != null && !trustedOfflineClock.hasValidAnchor()
         val forceHealthRefresh = backendHealthMonitor.status.value == BackendStatus.UNREACHABLE || needsClockCalibration
         if (backendHealthMonitor.refresh(force = forceHealthRefresh) != BackendStatus.CONNECTED) {
-            return skipped(activeUserId, includeFailed, SyncRunOutcome.RETRY, "Server belum tersambung.") { SyncResult.Retry(it) }
+            return skipped(activeUserId, includeFailed, SyncRunOutcome.RETRY, "Dagara belum bisa dihubungi.") { SyncResult.Retry(it) }
         }
 
         return runSuspendCatching {
@@ -114,7 +114,7 @@ class SyncManager(
             val run = engine.runOnce(activeUserId, includeFailed)
             toSyncResult(activeUserId, includeFailed, run)
         }.getOrElse { error ->
-            recordSummary(activeUserId, includeFailed, 0, 0, SyncRunOutcome.FAILED, error.message) { SyncResult.Failed(error) }
+            recordSummary(activeUserId, includeFailed, 0, 0, SyncRunOutcome.FAILED, FAILED_REASON) { SyncResult.Failed(error) }
         }
     }
 
@@ -133,7 +133,7 @@ class SyncManager(
                 }
             run.transient != null -> {
                 if (run.transient.code == NETWORK_UNAVAILABLE) backendHealthMonitor.markUnreachable()
-                val reason = "Koneksi belum stabil. Data akan dikirim lagi otomatis."
+                val reason = "Internet belum stabil. Data akan dikirim lagi otomatis."
                 recordSummary(activeUserId, includeFailed, run.synced, run.failed, SyncRunOutcome.RETRY, reason) {
                     SyncResult.Retry(
                         reason = reason,
@@ -193,6 +193,7 @@ class SyncManager(
     }
 
     private companion object {
+        const val FAILED_REASON = "Coba lagi sebentar lagi."
         const val LOGIN_AGAIN = "Masuk lagi supaya data bisa dikirim."
         const val SESSION_INVALID = "Masuk lagi supaya data bisa dikirim."
         const val NETWORK_UNAVAILABLE = "NETWORK_UNAVAILABLE"

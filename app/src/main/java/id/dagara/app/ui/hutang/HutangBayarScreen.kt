@@ -183,7 +183,7 @@ internal fun HutangBayarScreen(
                     } else if (!state.isOnline) {
                         item(key = "pay-offline") {
                             TagihanPayOfflineBanner(
-                                message = "Pembayaran hutang memerlukan koneksi internet. Sambungkan jaringan lalu coba lagi.",
+                                message = "Bayar hutang butuh internet. Sambungkan dulu, lalu coba lagi.",
                                 colors = colors,
                                 testTag = "hutang-bayar-offline-banner",
                             )

@@ -8,7 +8,7 @@ internal fun purchaseRejectionMessage(error: RepositoryResult.Error, fallback: S
     error.httpStatus == 429 -> purchaseWaitMessage(error)
     error.code == ApiErrorCodes.FORBIDDEN -> "Akun ini tidak punya izin untuk pembelian."
     error.code == ApiErrorCodes.TENANT_SUSPENDED -> "Usaha ini sedang dinonaktifkan. Hubungi layanan Dagara."
-    error.code == ApiErrorCodes.UNAUTHORIZED -> "Sesi sudah berakhir. Masuk lagi, lalu coba lagi."
+    error.code == ApiErrorCodes.UNAUTHORIZED -> "Masuk lagi untuk melanjutkan."
     else -> error.message.ifBlank { fallback }
 }
 

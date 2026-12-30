@@ -92,7 +92,7 @@ class AddUserViewModel(
                 is RepositoryResult.Success -> handleRoles(result.data)
                 is RepositoryResult.Error -> setError(result.message, rolesFinished = true)
                 is RepositoryResult.Exception -> {
-                    setError("Role gagal dimuat karena koneksi ke server bermasalah.", rolesFinished = true)
+                    setError("Pilihan peran belum bisa dimuat. Coba lagi.", rolesFinished = true)
                 }
             }
         }
@@ -119,9 +119,9 @@ class AddUserViewModel(
         val selectedRoleId = state.selectedRoleId
         val passwordError = CredentialValidator.validatePassword(
             password = state.password,
-            requiredMessage = "Password wajib diisi.",
-            minMessage = "Password minimal ${CredentialValidator.PASSWORD_MIN_LENGTH} karakter.",
-            maxMessage = "Password maksimal ${CredentialValidator.PASSWORD_MAX_LENGTH} karakter."
+            requiredMessage = "Kata sandi wajib diisi.",
+            minMessage = "Kata sandi minimal ${CredentialValidator.PASSWORD_MIN_LENGTH} karakter.",
+            maxMessage = "Kata sandi maksimal ${CredentialValidator.PASSWORD_MAX_LENGTH} karakter."
         )
         val pinError = CredentialValidator.validateNewPin(
             pin = state.pin,
@@ -135,7 +135,7 @@ class AddUserViewModel(
             state.username.isBlank() -> setFormError("Username tidak boleh kosong.")
             passwordError != null -> setFormError(passwordError)
             pinError != null -> setFormError(pinError)
-            selectedRoleId == null -> setFormError("Pilih role pengguna terlebih dahulu.")
+            selectedRoleId == null -> setFormError("Pilih peran pengguna dulu.")
             else -> createUser(state = state, roleId = selectedRoleId)
         }
     }
@@ -163,7 +163,7 @@ class AddUserViewModel(
                 is RepositoryResult.Success -> handleCreatedUser(result.data)
                 is RepositoryResult.Error -> setError(result.message)
                 is RepositoryResult.Exception -> {
-                    setError("User gagal disimpan karena koneksi ke server bermasalah.")
+                    setError("Pengguna belum berhasil disimpan. Coba lagi.")
                 }
             }
         }
@@ -176,7 +176,7 @@ class AddUserViewModel(
         }
 
         if (assignableRoles.isEmpty()) {
-            setError("Role pengguna tidak tersedia.", rolesFinished = true)
+            setError("Pilihan peran belum tersedia. Coba lagi.", rolesFinished = true)
             return
         }
 

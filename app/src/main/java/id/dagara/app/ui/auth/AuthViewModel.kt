@@ -1406,7 +1406,7 @@ class AuthViewModel(
     }
 
     companion object {
-        const val PASSWORD_CHANGED_LOGIN_MESSAGE = "Password diubah, silakan login kembali"
+        const val PASSWORD_CHANGED_LOGIN_MESSAGE = "Kata sandi diganti. Masuk lagi untuk melanjutkan."
         const val FORGOT_PASSWORD_RESET_SUCCESS_MESSAGE = "Kata sandi diganti. Silakan masuk."
         const val PIN_RESET_SUCCESS_MESSAGE = "PIN baru tersimpan."
         const val DEFAULT_RESEND_COOLDOWN_SECONDS = 59

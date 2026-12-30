@@ -102,7 +102,7 @@ class EditUserViewModel(
                 is RepositoryResult.Success -> handleRoles(result.data)
                 is RepositoryResult.Error -> setError(result.message, rolesFinished = true)
                 is RepositoryResult.Exception -> {
-                    setError("Role gagal dimuat karena koneksi ke server bermasalah.", rolesFinished = true)
+                    setError("Pilihan peran belum bisa dimuat. Coba lagi.", rolesFinished = true)
                 }
             }
         }
@@ -122,7 +122,7 @@ class EditUserViewModel(
                 is RepositoryResult.Success -> handleLoadedUser(result.data)
                 is RepositoryResult.Error -> setError(result.message, userFinished = true)
                 is RepositoryResult.Exception -> {
-                    setError("Data user gagal dimuat karena koneksi ke server bermasalah.", userFinished = true)
+                    setError("Data pengguna belum bisa dimuat. Coba lagi.", userFinished = true)
                 }
             }
         }
@@ -147,10 +147,10 @@ class EditUserViewModel(
 
         when {
             state.isSubmitting -> return
-            userId.isNullOrBlank() -> setFormError("User belum siap diperbarui.")
+            userId.isNullOrBlank() -> setFormError("Data pengguna belum termuat. Tunggu sebentar, lalu coba lagi.")
             state.fullName.isBlank() -> setFormError("Nama lengkap tidak boleh kosong.")
             state.username.isBlank() -> setFormError("Username tidak boleh kosong.")
-            roleId.isNullOrBlank() -> setFormError("Pilih role pengguna terlebih dahulu.")
+            roleId.isNullOrBlank() -> setFormError("Pilih peran pengguna dulu.")
             else -> updateUser(userId = userId, state = state, roleId = roleId)
         }
     }
@@ -178,7 +178,7 @@ class EditUserViewModel(
                 is RepositoryResult.Success -> handleUpdatedUser(result.data)
                 is RepositoryResult.Error -> setError(result.message)
                 is RepositoryResult.Exception -> {
-                    setError("User gagal diperbarui karena koneksi ke server bermasalah.")
+                    setError("Pengguna belum berhasil diubah. Coba lagi.")
                 }
             }
         }
@@ -191,7 +191,7 @@ class EditUserViewModel(
         }
 
         if (employeeRoles.isEmpty()) {
-            setError("Role karyawan tidak tersedia.", rolesFinished = true)
+            setError("Pilihan peran belum tersedia. Coba lagi.", rolesFinished = true)
             return
         }
 
@@ -210,7 +210,7 @@ class EditUserViewModel(
     private fun handleLoadedUser(user: ManagedUser?) {
         when {
             user == null -> {
-                setError("User tidak ditemukan.", userFinished = true)
+                setError("Pengguna tidak ditemukan. Muat ulang daftar.", userFinished = true)
             }
             user.roleName.equals(OWNER_ROLE_NAME, ignoreCase = true) -> {
                 setError("Akun owner tidak ditampilkan di manajemen karyawan.", userFinished = true)

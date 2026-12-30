@@ -96,7 +96,7 @@ internal fun validateOwnerCustomerPhone(rawPhone: String): String? {
     val valid = rawPhone.all(Char::isDigit) &&
         rawPhone.length in 10..13 &&
         (rawPhone.startsWith("08") || rawPhone.startsWith("62"))
-    return if (valid) null else "Nomor HP tidak valid."
+    return if (valid) null else "Nomor HP belum benar. Isi 10 sampai 13 angka, diawali 08 atau 62."
 }
 
 internal fun formatThousandsDots(digits: String): String {

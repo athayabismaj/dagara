@@ -97,7 +97,7 @@ class OwnerSyncReviewRepositoryTest {
         val item = res.data.data.single()
         assertEquals("Budi Kasir", item.cashierName)
         assertEquals(1, item.summary.priceDiffs.size)
-        assertEquals("Harga berbeda dengan server", item.summary.reason.label)
+        assertEquals("Harga berbeda dengan harga toko", item.summary.reason.label)
     }
 
     @Test

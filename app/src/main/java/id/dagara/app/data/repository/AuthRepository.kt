@@ -1042,7 +1042,7 @@ class RemoteAuthRepository private constructor(
         if (!AppAccessPolicy.isSupportedRole(auth.membership.role)) {
             return AuthLoginOutcome.Failure(
                 code = "UNSUPPORTED_ROLE",
-                message = "Role akun tidak didukung. Hubungi pemilik usaha.",
+                message = "Peran akun ini belum bisa dipakai di aplikasi. Hubungi pemilik.",
             )
         }
         val isolationResult = tenantLocalIsolationManager?.prepareForTenant(

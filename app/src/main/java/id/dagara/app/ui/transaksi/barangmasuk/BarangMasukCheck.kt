@@ -191,7 +191,7 @@ private fun priceWarning(product: FormProduct, baseCost: Long): String? {
     val average = product.averageCost?.takeIf { it > 0L } ?: return null
     val cost = BigDecimal.valueOf(baseCost)
     val usual = BigDecimal.valueOf(average)
-    val compared = "${formatRupiahFull(baseCost)} per ${product.baseUnit}, HPP sekarang ${formatRupiahFull(average)}."
+    val compared = "${formatRupiahFull(baseCost)} per ${product.baseUnit}, harga modal sekarang ${formatRupiahFull(average)}."
     if (cost >= usual * WRONG_UNIT_RATIO || cost * WRONG_UNIT_RATIO <= usual) {
         return "$compared Mungkin salah satuan atau kelebihan nol."
     }

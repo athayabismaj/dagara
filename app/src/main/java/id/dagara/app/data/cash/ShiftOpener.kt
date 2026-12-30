@@ -81,7 +81,7 @@ class ShiftOpener(
     private suspend fun takenElsewhere(cashierId: String): OpenShiftResult = when (val found = finder.find(cashierId)) {
         is ActiveShift.OnServer -> continued(found.session)
         is ActiveShift.OnPhone -> OpenShiftResult.OnPhone(found.session, isUnreachable = false)
-        else -> OpenShiftResult.Refused("Shift Anda masih terbuka di perangkat lain. Tutup dulu di sana.")
+        else -> OpenShiftResult.Refused("Shift kamu masih terbuka di HP lain. Tutup dulu di sana.")
     }
 
     private suspend fun withdraw(shift: LocalCashSessionEntity): Boolean = shifts?.withdrawUnsentOpening(shift.localId) == true
@@ -93,7 +93,7 @@ class ShiftOpener(
 }
 
 fun shiftOnOtherTerminalMessage(session: CashSession): String {
-    val number = session.sessionNumber?.takeIf(String::isNotBlank)?.let { "Shift $it" } ?: "Shift Anda"
+    val number = session.sessionNumber?.takeIf(String::isNotBlank)?.let { "Shift $it" } ?: "Shift kamu"
     val terminal = session.terminalCode?.trim()?.takeIf(String::isNotEmpty)?.let { "perangkat $it" } ?: "perangkat lain"
     return "$number masih terbuka di $terminal. Tutup dulu di sana."
 }

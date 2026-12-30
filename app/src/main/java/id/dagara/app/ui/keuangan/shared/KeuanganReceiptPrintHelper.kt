@@ -94,7 +94,7 @@ private class TagihanReceiptPrintAdapter(
             FileOutputStream(destination.fileDescriptor).use(document::writeTo)
             callback.onWriteFinished(arrayOf(PageRange.ALL_PAGES))
         } catch (error: Exception) {
-            callback.onWriteFailed(error.message ?: "Bukti pembayaran gagal dicetak")
+            callback.onWriteFailed("Bukti pembayaran belum bisa dicetak. Coba lagi.")
         } finally {
             document.close()
         }

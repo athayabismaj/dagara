@@ -400,7 +400,7 @@ private fun OnDemandOwnerPinCreateDialog(
                     }
                     is RepositoryResult.Exception -> {
                         isSaving = false
-                        errorMessage = "Gagal menyimpan PIN. Periksa koneksi."
+                        errorMessage = "PIN belum tersimpan. Periksa internet, lalu coba lagi."
                     }
                 }
             }

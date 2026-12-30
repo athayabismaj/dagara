@@ -126,7 +126,7 @@ class SyncPageTest {
         items = previewSyncState.items + CashierSyncItemUi(
             id = "pending-1", kind = CashierSyncItemKind.PURCHASE, title = "Barang masuk", summary = "Nota barang masuk",
             createdAtMillis = 1_794_600_000_000L, status = CashierSyncItemStatus.NEEDS_CHECK, isPendingSubmission = true, ageDays = 5,
-            failureReason = "Belum pasti tersimpan karena koneksi sempat terputus. Buka Transaksi, ketuk Barang masuk, lalu ketuk Periksa lagi.",
+            failureReason = "Belum pasti tersimpan karena internet sempat terputus. Buka Transaksi, ketuk Barang masuk, lalu ketuk Periksa lagi.",
         ),
     )
 

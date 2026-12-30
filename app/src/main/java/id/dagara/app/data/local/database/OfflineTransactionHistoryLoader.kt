@@ -210,16 +210,16 @@ class OfflineTransactionHistoryLoader(
         ownerUserIdOverride: String? = null,
     ): OfflineReceiptDetailResult = withContext(ioDispatcher) {
         val ownerUserId = (ownerUserIdOverride ?: ownerUserIdProvider())?.trim()?.takeIf(String::isNotBlank)
-            ?: return@withContext OfflineReceiptDetailResult.NotFound("Sesi pengguna tidak ditemukan.")
+            ?: return@withContext OfflineReceiptDetailResult.NotFound("Masuk lagi untuk melanjutkan.")
 
         val cleanId = transactionId.trim()
         if (cleanId.isBlank()) {
-            return@withContext OfflineReceiptDetailResult.NotFound("ID transaksi tidak valid.")
+            return@withContext OfflineReceiptDetailResult.NotFound("Transaksi tidak ditemukan.")
         }
 
         if (LocalTransactionRouteId.isLocalUnsyncedId(cleanId)) {
             val localId = LocalTransactionRouteId.parseLocalIdOrNull(cleanId)
-                ?: return@withContext OfflineReceiptDetailResult.NotFound("ID transaksi lokal tidak valid.")
+                ?: return@withContext OfflineReceiptDetailResult.NotFound("Transaksi tidak ditemukan.")
             val localTx = runSuspendCatching {
                 database.transactionDao().getByLocalId(localId)
             }.getOrNull()
@@ -282,13 +282,13 @@ class OfflineTransactionHistoryLoader(
 
         if (cached != null) {
             return@withContext OfflineReceiptDetailResult.DetailNotCached(
-                message = "Detail struk ini belum tersimpan untuk mode offline. Buka kembali saat terhubung ke server.",
+                message = "Detail struk ini belum tersimpan untuk mode offline. Buka lagi saat ada internet.",
                 offlineDataLabel = formatOfflineDataLabel(cached.cachedAt),
             )
         }
 
         OfflineReceiptDetailResult.NotFound(
-            message = "Koneksi bermasalah dan detail struk belum tersimpan secara offline.",
+            message = "Detail struk ini belum tersimpan di HP. Buka lagi saat ada internet.",
         )
     }
 

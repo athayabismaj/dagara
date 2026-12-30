@@ -49,7 +49,7 @@ class LocalCashExpenseService(
         val actionLabel = if (type == CashMovementType.CASH_IN) "kas masuk" else "pengeluaran"
 
         if (cashSessionLocalId <= 0L) {
-            return LocalCashExpenseResult.Failed("Sesi kas lokal belum valid.")
+            return LocalCashExpenseResult.Failed("Shift belum siap. Buka ulang halaman, lalu coba lagi.")
         }
         if (amount <= BigDecimal.ZERO) {
             return LocalCashExpenseResult.Failed("Nominal $actionLabel harus lebih besar dari nol.")
@@ -64,9 +64,9 @@ class LocalCashExpenseService(
         return runSuspendCatching {
             database.withTransaction {
                 val session = database.cashSessionDao().getByLocalId(cashSessionLocalId)
-                    ?: return@withTransaction LocalCashExpenseResult.Failed("Sesi kas lokal tidak ditemukan.")
+                    ?: return@withTransaction LocalCashExpenseResult.Failed("Shift tidak ditemukan. Buka ulang halaman.")
                 if (!session.status.equals(CASH_SESSION_OPEN, ignoreCase = true)) {
-                    return@withTransaction LocalCashExpenseResult.Failed("Mutasi kas hanya bisa dicatat pada sesi kas lokal terbuka.")
+                    return@withTransaction LocalCashExpenseResult.Failed("Uang keluar atau masuk hanya bisa dicatat saat shift terbuka.")
                 }
 
                 val maxTx = database.transactionDao().getMaxOccurredAtByCashSession(cashSessionLocalId) ?: 0L
@@ -97,7 +97,7 @@ class LocalCashExpenseService(
                 LocalCashExpenseResult.Success(savedExpense)
             }
         }.getOrElse { error ->
-            LocalCashExpenseResult.Failed(error.message ?: "Mutasi kas lokal gagal dicatat.")
+            LocalCashExpenseResult.Failed(error.message.takeIf { error is IllegalArgumentException || error is IllegalStateException } ?: "Catatan kas belum tersimpan. Coba lagi.")
         }
     }
 

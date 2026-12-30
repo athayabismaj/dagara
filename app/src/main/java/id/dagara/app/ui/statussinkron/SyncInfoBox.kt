@@ -69,7 +69,7 @@ fun SyncInfoBox(
     width: Dp = SyncBoxWidth,
 ) {
     val syncing = state.mode != SyncButtonMode.FAILED
-    val title = if (syncing) "Menyinkronkan" else "Gagal sinkron"
+    val title = if (syncing) "Menyinkronkan" else "Belum terkirim"
     Column(
         modifier = modifier
             .width(width)

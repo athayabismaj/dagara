@@ -79,7 +79,7 @@ internal class ProdukViewModel(
             _state.value.copy(
                 neverLoaded = _state.value.activeCount == null,
                 loading = false,
-                error = "Tidak tersambung ke internet. Periksa koneksi, lalu coba lagi.",
+                error = "Tidak tersambung ke internet. Periksa internet, lalu coba lagi.",
             )
         } else {
             ProdukSummaryState(

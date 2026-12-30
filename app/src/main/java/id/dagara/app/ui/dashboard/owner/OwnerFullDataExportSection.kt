@@ -188,7 +188,7 @@ internal fun OwnerFullDataExportSection(
                     .testTag("full-data-export-disabled"),
             ) {
                 Text(
-                    text = "Fitur ekspor data lengkap belum diaktifkan di server ini. Hubungi administrator untuk mengaktifkan penyimpanan ekspor.",
+                    text = "Ekspor data lengkap belum dinyalakan untuk toko ini. Hubungi bantuan Dagara.",
                     style = ownerTextStyle(
                         fontSize = 12.5.sp,
                         lineHeight = 17.sp,

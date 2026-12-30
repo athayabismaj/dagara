@@ -151,7 +151,7 @@ fun CustomerSelectionDialog(
                 isLoading = false
             }
             is RepositoryResult.Exception -> {
-                loadError = "Koneksi bermasalah. Gagal memuat pelanggan."
+                loadError = "Daftar pelanggan belum bisa dimuat. Coba lagi."
                 isLoading = false
             }
         }
@@ -385,7 +385,7 @@ fun CustomerSelectionDialog(
                                                 isLoading = false
                                             }
                                             is RepositoryResult.Exception -> {
-                                                loadError = "Koneksi bermasalah. Gagal memuat pelanggan."
+                                                loadError = "Daftar pelanggan belum bisa dimuat. Coba lagi."
                                                 isLoading = false
                                             }
                                         }
@@ -712,7 +712,7 @@ private fun QuickAddCustomerDialog(
                             }
                             is RepositoryResult.Exception -> {
                                 isSaving = false
-                                errorMessage = "Koneksi bermasalah. Pelanggan gagal disimpan."
+                                errorMessage = "Pelanggan belum berhasil disimpan. Coba lagi."
                             }
                         }
                     }

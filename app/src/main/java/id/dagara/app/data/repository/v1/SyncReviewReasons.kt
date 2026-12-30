@@ -38,7 +38,7 @@ internal object SyncReviewReasons {
         ),
         "RECEIPT_DATE_MISMATCH" to SyncReviewReason("Tanggal di nomor nota berbeda"),
         "OFFLINE_MANUAL_DISCOUNT_NOT_ALLOWED" to SyncReviewReason("Diskon kasir melebihi batas", CUSTOMER_PRICE),
-        "OFFLINE_PRICE_CONFLICT" to SyncReviewReason("Harga berbeda dengan server", CUSTOMER_PRICE),
+        "OFFLINE_PRICE_CONFLICT" to SyncReviewReason("Harga berbeda dengan harga toko", CUSTOMER_PRICE),
         "OFFLINE_UNIT_CONFLICT" to SyncReviewReason("Satuan jual berbeda", CUSTOMER_PRICE),
         "OFFLINE_TAX_CONFLICT" to SyncReviewReason("Pajak berbeda", CUSTOMER_PRICE),
         STOCK_INSUFFICIENT to SyncReviewReason(

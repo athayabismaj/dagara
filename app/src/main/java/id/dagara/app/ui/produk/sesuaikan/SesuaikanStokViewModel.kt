@@ -473,7 +473,7 @@ internal class SesuaikanStokViewModel(
             SendStatus.UNKNOWN -> holdUnconfirmed(pending, unconfirmedNotice(waitText(result as? RepositoryResult.Error)))
             SendStatus.NOT_SENT -> release(
                 pending,
-                AdjustNotice("Belum terkirim", "Tidak ada koneksi. Isian tetap ada. Sambungkan internet, lalu simpan lagi."),
+                AdjustNotice("Belum terkirim", "Tidak ada internet. Isian tetap ada. Sambungkan internet, lalu simpan lagi."),
             )
             SendStatus.ANSWERED -> when {
                 result is RepositoryResult.Success -> finish(pending, result.data.number, continuesNext)

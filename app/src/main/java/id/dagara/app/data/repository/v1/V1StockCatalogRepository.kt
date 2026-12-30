@@ -60,7 +60,7 @@ class V1StockCatalogRepository(
         val meta = envelope.stockListMeta()
         val items = envelope.data?.map { it.toDomain() }
         if (meta == null || items == null || items.any { it == null }) {
-            invalid("Daftar stok dari server tidak lengkap. Coba lagi.")
+            invalid("Daftar stok belum termuat lengkap. Coba lagi.")
         } else {
             RepositoryResult.Success(
                 StockListPage(items.filterNotNull(), meta.total, meta.summary?.toDomain(), meta.facets?.toDomain()),
@@ -86,7 +86,7 @@ class V1StockCatalogRepository(
         val total = envelope.stockListMeta()?.total
         val card = envelope.data
         if (total == null || card == null) {
-            invalid("Mutasi stok dari server tidak lengkap. Coba lagi.")
+            invalid("Mutasi stok belum termuat lengkap. Coba lagi.")
         } else {
             RepositoryResult.Success(card.toDomain(total))
         }

@@ -789,7 +789,7 @@ private fun InactiveUserBanner(
     onActivateClick: () -> Unit
 ) {
     val message = when {
-        reactivateEnabled && !isOnline -> "Butuh koneksi internet untuk mengaktifkan pengguna."
+        reactivateEnabled && !isOnline -> "Butuh internet untuk mengaktifkan pengguna."
         reactivateEnabled -> "Pengguna nonaktif dan tidak dapat login ke aplikasi."
         else -> "Pengguna ini berstatus nonaktif dan tidak dapat digunakan untuk login."
     }

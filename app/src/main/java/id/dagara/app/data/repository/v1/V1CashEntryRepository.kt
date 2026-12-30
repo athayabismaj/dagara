@@ -65,7 +65,7 @@ class V1CashEntryRepository(
     private suspend fun <D, T> one(call: suspend () -> Response<ApiEnvelope<D>>, map: (D) -> T): RepositoryResult<T> {
         val result: RepositoryResult<T> = safeApiCall { call() }.toRepositoryResult { envelope ->
             envelope.data?.let { RepositoryResult.Success(map(it)) }
-                ?: RepositoryResult.Error("EMPTY_RESPONSE", "Jawaban server tidak lengkap. Coba lagi.")
+                ?: RepositoryResult.Error("EMPTY_RESPONSE", "Belum berhasil. Coba lagi.")
         }
         when {
             result is RepositoryResult.Success -> backendHealthMonitor?.markConnected()

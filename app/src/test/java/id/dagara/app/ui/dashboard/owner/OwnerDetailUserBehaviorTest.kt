@@ -281,7 +281,7 @@ class OwnerDetailUserBehaviorTest {
         }
 
         composeRule.onNodeWithTag("detail-user-activate-btn").assertIsNotEnabled()
-        composeRule.onNodeWithText("Butuh koneksi internet untuk mengaktifkan pengguna.").assertIsDisplayed()
+        composeRule.onNodeWithText("Butuh internet untuk mengaktifkan pengguna.").assertIsDisplayed()
 
         state = UserDetailUiState(staff = null, isLoading = true)
         composeRule.waitForIdle()

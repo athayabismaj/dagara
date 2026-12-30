@@ -48,7 +48,7 @@ class KasirNotifikasiScreenshotTest(private val ukuran: String, private val laya
     fun kosong() = potret("kosong", KasirNotifikasiUiState(isLoading = false))
 
     @Test
-    fun gagal() = potret("gagal", KasirNotifikasiUiState(isLoading = false, error = "Tidak tersambung ke internet. Periksa koneksi, lalu coba lagi."))
+    fun gagal() = potret("gagal", KasirNotifikasiUiState(isLoading = false, error = "Tidak tersambung ke internet. Periksa internet, lalu coba lagi."))
 
     @Test
     fun memuat() = potret("memuat", KasirNotifikasiUiState())

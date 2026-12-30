@@ -290,7 +290,7 @@ class TenantRecoveryEscapeHatchController(
                 _uiState.update {
                     it.copy(
                         isBusy = false,
-                        errorMessage = error.message ?: "Data lama gagal dihapus. Coba lagi.",
+                        errorMessage = "Data lama gagal dihapus. Coba lagi.",
                     )
                 }
                 false

@@ -50,7 +50,7 @@ object UsbPrinterDriver {
         val usbManager = runCatching { context.getSystemService(Context.USB_SERVICE) as? UsbManager }.getOrNull()
             ?: return@withContext failed("Layanan USB tidak tersedia pada perangkat.")
         val deviceList = runCatching { usbManager.deviceList }.getOrNull()
-            ?: return@withContext failed("Gagal membaca daftar perangkat USB pada sistem.")
+            ?: return@withContext failed("Perangkat USB belum terbaca. Cabut, pasang lagi, lalu coba lagi.")
         val device = deviceList[deviceName]
             ?: deviceList.values.firstOrNull { device ->
                 runCatching { device.deviceName }.getOrNull() == deviceName ||
@@ -58,7 +58,7 @@ object UsbPrinterDriver {
             }
             ?: return@withContext failed("Printer USB ($deviceName) tidak ditemukan. Periksa kabel USB.")
         if (!runCatching { usbManager.hasPermission(device) }.getOrDefault(false)) {
-            return@withContext failed("Izin akses printer USB belum diberikan oleh sistem Android.", PrinterErrorReason.PERMISSION)
+            return@withContext failed("Izinkan aplikasi memakai printer USB, lalu coba lagi.", PrinterErrorReason.PERMISSION)
         }
         val (usbInterface, endpoint) = runCatching { bulkOut(device) }.getOrNull()
             ?: return@withContext failed("Interface transfer data printer USB tidak ditemukan.")
@@ -66,10 +66,10 @@ object UsbPrinterDriver {
         val connection = try {
             usbManager.openDevice(device)
         } catch (error: SecurityException) {
-            return@withContext failed("Izin akses printer USB ditolak sistem: ${error.localizedMessage}", PrinterErrorReason.PERMISSION)
+            return@withContext failed("Izinkan aplikasi memakai printer USB, lalu coba lagi.", PrinterErrorReason.PERMISSION)
         } catch (error: Exception) {
-            return@withContext failed("Gagal membuka koneksi ke printer USB: ${error.localizedMessage}")
-        } ?: return@withContext failed("Gagal membuka koneksi ke printer USB.")
+            return@withContext failed("Printer USB belum bisa dibuka. Cabut, pasang lagi, lalu coba lagi.")
+        } ?: return@withContext failed("Printer USB belum bisa dibuka. Cabut, pasang lagi, lalu coba lagi.")
 
         if (!runCatching { connection.claimInterface(usbInterface, true) }.getOrDefault(false)) {
             runCatching { connection.close() }
@@ -106,14 +106,14 @@ object UsbPrinterDriver {
                     PrinterResult.Success
                 } else {
                     PrinterResult.Error(
-                        "Gagal mengirim data cetak ke printer USB (transfer timeout).",
+                        "Struk belum terkirim ke printer. Periksa kabelnya, lalu coba lagi.",
                         PrinterErrorReason.WRITE_FAILED,
                     )
                 }
             } catch (error: SecurityException) {
-                PrinterResult.Error("Izin akses printer USB ditolak sistem: ${error.localizedMessage}", PrinterErrorReason.PERMISSION)
+                PrinterResult.Error("Izinkan aplikasi memakai printer USB, lalu coba lagi.", PrinterErrorReason.PERMISSION)
             } catch (error: IllegalArgumentException) {
-                PrinterResult.Error("Kesalahan saat mencetak ke USB: ${error.localizedMessage}", PrinterErrorReason.WRITE_FAILED)
+                PrinterResult.Error("Belum berhasil mencetak. Periksa printer, lalu coba lagi.", PrinterErrorReason.WRITE_FAILED)
             }
         }
 

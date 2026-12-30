@@ -25,9 +25,9 @@ internal fun validateAdjustmentReceivableInput(
 ): Result<AdjustmentReceivableInput> = runCatching {
     require(customerId.isNotBlank() && customerId in activeCustomerIds) { "Pelanggan aktif wajib dipilih." }
     val amount = parseWholeRupiahInput(amountInput)
-        ?: error("Nominal adjustment wajib diisi dengan angka valid.")
+        ?: error("Isi jumlah penyesuaian dengan angka.")
     require(amount > BigDecimal.ZERO) { "Nominal adjustment harus lebih dari nol." }
-    val debtDate = parseAdjustmentDate(debtDateInput, "Tanggal adjustment")
+    val debtDate = parseAdjustmentDate(debtDateInput, "Tanggal penyesuaian")
     val dueDate = parseAdjustmentDate(dueDateInput, "Jatuh tempo")
     require(debtDate <= today) { "Tanggal adjustment tidak boleh di masa depan." }
     require(dueDate >= debtDate) { "Jatuh tempo tidak boleh sebelum tanggal adjustment." }

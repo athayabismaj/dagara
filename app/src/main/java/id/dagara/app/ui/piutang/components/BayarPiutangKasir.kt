@@ -62,7 +62,7 @@ internal fun BayarPiutangNotices(
             )
             ReceivingShift.NOT_SENT -> KasirNoticeCard(
                 title = "Shift ini belum terkirim",
-                message = "Cicilan tunai ditahan karena server belum menerima shift ini. Isianmu tetap ada.$otherMethods",
+                message = "Cicilan tunai ditahan karena shift ini belum terkirim. Isianmu tetap ada.$otherMethods",
                 actionLabel = if (isChecking) "Mengirim…" else "Coba lagi",
                 onAction = { if (!isChecking) onCheckShift() },
                 testTag = "piutang-bayar-shift-belum-terkirim",

@@ -491,7 +491,7 @@ class PiutangViewModel(
                         it.copy(tagihanLoading = false, tagihanError = result.message)
                     }
                     is RepositoryResult.Exception -> _uiState.update {
-                        it.copy(tagihanLoading = false, tagihanError = "Koneksi ke server gagal.")
+                        it.copy(tagihanLoading = false, tagihanError = "Belum berhasil dimuat. Coba lagi.")
                     }
                 }
             } catch (cancelled: CancellationException) {
@@ -573,7 +573,7 @@ class PiutangViewModel(
                         }
                         is RepositoryResult.Exception -> {
                             _uiState.update {
-                                it.copy(paymentsLoading = false, paymentsError = "Koneksi ke server gagal.")
+                                it.copy(paymentsLoading = false, paymentsError = "Belum berhasil dimuat. Coba lagi.")
                             }
                             return@launch
                         }

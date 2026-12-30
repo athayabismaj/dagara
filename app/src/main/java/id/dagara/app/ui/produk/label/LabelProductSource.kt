@@ -118,7 +118,7 @@ internal class LabelProductSource(
         val error = result as? RepositoryResult.Error
         return when {
             ServerUnavailabilityClassifier.isServerUnavailable(result) ->
-                LabelLoad.Failure("Tidak tersambung ke server. Periksa koneksi, lalu coba lagi.", isOffline = true)
+                LabelLoad.Failure("Tidak tersambung ke internet. Periksa internet, lalu coba lagi.", isOffline = true)
             error == null -> LabelLoad.Failure("Data produk gagal dimuat. Coba lagi.")
             error.code == "PRODUCT_NOT_FOUND" -> LabelLoad.Failure("Produk ini sudah dihapus.", isGone = true)
             error.code == "FORBIDDEN" -> LabelLoad.Failure("Kamu tidak punya akses untuk mencetak label.")

@@ -198,7 +198,7 @@ internal fun PiutangBayarScreen(
                                         message = if (state.isForCashier) {
                                             "Bayar piutang butuh internet. Isian ini tetap ada sampai tersambung lagi."
                                         } else {
-                                            "Pembayaran piutang memerlukan koneksi internet. Sambungkan jaringan lalu coba lagi."
+                                            "Bayar piutang butuh internet. Sambungkan dulu, lalu coba lagi."
                                         },
                                         colors = colors,
                                         testTag = "piutang-bayar-offline-banner",

@@ -28,7 +28,7 @@ object ThermalPrinterDriver : PrinterDriver {
             "Pencetakan label / slip thermal membutuhkan printer Bluetooth atau USB.",
             PrinterErrorReason.SYSTEM_ONLY,
         )
-        else -> failed("Tipe koneksi printer tidak dikenali: $connectionType", PrinterErrorReason.OTHER)
+        else -> failed("Pengaturan printer belum lengkap. Pilih printer lagi.", PrinterErrorReason.OTHER)
     }
 
     private fun failed(message: String, reason: PrinterErrorReason) = PrinterOpenResult.Failed(PrinterResult.Error(message, reason))

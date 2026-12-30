@@ -107,7 +107,7 @@ class PiutangBayarViewModelTest {
         vm.submit()
         advanceUntilIdle()
         assertTrue(repo.batchCommands.isEmpty())
-        assertTrue(vm.uiState.value.submitError.orEmpty().contains("koneksi internet"))
+        assertTrue(vm.uiState.value.submitError.orEmpty().contains("butuh internet"))
     }
 
     @Test

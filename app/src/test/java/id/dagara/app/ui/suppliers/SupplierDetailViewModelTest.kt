@@ -68,7 +68,7 @@ class SupplierDetailViewModelTest {
 
         assertEquals(0, repo.getByIdCalls)
         assertFalse(viewModel.uiState.value.isLoading)
-        assertEquals("ID supplier tidak valid.", viewModel.uiState.value.errorMessage)
+        assertEquals("Supplier tidak ditemukan. Muat ulang daftar.", viewModel.uiState.value.errorMessage)
     }
 
     @Test

@@ -68,7 +68,7 @@ class SupplierViewModel(
                     }
                 }
                 is RepositoryResult.Error -> setMessage(result.message, loading = false)
-                is RepositoryResult.Exception -> setMessage("Supplier gagal dimuat karena koneksi bermasalah.", loading = false)
+                is RepositoryResult.Exception -> setMessage("Daftar supplier belum bisa dimuat. Coba lagi.", loading = false)
             }
         }
     }
@@ -133,7 +133,7 @@ class SupplierViewModel(
                     loadSuppliers(page = 1)
                 }
                 is RepositoryResult.Error -> setMessage(result.message)
-                is RepositoryResult.Exception -> setMessage("Supplier gagal dinonaktifkan karena koneksi bermasalah.")
+                is RepositoryResult.Exception -> setMessage("Supplier belum berhasil dinonaktifkan. Coba lagi.")
             }
         }
     }
@@ -173,7 +173,7 @@ class SupplierViewModel(
                 loadSuppliers()
             }
             is RepositoryResult.Error -> setMessage(result.message)
-            is RepositoryResult.Exception -> setMessage("Supplier gagal disimpan karena koneksi bermasalah.")
+            is RepositoryResult.Exception -> setMessage("Supplier belum berhasil disimpan. Coba lagi.")
         }
     }
 
@@ -221,7 +221,7 @@ class SupplierDetailViewModel(
             _uiState.update {
                 it.copy(
                     isLoading = false,
-                    errorMessage = "ID supplier tidak valid."
+                    errorMessage = "Supplier tidak ditemukan. Muat ulang daftar."
                 )
             }
             return
@@ -233,7 +233,7 @@ class SupplierDetailViewModel(
                     _uiState.update { it.copy(supplier = result.data, isLoading = false) }
                 }
                 is RepositoryResult.Error -> setLoadError(result.message)
-                is RepositoryResult.Exception -> setLoadError("Koneksi bermasalah. Detail supplier gagal dimuat.")
+                is RepositoryResult.Exception -> setLoadError("Detail supplier belum bisa dimuat. Coba lagi.")
             }
         }
     }
@@ -278,7 +278,7 @@ class SupplierDetailViewModel(
                     _uiState.update {
                         it.copy(
                             isMutating = false,
-                            actionErrorMessage = "Supplier gagal diaktifkan karena koneksi bermasalah.",
+                            actionErrorMessage = "Supplier belum berhasil diaktifkan. Coba lagi.",
                             isNotFoundError = false
                         )
                     }
@@ -321,9 +321,9 @@ class SupplierDetailViewModel(
                 }
                 is RepositoryResult.Exception -> {
                     val msg = if (stayOnDetail) {
-                        "Supplier gagal dinonaktifkan kembali karena koneksi bermasalah."
+                        "Supplier belum berhasil dinonaktifkan lagi. Coba lagi."
                     } else {
-                        "Supplier gagal dinonaktifkan karena koneksi bermasalah."
+                        "Supplier belum berhasil dinonaktifkan. Coba lagi."
                     }
                     _uiState.update {
                         it.copy(

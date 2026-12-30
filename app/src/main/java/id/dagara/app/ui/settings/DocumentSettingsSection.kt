@@ -143,7 +143,7 @@ internal fun DocumentSettingsCard(
                     ) {
                         Text(
                             text = uiState.loadError
-                                ?: "Pengaturan dokumen belum berhasil dimuat dari server.",
+                                ?: "Pengaturan dokumen belum berhasil dimuat.",
                             style = keuanganTextStyle(13.sp, 19.sp, FontWeight.Medium, colors.teks),
                         )
                         OutlinedButton(

@@ -8,12 +8,9 @@ import id.dagara.app.data.local.customer.LocalCustomerService
 import id.dagara.app.data.local.database.TbTerminalDatabase
 import id.dagara.app.data.local.model.SyncStatus
 import id.dagara.app.data.model.CustomerCommand
+import id.dagara.app.data.remote.UserFacingErrorMapper
 import id.dagara.app.data.remote.v1.SyncV1Api
 import id.dagara.app.data.sync.OfflineSyncCoordinator
-import java.math.BigDecimal
-import java.util.concurrent.CopyOnWriteArrayList
-import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
@@ -38,6 +35,10 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
+import java.math.BigDecimal
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 /** Pelanggan baru dikirim tepat sebelum pembayaran, tidak pernah menjadi dua, dan kegagalannya punya sebab. */
 @RunWith(RobolectricTestRunner::class)
@@ -121,7 +122,7 @@ class NewCustomerSenderTest {
     @Test fun `ditolak karena datanya, tetap tersimpan di HP`() = runBlocking<Unit> {
         val dewi = dewi()
         nextAnswer = refusal(409, "CUSTOMER_PHONE_EXISTS")
-        assertEquals(QueuedSendResult.Refused("CUSTOMER_PHONE_EXISTS", 409, "x", isFinal = true), sender().send(dewi))
+        assertEquals(QueuedSendResult.Refused("CUSTOMER_PHONE_EXISTS", 409, UserFacingErrorMapper.UNKNOWN, isFinal = true), sender().send(dewi))
         assertEquals(SyncStatus.FAILED, database.syncQueueDao().getAllNonSynced().single().status)
         assertEquals(QueuedSendResult.Sent, sender().send(dewi))
     }
@@ -129,7 +130,7 @@ class NewCustomerSenderTest {
     @Test fun `gangguan server dan permintaan menunggu dibedakan`() = runBlocking<Unit> {
         val dewi = dewi()
         nextAnswer = refusal(500, "INTERNAL_ERROR")
-        assertEquals(QueuedSendResult.Refused("INTERNAL_ERROR", 500, "x"), sender().send(dewi))
+        assertEquals(QueuedSendResult.Refused("INTERNAL_ERROR", 500, UserFacingErrorMapper.UNKNOWN), sender().send(dewi))
         nextAnswer = refusal(426, "APP_UPDATE_REQUIRED")
         assertEquals("APP_UPDATE_REQUIRED", (sender().send(dewi) as QueuedSendResult.Refused).code)
         nextAnswer = refusal(503, "SERVICE_UNAVAILABLE")

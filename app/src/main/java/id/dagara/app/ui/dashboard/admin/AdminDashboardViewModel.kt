@@ -208,8 +208,8 @@ class AdminDashboardViewModel(
             if (dashboardResult !is RepositoryResult.Success) {
                 val message = when (dashboardResult) {
                     is RepositoryResult.Error -> dashboardResult.message
-                    is RepositoryResult.Exception -> dashboardResult.throwable.message
-                        ?: "Gagal terhubung ke server."
+                    is RepositoryResult.Exception -> "Belum berhasil dimuat. Coba lagi."
+                        ?: "Belum berhasil dimuat. Coba lagi."
                     is RepositoryResult.Success -> null
                 }
                 _uiState.update {

@@ -27,7 +27,7 @@ internal fun validateAdjustmentSupplierDebtInput(
         "Supplier aktif wajib dipilih."
     }
     val amount = parseWholeRupiahInput(amountInput)
-        ?: error("Nominal penyesuaian wajib diisi dengan angka valid.")
+        ?: error("Isi jumlah penyesuaian dengan angka.")
     require(amount > BigDecimal.ZERO) { "Nominal penyesuaian harus lebih dari nol." }
     val debtDate = parseAdjustmentSupplierDebtDate(debtDateInput, "Tanggal penyesuaian")
     val dueDate = parseAdjustmentSupplierDebtDate(dueDateInput, "Jatuh tempo")

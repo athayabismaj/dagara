@@ -112,7 +112,7 @@ class V1TerminalRepository(
         safeApiCall { terminalApi.registerTerminal(request) }.toRepositoryResult { envelope ->
             val dto = envelope.data ?: return@toRepositoryResult RepositoryResult.Error(
                 code = "TERMINAL_CREATE_FAILED",
-                message = "Data terminal hasil pendaftaran kosong.",
+                message = "HP ini belum berhasil didaftarkan. Coba lagi.",
             )
             RepositoryResult.Success(dto.toPosTerminal())
         }
@@ -132,7 +132,7 @@ class V1TerminalRepository(
         }.toRepositoryResult { envelope ->
             val dto = envelope.data ?: return@toRepositoryResult RepositoryResult.Error(
                 code = "TERMINAL_UPDATE_FAILED",
-                message = "Data terminal gagal diperbarui.",
+                message = "Perangkat belum berhasil diubah. Coba lagi.",
             )
             RepositoryResult.Success(dto.toPosTerminal())
         }
@@ -154,7 +154,7 @@ class V1TerminalRepository(
         }.toRepositoryResult { envelope ->
             val dto = envelope.data ?: return@toRepositoryResult RepositoryResult.Error(
                 code = "TERMINAL_REASSIGN_FAILED",
-                message = "Pemindahan kode terminal gagal dilakukan.",
+                message = "Kode belum berhasil dipindahkan. Coba lagi.",
             )
             RepositoryResult.Success(
                 ReassignTerminalResponseDto(

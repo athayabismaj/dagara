@@ -320,7 +320,7 @@ class PiutangBayarViewModel(
         if (current.isSubmitting || current.isRecorded || current.needsShiftChoice) return
         if (!current.isOnline) {
             _uiState.update {
-                it.copy(submitError = "Pembayaran piutang memerlukan koneksi internet.")
+                it.copy(submitError = "Bayar piutang butuh internet. Sambungkan dulu, lalu coba lagi.")
             }
             return
         }
@@ -371,7 +371,7 @@ class PiutangBayarViewModel(
             }
             is DebtPaymentResult.Uncertain -> lock(
                 sent = result.sent,
-                message = result.message ?: "Server belum memberi jawaban pasti. Coba lagi sebentar lagi.".takeIf { isRecheck },
+                message = result.message ?: "Belum pasti tercatat. Periksa lagi sebentar lagi.".takeIf { isRecheck },
             )
         }
     }

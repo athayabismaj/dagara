@@ -75,7 +75,7 @@ class V1ProductCatalogRepository(
         val rows = envelope.data
         if (meta == null || rows == null) {
             // Tanpa meta jumlah halaman tidak diketahui; lebih baik gagal daripada daftar terpotong diam-diam.
-            RepositoryResult.Error(INVALID_RESPONSE, "Daftar produk dari server tidak lengkap. Coba lagi.")
+            RepositoryResult.Error(INVALID_RESPONSE, "Daftar produk belum termuat lengkap. Coba lagi.")
         } else {
             RepositoryResult.Success(
                 ProductCatalogPage(
@@ -124,7 +124,7 @@ class V1ProductCatalogRepository(
             val meta = envelope.productListMeta()
             val rows = envelope.data
             if (meta == null || rows == null) {
-                RepositoryResult.Error(INVALID_RESPONSE, "Riwayat harga dari server tidak lengkap. Coba lagi.")
+                RepositoryResult.Error(INVALID_RESPONSE, "Riwayat harga belum termuat lengkap. Coba lagi.")
             } else {
                 RepositoryResult.Success(
                     CatalogPriceHistoryPage(

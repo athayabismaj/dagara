@@ -336,7 +336,7 @@ internal fun RepositoryResult<*>.isOutletGone(): Boolean = this is RepositoryRes
 /** Pesan gagal memuat stok atau mutasi; pesan server dipakai apa adanya. */
 internal fun RepositoryResult<*>.stockMessage(): String = when {
     ServerUnavailabilityClassifier.isServerUnavailable(this) ->
-        "Stok butuh internet supaya angkanya pasti. Periksa koneksi, lalu coba lagi."
+        "Stok butuh internet supaya angkanya pasti. Periksa internet, lalu coba lagi."
     this is RepositoryResult.Error -> message
     else -> "Stok gagal dimuat. Coba lagi."
 }

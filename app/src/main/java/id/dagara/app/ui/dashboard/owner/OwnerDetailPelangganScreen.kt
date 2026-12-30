@@ -675,7 +675,7 @@ private fun InactiveCustomerBanner(
 ) {
     val showActivateAction = reactivateEnabled && canManage
     val message = when {
-        showActivateAction && !isOnline -> "Butuh koneksi internet untuk mengaktifkan pelanggan."
+        showActivateAction && !isOnline -> "Butuh internet untuk mengaktifkan pelanggan."
         showActivateAction -> "Pelanggan nonaktif dan tidak tampil pada transaksi kredit."
         else -> "Pelanggan ini berstatus nonaktif dan tidak tampil pada pilihan transaksi kredit."
     }

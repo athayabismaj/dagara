@@ -67,7 +67,7 @@ class V1CheckoutRepository(
             payments = command.payments,
             expectedTotal = command.expectedTotal,
         ).getOrElse { error ->
-            return RepositoryResult.Error("VALIDATION_ERROR", error.message ?: "Pembayaran tidak valid.")
+            return RepositoryResult.Error("VALIDATION_ERROR", error.message ?: "Pembayaran belum bisa diproses. Periksa isianmu.")
         }
         fractionalDiscount(command.transactionDiscount, command.items.map { it.discountRequest })?.let { return it }
         val request = CheckoutRequestDto(

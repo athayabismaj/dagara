@@ -53,7 +53,7 @@ class OfflineSyncActions(
     private fun globalStop(run: V1SyncRunResult): OfflineItemSyncResult? = when {
         run.authRequired -> OfflineItemSyncResult.Failed(null, "Masuk lagi supaya data bisa dikirim.")
         run.paused != null -> OfflineItemSyncResult.Pending("Pengiriman berhenti sementara (${run.paused.code}). Data tersimpan aman di HP ini.")
-        run.transient != null -> OfflineItemSyncResult.Pending("Koneksi belum stabil. Data akan dikirim lagi otomatis.")
+        run.transient != null -> OfflineItemSyncResult.Pending("Internet belum stabil. Data akan dikirim lagi otomatis.")
         else -> null
     }
 

@@ -104,7 +104,7 @@ internal fun CheckoutUiState.batasKredit(device: String, now: Instant, zone: Zon
             CreditStatus.EXCEEDED -> if (isOfflineMode) {
                 "$debt melewati batas menurut data terakhir di $device. Pemilik akan meninjaunya setelah terkirim."
             } else {
-                "$debt melewati batas menurut data di $device. Server memeriksanya lagi saat disimpan."
+                "$debt melewati batas menurut data di $device. Akan diperiksa lagi saat disimpan."
             }
         },
         status = creditStatus,

@@ -68,7 +68,7 @@ class UserManagementViewModel(
                 is RepositoryResult.Success -> handleUsers(result.data.rows)
                 is RepositoryResult.Error -> setLoadError(mapLoadUsersError(result))
                 is RepositoryResult.Exception -> {
-                    setLoadError("Gagal memuat daftar pengguna. Periksa koneksi jaringan lalu coba lagi.")
+                    setLoadError("Daftar pengguna belum bisa dimuat. Periksa internet, lalu coba lagi.")
                 }
             }
         }
@@ -86,7 +86,7 @@ class UserManagementViewModel(
                 is RepositoryResult.Success -> handleRoles(result.data)
                 is RepositoryResult.Error -> setRoleError(result.message)
                 is RepositoryResult.Exception -> {
-                    setRoleError("Role gagal dimuat karena koneksi ke server bermasalah.")
+                    setRoleError("Pilihan peran belum bisa dimuat. Coba lagi.")
                 }
             }
         }
@@ -99,9 +99,9 @@ class UserManagementViewModel(
         val passwordError = if (input.newPassword.isNotEmpty()) {
             CredentialValidator.validatePassword(
                 password = input.newPassword,
-                requiredMessage = "Password baru minimal ${CredentialValidator.PASSWORD_MIN_LENGTH} karakter.",
-                minMessage = "Password baru minimal ${CredentialValidator.PASSWORD_MIN_LENGTH} karakter.",
-                maxMessage = "Password baru maksimal ${CredentialValidator.PASSWORD_MAX_LENGTH} karakter."
+                requiredMessage = "Kata sandi baru minimal ${CredentialValidator.PASSWORD_MIN_LENGTH} karakter.",
+                minMessage = "Kata sandi baru minimal ${CredentialValidator.PASSWORD_MIN_LENGTH} karakter.",
+                maxMessage = "Kata sandi baru maksimal ${CredentialValidator.PASSWORD_MAX_LENGTH} karakter."
             )
         } else null
         val pinError = if (input.newPin.isNotEmpty()) {
@@ -116,7 +116,7 @@ class UserManagementViewModel(
             _uiState.value.isMutating -> return
             input.name.isBlank() -> setActionError("Nama lengkap tidak boleh kosong.")
             input.username.isBlank() -> setActionError("Username tidak boleh kosong.")
-            input.roleId.isBlank() -> setActionError("Role pengguna wajib dipilih.")
+            input.roleId.isBlank() -> setActionError("Pilih peran pengguna dulu.")
             passwordError != null -> setActionError(passwordError)
             pinError != null -> setActionError(pinError)
             else -> submitUserUpdate(
@@ -156,7 +156,7 @@ class UserManagementViewModel(
                 is RepositoryResult.Success -> handleDeactivatedUser(staff = staff)
                 is RepositoryResult.Error -> setActionError(result.message)
                 is RepositoryResult.Exception -> {
-                    setActionError("User gagal dinonaktifkan karena koneksi ke server bermasalah.")
+                    setActionError("Pengguna belum berhasil dinonaktifkan. Coba lagi.")
                 }
             }
         }
@@ -195,7 +195,7 @@ class UserManagementViewModel(
                 is RepositoryResult.Success -> handleUpdatedUser(result.data)
                 is RepositoryResult.Error -> setActionError(result.message)
                 is RepositoryResult.Exception -> {
-                    setActionError("User gagal diperbarui karena koneksi ke server bermasalah.")
+                    setActionError("Pengguna belum berhasil diubah. Coba lagi.")
                 }
             }
         }
@@ -271,11 +271,11 @@ class UserManagementViewModel(
         val code = error.code.trim().uppercase()
         return when {
             UserFacingErrorMapper.isNetworkErrorCode(code) ->
-                error.message.ifBlank { "Koneksi ke server bermasalah. Coba muat ulang daftar pengguna." }
+                error.message.ifBlank { "Internet bermasalah. Muat ulang daftar pengguna." }
             code == "FORBIDDEN" || status == 403 ->
-                "Anda tidak memiliki akses untuk melihat daftar pengguna."
+                "Akunmu tidak punya izin untuk melihat daftar pengguna."
             status != null && status >= 500 ->
-                "Server sedang mengalami gangguan. Coba muat ulang beberapa saat lagi."
+                "Dagara sedang gangguan. Muat ulang sebentar lagi."
             code == "VALIDATION_ERROR" || status == 400 || status == 422 ->
                 "Terjadi kesalahan saat memuat daftar pengguna. Coba muat ulang."
             else -> error.message.ifBlank { "Gagal memuat daftar pengguna. Coba muat ulang." }
@@ -337,7 +337,7 @@ class UserDetailViewModel(
 
     fun loadDetail() {
         if (userId.isBlank()) {
-            _uiState.update { it.copy(isLoading = false, errorMessage = "ID pengguna tidak valid.") }
+            _uiState.update { it.copy(isLoading = false, errorMessage = "Pengguna tidak ditemukan. Muat ulang daftar.") }
             return
         }
         viewModelScope.launch {
@@ -374,7 +374,7 @@ class UserDetailViewModel(
                     _uiState.update {
                         it.copy(
                             isLoading = false,
-                            errorMessage = "Koneksi bermasalah. Detail pengguna gagal dimuat."
+                            errorMessage = "Detail pengguna belum bisa dimuat. Coba lagi."
                         )
                     }
                 }
@@ -415,7 +415,7 @@ class UserDetailViewModel(
                     _uiState.update {
                         it.copy(
                             isLoadingSessions = false,
-                            sessionsErrorMessage = "Sesi aktif gagal dimuat karena internet bermasalah.",
+                            sessionsErrorMessage = "Daftar HP belum bisa dimuat karena internet bermasalah.",
                         )
                     }
                 }
@@ -450,7 +450,7 @@ class UserDetailViewModel(
                     _uiState.update {
                         it.copy(
                             revokingFamilyId = null,
-                            actionErrorMessage = "Sesi gagal dicabut karena internet bermasalah.",
+                            actionErrorMessage = "HP itu belum berhasil dikeluarkan. Coba lagi.",
                         )
                     }
                 }

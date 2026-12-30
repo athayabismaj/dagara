@@ -212,7 +212,7 @@ class CashierSyncSchedulerAndWorkerTest {
         val retryWithoutDelayResult = SyncWorker.executeSyncWork(
             runOnce = {
                 SyncResult.Retry(
-                    reason = "Server belum tersambung.",
+                    reason = "Dagara belum bisa dihubungi.",
                     retryAfterSeconds = null,
                     successCount = 1,
                     failedCount = 0,
@@ -261,7 +261,7 @@ class CashierSyncSchedulerAndWorkerTest {
         assertTrue(failedResult is ListenableWorker.Result.Success)
         val failedOutput = (failedResult as ListenableWorker.Result.Success).outputData
         assertEquals(SyncRunOutcome.FAILED.name, failedOutput.getString(SyncWorker.KEY_OUTCOME))
-        assertEquals("Socket reset", failedOutput.getString(SyncWorker.KEY_REASON))
+        assertEquals("Coba lagi sebentar lagi.", failedOutput.getString(SyncWorker.KEY_REASON))
     }
 
     @Test

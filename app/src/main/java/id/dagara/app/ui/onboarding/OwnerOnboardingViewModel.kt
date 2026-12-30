@@ -269,7 +269,7 @@ class OwnerOnboardingViewModel(
                 }
                 is RepositoryResult.Error -> _uiState.update { it.copy(isSubmitting = false, error = res.message) }
                 is RepositoryResult.Exception -> _uiState.update {
-                    it.copy(isSubmitting = false, error = "Gagal menyimpan nama usaha karena koneksi bermasalah.")
+                    it.copy(isSubmitting = false, error = "Nama usaha belum tersimpan. Coba lagi.")
                 }
             }
         }
@@ -311,7 +311,7 @@ class OwnerOnboardingViewModel(
                 }
                 is RepositoryResult.Error -> _uiState.update { it.copy(isSubmitting = false, error = res.message) }
                 is RepositoryResult.Exception -> _uiState.update {
-                    it.copy(isSubmitting = false, error = "Gagal menyimpan pengaturan pajak karena koneksi bermasalah.")
+                    it.copy(isSubmitting = false, error = "Pengaturan pajak belum tersimpan. Coba lagi.")
                 }
             }
         }
@@ -354,7 +354,7 @@ class OwnerOnboardingViewModel(
                 }
                 is RepositoryResult.Error -> _uiState.update { it.copy(isSubmitting = false, error = res.message) }
                 is RepositoryResult.Exception -> _uiState.update {
-                    it.copy(isSubmitting = false, error = "Gagal menyimpan data outlet karena koneksi bermasalah.")
+                    it.copy(isSubmitting = false, error = "Data toko belum tersimpan. Coba lagi.")
                 }
             }
         }
@@ -434,7 +434,7 @@ class OwnerOnboardingViewModel(
                 }
                 is RepositoryResult.Error -> _uiState.update { it.copy(isSubmitting = false, error = result.message) }
                 is RepositoryResult.Exception -> _uiState.update {
-                    it.copy(isSubmitting = false, error = "Gagal membuat akun kasir karena koneksi bermasalah.")
+                    it.copy(isSubmitting = false, error = "Akun kasir belum berhasil dibuat. Coba lagi.")
                 }
             }
         }
@@ -503,12 +503,12 @@ class OwnerOnboardingViewModel(
                     val conflictMsg = when (res.code.uppercase()) {
                         ApiErrorCodes.TERMINAL_CODE_TAKEN ->
                             if (suggested.isNotBlank()) {
-                                "Kode terminal $code sudah dipakai perangkat lain. Disarankan menggunakan kode $suggested."
+                                "Kode $code sudah dipakai HP lain. Pakai kode $suggested."
                             } else {
                                 res.message
                             }
                         ApiErrorCodes.TERMINAL_DEVICE_ALREADY_REGISTERED ->
-                            "Perangkat ini sudah terdaftar aktif pada kode terminal lain."
+                            "HP ini sudah terdaftar dengan kode lain."
                         else -> res.message
                     }
                     _uiState.update { s ->

@@ -45,7 +45,7 @@ object ReceiptNumberFormatter {
     fun format(date: LocalDate, terminalCode: String, sequence: Int): String {
         val normalizedCode = terminalCode.trim()
         require(isValidTerminalCode(normalizedCode)) {
-            "Kode terminal harus 2 digit angka antara 01 dan 99"
+            "Kode perangkat harus 2 angka, dari 01 sampai 99."
         }
         require(sequence in 1..MAX_SEQUENCE) {
             "Nomor urut nota harus antara 1 dan $MAX_SEQUENCE"

@@ -422,7 +422,7 @@ class V1MemberRepositoryTest {
         ) as RepositoryResult.Error
 
         assertEquals("USERNAME_TAKEN", res.code)
-        assertTrue(res.message.contains("Username", ignoreCase = true))
+        assertTrue(res.message.contains("Nama pengguna"))
     }
 
     @Test

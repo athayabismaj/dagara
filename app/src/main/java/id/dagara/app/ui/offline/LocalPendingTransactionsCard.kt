@@ -27,6 +27,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.dagara.app.data.local.model.SyncStatus
+import id.dagara.app.ui.cashier.sync.CashierSyncErrorFormatter
 import id.dagara.app.ui.dashboard.DashboardBrandGreenDark
 import id.dagara.app.ui.dashboard.DashboardSurface
 import id.dagara.app.ui.dashboard.DashboardTextPrimary
@@ -218,7 +219,7 @@ private fun LocalPendingRow(
             ) {
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = transaction.lastError,
+                    text = CashierSyncErrorFormatter.formatReason(transaction.syncStatus, transaction.lastError, null).orEmpty(),
                     color = OfflineDanger,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,

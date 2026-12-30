@@ -464,7 +464,7 @@ private fun ApiEnvelope<CashSessionDto>.sessionOrEmpty(code: String, zone: ZoneI
     data?.let { RepositoryResult.Success(it.toCashSession(zone)) } ?: emptyBody(code)
 
 private fun emptyBody(code: String): RepositoryResult.Error =
-    RepositoryResult.Error(code, "Respons server kosong.")
+    RepositoryResult.Error(code, "Dagara sedang gangguan. Coba lagi sebentar lagi.")
 
 private fun validationError(message: String): RepositoryResult.Error =
     RepositoryResult.Error("VALIDATION_ERROR", message)

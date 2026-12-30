@@ -322,7 +322,7 @@ internal class TransactionReceiptPrintAdapter(
             FileOutputStream(destination.fileDescriptor).use(document::writeTo)
             callback.onWriteFinished(arrayOf(PageRange.ALL_PAGES))
         } catch (error: Exception) {
-            callback.onWriteFailed(error.message ?: "Faktur gagal dicetak")
+            callback.onWriteFailed("Faktur belum bisa dicetak. Coba lagi.")
         } finally {
             document.close()
         }

@@ -602,18 +602,20 @@ class ProfileScreenAndFlowTest {
             forgotPinResults += RepositoryResult.Exception(java.io.IOException())
         }
         var reset = false
+        val profileViewModel = ProfileViewModel(repo)
+        val forgotPinViewModel = ForgotPinViewModel(repo)
 
         setContentWithNotif {
             DagaraTheme {
                 ProfileRoute(
                     fallbackName = "Hendra Wijaya",
                     fallbackRole = "OWNER",
-                    profileViewModel = ProfileViewModel(repo),
+                    profileViewModel = profileViewModel,
                     onBack = {},
                     onEditProfileClick = {},
                     onLogout = {},
                     onNavigateToResetPin = { reset = true },
-                    forgotPinViewModel = ForgotPinViewModel(repo),
+                    forgotPinViewModel = forgotPinViewModel,
                     isOnlineOverride = true,
                 )
             }

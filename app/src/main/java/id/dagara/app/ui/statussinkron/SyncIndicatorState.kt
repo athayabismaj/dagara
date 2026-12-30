@@ -165,7 +165,7 @@ internal fun syncAnnouncement(previous: SyncButtonMode?, state: SyncIndicatorSta
     return when (state.mode) {
         SyncButtonMode.SYNCING -> "Menyinkronkan ${state.unsent} perubahan"
         SyncButtonMode.DONE -> "Semua perubahan terkirim"
-        SyncButtonMode.FAILED -> "Gagal sinkron. ${state.unsent} perubahan belum terkirim"
+        SyncButtonMode.FAILED -> "Belum terkirim. ${state.unsent} perubahan akan dikirim lagi."
         SyncButtonMode.HIDDEN -> null
     }
 }
@@ -173,7 +173,7 @@ internal fun syncAnnouncement(previous: SyncButtonMode?, state: SyncIndicatorSta
 /** Nama tombol bundar untuk pembaca layar. */
 internal fun syncButtonLabel(state: SyncIndicatorState): String = when (state.mode) {
     SyncButtonMode.SYNCING -> "Menyinkronkan, ${state.percent} persen"
-    SyncButtonMode.FAILED -> "Gagal sinkron, ${state.unsent} perubahan belum terkirim"
+    SyncButtonMode.FAILED -> "Belum terkirim, ${state.unsent} perubahan akan dikirim lagi"
     SyncButtonMode.DONE -> "Semua perubahan terkirim"
     SyncButtonMode.HIDDEN -> ""
 }

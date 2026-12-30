@@ -148,8 +148,8 @@ class SyncIndicatorReducerTest {
         assertNull(syncAnnouncement(SyncButtonMode.SYNCING, syncing.copy(progress = 0.9f)))
         assertEquals("Menyinkronkan, 67 persen", syncButtonLabel(syncing))
         val failed = SyncIndicatorState(SyncButtonMode.FAILED, total = 3, unsent = 2)
-        assertEquals("Gagal sinkron. 2 perubahan belum terkirim", syncAnnouncement(SyncButtonMode.SYNCING, failed))
-        assertEquals("Gagal sinkron, 2 perubahan belum terkirim", syncButtonLabel(failed))
+        assertEquals("Belum terkirim. 2 perubahan akan dikirim lagi.", syncAnnouncement(SyncButtonMode.SYNCING, failed))
+        assertEquals("Belum terkirim, 2 perubahan akan dikirim lagi", syncButtonLabel(failed))
         val done = SyncIndicatorState(SyncButtonMode.DONE, total = 3, unsent = 0, progress = 1f)
         assertEquals("Semua perubahan terkirim", syncAnnouncement(SyncButtonMode.SYNCING, done))
     }

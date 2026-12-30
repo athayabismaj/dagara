@@ -108,8 +108,8 @@ class DebtPaymentSubmitter<R>(
     private fun UncertainDebtPayment.reusedKeyMessage(isFirstTry: Boolean): String = when {
         isFirstTry -> "Pembayaran ini mungkin sudah tersimpan. Lihat pembayarannya dulu sebelum mencatat lagi."
         isKeyForgotten(sentAt, clockMillis()) ->
-            "Pembayaran ini sudah lebih dari 30 hari, jadi server tidak bisa memastikannya lagi. Lihat tab Pembayaran dulu sebelum mencatat lagi."
-        else -> "Pembayaran sebelumnya sudah ada di server. Lihat tab Pembayaran dulu sebelum mencatat lagi."
+            "Pembayaran ini sudah lebih dari 30 hari, jadi tidak bisa dipastikan otomatis lagi. Lihat tab Pembayaran dulu sebelum mencatat lagi."
+        else -> "Pembayaran sebelumnya sudah tercatat. Lihat tab Pembayaran dulu sebelum mencatat lagi."
     }
 
     private fun RepositoryResult.Error.isDecisive(isFirstTry: Boolean): Boolean = if (isFirstTry) isClearRefusal else settlesEarlierRequest()

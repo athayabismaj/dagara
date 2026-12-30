@@ -29,7 +29,7 @@ class V1ProductPricingRepository(
         val dto = envelope.data
             ?: return@toRepositoryResult RepositoryResult.Error(
                 ApiErrorCodes.INVALID_RESPONSE,
-                "Jawaban server tidak lengkap.",
+                "Belum berhasil. Coba lagi.",
             )
         runSuspendCatching {
             productDao.upsert(dto.product.toLocalProductEntity(productDao.getByServerId(dto.product.id), clockMillis()))

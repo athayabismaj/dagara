@@ -77,7 +77,7 @@ internal class QuotationPrintAdapter(
             }
             callback.onWriteFinished(arrayOf(PageRange.ALL_PAGES))
         } catch (error: Exception) {
-            callback.onWriteFailed(error.message ?: "Penawaran gagal disiapkan untuk dicetak.")
+            callback.onWriteFailed("Penawaran belum bisa disiapkan untuk dicetak. Coba lagi.")
         }
     }
 

@@ -229,7 +229,7 @@ class OwnerDetailPelangganBehaviorTest {
 
         state = CustomerDetailUiState(
             isLoading = false,
-            errorMessage = "Koneksi bermasalah. Detail pelanggan gagal dimuat."
+            errorMessage = "Detail pelanggan belum bisa dimuat. Coba lagi."
         )
         composeRule.waitForIdle()
 
@@ -300,7 +300,7 @@ class OwnerDetailPelangganBehaviorTest {
 
         // Offline: banner tells user internet is needed and button is disabled
         composeRule.onNodeWithTag("detail-pelanggan-inactive-banner").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Butuh koneksi internet untuk mengaktifkan pelanggan.").assertIsDisplayed()
+        composeRule.onNodeWithText("Butuh internet untuk mengaktifkan pelanggan.").assertIsDisplayed()
         composeRule.onNodeWithTag("detail-pelanggan-activate-btn").assertIsNotEnabled()
 
         // Online: tap Aktifkan immediately activates without confirmation dialog & stays on Detail

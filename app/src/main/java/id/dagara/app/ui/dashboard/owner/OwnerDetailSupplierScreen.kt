@@ -631,7 +631,7 @@ private fun InactiveSupplierBanner(
 ) {
     val showActivateAction = reactivateEnabled && canManage
     val message = when {
-        showActivateAction && !isOnline -> "Butuh koneksi internet untuk mengaktifkan supplier."
+        showActivateAction && !isOnline -> "Butuh internet untuk mengaktifkan supplier."
         showActivateAction -> "Supplier nonaktif dan tidak tampil pada pembelian."
         else -> "Supplier ini berstatus nonaktif dan tidak tampil pada pilihan pembelian."
     }

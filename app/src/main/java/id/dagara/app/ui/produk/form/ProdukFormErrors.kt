@@ -85,7 +85,7 @@ internal fun photoRejection(error: RepositoryResult.Error): Rejection? = when {
     error.code == ApiErrorCodes.PAYLOAD_TOO_LARGE -> Rejection("Ukuran foto terlalu besar. Pilih foto lain.")
     error.code == ApiErrorCodes.FEATURE_DISABLED || error.code == ApiErrorCodes.SERVICE_UNAVAILABLE ->
         Rejection("Penyimpanan foto sedang tidak tersedia. Coba lagi nanti.")
-    error.httpStatus == 500 -> Rejection("Server gagal menyimpan foto. Coba lagi.")
+    error.httpStatus == 500 -> Rejection("Foto belum tersimpan. Coba lagi.")
     else -> null
 }
 

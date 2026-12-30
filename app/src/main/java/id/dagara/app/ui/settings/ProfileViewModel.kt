@@ -582,13 +582,13 @@ internal fun validatePasswordChange(
     newPassword: String,
     confirmation: String
 ): String? = when {
-    oldPassword.isBlank() -> "Password lama wajib diisi."
+    oldPassword.isBlank() -> "Kata sandi lama wajib diisi."
     newPassword.length < CredentialValidator.PASSWORD_MIN_LENGTH ->
-        "Password baru minimal ${CredentialValidator.PASSWORD_MIN_LENGTH} karakter."
+        "Kata sandi baru minimal ${CredentialValidator.PASSWORD_MIN_LENGTH} karakter."
     newPassword.length > CredentialValidator.PASSWORD_MAX_LENGTH ->
-        "Password baru maksimal ${CredentialValidator.PASSWORD_MAX_LENGTH} karakter."
-    oldPassword == newPassword -> "Password baru harus berbeda dari password lama."
-    newPassword != confirmation -> "Konfirmasi password tidak sama."
+        "Kata sandi baru maksimal ${CredentialValidator.PASSWORD_MAX_LENGTH} karakter."
+    oldPassword == newPassword -> "Kata sandi baru harus berbeda dari yang lama."
+    newPassword != confirmation -> "Ulangan kata sandi tidak sama."
     else -> null
 }
 
@@ -621,6 +621,6 @@ internal fun validateProfileForm(
         "Username minimal 3 karakter (huruf, angka, titik, garis bawah, atau hubung tanpa spasi)."
     email != null && email.trim().length > 150 -> "Email maksimal 150 karakter."
     email != null && email.isNotBlank() && !email.trim().matches(Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")) ->
-        "Format email tidak valid."
+        "Alamat email belum benar. Contoh: nama@toko.com."
     else -> null
 }

@@ -869,7 +869,7 @@ internal fun OwnerTambahPelangganPhoneErrorPreview() {
             creditLimitDigits = "1500000",
             paymentTermDigits = "14",
             address = "Jl. Merdeka No. 12",
-            phoneError = "Nomor HP tidak valid.",
+            phoneError = "Nomor HP belum benar. Isi 10 sampai 13 angka, diawali 08 atau 62.",
             onContractorChange = {},
             onNameChange = {},
             onPhoneChange = {},

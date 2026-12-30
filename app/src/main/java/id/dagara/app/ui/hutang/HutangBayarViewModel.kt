@@ -307,7 +307,7 @@ class HutangBayarViewModel(
         if (current.isSubmitting) return
         if (!current.isOnline) {
             _uiState.update {
-                it.copy(submitError = "Pembayaran hutang memerlukan koneksi internet.")
+                it.copy(submitError = "Bayar hutang butuh internet. Sambungkan dulu, lalu coba lagi.")
             }
             return
         }
@@ -343,7 +343,7 @@ class HutangBayarViewModel(
                 is DebtPaymentResult.ShiftClosedTooLong -> lock(result.sent, result.message)
                 is DebtPaymentResult.Uncertain -> lock(
                     sent = result.sent,
-                    message = result.message ?: "Server belum memberi jawaban pasti. Coba lagi sebentar lagi.".takeIf { sent != null },
+                    message = result.message ?: "Belum pasti tercatat. Periksa lagi sebentar lagi.".takeIf { sent != null },
                 )
             }
         }

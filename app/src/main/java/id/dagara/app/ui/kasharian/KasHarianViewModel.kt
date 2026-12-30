@@ -386,7 +386,7 @@ class KasHarianViewModel(
                         }
                         is RepositoryResult.Exception -> {
                             _uiState.update {
-                                it.copy(shiftLoading = false, shiftError = "Koneksi ke server gagal.")
+                                it.copy(shiftLoading = false, shiftError = "Belum berhasil dimuat. Coba lagi.")
                             }
                             return@launch
                         }
@@ -452,7 +452,7 @@ class KasHarianViewModel(
                         }
                         is RepositoryResult.Exception -> {
                             _uiState.update {
-                                it.copy(expenseLoading = false, expenseError = "Koneksi ke server gagal.")
+                                it.copy(expenseLoading = false, expenseError = "Belum berhasil dimuat. Coba lagi.")
                             }
                             return@launch
                         }

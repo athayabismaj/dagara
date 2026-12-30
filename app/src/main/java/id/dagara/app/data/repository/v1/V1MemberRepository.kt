@@ -281,7 +281,7 @@ class V1MemberRepository(
     override suspend fun getMemberSessions(userId: String): RepositoryResult<List<DeviceSessionDto>> =
         withContext(ioDispatcher) {
             safeApiCall { membersApi.listMemberSessions(userId) }
-                .mapMemberError("Sesi login anggota gagal dimuat.") { envelope ->
+                .mapMemberError("Daftar HP pengguna ini belum bisa dimuat.") { envelope ->
                     RepositoryResult.Success(envelope.data.orEmpty())
                 }
         }
@@ -291,7 +291,7 @@ class V1MemberRepository(
         familyId: String,
     ): RepositoryResult<Unit> = withContext(ioDispatcher) {
         safeApiCall { membersApi.revokeMemberSession(id = userId, familyId = familyId) }
-            .mapMemberError("Sesi perangkat gagal dicabut.") {
+            .mapMemberError("HP itu belum berhasil dikeluarkan. Coba lagi.") {
                 RepositoryResult.Success(Unit)
             }
     }
@@ -331,15 +331,15 @@ class V1MemberRepository(
         }
         val friendly = when (upperCode) {
             "SELF_DEACTIVATE_FORBIDDEN" -> MSG_SELF_DEACTIVATE_FORBIDDEN
-            "LAST_OWNER_REQUIRED" -> "Minimal harus ada satu pemilik (OWNER) aktif."
-            "USERNAME_TAKEN" -> "Username sudah digunakan oleh pengguna lain."
+            "LAST_OWNER_REQUIRED" -> "Harus ada minimal satu pemilik yang aktif."
+            "USERNAME_TAKEN" -> "Nama pengguna sudah dipakai. Pilih yang lain."
             "EMAIL_TAKEN" -> "Email sudah terdaftar pada akun lain."
             "DEFAULT_CREDENTIAL_FORBIDDEN" -> "Kata sandi atau PIN terlalu lemah atau tidak diperbolehkan."
             ApiErrorCodes.PIN_TOO_WEAK -> UserFacingErrorMapper.message(code = ApiErrorCodes.PIN_TOO_WEAK)
             "PLAN_LIMIT_REACHED" -> error.message.ifBlank {
-                "Batas maksimal akun pengguna untuk paket Anda telah tercapai."
+                "Paket langgananmu sudah penuh. Naikkan paket untuk menambah."
             }
-            "OUTLET_NOT_FOUND" -> "Outlet yang dipilih tidak ditemukan."
+            "OUTLET_NOT_FOUND" -> "Toko yang dipilih tidak ditemukan."
             "FORBIDDEN" -> error.message.ifBlank { "Akses ditolak. Hanya pemilik yang dapat melakukan tindakan ini." }
             else -> error.message.ifBlank { fallbackMessage }
         }

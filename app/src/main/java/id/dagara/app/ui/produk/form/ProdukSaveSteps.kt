@@ -41,7 +41,7 @@ internal sealed interface StepOutcome {
 }
 
 private val OFFLINE = StepOutcome.Stopped(Rejection(OFFLINE_REJECTION))
-private const val CHECKED_NOT_SAVED = "Sudah diperiksa: belum tersimpan di server. Simpan lagi."
+private const val CHECKED_NOT_SAVED = "Sudah diperiksa: belum tersimpan. Simpan lagi."
 
 /** Mengerjakan satu langkah simpan dan menerjemahkan jawabannya. Tidak menyimpan keadaan apa pun. */
 internal class ProdukSaveSteps(

@@ -72,7 +72,7 @@ class PenawaranScreenshotTest(private val ukuran: String, private val layar: Str
 
     @Test
     fun gagalLanjut() = daftar(
-        "gagal", PenawaranUiState(list = PagedState(baris.take(2), isLoading = false, hasMore = true, error = "Tidak tersambung ke internet. Periksa koneksi, lalu coba lagi.")),
+        "gagal", PenawaranUiState(list = PagedState(baris.take(2), isLoading = false, hasMore = true, error = "Tidak tersambung ke internet. Periksa internet, lalu coba lagi.")),
     )
 
     private fun detail(nama: String, quotation: QuotationDetail, sebelum: () -> Unit = {}) =
