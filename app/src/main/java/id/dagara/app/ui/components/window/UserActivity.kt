@@ -56,8 +56,14 @@ internal fun CountUserActivity(onUserActivity: () -> Unit, content: @Composable 
 /** Dialog dan lembar punya jendela sendiri, jadi sentuhannya tidak sampai ke halaman di bawahnya. */
 @Composable
 internal fun CountActivityInThisWindow() {
-    val onUserActivity = LocalOnUserActivity.current ?: return
     val window = (LocalView.current.parent as? DialogWindowProvider)?.window ?: return
+    CountActivityIn(window)
+}
+
+/** Untuk jendela yang dibuat sendiri, mis. pop up notif. */
+@Composable
+internal fun CountActivityIn(window: Window) {
+    val onUserActivity = LocalOnUserActivity.current ?: return
     DisposableEffect(window, onUserActivity) {
         val original = window.callback
         val counting = original?.let { CountingWindowCallback(it, onUserActivity) }
