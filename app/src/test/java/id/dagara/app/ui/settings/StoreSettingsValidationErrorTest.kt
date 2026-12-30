@@ -98,7 +98,7 @@ class StoreSettingsValidationErrorTest {
         assertNull(vm.uiState.value.error)
         assertNull(vm.uiState.value.fieldErrors[StoreSettingsField.PHONE])
         assertTrue(vm.uiState.value.fieldErrors[StoreSettingsField.ADDRESS].orEmpty().contains("Alamat toko"))
-        assertTrue(vm.uiState.value.fieldErrors[StoreSettingsField.ADDRESS].orEmpty().contains("karakter kontrol"))
+        assertTrue(vm.uiState.value.fieldErrors[StoreSettingsField.ADDRESS].orEmpty().contains("tanda khusus"))
     }
 
     private class FakeStoreSettingsRepository : StoreSettingsRepository {

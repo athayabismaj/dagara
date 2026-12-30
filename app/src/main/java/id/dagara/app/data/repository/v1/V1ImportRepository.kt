@@ -79,7 +79,6 @@ class V1ImportRepository(
                 val message = UserFacingErrorMapper.message(
                     httpStatus = response.code(),
                     code = code,
-                    backendMessage = parsed.message,
                     parsedError = parsed,
                 )
                 RepositoryResult.Error(code, message)

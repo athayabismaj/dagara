@@ -139,8 +139,8 @@ class DocumentSettingsViewModelTest {
         assertNull(termState.saveError)
         assertNull(termState.invoiceFooterError)
         assertNull(termState.invoiceTermErrors[0])
-        assertTrue(termState.invoiceTermErrors[1].orEmpty().contains("butir 2"))
-        assertTrue(termState.invoiceTermErrors[1].orEmpty().contains("ganda"))
+        assertTrue(termState.invoiceTermErrors[1].orEmpty().contains("baris 2"))
+        assertTrue(termState.invoiceTermErrors[1].orEmpty().contains("sama"))
 
         // Edit butir 1 menghapus error butir 1.
         vm.updateInvoiceTerm(1, "Syarat dua baru")
@@ -177,7 +177,7 @@ class DocumentSettingsViewModelTest {
 
         assertNull(vm.uiState.value.saveError)
         assertTrue(vm.uiState.value.fleetOptionsError.orEmpty().contains("Pilihan armada"))
-        assertTrue(vm.uiState.value.fleetOptionsError.orEmpty().contains("maksimal"))
+        assertTrue(vm.uiState.value.fleetOptionsError.orEmpty().contains("terlalu banyak"))
     }
 
     @Test

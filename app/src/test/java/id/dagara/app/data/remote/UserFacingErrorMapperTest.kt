@@ -7,65 +7,89 @@ import org.junit.Test
 
 class UserFacingErrorMapperTest {
     @Test
-    fun mapsHttpErrorsToStableIndonesianMessages() {
-        assertEquals("Input tidak valid. Periksa kembali data yang diisi.", UserFacingErrorMapper.message(httpStatus = 400))
-        assertEquals("Sesi Anda telah habis. Silakan login kembali.", UserFacingErrorMapper.message(httpStatus = 401))
-        assertEquals("Anda tidak memiliki akses ke fitur ini.", UserFacingErrorMapper.message(httpStatus = 403))
-        assertEquals("Data yang diminta tidak ditemukan.", UserFacingErrorMapper.message(httpStatus = 404))
-        assertEquals("Data berubah atau sedang diproses. Muat ulang lalu coba lagi.", UserFacingErrorMapper.message(httpStatus = 409))
-        assertEquals("Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi.", UserFacingErrorMapper.message(httpStatus = 429))
-        assertEquals("Server sedang mengalami gangguan. Silakan coba beberapa saat lagi.", UserFacingErrorMapper.message(httpStatus = 503))
+    fun mapsHttpErrorsToPlainIndonesian() {
+        assertEquals("Belum berhasil. Periksa isianmu, lalu coba lagi.", UserFacingErrorMapper.message(httpStatus = 400))
+        assertEquals("Masuk lagi untuk melanjutkan.", UserFacingErrorMapper.message(httpStatus = 401))
+        assertEquals("Akunmu tidak punya izin untuk ini. Minta ke pemilik.", UserFacingErrorMapper.message(httpStatus = 403))
+        assertEquals("Datanya sudah tidak ada. Muat ulang.", UserFacingErrorMapper.message(httpStatus = 404))
+        assertEquals("Datanya baru saja berubah. Muat ulang, lalu coba lagi.", UserFacingErrorMapper.message(httpStatus = 409))
+        assertEquals("Terlalu sering mencoba. Tunggu sebentar, lalu coba lagi.", UserFacingErrorMapper.message(httpStatus = 429))
+        assertEquals("Dagara sedang gangguan. Coba lagi sebentar lagi.", UserFacingErrorMapper.message(httpStatus = 503))
+        assertEquals("Dagara sedang gangguan. Coba lagi sebentar lagi.", UserFacingErrorMapper.message(httpStatus = 502, code = "HTTP_502"))
     }
 
     @Test
     fun mapsTransportAndTimeoutSeparately() {
-        assertEquals(
-            "Tidak ada koneksi internet. Periksa Wi-Fi atau data seluler.",
-            UserFacingErrorMapper.message(code = "NETWORK_UNAVAILABLE"),
+        val expected = mapOf(
+            "NETWORK_UNAVAILABLE" to "Tidak ada internet. Nyalakan Wi-Fi atau data, lalu coba lagi.",
+            "CONNECTION_FAILED" to "Dagara belum bisa dihubungi. Periksa internet, lalu coba lagi.",
+            "CONNECT_TIMEOUT" to "Dagara belum bisa dihubungi. Periksa internet, lalu coba lagi.",
+            "CONNECTION_INTERRUPTED" to "Internetnya putus. Periksa internet, lalu coba lagi.",
+            "NETWORK_TIMEOUT" to "Internetnya lambat. Coba lagi.",
         )
-        assertEquals(
-            "Server tidak merespons. Pastikan server aktif atau coba lagi nanti.",
-            UserFacingErrorMapper.message(code = "CONNECTION_FAILED"),
-        )
-        assertEquals(
-            "Server tidak merespons. Pastikan server aktif atau coba lagi nanti.",
-            UserFacingErrorMapper.message(code = "CONNECT_TIMEOUT"),
-        )
-        assertEquals(
-            "Koneksi bermasalah. Periksa jaringan dan status server.",
-            UserFacingErrorMapper.message(code = "CONNECTION_INTERRUPTED"),
-        )
-        assertEquals(
-            "Request terlalu lama. Periksa koneksi lalu coba lagi.",
-            UserFacingErrorMapper.message(code = "NETWORK_TIMEOUT"),
-        )
+        expected.forEach { (code, text) -> assertEquals(code, text, UserFacingErrorMapper.message(code = code)) }
     }
 
     @Test
-    fun detectsNetworkAndServerMessagesAccurately() {
-        assertTrue(UserFacingErrorMapper.isNetworkOrServerMessage("Server sedang mengalami gangguan. Silakan coba beberapa saat lagi."))
-        assertTrue(UserFacingErrorMapper.isNetworkOrServerMessage("Request terlalu lama. Periksa koneksi lalu coba lagi."))
-        assertTrue(UserFacingErrorMapper.isNetworkOrServerMessage("Tidak ada koneksi internet."))
-        assertFalse(UserFacingErrorMapper.isNetworkOrServerMessage("Nama produk wajib diisi."))
-        assertFalse(UserFacingErrorMapper.isNetworkOrServerMessage(null))
+    fun unknownCodeUsesTheGeneralSentence() {
+        assertEquals("Belum berhasil. Coba lagi.", UserFacingErrorMapper.message(httpStatus = 409, code = "KODE_BARU"))
+        assertEquals("Belum berhasil. Coba lagi.", UserFacingErrorMapper.message(code = "KODE_BARU"))
+        assertEquals("Belum berhasil. Coba lagi.", UserFacingErrorMapper.message())
+    }
+
+    @Test
+    fun validationNamesTheFieldWhenTheServerSaysWhich() {
+        val parsed = ApiErrorParser.parse(
+            422,
+            """{"error":{"code":"VALIDATION_ERROR","message":"x","details":{"field":"name","reason":"required"}}}""",
+        )
+        assertEquals("Nama belum diisi.", UserFacingErrorMapper.message(422, parsed.code, parsedError = parsed))
+    }
+
+    @Test
+    fun everyKnownCodeHasItsOwnPlainSentence() {
+        val forbidden = Regex(
+            "\\b(server|sinkron\\w*|sesi|token|timeout|koneksi|invalid|valid|database|error|http|request|null|void|hpp|tenant|outlet|manager|anda)\\b",
+            RegexOption.IGNORE_CASE,
+        )
+        val codes = ApiErrorCodes::class.java.declaredFields
+            .filter { it.type == String::class.java }
+            .map { it.apply { isAccessible = true }.get(null) as String }
+        assertTrue(codes.size > 100)
+        (codes + FIXED_ERROR_MESSAGES.keys).distinct().forEach { code ->
+            val text = UserFacingErrorMapper.message(httpStatus = 409, code = code)
+            assertFalse("$code: $text", text == UserFacingErrorMapper.UNKNOWN)
+            assertFalse("$code: $text", forbidden.containsMatchIn(text))
+        }
+    }
+
+    @Test
+    fun detectsOnlyItsOwnNetworkSentences() {
+        @Suppress("DEPRECATION")
+        with(UserFacingErrorMapper) {
+            assertTrue(isNetworkOrServerMessage(message(httpStatus = 503)))
+            assertTrue(isNetworkOrServerMessage(message(code = "NETWORK_TIMEOUT")))
+            assertFalse(isNetworkOrServerMessage("Nama produk belum diisi."))
+            assertFalse(isNetworkOrServerMessage(null))
+        }
     }
 
     @Test
     fun maps429And423LockoutCodesWithRetryAfterDuration() {
         assertEquals(
-            "Terlalu banyak percobaan gagal. Coba lagi dalam 45 detik.",
+            "Terlalu sering salah. Coba lagi dalam 45 detik.",
             UserFacingErrorMapper.message(httpStatus = 429, code = "TOO_MANY_ATTEMPTS", retryAfterSeconds = 45L),
         )
         assertEquals(
-            "Terlalu banyak PIN manager salah. Persetujuan akun ini dikunci sementara. Coba lagi dalam 5 menit.",
+            "PIN pemilik salah terlalu sering. Coba lagi dalam 5 menit.",
             UserFacingErrorMapper.message(httpStatus = 429, code = "MANAGER_APPROVER_LOCKED", retryAfterSeconds = 300L),
         )
         assertEquals(
-            "PIN terkunci sementara. Coba lagi dalam 1 menit 15 detik.",
+            "PIN dikunci sementara. Coba lagi dalam 1 menit 15 detik.",
             UserFacingErrorMapper.message(httpStatus = 423, code = "PIN_LOCKED", retryAfterSeconds = 75L),
         )
         assertEquals(
-            "Terlalu banyak percobaan. Tunggu 2 menit lalu coba lagi.",
+            "Terlalu sering mencoba. Coba lagi dalam 2 menit.",
             UserFacingErrorMapper.message(httpStatus = 429, code = "RATE_LIMITED", retryAfterSeconds = 120L),
         )
     }

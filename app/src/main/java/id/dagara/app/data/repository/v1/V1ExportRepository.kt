@@ -169,7 +169,6 @@ class V1ExportRepository(
                     message = UserFacingErrorMapper.message(
                         httpStatus = response.code(),
                         code = parsed.code,
-                        backendMessage = parsed.message,
                         retryAfterSeconds = parsed.retryAfterSeconds,
                         parsedError = parsed,
                     ),

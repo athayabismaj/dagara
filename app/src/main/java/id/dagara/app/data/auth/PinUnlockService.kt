@@ -306,7 +306,6 @@ class DefaultPinUnlockService(
                             message = UserFacingErrorMapper.message(
                                 httpStatus = response.code(),
                                 code = parsed.code,
-                                backendMessage = parsed.message,
                                 parsedError = parsed,
                             ),
                             attemptsLeft = attemptsLeft.coerceAtLeast(0),
@@ -319,7 +318,6 @@ class DefaultPinUnlockService(
                         message = UserFacingErrorMapper.message(
                             httpStatus = response.code(),
                             code = parsed.code,
-                            backendMessage = parsed.message,
                             parsedError = parsed,
                         ),
                     )
@@ -332,7 +330,6 @@ class DefaultPinUnlockService(
                     message = UserFacingErrorMapper.message(
                         httpStatus = response.code(),
                         code = parsed.code,
-                        backendMessage = parsed.message,
                         retryAfterSeconds = parsed.retryAfterSeconds,
                         parsedError = parsed,
                     ),

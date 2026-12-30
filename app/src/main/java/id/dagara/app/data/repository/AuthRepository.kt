@@ -617,6 +617,7 @@ class RemoteAuthRepository private constructor(
                 )
             )
         }.toRepositoryResult { RepositoryResult.Success(Unit) }
+            .asWrongPassword("Kata sandi salah.")
         if (result is RepositoryResult.Success) {
             resolvedPinUnlockService.recordOnlineVerifiedPin(newPin)
             runSuspendCatching {
@@ -986,6 +987,7 @@ class RemoteAuthRepository private constructor(
             }
             is NetworkResult.Error -> {
                 val err = RepositoryResult.Error(netResult.code, netResult.message, netResult.retryAfterSeconds)
+                    .asWrongPassword("Kata sandi lama salah.")
                 handleCredentialMaxAttemptsIfNeeded(err)
                 err
             }
@@ -1132,6 +1134,17 @@ class RemoteAuthRepository private constructor(
             )
         )
     }
+
+    /**
+     * Server memakai `VALIDATION_ERROR` untuk kata sandi yang salah di sini, sementara panjang kata sandi dan PIN
+     * sudah diperiksa sebelum dikirim. Tanpa diterjemahkan, pengguna hanya disuruh memeriksa isian.
+     */
+    private fun RepositoryResult<Unit>.asWrongPassword(message: String): RepositoryResult<Unit> =
+        if (this is RepositoryResult.Error && code == ApiErrorCodes.VALIDATION_ERROR) {
+            RepositoryResult.Error("INVALID_PASSWORD", message, httpStatus = httpStatus)
+        } else {
+            this
+        }
 
     private suspend fun handleCredentialMaxAttemptsIfNeeded(result: RepositoryResult<Unit>) {
         if (result !is RepositoryResult.Error) return

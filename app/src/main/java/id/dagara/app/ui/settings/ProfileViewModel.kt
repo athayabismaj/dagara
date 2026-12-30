@@ -117,7 +117,7 @@ class ProfileViewModel(
                 }
                 is RepositoryResult.Error -> {
                     val networkFail = isNetworkFailureCode(result.code)
-                    val isWrongCurrent = !networkFail && isWrongCurrentPasswordError(result.code, result.message)
+                    val isWrongCurrent = !networkFail && isWrongCurrentPasswordError(result.code)
                     _uiState.update {
                         it.copy(
                             isSaving = false,
@@ -472,36 +472,31 @@ class ProfileViewModel(
         }
     }
 
-    private fun isWrongCurrentPasswordError(code: String, message: String): Boolean {
+    private fun isWrongCurrentPasswordError(code: String): Boolean {
         val normalized = code.trim().uppercase()
-        val lower = message.lowercase()
-        val isLockoutOrRateLimit = normalized in LOCKOUT_OR_RATE_LIMIT_CODES ||
-            lower.contains("batas percobaan") ||
-            lower.contains("terlalu banyak") ||
-            lower.contains("terkunci") ||
-            lower.contains("login kembali")
+        val isLockoutOrRateLimit = normalized in LOCKOUT_OR_RATE_LIMIT_CODES
         if (isLockoutOrRateLimit) return false
-        return normalized == "HTTP_401" ||
-            normalized == "INVALID_CREDENTIALS" ||
+        // HTTP 401 berarti sesinya habis, bukan kata sandinya salah.
+        return normalized == "INVALID_CREDENTIALS" ||
             normalized == "INVALID_PASSWORD" ||
-            normalized == "WRONG_PASSWORD" ||
-            ((lower.contains("lama") || lower.contains("saat ini")) && lower.contains("salah")) ||
-            lower.contains("incorrect") ||
-            lower.contains("invalid current password")
+            normalized == "WRONG_PASSWORD"
     }
+
+    /** Waktu tunggu dari server selalu disebut; tanpa itu kalimat yang sudah ada dipakai. */
+    private fun lockoutMessage(code: String, message: String, retryAfterSeconds: Long?): String =
+        if (message.isBlank() || (retryAfterSeconds != null && retryAfterSeconds > 0L)) {
+            UserFacingErrorMapper.message(code = code, retryAfterSeconds = retryAfterSeconds)
+        } else {
+            message
+        }
 
     private fun isNetworkFailureCode(code: String): Boolean = code in NETWORK_FAILURE_CODES
 
     private fun mapPinError(code: String, message: String, retryAfterSeconds: Long? = null): String {
         val normalized = code.trim().uppercase()
-        val lower = message.lowercase()
-        val isLockoutOrRateLimit = normalized in LOCKOUT_OR_RATE_LIMIT_CODES ||
-            lower.contains("batas percobaan") ||
-            lower.contains("terlalu banyak") ||
-            lower.contains("terkunci") ||
-            lower.contains("login kembali")
+        val isLockoutOrRateLimit = normalized in LOCKOUT_OR_RATE_LIMIT_CODES
         if (isLockoutOrRateLimit) {
-            return formatLockoutOrRateLimitMessage(normalized, message, retryAfterSeconds)
+            return lockoutMessage(normalized, message, retryAfterSeconds)
         }
         if (normalized == ApiErrorCodes.PIN_TOO_WEAK) {
             return UserFacingErrorMapper.message(code = ApiErrorCodes.PIN_TOO_WEAK)
@@ -515,44 +510,17 @@ class ProfileViewModel(
         retryAfterSeconds: Long? = null
     ): String {
         val normalized = code.trim().uppercase()
-        val lower = message.lowercase()
-        val isLockoutOrRateLimit = normalized in LOCKOUT_OR_RATE_LIMIT_CODES ||
-            lower.contains("batas percobaan") ||
-            lower.contains("terlalu banyak") ||
-            lower.contains("terkunci") ||
-            lower.contains("login kembali")
+        val isLockoutOrRateLimit = normalized in LOCKOUT_OR_RATE_LIMIT_CODES
         if (isLockoutOrRateLimit) {
-            return formatLockoutOrRateLimitMessage(normalized, message, retryAfterSeconds)
+            return lockoutMessage(normalized, message, retryAfterSeconds)
         }
         if (normalized == ApiErrorCodes.PIN_TOO_WEAK) {
             return UserFacingErrorMapper.message(code = ApiErrorCodes.PIN_TOO_WEAK)
         }
-        val isWrongCurrent = normalized == "HTTP_401" ||
-            normalized == "INVALID_CREDENTIALS" ||
+        val isWrongCurrent = normalized == "INVALID_CREDENTIALS" ||
             normalized == "INVALID_PASSWORD" ||
-            normalized == "WRONG_PASSWORD" ||
-            ((lower.contains("lama") || lower.contains("saat ini")) && lower.contains("salah")) ||
-            lower.contains("incorrect") ||
-            lower.contains("invalid current password")
-        return if (isWrongCurrent) "Kata sandi saat ini salah" else message
-    }
-
-    private fun formatLockoutOrRateLimitMessage(
-        normalizedCode: String,
-        message: String,
-        retryAfterSeconds: Long?
-    ): String {
-        val hasWaitUnit = message.contains("detik", ignoreCase = true) ||
-            message.contains("menit", ignoreCase = true)
-        return if (message.isBlank() || (retryAfterSeconds != null && retryAfterSeconds > 0L && !hasWaitUnit)) {
-            UserFacingErrorMapper.message(
-                code = normalizedCode,
-                backendMessage = message.takeIf(String::isNotBlank),
-                retryAfterSeconds = retryAfterSeconds
-            )
-        } else {
-            message
-        }
+            normalized == "WRONG_PASSWORD"
+        return if (isWrongCurrent) "Kata sandi salah." else message
     }
 
     companion object {

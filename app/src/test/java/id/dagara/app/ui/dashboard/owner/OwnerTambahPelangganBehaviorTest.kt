@@ -19,6 +19,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
+import id.dagara.app.data.remote.UserFacingErrorMapper
 import id.dagara.app.ui.customers.CustomerFormInput
 import id.dagara.app.ui.customers.CustomerFormUiState
 import id.dagara.app.ui.theme.DagaraTheme
@@ -177,7 +178,7 @@ class OwnerTambahPelangganBehaviorTest {
         composeRule.onNodeWithText("Nomor HP sudah terdaftar").assertIsDisplayed()
 
         // Network error shows retry toast
-        uiState = uiState.copy(errorMessage = "Koneksi bermasalah. Pelanggan gagal disimpan.")
+        uiState = uiState.copy(errorMessage = UserFacingErrorMapper.message(code = "CONNECTION_INTERRUPTED"))
         composeRule.onNodeWithText("Tidak dapat terhubung").assertIsDisplayed()
         composeRule.onNodeWithText("Coba lagi").performClick()
         assertEquals(1, saveCount)

@@ -134,7 +134,7 @@ class AdminOperationalAuditViewModelTest {
                 if (call.page == 2 && failPage2) {
                     Response.error(
                         500,
-                        "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Server sedang mengalami gangguan.\"}}".toResponseBody("application/json".toMediaType())
+                        "{\"error\":{\"code\":\"INTERNAL_SERVER_ERROR\",\"message\":\"Server sedang mengalami gangguan.\"}}".toResponseBody("application/json".toMediaType())
                     )
                 } else {
                     Response.success(
@@ -158,7 +158,7 @@ class AdminOperationalAuditViewModelTest {
         awaitIdle(viewModel)
         assertEquals(listOf("op-1"), viewModel.uiState.value.logs.map { it.id })
         assertEquals(
-            "Server sedang mengalami gangguan. Silakan coba beberapa saat lagi.",
+            "Dagara sedang gangguan. Coba lagi sebentar lagi.",
             viewModel.uiState.value.loadMoreError
         )
         assertNull(viewModel.uiState.value.error)

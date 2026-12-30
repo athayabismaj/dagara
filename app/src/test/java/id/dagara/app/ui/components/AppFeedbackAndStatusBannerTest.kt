@@ -25,6 +25,7 @@ import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
+import id.dagara.app.data.remote.UserFacingErrorMapper
 import id.dagara.app.data.model.CashSession
 import id.dagara.app.data.sync.BackendStatus
 import id.dagara.app.data.sync.DataSourceStatus
@@ -178,7 +179,7 @@ class AppFeedbackAndStatusBannerTest {
         assertEquals(3, notifier.toasts.value.size)
 
         notifier.isServerUnavailable = true
-        val suppressedId = notifier.error(title = "Server tidak merespons")
+        val suppressedId = notifier.error(title = UserFacingErrorMapper.message(code = "CONNECTION_FAILED"))
         assertNull(suppressedId)
         assertEquals(3, notifier.toasts.value.size)
 

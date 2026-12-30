@@ -161,7 +161,7 @@ class StoreSettingsPagesTest {
         server.isDown = true
         val identity = openPage(StoreSettingsPage.IDENTITY)
         assertFalse(identity.uiState.value.isLoaded)
-        assertEquals("Koneksi bermasalah. Periksa jaringan dan status server.", identity.uiState.value.loadError)
+        assertEquals("Internetnya putus. Periksa internet, lalu coba lagi.", identity.uiState.value.loadError)
 
         server.isDown = false
         identity.edit { copy(storeName = "Kosong") }

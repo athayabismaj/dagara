@@ -33,7 +33,7 @@ class SafeApiCallTest {
         assertTrue(result is NetworkResult.Error)
         result as NetworkResult.Error
         assertEquals("PAYMENT_ALREADY_FINALIZED", result.code)
-        assertEquals("Data berubah atau sedang diproses. Muat ulang lalu coba lagi.", result.message)
+        assertEquals("Belum berhasil. Coba lagi.", result.message)
     }
 
     @Test
@@ -53,7 +53,7 @@ class SafeApiCallTest {
         assertTrue(result is NetworkResult.Error)
         result as NetworkResult.Error
         assertEquals("FORBIDDEN", result.code)
-        assertEquals("Anda tidak memiliki akses ke fitur ini.", result.message)
+        assertEquals("Akunmu tidak punya izin untuk ini. Minta ke pemilik.", result.message)
     }
 
     @Test
@@ -67,7 +67,7 @@ class SafeApiCallTest {
         assertTrue(result is NetworkResult.Error)
         result as NetworkResult.Error
         assertEquals("CONNECTION_INTERRUPTED", result.code)
-        assertEquals("Koneksi bermasalah. Periksa jaringan dan status server.", result.message)
+        assertEquals("Internetnya putus. Periksa internet, lalu coba lagi.", result.message)
     }
 
     @Test
@@ -79,7 +79,7 @@ class SafeApiCallTest {
         assertTrue(result is NetworkResult.Error)
         result as NetworkResult.Error
         assertEquals("NETWORK_TIMEOUT", result.code)
-        assertEquals("Request terlalu lama. Periksa koneksi lalu coba lagi.", result.message)
+        assertEquals("Internetnya lambat. Coba lagi.", result.message)
     }
 
     @Test
@@ -91,7 +91,7 @@ class SafeApiCallTest {
         assertTrue(result is NetworkResult.Error)
         result as NetworkResult.Error
         assertEquals("INVALID_RESPONSE", result.code)
-        assertEquals("Respons server tidak dapat diproses. Silakan coba lagi.", result.message)
+        assertEquals("Dagara sedang gangguan. Coba lagi sebentar lagi.", result.message)
     }
 
     @Test
@@ -106,7 +106,7 @@ class SafeApiCallTest {
         assertTrue(result is NetworkResult.Error)
         result as NetworkResult.Error
         assertEquals("HTTP_502", result.code)
-        assertEquals("Server sedang mengalami gangguan. Silakan coba beberapa saat lagi.", result.message)
+        assertEquals("Dagara sedang gangguan. Coba lagi sebentar lagi.", result.message)
     }
 
     @Test
@@ -118,7 +118,7 @@ class SafeApiCallTest {
         assertTrue(result is NetworkResult.Error)
         result as NetworkResult.Error
         assertEquals("EMPTY_BODY", result.code)
-        assertEquals("Respons server tidak dapat diproses. Silakan coba lagi.", result.message)
+        assertEquals("Dagara sedang gangguan. Coba lagi sebentar lagi.", result.message)
     }
 
     @Test
@@ -140,7 +140,7 @@ class SafeApiCallTest {
 
         assertEquals("TOO_MANY_ATTEMPTS", tooManyResult.code)
         assertEquals(90L, tooManyResult.retryAfterSeconds)
-        assertEquals("Terlalu banyak percobaan gagal. Coba lagi dalam 1 menit 30 detik.", tooManyResult.message)
+        assertEquals("Terlalu sering salah. Coba lagi dalam 1 menit 30 detik.", tooManyResult.message)
 
         val rawApprover = Response.error<String>(
             429,
