@@ -48,6 +48,7 @@ internal object ForgotPinValidatorAndErrorMapper {
 
     const val ERROR_INCOMPLETE = "Masukkan 6 angka."
     const val ERROR_CODE_INVALID = "Kode salah. Periksa lagi emailmu."
+    const val ERROR_CODE_INVALID_CASHIER = "Kode salah. Cek lagi ke pemilik."
     const val ERROR_CODE_EXPIRED = "Kode sudah kedaluwarsa. Kirim ulang kode."
     const val ERROR_CODE_EXHAUSTED = "Kode sudah terlalu sering salah. Kirim ulang kode."
     const val ERROR_TOKEN_INVALID = "Sesi kode sudah kedaluwarsa. Minta kode baru."
@@ -120,10 +121,12 @@ internal object ForgotPinValidatorAndErrorMapper {
         }
     }
 
+    /** [isSentToOwner]: kode kasir dikirim ke email pemilik, jadi kasir diminta memeriksanya ke pemilik. */
     fun mapVerifyCodeFailure(
         code: String,
         retryAfterSeconds: Long? = null,
         httpStatus: Int? = null,
+        isSentToOwner: Boolean = false,
     ): ForgotPinVerifyFailure {
         val normalized = code.trim().uppercase(Locale.ROOT)
         return when {
@@ -137,7 +140,7 @@ internal object ForgotPinValidatorAndErrorMapper {
                 ForgotPinVerifyFailure.FailureBanner(FAILURE_OFFLINE)
 
             normalized == ApiErrorCodes.PIN_RESET_CODE_INVALID ->
-                ForgotPinVerifyFailure.CodeFieldError(ERROR_CODE_INVALID)
+                ForgotPinVerifyFailure.CodeFieldError(if (isSentToOwner) ERROR_CODE_INVALID_CASHIER else ERROR_CODE_INVALID)
 
             normalized == ApiErrorCodes.PIN_RESET_CODE_EXPIRED ->
                 ForgotPinVerifyFailure.FailureBanner(ERROR_CODE_EXPIRED)

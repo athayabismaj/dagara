@@ -77,7 +77,7 @@ docs/UI_DESIGN_RULES.md   acuan wajib untuk layar baru dan refactor UI
   `/api/auth/unlock` dengan kode `INVALID_PIN`/`PIN_LOCKED`.
 - PIN, password, dan PIN manager hanya hidup di memory. Jangan disimpan ke Room, DataStore,
   SharedPreferences, log, atau analytics. Bersihkan input setelah submit, error, atau batal.
-- Pengecualian resmi untuk unlock offline: verifier PIN terenkripsi (`PBKDF2WithHmacSHA256` + salt acak 16 byte, dienkripsi AES-GCM lewat `AndroidKeyStore`, terikat ke `userId`, kedaluwarsa 72 jam sejak verifikasi online terakhir) serta state lockout lokal terenkripsi diizinkan khusus di `PinUnlockService`/`OfflinePinVerifierStore` untuk unlock offline (`PinScreen` dan kunci layar POS); PIN mentah tetap dilarang disimpan di mana pun.
+- Pengecualian resmi untuk unlock offline: verifier PIN terenkripsi (`PBKDF2WithHmacSHA256` + salt acak 16 byte, dienkripsi AES-GCM lewat `AndroidKeyStore`, terikat ke `userId`, kedaluwarsa 1–30 hari sejak verifikasi online terakhir sesuai pengaturan, bawaan 7 hari) serta state lockout lokal terenkripsi diizinkan khusus di `PinUnlockService`/`OfflinePinVerifierStore` untuk unlock offline (`PinScreen` dan kunci layar POS); PIN mentah tetap dilarang disimpan di mana pun.
 - Setelah ganti password sukses, perangkat ini tetap masuk dengan `TokenPair` baru sementara sesi di perangkat lain dicabut di server.
 - HTTP 429 (`RATE_LIMITED`, `TOO_MANY_ATTEMPTS`, `MANAGER_APPROVER_LOCKED`) dan 423 (`PIN_LOCKED`)
   → tampilkan pesan tunggu dan hormati header `Retry-After`.

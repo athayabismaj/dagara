@@ -114,9 +114,8 @@ sealed interface UnlockState {
     data class ForceLogout(val message: String) : UnlockState
     data class Error(
         val message: String,
-        val isNetworkError: Boolean = false,
-        val isOfflineVerifierRequired: Boolean = false,
         val isInvalidPinError: Boolean = false,
+        val code: String? = null,
     ) : UnlockState
 }
 
@@ -161,7 +160,6 @@ class AuthViewModel(
     val pinInput: StateFlow<String> = _pinInput.asStateFlow()
 
     private val pinInputLock = Any()
-    private var lastSubmittedPin: String = ""
     private var lockoutCountdownJob: Job? = null
     private var unlockJob: Job? = null
     private var restoreLockoutJob: Job? = null
@@ -999,7 +997,6 @@ class AuthViewModel(
             val nextPin = currentPin + digit
             _pinInput.value = nextPin
             if (nextPin.length == CredentialValidator.PIN_MAX_LENGTH) {
-                lastSubmittedPin = nextPin
                 lockoutCountdownJob?.cancel()
                 _unlockState.value = UnlockState.Loading
                 createUnlockJobLocked(nextPin)
@@ -1055,15 +1052,6 @@ class AuthViewModel(
         }
     }
 
-    fun retryLastPin() {
-        val candidate = synchronized(pinInputLock) { lastSubmittedPin }
-        if (CredentialValidator.isValidPin(candidate)) {
-            unlock(candidate)
-        } else {
-            resetUnlockState()
-        }
-    }
-
     fun unlock(pin: String) {
         var shouldRefreshLockout = false
         val jobToStart: Job? = synchronized(pinInputLock) {
@@ -1084,7 +1072,6 @@ class AuthViewModel(
                 )
                 return@synchronized null
             }
-            lastSubmittedPin = pin
             lockoutCountdownJob?.cancel()
             _unlockState.value = UnlockState.Loading
             createUnlockJobLocked(pin)
@@ -1116,7 +1103,6 @@ class AuthViewModel(
                 return@synchronized null
             }
             _pinInput.value = ""
-            lastSubmittedPin = ""
             lockoutCountdownJob?.cancel()
             _unlockState.value = UnlockState.Loading
             val job = viewModelScope.launch(start = CoroutineStart.LAZY) {
@@ -1181,11 +1167,9 @@ class AuthViewModel(
                         _pinInput.value = ""
                         _unlockState.value = UnlockState.Error(
                             message = result.message,
-                            isNetworkError = UserFacingErrorMapper.isNetworkErrorCode(result.code),
-                            isOfflineVerifierRequired = result.code == "OFFLINE_VERIFIER_UNAVAILABLE" ||
-                                result.code == "OFFLINE_VERIFIER_EXPIRED",
                             isInvalidPinError = result.code == ApiErrorCodes.INVALID_PIN ||
                                 result.code == ApiErrorCodes.VALIDATION_ERROR,
+                            code = result.code,
                         )
                     }
 
@@ -1365,16 +1349,10 @@ class AuthViewModel(
         _authState.value = AuthState.Idle
     }
 
-    fun resetUnlockState() {
-        if (_unlockState.value is UnlockState.LockedOut) return
-        _unlockState.value = UnlockState.Idle
-    }
-
     fun forceClearUnlockState() {
         synchronized(pinInputLock) {
             unlockJob?.cancel()
             unlockJob = null
-            lastSubmittedPin = ""
             _pinInput.value = ""
         }
         restoreLockoutJob?.cancel()
@@ -1391,7 +1369,6 @@ class AuthViewModel(
         synchronized(pinInputLock) {
             unlockJob?.cancel()
             unlockJob = null
-            lastSubmittedPin = ""
             _pinInput.value = ""
         }
         restoreLockoutJob?.cancel()
@@ -1406,7 +1383,6 @@ class AuthViewModel(
         synchronized(pinInputLock) {
             unlockJob?.cancel()
             unlockJob = null
-            lastSubmittedPin = ""
             _pinInput.value = ""
         }
         restoreLockoutJob?.cancel()

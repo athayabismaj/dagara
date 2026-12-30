@@ -24,9 +24,9 @@ import id.dagara.app.ui.dashboard.owner.ownerTextStyle
 import id.dagara.app.ui.theme.DagaraTheme
 import id.dagara.app.ui.theme.LocalDagaraColors
 
-/** Pesanan kasir ini yang belum pasti tersimpan; [onCheck] membuka daftar parkir untuk memeriksanya. */
+/** Pesanan kasir ini yang belum pasti tersimpan; [onCheck] membuka daftar parkir untuk memeriksanya, kecuali saat aplikasi terkunci. */
 @Immutable
-internal data class UncertainOrders(val count: Int = 0, val onCheck: () -> Unit = {})
+internal data class UncertainOrders(val count: Int = 0, val canCheck: Boolean = true, val onCheck: () -> Unit = {})
 
 internal val LocalUncertainOrders = staticCompositionLocalOf { UncertainOrders() }
 
@@ -45,13 +45,14 @@ internal fun UncertainOrdersReminder(onLeave: () -> Unit, modifier: Modifier = M
             .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
             .background(colors.latarKuning)
-            .padding(start = 12.dp, end = 12.dp, top = 10.dp)
+            .padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = if (orders.canCheck) 0.dp else 10.dp)
             .testTag("uncertain-orders-reminder"),
     ) {
         Text(
             text = uncertainOrdersReminderText(orders.count),
             style = ownerTextStyle(fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium, color = colors.teksPeringatan),
         )
+        if (!orders.canCheck) return@Column
         TextButton(
             onClick = {
                 onLeave()

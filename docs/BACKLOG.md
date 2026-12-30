@@ -371,3 +371,24 @@ Ditunda ke fase terpisah karena menyangkut kas, versi stok, dan hasil pembayaran
 - [SEDANG] `SesuaikanStokRoute` (`app/src/main/java/id/dagara/app/ui/produk/sesuaikan/SesuaikanStokRoute.kt`): `SesuaikanStokViewModel.init` dan `OnScreenResumed(viewModel::refresh)` dapat memuat posisi stok dua kali saat dibuka dengan `productId`. Ditunda karena menyangkut versi stok dan deteksi perubahan stok saat mengisi.
 - [SEDANG] `HutangDetailRoute` (`app/src/main/java/id/dagara/app/ui/hutang/HutangDetailRoute.kt`): `HutangDetailViewModel.init`, `OnScreenResumed(viewModel::refreshOnResume)`, dan `viewModel.load()` di `LaunchedEffect(pendingFeedback)` dapat memicu pemuatan ganda saat dibuka maupun saat kembali setelah bayar. Ditunda karena menyangkut hasil pembayaran.
 - [RENDAH] `KasirJualRoute` & `KeranjangRoute` (`CheckoutViewModel.refreshCashSessionOnResume`): pengecekan shift aktif dan sinkronisasi terminal dapat terpanggil lagi pada `ON_RESUME` pertama. Tidak disentuh karena berbagi `CheckoutViewModel` dengan alur pembayaran dan sinkronisasi offline.
+
+## Halaman PIN (`feat/redesign-pin-v2`)
+
+- [TINGGI] Setelah PIN benar, aplikasi masuk ke halaman lalu kembali ke halaman PIN. Dikerjakan di branch terpisah. Yang perlu diperiksa,
+  dari pembacaan kode dan belum dibuktikan di HP:
+  - `IdleLockTracker.kt:230-235`: bila catatan aktivitas di memori dan di penyimpanan berasal dari nyala HP yang berbeda, yang dipakai
+    selalu yang tersimpan. Bila penulisan saat PIN diterima gagal (kesalahannya diabaikan di `PinUnlockService.kt:231`, `:559`, dan
+    `AuthRepository.kt:585`), sisa waktunya terbaca 0 dan `MainActivity.kt:433-446` langsung mengunci lagi.
+  - `MainActivity.kt:128-145`: sentuhan di dalam dialog dan lembar tidak lewat `dispatchTouchEvent` milik halaman, jadi tidak dihitung
+    sebagai aktivitas. Orang yang sedang mengisi dialog bisa terkunci saat batas waktunya habis.
+  - `StartupLock.kt:26-31`: status terkunci dibaca dulu lalu ditulis lagi tanpa diperiksa ulang, dan dijalankan setiap halaman dibuat ulang
+    (`MainActivity.kt:183-199`), misalnya saat HP diputar. PIN yang diterima di antaranya bisa tertimpa.
+  - Kasir: `QuickPinLockViewModel.lockScreen()` mencatat "terkunci" di penyimpanan (`PinUnlockService.kt:214`) tanpa memeriksa sesinya. Bila
+    HP diputar tepat saat PIN diterima, catatannya tertinggal dan pembuatan ulang berikutnya meminta PIN lagi.
+  - Kasir: `KasirLockHost.kt:151-162` membuat ulang jendela kunci 250 ms setelah kehilangan fokus. Ini tidak mengunci sesi, tetapi isi di
+    baliknya bisa terlihat sekejap.
+- [SEDANG] Hitungan PIN salah online dan offline terpisah: server dan HP masing-masing menghitung sendiri, jadi jatah percobaan orang yang
+  berpindah online dan offline lebih banyak. Perlu keputusan bersama backend.
+- [RENDAH] Keluar akun menghapus hitungan salah yang tersimpan di HP. Hitungan di server tetap berjalan.
+- [RENDAH] `AuthViewModel` menyimpan hitung mundur pemilik di memori tanpa membedakan akun.
+- [RENDAH] PIN lama 4–5 angka tidak bisa lagi dimasukkan di layar kunci kasir karena tombol "Buka" dihapus. Kasirnya memakai Lupa PIN.

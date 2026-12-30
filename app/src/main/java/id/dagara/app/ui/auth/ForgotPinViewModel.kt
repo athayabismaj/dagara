@@ -38,13 +38,14 @@ data class ForgotPinUiState(
     val confirmPinError: String? = null,
     val failureMessage: String? = null,
     val resendRemainingSeconds: Int = 0,
-    val stepToastId: Long = 0L,
-    val stepToastMessage: String? = null,
     val shouldNavigateToResetScreen: Boolean = false,
     val isCompleted: Boolean = false,
     val fromProfile: Boolean = false,
     val sessionExpiredMessage: String? = null,
-)
+) {
+    /** Kode kasir dikirim ke email pemilik. */
+    val isSentToOwner: Boolean get() = recipient.trim().equals("OWNER", ignoreCase = true)
+}
 
 class ForgotPinViewModel(
     private val authRepository: AuthRepository,
@@ -62,7 +63,6 @@ class ForgotPinViewModel(
     private var resetToken: String? = null
     private var resendCountdownJob: Job? = null
     private var entryCooldownJob: Job? = null
-    private var nextToastId: Long = 1L
     private var nextEntryNoticeId: Long = 1L
 
     fun requestStartForgotPin(
@@ -218,6 +218,7 @@ class ForgotPinViewModel(
                         code = result.code,
                         retryAfterSeconds = result.retryAfterSeconds,
                         httpStatus = result.httpStatus,
+                        isSentToOwner = _uiState.value.isSentToOwner,
                     )
                     when (mapped) {
                         is ForgotPinVerifyFailure.CodeFieldError -> {
@@ -285,8 +286,6 @@ class ForgotPinViewModel(
                         isResending = false,
                         codeError = null,
                         failureMessage = null,
-                        stepToastId = nextToastId++,
-                        stepToastMessage = "Kode baru dikirim.",
                     )
                     startResendCountdown(challenge.resendAfterSeconds)
                 }
@@ -461,10 +460,6 @@ class ForgotPinViewModel(
                 }
             }
         }
-    }
-
-    fun dismissStepToast() {
-        _uiState.value = _uiState.value.copy(stepToastMessage = null)
     }
 
     fun cancelFlow() {

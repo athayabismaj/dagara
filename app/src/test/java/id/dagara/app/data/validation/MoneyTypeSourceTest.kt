@@ -29,7 +29,6 @@ class MoneyTypeSourceTest {
         "data/telemetry/SentryCrashReporter.kt" to Allowed(1, "Porsi pengiriman laporan kinerja"),
         "ui/dashboard/owner/OwnerFullDataExportSection.kt" to Allowed(3, "Ukuran berkas dalam KB dan MB"),
         "ui/statussinkron/SyncIndicatorState.kt" to Allowed(1, "Kemajuan sinkron, jumlah data"),
-        "ui/auth/PinLockedView.kt" to Allowed(1, "Sisa detik kunci PIN"),
         "ui/produk/label/LabelPrintPanel.kt" to Allowed(1, "Kemajuan cetak, jumlah label"),
         // Ukuran gambar cetak.
         "ui/transaksi/faktur/InvoiceA5Renderer.kt" to Allowed(6, "Tinggi dan lebar kolom faktur dalam titik cetak"),

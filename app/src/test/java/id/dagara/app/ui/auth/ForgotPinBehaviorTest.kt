@@ -99,8 +99,7 @@ class ForgotPinBehaviorTest {
         composeRule.onNodeWithText("Masukkan kode").assertIsDisplayed()
         composeRule.onNodeWithText("Dikirim ke h•••@usaha.id.").assertIsDisplayed()
         composeRule.onNodeWithText("Kirim ulang kode dalam 0:59").assertIsDisplayed()
-        composeRule.onNodeWithTag("pin-back-button").assertDoesNotExist()
-        composeRule.onNodeWithTag("pin-user-chip").assertDoesNotExist()
+        composeRule.onNodeWithTag("pin-user-button").assertDoesNotExist()
 
         // Enter 6 digits -> auto-verifies via /pin/verify-code and advances to Step 2
         composeRule.onNodeWithTag("forgot-pin-otp-0").performTextInput("246810")
@@ -169,7 +168,7 @@ class ForgotPinBehaviorTest {
         repo.verifyResult = RepositoryResult.Error(ApiErrorCodes.PIN_RESET_CODE_INVALID, "invalid")
         composeRule.onNodeWithTag("forgot-pin-otp-0").performTextInput("111222")
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Kode salah. Periksa lagi emailmu.").assertIsDisplayed()
+        composeRule.onNodeWithText("Kode salah. Cek lagi ke pemilik.").assertIsDisplayed()
 
         // PIN_RESET_CODE_EXPIRED
         repo.verifyResult = RepositoryResult.Error(ApiErrorCodes.PIN_RESET_CODE_EXPIRED, "expired")
@@ -194,8 +193,9 @@ class ForgotPinBehaviorTest {
         )
         var online by mutableStateOf(false)
         val forgotVm = ForgotPinViewModel(repo, isOnlineProvider = { online })
+        val authVm = AuthViewModel(repo, elapsedRealtimeMillis = { 50_000L })
+        authVm.unlock("111111")
         var onResetScreen by mutableStateOf(false)
-        var lockedOut by mutableStateOf(true)
 
         composeRule.setContent {
             val forgotState by forgotVm.uiState.collectAsState()
@@ -218,30 +218,20 @@ class ForgotPinBehaviorTest {
                     )
                 } else {
                     PinScreen(
-                        state = PinUiState(
-                            userName = "Sari Lestari",
-                            initials = "SL",
-                            isLockedOut = lockedOut,
-                            lockoutSecondsRemaining = 42L,
-                            lockoutTotalSeconds = 60L,
-                            isSendingForgotPin = entryState.isRequestingCode,
-                            forgotPinCooldownSeconds = entryState.cooldownRemainingSeconds.toLong(),
-                        ),
-                        onDigit = {},
-                        onBackspace = {},
-                        onComplete = {},
-                        onSwitchAccount = {},
+                        viewModel = authVm,
+                        userName = "Sari Lestari",
+                        onUnlockSuccess = {},
+                        onBackToLogin = {},
                         onForgotPin = { forgotVm.requestStartForgotPin(isOnline = online) },
-                        externalNotice = entryState.noticeMessage,
-                        externalNoticeKey = "${entryState.noticeId}:${entryState.noticeMessage}",
-                        onConsumeExternalNotice = forgotVm::consumeEntryNotice,
+                        forgotPinEntryState = entryState,
+                        onConsumeForgotPinNotice = forgotVm::consumeEntryNotice,
                     )
                 }
             }
         }
 
         // Offline from PIN terkunci: does not call server, displays internet notice, stays on countdown
-        composeRule.onNodeWithTag("pin-locked-forgot-link").performClick()
+        composeRule.onNodeWithTag("pin-forgot-link").performClick()
         composeRule.waitForIdle()
         assertEquals(0, repo.forgotCalls)
         assertFalse(onResetScreen)
@@ -251,7 +241,7 @@ class ForgotPinBehaviorTest {
 
         // Online: enters Step 1, then tapping "Kembali ke PIN" returns to countdown 00:42
         online = true
-        composeRule.onNodeWithTag("pin-locked-forgot-link").performClick()
+        composeRule.onNodeWithTag("pin-forgot-link").performClick()
         composeRule.waitForIdle()
         assertEquals(1, repo.forgotCalls)
         assertTrue(onResetScreen)
@@ -276,7 +266,8 @@ private class UiStubForgotPinRepository(
     var lastNewPin: String? = null
 
     override suspend fun login(username: String, password: String): RepositoryResult<AuthenticatedSession> = error("unused")
-    override suspend fun unlock(pin: String): RepositoryResult<PinUnlockResult> = error("unused")
+    override suspend fun unlock(pin: String): RepositoryResult<PinUnlockResult> =
+        RepositoryResult.Success(PinUnlockResult.Failed("PIN terkunci", attemptsLeft = 0, isLocked = true, remainingLockMillis = 42_000L))
     override suspend fun resetPinWithPassword(currentPassword: String, newPin: String): RepositoryResult<Unit> = error("unused")
     override suspend fun getProfile(): RepositoryResult<UserProfile> = error("unused")
     override suspend fun changeMyPassword(oldPassword: String, newPassword: String): RepositoryResult<Unit> = error("unused")
