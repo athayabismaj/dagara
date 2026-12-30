@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -32,6 +31,9 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,7 +51,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.zIndex
+import id.dagara.app.ui.components.notifications.rememberCopiedFlag
 import id.dagara.app.ui.dashboard.owner.OwnerSidebarActiveItem
 import id.dagara.app.ui.kasir.pengaturan.KasirSettingsShell
 import id.dagara.app.ui.kasir.pengaturan.KasirSettingsUser
@@ -61,17 +63,16 @@ import id.dagara.app.ui.settings.ProfileDimens
 import id.dagara.app.ui.settings.ProfileErrorMessageRow
 import id.dagara.app.ui.settings.ProfileModalSheetOrDialog
 import id.dagara.app.ui.settings.ProfilePrimaryButton
-import id.dagara.app.ui.settings.ProfileToastBanner
-import id.dagara.app.ui.settings.ProfileToastState
-import id.dagara.app.ui.settings.ProfileToastTone
 import id.dagara.app.ui.settings.ProfileTopHeader
 import id.dagara.app.ui.settings.profileTextStyle
-import id.dagara.app.ui.settings.rememberProfileReduceMotion
 import id.dagara.app.ui.theme.DagaraColorTokens
 import id.dagara.app.ui.theme.DagaraSystemBarAppearance
 
 private val CardShape = RoundedCornerShape(ProfileDimens.cardRadius)
 private val ButtonShape = RoundedCornerShape(ProfileDimens.buttonCorner)
+
+/** `true` selama 1,5 detik setelah halaman pengaturan berhasil disimpan. */
+internal val LocalSettingsSaved = compositionLocalOf { false }
 
 /**
  * Kerangka satu halaman pengaturan. Bila [hasUnsavedChanges], semua jalan keluar (tombol kembali dan
@@ -85,14 +86,22 @@ internal fun SettingsPageFrame(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     kasir: KasirSettingsUser? = null,
-    message: String? = null,
-    onMessageShown: () -> Unit = {},
+    isSaved: Boolean = false,
+    onSavedShown: () -> Unit = {},
     hasUnsavedChanges: Boolean = false,
     content: @Composable ColumnScope.(isTablet: Boolean) -> Unit,
 ) {
     var pendingLeave by remember { mutableStateOf<(() -> Unit)?>(null) }
     val leave: (() -> Unit) -> Unit = { action -> if (hasUnsavedChanges) pendingLeave = action else action() }
     val scrollState = rememberScrollState()
+    // Halaman tidak berpindah setelah menyimpan, jadi tombol simpannya yang memberi tahu.
+    val savedFlag = rememberCopiedFlag()
+    LaunchedEffect(isSaved) {
+        if (isSaved) {
+            savedFlag.mark()
+            onSavedShown()
+        }
+    }
 
     BackHandler { leave(onBack) }
     DagaraSystemBarAppearance(lightStatusBars = !colors.isDark, lightNavigationBars = !colors.isDark)
@@ -133,23 +142,11 @@ internal fun SettingsPageFrame(
                     ) { content(isTablet) }
                 }
             }
-            ProfileToastBanner(
-                toast = remember(message) {
-                    message?.let { ProfileToastState(id = System.nanoTime(), message = it, tone = ProfileToastTone.SUCCESS) }
-                },
-                onDismiss = onMessageShown,
-                colors = colors,
-                reduceMotion = rememberProfileReduceMotion(),
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .statusBarsPadding()
-                    .padding(top = 12.dp, start = 16.dp, end = 16.dp)
-                    .zIndex(1f),
-                testTag = "settings-toast",
-            )
         }
     }
-    if (kasir == null) page() else KasirSettingsShell(kasir, colors, leave, page)
+    CompositionLocalProvider(LocalSettingsSaved provides savedFlag.isCopied) {
+        if (kasir == null) page() else KasirSettingsShell(kasir, colors, leave, page)
+    }
 
     pendingLeave?.let { action ->
         ProfileConfirmDialog(
@@ -397,7 +394,7 @@ internal fun SettingsSaveButton(
     text: String = "Simpan",
 ) {
     ProfilePrimaryButton(
-        text = text,
+        text = if (LocalSettingsSaved.current) "Tersimpan" else text,
         loadingText = "Menyimpan…",
         isLoading = isSaving,
         enabled = enabled,

@@ -186,7 +186,7 @@ class StoreSettingsPagesTest {
         viewModel.save()
         advanceUntilIdle()
         val state = viewModel.uiState.value
-        assertEquals("Pengaturan disimpan.", state.message)
+        assertTrue(state.isSaved)
         assertTrue(state.fieldErrors.isEmpty())
         assertFalse(state.hasChanges)
     }

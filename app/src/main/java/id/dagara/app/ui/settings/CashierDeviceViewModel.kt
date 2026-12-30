@@ -41,7 +41,8 @@ internal data class CashierDeviceUiState(
     val moveWarning: String? = null,
     val history: DeviceHistoryUiState? = null,
     val error: String? = null,
-    val message: String? = null,
+    /** Status baru saja diperiksa atas permintaan pengguna; tombolnya berbunyi "Diperbarui" sebentar. */
+    val isRefreshed: Boolean = false,
 ) {
     val isRegistered: Boolean get() = !ownCode.isNullOrBlank()
 
@@ -71,7 +72,7 @@ internal class CashierDeviceViewModel(
     fun refresh(announce: Boolean = true) {
         if (_uiState.value.isSyncing) return
         viewModelScope.launch {
-            _uiState.update { it.copy(isSyncing = true, error = null, message = null) }
+            _uiState.update { it.copy(isSyncing = true, error = null, isRefreshed = false) }
             showCachedStatus()
             val result = runSuspendCatching { sequenceManager.syncFromServer() }.getOrNull()
             showCachedStatus()
@@ -80,11 +81,11 @@ internal class CashierDeviceViewModel(
                 val done = state.copy(isSyncing = false)
                 when (result) {
                     is TerminalSyncResult.Synced ->
-                        if (announce) done.copy(message = "Status perangkat sudah diperbarui.") else done
-                    is TerminalSyncResult.Unregistered -> if (announce) done.copy(message = result.message) else done
+                        if (announce) done.copy(isRefreshed = true) else done
+                    is TerminalSyncResult.Unregistered -> if (announce) done.copy(error = result.message) else done
                     is TerminalSyncResult.Inactive -> done.copy(error = result.message)
                     is TerminalSyncResult.Failed, null ->
-                        if (announce) done.copy(error = "Status perangkat gagal dimuat. Periksa koneksi lalu coba lagi.") else done
+                        if (announce) done.copy(error = "Status perangkat gagal dimuat. Periksa internet, lalu coba lagi.") else done
                 }
             }
         }
@@ -96,7 +97,6 @@ internal class CashierDeviceViewModel(
             when (val result = sequenceManager.registerTerminal(cleanCode, label.trim().ifEmpty { null })) {
                 is TerminalActionResult.Success -> {
                     showCachedStatus()
-                    "HP ini terdaftar sebagai perangkat kasir ${result.data.terminalCode}."
                 }
                 is TerminalActionResult.Error -> throw DeviceActionFailure(result.userMessage())
             }
@@ -110,12 +110,9 @@ internal class CashierDeviceViewModel(
             when (val result = sequenceManager.reassignTerminal(cleanCode, label)) {
                 is TerminalActionResult.Success -> {
                     val movedCode = result.data.terminal.terminalCode
-                    val warning = result.data.warning.trim().ifBlank {
-                        "Kode $movedCode sekarang dipakai HP ini. Transaksi yang belum terkirim di HP lama akan ditolak server."
-                    }
+                    val warning = "Kode $movedCode sekarang dipakai HP ini. Transaksi yang belum terkirim di HP lama akan ditolak."
                     showCachedStatus()
                     _uiState.update { it.copy(moveWarning = warning) }
-                    "Kode $movedCode sudah dipindahkan ke HP ini."
                 }
                 is TerminalActionResult.Error -> throw DeviceActionFailure(result.userMessage())
             }
@@ -125,18 +122,16 @@ internal class CashierDeviceViewModel(
     fun rename(code: String, label: String) {
         val cleanLabel = label.trim()
         if (cleanLabel.isEmpty()) {
-            _uiState.update { it.copy(error = "Nama perangkat wajib diisi.", message = null) }
+            _uiState.update { it.copy(error = "Nama perangkat wajib diisi.") }
             return
         }
         submit {
-            update(code, label = cleanLabel, failure = "Nama perangkat gagal diubah karena koneksi bermasalah.")
-            "Nama perangkat $code diperbarui."
+            update(code, label = cleanLabel, failure = "Nama perangkat gagal diubah karena internet bermasalah.")
         }
     }
 
     fun setActive(code: String, isActive: Boolean) = submit {
-        update(code, isActive = isActive, failure = "Status perangkat gagal diubah karena koneksi bermasalah.")
-        if (isActive) "Perangkat $code diaktifkan." else "Perangkat $code dinonaktifkan."
+        update(code, isActive = isActive, failure = "Status perangkat gagal diubah karena internet bermasalah.")
     }
 
     fun openHistory(code: String) {
@@ -156,7 +151,7 @@ internal class CashierDeviceViewModel(
 
     fun dismissMoveWarning() = _uiState.update { it.copy(moveWarning = null) }
 
-    fun clearMessage() = _uiState.update { it.copy(message = null, error = null) }
+    fun consumeRefreshed() = _uiState.update { it.copy(isRefreshed = false) }
 
     private suspend fun showCachedStatus() {
         val cached = runSuspendCatching { sequenceManager.getCachedTerminalConfig() }.getOrNull() ?: return
@@ -176,7 +171,7 @@ internal class CashierDeviceViewModel(
             if (result is RepositoryResult.Success) {
                 it.copy(devices = result.data, listError = null)
             } else {
-                it.copy(listError = result.settingsError("Daftar perangkat gagal dimuat. Periksa koneksi lalu coba lagi."))
+                it.copy(listError = result.settingsError("Daftar perangkat gagal dimuat. Periksa internet, lalu coba lagi."))
             }
         }
     }
@@ -193,16 +188,15 @@ internal class CashierDeviceViewModel(
         }
     }
 
-    private fun submit(action: suspend () -> String) {
+    private fun submit(action: suspend () -> Unit) {
         if (_uiState.value.isSubmitting) return
         viewModelScope.launch {
-            _uiState.update { it.copy(isSubmitting = true, error = null, message = null) }
+            _uiState.update { it.copy(isSubmitting = true, error = null) }
             val result = runSuspendCatching { action() }
             if (result.isSuccess) reloadDevices()
             _uiState.update {
                 it.copy(
                     isSubmitting = false,
-                    message = result.getOrNull(),
                     error = result.exceptionOrNull()?.let { cause -> (cause as? DeviceActionFailure)?.userMessage ?: UNEXPECTED_ERROR },
                 )
             }
@@ -224,7 +218,7 @@ internal class CashierDeviceViewModel(
                             error = null,
                         )
                     } else {
-                        history.copy(isLoading = false, error = result.settingsError("Riwayat perangkat gagal dimuat karena koneksi bermasalah."))
+                        history.copy(isLoading = false, error = result.settingsError("Riwayat perangkat gagal dimuat karena internet bermasalah."))
                     },
                 )
             }
@@ -234,12 +228,12 @@ internal class CashierDeviceViewModel(
     private fun validCode(raw: String): String? {
         val padded = raw.trim().padStart(CODE_LENGTH, '0')
         if (ReceiptNumberFormatter.isValidTerminalCode(padded)) return padded
-        _uiState.update { it.copy(error = "Kode perangkat harus 2 angka, dari 01 sampai 99.", message = null) }
+        _uiState.update { it.copy(error = "Kode perangkat harus 2 angka, dari 01 sampai 99.") }
         return null
     }
 
     private fun TerminalActionResult.Error.userMessage(): String =
-        if (code == "NETWORK_UNAVAILABLE") "Perangkat gagal disimpan karena koneksi bermasalah." else message
+        if (code == "NETWORK_UNAVAILABLE") "Perangkat gagal disimpan karena internet bermasalah." else message
 
     private class DeviceActionFailure(val userMessage: String) : Exception()
 

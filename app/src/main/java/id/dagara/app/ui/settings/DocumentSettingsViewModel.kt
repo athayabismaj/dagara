@@ -29,7 +29,7 @@ data class DocumentSettingsUiState(
     val isSaving: Boolean = false,
     val loadError: String? = null,
     val saveError: String? = null,
-    val saveMessage: String? = null,
+    val isSaved: Boolean = false,
     val invoiceTerms: List<String> = emptyList(),
     val invoiceFooter: String = "",
     val fleetOptions: List<String> = emptyList(),
@@ -88,7 +88,7 @@ class DocumentSettingsViewModel(
                     isLoadedFromServer = false,
                     loadError = null,
                     saveError = null,
-                    saveMessage = null,
+                    isSaved = false,
                 )
             }
             when (val result = repository.getDocumentSettings()) {
@@ -121,7 +121,7 @@ class DocumentSettingsViewModel(
                         it.copy(
                             isLoading = false,
                             isLoadedFromServer = false,
-                            loadError = "Pengaturan dokumen belum bisa dimuat. Periksa koneksi lalu coba lagi.",
+                            loadError = "Pengaturan dokumen belum bisa dimuat. Periksa internet, lalu coba lagi.",
                         )
                     }
                 }
@@ -131,7 +131,7 @@ class DocumentSettingsViewModel(
 
     fun onInvoiceFooterChanged(value: String) {
         _uiState.update {
-            it.copy(invoiceFooter = value, invoiceFooterError = null, saveError = null, saveMessage = null)
+            it.copy(invoiceFooter = value, invoiceFooterError = null, saveError = null, isSaved = false)
         }
     }
 
@@ -142,7 +142,7 @@ class DocumentSettingsViewModel(
                 invoiceTerms = state.invoiceTerms + "",
                 invoiceTermsError = null,
                 saveError = null,
-                saveMessage = null,
+                isSaved = false,
             )
         }
     }
@@ -155,7 +155,7 @@ class DocumentSettingsViewModel(
                 invoiceTermsError = null,
                 invoiceTermErrors = state.invoiceTermErrors - index,
                 saveError = null,
-                saveMessage = null,
+                isSaved = false,
             )
         }
     }
@@ -168,7 +168,7 @@ class DocumentSettingsViewModel(
                 invoiceTermsError = null,
                 invoiceTermErrors = state.invoiceTermErrors.shiftAfterRemoval(index),
                 saveError = null,
-                saveMessage = null,
+                isSaved = false,
             )
         }
     }
@@ -180,7 +180,7 @@ class DocumentSettingsViewModel(
                 fleetOptions = state.fleetOptions + "",
                 fleetOptionsError = null,
                 saveError = null,
-                saveMessage = null,
+                isSaved = false,
             )
         }
     }
@@ -193,7 +193,7 @@ class DocumentSettingsViewModel(
                 fleetOptionsError = null,
                 fleetOptionErrors = state.fleetOptionErrors - index,
                 saveError = null,
-                saveMessage = null,
+                isSaved = false,
             )
         }
     }
@@ -206,7 +206,7 @@ class DocumentSettingsViewModel(
                 fleetOptionsError = null,
                 fleetOptionErrors = state.fleetOptionErrors.shiftAfterRemoval(index),
                 saveError = null,
-                saveMessage = null,
+                isSaved = false,
             )
         }
     }
@@ -218,7 +218,7 @@ class DocumentSettingsViewModel(
                 driverInstructions = state.driverInstructions + "",
                 driverInstructionsError = null,
                 saveError = null,
-                saveMessage = null,
+                isSaved = false,
             )
         }
     }
@@ -231,7 +231,7 @@ class DocumentSettingsViewModel(
                 driverInstructionsError = null,
                 driverInstructionErrors = state.driverInstructionErrors - index,
                 saveError = null,
-                saveMessage = null,
+                isSaved = false,
             )
         }
     }
@@ -244,7 +244,7 @@ class DocumentSettingsViewModel(
                 driverInstructionsError = null,
                 driverInstructionErrors = state.driverInstructionErrors.shiftAfterRemoval(index),
                 saveError = null,
-                saveMessage = null,
+                isSaved = false,
             )
         }
     }
@@ -267,13 +267,13 @@ class DocumentSettingsViewModel(
                         field = result.field,
                         index = result.index,
                         message = result.message,
-                    ).copy(saveError = null, saveMessage = null)
+                    ).copy(saveError = null, isSaved = false)
                 }
                 return
             }
         }
         viewModelScope.launch {
-            _uiState.update { it.clearFieldErrors().copy(isSaving = true, saveError = null, saveMessage = null) }
+            _uiState.update { it.clearFieldErrors().copy(isSaving = true, saveError = null, isSaved = false) }
             when (val result = repository.updateDocumentSettings(validated)) {
                 is RepositoryResult.Success -> {
                     val saved = result.data
@@ -282,7 +282,7 @@ class DocumentSettingsViewModel(
                             isSaving = false,
                             isLoadedFromServer = true,
                             saveError = null,
-                            saveMessage = "Pengaturan dokumen berhasil disimpan.",
+                            isSaved = true,
                             invoiceTerms = saved.invoiceTerms,
                             invoiceFooter = saved.invoiceFooter.orEmpty(),
                             fleetOptions = saved.fleetOptions,
@@ -317,12 +317,12 @@ class DocumentSettingsViewModel(
                             ).copy(
                                 isSaving = false,
                                 saveError = null,
-                                saveMessage = null,
+                                isSaved = false,
                             )
                         }
                     } else {
                         _uiState.update {
-                            it.clearFieldErrors().copy(isSaving = false, saveError = result.message, saveMessage = null)
+                            it.clearFieldErrors().copy(isSaving = false, saveError = result.message, isSaved = false)
                         }
                     }
                 }
@@ -330,8 +330,8 @@ class DocumentSettingsViewModel(
                     _uiState.update {
                         it.copy(
                             isSaving = false,
-                            saveError = "Pengaturan dokumen gagal disimpan. Periksa koneksi.",
-                            saveMessage = null,
+                            saveError = "Pengaturan dokumen gagal disimpan. Periksa internet.",
+                            isSaved = false,
                         )
                     }
                 }
@@ -339,8 +339,8 @@ class DocumentSettingsViewModel(
         }
     }
 
-    fun clearFeedback() {
-        _uiState.update { it.copy(saveError = null, saveMessage = null) }
+    fun consumeSaved() {
+        _uiState.update { it.copy(isSaved = false) }
     }
 
     private fun DocumentSettingsUiState.applyFieldError(

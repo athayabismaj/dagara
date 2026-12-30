@@ -33,7 +33,6 @@ internal data class ReceiptMediaUiState(
     val isLogoBusy: Boolean = false,
     val isQrisBusy: Boolean = false,
     val error: String? = null,
-    val message: String? = null,
 )
 
 /** Logo struk dan gambar QRIS outlet. Keduanya disimpan sendiri, terpisah dari isian teks. */
@@ -55,7 +54,7 @@ internal class ReceiptMediaViewModel(
             when (val result = repository.getStoreSettings()) {
                 is RepositoryResult.Success -> applySaved(result.data.showLogoOnReceipt, result.data.outletId)
                 else -> _uiState.update {
-                    it.copy(error = result.settingsError("Gambar struk gagal dimuat. Periksa koneksi lalu coba lagi."))
+                    it.copy(error = result.settingsError("Gambar struk gagal dimuat. Periksa internet, lalu coba lagi."))
                 }
             }
         }
@@ -64,7 +63,7 @@ internal class ReceiptMediaViewModel(
     fun uploadLogo(context: Context, uri: Uri) {
         if (_uiState.value.isLogoBusy) return
         viewModelScope.launch {
-            _uiState.update { it.copy(isLogoBusy = true, error = null, message = null) }
+            _uiState.update { it.copy(isLogoBusy = true, error = null) }
             val (bytes, name) = readImage(context, uri, ReceiptMediaKind.LOGO)
             val result = repository.uploadReceiptLogo(bytes, name)
             _uiState.update {
@@ -73,10 +72,9 @@ internal class ReceiptMediaViewModel(
                         isLogoBusy = false,
                         logoUrl = result.data.url ?: it.logoUrl,
                         logoFilePath = result.data.localFilePath ?: it.logoFilePath,
-                        message = "Logo struk berhasil diunggah.",
                     )
                 } else {
-                    it.copy(isLogoBusy = false, error = result.settingsError("Logo struk gagal diunggah karena koneksi bermasalah."))
+                    it.copy(isLogoBusy = false, error = result.settingsError("Logo struk gagal diunggah karena internet bermasalah."))
                 }
             }
         }
@@ -85,13 +83,13 @@ internal class ReceiptMediaViewModel(
     fun deleteLogo() {
         if (_uiState.value.isLogoBusy) return
         viewModelScope.launch {
-            _uiState.update { it.copy(isLogoBusy = true, error = null, message = null) }
+            _uiState.update { it.copy(isLogoBusy = true, error = null) }
             val result = repository.deleteReceiptLogo()
             _uiState.update {
                 if (result is RepositoryResult.Success) {
-                    it.copy(isLogoBusy = false, logoUrl = null, logoFilePath = null, message = "Logo struk berhasil dihapus.")
+                    it.copy(isLogoBusy = false, logoUrl = null, logoFilePath = null)
                 } else {
-                    it.copy(isLogoBusy = false, error = result.settingsError("Logo struk gagal dihapus karena koneksi bermasalah."))
+                    it.copy(isLogoBusy = false, error = result.settingsError("Logo struk gagal dihapus karena internet bermasalah."))
                 }
             }
         }
@@ -100,21 +98,17 @@ internal class ReceiptMediaViewModel(
     fun setShowLogo(show: Boolean) {
         val previous = _uiState.value
         if (previous.isLogoBusy || !previous.isLoaded) return
-        _uiState.update { it.copy(showLogoOnReceipt = show, isLogoBusy = true, error = null, message = null) }
+        _uiState.update { it.copy(showLogoOnReceipt = show, isLogoBusy = true, error = null) }
         viewModelScope.launch {
             when (val result = repository.setShowLogoOnReceipt(show)) {
                 is RepositoryResult.Success -> {
                     applySaved(result.data.showLogoOnReceipt, result.data.outletId)
-                    val shown = result.data.showLogoOnReceipt
-                    _uiState.update {
-                        it.copy(message = if (shown) "Logo akan ditampilkan di struk." else "Logo disembunyikan dari struk.")
-                    }
                 }
                 else -> _uiState.update {
                     it.copy(
                         showLogoOnReceipt = previous.showLogoOnReceipt,
                         isLogoBusy = false,
-                        error = result.settingsError("Pengaturan logo struk gagal disimpan karena koneksi bermasalah."),
+                        error = result.settingsError("Pengaturan logo struk gagal disimpan karena internet bermasalah."),
                     )
                 }
             }
@@ -124,7 +118,7 @@ internal class ReceiptMediaViewModel(
     fun uploadQris(context: Context, uri: Uri) {
         if (_uiState.value.isQrisBusy) return
         viewModelScope.launch {
-            _uiState.update { it.copy(isQrisBusy = true, error = null, message = null) }
+            _uiState.update { it.copy(isQrisBusy = true, error = null) }
             val (bytes, name) = readImage(context, uri, ReceiptMediaKind.QRIS)
             val result = repository.uploadQris(bytes, name)
             _uiState.update {
@@ -135,10 +129,9 @@ internal class ReceiptMediaViewModel(
                         qrisUrl = result.data.url ?: it.qrisUrl,
                         qrisFilePath = result.data.localFilePath ?: it.qrisFilePath,
                         isQrUnreadable = unreadable,
-                        message = if (unreadable) null else "Gambar QRIS berhasil diunggah.",
                     )
                 } else {
-                    it.copy(isQrisBusy = false, error = result.settingsError("Gambar QRIS gagal diunggah karena koneksi bermasalah."))
+                    it.copy(isQrisBusy = false, error = result.settingsError("Gambar QRIS gagal diunggah karena internet bermasalah."))
                 }
             }
         }
@@ -147,7 +140,7 @@ internal class ReceiptMediaViewModel(
     fun deleteQris() {
         if (_uiState.value.isQrisBusy) return
         viewModelScope.launch {
-            _uiState.update { it.copy(isQrisBusy = true, error = null, message = null) }
+            _uiState.update { it.copy(isQrisBusy = true, error = null) }
             val result = repository.deleteQris()
             _uiState.update {
                 if (result is RepositoryResult.Success) {
@@ -156,18 +149,15 @@ internal class ReceiptMediaViewModel(
                         qrisUrl = null,
                         qrisFilePath = null,
                         isQrUnreadable = false,
-                        message = "Gambar QRIS berhasil dihapus.",
                     )
                 } else {
-                    it.copy(isQrisBusy = false, error = result.settingsError("Gambar QRIS gagal dihapus karena koneksi bermasalah."))
+                    it.copy(isQrisBusy = false, error = result.settingsError("Gambar QRIS gagal dihapus karena internet bermasalah."))
                 }
             }
         }
     }
 
     fun dismissQrWarning() = _uiState.update { it.copy(isQrUnreadable = false) }
-
-    fun clearMessage() = _uiState.update { it.copy(message = null, error = null) }
 
     private suspend fun applySaved(showLogo: Boolean, settingsOutletId: String?) {
         val extras = runSuspendCatching { localSettings.getReceiptIdentityExtras() }.getOrNull()

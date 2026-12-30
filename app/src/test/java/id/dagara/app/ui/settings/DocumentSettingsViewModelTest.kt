@@ -103,7 +103,7 @@ class DocumentSettingsViewModelTest {
 
         assertEquals(1, fake.putCalls)
         assertEquals("Terima kasih banyak", fake.lastSaved?.invoiceFooter)
-        assertEquals("Pengaturan dokumen berhasil disimpan.", vm.uiState.value.saveMessage)
+        assertTrue(vm.uiState.value.isSaved)
     }
 
     @Test

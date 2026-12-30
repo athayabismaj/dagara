@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -18,6 +19,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import id.dagara.app.data.model.PosTerminalDto
+import id.dagara.app.ui.components.notifications.rememberCopiedFlag
 import id.dagara.app.ui.settings.CashierDeviceUiState
 import id.dagara.app.ui.settings.DeviceHistoryUiState
 import id.dagara.app.ui.settings.ProfileConfirmDialog
@@ -44,6 +46,7 @@ internal data class CashierDeviceActions(
     val onLoadMoreHistory: () -> Unit,
     val onCloseHistory: () -> Unit,
     val onDismissMoveWarning: () -> Unit,
+    val onRefreshedShown: () -> Unit = {},
 )
 
 /** Status HP ini; tampil untuk pemilik dan kasir. */
@@ -54,10 +57,18 @@ internal fun ThisDeviceCard(
     timezone: String,
     onRefresh: () -> Unit,
     unregisteredHint: String,
+    onRefreshedShown: () -> Unit = {},
     extraAction: (@Composable () -> Unit)? = null,
 ) {
     val clipboard = LocalClipboardManager.current
-    var isCopied by remember { mutableStateOf(false) }
+    val copied = rememberCopiedFlag()
+    val refreshed = rememberCopiedFlag()
+    LaunchedEffect(state.isRefreshed) {
+        if (state.isRefreshed) {
+            refreshed.mark()
+            onRefreshedShown()
+        }
+    }
     SettingsCard(title = "HP ini", colors = colors, modifier = Modifier.testTag("settings-terminal-card")) {
         if (state.isRegistered) {
             SettingsValue(
@@ -75,16 +86,16 @@ internal fun ThisDeviceCard(
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SettingsOutlineButton(
-                text = if (isCopied) "Tersalin" else "Salin nomor",
+                text = if (copied.isCopied) "Disalin" else "Salin nomor",
                 onClick = {
                     clipboard.setText(AnnotatedString(state.deviceId))
-                    isCopied = true
+                    copied.mark()
                 },
                 colors = colors,
                 modifier = Modifier.weight(1f).testTag("terminal-copy-device-id"),
             )
             SettingsOutlineButton(
-                text = "Periksa status",
+                text = if (refreshed.isCopied) "Diperbarui" else "Periksa status",
                 onClick = onRefresh,
                 colors = colors,
                 isLoading = state.isSyncing,
@@ -112,6 +123,7 @@ internal fun ColumnScope.CashierDevicesContent(
         timezone = timezone,
         onRefresh = actions.onRefresh,
         unregisteredHint = "Daftarkan supaya bisa dipakai berjualan.",
+        onRefreshedShown = actions.onRefreshedShown,
     ) {
         if (!state.isRegistered) {
             SettingsOutlineButton(

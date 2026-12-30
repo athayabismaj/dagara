@@ -54,7 +54,7 @@ class ProfileViewModel(
                     it.copy(isLoading = false, error = result.message)
                 }
                 is RepositoryResult.Exception -> _uiState.update {
-                    it.copy(isLoading = false, error = "Profil gagal dimuat karena koneksi bermasalah.")
+                    it.copy(isLoading = false, error = "Profil gagal dimuat karena internet bermasalah.")
                 }
             }
         }
@@ -430,7 +430,7 @@ class ProfileViewModel(
                     it.copy(isSaving = false, error = result.message)
                 }
                 is RepositoryResult.Exception -> _uiState.update {
-                    it.copy(isSaving = false, error = "Profil gagal diperbarui karena koneksi bermasalah.")
+                    it.copy(isSaving = false, error = "Profil gagal diperbarui karena internet bermasalah.")
                 }
             }
         }

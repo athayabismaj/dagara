@@ -3,6 +3,8 @@ package id.dagara.app.ui.settings
 import android.app.Application
 import android.content.ClipboardManager
 import android.content.Context
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -19,8 +21,10 @@ import id.dagara.app.data.model.AuthenticatedSession
 import id.dagara.app.data.model.UserProfile
 import id.dagara.app.data.remote.ApiErrorCodes
 import id.dagara.app.data.repository.AuthRepository
+import id.dagara.app.data.repository.ForgotPinChallenge
 import id.dagara.app.data.repository.PinUnlockResult
 import id.dagara.app.data.repository.RepositoryResult
+import id.dagara.app.ui.auth.ASK_OWNER_NOTIF
 import id.dagara.app.ui.auth.AuthViewModel
 import id.dagara.app.ui.auth.ForgotPasswordContent
 import id.dagara.app.ui.auth.ForgotPasswordStep
@@ -28,7 +32,13 @@ import id.dagara.app.ui.auth.ForgotPasswordUiState
 import id.dagara.app.ui.auth.ForgotPinContent
 import id.dagara.app.ui.auth.ForgotPinStep
 import id.dagara.app.ui.auth.ForgotPinUiState
+import id.dagara.app.ui.auth.ForgotPinValidatorAndErrorMapper
+import id.dagara.app.ui.auth.ForgotPinViewModel
+import id.dagara.app.ui.components.notifications.LocalNotifCenter
+import id.dagara.app.ui.components.notifications.NotifCenter
+import id.dagara.app.ui.components.notifications.PIN_SAVED
 import id.dagara.app.ui.theme.DagaraTheme
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -39,6 +49,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -58,6 +69,10 @@ class ProfileScreenAndFlowTest {
     val composeRule = createComposeRule()
 
     private val testDispatcher = StandardTestDispatcher()
+    private val center = NotifCenter(CoroutineScope(Dispatchers.Unconfined))
+
+    private fun setContentWithNotif(content: @Composable () -> Unit) =
+        composeRule.setContent { CompositionLocalProvider(LocalNotifCenter provides center, content = content) }
 
     @Before
     fun setUp() {
@@ -73,7 +88,7 @@ class ProfileScreenAndFlowTest {
     @Config(qualifiers = "w1180dp-h820dp-mdpi")
     fun ownerDetailTabletShowsSidebarTwoColumnsAndEditAction() {
         var editClicked = false
-        composeRule.setContent {
+        setContentWithNotif {
             DagaraTheme {
                 ProfileScreen(
                     model = ProfileScreenUiModel(
@@ -116,7 +131,7 @@ class ProfileScreenAndFlowTest {
 
     @Test
     @Config(qualifiers = "w390dp-h844dp-mdpi")
-    fun cashierDetailShowsUsernameNoEditCopyIdToastAndLogoutWarningConfirm() {
+    fun cashierDetailShowsUsernameNoEditCopyIdAndLogoutWarningConfirm() {
         val repo = ConfigurableTestProfileAuthRepository(
             profile = UserProfile(
                 id = "KSR-213",
@@ -132,7 +147,7 @@ class ProfileScreenAndFlowTest {
         val vm = ProfileViewModel(repo)
         var loggedOut = false
 
-        composeRule.setContent {
+        setContentWithNotif {
             DagaraTheme {
                 ProfileRoute(
                     fallbackName = "Sari Lestari",
@@ -162,7 +177,6 @@ class ProfileScreenAndFlowTest {
         val clipboard = ApplicationProvider.getApplicationContext<Context>()
             .getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         assertEquals("KSR-213", clipboard.primaryClip?.getItemAt(0)?.text?.toString())
-        composeRule.onNodeWithText("ID pengguna disalin.").assertIsDisplayed()
 
         // Keluar dengan konfirmasi
         composeRule.onNodeWithTag("profile-logout-btn").performScrollTo().performClick()
@@ -175,7 +189,7 @@ class ProfileScreenAndFlowTest {
     @Test
     @Config(qualifiers = "w390dp-h844dp-mdpi")
     fun logoutConfirmDialogDisplaysActiveShiftAndUnsentDataWarnings() {
-        composeRule.setContent {
+        setContentWithNotif {
             DagaraTheme {
                 ProfileLogoutConfirmDialog(
                     isBusy = false,
@@ -200,7 +214,7 @@ class ProfileScreenAndFlowTest {
         val repo = ConfigurableTestProfileAuthRepository()
         val vm = ProfileViewModel(repo)
 
-        composeRule.setContent {
+        setContentWithNotif {
             DagaraTheme {
                 ProfileRoute(
                     fallbackName = "Hendra Wijaya",
@@ -218,11 +232,11 @@ class ProfileScreenAndFlowTest {
 
         composeRule.onNodeWithTag("profile-menu-password").performClick()
         composeRule.onNodeWithTag("credential-dialog").assertDoesNotExist()
-        composeRule.onNodeWithText("Butuh koneksi internet.").assertIsDisplayed()
+        assertEquals(NEEDS_INTERNET, center.current.value?.notif)
 
         composeRule.onNodeWithTag("profile-menu-pin").performClick()
         composeRule.onNodeWithTag("credential-dialog").assertDoesNotExist()
-        composeRule.onNodeWithText("Butuh koneksi internet.").assertIsDisplayed()
+        assertEquals(NEEDS_INTERNET, center.current.value?.notif)
     }
 
     @Test
@@ -233,7 +247,7 @@ class ProfileScreenAndFlowTest {
         var backCalled = false
         var savedCalled = false
 
-        composeRule.setContent {
+        setContentWithNotif {
             DagaraTheme {
                 EditProfileRoute(
                     fallbackName = "Hendra Wijaya",
@@ -292,7 +306,7 @@ class ProfileScreenAndFlowTest {
         }
         val vm = ProfileViewModel(repo)
 
-        composeRule.setContent {
+        setContentWithNotif {
             DagaraTheme {
                 ProfileRoute(
                     fallbackName = "Hendra Wijaya",
@@ -341,12 +355,12 @@ class ProfileScreenAndFlowTest {
         composeRule.onNodeWithTag("password-general-error").assertIsDisplayed()
         composeRule.onNodeWithText("Kata sandi ditolak kebijakan server").assertIsDisplayed()
 
-        // Sukses -> tutup lembar + toast "Kata sandi diganti."
+        // Sukses -> tutup lembar + notif "Kata sandi diganti"
         composeRule.onNodeWithTag("credential-save").performScrollTo().performClick()
         testDispatcher.scheduler.advanceUntilIdle()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("credential-dialog").assertDoesNotExist()
-        composeRule.onNodeWithText("Kata sandi diganti.").assertIsDisplayed()
+        assertEquals(PASSWORD_CHANGED, center.current.value?.notif)
     }
 
     @Test
@@ -358,7 +372,7 @@ class ProfileScreenAndFlowTest {
         val cashierVm = ProfileViewModel(cashierRepo)
         var forgotOwnerCalled = false
 
-        composeRule.setContent {
+        setContentWithNotif {
             DagaraTheme {
                 ProfileRoute(
                     fallbackName = "Sari",
@@ -377,7 +391,7 @@ class ProfileScreenAndFlowTest {
 
         composeRule.onNodeWithTag("profile-menu-password").performClick()
         composeRule.onNodeWithTag("password-forgot-link").performClick()
-        composeRule.onNodeWithText("Minta pemilik mengatur ulang sandi").assertIsDisplayed()
+        assertEquals(ASK_OWNER_NOTIF, center.current.value?.notif)
         assertFalse(forgotOwnerCalled)
     }
 
@@ -388,7 +402,7 @@ class ProfileScreenAndFlowTest {
         val ownerVm = ProfileViewModel(ownerRepo)
         var forgotEmailArg: String? = null
 
-        composeRule.setContent {
+        setContentWithNotif {
             DagaraTheme {
                 ProfileRoute(
                     fallbackName = "Hendra Wijaya",
@@ -416,7 +430,7 @@ class ProfileScreenAndFlowTest {
         val repo = ConfigurableTestProfileAuthRepository()
         val vm = ProfileViewModel(repo)
 
-        composeRule.setContent {
+        setContentWithNotif {
             DagaraTheme {
                 EditProfileRoute(
                     fallbackName = "Hendra Wijaya",
@@ -435,7 +449,7 @@ class ProfileScreenAndFlowTest {
 
         composeRule.onNodeWithTag("edit-profile-name").performTextReplacement("Hendra W.")
         composeRule.onNodeWithTag("edit-profile-save").performScrollTo().performClick()
-        composeRule.onNodeWithText("Butuh koneksi internet.").assertIsDisplayed()
+        assertEquals(NEEDS_INTERNET, center.current.value?.notif)
         assertEquals(emptyList<String>(), repo.updatedNames)
     }
 
@@ -457,7 +471,7 @@ class ProfileScreenAndFlowTest {
         val vm = ProfileViewModel(repo)
         var pinLockedCalled = false
 
-        composeRule.setContent {
+        setContentWithNotif {
             DagaraTheme {
                 ProfileRoute(
                     fallbackName = "Hendra Wijaya",
@@ -539,7 +553,7 @@ class ProfileScreenAndFlowTest {
         composeRule.waitForIdle()
 
         composeRule.onNodeWithTag("credential-dialog").assertDoesNotExist()
-        composeRule.onNodeWithText("PIN baru tersimpan.").assertIsDisplayed()
+        assertEquals(PIN_SAVED, center.current.value?.notif)
         assertFalse(pinLockedCalled)
         assertEquals(2, repo.changePinCalls.size)
     }
@@ -555,7 +569,7 @@ class ProfileScreenAndFlowTest {
         val vm = ProfileViewModel(repo)
         var pinLockedCalled = false
 
-        composeRule.setContent {
+        setContentWithNotif {
             DagaraTheme {
                 ProfileRoute(
                     fallbackName = "Hendra Wijaya",
@@ -583,6 +597,43 @@ class ProfileScreenAndFlowTest {
 
     @Test
     @Config(qualifiers = "w390dp-h844dp-mdpi")
+    fun forgotPinFailureFromProfileStaysReadableInThePinSheet() {
+        val repo = ConfigurableTestProfileAuthRepository().apply {
+            forgotPinResults += RepositoryResult.Exception(java.io.IOException())
+        }
+        var reset = false
+
+        setContentWithNotif {
+            DagaraTheme {
+                ProfileRoute(
+                    fallbackName = "Hendra Wijaya",
+                    fallbackRole = "OWNER",
+                    profileViewModel = ProfileViewModel(repo),
+                    onBack = {},
+                    onEditProfileClick = {},
+                    onLogout = {},
+                    onNavigateToResetPin = { reset = true },
+                    forgotPinViewModel = ForgotPinViewModel(repo),
+                    isOnlineOverride = true,
+                )
+            }
+        }
+        testDispatcher.scheduler.advanceUntilIdle()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("profile-menu-pin").performClick()
+        composeRule.onNodeWithTag("pin-forgot-link").performClick()
+        testDispatcher.scheduler.advanceUntilIdle()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("credential-dialog").assertExists()
+        composeRule.onNodeWithText(ForgotPinValidatorAndErrorMapper.FAILURE_OFFLINE).assertExists()
+        assertFalse(reset)
+        assertNull(center.current.value)
+    }
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-mdpi")
     fun forgotPinFromProfileShowsKembaliKeProfilAndSafeLogoutSetsLoginToast() = runTest(testDispatcher) {
         val repo = ConfigurableTestProfileAuthRepository()
         val authVm = AuthViewModel(repo)
@@ -602,7 +653,7 @@ class ProfileScreenAndFlowTest {
         assertTrue(logoutDone)
         assertEquals(AuthViewModel.FORGOT_PASSWORD_RESET_SUCCESS_MESSAGE, authVm.loginNotice.value)
 
-        composeRule.setContent {
+        setContentWithNotif {
             DagaraTheme {
                 ForgotPinContent(
                     state = ForgotPinUiState(
@@ -627,7 +678,7 @@ class ProfileScreenAndFlowTest {
     @Test
     @Config(qualifiers = "w390dp-h844dp-mdpi")
     fun forgotPasswordFromProfileShowsKembaliKeProfil() {
-        composeRule.setContent {
+        setContentWithNotif {
             DagaraTheme {
                 ForgotPasswordContent(
                     state = ForgotPasswordUiState(
@@ -670,6 +721,7 @@ private class ConfigurableTestProfileAuthRepository(
     val passwordResults = ArrayDeque<RepositoryResult<Unit>>()
     val localVerifyResults = ArrayDeque<RepositoryResult<PinUnlockResult>>()
     val changePinResults = ArrayDeque<RepositoryResult<Unit>>()
+    val forgotPinResults = ArrayDeque<RepositoryResult<ForgotPinChallenge>>()
     var logoutCurrentDeviceCalled = false
 
     override suspend fun login(username: String, password: String): RepositoryResult<AuthenticatedSession> = error("unused")
@@ -704,6 +756,8 @@ private class ConfigurableTestProfileAuthRepository(
         changePinCalls += oldPin to newPin
         return if (changePinResults.isNotEmpty()) changePinResults.removeFirst() else RepositoryResult.Success(Unit)
     }
+
+    override suspend fun requestForgotPinCode(): RepositoryResult<ForgotPinChallenge> = forgotPinResults.removeFirst()
 
     override suspend fun logoutCurrentDevice() {
         logoutCurrentDeviceCalled = true

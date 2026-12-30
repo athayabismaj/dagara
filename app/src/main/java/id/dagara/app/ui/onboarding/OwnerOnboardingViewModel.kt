@@ -458,7 +458,7 @@ class OwnerOnboardingViewModel(
         val state = _uiState.value
         val code = state.terminalCodeInput.trim()
         if (!ReceiptNumberFormatter.isValidTerminalCode(code)) {
-            _uiState.update { it.copy(error = "Kode terminal harus 2 digit angka antara 01 sampai 99.") }
+            _uiState.update { it.copy(error = "Kode perangkat harus 2 angka, dari 01 sampai 99.") }
             return
         }
         val label = state.terminalLabelInput.trim().takeIf { it.isNotEmpty() }
@@ -522,7 +522,7 @@ class OwnerOnboardingViewModel(
                     }
                 }
                 is RepositoryResult.Exception -> _uiState.update {
-                    it.copy(isSubmitting = false, error = "Gagal mendaftarkan terminal karena koneksi bermasalah.")
+                    it.copy(isSubmitting = false, error = "HP ini belum berhasil didaftarkan karena internet bermasalah.")
                 }
             }
         }

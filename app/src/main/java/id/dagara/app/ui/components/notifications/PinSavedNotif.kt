@@ -53,4 +53,4 @@ fun PinSavedNotif(
     )
 }
 
-private val PIN_SAVED = Notif(NotifKind.BERHASIL, "PIN baru tersimpan", "Pakai PIN ini untuk membuka kunci")
+internal val PIN_SAVED = Notif(NotifKind.BERHASIL, "PIN baru tersimpan", "Pakai PIN ini untuk membuka kunci")

@@ -16,7 +16,7 @@ internal fun ActiveSessionsRoute(host: SettingsPageHost) {
     )
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val colors = rememberDagaraColors()
-    host.Frame("Sesi login aktif", colors, state.actionMessage, viewModel::clearMessages) {
+    host.Frame("Sesi login aktif", colors) {
         ActiveSessionsContent(
             state = state,
             timezone = host.user.tenantTimezone,

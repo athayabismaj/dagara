@@ -44,8 +44,8 @@ internal class SettingsPageHost(
 internal fun SettingsPageHost.Frame(
     title: String,
     colors: DagaraColorTokens,
-    message: String? = null,
-    onMessageShown: () -> Unit = {},
+    isSaved: Boolean = false,
+    onSavedShown: () -> Unit = {},
     hasUnsavedChanges: Boolean = false,
     content: @Composable ColumnScope.(isTablet: Boolean) -> Unit,
 ) {
@@ -56,8 +56,8 @@ internal fun SettingsPageHost.Frame(
             colors = colors,
             onBack = onBack,
             kasir = KasirSettingsUser(user.name, user.role, onLogout),
-            message = message,
-            onMessageShown = onMessageShown,
+            isSaved = isSaved,
+            onSavedShown = onSavedShown,
             hasUnsavedChanges = hasUnsavedChanges,
             content = content,
         )
@@ -76,8 +76,8 @@ internal fun SettingsPageHost.Frame(
             sidebar = sidebar,
             colors = colors,
             onBack = onBack,
-            message = message,
-            onMessageShown = onMessageShown,
+            isSaved = isSaved,
+            onSavedShown = onSavedShown,
             hasUnsavedChanges = hasUnsavedChanges,
             content = content,
         )
@@ -108,7 +108,7 @@ internal fun StoreIdentityRoute(host: SettingsPageHost) {
     val viewModel = host.storeSettingsViewModel(StoreSettingsPage.IDENTITY)
     val state by viewModel.uiState.collectAsState()
     val colors = rememberDagaraColors()
-    host.Frame("Identitas toko", colors, state.message, viewModel::clearMessage, state.hasChanges) { isTablet ->
+    host.Frame("Identitas toko", colors, state.isSaved, viewModel::consumeSaved, state.hasChanges) { isTablet ->
         StoreSettingsBody(state, colors, viewModel::load) {
             StoreIdentityContent(state, isTablet, colors, viewModel::edit, viewModel::save, viewModel::renameBusiness)
         }
@@ -120,7 +120,7 @@ internal fun TaxSettingsRoute(host: SettingsPageHost) {
     val viewModel = host.storeSettingsViewModel(StoreSettingsPage.TAX)
     val state by viewModel.uiState.collectAsState()
     val colors = rememberDagaraColors()
-    host.Frame("Pajak", colors, state.message, viewModel::clearMessage, state.hasChanges) {
+    host.Frame("Pajak", colors, state.isSaved, viewModel::consumeSaved, state.hasChanges) {
         StoreSettingsBody(state, colors, viewModel::load) {
             TaxSettingsContent(state, colors, viewModel::edit, viewModel::save)
         }
@@ -132,7 +132,7 @@ internal fun CashierRulesRoute(host: SettingsPageHost) {
     val viewModel = host.storeSettingsViewModel(StoreSettingsPage.CASHIER_RULES)
     val state by viewModel.uiState.collectAsState()
     val colors = rememberDagaraColors()
-    host.Frame("Aturan kasir", colors, state.message, viewModel::clearMessage, state.hasChanges) {
+    host.Frame("Aturan kasir", colors, state.isSaved, viewModel::consumeSaved, state.hasChanges) {
         StoreSettingsBody(state, colors, viewModel::load) {
             CashierRulesContent(state, colors, viewModel::edit, viewModel::save)
         }
@@ -150,11 +150,8 @@ internal fun ReceiptSettingsRoute(host: SettingsPageHost) {
     host.Frame(
         title = "Tampilan struk",
         colors = colors,
-        message = state.message ?: media.message,
-        onMessageShown = {
-            viewModel.clearMessage()
-            mediaViewModel.clearMessage()
-        },
+        isSaved = state.isSaved,
+        onSavedShown = viewModel::consumeSaved,
         hasUnsavedChanges = state.hasChanges,
     ) {
         StoreSettingsBody(state, colors, viewModel::load) {
@@ -187,11 +184,6 @@ internal fun PaymentSettingsRoute(host: SettingsPageHost) {
     host.Frame(
         title = "Pembayaran",
         colors = colors,
-        message = media.message ?: banks.message,
-        onMessageShown = {
-            mediaViewModel.clearMessage()
-            bankViewModel.clearMessage()
-        },
     ) { isTablet ->
         QrisContent(
             media = media,
@@ -225,7 +217,7 @@ internal fun DocumentSettingsRoute(host: SettingsPageHost) {
     )
     val state by viewModel.uiState.collectAsState()
     val colors = rememberDagaraColors()
-    host.Frame("Faktur & surat jalan", colors, state.saveMessage, viewModel::clearFeedback, state.hasUnsavedChanges) {
+    host.Frame("Faktur & surat jalan", colors, state.isSaved, viewModel::consumeSaved, state.hasUnsavedChanges) {
         DocumentSettingsCard(
             uiState = state,
             onRetry = viewModel::load,
@@ -257,7 +249,7 @@ internal fun CashierDevicesRoute(host: SettingsPageHost) {
     val viewModel = host.cashierDeviceViewModel(canManage = true)
     val state by viewModel.uiState.collectAsState()
     val colors = rememberDagaraColors()
-    host.Frame("Perangkat kasir", colors, state.message, viewModel::clearMessage) { isTablet ->
+    host.Frame("Perangkat kasir", colors) { isTablet ->
         CashierDevicesContent(
             state = state,
             actions = CashierDeviceActions(
@@ -270,6 +262,7 @@ internal fun CashierDevicesRoute(host: SettingsPageHost) {
                 onLoadMoreHistory = viewModel::loadMoreHistory,
                 onCloseHistory = viewModel::closeHistory,
                 onDismissMoveWarning = viewModel::dismissMoveWarning,
+                onRefreshedShown = viewModel::consumeRefreshed,
             ),
             isTablet = isTablet,
             timezone = host.user.tenantTimezone,
@@ -306,11 +299,8 @@ internal fun DeviceSettingsRoute(host: SettingsPageHost) {
     host.Frame(
         title = "Perangkat & printer",
         colors = colors,
-        message = state.message ?: device.message,
-        onMessageShown = {
-            viewModel.clearMessage()
-            deviceViewModel.clearMessage()
-        },
+        isSaved = state.isSaved,
+        onSavedShown = viewModel::consumeSaved,
         hasUnsavedChanges = state.hasChanges,
     ) { isTablet ->
         ThisDeviceCard(
@@ -318,6 +308,7 @@ internal fun DeviceSettingsRoute(host: SettingsPageHost) {
             colors = colors,
             timezone = host.user.tenantTimezone,
             onRefresh = deviceViewModel::refresh,
+            onRefreshedShown = deviceViewModel::consumeRefreshed,
             unregisteredHint = if (host.onCashierDevicesClick != null) {
                 "Daftarkan dari halaman Perangkat kasir."
             } else {

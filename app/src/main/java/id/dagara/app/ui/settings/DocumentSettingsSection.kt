@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.sp
 import id.dagara.app.data.model.DocumentBusinessProfile
 import id.dagara.app.data.model.DocumentSettingsValidator
 import id.dagara.app.ui.keuangan.keuanganTextStyle
+import id.dagara.app.ui.settings.pages.LocalSettingsSaved
 import id.dagara.app.ui.theme.DagaraColorTokens
 import id.dagara.app.ui.theme.LocalDagaraColors
 
@@ -288,14 +289,6 @@ internal fun DocumentSettingsCard(
                     modifier = Modifier.testTag("settings-document-save-error"),
                 )
             }
-            if (!uiState.saveMessage.isNullOrBlank()) {
-                Text(
-                    text = uiState.saveMessage,
-                    style = keuanganTextStyle(13.sp, 18.sp, FontWeight.Medium, colors.hijau),
-                    modifier = Modifier.testTag("settings-document-save-message"),
-                )
-            }
-
             Button(
                 onClick = onSave,
                 enabled = uiState.canSave,
@@ -318,7 +311,11 @@ internal fun DocumentSettingsCard(
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = if (uiState.isSaving) "Menyimpan..." else "Simpan dokumen",
+                    text = when {
+                        uiState.isSaving -> "Menyimpan..."
+                        LocalSettingsSaved.current -> "Tersimpan"
+                        else -> "Simpan dokumen"
+                    },
                     style = keuanganTextStyle(
                         14.sp,
                         20.sp,

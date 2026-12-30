@@ -327,7 +327,7 @@ class TerminalReceiptSequenceManager(
     /** `GET /terminals` (OWNER). */
     suspend fun listAllTerminals(): TerminalActionResult<List<PosTerminalDto>> {
         val api = terminalApiProvider?.invoke()
-            ?: return TerminalActionResult.Error("API_UNAVAILABLE", "Layanan terminal belum tersedia.")
+            ?: return TerminalActionResult.Error("API_UNAVAILABLE", "Perangkat belum bisa diatur. Coba lagi.")
         return when (val result = safeApiCall { api.listTerminals() }) {
             is NetworkResult.Success -> TerminalActionResult.Success(result.data.data.orEmpty().map { it.toPosTerminal() })
             is NetworkResult.Error -> TerminalActionResult.Error(result.code, result.message)
@@ -351,11 +351,11 @@ class TerminalReceiptSequenceManager(
         if (!ReceiptNumberFormatter.isValidTerminalCode(normalizedCode)) {
             return TerminalActionResult.Error(
                 code = "INVALID_TERMINAL_CODE",
-                message = "Kode terminal harus 2 digit angka antara 01 dan 99.",
+                message = "Kode perangkat harus 2 angka, dari 01 sampai 99.",
             )
         }
         val api = terminalApiProvider?.invoke()
-            ?: return TerminalActionResult.Error("API_UNAVAILABLE", "Layanan terminal belum tersedia.")
+            ?: return TerminalActionResult.Error("API_UNAVAILABLE", "Perangkat belum bisa diatur. Coba lagi.")
         val deviceId = getDeviceId()
         val request = CreateTerminalRequestDto(
             terminalCode = normalizedCode,
@@ -365,7 +365,7 @@ class TerminalReceiptSequenceManager(
         return when (val result = safeApiCall { api.registerTerminal(request) }) {
             is NetworkResult.Success -> {
                 val terminal = result.data.data
-                    ?: return TerminalActionResult.Error("REGISTER_TERMINAL_FAILED", "Gagal mendaftarkan terminal.")
+                    ?: return TerminalActionResult.Error("REGISTER_TERMINAL_FAILED", "HP ini belum berhasil didaftarkan. Coba lagi.")
                 localAppSettingsDataSource.setTerminalConfig(
                     terminalCode = terminal.terminalCode,
                     label = terminal.label,
@@ -391,11 +391,11 @@ class TerminalReceiptSequenceManager(
         if (!ReceiptNumberFormatter.isValidTerminalCode(normalizedCode)) {
             return TerminalActionResult.Error(
                 code = "INVALID_TERMINAL_CODE",
-                message = "Kode terminal harus 2 digit angka antara 01 dan 99.",
+                message = "Kode perangkat harus 2 angka, dari 01 sampai 99.",
             )
         }
         val api = terminalApiProvider?.invoke()
-            ?: return TerminalActionResult.Error("API_UNAVAILABLE", "Layanan terminal belum tersedia.")
+            ?: return TerminalActionResult.Error("API_UNAVAILABLE", "Perangkat belum bisa diatur. Coba lagi.")
         val request = ReassignTerminalRequestDto(
             deviceId = getDeviceId(),
             label = label?.trim()?.takeIf(String::isNotBlank),
@@ -403,7 +403,7 @@ class TerminalReceiptSequenceManager(
         return when (val result = safeApiCall { api.reassignTerminal(normalizedCode, request) }) {
             is NetworkResult.Success -> {
                 val payload = result.data.data
-                    ?: return TerminalActionResult.Error("REASSIGN_TERMINAL_FAILED", "Gagal memindahkan kode terminal.")
+                    ?: return TerminalActionResult.Error("REASSIGN_TERMINAL_FAILED", "Kode belum berhasil dipindahkan. Coba lagi.")
                 localAppSettingsDataSource.setTerminalConfig(
                     terminalCode = payload.terminal.terminalCode,
                     label = payload.terminal.label,

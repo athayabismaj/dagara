@@ -20,7 +20,6 @@ internal data class BankAccountsUiState(
     val isSaving: Boolean = false,
     val accounts: List<BankAccount> = emptyList(),
     val error: String? = null,
-    val message: String? = null,
 ) {
     val isBusy: Boolean get() = isLoading || isSaving
 }
@@ -40,18 +39,15 @@ internal class BankAccountsViewModel(
     }
 
     fun create(command: BankAccountUpsertCommand) = change(
-        success = "Rekening bank berhasil ditambahkan.",
-        failure = "Rekening bank gagal ditambahkan karena koneksi bermasalah.",
+        failure = "Rekening bank gagal ditambahkan karena internet bermasalah.",
     ) { repository.createBankAccount(command) }
 
     fun update(id: String, command: BankAccountUpsertCommand) = change(
-        success = "Rekening bank berhasil diperbarui.",
-        failure = "Rekening bank gagal diperbarui karena koneksi bermasalah.",
+        failure = "Rekening bank gagal diperbarui karena internet bermasalah.",
     ) { repository.updateBankAccount(id, command) }
 
     fun delete(id: String) = change(
-        success = "Rekening bank berhasil dihapus.",
-        failure = "Rekening bank gagal dihapus karena koneksi bermasalah.",
+        failure = "Rekening bank gagal dihapus karena internet bermasalah.",
     ) { repository.deleteBankAccount(id) }
 
     fun setShownOnReceipt(account: BankAccount, shown: Boolean) = update(
@@ -72,20 +68,17 @@ internal class BankAccountsViewModel(
         val first = accounts.getOrNull(index) ?: return
         val second = accounts.getOrNull(index + delta) ?: return
         change(
-            success = "Urutan rekening bank diperbarui.",
-            failure = "Urutan rekening gagal diperbarui karena koneksi bermasalah.",
+            failure = "Urutan rekening gagal diperbarui karena internet bermasalah.",
         ) { repository.swapSortOrder(first, second) }
     }
 
-    fun clearMessage() = _uiState.update { it.copy(message = null, error = null) }
-
-    private fun change(success: String, failure: String, action: suspend () -> RepositoryResult<*>) {
+    private fun change(failure: String, action: suspend () -> RepositoryResult<*>) {
         if (_uiState.value.isSaving) return
         viewModelScope.launch {
-            _uiState.update { it.copy(isSaving = true, error = null, message = null) }
+            _uiState.update { it.copy(isSaving = true, error = null) }
             val result = action()
             if (result is RepositoryResult.Success) {
-                _uiState.update { it.copy(isSaving = false, message = success) }
+                _uiState.update { it.copy(isSaving = false) }
                 refresh()
             } else {
                 _uiState.update { it.copy(isSaving = false, error = result.settingsError(failure)) }
@@ -100,7 +93,7 @@ internal class BankAccountsViewModel(
             if (result is RepositoryResult.Success) {
                 it.copy(isLoading = false, accounts = result.data)
             } else {
-                it.copy(isLoading = false, loadError = result.settingsError("Daftar rekening gagal dimuat. Periksa koneksi lalu coba lagi."))
+                it.copy(isLoading = false, loadError = result.settingsError("Daftar rekening gagal dimuat. Periksa internet, lalu coba lagi."))
             }
         }
     }

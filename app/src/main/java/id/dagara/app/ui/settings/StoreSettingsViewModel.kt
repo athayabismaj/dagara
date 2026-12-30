@@ -29,7 +29,7 @@ internal data class StoreSettingsUiState(
     val saved: StoreSettingsForm = StoreSettingsForm(),
     val fieldErrors: Map<StoreSettingsField, String> = emptyMap(),
     val error: String? = null,
-    val message: String? = null,
+    val isSaved: Boolean = false,
     val businessName: String = "",
     val timezone: String = "",
     val paperSize: String = "58mm",
@@ -56,11 +56,11 @@ internal class StoreSettingsViewModel(
             val paperSize = runSuspendCatching { localSettings.getDevicePreferences().paperSize }.getOrNull()
             when (val result = repository.getStoreSettings()) {
                 is RepositoryResult.Success -> {
-                    applySettings(result.data, message = null)
+                    applySettings(result.data, isSaved = false)
                     _uiState.update { it.copy(paperSize = paperSize ?: it.paperSize) }
                 }
                 else -> _uiState.update {
-                    it.copy(isLoading = false, loadError = result.settingsError("Pengaturan gagal dimuat. Periksa koneksi lalu coba lagi."))
+                    it.copy(isLoading = false, loadError = result.settingsError("Pengaturan gagal dimuat. Periksa internet, lalu coba lagi."))
                 }
             }
         }
@@ -77,13 +77,13 @@ internal class StoreSettingsViewModel(
         if (!state.isLoaded || state.isSaving) return
         val fieldErrors = state.form.validate(page)
         if (fieldErrors.isNotEmpty()) {
-            _uiState.update { it.copy(fieldErrors = fieldErrors, error = null, message = null) }
+            _uiState.update { it.copy(fieldErrors = fieldErrors, error = null, isSaved = false) }
             return
         }
         viewModelScope.launch {
-            _uiState.update { it.copy(isSaving = true, fieldErrors = emptyMap(), error = null, message = null) }
+            _uiState.update { it.copy(isSaving = true, fieldErrors = emptyMap(), error = null, isSaved = false) }
             when (val result = repository.updateStoreSettings(state.form.toCommand(page))) {
-                is RepositoryResult.Success -> applySettings(result.data, message = SAVED_MESSAGE)
+                is RepositoryResult.Success -> applySettings(result.data, isSaved = true)
                 else -> showSaveError(result)
             }
         }
@@ -92,7 +92,7 @@ internal class StoreSettingsViewModel(
     fun renameBusiness(newName: String) {
         if (_uiState.value.isRenamingBusiness) return
         viewModelScope.launch {
-            _uiState.update { it.copy(isRenamingBusiness = true, error = null, message = null) }
+            _uiState.update { it.copy(isRenamingBusiness = true, error = null, isSaved = false) }
             val result = repository.updateTenantProfile(newName)
             _uiState.update {
                 if (result is RepositoryResult.Success) {
@@ -100,19 +100,18 @@ internal class StoreSettingsViewModel(
                         isRenamingBusiness = false,
                         businessName = result.data.name,
                         timezone = result.data.timezone.ifBlank { it.timezone },
-                        message = "Nama usaha berhasil diperbarui.",
                     )
                 } else {
                     it.copy(
                         isRenamingBusiness = false,
-                        error = result.settingsError("Nama usaha gagal diperbarui karena koneksi bermasalah."),
+                        error = result.settingsError("Nama usaha gagal diperbarui karena internet bermasalah."),
                     )
                 }
             }
         }
     }
 
-    fun clearMessage() = _uiState.update { it.copy(message = null, error = null) }
+    fun consumeSaved() = _uiState.update { it.copy(isSaved = false) }
 
     private fun showSaveError(result: RepositoryResult<*>) {
         val detail = (result as? RepositoryResult.Error)
@@ -125,12 +124,12 @@ internal class StoreSettingsViewModel(
                 val message = formatValidationReasonIndonesian(field.label, detail.reason, detail.index)
                 it.copy(isSaving = false, error = null, fieldErrors = mapOf(field to message))
             } else {
-                it.copy(isSaving = false, error = result.settingsError("Pengaturan gagal disimpan karena koneksi bermasalah."))
+                it.copy(isSaving = false, error = result.settingsError("Pengaturan gagal disimpan karena internet bermasalah."))
             }
         }
     }
 
-    private suspend fun applySettings(settings: StoreSettings, message: String?) {
+    private suspend fun applySettings(settings: StoreSettings, isSaved: Boolean) {
         runSuspendCatching { localSettings.setCachedStoreConfig(settings) }
         val form = settings.toForm()
         _uiState.update {
@@ -143,7 +142,7 @@ internal class StoreSettingsViewModel(
                 saved = form,
                 fieldErrors = emptyMap(),
                 error = null,
-                message = message,
+                isSaved = isSaved,
                 businessName = settings.tenantName.ifBlank { settings.storeName },
                 timezone = settings.timezone,
             )
@@ -151,7 +150,6 @@ internal class StoreSettingsViewModel(
     }
 
     companion object {
-        private const val SAVED_MESSAGE = "Pengaturan disimpan."
 
         fun factory(
             page: StoreSettingsPage,
